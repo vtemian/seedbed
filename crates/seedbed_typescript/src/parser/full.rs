@@ -49,6 +49,8 @@ use crate::text::Span;
 use crate::token::{Mode, TokenKind};
 use crate::trace::Trace;
 
+pub(super) mod names;
+
 #[derive(Clone, Copy)]
 pub enum JsxEntry {
     Expression,

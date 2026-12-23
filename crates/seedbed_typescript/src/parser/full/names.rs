@@ -228,12 +228,178 @@ fn declaration(t: &Table, n: &Node) -> Summary {
     plain(Status::Missing)
 }
 
+fn inspect(t: &Table, n: &Node) -> Summary {
+    let all = match &n.kind {
+        K::Identifier | K::MissingTypeReference => name(n.span.start, n.span.stop),
+        K::PrivateIdentifier
+        | K::ThisKeyword
+        | K::ThisType
+        | K::AsyncKeyword
+        | K::KeywordType(_)
+        | K::Modifier(_)
+        | K::SuperKeyword
+        | K::NullKeyword
+        | K::TrueKeyword
+        | K::FalseKeyword
+        | K::NoSubstitutionTemplateLiteral
+        | K::TemplateHead
+        | K::TemplateMiddle
+        | K::TemplateTail
+        | K::NumericLiteral
+        | K::BigIntLiteral
+        | K::StringLiteral { .. }
+        | K::RegularExpressionLiteral
+        | K::EmptyStatement
+        | K::DebuggerStatement
+        | K::EqualsGreaterThanToken
+        | K::SemicolonClassElement
+        | K::OmittedExpression
+        | K::DotDotDotToken
+        | K::ExclamationToken
+        | K::QuestionToken
+        | K::ColonToken
+        | K::ReadonlyKeyword
+        | K::PlusToken
+        | K::MinusToken
+        | K::JsDocAllType
+        | K::JsDocNamepathType
+        | K::Operator(_)
+        | K::ImportKeyword
+        | K::JsxOpeningFragment
+        | K::JsxClosingFragment => Status::Present,
+        K::LiteralType(i)
+        | K::AwaitExpression(i)
+        | K::DeleteExpression(i)
+        | K::TypeOfExpression(i)
+        | K::VoidExpression(i)
+        | K::SpreadElement(i)
+        | K::SpreadAssignment(i)
+        | K::ComputedPropertyName(i)
+        | K::ParenthesizedExpression(i)
+        | K::NonNullExpression(i)
+        | K::JsxClosingElement(i)
+        | K::NamespaceImport(i)
+        | K::NamespaceExport(i)
+        | K::NamespaceExportDeclaration(i)
+        | K::SingleParameter(i)
+        | K::Decorator(i)
+        | K::PrefixUnaryExpression { operand: i, .. }
+        | K::PostfixUnaryExpression { operand: i, .. }
+        | K::MetaProperty { name: i, .. } => t.child(*i),
+        K::TemplateSpan(a, b)
+        | K::TemplateLiteralTypeSpan(a, b)
+        | K::TypeAssertionExpression(a, b)
+        | K::AsExpression(a, b)
+        | K::SatisfiesExpression(a, b)
+        | K::ElementAccessExpression(a, b)
+        | K::TaggedTemplateExpression(a, b)
+        | K::QualifiedName { left: a, right: b } => join(t.child(*a), t.child(*b)),
+        K::ArrayBindingPattern(xs)
+        | K::ObjectBindingPattern(xs)
+        | K::NamedImports(xs)
+        | K::NamedExports(xs)
+        | K::ArrayLiteralExpression(xs, _)
+        | K::ObjectLiteralExpression(xs, _) => t.items(xs),
+        K::BreakStatement(i) | K::ContinueStatement(i) => t.optional(*i),
+        K::YieldExpression(a, b) => join(t.optional(*a), t.optional(*b)),
+        K::TemplateExpression(i, xs) | K::TemplateLiteralType(i, xs) | K::CallExpression(i, xs) => {
+            join(t.child(*i), t.items(xs))
+        }
+        K::NewExpression(i, xs) => join(t.child(*i), t.optional_items(xs)),
+        K::BinaryExpression(a, b, c) => join(t.child(*a), join(t.child(*b), t.child(*c))),
+        K::JsxNamespacedName { .. }
+        | K::PropertyAccessExpression { .. }
+        | K::ImportClause { .. }
+        | K::ImportSpecifier { .. }
+        | K::ExportSpecifier { .. } => named(t, &n.kind),
+        K::BindingElement { .. } | K::ConditionalExpression(..) => compound(t, &n.kind),
+        K::SimpleArrow { .. } | K::ParenArrow { .. } => arrow(t, &n.kind),
+        K::ThisParameter { .. }
+        | K::Parameter { .. }
+        | K::ModifiedParameter { .. }
+        | K::TypeParameter { .. } => return declaration(t, n),
+    };
+    plain(all)
+}
+
+fn scan(state: &Parser, base: usize, root: NodeId) -> Status {
+    let mut t = Table {
+        base,
+        entries: Vec::new(),
+    };
+    let mut i = base;
+    while i < root.0 && i < state.nodes.len() {
+        let row = inspect(&t, &state.nodes[i]);
+        t.entries.push(row);
+        i += 1;
+    }
+    match state.node(root) {
+        Some(n) => inspect(&t, n).all,
+        None => Status::Missing,
+    }
+}
+
+pub(in crate::parser) fn checkpoint(state: &Parser) -> usize {
+    state.nodes.len()
+}
+
+pub(in crate::parser) fn complete(state: &Parser, base: usize, root: NodeId) -> bool {
+    match scan(state, base, root) {
+        Status::Present => true,
+        Status::Missing => false,
+        Status::Earlier => matches!(scan(state, 0, root), Status::Present),
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Status, Table, join, name, parameter, plain};
-    use crate::parser::full::{Items, NodeId};
+    use super::{Status, Table, checkpoint, complete, join, name, parameter, plain};
+    use crate::Mode;
+    use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parser};
     use crate::text::Span;
     use alloc::vec;
+
+    #[test]
+    fn only_reachable_holes_reject_a_parameter_name() {
+        let mut s = Parser::empty(Mode::Ts);
+        let context = Context::root();
+        let missing = s
+            .push(Node {
+                span: Span { start: 1, stop: 1 },
+                context,
+                kind: Kind::Identifier,
+            })
+            .unwrap();
+        let base = checkpoint(&s);
+        let span = Span { start: 1, stop: 3 };
+        let good = s
+            .push(Node {
+                span,
+                context,
+                kind: Kind::Identifier,
+            })
+            .unwrap();
+        let body = s
+            .push(Node {
+                span,
+                context,
+                kind: Kind::ParenthesizedExpression(good.id),
+            })
+            .unwrap();
+        assert!(complete(&s, 0, body.id));
+        assert!(complete(&s, base, body.id));
+        assert!(complete(&s, checkpoint(&s), body.id));
+        let bad = s
+            .push(Node {
+                span,
+                context,
+                kind: Kind::TemplateSpan(body.id, missing.id),
+            })
+            .unwrap();
+        assert!(!complete(&s, base, bad.id));
+        assert!(!complete(&s, 0, bad.id));
+        assert!(!complete(&s, 0, NodeId(9)));
+    }
 
     #[test]
     fn only_a_referenced_node_before_the_checkpoint_needs_an_earlier_scan() {
