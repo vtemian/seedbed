@@ -87,7 +87,7 @@ private theorem eval_keywordGroups (front : Option (List Node)) :
   | fail why => cases why <;> rfl
   | hit first q tr =>
     simp only [trailingModifiers, eval_map, eval_seq, eval_ref, eval_many, eval_incremental_nonStatic,
-      bindReply_assoc, bindReply_pure, bindReply]
+      bindReply]
     cases run (incremental extra) src d .decorator_list ctx q with
     | fail why =>
       cases why <;> simp [optReply, groupTrailing, groupEnd, wrapKeywords, prependReply, Derivation.append]
@@ -102,18 +102,18 @@ private theorem eval_keywordGroups (front : Option (List Node)) :
             (start := start) (values := []) (fuel := src.length - p + 1) (by rw [modifierRest, more])
         cases why <;> first | contradiction | rfl
       | hit ns e hn =>
+        simp only [optReply, Option.isSome_some, Bool.true_and]
         cases first.values.any isStaticModifier with
         | true =>
-          simp [optReply, groupAfterRest, wrapKeywords, prependReply, Derivation.append]
+          simp [groupAfterRest, wrapKeywords, prependReply, Derivation.append]
         | false =>
-          simp only [optReply, Option.isSome_some, Bool.not_false, Bool.and_self, ↓reduceIte,
-            groupAfterRest, Bool.false_eq_true]
+          simp only [Bool.not_false, ↓reduceIte, groupAfterRest, Bool.false_eq_true]
           cases run grammar src d .modifier_list ctx e with
           | fail why =>
-            cases why <;> simp [optReply, groupLast, groupEnd, wrapKeywords, prependReply,
+            cases why <;> simp [groupLast, groupEnd, wrapKeywords, prependReply,
               Derivation.append]
           | hit =>
-            simp [optReply, groupLast, wrapKeywords, prependReply, Derivation.append]
+            simp [groupLast, wrapKeywords, prependReply, Derivation.append]
 
 theorem eval_modifierGroups :
     eval src (run (incremental extra) src d) ctx pos (modifierGroups (r := r)) =
@@ -128,11 +128,12 @@ theorem eval_modifierGroups :
     | fail why => cases why <;> rfl
     | hit => simp [bindReply, choiceReply, wrapKeywords, Derivation.append]
   | hit xs q tr =>
-    rw [← eval_keywordGroups (r := r)]
+    simp only [bindReply]
+    rw [← eval_keywordGroups (r := r) (pos := q)]
     cases eval src (run (incremental extra) src d) ctx q (keywordGroups (r := r)) with
     | fail why =>
-      cases why <;> simp [optReply, bindReply, choiceReply, groupEnd, wrapKeywords,
+      cases why <;> simp [optReply, choiceReply, groupEnd, wrapKeywords,
         prependReply, Derivation.append]
-    | hit => simp [optReply, bindReply, choiceReply, wrapKeywords, prependReply, Derivation.append]
+    | hit => simp [optReply, choiceReply, wrapKeywords, prependReply, Derivation.append]
 
 end Spec.TypeScript.Full
