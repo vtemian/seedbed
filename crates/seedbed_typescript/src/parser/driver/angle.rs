@@ -94,27 +94,25 @@ mod tests {
 
     #[test]
     fn both_sites_call_the_first_type_before_testing_the_closer() {
-        for rule in [TYPES, EXPR] {
-            for probe in [true, false] {
-                for src in ["", "=", ">", "x", " /*x*/ ("] {
-                    let mut state = Parser::empty(Mode::Ts);
-                    assert!(matches!(
-                        probe_incremental(src.as_bytes(), &mut state, request(1, probe), rule),
-                        Err(StageError::Parse(ParseError::Miss))
-                    ));
-                }
-                for src in ["<", "<T>", "<<T", "<>", "< , , T>", "<,>"] {
-                    let mut state = Parser::empty(Mode::Ts);
-                    assert!(matches!(
-                        probe_incremental(src.as_bytes(), &mut state, request(1, probe), rule),
-                        Err(StageError::Parse(ParseError::Exhausted))
-                    ));
-                    assert!(matches!(
-                        probe_incremental(src.as_bytes(), &mut state, request(2, probe), rule),
-                        Err(StageError::Pending(Rule::Node(NodeRule::TypeArgument)))
-                    ));
-                    assert_eq!(state.log.checkpoint(), 0);
-                }
+        for (rule, probe) in [(TYPES, true), (TYPES, false), (EXPR, true), (EXPR, false)] {
+            for src in ["", "=", ">", "x", " /*x*/ ("] {
+                let mut state = Parser::empty(Mode::Ts);
+                assert!(matches!(
+                    probe_incremental(src.as_bytes(), &mut state, request(1, probe), rule),
+                    Err(StageError::Parse(ParseError::Miss))
+                ));
+            }
+            for src in ["<", "<T>", "<<T", "<>", "< , , T>", "<,>"] {
+                let mut state = Parser::empty(Mode::Ts);
+                assert!(matches!(
+                    probe_incremental(src.as_bytes(), &mut state, request(1, probe), rule),
+                    Err(StageError::Parse(ParseError::Exhausted))
+                ));
+                assert!(matches!(
+                    probe_incremental(src.as_bytes(), &mut state, request(2, probe), rule),
+                    Err(StageError::Pending(Rule::Node(NodeRule::TypeArgument)))
+                ));
+                assert_eq!(state.log.checkpoint(), 0);
             }
         }
     }
@@ -125,22 +123,26 @@ mod tests {
         long.resize(513, b',');
         long.push(b'>');
         for rule in [EXPR, TYPES] {
-            for (src, probe, pos) in [
-                ("< /*π*/ , ,  T>".as_bytes(), true, 12),
-                ("< /*π*/ , ,  T>".as_bytes(), false, 1),
-                (b"< /*".as_slice(), false, 1),
-                (long.as_slice(), true, 513),
-            ] {
-                let mut state = Parser::empty(Mode::Tsx);
-                let Step::Call(Rule::Node(NodeRule::TypeArgument), child, _) =
-                    enter(src, &mut state, request(2, probe), rule)
-                else {
-                    panic!("expected the first explicit argument")
-                };
-                assert_eq!((child.pos, child.depth), (pos, 1));
-                assert_eq!(child.context.type_probe, probe);
-                assert_eq!(state.log.checkpoint(), 0);
-            }
+            check_holes(rule, &long);
+        }
+    }
+
+    fn check_holes(rule: Rule, long: &[u8]) {
+        for (src, probe, pos) in [
+            ("< /*π*/ , ,  T>".as_bytes(), true, 12),
+            ("< /*π*/ , ,  T>".as_bytes(), false, 1),
+            (b"< /*".as_slice(), false, 1),
+            (long, true, 513),
+        ] {
+            let mut state = Parser::empty(Mode::Tsx);
+            let Step::Call(Rule::Node(NodeRule::TypeArgument), child, _) =
+                enter(src, &mut state, request(2, probe), rule)
+            else {
+                panic!("expected the first explicit argument")
+            };
+            assert_eq!((child.pos, child.depth), (pos, 1));
+            assert_eq!(child.context.type_probe, probe);
+            assert_eq!(state.log.checkpoint(), 0);
         }
     }
 }
