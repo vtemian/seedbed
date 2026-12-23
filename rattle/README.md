@@ -940,6 +940,12 @@ comma the rule starts the tuple at the original position, even
 if the next item misses. It consumes an optional trailing comma
 before storing the list and finishing the tuple.
 
+`linked/OptionalNode.antt` connects the list proof to
+`expression_statement`, `parse_return_stmt` and `yield_value`.
+A missing expression after the keyword gives a node with no value
+ending just after the keyword. A bare expression statement needs a
+hit. All three keep the parser state left by the child.
+
 `linked/NamedExpr.antt` checks the name and walrus tokens before
 parsing the right-hand expression. Only a successful child reaches
 the target allocation and named expression node. Generator elements

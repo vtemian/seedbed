@@ -2164,6 +2164,37 @@ def star_lists(target):
           evidence=expression_depth(depth_evidence(name, "known.star_expressions_body.ensures.stars f")))
 
 
+def optional_nodes(target):
+    tails = {
+        "-in_err-found": "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)",
+        "": """inr (known.in_ok-found.field-0, known.in_ok-found.is,
+            ((known.match-found.value-field-0, known.match-found.value-field-1),
+             elim known.match-found.branch [
+               | inl way ↦ grind only (way.in-Some.is, way.value-field-0-is, way.value-field-1-is)
+               | inr way ↦ grind only (way.in-None.is, way.value-field-0-is, way.value-field-1-is)
+             ], known.finish.ensures.model))""",
+    }
+    arms = {"-then-not-at": "λ _. inr (grind default_tactic)"}
+    for path, tail in tails.items():
+        arms[path] = f"""λ ready. inl (grind default_tactic,
+            (known.borrow-parse_star_expressions.new, known.parse_star_expressions-found.result,
+             known.parse_star_expressions-found.ensures.stars f (ready (grind default_tactic)), {tail}))"""
+    plain = native_nodes.evidence("expression_statement", {}, child_call, choice_evidence, proof="stars f")
+    for module, name, result, proof, facts in (
+        ("expression", "yield_value", "Yield", "yield_value_model", arms),
+        ("statement", "parse_return_stmt", "Return", "return_stmt_model", native_choices.descending(arms)),
+        ("statement", "expression_statement", "Plain", "expression_stmt_model", plain),
+    ):
+        header = pattern_signature(name)
+        if name == "yield_value":
+            header = "fn yield_value(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+        if name == "expression_statement":
+            header = header.removeprefix("pub(super) ")
+        paths(target, f"parser/{module}", name, header, "OptionalNode", result, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, label="value_node",
+              evidence=expression_depth(facts))
+
+
 def expression_lists(target):
     tail = {"-then-not-at": "inr (grind default_tactic)"}
     for path, variant, ids, finish in (
@@ -3856,7 +3887,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "SliceInput", "SliceBounds", "SliceChoice", "Tuples", "StarList", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
+               "LookaheadRules", "OptionalMatch", "SliceInput", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
@@ -4029,6 +4060,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     tuples(target)
     expression_lists(target)
     star_lists(target)
+    optional_nodes(target)
     lambda_slash(target)
     rule_values(target)
     native_rules.attach(target, paths)

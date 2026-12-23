@@ -329,6 +329,23 @@ class ImplementationLinks(unittest.TestCase):
         single = proof.split("star_expressions_body-returns-then-not-at-clause-stars known =", 1)[1].split("\n\n", 1)[0]
         self.assertNotIn("first_item", single)
 
+    def test_return_and_yield_keep_optional_values_and_expression_statements_require_one(self):
+        for name in ("parser/expression", "parser/statement"):
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.optional_nodes(self.root)
+        for name in ("parser/expression", "parser/statement"):
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_star_expressions-found.ensures.stars f"), 7)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 3)
+        self.assertEqual(proof.count("known.match-found.branch"), 2)
+        self.assertIn("parse_return_stmt-returns-in_err-budget-clause-value_node", proof)
+        self.assertIn("expression_statement-returns-else-found-clause-value_node", proof)
+
     def test_expression_lists_retry_after_tuple_misses_before_bare_expression(self):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()

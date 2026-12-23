@@ -72,26 +72,26 @@ construct i p q pos start (some a) new r mid s body same h =
     let h = subst (λ y. Required i y new r mid (project.parser-Hit project.tree-NodeId body)) (sym h.1) h.2 in
     h s (model.NodeKind-Expr-con (model.Expr-lambda-con a body.value)) p body.end same refl pos refl
 
-abbrev Fields : Type 0
+abbrev pub Fields : Type 0
 Fields = Maybe Word × Count
 
-abbrev code : Coded Fields
+abbrev pub code : Coded Fields
 code = Prod-coded (Maybe Word) ⦃cα = Option-coded ⦃cα = word_code⦄⦄ Count ⦃cβ = index_code⦄
 
-abbrev fields : Fields → Option Id × ℕ
+abbrev pub fields : Fields → Option Id × ℕ
 fields f = (view f.0, count f.1)
 
-abbrev split : Count → Match → Pure code
+abbrev pub split : Count → Match → Pure code
 split q v = elim v as (λ _. Pure code) [
   | none ↦ returned ⦃cα = code⦄ (none, q)
   | some z ↦ returned ⦃cα = code⦄ (some z.value, z.end)
 ]
 
-abbrev parts : ℕ → Option Hit → Option Id × ℕ
+abbrev pub parts : ℕ → Option Hit → Option Id × ℕ
 parts i None = (None, i + 1)
 parts i (Some z) = (Some z.value, z.end)
 
-pair : (i : ℕ) (q : Count) → i + 1 ≡ count q → (v : Match) → Returns code fields (split q v) (parts i (hit v))
+pub pair : (i : ℕ) (q : Count) → i + 1 ≡ count q → (v : Match) → Returns code fields (split q v) (parts i (hit v))
 pair i q start none = ((none, q), refl, λ j. (None, start j))
 pair i q start (some z) = ((some z.value, z.end), refl, refl)
 
