@@ -1,0 +1,89 @@
+from Prim.Native.Nat use ℕ, zero, suc
+from ml.Proofs.Parser.FirstRound use memo_dispatch-eq_def
+from ml.Proofs.Parser.TotalA use parse-target_with_star-atom-eq_def, parse_del_target-eq_def, parse-star-target-eq_def
+from ml.SeedbedPython.FunsPart023 use parse_del_target, target_with_star-atom-raw, parse-star-target
+from ml.SeedbedPython.FunsPart024 use del_target-raw, parse-target_with_star-atom, star-target-raw
+from ml.SeedbedPython.Types use Memoized-target_with_star_atom-con as store, Memoized-del_target-con as del,
+    Memoized-star_target-con as star
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ColdMemo use Saved
+use Rattle.seedbed_python.specs.FreshMemo as memo
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.Memo use found
+from Rattle.seedbed_python.specs.MemoRead use Get
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.StarredTarget use choice, roll, Raw
+from Rattle.seedbed_python.specs.Steps use Passed
+from Rattle.seedbed_python.specs.TargetFinal use write, remove, Write, Remove
+from RattleGenerated.Prelude use Ok, List, ◌⊎◌
+from std.Path use ◌≡◌
+
+abbrev Tag : Type 0
+Tag = rt.parser-Memoized
+
+abbrev pub Dispatch : memo.Contract
+Dispatch xs old new i d name r = (n : ℕ) →
+    memo.Dispatch store (write n).1 xs old new i d name r × memo.Dispatch del (remove n).1 xs old new i d name r ×
+    memo.Dispatch star (choice n).1 xs old new i d name r
+
+pub dispatch_targets : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep) →
+    (name ≡ project.parser-Memoized store → Write xs old new i d r) ×
+    (name ≡ project.parser-Memoized del → Remove xs old new i d r) ×
+    (name ≡ project.parser-Memoized star → Raw xs old new i d r) → Dispatch xs old new i d name r
+dispatch_targets xs old new i d name r h n =
+    (memo.dispatch store (write n).1 target_with_star-atom-raw (λ j src s p b. memo_dispatch-eq_def src s p b store j)
+        xs old new i d name r (λ eq. h.0 eq n),
+     memo.dispatch del (remove n).1 del_target-raw (λ j src s p b. memo_dispatch-eq_def src s p b del j)
+        xs old new i d name r (λ eq. h.1 eq n),
+     memo.dispatch star (choice n).1 star-target-raw (λ j src s p b. memo_dispatch-eq_def src s p b star j)
+        xs old new i d name r (λ eq. h.2 eq n))
+
+abbrev pub Lookup : memo.Contract
+Lookup xs old new i d name r = (n : ℕ) →
+    memo.Lookup store (write n).1 xs old new i d name r × memo.Lookup del (remove n).1 xs old new i d name r ×
+    memo.Lookup star (choice n).1 xs old new i d name r
+
+pub lookup_targets : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+    (e : rt.parser-Memo) → Get old i name e →
+    ((e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))) →
+    (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
+        Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
+lookup_targets xs old new i d name r e read saved h n =
+    (memo.lookup store (write n).1 xs old new i d name r e read saved (λ fresh.
+        let a = h fresh in (a.0, a.1, (a.2 n).0, a.3)),
+     memo.lookup del (remove n).1 xs old new i d name r e read saved (λ fresh.
+        let a = h fresh in (a.0, a.1, (a.2 n).1, a.3)),
+     memo.lookup star (choice n).1 xs old new i d name r e read saved (λ fresh.
+        let a = h fresh in (a.0, a.1, (a.2 n).2, a.3)))
+
+abbrev pub Store : Evidence
+Store xs old new i d r = (n : ℕ) → memo.Parse store (write n).1 parse-target_with_star-atom xs old new i d r
+
+pub store_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (memo.entry store (write n).1).2 xs old new i d r) → Store xs old new i d r
+store_entry xs old new i d r h n = memo.parse store (write n).1 parse-target_with_star-atom
+    (λ j src s p b. parse-target_with_star-atom-eq_def src s p b j) xs old new i d r (h n)
+
+abbrev pub Deletion : ℕ → Domain
+Deletion n = memo.Enabled del (remove n).1
+
+abbrev pub Delete : Evidence
+Delete xs old new i d r = (n : ℕ) → memo.Parse del (remove n).1 parse_del_target xs old new i d r
+
+pub delete_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (memo.entry del (remove n).1).2 xs old new i d r) → Delete xs old new i d r
+delete_entry xs old new i d r h n = memo.parse del (remove n).1 parse_del_target
+    (λ j src s p b. parse_del_target-eq_def src s p b j) xs old new i d r (h n)
+
+abbrev pub Star : Evidence
+Star xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId parse-star-target (roll n) xs old new i d r
+
+pub star_target_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (memo.entry star (choice n).1).2 xs old new i d r) → Star xs old new i d r
+star_target_entry xs old new i d r h zero ready = absurd ready
+star_target_entry xs old new i d r h (suc n) ready = memo.parse star (choice n).1 parse-star-target
+    (λ j src s p b. parse-star-target-eq_def src s p b j) xs old new i d r (h n) ready

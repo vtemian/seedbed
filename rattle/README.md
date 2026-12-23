@@ -1072,6 +1072,15 @@ position in the new state. Both calls carry the same store or
 delete context. The single member rule ends there. The two raw
 target rules try their respective atoms after a second miss.
 
+`linked/StarredTarget.antt` consumes one star and rejects a second
+before calling the child. A hit builds a store node spanning from
+the first star to the child end. A miss retries the unstarred rule
+in the state returned by the first attempt. Each recursive step
+uses a smaller proof index. `linked/TargetMemo.antt` follows all
+three keys through the depth check, lookup, dispatch and save.
+Only a fresh entry requires the corresponding raw rule's input
+condition. An error skips the save.
+
 `linked/SequenceFront.antt` follows a required first comma in tuple
 expressions and open sequence patterns. An absent tail gives a
 singleton ending just after the comma. A matching tail keeps its

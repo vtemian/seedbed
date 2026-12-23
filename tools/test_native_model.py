@@ -489,6 +489,32 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertNotIn("ensures.target_atom", term)
                 self.assertIn("known.in_ok-budget.field-0", term)
 
+    def test_starred_target_descends_only_past_one_star_and_shares_target_dispatch(self):
+        names = ("parser", "parser/target")
+        for name in names:
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.starred_targets(self.root)
+        native_model.target_memo(self.root)
+        for name in names:
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        miss = proof.split("starred_target-returns-then-at-clause-marked known =", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("way.at-else-not-at.ensures.value", miss)
+        self.assertNotIn("parse_star_target", miss)
+        self.assertEqual(proof.count("known.parse_star_target-found.ensures.targets n (ready"), 3)
+        self.assertIn("known.starred_target-found.ensures.marked f", proof)
+        self.assertIn("known.parse_target_with_star_atom.ensures.targets f", proof)
+        for slot, name in enumerate(("target_with_star_atom", "del_target", "star_target")):
+            self.assertIn(f"way.{name}_raw.ensures.final_target", proof)
+            term = proof.split(f"parse_{name}-returns-clause-targets known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"(known.memoized.ensures.targets f).{slot} refl", term)
+        self.assertIn("way.memo_dispatch-found.ensures.targets", proof)
+        self.assertIn("way.remember.ensures", proof)
+
     def test_target_entry_preserves_the_slice_index_through_a_fresh_lookup(self):
         names = ("parser", "parser/target")
         for name in names:

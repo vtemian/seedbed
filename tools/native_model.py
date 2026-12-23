@@ -815,6 +815,52 @@ def target_final(target):
               evidence={k: f"(λ n. {term})" for k, term in cases.items()})
 
 
+def target_memo(target):
+    header = memo_signature("memo_dispatch")
+    block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
+    arms = re.findall(r"(Memoized::\w+) =>", block)
+    rules = (("TargetWithStarAtom", "target_with_star_atom_raw", "Store", "store_entry"),
+             ("DelTarget", "del_target_raw", "Delete", "delete_entry"),
+             ("StarTarget", "star_target_raw", "Star", "star_target_entry"))
+    if len(arms) != 14 or any(arms.count(f"Memoized::{key}") != 1 for key, *_ in rules):
+        raise ValueError("unexpected target memo dispatch")
+    proofs = [dispatch_proof(arms, key, raw, "final_target") for key, raw, *_ in rules]
+    paths(target, "parser", "memo_dispatch", header, "TargetMemo", "Dispatch", "dispatch_targets", (), MEMO_ARGS,
+          recursive=True, label="targets", evidence=f"({', '.join(proofs)})")
+    paths(target, "parser", "memoized", memo_signature("memoized"), "TargetMemo", "Lookup", "lookup_targets",
+          ("-in_err-found",), MEMO_ARGS, recursive=True, label="targets", evidence=memo_evidence("targets"),
+          witnesses=("memo_get.result", "memo_get.ensures.model"))
+    for slot, (_, raw, result, proof) in enumerate(rules):
+        name = "parse_" + raw.removesuffix("_raw")
+        child = f"(known.memoized.ensures.targets f).{slot} refl"
+        paths(target, "parser/target", name, pattern_signature(name), "TargetMemo", result, proof,
+              ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="targets",
+              evidence=expression_depth(depth_evidence("memoized", child)))
+
+
+def starred_targets(target):
+    first = "grind only (known.at.ensures.value, known.if-not-at.is)"
+    second = "grind only (known.at-else-not-at.ensures.value, known.if-at.is)"
+    tail = child_call("parse_star_target", "known.finish.ensures.model",
+                      f"known.parse_star_target-found.ensures.targets n (ready ({first}) ({second}))")
+    cases = {k: f"(λ n ready. inl ({first}, inr ({second}, {term})))" for k, term in tail.items()}
+    cases["-then-at"] = """(λ n ready. elim known.after-if-not-at-2.branch [
+        | inl way ↦ inr (grind only (known.at.ensures.value, way.if-not-at.is), grind default_tactic,
+                         grind default_tactic)
+        | inr way ↦ inl (grind only (known.at.ensures.value, way.if-not-at.is),
+            inl (grind only (way.at-else-not-at.ensures.value, way.if-at.is),
+                 (grind default_tactic, grind default_tactic)))
+    ])"""
+    name = "starred_target"
+    paths(target, "parser/target", name, native_atoms.signature(name), "StarredTarget", "Marked", "starred_target",
+          tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, label="marked", evidence=cases)
+    choice = choice_evidence(name, "known.parse_target_with_star_atom.ensures.targets f",
+                             "known.starred_target-found.ensures.marked f")
+    paths(target, "parser/target", "star_target_raw", pattern_signature("star_target_raw"), "StarredTarget", "Raw",
+          "star_target_choice", ("-in_err-found", "-in-Some"), MEMO_ARGS[:-1], recursive=True,
+          label="final_target", evidence=expression_depth(choice))
+
+
 def dotted_names(target):
     growth_loop(target)
     paths(target, "parser", "left_recursive", memo_signature("left_recursive"), "Dotted", "Left", "left_model",
@@ -4333,7 +4379,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
-               "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
+               "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo",
+               "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
@@ -4474,6 +4521,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     target_calls(target)
     target_entry(target)
     target_final(target)
+    starred_targets(target)
+    target_memo(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)
