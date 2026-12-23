@@ -962,6 +962,10 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
     };
     let mut row = match result {
         Ok(full::Value::Items(items)) => items_json(src, &state, &items)?,
+        Ok(full::Value::Delimited(Span { start, stop }, items)) => {
+            let values = items_json(src, &state, &items)?;
+            format!(r#"{{"span":[{start},{stop}],"items":{values}}}"#)
+        }
         Ok(full::Value::Node(parsed)) => parsed_json(src, &state, &parsed)?,
         Ok(full::Value::At(parsed, stop)) => {
             let value = parsed_json(src, &state, &parsed)?;

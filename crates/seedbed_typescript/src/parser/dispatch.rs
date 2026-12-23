@@ -41,6 +41,7 @@ use crate::parser::terminator::{
     parse_terminator, parse_type_member_terminator,
 };
 use crate::parser::type_word::{parse_async_arrow_head, parse_keyword_type, parse_this_type};
+use crate::text::Span;
 
 pub enum StageError {
     Parse(ParseError),
@@ -50,6 +51,7 @@ pub enum StageError {
 pub enum Value {
     Node(Parsed),
     Items(Items),
+    Delimited(Span, Items),
     At(Parsed, usize),
     Terminator(Terminator),
 }
