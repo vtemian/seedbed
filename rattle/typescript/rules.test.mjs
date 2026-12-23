@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, compilerRules, containerFields, declarationCases, declarationLookahead, expressionFields, jsxFields, listCases, listSites, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, compilerRules, containerFields, declarationCases, declarationChildren, declarationLookahead, expressionFields, jsxFields, listCases, listSites, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -570,6 +570,31 @@ test('statement children follow compiler visits and inherited declaration types'
   assert.throws(() => statementFields((node, one) => one('absent')), /Unknown child/)
   assert.throws(() => statementFields((node, one, many) => {
     ts.forEachChild(node, one, many)
+    ts.forEachChild(node, one, many)
+  }), /Invalid child visit/)
+})
+
+test('declaration children distinguish exported names from local import bindings', () => {
+  const layouts = declarationChildren()
+  assert.deepEqual([...layouts.keys()], [167, 233, 274, 275, 276, 277, 280, 281, 282, 284, 299, 301, 302, 307])
+  const fields = kind => layouts.get(kind).fields.map(({ key, optional, type, array }) =>
+    key + (optional ? '?' : '') + ' ' + type + (array ? '[]' : ''))
+  assert.deepEqual(fields(167), ['left EntityName', 'right Identifier'])
+  assert.deepEqual(fields(233), [])
+  assert.deepEqual(fields(274), ['name? Identifier', 'namedBindings? NamedImportBindings'])
+  assert.deepEqual(fields(275), ['name Identifier'])
+  assert.deepEqual(fields(276), ['elements ImportSpecifier[]'])
+  assert.deepEqual(fields(277), ['propertyName? ModuleExportName', 'name Identifier'])
+  assert.deepEqual(fields(280), ['elements ExportSpecifier[]'])
+  assert.deepEqual(fields(281), ['name ModuleExportName'])
+  assert.deepEqual(fields(282), ['propertyName? ModuleExportName', 'name ModuleExportName'])
+  assert.deepEqual(fields(284), ['expression Expression'])
+  assert.deepEqual(fields(299), ['types ExpressionWithTypeArguments[]'])
+  assert.deepEqual(fields(301), ['elements ImportAttribute[]'])
+  assert.deepEqual(fields(302), ['name ImportAttributeName', 'value Expression'])
+  assert.deepEqual(fields(307), ['name ' + bindingFields().get(209).fields[1].type, 'initializer? Expression'])
+  assert.throws(() => declarationChildren((node, one, many) => {
+    if (ts.isImportSpecifier(node)) one(node.name)
     ts.forEachChild(node, one, many)
   }), /Invalid child visit/)
 })

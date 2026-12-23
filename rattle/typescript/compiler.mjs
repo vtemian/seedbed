@@ -784,6 +784,14 @@ export function expressionFields(visit = ts.forEachChild) {
   return nodeFields(kind => kinds.has(kind), visit)
 }
 
+export function declarationChildren(visit = ts.forEachChild) {
+  const k = ts.SyntaxKind
+  const kinds = new Set([k.QualifiedName, k.OmittedExpression, k.ImportClause, k.NamespaceImport, k.NamedImports,
+    k.ImportSpecifier, k.NamedExports, k.NamespaceExport, k.ExportSpecifier, k.ExternalModuleReference,
+    k.HeritageClause, k.ImportAttributes, k.ImportAttribute, k.EnumMember])
+  return nodeFields(kind => kinds.has(kind), visit)
+}
+
 export function containerFields(visit = ts.forEachChild) {
   const k = ts.SyntaxKind
   const kinds = new Set([k.ModuleBlock, k.CaseBlock, k.CaseClause, k.DefaultClause, k.CatchClause, k.SourceFile])
@@ -827,7 +835,7 @@ function nodeFields(include, visit) {
     const concrete = ts.SyntaxKind[candidate]
     const typed = concrete >= ts.SyntaxKind.FirstTypeNode && concrete <= ts.SyntaxKind.LastTypeNode
     if (typed && typeName === candidate && !['NamedTupleMember', 'TemplateLiteralTypeSpan'].includes(typeName)) continue
-    if (typeName === 'TypeParameter') continue
+    if (['TypeParameter', 'AssertEntry', 'AssertClause'].includes(typeName)) continue
     const name = typed ? candidate : aliases.get(typeName) ?? typeName
     const kind = ts.SyntaxKind[name]
     if (!Number.isInteger(kind) || kind > ts.SyntaxKind.JSDocNamepathType ||
@@ -875,7 +883,7 @@ function nodeFields(include, visit) {
     const node = new Proxy({ kind }, { get: (_, key) => key === 'kind' ? kind : key })
     visit(node, key => add(key, false), key => add(key, true))
     if (!fields.length && !['EmptyStatement', 'DebuggerStatement', 'ThisType',
-      'JsxText', 'JsxOpeningFragment', 'JsxClosingFragment'].includes(name)) {
+      'JsxText', 'JsxOpeningFragment', 'JsxClosingFragment', 'OmittedExpression'].includes(name)) {
       throw Error('Missing visits for ' + name)
     }
     layouts.set(kind, { name, fields })
