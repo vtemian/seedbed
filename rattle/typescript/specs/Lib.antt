@@ -536,6 +536,7 @@ pub mod FileResult
 pub mod Language
 pub mod CheckedFile
 pub mod Examples
+pub mod SingleExample
 pub mod WordExamples
 pub mod CompilerExamples
 pub mod RuleBudget
