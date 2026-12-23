@@ -647,6 +647,7 @@ pub mod PrimaryAgreement
 pub mod ChainAgreement
 pub mod UnaryAgreement
 pub mod BinaryAgreement
+pub mod ConstraintAgreement
 pub mod OperandAgreement
 pub mod ModuleAgreement
 pub mod StatementAgreement

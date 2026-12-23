@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.ConstraintAgreement as constraint_schema };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
@@ -432,6 +433,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
 #[total]
 pub(super) fn constraint_value(p: &mut Parser) -> Step
     ensures derivation { links.ConstraintValue p.old p.new result }
+    ensures compiler { result ≡ Ok tt → constraint_schema.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
