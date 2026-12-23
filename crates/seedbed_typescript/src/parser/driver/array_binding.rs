@@ -138,8 +138,8 @@ mod tests {
     #[test]
     fn pending_inside_a_list_restores_the_live_prefix() {
         for (src, pending) in [
-            ("p [x,,...{}]", NodeRule::BindingProperty),
-            ("p [x, {k:v}]", NodeRule::BindingProperty),
+            ("p [x,,...{[k]:x}]", NodeRule::Expression),
+            ("p [x, {k:v=y}]", NodeRule::ArrowFunction),
             ("p [x,,y=v]", NodeRule::ArrowFunction),
         ] {
             let src = src.as_bytes();
@@ -148,7 +148,7 @@ mod tests {
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
             let q = Request {
                 pos: 1,
-                ..request(7)
+                ..request(8)
             };
             let Err(StageError::Pending(Rule::Node(target))) =
                 probe_incremental(src, &mut state, q, ARRAY)

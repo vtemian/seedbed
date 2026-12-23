@@ -238,7 +238,7 @@ mod tests {
     #[test]
     fn pending_name_or_initializer_restores_the_original_prefix() {
         for (src, expected) in [
-            ("p ...{}", NodeRule::BindingProperty),
+            ("p ...{[k]:x}", NodeRule::Expression),
             ("p ...x=y", NodeRule::ArrowFunction),
         ] {
             let mut state = Parser::empty(Mode::Tsx);
@@ -247,7 +247,7 @@ mod tests {
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
             let q = Request {
                 pos: 1,
-                ..request(4)
+                ..request(7)
             };
             let Err(StageError::Pending(Rule::Node(target))) =
                 probe_incremental(src, &mut state, q, ELEMENT)

@@ -110,19 +110,16 @@ mod tests {
 
     #[test]
     fn opening_brace_requires_a_real_property_attempt() {
-        for src in ["{}", "{x}", "{", "{ /*"] {
-            let src = src.as_bytes();
-            let mut short = Parser::empty(Mode::Ts);
-            assert!(matches!(
-                probe_incremental(src, &mut short, request(1), OBJECT),
-                Err(StageError::Parse(ParseError::Exhausted))
-            ));
+        for (src, needed) in [("{}", 4), ("{x}", 3), ("{x,}", 4), ("{x:y}", 4)] {
+            for depth in 0..needed {
+                let mut short = Parser::empty(Mode::Ts);
+                assert!(matches!(
+                    probe_incremental(src.as_bytes(), &mut short, request(depth), OBJECT),
+                    Err(StageError::Parse(ParseError::Exhausted))
+                ));
+            }
             let mut state = Parser::empty(Mode::Tsx);
-            assert!(matches!(
-                probe_incremental(src, &mut state, request(2), OBJECT),
-                Err(StageError::Pending(Rule::Node(NodeRule::BindingProperty)))
-            ));
-            assert_eq!(state.log.checkpoint(), 0);
+            assert!(probe_incremental(src.as_bytes(), &mut state, request(needed), OBJECT).is_ok());
         }
     }
 
@@ -143,7 +140,7 @@ mod tests {
     }
 
     fn with_shorthand(src: &[u8], state: &mut Parser, count: usize) -> Step {
-        let mut inner = request(3);
+        let mut inner = request(4);
         inner.context.allow_in = false;
         let mut step = start(src, state, inner);
         for _ in 0..count {
@@ -152,7 +149,7 @@ mod tests {
             };
             assert_eq!(child.depth, inner.depth);
             assert!(child.context.allow_in);
-            let target = Rule::Node(NodeRule::BindingElement);
+            let target = Rule::Node(NodeRule::BindingProperty);
             let reply = probe_incremental(src, state, child, target);
             step = resume(src, state, frame, reply);
         }
@@ -164,8 +161,9 @@ mod tests {
             panic!("expected a final property attempt")
         };
         assert_eq!(child.pos, cursor);
-        let miss = StageError::Parse(ParseError::Miss);
-        resume(src, state, frame, Err(miss))
+        let target = Rule::Node(NodeRule::BindingProperty);
+        let reply = probe_incremental(src, state, child, target);
+        resume(src, state, frame, reply)
     }
 
     #[test]
@@ -208,15 +206,15 @@ mod tests {
             })))
         ));
         let mut state = Parser::empty(Mode::Tsx);
-        let src = b"{x,}";
+        let src = b"{x,[k]:v}";
         let Step::Call(target, child, frame) = with_shorthand(src, &mut state, 1) else {
             panic!("expected a property after the comma")
         };
         let reply = probe_incremental(src, &mut state, child, target);
-        let Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::BindingProperty)))) =
+        let Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::Expression)))) =
             resume(src, &mut state, frame, reply)
         else {
-            panic!("expected pending property")
+            panic!("expected a pending computed expression")
         };
         assert_eq!(state.log.checkpoint(), 0);
     }

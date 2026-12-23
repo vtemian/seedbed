@@ -1,5 +1,6 @@
 mod array_binding;
 mod binding_element;
+mod binding_property;
 mod key;
 mod list;
 mod object_binding;
@@ -54,6 +55,10 @@ enum Frame {
     BindingName(Request, usize, Option<Parsed>),
     BindingInit(binding_element::Head),
     ComputedName(key::Head),
+    PropertyRest(Request, usize),
+    Shorthand(binding_property::Head, usize),
+    PropertyKey(binding_property::Head),
+    PropertyTarget(binding_property::Head, Parsed, usize),
     AfterYield(Request),
     Initializer(usize),
     YieldOperand(yield_expression::Head),
@@ -236,6 +241,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::ArrayBindingPattern) => array_binding::start(src, state, inner),
         Rule::Node(NodeRule::ObjectBindingPattern) => object_binding::start(src, state, inner),
         Rule::Node(NodeRule::BindingElement) => binding_element::start(src, state, inner),
+        Rule::Node(NodeRule::BindingProperty) => binding_property::start(state, inner),
         Rule::Node(NodeRule::PropertyName) => key::property_name(src, state, inner),
         Rule::Node(NodeRule::ComputedName) => key::computed_name(src, state, inner),
         Rule::Node(NodeRule::BindingName) => Step::Call(
@@ -301,6 +307,12 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             binding_element::after_name(state, q, saved, dots, reply)
         }
         Frame::BindingInit(head) => binding_element::finish(state, head, reply),
+        Frame::PropertyRest(q, saved) => binding_property::after_rest(state, q, saved, reply),
+        Frame::Shorthand(head, dots) => binding_property::shorthand(src, state, head, dots, reply),
+        Frame::PropertyKey(head) => binding_property::key(src, state, head, reply),
+        Frame::PropertyTarget(head, key, pos) => {
+            binding_property::target(state, head, key, pos, reply)
+        }
         Frame::ComputedName(head) => key::finish(src, state, head, reply),
         Frame::YieldOperand(head) => yield_expression::finish(state, head, reply),
         Frame::AfterYield(child) => match reply {
@@ -409,8 +421,8 @@ mod tests {
     #[test]
     fn first_pending_choice_preserves_the_live_prefix() {
         for (src, owner, pending) in [
-            ("x {}", NodeRule::BindingName, NodeRule::BindingProperty),
-            ("x {k:v}", NodeRule::BindingName, NodeRule::BindingProperty),
+            ("x {[k]:v}", NodeRule::BindingName, NodeRule::Expression),
+            ("x {k:v=a}", NodeRule::BindingName, NodeRule::ArrowFunction),
             ("x break", NodeRule::Statement, NodeRule::Block),
         ] {
             let mut state = Parser::empty(Mode::Tsx);
@@ -419,7 +431,7 @@ mod tests {
             assert!(probe_incremental(src, &mut state, request(1), first).is_ok());
             let q = Request {
                 pos: 1,
-                ..request(5)
+                ..request(6)
             };
             let result = probe_incremental(src, &mut state, q, Rule::Node(owner));
             let Err(StageError::Pending(Rule::Node(target))) = result else {
