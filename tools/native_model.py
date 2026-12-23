@@ -803,7 +803,7 @@ def repeat_line(target):
     child = call.format(current=current, index=2, label="model")
     group = call.format(current=current, index=3, label="keywords")
     early = f"early_line {inputs} known.args.state.new _\n    {child}"
-    failed = f"early_batches {inputs} known.args.state.new _\n    {group}"
+    failed = f"early_batches {inputs} known.args.state.new _\n    {group} known.end-state"
     proofs = {
         "loop-state-init": f"(grind default_tactic, grind default_tactic, begin_line {inputs}, begin_batches {inputs})",
         "loop-state-preserved": f"""(grind default_tactic, grind default_tactic, keep_line {inputs}

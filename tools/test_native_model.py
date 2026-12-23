@@ -3111,6 +3111,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.statement_batch-found.ensures.frame.0", proof)
         self.assertIn("= end_batches known.args.source.now", proof)
         self.assertEqual(proof.count("= early_batches known.args.source.now"), 2)
+        self.assertEqual(proof.count("known.statement_batch-found.ensures.keywords known.end-state"), 2)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 

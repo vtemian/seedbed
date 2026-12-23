@@ -12,6 +12,8 @@ from Rattle.seedbed_python.specs.Lookahead use consume
 from Rattle.seedbed_python.specs.Memo use Writes, recorded
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.PassNode use Ready, Parse, next, pushed
+from Rattle.seedbed_python.specs.Quiet use Flat
+from Rattle.seedbed_python.specs.Separated use Bare
 from Rattle.seedbed_python.specs.TokenChoice use choose, pick
 from Rattle.seedbed_python.specs.Wildcard use absent
 from RattleGenerated.Prelude use Ok, None, Some, Option, Result, List, length, inl, inr
@@ -68,7 +70,12 @@ ended mid new r v (inr (inr a)) z ok =
 abbrev pub Single : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
 Single xs old new i d r = (Ready old i d → Exact single xs old new i d r) ×
     ((t : rt.token-Token) → Line old i t → 33 < d → (r ≡ Ok (Some (advanced old i))) × Stored old new i t) ×
-    Ended new r
+    Ended new r × (Bare old.tokens i → 33 < d → Flat old.arena → Flat new.arena)
+
+unchanged : (mid new : Parser) (r v : NativeStep) → Outcome (Finish new r) mid new r v → new ≡ mid
+unchanged mid new r v (inl a) = a.3
+unchanged mid new r v (inr (inl a)) = a.1.1
+unchanged mid new r v (inr (inr a)) = a.2.0
 
 pub single_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     ((mid : Parser) × (v : NativeStep) × Parse xs old mid i d v × Outcome (Finish new r) mid new r v) →
@@ -87,4 +94,5 @@ single_model xs old new i d r h =
                   let b = subst (Finish new r h.0) same found.2 in
                   (b.1 (grind only (a.1.0, line.2)), subst (λ u. Stored old u i t) (sym b.0) a.1)
             ]
-        ]), ended h.0 new r h.1 h.3)
+        ]), ended h.0 new r h.1 h.3, λ bare deep flat.
+            subst (λ u. Flat u.arena) (sym (unchanged h.0 new r h.1 h.3)) (h.2.2 bare deep flat))

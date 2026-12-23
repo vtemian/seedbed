@@ -1575,6 +1575,10 @@ and parser state on a hit, and the final state on a miss or error.
 When the initial keyword and each keyword after a semicolon are
 `pass`, `break` or `continue`, the complete call also preserves
 a flat arena. This includes the final attempt that stops the loop.
+The same property holds across fallback from a single statement to a
+group and through every iteration of `repeat_statement` when each
+supported statement start is one of these three keywords. The loop
+proof carries the arena left by each attempt, even on an early exit.
 
 `linked/OneBatch.antt` follows a fresh `pass` and newline through
 `simple_batch` with room for one node and depth greater than 34.

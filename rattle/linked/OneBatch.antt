@@ -20,9 +20,10 @@ from Rattle.seedbed_python.specs.Gathered use Gather, Ready, Semis
 use Rattle.seedbed_python.specs.ImportNames as nodes
 from Rattle.seedbed_python.specs.ImportNames use Nodes
 from Rattle.seedbed_python.specs.KeywordRules use with_depth
-from Rattle.seedbed_python.specs.PassNode use ready
+from Rattle.seedbed_python.specs.PassNode use ready, Basic
+from Rattle.seedbed_python.specs.Quiet use Flat
 from Rattle.seedbed_python.specs.SingleLine use Single, Line, advanced, Stored, Ended
-from Rattle.seedbed_python.specs.Separated use Starts
+from Rattle.seedbed_python.specs.Separated use Starts, Bare, Following
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, Outcome, passed, attempt, chain
 from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
 from Rattle.seedbed_python.specs.Storage use Count, count
@@ -117,7 +118,8 @@ abbrev pub Allowed : ℕ → Parser → ℕ → ℕ → Type 0
 Allowed limit old i d = Starts old.tokens i × Semis old.tokens × limit < d
 
 abbrev pub Keywords : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Keywords xs old new i d r = Allowed 34 old i d → Exact simple_batch xs old new i d r × Ended new r
+Keywords xs old new i d r = Allowed 34 old i d → Exact simple_batch xs old new i d r × Ended new r ×
+    (Basic old.tokens → Flat old.arena → Flat new.arena)
 
 abbrev Many : Out → Option (rt.parser-Hit (List rt.tree-NodeId)) → Type 0
 Many r None = r ≡ Ok None
@@ -150,6 +152,12 @@ mod _ (xs : List ℕ) (mid new : Parser) (i d : ℕ) (r : Out) where
           h.0 child (passed new new r (Many r) h.0 h.2) (many new r)
   fallback ok src p n bytes pos depth (some z) s same h =
       returned_batch (some record { value = model.Statements-One-con z.value; end = z.end }) s new r h.1 (h.0 ∙ same)
+
+  preserve : (v : NativeStep) → Outcome mid new r After v → Bare mid.tokens i → Following mid.tokens →
+      33 < d → Flat mid.arena → Flat new.arena
+  preserve v (inl a) _ _ _ flat = subst (λ u. Flat u.arena) (sym a.3) flat
+  preserve v (inr (inl a)) bare after deep flat = a.1.1.2 bare after deep flat
+  preserve v (inr (inr a)) _ _ _ flat = subst (λ u. Flat u.arena) (sym a.2.0) flat
 
   ended : (v : NativeStep) → Ended mid v → Outcome mid new r After v → Ended new r
   ended v single_end (inl a) z ok = absurd (grind only (a.2, ok))
@@ -185,4 +193,8 @@ keyword_batch_model xs old new i d r h allow =
               chain match_code matches (resume src p n) hit view a.2 new r post (single src s p n)
                   a.3 (call src s p n bytes same pos size) (passed a.2 new r post a.3 a.6)
                   (fallback xs a.2 new i a.0 r ok src p n bytes pos size))),
-      ended xs a.2 new i a.0 r a.3 a.4.2 a.6)
+      ended xs a.2 new i a.0 r a.3 a.4.2 a.6, λ basic flat.
+          let bare = basic i allow.0 in
+          let after : Following old.tokens = λ j semi. basic (j + 1) (allow.1 j semi) in
+          preserve xs a.2 new i a.0 r a.3 a.6 (subst (λ ts. Bare ts i) (sym a.5) bare)
+              (subst Following (sym a.5) after) deep (a.4.3 bare deep flat))
