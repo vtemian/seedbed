@@ -101,7 +101,8 @@ theorem run_incremental_array_elements (d : Nat) (on : extra .array_elements = t
           (run (incremental extra) src d .array_element ctx) (src.length - pos + 1)) := by
   rw [run, incremental_step (body := arrayElements) on rfl]
   change eval src (run (incremental extra) src d) ctx pos arrayElements = _
-  rw [arrayElements, eval_tag, ite_eq_left (by rfl), eval_arrayItems] <;> rfl
+  rw [arrayElements, eval_tag, ite_eq_left (by rfl), eval_arrayItems]
+  rfl
 
 theorem incremental_array_elements_committed (on : extra .array_elements = true) :
     run (incremental extra) src d .array_elements ctx pos ≠ .fail .miss := by

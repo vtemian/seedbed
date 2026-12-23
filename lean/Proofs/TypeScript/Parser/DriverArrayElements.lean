@@ -14,7 +14,7 @@ private theorem past_end (src : Slice U8) (ctx : Initial.Context) (depth pos : N
   | succ depth =>
     refine ⟨.lexical ⟨.invalidPosition, pos⟩, ?_, by simp, by simp⟩
     unfold readElement
-    rw [Full.run_incremental_array_element _ rfl, Full.arrayElementReply,
+    rw [Full.run_incremental_array_element (extra := Full.driverRules) depth rfl, Full.arrayElementReply,
       Initial.scan, ite_eq_left past]
 
 private theorem initial_failure {src : Slice U8} {ctx : Initial.Context} {depth pos : Nat}
@@ -24,7 +24,6 @@ private theorem initial_failure {src : Slice U8} {ctx : Initial.Context} {depth 
       (readElement src ctx depth) ((specSource src).length - pos + 1) = .fail why := by
   rw [Full.arrayItemsRest, Initial.gather]
   simp only [Full.emptyArrayItems, Full.arrayEntryReply, failed]
-  cases why <;> first | contradiction | rfl
 
 private theorem beyond_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (head : list.Head) (ctx : Initial.Context)
@@ -74,7 +73,7 @@ theorem elements_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     ⟨⟨q.pos, q.pos⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
   simp only [elements, trace.Trace.checkpoint, list.begin_eq, array_binding.next_eq,
     Std.bind_ok, WP.spec_ok]
-  rw [Full.run_incremental_array_elements _ rfl]
+  rw [Full.run_incremental_array_elements (extra := Full.driverRules) q.depth.val rfl]
   refine Delivers.mono (Q := relatedPost (dispatch.ItemsValue (specSource src)) s
     (Full.arrayItemsRest (specSource src) ctx.mode (Full.emptyArrayItems q.pos.val)
       (readElement src ctx q.depth.val) ((specSource src).length - q.pos.val + 1))) ?_
