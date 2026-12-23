@@ -15,9 +15,9 @@ private theorem arrow_reply (src : Source) (ctx : Initial.Context) (pos d : Nat)
 private theorem after_yield (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (ih : Children src q.depth.val) (first : Initial.Reply Full.Node) (r : Reply) (t : full.Parser)
-    (post : dispatch.StagePost (dispatch.ValueRel (specSource src)) s r t first) :
+    (post : dispatch.StagePost (NodeValue (specSource src)) s r t first) :
     resume t (.AfterYield q) r ⦃ next u => Delivers src (q.depth.val + 1)
-      (fun result out => dispatch.StagePost (dispatch.ValueRel (specSource src)) s result out
+      (fun result out => dispatch.StagePost (NodeValue (specSource src)) s result out
         (Full.afterYieldReply q.pos.val q.depth.val first)) next u ⦄ := by
   obtain ⟨ext, result⟩ := post
   cases r with
@@ -44,7 +44,10 @@ private theorem after_yield (src : Slice U8) (s : full.Parser) (q : full.Request
         simp only [resume, WP.spec_ok]
         apply Delivers.done
         rw [arrow_reply (specSource src) ctx]
-        exact dispatch.StagePost.retry ext ht arrow
+        apply change_relation (dispatch.StagePost.retry ext ht arrow)
+        intro _ _ _ _ hit _
+        rw [← arrow_reply] at hit
+        cases q.depth.val <;> cases hit
       case TooLarge =>
         apply Delivers.done
         exact ⟨ext, result⟩
@@ -56,7 +59,7 @@ theorem assignment_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1)
-      (fun r out => dispatch.StagePost (dispatch.ValueRel (specSource src)) s r out
+      (fun r out => dispatch.StagePost (NodeValue (specSource src)) s r out
         (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
           .assignment_expression ctx q.pos.val))
       (.Call (.Node .YieldExpression) q (.AfterYield q)) s := by

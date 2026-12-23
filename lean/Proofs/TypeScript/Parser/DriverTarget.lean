@@ -24,11 +24,11 @@ theorem initializer_target_spec (src : Slice U8) (s t : full.Parser) (child : fu
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ [equal]) (hi : child.pos.val ≤ (specSource src).length)
     (takeChild : Delivers src (child.depth.val + 1)
-      (fun r out => dispatch.StagePost (dispatch.ValueRel (specSource src)) s r out
+      (fun r out => dispatch.StagePost (NodeValue (specSource src)) s r out
         (Full.initializerFinish pos (specToken equal) a))
       (.Call (.Node .AssignmentExpression) child (.Initializer s.log.live)) t) :
     initializer_target src t child s.log.live ⦃ next u => Delivers src (child.depth.val + 1)
-      (fun r out => dispatch.StagePost (dispatch.ValueRel (specSource src)) s r out
+      (fun r out => dispatch.StagePost (NodeValue (specSource src)) s r out
         (Full.initializerFinish pos (specToken equal)
           (Full.initializerTargetReply (specSource src) ctx child.pos.val a))) next u ⦄ := by
   have probe : child.context.type_probe = ctx.flags.typeProbe := by rw [hc]; rfl
@@ -74,6 +74,6 @@ theorem initializer_target_spec (src : Slice U8) (s t : full.Parser) (child : fu
         simp
         apply Delivers.done
         obtain ⟨v, stop, tr, hit, rel, tokens⟩ := post
-        exact ⟨grow, v, stop, tr, hit, ⟨v, HEq.rfl, rel⟩, tokens⟩
+        exact ⟨grow, v, stop, tr, hit, ⟨p, rfl, rel⟩, tokens⟩
 
 end seedbed_typescript.parser.driver

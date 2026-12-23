@@ -9,9 +9,9 @@ private theorem resume_initializer {src : Slice U8} {s t u : full.Parser} {depth
     {equal : token.Token} {a : Initial.Reply Full.Node} {r : Reply}
     (h : s.log.Valid) (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens ++ [equal])
     (committed : a ≠ .fail .miss)
-    (hp : dispatch.StagePost (dispatch.ValueRel (specSource src)) t r u a) :
+    (hp : dispatch.StagePost (NodeValue (specSource src)) t r u a) :
     resume u (.Initializer s.log.live) r ⦃ next v => Delivers src depth (fun reply out =>
-      dispatch.StagePost (dispatch.ValueRel (specSource src)) s reply out
+      dispatch.StagePost (NodeValue (specSource src)) s reply out
         (Full.initializerFinish pos (specToken equal) a)) next v ⦄ := by
   obtain ⟨more, post⟩ := hp
   have grow := ext.trans more
@@ -43,7 +43,7 @@ theorem initializer_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     initializer src s q ⦃ next t => Delivers src (q.depth.val + 1) (fun r out =>
-      dispatch.StagePost (dispatch.ValueRel (specSource src)) s r out
+      dispatch.StagePost (NodeValue (specSource src)) s r out
         (Initial.run (Full.incremental Full.driverRules) (specSource src)
           (q.depth.val + 1) .initializer ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_initializer _ rfl rfl rfl, Full.initializerReply]
