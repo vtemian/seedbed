@@ -15,6 +15,7 @@ generated:
 	node termination.mjs --check
 
 coverage:
+	node --check oracle.mjs
 	node --test rules.test.mjs
 	node coverage.mjs
 

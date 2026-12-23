@@ -2059,7 +2059,7 @@ function generatedFixtures(test, recovery = false) {
       }
     }
     example('bigint-member', 'class A { readonly 1n:T }', 0)
-    const arrowHeads = [
+    const ambiguousHeads = [
       ['const x = (@d x:T) => x;', 1],
       ['const x = async (@d x) => x;', 1],
       ['const x = (a, @d x:T) => x;', 0],
@@ -2086,7 +2086,7 @@ function generatedFixtures(test, recovery = false) {
       ['async function f(){ const g=(@await() x:T)=>x; }', 1],
       ['async function f(){ const g=(@d(await(p)) x=await(y))=>x; }', 1]
     ]
-    for (const [i, [source, status]] of arrowHeads.entries()) {
+    for (const [i, [source, status]] of ambiguousHeads.entries()) {
       for (const ext of ['.ts', '.tsx']) example('arrow-head-' + i, source, status, ext)
     }
     const decoratorModes = [
