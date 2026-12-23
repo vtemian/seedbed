@@ -550,6 +550,7 @@ pub mod NamespacePath
 pub mod BindingFields
 pub mod VariableFields
 pub mod VariableListFields
+pub mod VariableStatementFields
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath

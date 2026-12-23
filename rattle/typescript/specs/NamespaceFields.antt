@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, List, true, Ok, inl, inr, refl, ◌≤◌, ◌≡◌, ◌⊎◌
 mod NamespaceFields (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use mark, close, enter, Emit, Semicolon
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, enter, Emit
 from Rattle.seedbed_typescript.specs.Goals use block, namespace-body
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.StatementRules cap use closing
@@ -18,7 +18,7 @@ from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
 from Rattle.seedbed_typescript.specs.Transitions true use emit
 from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
 from Rattle.seedbed_typescript.specs.BlockFields cap use Braces, derive as contents, delimiters
-from Rattle.seedbed_typescript.specs.SimpleFields cap use ends
+from Rattle.seedbed_typescript.specs.SimpleFields cap use ends, ending
 from Rattle.seedbed_typescript.specs.Slots use Token, token
 from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
 
@@ -67,10 +67,6 @@ name k first a p pre d cur prior =
         ], grind only (tag.2.1)) in
     (xs, (label, advance (enter a) p cur move, (move.1 cur.0).3),
         merge first (enter a) p {x = pre} {y = add nil tag.0 a.token.start a.token.end nil} prior row)
-
-ending : (p x : Parser) → Ready p → Semicolon p x (Ok tt) → Token p.source.now p.end 27 x.end ⊎ (x.end ≡ p.end)
-ending p x cur (inl d) = inl (grind only (token p 27 (grind) cur.0 d.0, d.1.1))
-ending _ _ _ (inr d) = inr (grind only (d.2))
 
 module-block : (p q : Parser) (v : View) →
     Builds p (close (mark p) 242 q) 242 v → Builds p (close (mark p) 269 q) 269 v

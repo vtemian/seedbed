@@ -220,6 +220,19 @@ brace. [NamespacePath](specs/NamespacePath.antt) follows any number of
 these dotted children and recovers statement fields inside the module.
 The route excludes modifiers and names as possible module blocks.
 
+[BindingFields](specs/BindingFields.antt) distinguishes identifier leaves
+from object and array patterns. It records both delimiters and the commas
+between elements. An omitted element is a zero-width node before a comma
+in an array. [VariableFields](specs/VariableFields.antt) orders the
+binding, optional exclamation mark, annotation and initializer. Reversing
+the final two fields failed verification.
+[VariableListFields](specs/VariableListFields.antt) recovers the leading
+keyword or `await using`, declarations and separators, including the
+optional final comma. [VariableStatementFields](specs/VariableStatementFields.antt)
+recovers the modifier prefix, one declaration list and the end position
+with or without an explicit semicolon. Both the direct statement path
+and the declaration path carry this guarantee.
+
 Paths through function and class expressions and other field roles
 remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate

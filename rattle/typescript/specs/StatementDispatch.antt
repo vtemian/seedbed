@@ -3,7 +3,7 @@ mod StatementDispatch (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark, enter, last, Emit
 from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
-from Rattle.seedbed_typescript.specs.Goals use Goal, block, control, statement, expression, selection, handler, jump, declaration
+from Rattle.seedbed_typescript.specs.Goals use Goal, block, control, statement, expression, selection, handler, jump, declaration, variable-statement
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.ChoiceRules cap use Branch, Call
 from Rattle.seedbed_typescript.specs.StatementEntry cap use Lead
@@ -28,7 +28,8 @@ use Rattle.seedbed_typescript.specs.JumpFields cap as jumps
 use Rattle.seedbed_typescript.specs.FunctionPath cap as functions
 use Rattle.seedbed_typescript.specs.ClassPath cap as classes
 use Rattle.seedbed_typescript.specs.NamespacePath as modules
-from Rattle.seedbed_typescript.specs.DeclarationKinds cap use classify
+from Rattle.seedbed_typescript.specs.DeclarationKinds cap use Origin, classify
+use Rattle.seedbed_typescript.specs.VariableStatementFields cap as variables
 from Rattle.seedbed_typescript.specs.JumpRules cap use JumpKind, jump as jump-kind
 
 abbrev pub Conditional : ℕ → Type 0
@@ -42,7 +43,8 @@ Calls a b =
     ((last b).kind ≡ 259 → Run (handler (mark a) a b (Ok tt))) ×
     (jumps.JumpNode (last b).kind → JumpKind a.token.kind × Run (jump (mark a) a b (Ok tt))) ×
     (263 ≤ (last b).kind × (last b).kind ≤ 268 → Run (declaration a b (Ok tt))) ×
-    ((last b).kind ≡ 243 → a.token.kind ≡ 27 × Emit 243 a b)
+    ((last b).kind ≡ 243 → a.token.kind ≡ 27 × Emit 243 a b) ×
+    ((last b).kind ≡ 244 → Run (variable-statement a b (Ok tt)) ⊎ Origin a b 244)
 
 branch : (file : Bool) (a b : Parser) → (d : Branch file a b (Ok tt)) →
     ((g : Goal) → Call {file = file} {a = a} {b = b} {r = Ok tt} d g → Run g) →
@@ -59,13 +61,17 @@ branch _ a b (inl (inl (inr d))) child lead =
      grind only (lead, d.1),
      λ k.
         let kw : a.token.kind ≡ 27 = grind only (lead, k, d.1) in
-        (kw, (d.2 kw).1))
+        (kw, (d.2 kw).1), grind only (lead, d.1))
 branch _ _ _ (inl (inr (inl d))) _ _ = grind only ((d.3 refl).1)
 branch _ a b (inl (inr (inr (inl d)))) child _ =
     let kind = (d.2 refl).1 in
     (grind only (kind), grind only (kind), grind only (kind), grind only (kind), grind only (kind),
-     λ _. child (declaration a b (Ok tt)) refl, grind only (kind))
-branch _ a b (inl (inr (inr (inr d)))) _ _ = grind only ((closed a d.1.1 b 244 d.1.4).1)
+     λ _. child (declaration a b (Ok tt)) refl, grind only (kind),
+     λ hit. inr (rw (← hit) (classify (child (declaration a b (Ok tt)) refl) refl)))
+branch _ a b (inl (inr (inr (inr d)))) child _ =
+    let kind = (closed a d.1.1 b 244 d.1.4).1 in
+    (grind only (kind), grind only (kind), grind only (kind), grind only (kind), grind only (kind),
+     grind only (kind), grind only (kind), λ _. inl (child (variable-statement a b (Ok tt)) refl))
 branch _ a b (inr _) child _ = grind only (simple a b (child (expression a b (Ok tt)) refl))
 
 dispatch : (file : Bool) (a b : Parser) → Run (statement file a b (Ok tt)) → Calls (enter a) (enter b)
@@ -85,7 +91,8 @@ Fields s i k start stop kids =
     (k ≡ 263 → functions.Shape s stop kids) ×
     (k ≡ 264 → classes.Shape s stop kids) ×
     (k ≡ 243 → Observed s i start stop 27 × kids ≡ nil) ×
-    (k ≡ 268 → modules.Shape cap s stop kids)
+    (k ≡ 268 → modules.Shape cap s stop kids) ×
+    (k ≡ 244 → variables.Shape s stop kids)
 
 pub resolve : (file : Bool) (a b : Parser) (k : ℕ) (kids : View) →
     Run (statement file a b (Ok tt)) → Ready a → Builds a b k kids →
@@ -148,4 +155,9 @@ resolve file a b k kids actual cur output =
         let v = modules.derive cap (enter a) (enter b) (grind only (same, h, d)) cur in
         let eq = agree a b {x = add nil k a.token.start b.end kids}
             {y = add nil 268 a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let v = variables.derive (enter a) (enter b) (calls.7 (grind only (same, h))) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 244 a.token.start b.end v.0} output v.2 in
         grind only (eq, v.1))
