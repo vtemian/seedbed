@@ -2068,6 +2068,11 @@ A separate index bounds the number of recursive `elif` calls covered
 by the input condition. The caller can supply any finite index.
 It does not consume the nesting index of the surrounding block.
 
+`linked/WithStatement.antt` follows a plain or async header and body
+through the two list allocations and the final statement node. Failure
+of the items allocation skips the body allocation. Both must succeed
+before choosing `With` or `AsyncWith`.
+
 `linked/WithChoice.antt` follows both attempts in `with_clauses`.
 A parenthesized head and body take priority. A miss at either step
 restarts the plain head at the original position, keeping the parser
@@ -2118,12 +2123,12 @@ parser left by the `else` attempt. The proof requires the header and
 `else` conditions only on the paths that reach them.
 
 `linked/CompoundEntry.antt` follows the same statement order with
-`if`, `for` and `while` enabled. Their guards call the corresponding parser
+`if`, `with`, `for` and `while` enabled. Their guards call the corresponding parser
 at the current position only on a matching keyword. Each miss passes
-the updated parser to the next alternative. The other four guards
+the updated parser to the next alternative. The other three guards
 must miss if reached. A miss on `while` reaches the `match` test.
-The `for` guard accepts both `for` and `async`. In the full sequence,
-the earlier function and `with` guards still exclude `async`.
+The `with` and `for` guards both accept `async`. In the full sequence,
+the earlier function guard still excludes `async`.
 The nested block conditions come from `Nesting.lines`.
 
 `linked/Blocks.antt` compares `parse_block` at every depth.
@@ -2836,8 +2841,8 @@ state on a miss or error, under the same token conditions.
 
 `linked/Nesting.antt` indexes the compound statement condition.
 At zero, `CompoundOrder.Ready` covers the depth limit and missed
-guards. At a successor, `CompoundEntry.Input` can accept `if`, `for`
-and `while` with every body at the preceding index. Each sibling
+guards. At a successor, `CompoundEntry.Input` can accept `if`,
+`with`, `for` and `while` with every body at the preceding index. Each sibling
 gets the same index. The index is a proof parameter independent of
 the parser's depth budget. The file and its diagnostic retry can use
 different indices. Each still needs the header and simple statement

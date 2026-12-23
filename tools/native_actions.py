@@ -1,4 +1,4 @@
-def allocations(fields, finish="known.finish_solid.ensures.model", initial="known.args.state.old"):
+def allocations(fields, finish="known.finish_solid.ensures.model", initial="known.args.state.old", *, sources=None):
     def witness(failed):
         last = "(refl, known.end-state)" if failed else finish
         state = initial
@@ -17,7 +17,7 @@ def allocations(fields, finish="known.finish_solid.ensures.model", initial="know
                 source = f"known.args.{items}.now"
                 same = "refl"
             arg, dot, field = items.partition(".")
-            dest = f"known.args.{arg}.now" + dot + field
+            dest = (sources or {}).get(arg, f"known.args.{arg}.now") + dot + field
             variant = "err" if label == failed else "ok"
             path = f"known.in_{variant}-{label}"
             value = f"{variant.title()} {path}.field-0"

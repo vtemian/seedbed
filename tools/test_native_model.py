@@ -1962,7 +1962,7 @@ class ImplementationLinks(unittest.TestCase):
             body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.at_soft_keyword.ensures.model" in body, suffix != "-in_err-budget")
 
-    def test_compound_entry_follows_if_for_and_while_and_retries_match_only_on_miss(self):
+    def test_compound_entry_retries_the_next_alternative_only_on_miss(self):
         source = self.root / "src/parser/statement.rt"
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
         source.write_text(original)
@@ -1970,20 +1970,42 @@ class ImplementationLinks(unittest.TestCase):
         native_model.compound_order(self.root)
         native_model.compound_entry(self.root)
         proof = self.lib.read_text()
-        for child in ("if", "for", "while"):
+        for child in ("if", "with", "for", "while"):
             self.assertIn(f"known.parse_{child}_stmt.ensures.action level", proof)
         before_if = ("-in_err-budget", "-in-Some")
-        before_for = (*before_if, "-in_err-found-2", "-in-Some-2", "-in-Some-4")
+        before_with = (*before_if, "-in_err-found-2", "-in-Some-2", "-in-Some-3")
+        before_for = (*before_with, "-in_err-found-4", "-in-Some-4")
         before_while = (*before_for, "-in_err-found-5", "-in-Some-5", "-in-Some-6")
         for path in (*before_while, "-in_err-found-7", "-in-Some-7", ""):
             key = f"parse_compound_stmt-returns{path}-clause-action known = λ level. enter_compound (layers.lines level)"
             body = proof.split(key, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.compound_if-found.ensures.action level" in body, path not in before_if)
+            self.assertEqual("known.compound_with-found.ensures.action level" in body, path not in before_with)
             self.assertEqual("known.compound_for-found.ensures.action level" in body, path not in before_for)
             self.assertEqual("known.compound_while-found.ensures.action level" in body, path not in before_while)
             self.assertEqual("known.parse_match_stmt.ensures.model" in body, not path)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
+
+    def test_with_statement_allocates_items_and_body_before_selecting_the_flavor(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.with_statement(self.root)
+        proof = self.lib.read_text()
+        paths = ("-in_err-budget", "-else-flavor_at", "-in_err-found", "-else-found",
+                 "-in_err-items", "-in_err-body", "")
+        for i, path in enumerate(paths):
+            key = f"parse_with_stmt-returns{path}-clause-action known = λ level. with_model (layers.lines level)"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.with_clauses-found.ensures.action level" in body, i >= 2)
+            for index, field in enumerate(("items", "body"), 4):
+                self.assertEqual(f"known.add_list-{field}.ensures.model" in body, i >= index)
+                self.assertEqual(f"known.in-Some-found.field-0.value.{field}" in body, i >= index)
+            self.assertEqual("known.match-flavor.branch" in body, i == 6)
+            self.assertEqual("known.finish_solid.ensures.model" in body, i == 6)
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
 
     def test_with_clauses_retry_preserves_state_and_skips_a_repeat_at_the_same_end(self):
         source = self.root / "src/parser/compound.rt"

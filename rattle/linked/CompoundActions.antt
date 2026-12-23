@@ -26,14 +26,14 @@ abbrev pub vector : (v : Vec Word) (next : rt.tree-NodeList → Goal) →
     ((x : model.NodeList) → Plan (next (project.tree-NodeList x))) → Plan (Store (values v) next)
 vector v = write (values v) (Vec-deref ⦃cT = word_code⦄ v) (deref v)
 
-abbrev code : Coded model.seedbed_python-tree-Stmt
+abbrev pub code : Coded model.seedbed_python-tree-Stmt
 code = model.seedbed_python-tree-Stmt-coded
 
 abbrev statement : Run code → model.Parser → Count → Count → Run (state_code step_code)
 statement op s p e = bind ⦃cα = code⦄ ⦃cβ = state_code step_code⦄ op
     (λ k. finish_solid s (model.NodeKind-Stmt-con k) p e)
 
-abbrev selected : (op : Run code) (kind : rt.tree-Stmt) (p e : Count) →
+abbrev pub selected : (op : Run code) (kind : rt.tree-Stmt) (p e : Count) →
     Returns code project.tree-Stmt op kind → Plan (Solid (rt.tree-NodeKind.Stmt kind) (count p) (count e))
 unfolding FinishSolid
 selected op kind p e h =

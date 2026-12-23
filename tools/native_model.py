@@ -2311,6 +2311,20 @@ def branch_ending(name, occurrence):
     }
 
 
+def with_statement(target):
+    stores = native_actions.allocations(
+        (("items", "clauses.items"), ("body", "clauses.body")),
+        native_actions.select("match-flavor", "in-Plain", "in-Async"),
+        "known.borrow-with_clauses.new", sources={"clauses": "known.in-Some-found.field-0.value"})
+    tail = {k: f"""(λ z same. (known.args.pos, known.in-Some.field-0, known.in-Some-found.field-0.value,
+            pos, tag, same, {v}))""" for k, v in stores.items()}
+    header = child_call("with_clauses", tail, "known.with_clauses-found.ensures.action level", hit="in-Some-found")
+    branches = flavored_paths(header)
+    paths(target, "parser/compound", "parse_with_stmt", pattern_signature("parse_with_stmt"),
+          "WithStatement", "Parse", "with_model", tuple(k for k in branches if k),
+          MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence=branches)
+
+
 def with_clauses(target):
     header = "fn with_clauses(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<WithClauses>"
     start = """(λ p pos. (known.borrow-with_parenthesised_head.new, known.with_parenthesised_head-found.result,
@@ -2426,6 +2440,15 @@ def with_item(target):
           recursive=True, label="action", evidence=branches)
 
 
+def flavored_paths(header):
+    probe = "(λ p pos. (known.flavor_at-flavor.result, known.flavor_at-flavor.ensures.model, "
+    cases = {"-else-flavor_at": probe + "None, known.in-None.is, grind default_tactic))"}
+    for suffix, result in header.items():
+        cases[suffix] = probe + f"""Some known.in-Some.field-0, known.in-Some.is,
+            (known.after_keyword.result, known.after_keyword.ensures.model, λ flavor tag. {result})))"""
+    return native_choices.descending(cases)
+
+
 def for_loop(target):
     file = target / "proofs/Lib.antt"
     file.write_text("from Rattle.seedbed_python.specs.ForLoop use pack_for\n" + file.read_text())
@@ -2438,12 +2461,7 @@ def for_loop(target):
         body[suffix] = f"""(λ z same. (known.borrow-parse_block.new,
             known.parse_block-found.result, known.parse_block-found.ensures.action level, {outcome}))"""
     header = child_call("for_header", body, "known.for_header-found.ensures.action", hit="in-Some-found")
-    probe = "(λ p pos. (known.flavor_at-flavor.result, known.flavor_at-flavor.ensures.model, "
-    cases = {"-else-flavor_at": probe + "None, known.in-None.is, grind default_tactic))"}
-    for suffix, result in header.items():
-        cases[suffix] = probe + f"""Some known.in-Some.field-0, known.in-Some.is,
-            (known.after_keyword.result, known.after_keyword.ensures.model, λ flavor tag. {result})))"""
-    branches = native_choices.descending(cases)
+    branches = flavored_paths(header)
     paths(target, "parser/compound", "parse_for_stmt", pattern_signature("parse_for_stmt"),
           "ForLoop", "Parse", "for_model", tuple(k for k in branches if k),
           MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence=branches)
@@ -2505,7 +2523,8 @@ def conditional_statements(target):
 
 
 def compound_entry(target):
-    supported = {"compound_if": "IfTest", "compound_for": "ForTest", "compound_while": "LoopTest"}
+    supported = {"compound_if": "IfTest", "compound_with": "WithTest",
+                 "compound_for": "ForTest", "compound_while": "LoopTest"}
     for fn, model in supported.items():
         name = fn.removeprefix("compound_")
         header = f"fn {fn}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
@@ -5186,7 +5205,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
                "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
-               "WithItems", "WithParen", "WithRetry", "WithChoice", "CompoundEntry", "Nesting",
+               "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -5326,6 +5345,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     with_parentheses(target)
     with_retry(target)
     with_clauses(target)
+    with_statement(target)
     compound_entry(target)
     name_actions(target)
     captures(target)
