@@ -1,7 +1,7 @@
 use std::io;
 
 use seedbed_typescript::{
-    Mode, NodeRule, ParseError, Rule, Span, TerminatorRule, TokenKind, full, scan_bigint,
+    ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule, TokenKind, full, scan_bigint,
 };
 
 use super::{identifier_value, numeric_flags, spelling, string_units};
@@ -599,6 +599,7 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
 pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::Result<String> {
     let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
     let (rule, depth) = match name {
+        "modifier_list" => (Rule::Items(ItemsRule::ModifierList), 2),
         "automatic_semicolon" => (Rule::Terminator(TerminatorRule::AutomaticSemicolon), 1),
         "for_separator" => (Rule::Terminator(TerminatorRule::ForSeparator), 1),
         "terminator" => (Rule::Terminator(TerminatorRule::Terminator), 2),
@@ -651,6 +652,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
     };
     let mut state = full::Parser::empty(mode);
     let mut row = match full::parse_rule(src, &mut state, request, rule) {
+        Ok(full::Value::Items(items)) => items_json(src, &state, &items)?,
         Ok(full::Value::Node(parsed)) => parsed_json(src, &state, &parsed)?,
         Ok(full::Value::At(parsed, stop)) => {
             let value = parsed_json(src, &state, &parsed)?;

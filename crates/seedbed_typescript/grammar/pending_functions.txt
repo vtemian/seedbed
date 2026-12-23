@@ -410,7 +410,6 @@ modifier_check.parameter
 modifier_check.private_modifier
 modifier_check.private_visibility
 modifier_check.visibility
-modifier_list.keywords
 module_attributes.assert
 module_attributes.with
 module_block.braces

@@ -2,7 +2,7 @@ use crate::error::ParseError;
 use crate::parser::clause::{parse_export_clause, parse_import_clause, parse_named_bindings};
 use crate::parser::entity::parse_entity_name;
 use crate::parser::export_namespace::parse_namespace_export_declaration;
-use crate::parser::full::{Parsed, Parser, Request};
+use crate::parser::full::{Items, Parsed, Parser, Request};
 use crate::parser::jsdoc_path::parse_jsdoc_namepath_type;
 use crate::parser::jsx_delimiter::{parse_jsx_closing_fragment, parse_jsx_opening_fragment};
 use crate::parser::jsx_member::{
@@ -17,6 +17,7 @@ use crate::parser::keyword_head::{
 };
 use crate::parser::literal_type::parse_literal_type;
 use crate::parser::modifier::parse_modifier;
+use crate::parser::modifier_list::parse_modifier_list;
 use crate::parser::named::{
     parse_module_export_name, parse_namespace_segment, parse_property_access,
     parse_single_parameter,
@@ -32,7 +33,7 @@ use crate::parser::punctuation::{
     parse_jsdoc_all_type, parse_rest_binding, parse_rest_parameter, parse_semicolon_element,
 };
 use crate::parser::qualified::parse_qualified_name;
-use crate::parser::rule::{NodeRule, Rule, TerminatorRule};
+use crate::parser::rule::{ItemsRule, NodeRule, Rule, TerminatorRule};
 use crate::parser::signed::{parse_optional_modifier, parse_readonly_modifier};
 use crate::parser::specifier::{parse_export_specifier, parse_import_specifier};
 use crate::parser::terminator::{
@@ -48,6 +49,7 @@ pub enum StageError {
 
 pub enum Value {
     Node(Parsed),
+    Items(Items),
     At(Parsed, usize),
     Terminator(Terminator),
 }
@@ -55,6 +57,13 @@ pub enum Value {
 fn node_result(result: Result<Parsed, ParseError>) -> Result<Value, StageError> {
     match result {
         Ok(node) => Ok(Value::Node(node)),
+        Err(error) => Err(StageError::Parse(error)),
+    }
+}
+
+fn items_result(result: Result<Items, ParseError>) -> Result<Value, StageError> {
+    match result {
+        Ok(items) => Ok(Value::Items(items)),
         Err(error) => Err(StageError::Parse(error)),
     }
 }
@@ -203,6 +212,9 @@ fn secondary_rule(
         }
         Rule::Node(NodeRule::JsxAttributeName) => {
             node_result(parse_jsx_attribute_name(src, state, request))
+        }
+        Rule::Items(ItemsRule::ModifierList) => {
+            items_result(parse_modifier_list(src, state, request))
         }
         Rule::Node(NodeRule::Modifier) => node_result(parse_modifier(src, state, request)),
         Rule::Node(NodeRule::QualifiedName) => {

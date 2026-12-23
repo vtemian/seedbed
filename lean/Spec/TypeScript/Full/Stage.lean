@@ -25,6 +25,7 @@ def available : Rule → Bool
   | .import_specifier | .export_specifier => true
   | .named_imports | .named_exports => true
   | .named_bindings | .export_clause | .import_clause => true
+  | .modifier_list => true
   | _ => false
 
 def stage : Initial.Grammar Value := Initial.Graph.restrict grammar available

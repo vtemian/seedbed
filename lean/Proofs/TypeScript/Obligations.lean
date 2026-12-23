@@ -163,6 +163,8 @@ def implementations : List Implementation :=
     `seedbed_typescript.parser.primary.parse_identifier_reference⟩,
    ⟨.label_identifier, [⟨"name", by decide⟩],
     `seedbed_typescript.parser.primary.parse_label_identifier⟩,
+   ⟨.modifier_list, [⟨"keywords", by decide⟩],
+    `seedbed_typescript.parser.modifier_list.parse_modifier_list⟩,
    ⟨.named_bindings, namedChoices ["named", "namespace"] (by decide +kernel),
     `seedbed_typescript.parser.clause.parse_named_bindings⟩,
    ⟨.export_clause, namedChoices ["named", "namespace"] (by decide +kernel),
