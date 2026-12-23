@@ -86,9 +86,12 @@ Single async p x ok =
     (ok ≡ true → (q : Parser) × Emit 80 p q × x ≡ close (mark p) 170 q) ×
     (ok ≡ false → x ≡ p)
 
+abbrev pub Excluded : Parser → Type 0
+Excluded p = Angle p
+
 abbrev pub Attempt : Parser → Parser → Bool → Bool → Bool → Type 0
 Attempt a x async sure ok =
-    (p : Parser) × Prefix a p async × (async ≡ true → p.line ≡ false) × (Definite p sure × (Angle p → sure ≡ true)) ×
+    (p : Parser) × Prefix a p async × (async ≡ true → p.line ≡ false) × (Definite p sure × (Excluded p → sure ≡ true)) ×
     (Compound p.token.kind → (r : Step) × Signature async p x r × ((ok ≡ true) ↔ (r ≡ Ok tt)) ×
         ((e : Diagnostic) → r ≡ Err e → sure ≡ false × ¬ (e.code ≡ 2321))) ×
     (¬ (Compound p.token.kind) → Single async p x ok)
@@ -120,13 +123,13 @@ ResultOfProbe = Result (Option ArrowHead) Diagnostic
 pub data Probe (a : Parser) : Parser → ResultOfProbe → Type 0 where
     absent : Candidate a false → Probe a a (Ok None)
     newline : {p : Parser} → Prefix a p true → p.line ≡ true → Probe a a (Ok None)
-    jsx : {p : Parser} {async : Bool} →
-        Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p false → Angle p → Probe a a (Ok None)
+    excluded : {p : Parser} {async : Bool} →
+        Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p false → Excluded p → Probe a a (Ok None)
     rejected : {p b : Parser} {async : Bool} {e : Diagnostic} →
         Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p true →
         Signature async p b (Err e) → Probe a b (Err e)
     exhausted : {p b : Parser} {async : Bool} {e : Diagnostic} →
-        Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p false → ¬ (Angle p) → Compound p.token.kind →
+        Prefix a p async → (async ≡ true → p.line ≡ false) → Definite p false → ¬ (Excluded p) → Compound p.token.kind →
         Signature async p b (Err e) → e.code ≡ 2321 → Probe a b (Err e)
     rollback : {x : Parser} {async sure ok : Bool} → Attempt a x async sure ok →
         sure ≡ false → (ok ≡ true → ¬ (x.token.kind ≡ 39) × ¬ (Brace a x)) → Probe a a (Ok None)
@@ -152,7 +155,7 @@ AttemptCalls {x = x} {async = async} d =
 abbrev pub ArrowProbeCalls : {a b : Parser} {r : ResultOfProbe} → Probe a b r → Calls
 ArrowProbeCalls (absent _) = empty
 ArrowProbeCalls (newline _ _) = empty
-ArrowProbeCalls (jsx _ _ _ _) = empty
+ArrowProbeCalls (excluded _ _ _ _) = empty
 ArrowProbeCalls (rejected {p} {b} {async} {e} _ _ _ _) = one (arrow-signature async p b (Err e))
 ArrowProbeCalls (exhausted {p} {b} {async} {e} _ _ _ _ _ _ _) = one (arrow-signature async p b (Err e))
 ArrowProbeCalls (rollback d _ _) = AttemptCalls d

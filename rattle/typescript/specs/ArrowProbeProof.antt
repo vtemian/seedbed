@@ -3,7 +3,7 @@ mod ArrowProbeProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, issue
 from Rattle.seedbed_typescript.specs.ArrowRules cap use
-    Angle, Compound, Candidate, Prefix, Definite, Single, Attempt, Probe, ResultOfProbe
+    Excluded, Compound, Candidate, Prefix, Definite, Single, Attempt, Probe, ResultOfProbe
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, arrow-signature
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Evidence
@@ -81,8 +81,8 @@ Plan mode a b r =
     (p : Parser) × (async : Bool) × Prefix a p async ×
     ((async ≡ true × p.line ≡ true × b ≡ a × r ≡ Ok None) ⊎
     ((async ≡ true → p.line ≡ false) × (sure : Bool) × Definite p sure ×
-        ((Angle p × sure ≡ false × b ≡ a × r ≡ Ok None) ⊎
-        ((Angle p → sure ≡ true) × Try mode a p async sure b r))))
+        ((Excluded p × sure ≡ false × b ≡ a × r ≡ Ok None) ⊎
+        ((Excluded p → sure ≡ true) × Try mode a p async sure b r))))
 
 agree : {a b c : Parser} {r s : ResultOfProbe} → Plan true a b r → Plan false a c s → b ≡ c × r ≡ s
 agree (inl x) (inl y) = grind only (x, y)
@@ -115,12 +115,12 @@ plan : (mode : Bool) {a b : Parser} {r : ResultOfProbe} → (d : Probe a b r) �
     ((g : Goal) → Needs (links.arrow-probe a b r) d g → Evidence mode g) → Plan mode a b r
 plan _ (arrows.absent d) _ = inl (d, refl, refl)
 plan _ (arrows.newline {p} d h) _ = inr (p, true, d, inl (refl, h, refl, refl))
-plan _ (arrows.jsx {p} {async} d h f k) _ = inr (p, async, d, inr (h, false, f, inl (k, refl, refl, refl)))
+plan _ (arrows.excluded {p} {async} d h f k) _ = inr (p, async, d, inr (h, false, f, inl (k, refl, refl, refl)))
 plan _ (arrows.rejected {p} {b} {async} {e} d h f _) child =
     inr (p, async, d, inr (h, true, f, inr (λ _. refl,
         (λ _. (b, Err e, child _ refl, error (inl refl)), λ n. absurd (grind only (n, f.1))))))
 plan _ (arrows.exhausted {p} {b} {async} {e} d h f n k _ code) child =
-    inr (p, async, d, inr (h, false, f, inr (λ angle. absurd (n angle),
+    inr (p, async, d, inr (h, false, f, inr (λ blocked. absurd (n blocked),
         (λ _. (b, Err e, child _ refl, error (inr code)), λ no. absurd (no k)))))
 plan mode (arrows.rollback d h n) child = complete mode d (λ k. child _ (k, refl)) (decline h n)
 plan mode (arrows.missing d n h e) child = complete mode d (λ k. child _ (k, refl)) (missing n h e)

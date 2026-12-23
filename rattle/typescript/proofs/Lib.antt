@@ -424,7 +424,7 @@ pub parser-expression-arrow_start-returns-then-at-clause-derivation {𝓁} :
     parser-expression-arrow_start-returns-then-at-clause-derivation-goal {𝓁}
 parser-expression-arrow_start-returns-then-at-clause-derivation known =
     rw (parser-expression-arrow_start-returns-then-at-clause-rollback known (grind))
-        (links.checked-arrow-probe (arrow.jsx known.prove (grind) (grind) (grind)) tt)
+        (links.checked-arrow-probe (arrow.excluded known.prove (grind) (grind) (grind)) tt)
 
 pub parser-expression-arrow_start-returns-clause-rollback {𝓁} : parser-expression-arrow_start-returns-clause-rollback-goal {𝓁}
 parser-expression-arrow_start-returns-clause-rollback known = λ _.

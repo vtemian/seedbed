@@ -14,8 +14,8 @@ from Rattle.seedbed_typescript.specs.ArrowRules cap use Following, Brace, Requir
 from Rattle.seedbed_typescript.specs.ArrowReturn use decide as doc
 from Rattle.seedbed_typescript.specs.HeaderRules cap use local-params, local-result
 from Rattle.seedbed_typescript.specs.ArrowRules cap use
-    Signature, generic-error, parameter-error, returned, Prefix, Compound, Definite, Angle, Attempt, AttemptCalls,
-    ResultOfProbe, head, absent, newline, jsx, rejected, rollback, missing, commit
+    Signature, generic-error, parameter-error, returned, Prefix, Compound, Definite, Excluded, Attempt, AttemptCalls,
+    ResultOfProbe, head, absent, newline, excluded, rejected, rollback, missing, commit
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, arrow-probe, arrow-signature
 from Rattle.seedbed_typescript.specs.ArrowPrediction cap use candidate, prefix, definite
 from Rattle.seedbed_typescript.specs.TypeDriver cap use Annotated
@@ -122,7 +122,7 @@ finish a x async sure cur pre d calls strict =
 
 abbrev Trial : Parser → Parser → Bool → Bool → Type 0
 Trial a p async sure = Prefix a p async × (async ≡ true → p.line ≡ false) ×
-    (Definite p sure × (Angle p → sure ≡ true)) × Done cap a p (Ok tt) × Ready cap 1 p
+    (Definite p sure × (Excluded p → sure ≡ true)) × Done cap a p (Ok tt) × Ready cap 1 p
 
 following : (async : Bool) (p : Parser) → (n : ℕ) × Following async p n
 following true p =
@@ -183,9 +183,9 @@ attempt : (a p : Parser) (async : Bool) → Ready cap 1 a → Prefix a p async �
 attempt a p async cur start line pre inputs =
     let ready : Ready cap 1 p = frame.after a p cur pre (grind only (cur.1)) in
     let d = definite p in
-    let cases : (d.0 ≡ false × Angle p) ⊎ (Angle p → d.0 ≡ true) = grind only (cur.1) in
+    let cases : (d.0 ≡ false × Excluded p) ⊎ (Excluded p → d.0 ≡ true) = grind only (cur.1) in
     elim cases [
-      | inl tag ↦ decline a cur.0 (node (jsx start line (rw tag.0 at d.1) tag.1) (λ _ h. absurd h))
+      | inl stop ↦ decline a cur.0 (node (excluded start line (rw stop.0 at d.1) stop.1) (λ _ h. absurd h))
       | inr other ↦
           let trial : Trial a p async d.0 = (start, line, (d.1, other), pre, ready) in
           let choice : Compound p.token.kind ⊎ ¬ (Compound p.token.kind) = grind only (cur.1) in

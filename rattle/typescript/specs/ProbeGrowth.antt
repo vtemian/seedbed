@@ -73,7 +73,7 @@ attempt {cap} {a} {x} {async} d next =
 pub arrow : {cap : ℕ} {a b : Parser} {r : ResultOfProbe cap} → GoalStep cap (arrow-probe a b r)
 arrow (arrows.absent _) _ = identity
 arrow (arrows.newline _ _) _ = identity
-arrow (arrows.jsx _ _ _ _) _ = identity
+arrow (arrows.excluded _ _ _ _) _ = identity
 arrow (arrows.rejected _ _ _ _) _ = tt
 arrow (arrows.exhausted _ _ _ _ _ _ _) _ = tt
 arrow (arrows.rollback _ _ _) _ = identity
