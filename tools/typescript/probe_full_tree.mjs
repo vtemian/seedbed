@@ -48,6 +48,7 @@ const {
   driverTypePredicates,
   driverSignatures,
   driverParameters,
+  driverVariables,
   driverTypeParameters,
   driverDocPrefixes,
   driverPostfixTypes,
@@ -2281,6 +2282,15 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false, typeP
     visit(node)
   }
   if (returnType === 'assignment') expression(node, true)
+  else if (returnType === 'variable') {
+    if (ts.isVariableStatement(node)) variable(node)
+    else if (ts.isVariableDeclarationList(node)) variableList(node)
+    else {
+      assert.ok(ts.isVariableDeclaration(node), text)
+      range('variable_declaration.binding', node.pos, node.end)
+      binding(node)
+    }
+  }
   else if (returnType) {
     assert.ok(ts.isFunctionDeclaration(node.parent) || ts.isFunctionOrConstructorTypeNode(node.parent) ||
       signatureMember(node.parent), text)
@@ -5735,6 +5745,53 @@ function speculativeParameterList(file, { pos, input }, seen) {
   }
   const items = { span: [open.stop, end], values, trailingComma: body.at(-1)?.kind === 'comma' }
   return { tree: { span: [open.start, stop], items }, trace, marks }
+}
+
+const variableCoverage = new Map()
+for (const row of driverVariables) {
+  const { name, text, context, rule, pos, outcome, full, shallow } = row
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const ext = name.split('.').at(-1)
+  if (!variableCoverage.has(ext)) variableCoverage.set(ext, new Set())
+  const seen = variableCoverage.get(ext)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  const short = outcome === 'missing' || (outcome === 'miss' && rule !== 'variable_declaration')
+  assert.deepEqual(shallow, short ? full : exhausted, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  compareDriverResult(file, row, rule, context)
+  if (outcome === 'miss') {
+    assert.deepEqual(full, emptyAccess, text)
+    seen.add(rule + '.miss')
+    continue
+  }
+  if (outcome === 'syntax' || outcome === 'lexical') {
+    checkFirstError(file, outcome === 'syntax' ? 1109 : 1010, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    seen.add(outcome)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [outer] = file.statements
+  const list = context === 'ordinaryNoIn' ? outer.initializer : outer.declarationList
+  assert.ok(ts.isVariableDeclarationList(list), text)
+  const node = rule === 'variable_statement' ? outer :
+    rule === 'variable_declaration' ? list.declarations[0] : list
+  const labels = typeMarks(file, view, node, undefined, 'variable')
+  const marks = rule === 'using_declaration' || rule === 'await_using_declaration' ?
+    labels.slice(1) : labels
+  templateValue(file, row, node, marks, typeGoals(file, node))
+  assert.equal(projectFlags(list, view).missingDeclarations, outcome === 'missing', text)
+  seen.add(outcome)
+  seen.add(marks[0][0])
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const id of ['variable_declaration.binding', 'using_declaration.using',
+    'await_using_declaration.await_using', 'variable_statement.miss', 'syntax', 'lexical', 'missing',
+    ...['var', 'let', 'const', 'using', 'await_using'].flatMap(label =>
+      ['variable_statement.' + label, 'declaration_list.' + label])]) {
+    assert.ok(variableCoverage.get(ext)?.has(id), 'Missing ' + ext + ' variable case ' + id)
+  }
 }
 
 const driverTypeParameterCoverage = new Map()

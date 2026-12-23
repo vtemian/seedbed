@@ -3680,6 +3680,53 @@ private def driverDelimitedReply (src : Source) (answer : Initial.Reply Delimite
     let trace := tr.tokens.map fun t => (t.goal.name, t.row)
     return Json.mkObj [("tree", tree), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
 
+private def driverVariableCases : IO (Array Json) := do
+  let statements := ["var x, y = 1, z;", "var ;", "let x!: number, y=1;", "let x=1,;",
+    "let\nx=1;", "const [x, , y] = a;", "const {x:y} = value;", "const x=1",
+    "using x = acquire();", "using {p} = r;", "await using x = open();",
+    "await\nusing x = open();", "var name\nnext;"]
+  let misses := ["let(x);", "const enum E {}", "using(x);", "using[x];",
+    "using\nr = open();", "await using\nr = open();", "let /*", "/*"]
+  let vars := ["x;", "x!: number;", "x: string = 'π';", "[a, b] = xs;", "{x:y} = rec;"]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (rule, before, inputs) in [
+        (Rule.variable_declaration, "let", vars.map (·, "tree") ++ [(";", "miss")]),
+        (.declaration_list, "", ["var x, y = 2;", "let x!: number;", "const x=1,;",
+          "using x = a;", "await using y = b;", "var ;"].map (·, "tree")),
+        (.declaration_list, "for (", [("let of xs);", "missing"), ("const x of xs);", "loop")]),
+        (.using_declaration, "", [("using x = a;", "tree"), ("let x;", "miss")]),
+        (.await_using_declaration, "", [("await using x = a;", "tree"),
+          ("await\nusing x = a;", "tree"), ("await x;", "miss")]),
+        (.variable_statement, "", statements.map (·, "tree") ++ misses.map (·, "miss") ++
+          [("let x = ;", "syntax"), ("var x /*", "lexical")])] do
+      let noIn := before == "for ("
+      let ctx := if noIn then root.enter .disallowIn else root
+      let pos := before.toUTF8.size
+      for (input, outcome) in inputs do
+        let text := before ++ " /*🍐*/ " ++ input
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          match rule with
+          | .variable_declaration =>
+            driverNodeReply src (Initial.run g src d .variable_declaration ctx pos) (some .variableDeclaration)
+          | .declaration_list =>
+            driverNodeReply src (Initial.run g src d .declaration_list ctx pos) (some .variableDeclarationList)
+          | .using_declaration =>
+            driverNodeReply src (Initial.run g src d .using_declaration ctx pos) (some .variableDeclarationList)
+          | .await_using_declaration =>
+            driverNodeReply src (Initial.run g src d .await_using_declaration ctx pos) (some .variableDeclarationList)
+          | _ =>
+            driverNodeReply src (Initial.run g src d .variable_statement ctx pos) (some .variableStatement)
+        cases := cases.push (Json.mkObj [("name", .str s!"driverVariable{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str (if noIn then "ordinaryNoIn" else "ordinary")),
+          ("pos", toJson pos), ("rule", .str rule.name), ("outcome", .str outcome),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+          ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverTypeParameterCases : IO (Array Json) := do
   let valid := ["", "T", "𐐀", "o\\u0075t", "in T", "out U", "const V", "const in out W",
     "in /*🍐*/ out /*π*/ T", "static static", "T extends +1", "T extends -x", "T extends ++x",
@@ -4896,6 +4943,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverTypePredicates", driverTypePredicateCases)],
   [("driverSignatures", driverSignatureCases)],
   [("driverParameters", driverParameterCases)],
+  [("driverVariables", driverVariableCases)],
   [("driverTypeParameters", driverTypeParameterCases)],
   [("driverDocPrefixes", driverDocPrefixCases)],
   [("driverPostfixTypes", driverPostfixTypeCases)],
