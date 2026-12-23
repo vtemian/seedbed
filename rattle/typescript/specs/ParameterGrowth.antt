@@ -25,7 +25,7 @@ single {mode = mode} {a} {r = Ok _} (named {y} {z} {u} d _ _ end) next =
     let init = next (initialize z u (Ok tt)) (inr (inr (inr refl))) in
     root {a = a} {b = u} {k = 170} (compose (compose pre key) (compose ty init)) end
 
-prefix : {cap : ℕ} {bracket mode : Bool} {a b : Parser} → (d : p.Prefix cap bracket mode a b) →
+pub prefix : {cap : ℕ} {bracket mode : Bool} {a b : Parser} → (d : p.Prefix cap bracket mode a b) →
     All (p.ParameterPrefixCalls cap d) → Grows a b
 prefix {a = a} {b} (p.left token) _ = skip a b token.1
 prefix {mode = mode} {b = b} (p.item {p} {x} pre _ sep _) next =
