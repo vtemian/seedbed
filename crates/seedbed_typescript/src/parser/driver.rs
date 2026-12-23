@@ -38,6 +38,7 @@ mod enumeration_tests;
 mod expression_cursor_tests;
 mod expression_statement;
 mod for_binding;
+mod for_loop;
 mod generic_arrow_head;
 mod groups;
 mod groups_join;
@@ -68,6 +69,8 @@ mod jsdoc;
 mod jump_value;
 mod key;
 mod list;
+#[cfg(test)]
+mod loop_tests;
 mod loops;
 mod mapped;
 mod mapped_body;
@@ -254,6 +257,7 @@ enum StatementFrame {
     ScopedBody(branch::Lead, NodeId, bool),
     Loop(branch::Lead, loops::Phase),
     ForBinding(Request),
+    For(branch::Lead, for_loop::Phase),
     VariableName(usize, Request),
     DeclaratorField(variable::Head, variable::Phase),
     VariableStatement(Request),
@@ -637,6 +641,7 @@ fn enter_statements(
         Rule::Node(NodeRule::DoStatement) => loops::start(src, state, inner, true),
         Rule::Node(NodeRule::ForBinding) => for_binding::start(src, state.mode, inner),
         Rule::Node(NodeRule::ForInit) => for_binding::initial(inner),
+        Rule::Node(NodeRule::ForStatement) => for_loop::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
         Rule::Node(NodeRule::EnumMember) => enumeration::named(state, inner),
@@ -980,6 +985,7 @@ fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply
         }
         StatementFrame::Loop(lead, phase) => loops::resume(src, state, lead, phase, reply),
         StatementFrame::ForBinding(q) => for_binding::finish(state, q, reply),
+        StatementFrame::For(lead, phase) => for_loop::resume(src, state, lead, phase, reply),
         StatementFrame::VariableName(saved, q) => variable::after_name(state, saved, q, reply),
         StatementFrame::VariableStatement(q) => variable_statement::finish(src, state, q, reply),
         StatementFrame::DeclaratorField(head, phase) => {
