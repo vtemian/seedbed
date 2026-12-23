@@ -194,6 +194,14 @@ fn meta_fields(
     Ok(format!(r#"["keywordToken","{key}"],["name",{value}]"#))
 }
 
+fn identifier_json(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Result<String> {
+    let child = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+    if !matches!(child.kind, full::Kind::Identifier) {
+        return Err(io::Error::other("expected an identifier child"));
+    }
+    node_json(src, state, child)
+}
+
 fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<String> {
     let Span { start, stop } = node.span;
     if start > stop || stop > src.len() {
@@ -264,12 +272,18 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
             let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
             namespace_fields(src, state, &node.kind, name)?
         }
+        full::Kind::JsxOpeningFragment => ("JsxOpeningFragment", String::new()),
+        full::Kind::JsxClosingFragment => ("JsxClosingFragment", String::new()),
+        full::Kind::JsxNamespacedName { namespace, name } => {
+            let ns = identifier_json(src, state, namespace)?;
+            let key = identifier_json(src, state, name)?;
+            (
+                "JsxNamespacedName",
+                format!(r#"["namespace",{ns}],["name",{key}]"#),
+            )
+        }
         full::Kind::SingleParameter(id) => {
-            let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
-            if !matches!(name.kind, full::Kind::Identifier) {
-                return Err(io::Error::other("invalid single parameter"));
-            }
-            let value = node_json(src, state, name)?;
+            let value = identifier_json(src, state, id)?;
             (
                 "Parameter",
                 format!(
@@ -325,6 +339,10 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "super_keyword" => (NodeRule::SuperKeyword, 1),
         "literal" => (NodeRule::Literal, 1),
         "literal_type" => (NodeRule::LiteralType, 1),
+        "jsx_opening_fragment" => (NodeRule::JsxOpeningFragment, 1),
+        "jsx_closing_fragment" => (NodeRule::JsxClosingFragment, 1),
+        "jsx_namespaced_name" => (NodeRule::JsxNamespacedName, 1),
+        "jsx_attribute_name" => (NodeRule::JsxAttributeName, 2),
         "empty_statement" => (NodeRule::EmptyStatement, 1),
         "semicolon_element" => (NodeRule::SemicolonElement, 1),
         "rest_binding" => (NodeRule::RestBinding, 1),
@@ -362,6 +380,12 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
             (Rule::Node(node), depth)
         }
     };
+    let (scope, jsx_entry) = match scope {
+        "jsxUnary" => ("ordinary", full::JsxEntry::Unary),
+        "jsxChild" => ("ordinary", full::JsxEntry::Child),
+        "jsxAttribute" => ("ordinary", full::JsxEntry::Attribute),
+        _ => (scope, full::JsxEntry::Expression),
+    };
     let (scope, type_probe) = match scope {
         "typeProbe" => ("ordinary", true),
         "ambientProbe" => ("ambient", true),
@@ -384,6 +408,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
             await_context,
             ambient,
             type_probe,
+            jsx_entry,
             ..full::Context::root()
         },
     };

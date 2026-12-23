@@ -33,6 +33,14 @@ use crate::token::{Mode, TokenKind};
 use crate::trace::Trace;
 
 #[derive(Clone, Copy)]
+pub enum JsxEntry {
+    Expression,
+    Unary,
+    Attribute,
+    Child,
+}
+
+#[derive(Clone, Copy)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "Each flag corresponds to a separate property of the Lean grammar context"
@@ -46,6 +54,7 @@ pub struct Context {
     pub allow_conditional_type: bool,
     pub in_with_statement: bool,
     pub type_probe: bool,
+    pub jsx_entry: JsxEntry,
 }
 
 impl Context {
@@ -60,6 +69,7 @@ impl Context {
             allow_conditional_type: true,
             in_with_statement: false,
             type_probe: false,
+            jsx_entry: JsxEntry::Expression,
         }
     }
 }
@@ -111,6 +121,12 @@ pub enum Kind {
     ImportKeyword,
     MetaProperty {
         keyword: TokenKind,
+        name: NodeId,
+    },
+    JsxOpeningFragment,
+    JsxClosingFragment,
+    JsxNamespacedName {
+        namespace: NodeId,
         name: NodeId,
     },
     NamespaceImport(NodeId),
