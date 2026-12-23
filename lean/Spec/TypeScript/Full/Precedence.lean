@@ -73,8 +73,11 @@ def suffix (op : BinaryOp) : Bool :=
       branch t.rule [([.suffix], .ref .assignment_operator), ([.suffix, .cut], .ref t.rule)]
   | _ =>
     let path := t.entry ++ [.many]
-    branch t.rule [(if op = .kwIn then path ++ [.guard] else path, .tok .normal op.token),
-      (path ++ [.cut], .ref t.operand)]
+    let tokenPath := match op with
+      | .kwIn => path ++ [.validate, .guard]
+      | .kwInstanceof => path ++ [.validate]
+      | _ => path
+    branch t.rule [(tokenPath, .tok .normal op.token), (path ++ [.cut], .ref t.operand)]
 
 theorem infixBranches (op : BinaryOp) :
     suffix op = true ∧ (tier op = .assignment ↔ op ∈ assignmentOps) := by
