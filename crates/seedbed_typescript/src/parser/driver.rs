@@ -577,6 +577,28 @@ fn enter_secondary(
     }
 }
 
+fn enter_statements(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    inner: Request,
+    rule: Rule,
+) -> Step {
+    match rule {
+        Rule::Node(NodeRule::InterfaceDeclaration) => interface::start(src, state, inner),
+        Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
+        Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
+        Rule::Node(NodeRule::EnumMember) => enumeration::named(state, inner),
+        Rule::Node(NodeRule::EnumDeclaration) => enumeration::start(src, state, inner),
+        Rule::Node(_)
+        | Rule::Items(_)
+        | Rule::Delimited(_)
+        | Rule::Access(_)
+        | Rule::Chain(_)
+        | Rule::Terminator(_) => Step::Done(parse_rule(src, state, request, rule)),
+    }
+}
+
 fn enter_types(
     src: &[u8],
     state: &mut Parser,
@@ -606,7 +628,6 @@ fn enter_types(
         }
         Rule::Node(NodeRule::HeritageElement) => heritage::element(src, state, inner),
         Rule::Node(NodeRule::HeritageClause) => heritage_clause::start(src, state, inner),
-        Rule::Node(NodeRule::InterfaceDeclaration) => interface::start(src, state, inner),
         Rule::Node(NodeRule::InferType) => infer::start(src, state, inner),
         Rule::Node(NodeRule::ConciseBody) => concise::start(src, state.mode, inner),
         Rule::Node(NodeRule::SignatureReturn) => returns::signature(src, state, inner),
@@ -634,7 +655,7 @@ fn enter_types(
         | Rule::Delimited(_)
         | Rule::Access(_)
         | Rule::Chain(_)
-        | Rule::Terminator(_) => Step::Done(parse_rule(src, state, request, rule)),
+        | Rule::Terminator(_) => enter_statements(src, state, request, inner, rule),
     }
 }
 
@@ -722,13 +743,9 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::NamedSignature) => named_signature::start(state, inner),
         Rule::Node(NodeRule::ParenthesizedType) => type_group::start(src, state, inner),
         Rule::Node(NodeRule::PrimaryType) => type_primary::start(inner),
-        Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
-        Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
         Rule::Node(NodeRule::JsdocFunctionType) => jsdoc::start(src, state, inner),
         Rule::Node(NodeRule::JsdocParameter) => jsdoc::parameter(src, state.mode, inner),
         Rule::Delimited(DelimitedRule::JsdocParameters) => jsdoc::parameters(src, state, inner),
-        Rule::Node(NodeRule::EnumMember) => enumeration::named(state, inner),
-        Rule::Node(NodeRule::EnumDeclaration) => enumeration::start(src, state, inner),
         Rule::Node(NodeRule::TypeReference) => type_reference::start(src, state, inner),
         Rule::Node(NodeRule::TypeQuery) => type_query::start(src, state, inner),
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Terminator(_) => {
