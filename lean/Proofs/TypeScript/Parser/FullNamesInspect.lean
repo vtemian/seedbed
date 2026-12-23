@@ -266,7 +266,7 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! h.optional hi
-    case NamedImports | NamedExports | ArrayBindingPattern | ObjectBindingPattern |
+    case VariableDeclarationList | NamedImports | NamedExports | ArrayBindingPattern | ObjectBindingPattern |
         ArrayLiteralExpression | ObjectLiteralExpression | TupleType | TypeLiteral |
         IntersectionType | UnionType | ImportAttributes | HeritageClause =>
       obtain ⟨_, hi, rfl⟩ := Option.map_eq_some_iff.mp hd

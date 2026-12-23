@@ -161,6 +161,15 @@ pub struct Chain {
     pub stop: usize,
 }
 
+#[derive(Clone, Copy)]
+pub enum DeclarationKind {
+    Var,
+    Let,
+    Const,
+    Using,
+    AwaitUsing,
+}
+
 pub enum Kind {
     Identifier,
     PrivateIdentifier,
@@ -309,6 +318,7 @@ pub enum Kind {
     ComputedPropertyName(NodeId),
     ParenthesizedExpression(NodeId),
     ParenthesizedType(NodeId),
+    VariableDeclarationList(DeclarationKind, Items, bool),
     VariableDeclaration {
         name: NodeId,
         bang: Option<NodeId>,

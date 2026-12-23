@@ -15,6 +15,13 @@ namespace seedbed_typescript.parser.full
 
 open Spec.TypeScript
 
+def DeclarationKind.spec : DeclarationKind → Full.DeclarationKind
+  | .Var => .var
+  | .Let => .letBinding
+  | .Const => .const
+  | .Using => .usingResource
+  | .AwaitUsing => .awaitUsing
+
 abbrev Table := List (Option Full.Node)
 
 def resolve (t : Table) (i : NodeId) : Option Full.Node :=
@@ -380,6 +387,9 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .parenthesizedExpression (.child child .nil) flags
     | .ParenthesizedType i => (resolve t i).map fun child =>
       .mk span .parenthesizedType (.child child .nil) flags
+    | .VariableDeclarationList form xs missing => (resolveItems src t xs).map fun items =>
+      .mk span .variableDeclarationList (.many items .nil)
+        { flags with declarationKind := some form.spec, missingDeclarations := missing }
     | .VariableDeclaration id bang ty init =>
       (resolve t id).bind fun binding => (resolveOptional t bang).bind fun marker =>
         (resolveOptional t ty).bind fun annotation => (resolveOptional t init).map fun value =>

@@ -431,6 +431,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::QualifiedName { left: a, right: b } => join(t.child(*a), t.child(*b)),
         #[rustfmt::skip]
         K::ArrayBindingPattern(xs) | K::ObjectBindingPattern(xs)
+        | K::VariableDeclarationList(_, xs, _)
         | K::HeritageClause(_, xs) | K::ImportAttributes(_, xs, _)
         | K::NamedImports(xs) | K::NamedExports(xs) | K::TypeLiteral(xs)
         | K::TupleType(xs) | K::IntersectionType(xs) | K::UnionType(xs)

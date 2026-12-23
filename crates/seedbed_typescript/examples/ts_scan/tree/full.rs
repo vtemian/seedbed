@@ -16,14 +16,31 @@ use seedbed_typescript::{
 
 use super::{identifier_value, numeric_flags, spelling, string_units};
 
-fn flags(ctx: full::Context, optional: bool) -> String {
+fn flags(
+    ctx: full::Context,
+    optional: bool,
+    declaration: Option<(full::DeclarationKind, bool)>,
+) -> String {
+    let (form, missing) = match declaration {
+        None => ("null", false),
+        Some((kind, absent)) => {
+            let label = match kind {
+                full::DeclarationKind::Var => "\"var\"",
+                full::DeclarationKind::Let => "\"let\"",
+                full::DeclarationKind::Const => "\"const\"",
+                full::DeclarationKind::Using => "\"using\"",
+                full::DeclarationKind::AwaitUsing => "\"awaitUsing\"",
+            };
+            (label, absent)
+        }
+    };
     format!(
         "{{\"ambient\":{},\"optionalChain\":{optional},\"disallowIn\":{},\
          \"yieldContext\":{},\"decorator\":{},\"awaitContext\":{},\
          \"disallowConditionalTypes\":{},\"inWithStatement\":{},\
          \"possiblyContainsDynamicImport\":false,\"possiblyContainsImportMeta\":false,\
          \"namespaceKeyword\":false,\"nestedNamespace\":false,\"globalAugmentation\":false,\
-         \"declarationKind\":null,\"missingDeclarations\":false}}",
+         \"declarationKind\":{form},\"missingDeclarations\":{missing}}}",
         ctx.ambient,
         !ctx.allow_in,
         ctx.yield_context,
@@ -1007,7 +1024,15 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
     if start > stop || stop > src.len() {
         return Err(io::Error::other("invalid full node span"));
     }
-    let flags = flags(node.context, matches!(node.kind, full::Kind::Optional(..)));
+    let declaration = match node.kind {
+        full::Kind::VariableDeclarationList(form, _, missing) => Some((form, missing)),
+        _ => None,
+    };
+    let flags = flags(
+        node.context,
+        matches!(node.kind, full::Kind::Optional(..)),
+        declaration,
+    );
     let (kind, fields) = node_fields(src, state, node)?;
     Ok(format!(
         r#"{{"kind":"{kind}","span":[{start},{stop}],"flags":{flags},"fields":[{fields}]}}"#
@@ -1015,7 +1040,7 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
 }
 
 fn empty_identifier(pos: usize, context: full::Context) -> String {
-    let flags = flags(context, false);
+    let flags = flags(context, false, None);
     format!(
         r#"{{"kind":"Identifier","span":[{pos},{pos}],"flags":{flags},"fields":[["escapedText",["",""]]]}}"#
     )
@@ -1716,6 +1741,10 @@ fn node_fields(
             collection_fields(src, state, node)?
         }
         full::Kind::VariableDeclaration { .. } => variable_fields(src, state, &node.kind)?,
+        full::Kind::VariableDeclarationList(_, ref items, _) => {
+            let declarations = items_json(src, state, items)?;
+            ("VariableDeclarationList", format!(r#"["declarations",{declarations}]"#))
+        }
         full::Kind::BindingElement { .. } => binding_fields(src, state, &node.kind)?,
         full::Kind::JsDocAllType => ("JSDocAllType", String::new()),
         full::Kind::JsDocUnknownType => ("JSDocUnknownType", String::new()),
@@ -1797,6 +1826,9 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
     };
     let rule = match name {
         "variable_declaration" => NodeRule::VariableDeclaration,
+        "declaration_list" => NodeRule::DeclarationList,
+        "using_declaration" => NodeRule::UsingDeclaration,
+        "await_using_declaration" => NodeRule::AwaitUsingDeclaration,
         "type_argument" => NodeRule::TypeArgument,
         "type_parameter" => NodeRule::TypeParameter,
         "parenthesized_type" => NodeRule::ParenthesizedType,
@@ -2194,6 +2226,9 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::TemplateTypeSpan
                 | NodeRule::BindingName
                 | NodeRule::VariableDeclaration
+                | NodeRule::DeclarationList
+                | NodeRule::UsingDeclaration
+                | NodeRule::AwaitUsingDeclaration
                 | NodeRule::BindingElement
                 | NodeRule::BindingProperty
                 | NodeRule::ArrayBindingPattern
