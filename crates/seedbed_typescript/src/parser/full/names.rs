@@ -258,45 +258,51 @@ fn declaration(t: &Table, n: &Node) -> Summary {
     plain(Status::Missing)
 }
 
+macro_rules! name_free_leaf {
+    () => {
+        K::PrivateIdentifier
+            | K::ThisKeyword
+            | K::ThisType
+            | K::AsyncKeyword
+            | K::KeywordType(_)
+            | K::Modifier(_)
+            | K::SuperKeyword
+            | K::NullKeyword
+            | K::TrueKeyword
+            | K::FalseKeyword
+            | K::NoSubstitutionTemplateLiteral
+            | K::TemplateHead
+            | K::TemplateMiddle
+            | K::TemplateTail
+            | K::NumericLiteral
+            | K::BigIntLiteral
+            | K::StringLiteral { .. }
+            | K::RegularExpressionLiteral
+            | K::EmptyStatement
+            | K::DebuggerStatement
+            | K::EqualsGreaterThanToken
+            | K::SemicolonClassElement
+            | K::OmittedExpression
+            | K::DotDotDotToken
+            | K::ExclamationToken
+            | K::QuestionToken
+            | K::ColonToken
+            | K::ReadonlyKeyword
+            | K::PlusToken
+            | K::MinusToken
+            | K::JsDocAllType
+            | K::JsDocNamepathType
+            | K::Operator(_)
+            | K::ImportKeyword
+            | K::JsxOpeningFragment
+            | K::JsxClosingFragment
+    };
+}
+
 fn inspect(t: &Table, n: &Node) -> Summary {
     let all = match &n.kind {
         K::Identifier | K::MissingTypeReference => name(n.span.start, n.span.stop),
-        K::PrivateIdentifier
-        | K::ThisKeyword
-        | K::ThisType
-        | K::AsyncKeyword
-        | K::KeywordType(_)
-        | K::Modifier(_)
-        | K::SuperKeyword
-        | K::NullKeyword
-        | K::TrueKeyword
-        | K::FalseKeyword
-        | K::NoSubstitutionTemplateLiteral
-        | K::TemplateHead
-        | K::TemplateMiddle
-        | K::TemplateTail
-        | K::NumericLiteral
-        | K::BigIntLiteral
-        | K::StringLiteral { .. }
-        | K::RegularExpressionLiteral
-        | K::EmptyStatement
-        | K::DebuggerStatement
-        | K::EqualsGreaterThanToken
-        | K::SemicolonClassElement
-        | K::OmittedExpression
-        | K::DotDotDotToken
-        | K::ExclamationToken
-        | K::QuestionToken
-        | K::ColonToken
-        | K::ReadonlyKeyword
-        | K::PlusToken
-        | K::MinusToken
-        | K::JsDocAllType
-        | K::JsDocNamepathType
-        | K::Operator(_)
-        | K::ImportKeyword
-        | K::JsxOpeningFragment
-        | K::JsxClosingFragment => Status::Present,
+        name_free_leaf!() => Status::Present,
         K::LiteralType(i)
         | K::InferType(i)
         | K::AwaitExpression(i)
