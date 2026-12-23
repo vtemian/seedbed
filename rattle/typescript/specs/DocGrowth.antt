@@ -1,15 +1,38 @@
-from RattleGenerated.Prelude use Bool, ℕ, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+from RattleGenerated.Prelude use Bool, ℕ, length, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
 mod DocGrowth (enabled : Bool) where
 from Rattle.seedbed_typescript.specs.Transitions enabled use emit, root, skip, finish
-from Rattle.seedbed_typescript.specs.Tracking use combine, rows
+from Rattle.seedbed_typescript.specs.Tracking use combine, rows, move
+from Rattle.seedbed_typescript.specs.DocAnchor use adjusted, growth
 use Rattle.seedbed_typescript.specs.Cursor as cursor
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
 from Rattle.seedbed_typescript.specs.Goals use annotation, doc-value, doc-parameter
 from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, Across, identity, compose
 from Rattle.seedbed_typescript.specs.AnnotationGrowth enabled use result
 from Rattle.seedbed_typescript.specs.BindingListGrowth enabled use phase
 use Rattle.seedbed_typescript.specs.DocRules as doc
+
+pub lead : {cap : ℕ} {a p : Parser} {v : Bool} {i : ℕ} → doc.DocLead cap a v p i → Grows a p
+lead {cap} {a} {v = v} d =
+    let pre = phase v a d.0 d.1.1 d.1.2 in
+    let cases : (doc.Leading cap v d.0) ⊎ ¬ (doc.Leading cap v d.0) = grind in
+    elim cases [
+      | inl h ↦
+          let u = d.3 h in
+          rw u.2 (compose pre (skip d.0 u.0 u.1))
+      | inr h ↦ rw (d.4 h) pre
+    ]
+
+pub anchored : (cap : ℕ) (a q : Parser) (n i : ℕ) → Grows a q →
+    Grows a (doc.anchored cap (mark a) n i q)
+anchored cap a q n i d =
+    let xs = adjusted q.nodes (length a.nodes) n i in
+    let cases : doc.anchored cap (mark a) n i q ≡ q ⊎
+        doc.anchored cap (mark a) n i q ≡ record q { nodes = xs } = grind in
+    elim cases [
+      | inl h ↦ rw h d
+      | inr h ↦ rw h (combine enabled (growth a.nodes q.nodes n i (rows enabled d)) (move enabled d))
+    ]
 
 pub value : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (doc-value a b r)
 value {r = Err _} _ _ = tt

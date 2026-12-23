@@ -1,9 +1,10 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≡◌, ◌⊎◌
 from native.List use get_or
+from Rattle.seedbed_typescript.specs.DocAnchor use adjusted, precise
 mod DocValueDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, close, mark
-from Rattle.seedbed_typescript.specs.DocRules cap use DocRest, DocOptional, DocStart, missing-value, parameter-value,
+from Rattle.seedbed_typescript.specs.DocRules cap use DocRest, Leading, DocLead, anchored, DocOptional, DocStart, missing-value, parameter-value,
     EndPath, PathScan, Spaced, DocPath, path-empty, path-space, path-ok
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, doc-value
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, PathStop
@@ -73,6 +74,37 @@ prefix a cur =
           (true, p.0, (grind only (spread), λ _. p.1, λ bad. absurd (grind only (bad))), frame.skip cap a p.0 cur p.1)
       | inr plain ↦ (false, a, (grind only (plain), λ bad. absurd (grind only (bad)), λ _. refl),
           frame.unchanged cap a cur)
+    ]
+
+pub lead : (a : Parser) → State a →
+    (v : Bool) × (p : Parser) × (i : ℕ) × DocLead a v p i × Done cap a p (Ok tt)
+lead a cur =
+    let d = prefix a cur in
+    let cases : (Leading d.0 d.1) ⊎ ¬ (Leading d.0 d.1) = grind only (cur.0.2) in
+    elim cases [
+      | inl h ↦
+          let u = skip d.1 in
+          let step = frame.skip cap d.1 u.0 (frame.state a d.1 cur d.3) u.1 in
+          (d.0, record u.0 { line = true }, d.1.token.start,
+              (d.1, d.2, refl, λ _. (u.0, u.1, refl), λ bad. absurd (bad h)),
+              frame.compose a d.1 u.0 d.3 step)
+      | inr h ↦
+          (d.0, d.1, d.1.token.start, (d.1, d.2, refl, λ bad. absurd (h bad), λ _. refl), d.3)
+    ]
+
+pub anchor : (a q : Parser) (n i : ℕ) → Done cap a q (Ok tt) →
+    Done cap a (anchored (mark a) n i q) (Ok tt)
+anchor a q n i d =
+    let xs = adjusted q.nodes (length a.nodes) n i in
+    let keep = precise q.nodes (length a.nodes) n i in
+    let moved : Done cap a (record q { nodes = xs }) (Ok tt) =
+        ((d.0.0, d.0.1, grind only (d.0.2, keep.0), d.0.3,
+            λ j t lt. grind only ((keep.1 j t (grind only (lt, d.0.2))).1 lt, d.0.4 j t lt)), d.1, tt, d.3) in
+    let cases : anchored (mark a) n i q ≡ q ⊎ anchored (mark a) n i q ≡ record q { nodes = xs } =
+        grind only (keep.0) in
+    elim cases [
+      | inl h ↦ rw h d
+      | inr h ↦ rw h moved
     ]
 
 rest : (v : Bool) (a q : Parser) → Done cap a q (Ok tt) → (x : Parser) ×

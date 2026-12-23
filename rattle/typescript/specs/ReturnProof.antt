@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
 from Rattle.seedbed_typescript.specs.Prediction use ContextName
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Predicate, Return
-from Rattle.seedbed_typescript.specs.DocRules cap use DocRest, DocOptional, DocValue
+from Rattle.seedbed_typescript.specs.DocRules cap use DocRest, Leading, DocLead, DocOptional, DocValue
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Needs, node, ReturnCalls, typed
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
@@ -80,6 +80,21 @@ rest {a} {x = x} {y} l r =
     elim cases [
       | inl h ↦ (move.skip {a = a} (l.1 h) (r.1 (rw (← same) h)), same)
       | inr h ↦ (grind only (l.2 h, r.2 (rw (← same) h)), same)
+    ]
+
+pub lead : {a p q : Parser} {v w : Bool} {i j : ℕ} →
+    DocLead a v p i → DocLead a w q j → p ≡ q × v ≡ w × i ≡ j
+lead {a} {v = v} {i = i} {j} x y =
+    let same = rest {a = a} x.1 y.1 in
+    let spans : i ≡ j = grind only (x.2, y.2, same.0) in
+    let cases : (Leading v x.0) ⊎ ¬ (Leading v x.0) = grind in
+    elim cases [
+      | inl h ↦
+          let l = x.3 h in
+          let r = y.3 (rw (← same.0, ← same.1) h) in
+          let eq = move.skip {a = x.0} {c = r.0} l.1 (rw same.0 r.1) in
+          (grind only (l.2, r.2, eq), same.1, spans)
+      | inr h ↦ (grind only (same.0, x.4 h, y.4 (rw (← same.0, ← same.1) h)), same.1, spans)
     ]
 
 optional : (m : Mark) {p b c : Parser} → DocOptional m p b → DocOptional m p c → b ≡ c

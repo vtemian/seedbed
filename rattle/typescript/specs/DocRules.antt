@@ -3,6 +3,7 @@ mod DocRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from RattleGenerated.Prelude use length
 from native.List use get_or
+from Rattle.seedbed_typescript.specs.DocAnchor use adjusted
 from Rattle.seedbed_typescript.specs.Grammar use mark, Step, Skip, Expect, issue, Emit, close, Reject
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, Horizontal
 from Rattle.seedbed_typescript.specs.Prediction use Argument
@@ -31,6 +32,10 @@ DocLead a v p display =
     (x : Parser) × DocRest a v x × display ≡ x.token.start ×
     (Leading v x → (q : Parser) × Skip x q × p ≡ record q { line = true }) ×
     (¬ (Leading v x) → p ≡ x)
+
+abbrev pub anchored : Mark → ℕ → ℕ → Parser → Parser
+anchored m physical display q = cond (eqb physical display) q
+    (record q { nodes = adjusted q.nodes m.first physical display })
 
 abbrev pub DocOptional : Mark → Parser → Parser → Type 0
 DocOptional m x b =
