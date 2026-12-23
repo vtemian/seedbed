@@ -14,6 +14,15 @@ abbrev Table := List (Option Full.Node)
 def resolve (t : Table) (i : NodeId) : Option Full.Node :=
   t[i.val]?.join
 
+def resolveConditional (t : Table) (test question yes colon no : NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.conditionalExpression.layout) := do
+  let condition ← resolve t test
+  let q ← resolve t question
+  let middle ← resolve t yes
+  let c ← resolve t colon
+  let right ← resolve t no
+  return .child condition (.child q (.child middle (.child c (.child right (.derived (.derived .nil))))))
+
 def decodeMeta (key : token.TokenKind) (child : Full.Node) (span : Span) (flags : Full.Flags) :
     Option Full.Node :=
   if specTokenKind key = .kwNew then
@@ -147,12 +156,16 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolve t lhs).bind fun left => (resolve t op).bind fun operator =>
         (resolve t rhs).map fun right =>
           .mk span .binaryExpression (.child left (.child operator (.child right .nil))) flags
+    | .ConditionalExpression test question yes colon no =>
+      (resolveConditional t test question yes colon no).map fun fields =>
+        .mk span .conditionalExpression fields flags
     | .DebuggerStatement => some (.mk span .debuggerStatement .nil flags)
     | .EmptyStatement => some (.mk span .emptyStatement .nil flags)
     | .SemicolonClassElement => some (.mk span .semicolonClassElement .nil flags)
     | .DotDotDotToken => some (.mk span .dotDotDotToken .nil flags)
     | .ExclamationToken => some (.mk span .exclamationToken .nil flags)
     | .QuestionToken => some (.mk span .questionToken .nil flags)
+    | .ColonToken => some (.mk span .colonToken .nil flags)
     | .ReadonlyKeyword => some (.mk span .readonlyKeyword .nil flags)
     | .PlusToken => some (.mk span .plusToken .nil flags)
     | .MinusToken => some (.mk span .minusToken .nil flags)
