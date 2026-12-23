@@ -1,8 +1,9 @@
-use super::{Frame, Reply, Step, failed, pending};
+use super::{Frame, Reply, Step, TypeFrame, failed, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
 use crate::parser::keyword_head::property_or_eof;
+use crate::parser::named::property_word;
 use crate::parser::rule::{AccessRule, ChainRule, DelimitedRule, NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
@@ -289,16 +290,136 @@ pub(super) fn after_tag(src: &[u8], state: &mut Parser, p: Prefix, reply: Reply)
     }
 }
 
-pub(super) fn after_angle(state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+enum Following {
+    Absent,
+    Property,
+    Exhausted,
+}
+
+fn property_ahead(src: &[u8], mode: Mode, depth: usize, pos: usize, question: bool) -> Following {
+    if depth == 0 {
+        return Following::Exhausted;
+    }
+    let Ok(name) = scan(src, pos, Goal::Normal, mode) else {
+        return Following::Absent;
+    };
+    if depth == 1 {
+        return Following::Exhausted;
+    }
+    if !property_word(name.kind) {
+        return Following::Absent;
+    }
+    if name.preceding_line_break() {
+        let Ok(next) = scan(src, name.span.stop, Goal::Normal, mode) else {
+            return Following::Absent;
+        };
+        if !next.preceding_line_break() && property_word(next.kind) {
+            return Following::Absent;
+        }
+    }
+    if question && name.kind == TokenKind::PrivateIdentifier {
+        return Following::Absent;
+    }
+    Following::Property
+}
+
+fn following(src: &[u8], mode: Mode, depth: usize, owner: Owner, pos: usize) -> Following {
+    let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
+        return Following::Absent;
+    };
+    if t.kind == TokenKind::Dot {
+        return property_ahead(src, mode, depth, t.span.stop, false);
+    }
+    if matches!(owner, Owner::Left) && t.kind == TokenKind::QuestionDot {
+        return property_ahead(src, mode, depth, t.span.stop, true);
+    }
+    Following::Absent
+}
+
+fn suffix(prefix: Prefix) -> Step {
+    match prefix.head.owner {
+        Owner::Member => Step::Done(Ok(Value::Node(prefix.left))),
+        Owner::Left => Step::Call(
+            Rule::Chain(ChainRule::OptionalChain),
+            request(prefix),
+            Frame::MemberChain(prefix),
+        ),
+    }
+}
+
+fn preview(state: &Parser, prefix: Prefix) -> Step {
+    if prefix.head.inner.context.type_probe {
+        return suffix(prefix);
+    }
+    let mut child = request(prefix);
+    child.context.type_probe = true;
+    Step::Call(
+        Rule::Delimited(DelimitedRule::TypeArgumentsInExpression),
+        child,
+        Frame::Types(TypeFrame::MemberPreview(prefix, state.log.checkpoint())),
+    )
+}
+
+pub(super) fn after_preview(
+    state: &mut Parser,
+    prefix: Prefix,
+    saved: usize,
+    reply: Reply,
+) -> Step {
     match reply {
-        Err(StageError::Parse(ParseError::Miss)) => match prefix.head.owner {
-            Owner::Member => Step::Done(Ok(Value::Node(prefix.left))),
-            Owner::Left => Step::Call(
-                Rule::Chain(ChainRule::OptionalChain),
+        Ok(Value::Delimited(..)) => {
+            state.log.rewind(saved);
+            Step::Call(
+                Rule::Delimited(DelimitedRule::TypeArguments),
                 request(prefix),
-                Frame::MemberChain(prefix),
-            ),
-        },
+                Frame::Types(TypeFrame::MemberStrict(prefix, saved)),
+            )
+        }
+        Err(StageError::Parse(
+            ParseError::Miss | ParseError::SyntaxError { .. } | ParseError::Lexical(_),
+        )) => {
+            state.log.rewind(saved);
+            suffix(prefix)
+        }
+        Err(StageError::Pending(target)) => pending(state, prefix.head.saved, target),
+        other => Step::Done(other),
+    }
+}
+
+pub(super) fn after_strict(state: &mut Parser, prefix: Prefix, saved: usize, reply: Reply) -> Step {
+    match reply {
+        Ok(Value::Delimited(..)) | Err(StageError::Parse(ParseError::Miss)) => {
+            state.log.rewind(saved);
+            suffix(prefix)
+        }
+        Err(StageError::Pending(target)) => pending(state, prefix.head.saved, target),
+        other => Step::Done(other),
+    }
+}
+
+pub(super) fn after_angle(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+    match reply {
+        Ok(Value::Delimited(span, types)) => {
+            let check = following(
+                src,
+                state.mode,
+                prefix.head.inner.depth,
+                prefix.head.owner,
+                span.stop,
+            );
+            match check {
+                Following::Property => failed(ParseError::SyntaxError { offset: span.start }),
+                Following::Exhausted => failed(ParseError::Exhausted),
+                Following::Absent => append(
+                    src,
+                    state,
+                    prefix,
+                    span.stop,
+                    Kind::ExpressionWithTypeArguments(prefix.left.id, types),
+                ),
+            }
+        }
+        Err(StageError::Parse(ParseError::Miss)) => preview(state, prefix),
         Err(StageError::Pending(target)) => pending(state, prefix.head.saved, target),
         other => Step::Done(other),
     }
@@ -578,6 +699,110 @@ mod tests {
                 );
             }
             assert_eq!(state.log.checkpoint(), tokens);
+        }
+    }
+
+    fn check_instantiation(mode: Mode) {
+        let mut state = Parser::empty(mode);
+        let f = read(b" f <number,>(x)", &mut state, MEMBER, 64);
+        let Kind::ExpressionWithTypeArguments(head, ref types) = f.kind else {
+            panic!("expected an instantiation")
+        };
+        assert_eq!((f.span.start, f.span.stop), (1, 12));
+        assert_eq!((types.span.start, types.span.stop), (4, 11));
+        assert!(types.trailing_comma);
+        assert_eq!(types.values.len(), 1);
+        assert!(matches!(state.node(head).unwrap().kind, Kind::Identifier));
+        assert_eq!(state.log.checkpoint(), 5);
+        assert!(matches!(
+            state.log.token(1).unwrap().goal,
+            Goal::TypeDelimiter
+        ));
+        assert!(matches!(state.log.token(4).unwrap().goal, Goal::Normal));
+        for (text, count) in [
+            ("f<>()", 0),
+            ("f<number>(x)", 1),
+            ("f<number>`x`", 1),
+            ("new C<number, string>()", 2),
+        ] {
+            let mut state = Parser::empty(mode);
+            let root = read(text.as_bytes(), &mut state, LEFT, 64);
+            assert_eq!(root.span.stop, text.len());
+            let (Kind::CallExpression(i, _)
+            | Kind::TaggedTemplateExpression(i, _)
+            | Kind::NewExpression(i, Some(_))) = root.kind
+            else {
+                panic!("missing continuation for {text}")
+            };
+            let target = state.node(i).unwrap();
+            assert!(
+                matches!(&target.kind, Kind::ExpressionWithTypeArguments(_, types)
+                    if types.values.len() == count)
+            );
+        }
+    }
+
+    #[test]
+    fn instantiation_commits_the_angles_before_a_call_tag_or_constructor() {
+        check_instantiation(Mode::Ts);
+        check_instantiation(Mode::Tsx);
+    }
+
+    #[test]
+    fn instantiation_rejects_a_property_at_the_opening_angle() {
+        for (text, rule, offset) in [
+            ("f<number>.x", MEMBER, 1),
+            ("f  <number>.#x", LEFT, 3),
+            ("f<number>?.x", LEFT, 1),
+        ] {
+            let mut state = Parser::empty(Mode::Tsx);
+            assert!(matches!(
+                probe_incremental(text.as_bytes(), &mut state, request(64), rule),
+                Err(StageError::Parse(ParseError::SyntaxError { offset: at })) if at == offset
+            ));
+        }
+        let mut state = Parser::empty(Mode::Ts);
+        assert_eq!(read(b"f<number>?.x", &mut state, MEMBER, 64).span.stop, 9);
+        assert_eq!(state.log.checkpoint(), 4);
+        assert!(matches!(
+            probe_incremental(b"f<number>?.#x", &mut state, request(64), LEFT),
+            Err(StageError::Pending(Rule::Access(
+                AccessRule::OptionalSuffix
+            )))
+        ));
+        assert_eq!(state.log.checkpoint(), 4);
+    }
+
+    #[test]
+    fn probing_angles_preserves_the_prefix_and_replays_committed_diagnostics() {
+        for rule in [MEMBER, LEFT] {
+            for text in ["f<number>+x", "f<,>+x", "f < number", "f << x"] {
+                let mut state = Parser::empty(Mode::Ts);
+                let root = read(text.as_bytes(), &mut state, rule, 64);
+                assert!(matches!(root.kind, Kind::Identifier));
+                assert_eq!(state.log.checkpoint(), 1);
+                assert!(state.log.token(1).is_none());
+            }
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(b"f<,>(x)", &mut state, request(64), rule),
+                Err(StageError::Parse(ParseError::SyntaxError { offset: 2 }))
+            ));
+            let mut state = Parser::empty(Mode::Tsx);
+            let mut q = request(64);
+            q.context.type_probe = true;
+            let Ok(Value::Node(hit)) = probe_incremental(b"f<,>(x)", &mut state, q, rule) else {
+                panic!("expected a missing type in a probe")
+            };
+            assert_eq!(
+                hit.span.stop,
+                if matches!(rule, Rule::Node(NodeRule::LeftHandSide)) {
+                    7
+                } else {
+                    4
+                }
+            );
+            assert_eq!(state.log.checkpoint(), hit.span.stop);
         }
     }
 

@@ -103,6 +103,8 @@ enum Next {
 }
 
 enum TypeFrame {
+    MemberPreview(member::Prefix, usize),
+    MemberStrict(member::Prefix, usize),
     Check(usize, Request),
     Conditional(conditional_type::Head, conditional_type::Phase),
     Group(type_group::Head),
@@ -633,6 +635,10 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
         TypeFrame::Conditional(head, phase) => {
             conditional_type::resume(src, state, head, phase, reply)
         }
+        TypeFrame::MemberPreview(prefix, saved) => {
+            member::after_preview(state, prefix, saved, reply)
+        }
+        TypeFrame::MemberStrict(prefix, saved) => member::after_strict(state, prefix, saved, reply),
         TypeFrame::Group(head) => type_group::finish(src, state, &head, reply),
         TypeFrame::Keyword(q) => type_primary::after_keyword(src, state.mode, q, reply),
         TypeFrame::Predicate(head, pos) => type_predicate::after_type(state, head, pos, reply),
@@ -689,7 +695,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::MemberProperty(p, pos) => member::after_property(src, state, p, pos, reply),
         Frame::MemberElement(prefix) => member::after_element(src, state, prefix, reply),
         Frame::MemberTag(prefix) => member::after_tag(src, state, prefix, reply),
-        Frame::MemberAngle(prefix) => member::after_angle(state, prefix, reply),
+        Frame::MemberAngle(prefix) => member::after_angle(src, state, prefix, reply),
         Frame::MemberChain(prefix) => member::after_chain(state, prefix, reply),
         Frame::ConstructorMember(head) => constructor::after_member(src, state, head, reply),
         Frame::ConstructorArguments(head, ctor) => {
