@@ -2892,6 +2892,41 @@ private def driverYieldCases : IO (Array Json) := do
             ("tree", tree), ("trace", toJson trace), ("marks", toJson marks)])
   return cases
 
+private def driverChoiceCases : IO (Array Json) := do
+  let bindings := ["x", "π", "as", "a\\u{62}", "[]", "[a,,...b]", "{key:name}", "!x;"]
+  let statements := [";", "{}", "const x=1;", "type T = number;", "if(x);", "L: ;", "break;",
+    "continue;", "return;", "throw x;", "with(x);", "debugger;", "while(x);", "switch(x){}",
+    "try{}finally{}", "x;"]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions do
+      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      for binding in [true, false] do
+        let rule := if binding then Rule.binding_name else .statement
+        for input in (if binding then bindings else statements) ++ ["/*"] do
+          let declared := binding && input != "!x;"
+          let before := head ++ " f(){" ++ (if declared then "var" else "")
+          let pos := before.toUTF8.size
+          let ending := if input == "/*" then "" else if declared then " = src;}" else "}"
+          let text := before ++ " /*🍐*/ " ++ input ++ ending
+          let src := Spec.Lexical.utf8_text text
+          let read := Initial.run (incremental driverRules) src 2
+          let parsed : Initial.Reply Node :=
+            if binding then read .binding_name ctx pos else read .statement ctx pos
+          let (tree, trace, marks) ← match parsed with
+            | .hit n stop tr => do
+              unless n.span.stop == stop do throw (IO.userError s!"Bad {rule.name} range in {text}")
+              pure (← treeJson src n, tr.tokens.map fun t => (t.goal.name, t.row), tr.marks.map markJson)
+            | .fail (.pending r) => pure (Json.mkObj [("pending", .str r.name)], [], [])
+            | .fail (.lexical d) =>
+              pure (Json.mkObj [("error", .str d.kind.name), ("offset", toJson d.offset)], [], [])
+            | _ => throw (IO.userError s!"Unexpected {rule.name} failure in {text}")
+          cases := cases.push (Json.mkObj [("name", .str s!"driverChoice{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("rule", .str rule.name),
+            ("tree", tree), ("trace", toJson trace), ("marks", toJson marks)])
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2907,6 +2942,7 @@ private def probeGroups : List ProbeGroup := [
   [("modifierFollows", modifierFollowCases)],
   [("modifierLists", modifierListCases)],
   [("driverYields", driverYieldCases)],
+  [("driverChoices", driverChoiceCases)],
   [("jumps", jumpCases)],
   [("exportNamespaces", exportNamespaceCases)],
   [("literalTypes", nodeCases "literalType" literalTypeSites),

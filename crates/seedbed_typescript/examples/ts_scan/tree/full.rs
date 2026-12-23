@@ -559,6 +559,8 @@ fn terminator_json(value: full::Terminator) -> String {
 fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
     Ok(match name {
         "binding_identifier" => (NodeRule::BindingIdentifier, 1),
+        "binding_name" => (NodeRule::BindingName, 2),
+        "statement" => (NodeRule::Statement, 2),
         "property_identifier" => (NodeRule::PropertyIdentifier, 1),
         "identifier_reference" => (NodeRule::IdentifierReference, 1),
         "label_identifier" => (NodeRule::LabelIdentifier, 1),
@@ -674,7 +676,12 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
     let mut state = full::Parser::empty(mode);
     let incremental = matches!(
         rule,
-        Rule::Node(NodeRule::AssignmentExpression | NodeRule::YieldExpression)
+        Rule::Node(
+            NodeRule::AssignmentExpression
+                | NodeRule::YieldExpression
+                | NodeRule::BindingName
+                | NodeRule::Statement
+        )
     );
     let result = if incremental {
         full::probe_incremental(src, &mut state, request, rule)
@@ -690,8 +697,14 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
         }
         Ok(full::Value::Terminator(value)) => terminator_json(value),
         Err(full::StageError::Parse(ParseError::Miss)) => String::from("null"),
-        Err(full::StageError::Pending(Rule::Node(NodeRule::ArrowFunction))) if incremental => {
-            String::from(r#"{"pending":"arrow_function"}"#)
+        Err(full::StageError::Pending(Rule::Node(target))) if incremental => {
+            let name = match target {
+                NodeRule::ArrowFunction => "arrow_function",
+                NodeRule::ArrayBindingPattern => "array_binding_pattern",
+                NodeRule::Block => "block",
+                _ => return Err(io::Error::other("unexpected pending rule")),
+            };
+            format!(r#"{{"pending":"{name}"}}"#)
         }
         Err(full::StageError::Parse(ParseError::Exhausted)) if incremental => {
             return Ok(String::from(r#"{"error":"exhausted"}"#));

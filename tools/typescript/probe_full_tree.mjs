@@ -44,6 +44,7 @@ const {
   modifierFollows,
   modifierLists,
   driverYields,
+  driverChoices,
   jumps,
   exportNamespaces,
   literalTypes, probedLiteralTypes, literalTypeMisses,
@@ -4090,6 +4091,53 @@ for (const ext of ['ts', 'tsx']) {
       const key = [ext, context, rule].join('/')
       assert.deepEqual(driverYieldCoverage.get(key), expected, key)
     }
+  }
+}
+
+const driverChoiceCoverage = new Map()
+for (const { name, text, context, pos, rule, tree, trace, marks } of driverChoices) {
+  const file = parse(name, text)
+  const key = [name.split('.').at(-1), context, rule].join('/')
+  if (!driverChoiceCoverage.has(key)) driverChoiceCoverage.set(key, new Set())
+  const seen = driverChoiceCoverage.get(key)
+  rustRule(file, rule, pos, tree, trace, context)
+  if (text.endsWith('/*')) {
+    checkFirstError(file, 1010, tree.offset, tree.error)
+    assert.deepEqual([trace, marks], [[], []], text)
+    seen.add(1010)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [fn] = file.statements
+  assert.ok(ts.isFunctionDeclaration(fn) && fn.body, text)
+  const [stmt] = fn.body.statements
+  const binding = rule === 'binding_name'
+  const node = binding && ts.isVariableStatement(stmt) ? stmt.declarationList.declarations[0].name : stmt
+  const view = sourceView(file)
+  assert.equal(pos, view.offset(node.pos), text)
+  seen.add(node.kind)
+  if (binding ? ts.isIdentifier(node) : ts.isEmptyStatement(node)) {
+    assert.equal(node.flags & (YieldContext | AwaitContext), functions.get(context), text)
+    assert.deepEqual(tree, projectFull(file, layouts, node), text)
+    const labels = binding ? ['binding_name.identifier', 'binding_identifier.name']
+      : ['statement.empty', 'empty_statement.semicolon']
+    assert.deepEqual(marks, labels.map(id => [id, pos, view.offset(node.end)]), text)
+    compareTrace(file, trace, node)
+    assert.deepEqual(trace.map(([goal]) => goal), ['normal'], text)
+  } else {
+    const pending = binding ? 'array_binding_pattern' : 'block'
+    assert.deepEqual([tree, trace, marks], [{ pending }, [], []], text)
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const context of functions.keys()) {
+    const key = [ext, context].join('/')
+    assert.deepEqual(driverChoiceCoverage.get(key + '/binding_name'), new Set([1010, k.Identifier,
+      k.ArrayBindingPattern, k.ObjectBindingPattern, k.ExpressionStatement]), key)
+    assert.deepEqual(driverChoiceCoverage.get(key + '/statement'), new Set([1010, k.EmptyStatement,
+      k.Block, k.VariableStatement, k.TypeAliasDeclaration, k.IfStatement, k.LabeledStatement,
+      k.BreakStatement, k.ContinueStatement, k.ReturnStatement, k.ThrowStatement, k.WithStatement,
+      k.DebuggerStatement, k.WhileStatement, k.SwitchStatement, k.TryStatement, k.ExpressionStatement]), key)
   }
 }
 
