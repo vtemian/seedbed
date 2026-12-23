@@ -259,6 +259,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
         self.assertIn("known.optional_expression.ensures.bound", proof)
 
+    def test_slices_try_named_and_starred_fallbacks_only_after_a_miss(self):
+        modules = ("parser/expression", "parser/display", "parser/argument")
+        for module in modules:
+            path = f"src/{module}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.slice_choices(self.root)
+        for module in modules:
+            path = f"src/{module}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(module, original).split(), port_runtime.erase(module, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_named_expression.ensures.named"), 1)
+        self.assertEqual(proof.count("known.parse_starred_expression.ensures.slice n"), 1)
+        self.assertEqual(proof.count("known.parse_slice-found.ensures.slice n ready"), 4)
+        self.assertEqual(proof.count("known.parse_expression-found.ensures.expr n"), 3)
+        self.assertEqual(proof.count("known.slice_range-found.ensures.bound n"), 3)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+
     def test_assignment_builds_the_target_only_after_the_right_hand_side(self):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()

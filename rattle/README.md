@@ -892,7 +892,7 @@ that consume one token before trying their child. These include
 annotations, defaults, function returns, raise causes and assert
 messages. The child condition applies only after a matching prefix.
 Three other rules reject a following comma or walrus operator while
-retaining the child's state. The single-slice proof still requires
+retaining the child's state. The original single-slice proof covers
 depth exhaustion on entry to `parse_slice`.
 
 `linked/SliceBounds.antt` follows a slice range from the optional
@@ -901,6 +901,13 @@ starting position and the parser state after the miss. Only a
 colon starts the upper bound. Only a second colon starts the step.
 Each expression uses the recursive condition at its actual position
 and state. Errors from any of the three calls propagate immediately.
+
+`linked/SliceChoice.antt` adds a recursive proof for single slices.
+A missing colon retries the named expression at the original position
+in the state left by the range parser. A comma rejects a single
+slice even if the child succeeded. For each item of a tuple the
+slice alternative comes before the starred expression. The latter
+uses the expression rule after the star and allocates only on a hit.
 
 `linked/NamedExpr.antt` checks the name and walrus tokens before
 parsing the right-hand expression. Only a successful child reaches

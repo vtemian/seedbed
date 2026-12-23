@@ -95,12 +95,12 @@ build_{name} = prove {PARAMS} {fn} {name}-plan (λ k src s p d. {eq} src s p d k
     return HEADER + "".join(f"use ml.{m} as {a}\n" for m, a in imports.items()) + "".join(blocks)
 
 
-def evidence(name, bounds, call, choice):
+def evidence(name, bounds, call, choice, *, proof=None):
     if name in NODES:
         _, child, _, token = NODES[name]
         arg = "(ready (grind default_tactic))" if token else "ready"
-        proof = f"(known.{child}-found.ensures.{condition(child, bounds)[1]} {arg})"
-        paths = call(child, "known.finish.ensures.model", proof)
+        contract = proof or condition(child, bounds)[1]
+        paths = call(child, "known.finish.ensures.model", f"(known.{child}-found.ensures.{contract} {arg})")
         if token:
             paths = {k: f"inl (grind default_tactic, {v})" for k, v in paths.items()}
             paths["-then-not-at"] = "inr (grind default_tactic)"

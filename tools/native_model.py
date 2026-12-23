@@ -2033,6 +2033,27 @@ def slice_bounds(target):
           evidence={key: f"(λ n. {term})" for key, term in lower.items()}, label="bound")
 
 
+def slice_choices(target):
+    choice = choice_evidence("slice_range", "known.parse_named_expression.ensures.named",
+                             "known.slice_range-found.ensures.bound n")
+    single = child_call("parse_slice", dict.fromkeys(("-then-at", ""), "(grind default_tactic)"),
+                        "(known.parse_slice-found.ensures.slice n ready)")
+    item = choice_evidence("parse_slice", "(known.parse_starred_expression.ensures.slice n)",
+                           "known.parse_slice-found.ensures.slice n")
+    star = native_nodes.evidence("parse_starred_expression", {}, child_call, choice_evidence, proof="expr n")
+    for module, name, result, proof, facts in (
+        ("display", "parse_slice", "Slice", "slice_rule_model", native_choices.descending(choice)),
+        ("expression", "single_slice", "Single", "single_slice_model",
+         {key: f"(λ ready. {term})" for key, term in single.items()}),
+        ("argument", "parse_starred_expression", "Starred", "starred_slice_model", star),
+        ("expression", "slice_or_starred", "Alternative", "slice_item_model", item),
+    ):
+        header = native_atoms.signature(name) if name == "single_slice" else pattern_signature(name)
+        paths(target, f"parser/{module}", name, header, "SliceChoice", result, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True,
+              evidence={key: f"(λ n. {term})" for key, term in facts.items()}, label="slice")
+
+
 def binary_operator(target):
     levels = ("BitwiseOr", "BitwiseXor", "BitwiseAnd", "ShiftExpr", "Sum", "Term")
     cases = [f"(_, way.in-{level}.is, grind only way)" for level in levels]
@@ -3702,7 +3723,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "SliceBounds", "BinaryOperator", "BinaryStep", "BinaryStart",
+               "LookaheadRules", "OptionalMatch", "SliceBounds", "SliceChoice", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
@@ -3870,6 +3891,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     lambda_follow(target)
     optional_matches(target)
     slice_bounds(target)
+    slice_choices(target)
     lambda_slash(target)
     rule_values(target)
     native_rules.attach(target, paths)
