@@ -99,7 +99,7 @@ theorem finish_spec (src : Slice U8) (s t u : full.Parser) (ctx : Initial.Contex
       apply Delivers.done
       exact ⟨⟨grow.1, valid, grow.2.2.1, by simp [tokens]⟩, tokens, by rw [post.2]; rfl⟩
     | Parse e =>
-      cases e <;> simp only [finish, failed, Std.bind_ok, WP.spec_ok]
+      cases e <;> simp only [finish, failed, Std.bind_ok] <;> erw [WP.spec_ok]
       all_goals
         apply Delivers.done
         refine ⟨grow, ?_⟩
