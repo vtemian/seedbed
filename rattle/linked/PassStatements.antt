@@ -20,6 +20,8 @@ from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq
 from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view, give, returned_list
 from Rattle.seedbed_python.specs.KeywordRules use with_depth
 from Rattle.seedbed_python.specs.PassLoop use final, Repeat
+from Rattle.seedbed_python.specs.PassNode use Basic
+from Rattle.seedbed_python.specs.Quiet use Flat
 from Rattle.seedbed_python.specs.SingleLine use Line, advanced, Stored
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
 from Rattle.seedbed_python.specs.Stopped use Front, match_code as lists
@@ -86,7 +88,8 @@ compare xs old new i d n r v depth loop post src s p budget bytes st pos bound =
     (z.0, parse-statements-eq_def src s p budget ∙ z.1, z.2)
 
 abbrev pub Keywords : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Keywords xs old new i d r = Lines old.tokens i → 66 ≤ d → Parse xs old new i d r
+Keywords xs old new i d r = Lines old.tokens i → 66 ≤ d → Parse xs old new i d r ×
+    (Basic old.tokens → Flat old.arena → Flat new.arena)
 
 mod _ (i : ℕ) (new : Parser) (r : Out) (v : Answer) where
   abbrev ResultOf : Type 0
@@ -104,7 +107,8 @@ pub keyword_statements_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r
 keyword_statements_model xs old new i d r h lines deep =
     let a = h deep in
     let child = subst (λ items. Batches xs old a.0 (record { items = items; end = i }) new a.4) a.3 a.5 in
-    compare xs old new i d a.0 r a.4 a.1 (child lines (grind only (deep, a.1))).0 (passed i new r a.4 a.6)
+    let loop = child lines (grind only (deep, a.1)) in
+    (compare xs old new i d a.0 r a.4 a.1 loop.0 (passed i new r a.4 a.6), loop.1)
 
 abbrev pub Statements : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
 Statements xs old new i d r = (t : rt.token-Token) → Line old i t → Front old (i + 1 + 1) d →

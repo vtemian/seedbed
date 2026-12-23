@@ -129,15 +129,31 @@ def batch_file(target, paths, signature, args):
             items = "known.deref.result.now"
             read = ", known.deref.ensures.value"
             case = f"inl ({test}, {allocations(branch)})"
+        if branch is None:
+            kept = "λ h ok. absurd (grind only (ok, known.no_match.ensures.value))"
+        elif branch:
+            kept = "λ h ok. absurd (grind only ok)"
+        else:
+            lists = """known.add_list-body.ensures.unnamed-2, known.in_ok-body.is,
+              known.add_list-type_ignores.ensures.unnamed-2, known.in_ok-type_ignores.is"""
+            kept = f"""finish_flat known.borrow-parse_statements.new known.args.state.new _
+          known.in_ok-body.field-0 known.in_ok-type_ignores.field-0
+          (λ h ok. (grind only ({lists}, known.finish.ensures.appended (Some h) ok),
+            (λ j lt. grind only ({lists}, known.finish.ensures.frame.3.1 j (grind only (lt, {lists})))),
+            (known.finish.ensures.unnamed-5 h ok).1))"""
+
         def finish(extra):
             return f"""({items}, known.match-found.value-field-1,
-        grind only (way.value-field-0-is{read}{extra}), way.value-field-1-is, {case})"""
+        grind only (way.value-field-0-is{read}{extra}), way.value-field-1-is, {case}, {kept})"""
         evidence[path] = child.format(f"""inr (elim known.match-found.branch [
       | inl way ↦ inr (way.in-Some.field-0, grind only (known.in_ok-found.is, way.in-Some.is), {finish("")})
       | inr way ↦ inl (grind only (known.in_ok-found.is, way.in-None.is), {finish(", way.new.ensures.value")})
     ])""")
     paths(target, "parser/statement", "parse_file", signature, "BatchFile", "File", "batch_file_model",
           tuple(key for key in evidence if key), args, recursive=True, label="keywords", evidence=evidence)
+    lib = target / "proofs/Lib.antt"
+    anchor = "from Rattle.seedbed_python.specs.BatchFile use batch_file_model"
+    lib.write_text(link.replace_once(lib.read_text(), anchor, anchor + ", finish_flat"))
 
 
 def pass_tree(target, paths, signature, args):

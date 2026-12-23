@@ -2192,6 +2192,10 @@ with its assigned root, and the diagnostic retry on a file miss.
 The retry uses the parser left by `parse_file`, repeats the statement
 list at full depth and looks up the byte offset at its final cursor,
 or at position zero on a miss.
+For files whose supported starts are limited to `pass`, `break` and
+`continue`, every returned tree satisfies `Quiet.Flat`. The two list
+allocations leave the nodes unchanged. Finishing the file retains
+their entire prefix, appends the module and assigns its ID as root.
 
 `Whole.keyword_file` composes the public tokenizer and parser
 on the same bytes. It transfers the Rust `FileAgrees` theorem to

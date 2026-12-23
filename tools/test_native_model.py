@@ -3184,6 +3184,9 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual("known.parse_statements-found.ensures.keywords" in body, path != "-in_err-budget")
             self.assertEqual("known.match-found.branch" in body, path not in ("-in_err-budget", "-in_err-found"))
             self.assertEqual("known.finish.ensures.model" in body, not path)
+            self.assertEqual(body.count("finish_flat known.borrow-parse_statements.new"), 0 if path else 2)
+            self.assertEqual("known.finish.ensures.frame.3.1 j" in body, not path)
+            self.assertEqual("known.finish.ensures.unnamed-5 h ok" in body, not path)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 

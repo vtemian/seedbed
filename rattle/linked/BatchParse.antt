@@ -21,7 +21,10 @@ from Rattle.seedbed_python.specs.Early use Tokens, Native, code, flow, tree, res
 from Rattle.seedbed_python.specs.EmptyParse use initial, Outcome, finish
 from Rattle.seedbed_python.specs.ImportNames use Out, Nodes, view
 from Rattle.seedbed_python.specs.Inputs use view as tokens, source
-from Rattle.seedbed_python.specs.ParserInput use filtered
+from Rattle.seedbed_python.specs.ParserInput use filtered, Started
+from Rattle.seedbed_python.specs.PassNode use Basic
+from Rattle.seedbed_python.specs.Quiet use Flat
+from Rattle.seedbed_python.specs.ChildNode use Hit
 from Rattle.seedbed_python.specs.PassStatements use Keywords
 from Rattle.seedbed_python.specs.Results use Returns, result
 from Rattle.seedbed_python.specs.Setup use Start
@@ -81,7 +84,7 @@ pub refusal_model : (xs : List ℕ) (old new : Parser) (r : Report) (mid : Parse
     Keywords xs old mid 0 800 v → new ≡ mid → Cases mid mid r (At mid r) v → Refuse xs old new r
 unfolding max_depth
 refusal_model xs old new r mid v child eq h lines src s bytes same =
-    let a = child lines (grind) src s first max_depth bytes same refl refl in
+    let a = (child lines (grind)).0 src s first max_depth bytes same refl refl in
     let b = chain lists ec resume view project.error-ParseError mid mid r (At mid r)
         (parse-statements src s first max_depth) v a (passed mid mid r (At mid r) v h) (diagnose mid r) in
     (b.0, b.1, (λ i. (r, eq i)) ∙ b.2)
@@ -136,26 +139,45 @@ mod _ (src : Bytes) (ts : Tokens) (s t : model.Parser) (out : Native)
 abbrev Stream : Type 0
 Stream = List rt.token-Token
 
+abbrev pub Formed : Stream → Native → Type 0
+Formed ts out = Basic (filtered ts) → (a : rt.tree-Tree) → out ≡ Ok a → Flat a
+
+formed : (xs : List ℕ) (ts : Stream) (old mid : Parser) (v : NativeStep) (out : Native) →
+    Started ts old → (Basic old.tokens → (h : Hit) → v ≡ Ok (Some h) → Flat old.arena → Flat mid.arena) →
+    Final xs mid v out → Formed ts out
+formed xs ts old mid (Err e) out start keep h basic a ok = absurd (grind only (h.0.1 e refl, ok))
+formed xs ts old mid (Ok None) out start keep h basic a ok = absurd (grind only ((h.1 refl).3, ok))
+formed xs ts old mid (Ok (Some z)) out start keep h basic a ok =
+    let empty : Flat old.arena = λ j n at. absurd (grind only (start.3, at)) in
+    let flat = keep (subst Basic (sym start.1) basic) z refl empty in
+    let eq : a ≡ record mid.arena { root = z.value } = grind only (h.0.0 z refl, ok) in
+    subst Flat (sym eq) flat
+
 abbrev pub Parse : List ℕ → Stream → Native → Type 0
 Parse xs ts out = Lines (filtered ts) 0 → (src : Bytes) (input : Tokens) →
-    xs ≡ raw src → ts ≡ tokens (source input) → Exact src input out
+    xs ≡ raw src → ts ≡ tokens (source input) → (v : Returned model.seedbed_python-tree-Tree model.ParseError) ×
+    (parse src input ≡ returned ⦃cα = code tree⦄ v) ×
+    (out ≡ result project.tree-Tree project.error-ParseError v) × Formed ts out
 
 pub parse_batches : (xs : List ℕ) (ts : Stream) (out : Native) (r : Result Parser Error) → Start ts r →
     (((e : Error) × (r ≡ Err e) × (out ≡ Err e)) ⊎
-        ((old : Parser) × (mid : Parser) × (v : NativeStep) × (r ≡ Ok old) × (old.tokens ≡ filtered ts) ×
+        ((old : Parser) × (mid : Parser) × (v : NativeStep) × (r ≡ Ok old) × Started ts old ×
           File xs old mid 0 800 v × (mid.tokens ≡ old.tokens) × Final xs mid v out)) → Parse xs ts out
 unfolding Start max_depth
 parse_batches xs ts out r start (inl h) lines src input bytes same =
     let u = start input same in
     let x = error u.0 h.0 (sym h.1 ∙ u.2) in
     let path = u.1 ∙ ap (returned ⦃cα = code model.Parser-coded⦄) x.1 in
-    (failure x.0, forward_parse src input x.0 path, h.2 ∙ ap Err x.2)
+    (failure x.0, forward_parse src input x.0 path, h.2 ∙ ap Err x.2,
+        λ _ _ ok. absurd (grind only (h.2, ok)))
 parse_batches xs ts out r start (inr h) lines src input bytes same =
     let u = start input same in
     let x = initial u.0 h.0 (sym h.3 ∙ u.2) in
     let path = u.1 ∙ ap (returned ⦃cα = code model.Parser-coded⦄) x.1 in
-    let ok = subst (λ v. Lines v 0) (sym h.4) lines in
-    let q = h.5 ok (grind) src x.0 first max_depth bytes x.2 refl refl in
+    let ok = subst (λ v. Lines v 0) (sym h.4.1) lines in
+    let run = h.5 ok (grind) in
+    let q = run.0 src x.0 first max_depth bytes x.2 refl refl in
     let end = subst (λ v. Lines v 0) (sym h.6 ∙ (λ j. (q.2 j).1.tokens)) ok in
-    complete src input x.0 q.0.1 out path xs bytes end q.0.0 q.1
-        (subst (λ z. Final xs z.1 z.0 out) q.2 h.7)
+    let a = complete src input x.0 q.0.1 out path xs bytes end q.0.0 q.1
+        (subst (λ z. Final xs z.1 z.0 out) q.2 h.7) in
+    (a.0, a.1, a.2, formed xs ts h.0 h.1 h.2 out h.4 run.1 h.7)
