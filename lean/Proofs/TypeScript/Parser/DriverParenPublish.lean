@@ -15,7 +15,7 @@ structure ParenFields (src : Source) (s : full.Parser) (ctx : Initial.Context)
   types : a.types = none
   params : full.ItemsRel src s parameters a.parameters parameters.span.stop.val
   annotation : full.resolveOptional (full.decode src s.nodes.val) result = some a.result
-  arrow : full.Means src s marker (Full.Node.inContext ctx a.marker.span .equalsGreaterThanToken .nil)
+  markerNode : full.Means src s marker (Full.Node.inContext ctx a.marker.span .equalsGreaterThanToken .nil)
 
 variable {src : Source} {s t : full.Parser} {ctx : Initial.Context}
   {start pos : Usize} {modifier result : Option full.NodeId} {parameters : full.Items}
@@ -38,7 +38,7 @@ theorem ParenFields.grow (fields : ParenFields src s ctx start pos modifier para
     ParenFields src t ctx start pos modifier parameters result marker a := by
   obtain ⟨mods, hm, eq⟩ := fields.modifiers
   exact ⟨fields.startEq, ⟨mods, optional_grow hm hp, eq⟩, fields.types, fields.params.grow hp,
-    optional_grow fields.annotation hp, fields.arrow.grow hp⟩
+    optional_grow fields.annotation hp, fields.markerNode.grow hp⟩
 
 theorem ParenFields.decode
     (fields : ParenFields src s ctx start pos modifier parameters result marker a)
@@ -53,7 +53,7 @@ theorem ParenFields.decode
   have bounds : start.val ≤ body.span.stop.val ∧ body.span.stop.val ≤ src.length :=
     ⟨by rw [fields.startEq]; exact lo, hi⟩
   obtain ⟨mods, hm, eq⟩ := fields.modifiers
-  have arrow := fields.arrow
+  have arrow := fields.markerNode
   unfold full.Means at means arrow
   rw [full.decodeNode, ite_eq_left bounds]
   simp only [full.resolveParenArrow, hm, fields.params.2, fields.annotation, arrow, means,
