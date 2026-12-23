@@ -5,14 +5,16 @@ mod binding_property;
 mod key;
 mod list;
 mod object_binding;
+mod template;
 mod yield_expression;
 
 use alloc::vec::Vec;
 
 use self::binary::Level;
+use self::template::Flavor;
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value, parse_rule};
-use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
+use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
@@ -63,6 +65,8 @@ enum Frame {
     Shorthand(binding_property::Head, usize),
     PropertyKey(binding_property::Head),
     PropertyTarget(binding_property::Head, Parsed, usize),
+    TemplateChild(Flavor, Context),
+    TemplateSpans(Flavor, NodeId, list::Head),
     AfterYield(Request),
     Initializer(usize),
     YieldOperand(yield_expression::Head),
@@ -291,6 +295,16 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
             inner,
             Frame::Retry(inner, Next::TupleElement),
         ),
+        Rule::Node(NodeRule::TemplateExpression) => {
+            template::start(src, state, inner, Flavor::Ordinary)
+        }
+        Rule::Node(NodeRule::TaggedTemplate) => template::start(src, state, inner, Flavor::Tagged),
+        Rule::Node(NodeRule::TemplateLiteralType) => {
+            template::start(src, state, inner, Flavor::Type)
+        }
+        Rule::Node(NodeRule::TemplateSpan) => template::span(inner, Flavor::Ordinary),
+        Rule::Node(NodeRule::TaggedTemplateSpan) => template::span(inner, Flavor::Tagged),
+        Rule::Node(NodeRule::TemplateTypeSpan) => template::span(inner, Flavor::Type),
         Rule::Node(NodeRule::YieldExpression) => yield_expression::start(src, state, inner),
         Rule::Node(NodeRule::Initializer) => initializer(src, state, inner),
         Rule::Node(NodeRule::AssignmentExpression) => Step::Call(
@@ -330,6 +344,12 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             binding_property::target(state, &head, key, pos, reply)
         }
         Frame::ComputedName(head) => key::finish(src, state, &head, reply),
+        Frame::TemplateChild(flavor, context) => {
+            template::after_child(src, state, flavor, context, reply)
+        }
+        Frame::TemplateSpans(flavor, head, spans) => {
+            template::after_span(state, flavor, head, spans, reply)
+        }
         Frame::YieldOperand(head) => yield_expression::finish(state, head, reply),
         Frame::AfterYield(child) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => {
