@@ -65,7 +65,7 @@ theorem commaItemsTail_span (hit : commaItemsTail src ctx items element = .hit d
     cases hit
     rfl
 
-private theorem commaRest_step (progress : ArrayProgress src element) :
+private theorem commaRest_step (progress : CommaProgress src element) :
     commaRest src ctx pos start values element =
       match namedCommaReply src ctx pos with
       | .fail .miss => .hit ⟨⟨start, pos⟩, values, false⟩ pos {}
@@ -82,7 +82,7 @@ private theorem commaRest_step (progress : ArrayProgress src element) :
     | hit v next rest =>
       have step := namedCommaToken_progress hc
       have child := progress step.2 he
-      have lt := Nat.lt_trans step.1 child.1
+      have lt := Nat.lt_of_lt_of_le step.1 child.1
       have enough := Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le lt child.2) lt
       simp only [ite_eq_right (Nat.not_le_of_lt lt), commaRest, commaGather_rebase progress enough]
       cases gather (commaPair src ctx element) next (src.length - next + 1) with
@@ -92,7 +92,7 @@ private theorem commaRest_step (progress : ArrayProgress src element) :
         cases optReply last (namedCommaToken src ctx last)
           <;> simp [prependReply, Derivation.append]
 
-theorem commaItemsTail_succ (progress : ArrayProgress src element) :
+theorem commaItemsTail_succ (progress : CommaProgress src element) :
     commaItemsTail src ctx items element =
       match element items.span.stop with
       | .fail .miss => .hit items items.span.stop {}

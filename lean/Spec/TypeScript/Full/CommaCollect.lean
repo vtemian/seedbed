@@ -12,7 +12,7 @@ def commaCollect {B : Type} (src : Source) (ctx : Context) (items : Items Node)
 variable {src : Source} {ctx : Context}
   {element : Nat → Reply Node} {items : Items Node} {B : Type}
 
-theorem commaCollect_succ (progress : ArrayProgress src element) (finish : Items Node → Reply B) :
+theorem commaCollect_step (progress : CommaProgress src element) (finish : Items Node → Reply B) :
     commaCollect src ctx items element finish =
       match element items.span.stop with
       | .fail .miss => finish items

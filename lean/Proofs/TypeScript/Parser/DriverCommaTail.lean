@@ -27,7 +27,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (o : Owner) (head : Head)
     have hi : items.span.stop ≤ (specSource src).length := by rw [cursor]; exact valid.rel.bounds.2
     have progress : Full.ArrayProgress (specSource src) (o.read src ctx depth) :=
       o.progress src ctx depth
-    rw [Full.commaCollect_succ progress]
+    rw [Full.commaCollect_step progress.comma]
     apply WP.spec_mono (next_spec src t.mode o head ctx depth mode)
     intro k started
     rcases started with ⟨rfl, called⟩ | ⟨e, rfl, bad⟩ | ⟨p, rfl, bad⟩

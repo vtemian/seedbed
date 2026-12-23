@@ -54,7 +54,16 @@ def commaPair (src : Source) (ctx : Context) (element : Nat → Reply Node) (pos
     | .fail why => .fail why
     | .hit v next rest => .hit (token, v) next (first.append rest)
 
-private theorem commaPair_progress {pair : Token × Node} (progress : ArrayProgress src element)
+def CommaProgress (src : Source) (element : Nat → Reply Node) : Prop :=
+  ∀ {p value q first}, p ≤ src.length → element p = .hit value q first →
+    p ≤ q ∧ q ≤ src.length
+
+theorem ArrayProgress.comma (h : ArrayProgress src element) : CommaProgress src element := by
+  intro p v q tr valid hit
+  have step := h valid hit
+  exact ⟨step.1.le, step.2⟩
+
+private theorem commaPair_progress {pair : Token × Node} (progress : CommaProgress src element)
     (hit : commaPair src ctx element pos = .hit pair stop tr) :
     pos < stop ∧ stop ≤ src.length := by
   unfold commaPair at hit
@@ -67,9 +76,9 @@ private theorem commaPair_progress {pair : Token × Node} (progress : ArrayProgr
     next v last rest he =>
       cases hit
       have child := progress step.2 he
-      exact ⟨Nat.lt_trans step.1 child.1, child.2⟩
+      exact ⟨Nat.lt_of_lt_of_le step.1 child.1, child.2⟩
 
-theorem commaGather_rebase (progress : ArrayProgress src element)
+theorem commaGather_rebase (progress : CommaProgress src element)
     (enough : src.length - pos < fuel) :
     gather (commaPair src ctx element) pos fuel =
       gather (commaPair src ctx element) pos (src.length - pos + 1) := by

@@ -59,7 +59,7 @@ theorem objectBindingTail_succ (progress : ArrayProgress src element) :
         | .hit next _ more => prependReply (first.append more)
             (if next.trailingComma then objectBindingTail src ctx start next element
               else objectBindingFinish src ctx start next) := by
-  exact commaCollect_succ progress (objectBindingFinish src ctx start)
+  exact commaCollect_step progress.comma (objectBindingFinish src ctx start)
 
 def objectBindingReply (src : Source) (ctx : Context) (pos : Nat)
     (element : Nat → Reply Node) : Reply Node :=
