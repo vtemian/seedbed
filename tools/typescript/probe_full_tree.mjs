@@ -5083,7 +5083,8 @@ function angleStart(scan, pos, probe) {
 }
 
 const angleCoverage = new Map()
-for (const { name, text, context, rule, input, pos, full, driver, shallow } of driverAngles) {
+for (const row of driverAngles) {
+  const { name, text, context, rule, input, pos, full, shallow } = row
   const key = [name.split('.').at(-1), context, rule].join('/')
   if (!angleCoverage.has(key)) angleCoverage.set(key, new Set())
   const seen = angleCoverage.get(key)
@@ -5092,12 +5093,49 @@ for (const { name, text, context, rule, input, pos, full, driver, shallow } of d
   const scan = scannerOracle(file, view)
   const expr = rule === 'type_arguments_in_expression'
   const probe = context === 'typeProbe'
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  const waiting = { pending: 'type_query' }
+  if (rule === 'type_argument') {
+    const early = ['>', ',', '/*'].includes(input)
+    assert.deepEqual(shallow, early ? full : exhausted, text)
+    rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+    compareDriverResult(file, row, rule, context, input === 'T' && waiting)
+    if (input === '>') assert.deepEqual(full, emptyAccess, text)
+    else if (early) {
+      const code = input === ',' ? 1110 : 1010
+      checkFirstError(file, code, full.tree.offset, full.tree.error)
+      assert.deepEqual([full.trace, full.marks], [[], []], text)
+    } else {
+      assert.deepEqual(file.parseDiagnostics, [], text)
+      const node = file.statements[0].type.typeArguments[0]
+      const marks = [['type_argument.type', pos, view.offset(node.end)],
+        ...typeMarks(file, view, node, undefined, false, probe)]
+      templateValue(file, row, node, marks, typeGoals(file, node))
+    }
+    seen.add(input)
+    continue
+  }
   const { first, holes, error, pending } = angleStart(scan, pos, probe)
-  for (const [result, label, child] of [[driver, rule, { pending: 'type_argument' }],
-    [shallow, rule + '_shallow', { error: 'exhausted' }]]) {
-    const tree = pending ? child : expr ? null : error ?? null
-    assert.deepEqual(result, { tree, trace: [], marks: [] }, text)
-    rustRule(file, label, pos, tree, [], context)
+  const early = { tree: expr ? null : error ?? null, trace: [], marks: [] }
+  assert.deepEqual(shallow, pending ? exhausted : early, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  const blocked = ['<T>', '< /*π*/ π', '<F<π>>', '<<T>()=>U>'].some(prefix => input.startsWith(prefix))
+  compareDriverResult(file, row, rule, context, blocked && waiting)
+  if (input === '<number ;') {
+    const semicolon = view.offset(text.indexOf(';'))
+    checkFirstError(file, 1005, semicolon, 'syntaxError')
+    if (probe) {
+      const arg = file.statements[0].type.typeArguments[0]
+      const start = Number(first.split('\t')[1])
+      const end = view.offset(arg.end)
+      const items = { span: [start + 1, end], values: [projectFull(file, layouts, arg)], trailingComma: false }
+      const marks = [[rule + '.list', pos, end], ['type_argument.type', start + 1, end],
+        ...typeMarks(file, view, arg, undefined, false, true)]
+      const trace = [['typeDelimiter', first], ['normal', scan(start + 1, 'normal')]]
+      assert.deepEqual(full, { tree: { span: [start, end], items }, trace, marks }, text)
+    } else assert.deepEqual(full, { tree: { error: 'syntaxError', offset: semicolon }, trace: [], marks: [] }, text)
+    seen.add('missingClose')
+    continue
   }
   if (input.endsWith('/*')) {
     const comma = text.indexOf(',')
@@ -5119,7 +5157,15 @@ for (const { name, text, context, rule, input, pos, full, driver, shallow } of d
       const goal = expr ? 'normal' : 'typeDelimiter'
       const marks = [[rule + '.list', pos, end + 1]]
       if (expr) marks.push([rule + '.call', end + 1, end + 1])
-      const values = holes.map(({ cursor }) => ({ missingType: [cursor, cursor] }))
+      const sample = parse(name, 'type A = F<T>;')
+      const values = holes.map(({ cursor }) => {
+        const type = projectFull(sample, layouts, sample.statements[0].type.typeArguments[0])
+        type.span = [cursor, cursor]
+        const id = Object.fromEntries(type.fields).typeName
+        id.span = [cursor, cursor]
+        id.fields = [['escapedText', ['', '']]]
+        return type
+      })
       const tree = { span: [start, end + 1], items: { span: [start + 1, end], values, trailingComma: true } }
       const trace = [['typeDelimiter', first], ...holes.map(({ token }) => ['normal', token]), [goal, scan(end, goal)]]
       assert.deepEqual(full, { tree, trace, marks }, text)
@@ -5128,20 +5174,25 @@ for (const { name, text, context, rule, input, pos, full, driver, shallow } of d
     continue
   }
   assert.deepEqual(file.parseDiagnostics, [], text)
-  const owner = expr ? file.statements[0].expression : file.statements[0].type
+  const root = expr ? file.statements[0].expression : file.statements[0].type
+  const owner = expr && ts.isBinaryExpression(root) ? root.left : root
   if (!owner.typeArguments) {
     assert.deepEqual(full, emptyAccess, text)
     seen.add(pending ? 'veto' : 'miss')
     continue
   }
   const stop = view.offset(typeEnd(file, owner))
-  compareDelimited(file, view, owner, pos, { args: full.tree, stop, trace: full.trace })
+  const close = compareDelimited(file, view, owner, pos, { args: full.tree, stop, trace: full.trace })
   const expected = [[rule + '.list', pos, stop]]
   for (const arg of owner.typeArguments) {
     expected.push(['type_argument.type', view.offset(arg.pos), view.offset(arg.end)],
       ...typeMarks(file, view, arg, undefined, false, probe))
   }
-  if (expr) expected.push([rule + '.call', stop, stop])
+  if (expr) {
+    const follow = typeFollow(file, close, false)
+    expected.push([rule + '.' + follow, stop, stop])
+    seen.add(follow)
+  }
   assert.deepEqual(full.marks, expected, text)
   seen.add(input.startsWith('<<') ? 'split' : 'list')
 }
@@ -5155,6 +5206,9 @@ for (const ext of ['ts', 'tsx']) {
     assert.deepEqual(accessCoverage.get(key), expected, key)
   }
   for (const context of ['ordinary', 'typeProbe']) {
+    const itemKey = [ext, context, 'type_argument'].join('/')
+    assert.deepEqual(angleCoverage.get(itemKey),
+      new Set(['number', '(-1)', '-2', 'string | number', 'T', '>', ',', '/*']), itemKey)
     for (const rule of ['type_arguments', 'type_arguments_in_expression']) {
       const key = [ext, context, rule].join('/')
       const expected = new Set(['miss', 'list', 'split', 'holes', 'opening'])
@@ -5162,7 +5216,9 @@ for (const ext of ['ts', 'tsx']) {
         expected.add('firstError')
         expected.add('holeError')
       } else expected.add('delayed')
-      if (rule === 'type_arguments_in_expression') expected.add('veto')
+      if (rule === 'type_arguments_in_expression') {
+        for (const label of ['veto', 'delayed', ...followLabels]) expected.add(label)
+      } else expected.add('missingClose')
       assert.deepEqual(angleCoverage.get(key), expected, key)
     }
   }

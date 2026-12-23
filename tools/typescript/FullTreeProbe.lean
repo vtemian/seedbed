@@ -3471,10 +3471,6 @@ private def driverDelimitedReply (src : Source) (answer : Initial.Reply Delimite
   | .hit value stop tr =>
     unless value.span.stop == stop do throw (IO.userError "Invalid delimited range")
     let items ← itemsJson value.items fun n _ => do
-      if typeProbe && n.kind == .typeReference && n.span.start == n.span.stop then
-        let [name] := n.children | throw (IO.userError "Invalid missing type reference")
-        unless name.kind == .identifier && name.span == n.span do throw (IO.userError "Invalid type hole")
-        return Json.mkObj [("missingType", rangeJson n.span)]
       treeJsonAt src (fun _ => false) false typeProbe n
     let tree := Json.mkObj [("span", rangeJson value.span), ("items", items)]
     let trace := tr.tokens.map fun t => (t.goal.name, t.row)
@@ -3955,19 +3951,32 @@ private def driverAccessCases : IO (Array Json) := do
   return cases
 
 private def driverAngleCases : IO (Array Json) := do
-  let lists := ["<>", "<T>", "< /*π*/ π, T,>", "<F<π>>", "<<T>()=>U>", "<,>", "<, /*π*/ ,>"]
+  let lists := ["<>", "<number>", "< /*π*/ number, string,>", "<(-1), true | false>",
+    "<T>", "< /*π*/ π, T,>", "<F<π>>", "<<T>()=>U>", "<<T>()=>number>", "<,>", "<, /*π*/ ,>"]
   let errors := ["/*", "< /*", "<, /*", "<, /*π*/ , /*"]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     let root := Initial.Context.forFile kind false
     for (context, ctx) in [("ordinary", root), ("typeProbe", root.enter .typeProbe)] do
+      let before := "type A = F<"
+      let pos := before.toUTF8.size
+      for input in ["number", "(-1)", "-2", "string | number", "T", ">", ",", "/*"] do
+        let text := before ++ " /*🍐*/ " ++ input ++ (if input == ">" || input == "/*" then "" else ">;")
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          driverNodeReply src (Initial.run g src d .type_argument ctx pos) none ctx.flags.typeProbe
+        cases := cases.push (Json.mkObj [("name", .str s!"driverAngle{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str context), ("pos", toJson pos), ("input", .str input),
+          ("rule", .str "type_argument"), ("full", ← read grammar (ranks.fuel src)),
+          ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
       for rule in [Rule.type_arguments, .type_arguments_in_expression] do
         let expr := rule == .type_arguments_in_expression
         let before := if expr then "f" else "type A = F"
         let pos := before.toUTF8.size
         let suffix := if expr then "(x);" else ";"
-        let other := if expr then ["<=x;", "<<=x;", "<T>+x;"] else []
+        let other := if expr then ["<=x;", "<<=x;", "<T>+x;", "<number>+x;", "<number>`ok`;",
+          "<number> * n;", "<number>\nx;", "<number>;", "<number> /*"] else ["<number ;"]
         for input in [";"] ++ lists.map (· ++ suffix) ++ errors ++ other do
           let text := before ++ " /*🍐*/ " ++ input
           let src := Spec.Lexical.utf8_text text
@@ -3978,7 +3987,7 @@ private def driverAngleCases : IO (Array Json) := do
           cases := cases.push (Json.mkObj [("name", .str s!"driverAngle{cases.size}.{ext}"),
             ("text", .str text), ("context", .str context), ("pos", toJson pos), ("input", .str input),
             ("rule", .str rule.name), ("full", ← read grammar (ranks.fuel src)),
-            ("driver", ← read (incremental driverRules) 2), ("shallow", ← read (incremental driverRules) 1)])
+            ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
 private def driverMemberCases : IO (Array Json) := do
