@@ -3202,7 +3202,7 @@ private def driverParameterCases : IO (Array Json) := do
     ("public #p", 18009), ("@d /*🍐*/", 1003), ("publ\\u0069c x", 1260), ("x = /*🍐*/", 1109),
     ("/*", 1010), ("... /*", 1010), ("x = /*", 1010)]
   let pending := [("this: T", 0, "jsdoc_question_type"), ("public this: T", 1433, "jsdoc_question_type"), ("@d this:", 1110, "jsdoc_question_type"),
-    ("public x?: T = 1", 0, "jsdoc_question_type"), ("@a @d?.[x] y", 0, "optional_suffix"),
+    ("public x?: T = 1", 0, "jsdoc_question_type"), ("@a @d?.[x] y", 0, ""),
     ("public x = f<T>()", 0, "jsdoc_question_type"),
     ("x = x => {}", 0, "block")]
   let probe := ["...", "...#p", "... /*π*/ ? : =", "public this"]
@@ -3980,7 +3980,7 @@ private def driverParameterListCases : IO (Array Json) := do
   let errors := [("(,x)", 1138), ("(x, /*π*/ ,)", 1138), ("(x y)", 1005), ("(if)", 1390),
     ("(x, ...#p)", 18009), ("(x, ...)", 1003), ("(x, public this)", 1433), ("(x = )", 1109),
     ("/*", 1010), ("(x, /*", 1010)]
-  let pending := [("(x, y?: T, z)", 0, "jsdoc_question_type"), ("(x, @d?.[y] z)", 0, "optional_suffix"),
+  let pending := [("(x, y?: T, z)", 0, "jsdoc_question_type"), ("(x, @d?.[y] z)", 0, ""),
     ("(x, y = z => {})", 0, "block")]
   let stalled := ["void", "null", "typeof", "new", "true", "false", "import", "|", "&",
     "'s'", "12", "34n", "*", "!", "`a`", "`a${", "<"]
@@ -4184,18 +4184,66 @@ private def driverAngleCases : IO (Array Json) := do
             ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverStepJson (src : Source) (s : Suffix) : IO Json := do
+  let values := fun (xs : Items Node) => itemsJson xs fun n _ => treeJson src n
+  let entry := fun (kind : String) (types payload : Json) =>
+    Json.arr #[.str kind, types, payload, toJson s.stop]
+  match s.access with
+  | .property n => return entry "property" .null (← treeJson src n)
+  | .element n => return entry "element" .null (← treeJson src n)
+  | .call args => return entry "call" .null (← values args)
+  | .tagged tpl => return entry "tagged" .null (← treeJson src tpl)
+  | .genericCall types args => return entry "call" (← values types) (← values args)
+  | .genericTagged types tpl => return entry "tagged" (← values types) (← treeJson src tpl)
+  | .nonNull => return entry "nonNull" .null .null
+  | .instantiation _ => throw (IO.userError "Unexpected instantiation in optional chain")
+
+private def driverOptionalReply {α : Type} (src : Source) (answer : Initial.Reply α)
+    (project : α → Nat → IO Json) : IO Json := do
+  match answer with
+  | .fail why => driverNodeReply src (.fail why)
+  | .hit value stop tr =>
+    let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+    return Json.mkObj [("tree", ← project value stop), ("trace", toJson trace),
+      ("marks", toJson (tr.marks.map markJson))]
+
+private def driverOptionalAt (src : Source) (pos : Nat)
+    (read : Initial.Grammar Value → Nat → IO Json) (extra : List (String × Json)) : IO Json := do
+  return Json.mkObj ([("pos", toJson pos), ("full", ← read grammar (ranks.fuel src)),
+    ("driver", ← read (incremental driverRules) 64),
+    ("shallow", ← read (incremental driverRules) 1)] ++ extra)
+
+private def driverOptionalCases (src : Source) (ctx : Initial.Context) (pos : Nat) : IO Json := do
+  let suffix ← match Initial.scan src pos .normal ctx.mode with
+    | .ok q => do
+      if q.kind == .questionDot then
+        driverOptionalAt src q.span.stop (fun g d =>
+          driverOptionalReply src (Initial.run g src d .optional_suffix ctx q.span.stop)
+            fun a stop => driverStepJson src ⟨a, stop⟩) []
+      else pure Json.null
+    | .error _ => pure Json.null
+  driverOptionalAt src pos (fun g d =>
+    driverOptionalReply src (Initial.run g src d .optional_chain ctx pos) fun c stop => do
+      let steps ← (c.first :: c.rest).mapM (driverStepJson src)
+      pure (Json.mkObj [("question", ← treeJson src c.questionDot),
+        ("steps", toJson steps), ("stop", toJson stop)])) [("suffix", suffix)]
+
 private def driverMemberCases : IO (Array Json) := do
   let common := ["+x", "π", "g . /*π*/ name!.x", "g.#x", "g\n!x", "super.x", "g[x]", "g[(x)]",
     "g[yield]", "g`bad\\8`", "g`x${x}`", "g<T>", "g < x", "g <= x", "g()", "g?.x", "new C",
     "g<number>", "g /*🍐*/ <number, string,>`ok`", "g<number>+x", "new C<number>(x)"]
   let nested := ["g[yield, yield].x!", "g[yield yield yield yield]", "g`a${yield}${yield,yield}`.name",
     "new C(yield)", "g[" ++ deepOperand ++ "]"]
-  let calls := ["g().x", "g<T>(x)", "g<number>(x)", "g<>()", "g?.[x]", "g?.(x)", "g?.<T>(x)", "g?.`s`",
-    "g?.a!.b(x)[i]", "super(x)", "import('m')", "import.meta"]
+  let calls := ["g().x", "g<T>(x)", "g<number>(x)", "g<>()", "g?.[x]", "g?.(x)", "g?.`s`",
+    "g?.<number>(x)", "g?. /*π*/ <number, string,> /*🍐*/ `s${x}`", "g?.a!.b(x)[i]",
+    "g?.a!![x]", "g?.a!", "g?.a!?.b", "g?.a<number>(x)", "g?.a<number>`x`", "g?.a`t`.b",
+    "g?.(x => {})", "g<number>?.(x)", "g<number>?.<string>()", "g<number>?.`ok`",
+    "super(x)", "import('m')", "import.meta"]
   let args := ["g(yield).x![yield](...yield)", "g(yield,)", "g(yield, x)", "g(yield)?.x"]
   let errors := [("/*", 1010), ("g /*", 1010), ("g.", 1003), ("g[]", 1011),
     ("g<,>(x)", 1110), ("g /*π*/ <number>.x", 1477)]
-  let optional := [("g?.", 1003), ("g?.#x", 18030), ("g?. /*", 1010), ("g<number>?.x", 1477)]
+  let optional := [("g?.", 1003), ("g?.#x", 18030), ("g?.a!.#x", 18030), ("g?. /*", 1010),
+    ("g?.[ ]", 1011), ("g?.<number>", 1005), ("g?.<number>[x]", 1003), ("g<number>?.x", 1477)]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
@@ -4216,15 +4264,9 @@ private def driverMemberCases : IO (Array Json) := do
             let run := Initial.run g src d
             driverNodeReply src (if lhs then run .left_hand_side ctx pos else run .member_expression ctx pos)
           let chain ← if lhs && input.startsWith "g" then do
-            let .hit base p _ := Initial.run grammar src 1 .identifier_reference ctx pos
+            let .hit _ p _ := Initial.run grammar src 1 .identifier_reference ctx pos
               | throw (IO.userError input)
-            let readChain := fun (g : Initial.Grammar Value) (d : Nat) =>
-              driverNodeReply src (match Initial.run g src d .optional_chain ctx p with
-                | .hit value stop tr => .hit (applyChain ctx base value) stop tr
-                | .fail why => .fail why)
-            pure (Json.mkObj [("pos", toJson p), ("full", ← readChain grammar (ranks.fuel src)),
-              ("driver", ← readChain (incremental driverRules) 64),
-              ("shallow", ← readChain (incremental driverRules) 1)])
+            driverOptionalCases src ctx p
           else pure Json.null
           cases := cases.push (Json.mkObj [("name", .str s!"driverMember{cases.size}.{ext}"),
             ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),

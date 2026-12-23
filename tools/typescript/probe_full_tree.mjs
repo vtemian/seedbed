@@ -2444,6 +2444,21 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
     }
   }
   function leftHandSide(base, owner = 'left_hand_side') {
+    if (base.questionDotToken) {
+      assert.equal(owner, 'left_hand_side')
+      leftHandSide(base.expression)
+      const stop = view.offset(base.end)
+      const start = view.offset(base.expression.end)
+      const suffix = view.offset(base.questionDotToken.end)
+      expected.push(['left_hand_side.optional', start, stop], ['optional_chain.start', start, stop])
+      if (ts.isElementAccessExpression(base)) {
+        expected.push(['optional_suffix.element', suffix, stop], ['element_access.brackets', suffix, stop])
+        return expression(base.argumentExpression)
+      }
+      assert.ok(ts.isPropertyAccessExpression(base))
+      expected.push(['optional_suffix.property', suffix, stop])
+      return mark(base.name, 'property_access.name', 'property_identifier.name')
+    }
     if (ts.isNonNullExpression(base)) {
       leftHandSide(base.expression, owner)
       expected.push([owner + '.non_null', view.offset(base.expression.end), view.offset(base.end)])
@@ -2901,7 +2916,10 @@ function parameterMarks(file, view, p, flags, direct, cover, complete = false) {
       if (decorator) {
         mark('decorator.at', m)
         mark('decorator_expression.operand', m.expression)
-        if (complete) expected.push(...parameterExpression(view, m.expression, 'lhs'))
+        if (complete) {
+          expected.push(...parameterExpression(view, m.expression, 'lhs'))
+          if (m.expression.questionDotToken) cover('optional_suffix')
+        }
         else if (ts.isFunctionOrConstructorTypeNode(p.parent)) {
           assert.ok(ts.isIdentifier(m.expression), text)
           mark('left_hand_side.primary', m.expression)
@@ -4218,6 +4236,7 @@ for (const { name, text, context, pos, rule, tree, trace, marks } of driverYield
     else if (ts.isArrowFunction(node)) seen.add(marks[1][0].split('.')[1])
     else if (ts.isParenthesizedExpression(node)) seen.add('group')
     else seen.add('fallback')
+    if (marks.some(([id]) => id === 'optional_suffix.property')) seen.add('optional_suffix')
     compareTrace(file, trace, node)
     assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, node), text)
   } else {
@@ -5318,7 +5337,6 @@ function memberFailure(file, node, depth = 64) {
   const issue = primaryFailure(file, base, primaryBranch(base))
   if (issue) return issue
   for (const n of parts) {
-    if (n.questionDotToken) return { pending: 'optional_suffix' }
     if (n.typeArguments?.some(ts.isTypeReferenceNode)) return { pending: 'jsdoc_question_type' }
     let failure
     if (ts.isCallExpression(n)) failure = commaFailure(file, n.arguments, true)
@@ -5397,6 +5415,10 @@ for (const row of driverDecorators) {
         continue
       }
       marks.push(...parameterExpression(view, operand, 'lhs'))
+      if (operand.questionDotToken) {
+        seen.add('optional_suffix')
+        if (i) seen.add('later.optional_suffix')
+      }
       if (ts.isParenthesizedExpression(operand)) {
         assert.equal(operand.expression.flags & ts.NodeFlags.DecoratorContext, 0, text)
         seen.add('group')
@@ -6505,6 +6527,85 @@ for (const ext of ['ts', 'tsx']) {
   assert.deepEqual(driverArrowCoverage.get(ext), expected, ext)
 }
 
+function optionalStep(file, node) {
+  const tree = projectFull(file, layouts, node)
+  assert.ok(tree.flags.optionalChain, file.text)
+  const fields = Object.fromEntries(tree.fields)
+  const stop = tree.span[1]
+  if (ts.isCallExpression(node)) return ['call', fields.typeArguments, fields.arguments, stop]
+  if (ts.isTaggedTemplateExpression(node)) return ['tagged', fields.typeArguments, fields.template, stop]
+  if (ts.isPropertyAccessExpression(node)) return ['property', null, fields.name, stop]
+  if (ts.isElementAccessExpression(node)) return ['element', null, fields.argumentExpression, stop]
+  assert.ok(ts.isNonNullExpression(node), file.text)
+  return ['nonNull', null, null, stop]
+}
+
+function optionalParts(file) {
+  const node = file.statements[0].body.statements[0].expression
+  const { parts } = memberPath(node)
+  const first = parts[0]
+  assert.ok(first.questionDotToken, file.text)
+  const question = projectFull(file, layouts, first.questionDotToken)
+  const steps = [optionalStep(file, first)]
+  for (let i = 1; i < parts.length && implicitBase(parts[i]) === parts[i - 1]; i++) {
+    steps.push(optionalStep(file, parts[i]))
+  }
+  return { question, steps, stop: steps.at(-1)[3] }
+}
+
+function optionalSlice(trace, marks, tree, stop) {
+  return {
+    tree,
+    trace: trace.slice(1).filter(([, token]) => Number(token.split('\t')[2]) <= stop),
+    marks: marks.slice(1).filter(([, start]) => start < stop),
+  }
+}
+
+function compareOptional(file, row, seen) {
+  const { name, input, context, code, full, chain, text } = row
+  const { suffix } = chain
+  const active = input.startsWith('g?.')
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.equal(!!suffix, active, text)
+  let failure
+  if (active && !code) {
+    const tree = optionalParts(file)
+    const index = full.marks.findIndex(([id]) => id === 'left_hand_side.optional')
+    assert.ok(index >= 0, text)
+    assert.deepEqual(full.marks[index], ['left_hand_side.optional', chain.pos, tree.stop], text)
+    assert.deepEqual(chain.full, optionalSlice(full.trace, full.marks.slice(index), tree, tree.stop), text)
+    assert.equal(suffix.pos, tree.question.span[1], text)
+    const [first] = tree.steps
+    assert.deepEqual(suffix.full, optionalSlice(chain.full.trace, chain.full.marks, first, first[3]), text)
+    for (const [id] of chain.full.marks) {
+      if (id.startsWith('optional_chain.') || id.startsWith('optional_suffix.')) seen.add(id)
+    }
+    if (input === 'g?.(x => {})') failure = { pending: 'block' }
+    seen.add(failure ? 'chain.block' : 'chain.hit')
+  } else {
+    assert.deepEqual(chain.full, active || input === 'g /*' ? full : emptyAccess, text)
+    if (active && input === 'g?.a!.#x') {
+      const fixed = parse(name, text.replace('#x', 'xx'))
+      const [first] = optionalParts(fixed).steps
+      assert.deepEqual(suffix.full, {
+        tree: first,
+        trace: [['normal', scannerOracle(file, sourceView(file))(suffix.pos, 'normal')]],
+        marks: ['optional_suffix.property', 'property_access.name', 'property_identifier.name']
+          .map(id => [id, suffix.pos, first[3]]),
+      }, text)
+    } else if (active) assert.deepEqual(suffix.full, full, text)
+    seen.add(active ? 'chain.rejected' : chain.full.tree ? 'chain.lexical' : 'chain.miss')
+  }
+  compareDriverResult(file, chain, 'optional_chain', context, failure)
+  assert.deepEqual(chain.shallow, active ? exhausted : chain.full, text)
+  rustRule(file, 'optional_chain_shallow', chain.pos, chain.shallow.tree, chain.shallow.trace, context)
+  if (suffix) {
+    compareDriverResult(file, suffix, 'optional_suffix', context, failure)
+    assert.deepEqual(suffix.shallow, exhausted, text)
+    rustRule(file, 'optional_suffix_shallow', suffix.pos, suffix.shallow.tree, suffix.shallow.trace, context)
+  }
+}
+
 const memberCoverage = new Map()
 for (const row of driverMembers) {
   const { name, text, context, pos, rule, input, code, full, chain } = row
@@ -6513,12 +6614,10 @@ for (const row of driverMembers) {
   const seen = memberCoverage.get(key)
   const file = parse(name, text)
   const member = rule === 'member_expression'
-  const active = input.startsWith('g?.')
   let failure
   if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
-    if (active) failure = { pending: 'optional_suffix' }
     seen.add(code)
   } else {
     assert.deepEqual(file.parseDiagnostics, [], text)
@@ -6549,18 +6648,7 @@ for (const row of driverMembers) {
     }
   }
   compareDriverResult(file, row, rule, context, failure)
-  if (chain) {
-    if (active && !code) {
-      const index = full.marks.findIndex(([id]) => id === 'left_hand_side.optional')
-      assert.ok(index >= 0, text)
-      assert.deepEqual(chain.full, { tree: full.tree, trace: full.trace.slice(1), marks: full.marks.slice(index + 1) }, text)
-    } else assert.deepEqual(chain.full, active || input === 'g /*' ? full : emptyAccess, text)
-    compareDriverResult(file, chain, 'optional_chain', context, active ? { pending: 'optional_suffix' } : null)
-    const shallow = active ? { tree: { error: 'exhausted' }, trace: [], marks: [] } : chain.full
-    assert.deepEqual(chain.shallow, shallow, text)
-    rustRule(file, 'optional_chain_shallow', chain.pos, shallow.tree, shallow.trace, context)
-    seen.add(active ? 'chain.pending' : chain.full.tree ? 'chain.lexical' : 'chain.miss')
-  }
+  if (chain) compareOptional(file, row, seen)
 }
 for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
@@ -6569,7 +6657,11 @@ for (const ext of ['ts', 'tsx']) {
       const expected = new Set([1003, 1010, 1011, 1110, 1477, 'miss', 'hit', 'group',
         'jsdoc_question_type', 'instantiation', 'rollback'])
       if (rule === 'left_hand_side') {
-        for (const id of [18030, 'optional_suffix', 'chain.miss', 'chain.pending', 'chain.lexical']) expected.add(id)
+        for (const id of [1005, 18030, 'block', 'chain.miss', 'chain.hit', 'chain.block', 'chain.rejected',
+          'chain.lexical', 'optional_chain.start', 'optional_chain.non_null', 'optional_chain.property',
+          'optional_chain.element', 'optional_chain.call', 'optional_chain.tagged', 'optional_suffix.property',
+          'optional_suffix.element', 'optional_suffix.call', 'optional_suffix.tagged',
+          'optional_suffix.generic_call', 'optional_suffix.generic_tagged']) expected.add(id)
       }
       if (flags & YieldContext) {
         expected.add(1005)
