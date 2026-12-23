@@ -43,7 +43,8 @@ REQUIRED_HELPERS = {
     "seedbed_python.parser": (
         "parse_factor_step parse_assignment_expression_step parse_total parse_file_total "
         "tokenize_then_parse parse_returns parse_sum_step parse_pass_stmt_rule_spec "
-        "parse_file_correct parse_file_no_too_deep parse_rule_total tokenize_then_parse_correct"
+        "parse_file_correct parse_file_no_too_deep parse_rule_total tokenize_then_parse_correct "
+        "parse_tstring_replacement_field_text"
     ),
     "seedbed_python.checkpass": (
         "meaning_const forward_const forward_alias forward_from meaning_module meaning_expr "

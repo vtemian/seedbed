@@ -1098,73 +1098,11 @@ struct Template {
     close: usize,
 }
 
-fn token_end(state: &Parser, index: usize) -> usize {
-    if index < state.tokens.len() {
-        state.tokens[index].range.end
-    } else {
-        0
+fn interpolation_text(state: &Parser, open: usize, delimiter: usize) -> TextRange {
+    TextRange {
+        start: state.tokens[open].range.end,
+        end: state.tokens[delimiter].range.start,
     }
-}
-
-fn last_token_end(state: &Parser, end: usize) -> usize {
-    if end == 0 {
-        0
-    } else {
-        token_end(state, end - 1)
-    }
-}
-
-fn token_start(state: &Parser, index: usize) -> usize {
-    if index < state.tokens.len() {
-        state.tokens[index].range.start
-    } else {
-        0
-    }
-}
-
-fn stop_start(state: &Parser, index: usize, debug: bool) -> usize {
-    if !debug {
-        return token_start(state, index);
-    }
-    if index < state.tokens.len() {
-        token_start(state, index + 1)
-    } else {
-        0
-    }
-}
-
-fn next_found(byte: u8, next: usize, found: usize, in_comment: bool) -> usize {
-    if !in_comment && byte == b'\\' {
-        next
-    } else {
-        found
-    }
-}
-
-fn next_in_comment(byte: u8, in_comment: bool) -> bool {
-    if in_comment {
-        byte != b'\n' && byte != b'\r'
-    } else {
-        byte == b'#'
-    }
-}
-
-fn continuation_end(source: &[u8], from: usize, to: usize, found: usize) -> usize {
-    let mut index = from;
-    let mut found = found;
-    let mut in_comment = false;
-    while index < to && index < source.len() {
-        let byte = source[index];
-        index += 1;
-        found = next_found(byte, index, found, in_comment);
-        in_comment = next_in_comment(byte, in_comment);
-    }
-    found
-}
-
-fn field_text_end(source: &[u8], state: &Parser, value_end: usize, debug: bool) -> usize {
-    let last = last_token_end(state, value_end);
-    continuation_end(source, last, stop_start(state, value_end, debug), last)
 }
 
 pub(super) fn parse_tstring_replacement_field(
@@ -1203,10 +1141,7 @@ pub(super) fn parse_tstring_replacement_field(
             conversion,
             format,
         },
-        text: TextRange {
-            start: token_end(state, pos),
-            end: field_text_end(source, state, value.end, debug),
-        },
+        text: interpolation_text(state, pos, value.end),
         open: pos,
         close,
     };

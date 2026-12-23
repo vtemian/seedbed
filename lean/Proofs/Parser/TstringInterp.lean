@@ -17,7 +17,8 @@ theorem build_interpolation_means (h32 : U32.max < Usize.max) (toks : alloc.vec.
         r = .Ok (some ⟨id, e⟩) ∧ e.val = template.close.val + 1 ∧ id.val < s'.arena.nodes.val.length ∧
         Means (viewOf s') id (Spec.interpolationNode (specSrc source) (specToks toks)
           (specSpan ⟨(toks.val[template.open.val]).range.start, (toks.val[template.close.val]).range.«end»⟩)
-          v template.field.debug cv fv template.close.val)) ⦄ := by
+          v template.field.debug cv fv template.close.val) ∧
+        InterpolationText (viewOf s') id template.field.debug (specSpan template.text)) ⦄ := by
   obtain ⟨field, text, pos, close⟩ := template
   simp only at hp hc hpc hv hconv hfmt ⊢
   unfold string.build_interpolation
@@ -58,6 +59,9 @@ theorem build_interpolation_means (h32 : U32.max < Usize.max) (toks : alloc.vec.
         rw [spec_close_eq toks pos e close (by scalar_tac) hc hp] at this
         rw [hcc] at this
         exact this
+      have htext : DirectInterpolationText (viewOf s1) id (specSpan text) := by
+        rw [hv1]
+        exact direct_interpolation_text_push _ _ _ _ _ _ _ hid
       by_cases hdb : field.debug = true
       · simp only [hdb, ↓reduceIte]
         rw [hdb] at hmf
@@ -65,11 +69,13 @@ theorem build_interpolation_means (h32 : U32.max < Usize.max) (toks : alloc.vec.
           (hconv.grow hsub) (hfmt.grow hsub) hsc hsf hmf
         step with this as ⟨r1, s2, k1, k2, k3, k4⟩
         refine ⟨k1, h2.trans k2, by rw [k3, h3], ?_⟩
-        exact k4
+        rcases k4 with herr | ⟨jid, ej, hret, hend, hlt, hmeans, hchild⟩
+        · exact Or.inl herr
+        · exact Or.inr ⟨jid, ej, hret, hend, hlt, hmeans, id, hchild, htext.grow k2.2⟩
       · simp only [hdb, Bool.false_eq_true, ↓reduceIte]
         have hdb' : field.debug = false := by simpa using hdb
         step as ⟨r1, hr1⟩
-        refine ⟨h1, h2, h3, Or.inr ⟨id, e, hr1, by scalar_tac, ?_, ?_⟩⟩
+        refine ⟨h1, h2, h3, Or.inr ⟨id, e, hr1, by scalar_tac, ?_, ?_, htext⟩⟩
         · have := hmf.lt
           simpa [viewOf, treeView] using this
         · simp only [Spec.interpolationNode, Bool.false_eq_true, ↓reduceIte]

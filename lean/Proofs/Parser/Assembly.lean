@@ -958,6 +958,27 @@ theorem parse_tstring_replacement_field_spec (toks : alloc.vec.Vec token.Token) 
     ∀ b, RuleSpec toks src .tstring_replacement_field parser.string.parse_tstring_replacement_field b :=
   fun b => (allSpec toks src hr b).tstring_replacement_field
 
+theorem parse_tstring_replacement_field_text (toks : alloc.vec.Vec token.Token) (src : Slice U8)
+    (hr : Room toks) (b : Usize) (seeds : Seeds) (s : Parser) (pos : Usize)
+    (he : EndsEof toks) (hfit : SeedsFit .tstring_replacement_field seeds pos.val) (hg : Good toks s)
+    (hml : s.memo.val.length = toks.val.length)
+    (hm : MemoCorrect (specSrc src) (specToks toks) seeds (viewOf s) s.memo.val)
+    (hms : MemoSolid toks s.memo.val) :
+    string.parse_tstring_replacement_field src s pos b ⦃ r s' =>
+      ∀ hit, r = .Ok (some hit) → FieldText src toks pos (viewOf s') hit ⦄ := by
+  rw [parse_tstring_replacement_field_eq]
+  by_cases hb : b.val = 0
+  · refine WP.spec_mono (viaDescend_zero tiFieldBody src s pos b hb) ?_
+    rintro ⟨r, s1⟩ ⟨rfl, o, rfl⟩ hit h
+    cases h
+  · refine viaDescend_pos tiFieldBody src s pos b (by scalar_tac) (fun x _ => ?_)
+    have rules := allSpec toks src hr x
+    refine WP.spec_mono (ti_field_alt hr.1 toks src seeds pos x 0 (Nat.zero_le _) hfit he hr
+      rules.annotated_rhs rules.fstring_conversion rules.tstring_full_format_spec s hg hml hm hms) ?_
+    rintro ⟨r, s1⟩ ⟨_, _, _, _, _, ha⟩ hit rfl
+    obtain ⟨_, _, _, htext⟩ := ha
+    exact htext
+
 theorem parse_tstring_full_format_spec_spec (toks : alloc.vec.Vec token.Token) (src : Slice U8)
     (hr : Room toks) :
     ∀ b, RuleSpec toks src .tstring_full_format_spec parser.string.parse_tstring_full_format_spec b :=
