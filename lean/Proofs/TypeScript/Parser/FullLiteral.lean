@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.primary
 
 open Spec.TypeScript
 
-private theorem ordinary_literal_spec (x : token.Token) (ctx : Initial.Context) (src : Source)
+theorem ordinary_literal_spec (x : token.Token) (ctx : Initial.Context) (src : Source)
     (t : full.Table) (hb : x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ src.length) :
     match Full.ordinaryLiterals.find? (fun leaf => (specToken x).kind == leaf.token) with
     | none => ordinary_literal x.kind x.flags.braced = ok none

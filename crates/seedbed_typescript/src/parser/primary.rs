@@ -130,7 +130,7 @@ pub fn parse_private_name(
     )
 }
 
-fn ordinary_literal(k: TokenKind, braced: bool) -> Option<Kind> {
+pub(super) fn ordinary_literal(k: TokenKind, braced: bool) -> Option<Kind> {
     if k == TokenKind::KwNull {
         Some(Kind::NullKeyword)
     } else if k == TokenKind::KwTrue {

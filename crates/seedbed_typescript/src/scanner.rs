@@ -172,7 +172,7 @@ fn match_byte(bytes: &[u8], pos: usize, byte: u8) -> Option<usize> {
 
 type Lexeme = Result<(TokenKind, usize), LexError>;
 
-fn number_lead(bytes: &[u8], first: &ByteStep) -> bool {
+pub(crate) fn number_lead(bytes: &[u8], first: &ByteStep) -> bool {
     if first.value == b'.' {
         return match read_byte(bytes, first.next) {
             Some(following) => digit(following.value),
