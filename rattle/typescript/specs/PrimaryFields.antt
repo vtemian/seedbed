@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
 mod PrimaryFields (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Grammar use mark, enter, last, Emit
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, template
+from Rattle.seedbed_typescript.specs.Grammar use mark, enter, last, Emit, Skip, close
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, template, chain
 from Rattle.seedbed_typescript.specs.Derivations cap use Run
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.PrimaryGrowth true use primary
@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.specs.Roots use Primary, Builds
 from Rattle.seedbed_typescript.specs.AtomStart use Leaf, closed
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.TreeAction use action
-from Rattle.seedbed_typescript.specs.Fields use Output, after, finish, closed as closed-root
+from Rattle.seedbed_typescript.specs.Fields use Output, after, finish
 from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
 use Rattle.seedbed_typescript.specs.CallFields cap as arguments
 use Rattle.seedbed_typescript.specs.GroupedFields cap as group
@@ -21,7 +21,7 @@ abbrev pub Token : ℕ → Type 0
 Token k = Leaf k ⊎ (k ≡ 14) ⊎ (k ≡ 80) ⊎ (k ≡ 102) ⊎ (k ≡ 108)
 
 abbrev Nested : ℕ → Type 0
-Nested k = (k ≡ 215) ⊎ (k ≡ 219) ⊎ (k ≡ 232)
+Nested k = (k ≡ 219) ⊎ (k ≡ 232)
 
 pub data Shape : ℕ → ℕ → View → Type 0 where
     simple : {i j k : ℕ} → Token k → Shape i j (add nil k i j nil)
@@ -47,40 +47,41 @@ child deco {ctor} a b d built next kind =
     (add nil (last b).kind a.token.start b.end tree.0, nested kind, tree.1)
 
 pub derive : (deco : Bool) {ctor : Bool} {a b : Parser} → (d : rule.Primary ctor a b (Ok tt)) →
-    Builds Primary a b → ((g : Goal) → Need (rule.PrimaryCalls deco d) g → Run g) → Meaning a b
-derive _ {ctor} {a} {b} (rule.literal k d) _ _ = one a b a.token.kind (inl k) d
-derive _ {ctor} {a} {b} (rule.super _ d _) _ _ = one a b 108 (grind) d
-derive _ {ctor} {a} {b} (rule.dynamic _ _ _ d) _ _ = one a b 102 (grind) d
-derive _ {ctor} {a} {b} (rule.name _ d) _ _ = one a b (cond (eqb a.token.kind 81) 81 80) (grind) d.1
+    Builds Primary a b → ((g : Goal) → Need (rule.PrimaryCalls deco d) g → Run g) →
+    Meaning a b ⊎ ((p x : Parser) × Skip (enter a) p × enter b ≡ close (mark a) 215 x ×
+        Need (rule.PrimaryCalls deco d) (chain true false deco p x (Ok tt)))
+derive _ {ctor} {a} {b} (rule.literal k d) _ _ = inl (one a b a.token.kind (inl k) d)
+derive _ {ctor} {a} {b} (rule.super _ d _) _ _ = inl (one a b 108 (grind) d)
+derive _ {ctor} {a} {b} (rule.dynamic _ _ _ d) _ _ = inl (one a b 102 (grind) d)
+derive _ {ctor} {a} {b} (rule.name _ d) _ _ = inl (one a b (cond (eqb a.token.kind 81) 81 80) (grind) d.1)
 derive _ {ctor} {a} {b} (rule.regex _ (closed {stop = j} _ _ _ _ d)) _ _ =
-    one (record a { token = record { kind = 14; start = a.token.start; end = j; code = 0; offset = 0 } }) b 14 (grind) d
+    inl (one (record a { token = record { kind = 14; start = a.token.start; end = j; code = 0; offset = 0 } }) b 14 (grind) d)
 derive _ {ctor} {a} {b} (rule.meta {p} {q} {x} _ _ l r id eq) _ _ =
     let row = leaf 80 q x id.1 in
     let out = after a p x l (after p q x r row) in
-    (add nil 237 a.token.start b.end (add nil 80 q.token.start b.end nil), meta,
+    inl (add nil 237 a.token.start b.end (add nil 80 q.token.start b.end nil), meta,
         grind only (eq, id.1.1, finish a x b 237 out eq))
 derive _ {ctor} {a} {b} (rule.group {p} {x} _ token d eq) _ next =
     let v = group.derive d next in
-    (add nil 218 a.token.start b.end v.0, grouped v.1, finish a x b 218 (after a p x token v.2) eq)
+    inl (add nil 218 a.token.start b.end v.0, grouped v.1, finish a x b 218 (after a p x token v.2) eq)
 derive _ {ctor} {a} {b} (rule.template _ _) _ next =
     let v = value.derive (next (template false a b (Ok tt)) refl) in
-    (v.0, quoted v.1, v.2)
+    inl (v.0, quoted v.1, v.2)
 derive _ {ctor} {a} {b} (rule.collection {k} {x} delims d eq) _ next =
     let values = arguments.derive d next in
     elim delims [
       | inl pair ↦
           let types : arguments.Series 24 values.0 = grind only (pair.1, values.1) in
-          (add nil 210 a.token.start b.end values.0, array types, finish a x b 210 values.2 (grind only (pair.1, eq)))
+          inl (add nil 210 a.token.start b.end values.0, array types, finish a x b 210 values.2 (grind only (pair.1, eq)))
       | inr obj ↦
           let fields : arguments.Series 20 values.0 = grind only (obj.1, values.1) in
-          (add nil 211 a.token.start b.end values.0, object fields, finish a x b 211 values.2 (grind only (obj.1, eq)))
+          inl (add nil 211 a.token.start b.end values.0, object fields, finish a x b 211 values.2 (grind only (obj.1, eq)))
     ]
-derive deco {ctor} {a} {b} (rule.construct {p} {x} start room token d eq) built next =
-    let kind : (last b).kind ≡ 215 = (closed-root a x (enter b) 215 eq).1 in
-    child deco {ctor = ctor} a b (rule.construct {p = p} {x = x} start room token d eq) built next (inl kind)
+derive _ {ctor} {a} {b} (rule.construct {p} {x} _ _ token _ eq) _ _ =
+    inr (p, x, token, eq, refl)
 derive deco {ctor} {a} {b} (rule.function {p} kw token d root) built next =
-    child deco {ctor = ctor} a b (rule.function {p = p} kw token d root) built next (grind only ((root refl).1))
+    inl (child deco {ctor = ctor} a b (rule.function {p = p} kw token d root) built next (grind only ((root refl).1)))
 derive deco {ctor} {a} {b} (rule.decorated kw d root) built next =
-    child deco {ctor = ctor} a b (rule.decorated kw d root) built next (grind only ((root refl).1))
+    inl (child deco {ctor = ctor} a b (rule.decorated kw d root) built next (grind only ((root refl).1)))
 derive deco {ctor} {a} {b} (rule.class kw room d root) built next =
-    child deco {ctor = ctor} a b (rule.class kw room d root) built next (grind only ((root refl).1))
+    inl (child deco {ctor = ctor} a b (rule.class kw room d root) built next (grind only ((root refl).1)))

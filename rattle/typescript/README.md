@@ -271,8 +271,15 @@ leaves, meta-properties, groups, arrays, objects and templates at the
 base of a chain. [CallFields](specs/CallFields.antt) preserves the
 order of the members of each object. Each member has one of the six
 [object property kinds](specs/ObjectFields.antt) and spans the tokens
-consumed by the property rule. Constructors, function expressions and
-class expressions still have only a root classification here.
+consumed by the property rule. Function and class expressions still have
+only a root classification here.
+
+A `new` node has a constructor target followed by type arguments and
+value arguments. Swapping the two lists failed verification. The target
+can itself contain a `new` node. The proof recurses on the nested
+constructor run. In target mode, the chain cannot add a direct call
+or an optional suffix. Parenthesized targets can contain a separate
+ordinary expression.
 
 For a tagged template the last child follows
 [TemplateFields](specs/TemplateFields.antt). The same proof applies to
