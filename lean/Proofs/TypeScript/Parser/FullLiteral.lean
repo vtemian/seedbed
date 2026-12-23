@@ -22,22 +22,22 @@ private theorem ordinary_literal_spec (x : token.Token) (ctx : Initial.Context) 
   generalize specTokenKind x.kind = k
   by_cases hn : k = .kwNull
   · subst k
-    exact ⟨.NullKeyword, rfl, by rw [full.decodeNode, ite_eq_left hb] <;> rfl⟩
+    exact ⟨.NullKeyword, rfl, by rw [full.decodeNode, ite_eq_left hb]; rfl⟩
   by_cases ht : k = .kwTrue
   · subst k
-    exact ⟨.TrueKeyword, rfl, by rw [full.decodeNode, ite_eq_left hb] <;> rfl⟩
+    exact ⟨.TrueKeyword, rfl, by rw [full.decodeNode, ite_eq_left hb]; rfl⟩
   by_cases hf : k = .kwFalse
   · subst k
-    exact ⟨.FalseKeyword, rfl, by rw [full.decodeNode, ite_eq_left hb] <;> rfl⟩
+    exact ⟨.FalseKeyword, rfl, by rw [full.decodeNode, ite_eq_left hb]; rfl⟩
   by_cases hd : k = .numericLiteral
   · subst k
-    exact ⟨.NumericLiteral, rfl, by rw [full.decodeNode, ite_eq_left hb] <;> rfl⟩
+    exact ⟨.NumericLiteral, rfl, by rw [full.decodeNode, ite_eq_left hb]; rfl⟩
   by_cases hb' : k = .bigIntLiteral
   · subst k
-    exact ⟨.BigIntLiteral, rfl, by rw [full.decodeNode, ite_eq_left hb] <;> rfl⟩
+    exact ⟨.BigIntLiteral, rfl, by rw [full.decodeNode, ite_eq_left hb]; rfl⟩
   by_cases hs : k = .stringLiteral
   · subst k
-    exact ⟨.StringLiteral x.flags.braced, rfl, by rw [full.decodeNode, ite_eq_left hb] <;> rfl⟩
+    exact ⟨.StringLiteral x.flags.braced, rfl, by rw [full.decodeNode, ite_eq_left hb]; rfl⟩
   simp [Full.ordinaryLiterals, Full.numericLeaf, Full.bigintLeaf, Full.stringLeaf,
     hn, ht, hf, hd, hb', hs]
 

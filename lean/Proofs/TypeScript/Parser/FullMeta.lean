@@ -30,6 +30,27 @@ private theorem meta_decode {src : Source} {t : full.Parser} {ctx : Initial.Cont
     simp [full.decodeNode, bounds, child, full.decodeMeta, keyEq, full.fullFlags_project,
       hv, Full.Node.inContext, specSpan]
 
+private theorem meta_publish {s t : full.Parser} {src : Source} {ctx : Initial.Context}
+    {first dot : token.Token} {p : full.Parsed} {v : Full.Node} {stop : Nat}
+    {tr : Initial.Derivation} (rel : full.NodeRel src t p v stop)
+    (bounds : first.span.start.val ≤ stop ∧ stop ≤ src.length)
+    {key : TokenKind} (hk : key ∈ [TokenKind.kwNew, .kwImport])
+    (keyEq : specTokenKind first.kind = key) (grow : full.Extends s t)
+    (h32 : U32.max < Usize.max) (pos : Nat) (label : String)
+    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++
+      specToken first :: specToken dot :: tr.tokens) :
+    full.Parser.push t ⟨{ first.span with stop := p.span.stop }, full.project ctx,
+        .MetaProperty first.kind p.id⟩ ⦃ r out =>
+      full.NodePost src s r out (Full.metaFinish ctx pos label key hk (specToken first)
+        (specToken dot) (.hit v stop tr)) ⦄ := by
+  have decode := meta_decode (ctx := ctx) (first := first) rel bounds hk keyEq
+  have hs := rel.1
+  subst stop
+  rw [Full.metaFinish]
+  refine full.push_node_spec grow h32 decode ?_ tokens
+  rw [rel.2.1]
+  rfl
+
 private theorem meta_error {s t out : full.Parser} {e : error.ParseError} {ctx : Initial.Context}
     {label : String} {pos : Nat} {key : TokenKind} {hk : key ∈ [TokenKind.kwNew, .kwImport]}
     {first dot : Token} {answer : Initial.Reply Full.Node}
@@ -72,11 +93,11 @@ private theorem meta_tail_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
       simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
       have ext := append_log (s := s) hv ht
       step with trace.Trace.trace_push_spec l dot hv as ⟨r, l', hl⟩
-      rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv', _, ht'⟩
-      · simp [core.result.Result.Insts.CoreOpsTry.branch,
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+      rcases hl with ⟨rfl, heq, hmax⟩ | ⟨rfl, hv', _, ht'⟩
+      · subst l'
+        simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         exact ⟨ext, Or.inr (hmax ▸ (show l.live.val ≤ l.slots.val.length from hv))⟩
-      simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+      simp only [Std.bind_ok]
       have ext' := ext.trans (append_log (s := { s with log := l }) hv' ht')
       apply WP.spec_bind (required_property_spec src { s with log := l' }
         { q with pos := dot.span.stop } ctx hm hc hv' h32)
@@ -84,8 +105,7 @@ private theorem meta_tail_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
       have grow := ext'.trans extendsState
       cases r with
       | Err e =>
-        simp [core.result.Result.Insts.CoreOpsTry.branch,
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+        simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         exact ⟨grow, meta_error (Full.requiredProperty_committed _) post⟩
       | Ok p =>
         obtain ⟨v, stop, tr, hit, rel, tokens⟩ := post
@@ -95,15 +115,11 @@ private theorem meta_tail_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
         have progress := Initial.Ranks.run_progress Full.grammar_checked
           (r := .identifier_or_keyword) (by rfl) bounds.2 (Full.requiredProperty_hit hit)
         have span := Nat.le_trans lo (Nat.le_trans bounds.1 progress.1.le)
-        have decode := meta_decode (ctx := ctx) (first := first) rel ⟨span, progress.2⟩ hk keyEq
-        have hs := rel.1
-        subst stop
-        simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok,
-          show (specToken dot).span.stop = dot.span.stop.val by rfl]
-        rw [hit, Full.metaFinish, hc]
-        refine full.push_node_spec grow h32 decode ?_ ?_
-        · simp [Full.Node.inContext, rel.2.1, specSpan, specToken]
-        · simp [tokens, ht', ht]
+        simp [show (specToken dot).span.stop = dot.span.stop.val by rfl]
+        rw [hit, hc]
+        refine meta_publish (ctx := ctx) (tr := tr) (first := first) (dot := dot) rel
+          ⟨span, progress.2⟩ hk keyEq grow h32 q.pos.val label ?_
+        simpa [ht', ht] using tokens
     · simp only [ite_eq_right hd, WP.spec_ok]
       exact ⟨.refl h, rfl, rfl⟩
 
