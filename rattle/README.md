@@ -922,6 +922,13 @@ optional trailing comma and store their elements before allocating
 the tuple. Only `expressions_tuple` requires progress after its
 first item. A single slice followed by a comma can form a tuple.
 
+The proof for `parse_expressions` in `linked/ExpressionList.antt`
+tries an ordinary tuple, then a singleton with a trailing comma,
+then a bare expression. Each retry uses the original position and
+the preceding parser's final state. The singleton proof checks
+the comma before allocating its element list and includes that
+comma in the final node range.
+
 `linked/NamedExpr.antt` checks the name and walrus tokens before
 parsing the right-hand expression. Only a successful child reaches
 the target allocation and named expression node. Generator elements

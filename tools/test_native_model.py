@@ -297,6 +297,20 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.finish.ensures.model"), 2)
         self.assertEqual(proof.count("known.slices_tuple.ensures.tuple n"), 1)
 
+    def test_expression_lists_retry_after_tuple_misses_before_bare_expression(self):
+        path = "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.expression_lists(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.expressions_tuple-found.ensures.tuple n"), 5)
+        self.assertEqual(proof.count("known.expressions_single-found.ensures.tuple n"), 3)
+        self.assertEqual(proof.count("known.parse_expression.ensures.expr n"), 1)
+        self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+
     def test_assignment_builds_the_target_only_after_the_right_hand_side(self):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()

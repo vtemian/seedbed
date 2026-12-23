@@ -2119,6 +2119,29 @@ def tuples(target):
               evidence={key: f"(λ n. {term})" for key, term in facts.items()}, label="tuple")
 
 
+def expression_lists(target):
+    tail = {"-then-not-at": "inr (grind default_tactic)"}
+    for path, variant, ids, finish in (
+        ("-in_err-elts", "err", "Err known.in_err-elts.field-0", "(refl, known.end-state)"),
+        ("", "ok", "Ok known.in_ok-elts.field-0", "known.finish.ensures.model"),
+    ):
+        tail[path] = f"""inl (grind default_tactic,
+            (known.singleton_seq.result, known.singleton_seq.ensures.model, (known.borrow-add_list.new, {ids},
+             grind only (known.deref.ensures.value, known.in_{variant}-elts.is, known.add_list-elts.ensures.model),
+             {finish})))"""
+    single = child_call("parse_expression", tail, "(known.parse_expression-found.ensures.expr n ready)")
+    paths(target, "parser/expression", "expressions_single", pattern_signature("expressions_single").removeprefix("pub(super) "),
+          "ExpressionList", "Single", "single_expression_model", tuple(k for k in single if k), MEMO_ARGS[:-1],
+          recursive=True, evidence={k: f"(λ n ready. {v})" for k, v in single.items()}, label="tuple")
+    children = ("expressions_tuple", "expressions_single", "parse_expression")
+    choices = native_choices.ordered(children, lambda child, last: choice_evidence(
+        child, last, f"known.{child}-found.ensures.tuple n"), "(known.parse_expression.ensures.expr n)")
+    facts = native_choices.descending(choices)
+    paths(target, "parser/expression", "parse_expressions", pattern_signature("parse_expressions"),
+          "ExpressionList", "Expressions", "expression_list_model", tuple(k for k in facts if k), MEMO_ARGS[:-1],
+          recursive=True, evidence={k: f"(λ n. {v})" for k, v in facts.items()}, label="tuple")
+
+
 def binary_operator(target):
     levels = ("BitwiseOr", "BitwiseXor", "BitwiseAnd", "ShiftExpr", "Sum", "Term")
     cases = [f"(_, way.in-{level}.is, grind only way)" for level in levels]
@@ -3788,7 +3811,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "SliceInput", "SliceBounds", "SliceChoice", "Tuples", "BinaryOperator", "BinaryStep", "BinaryStart",
+               "LookaheadRules", "OptionalMatch", "SliceInput", "SliceBounds", "SliceChoice", "Tuples", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
@@ -3958,6 +3981,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     slice_bounds(target)
     slice_choices(target)
     tuples(target)
+    expression_lists(target)
     lambda_slash(target)
     rule_values(target)
     native_rules.attach(target, paths)
