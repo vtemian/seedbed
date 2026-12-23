@@ -3311,6 +3311,15 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"check-parse_checked-returns{path}-clause-line known = checked_pass", proof)
         self.assertEqual(proof.count("known.parse-arena.ensures.line"), 3)
         self.assertEqual(proof.count("known.check.ensures.model"), 2)
+        native_check.checked_batches(self.root, native_model.paths)
+        self.assertIn("ensures plain { batchchecked.Check tokens.now arena.now result }", source.read_text())
+        self.assertIn("ensures keywords { batchchecked.Checked source.now tokens.now result }", source.read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known = plain_check "), 3)
+        self.assertEqual(proof.count("known.parse-arena.ensures.keywords"), 3)
+        self.assertEqual(proof.count("known.check.ensures.plain"), 2)
+        for path in ("-in_err-arena", "-in_err-check", ""):
+            self.assertIn(f"check-parse_checked-returns{path}-clause-keywords known = checked_batches", proof)
         self.assertEqual(port_runtime.erase("check", original).split(),
                          port_runtime.erase("check", source.read_text()).split())
 

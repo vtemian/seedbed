@@ -100,6 +100,26 @@ def checked_pass(target, paths):
     lib.write_text(link.replace_once(lib.read_text(), anchor, anchor + ", Check"))
 
 
+def checked_batches(target, paths):
+    paths(target, "check", "check",
+          "pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>",
+          "BatchChecked", "Check", "plain_check", ("-in_err-check_tokens", "-in_err-check_future_imports"),
+          ("tokens.now", "arena.now"), label="plain")
+    passed = """((λ e err. absurd (grind only (err, known.in_ok-arena.is))), λ a ok.
+    (known.check.result, subst (λ tree. BatchCheck known.args.tokens.now tree known.check.result)
+        (grind only (ok, known.in_ok-arena.is)) known.check.ensures.plain, λ yes. grind default_tactic))"""
+    failed = """((λ e err. grind only (err, known.in_err-arena.is)),
+    λ a ok. absurd (grind only (ok, known.in_err-arena.is)))"""
+    signature = "pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>"
+    paths(target, "check", "parse_checked", signature, "BatchChecked", "Checked", "checked_batches",
+          ("-in_err-arena", "-in_err-check"), ("source.now", "tokens.now"), label="keywords",
+          witnesses=("parse-arena.result", "parse-arena.ensures.keywords"),
+          evidence={"-in_err-arena": failed, "-in_err-check": passed, "": passed})
+    lib = target / "proofs/Lib.antt"
+    anchor = "from Rattle.seedbed_python.specs.BatchChecked use plain_check"
+    lib.write_text(link.replace_once(lib.read_text(), anchor, anchor + ", Check as BatchCheck"))
+
+
 def checked(target):
     source = target / "src/parser/action.rt"
     text = source.read_text()

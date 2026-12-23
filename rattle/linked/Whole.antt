@@ -16,6 +16,7 @@ use Rattle.seedbed_python.specs.Early as parser
 from Rattle.seedbed_python.specs.Agreement use Vector, slice, Agrees, Complete, file, Syntax, syntax
 from Rattle.seedbed_python.specs.BatchLoop use Lines, Start
 from Rattle.seedbed_python.specs.BatchParse use Parse
+use Rattle.seedbed_python.specs.BatchChecked as batch
 from Rattle.seedbed_python.specs.Arena use max64, size
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
 from Rattle.seedbed_python.specs.CheckEmpty use Marker
@@ -387,6 +388,30 @@ keyword_file xs r h ts room spec covered =
     (ok, spec, v, run, found.2, λ out checked.
         let p = checked covered h.1 (slice v) h.2 (found.2 ∙ ap view (sym path)) in
         (p.0, p.1, p.2, matches p.0 p.1))
+
+abbrev pub CheckedKeywords : List ℕ → Native → Bytes → Stream → Type 0
+CheckedKeywords xs r src ts = (r ≡ Ok ts) × (expected xs ≡ Ok ts) ×
+    (v : Vector) × (tokenize src ≡ returned ⦃cα = tokens⦄ (success v)) × (ts ≡ view (values v)) ×
+    ((out : parser.Native) → batch.Checked xs ts out →
+        (t : Returned parser.Tree model.ParseError) ×
+        (raw_parse src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ t) × Syntax src v t ×
+        (batch.Allowed ts (result project.tree-Tree project.error-ParseError t) →
+            (out ≡ result project.tree-Tree project.error-ParseError t) ×
+            (parse_checked src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ t) × Agrees src v t))
+
+pub checked_keyword_file : (xs : List ℕ) (r : Native) (h : Public xs r) (ts : Stream) →
+    2 * length xs + 4 ≤ Usize-max → expected xs ≡ Ok ts → Lines (filtered ts) 0 →
+    CheckedKeywords xs r h.1 ts
+checked_keyword_file xs r h ts room spec covered =
+    let a = keyword_file xs r h ts room spec covered in
+    let v = a.2 in
+    let path = Slice-from_val model.Token model.Token-coded (values v) (Vec-property model.Token model.Token-coded v) in
+    let matches = syntax h.1 v (grind only (room, h.2)) a.3 in
+    let agrees = file h.1 v (grind only (room, h.2)) a.3 in
+    (a.0, spec, v, a.3, a.4, λ out checked.
+        let p = checked covered h.1 (slice v) h.2 (a.4 ∙ ap view (sym path)) in
+        (p.0, p.1, matches p.0 p.1, λ allowed.
+            let b = p.2 allowed in (b.0, b.1, agrees p.0 b.1)))
 
 abbrev Edges : Stream → Type 0
 Edges [] = Unit {0}

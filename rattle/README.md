@@ -2192,6 +2192,14 @@ relates a returned tree to a module derivation and classifies
 parser errors. It allows resource failure and concerns `parse`.
 The later source checks are part of `parse_checked`.
 
+`Whole.checked_keyword_file` transfers the checked-file theorem to
+the public `parse_checked` result. Every parse error passes through
+unchanged. For a successful parse, the theorem requires plain tokens
+and a flat tree as defined in `linked/Quiet.antt`. Under those conditions
+the native and extracted checkers both accept and return the original
+tree. The conditions apply to the intermediate parse result, before
+the checker runs.
+
 `linked/PassLoop.antt` checks the native loop for a fresh `pass` and
 newline followed by a dedent or end marker, with budget at least 65
 and room for one more node and one more sequence item. The invariant

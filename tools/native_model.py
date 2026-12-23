@@ -3171,7 +3171,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
-               "PassStatements", "PassFile", "BatchFile", "PassTree", "PassParse", "BatchParse",
+               "PassStatements", "PassFile", "BatchFile", "PassTree", "PassParse", "BatchParse", "BatchChecked",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
@@ -3311,6 +3311,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     native_file.pass_parse(target, paths)
     native_file.batch_parse(target, paths)
     native_check.checked_pass(target, paths)
+    native_check.checked_batches(target, paths)
     byte_tests(target)
     number_groups(target)
     number_words(target)
