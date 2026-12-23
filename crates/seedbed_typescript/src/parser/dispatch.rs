@@ -7,6 +7,7 @@ use crate::parser::named::{
     parse_module_export_name, parse_namespace_segment, parse_property_access,
     parse_single_parameter,
 };
+use crate::parser::namespace_word::{parse_namespace_export, parse_namespace_import};
 use crate::parser::primary::{
     parse_binding_identifier, parse_identifier_reference, parse_label_identifier, parse_literal,
     parse_private_name, parse_property_identifier, parse_super_keyword, parse_this_expression,
@@ -20,6 +21,7 @@ use crate::parser::terminator::{
     Terminator, parse_automatic_semicolon, parse_do_while_terminator, parse_for_separator,
     parse_terminator, parse_type_member_terminator,
 };
+use crate::parser::type_word::{parse_async_arrow_head, parse_keyword_type, parse_this_type};
 
 pub enum StageError {
     Parse(ParseError),
@@ -131,6 +133,17 @@ pub fn parse_rule(
         }
         Rule::Node(NodeRule::PropertyAccess) => {
             node_result(parse_property_access(src, state, request))
+        }
+        Rule::Node(NodeRule::ThisType) => node_result(parse_this_type(src, state, request)),
+        Rule::Node(NodeRule::AsyncArrowHead) => {
+            node_result(parse_async_arrow_head(src, state, request))
+        }
+        Rule::Node(NodeRule::KeywordType) => node_result(parse_keyword_type(src, state, request)),
+        Rule::Node(NodeRule::NamespaceImport) => {
+            node_result(parse_namespace_import(src, state, request))
+        }
+        Rule::Node(NodeRule::NamespaceExport) => {
+            node_result(parse_namespace_export(src, state, request))
         }
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Access(_) | Rule::Chain(_) => {
             unavailable(rule, request.depth)

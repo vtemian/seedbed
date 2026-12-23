@@ -62,7 +62,6 @@ assignment_expression.assign
 assignment_expression.yield
 assignment_target.invalid
 assignment_target.optional
-async_arrow_head.async
 attribute_check.count
 attribute_check.key
 attribute_check.mode
@@ -375,17 +374,6 @@ jsx_tag_name.identifier
 jsx_tag_name.member
 jsx_tag_name.namespace
 jsx_tag_name.this
-keyword_type.any
-keyword_type.bigint
-keyword_type.boolean
-keyword_type.never
-keyword_type.number
-keyword_type.object
-keyword_type.string
-keyword_type.symbol
-keyword_type.undefined
-keyword_type.unknown
-keyword_type.void
 labelled_statement.label
 labels.break_target
 labels.continue_target
@@ -520,9 +508,7 @@ namespace_check.local_export
 namespace_check.nested
 namespace_check.reexport
 namespace_check.script
-namespace_export.star
 namespace_export_declaration.namespace
-namespace_import.star
 new_expression.arguments
 new_expression.constructor
 object_binding_pattern.braces
@@ -795,7 +781,6 @@ template_type_span.middle
 template_type_span.tail
 template_type_span.type
 this_parameter.this
-this_type.this
 throw.line_break
 throw_statement.expression
 throw_statement.line_break
