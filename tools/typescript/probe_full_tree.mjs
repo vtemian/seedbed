@@ -4246,7 +4246,8 @@ function driverYield(file, node, rule, depth = 64) {
   const failure = driverAssignmentFailure(file, node, depth + Number(direct))
   if (failure) return [failure, []]
   const view = sourceView(file)
-  const marks = parameterExpression(view, node, true)
+  const marks = ts.isYieldExpression(node) && node.expression && ts.isObjectLiteralExpression(node.expression)
+    ? typeMarks(file, view, node, undefined, 'assignment') : parameterExpression(view, node, true)
   return [projectFull(file, layouts, node), direct ? marks.slice(1) : marks]
 }
 
@@ -4301,7 +4302,7 @@ for (const ext of ['ts', 'tsx']) {
         }
       }
       if (context === 'generator') {
-        for (const label of ['bare', 'delegate', 'exhausted', 'get_accessor']) expected.add(label)
+        for (const label of ['bare', 'delegate', 'exhausted']) expected.add(label)
       }
       if (rule === 'assignment_expression') {
         for (const op of assignmentOps) expected.add('assign.' + op)
@@ -5153,8 +5154,10 @@ for (const ext of ['ts', 'tsx']) {
 }
 
 function propertyFailure(file, node) {
-  if (!node || !ts.isSpreadAssignment(node)) return { pending: 'get_accessor' }
-  return driverAssignmentFailure(file, node.expression)
+  if (!node) return
+  const value = ts.isSpreadAssignment(node) ? node.expression :
+    ts.isPropertyAssignment(node) ? node.initializer : node.objectAssignmentInitializer
+  if (value) return driverAssignmentFailure(file, value)
 }
 
 function commaFailure(file, list, call) {
@@ -5163,7 +5166,6 @@ function commaFailure(file, list, call) {
     const failure = call ? arrayEntry(file, view, n, 'argument').failure : propertyFailure(file, n)
     if (failure) return failure
   }
-  if (!call && (!list.length || list.hasTrailingComma)) return { pending: 'get_accessor' }
 }
 
 const commaCoverage = new Map()
@@ -5229,6 +5231,14 @@ for (const row of driverCommas) {
       seen.add(property.full.marks[0][0])
     } else assert.deepEqual(property.full, { tree: null, trace: [], marks: [] }, text)
     compareDriverResult(file, property, 'property', context, propertyFailure(file, entry))
+    for (const member of row.members) {
+      const active = property.full.marks[1]?.[0].split('.')[0] === member.rule
+      const direct = active ? { ...property.full, marks: property.full.marks.slice(1) }
+        : { tree: null, trace: [], marks: [] }
+      assert.deepEqual(member.full, direct, text)
+      compareDriverResult(file, member, member.rule, context)
+      if (active) seen.add(member.full.marks[0][0])
+    }
     if (node.multiLine) seen.add('multiLine')
   }
   seen.add(driverStatus(failure, full.marks))
@@ -5240,7 +5250,9 @@ for (const ext of ['ts', 'tsx']) {
     for (const rule of ['arguments', 'object_literal']) {
       const expected = new Set([1010, 1109, 'miss', 'empty', 'trailing', 'hit', 'group'])
       if (rule === 'object_literal') {
-        for (const label of [1136, 'get_accessor', 'multiLine', 'property.spread', 'property.assignment',
+        for (const label of [1136, 'multiLine', 'property.spread', 'property.assignment',
+          'get_accessor.getter', 'set_accessor.setter', 'method_declaration.ordinary',
+          'method_declaration.async', 'method_declaration.generator', 'method_declaration.async_generator',
           'property.shorthand', 'property.default', 'property.getter', 'property.setter', 'property.method']) {
           expected.add(label)
         }
@@ -7744,7 +7756,6 @@ for (const row of driverPrimaries) {
   if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
-    if (input === '{a:}') failure = { pending: 'get_accessor' }
     seen.add(code)
   } else {
     assert.deepEqual(file.parseDiagnostics, [], text)
@@ -7791,13 +7802,14 @@ for (const ext of ['ts', 'tsx']) {
     const expected = new Set([1003, 1010, 1109, 1209, 1488, 'miss.done', 'literal.done', 'this.done',
       'private.done', 'name.done', 'super.done', 'template.done', 'new_target.done', 'group.done',
       'array.done', 'group.nested', 'array.nested', 'template.nested',
-      'new.done', 'new.nested', 'new.get_accessor',
-      'new.class_expression', 'new_expression.hit', 'object.get_accessor',
+      'new.done', 'new.nested',
+      'new.class_expression', 'new_expression.hit',
       'object.nested', 'object.done', 'object_literal.hit',
       'class.class_expression', 'function.done',
       'shallow.lexical', 'shallow.exhausted'])
     for (const rule of ['new_expression', 'object_literal']) {
-      for (const label of ['miss', 'pending', 'error']) expected.add(rule + '.' + label)
+      for (const label of ['miss', 'error']) expected.add(rule + '.' + label)
+      if (rule === 'new_expression') expected.add(rule + '.pending')
     }
     if (flags & YieldContext) {
       for (const label of [1005, 'group.exhausted']) expected.add(label)

@@ -4694,7 +4694,9 @@ private def driverArrowCases : IO (Array Json) := do
 private def commaInputs (call generator : Bool) : List (String × Nat) :=
   let plain := if call then ["()", "( /*π*/ )", "(x)", "((x))", "(π,...xs,)", "(...yield)", "(yield, obj.x)"]
     else ["{}", "{ /*π*/ }", "{x}", "{x = y}", "{[key]: v}", "{get x(){}}", "{set x(v){}}",
-      "{m(){}}", "{...xs}", "{...(x)}", "{...yield}", "{\n π: obj.x, ...xs,}"]
+      "{m(){}}", "{get(){}}", "{set(){}}", "{*g(){}}", "{async f(){}}", "{async *[k](){}}",
+      "{m<T>(x:T):T{return x}}", "{get [k](){return 1}}", "{set [k](v:number){}}",
+      "{get: 1}", "{'π':x}", "{...xs}", "{...(x)}", "{...yield}", "{\n π: obj.x, ...xs,}"]
   let nested := if call then ["(yield)", "(yield,)", "(yield, ...yield /*π*/ )", "(...yield* yield, yield yield)",
       "(yield, yield yield yield yield)", "(yield, ...yield x)", "(" ++ deepOperand ++ ")"]
     else ["{...yield,}", "{\n ...yield /*π*/ , ...yield* yield /*🍐*/ }", "{...yield yield}",
@@ -4735,7 +4737,19 @@ private def driverCommaCases : IO (Array Json) := do
             pure (Json.mkObj [("pos", toJson p), ("full", ← one grammar (ranks.fuel src)),
               ("driver", ← one (incremental driverRules) 64), ("shallow", ← one (incremental driverRules) 1)])
           else pure Json.null
+          let mut members := #[]
+          if input.startsWith "{" && code == 0 then
+            for rule in [Rule.get_accessor, .set_accessor, .method_declaration] do
+              let readMember := fun (g : Initial.Grammar Value) (d : Nat) =>
+                let run := Initial.run g src d
+                driverNodeReply src (if rule == .get_accessor then run .get_accessor ctx p
+                  else if rule == .set_accessor then run .set_accessor ctx p
+                  else run .method_declaration ctx p)
+              members := members.push (Json.mkObj [("rule", .str rule.name), ("pos", toJson p),
+                ("full", ← readMember grammar (ranks.fuel src)),
+                ("driver", ← readMember (incremental driverRules) 64)])
           cases := cases.push (Json.mkObj [("name", .str s!"driverComma{cases.size}.{ext}"),
+            ("members", .arr members),
             ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
             ("call", .bool call), ("items", items), ("property", property), ("full", ← read grammar (ranks.fuel src)),
             ("driver", ← read (incremental driverRules) 64)])
