@@ -986,8 +986,8 @@ relational.after_unsigned_right_shift	ts,tsx	30	full	many:many:normal.unsignedRi
 relational.as	ts,tsx	30	full	many:validate:guard:normal.kwAs,many:cut:type
 relational.greater	ts,tsx	30	full	many:normal.greater,many:cut:shift
 relational.greater_equal	ts,tsx	30	full	many:normal.greaterEqual,many:cut:shift
-relational.in	ts,tsx	30	full	many:guard:normal.kwIn,many:cut:shift
-relational.instanceof	ts,tsx	30	full	many:normal.kwInstanceof,many:cut:shift
+relational.in	ts,tsx	30	full	many:validate:guard:normal.kwIn,many:cut:shift
+relational.instanceof	ts,tsx	30	full	many:validate:normal.kwInstanceof,many:cut:shift
 relational.less	ts,tsx	30	full	many:normal.less,many:cut:shift
 relational.less_equal	ts,tsx	30	full	many:normal.lessEqual,many:cut:shift
 relational.operand	ts,tsx	30	full	shift
