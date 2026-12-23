@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl
 mod AssignmentProof (cap : ℕ) (allow : Bool) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Emit, mark, close, enter, depth-limit, issue
-from Rattle.seedbed_typescript.specs.AssignmentRules cap use Derive, End, Finish, Operator, Invalid, Yields, More
+from Rattle.seedbed_typescript.specs.AssignmentRules cap use Derive, End, Finish, Operator, Invalid, Target, Yields, More
 from Rattle.seedbed_typescript.specs.AssignmentForms use assignment-in
 use Rattle.seedbed_typescript.specs.ArrowChoiceProof cap as trial
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, node, Assignment
@@ -64,7 +64,7 @@ data Suffix (a : Parser) (mode : Bool) (p : Parser) : Parser → Step → Type 0
     plain : {b : Parser} → ¬ (p.token.kind ≡ 58) → ¬ (Operator p) → enter b ≡ p → Suffix a mode p b (Ok tt)
     invalid : {b : Parser} {e : Diagnostic} → Operator p → Invalid p → b ≡ p × e ≡ issue p.token 1005 →
         Suffix a mode p b (Err e)
-    assign-op : {q b : Parser} {r : Step} → Operator p → ¬ (Invalid p) → Emit p.token.kind p q →
+    assign-op : {q b : Parser} {r : Step} → Operator p → Target p → Emit p.token.kind p q →
         Right allow a 227 mode q b r → Suffix a mode p b r
     choose : {q b : Parser} {r : Step} → p.token.kind ≡ 58 → Emit 58 p q → Test a mode q b r → Suffix a mode p b r
 
@@ -77,8 +77,8 @@ suffix _ _ _ _ _ _ (invalid h _ _) (plain _ n _) = absurd (n h)
 suffix _ _ _ _ _ _ (assign-op h _ _ _) (plain _ n _) = absurd (n h)
 suffix _ _ _ _ _ _ (choose h _ _) (plain n _ _) = absurd (n h)
 suffix _ _ _ _ _ _ (invalid _ _ l) (invalid _ _ u) = grind only (l, u)
-suffix _ _ _ _ _ _ (invalid _ h _) (assign-op _ n _ _) = absurd (n h)
-suffix _ _ _ _ _ _ (assign-op _ n _ _) (invalid _ h _) = absurd (n h)
+suffix _ _ _ _ _ _ (invalid _ h _) (assign-op _ n _ _) = absurd (h n)
+suffix _ _ _ _ _ _ (assign-op _ n _ _) (invalid _ h _) = absurd (h n)
 suffix _ _ _ _ _ _ (invalid h _ _) (choose k _ _) = absurd (grind only (h, k))
 suffix _ _ _ _ _ _ (choose k _ _) (invalid h _ _) = absurd (grind only (h, k))
 suffix _ _ _ _ _ _ (assign-op h _ _ _) (choose k _ _) = absurd (grind only (h, k))

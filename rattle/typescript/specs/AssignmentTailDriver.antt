@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter, issue, mark, close, Emit
 from Rattle.seedbed_typescript.specs.Roots use Expression
 from Rattle.seedbed_typescript.specs.AssignmentRules cap use
-    Finish, Ordinary, Head, Operator, Invalid, infix-error, plain, invalid, assign, true-error,
+    Finish, Ordinary, Head, Operator, Invalid, Target, infix-error, plain, invalid, assign, true-error,
     missing-colon, conditional
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, operand-in, precedence
 from Rattle.seedbed_typescript.specs.ArrowChoice cap use Required
@@ -91,7 +91,7 @@ question a p q pre test mid ready below (x, Ok _, child, done, _) =
 assignment : (a p : Parser) → Open a p → Operator p → BelowAt allow (cost cap 0 a) → OperandAt allow a
 assignment a p pre op below =
     let lt = pre.0.0.0.0 in
-    let cases : Invalid p ⊎ ¬ (Invalid p) = grind only (lt) in
+    let cases : Invalid p ⊎ Target p = grind only (lt) in
     elim cases [
       | inl bad ↦
           let d = token.fail cap 1005 p pre.4.0 (grind only (op)) in

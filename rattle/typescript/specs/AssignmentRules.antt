@@ -3,6 +3,8 @@ mod AssignmentRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Skip, Take, Emit, mark, last, close, enter, Reject
 from Rattle.seedbed_typescript.specs.Prediction use Operand
+from Rattle.seedbed_typescript.specs.CompilerOperators use Assign
+from Rattle.seedbed_typescript.specs.CompilerKinds use Left
 from Rattle.seedbed_typescript.specs.ArrowChoice cap use Choice, Required
 from Rattle.seedbed_typescript.specs.BinaryRules cap use Chain, Failure
 from Rattle.seedbed_typescript.specs.AssignmentForms use Form, assignment, assignment-in, arrow
@@ -39,12 +41,13 @@ abbrev pub Test : Bool → Parser → Parser → Parser → Type 0
 Test allow a p q = Head allow a p × p.token.kind ≡ 58 × Emit 58 p q
 
 abbrev pub Operator : Parser → Type 0
-Operator p = 64 ≤ p.token.kind × p.token.kind ≤ 79
+Operator p = Assign p.token.kind
+
+abbrev pub Target : Parser → Type 0
+Target p = Left (last p).kind
 
 abbrev pub Invalid : Parser → Type 0
-Invalid p =
-    let k = (last p).kind in
-    (k ≡ 217) ⊎ (221 ≤ k × k ≤ 227) ⊎ (k ≡ 235) ⊎ (k ≡ 239)
+Invalid p = ¬ (Target p)
 
 abbrev pub Finish : Parser → ℕ → Parser → Parser → Step → Type 0
 Finish a k x b r = elim r [ | Ok _ ↦ enter b ≡ close (mark a) k x | Err _ ↦ b ≡ x ]
@@ -78,7 +81,7 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
         enter b ≡ p → Derive (assignment-in allow) a b (Ok tt)
     invalid : {a p b : Parser} {e : Diagnostic} {allow : Bool} → Head allow a p → Operator p → Invalid p →
         Reject 1005 p b e → Derive (assignment-in allow) a b (Err e)
-    assign : {a p q x b : Parser} {r : Step} {allow : Bool} → Head allow a p → Operator p → ¬ (Invalid p) →
+    assign : {a p q x b : Parser} {r : Step} {allow : Bool} → Head allow a p → Operator p → Target p →
         Emit p.token.kind p q → Derive (assignment-in allow) q x r → Finish a 227 x b r → Derive (assignment-in allow) a b r
     true-error : {a p q b : Parser} {e : Diagnostic} {allow : Bool} → Test allow a p q →
         Derive (assignment-in false) (record q { no_in = false }) b (Err e) → Derive (assignment-in allow) a b (Err e)

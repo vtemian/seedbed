@@ -6,7 +6,22 @@ use Rattle.seedbed_typescript.specs.AssignmentFields 256 as fields
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr, Ok, Err, true, false
-from Rattle.seedbed_typescript.specs.Grammar use enter
+from Rattle.seedbed_typescript.specs.Grammar use enter, last
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from RattleGenerated.Prelude use ◌≤◌, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Roots use Binary
+from Rattle.seedbed_typescript.specs.CompilerKinds use Left
+
+operator : {p : Parser} → (64 ≤ p.token.kind × p.token.kind ≤ 79) ↔ rule.Operator p
+operator {p} = grind
+
+non-operator : {p : Parser} → ¬ (64 ≤ p.token.kind × p.token.kind ≤ 79) → ¬ (rule.Operator p)
+non-operator {p} n op = n ((operator {p = p}).1 op)
+
+target : {p : Parser} → Binary (last p).kind →
+    let k = (last p).kind in
+    (¬ ((k ≡ 217) ⊎ (221 ≤ k × k ≤ 227) ⊎ (k ≡ 235) ⊎ (k ≡ 239))) ↔ Left k
+target {p} h = grind only (h)
 
 pub parser-expression-parse_arrow-returns-then-matches-clause-run :
     needs.parser-expression-parse_arrow-returns-then-matches-clause-run-goal
@@ -193,11 +208,14 @@ parser-expression-parse_expr-returns-clause-run known =
                   (op.prove-then-not-try_arrow.1, (grind, (grind, grind)))
               | inr rest ↦ elim rest.if-matches.branch [
                   | inl rhs ↦ links.assigned (rule.assign {q = rhs.borrow-leaf.new} {x = rhs.borrow-parse_expr-then-matches.new}
-                      op.prove-then-not-try_arrow.0 (grind) (grind with_elements)
+                      op.prove-then-not-try_arrow.0
+                      ((operator {p = op.borrow-parse_binary.new}).0 (grind))
+                      ((target {p = op.borrow-parse_binary.new} (grind)).0 (grind with_elements))
                       (grind only (op.take-then-not-try_arrow.ensures.unnamed-4.1 rest.if-take.is,
                           rhs.leaf.ensures.transition)) (grind) (grind))
                       (op.prove-then-not-try_arrow.1, (grind, grind))
-                  | inr stop ↦ links.assigned (rule.plain op.prove-then-not-try_arrow.0 (grind) (grind) (grind))
+                  | inr stop ↦ links.assigned (rule.plain op.prove-then-not-try_arrow.0 (grind)
+                      (non-operator {p = op.borrow-parse_binary.new} (grind)) (grind))
                       (op.prove-then-not-try_arrow.1, grind)
                 ]
             ]
