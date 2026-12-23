@@ -35,6 +35,7 @@ pub(super) fn left_hand_side(state: &Parser, id: NodeId) -> bool {
             | Kind::PropertyAccessExpression { .. }
             | Kind::ElementAccessExpression(..)
             | Kind::CallExpression(..)
+            | Kind::FunctionExpression(..)
             | Kind::ExpressionWithTypeArguments(..)
             | Kind::HeritageBase(_)
             | Kind::NewExpression(..)
@@ -210,6 +211,28 @@ mod tests {
         ));
         assert!(!state.node(right).unwrap().context.allow_in);
         assert_eq!(state.log.checkpoint(), 7);
+    }
+
+    #[test]
+    fn function_expressions_take_assignment_suffixes_before_target_checks() {
+        for (src, kind) in [
+            ("function(){} = x", TokenKind::Equal),
+            ("async function* f(){} ||= x", TokenKind::LogicalOrAssign),
+        ] {
+            let mut state = Parser::empty(Mode::Ts);
+            let Ok(Value::Node(root)) =
+                probe_incremental(src.as_bytes(), &mut state, request(0), ASSIGNMENT)
+            else {
+                panic!("expected an assignment")
+            };
+            assert_eq!(root.span.stop, src.len());
+            let (left, right) = binary(&state, root.id, kind);
+            assert!(matches!(
+                state.node(left).unwrap().kind,
+                Kind::FunctionExpression(..)
+            ));
+            assert!(matches!(state.node(right).unwrap().kind, Kind::Identifier));
+        }
     }
 
     #[test]
