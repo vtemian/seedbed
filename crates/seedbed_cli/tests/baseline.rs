@@ -417,4 +417,128 @@ mod tests {
         assert_eq!(err(&output), named);
         assert!(baseline(&root).contains("\"a.py::x\": 2"));
     }
+
+    #[cfg(unix)]
+    fn link(root: &Path, path: &str, target: &Path) {
+        let path = root.join(path);
+        fs::create_dir_all(path.parent().expect("a file has a folder")).expect("writable");
+        std::os::unix::fs::symlink(target, path).expect("a link can be made");
+    }
+
+    #[cfg(unix)]
+    fn outside(name: &str, files: &[(&str, &str)]) -> PathBuf {
+        let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("outside_{name}"));
+        if folder.exists() {
+            fs::remove_dir_all(&folder).expect("the folder is removable");
+        }
+        fs::create_dir_all(&folder).expect("writable");
+        for (path, text) in files {
+            write(&folder, path, text);
+        }
+        folder
+    }
+
+    #[cfg(unix)]
+    fn refuses_a_link(root: &Path, reason: &str) {
+        for arguments in [&["check"][..], &["baseline"], &["baseline", "--force"]] {
+            let output = seedbed(root, arguments);
+            assert_eq!(code(&output), Some(2), "{arguments:?}: {}", err(&output));
+            assert!(err(&output).contains(reason), "{}", err(&output));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_is_a_symlink_is_refused_and_nothing_is_written_through_it() {
+        let target = outside("folder", &[]);
+        let root = project("linked_folder", &[("a.py", ONE)]);
+        link(&root, "seedbed", &target);
+        refuses_a_link(&root, "the seedbed folder is a symbolic link");
+        assert_eq!(fs::read_dir(&target).expect("readable").count(), 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_baseline_that_is_a_symlink_is_refused_and_its_target_is_unchanged() {
+        let target = outside("file", &[("kept.json", "{}\n")]).join("kept.json");
+        let root = project("linked_file", &[("a.py", ONE)]);
+        link(&root, "seedbed/baseline.json", &target);
+        refuses_a_link(&root, "seedbed/baseline.json: it is a symbolic link");
+        assert_eq!(fs::read_to_string(&target).expect("readable"), "{}\n");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_dangling_symlink_is_refused() {
+        let missing = outside("dangling", &[]).join("missing");
+        let folder = project("dangling_folder", &[("a.py", ONE)]);
+        link(&folder, "seedbed", &missing);
+        refuses_a_link(&folder, "the seedbed folder is a symbolic link");
+        let file = project("dangling_file", &[("a.py", ONE)]);
+        link(&file, "seedbed/baseline.json", &missing);
+        refuses_a_link(&file, "it is a symbolic link");
+        assert!(!missing.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_project_reached_through_a_symlink_keeps_working() {
+        let root = project("real_root", &[("a.py", ONE)]);
+        let through = outside("through", &[]).join("project");
+        std::os::unix::fs::symlink(&root, &through).expect("a link can be made");
+        assert_eq!(code(&seedbed(&through, &["baseline"])), Some(0));
+        assert_eq!(code(&seedbed(&through, &["check"])), Some(0));
+        assert!(baseline(&root).contains(KEY));
+    }
+
+    #[cfg(unix)]
+    fn baseline_beside_links(root: &Path, target: &Path, names: &str) -> Output {
+        let script = format!(
+            "for name in {names}; do ln -s \"$1\" \"seedbed/baseline.json.$$.$name\" || exit 9; done; exec \"$2\" baseline"
+        );
+        Command::new("sh")
+            .args(["-c", &script, "sh"])
+            .arg(target)
+            .arg(env!("CARGO_BIN_EXE_seedbed"))
+            .current_dir(root)
+            .env_remove("CI")
+            .output()
+            .expect("the shell runs")
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_symlink_at_the_temporary_path_is_not_written_through() {
+        let target = outside("temporary", &[("kept", "kept\n")]).join("kept");
+        let root = project("linked_temporary", &[("a.py", ONE)]);
+        fs::create_dir_all(root.join("seedbed")).expect("writable");
+        let output = baseline_beside_links(&root, &target, "tmp");
+        assert_eq!(code(&output), Some(0), "{}", err(&output));
+        assert_eq!(fs::read_to_string(&target).expect("readable"), "kept\n");
+        let written = fs::symlink_metadata(root.join("seedbed/baseline.json")).expect("written");
+        assert!(written.is_file());
+        assert!(baseline(&root).contains(KEY));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_baseline_is_not_written_when_every_temporary_name_is_taken() {
+        let target = outside("taken", &[("kept", "kept\n")]).join("kept");
+        let root = project("taken_temporary", &[("a.py", ONE)]);
+        fs::create_dir_all(root.join("seedbed")).expect("writable");
+        let names = "tmp 1.tmp 2.tmp 3.tmp 4.tmp 5.tmp 6.tmp 7.tmp";
+        let output = baseline_beside_links(&root, &target, names);
+        assert_eq!(code(&output), Some(2), "{}", err(&output));
+        assert!(
+            err(&output).contains("seedbed/baseline.json: "),
+            "{}",
+            err(&output)
+        );
+        assert_eq!(fs::read_to_string(&target).expect("readable"), "kept\n");
+        assert!(!root.join("seedbed/baseline.json").exists());
+        let left = fs::read_dir(root.join("seedbed"))
+            .expect("readable")
+            .count();
+        assert_eq!(left, 8);
+    }
 }
