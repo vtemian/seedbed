@@ -252,7 +252,7 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
     }
 }
 
-fn name_ahead(kind: TokenKind) -> bool {
+pub(super) fn name_ahead(kind: TokenKind) -> bool {
     kind == TokenKind::LeftBracket || member_look::literal(kind)
 }
 

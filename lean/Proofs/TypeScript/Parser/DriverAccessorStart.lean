@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.accessor_signature
 
 open Spec.TypeScript
 
-private theorem name_ahead_eq (x : token.Token) :
+theorem name_ahead_eq (x : token.Token) :
     name_ahead x.kind = ok (Full.accessorNameAhead (specToken x)) := by
   simp only [name_ahead, kind_eq, Std.bind_ok, member_look.literal_eq, Full.accessorNameAhead,
     show (specToken x).kind = specTokenKind x.kind by rfl,
