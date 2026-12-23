@@ -26,7 +26,8 @@ primary (values.grouped _) = node (grind)
 primary (values.array _) = node (grind)
 primary (values.object _) = node (grind)
 primary (values.quoted d) = template d
-primary (values.nested h) = node (grind only (h))
+primary values.function = node (grind)
+primary values.class = node (grind)
 
 pub chain : {ctor : Bool} {i j : ℕ} {v : View} → chains.Layout ctor i j v → Item ts.Left i j v
 chain (chains.atom d) = primary d

@@ -586,6 +586,7 @@ pub mod ObjectFields
 pub mod CallFields
 pub mod GroupedFields
 pub mod TemplateFields
+pub mod FunctionExpression
 pub mod PrimaryFields
 pub mod ChainFields
 pub mod UnaryFields

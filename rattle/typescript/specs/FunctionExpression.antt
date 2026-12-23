@@ -1,0 +1,55 @@
+from RattleGenerated.Prelude use ℕ, Bool, eqb, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod FunctionExpression (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, Take
+from Rattle.seedbed_typescript.specs.Goals use method, function, type-parameters, parameters, annotation, block, prefix
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Transitions true use emit, skip, take
+from Rattle.seedbed_typescript.specs.Prediction use Bindable
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore, method-params, method-result
+use Rattle.seedbed_typescript.specs.MethodRules cap as rule
+from Rattle.seedbed_typescript.specs.StatementRules cap use closing
+from Rattle.seedbed_typescript.specs.Forest use View, add
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows, compose, identity
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use interval, prefix as original
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish
+from native.List use take-length
+
+rows : (a b : Parser) → Grows a.nodes b.nodes → (v : View) × Output a b v
+rows a b d = (d.1.0, grind only (interval d.1.1 (grind), original d.0, take-length b.nodes))
+
+body : {a b : Parser} → Run (block a b (Ok tt)) → (v : View) × Builds a b 242 v
+body {a} {b} (node (closing {b = p} {c = q} _ _ right end) calls) =
+    let pre = rows a p (run (calls (prefix a p) refl)).0 in
+    (pre.0, finish a q b 242 (before a p q pre.1 right.1) end)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning first b = (pre kids : View) × (start : ℕ) × Builds first b 219 (add pre 242 start b.end kids)
+
+defined : {first a b : Parser} {async gen : Bool} → Grows first.nodes a.nodes →
+    Run (method (mark first) 219 async gen false false a b (Ok tt)) → Meaning first b
+unfolding join
+defined {first} {a} {b} {async} {gen} prior (node (rule.complete {x} {y} d _ end eq) next) =
+    let types = run (next (type-parameters true a d.0 (Ok tt)) (inl (inl refl))) in
+    let args = run (next (parameters false true (method-params async gen false a d.0) d.1 (Ok tt)) (inl (inr (inl refl)))) in
+    let ret = run (next (annotation true true (method-result false a d.1) x (Ok tt)) (inl (inr (inr refl)))) in
+    let pre = rows first x (compose prior (compose (compose types.0 args.0) ret.0)) in
+    let brace : x.token.kind ≡ 19 = grind only (end) in
+    let v = body (next (block (context async gen x) y (Ok tt)) (inr (brace, refl))) in
+    let out = merge first x y pre.1 v.1 in
+    let tree = finish first (restore a y) b 219 {v = add pre.0 242 x.token.start y.end v.0} out eq in
+    (pre.0, v.0, x.token.start, grind only (eq, tree))
+
+pub derive : {first a b : Parser} → Take 134 first a →
+    Run (function (mark first) true (eqb first.token.kind 134) false false a b (Ok tt)) → Meaning first b
+derive {first} {a} {b} start (node (rule.function {gen} {p} {q} d name _) next) =
+    let lead = compose (skip a d.0 d.1.1).0 (take 42 d.0 p d.2).0 in
+    let cases : Bindable p.token.kind ⊎ ¬ (Bindable p.token.kind) = grind in
+    let id : Grows p.nodes q.nodes = elim cases [
+      | inl h ↦ (emit {a = p} {b = q} {k = 80} (name.0 h)).0
+      | inr h ↦ rw (name.1 h).1 identity
+    ] in
+    let prior = compose (take 134 first a start).0 (compose lead id) in
+    defined {first = first} prior (next (method (mark first) 219 (eqb first.token.kind 134) gen false false q b (Ok tt)) refl)

@@ -2,7 +2,8 @@ from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, inl, inr
 mod PrimaryFields (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark, enter, last, Emit, Skip, close
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, template, chain
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, template, chain, function as routine
+use Rattle.seedbed_typescript.specs.FunctionExpression cap as functions
 from Rattle.seedbed_typescript.specs.Derivations cap use Run
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.PrimaryGrowth true use primary
@@ -20,9 +21,6 @@ use Rattle.seedbed_typescript.specs.PrimaryRules cap as rule
 abbrev pub Token : ℕ → Type 0
 Token k = Leaf k ⊎ (k ≡ 14) ⊎ (k ≡ 80) ⊎ (k ≡ 102) ⊎ (k ≡ 108)
 
-abbrev Nested : ℕ → Type 0
-Nested k = (k ≡ 219) ⊎ (k ≡ 232)
-
 pub data Shape : ℕ → ℕ → View → Type 0 where
     simple : {i j k : ℕ} → Token k → Shape i j (add nil k i j nil)
     meta : {i l j : ℕ} → Shape i j (add nil 237 i j (add nil 80 l j nil))
@@ -30,7 +28,8 @@ pub data Shape : ℕ → ℕ → View → Type 0 where
     array : {i j : ℕ} {kids : View} → arguments.Series 24 kids → Shape i j (add nil 210 i j kids)
     object : {i j : ℕ} {kids : View} → arguments.Series 20 kids → Shape i j (add nil 211 i j kids)
     quoted : {i j : ℕ} {v : View} → value.Shape i j v → Shape i j v
-    nested : {i j k : ℕ} {kids : View} → Nested k → Shape i j (add nil k i j kids)
+    function : {i j x : ℕ} {pre kids : View} → Shape i j (add nil 219 i j (add pre 242 x j kids))
+    class : {i j : ℕ} {kids : View} → Shape i j (add nil 232 i j kids)
 
 abbrev pub Meaning : Parser → Parser → Type 0
 Meaning a b = (v : View) × Shape a.token.start b.end v × Output a b v
@@ -40,11 +39,11 @@ one a b k kind d =
     (add nil k a.token.start b.end nil, simple kind, grind only (d.1, leaf k a b d))
 
 child : (deco : Bool) {ctor : Bool} (a b : Parser) → (d : rule.Primary ctor a b (Ok tt)) →
-    Builds Primary a b → ((g : Goal) → Need (rule.PrimaryCalls deco d) g → Run g) → Nested (last b).kind → Meaning a b
+    Builds Primary a b → ((g : Goal) → Need (rule.PrimaryCalls deco d) g → Run g) → (last b).kind ≡ 232 → Meaning a b
 child deco {ctor} a b d built next kind =
     let g = primary deco d (λ goal n. run (next goal n)) in
     let tree = action a b g.0 built.1 built.0 in
-    (add nil (last b).kind a.token.start b.end tree.0, nested kind, tree.1)
+    (add nil 232 a.token.start b.end tree.0, class, rw kind at tree.1)
 
 pub derive : (deco : Bool) {ctor : Bool} {a b : Parser} → (d : rule.Primary ctor a b (Ok tt)) →
     Builds Primary a b → ((g : Goal) → Need (rule.PrimaryCalls deco d) g → Run g) →
@@ -79,8 +78,9 @@ derive _ {ctor} {a} {b} (rule.collection {k} {x} delims d eq) _ next =
     ]
 derive _ {ctor} {a} {b} (rule.construct {p} {x} _ _ token _ eq) _ _ =
     inr (p, x, token, eq, refl)
-derive deco {ctor} {a} {b} (rule.function {p} kw token d root) built next =
-    inl (child deco {ctor = ctor} a b (rule.function {p = p} kw token d root) built next (grind only ((root refl).1)))
+derive _ {ctor} {a} {b} (rule.function {p} _ token _ _) _ next =
+    let v = functions.derive {first = a} token (next (routine (mark a) true (eqb a.token.kind 134) false false p b (Ok tt)) refl) in
+    inl (add nil 219 a.token.start b.end (add v.0 242 v.2 b.end v.1), function, v.3)
 derive deco {ctor} {a} {b} (rule.decorated kw d root) built next =
     inl (child deco {ctor = ctor} a b (rule.decorated kw d root) built next (grind only ((root refl).1)))
 derive deco {ctor} {a} {b} (rule.class kw room d root) built next =
