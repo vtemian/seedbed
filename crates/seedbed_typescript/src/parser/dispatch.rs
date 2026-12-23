@@ -55,6 +55,27 @@ fn unavailable(rule: Rule, depth: usize) -> Result<Value, StageError> {
     }
 }
 
+fn terminator_rule(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    rule: TerminatorRule,
+) -> Result<Value, StageError> {
+    match rule {
+        TerminatorRule::AutomaticSemicolon => {
+            terminator_result(parse_automatic_semicolon(src, state, request))
+        }
+        TerminatorRule::DoWhileTerminator => {
+            terminator_result(parse_do_while_terminator(src, state, request))
+        }
+        TerminatorRule::ForSeparator => terminator_result(parse_for_separator(src, state, request)),
+        TerminatorRule::Terminator => terminator_result(parse_terminator(src, state, request)),
+        TerminatorRule::TypeMemberTerminator => {
+            terminator_result(parse_type_member_terminator(src, state, request))
+        }
+    }
+}
+
 pub fn parse_rule(
     src: &[u8],
     state: &mut Parser,
@@ -107,21 +128,7 @@ pub fn parse_rule(
         Rule::Node(NodeRule::AssignmentOperator) => {
             node_result(parse_assignment_operator(src, state, request))
         }
-        Rule::Terminator(TerminatorRule::AutomaticSemicolon) => {
-            terminator_result(parse_automatic_semicolon(src, state, request))
-        }
-        Rule::Terminator(TerminatorRule::DoWhileTerminator) => {
-            terminator_result(parse_do_while_terminator(src, state, request))
-        }
-        Rule::Terminator(TerminatorRule::ForSeparator) => {
-            terminator_result(parse_for_separator(src, state, request))
-        }
-        Rule::Terminator(TerminatorRule::Terminator) => {
-            terminator_result(parse_terminator(src, state, request))
-        }
-        Rule::Terminator(TerminatorRule::TypeMemberTerminator) => {
-            terminator_result(parse_type_member_terminator(src, state, request))
-        }
+        Rule::Terminator(kind) => terminator_rule(src, state, request, kind),
         Rule::Node(NodeRule::ModuleExportName) => {
             node_result(parse_module_export_name(src, state, request))
         }
