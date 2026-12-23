@@ -89,4 +89,35 @@ theorem probe_incremental_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
           q.depth.val (rule.decode k) ctx q.pos.val) ⦄ :=
   Delivers.run (enter_spec src h32 q.depth.val s q k ctx rfl hm hc h)
 
+private theorem completed {α : Type} {src : Source} {s out : full.Parser} {r : Reply}
+    {a b : Initial.Reply α} (grows : Initial.PendingStable a b)
+    (h : dispatch.StagePost (dispatch.ValueRel src) s r out a)
+    (done : ∀ k, r ≠ .Err (.Pending k)) :
+    dispatch.StagePost (dispatch.ValueRel src) s r out b := by
+  rcases grows with ⟨k, rfl⟩ | rfl
+  · obtain ⟨ext, post⟩ := h
+    cases r with
+    | Ok p =>
+      obtain ⟨_, _, _, impossible, _⟩ := post
+      contradiction
+    | Err err =>
+      cases err with
+      | Pending d => exact False.elim (done d rfl)
+      | Parse e =>
+        cases e
+        case TooLarge => exact ⟨ext, post⟩
+        case Miss => exact False.elim (by cases post.2)
+        all_goals cases post
+  · exact h
+
+theorem probe_incremental_full (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (k : rule.Rule) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
+    (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    probe_incremental src s q k ⦃ r out => (∀ d, r ≠ .Err (.Pending d)) →
+      dispatch.StagePost (dispatch.ValueRel (specSource src)) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val (rule.decode k) ctx q.pos.val) ⦄ := by
+  apply WP.spec_mono (probe_incremental_spec src s q k ctx hm hc h h32)
+  rintro ⟨r, out⟩ post done
+  exact completed ((Full.incremental_unrestrict Full.driverRules).run_stable _ _ _ _ _) post done
+
 end seedbed_typescript.parser.driver
