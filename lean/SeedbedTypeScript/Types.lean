@@ -1519,7 +1519,7 @@ structure parser.driver.power.Base where
   kind : token.TokenKind
 
 /-- [seedbed_typescript::parser::driver::parameter_probe::Action]
-    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 13:0-17:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/parameter_probe.rs', lines 14:0-18:1 -/
 @[discriminant isize]
 inductive parser.driver.parameter_probe.Action where
 | Parameter : parser.driver.parameter_probe.Action
