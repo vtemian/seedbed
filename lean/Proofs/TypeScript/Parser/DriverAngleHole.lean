@@ -30,13 +30,16 @@ private theorem hole_spec (ready : Ready src s t depth ctx head items first)
   unfold hole
   apply WP.spec_bind (driver.push_spec ready.ext.2.1 h32 decode rfl)
   rintro ⟨r, u⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨v, rfl, rel⟩)⟩
-  · erw [WP.spec_ok]
-    exact ⟨rfl, ready.ext.trans more, Or.inl size⟩
+  · simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+    exact ⟨ready.ext.trans more, Or.inl size⟩
+  simp only [core.result.Result.Insts.CoreOpsTry.branch]
   have ext := ready.ext.trans more
   step with trace.Trace.trace_push_spec u.log comma more.2.1 as ⟨r, log, push⟩
   rcases push with ⟨rfl, rfl, max⟩ | ⟨rfl, hv, _, ht⟩
-  · erw [WP.spec_ok]
-    exact ⟨rfl, ext, Or.inr (max ▸ (show u.log.live.val ≤ u.log.slots.val.length from more.2.1))⟩
+  · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+    exact ⟨ext, Or.inr (max ▸ (show u.log.live.val ≤ u.log.slots.val.length from more.2.1))⟩
+  simp only [Std.bind_ok]
   have grow := full.Extends.append_log (s := u) hv ht
   have valid := ready.valid.grow (more.trans grow)
   apply WP.spec_bind (list.append_spec src { u with log } head v comma.span.stop true valid
@@ -60,10 +63,10 @@ theorem next_spec (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children s
     rw [next, next_loop, probe]
     cases hp : ctx.flags.typeProbe with
     | false =>
-      simp only [Bool.not_false, ↓reduceIte]
+      simp only [Bool.false_eq_true, ↓reduceIte]
       exact request_spec h ih ready bound recur (by simp [element, Full.angleItem, hp])
     | true =>
-      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      simp only [↓reduceIte]
       apply WP.spec_bind (scanner.scan_correct src head.items.span.stop .Normal t.mode)
       intro item hs
       simp only [specGoal, ← ready.mode, ← ready.cursor] at hs
@@ -92,7 +95,9 @@ theorem next_spec (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children s
         have entry : element src depth ctx items.span.stop =
             .hit (Full.Node.missingType ctx items.span.stop) items.span.stop {} := by
           simp [element, Full.angleItem, hp, scan, comma]
-        rw [rest, Full.commaCollect_step (Full.angleItem_progress move), entry]
+        rw [rest, Full.commaCollect_step (Full.angleItem_progress move)]
+        unfold element at entry
+        rw [entry]
         simp only [Full.angleHole_after items scan comma,
           show (Full.pushArray items (Full.Node.missingType ctx items.span.stop)
             (specToken x).span.stop true).trailingComma = true by rfl,
@@ -102,7 +107,8 @@ theorem next_spec (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children s
         cases r with
         | Err e =>
           obtain ⟨rfl, ext, size⟩ := result
-          simp only [failed, Std.bind_ok, WP.spec_ok]
+          simp only [failed, Std.bind_ok]
+          erw [WP.spec_ok]
           exact Delivers.done ⟨ext, size⟩
         | Ok after =>
           obtain ⟨start, good⟩ := result

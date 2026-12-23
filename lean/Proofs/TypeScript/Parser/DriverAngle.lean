@@ -38,7 +38,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (site :
       show specTokenKind .Less = .less by rfl]
     by_cases hl : specTokenKind left.kind = .less
     case neg =>
-      simp only [ite_eq_right hl, ↓reduceIte, failed, WP.spec_ok]
+      simp only [ite_eq_right hl, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left hl, Bool.false_eq_true, ↓reduceIte, list.begin_eq, Std.bind_ok]
     step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩
