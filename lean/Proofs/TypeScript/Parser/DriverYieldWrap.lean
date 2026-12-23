@@ -89,7 +89,7 @@ theorem wrap_spec (head : Head) (ctx : Initial.Context)
   unfold wrap
   cases ho : head.operand with
   | Direct q =>
-    simp only [Std.bind_ok, hc]
+    simp only [hc]
     exact publish_wrapped head ctx none h h32 child lo (by rw [ho]; rfl)
   | Delegate span =>
     simp only [hc]
