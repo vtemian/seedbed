@@ -52,7 +52,7 @@ fn angle(state: &Parser, work: Work) -> Step {
     )
 }
 
-fn name(src: &[u8], state: &mut Parser, work: Work, pos: usize, first: bool) -> Step {
+fn name(src: &[u8], state: &mut Parser, continuation: Work, pos: usize, first: bool) -> Step {
     let item = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -67,7 +67,10 @@ fn name(src: &[u8], state: &mut Parser, work: Work, pos: usize, first: bool) -> 
             offset: item.span.start,
         });
     }
-    let q = Request { pos, ..work.q };
+    let q = Request {
+        pos,
+        ..continuation.q
+    };
     let n = match parse_property_access(src, state, q) {
         Ok(n) => n,
         Err(ParseError::Miss) => return failed(ParseError::SyntaxError { offset: pos }),
@@ -76,7 +79,7 @@ fn name(src: &[u8], state: &mut Parser, work: Work, pos: usize, first: bool) -> 
     if item.kind == TokenKind::PrivateIdentifier {
         return failed(ParseError::SyntaxError { offset: pos });
     }
-    chain::accept(work, Access::Property(n.id), n.span.stop)
+    chain::accept(continuation, Access::Property(n.id), n.span.stop)
 }
 
 fn property(src: &[u8], state: &mut Parser, work: Work) -> Step {
@@ -251,48 +254,52 @@ fn after_typed_call(
 pub(super) fn resume(
     src: &[u8],
     state: &mut Parser,
-    work: Work,
+    continuation: Work,
     branch: Branch,
     reply: Reply,
 ) -> Step {
     match branch {
         Branch::Call => match reply {
             Ok(Value::Delimited(span, args)) => {
-                chain::accept(work, Access::Call(None, args), span.stop)
+                chain::accept(continuation, Access::Call(None, args), span.stop)
             }
             Err(StageError::Parse(ParseError::Miss)) => {
-                if matches!(work.phase, Phase::First) {
-                    element(work)
+                if matches!(continuation.phase, Phase::First) {
+                    element(continuation)
                 } else {
-                    angle(state, work)
+                    angle(state, continuation)
                 }
             }
-            other => chain::reject(state, work, other),
+            other => chain::reject(state, continuation, other),
         },
         Branch::Element => match reply {
-            Ok(Value::At(index, stop)) => chain::accept(work, Access::Element(index.id), stop),
+            Ok(Value::At(index, stop)) => {
+                chain::accept(continuation, Access::Element(index.id), stop)
+            }
             Err(StageError::Parse(ParseError::Miss)) => {
-                if matches!(work.phase, Phase::First) {
-                    tag(work)
+                if matches!(continuation.phase, Phase::First) {
+                    tag(continuation)
                 } else {
-                    property(src, state, work)
+                    property(src, state, continuation)
                 }
             }
-            other => chain::reject(state, work, other),
+            other => chain::reject(state, continuation, other),
         },
         Branch::Tag => match reply {
-            Ok(Value::Node(n)) => chain::accept(work, Access::Tagged(None, n.id), n.span.stop),
-            Err(StageError::Parse(ParseError::Miss)) => angle(state, work),
-            other => chain::reject(state, work, other),
+            Ok(Value::Node(n)) => {
+                chain::accept(continuation, Access::Tagged(None, n.id), n.span.stop)
+            }
+            Err(StageError::Parse(ParseError::Miss)) => angle(state, continuation),
+            other => chain::reject(state, continuation, other),
         },
-        Branch::Angle(saved) => after_angle(src, state, work, saved, reply),
-        Branch::Probe(saved) => after_probe(src, state, work, saved, reply),
-        Branch::Strict(saved) => after_strict(src, state, work, saved, reply),
+        Branch::Angle(saved) => after_angle(src, state, continuation, saved, reply),
+        Branch::Probe(saved) => after_probe(src, state, continuation, saved, reply),
+        Branch::Strict(saved) => after_strict(src, state, continuation, saved, reply),
         Branch::TypedTag(saved, types, pos) => {
-            after_typed_tag(src, state, work, saved, types, pos, reply)
+            after_typed_tag(src, state, continuation, saved, types, pos, reply)
         }
         Branch::TypedCall(saved, types, pos) => {
-            after_typed_call(src, state, work, saved, types, pos, reply)
+            after_typed_call(src, state, continuation, saved, types, pos, reply)
         }
     }
 }
