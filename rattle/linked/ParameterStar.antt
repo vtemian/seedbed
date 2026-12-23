@@ -1,0 +1,156 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-new, Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use star_etc
+from ml.SeedbedPython.FunsPart022 use parse-vararg, parse-kwds,
+    seedbed_python-parser-parameter-optional-kwds as optional,
+    seedbed_python-parser-parameter-repeat-param_maybe_default as read,
+    seedbed_python-parser-parameter-star_with_name as named,
+    seedbed_python-parser-parameter-star_without_name as bare
+from ml.SeedbedPython.Types use Annotation, Annotation-plain-con as ordinary, Annotation-star-con as unpacked,
+    NameDefaultPair-coded as item, seedbed_python-parser-parameter-PairSequence-coded as seq,
+    StarEtc-coded as star, TokenKind-star-con as mark, TokenKind-comma-con as comma
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-parameter-Annotation as tag, parser-StarEtc as value
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ArgumentValues use Star, pairs
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.DefaultRun use OptionalInput
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, prove
+from Rattle.seedbed_python.specs.OptionalMatch use Value, Output, pair, project_pair, take, Cases, resume, value as taken
+from Rattle.seedbed_python.specs.ParameterFollow use Plain, Starred, Keywords, PlainInput, StarInput, KwInput
+from Rattle.seedbed_python.specs.ParameterSlash use group, advanced
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use matches, view, done, prefix, paired, followed
+from Rattle.seedbed_python.specs.Setup use nil
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Result, Ok, Err, Option, Some, None, [], ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Tag : Type 0
+Tag = rt.parser-parameter-Annotation
+
+abbrev annotation : Annotation → Domain
+annotation ordinary = PlainInput
+annotation unpacked = StarInput
+
+abbrev pub Vararg : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
+Vararg xs old new i d t r = (w : Annotation) → t ≡ tag w →
+    Claim word_code project.tree-NodeId (λ src s p b. parse-vararg src s p b w) (annotation w) xs old new i d r
+
+pub parse_vararg_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (t : Tag) (r : NativeStep) →
+    ((t ≡ tag ordinary) × Plain xs old new i d r) ⊎ ((t ≡ tag unpacked) × Starred xs old new i d r) →
+    Vararg xs old new i d t r
+parse_vararg_model xs old new i d t r (inl h) ordinary eq = h.1
+parse_vararg_model xs old new i d t r (inl h) unpacked eq = absurd (grind only (h.0, eq))
+parse_vararg_model xs old new i d t r (inr h) ordinary eq = absurd (grind only (h.0, eq))
+parse_vararg_model xs old new i d t r (inr h) unpacked eq = h.1
+
+mod _ {B Y : Type 0} (b : Coded B) (v : B → Y) (read : Bytes → model.Parser → Count → Count → Run b) (P : Domain) where
+  abbrev pub Bound : List ℕ → Parser → Parser → ℕ → ℕ → Result Y rt.error-ParseError → Type 0
+  Bound xs old new i d r = P xs old i d → (src : Bytes) (s : model.Parser) (p n : Count) →
+      xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → d ≡ count n → Agrees b v (read src s p n) r new
+
+  mod _ {A X : Type 0} (a : Coded A) (f : A → X) (end : B → Count) (k : B → Plan a f)
+      (ready : (q : B) (xs : List ℕ) (s : Parser) (d : ℕ) → (k q).1 xs s (count (end q)) d) where
+    abbrev Step : Type 0
+    Step = Result (Option (rt.parser-Hit X)) rt.error-ParseError
+
+    abbrev Calls : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+    Calls xs old new i d r = (mid : Parser) × (z : Result Y rt.error-ParseError) × Bound xs old mid i d z ×
+        (((e : rt.error-ParseError) × (z ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+         ((y : Y) × (z ≡ Ok y) × ((q : B) → y ≡ v q → (k q).2 xs mid new (count (end q)) d r)))
+
+    abbrev pub ending : Plan a f
+    ending =
+        (λ src s p d. attempt b (matches a) (λ q t. (k q).0 src t (end q) d) (read src s p d), P, Calls,
+         λ xs old new i d r h need src s p n bytes same pos budget.
+            let Q = λ (y : Y). (q : B) → y ≡ v q → (k q).2 xs h.0 new (count (end q)) d r in
+            let pass = Passed Q r new h.0 in
+            let ok : pass h.1 = elim h.3 [
+              | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+              | inr z ↦ subst pass (sym z.1) z.2
+            ] in
+            chain b (matches a) (λ q t. (k q).0 src t (end q) n) v (view f) h.0 new r Q (read src s p n)
+                h.1 (h.2 need src s p n bytes same pos budget) ok
+                (λ q t st tail. (k q).3 xs h.0 new (count (end q)) d r (tail q refl) (ready q xs h.0 d)
+                    src t (end q) n bytes st refl budget))
+
+abbrev pub Kwds : List ℕ → Parser → Parser → ℕ → ℕ → Output → Type 0
+Kwds = Bound pair project_pair optional KwInput
+
+pub at_end : {xs : List ℕ} {old new : Parser} {i j d : ℕ} {r : Output} →
+    i ≡ j → Kwds xs old new i d r → Kwds xs old new j d r
+at_end {xs} {old} {new} {i} {j} {d} {r} eq = subst (λ pos. Kwds xs old new pos d r) eq
+
+pub optional_args_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Output) (v : NativeStep) →
+    Keywords xs old new i d v → Passed (Cases r (None, i) take) r new new v → Kwds xs old new i d r
+optional_args_model xs old new i d r v kwds h ready src s p b bytes same pos budget =
+    chain match_code pair (resume p) hit project_pair new new r (Cases r (None, i) take)
+        (parse-kwds src s p b) v (kwds ready src s p b bytes same pos budget) h (taken i p r new pos)
+
+abbrev pub StepStar : Type 0
+StepStar = Result (Option (rt.parser-Hit rt.parser-StarEtc)) rt.error-ParseError
+
+abbrev pub StarPlan : Type 1
+StarPlan = Plan star value
+
+abbrev pub build : Maybe Word → Vec model.NameDefaultPair → Maybe Word → StarPlan
+build x ys z =
+    (λ src s p d. bind ⦃cα = star⦄ ⦃cβ = state_code (code (matches star))⦄ (star_etc x ys z)
+        (λ u. (done star value u).0 src s p d),
+     (λ _ _ _ _. Unit {0}),
+     (λ xs old new i d r. (v : rt.parser-StarEtc) ×
+         Star (project.optional project.tree-NodeId x) (pairs ys) (project.optional project.tree-NodeId z) v ×
+         ((u : model.StarEtc) → v ≡ value u → (done star value u).2 xs old new i d r)),
+     λ xs old new i d r h _ src s p n bytes same pos budget.
+        with_value star value (matches star) (view value) _ _ h.0 r new (h.1 x ys z refl refl refl)
+            (λ u eq. (done star value u).3 xs old new i d r (h.2 u eq) tt src s p n bytes same pos budget))
+
+abbrev finish : Maybe Word → Vec model.NameDefaultPair → StarPlan
+finish x ys = ending pair project_pair optional KwInput star value (λ z. z.1) (λ z. build x ys z.0) (λ _ _ _ _. tt)
+
+abbrev keywords : (Count → model.seedbed_python-parser-parameter-PairSequence → StarPlan) → StarPlan
+keywords = group star value seq project.parser-parameter-PairSequence (λ q. q.end)
+    (λ p. record { items = Vec-new model.NameDefaultPair ⦃cα = item⦄; end = p })
+    (λ i. record { items = []; end = i })
+    (λ p j. record { items = nil item project.parser-NameDefaultPair j; end = count p }) read OptionalInput
+
+abbrev name : Annotation → StarPlan
+name w = prefix star value mark (followed star value word_code project.tree-NodeId
+    (leaf word_code project.tree-NodeId (λ src s p b. parse-vararg src s p b w) (annotation w))
+    (λ x. keywords (λ _ q. finish (some x) q.items)))
+
+abbrev unnamed : StarPlan
+unnamed = paired star value mark comma (keywords (λ p q. advanced star value p (finish none q.items)))
+
+abbrev pub NamedInput : Annotation → Domain
+NamedInput w = (name w).1
+
+abbrev pub BareInput : Domain
+BareInput = unnamed.1
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) where
+  abbrev pub Named : Tag → StepStar → Type 0
+  Named t r = (w : Annotation) → t ≡ tag w →
+      Claim star value (λ src s p b. named src s p b w) (NamedInput w) xs old new i d r
+
+  pub star_name_model : (t : Tag) (r : StepStar) →
+      ((w : Annotation) → t ≡ tag w → (name w).2 xs old new i d r) → Named t r
+  star_name_model t r h w eq = (name w).3 xs old new i d r (h w eq)
+
+  abbrev pub Bare : StepStar → Type 0
+  Bare = Claim star value bare BareInput xs old new i d
+
+  pub star_bare_model : (r : StepStar) → unnamed.2 xs old new i d r → Bare r
+  star_bare_model = prove star value bare unnamed refl xs old new i d

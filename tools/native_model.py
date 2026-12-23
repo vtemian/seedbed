@@ -666,19 +666,70 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
-def parameter_slash(target):
-    def group(form, label, paths, items, names):
-        field = f"repeat_param_{form}_default"
-        head = f"""(known.borrow-{field}.new, known.{field}-{label}.result,
-        grind only ({items}, known.{field}-{label}.ensures.model), """
-        fail = f"""inl (known.in_err-{label}.field-0, known.in_err-{label}.is,
+def parameter_calls(field, label, paths, facts, names, *, final=False, transport=None):
+    state = "args.state.new" if final else f"borrow-{field}.new"
+    child = f"known.{field}-{label}.ensures.model"
+    proof = f"{transport} {child}" if transport else f"grind only ({facts}, {child})"
+    head = f"""(known.{state}, known.{field}-{label}.result,
+        {proof}, """
+    fail = f"""inl (known.in_err-{label}.field-0, known.in_err-{label}.is,
         grind default_tactic, grind default_tactic))"""
-        result = {f"-in_err-{label}": head + fail}
-        for path, tail in paths.items():
-            result[path] = head + f"""inr (known.in_ok-{label}.field-0, known.in_ok-{label}.is,
+    result = {f"-in_err-{label}": head + fail}
+    for path, tail in paths.items():
+        result[path] = head + f"""inr (known.in_ok-{label}.field-0, known.in_ok-{label}.is,
         λ {names}. {tail}))"""
-        return result
+    return result
 
+
+def parameter_star(target):
+    file = "parser/parameter"
+    module = "ParameterStar"
+    lib = target / "proofs/Lib.antt"
+    lib.write_text("use Rattle.seedbed_python.specs.ParameterStar as parameterstar\n" + lib.read_text())
+    args = MEMO_ARGS[:-1]
+
+    def header(name, annotation=False):
+        text = pattern_signature(name).removeprefix("pub(super) ")
+        if annotation:
+            text = text.replace("\n)", "\n    annotation: Annotation,\n)")
+        return text
+
+    paths(target, file, "parse_vararg", header("parse_vararg", True), module, "Vararg", "parse_vararg_model", (),
+          (*args, "annotation"), recursive=True, evidence="""(elim known.match-annotation.branch [
+        | inl way ↦ inl (grind default_tactic)
+        | inr way ↦ inr (grind default_tactic) ])""")
+    signature = header("optional_kwds").replace("Step<NodeId>", "Result<(Option<NodeId>, usize), ParseError>")
+    paths(target, file, "optional_kwds", signature, module, "Kwds", "optional_args_model", ("-in_err-found",),
+          args, recursive=True, witnesses=("parse_kwds-found.result", "parse_kwds-found.ensures.model"))
+
+    def collect(named):
+        field = "star_etc-value" if named else "star_etc"
+        proof = "vararg, " if named else ""
+        finish = f"""(known.{field}.result,
+            grind only ({proof}entries, last, known.{field}.ensures.model), λ u value. (grind default_tactic))"""
+        tail = parameter_calls("optional_kwds", "kwds", {"": finish}, None, "z last", final=True,
+                               transport="parameterstar.at_end (λ t. (entries t).end)")
+        if not named:
+            tail = {k: f"(grind default_tactic, λ diff. {v})" for k, v in tail.items()}
+            tail["-then-end-add"] = "(grind default_tactic)"
+        init = "known.new.ensures.value"
+        return parameter_calls("repeat_param_maybe_default", "keywords", tail, init, "p start q entries")
+
+    tail = {k: f"(λ x vararg. {v})" for k, v in collect(True).items()}
+    calls = child_call("parse_vararg", tail, "(known.parse_vararg-found.ensures.model w tag)")
+    named = {"-then-not-at": "(λ w tag. inr (grind default_tactic))"}
+    named.update({k: f"(λ w tag. inl (grind default_tactic, {v}))" for k, v in calls.items()})
+    bare = {"-then-not-at": "(grind default_tactic)"}
+    bare.update({k: f"((λ both. {v}), grind default_tactic)" for k, v in collect(False).items()})
+    for fn, model, proof, facts, inputs in (
+        ("star_with_name", "Named", "star_name_model", named, (*args, "annotation")),
+        ("star_without_name", "Bare", "star_bare_model", bare, args),
+    ):
+        paths(target, file, fn, header(fn, inputs != args).replace("NodeId", "StarEtc"), module, model, proof,
+              tuple(k for k in facts if k), inputs, recursive=True, evidence=facts)
+
+
+def parameter_slash(target):
     for form, kind, output in (("no", "Plain", "Vec<NodeId>"), ("with", "Default", "SlashWithDefault")):
         name = f"slash_{form}_default"
         child = name + "_then"
@@ -695,8 +746,8 @@ def parameter_slash(target):
             seen = test.format("grind default_tactic" if path else taken)
             tails[path] = f"(grind default_tactic, λ diff. inl (grind default_tactic, {seen}))"
         if form == "with":
-            tails = group("with", "defaulted", tails, "plain, known.new-2.ensures.value", "j start y pairs")
-        calls = group("no", "plain", tails, "known.new.ensures.value", "p pos x plain")
+            tails = parameter_calls("repeat_param_with_default", "defaulted", tails, "plain, known.new-2.ensures.value", "j start y pairs")
+        calls = parameter_calls("repeat_param_no_default", "plain", tails, "known.new.ensures.value", "p pos x plain")
         paths(target, "parser/parameter", child, header.replace("NodeId", output), "ParameterSlash", kind + "Then",
               kind.lower() + "_slash_then", tuple(k for k in calls if k), (*MEMO_ARGS[:-1], "follow"),
               recursive=True, evidence={k: f"(λ w tag. {v})" for k, v in calls.items()})
@@ -6080,7 +6131,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash",
+               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash", "ParameterStar",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -6222,6 +6273,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     parameter_run(target)
     default_runs(target)
     parameter_slash(target)
+    parameter_star(target)
     augassign(target)
     single_node(target)
     constants(target)

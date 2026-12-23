@@ -1095,6 +1095,11 @@ form requires the second group to advance from the first group's
 end. Both retry the closing parenthesis form at the original
 position with the state left by the comma attempt.
 
+`linked/ParameterStar.antt` compares the named and bare star forms.
+After a named argument the keyword-only group may be empty.
+After `*,` it must advance. The optional double-star argument
+preserves the current offset on a miss.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

@@ -398,6 +398,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_bare_star_requires_a_keyword_only_parameter(self):
+        source = self.root / "src/parser/parameter.rt"
+        original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
+        source.write_text(original)
+        native_model.parameter_star(self.root)
+        proof = self.lib.read_text()
+        for form in ("with", "without"):
+            name = f"parser-parameter-star_{form}_name"
+            body = proof.split(f"{name}-returns-clause-model known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.repeat_param_maybe_default-keywords.ensures.model", body)
+            self.assertIn("known.optional_kwds-kwds.ensures.model", body)
+            self.assertEqual("known.parse_vararg-found.ensures.model" in body, form == "with")
+            self.assertEqual("λ diff." in body, form == "without")
+        self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
+                         port_runtime.erase("parser/parameter", source.read_text()).split())
+
     def test_slash_uses_the_end_of_each_parameter_group(self):
         source = self.root / "src/parser/parameter.rt"
         original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
