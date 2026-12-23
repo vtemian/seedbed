@@ -539,6 +539,7 @@ pub mod Examples
 pub mod SingleExample
 pub mod VariableExample
 pub mod LiteralRun
+pub mod LiteralExample
 pub mod WordExamples
 pub mod CompilerExamples
 pub mod RuleBudget
