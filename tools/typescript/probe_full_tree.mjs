@@ -65,6 +65,8 @@ const {
   driverPrimaryTypes,
   driverParameterLists,
   driverArrows,
+  driverContainerCursors,
+  driverExpressionCursors,
   driverExpressions,
   driverTemplates,
   driverChoices,
@@ -4369,6 +4371,95 @@ function templateValue(file, row, node, marks, goals) {
   assert.deepEqual(row.full.marks, marks, file.text)
   compareTrace(file, trace, node)
   assert.deepEqual(trace.map(([goal]) => goal), goals, file.text)
+}
+
+for (const row of driverContainerCursors) {
+  const { name, text, rule, pos, stop } = row
+  const file = parse(name, text)
+  const fixed = parse(name, text.replace(/ \.(?=[yb]\b)/g, '  '))
+  assert.deepEqual(fixed.parseDiagnostics, [], text)
+  const statement = fixed.statements[0]
+  function target() {
+    switch (rule) {
+      case 'array_element':
+      case 'spread_element': return statement.expression.elements[0]
+      case 'argument': return statement.expression.arguments[0]
+      case 'property': return statement.expression.expression.properties[0]
+      case 'binding_element':
+      case 'binding_property': return statement.declarationList.declarations[0].name.elements[0]
+      case 'parameter': return statement.parameters[0]
+      case 'jsdoc_function_type':
+      case 'type_reference': return statement.type
+      case 'attribute_entry': return statement.type.attributes.elements[0]
+      case 'array_literal': return statement.expression
+      case 'array_binding_pattern':
+      case 'object_binding_pattern': return statement.declarationList.declarations[0].name
+      default: assert.fail(rule)
+    }
+  }
+  const root = target()
+  const view = sourceView(file)
+  assert.equal(view.offset(root.getStart(fixed)), pos, text)
+  assert.equal(view.offset(root.end), stop, text)
+  compareRecoveredCursor(row, file, view, fixed, root, stop)
+}
+
+for (const row of driverExpressionCursors) {
+  const { name, text, rule } = row
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const stop = view.offset(text.indexOf(';'))
+  const fixed = parse(name, text.replaceAll(' .', '  '))
+  assert.deepEqual(fixed.parseDiagnostics, [], text)
+  const statement = fixed.statements[0]
+  const root = rule === 'template_literal_type' ? statement.type : statement.expression
+  compareRecoveredCursor(row, file, view, fixed, root, stop)
+}
+
+function compareRecoveredCursor(row, file, view, fixed, root, stop) {
+  const { text, pos, rule, full } = row
+  const tree = projectFull(fixed, layouts, root)
+  const missing = new Map()
+  for (const match of text.matchAll(/ \.[yb]/g)) {
+    const start = view.offset(match.index)
+    const end = view.offset(match.index + match[0].length)
+    missing.set(end, start)
+    assert.ok(full.marks.some(([label, p, q]) =>
+      label === 'primary_type.reference' && p === start && q === end), text)
+  }
+  let recovered = 0
+  function restore(value) {
+    if (!value || typeof value !== 'object') return
+    if (value.kind && Array.isArray(value.span) && missing.has(value.span[1])) {
+      const start = missing.get(value.span[1])
+      if (value.kind === 'TypeReference') {
+        value.span = [start, start]
+        const id = Object.fromEntries(value.fields).typeName
+        id.span = [start, start]
+        id.fields = [['escapedText', ['', '']]]
+        recovered++
+        return
+      }
+      if (!['Parameter', 'JSDocFunctionType'].includes(value.kind)) value.span[1] = start
+    }
+    for (const child of Object.values(value)) restore(child)
+    if (value.kind === 'TemplateLiteralTypeSpan') {
+      value.span[0] = Object.fromEntries(value.fields).type.span[0]
+    }
+  }
+  restore(tree)
+  assert.equal(recovered, missing.size, text)
+  assert.deepEqual(full.tree, tree.span[1] === stop ? tree : [tree, stop], text)
+  const scan = scannerOracle(file, view)
+  let cursor = pos
+  for (const [goal, token] of full.trace) {
+    assert.equal(token, scan(cursor, goal), text)
+    const end = Number(token.split('\t')[2])
+    assert.ok(cursor < end && end <= stop, text)
+    cursor = end
+  }
+  assert.equal(cursor, stop, text)
+  compareDriverResult(file, row, rule, 'typeProbe')
 }
 
 const driverTemplateCoverage = new Map()

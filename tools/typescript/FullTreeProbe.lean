@@ -3328,6 +3328,92 @@ private def driverObjectCases : IO (Array Json) := do
           ("property", property)])
   return cases
 
+private def driverCursorNode (src : Source) (answer : Initial.Reply Node) : IO Json := do
+  match answer with
+  | .fail why => driverNodeReply src (.fail why)
+  | .hit n stop tr =>
+    if n.span.stop > stop then throw (IO.userError "Expression span exceeded its cursor")
+    let value ← treeJsonAt src (fun _ => false) false true n
+    let tree := if n.span.stop == stop then value else Json.arr #[value, toJson stop]
+    let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+    return Json.mkObj [("tree", tree), ("trace", toJson trace),
+      ("marks", toJson (tr.marks.map markJson))]
+
+private def driverContainerCursorCases : IO (Array Json) := do
+  let samples := [
+    (Rule.spread_element, "[", "...x as .y", "]"),
+    (.array_element, "[", "x as .y", "]"),
+    (.argument, "f(", "...x as .y", ")"),
+    (.property, "({", "...x as .y", "})"),
+    (.binding_element, "let [", "a = x as .y", "] = o"),
+    (.binding_property, "let {", "a = x as .y", "} = o"),
+    (.binding_property, "let {", "k: a = x as .y", "} = o"),
+    (.parameter, "function f(", "a = x as .y", ") {}"),
+    (.jsdoc_function_type, "type T = ", "function(): .y", ""),
+    (.jsdoc_function_type, "type T = ", "function( /*π*/ ): .b", ""),
+    (.type_reference, "type T = ", "F<function(): .y, number>", ""),
+    (.attribute_entry, "type T = import('m', { with: {", "k: x as .y", "} })"),
+    (.array_literal, "", "[x as .y,, ...z as .b]", ""),
+    (.array_binding_pattern, "let ", "[a = x as .y,, b = z as .b]", " = o"),
+    (.object_binding_pattern, "let ", "{a = x as .y, k: b = z as .b}", " = o")]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := (Initial.Context.forFile kind false).enter .typeProbe
+    for (r, before, input, after) in samples do
+      let text := before ++ input ++ after ++ ";"
+      let pos := before.toUTF8.size
+      let src := Spec.Lexical.utf8_text text
+      let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+        let call := Initial.run g src d
+        driverCursorNode src (match r with
+          | .spread_element => call .spread_element ctx pos
+          | .array_element => call .array_element ctx pos
+          | .argument => call .argument ctx pos
+          | .property => call .property ctx pos
+          | .binding_element => call .binding_element ctx pos
+          | .binding_property => call .binding_property ctx pos
+          | .parameter => call .parameter ctx pos
+          | .jsdoc_function_type => call .jsdoc_function_type ctx pos
+          | .type_reference => call .type_reference ctx pos
+          | .attribute_entry => call .attribute_entry ctx pos
+          | .array_literal => call .array_literal ctx pos
+          | .array_binding_pattern => call .array_binding_pattern ctx pos
+          | _ => call .object_binding_pattern ctx pos)
+      cases := cases.push (Json.mkObj [("name", .str s!"driverContainer{cases.size}.{ext}"),
+        ("text", .str text), ("pos", toJson pos), ("stop", toJson (pos + input.toUTF8.size)),
+        ("rule", .str r.name), ("full", ← read grammar (ranks.fuel src)),
+        ("driver", ← read (incremental driverRules) 64)])
+  return cases
+
+private def driverExpressionCursorCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := (Initial.Context.forFile kind false).enter .typeProbe
+    let expressions := ["x as .y", "x satisfies .y", "x as .y + z", "x as .y == z as .b",
+      "f?.[x as .y](...z as .b)", "f?.(x as .y).p", "f(x as .y)[z as .b]",
+      "x as .y, z", "x = z as .b", "x ? z as .y : z as .b", "(x as .y)",
+      "x => z as .b", "(x): .y => z as .b", "`a${x as .y}b`"]
+    let samples := expressions.map (Rule.expression, "", ·) ++
+      [(.template_literal_type, "type T =", " `a${ .y}b`"), (.arrow_function, "", "(x): .y => x")] ++
+      (if ext == "ts" then [(.type_assertion, "", "< .y>x")] else [])
+    for (r, before, input) in samples do
+      let text := before ++ input ++ ";"
+      let pos := before.toUTF8.size
+      let src := Spec.Lexical.utf8_text text
+      let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+        let call := Initial.run g src d
+        driverCursorNode src (match r with
+          | .template_literal_type => call .template_literal_type ctx pos
+          | .type_assertion => call .type_assertion ctx pos
+          | .arrow_function => call .arrow_function ctx pos
+          | _ => call .expression ctx pos)
+      cases := cases.push (Json.mkObj [("name", .str s!"driverCursor{cases.size}.{ext}"),
+        ("text", .str text), ("pos", toJson pos), ("rule", .str r.name),
+        ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64)])
+  return cases
+
 private def driverExpressionCases : IO (Array Json) := do
   let deep := String.intercalate " " (List.replicate 32 "yield")
   let common := ["x", "yield", "yield, yield", "yield x", "x, /*π*/ obj.value",
@@ -4607,6 +4693,8 @@ private def probeGroups : List ProbeGroup := [
   [("driverPrimaryTypes", driverPrimaryTypeCases)],
   [("driverParameterLists", driverParameterListCases)],
   [("driverArrows", driverArrowCases)],
+  [("driverContainerCursors", driverContainerCursorCases)],
+  [("driverExpressionCursors", driverExpressionCursorCases)],
   [("driverExpressions", driverExpressionCases)],
   [("driverTemplates", driverTemplateCases)],
   [("driverChoices", driverChoiceCases)],
