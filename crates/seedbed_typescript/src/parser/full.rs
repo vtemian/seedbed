@@ -23,6 +23,7 @@ pub use crate::parser::terminator::{
     Insertion, Terminator, parse_automatic_semicolon, parse_do_while_terminator,
     parse_for_separator, parse_terminator, parse_type_member_terminator,
 };
+pub use crate::parser::type_word::{parse_async_arrow_head, parse_keyword_type, parse_this_type};
 use crate::text::Span;
 use crate::token::{Mode, TokenKind};
 use crate::trace::Trace;

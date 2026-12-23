@@ -15,6 +15,7 @@ mod punctuation;
 pub(crate) mod rule;
 pub(crate) mod statement;
 mod terminator;
+mod type_word;
 pub(crate) mod types;
 pub(crate) mod variable;
 
