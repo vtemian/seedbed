@@ -116,7 +116,7 @@ theorem parse_jsx_closing_element_spec (src : Slice U8) (s : full.Parser) (q : f
         have progress := Initial.Ranks.run_progress Full.grammar_checked
           (r := .jsx_tag_name) (by rfl) bound hit
         have modeEq : ctx.mode = specMode t.mode := hm.trans (congrArg specMode ext.1.symm)
-        simp only [error.cut, Std.bind_ok, hit, Initial.cutReply]
+        simp [error.cut, hit, Initial.cutReply]
         refine finish_closing_spec src s t q ctx left p modeEq hc ext h32 rel
           (Nat.le_trans lo progress.1.le) ?_
         simpa [first] using tokens
