@@ -133,6 +133,10 @@ fn expression_start(src: &[u8], mode: Mode, allow_in: bool, next: &Token) -> boo
     )
 }
 
+fn delegated(kind: TokenKind) -> bool {
+    kind == TokenKind::Star
+}
+
 fn publish(state: &mut Parser, node: Node) -> Step {
     match state.push(node) {
         Ok(value) => Step::Done(Ok(Value::Node(value))),
@@ -171,7 +175,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
             },
         );
     }
-    let operand = if next.kind == TokenKind::Star {
+    let operand = if delegated(next.kind) {
         let star = next.span;
         if let Err(e) = state.log.push(next) {
             return failed(e);
