@@ -33,11 +33,11 @@ private theorem active_eq (d : Usize) : (d != 0#usize) = decide (d.val ≠ 0) :=
   constructor <;> intro <;> scalar_tac
 
 private theorem question_lower {src : Source} {ctx : Initial.Context}
-    {dots : Option Token} {name : Token} {label : Full.TupleLabel}
-    (hit : Full.tupleQuestion src ctx dots name = .ok label) :
-    name.span.stop ≤ label.colon.span.stop := by
+    {dots : Option Token} {ident : Token} {label : Full.TupleLabel}
+    (hit : Full.tupleQuestion src ctx dots ident = .ok label) :
+    ident.span.stop ≤ label.colon.span.stop := by
   rw [Full.tupleQuestion] at hit
-  cases hs : Initial.scan src name.span.stop .normal ctx.mode with
+  cases hs : Initial.scan src ident.span.stop .normal ctx.mode with
   | error => rw [hs] at hit; cases hit
   | ok t =>
     rw [hs] at hit
@@ -47,7 +47,7 @@ private theorem question_lower {src : Source} {ctx : Initial.Context}
       cases hc : Initial.scan src t.span.stop .normal ctx.mode with
       | error => rw [hc] at hit; cases hit
       | ok x =>
-        rw [hc] at hit
+        simp only [hc] at hit
         split at hit
         · cases hit
           exact le.trans (Initial.scan_valid hc).1.1.bounds.1
@@ -65,7 +65,7 @@ private theorem label_lower {src : Source} {ctx : Initial.Context} {pos : Nat}
   cases hs : Initial.scan src pos .normal ctx.mode with
   | error => rw [hs] at hit; cases hit
   | ok x =>
-    rw [hs] at hit
+    simp only [hs] at hit
     split at hit
     · exact (Initial.scan_valid hs).1.1.bounds.1.trans (question_lower hit)
     · contradiction
@@ -77,7 +77,7 @@ private theorem read_lower {src : Source} {ctx : Initial.Context} {pos : Nat}
   cases hs : Initial.scan src pos .normal ctx.mode with
   | error => rw [hs] at hit; cases hit
   | ok x =>
-    rw [hs] at hit
+    simp only [hs] at hit
     split at hit
     · split at hit
       · exact (Initial.scan_valid hs).1.1.bounds.1.trans (label_lower hit)
