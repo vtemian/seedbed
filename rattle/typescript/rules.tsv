@@ -58,7 +58,7 @@ items	composition	derivation=Links.Items,compiler=ElementAgreement.Meaning	Items
 parse_property	composition	derivation=Links.Property	ObjectDriver.total
 decorated_expression	composition	derivation=Links.Decorated,compiler=SignatureAgreement.Decorated	ClassExpressionDriver.total
 parse_primary	composition	derivation=Links.Primary,compiler=KindAgreement.PrimaryDispatch	PrimaryDriver.total
-parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected,compiler=KindAgreement.Dispatch	StatementInduction.statement
+parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected,compiler=KindAgreement.Dispatch,choice=StatementLookahead.Verdict	StatementInduction.statement
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	EvaluationDriver.statement
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	BlockDriver.total
 parse_variables	composition	derivation=Declarations.Variables,run=Links.Run	VariableListDriver.total

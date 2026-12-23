@@ -102,6 +102,7 @@ use Rattle.seedbed_typescript.specs.Unary as unary
 use Rattle.seedbed_typescript.specs.PowerAgreement 256 as powers
 use Rattle.seedbed_typescript.specs.Binary as binary
 from native.List use get_or
+use Rattle.seedbed_typescript.specs.StatementLookahead 256 as dispatch-test
 from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, None, Some, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 
 abbrev pub Satisfied : Calls → Type 0
@@ -572,6 +573,12 @@ satisfy (inl (inr (inl imp))) g eq = rw eq imp.1
 satisfy (inl (inr (inr (inl decl)))) g eq = rw eq decl.1
 satisfy (inl (inr (inr (inr vars)))) g eq = rw eq vars.1
 satisfy (inr ordinary) g eq = rw eq ordinary.1
+
+pub statement-choice : {file : Bool} {a b : Parser} {r : Step} →
+    (256 ≤ a.depth → r ≡ Err (depth-limit a) × b ≡ a) → Selected file a b r → dispatch-test.Verdict file a b r
+statement-choice {file} {a} {b} {r} limit call =
+    (limit, λ room. dispatch-test.choose file (enter a) (forms.child b r) r
+        (branch {file = file} (call room)) (satisfy {file = file} (call room)))
 
 pub checked-choice : {a b : Parser} {r : Step} → Choice false a b r → forms.Derive forms.choice a b r
 checked-choice (inl (inl basic)) = forms.specialized (inl basic.0)

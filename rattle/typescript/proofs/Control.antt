@@ -443,3 +443,51 @@ pub parser-statement-parse_statement-returns-in_err-semi-clause-run :
 parser-statement-parse_statement-returns-in_err-semi-clause-run known =
     λ room. links.chosen-list (grind with_elements)
         (inr (known.borrow-parse_variables.new, grind, grind)) (grind)
+
+pub parser-statement-parse_statement-returns-clause-choice :
+    needs.parser-statement-parse_statement-returns-clause-choice-goal
+parser-statement-parse_statement-returns-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (parser-statement-parse_statement-returns-clause-run known)
+
+pub parser-statement-parse_statement-returns-then-misplaced-clause-choice :
+    needs.parser-statement-parse_statement-returns-then-misplaced-clause-choice-goal
+parser-statement-parse_statement-returns-then-misplaced-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (parser-statement-parse_statement-returns-then-misplaced-clause-run known)
+
+pub parser-statement-parse_statement-returns-in_err-parse_variables-clause-choice :
+    needs.parser-statement-parse_statement-returns-in_err-parse_variables-clause-choice-goal
+parser-statement-parse_statement-returns-in_err-parse_variables-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (parser-statement-parse_statement-returns-in_err-parse_variables-clause-run known)
+
+pub parser-statement-parse_statement-returns-in_err-semi-clause-choice :
+    needs.parser-statement-parse_statement-returns-in_err-semi-clause-choice-goal
+parser-statement-parse_statement-returns-in_err-semi-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (parser-statement-parse_statement-returns-in_err-semi-clause-run known)
+
+pub parser-statement-parse_statement-returns-in_err-parse_import-clause-choice :
+    needs.parser-statement-parse_statement-returns-in_err-parse_import-clause-choice-goal
+parser-statement-parse_statement-returns-in_err-parse_import-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (grind with_elements)
+
+pub parser-statement-parse_statement-returns-in_err-parse_declaration-clause-choice :
+    needs.parser-statement-parse_statement-returns-in_err-parse_declaration-clause-choice-goal
+parser-statement-parse_statement-returns-in_err-parse_declaration-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (grind with_elements)
+
+pub parser-statement-parse_statement-returns-in_err-parse_declaration-2-clause-choice :
+    needs.parser-statement-parse_statement-returns-in_err-parse_declaration-2-clause-choice-goal
+parser-statement-parse_statement-returns-in_err-parse_declaration-2-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (grind with_elements)
+
+pub parser-statement-parse_statement-returns-in_err-expression_statement-clause-choice :
+    needs.parser-statement-parse_statement-returns-in_err-expression_statement-clause-choice-goal
+parser-statement-parse_statement-returns-in_err-expression_statement-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (grind with_elements)
