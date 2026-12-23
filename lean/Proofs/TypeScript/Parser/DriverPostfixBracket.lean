@@ -38,12 +38,15 @@ theorem Ready.bracket_spec (h : p.Ready t) (recur : p.Recur) (x : token.Token)
     cases e
     case Miss => exact False.elim (Full.typeCloseReply_committed post.2)
     all_goals
-      simp only [advance, Std.bind_ok, failed, WP.spec_ok]
+      simp only [core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        advance, Std.bind_ok, failed, WP.spec_ok]
       apply Delivers.done
       refine ⟨h.ext.trans ext, ?_⟩
     case TooLarge => exact post
     all_goals rw [post]; rfl
   | Ok stop =>
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
     obtain ⟨right, _, last, hit, ⟨ending, rfl, lo, hi⟩, seen⟩ := post
     have progress' := And.intro (Nat.lt_of_lt_of_le progress.1 lo) hi
     let label := if node.isSome then "indexed" else "array"

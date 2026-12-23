@@ -93,10 +93,7 @@ fn bracket(
     index: Option<Parsed>,
 ) -> Result<Parsed, ParseError> {
     let probe = prefix.head.inner.context.type_probe;
-    let stop = match type_close::read(src, state, pos, TokenKind::RightBracket, probe) {
-        Ok(stop) => stop,
-        Err(e) => return Err(e),
-    };
+    let stop = type_close::read(src, state, pos, TokenKind::RightBracket, probe)?;
     let kind = match index {
         Some(i) => Kind::IndexedAccessType(prefix.left.id, i.id),
         None => Kind::ArrayType(prefix.left.id),
