@@ -165,6 +165,7 @@ pub enum Kind {
     Identifier,
     PrivateIdentifier,
     ThisKeyword,
+    IntrinsicKeyword,
     ThisType,
     AssertsKeyword,
     ImportAttribute(NodeId, NodeId),

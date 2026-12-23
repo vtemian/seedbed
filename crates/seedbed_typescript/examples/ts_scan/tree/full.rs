@@ -1498,7 +1498,7 @@ fn literal_fields(
 macro_rules! project_node {
     ($src:ident, $state:ident, $node:ident, $($arms:tt)*) => {
         project_node!(@fields $src, $state, $node, [
-            ThisKeyword, ThisType, AsyncKeyword, AssertsKeyword, SuperKeyword,
+            ThisKeyword, ThisType, IntrinsicKeyword, AsyncKeyword, AssertsKeyword, SuperKeyword,
             NullKeyword, TrueKeyword, FalseKeyword, ImportKeyword,
             DebuggerStatement, EqualsGreaterThanToken, OmittedExpression, EmptyStatement,
             SemicolonClassElement, DotDotDotToken, ExclamationToken, ReadonlyKeyword,
@@ -1703,6 +1703,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "mapped_type" => NodeRule::MappedType,
         "mapped_type_parameter" => NodeRule::MappedTypeParameter,
         "remap" => NodeRule::Remap,
+        "type_alias_body" => NodeRule::TypeAliasBody,
         "function_type" => NodeRule::FunctionType,
         "type_operator" => NodeRule::TypeOperator,
         "index_signature" => NodeRule::IndexSignature,
@@ -2022,6 +2023,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::ImportType
                 | NodeRule::TypePredicate
                 | NodeRule::AssertsPredicate
+                | NodeRule::TypeAliasBody
                 | NodeRule::FunctionType
                 | NodeRule::TypeOperator
                 | NodeRule::IndexSignature

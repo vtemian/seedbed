@@ -388,6 +388,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::JsDocFunctionType(xs, result) => join(t.items(xs), t.optional(*result)),
         #[rustfmt::skip]
         K::PrivateIdentifier | K::ThisKeyword | K::ThisType | K::AsyncKeyword
+        | K::IntrinsicKeyword
         | K::KeywordType(_) | K::Modifier(_) | K::SuperKeyword | K::NullKeyword
         | K::TrueKeyword | K::FalseKeyword | K::NoSubstitutionTemplateLiteral
         | K::TemplateHead | K::TemplateMiddle | K::TemplateTail | K::NumericLiteral

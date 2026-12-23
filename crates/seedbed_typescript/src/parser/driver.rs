@@ -75,6 +75,9 @@ mod this_parameter;
 mod tuple;
 mod tuple_label;
 mod type_ahead;
+mod type_alias_body;
+#[cfg(test)]
+mod type_alias_body_tests;
 mod type_close;
 mod type_doc;
 mod type_fallback;
@@ -691,6 +694,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::NamedSignature) => named_signature::start(state, inner),
         Rule::Node(NodeRule::ParenthesizedType) => type_group::start(src, state, inner),
         Rule::Node(NodeRule::PrimaryType) => type_primary::start(inner),
+        Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
         Rule::Node(NodeRule::JsdocFunctionType) => jsdoc::start(src, state, inner),
         Rule::Node(NodeRule::JsdocParameter) => jsdoc::parameter(src, state.mode, inner),
         Rule::Delimited(DelimitedRule::JsdocParameters) => jsdoc::parameters(src, state, inner),
