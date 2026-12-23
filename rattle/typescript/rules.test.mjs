@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -386,6 +386,24 @@ test('statement children follow compiler visits and inherited declaration types'
     ts.forEachChild(node, one, many)
     ts.forEachChild(node, one, many)
   }), /Invalid child visit/)
+})
+
+test('type children follow every compiler type node from predicates to imports', () => {
+  const layouts = typeFields()
+  assert.deepEqual([...layouts.keys()], Array.from({ length: 24 }, (_, i) => 183 + i))
+  assert.deepEqual(layouts.get(188), { name: 'TypeLiteral', fields: [
+    { key: 'members', array: true, type: 'TypeElement', optional: false }
+  ] })
+  assert.deepEqual(layouts.get(198), { name: 'ThisType', fields: [] })
+  assert.equal(layouts.get(185).fields[0].type, 'never')
+  assert.equal(layouts.get(186).fields[0].type, 'Modifier')
+  assert.equal(ts.isTypeNode({ kind: ts.SyntaxKind.NamedTupleMember }), true)
+  const fields = kind => layouts.get(kind).fields.map(f => f.key + (f.optional ? '?' : '') + (f.array ? '[]' : ''))
+  assert.deepEqual(fields(195), ['checkType', 'extendsType', 'trueType', 'falseType'])
+  assert.deepEqual(fields(201), ['readonlyToken?', 'typeParameter', 'nameType?', 'questionToken?', 'type?', 'members?[]'])
+  assert.deepEqual(fields(206), ['argument', 'attributes?', 'qualifier?', 'typeArguments?[]'])
+  assert.throws(() => typeFields(() => {}), /Missing visits/)
+  assert.throws(() => typeFields((node, one) => ts.forEachChild(node, one, one)), /Unexpected cardinality/)
 })
 
 test('expression children retain compiler order, type and optionality', () => {

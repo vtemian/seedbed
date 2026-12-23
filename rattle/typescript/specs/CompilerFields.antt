@@ -131,6 +131,38 @@ abbrev pub TemplateMiddleOrTemplateTail : ℕ → Type 0
 TemplateMiddleOrTemplateTail k =
     (17 ≤ k × k ≤ 18)
 
+abbrev pub AssertsKeyword : ℕ → Type 0
+AssertsKeyword k =
+    (k ≡ 131)
+
+abbrev pub PredicateName : ℕ → Type 0
+PredicateName k =
+    (k ≡ 80) ⊎ (k ≡ 198)
+
+abbrev pub EntityName : ℕ → Type 0
+EntityName k =
+    (k ≡ 80) ⊎ (k ≡ 167)
+
+abbrev pub MappedReadonly : ℕ → Type 0
+MappedReadonly k =
+    (40 ≤ k × k ≤ 41) ⊎ (k ≡ 148)
+
+abbrev pub MappedQuestion : ℕ → Type 0
+MappedQuestion k =
+    (40 ≤ k × k ≤ 41) ⊎ (k ≡ 58)
+
+abbrev pub TypeLiteralValue : ℕ → Type 0
+TypeLiteralValue k =
+    (9 ≤ k × k ≤ 15) ⊎ (k ≡ 97) ⊎ (k ≡ 106) ⊎ (k ≡ 112) ⊎ (k ≡ 225)
+
+abbrev pub DotDotDotToken : ℕ → Type 0
+DotDotDotToken k =
+    (k ≡ 26)
+
+abbrev pub TemplateLiteralTypeSpan : ℕ → Type 0
+TemplateLiteralTypeSpan k =
+    (k ≡ 205)
+
 abbrev pub One : (ℕ → Type 0) → View → Type 0
 One p v = (start stop : ℕ) × Item p start stop v
 
@@ -396,3 +428,100 @@ pub data Layout : ℕ → View → Type 0 where
         One ts.Expression slot-expression →
         One TemplateMiddleOrTemplateTail slot-literal →
         Layout 240 (join slot-expression slot-literal)
+    type-predicate : {slot-assertsModifier slot-parameterName slot-type : View} →
+        Optional AssertsKeyword slot-assertsModifier →
+        One PredicateName slot-parameterName →
+        Optional ts.TypeNode slot-type →
+        Layout 183 (join slot-assertsModifier (join slot-parameterName slot-type))
+    type-reference : {slot-typeArguments slot-typeName : View} →
+        Many ts.TypeNode slot-typeArguments →
+        One EntityName slot-typeName →
+        Layout 184 (join slot-typeName slot-typeArguments)
+    function-type : {slot-modifiers slot-parameters slot-type slot-typeParameters : View} →
+        Absent slot-modifiers →
+        Many ParameterDeclaration slot-parameters →
+        One ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 185 (join slot-modifiers (join slot-typeParameters (join slot-parameters slot-type)))
+    constructor-type : {slot-modifiers slot-parameters slot-type slot-typeParameters : View} →
+        Many Modifier slot-modifiers →
+        Many ParameterDeclaration slot-parameters →
+        One ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 186 (join slot-modifiers (join slot-typeParameters (join slot-parameters slot-type)))
+    type-query : {slot-exprName slot-typeArguments : View} →
+        One EntityName slot-exprName →
+        Many ts.TypeNode slot-typeArguments →
+        Layout 187 (join slot-exprName slot-typeArguments)
+    type-literal : {slot-members : View} →
+        Many ts.TypeElement slot-members →
+        Layout 188 slot-members
+    array-type : {slot-elementType : View} →
+        One ts.TypeNode slot-elementType →
+        Layout 189 slot-elementType
+    tuple-type : {slot-elements : View} →
+        Many ts.TypeNode slot-elements →
+        Layout 190 slot-elements
+    optional-type : {slot-type : View} →
+        One ts.TypeNode slot-type →
+        Layout 191 slot-type
+    rest-type : {slot-type : View} →
+        One ts.TypeNode slot-type →
+        Layout 192 slot-type
+    union-type : {slot-types : View} →
+        Many ts.TypeNode slot-types →
+        Layout 193 slot-types
+    intersection-type : {slot-types : View} →
+        Many ts.TypeNode slot-types →
+        Layout 194 slot-types
+    conditional-type : {slot-checkType slot-extendsType slot-falseType slot-trueType : View} →
+        One ts.TypeNode slot-checkType →
+        One ts.TypeNode slot-extendsType →
+        One ts.TypeNode slot-falseType →
+        One ts.TypeNode slot-trueType →
+        Layout 195 (join slot-checkType (join slot-extendsType (join slot-trueType slot-falseType)))
+    infer-type : {slot-typeParameter : View} →
+        One TypeParameterDeclaration slot-typeParameter →
+        Layout 196 slot-typeParameter
+    parenthesized-type : {slot-type : View} →
+        One ts.TypeNode slot-type →
+        Layout 197 slot-type
+    this-type : Layout 198 nil
+    type-operator : {slot-type : View} →
+        One ts.TypeNode slot-type →
+        Layout 199 slot-type
+    indexed-access-type : {slot-indexType slot-objectType : View} →
+        One ts.TypeNode slot-indexType →
+        One ts.TypeNode slot-objectType →
+        Layout 200 (join slot-objectType slot-indexType)
+    mapped-type : {slot-members slot-nameType slot-questionToken slot-readonlyToken slot-type slot-typeParameter : View} →
+        Many ts.TypeElement slot-members →
+        Optional ts.TypeNode slot-nameType →
+        Optional MappedQuestion slot-questionToken →
+        Optional MappedReadonly slot-readonlyToken →
+        Optional ts.TypeNode slot-type →
+        One TypeParameterDeclaration slot-typeParameter →
+        Layout 201 (join slot-readonlyToken (join slot-typeParameter (join slot-nameType (join slot-questionToken (join slot-type slot-members)))))
+    literal-type : {slot-literal : View} →
+        One TypeLiteralValue slot-literal →
+        Layout 202 slot-literal
+    named-tuple-member : {slot-dotDotDotToken slot-name slot-questionToken slot-type : View} →
+        Optional DotDotDotToken slot-dotDotDotToken →
+        One Identifier slot-name →
+        Optional QuestionToken slot-questionToken →
+        One ts.TypeNode slot-type →
+        Layout 203 (join slot-dotDotDotToken (join slot-name (join slot-questionToken slot-type)))
+    template-literal-type : {slot-head slot-templateSpans : View} →
+        One TemplateHead slot-head →
+        Many TemplateLiteralTypeSpan slot-templateSpans →
+        Layout 204 (join slot-head slot-templateSpans)
+    template-literal-type-span : {slot-literal slot-type : View} →
+        One TemplateMiddleOrTemplateTail slot-literal →
+        One ts.TypeNode slot-type →
+        Layout 205 (join slot-type slot-literal)
+    import-type : {slot-argument slot-attributes slot-qualifier slot-typeArguments : View} →
+        One ts.TypeNode slot-argument →
+        Optional ImportAttributes slot-attributes →
+        Optional EntityName slot-qualifier →
+        Many ts.TypeNode slot-typeArguments →
+        Layout 206 (join slot-argument (join slot-attributes (join slot-qualifier slot-typeArguments)))

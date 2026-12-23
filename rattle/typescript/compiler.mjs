@@ -395,6 +395,10 @@ export function expressionFields(visit = ts.forEachChild) {
   return nodeFields(kind => kinds.has(kind), visit)
 }
 
+export function typeFields(visit = ts.forEachChild) {
+  return nodeFields(kind => kind >= ts.SyntaxKind.FirstTypeNode && kind <= ts.SyntaxKind.LastTypeNode, visit)
+}
+
 function nodeFields(include, visit) {
   if (ts.version !== '5.9.3') throw Error('Expected TypeScript 5.9.3')
   const path = createRequire(import.meta.url).resolve('typescript/lib/typescript.d.ts')
@@ -407,7 +411,11 @@ function nodeFields(include, visit) {
   for (const declaration of scope.body.statements) {
     if (!ts.isInterfaceDeclaration(declaration)) continue
     const typeName = declaration.name.text
-    const name = typeName === 'TypeAssertion' ? 'TypeAssertionExpression' : typeName
+    const candidate = typeName.replace(/Node$/, '')
+    const concrete = ts.SyntaxKind[candidate]
+    const typed = concrete >= ts.SyntaxKind.FirstTypeNode && concrete <= ts.SyntaxKind.LastTypeNode
+    if (typed && typeName === candidate && !['NamedTupleMember', 'TemplateLiteralTypeSpan'].includes(typeName)) continue
+    const name = typed ? candidate : typeName === 'TypeAssertion' ? 'TypeAssertionExpression' : typeName
     const kind = ts.SyntaxKind[name]
     if (!Number.isInteger(kind) || kind > ts.SyntaxKind.JSDocNamepathType ||
         !include(kind)) continue
@@ -420,6 +428,10 @@ function nodeFields(include, visit) {
     function add(key, array) {
       if (typeof key !== 'string' || fields.some(f => f.key === key)) throw Error('Invalid child visit')
       const member = property(key)
+      if (!member && name === 'FunctionType' && key === 'modifiers' && array) {
+        fields.push({ key, array, type: 'never', optional: false })
+        return
+      }
       if (!member && name === 'NamespaceExportDeclaration' && key === 'modifiers' && array) {
         fields.push({ key, array, type: null, optional: null })
         return
@@ -441,7 +453,7 @@ function nodeFields(include, visit) {
     }
     const node = new Proxy({ kind }, { get: (_, key) => key === 'kind' ? kind : key })
     visit(node, key => add(key, false), key => add(key, true))
-    if (!fields.length && name !== 'EmptyStatement' && name !== 'DebuggerStatement') {
+    if (!fields.length && !['EmptyStatement', 'DebuggerStatement', 'ThisType'].includes(name)) {
       throw Error('Missing visits for ' + name)
     }
     layouts.set(kind, { name, fields })

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -135,7 +135,24 @@ output('specs/CompilerKinds.antt', [
 const fieldPredicates = new Map()
 const existing = new Set(['Statement', 'Expression', 'TypeNode', 'ClassElement', 'TypeElement'])
 
+const unions = new Map([
+  ['Identifier | ThisTypeNode', ['PredicateName', n => ts.isIdentifier(n) || ts.isThisTypeNode(n)]],
+  ['ReadonlyKeyword | PlusToken | MinusToken', ['MappedReadonly', n =>
+    [ts.SyntaxKind.ReadonlyKeyword, ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken].includes(n.kind)]],
+  ['QuestionToken | PlusToken | MinusToken', ['MappedQuestion', n =>
+    [ts.SyntaxKind.QuestionToken, ts.SyntaxKind.PlusToken, ts.SyntaxKind.MinusToken].includes(n.kind)]],
+  ['NullLiteral | BooleanLiteral | LiteralExpression | PrefixUnaryExpression', ['TypeLiteralValue', n =>
+    n.kind === ts.SyntaxKind.NullKeyword || ts.isBooleanLiteral(n) || ts.isLiteralExpression(n) || ts.isPrefixUnaryExpression(n)]]
+])
+
 function fieldKind(type) {
+  if (type === 'TypeNode | NamedTupleMember') return 'ts.TypeNode'
+  if (unions.has(type)) {
+    const [name, accepts] = unions.get(type)
+    fieldPredicates.set(name, kindPredicate(name, accepts))
+    return name
+  }
+  type = type.replace(/^Token<SyntaxKind\.(\w+)>$/, '$1')
   if (existing.has(type)) return 'ts.' + type
   if (type === 'ObjectLiteralElementLike') return 'ts.ObjectElement'
   if (type === 'TemplateMiddle | TemplateTail') type = 'TemplateMiddleOrTemplateTail'
@@ -170,7 +187,7 @@ function nodeLayout(kind, { name, fields }) {
   ]
 }
 
-const layouts = [...statementFields(), ...expressionFields()].flatMap(([kind, node]) => nodeLayout(kind, node))
+const layouts = [...statementFields(), ...expressionFields(), ...typeFields()].flatMap(([kind, node]) => nodeLayout(kind, node))
 output('specs/CompilerFields.antt', [
   'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
   'from Rattle.seedbed_typescript.specs.Forest use View, add, nil',
