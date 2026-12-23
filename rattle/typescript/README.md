@@ -251,8 +251,13 @@ tree postcondition on every success. Each infix node has the left operand,
 the operator leaf and the right operand, in that order. The right operand
 must start at a stricter precedence unless the operator is exponentiation.
 Changing the comparison at that threshold failed verification. Casts and
-`satisfies` carry a type as their second child. The unary case constrains
-the root kind and leaves its children to the unary rules.
+`satisfies` carry a type as their second child. The unary case uses the
+[recursive operand proof](specs/UnaryFields.antt) from `parse_unary`.
+Prefix operators have a single operand. Prefix and postfix updates wrap
+a left-hand-side expression. An angle-bracket assertion has a type
+followed by a recursively interpreted operand. Reversing those children
+failed verification. The left-hand-side and JSX cases constrain root
+kinds and spans. They leave the interior to the corresponding rules.
 
 The left edge uses the stopping condition of the preceding right operand.
 Rescanning after closing a binary node preserves the next operator and
