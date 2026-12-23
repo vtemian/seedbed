@@ -75,7 +75,7 @@ private theorem scan_result (sound : InspectSpec) (total : InspectTotal) (src : 
     contradiction
   | some n =>
     obtain ⟨row, eq, _⟩ := file.result_of_spec (total ⟨base, entries⟩ n)
-    rw [eq, Std.bind_ok, WP.spec_ok]
+    simp only [eq, Std.bind_ok, WP.spec_ok]
     intro v good
     obtain ⟨node, hit, decoded⟩ := good.lookup
     rw [hit] at lookupNode
@@ -93,7 +93,8 @@ theorem checkpoint_eq (state : Parser) : checkpoint state = ok state.nodes.len :
 
 theorem checkpoint_spec (state : Parser) :
     checkpoint state ⦃ base => base.val = state.nodes.val.length ⦄ := by
-  rw [checkpoint_eq, WP.spec_ok] <;> rfl
+  rw [checkpoint_eq, WP.spec_ok]
+  rfl
 
 theorem complete_spec (sound : InspectSpec) (total : InspectTotal) {src : Source} {state : Parser}
     {root : NodeId} {v : Full.Node} (base : Usize) (good : Means src state root v) :

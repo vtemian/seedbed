@@ -23,7 +23,7 @@ private theorem replaced {mods : Initial.Items Full.Node} {n : Full.Node}
   · cases h
     constructor
     · rfl
-    · rw [Full.Node.completeNames_mk]
+    · erw [Full.Node.completeNames_mk]
       simp [Full.Fields.children, Full.Node.parameterBody]
   · contradiction
 
@@ -36,7 +36,7 @@ theorem Valid.modified (h : Valid t table) {mods : Items} {id : NodeId}
   obtain ⟨m, hm, rest⟩ := Option.bind_eq_some_iff.mp hd
   obtain ⟨n, hn, added⟩ := Option.bind_eq_some_iff.mp rest
   obtain ⟨body, all⟩ := replaced (span := span) (flags := flags) added
-  have good := (h.lookup hn).2
+  have good := (h.readNode hn).2
   exact ⟨by rw [all]; exact (h.items hm).combine good, by rw [body]; exact good⟩
 
 theorem Valid.parameter (h : Valid t table) {mods : Option Items} {id : NodeId}
@@ -56,10 +56,10 @@ theorem Valid.parameter (h : Valid t table) {mods : Option Items} {id : NodeId}
   have tail := (h.optional hq).combine ((h.optional ht).combine (h.optional hv))
   have body := (h.optional hdots).combine ((h.child hn).combine tail)
   constructor
-  · rw [Full.Node.completeNames_mk]
-    simpa [Full.Fields.children] using (h.optionalItems hm).combine body
+  · erw [Full.Node.completeNames_mk]
+    simpa [Full.Fields.children] using! (h.optionalItems hm).combine body
   · rw [Full.Node.parameterBody]
-    simpa [Full.Fields.children] using body
+    simpa [Full.Fields.children] using! body
 
 theorem Valid.typeParameter (h : Valid t table) {mods : Option Items} {id : NodeId}
     {bound deflt expr : Option NodeId} {fs : Full.Fields Full.Node Full.Kind.typeParameter.layout}
@@ -70,13 +70,13 @@ theorem Valid.typeParameter (h : Valid t table) {mods : Option Items} {id : Node
   obtain ⟨_, hm, rest⟩ := Option.bind_eq_some_iff.mp hd
   obtain ⟨_, hn, rest⟩ := Option.bind_eq_some_iff.mp rest
   obtain ⟨_, hb, rest⟩ := Option.bind_eq_some_iff.mp rest
-  obtain ⟨_, hd, rest⟩ := Option.bind_eq_some_iff.mp rest
+  obtain ⟨_, hdef, rest⟩ := Option.bind_eq_some_iff.mp rest
   obtain ⟨_, he, last⟩ := Option.bind_eq_some_iff.mp rest
   cases last
-  have tail := (h.optional hb).combine ((h.optional hd).combine (h.optional he))
+  have tail := (h.optional hb).combine ((h.optional hdef).combine (h.optional he))
   apply matches_plain rfl
-  rw [Full.Node.completeNames_mk]
-  simpa [Full.Fields.children] using (h.optionalItems hm).combine ((h.child hn).combine tail)
+  erw [Full.Node.completeNames_mk]
+  simpa [Full.Fields.children] using! (h.optionalItems hm).combine ((h.child hn).combine tail)
 
 theorem Valid.thisParameter (h : Valid t table) {ty : Option NodeId} {target : Option Full.Node}
     (start stop : Usize) (ht : resolveOptional table ty = some target) :
@@ -85,6 +85,14 @@ theorem Valid.thisParameter (h : Valid t table) {ty : Option NodeId} {target : O
     Matches t.base.val ⟨s, s⟩ (.mk span .parameter (.optionalMany none (.optional none
       (.optional (some id) (.optional none (.optional target (.optional none .nil)))))) flags) := by
   have good := (readName_agrees t.base.val start stop).combine (h.optional ht)
-  constructor <;> simpa [Full.Node.parameterBody, Full.Node.completeNames_mk, Full.Fields.children] using good
+  constructor
+  · erw [Full.Node.completeNames_mk]
+    simp [Full.Fields.children]
+    erw [Full.Node.completeNames_mk]
+    simpa [Full.Fields.children] using! good
+  · rw [Full.Node.parameterBody]
+    simp [Full.Fields.children]
+    erw [Full.Node.completeNames_mk]
+    simpa [Full.Fields.children] using! good
 
 end seedbed_typescript.parser.full.names

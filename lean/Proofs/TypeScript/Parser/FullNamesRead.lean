@@ -6,15 +6,14 @@ namespace seedbed_typescript.parser.full.names
 open Spec.TypeScript
 
 private def valueOf (m : Result Status) : Status :=
-  match m with
-  | .ret r => r
+  match m.match with
+  | .ok r => r
   | .vis _ _ | .div => .Missing
 
 private theorem status_ok {m : Result Status} (total : m ⦃ _ => True ⦄) :
     m = ok (valueOf m) := by
   obtain ⟨_, eq, _⟩ := file.result_of_spec total
-  rw [eq]
-  rfl
+  simp [eq, valueOf]
 
 def readName (start stop : Usize) := valueOf («name» start stop)
 
@@ -50,7 +49,7 @@ theorem optional_items_eq (t : Table) (xs : Option Items) :
 
 variable {src : Source} {t : Table} {table : full.Table} {v : Full.Node}
 
-theorem Valid.lookup (h : Valid t table) {i : NodeId} (hi : resolve table i = some v) :
+theorem Valid.readNode (h : Valid t table) {i : NodeId} (hi : resolve table i = some v) :
     Matches t.base.val (names.lookup t i) v := by
   have good := get_spec t h hi
   rw [get_eq, WP.spec_ok] at good
@@ -58,7 +57,7 @@ theorem Valid.lookup (h : Valid t table) {i : NodeId} (hi : resolve table i = so
 
 theorem Valid.child (h : Valid t table) {i : NodeId} (hi : resolve table i = some v) :
     Agrees t.base.val (names.lookup t i).all v.completeNames :=
-  (h.lookup hi).1
+  (h.readNode hi).1
 
 theorem Valid.optional (h : Valid t table) {i : Option NodeId} {x : Option Full.Node}
     (hi : resolveOptional table i = some x) :

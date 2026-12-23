@@ -18,11 +18,11 @@ private theorem get_lookup (t : Table) (i : NodeId) :
   · have late : ¬ i.val < t.base.val := by scalar_tac
     rw [ite_eq_right late]
     step as ⟨j, hj⟩
-    dsimp only
     split
     · have inside : j.val < t.entries.val.length := by scalar_tac
       step as ⟨row, hr⟩
-      rw [← hj, List.getElem?_eq_getElem inside, hr] <;> rfl
+      rw [← hj, List.getElem?_eq_getElem inside, hr]
+      rfl
     · have outside : t.entries.val.length ≤ j.val := by scalar_tac
       rw [← hj, List.getElem?_eq_none outside]
       simp [plain_eq]

@@ -27,8 +27,8 @@ theorem Valid.conditional (h : Valid t table) {test : NodeId} {question : NodeId
   obtain ⟨_, hno, last⟩ := Option.bind_eq_some_iff.mp rest
   cases last
   apply matches_plain rfl
-  rw [Full.Node.completeNames_mk]
-  simpa [Full.Fields.children] using
+  erw [Full.Node.completeNames_mk]
+  simpa [Full.Fields.children] using!
     (h.child htest).combine
       ((h.child hquestion).combine
       ((h.child hyes).combine
@@ -46,8 +46,8 @@ theorem Valid.functionType (h : Valid t table) {types : Option Items} {params : 
   obtain ⟨_, hresult, last⟩ := Option.bind_eq_some_iff.mp rest
   cases last
   apply matches_plain rfl
-  rw [Full.Node.completeNames_mk]
-  simpa [Full.Fields.children] using
+  erw [Full.Node.completeNames_mk]
+  simpa [Full.Fields.children] using!
     (h.optionalItems htypes).combine
       ((h.items hparams).combine (h.child hresult))
 
@@ -65,8 +65,8 @@ theorem Valid.constructorType (h : Valid t table) {pos : Usize} {modifier : Opti
   obtain ⟨_, hresult, last⟩ := Option.bind_eq_some_iff.mp rest
   cases last
   apply matches_plain rfl
-  rw [Full.Node.completeNames_mk]
-  simpa [Full.Fields.children, singleton_values] using
+  erw [Full.Node.completeNames_mk]
+  simpa [Full.Fields.children, singleton_values] using!
     (h.optional hmodifier).combine
       ((h.optionalItems htypes).combine
       ((h.items hparams).combine (h.child hresult)))
@@ -85,8 +85,8 @@ theorem Valid.simpleArrow (h : Valid t table) {pos : Usize} {modifier : Option N
   obtain ⟨_, hbody, last⟩ := Option.bind_eq_some_iff.mp rest
   cases last
   apply matches_plain rfl
-  rw [Full.Node.completeNames_mk]
-  simpa [Full.Fields.children, singleton_values, Full.arrowSingleton] using
+  erw [Full.Node.completeNames_mk]
+  simpa [Full.Fields.children, singleton_values, Full.arrowSingleton] using!
     (h.optional hmodifier).combine
       ((h.child hparam).combine
       ((h.child hmarker).combine (h.child hbody)))
@@ -110,8 +110,8 @@ theorem Valid.parenArrow (h : Valid t table) {pos : Usize} {modifier : Option No
   obtain ⟨_, hbody, last⟩ := Option.bind_eq_some_iff.mp rest
   cases last
   apply matches_plain rfl
-  rw [Full.Node.completeNames_mk]
-  simpa [Full.Fields.children, singleton_values] using
+  erw [Full.Node.completeNames_mk]
+  simpa [Full.Fields.children, singleton_values] using!
     (h.optional hmodifier).combine
       ((h.optionalItems htypes).combine
       ((h.items hparams).combine

@@ -7,6 +7,13 @@ open Spec.TypeScript
 
 variable {base : Nat} {flags : Full.Flags} {span : Span} {v : Full.Node}
 
+theorem matches_empty (noName : (v.kind != .identifier) = true) (hc : v.children = [])
+    (hb : v.parameterBody = v.completeNames) : Matches base ⟨.Present, .Present⟩ v := by
+  have ha : v.completeNames = true := by
+    rw [Full.Node.completeNames_eq, hc, Full.Node.presentName, noName]
+    rfl
+  exact ⟨ha, hb.trans ha⟩
+
 theorem matches_primitive {k : TokenKind}
     (h : Full.keywordNode (Full.primitiveSelect k) span flags = some v) :
     Matches base ⟨.Present, .Present⟩ v := by
@@ -18,7 +25,7 @@ theorem matches_primitive {k : TokenKind}
     simp only [Full.primitiveKeywords, Full.dottedKeywords, List.cons_append, List.nil_append,
       List.mem_cons, List.not_mem_nil, or_false] at hm
     rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-      cases h <;> exact ⟨rfl, rfl⟩
+      cases h <;> exact matches_empty rfl rfl rfl
 
 theorem matches_modifier {k : TokenKind}
     (h : Full.keywordNode (Full.modifierSelect k) span flags = some v) :
@@ -31,13 +38,13 @@ theorem matches_modifier {k : TokenKind}
     simp only [Full.modifierKeywords, List.cons_append, List.nil_append, List.mem_cons,
       List.not_mem_nil, or_false] at hm
     rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-      rfl | rfl | rfl <;> cases h <;> exact ⟨rfl, rfl⟩
+      rfl | rfl | rfl <;> cases h <;> exact matches_empty rfl rfl rfl
 
 theorem matches_operator {ops : Option Full.BinaryOp}
     (h : (ops.map fun op => Full.Node.mk span op.kind (by cases op <;> exact .nil) flags) = some v) :
     Matches base ⟨.Present, .Present⟩ v := by
   obtain ⟨op, _, rfl⟩ := Option.map_eq_some_iff.mp h
-  cases op <;> exact ⟨rfl, rfl⟩
+  cases op <;> exact matches_empty rfl rfl rfl
 
 theorem matches_identifier (start stop : Usize) (flags : Full.Flags) (base : Nat) :
     Matches base ⟨readName start stop, readName start stop⟩
@@ -45,8 +52,8 @@ theorem matches_identifier (start stop : Usize) (flags : Full.Flags) (base : Nat
   have good := readName_agrees base start stop
   have okName : Agrees base (readName start stop)
       (Full.Node.mk ⟨start.val, stop.val⟩ .identifier (.derived .nil) flags).completeNames := by
-    rw [Full.Node.completeNames_mk]
-    simpa [Full.Fields.children] using good
+    erw [Full.Node.completeNames_mk]
+    simpa [Full.Fields.children] using! good
   exact ⟨okName, okName⟩
 
 theorem matches_missing (start stop : Usize) (flags : Full.Flags) (base : Nat) :
@@ -57,8 +64,9 @@ theorem matches_missing (start stop : Usize) (flags : Full.Flags) (base : Nat) :
   have good := (matches_identifier start stop flags base).1
   have he : (Full.Node.mk ⟨start.val, stop.val⟩ .typeReference
       (.child child (.optionalMany none .nil)) flags).completeNames = child.completeNames := by
-    rw [Full.Node.completeNames_mk]
+    erw [Full.Node.completeNames_mk]
     simp [Full.Fields.children]
-  exact ⟨he.symm ▸ good, by rw [Full.Node.parameterBody, he]; exact good⟩
+  have ready := he.symm ▸ good
+  exact ⟨ready, ready⟩
 
 end seedbed_typescript.parser.full.names
