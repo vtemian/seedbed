@@ -1833,7 +1833,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.keyword_statements.ensures.model"), 1)
         self.assertNotIn("known.keyword_statements-2.ensures.model", proof)
 
-    def test_keyword_actions_reach_the_memoized_simple_statement_and_its_line_end(self):
+    def test_ordered_actions_reach_the_memoized_simple_statement_and_its_line_end(self):
         for name in ("parser", "parser/statement"):
             path = f"src/{name}.rt"
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
@@ -1844,8 +1844,23 @@ class ImplementationLinks(unittest.TestCase):
             linked = (self.root / path).read_text()
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.keyword_statements.ensures.action"), 1)
-        self.assertEqual(proof.count("known.if-cannot_start_expression.is"), 7)
+        def clause(suffix):
+            return proof.split(f"simple_stmt_raw-returns{suffix}-clause-action known =", 1)[1].split("\n\n", 1)[0]
+
+        shortcut = clause("-then-cannot_start_expression")
+        self.assertIn("known.keyword_statements.ensures.action", shortcut)
+        self.assertNotIn("parse_assignment", shortcut)
+        self.assertIn("known.parse_type_alias.ensures.alias", proof)
+        self.assertEqual(proof.count("known.if-cannot_start_expression.is"), 8)
+        labels = ("parse_assignment-found.ensures.assignment n", "type_alias_statement-found.ensures.action",
+                  "expression_statement-found.ensures.value_node n", "keyword_statements-2.ensures.action")
+        for index, suffix in enumerate(("", "-2", "-3")):
+            for outcome in ("-in_err-found", "-in-Some"):
+                path = clause(outcome + suffix)
+                self.assertIn(labels[index], path)
+                self.assertNotIn(labels[index + 1], path)
+        positions = [clause("").index(label) for label in labels]
+        self.assertEqual(positions, sorted(positions))
         self.assertEqual(proof.count("way.simple_stmt_raw.ensures.action"), 1)
         self.assertEqual(proof.count("memo_dispatch-found.ensures.action"), 2)
         self.assertIn("way.remember.ensures", proof)

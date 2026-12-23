@@ -1964,14 +1964,19 @@ position, the proof compares the complete returned step and state.
 suffices at all seven spellings listed in `SimpleKeyword.Starts`.
 For `KwPass` the native contract also preserves the keyword rule's
 token range, next position, arena append and allocation error.
-Paths through assignment, type aliases
-and expression statements still need separate proofs.
 
-`linked/StatementEntry.antt` carries all eleven keyword alternatives
-through `memo_dispatch`, `memoized`, `parse_simple_stmt` and the single
-statement line ending. Only a fresh call needs the keyword shortcut and
-the conditions of each keyword rule it reaches. A cache hit reuses the
-stored hit or miss. Errors preserve the parser state at the failure.
+`linked/StatementEntry.antt` follows both paths through `simple_stmt_raw`.
+The shortcut goes straight to the eleven keyword alternatives. The
+other path tries an assignment, a type alias, an expression statement
+and finally the keyword alternatives. Only the exact spelling `type`
+enters the alias parser. Each miss passes its state to the next rule
+at the original position. A hit or error stops the search.
+
+The proof continues through `memo_dispatch`, `memoized`, `parse_simple_stmt`
+and the single statement line ending. Only a fresh call needs the
+conditions of the alternatives it reaches, including those for
+assignment targets and expressions. A cache hit reuses the stored
+hit or miss. Errors preserve the parser state at the failure.
 
 `linked/PassNode.antt` follows the depth check in `parse_simple_stmt`.
 Depth zero needs no memo hypothesis. With depth left the comparison

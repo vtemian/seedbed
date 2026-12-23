@@ -2277,7 +2277,19 @@ def simple_raw(target):
 
 
 def statement_entry(target):
-    cases = shortcut_cases("action")
+    name = "type_alias_statement"
+    header = pattern_signature(name).removeprefix("pub(super) ")
+    paths(target, "parser/statement", name, header, "StatementEntry", "Soft", "type_statement_model",
+          ("-then-not-at_soft_keyword",), MEMO_ARGS[:-1], recursive=True, label="action", evidence={
+              "-then-not-at_soft_keyword": f"{TYPE_TEST} (grind default_tactic)",
+              "": f"{TYPE_TEST} ((λ _. known.parse_type_alias.ensures.alias), grind default_tactic)",
+          })
+    labels = {"parse_assignment": "assignment n", "type_alias_statement": "action", "expression_statement": "value_node n"}
+    order = native_choices.ordered((*labels, "keyword_statements"), lambda child, tail: choice_evidence(
+        child, tail, f"known.{child}-found.ensures.{labels[child]}"), "known.keyword_statements-2.ensures.action")
+    seen = "grind only known.if-cannot_start_expression.is"
+    cases = {"-then-cannot_start_expression": f"(inl ({seen}, known.keyword_statements.ensures.action))"}
+    cases.update({path: f"(inr ({seen}, λ n. {proof}))" for path, proof in order.items()})
     paths(target, "parser/statement", "simple_stmt_raw", pattern_signature("simple_stmt_raw"),
           "StatementEntry", "Raw", "statement_shortcut", tuple(key for key in cases if key), MEMO_ARGS[:-1],
           recursive=True, label="action", evidence=cases,
