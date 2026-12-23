@@ -550,6 +550,8 @@ def obligations : List Obligation :=
     `Proofs.TypeScript.Parser.FullNames, `seedbed_typescript.coverage.parse_identifier_reference⟩,
    ⟨some (.whole .label_identifier), `seedbed_typescript.parser.primary.parse_label_identifier_spec,
     `Proofs.TypeScript.Parser.FullNames, `seedbed_typescript.coverage.parse_label_identifier⟩,
+   ⟨some (.whole .modifier_list), `seedbed_typescript.parser.modifier_list.parse_modifier_list_spec,
+    `Proofs.TypeScript.Parser.FullModifierList, `seedbed_typescript.coverage.parse_modifier_list⟩,
    ⟨some (.whole .named_imports), `seedbed_typescript.parser.named_list.parse_named_imports_spec,
     `Proofs.TypeScript.Parser.FullNamedList, `seedbed_typescript.coverage.parse_named_imports⟩,
    ⟨some (.whole .named_exports), `seedbed_typescript.parser.named_list.parse_named_exports_spec,

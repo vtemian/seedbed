@@ -56,6 +56,7 @@ import Proofs.TypeScript.Parser.Expressions
 import Proofs.TypeScript.Parser.FullNames
 import Proofs.TypeScript.Parser.FullTypeWord
 import Proofs.TypeScript.Parser.FullPrimitive
+import Proofs.TypeScript.Parser.FullModifierList
 import Proofs.TypeScript.Parser.FullNamedList
 import Proofs.TypeScript.Parser.FullModuleChoice
 import Proofs.TypeScript.Parser.FullImportClause
@@ -723,6 +724,15 @@ theorem coverage.parse_label_identifier : ∀ (src : Slice U8) (s : parser.full.
       parser.full.NodePost (specSource src) s r out
         (Initial.run Full.grammar (specSource src) q.depth.val .label_identifier ctx q.pos.val) ⦄ :=
   @parser.primary.parse_label_identifier_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_modifier_list : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.modifier_list.parse_modifier_list src s q ⦃ r out =>
+      parser.full.ItemsPost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .modifier_list ctx q.pos.val) ⦄ :=
+  @parser.modifier_list.parse_modifier_list_spec
 
 open Spec.TypeScript in
 theorem coverage.parse_named_imports : ∀ (src : Slice U8) (s : parser.full.Parser)

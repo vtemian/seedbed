@@ -31,9 +31,11 @@ import Proofs.TypeScript.Parser.FullJsxTag
 import Proofs.TypeScript.Parser.FullJsxClosing
 import Proofs.TypeScript.Parser.FullEntity
 import Proofs.TypeScript.Parser.FullSpecifier
+import Proofs.TypeScript.Parser.FullItems
 import Proofs.TypeScript.Parser.FullNamedList
 import Proofs.TypeScript.Parser.FullModuleChoice
 import Proofs.TypeScript.Parser.FullImportClause
+import Proofs.TypeScript.Parser.FullModifierList
 import Spec.TypeScript.Full.Stage
 open Aeneas Aeneas.Std Result
 
@@ -52,6 +54,7 @@ def StagePost {A B : Type} (rel : full.Parser → A → B → Nat → Prop) (s :
 def ValueRel {B : Type} (src : Source) (out : full.Parser) (v : Value) (x : B) (stop : Nat) : Prop :=
   match v with
   | .Node p => ∃ n : Full.Node, HEq x n ∧ full.NodeRel src out p n stop
+  | .Items p => ∃ xs : Initial.Items Full.Node, HEq x xs ∧ full.ItemsRel src out p xs stop
   | .At p cursor => ∃ n : Full.Node, HEq x n ∧ full.AtRel src out (p, cursor) n stop
   | .Terminator p => ∃ t : Initial.Terminator, HEq x t ∧ terminator.TermRel out p t stop
 
@@ -87,6 +90,7 @@ private theorem liftResult_spec {A B : Type} {src : Source} {s : full.Parser}
     exact ⟨ext, n, stop, tr, hit, embed out p n stop relation, tokens⟩
 
 private abbrev liftNode := liftResult node_result
+private abbrev liftItems := liftResult items_result
 private abbrev liftAt := liftResult at_result
 private abbrev liftTerminator := liftResult terminator_result
 
@@ -95,6 +99,13 @@ private theorem liftNode_spec {src : Source} {s : full.Parser}
     {answer : Initial.Reply Full.Node} (h : m ⦃ r out => full.NodePost src s r out answer ⦄) :
     liftNode m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ :=
   liftResult_spec .Node (fun _ => rfl) (fun _ => rfl)
+    (fun _ _ n _ rel => ⟨n, HEq.rfl, rel⟩) h
+
+private theorem liftItems_spec {src : Source} {s : full.Parser}
+    {m : Result (ParsedResult full.Items × full.Parser)}
+    {answer : Initial.Reply (Initial.Items Full.Node)} (h : m ⦃ r out => full.ItemsPost src s r out answer ⦄) :
+    liftItems m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ :=
+  liftResult_spec .Items (fun _ => rfl) (fun _ => rfl)
     (fun _ _ n _ rel => ⟨n, HEq.rfl, rel⟩) h
 
 private theorem liftAt_spec {src : Source} {s : full.Parser}
@@ -190,6 +201,7 @@ private def route (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rul
   | .named_bindings => liftNode (clause.parse_named_bindings src s q)
   | .export_clause => liftNode (clause.parse_export_clause src s q)
   | .import_clause => liftNode (clause.parse_import_clause src s q)
+  | .modifier_list => liftItems (modifier_list.parse_modifier_list src s q)
   | _ => deferred s q d
 
 private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
@@ -262,6 +274,7 @@ private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · exact liftNode_spec (clause.parse_named_bindings_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (clause.parse_export_clause_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (clause.parse_import_clause_spec src s q ctx hm hc h h32)
+  · exact liftItems_spec (modifier_list.parse_modifier_list_spec src s q ctx hm hc h h32)
   · contradiction
 
 theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
