@@ -35,7 +35,7 @@ fn speculate(failure: StageError) -> StageError {
         StageError::Parse(ParseError::Lexical(_) | ParseError::SyntaxError { .. }) => {
             StageError::Parse(ParseError::Miss)
         }
-        other => other,
+        StageError::Parse(_) | StageError::Pending(_) => failure,
     }
 }
 

@@ -565,18 +565,17 @@ mod tests {
             };
             let root = state.node(p.id).unwrap();
             assert_eq!(root.span.stop, text.len());
-            match &root.kind {
-                Kind::ElementAccessExpression(_, index) => {
-                    assert!(matches!(state.node(*index).unwrap().kind, Kind::Identifier));
-                }
-                Kind::TaggedTemplateExpression(_, tag) => {
-                    assert!(matches!(
-                        state.node(*tag).unwrap().kind,
-                        Kind::TemplateExpression(..)
-                    ));
-                }
-                Kind::CallExpression(_, items) => assert!(items.values.is_empty()),
-                _ => panic!("expected a complete suffix"),
+            if let Kind::ElementAccessExpression(_, index) = &root.kind {
+                assert!(matches!(state.node(*index).unwrap().kind, Kind::Identifier));
+            } else if let Kind::TaggedTemplateExpression(_, tag) = &root.kind {
+                assert!(matches!(
+                    state.node(*tag).unwrap().kind,
+                    Kind::TemplateExpression(..)
+                ));
+            } else {
+                assert!(
+                    matches!(&root.kind, Kind::CallExpression(_, items) if items.values.is_empty())
+                );
             }
             assert_eq!(state.log.checkpoint(), tokens);
         }
