@@ -55,6 +55,8 @@ def ValueRel {B : Type} (src : Source) (out : full.Parser) (v : Value) (x : B) (
   match v with
   | .Node p => ∃ n : Full.Node, HEq x n ∧ full.NodeRel src out p n stop
   | .Items p => ∃ xs : Initial.Items Full.Node, HEq x xs ∧ full.ItemsRel src out p xs stop
+  | .Delimited span items =>
+    ∃ d : Full.Delimited, HEq x d ∧ full.DelimitedRel src out span items d stop
   | .At p cursor => ∃ n : Full.Node, HEq x n ∧ full.AtRel src out (p, cursor) n stop
   | .Terminator p => ∃ t : Initial.Terminator, HEq x t ∧ terminator.TermRel out p t stop
 
@@ -65,10 +67,15 @@ def ItemsValue (src : Source) (out : full.Parser) (x : Value) (v : Initial.Items
     (stop : Nat) : Prop :=
   ∃ p, x = .Items p ∧ full.ItemsRel src out p v stop
 
+def DelimitedValue (src : Source) (out : full.Parser) (x : Value) (v : Full.Delimited)
+    (stop : Nat) : Prop :=
+  ∃ span items, x = .Delimited span items ∧ full.DelimitedRel src out span items v stop
+
 private def resultRel (src : Source) : (kind : Initial.ResultKind) →
     full.Parser → Value → Initial.ResultKind.interpret Full.Node Full.Delimited kind → Nat → Prop
   | .node => NodeValue src
   | .items => ItemsValue src
+  | .delimited => DelimitedValue src
   | _ => ValueRel src
 
 def ElementValue (src : Source) (out : full.Parser) (x : Value) (v : Full.Node) (stop : Nat) : Prop :=
@@ -98,6 +105,9 @@ private theorem result_value {src : Source} {kind : Initial.ResultKind} {out : f
   cases kind
   case node | items =>
     obtain ⟨p, rfl, rel⟩ := h
+    exact ⟨v, HEq.rfl, rel⟩
+  case delimited =>
+    obtain ⟨span, items, rfl, rel⟩ := h
     exact ⟨v, HEq.rfl, rel⟩
   all_goals exact h
 

@@ -101,6 +101,8 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .OmittedExpression => some (.mk span .omittedExpression .nil flags)
     | .SpreadElement i => (resolve t i).map fun child =>
       .mk span .spreadElement (.child child .nil) flags
+    | .SpreadAssignment i => (resolve t i).map fun child =>
+      .mk span .spreadAssignment (.child child .nil) flags
     | .ArrayLiteralExpression xs multiLine => (resolveItems src t xs).map fun items =>
       .mk span .arrayLiteralExpression (.many items (.flag multiLine .nil)) flags
     | .ObjectLiteralExpression xs multiLine => (resolveItems src t xs).map fun items =>

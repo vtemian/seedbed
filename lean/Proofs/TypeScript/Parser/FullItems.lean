@@ -13,6 +13,15 @@ def ItemsRel (src : Source) (s : Parser) (items : Items) (v : Initial.Items Full
 
 abbrev ItemsPost (src : Source) := Post (ItemsRel src)
 
+structure DelimitedRel (src : Source) (s : Parser) (span : text.Span) (items : Items)
+    (v : Full.Delimited) (stop : Nat) : Prop where
+  cursor : stop = span.stop.val
+  outer : v.span = specSpan span
+  lo : span.start.val ≤ items.span.start.val
+  hi : items.span.stop.val ≤ span.stop.val
+  bound : span.stop.val ≤ src.length
+  inner : ItemsRel src s items v.items items.span.stop.val
+
 variable {src : Source} {s t : Parser} {ids : List NodeId} {vs : List Full.Node}
   {items : Items} {v : Initial.Items Full.Node} {stop : Nat}
 
@@ -72,6 +81,16 @@ theorem ItemsRel.grow (h : ItemsRel src s items v stop) (hp : s.nodes.val <+: t.
   refine ⟨h.1, ?_⟩
   rw [resolveItems, ite_eq_left hb, Resolved.grow values hp, ← span, ← trailing]
   rfl
+
+theorem DelimitedRel.bounds {span : text.Span} {value : Full.Delimited}
+    (h : DelimitedRel src s span items value stop) :
+    span.start.val ≤ span.stop.val ∧ span.stop.val ≤ src.length :=
+  ⟨h.lo.trans (h.inner.bounds.1.trans h.hi), h.bound⟩
+
+theorem DelimitedRel.grow {span : text.Span} {value : Full.Delimited}
+    (h : DelimitedRel src s span items value stop) (hp : s.nodes.val <+: t.nodes.val) :
+    DelimitedRel src t span items value stop :=
+  ⟨h.cursor, h.outer, h.lo, h.hi, h.bound, h.inner.grow hp⟩
 
 private theorem resolveMany_children {table : Table} (h : resolveMany table ids = some vs) :
     ids.length = vs.length ∧ ∀ k : Nat, ids[k]?.bind (resolve table) = vs[k]? := by
