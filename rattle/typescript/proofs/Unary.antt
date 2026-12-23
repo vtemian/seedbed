@@ -109,3 +109,29 @@ pub parser-expression-parse_unary-returns-then-tsx-clause-fields :
     needs.parser-expression-parse_unary-returns-then-tsx-clause-fields-goal
 parser-expression-parse_unary-returns-then-tsx-clause-fields known = λ ok.
     fields.derive (rw ok at (parser-expression-parse_unary-returns-then-tsx-clause-derivation known).1)
+
+use Rattle.seedbed_typescript.specs.UnaryAgreement 256 as schema
+
+pub parser-expression-parse_unary-returns-clause-compiler :
+    needs.parser-expression-parse_unary-returns-clause-compiler-goal
+parser-expression-parse_unary-returns-clause-compiler known = λ ok.
+    schema.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_unary-returns-clause-fields known ok)
+
+pub parser-expression-parse_unary-returns-then-matches-clause-compiler :
+    needs.parser-expression-parse_unary-returns-then-matches-clause-compiler-goal
+parser-expression-parse_unary-returns-then-matches-clause-compiler known = λ ok.
+    schema.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_unary-returns-then-matches-clause-fields known ok)
+
+pub parser-expression-parse_unary-returns-2-clause-compiler :
+    needs.parser-expression-parse_unary-returns-2-clause-compiler-goal
+parser-expression-parse_unary-returns-2-clause-compiler known = λ ok.
+    schema.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_unary-returns-2-clause-fields known ok)
+
+pub parser-expression-parse_unary-returns-then-tsx-clause-compiler :
+    needs.parser-expression-parse_unary-returns-then-tsx-clause-compiler-goal
+parser-expression-parse_unary-returns-then-tsx-clause-compiler known = λ ok.
+    schema.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-parse_unary-returns-then-tsx-clause-fields known ok)

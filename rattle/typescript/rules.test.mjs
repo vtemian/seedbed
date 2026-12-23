@@ -73,6 +73,7 @@ test('covered rules identify actual contracts', () => {
       ? line.replace(',compiler=OperandAgreement.Meaning', '') : line).join('\n')
     assert.throws(() => inventory(changed), new RegExp('Unlisted grammar clause ' + name + ' compiler'))
   }
+  assert.throws(() => inventory(table.replace(',compiler=UnaryAgreement.Meaning', '')), /Unlisted grammar clause parse_unary compiler/)
   assert.throws(() => inventory(table.replace(',compiler=BinaryAgreement.Meaning', '')), /Unlisted grammar clause parse_binary compiler/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace(',compiler=KindAgreement.Dispatch', '')), /Unlisted grammar clause/)

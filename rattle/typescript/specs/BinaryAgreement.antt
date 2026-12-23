@@ -9,7 +9,7 @@ use Rattle.seedbed_typescript.specs.CompilerFields as schema
 use Rattle.seedbed_typescript.specs.CompilerKinds as ts
 use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as expressions
 use Rattle.seedbed_typescript.specs.BinaryFields cap as fields
-use Rattle.seedbed_typescript.specs.UnaryFields cap as unary
+use Rattle.seedbed_typescript.specs.UnaryAgreement cap as unary
 
 pub data Shape : ℕ → ℕ → View → Type 0 where
     atom : {i j : ℕ} {v : View} → unary.Shape i j v → Shape i j v
@@ -38,7 +38,7 @@ cast {ty = ty} {t = t} {i} {j} d (inr a) h =
     rw a (schema.satisfies-expression {slot-type = add nil t i j ty} d (row h))
 
 pub prove : {limit i j root : ℕ} {v : View} → fields.Shape limit i j v root → Shape i j v
-prove (fields.atom d) = atom d
+prove (fields.atom d) = atom (unary.prove d)
 prove (fields.assertion {start = i} {end = j} d _ _ op t) =
     assertion (prove d) (cast (i, j, expressions.binary d) op (grind only (t)))
 prove (fields.binary {start = i} {end = j} {r = x} {stop = y} l _ rank a b _ r) =
