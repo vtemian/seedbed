@@ -5,7 +5,7 @@ use crate::{Mode, NodeRule, ParseError, Rule};
 #[test]
 fn labels_rewind_the_identifier_when_the_colon_is_absent() {
     let mut s = Parser::empty(Mode::Ts);
-    let _ = read(";", &mut s, NodeRule::EmptyStatement).unwrap();
+    assert!(read(";", &mut s, NodeRule::EmptyStatement).is_ok());
     assert!(matches!(
         read("outer + x;", &mut s, NodeRule::LabelledStatement),
         Err(StageError::Parse(ParseError::Miss))
@@ -178,7 +178,7 @@ fn first_failed_child_rolls_back_over_the_keyword_and_parentheses() {
         ("if (x);", NodeRule::IfStatement),
     ] {
         let mut s = Parser::empty(Mode::Tsx);
-        let _ = read(";", &mut s, NodeRule::EmptyStatement).unwrap();
+        assert!(read(";", &mut s, NodeRule::EmptyStatement).is_ok());
         let Step::Call(Rule::Node(NodeRule::Expression), q, frame) =
             enter(src.as_bytes(), &mut s, request(2), Rule::Node(rule))
         else {

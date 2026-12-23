@@ -15,7 +15,7 @@ fn reject(src: &[u8], state: &mut Parser, lead: Lead, err: StageError) -> Step {
     match err {
         StageError::Parse(ParseError::Miss) => missing_expression(src, state, lead.q.pos),
         StageError::Pending(target) => pending(state, lead.saved, target),
-        other => Step::Done(Err(other)),
+        StageError::Parse(_) => Step::Done(Err(err)),
     }
 }
 
