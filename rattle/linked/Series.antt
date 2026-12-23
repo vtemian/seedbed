@@ -27,6 +27,14 @@ from Rattle.seedbed_python.specs.TokenChoice use Seen, choose, pick
 from RattleGenerated.Prelude use List, Result, Ok, Option, Some, None, ◌⊎◌, inl, inr
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
+abbrev pub capture : {A X : Type 0} (a : Coded A) (f : A → X) → (Count → Plan a f) → Plan a f
+capture a f g =
+    (λ src s p d. (g p).0 src s p d,
+     (λ xs old i d. (p : Count) → i ≡ count p → (g p).1 xs old i d),
+     (λ xs old new i d r. (p : Count) → i ≡ count p → (g p).2 xs old new i d r),
+     λ xs old new i d r h ready src s p b bytes same pos budget.
+        (g p).3 xs old new i d r (h p pos) (ready p pos) src s p b bytes same pos budget)
+
 abbrev Matches : Type 0 → Type 0
 Matches T = Maybe (model.seedbed_python-parser-Hit T)
 

@@ -17,13 +17,14 @@ from Rattle.seedbed_python.specs.Guarded use Domain, Claim
 from Rattle.seedbed_python.specs.ImportNames use Out, view, returned_list
 from Rattle.seedbed_python.specs.OperandCursor use item, Need, Rest
 from Rattle.seedbed_python.specs.Repeat use separated, Trace, begin, keep, stop, Compare, Exit
-from Rattle.seedbed_python.specs.Separated use Selected, run_item
+from Rattle.seedbed_python.specs.Separated use Selected, run_item, next as step
 from Rattle.seedbed_python.specs.SingleNode use Cases
 from Rattle.seedbed_python.specs.Singletons use First
 from Rattle.seedbed_python.specs.StatementEntry use Enabled, Statement
 from Rattle.seedbed_python.specs.Steps use Agrees, Outcome, passed, chain
 from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
 from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.WithItem use Item as With, Input as Context
 from RattleGenerated.Prelude use List, Result, Ok, Option, Some, None, inl, inr, length
 from std.List use ◌∷◌, [], ◌++◌
 from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
@@ -37,53 +38,69 @@ Seq = rt.parser-Sequence
 abbrev Answer : Type 0
 Answer = Result Seq rt.error-ParseError
 
+pub data Rule : model.Separated → Type 0 where
+  line : Rule tag
+  contexts : Rule model.Separated-comma_with_item-con
+
+abbrev Required : (k : model.Separated) → Rule k → Domain
+Required _ line = Enabled
+Required _ contexts = Context
+
 abbrev Chosen : Kind → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
 Chosen rt.parser-Separated.SemiSimpleStmt = Statement
+Chosen rt.parser-Separated.CommaWithItem = With
 Chosen _ = λ _ _ _ _ _ _. Unit {0}
 
+invoke : (k : model.Separated) (u : Rule k) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Chosen (project.parser-Separated k) xs old new i d r → Required k u xs old i d →
+    Exact (λ src s p b. step k src s b p) xs old new i d r
+invoke _ line xs old new i d r h = h
+invoke _ contexts xs old new i d r h = h
+
 abbrev pub Item : List ℕ → Parser → Parser → ℕ → ℕ → Kind → NativeStep → Type 0
-Item xs old new i d w r = w ≡ rt.parser-Separated.SemiSimpleStmt →
-    Need tag Enabled xs old i d → Exact (item tag) xs old new i d r
+Item xs old new i d w r = (k : model.Separated) → w ≡ project.parser-Separated k → (u : Rule k) →
+    Need k (Required k u) xs old i d → Exact (item k) xs old new i d r
 
 pub statement_item : (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Kind) (r : NativeStep)
     (t : rt.token-TokenKind) → Model-separator w t →
     Cases old new i t r (Selected Chosen w xs old new i d r t) → Item xs old new i d w r
-statement_item xs old new i d w r t checked cases key ready =
-    run_item Chosen xs old new i d w r t checked cases tag key (λ seen h.
-        let child : Statement xs old new (i + 1) d r = subst (λ u. Chosen u xs old new (i + 1) d r) key h in
-        child (ready t (subst (λ u. Model-separator u t) key checked) seen))
-
-abbrev Tail : Domain
-Tail = Rest tag Enabled
+statement_item xs old new i d w r t checked cases k eq u ready =
+    run_item Chosen xs old new i d w r t checked cases k eq (λ seen h.
+        invoke k u xs old new (i + 1) d r (subst (λ z. Chosen z xs old new (i + 1) d r) eq h)
+            (ready t (subst (λ z. Model-separator z t) eq checked) seen))
 
 mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (w : Kind) (seed : Seq) where
   abbrev pub Track : Parser → Seq → Type 0
-  Track mid current = w ≡ rt.parser-Separated.SemiSimpleStmt → Tail xs old seed.end d →
-      Trace (separated tag) xs old d seed mid current × Tail xs mid current.end d
+  Track mid current = (k : model.Separated) → w ≡ project.parser-Separated k → (u : Rule k) →
+      Rest k (Required k u) xs old seed.end d →
+      Trace (separated k) xs old d seed mid current × Rest k (Required k u) xs mid current.end d
 
   pub begin_lines : Track old seed
-  begin_lines key ready = (begin (separated tag) xs old d seed, ready)
+  begin_lines k eq u ready = (begin (separated k) xs old d seed, ready)
 
   pub keep_lines : (mid : Parser) (current : Seq) (new : Parser) (found : NativeStep) → Track mid current →
       Item xs mid new current.end d w found → (h : Hit) (items : List rt.tree-NodeId) → found ≡ Ok (Some h) →
       current.end < h.end → items ≡ current.items ++ [ h.value ] → length current.items < 18446744073709551615 →
       Track new (record { items = items; end = h.end })
-  keep_lines mid current new found track call h items ok more pushed room key ready =
-      let a = track key ready in
-      let eq = call key (a.1 1).0 in
-      (keep (separated tag) xs old d seed mid current new found a.0 eq h items ok more pushed room,
-        λ j. (a.1 (suc j)).1 new h (subst (Exact (item tag) xs mid new current.end d) ok eq) more)
+  keep_lines mid current new found track call h items ok more pushed room k eq u ready =
+      let a = track k eq u ready in
+      let proof = call k eq u (a.1 1).0 in
+      (keep (separated k) xs old d seed mid current new found a.0 proof h items ok more pushed room,
+        λ j. (a.1 (suc j)).1 new h (subst (Exact (item k) xs mid new current.end d) ok proof) more)
 
   abbrev pub Repeat : Parser → Answer → Type 0
-  Repeat new out = w ≡ rt.parser-Separated.SemiSimpleStmt → Tail xs old seed.end d →
-      Compare (separated tag) xs old d seed new out
+  Repeat new out = (k : model.Separated) → w ≡ project.parser-Separated k → (u : Rule k) →
+      Rest k (Required k u) xs old seed.end d → Compare (separated k) xs old d seed new out
 
   pub end_lines : (new : Parser) (out : Answer) (mid : Parser) (current : Seq) (after : Parser) (found : NativeStep) →
       Track mid current → Item xs mid after current.end d w found → new ≡ after →
       ((v : NativeStep) × (found ≡ v) × Exit current v out) → Repeat new out
-  end_lines new out mid current after found track call final exit key ready =
-      let a = track key ready in
-      stop (separated tag) xs old d seed new out mid current after found a.0 (call key (a.1 1).0) final exit
+  end_lines new out mid current after found track call final exit k eq u ready =
+      let a = track k eq u ready in
+      stop (separated k) xs old d seed new out mid current after found a.0 (call k eq u (a.1 1).0) final exit
+
+abbrev Tail : Domain
+Tail = Rest tag Enabled
 
 abbrev pub Input : Domain
 Input xs old i d = Enabled xs old i d × ((mid : Parser) (h : Hit) →
@@ -109,7 +126,7 @@ mod _ (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Out) where
   next src n bytes budget (some h) s same a =
       let q = a.0 in
       let ready = subst (λ j. Tail xs mid j d) (λ j. (sym q.3.0 j).end) a.1 in
-      finish_line xs mid new d r src n bytes budget h s same q.0 q.1 q.2 q.3 (q.4 refl ready) q.5 q.6
+      finish_line xs mid new d r src n bytes budget h s same q.0 q.1 q.2 q.3 (q.4 tag refl line ready) q.5 q.6
 
 pub statement_group : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) (mid : Parser) (v : NativeStep) →
     Statement xs old mid i d v → Outcome mid new r (After xs mid new d r) v → Group xs old new i d r

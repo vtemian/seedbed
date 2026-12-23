@@ -1312,6 +1312,7 @@ class ImplementationLinks(unittest.TestCase):
         indexed = proof.split("separated_item-returns-clause-items known =", 1)[1].split("\n\n", 1)[0]
         lines = proof.split("separated_item-returns-clause-lines known =", 1)[1]
         self.assertIn("way.in-SemiSimpleStmt.is, way.value-is, way.parse_simple_stmt.ensures.action", lines)
+        self.assertIn("way.in-CommaWithItem.is, way.value-is, way.parse_with_item.ensures.action", lines)
         self.assertEqual(lines.count("way.value-is"), 12)
         self.assertIn("way.slice_or_starred.ensures.slice", indexed)
         self.assertIn("way.parse_expression.ensures.expr", indexed)
@@ -1983,6 +1984,26 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual("known.parse_match_stmt.ensures.model" in body, not path)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
+
+    def test_with_items_repeat_from_the_first_hit_and_plain_head_requires_colon(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.with_items(self.root)
+        proof = self.lib.read_text()
+        for path in ("-in_err-found", "-else-found", "-in_err-sequence", ""):
+            key = f"with_items-returns{path}-clause-action known = with_items_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.parse_with_item-found.ensures.action", body)
+            self.assertEqual("known.repeat_separated-sequence.ensures.lines context_tag refl contexts" in body,
+                             path in ("-in_err-sequence", ""))
+        for path in ("-in_err-found", "-else-found", "-then-not-at", ""):
+            key = f"with_plain_head-returns{path}-clause-action known = with_plain_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.with_items-found.ensures.action", body)
+            self.assertEqual("λ xs same." in body, path in ("-then-not-at", ""))
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
 
     def test_with_item_checks_the_target_boundary_before_using_its_end(self):
         source = self.root / "src/parser/compound.rt"

@@ -1,0 +1,43 @@
+from Prim.Native.Nat use ℕ
+from ml.Base.Data use false
+from ml.SeedbedPython.FunsPart022 use parse_with_item, with_items, with_plain-head
+from ml.SeedbedPython.Types use Separated-comma_with_item-con as tag, TokenKind-colon-con as colon
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.CommaLists use series
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, prove
+from Rattle.seedbed_python.specs.ImportNames use Out
+from Rattle.seedbed_python.specs.OperandCursor use Rest
+from Rattle.seedbed_python.specs.Repeat use separated
+from Rattle.seedbed_python.specs.Series use done, prefix, followed
+from Rattle.seedbed_python.specs.WithItem use Input as Context
+from RattleGenerated.Prelude use List
+from std.Path use refl
+
+abbrev items : Plan vector values
+items = series (parse_with_item, Context, separated tag, Rest tag Context) false false
+
+abbrev pub Input : Domain
+Input = items.1
+
+abbrev pub Items : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Items = Claim vector values with_items Input
+
+pub with_items_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    items.2 xs old new i d r → Items xs old new i d r
+with_items_model = prove vector values with_items items refl
+
+abbrev plain : Plan vector values
+plain = followed vector values vector values (leaf vector values with_items Input)
+    (λ xs. prefix vector values colon (done vector values xs))
+
+abbrev pub PlainInput : Domain
+PlainInput = plain.1
+
+abbrev pub Plain : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Plain = Claim vector values with_plain-head PlainInput
+
+pub with_plain_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    plain.2 xs old new i d r → Plain xs old new i d r
+with_plain_model = prove vector values with_plain-head plain refl

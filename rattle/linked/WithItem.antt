@@ -20,22 +20,24 @@ from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Conditions use either, branch
 from Rattle.seedbed_python.specs.Edges use prefix
 from Rattle.seedbed_python.specs.FileTail use hit
-from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, depth, prove
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, prove
 from Rattle.seedbed_python.specs.KeywordRules use miss
 from Rattle.seedbed_python.specs.Lookahead use Test, probe, done
 from Rattle.seedbed_python.specs.NamedExpr use Expr
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Results use Word
-from Rattle.seedbed_python.specs.Series use followed
+from Rattle.seedbed_python.specs.Series use followed, capture as start
 from Rattle.seedbed_python.specs.StarredTarget use roll
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, attempt, chain
 from Rattle.seedbed_python.specs.Storage use Count, count
 from Rattle.seedbed_python.specs.TokenChoice use choose, decide, tested
-from Rattle.seedbed_python.specs.WhileLoop use start, Node
 from Rattle.seedbed_python.specs.Wildcard use Miss, absent
 from RattleGenerated.Prelude use List, Ok, Option, Some, None, ◌⊎◌
 from std.Path use refl, subst, ◌∙◌, ◌≡◌
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
 
 abbrev Closes : Parser → ℕ → Type 0
 Closes s i = Has s.tokens i rt.Comma ⊎ Has s.tokens i rt.Rpar ⊎ Has s.tokens i rt.Colon

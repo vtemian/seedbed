@@ -18,7 +18,7 @@ from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, deref, hit
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, depth, prove
 use Rattle.seedbed_python.specs.ImportNames as body
-from Rattle.seedbed_python.specs.Series use followed
+from Rattle.seedbed_python.specs.Series use followed, capture
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, attempt, chain
 from Rattle.seedbed_python.specs.Stopped use match_code as lists
 from Rattle.seedbed_python.specs.Storage use Count, count
@@ -26,12 +26,7 @@ from RattleGenerated.Prelude use List, Option, Some, None, []
 from std.Path use refl, subst, ◌∙◌, ◌≡◌
 
 abbrev pub start : {A X : Type 0} (a : Coded A) (f : A → X) → (Count → Plan a f) → Plan a f
-start a f g =
-    (λ src s p d. (g p).0 src s p d,
-     (λ xs old i d. (p : Count) → i ≡ count p → (g p).1 xs old i d),
-     (λ xs old new i d r. (p : Count) → i ≡ count p → (g p).2 xs old new i d r),
-     λ xs old new i d r h ready src s p b bytes same pos budget.
-        (g p).3 xs old new i d r (h p pos) (ready p pos) src s p b bytes same pos budget)
+start = capture
 
 abbrev pub test : Domain → model.TokenKind → Plan model.Branch-coded project.parser-compound-Branch
 test L k = (header.rule k, (header.plan L k).1,

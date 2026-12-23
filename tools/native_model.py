@@ -1197,7 +1197,8 @@ def separated_item(target):
                "CommaSliceOrStarred": "way.slice_or_starred.ensures.slice",
                "CommaStarExpression": "way.parse_star_expression.ensures.star",
                "CommaTypeParam": "way.parse_type_param.ensures.parameter"}
-    lines = {"SemiSimpleStmt": "way.parse_simple_stmt.ensures.action"}
+    lines = {"SemiSimpleStmt": "way.parse_simple_stmt.ensures.action",
+             "CommaWithItem": "way.parse_with_item.ensures.action"}
     if len(arms) != 12 or not (children.keys() | indexed.keys() | lines.keys()) <= set(arms):
         raise ValueError("unexpected separated item dispatch")
     lib = target / "proofs/Lib.antt"
@@ -2308,6 +2309,29 @@ def branch_ending(name, occurrence):
                       way.finish_{name}-in-None.ensures.model))
             ]))""",
     }
+
+
+def with_items(target):
+    header = "fn with_items(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Vec<NodeId>>"
+    lib = target / "proofs/Lib.antt"
+    imports = """from ml.SeedbedPython.Types use Separated-comma_with_item-con as context_tag
+from Rattle.seedbed_python.specs.StatementItems use contexts
+"""
+    lib.write_text(imports + lib.read_text())
+    loop = "known.repeat_separated-sequence.ensures.lines context_tag refl contexts"
+    outcomes = {}
+    for suffix, tag, branch in (("-in_err-sequence", "Err", "in_err-sequence"), ("", "Ok", "in_ok-sequence")):
+        outcomes[suffix] = f"""(known.first_item-start.result, {tag} known.{branch}.field-0,
+            known.first_item-start.ensures.model, grind only (known.{branch}.is, {loop}),
+            grind default_tactic)"""
+    items = child_call("parse_with_item", outcomes, "known.parse_with_item-found.ensures.action")
+    paths(target, "parser/compound", "with_items", header, "WithItems", "Items", "with_items_model",
+          tuple(k for k in items if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=items)
+    tail = {"-then-not-at": "(λ xs same. inr (grind default_tactic))", "": "(λ xs same. inl (grind default_tactic))"}
+    plain = child_call("with_items", tail, "known.with_items-found.ensures.action")
+    header = pattern_signature("with_plain_head").removeprefix("pub(super) ").replace("NodeId", "Vec<NodeId>")
+    paths(target, "parser/compound", "with_plain_head", header, "WithItems", "Plain", "with_plain_model",
+          tuple(k for k in plain if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=plain)
 
 
 def with_item(target):
@@ -5096,7 +5120,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "WithItem", "CompoundEntry", "Nesting",
+               "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
+               "WithItems", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -5232,6 +5257,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     compound_flavor(target)
     for_loop(target)
     with_item(target)
+    with_items(target)
     compound_entry(target)
     name_actions(target)
     captures(target)

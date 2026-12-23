@@ -2068,6 +2068,11 @@ A separate index bounds the number of recursive `elif` calls covered
 by the input condition. The caller can supply any finite index.
 It does not consume the nesting index of the surrounding block.
 
+`linked/WithItems.antt` follows a first item and the comma-separated
+loop. `StatementItems` selects the item condition by separator rule,
+so a semicolon still invokes a simple statement. The plain head
+requires a colon immediately after the sequence.
+
 `linked/WithItem.antt` compares a context expression and its optional
 `as` target. Only a comma, a closing parenthesis or a colon can follow a
 successful target. A miss keeps the expression end and the parser left by
