@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
-import { parserFunctions, statementCases } from './compiler.mjs'
+import { compilerRules, parserFunctions, statementCases } from './compiler.mjs'
 import { agreement, budgets, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -186,4 +186,17 @@ test('statement dispatch follows compiler cases, arguments and fallthrough', () 
   const truncated = fn.getText().replace(/case 85 [^:]+:/, '')
   const changed = ts.createSourceFile('truncated.js', truncated, ts.ScriptTarget.Latest, true)
   assert.throws(() => statementCases(changed.statements[0]), /Incomplete statement switch/)
+})
+
+test('the compiler inventory follows callbacks and source file reparsing', () => {
+  const rules = compilerRules()
+  assert.equal(rules.length, 245)
+  assert.deepEqual(rules, [...new Set(rules)].sort())
+  for (const name of ['parseStatement', 'parseTypeOperatorOrHigher', 'parseJSDocFunctionType',
+    'tryReparseOptionalChain', 'reparseTopLevelAwait']) {
+    assert.ok(rules.includes(name), name)
+  }
+  for (const name of ['parseIsolatedEntityName2', 'parseJsonText2', 'parseTokenNodeJSDoc']) {
+    assert.ok(!rules.includes(name), name)
+  }
 })
