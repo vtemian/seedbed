@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, pending, Skip, advance, s
 from Rattle.seedbed_typescript.specs.Derivations 256 use Run, statement, variable-statement, variables, node
 from Rattle.seedbed_typescript.specs.BlockGrammar use Simple, push, node as row
 from Rattle.seedbed_typescript.specs.ForestGrowth use identity, wrap
-from Rattle.seedbed_typescript.specs.SingleExample use Initial, End, Case
+from Rattle.seedbed_typescript.specs.SingleExample use Initial, End, Case, simple as valid
 from Rattle.seedbed_typescript.specs.StatementGrammar use At, bounds
 from Rattle.seedbed_typescript.specs.LookProof use significant
 from Rattle.seedbed_typescript.specs.Induction 256 use agreement
@@ -88,8 +88,10 @@ bare {s} {t} {u} d k zero tail =
     let ys = row 244 0 (length s) [] in
     let simple : Simple (length s) [] = λ _ _ h _. absurd (grind only (h, with_elements)) in
     (d, grind only (k), zero,
-        push {size = length s} {xs = [ xs ]} {x = ys} (push {size = length s} {xs = []} {x = xs} simple (grind only (bound.2)) (grind)) (grind) (grind),
-        wrap {xs = []} {ys = [ xs ]} {n = ys} (wrap {xs = []} {ys = []} {n = xs} identity refl) refl, λ a b r cur run.
+        valid {size = length s} {ys = [ xs, ys ]}
+            (push {size = length s} {xs = [ xs ]} {x = ys}
+                (push {size = length s} {xs = []} {x = xs} simple (grind only (bound.2)) (grind)) (grind) (grind))
+            (wrap {xs = []} {ys = [ xs ]} {n = ys} (wrap {xs = []} {ys = []} {n = xs} identity refl) refl), λ a b r cur run.
         let p = enter a in
         let next : At p.source.now p.token.end u = rw (cur.0, cur.1) tail.0 in
         let q = advance p u next.0 in
@@ -128,7 +130,7 @@ single {s} {v = v} {end = end} {root} d k zero head first lo hi other tail build
     let g2 = wrap {xs = []} {ys = [ a1 ]} {n = a2} g1 refl in
     let g3 = wrap {xs = []} {ys = [ a1, a2 ]} {n = a3} g2 refl in
     let g4 = wrap {xs = []} {ys = [ a1, a2, a3 ]} {n = a4} g3 refl in
-    (d, grind only (k), zero, s4, g4, λ a b r cur run.
+    (d, grind only (k), zero, valid {size = length s} {ys = [ a1, a2, a3, a4 ]} s4 g4, λ a b r cur run.
         let p = enter a in
         let next : At p.source.now p.token.end v = rw (cur.0, cur.1) head in
         let q = advance p v next.0 in

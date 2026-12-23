@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, enter
 from Rattle.seedbed_typescript.specs.Derivations 256 use Run, statement, expression, seq, node
 from Rattle.seedbed_typescript.specs.BlockGrammar use Simple, push, node as row
 from Rattle.seedbed_typescript.specs.ForestGrowth use identity, wrap
-from Rattle.seedbed_typescript.specs.SingleExample use Initial, End, Case
+from Rattle.seedbed_typescript.specs.SingleExample use Initial, End, Case, simple as valid
 from Rattle.seedbed_typescript.specs.StatementGrammar use At, bounds
 from Rattle.seedbed_typescript.specs.AtomStart use Leaf
 from Rattle.seedbed_typescript.specs.Induction 256 use agreement
@@ -66,8 +66,9 @@ literal {s} {t} {u} d k zero tail =
     let atom = push {size = length s} {xs = []} {x = xs} simple (grind only (bound.2)) (grind only (k)) in
     let tree = wrap {xs = []} {ys = []} {n = xs} identity refl in
     (d, grind only (k), zero,
-        push {size = length s} {xs = [ xs ]} {x = ys} atom (grind) (grind),
-        wrap {xs = []} {ys = [ xs ]} {n = ys} tree refl, λ a b r cur run.
+        valid {size = length s} {ys = [ xs, ys ]}
+            (push {size = length s} {xs = [ xs ]} {x = ys} atom (grind) (grind))
+            (wrap {xs = []} {ys = [ xs ]} {n = ys} tree refl), λ a b r cur run.
         let p = record (enter a) { no_in = false } in
         let next : At p.source.now p.token.end u = rw (cur.0, cur.1) tail.0 in
         let leaf : Leaf p.token.kind = grind only (cur.1, k) in

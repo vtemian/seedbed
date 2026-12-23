@@ -5,6 +5,7 @@ from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Derivations 256 use Run, statement
 from Rattle.seedbed_typescript.specs.BlockGrammar use Simple, finish, valid-at
 from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
+from Rattle.seedbed_typescript.specs.Tree use File as Valid
 from Rattle.seedbed_typescript.specs.TokenProof use Tokens
 from Rattle.seedbed_typescript.specs.Examples use Agrees, verify
 from Rattle.seedbed_typescript.specs.DepthRoom use budget
@@ -21,16 +22,20 @@ End s ys b =
     b.token.kind ≡ 1 × b.token.start ≡ length s × b.token.end ≡ length s ×
     pending b ≡ None × b.nodes ≡ ys
 
+pub simple : {size : ℕ} {ys : List Node} →
+    Simple size ys → Grows [] ys → Valid (finish size ys) size
+simple spans layout = valid-at {start = 0} (grind) spans layout
+
 abbrev pub Case : List ℕ → Token → List Node → Type 0
 Case s t ys =
-    At s 0 t × ¬ (t.kind ≡ 1) × t.start ≡ 0 × Simple (length s) ys × Grows [] ys ×
+    At s 0 t × ¬ (t.kind ≡ 1) × t.start ≡ 0 × Valid (finish (length s) ys) (length s) ×
     ((a b : Parser) (r : Step) → Initial s t a → Run (statement true a b r) →
         r ≡ Ok tt × a.token.start < b.token.start × End s ys b)
 
 item : {s : List ℕ} {t : Token} {ys : List Node} {a b : Parser} {r : Step} →
     Case s t ys → Initial s t a → Run (statement true (activate a) b r) →
     r ≡ Ok tt × a.token.start < b.token.start × End s ys b
-item {a = a} {b} {r} d start h = d.5 (activate a) b r start h
+item {a = a} {b} {r} d start h = d.4 (activate a) b r start h
 
 prefix : {s : List ℕ} {t : Token} {ys : List Node} {a p : Parser} →
     Case s t ys → Initial s t a → Prefix a p → (p ≡ a) ⊎ End s ys p
@@ -76,4 +81,4 @@ accept {s} ys room tokens d eq =
     rw eq (verify room tokens (λ _ _ h. raw d h)
         (λ _ _ check.
             let final = rw (raw d check.1) at check.2 in
-            final.0 (valid-at {size = length s} {start = 0} (grind) d.3 d.4)))
+            final.0 d.3))
