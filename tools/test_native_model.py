@@ -398,6 +398,35 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_keyword_arguments_select_the_spread_rule_only_after_a_named_miss(self):
+        source = self.root / "src/parser/argument.rt"
+        original = (native_model.link.RATTLE / "src/parser/argument.rt").read_text()
+        source.write_text(original)
+        native_model.keyword_arguments(self.root)
+        proof = self.lib.read_text()
+
+        def clause(rule, path=""):
+            key = f"parser-argument-{rule}-returns{path}-clause-argument known = "
+            return proof.split(key, 1)[1].split("\n\n", 1)[0]
+
+        for path in ("-then-not-at", "-in_err-found", "-else-found", ""):
+            body = clause("named_keyword", path)
+            self.assertEqual("known.parse_expression-found.ensures.expr" in body, path != "-then-not-at")
+            self.assertEqual("known.element-value.is" in body, not path)
+            self.assertEqual("known.finish.ensures.model" in body, not path)
+        for form in ("starred", "double_starred"):
+            rule = "parse_kwarg_or_" + form
+            for path in ("-in_err-budget", "-in_err-found", "-in-Some", ""):
+                body = clause(rule, path)
+                self.assertEqual("known.named_keyword-found.ensures.argument" in body, path != "-in_err-budget")
+                self.assertEqual("known.parse_starred_expression.ensures.slice n" in body, not path and form == "starred")
+                self.assertEqual("known.finish.ensures.model" in body, not path and form == "double_starred")
+            self.assertIn(f"way.{rule}.ensures.argument", clause("keyword_item"))
+        self.assertNotIn("known.keyword_item", clause("comma_keyword_item", "-then-not-at"))
+        self.assertIn("known.keyword_item.ensures.argument k tag n", clause("comma_keyword_item"))
+        self.assertEqual(port_runtime.erase("parser/argument", original).split(),
+                         port_runtime.erase("parser/argument", source.read_text()).split())
+
     def test_argument_items_only_apply_the_suffix_check_on_the_fallback(self):
         source = self.root / "src/parser/argument.rt"
         original = (native_model.link.RATTLE / "src/parser/argument.rt").read_text()

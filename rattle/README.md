@@ -979,6 +979,13 @@ precedes a plain expression. The plain expression must not end just
 before `:=`. A following `=` leaves the argument for the keyword
 parser. Both retries use the original cursor in the returned state.
 
+`linked/KeywordArgument.antt` compares the two keyword item modes.
+Both try a name and equals sign first. A successful value expression
+uses the name token in the returned parser to build the keyword.
+On a miss the first mode permits a starred expression, the second
+a double star followed by an expression with no keyword name.
+A missing comma stops the separated rule before either mode runs.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

@@ -661,6 +661,50 @@ def expression_entry(target):
           }))
 
 
+def keyword_arguments(target):
+    header = "fn named_keyword(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+    finish = """(known.element-value.value, grind only (known.element-value.is, known.deref.ensures.value),
+            known.finish.ensures.model)"""
+    named = {"-then-not-at": "(λ _. grind default_tactic)"}
+    for path, proof in child_call("parse_expression", finish,
+                                  "(known.parse_expression-found.ensures.expr arg.0 arg.1)").items():
+        named[path] = f"(λ ready. ((λ starts. let arg = ready starts in {proof}), grind default_tactic))"
+    paths(target, "parser/argument", "named_keyword", header, "KeywordArgument", "Named", "named_keyword_model",
+          tuple(k for k in named if k), MEMO_ARGS[:-1], recursive=True, label="argument", evidence=named)
+
+    first = "known.named_keyword-found.ensures.argument"
+    star = choice_evidence("named_keyword", "(known.parse_starred_expression.ensures.slice n)", first)
+    double = choice_evidence("named_keyword", "", first)
+    tail = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
+    for path, outcome in hit_outcomes("known.finish.ensures.model", repeat=True).items():
+        tail[path] = f"""(λ ready. inl (grind default_tactic, (known.borrow-parse_expression.new,
+            known.parse_expression-found.result, (let arg = ready (grind default_tactic) in
+            known.parse_expression-found.ensures.expr arg.0 arg.1), {outcome})))"""
+    for path, body in tail.items():
+        double[path] = choice_evidence("named_keyword", body, first)[""]
+    for fn, model, proof, branches in (
+        ("parse_kwarg_or_starred", "Single", "or_starred_model",
+         {k: f"(λ n. {v})" for k, v in native_choices.descending(star).items()}),
+        ("parse_kwarg_or_double_starred", "Double", "or_double_model", native_choices.descending(double)),
+    ):
+        paths(target, "parser/argument", fn, pattern_signature(fn), "KeywordArgument", model, proof,
+              tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="argument", evidence=branches)
+
+    def signature(name):
+        return pattern_signature(name).removeprefix("pub(super) ").replace(") ->", "    which: KeywordItem,\n) ->")
+
+    args = (*MEMO_ARGS[:-1], "which")
+    arms = [f"(_, _, way.in-{arm}.is, way.value-is, way.parse_kwarg_or_{form}.ensures.argument)"
+            for arm, form in (("OrStarred", "starred"), ("OrDoubleStarred", "double_starred"))]
+    paths(target, "parser/argument", "keyword_item", signature("keyword_item"), "KeywordArgument", "Item",
+          "keyword_item_model", (), args, recursive=True, label="argument", evidence=native_rules.branches(arms, "which"))
+    paths(target, "parser/argument", "comma_keyword_item", signature("comma_keyword_item"), "KeywordArgument", "Comma",
+          "comma_keyword_model", ("-then-not-at",), args, recursive=True, label="argument", evidence={
+              "-then-not-at": "(λ k tag n. inr (grind default_tactic))",
+              "": "(λ k tag n. inl (grind default_tactic, known.keyword_item.ensures.argument k tag n))",
+          })
+
+
 def argument_items(target):
     def fallback(first, fact, second, call):
         head = f"known.{first}-found.ensures.{fact}"
@@ -5511,7 +5555,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
-               "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
+               "HandlerChoice", "GatherLoop", "TryStatement", "Decorators", "KeywordArgument",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -5635,6 +5679,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     primary_raw(target)
     named_expressions(target)
     argument_items(target)
+    keyword_arguments(target)
     augassign(target)
     single_node(target)
     constants(target)
