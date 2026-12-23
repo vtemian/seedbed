@@ -1,7 +1,7 @@
 import Spec.TypeScript.Full.ArrayBindingRun
 import Spec.TypeScript.Full.CompoundClose
 import Spec.TypeScript.Full.SpreadRun
-import Spec.TypeScript.Full.TupleListRun
+import Spec.TypeScript.Full.TupleListStep
 import Spec.TypeScript.Full.TypeMemberEval
 
 namespace Spec.TypeScript.Full
@@ -82,11 +82,10 @@ theorem incremental_type_member_list_span {stop : Nat} {tr : Derivation}
     change eval src (run grammar src d) ctx pos typeMemberList = _ at result
     exact (typeMemberList_hit result).1
 
-theorem run_incremental_tuple_type (d : Nat) (on : extra .tuple_type = true)
-    (off : extra .tuple_element = false) :
+theorem run_incremental_tuple_type (d : Nat) (on : extra .tuple_type = true) :
     run (incremental extra) src (d + 1) .tuple_type ctx pos =
       compoundReply .tuple src ctx pos (fun p =>
-        tupleList src ctx d (emptyArrayItems p) (src.length - p + 1)) := by
+        tupleList src ctx (run (incremental extra) src d .tuple_element ctx) (emptyArrayItems p)) := by
   rw [run, incremental_step (body := tupleType) on rfl]
   let read := run (incremental extra) src d
   have eq : eval src read ctx pos tupleType = compoundReply .tuple src ctx pos (fun p =>
@@ -96,33 +95,35 @@ theorem run_incremental_tuple_type (d : Nat) (on : extra .tuple_type = true)
   rw [eq]
   apply congrArg (compoundReply .tuple src ctx pos)
   funext p
-  exact eval_tupleList (d := d) (fun _ => tuplePending_run off)
+  exact eval_tupleList
 
-def tupleTail (src : Source) (ctx : Context) (d start : Nat) (items : Items Node) (fuel : Nat) :
-    Reply Node :=
-  bindReply (tupleList src ctx d items fuel) (compoundClose .tuple src ctx start)
+def tupleTail (src : Source) (ctx : Context) (child : Nat → Reply Node) (start : Nat)
+    (items : Items Node) : Reply Node :=
+  bindReply (tupleList src ctx child items) (compoundClose .tuple src ctx start)
+
+variable {child : Nat → Reply Node}
 
 theorem tupleTail_cut :
-    bindReply (cutReply pos (tupleList src ctx d items fuel))
-      (compoundClose .tuple src ctx start) = tupleTail src ctx d start items fuel := by
+    bindReply (cutReply pos (tupleList src ctx child items))
+      (compoundClose .tuple src ctx start) = tupleTail src ctx child start items := by
   unfold tupleTail
-  cases h : tupleList src ctx d items fuel with
+  cases h : tupleList src ctx child items with
   | fail why =>
     cases why
     case miss => exact False.elim (tupleList_committed h)
     all_goals rfl
   | hit => rfl
 
-theorem tupleTail_succ :
-    tupleTail src ctx d start items (fuel + 1) =
+theorem tupleTail_succ (growth : ArrayProgress src child) (valid : items.span.stop ≤ src.length) :
+    tupleTail src ctx child start items =
       match tupleSlot src ctx items.span.stop with
       | .lexical e => .fail (.lexical e)
       | .strict offset => .fail (.syntaxError offset)
-      | .element => .fail (tuplePending d)
+      | .element => bindReply (tupleRead src ctx child items) (compoundClose .tuple src ctx start)
       | .done => compoundClose .tuple src ctx start items items.span.stop
-      | .hole c => prependReply {tokens := [c]} (tupleTail src ctx d start
-          (pushArray items (Node.missingType ctx items.span.stop) c.span.stop true) fuel) := by
-  rw [tupleTail, tupleList]
+      | .hole c => prependReply {tokens := [c]} (tupleTail src ctx child start
+          (pushArray items (Node.missingType ctx items.span.stop) c.span.stop true)) := by
+  rw [tupleTail, tupleList_step growth valid]
   cases tupleSlot src ctx items.span.stop with
   | hole => exact bind_prepend ..
   | done => exact bindReply_pure ..
