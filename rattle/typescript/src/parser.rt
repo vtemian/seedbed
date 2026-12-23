@@ -649,8 +649,8 @@ fn file(p: &mut Parser) -> Step
 }
 
 #[total]
-fn pass<'a>(source: &'a [u8], tsx: bool, entries: &'a [(usize, bool)]) -> (Parser<'a>, Step)
-    ensures run { program.Attempt source.now tsx entries.now result.0 result.1 }
+fn pass<'a>(source: &'a [u8], tsx: bool, entries: &'a [(usize, bool)], probe: bool) -> (Parser<'a>, Step)
+    ensures run { program.Attempt source.now tsx entries.now probe result.0 result.1 }
     ensures depth { result.0.depth ≤ 256 }
     ensures roots { result.1 ≡ Ok tt → program.Roots result.0.nodes 0 }
     ensures source_tree { result.1 ≡ Ok tt → tree.Source result.0.nodes (length source.now) }
@@ -672,7 +672,7 @@ fn pass<'a>(source: &'a [u8], tsx: bool, entries: &'a [(usize, bool)]) -> (Parse
         decorator_await: false,
         schedule: entries,
         left: entries.len(),
-        reparsing: false,
+        reparsing: probe,
     };
     let result = file(&mut p);
     (p, result)
@@ -680,14 +680,14 @@ fn pass<'a>(source: &'a [u8], tsx: bool, entries: &'a [(usize, bool)]) -> (Parse
 
 #[total]
 fn preview(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>)
-    ensures run { program.Attempt source.now tsx [] result.0 result.1 }
+    ensures run { program.Attempt source.now tsx [] false result.0 result.1 }
     ensures choice { selection.Choice source.now result.0.nodes result.1 result.2 }
     ensures depth { result.0.depth ≤ 256 }
     ensures roots { result.1 ≡ Ok tt → program.Roots result.0.nodes 0 }
     ensures source_tree { result.1 ≡ Ok tt → tree.Source result.0.nodes (length source.now) }
     ensures restored { result.1 ≡ Ok tt → result.0.depth ≡ 0 }
 {
-    let (p, status) = pass(source, tsx, &[]);
+    let (p, status) = pass(source, tsx, &[], false);
     let entries = if status.is_ok() { awaits::plan(source, &p.nodes) } else { Vec::new() };
     (p, status, entries)
 }
@@ -697,14 +697,14 @@ fn reparse<'a>(
     source: &'a [u8], tsx: bool, first: Parser<'a>, status: Step, entries: &'a [(usize, bool)],
 ) -> (Parser<'a>, Step)
     requires {
-        program.Attempt source.now tsx [] first status ×
+        program.Attempt source.now tsx [] false first status ×
         selection.Choice source.now first.nodes status entries.now ×
         program.Finished source.now first status
     }
     ensures run { program.Scheduled source.now tsx result.0 result.1 }
     ensures finished { program.Finished source.now result.0 result.1 }
 {
-    if entries.is_empty() { (first, status) } else { pass(source, tsx, entries) }
+    if entries.is_empty() { (first, status) } else { pass(source, tsx, entries, false) }
 }
 
 #[total]
@@ -766,7 +766,7 @@ pub fn parse_declaration_file(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
             tree.Source nodes (length source.now)
     }
 {
-    let (p, status) = pass(source, false, &[]);
+    let (p, status) = pass(source, false, &[], false);
     report(p, status)
 }
 
@@ -776,6 +776,23 @@ mod tests {
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
         FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass, preview, reparse,
     };
+
+    #[test]
+    fn probe_can_reach_an_export_after_an_ambiguous_operand() {
+        let source = b"await /x/; await!x; await(p); export {};";
+        let (_, script) = pass(source, false, &[], false);
+        assert!(script.is_err());
+        let (p, status) = pass(source, false, &[], true);
+        assert!(status.is_ok());
+        assert!(p.error.is_none());
+        assert_eq!(p.nodes[1].kind, AWAIT_EXPRESSION);
+        assert_eq!(p.nodes[5].kind, AWAIT_EXPRESSION);
+        assert_eq!(p.nodes[9].kind, CALL_EXPRESSION);
+        assert!(p.reparsing && !p.in_async);
+        let source = b"if (ok) await /a/.test(s); const x = await!p; export {};";
+        let (p, status) = pass(source, true, &[], true);
+        assert!(status.is_ok() && p.error.is_none());
+    }
 
     #[test]
     fn module_context_depends_on_the_complete_script() {
@@ -822,7 +839,7 @@ mod tests {
     fn file_leaves_await_context_at_the_next_unmarked_statement() {
         let source = b"await(p); await(q);";
         let entries = [(9, false), (0, true)];
-        let (p, status) = pass(source, false, &entries);
+        let (p, status) = pass(source, false, &entries, false);
         assert!(status.is_ok());
         assert_eq!(p.nodes.len(), 10);
         assert_eq!(p.nodes[2].kind, AWAIT_EXPRESSION);

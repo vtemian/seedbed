@@ -316,7 +316,7 @@ mod tests {
     #[test]
     fn schedules_use_full_starts_in_reverse_statement_order() {
         let source = b" /* a */ x; /* b */ await(p);\n y;";
-        let (p, status) = pass(source, false, &[]);
+        let (p, status) = pass(source, false, &[], false);
         assert!(status.is_ok());
         let nodes = p.nodes;
         let hi = nodes.len() - 2;
@@ -330,7 +330,7 @@ mod tests {
     }
 
     fn flags(source: &[u8], own: bool, file: bool) {
-        let (p, status) = pass(source, false, &[]);
+        let (p, status) = pass(source, false, &[], false);
         assert!(status.is_ok());
         let nodes = p.nodes;
         let hi = nodes.len() - 2;
@@ -375,7 +375,7 @@ mod tests {
     }
 
     fn gate(source: &[u8], expected: bool) {
-        let (p, status) = pass(source, false, &[]);
+        let (p, status) = pass(source, false, &[], false);
         assert!(status.is_ok());
         let xs = p.nodes;
         let i = xs.len() - 3;
