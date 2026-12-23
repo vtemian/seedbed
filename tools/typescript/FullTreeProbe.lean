@@ -2707,6 +2707,49 @@ private def specifierCases : IO (Array Json) := do
           ("pos", toJson pos), ("code", toJson code)] ++ fields))
   return cases
 
+private def namedListCases : IO (Array Json) := do
+  let long := String.intercalate ", " ((List.range 32).map fun i => s!"name{i}")
+  let good := ["{}", "{ /*🍐*/\n }", "{x}", "{x,}", "{x, y, z}",
+    "{ π /*a*/, // b\n'🍐' as 𐐀 , /*c*/ type U as V /*d*/, /*e*/ }",
+    "{type, type as, type as X, type as as, type as as Y, type T, type T as W}",
+    "{from, from as f, fr\\u006fm, ty\\u0070e U, #x as #y,}", "{" ++ long ++ "}"]
+  let bad := [("{", 1005), ("{x,", 1005), ("{x /*π*/ y}", 1005), ("{x,,y}", 1003),
+    ("{x, y as /*🍐*/ }", 1003), ("{x, type T \\u0061s y}", 1260), ("{x, /*", 1010),
+    ("{x, from /*", 1010), ("{π, \"broken", 1002)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("list." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for importing in [true, false] do
+      let ctx := if importing then root else root.enter .exportBody
+      let word := if importing then "import" else "export"
+      let rule := "named_" ++ word ++ "s"
+      let pos := word.toUTF8.size
+      let before := word ++ " /*🍐*/ "
+      let extra := if importing then [("{x, default}", 1003), ("{x as 'y'}", 1003)]
+        else [("{'🍐', x as default, type 'x' as 'y', await}", 0)]
+      for (sample, code) in (good.map (·, 0)) ++ [("* as N", 0)] ++ bad ++ extra do
+        let text := before ++ sample ++ " from 'm';"
+        let src := Spec.Lexical.utf8_text text
+        let read : Nat → Initial.Reply Node := fun depth =>
+          let run := Initial.run grammar src depth
+          if importing then run .named_imports ctx pos else run .named_exports ctx pos
+        let fields ← match read 5 with
+          | .hit n stop tr => do
+            unless stop == n.span.stop && stop == (before ++ sample).toUTF8.size do
+              throw (IO.userError s!"Bad list boundary in {text}")
+            let .fail .exhausted := read 4 | throw (IO.userError s!"Bad list depth in {text}")
+            let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+            pure [("tree", ← treeJson src n), ("trace", toJson trace),
+              ("marks", toJson (tr.marks.map markJson))]
+          | .fail .miss => pure [("tree", Json.null), ("trace", .arr #[]), ("marks", .arr #[])]
+          | .fail (.syntaxError p) => pure [("start", toJson p), ("error", .str "syntaxError")]
+          | .fail (.lexical d) => pure [("start", toJson d.offset), ("error", .str d.kind.name)]
+          | _ => throw (IO.userError s!"Unexpected list failure in {text}")
+        cases := cases.push (Json.mkObj ([("name", .str s!"namedList{cases.size}.{ext}"),
+          ("text", .str text), ("rule", .str rule), ("pos", toJson pos), ("code", toJson code)] ++ fields))
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2736,6 +2779,7 @@ private def probeGroups : List ProbeGroup := [
   [("namespaceWords", nodeCases "namespaceWord" namespaceWordSites),
    ("namespaceWordMisses", namespaceWordMisses)],
   [("specifiers", specifierCases)],
+  [("namedLists", namedListCases)],
   [("assignments", binaryPairs true), ("operators", operatorCases)],
   [("declarations", declarationCases), ("modules", moduleCases), ("pragmas", pragmaCases)],
   [("classes", classCases), ("callables", callableCases), ("arrows", arrowCases)],

@@ -51,6 +51,7 @@ const {
   entities,
   namespaceWords, namespaceWordMisses,
   specifiers,
+  namedLists,
 } = JSON.parse(raw)
 const layouts = new Map(schema)
 compareSourceFiles(sources, layouts)
@@ -3829,6 +3830,63 @@ for (const { name, text, rule, label, pos, code, error, start, tree, trace, mark
 for (const [key, seen] of specifierCoverage) {
   assert.deepEqual(seen, new Set(['value', 'alias', 'type', 'type_alias', 'miss', 'string', 'hash', 'escaped',
     1002, 1003, 1010, 1260]), key)
+}
+
+const namedListCoverage = new Map()
+for (const rule of ['named_imports', 'named_exports']) {
+  for (const ext of ['ts', 'tsx', 'd.ts']) namedListCoverage.set(rule + '.' + ext, new Set())
+}
+for (const { name, text, rule, pos, code, error, start, tree, trace, marks } of namedLists) {
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const seen = namedListCoverage.get(rule + name.slice(name.indexOf('.')))
+  const importing = rule === 'named_imports'
+  const scope = importing ? undefined : file.isDeclarationFile ? 'ambientExport' : 'exportBody'
+  if (code) {
+    const first = checkFirstError(file, code, start, error)
+    rustRule(file, rule, pos, { error, offset: start }, [], scope)
+    seen.add(code)
+    if (code === 1005 && text.startsWith('from', first.start)) seen.add('from')
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [stmt] = file.statements
+  assert.ok(importing ? ts.isImportDeclaration(stmt) : ts.isExportDeclaration(stmt), text)
+  const group = importing ? stmt.importClause.namedBindings : stmt.exportClause
+  assert.equal(view.offset(group.pos), pos, text)
+  rustRule(file, rule, pos, tree, trace, scope)
+  if (ts.isNamespaceImport(group) || ts.isNamespaceExport(group)) {
+    assert.deepEqual([tree, trace, marks], [null, [], []], text)
+    seen.add('miss')
+    continue
+  }
+  assert.ok(importing ? ts.isNamedImports(group) : ts.isNamedExports(group), text)
+  const { elements } = group
+  const left = group.getFirstToken(file)
+  const right = group.getLastToken(file)
+  assert.deepEqual([left.kind, right.kind], [k.OpenBraceToken, k.CloseBraceToken], text)
+  assert.deepEqual([elements.pos, elements.end], [left.end, right.pos], text)
+  assert.equal(Boolean(group.flags & ts.NodeFlags.AwaitContext), !importing, text)
+  assert.deepEqual(projectFull(file, layouts, group), tree, text)
+  compareTrace(file, trace, group)
+  const commas = Math.max(0, elements.length - 1) + Number(elements.hasTrailingComma)
+  const count = elements.reduce((n, e) => n + 1 + Number(e.isTypeOnly) + (e.propertyName ? 2 : 0), 2 + commas)
+  assert.deepEqual(trace.map(([goal]) => goal), Array(count).fill('normal'), text)
+  const end = view.offset(group.end)
+  const inside = typeMarks(file, view, stmt).filter(([, from, to]) => from >= pos && to <= end)
+  const index = inside.findIndex(([id]) => id === rule + '.braces')
+  assert.deepEqual(inside[index], [rule + '.braces', pos, end], text)
+  assert.deepEqual(marks, inside.slice(index), text)
+  if (!elements.length) seen.add('empty')
+  if (elements.hasTrailingComma) seen.add('trailing')
+  if (elements.length === 32) seen.add('long')
+  for (const item of elements) {
+    seen.add(item.isTypeOnly ? item.propertyName ? 'type_alias' : 'type' : item.propertyName ? 'alias' : 'value')
+  }
+}
+for (const [key, seen] of namedListCoverage) {
+  assert.deepEqual(seen, new Set(['empty', 'trailing', 'long', 'miss', 'from', 'value', 'alias', 'type', 'type_alias',
+    1002, 1003, 1005, 1010, 1260]), key)
 }
 
 const atomKinds = new Map([
