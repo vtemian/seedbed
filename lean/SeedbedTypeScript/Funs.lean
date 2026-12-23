@@ -21509,28 +21509,28 @@ def parser.driver.unary.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::unary::jsx_ahead]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/unary.rs', lines 173:0-185:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/unary.rs', lines 173:0-184:1 -/
 def parser.driver.unary.jsx_ahead
   (src : Slice Std.U8) (mode : token.Mode) (pos : Std.Usize) :
   Result Bool
   := do
   let r ← scanner.scan src pos token.Goal.Normal mode
   match r with
-  | core.result.Result.Ok t =>
-    let b ← name_role.NameRole.accepts name_role.NameRole.Property t.kind
+  | core.result.Result.Ok item =>
+    let b ← name_role.NameRole.accepts name_role.NameRole.Property item.kind
     if b
     then ok true
     else
       let r1 ← scanner.scan src pos token.Goal.JsxTag mode
       match r1 with
-      | core.result.Result.Ok t1 =>
-        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq t1.kind
+      | core.result.Result.Ok t =>
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq t.kind
           token.TokenKind.Greater
       | core.result.Result.Err _ => ok false
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::unary::update_op]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/unary.rs', lines 187:0-189:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/unary.rs', lines 186:0-188:1 -/
 def parser.driver.unary.update_op (kind : token.TokenKind) : Result Bool := do
   let b ←
     token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
@@ -21542,7 +21542,7 @@ def parser.driver.unary.update_op (kind : token.TokenKind) : Result Bool := do
       token.TokenKind.Decrement
 
 /-- [seedbed_typescript::parser::driver::unary::update]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/unary.rs', lines 191:0-210:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/unary.rs', lines 190:0-209:1 -/
 def parser.driver.unary.update
   (src : Slice Std.U8) (state : parser.full.Parser)
   (inner : parser.full.Request) :
@@ -21593,7 +21593,7 @@ def parser.driver.unary.update
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::unary::postfix]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/unary.rs', lines 212:0-243:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/unary.rs', lines 211:0-242:1 -/
 def parser.driver.unary.postfix
   (src : Slice Std.U8) (state : parser.full.Parser)
   (context : parser.full.Context)
