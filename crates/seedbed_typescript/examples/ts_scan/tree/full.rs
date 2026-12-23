@@ -347,6 +347,34 @@ fn template_fields(
     template_fragment(src, node.span, &node.kind)
 }
 
+fn postfix_type_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    if let full::Kind::ArrayType(id) = *kind {
+        let value = node_by_id(src, state, id)?;
+        return Ok(("ArrayType", format!(r#"["elementType",{value}]"#)));
+    }
+    if let full::Kind::IndexedAccessType(object, index) = *kind {
+        let base = node_by_id(src, state, object)?;
+        let key = node_by_id(src, state, index)?;
+        return Ok((
+            "IndexedAccessType",
+            format!(r#"["objectType",{base}],["indexType",{key}]"#),
+        ));
+    }
+    let (name, id, flag) = if let full::Kind::JsDocNullableType(id, flag) = *kind {
+        ("JSDocNullableType", id, flag)
+    } else if let full::Kind::JsDocNonNullableType(id, flag) = *kind {
+        ("JSDocNonNullableType", id, flag)
+    } else {
+        return Err(io::Error::other("expected a postfix type"));
+    };
+    let value = node_by_id(src, state, id)?;
+    Ok((name, format!(r#"["type",{value}],["postfix",{flag}]"#)))
+}
+
 fn assertion_fields(
     src: &[u8],
     state: &full::Parser,
@@ -464,15 +492,25 @@ fn parameter_child(
 fn type_parameter_fields(
     src: &[u8],
     state: &full::Parser,
-    kind: &full::Kind,
+    node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
+    if let full::Kind::InferType(id) = node.kind {
+        let param = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+        if !matches!(param.kind, full::Kind::TypeParameter { .. })
+            || param.span.stop != node.span.stop
+        {
+            return Err(io::Error::other("expected an infer type parameter"));
+        }
+        let value = node_json(src, state, param)?;
+        return Ok(("InferType", format!(r#"["typeParameter",{value}]"#)));
+    }
     let full::Kind::TypeParameter {
         ref modifiers,
         name,
         constraint,
         default_type,
         expression,
-    } = *kind
+    } = node.kind
     else {
         return Err(io::Error::other("expected a type parameter"));
     };
@@ -480,7 +518,18 @@ fn type_parameter_fields(
         Some(xs) => items_json(src, state, xs)?,
         None => "null".to_owned(),
     };
-    let name = identifier_json(src, state, name)?;
+    let name = if node.context.type_probe && modifiers.is_none() {
+        let child = state.node(name).ok_or(io::ErrorKind::InvalidData)?;
+        if !matches!(
+            child.kind,
+            full::Kind::Identifier | full::Kind::PrivateIdentifier
+        ) {
+            return Err(io::Error::other("expected an infer parameter name"));
+        }
+        parameter_child(src, state, name, Some(node.span.start))?
+    } else {
+        identifier_json(src, state, name)?
+    };
     let constraint = optional_node(src, state, constraint)?;
     let default = optional_node(src, state, default_type)?;
     let expression = optional_node(src, state, expression)?;
@@ -1052,6 +1101,10 @@ fn node_fields(
         }
         full::Kind::BindingElement { .. } => binding_fields(src, state, &node.kind)?,
         full::Kind::JsDocAllType => ("JSDocAllType", String::new()),
+        full::Kind::ArrayType(_)
+        | full::Kind::IndexedAccessType(..)
+        | full::Kind::JsDocNullableType(..)
+        | full::Kind::JsDocNonNullableType(..) => postfix_type_fields(src, state, &node.kind)?,
         full::Kind::JsDocNamepathType => ("JSDocNamepathType", String::from(r#"["type",null]"#)),
         full::Kind::Operator(k) => (operator_kind(k)?, String::new()),
         full::Kind::NumericLiteral
@@ -1086,7 +1139,9 @@ fn node_fields(
         | full::Kind::CallExpression(..)
         | full::Kind::NewExpression(..) => access_fields(src, state, node)?,
         full::Kind::JsxClosingElement(id) => ("JsxClosingElement", closing_fields(src, state, id)?),
-        full::Kind::TypeParameter { .. } => type_parameter_fields(src, state, &node.kind)?,
+        full::Kind::TypeParameter { .. } | full::Kind::InferType(_) => {
+            type_parameter_fields(src, state, node)?
+        }
         full::Kind::SingleParameter(_)
         | full::Kind::ThisParameter { .. }
         | full::Kind::Parameter { .. }
@@ -1140,6 +1195,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "mapped_type" => NodeRule::MappedType,
         "function_type" => NodeRule::FunctionType,
         "constructor_type" => NodeRule::ConstructorType,
+        "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
         "update_expression" => NodeRule::UpdateExpression,
@@ -1412,6 +1468,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::TypeOrPredicate
                 | NodeRule::FunctionType
                 | NodeRule::ConstructorType
+                | NodeRule::InferType
                 | NodeRule::TemplateExpression
                 | NodeRule::TemplateSpan
                 | NodeRule::TaggedTemplate

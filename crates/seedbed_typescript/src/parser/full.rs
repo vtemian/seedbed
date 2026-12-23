@@ -155,6 +155,11 @@ pub enum Kind {
     TemplateLiteralType(NodeId, Items),
     TemplateLiteralTypeSpan(NodeId, NodeId),
     LiteralType(NodeId),
+    ArrayType(NodeId),
+    IndexedAccessType(NodeId, NodeId),
+    JsDocNullableType(NodeId, bool),
+    JsDocNonNullableType(NodeId, bool),
+    InferType(NodeId),
     TypeAssertionExpression(NodeId, NodeId),
     PrefixUnaryExpression {
         operator: TokenKind,

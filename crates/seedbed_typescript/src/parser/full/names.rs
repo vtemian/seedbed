@@ -298,6 +298,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::JsxOpeningFragment
         | K::JsxClosingFragment => Status::Present,
         K::LiteralType(i)
+        | K::InferType(i)
         | K::AwaitExpression(i)
         | K::DeleteExpression(i)
         | K::TypeOfExpression(i)
@@ -308,6 +309,9 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ParenthesizedExpression(i)
         | K::ParenthesizedType(i)
         | K::NonNullExpression(i)
+        | K::ArrayType(i)
+        | K::JsDocNullableType(i, _)
+        | K::JsDocNonNullableType(i, _)
         | K::JsxClosingElement(i)
         | K::NamespaceImport(i)
         | K::NamespaceExport(i)
@@ -323,6 +327,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::AsExpression(a, b)
         | K::SatisfiesExpression(a, b)
         | K::ElementAccessExpression(a, b)
+        | K::IndexedAccessType(a, b)
         | K::TaggedTemplateExpression(a, b)
         | K::QualifiedName { left: a, right: b } => join(t.child(*a), t.child(*b)),
         K::ArrayBindingPattern(xs)

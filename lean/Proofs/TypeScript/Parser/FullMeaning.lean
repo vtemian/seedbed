@@ -187,6 +187,7 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolve t value).bind fun child => (resolve t lit).map fun literal =>
         .mk span .templateLiteralTypeSpan (.child child (.child literal .nil)) flags
     | .LiteralType i => (resolve t i).map fun child => .mk span .literalType (.child child .nil) flags
+    | .InferType i => (resolve t i).map fun child => .mk span .inferType (.child child .nil) flags
     | .TypeAssertionExpression i j =>
       (resolve t i).bind fun ty => (resolve t j).map fun value =>
         .mk span .typeAssertionExpression (.child ty (.child value .nil)) flags
@@ -295,6 +296,15 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
         .mk span .elementAccessExpression (.child left (.optional none (.child right .nil))) flags
     | .NonNullExpression i => (resolve t i).map fun value =>
       .mk span .nonNullExpression (.child value .nil) flags
+    | .ArrayType i => (resolve t i).map fun value =>
+      .mk span .arrayType (.child value .nil) flags
+    | .IndexedAccessType i j =>
+      (resolve t i).bind fun base => (resolve t j).map fun index =>
+        .mk span .indexedAccessType (.child base (.child index .nil)) flags
+    | .JsDocNullableType i postfix => (resolve t i).map fun value =>
+      .mk span .jSDocNullableType (.child value (.flag postfix .nil)) flags
+    | .JsDocNonNullableType i postfix => (resolve t i).map fun value =>
+      .mk span .jSDocNonNullableType (.child value (.flag postfix .nil)) flags
     | .CallExpression e xs =>
       (resolve t e).bind fun left => (resolveItems src t xs).map fun args =>
         .mk span .callExpression
