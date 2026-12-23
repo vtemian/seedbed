@@ -40,7 +40,7 @@ private theorem finish_eq (t : full.Parser) (head : Head) (stop : Usize)
     (args : Option full.Items) :
     finish t head stop args = publish t (built head stop args) := by
   cases h : head.query <;> simp only [finish, built, h, Bool.false_eq_true, ↓reduceIte,
-    Std.bind_ok] <;> rfl
+    Std.bind_ok]
 
 theorem Ready.finish_spec (h : Ready src s t head ctx subjectNode first)
     (u : full.Parser) (stop : Usize) (args : Option full.Items) (xs : Option Full.Delimited)
@@ -57,7 +57,7 @@ theorem Ready.finish_spec (h : Ready src s t head ctx subjectNode first)
   have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
       (built head stop args) =
         some (Full.namedTypeNode ctx head.query head.start.val subjectNode xs stop.val) := by
-    rw [full.decodeNode, ite_eq_left bounds]
+    erw [full.decodeNode, ite_eq_left bounds]
     cases query : head.query <;>
       simp only [built, query, Bool.false_eq_true, ↓reduceIte, h.context, means, resolved,
         Full.namedTypeNode] <;> rfl

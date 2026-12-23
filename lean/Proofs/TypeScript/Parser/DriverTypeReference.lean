@@ -22,7 +22,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
-    case Miss => exact ⟨post.1, by rw [post.2]; rfl⟩
+    case Miss => exact ⟨post.1, by rw [post.2]⟩
     case TooLarge => exact post
     all_goals rw [post]; rfl
   | Ok pair =>

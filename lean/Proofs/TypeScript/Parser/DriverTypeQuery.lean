@@ -84,7 +84,6 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         have ready : type_reference.Ready src s t head ctx subjectNode first :=
           ⟨hm.trans (congrArg specMode ext.1.symm), hc, h, h32, ih, rfl, ext,
             ⟨bounds.1.trans range.1, range.2⟩, means, by simp [seen, tokens, first]⟩
-        simp only [inner] at hit
         rw [hit]
         exact ready.tail_spec
 

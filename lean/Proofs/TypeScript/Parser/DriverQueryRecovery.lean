@@ -57,11 +57,11 @@ private theorem recover_loop_spec (src : Slice U8) (s : full.Parser) (q : full.R
     obtain ⟨ext, post⟩ := hp
     cases r with
     | Err e =>
-      simp only [Std.bind_ok]
+      erw [Std.bind_ok]
       cases e
-      case TooLarge => rw [WP.spec_ok]; exact ⟨ext, post⟩
+      case TooLarge => erw [WP.spec_ok]; exact ⟨ext, post⟩
       case Exhausted =>
-        rw [WP.spec_ok, post]
+        erw [WP.spec_ok, post]
         exact ⟨ext, rfl⟩
       all_goals
         first | rw [post.2] | rw [post]
@@ -102,11 +102,20 @@ theorem missing_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     exact ⟨ext, Or.inl size⟩
-  · have cursor := rel.1
-    rw [cursor] at rel
+  · have atHole : full.NodeRel (specSource src) t p (Full.Node.missingType ctx q.pos.val)
+        p.span.stop.val := ⟨rfl, rel.2⟩
+    change (do
+      let cf ← core.result.Result.Insts.CoreOpsTry.branch
+        (core.result.Result.Ok p : core.result.Result full.Parsed error.ParseError)
+      match cf with
+      | .Continue val => recover src t q val
+      | .Break residual => do
+        let r ← core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+          (full.Parsed × Usize) (core.convert.FromSame error.ParseError) residual
+        ok (r, t)) ⦃ r out => _ ⦄
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
     apply WP.spec_mono (recover_loop_spec src t q ctx p _ _
-      (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1 h32 rel (Nat.lt_succ_self _))
+      (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1 h32 atHole (Nat.lt_succ_self _))
     rintro ⟨_, _⟩ result
     exact full.Post.retry ext (congrArg trace.Trace.tokens same) result
 
