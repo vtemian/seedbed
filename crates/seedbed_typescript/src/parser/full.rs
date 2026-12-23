@@ -4,6 +4,7 @@ use crate::error::ParseError;
 pub use crate::parser::dispatch::{
     StageError, Value, parse_choice, parse_negative, parse_optional, parse_rule,
 };
+pub use crate::parser::entity::parse_entity_name;
 pub use crate::parser::export_namespace::parse_namespace_export_declaration;
 pub use crate::parser::jsdoc_path::parse_jsdoc_namepath_type;
 pub use crate::parser::jsx_delimiter::{parse_jsx_closing_fragment, parse_jsx_opening_fragment};
@@ -141,6 +142,10 @@ pub enum Kind {
     MetaProperty {
         keyword: TokenKind,
         name: NodeId,
+    },
+    QualifiedName {
+        left: NodeId,
+        right: NodeId,
     },
     JsxOpeningFragment,
     JsxClosingFragment,

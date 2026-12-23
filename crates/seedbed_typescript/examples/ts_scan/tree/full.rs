@@ -230,6 +230,25 @@ fn parameter_fields(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::R
     ))
 }
 
+fn qualified_fields(
+    src: &[u8],
+    state: &full::Parser,
+    left: full::NodeId,
+    right: full::NodeId,
+) -> io::Result<String> {
+    let left = node_json(
+        src,
+        state,
+        state.node(left).ok_or(io::ErrorKind::InvalidData)?,
+    )?;
+    let right = node_json(
+        src,
+        state,
+        state.node(right).ok_or(io::ErrorKind::InvalidData)?,
+    )?;
+    Ok(format!(r#"["left",{left}],["right",{right}]"#))
+}
+
 fn jsx_name_fields(
     src: &[u8],
     state: &full::Parser,
@@ -350,6 +369,9 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
             let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
             namespace_fields(src, state, &node.kind, name)?
         }
+        full::Kind::QualifiedName { left, right } => {
+            ("QualifiedName", qualified_fields(src, state, left, right)?)
+        }
         full::Kind::JsxOpeningFragment => ("JsxOpeningFragment", String::new()),
         full::Kind::JsxClosingFragment => ("JsxClosingFragment", String::new()),
         full::Kind::JsxNamespacedName { namespace, name } => (
@@ -443,6 +465,7 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "single_parameter" => (NodeRule::SingleParameter, 2),
         "property_access" => (NodeRule::PropertyAccess, 2),
         "qualified_name" => (NodeRule::QualifiedName, 3),
+        "entity_name" => (NodeRule::EntityName, 4),
         _ => return Err(io::Error::other("unknown full rule")),
     })
 }
