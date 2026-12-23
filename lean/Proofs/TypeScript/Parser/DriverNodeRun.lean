@@ -26,6 +26,7 @@ def nodeLike : rule.NodeRule → Bool
   | _ => true
 
 def plainNode : rule.NodeRule → Bool
+  | .TypeAliasBody => false
   | .Remap => false
   | .TupleElement | .TupleElementType | .NamedTupleMember | .RestType | .OptionalType
   | .TypePredicate | .AssertsPredicate | .TypeOrPredicate | .SignatureReturn

@@ -263,6 +263,7 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
         (resolveAccess src t action).map fun a =>
           Full.Suffix.build { flags with optionalChain := true } question left ⟨a, span.stop⟩
       else none
+    | .IntrinsicKeyword => some (.mk span .intrinsicKeyword .nil flags)
     | .ThisType => some (.mk span .thisType .nil flags)
     | .JsDocFunctionType ps ret => (resolveItems src t ps).bind fun params =>
       (resolveOptional t ret).map fun result =>
