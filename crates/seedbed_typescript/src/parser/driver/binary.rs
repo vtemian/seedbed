@@ -168,7 +168,7 @@ pub(super) fn right(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Reply, Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
     use core::mem::discriminant;
@@ -334,24 +334,20 @@ mod tests {
         }
     }
 
-    fn with_names(src: &[u8], state: &mut Parser, owner: NodeRule) -> Reply {
+    fn with_names(src: &[u8], state: &mut Parser, owner: NodeRule) -> Step {
         let mut step = enter(src, state, request(2), Rule::Node(owner));
-        loop {
-            match step {
-                Step::Done(reply) => return reply,
-                Step::Call(_, child, frame) => {
-                    assert_eq!(child.depth, 1);
-                    assert!(child.context.decorator);
-                    let reply = probe_incremental(src, state, child, NAME);
-                    step = resume(src, state, frame, reply);
-                }
-            }
+        while let Step::Call(_, child, frame) = step {
+            assert_eq!(child.depth, 1);
+            assert!(child.context.decorator);
+            let reply = probe_incremental(src, state, child, NAME);
+            step = resume(src, state, frame, reply);
         }
+        step
     }
 
     fn assert_operators(owner: NodeRule, src: &[u8]) {
         let mut state = Parser::empty(Mode::Tsx);
-        let Ok(Value::Node(root)) = with_names(src, &mut state, owner) else {
+        let Step::Done(Ok(Value::Node(root))) = with_names(src, &mut state, owner) else {
             panic!("expected a binary expression")
         };
         let stop = src.len() - 2;
@@ -396,20 +392,22 @@ mod tests {
         let mut state = Parser::empty(Mode::Ts);
         assert!(matches!(
             with_names(b" +x", &mut state, NodeRule::Additive),
-            Err(StageError::Parse(ParseError::Miss))
+            Step::Done(Err(StageError::Parse(ParseError::Miss)))
         ));
         assert_eq!(state.log.checkpoint(), 0);
         assert!(matches!(
             with_names(b"x +  *", &mut state, NodeRule::Additive),
-            Err(StageError::Parse(ParseError::SyntaxError { offset: 3 }))
+            Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                offset: 3
+            })))
         ));
         for src in ["x /*", "x + /*", "x + y /*"] {
             let mut state = Parser::empty(Mode::Ts);
             assert!(matches!(
                 with_names(src.as_bytes(), &mut state, NodeRule::Additive),
-                Err(StageError::Parse(ParseError::Lexical(
+                Step::Done(Err(StageError::Parse(ParseError::Lexical(
                     LexError::UnterminatedComment { offset }
-                ))) if offset == src.len()
+                )))) if offset == src.len()
             ));
         }
     }
