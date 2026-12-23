@@ -1,0 +1,69 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.StarTargetTotal use target_with_star-atom-raw-eq_def
+from ml.Proofs.Parser.TargetTotal use del_target-raw-eq_def, parse-single-subscript-attribute-target-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-single-subscript-attribute-target
+from ml.SeedbedPython.FunsPart023 use parse_del_t_atom, target_with_star-atom-raw
+from ml.SeedbedPython.FunsPart024 use parse-star-atom, del_target-raw
+from ml.SeedbedPython.Types use ExprContext, ExprContext-store-con as store, ExprContext-del-con as del
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, depth, leaf, prove
+from Rattle.seedbed_python.specs.Ordered use Evidence
+use Rattle.seedbed_python.specs.TargetAtom as atom
+from Rattle.seedbed_python.specs.TargetAttribute use end_rule as attribute
+from Rattle.seedbed_python.specs.TargetGrowth use Input
+from Rattle.seedbed_python.specs.TargetSubscript use end_rule as subscript, Required
+from RattleGenerated.Prelude use List
+from std.Path use ◌≡◌
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+abbrev pub single : ℕ → Node
+single n = depth word_code project.tree-NodeId
+    (alt word_code project.tree-NodeId (attribute store) (Input n)
+      (leaf word_code project.tree-NodeId (subscript store) (Required n)))
+
+abbrev pub members : ExprContext → Rule → Domain → ℕ → Node
+members ctx f F n = alt word_code project.tree-NodeId (attribute ctx) (Input n)
+    (alt word_code project.tree-NodeId (subscript ctx) (Required n)
+      (leaf word_code project.tree-NodeId f F))
+
+abbrev pub write : ℕ → Node
+write = members store parse-star-atom atom.star.1
+
+abbrev pub remove : ℕ → Node
+remove = members del parse_del_t_atom atom.deletion.1
+
+mod _ (f : Rule) (plan : ℕ → Node) where
+  abbrev Given : Evidence
+  Given xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId f (plan n).1 xs old new i d r
+
+  apply : ((n : ℕ) → f ≡ (plan n).0) → (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      ((n : ℕ) → (plan n).2 xs old new i d r) → Given xs old new i d r
+  apply eq xs old new i d r h n = prove word_code project.tree-NodeId f (plan n) (eq n) xs old new i d r (h n)
+
+abbrev pub Single : Evidence
+Single = Given parse-single-subscript-attribute-target single
+
+abbrev pub Write : Evidence
+Write = Given target_with_star-atom-raw write
+
+abbrev pub Remove : Evidence
+Remove = Given del_target-raw remove
+
+pub single_member : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (single n).2 xs old new i d r) → Single xs old new i d r
+single_member = apply parse-single-subscript-attribute-target single
+    (λ n j src s p b. parse-single-subscript-attribute-target-eq_def src s p b j)
+
+pub write_target : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (write n).2 xs old new i d r) → Write xs old new i d r
+write_target = apply target_with_star-atom-raw write (λ n j src s p b. target_with_star-atom-raw-eq_def src s p b j)
+
+pub remove_target : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (remove n).2 xs old new i d r) → Remove xs old new i d r
+remove_target = apply del_target-raw remove (λ n j src s p b. del_target-raw-eq_def src s p b j)

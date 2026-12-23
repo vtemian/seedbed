@@ -26,6 +26,7 @@ from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.Steps use Run
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TargetGrowth use Input
 from Rattle.seedbed_python.specs.TargetLookahead use Check, test, check
 from Rattle.seedbed_python.specs.TokenChoice use choose, pick
 from Rattle.seedbed_python.specs.Wildcard use Miss, absent
@@ -125,10 +126,10 @@ end_rule k src s p b = attribute-target src s p b k
 
 abbrev pub Target : List ℕ → Parser → Parser → ℕ → ℕ → rt.tree-ExprContext → NativeStep → Type 0
 Target xs old new i d ctx r = (k : model.ExprContext) → ctx ≡ project.tree-ExprContext k →
-    Ready old i d key → Exact (end_rule k) xs old new i d r
+    (n : ℕ) → Input n xs old i d → Exact (end_rule k) xs old new i d r
 
 pub target_attribute : (xs : List ℕ) (old new : Parser) (i d : ℕ) (ctx : rt.tree-ExprContext) (r : NativeStep) →
-    (Ready old i d key → Call parse_t_primary xs old new i d r (Tail false ctx new i d r)) →
+    ((n : ℕ) → Input n xs old i d → Call parse_t_primary xs old new i d r (Tail false ctx new i d r)) →
     Target xs old new i d ctx r
-target_attribute xs old new i d ctx r h k context ready = field false k ctx context (end_rule k)
-    (λ l src s p b. attribute-target-eq_def src s p b k l) xs old new i d r (h ready)
+target_attribute xs old new i d ctx r h k context n ready = field false k ctx context (end_rule k)
+    (λ l src s p b. attribute-target-eq_def src s p b k l) xs old new i d r (h n ready)

@@ -14,18 +14,24 @@ from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ChildNode use Call
+from Rattle.seedbed_python.specs.ColdMemo use Ready
 from Rattle.seedbed_python.specs.DisplayChoice use Allowed
 use Rattle.seedbed_python.specs.FreshMemo as memo
 from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, alt, leaf, prove
 from Rattle.seedbed_python.specs.KeywordRules use miss
 from Rattle.seedbed_python.specs.Ordered use Evidence
-from Rattle.seedbed_python.specs.PrimaryTail use Away, Later, Empty, Generator, finish_call, generator_at, skip
+from Rattle.seedbed_python.specs.PrimaryTail use NextAt, Away, Later, Empty, Generator, finish_call, generator_at, skip
 from Rattle.seedbed_python.specs.Subscript use Open
 from Rattle.seedbed_python.specs.TargetLookahead use test
-from Rattle.seedbed_python.specs.TargetSubscript use Seed, Next
 from Rattle.seedbed_python.specs.TokenChoice use rejected
 from RattleGenerated.Prelude use List
 from std.Path use ◌≡◌
+
+abbrev pub Seed : Domain
+Seed xs old i d = Ready old i d key
+
+abbrev pub Next : Domain → Domain
+Next = NextAt parse_t_primary Seed
 
 abbrev pub Invoke : Evidence
 Invoke = Claim word_code project.tree-NodeId t_primary-call (Next (Away lpar))

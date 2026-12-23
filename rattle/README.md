@@ -1045,6 +1045,12 @@ round uses the target dispatch with the same slice index. The
 condition on each round applies after writing the current best
 match and testing for an early stop. A cache hit skips the loop.
 
+`linked/TargetFinal.antt` uses that entry for both final suffixes.
+After an attribute miss it retries the subscript at the original
+position in the new state. Both calls carry the same store or
+delete context. The single member rule ends there. The two raw
+target rules try their respective atoms after a second miss.
+
 `linked/SequenceFront.antt` follows a required first comma in tuple
 expressions and open sequence patterns. An absent tail gives a
 singleton ending just after the comma. A matching tail keeps its

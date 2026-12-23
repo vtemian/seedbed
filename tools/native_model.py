@@ -754,14 +754,16 @@ def target_lookahead(target):
 
 
 def target_member(target, positive, name, model, proof, module, label, tail):
-    body = child_call("parse_t_primary", tail, "known.parse_t_primary-found.ensures.lookup ready")
+    lookup = "lookup ready" if positive else "growing n ready"
+    binders = "ready" if positive else "n ready"
+    body = child_call("parse_t_primary", tail, f"known.parse_t_primary-found.ensures.{lookup}")
     signature = pattern_signature(name).removeprefix("pub(super) ")
     if not positive:
         signature = signature.replace("\n)", "\n    ctx: ExprContext,\n)")
     args = MEMO_ARGS[:-1] if positive else (*MEMO_ARGS[:-1], "ctx")
     paths(target, "parser/target", name, signature, module, model, proof,
           tuple(k for k in body if k), args, recursive=True, label=label,
-          evidence={k: f"(λ ready. {term})" for k, term in body.items()})
+          evidence={k: f"(λ {binders}. {term})" for k, term in body.items()})
 
 
 def target_attributes(target):
@@ -786,6 +788,31 @@ def target_subscripts(target):
         for suffix, term in followed(positive, "known.borrow-followed_by_lookahead.new", "known.finish.ensures.model").items():
             closed[suffix] = f"inl (grind default_tactic, {term})"
         target_member(target, positive, name, model, proof, "TargetSubscript", "target_sub", slice_tail(closed))
+
+
+def target_final(target):
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    contexts = "from ml.SeedbedPython.Types use ExprContext-store-con as targetStore, ExprContext-del-con as targetDel\n"
+    lib.write_text(link.replace_once(lib.read_text(), needs, contexts + needs))
+    attr, index = "attribute_target", "subscript_target"
+    for name, result, proof, atom, ctx in (
+        ("parse_single_subscript_attribute_target", "Single", "single_member", None, "targetStore"),
+        ("target_with_star_atom_raw", "Write", "write_target", "parse_star_atom", "targetStore"),
+        ("del_target_raw", "Remove", "remove_target", "parse_del_t_atom", "targetDel"),
+    ):
+        def attempt(child, fallback):
+            label = "target_attr" if child == attr else "target_sub"
+            return choice_evidence(child, fallback, f"known.{child}-found.ensures.{label} {ctx} refl n")
+
+        if atom is None:
+            actions = attempt(attr, f"known.{index}.ensures.target_sub {ctx} refl n")
+            cases = native_choices.descending(actions)
+        else:
+            cases = native_choices.ordered((attr, index, atom), attempt, f"known.{atom}.ensures.target_atom")
+        paths(target, "parser/target", name, pattern_signature(name), "TargetFinal", result, proof,
+              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, label="final_target",
+              evidence={k: f"(λ n. {term})" for k, term in cases.items()})
 
 
 def dotted_names(target):
@@ -4306,7 +4333,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
-               "TargetSubscript", "TargetCalls", "TargetGrowth", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
+               "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
@@ -4446,6 +4473,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     target_subscripts(target)
     target_calls(target)
     target_entry(target)
+    target_final(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)

@@ -439,7 +439,8 @@ class ImplementationLinks(unittest.TestCase):
                          port_runtime.erase("parser/target", linked).split())
         self.assertIn("targetattribute.Target source.now state.old state.new pos budget ctx result", linked)
         proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.parse_t_primary-found.ensures.lookup ready"), 12)
+        self.assertEqual(proof.count("known.parse_t_primary-found.ensures.lookup ready"), 6)
+        self.assertEqual(proof.count("known.parse_t_primary-found.ensures.growing n ready"), 6)
         for rule, accepted in (("t_primary_attribute", "true"), ("attribute_target", "false")):
             term = proof.split(f"{rule}-returns-clause-target_attr known =", 1)[1].split("\n\n", 1)[0]
             self.assertIn(f"known.borrow-followed_by_lookahead.new, Ok {accepted}", term)
@@ -463,6 +464,30 @@ class ImplementationLinks(unittest.TestCase):
             self.assertNotIn("followed_by_lookahead", term("-then-not-at-2"))
             self.assertIn(f"known.borrow-followed_by_lookahead.new, Ok {accepted}", term(""))
             self.assertIn("known.finish.ensures.model", term(""))
+
+    def test_final_targets_keep_the_context_across_attribute_and_subscript_misses(self):
+        path = "src/parser/target.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.target_final(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/target", original).split(),
+                         port_runtime.erase("parser/target", linked).split())
+        proof = self.lib.read_text()
+        for rule, context, last in (
+            ("target_with_star_atom_raw", "targetStore", "parse_star_atom"),
+            ("del_target_raw", "targetDel", "parse_del_t_atom"),
+            ("parse_single_subscript_attribute_target", "targetStore", None),
+        ):
+            term = proof.split(f"{rule}-returns-clause-final_target known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"known.attribute_target-found.ensures.target_attr {context} refl n", term)
+            suffix = "-found" if last else ""
+            self.assertIn(f"known.subscript_target{suffix}.ensures.target_sub {context} refl n", term)
+            if last:
+                self.assertIn(f"known.{last}.ensures.target_atom", term)
+            else:
+                self.assertNotIn("ensures.target_atom", term)
+                self.assertIn("known.in_ok-budget.field-0", term)
 
     def test_target_entry_preserves_the_slice_index_through_a_fresh_lookup(self):
         names = ("parser", "parser/target")
