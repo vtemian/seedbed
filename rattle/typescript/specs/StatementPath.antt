@@ -179,4 +179,4 @@ through d start body eq k _ _ _ path =
     let same : body ≡ d.2 = grind only (eq, d.3) in
     let roles = follow d.5 (rw same at path) in
     let layout = cover roles.1 roles.2 roles.4 in
-    (roles, layout, (kinds.statement 256 k).1 (inl roles.2), schema.prove roles.1 layout)
+    (roles, layout, (kinds.statement 256 k).1 (inl roles.2), schema.prove roles.1 layout roles.3)

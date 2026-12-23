@@ -582,6 +582,7 @@ pub mod ImportFields
 pub mod ModulePath
 pub mod KindAgreement
 pub mod StatementDispatch
+pub mod LoopAgreement
 pub mod StatementAgreement
 pub mod StatementPath
 pub mod ArmPath

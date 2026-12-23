@@ -14,6 +14,8 @@ use Rattle.seedbed_typescript.specs.SimpleFields cap as simple
 use Rattle.seedbed_typescript.specs.JumpFields cap as jumps
 use Rattle.seedbed_typescript.specs.HandlerFields cap as handlers
 use Rattle.seedbed_typescript.specs.SwitchFields cap as switches
+from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning
+use Rattle.seedbed_typescript.specs.LoopAgreement as loops
 use Rattle.seedbed_typescript.specs.StatementDispatch cap as dispatch
 
 pub row : {p : ℕ → Type 0} {k i j : ℕ} {kids : View} → p k → One p (add nil k i j kids)
@@ -95,24 +97,24 @@ handler (handlers.cleanup {body = v} (handlers.catches {body = x} {arm = y} d a)
     rw (assoc x y v) (schema.try-statement (inr (clause a)) (inr (block b)) (block d))
 
 abbrev pub Agrees : ℕ → View → Type 0
-Agrees k v = ((242 ≤ k × k ≤ 243) ⊎ (245 ≤ k × k ≤ 248) ⊎ (252 ≤ k × k ≤ 260)) → Layout k v
+Agrees k v = ((242 ≤ k × k ≤ 243) ⊎ (245 ≤ k × k ≤ 260)) → Layout k v
 
 pub prove : {s : List ℕ} {i start stop k : ℕ} {v : View} →
-    dispatch.Layout s i start stop v k → Agrees k v
-prove (dispatch.braced d) _ = schema.block (rows d.3)
-prove (dispatch.flow _ d) _ = condition d
-prove (dispatch.iteration-layout k _) h = absurd (grind only (k, h))
-prove (dispatch.simple-layout _ d) _ = expression d
-prove (dispatch.selection-layout d) _ = selection d
-prove (dispatch.protected-layout d) _ = handler d
-prove (dispatch.jump-layout _ d) _ = jump d.7
-prove (dispatch.routine _) h = absurd (grind only (h))
-prove (dispatch.object _) h = absurd (grind only (h))
-prove (dispatch.empty d) _ = rw d.1 schema.empty-statement
-prove (dispatch.module-layout _) h = absurd (grind only (h))
-prove (dispatch.binding _) h = absurd (grind only (h))
-prove (dispatch.enumeration _) h = absurd (grind only (h))
-prove (dispatch.alias _) h = absurd (grind only (h))
-prove (dispatch.interface _) h = absurd (grind only (h))
-prove (dispatch.load k _) h = absurd (grind only (k, h))
-prove (dispatch.publish k _) h = absurd (grind only (k, h))
+    dispatch.Layout s i start stop v k → Meaning s i k start stop v → Agrees k v
+prove (dispatch.braced d) _ _ = schema.block (rows d.3)
+prove (dispatch.flow _ d) _ _ = condition d
+prove (dispatch.iteration-layout k _) meaning _ = loops.prove k meaning
+prove (dispatch.simple-layout _ d) _ _ = expression d
+prove (dispatch.selection-layout d) _ _ = selection d
+prove (dispatch.protected-layout d) _ _ = handler d
+prove (dispatch.jump-layout _ d) _ _ = jump d.7
+prove (dispatch.routine _) _ h = absurd (grind only (h))
+prove (dispatch.object _) _ h = absurd (grind only (h))
+prove (dispatch.empty d) _ _ = rw d.1 schema.empty-statement
+prove (dispatch.module-layout _) _ h = absurd (grind only (h))
+prove (dispatch.binding _) _ h = absurd (grind only (h))
+prove (dispatch.enumeration _) _ h = absurd (grind only (h))
+prove (dispatch.alias _) _ h = absurd (grind only (h))
+prove (dispatch.interface _) _ h = absurd (grind only (h))
+prove (dispatch.load k _) _ h = absurd (grind only (k, h))
+prove (dispatch.publish k _) _ h = absurd (grind only (k, h))
