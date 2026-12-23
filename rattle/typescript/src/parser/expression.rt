@@ -9,6 +9,7 @@ ghost { use Rattle.seedbed_typescript.specs.SequenceFields as sequence_fields };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.OptionalChain as chain };
 ghost { use Rattle.seedbed_typescript.specs.Arrows as arrow };
+ghost { use Rattle.seedbed_typescript.specs.ArrowReturn as returned };
 ghost { use Rattle.seedbed_typescript.specs.ArrowFields as arrow_fields };
 ghost { use Rattle.seedbed_typescript.specs.SignatureFields as signature };
 ghost { use Rattle.seedbed_typescript.specs.Assignments as assign };
@@ -195,6 +196,22 @@ fn arrow_annotation(p: &Parser, count: usize) -> bool
     }
     if let Some(node) = p.nodes.last() {
         return !matches!(node.kind, ASYNC_KW | TYPE_PARAMETER | PARAMETER);
+    }
+    false
+}
+
+#[total]
+fn doc_return(nodes: &[Node], lo: usize) -> bool
+    ensures prediction { (result ≡ true) ↔ returned.Doc nodes.now lo }
+{
+    let mut pos = nodes.len();
+    while pos > lo {
+        let n = nodes[pos - 1];
+        prove! { returned.Wrapped nodes.now lo pos ↔ returned.Step nodes.now lo pos n };
+        if n.kind != PARENTHESIZED_TYPE {
+            return n.kind == JSDOC_FUNCTION_TYPE;
+        }
+        pos -= 1;
     }
     false
 }
@@ -1027,7 +1044,9 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
 
 #[cfg(test)]
 mod tests {
-    use super::{optional_receiver, parse, significant, try_arrow, Parser, ARROW_FUNCTION, COLON};
+    use super::{
+        doc_return, optional_receiver, parse, significant, try_arrow, Parser, ARRAY_TYPE, ARROW_FUNCTION, COLON,
+    };
 
     fn choice(source: &[u8], allow: bool, expected: bool) {
         let (token, line) = significant(source, 0);
@@ -1101,6 +1120,22 @@ mod tests {
         choice(b"async b\n=> d", true, false);
         choice(b"async b /*\n*/ => d", true, false);
         choice(b"async b /*x*/ => d", true, true);
+    }
+
+    #[test]
+    fn wrapped_function_types() {
+        let Ok(mut nodes) = parse(b"type F = ((function()));", false) else {
+            assert!(false);
+            return;
+        };
+        nodes.truncate(nodes.len() - 3);
+        let end = nodes.len();
+        assert!(doc_return(&nodes, end - 3));
+        assert!(!doc_return(&nodes, end - 2));
+        assert!(!doc_return(&nodes, end));
+        assert!(doc_return(&nodes[..end - 2], 0));
+        nodes[end - 2].kind = ARRAY_TYPE;
+        assert!(!doc_return(&nodes, 0));
     }
 
     fn receiver(source: &[u8], expected: bool) {

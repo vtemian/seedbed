@@ -107,6 +107,7 @@ pub mod TypeDeclarations
 pub mod Methods
 pub mod LoopRules
 pub mod Loops
+pub mod ArrowReturn
 pub mod ArrowRules
 pub mod Arrows
 pub mod AssignmentForms

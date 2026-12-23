@@ -1,0 +1,65 @@
+from RattleGenerated.Prelude use ℕ, List, length, inl, inr, refl, ◌↔◌, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Prim.Native.Nat use zero, suc, ◌-◌
+from native.List use get_elem?, get_or, get_elem?-eq-get_or
+from std.Option use some
+
+pub data Wrapped (xs : List Node) (lo : ℕ) : ℕ → Type 0 where
+    function : {pos : ℕ} {n : Node} → lo < pos → get_elem? xs (pos - 1) ≡ some n →
+        n.kind ≡ 318 → Wrapped xs lo pos
+    parens : {pos : ℕ} {n : Node} → lo < pos → get_elem? xs (pos - 1) ≡ some n →
+        n.kind ≡ 197 → Wrapped xs lo (pos - 1) → Wrapped xs lo pos
+
+pub bound : {xs : List Node} {lo pos : ℕ} → Wrapped xs lo pos → lo < pos
+bound (function lt _ _) = lt
+bound (parens lt _ _ _) = lt
+
+abbrev pub Step : List Node → ℕ → ℕ → Node → Type 0
+Step xs lo pos n = (n.kind ≡ 318) ⊎ (n.kind ≡ 197 × Wrapped xs lo (pos - 1))
+
+expose : {xs : List Node} {lo pos : ℕ} {n : Node} →
+    get_elem? xs (pos - 1) ≡ some n → Wrapped xs lo pos → Step xs lo pos n
+expose hit (function _ row eq) = inl (grind only (hit, row, eq))
+expose hit (parens _ row eq rest) = inr (grind only (hit, row, eq), rest)
+
+pub expand : {xs : List Node} {lo pos : ℕ} {n : Node} → lo < pos →
+    get_elem? xs (pos - 1) ≡ some n → (Wrapped xs lo pos ↔ Step xs lo pos n)
+expand lt hit = (expose hit, λ d. elim d [
+    | inl fn ↦ function lt hit fn
+    | inr p ↦ parens lt hit p.0 p.1
+    ])
+
+abbrev pub Doc : List Node → ℕ → Type 0
+Doc xs lo = Wrapped xs lo (length xs)
+
+abbrev pub Remaining : List Node → ℕ → ℕ → Type 0
+Remaining xs lo pos = pos ≤ length xs × (Doc xs lo ↔ Wrapped xs lo pos)
+
+scan : (fuel : ℕ) (xs : List Node) (lo pos : ℕ) → pos ≤ length xs → pos < fuel →
+    Wrapped xs lo pos ⊎ ¬ (Wrapped xs lo pos)
+scan zero _ _ _ _ room = absurd (grind only (room))
+scan (suc fuel) xs lo pos limit room =
+    let live : (lo < pos) ⊎ (pos ≤ lo) = grind in
+    elim live [
+      | inr end ↦ inr (λ d. absurd (grind only (bound d, end)))
+      | inl lt ↦
+          let blank : Node = record { kind = 0; first = 0; start = 0; end = 0 } in
+          let n = get_or xs (pos - 1) blank in
+          let inside : pos - 1 < length xs = grind only (lt, limit) in
+          let hit = get_elem?-eq-get_or xs blank inside in
+          let step = expand {lo = lo} {pos = pos} lt hit in
+          let kind : (n.kind ≡ 318) ⊎ (n.kind ≡ 197) ⊎ (¬ (n.kind ≡ 318) × ¬ (n.kind ≡ 197)) = grind in
+          elim kind [
+            | inl eq ↦ inl (function lt hit eq)
+            | inr (inl eq) ↦
+                let child = scan fuel xs lo (pos - 1) (grind only (limit)) (grind only (lt, room)) in
+                elim child [
+                  | inl ok ↦ inl (parens lt hit eq ok)
+                  | inr missing ↦ inr (λ d. missing (grind only (eq, step.0 d)))
+                ]
+            | inr (inr other) ↦ inr (λ d. absurd (grind only (other, step.0 d)))
+          ]
+    ]
+
+pub decide : (xs : List Node) (lo : ℕ) → Doc xs lo ⊎ ¬ (Doc xs lo)
+decide xs lo = scan (suc (length xs)) xs lo (length xs) (grind) (grind)

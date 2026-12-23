@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Arrows {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Arrows as rule
+use Rattle.seedbed_typescript.specs.ArrowReturn as returned
 use Rattle.seedbed_typescript.specs.ArrowFields 256 as fields
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.SignatureFields 256 as signature
@@ -133,3 +134,9 @@ pub parser-expression-try_arrow-returns-clause-derivation :
 parser-expression-try_arrow-returns-clause-derivation known =
     let eq : known.args.p.new ≡ known.args.p.old = grind in
     rw eq (trial.miss (grind), grind)
+
+pub parser-expression-doc_return-prove :
+    needs.parser-expression-doc_return-prove-goal
+parser-expression-doc_return-prove known =
+    returned.expand {xs = known.args.nodes.now} {lo = known.args.lo}
+        {pos = known.loop-pos.pos} {n = known.element-nodes.value} (grind) known.element-nodes.is
