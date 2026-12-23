@@ -1,4 +1,5 @@
 pub mod Ascii
+pub mod CompilerOperators
 pub mod Operators
 pub mod Greater
 pub mod Forest

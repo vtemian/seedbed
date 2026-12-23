@@ -1,0 +1,25 @@
+from RattleGenerated.Prelude use ℕ, cond, eqb, ◌||◌, ◌≡◌, ◌⊎◌, ◌<◌
+
+abbrev pub rank : ℕ → ℕ
+rank k =
+    (cond (eqb k 43) 11
+    (cond (eqb k 42 || eqb k 44 || eqb k 45) 10
+    (cond (eqb k 40 || eqb k 41) 9
+    (cond (eqb k 48 || eqb k 49 || eqb k 50) 8
+    (cond (eqb k 30 || eqb k 32 || eqb k 33 || eqb k 34 || eqb k 103 || eqb k 104 || eqb k 130 || eqb k 152) 7
+    (cond (eqb k 35 || eqb k 36 || eqb k 37 || eqb k 38) 6
+    (cond (eqb k 51) 5
+    (cond (eqb k 53) 4
+    (cond (eqb k 52) 3
+    (cond (eqb k 56) 2
+    (cond (eqb k 57 || eqb k 61) 1
+    0)))))))))))
+
+abbrev pub Right : ℕ → Type 0
+Right k = (k ≡ 43)
+
+abbrev pub Operand : ℕ → ℕ → ℕ → Type 0
+Operand k level other = (level < other) ⊎ (level ≡ other × Right k)
+
+abbrev pub Assign : ℕ → Type 0
+Assign k = (k ≡ 64) ⊎ (k ≡ 65) ⊎ (k ≡ 66) ⊎ (k ≡ 67) ⊎ (k ≡ 68) ⊎ (k ≡ 69) ⊎ (k ≡ 70) ⊎ (k ≡ 71) ⊎ (k ≡ 72) ⊎ (k ≡ 73) ⊎ (k ≡ 74) ⊎ (k ≡ 75) ⊎ (k ≡ 76) ⊎ (k ≡ 77) ⊎ (k ≡ 78) ⊎ (k ≡ 79)

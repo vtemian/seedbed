@@ -32,6 +32,39 @@ for (let i = ts.SyntaxKind.FirstKeyword; i <= ts.SyntaxKind.LastKeyword; i++) {
 kinds.push('        _ => IDENTIFIER,', '    }', '}')
 save('kind', kinds)
 
+const kindsInCompiler = Array.from({ length: ts.SyntaxKind.Count }, (_, k) => k)
+const levels = new Map()
+const right = []
+for (const k of kindsInCompiler) {
+  const precedence = ts.getBinaryOperatorPrecedence(k)
+  if (precedence === -1) continue
+  const rank = precedence - ts.OperatorPrecedence.Conditional
+  if (!(rank > 0)) throw Error(`Unexpected binary precedence for ${ts.SyntaxKind[k]}`)
+  if (!levels.has(rank)) levels.set(rank, [])
+  levels.get(rank).push(k)
+  const assoc = ts.getOperatorAssociativity(ts.SyntaxKind.BinaryExpression, k)
+  if (assoc === ts.Associativity.Right) right.push(k)
+  else if (assoc !== ts.Associativity.Left) throw Error(`Missing associativity for ${ts.SyntaxKind[k]}`)
+}
+
+function alternatives(kinds) {
+  if (!kinds.length) throw Error('Empty syntax kind predicate')
+  return kinds.map(k => `(k ≡ ${k})`).join(' ⊎ ')
+}
+
+const levelTests = [...levels].sort(([a], [b]) => b - a).map(([rank, kinds]) =>
+  `    (cond (${kinds.map(k => `eqb k ${k}`).join(' || ')}) ${rank}`)
+output('specs/CompilerOperators.antt', [
+  'from RattleGenerated.Prelude use ℕ, cond, eqb, ◌||◌, ◌≡◌, ◌⊎◌, ◌<◌', '',
+  'abbrev pub rank : ℕ → ℕ', 'rank k =',
+  ...levelTests, '    0' + ')'.repeat(levelTests.length), '',
+  'abbrev pub Right : ℕ → Type 0', 'Right k = ' + alternatives(right), '',
+  'abbrev pub Operand : ℕ → ℕ → ℕ → Type 0',
+  'Operand k level other = (level < other) ⊎ (level ≡ other × Right k)', '',
+  'abbrev pub Assign : ℕ → Type 0',
+  'Assign k = ' + alternatives(kindsInCompiler.filter(k => ts.isAssignmentOperator(k)))
+])
+
 const keywords = Object.entries(ts.textToKeywordObj).sort((a, b) => a[1] - b[1])
 if (keywords.length !== 84 || keywords.some(([, kind], i) => kind !== 83 + i)) {
   throw Error('Expected the 84 keyword kinds of TypeScript 5.9.3')
