@@ -10,6 +10,7 @@ mod keyword;
 mod keyword_head;
 pub(crate) mod postfix;
 pub(crate) mod primary;
+mod punctuation;
 pub(crate) mod rule;
 pub(crate) mod statement;
 pub(crate) mod types;
