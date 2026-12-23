@@ -414,14 +414,33 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
-def dispatch_proof(arms, rule, child):
+def dispatch_proof(arms, rule, child, label="model"):
     cases = []
     for arm in arms:
-        if f"Memoized::{rule}" in arm:
-            cases.append(f"grind only (way.value-is, way.{child}.ensures.model)")
+        if f"Memoized::{rule}" in re.split(r"\s*\|\s*", arm):
+            cases.append(f"grind only (way.value-is, way.{child}.ensures.{label})")
         else:
             cases.append(f"absurd (grind only (tag, way.in-{arm.removeprefix('Memoized::')}.is))")
     return f"λ tag. {native_rules.branches(cases, 'rule')}"
+
+
+def operand_memo(target):
+    dispatch = memo_signature("memo_dispatch")
+    block = (target / "src/parser.rt").read_text().split(dispatch, 1)[1].split("\n}", 1)[0]
+    arms = re.findall(r"(Memoized::\w+) =>", block)
+    if len(arms) != 14:
+        raise ValueError("unexpected operand dispatch")
+    bits = dispatch_proof(arms, "BitwiseOr", "bitwise_or_raw", "binary")
+    star = dispatch_proof(arms, "StarExpression", "star_expression_raw", "built")
+    paths(target, "parser", "memo_dispatch", dispatch, "OperandMemo", "Dispatch", "dispatch_operand",
+          (), MEMO_ARGS, recursive=True, evidence=f"({bits}, {star})", label="operand")
+    paths(target, "parser", "memoized", memo_signature("memoized"), "OperandMemo", "Lookup", "lookup_operand",
+          ("-in_err-found",), MEMO_ARGS, recursive=True, label="operand", evidence=memo_evidence("operand"),
+          witnesses=("memo_get.result", "memo_get.ensures.model"))
+    for name, result in (("parse_bitwise_or", "Bitwise"), ("parse_star_expression", "Star")):
+        paths(target, "parser/expression", name, pattern_signature(name), "OperandMemo", result,
+              result.lower() + "_entry", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="operand",
+              evidence=depth_evidence("memoized", "known.memoized.ensures.operand"))
 
 
 def dotted_names(target):
@@ -1834,10 +1853,12 @@ def comparisons(target):
         cases[ending] = f"""({first},
         (λ seen. (Some known.in-Some.field-0, grind default_tactic,
           (known.args.state.new, known.parse_bitwise_or-found.result,
-           known.parse_bitwise_or-found.ensures.lookup
-             (enabled known.in_ok-budget.field-0 (grind default_tactic) known.compare_first_token.result
+           (elim (enabled known.in_ok-budget.field-0 (grind default_tactic) known.compare_first_token.result
                known.compare_first_token.ensures.value seen known.in-Some.field-0
-               (grind only (known.in-Some.is, {start}))), {proof}))),
+               (grind only (known.in-Some.is, {start}))) [
+             | inl cached ↦ known.parse_bitwise_or-found.ensures.lookup cached
+             | inr fresh ↦ known.parse_bitwise_or-found.ensures.operand fresh.0 fresh.1
+           ]), {proof}))),
         grind default_tactic)"""
     evidence = {k: f"(λ enabled. {term})" for k, term in native_choices.descending(cases).items()}
     paths(target, file, "compare_pair", signature, "Comparison", "Compare", "compare_model",
@@ -3325,7 +3346,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
-               "Dotted", "ColdMemo", "NodeText", "NodeShape", "FieldPositions", "Continuation", "DottedAlias", "ImportStatement", "ListToken",
+               "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "FieldPositions", "Continuation", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
                "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan", "AsciiName")
@@ -3348,6 +3369,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     cached_argument(target)
     dotted_names(target)
     cold_calls(target)
+    operand_memo(target)
     attributes(target)
     contract(target, "parser", "is_layout", "kind", "result ≡ input.layout kind", "Layout", "layout_model")
     contract(target, "parser", "is_significant", "kind", "result ≡ input.significant kind",

@@ -19,7 +19,7 @@ from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.Cases use Model-compare_first_token, Model-compare_second_token, Model-compare_operator
 from Rattle.seedbed_python.specs.ChildNode use Hit, Exact
-from Rattle.seedbed_python.specs.ColdMemo use Ready
+from Rattle.seedbed_python.specs.OperandMemo use Available
 from Rattle.seedbed_python.specs.Constants use offset, next_token
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.FileTail use hit
@@ -170,12 +170,12 @@ Body xs old new i n tag r = (k : rt.token-TokenKind) × Model-compare_first_toke
     (Has old.tokens i k → (j : Option ℕ) × Start old i tag j × After xs old new n tag r j) ×
     (¬ Has old.tokens i k → Miss old new r)
 
-abbrev pub Enabled : Parser → ℕ → ℕ → Tag → Type 0
-Enabled old i d tag = (n : ℕ) → n + 1 ≡ d → (k : rt.token-TokenKind) → Model-compare_first_token tag k →
-    Has old.tokens i k → (j : ℕ) → Start old i tag (Some j) → Ready old j n model.Memoized-bitwise_or-con
+abbrev pub Enabled : List ℕ → Parser → ℕ → ℕ → Tag → Type 0
+Enabled xs old i d tag = (n : ℕ) → n + 1 ≡ d → (k : rt.token-TokenKind) → Model-compare_first_token tag k →
+    Has old.tokens i k → (j : ℕ) → Start old i tag (Some j) → Available xs old j n
 
 abbrev pub Compare : List ℕ → Parser → Parser → ℕ → ℕ → Tag → Step → Type 0
-Compare xs old new i d tag r = Enabled old i d tag → (w : model.Compare) → tag ≡ project.parser-expression-Compare w →
+Compare xs old new i d tag r = Enabled xs old i d tag → (w : model.Compare) → tag ≡ project.parser-expression-Compare w →
     (src : Bytes) (s : model.Parser) (p depth : Count) → xs ≡ source src →
     old ≡ project.parser-Parser s → i ≡ count p → d ≡ count depth → Agrees pairs values (compare-pair src s p depth w) r new
 
@@ -209,7 +209,7 @@ mod _ (src : Bytes) (s : model.Parser) (p b : Count) (w : model.Compare) (new : 
             (λ bad. let a = h.3 (grind only (same, bad)) in done s none new r a.0 a.1))
 
 pub compare_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (tag : Tag) (r : Step) →
-    (Enabled old i d tag →
+    (Enabled xs old i d tag →
       (d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)) ×
       (0 < d → (n : ℕ) × (n + 1 ≡ d) × Body xs old new i n tag r)) → Compare xs old new i d tag r
 compare_model xs old new i d tag r facts allowed w name src s p depth bytes same pos budget =

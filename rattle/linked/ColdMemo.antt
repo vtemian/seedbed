@@ -90,7 +90,7 @@ abbrev Resolve : List ℕ → Parser → Parser → ℕ → ℕ → Tag → Nati
 Resolve xs old new i d name r w = Simple xs old new i d name r →
     Exact (λ src s p b. memoized src s p b w) xs old new i d r
 
-resolve_call : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+pub resolve_call : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
     (e : rt.parser-Memo) → Get old i name e → (w : Memoized) → name ≡ project.parser-Memoized w →
     (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) ×
       Exact (λ src s p b. memo_dispatch src s p b w) xs old mid i d v ×

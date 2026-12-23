@@ -124,6 +124,23 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("memo_dispatch-found.ensures.model", body)
             self.assertEqual("way.remember.ensures" in body, suffix == "")
 
+    def test_memoized_operands_follow_dispatch_on_unknown_entries(self):
+        for name in ("parser", "parser/expression"):
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.operand_memo(self.root)
+        for name in ("parser", "parser/expression"):
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertIn("way.bitwise_or_raw.ensures.binary", proof)
+        self.assertIn("way.star_expression_raw.ensures.built", proof)
+        self.assertEqual(proof.count("known.memoized.ensures.operand"), 2)
+        self.assertEqual(proof.count("memo_dispatch-found.ensures.operand"), 2)
+        self.assertIn("way.remember.ensures", proof)
+
     def test_dotted_names_link_the_growth_cycle_without_changing_the_loop(self):
         files = ("src/parser.rt", "src/parser/import.rt", "proofs/Invariants.antt")
         for file in files:
@@ -551,6 +568,7 @@ class ImplementationLinks(unittest.TestCase):
             clause = f"compare_pair-returns{end}-clause-model known = compare_model"
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("parse_bitwise_or-found.ensures.lookup" in body, end in {"-in_err-found", "-else-found", ""})
+            self.assertEqual("parse_bitwise_or-found.ensures.operand" in body, end in {"-in_err-found", "-else-found", ""})
             self.assertEqual("known.compare_operator.ensures.value" in body, not end)
 
     def test_binary_levels_share_one_loop_without_spending_depth_on_each_operator(self):

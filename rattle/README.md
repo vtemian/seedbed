@@ -848,8 +848,13 @@ requires a saved match or miss, or a rule in `Growth.Supported`.
 The two primary rules use `left_recursive`, and the other nine use
 `memoized`. Both expose the same pair of guarantees. For a supported
 fresh call, `resolve_call` also follows dispatch errors, matches and
-misses through the ordinary cache protocol. The eleven rules still
-need their fresh dispatch proofs.
+misses through the ordinary cache protocol.
+
+`linked/OperandMemo.antt` additionally covers fresh entries for
+`parse_bitwise_or` and `parse_star_expression`. An unknown entry
+requires the corresponding raw rule's operand conditions at the
+decremented depth. Saved results bypass those conditions. The
+remaining nine entries still need fresh dispatch proofs.
 
 `linked/StopGrowth.antt` checks the stopping decision for every rule,
 position and candidate end. Only a primary expression with an end
@@ -1660,7 +1665,8 @@ the memoized call after depth has already been spent.
 comparison operators, including a missing second token in `not in`
 and a failed attempt at `is not`. The proof of `compare_pair` checks
 depth before either token. Only a recognized prefix needs the
-`parse_bitwise_or` cache condition at the resulting offset. A match
+`parse_bitwise_or` condition at the resulting offset. It can reuse
+an entry or run the raw binary parser there. A match
 pairs the projected operator with the operand node. A miss or error
 retains the operand call's final parser state.
 

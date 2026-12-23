@@ -18,7 +18,7 @@ from std.Path use refl, ◌∙◌
 
 ALLOWED = """
 abbrev allowed : model.Compare → Domain
-allowed w xs old i d = Enabled old i d (project.parser-expression-Compare w)
+allowed w xs old i d = Enabled xs old i d (project.parser-expression-Compare w)
 """
 
 
