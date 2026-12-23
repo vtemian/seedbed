@@ -89,6 +89,15 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .NamespaceExportDeclaration i =>
       (resolve t i).map fun child =>
         .mk span .namespaceExportDeclaration (.optionalMany none (.child child .nil)) flags
+    | .QualifiedName l i =>
+      (resolve t l).bind fun left => (resolve t i).map fun right =>
+        .mk span .qualifiedName (.child left (.child right .nil)) flags
+    | .ImportSpecifier typed property i =>
+      (resolveOptional t property).bind fun key => (resolve t i).map fun child =>
+        .mk span .importSpecifier (.flag typed (.optional key (.child child .nil))) flags
+    | .ExportSpecifier typed property i =>
+      (resolveOptional t property).bind fun key => (resolve t i).map fun child =>
+        .mk span .exportSpecifier (.flag typed (.optional key (.child child .nil))) flags
     | .NamespaceImport i =>
       (resolve t i).map fun child => .mk span .namespaceImport (.child child .nil) flags
     | .NamespaceExport i =>
