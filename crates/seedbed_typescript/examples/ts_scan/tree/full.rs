@@ -1212,6 +1212,32 @@ fn type_list_fields(
     Ok((label, format!(r#"["{field}",{values}]"#)))
 }
 
+fn throw_fields(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Result<String> {
+    let child = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+    let value =
+        if child.span.start == child.span.stop && matches!(child.kind, full::Kind::Identifier) {
+            empty_identifier(child.span.start, child.context)
+        } else {
+            node_json(src, state, child)?
+        };
+    Ok(format!(r#"["expression",{value}]"#))
+}
+
+fn if_fields(
+    src: &[u8],
+    state: &full::Parser,
+    test: full::NodeId,
+    yes: full::NodeId,
+    no: Option<full::NodeId>,
+) -> io::Result<String> {
+    let test = node_by_id(src, state, test)?;
+    let yes = node_by_id(src, state, yes)?;
+    let no = optional_node(src, state, no)?;
+    Ok(format!(
+        r#"["expression",{test}],["thenStatement",{yes}],["elseStatement",{no}]"#
+    ))
+}
+
 fn expression_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1725,6 +1751,13 @@ fn node_fields(
         full::Kind::KeywordType(k) => (keyword_kind(k)?, String::new()),
         full::Kind::TypeOperator(op, id) => type_operator_fields(src, state, op, id)?,
         full::Kind::Modifier(k) => (modifier_kind(k)?, String::new()),
+        full::Kind::ReturnStatement(id) => {
+            let value = optional_node(src, state, id)?;
+            ("ReturnStatement", format!(r#"["expression",{value}]"#))
+        }
+        full::Kind::ThrowStatement(id) => ("ThrowStatement", throw_fields(src, state, id)?),
+        full::Kind::ExpressionStatement(id) => expression_fields(src, state, "ExpressionStatement", id)?,
+        full::Kind::IfStatement(test, yes, no) => ("IfStatement", if_fields(src, state, test, yes, no)?),
         full::Kind::BreakStatement(id) => ("BreakStatement", label_fields(src, state, id)?),
         full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,

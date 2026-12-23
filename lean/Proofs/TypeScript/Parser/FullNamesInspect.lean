@@ -266,7 +266,15 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! (h.child lhs).combine ((h.child op).combine (h.child rhs))
-    case BreakStatement | ContinueStatement =>
+    case IfStatement =>
+      obtain ⟨_, condition, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, positive, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, negative, rfl⟩ := Option.map_eq_some_iff.mp h₂
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child condition).combine
+        ((h.child positive).combine (h.optional negative))
+    case BreakStatement | ContinueStatement | ReturnStatement =>
       obtain ⟨_, hi, rfl⟩ := Option.map_eq_some_iff.mp hd
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]

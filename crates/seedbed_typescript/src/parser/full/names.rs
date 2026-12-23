@@ -413,6 +413,8 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         #[rustfmt::skip]
         K::LiteralType(i) | K::InferType(i) | K::AwaitExpression(i)
         | K::DeleteExpression(i) | K::TypeOfExpression(i) | K::TypeOfImport(i)
+        | K::ThrowStatement(i)
+        | K::ExpressionStatement(i)
         | K::VoidExpression(i) | K::SpreadElement(i) | K::SpreadAssignment(i)
         | K::ComputedPropertyName(i) | K::ParenthesizedExpression(i)
         | K::ParenthesizedType(i) | K::NonNullExpression(i) | K::ArrayType(i)
@@ -444,7 +446,8 @@ fn inspect(t: &Table, n: &Node) -> Summary {
                 join(t.optional_items(cs), t.items(ms)),
             ),
         ),
-        K::BreakStatement(i) | K::ContinueStatement(i) => t.optional(*i),
+        K::IfStatement(test, yes, no) => join(t.child(*test), join(t.child(*yes), t.optional(*no))),
+        K::BreakStatement(i) | K::ContinueStatement(i) | K::ReturnStatement(i) => t.optional(*i),
         K::YieldExpression(a, b) => join(t.optional(*a), t.optional(*b)),
         K::TemplateExpression(i, xs)
         | K::TemplateLiteralType(i, xs)

@@ -349,6 +349,17 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .StringLiteral braced =>
       some (.mk span .stringLiteral (.derived (.derived (.flag braced .nil))) flags)
     | .RegularExpressionLiteral => some (.mk span .regularExpressionLiteral (.derived .nil) flags)
+    | .ReturnStatement id => (resolveOptional t id).map fun child =>
+      .mk span .returnStatement (.optional child .nil) flags
+    | .ThrowStatement id => (resolve t id).map fun child =>
+      .mk span .throwStatement (.child child .nil) flags
+    | .ExpressionStatement id => (resolve t id).map fun child =>
+      .mk span .expressionStatement (.child child .nil) flags
+    | .IfStatement test yes no =>
+      (resolve t test).bind fun condition =>
+      (resolve t yes).bind fun positive =>
+      (resolveOptional t no).map fun negative =>
+        .mk span .ifStatement (.child condition (.child positive (.optional negative .nil))) flags
     | .BreakStatement id => (resolveOptional t id).map fun child =>
       .mk span .breakStatement (.optional child .nil) flags
     | .ContinueStatement id => (resolveOptional t id).map fun child =>
