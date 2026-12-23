@@ -19,6 +19,8 @@ mod concise;
 mod conditional;
 mod conditional_type;
 mod constructor;
+#[cfg(test)]
+mod container_cursor_tests;
 mod cursor;
 #[cfg(test)]
 mod cursor_tests;
