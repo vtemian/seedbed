@@ -13,8 +13,30 @@ use crate::token::{Goal, TokenKind};
 type Reply = Result<Value, StageError>;
 
 #[derive(Clone, Copy)]
+enum Next {
+    BindingArray,
+    BindingObject,
+    StatementBlock,
+    StatementVariable,
+    StatementDeclaration,
+    StatementIf,
+    StatementLabel,
+    StatementBreak,
+    StatementContinue,
+    StatementReturn,
+    StatementThrow,
+    StatementWith,
+    StatementDebugger,
+    StatementIteration,
+    StatementSwitch,
+    StatementTry,
+    StatementExpression,
+}
+
+#[derive(Clone, Copy)]
 enum Frame {
     Forward,
+    Retry(Request, Next),
     AfterYield(Request),
     Initializer(usize),
     YieldOperand(yield_expression::Head),
@@ -106,6 +128,92 @@ fn initializer(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     initializer_target(src, state, child, saved)
 }
 
+fn retry(q: Request, next: Next) -> Step {
+    match next {
+        Next::BindingArray => Step::Call(
+            Rule::Node(NodeRule::ArrayBindingPattern),
+            q,
+            Frame::Retry(q, Next::BindingObject),
+        ),
+        Next::BindingObject => {
+            Step::Call(Rule::Node(NodeRule::ObjectBindingPattern), q, Frame::Forward)
+        }
+        Next::StatementBlock => Step::Call(
+            Rule::Node(NodeRule::Block),
+            q,
+            Frame::Retry(q, Next::StatementVariable),
+        ),
+        Next::StatementVariable => Step::Call(
+            Rule::Node(NodeRule::VariableStatement),
+            q,
+            Frame::Retry(q, Next::StatementDeclaration),
+        ),
+        Next::StatementDeclaration => Step::Call(
+            Rule::Node(NodeRule::Declaration),
+            q,
+            Frame::Retry(q, Next::StatementIf),
+        ),
+        Next::StatementIf => Step::Call(
+            Rule::Node(NodeRule::IfStatement),
+            q,
+            Frame::Retry(q, Next::StatementLabel),
+        ),
+        Next::StatementLabel => Step::Call(
+            Rule::Node(NodeRule::LabelledStatement),
+            q,
+            Frame::Retry(q, Next::StatementBreak),
+        ),
+        Next::StatementBreak => Step::Call(
+            Rule::Node(NodeRule::BreakStatement),
+            q,
+            Frame::Retry(q, Next::StatementContinue),
+        ),
+        Next::StatementContinue => Step::Call(
+            Rule::Node(NodeRule::ContinueStatement),
+            q,
+            Frame::Retry(q, Next::StatementReturn),
+        ),
+        Next::StatementReturn => Step::Call(
+            Rule::Node(NodeRule::ReturnStatement),
+            q,
+            Frame::Retry(q, Next::StatementThrow),
+        ),
+        Next::StatementThrow => Step::Call(
+            Rule::Node(NodeRule::ThrowStatement),
+            q,
+            Frame::Retry(q, Next::StatementWith),
+        ),
+        Next::StatementWith => Step::Call(
+            Rule::Node(NodeRule::WithStatement),
+            q,
+            Frame::Retry(q, Next::StatementDebugger),
+        ),
+        Next::StatementDebugger => Step::Call(
+            Rule::Node(NodeRule::DebuggerStatement),
+            q,
+            Frame::Retry(q, Next::StatementIteration),
+        ),
+        Next::StatementIteration => Step::Call(
+            Rule::Node(NodeRule::IterationStatement),
+            q,
+            Frame::Retry(q, Next::StatementSwitch),
+        ),
+        Next::StatementSwitch => Step::Call(
+            Rule::Node(NodeRule::SwitchStatement),
+            q,
+            Frame::Retry(q, Next::StatementTry),
+        ),
+        Next::StatementTry => Step::Call(
+            Rule::Node(NodeRule::TryStatement),
+            q,
+            Frame::Retry(q, Next::StatementExpression),
+        ),
+        Next::StatementExpression => {
+            Step::Call(Rule::Node(NodeRule::ExpressionStatement), q, Frame::Forward)
+        }
+    }
+}
+
 fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
     if request.depth == 0 {
         return failed(ParseError::Exhausted);
@@ -115,6 +223,16 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         ..request
     };
     match rule {
+        Rule::Node(NodeRule::BindingName) => Step::Call(
+            Rule::Node(NodeRule::BindingIdentifier),
+            inner,
+            Frame::Retry(inner, Next::BindingArray),
+        ),
+        Rule::Node(NodeRule::Statement) => Step::Call(
+            Rule::Node(NodeRule::EmptyStatement),
+            inner,
+            Frame::Retry(inner, Next::StatementBlock),
+        ),
         Rule::Node(NodeRule::YieldExpression) => yield_expression::start(src, state, inner),
         Rule::Node(NodeRule::Initializer) => initializer(src, state, inner),
         Rule::Node(NodeRule::AssignmentExpression) => Step::Call(
@@ -134,6 +252,10 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
 fn resume(state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Forward => Step::Done(reply),
+        Frame::Retry(q, next) => match reply {
+            Err(StageError::Parse(ParseError::Miss)) => retry(q, next),
+            other => Step::Done(other),
+        },
         Frame::YieldOperand(head) => yield_expression::finish(state, head, reply),
         Frame::AfterYield(child) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => {
@@ -174,10 +296,11 @@ pub fn probe_incremental(src: &[u8], state: &mut Parser, request: Request, rule:
 
 #[cfg(test)]
 mod tests {
-    use super::{Frame, Stack, probe_incremental};
-    use crate::full::{Context, Parser, Request, StageError, Value};
+    use super::{Frame, Next, Stack, Step, enter, probe_incremental, resume};
+    use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
     use alloc::vec::Vec;
+    use core::mem::discriminant;
 
     fn request(depth: usize) -> Request {
         Request {
@@ -185,6 +308,153 @@ mod tests {
             depth,
             context: Context::root(),
         }
+    }
+
+    #[test]
+    fn first_choices_reuse_the_child_nodes_and_token_spans() {
+        let mut state = Parser::empty(Mode::Ts);
+        let src = b" x ;";
+        let binding = Rule::Node(NodeRule::BindingName);
+        let Ok(Value::Node(name)) = probe_incremental(src, &mut state, request(2), binding) else {
+            panic!("expected a binding identifier")
+        };
+        assert_eq!((name.span.start, name.span.stop), (1, 2));
+        assert!(matches!(state.node(name.id).unwrap().kind, Kind::Identifier));
+        let q = Request {
+            pos: name.span.stop,
+            ..request(2)
+        };
+        let statement = Rule::Node(NodeRule::Statement);
+        let Ok(Value::Node(empty)) = probe_incremental(src, &mut state, q, statement) else {
+            panic!("expected an empty statement")
+        };
+        assert_eq!((empty.span.start, empty.span.stop), (3, 4));
+        assert!(matches!(
+            state.node(empty.id).unwrap().kind,
+            Kind::EmptyStatement
+        ));
+        assert_eq!(state.log.checkpoint(), 2);
+    }
+
+    #[test]
+    fn choices_spend_depth_before_scanning_and_propagate_lexical_errors() {
+        for rule in [NodeRule::BindingName, NodeRule::Statement] {
+            let rule = Rule::Node(rule);
+            let mut state = Parser::empty(Mode::Tsx);
+            for depth in 0..2 {
+                assert!(matches!(
+                    probe_incremental(b" /*", &mut state, request(depth), rule),
+                    Err(StageError::Parse(ParseError::Exhausted))
+                ));
+            }
+            assert!(matches!(
+                probe_incremental(b" /*", &mut state, request(2), rule),
+                Err(StageError::Parse(ParseError::Lexical(
+                    LexError::UnterminatedComment { offset: 3 }
+                )))
+            ));
+            assert_eq!(state.log.checkpoint(), 0);
+        }
+    }
+
+    #[test]
+    fn first_pending_choice_preserves_the_live_prefix() {
+        for (src, owner, pending) in [
+            ("x []", NodeRule::BindingName, NodeRule::ArrayBindingPattern),
+            ("x {}", NodeRule::BindingName, NodeRule::ArrayBindingPattern),
+            ("x !", NodeRule::BindingName, NodeRule::ArrayBindingPattern),
+            ("x break", NodeRule::Statement, NodeRule::Block),
+        ] {
+            let mut state = Parser::empty(Mode::Tsx);
+            let src = src.as_bytes();
+            let first = Rule::Node(NodeRule::BindingIdentifier);
+            assert!(probe_incremental(src, &mut state, request(1), first).is_ok());
+            let q = Request {
+                pos: 1,
+                ..request(2)
+            };
+            let result = probe_incremental(src, &mut state, q, Rule::Node(owner));
+            let Err(StageError::Pending(Rule::Node(target))) = result else {
+                panic!("expected the second alternative to be pending")
+            };
+            assert_eq!(discriminant(&target), discriminant(&pending));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(matches!(
+                state.log.token(0).unwrap().kind,
+                TokenKind::Identifier
+            ));
+            assert!(state.log.token(1).is_none());
+        }
+    }
+
+    fn assert_choice_order(owner: NodeRule, alternatives: &[NodeRule]) {
+        let mut state = Parser::empty(Mode::Ts);
+        let mut q = request(4);
+        q.pos = 1;
+        q.context.ambient = true;
+        let mut step = enter(b" ", &mut state, q, Rule::Node(owner));
+        for expected in alternatives {
+            let Step::Call(Rule::Node(target), child, frame) = step else {
+                panic!("expected another alternative")
+            };
+            assert_eq!(discriminant(&target), discriminant(expected));
+            assert_eq!((child.pos, child.depth), (1, 3));
+            assert!(child.context.ambient);
+            step = resume(&mut state, frame, Err(StageError::Parse(ParseError::Miss)));
+        }
+        assert!(matches!(
+            step,
+            Step::Done(Err(StageError::Parse(ParseError::Miss)))
+        ));
+    }
+
+    #[test]
+    fn consecutive_misses_visit_every_alternative_at_the_same_depth() {
+        assert_choice_order(
+            NodeRule::BindingName,
+            &[
+                NodeRule::BindingIdentifier,
+                NodeRule::ArrayBindingPattern,
+                NodeRule::ObjectBindingPattern,
+            ],
+        );
+        assert_choice_order(
+            NodeRule::Statement,
+            &[
+                NodeRule::EmptyStatement,
+                NodeRule::Block,
+                NodeRule::VariableStatement,
+                NodeRule::Declaration,
+                NodeRule::IfStatement,
+                NodeRule::LabelledStatement,
+                NodeRule::BreakStatement,
+                NodeRule::ContinueStatement,
+                NodeRule::ReturnStatement,
+                NodeRule::ThrowStatement,
+                NodeRule::WithStatement,
+                NodeRule::DebuggerStatement,
+                NodeRule::IterationStatement,
+                NodeRule::SwitchStatement,
+                NodeRule::TryStatement,
+                NodeRule::ExpressionStatement,
+            ],
+        );
+    }
+
+    #[test]
+    fn committed_failures_do_not_retry() {
+        let mut state = Parser::empty(Mode::Ts);
+        let frame = Frame::Retry(request(2), Next::StatementBlock);
+        let syntax = StageError::Parse(ParseError::SyntaxError { offset: 7 });
+        assert!(matches!(
+            resume(&mut state, frame, Err(syntax)),
+            Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset: 7 })))
+        ));
+        let limit = StageError::Parse(ParseError::TooLarge);
+        assert!(matches!(
+            resume(&mut state, frame, Err(limit)),
+            Step::Done(Err(StageError::Parse(ParseError::TooLarge)))
+        ));
     }
 
     #[test]
