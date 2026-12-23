@@ -51,7 +51,7 @@ private theorem recover_loop_spec (src : Slice U8) (s : full.Parser) (q : full.R
   | succ fuel ih =>
     rw [recover, recover_loop]
     rw [Full.queryRecovery_succ]
-    simp only [trace.Trace.checkpoint, Std.bind_ok]
+    simp only [trace.Trace.checkpoint, Std.bind_ok, Std.bind_assoc]
     apply WP.spec_bind (qualified.parse_qualified_name_spec src s q ctx hm hc h h32)
     rintro ⟨r, t⟩ hp
     obtain ⟨ext, post⟩ := hp
