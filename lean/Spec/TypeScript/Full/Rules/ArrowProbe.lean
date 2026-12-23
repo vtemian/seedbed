@@ -27,7 +27,7 @@ def arrowNameDecision (ctx : Initial.Context) (first next : TokenKind)
     | .comma | .equal | .rightParen => .possible
     | _ => .declined
 
-private def arrowFollowing {r} (kind : TokenKind) : Body r (Token × Option TokenKind) :=
+def arrowFollowing {r} (kind : TokenKind) : Body r (Token × Option TokenKind) :=
   .suffix (fun _ t => t.kind == kind) (.peek .normal)
     (.map (fun (_, t) => t.kind) (.seq (tok kind) (.peek .normal)))
 
