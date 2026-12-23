@@ -64,7 +64,7 @@ theorem run_incremental_block (d : Nat) (on : extra .block = true) :
     eval_importToken (by decide : TokenKind.leftBrace ≠ .eof),
     eval_importRequired (by decide : TokenKind.rightBrace ≠ .eof),
     eval_blockFollowing, eval_blockPeek, import_cut_bind, import_cut_hit, cut_blockPeek,
-    import_cut_required, bindReply_assoc, bindReply_pure, blockReply, blockClose, Enclosed.span,
-    blockNode]
+    import_cut_required, bindReply_assoc, bindReply_pure, blockReply, Enclosed.span]
+  rfl
 
 end Spec.TypeScript.Full

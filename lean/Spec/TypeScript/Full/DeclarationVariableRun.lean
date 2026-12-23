@@ -18,15 +18,14 @@ private theorem keepLast (x : Reply Token) : choiceReply x (.fail .miss) = x := 
 
 private theorem nextChoice (x : Reply Token) : choiceReply (.fail .miss) x = x := rfl
 
-private theorem variablePart (hs : scan src pos .normal ctx.mode = .ok word)
+private theorem variableStartPart (hs : scan src pos .normal ctx.mode = .ok word)
     (kind : DeclarationKind) (h : word.kind = kind.keyword) :
-    eval (owner := r) src call ctx pos variableLead = eval src call ctx pos kind.lead := by
+    eval (owner := r) src call ctx pos variableLead = eval (owner := r) src call ctx pos kind.lead := by
   rw [variableLead]
   simp only [eval_choice]
   cases kind <;> simp only [DeclarationKind.keyword] at h <;>
     simp [DeclarationKind.lead, letLead, constLead, resourceLead, awaitUsingLead,
       eval, tok, hs, h, keepLast, nextChoice]
-
 
 theorem variableLeadMiss (hs : scan src pos .normal ctx.mode = .ok word)
     (hv : variableKeyword word.kind = none) :
@@ -62,7 +61,7 @@ theorem variableLeadLook (hs : scan src pos .normal ctx.mode = .ok word) :
       split at hv
       next eq => cases hv; exact eq
       contradiction
-    rw [variablePart hs kind h]
+    rw [variableStartPart hs kind h]
     have look := eval_variableLook (src := src) (call := call) (ctx := ctx)
       (pos := pos) (r := r) kind
     rw [eval_look] at look

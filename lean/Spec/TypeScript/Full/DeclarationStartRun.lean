@@ -32,22 +32,22 @@ private theorem declarationNonword (hs : scan src pos .normal ctx.mode = .ok wor
     eval (owner := r) src call ctx pos declarationLead = .fail .miss := by
   have ne {k : TokenKind} (accept : NameRole.property.accepts k = true) : word.kind ≠ k :=
     fun eq => by rw [eq, accept] at hp; contradiction
-  have h0 : word.kind ≠ .kwFunction := ne rfl
-  have h1 : word.kind ≠ .kwClass := ne rfl
-  have h2 : word.kind ≠ .kwType := ne rfl
-  have h3 : word.kind ≠ .kwInterface := ne rfl
-  have h4 : word.kind ≠ .kwDeclare := ne rfl
-  have h5 : word.kind ≠ .kwExport := ne rfl
-  have h6 : word.kind ≠ .kwEnum := ne rfl
-  have h7 : word.kind ≠ .kwConst := ne rfl
-  have h8 : word.kind ≠ .kwModule := ne rfl
-  have h9 : word.kind ≠ .kwNamespace := ne rfl
-  have h10 : word.kind ≠ .kwGlobal := ne rfl
-  have h11 : word.kind ≠ .kwImport := ne rfl
-  have h12 : word.kind ≠ .kwVar := ne rfl
-  have h13 : word.kind ≠ .kwLet := ne rfl
-  have h14 : word.kind ≠ .kwUsing := ne rfl
-  have h15 : word.kind ≠ .kwAwait := ne rfl
+  have h0 : word.kind ≠ .kwFunction := ne (by decide +kernel)
+  have h1 : word.kind ≠ .kwClass := ne (by decide +kernel)
+  have h2 : word.kind ≠ .kwType := ne (by decide +kernel)
+  have h3 : word.kind ≠ .kwInterface := ne (by decide +kernel)
+  have h4 : word.kind ≠ .kwDeclare := ne (by decide +kernel)
+  have h5 : word.kind ≠ .kwExport := ne (by decide +kernel)
+  have h6 : word.kind ≠ .kwEnum := ne (by decide +kernel)
+  have h7 : word.kind ≠ .kwConst := ne (by decide +kernel)
+  have h8 : word.kind ≠ .kwModule := ne (by decide +kernel)
+  have h9 : word.kind ≠ .kwNamespace := ne (by decide +kernel)
+  have h10 : word.kind ≠ .kwGlobal := ne (by decide +kernel)
+  have h11 : word.kind ≠ .kwImport := ne (by decide +kernel)
+  have h12 : word.kind ≠ .kwVar := ne (by decide +kernel)
+  have h13 : word.kind ≠ .kwLet := ne (by decide +kernel)
+  have h14 : word.kind ≠ .kwUsing := ne (by decide +kernel)
+  have h15 : word.kind ≠ .kwAwait := ne (by decide +kernel)
   have vars := variableLeadMiss (r := r) (call := call) hs
     (by simp [variableKeyword, h12, h13, h7, h14, h15])
   simp [declarationLead, vars, eval, tok, hs, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11]
@@ -77,7 +77,7 @@ private theorem prefixGather (fuel : Nat) (bound : src.length - pos < fuel) :
         have skip : eval (owner := r) src call ctx pos declarationPrefix = .fail .miss := by
           simp [declarationPrefix, eval, hs, hp]
         rw [skip, afterPrefix, declarationNonword hs hp]
-        rfl
+        simp [hp, lookReply, declarationCheck, Failure.speculate]
       | true =>
         have ne := NameRole.accepts_ne_eof hp
         cases hn : scan src word.span.stop .normal ctx.mode with
@@ -85,13 +85,14 @@ private theorem prefixGather (fuel : Nat) (bound : src.length - pos < fuel) :
           have bad : eval (owner := r) src call ctx pos declarationPrefix = .fail (.lexical e) := by
             simp [declarationPrefix, eval, hs, hp, ne, jsxEscape, hn]
           rw [bad]
-          rfl
+          simp [hp, hn, afterPrefix, Failure.speculate, declarationCheck]
         | ok next =>
           cases step : declarationPrefixStep word next with
           | false =>
             have skip : eval (owner := r) src call ctx pos declarationPrefix = .fail .miss := by
               simp [declarationPrefix, eval, hs, hp, ne, jsxEscape, hn, step]
             rw [skip, afterPrefix, declarationTerminal_eq hs hn]
+            simp [hp, hn, step]
           | true =>
             have hit : eval (owner := r) src call ctx pos declarationPrefix =
                 .hit word word.span.stop {tokens := [word]} := by
@@ -99,9 +100,9 @@ private theorem prefixGather (fuel : Nat) (bound : src.length - pos < fuel) :
             have lt := (scan_valid hs).2.2 ne
             have hi := (scan_valid hs).1.1.bounds.2
             have rest : src.length - word.span.stop < fuel :=
-              Nat.lt_of_lt_of_le (Nat.sub_lt_sub_left (lt.trans_le hi) lt) (Nat.le_of_lt_succ bound)
+              Nat.lt_of_lt_of_le (Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le lt hi) lt) (Nat.le_of_lt_succ bound)
             have ih := recur rest
-            simp only [hit, ite_eq_right (Nat.not_le.mpr lt), ↓reduceIte]
+            simp only [hit, ite_eq_right (Nat.not_le.mpr lt), hp, hn, step, ↓reduceIte]
             rw [← ih]
             cases gather (fun p => eval (owner := r) src call ctx p declarationPrefix)
               word.span.stop fuel <;> rfl
@@ -112,7 +113,9 @@ private theorem prefixFinish (prefixes : Reply (List Token)) :
       fun pair q => .hit pair.2 q {}) = afterPrefix src call ctx r start prefixes := by
   cases prefixes with
   | fail => rfl
-  | hit _ p _ => cases eval (owner := r) src call ctx p declarationLead <;> rfl
+  | hit ds p tr =>
+    simp only [afterPrefix, bindReply]
+    cases eval (owner := r) src call ctx p declarationLead <;> rfl
 
 theorem eval_declarationStart :
     eval (owner := r) src call ctx pos declarationStart =

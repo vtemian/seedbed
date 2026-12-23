@@ -49,22 +49,21 @@ private theorem refScan (hs : scan src pos .normal ctx.mode = .ok word) :
 private theorem exportLook (hn : scan src pos .normal ctx.mode = .ok next) :
     lookReply start (eval (owner := r) src call ctx pos exportProbe) =
       declarationCheck start (exportDeclarationNext src ctx next) := by
-  rw [exportProbe, eval, eval, eval, hn, exportDeclarationNext]
-  cases exportLead next.kind with
-  | true => rfl
-  | false =>
-    by_cases tk : next.kind = .kwType
-    · have ne : next.kind ≠ .eof := by rw [tk]; decide
-      simp only [Bool.false_eq_true, ↓reduceIte, eval_map, eval_seq, tok, eval,
-        hn, ite_eq_left (And.intro tk ne), ite_eq_left tk, import_bind_hit]
-      cases hs : scan src next.span.stop .normal ctx.mode with
-      | error => rfl
-      | ok third =>
-        cases he : exportLead third.kind <;>
-          cases hr : arrowName ctx third.kind <;> cases hl : third.precedingLineBreak <;>
-            simp [he, hl, hr, refScan hs, namedDeclaration, declarationCheck,
-              bindReply, prependReply, lookReply, Failure.speculate]
-    · simp [tk, eval, tok, hn, declarationCheck, lookReply, Failure.speculate]
+  by_cases direct : exportLead next.kind = true
+  · simp [exportProbe, exportDeclarationNext, direct, eval, hn, declarationCheck, lookReply]
+  by_cases tk : next.kind = .kwType
+  · rw [tk] at direct
+    cases hs : scan src next.span.stop .normal ctx.mode with
+    | error =>
+      simp [exportProbe, exportDeclarationNext, direct, eval, tok, hn, tk, hs, declarationCheck,
+        lookReply, Failure.speculate]
+    | ok third =>
+      cases he : exportLead third.kind <;>
+        cases hr : arrowName ctx third.kind <;> cases hl : third.precedingLineBreak <;>
+          simp [exportProbe, exportDeclarationNext, direct, eval, tok, hn, tk, hs,
+            he, hl, hr, refScan hs, namedDeclaration, declarationCheck, lookReply, Failure.speculate]
+  simp [exportProbe, exportDeclarationNext, direct, tk, eval, tok, hn, declarationCheck,
+    lookReply, Failure.speculate]
 
 private theorem exportSelected (hs : scan src pos .normal ctx.mode = .ok word)
     (hk : word.kind = .kwExport) :
@@ -82,8 +81,10 @@ private theorem exportSelected (hs : scan src pos .normal ctx.mode = .ok word)
     cases x with
     | fail why => cases why <;> rfl
     | hit => rfl
-  rw [keep, exported, eval_map, eval_seq, eval_importToken (by decide : TokenKind.kwExport ≠ .eof),
-    importToken, hs, ite_eq_left hk, bindReply_assoc, import_bind_hit]
+  unfold exported
+  rw [keep, eval_map, eval_seq, eval_importToken (by decide : TokenKind.kwExport ≠ .eof),
+    importToken, hs]
+  simp only [ite_eq_left hk, import_bind_hit]
   cases eval (owner := r) src call ctx word.span.stop exportProbe <;> rfl
 
 private theorem checkNamed (hs : scan src pos .normal ctx.mode = .ok word)
@@ -105,9 +106,11 @@ private theorem checkSpace (hs : scan src pos .normal ctx.mode = .ok word)
         (arrowName ctx next.kind || next.kind == .stringLiteral)) := by
   have vars := variableLeadMiss (r := r) (call := call) hs (by rcases hk with h | h <;> rw [h] <;> rfl)
   rcases hk with h | h <;> cases line : next.precedingLineBreak <;>
-    cases permitted : arrowName ctx next.kind <;> by_cases literal : next.kind = .stringLiteral <;>
-      simp [declarationLead, vars, refScan hn, eval, tok, hs, hn, h, line, permitted, literal,
-        declarationCheck, lookReply, Failure.speculate]
+    cases permitted : arrowName ctx next.kind <;> by_cases literal : next.kind = .stringLiteral
+  all_goals
+    try rw [literal] at permitted
+    simp [declarationLead, vars, refScan hn, eval, tok, hs, hn, h, line, permitted, literal,
+      declarationCheck, lookReply, Failure.speculate]
 
 private theorem checkGlobal (hs : scan src pos .normal ctx.mode = .ok word)
     (hn : scan src word.span.stop .normal ctx.mode = .ok next) (hk : word.kind = .kwGlobal) :
@@ -116,9 +119,9 @@ private theorem checkGlobal (hs : scan src pos .normal ctx.mode = .ok word)
         (next.kind == .leftBrace || next.kind == .identifier || next.kind == .kwExport) := by
   have vars := variableLeadMiss (r := r) (call := call) hs (by rw [hk]; rfl)
   by_cases left : next.kind = .leftBrace
-  · simp [declarationLead, vars, eval, tok, hs, hn, hk, left, declarationCheck, lookReply]
+  · simp [declarationLead, eval, tok, hs, hn, hk, left, declarationCheck, lookReply]
   by_cases id : next.kind = .identifier
-  · simp [declarationLead, vars, eval, tok, hs, hn, hk, id, declarationCheck, lookReply]
+  · simp [declarationLead, eval, tok, hs, hn, hk, id, declarationCheck, lookReply]
   by_cases ex : next.kind = .kwExport <;>
     simp [declarationLead, vars, eval, tok, hs, hn, hk, left, id, ex, declarationCheck, lookReply,
       Failure.speculate]
@@ -174,7 +177,7 @@ theorem declarationTerminal_eq (hs : scan src pos .normal ctx.mode = .ok word)
                 next h₈ =>
                   rw [not_or] at h₁ h₂ h₅ h₆
                   have eq : eval (owner := r) src call ctx pos declarationLead =
-                      eval src call ctx pos variableLead := by
+                      eval (owner := r) src call ctx pos variableLead := by
                     simp [declarationLead, tok, eval, hs, h₁.1, h₁.2, h₂.1, h₂.2, h₃, h₄,
                       h₅.1, h₅.2, h₆.1, h₆.2, h₇, h₈]
                   rw [eq, variableLeadLook hs]

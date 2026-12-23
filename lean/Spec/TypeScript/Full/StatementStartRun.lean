@@ -23,7 +23,7 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {extra :
 
 private theorem modifierProperty (k : TokenKind) (h : statementModifier k = true) :
     NameRole.property.accepts k = true := by
-  cases k <;> first | contradiction | rfl
+  cases k <;> first | contradiction | decide +kernel
 
 private theorem eval_statementListStart :
     eval src call ctx pos statementListStart = declarationCheck pos (statementAllowed src ctx pos) := by
@@ -37,15 +37,16 @@ private theorem eval_statementListStart :
       by_cases accept : NameRole.property.accepts word.kind = true
       · simp [accept, NameRole.accepts_ne_eof accept, jsxEscape, hk,
           choiceReply, negativeReply, declarationCheck]
-      · simp [accept, choiceReply, negativeReply, declarationCheck]
+      · simp [accept, hk, choiceReply, negativeReply, declarationCheck]
     | true =>
       have accept := modifierProperty _ hk
-      simp only [accept, NameRole.accepts_ne_eof accept, not_false_eq_true,
-        and_self, jsxEscape, Bool.false_eq_true, hk, ↓reduceIte]
-      rw [eval, eval]
-      cases scan src word.span.stop .normal ctx.mode with
-      | error => rfl
-      | ok next => cases (!next.precedingLineBreak && propertyWord next) <;> rfl
+      cases hn : scan src word.span.stop .normal ctx.mode with
+      | error => simp [eval, hk, hn, accept, NameRole.accepts_ne_eof accept, jsxEscape,
+          negativeReply, choiceReply, declarationCheck]
+      | ok next =>
+        cases h : (!next.precedingLineBreak && propertyWord next) <;>
+          simp [eval, hk, hn, accept, NameRole.accepts_ne_eof accept, jsxEscape, h,
+            negativeReply, choiceReply, declarationCheck]
 
 theorem run_incremental_statement_list_item (d : Nat) (on : extra .statement_list_item = true) :
     run (incremental extra) src (d + 1) .statement_list_item ctx pos =

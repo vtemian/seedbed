@@ -16,7 +16,7 @@ theorem incremental_statement_item_bound
   cases hs : scan src pos .normal ctx.mode with
   | ok t =>
     have bounds := (scan_valid hs).1.1.bounds
-    exact bounds.1.trans bounds.2
+    exact Nat.le_trans bounds.1 bounds.2
   | error e =>
     specialize clean e
     cases d with
@@ -39,6 +39,7 @@ theorem incremental_statement_item_bound
             rfl
           apply False.elim
           apply clean
+          dsimp only
           rw [empty]
           rfl
 
