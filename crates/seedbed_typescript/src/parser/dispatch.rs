@@ -30,6 +30,7 @@ pub enum StageError {
 
 pub enum Value {
     Node(Parsed),
+    At(Parsed, usize),
     Terminator(Terminator),
 }
 

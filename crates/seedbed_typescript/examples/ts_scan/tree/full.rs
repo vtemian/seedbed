@@ -136,6 +136,11 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
         full::Kind::DotDotDotToken => ("DotDotDotToken", String::new()),
         full::Kind::ExclamationToken => ("ExclamationToken", String::new()),
         full::Kind::JsDocAllType => ("JSDocAllType", String::new()),
+        full::Kind::JsDocNamepathType => ("JSDocNamepathType", String::from(r#"["type",null]"#)),
+        full::Kind::ReadonlyKeyword => ("ReadonlyKeyword", String::new()),
+        full::Kind::QuestionToken => ("QuestionToken", String::new()),
+        full::Kind::PlusToken => ("PlusToken", String::new()),
+        full::Kind::MinusToken => ("MinusToken", String::new()),
         full::Kind::Operator(k) => (operator_kind(k)?, String::new()),
         full::Kind::NumericLiteral => {
             let raw = spelling(src, node.span)?;
@@ -208,6 +213,14 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
     ))
 }
 
+fn parsed_json(src: &[u8], state: &full::Parser, parsed: &full::Parsed) -> io::Result<String> {
+    let node = state.node(parsed.id).ok_or(io::ErrorKind::InvalidData)?;
+    if node.span.start != parsed.span.start || node.span.stop != parsed.span.stop {
+        return Err(io::Error::other("mismatched full node span"));
+    }
+    node_json(src, state, node)
+}
+
 fn terminator_json(value: full::Terminator) -> String {
     match value {
         full::Terminator::Written(Span { start, stop }) => {
@@ -243,6 +256,9 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "rest_binding" => (NodeRule::RestBinding, 1),
         "rest_parameter" => (NodeRule::RestParameter, 1),
         "jsdoc_all_type" => (NodeRule::JsdocAllType, 1),
+        "jsdoc_namepath_type" => (NodeRule::JsdocNamepathType, 1),
+        "readonly_modifier" => (NodeRule::ReadonlyModifier, 1),
+        "optional_modifier" => (NodeRule::OptionalModifier, 1),
         "definite_assignment" => (NodeRule::DefiniteAssignment, 1),
         "assignment_operator" => (NodeRule::AssignmentOperator, 1),
         "import_head" => (NodeRule::ImportHead, 1),
@@ -299,12 +315,10 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
     };
     let mut state = full::Parser::empty(mode);
     let mut row = match full::parse_rule(src, &mut state, request, rule) {
-        Ok(full::Value::Node(parsed)) => {
-            let node = state.node(parsed.id).ok_or(io::ErrorKind::InvalidData)?;
-            if node.span.start != parsed.span.start || node.span.stop != parsed.span.stop {
-                return Err(io::Error::other("mismatched full node span"));
-            }
-            node_json(src, &state, node)?
+        Ok(full::Value::Node(parsed)) => parsed_json(src, &state, &parsed)?,
+        Ok(full::Value::At(parsed, stop)) => {
+            let value = parsed_json(src, &state, &parsed)?;
+            format!("[{value},{stop}]")
         }
         Ok(full::Value::Terminator(value)) => terminator_json(value),
         Err(full::StageError::Parse(ParseError::Miss)) => String::from("null"),
