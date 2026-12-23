@@ -1,4 +1,4 @@
-use super::{Frame, Reply, Step, failed, missing_expression, pending, publish};
+use super::{Frame, Reply, Step, cursor, failed, missing_expression, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{
@@ -241,11 +241,15 @@ fn needs_colon(input: &Body) -> bool {
 fn finish(src: &[u8], state: &mut Parser, input: Body, reply: Reply) -> Step {
     let lead = input.head.lead;
     match reply {
-        Ok(Value::Node(value)) => {
-            if needs_colon(&input) && !colon(src, state.mode, value.span.stop) {
+        Ok(x) => {
+            let Some(item) = cursor::unpack(&x) else {
+                return Step::Done(Ok(x));
+            };
+            let value = item.node;
+            if needs_colon(&input) && !colon(src, state.mode, item.stop) {
                 return rollback(state, lead.saved);
             }
-            publish(
+            cursor::publish(
                 state,
                 Node {
                     span: Span {
@@ -263,6 +267,7 @@ fn finish(src: &[u8], state: &mut Parser, input: Body, reply: Reply) -> Step {
                         body: value.id,
                     },
                 },
+                item.stop,
             )
         }
         Err(StageError::Parse(ParseError::Miss)) => missing_expression(src, state, input.stop),
@@ -284,10 +289,12 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
             other => Step::Done(other),
         },
         Phase::Annotation(h, ps, pos) => match reply {
-            Ok(Value::Node(t)) => marker(src, state, h, ps, (Some(t.id), t.span.stop)),
+            Ok(x) => match cursor::unpack(&x) {
+                Some(t) => marker(src, state, h, ps, (Some(t.node.id), t.stop)),
+                None => Step::Done(Ok(x)),
+            },
             Err(StageError::Parse(ParseError::Miss)) => marker(src, state, h, ps, (None, pos)),
             Err(e) => reject(state, h.lead, &e),
-            other => Step::Done(other),
         },
         Phase::Body(input) => finish(src, state, input, reply),
     }

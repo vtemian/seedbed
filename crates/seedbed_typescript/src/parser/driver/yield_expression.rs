@@ -1,7 +1,7 @@
-use super::{Frame, Reply, Step, failed, publish};
+use super::{Frame, Reply, Step, cursor, failed, publish};
 use crate::error::ParseError;
 use crate::name_role::NameRole;
-use crate::parser::dispatch::{StageError, Value};
+use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
@@ -220,7 +220,10 @@ fn wrap(state: &mut Parser, head: Head, value: Parsed) -> Step {
 
 pub(super) fn finish(state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(value)) => wrap(state, head, value),
+        Ok(x) => match cursor::unpack(&x) {
+            Some(item) => cursor::carry(wrap(state, head, item.node), item.stop),
+            None => Step::Done(Ok(x)),
+        },
         Err(StageError::Pending(rule)) => {
             state.log.rewind(head.saved);
             Step::Done(Err(StageError::Pending(rule)))

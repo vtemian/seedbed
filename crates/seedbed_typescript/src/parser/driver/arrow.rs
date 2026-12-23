@@ -1,8 +1,8 @@
 use super::arrow_probe::{Decision, decide};
 use super::arrow_read::{Lead, read};
-use super::{Frame, Reply, Step, failed, missing_expression, paren_arrow, pending, publish};
+use super::{Frame, Reply, Step, cursor, failed, missing_expression, paren_arrow, pending};
 use crate::error::ParseError;
-use crate::parser::dispatch::{StageError, Value};
+use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, NodeId, Parser, Request};
 use crate::parser::primary::record;
 use crate::parser::rule::{NodeRule, Rule};
@@ -136,24 +136,31 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
 
 pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(body)) => publish(
-            state,
-            Node {
-                span: Span {
-                    start: head.start,
-                    stop: body.span.stop,
+        Ok(x) => {
+            let Some(item) = cursor::unpack(&x) else {
+                return Step::Done(Ok(x));
+            };
+            let body = item.node;
+            cursor::publish(
+                state,
+                Node {
+                    span: Span {
+                        start: head.start,
+                        stop: body.span.stop,
+                    },
+                    context: head.context,
+                    kind: Kind::SimpleArrow {
+                        pos: head.pos,
+                        modifier: head.modifier,
+                        parameter_start: head.parameter_start,
+                        parameter: head.parameter,
+                        marker: head.marker,
+                        body: body.id,
+                    },
                 },
-                context: head.context,
-                kind: Kind::SimpleArrow {
-                    pos: head.pos,
-                    modifier: head.modifier,
-                    parameter_start: head.parameter_start,
-                    parameter: head.parameter,
-                    marker: head.marker,
-                    body: body.id,
-                },
-            },
-        ),
+                item.stop,
+            )
+        }
         Err(StageError::Parse(ParseError::Miss)) => missing_expression(src, state, head.body_start),
         Err(StageError::Pending(target)) => pending(state, head.saved, target),
         other => Step::Done(other),

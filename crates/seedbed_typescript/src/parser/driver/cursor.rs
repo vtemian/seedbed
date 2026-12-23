@@ -207,6 +207,14 @@ mod tests {
     }
 
     #[test]
+    fn arrows_and_yield_end_their_tree_at_their_body() {
+        assert_gap("x => y ~", NodeRule::ArrowFunction);
+        assert_gap("(x) => y ~", NodeRule::ArrowFunction);
+        assert_gap("(x): number ~=> y ~", NodeRule::ArrowFunction);
+        assert_gap("yield x ~", NodeRule::YieldExpression);
+    }
+
+    #[test]
     fn carrying_a_cursor_preserves_errors_and_existing_cursors() {
         let failure = Step::Done(Err(StageError::Parse(ParseError::TooLarge)));
         assert!(matches!(
