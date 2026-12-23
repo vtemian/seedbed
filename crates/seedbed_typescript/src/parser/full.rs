@@ -146,6 +146,7 @@ pub enum Kind {
     BreakStatement(Option<NodeId>),
     ContinueStatement(Option<NodeId>),
     DebuggerStatement,
+    YieldExpression(Option<NodeId>, Option<NodeId>),
     SemicolonClassElement,
     DotDotDotToken,
     ExclamationToken,

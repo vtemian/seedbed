@@ -1,3 +1,5 @@
+mod yield_expression;
+
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
@@ -15,6 +17,7 @@ enum Frame {
     Forward,
     AfterYield(Request),
     Initializer(usize),
+    YieldOperand(yield_expression::Head),
 }
 
 struct Stack {
@@ -112,6 +115,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         ..request
     };
     match rule {
+        Rule::Node(NodeRule::YieldExpression) => yield_expression::start(src, state, inner),
         Rule::Node(NodeRule::Initializer) => initializer(src, state, inner),
         Rule::Node(NodeRule::AssignmentExpression) => Step::Call(
             Rule::Node(NodeRule::YieldExpression),
@@ -130,6 +134,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
 fn resume(state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Forward => Step::Done(reply),
+        Frame::YieldOperand(head) => yield_expression::finish(state, head, reply),
         Frame::AfterYield(child) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => {
                 Step::Call(Rule::Node(NodeRule::ArrowFunction), child, Frame::Forward)
@@ -198,7 +203,7 @@ mod tests {
         };
         assert!(matches!(
             probe_incremental(src, &mut state, q, init),
-            Err(StageError::Pending(Rule::Node(NodeRule::YieldExpression)))
+            Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(matches!(

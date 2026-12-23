@@ -418,6 +418,24 @@ fn namespace_declaration(
     ))
 }
 
+fn yield_fields(
+    src: &[u8],
+    state: &full::Parser,
+    star: Option<full::NodeId>,
+    operand: Option<full::NodeId>,
+) -> io::Result<(&'static str, String)> {
+    let operator = match star {
+        Some(id) => node_by_id(src, state, id)?,
+        None => String::from("null"),
+    };
+    let value = match operand {
+        Some(id) => node_by_id(src, state, id)?,
+        None => String::from("null"),
+    };
+    let fields = format!(r#"["asteriskToken",{operator}],["expression",{value}]"#);
+    Ok(("YieldExpression", fields))
+}
+
 fn node_fields(
     src: &[u8],
     state: &full::Parser,
@@ -439,6 +457,7 @@ fn node_fields(
         full::Kind::BreakStatement(id) => ("BreakStatement", label_fields(src, state, id)?),
         full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
         full::Kind::DebuggerStatement => ("DebuggerStatement", String::new()),
+        full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
         full::Kind::EmptyStatement => ("EmptyStatement", String::new()),
         full::Kind::SemicolonClassElement => ("SemicolonClassElement", String::new()),
         full::Kind::DotDotDotToken => ("DotDotDotToken", String::new()),
