@@ -9,6 +9,11 @@ import Proofs.TypeScript.Parser.DriverComputedStart
 import Proofs.TypeScript.Parser.DriverPropertyName
 import Proofs.TypeScript.Parser.DriverPropertyStart
 import Proofs.TypeScript.Parser.DriverBinaryStart
+import Proofs.TypeScript.Parser.DriverTemplateStart
+import Proofs.TypeScript.Parser.DriverTemplateSpan
+import Proofs.TypeScript.Parser.DriverArrayElement
+import Proofs.TypeScript.Parser.DriverArrayElements
+import Proofs.TypeScript.Parser.DriverArrayLiteral
 import Spec.TypeScript.Full.IncrementalGrowth
 open Aeneas Aeneas.Std Result
 
@@ -57,6 +62,27 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .logical_and => beginBinary s q .LogicalAnd
   | .logical_or => beginBinary s q .LogicalOr
   | .expression => beginBinary s q .Expression
+  | .template_expression => template.start src s q .Ordinary
+  | .tagged_template => template.start src s q .Tagged
+  | .template_literal_type => template.start src s q .«Type»
+  | .template_span => do
+    let next ← template.span q .Ordinary
+    ok (next, s)
+  | .tagged_template_span => do
+    let next ← template.span q .Tagged
+    ok (next, s)
+  | .template_type_span => do
+    let next ← template.span q .«Type»
+    ok (next, s)
+  | .spread_element => array.spread src s q
+  | .array_element => array.element src s q
+  | .argument => do
+    let next ← array.argument q
+    ok (next, s)
+  | .array_elements => do
+    let next ← array.elements s q
+    ok (next, s)
+  | .array_literal => array.literal src s q
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -131,6 +157,21 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   · exact binary.start_spec src s q .LogicalAnd ctx hm hc h h32 ih rfl
   · exact binary.start_spec src s q .LogicalOr ctx hm hc h h32 ih rfl
   · exact binary.start_spec src s q .Expression ctx hm hc h h32 ih rfl
+  · exact template.start_spec src s q .Ordinary ctx hm hc h h32 ih rfl
+  · exact template.start_spec src s q .Tagged ctx hm hc h h32 ih rfl
+  · exact template.start_spec src s q .«Type» ctx hm hc h h32 ih rfl
+  · exact template.span_spec src s q .Ordinary ctx hm hc h h32 ih rfl
+  · exact template.span_spec src s q .Tagged ctx hm hc h h32 ih rfl
+  · exact template.span_spec src s q .«Type» ctx hm hc h h32 ih rfl
+  · exact array.spread_spec src s q ctx hm hc h h32 ih
+  · exact array.element_spec src s q ctx hm hc h h32 ih
+  · rw [beginRule]
+    apply WP.spec_bind (array.argument_spec src s q ctx hm hc h ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
+  · exact array.elements_spec src s q ctx hm hc h ih
+  · exact array.literal_spec src s q ctx hm hc h h32 ih
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by

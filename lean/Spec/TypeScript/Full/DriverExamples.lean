@@ -112,4 +112,49 @@ example : (match binding driverRules "{k:x}", binding driverRules "{x:}" with
         .property_name, .property_identifier, .binding_name, .binding_identifier]
     | _, _ => false) = true := by decide +kernel
 
+private def generatorAt (r : Rule) (text : String) (d : Nat) : Initial.Reply (Value r) :=
+  Initial.run (incremental driverRules) (Initial.ascii text) d r
+    ((Initial.Context.root .tsx).enter (.functionBody .generator)) 0
+
+example : (match generatorAt .template_expression "`${yield}${yield,yield}`" 5 with
+    | .hit (.mk _ .templateExpression (.child head (.many spans .nil)) _) 24 tr =>
+      head.span == ⟨0, 3⟩ && spans.span == ⟨3, 24⟩ &&
+      spans.values.map Node.span == [⟨3, 11⟩, ⟨11, 24⟩] &&
+      tr.tokens.map Token.goal == [.templateStart, .normal, .templateContinuation,
+        .normal, .normal, .normal, .templateContinuation] &&
+      tr.marks.contains ⟨.expression, "comma", 16, 22⟩
+    | _ => false) = true := by decide +kernel
+
+example : (match generatorAt .template_expression "`${yield}\\8`" 5,
+    generatorAt .tagged_template "`${yield}\\8`" 5 with
+    | .fail (.lexical ⟨.nonOctalDecimalEscape, 9⟩), .hit n 12 tr =>
+      n.kind == .templateExpression &&
+      tr.tokens.map Token.goal == [.normal, .normal, .taggedTemplateContinuation] &&
+      tr.marks.contains ⟨.tagged_template_span, "tail", 8, 12⟩
+    | _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .template_literal_type "`${T}`" 3,
+    generatorAt .template_type_span "T}`" 2 with
+    | .fail (.pending .type), .fail (.pending .type) => true
+    | _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .array_element " ," 1, generatorAt .argument " ," 3 with
+    | .hit n 2 tr, .fail (.pending .arrow_function) =>
+      n.kind == .omittedExpression && n.span == ⟨0, 0⟩ &&
+      tr.tokens.map Token.kind == [.comma] && tr.marks == [⟨.array_element, "elision", 0, 2⟩]
+    | _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .argument "...yield" 4, generatorAt .argument "...yield" 3 with
+    | .hit n 8 tr, .fail .exhausted =>
+      n.kind == .spreadElement && tr.tokens.map Token.kind == [.ellipsis, .kwYield] &&
+      tr.marks.map Initial.Mark.rule ==
+        [.argument, .spread_element, .assignment_expression, .yield_expression]
+    | _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .array_element "]" 3, generatorAt .array_elements ",]" 4,
+    generatorAt .array_literal "[]" 5, generatorAt .array_literal "[,,]" 5 with
+    | .fail (.pending .arrow_function), .fail (.pending .arrow_function),
+      .fail (.pending .arrow_function), .fail (.pending .arrow_function) => true
+    | _, _, _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.DriverExamples

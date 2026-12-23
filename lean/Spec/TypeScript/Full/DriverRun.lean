@@ -21,6 +21,17 @@ def driverRules : Rule → Bool
   | .logical_and => true
   | .logical_or => true
   | .expression => true
+  | .template_expression => true
+  | .tagged_template => true
+  | .template_literal_type => true
+  | .template_span => true
+  | .tagged_template_span => true
+  | .template_type_span => true
+  | .spread_element => true
+  | .array_element => true
+  | .argument => true
+  | .array_elements => true
+  | .array_literal => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}
