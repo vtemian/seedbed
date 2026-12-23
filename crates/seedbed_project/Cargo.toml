@@ -1,0 +1,17 @@
+[package]
+name = "seedbed_project"
+version = "0.0.0"
+description = "Files, roles, config, modules, import graph and cross-file index of a project"
+edition = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+publish = { workspace = true }
+
+[dependencies]
+ignore = { version = "0.4.35", default-features = false }
+seedbed_python_ast = { path = "../seedbed_python_ast" }
+seedbed_python_semantic = { path = "../seedbed_python_semantic" }
+toml = { version = "1.2.3", default-features = false, features = ["parse", "std"] }
+
+[lints]
+workspace = true
