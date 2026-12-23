@@ -75,6 +75,7 @@ import Proofs.TypeScript.Parser.DriverWith
 import Proofs.TypeScript.Parser.DriverLabelled
 import Proofs.TypeScript.Parser.DriverWhile
 import Proofs.TypeScript.Parser.DriverForBinding
+import Proofs.TypeScript.Parser.DriverFor
 import Proofs.TypeScript.Parser.DriverTypeReference
 import Proofs.TypeScript.Parser.DriverConstructor
 import Proofs.TypeScript.Parser.DriverMapped
@@ -216,6 +217,7 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .for_init => do
     let next ← for_binding.initial q
     ok (next, s)
+  | .for_statement => for_loop.start src s q
   | .type_reference => type_reference.start src s q
   | .type_query => type_query.start src s q
   | .property => array.spread src s q .Property
@@ -488,6 +490,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | for_init =>
     apply keep_parser (s := s) (entry := for_binding.initial q)
     exact for_binding.initial_spec src s q ctx hm hc h ih
+  | for_statement => exact for_loop.start_spec src s q ctx hm hc h h32 ih
   | type_reference => exact type_reference.start_spec src s q ctx hm hc h h32 ih
   | type_query => exact type_query.start_spec src s q ctx hm hc h h32 ih
   | property => exact array.spread_spec src s q .Property ctx hm hc h h32 ih
