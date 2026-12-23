@@ -1,17 +1,15 @@
 from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod AssignmentRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
-from RattleGenerated.Prelude use None, Some, ◌||◌
 from Rattle.seedbed_typescript.specs.Grammar use Exhausted, Step, Skip, Take, Emit, mark, last, close, enter, Reject
 from Rattle.seedbed_typescript.specs.Prediction use Operand
-from Rattle.seedbed_typescript.specs.ArrowRules cap use Probe
+from Rattle.seedbed_typescript.specs.ArrowChoice cap use Choice, Required
 from Rattle.seedbed_typescript.specs.BinaryRules cap use Chain, Failure
 from Rattle.seedbed_typescript.specs.AssignmentForms use Form, assignment, assignment-in, arrow
-from Rattle.seedbed_typescript.specs.JumpRules cap use child
 use Rattle.seedbed_typescript.specs.StatementRules cap as forms
 use Rattle.seedbed_typescript.specs.StatementForms as form
-from Rattle.seedbed_typescript.specs.Goals use ArrowHead, Calls, Goal, one, both, empty, operand, operand-in, arrow-probe, rejected-infix,
-    precedence, arrow as arrow-call, block as block-call
+from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, one, both, empty, operand, operand-in, rejected-infix,
+    precedence, block as block-call
 
 abbrev pub Yields : Parser → Bool → Type 0
 Yields a answer =
@@ -31,14 +29,14 @@ More p =
 abbrev pub Ordinary : Parser → Type 0
 Ordinary a = a.depth < cap × Yields a false
 
-abbrev pub Infix : Parser → Type 0
-Infix a = Ordinary a × Probe (enter a) (enter a) (Ok None)
+abbrev pub Infix : Bool → Parser → Type 0
+Infix allow a = Ordinary a × Choice allow (enter a) (enter a) (Ok false)
 
-abbrev pub Head : Parser → Parser → Type 0
-Head a p = Infix a × Chain true 1 (enter a) p
+abbrev pub Head : Bool → Parser → Parser → Type 0
+Head allow a p = Infix allow a × Chain true 1 (enter a) p
 
-abbrev pub Test : Parser → Parser → Parser → Type 0
-Test a p q = Head a p × p.token.kind ≡ 58 × Emit 58 p q
+abbrev pub Test : Bool → Parser → Parser → Parser → Type 0
+Test allow a p q = Head allow a p × p.token.kind ≡ 58 × Emit 58 p q
 
 abbrev pub Operator : Parser → Type 0
 Operator p = 64 ≤ p.token.kind × p.token.kind ≤ 79
@@ -72,23 +70,22 @@ pub data Derive : Form → Parser → Parser → Step → Type 0 where
     yielded : {a p q x b : Parser} {r : Step} {allow : Bool} → Yield a p → More p → Take 42 p q →
         Derive assignment q x r → Finish a 230 x b r → Derive (assignment-in allow) a b r
     probe-error : {a b : Parser} {e : Diagnostic} {allow : Bool} → Ordinary a →
-        Probe (enter a) b (Err e) → Derive (assignment-in allow) a b (Err e)
-    lambda : {a q b : Parser} {h : ArrowHead} {r : Step} {allow : Bool} → Ordinary a →
-        Probe (enter a) q (Ok (Some h)) → Derive (arrow (mark a) h.0 (allow || h.1)) q (child b r) r →
-        Derive (assignment-in allow) a b r
-    infix-error : {a b : Parser} {e : Diagnostic} {allow : Bool} → Infix a → Failure 1 (enter a) b e → Derive (assignment-in allow) a b (Err e)
-    plain : {a p b : Parser} {allow : Bool} → Head a p → ¬ (p.token.kind ≡ 58) → ¬ (Operator p) →
+        Choice allow (enter a) b (Err e) → Derive (assignment-in allow) a b (Err e)
+    lambda : {a b : Parser} {allow : Bool} → Ordinary a → Choice allow (enter a) (enter b) (Ok true) →
+        Derive (assignment-in allow) a b (Ok tt)
+    infix-error : {a b : Parser} {e : Diagnostic} {allow : Bool} → Infix allow a → Failure 1 (enter a) b e → Derive (assignment-in allow) a b (Err e)
+    plain : {a p b : Parser} {allow : Bool} → Head allow a p → ¬ (p.token.kind ≡ 58) → ¬ (Operator p) →
         enter b ≡ p → Derive (assignment-in allow) a b (Ok tt)
-    invalid : {a p b : Parser} {e : Diagnostic} {allow : Bool} → Head a p → Operator p → Invalid p →
+    invalid : {a p b : Parser} {e : Diagnostic} {allow : Bool} → Head allow a p → Operator p → Invalid p →
         Reject 1005 p b e → Derive (assignment-in allow) a b (Err e)
-    assign : {a p q x b : Parser} {r : Step} {allow : Bool} → Head a p → Operator p → ¬ (Invalid p) →
+    assign : {a p q x b : Parser} {r : Step} {allow : Bool} → Head allow a p → Operator p → ¬ (Invalid p) →
         Emit p.token.kind p q → Derive (assignment-in allow) q x r → Finish a 227 x b r → Derive (assignment-in allow) a b r
-    true-error : {a p q b : Parser} {e : Diagnostic} {allow : Bool} → Test a p q →
+    true-error : {a p q b : Parser} {e : Diagnostic} {allow : Bool} → Test allow a p q →
         Derive (assignment-in false) (record q { no_in = false }) b (Err e) → Derive (assignment-in allow) a b (Err e)
-    missing-colon : {a p q x b : Parser} {e : Diagnostic} {allow : Bool} → Test a p q →
+    missing-colon : {a p q x b : Parser} {e : Diagnostic} {allow : Bool} → Test allow a p q →
         Derive (assignment-in false) (record q { no_in = false }) x (Ok tt) → ¬ (x.token.kind ≡ 59) →
         Reject 1005 record x { no_in = q.no_in } b e → Derive (assignment-in allow) a b (Err e)
-    conditional : {a p q x y z b : Parser} {r : Step} {allow : Bool} → Test a p q →
+    conditional : {a p q x y z b : Parser} {r : Step} {allow : Bool} → Test allow a p q →
         Derive (assignment-in false) (record q { no_in = false }) x (Ok tt) → x.token.kind ≡ 59 →
         Emit 59 (record x { no_in = q.no_in }) y → Derive (assignment-in allow) y z r → Finish a 228 z b r →
         Derive (assignment-in allow) a b r
@@ -110,29 +107,28 @@ Body (block {a} {x} {async} {r} _ _ _) g =
 Body {allow} (expression {a} {x} {async} {r} _ _ _ _) g =
     g ≡ operand-in allow (context async a) x r
 
-abbrev pub Declined : Parser → Calls → Calls
-Declined a calls = both (one (arrow-probe (enter a) (enter a) (Ok None))) calls
+abbrev pub Declined : {allow : Bool} {a : Parser} → Choice allow a a (Ok false) → Calls → Calls
+Declined d calls = both (Required d) calls
 
 abbrev pub Assignment : {allow : Bool} {a b : Parser} {r : Step} →
     Derive (assignment-in allow) a b r → Calls
 Assignment (depth _ _) = empty
 Assignment (bare-yield _ _ _) = empty
 Assignment (yielded {q} {x} {r} _ _ _ _ _) = one (operand q x r)
-Assignment (probe-error {a} {b} {e} _ _) = one (arrow-probe (enter a) b (Err e))
-Assignment {allow} (lambda {a} {q} {b} {h} {r} _ _ _) =
-    both (one (arrow-probe (enter a) q (Ok (Some h)))) (one (arrow-call (mark a) h.0 (allow || h.1) q (child b r) r))
-Assignment (infix-error {a} {b} {e} _ _) =
-    Declined a (one (rejected-infix 1 (enter a) b e))
-Assignment (plain {a} {p} _ _ _ _) =
-    Declined a (one (precedence 1 (enter a) p))
-Assignment (invalid {a} {p} _ _ _ _) =
-    Declined a (one (precedence 1 (enter a) p))
-Assignment {allow} (assign {a} {p} {q} {x} {r} _ _ _ _ _ _) =
-    Declined a (both (one (precedence 1 (enter a) p)) (one (operand-in allow q x r)))
-Assignment (true-error {a} {p} {q} {b} {e} _ _) =
-    Declined a (both (one (precedence 1 (enter a) p)) (one (operand-in false (record q { no_in = false }) b (Err e))))
-Assignment (missing-colon {a} {p} {q} {x} _ _ _ _) =
-    Declined a (both (one (precedence 1 (enter a) p)) (one (operand-in false (record q { no_in = false }) x (Ok tt))))
-Assignment {allow} (conditional {a} {p} {q} {x} {y} {z} {r} _ _ _ _ _ _) =
-    Declined a (both (one (precedence 1 (enter a) p))
+Assignment (probe-error _ d) = Required d
+Assignment (lambda _ d) = Required d
+Assignment (infix-error {a} {b} {e} d _) =
+    Declined d.1 (one (rejected-infix 1 (enter a) b e))
+Assignment (plain {a} {p} d _ _ _) =
+    Declined d.0.1 (one (precedence 1 (enter a) p))
+Assignment (invalid {a} {p} d _ _ _) =
+    Declined d.0.1 (one (precedence 1 (enter a) p))
+Assignment {allow} (assign {a} {p} {q} {x} {r} d _ _ _ _ _) =
+    Declined d.0.1 (both (one (precedence 1 (enter a) p)) (one (operand-in allow q x r)))
+Assignment (true-error {a} {p} {q} {b} {e} d _) =
+    Declined d.0.0.1 (both (one (precedence 1 (enter a) p)) (one (operand-in false (record q { no_in = false }) b (Err e))))
+Assignment (missing-colon {a} {p} {q} {x} d _ _ _) =
+    Declined d.0.0.1 (both (one (precedence 1 (enter a) p)) (one (operand-in false (record q { no_in = false }) x (Ok tt))))
+Assignment {allow} (conditional {a} {p} {q} {x} {y} {z} {r} d _ _ _ _ _) =
+    Declined d.0.0.1 (both (one (precedence 1 (enter a) p))
             (both (one (operand-in false (record q { no_in = false }) x (Ok tt))) (one (operand-in allow y z r))))

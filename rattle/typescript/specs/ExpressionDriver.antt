@@ -1,11 +1,11 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, None, Some, inl, inr, refl, ◌||◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Prim.Native.Nat use zero, suc
 mod ExpressionDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use enter
 from Rattle.seedbed_typescript.specs.AssignmentRules cap use
-    Ordinary, Yields, Yield, More, bare-yield, yielded, probe-error
-from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, arrow-probe
+    Ordinary, Yields, Yield, More, bare-yield, yielded, probe-error, lambda
+from Rattle.seedbed_typescript.specs.Derivations cap use node
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, descend, nested
 from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
@@ -14,7 +14,8 @@ from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
 from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use operand as contextual
 from Rattle.seedbed_typescript.specs.UnaryDriver cap use unaries
 from Rattle.seedbed_typescript.specs.BinaryDriver cap use binaries
-from Rattle.seedbed_typescript.specs.ArrowBodyDriver cap use assignment
+use Rattle.seedbed_typescript.specs.ArrowChoiceDriver cap as trial
+from Rattle.seedbed_typescript.specs.ArrowChoiceProof cap use Plan
 from Rattle.seedbed_typescript.specs.TypeDriver cap use Entries
 from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains
 from Rattle.seedbed_typescript.specs.JsxElementDriver cap use elements
@@ -70,14 +71,18 @@ generator allow a cur lt kw below =
               (λ _ end. node (yielded start more q.1 (project d.2) end) (λ _ h. rw h d.2))
     ]
 
-ordinary : (allow : Bool) (a : Parser) → Ready cap 6 a → Ordinary a → Statements (cost cap 0 a) →
-    ((mode : Bool) → BelowAt mode (cost cap 0 a)) → method.Inputs (cost cap 0 a) → probe.Answer (enter a) → OperandAt allow a
-ordinary allow a cur start statements below inputs (b, Err e, bad, done, _, _) =
-    tail.failure cap allow a b e start.0 done (node (probe-error start (project bad)) (λ _ h. rw h bad))
-ordinary allow a cur start statements below inputs (q, Ok (Some h), d, done, _, strict) =
-    assignment allow a q h cur start d done (strict h refl) statements (below (allow || h.1))
-ordinary allow a cur start statements below inputs (q, Ok None, d, done, same, _) =
-    let decline : Run (arrow-probe (enter a) (enter a) (Ok None)) = rw (same refl) at d in
+ordinary : (allow : Bool) (a : Parser) → Ready cap 6 a → Ordinary a →
+    ((mode : Bool) → BelowAt mode (cost cap 0 a)) → method.Inputs (cost cap 0 a) → trial.Answer allow (enter a) → OperandAt allow a
+ordinary allow a cur start below inputs (b, Err e, bad, done, _, _) =
+    tail.failure cap allow a b e start.0 done (node (probe-error start bad.0) bad.1)
+ordinary allow a cur start below inputs (q, Ok true, d, done, _, root) =
+    let out = frame.nested cap a q (Ok tt) start.0 done in
+    let b = record q { depth = a.depth } in
+    let h : Plan allow false (enter a) (enter b) (Ok true) = rw out.1 d in
+    (b, Ok tt, node (lambda start h.0) h.1, out.0, λ _.
+        ((root refl).1, (root refl).0.0, inr (inl (root refl).0.1)))
+ordinary allow a cur start below inputs (q, Ok false, d, _, same, _) =
+    let decline : Plan allow false (enter a) (enter a) (Ok false) = rw (same refl) at d in
     let ready : Ready cap 5 (enter a) = nested a cur in
     let binary = inputs.1.1 1 (enter a) ready (grind only (start.0)) in
     tail.total cap allow a start decline ready below binary
@@ -94,8 +99,9 @@ total allow a cur inputs below =
       | inr miss ↦
           let all = methods (cost cap 0 a) inputs (below true) in
           let smaller = method.narrow (cost cap 0 a) (cost cap 6 (enter a)) (grind only (lt)) all in
-          ordinary allow a cur (lt, rw miss at kw.1) inputs.0 below all
-              (probe.total (enter a) (ready.0, grind only (ready.1)) smaller)
+          ordinary allow a cur (lt, rw miss at kw.1) below all
+              (trial.total allow a cur lt inputs.0 below
+                  (probe.total (enter a) (ready.0, grind only (ready.1)) smaller))
     ]
 
 pub modes : (n : ℕ) → Inputs n → (allow : Bool) → BelowAt allow n

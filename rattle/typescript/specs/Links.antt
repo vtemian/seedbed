@@ -156,6 +156,13 @@ checked-arrow-probe d calls = (d, node d (supply (ArrowProbeCalls d) calls))
 abbrev pub ArrowDecision : Bool → Parser → Parser → trial.ResultOfChoice → Type 0
 ArrowDecision allow a b r = (d : trial.Choice allow a b r) × Satisfied (trial.Required d)
 
+pub decision : {allow : Bool} {a b p q : Parser} {r s : trial.ResultOfChoice} →
+    ArrowDecision allow a b r → a ≡ p → b ≡ q → r ≡ s → ArrowDecision allow p q s
+decision d x y z = rw (← x, ← y, ← z) d
+
+abbrev pub BinaryHead : Bool → Parser → Parser → Type 0
+BinaryHead allow a p = (d : assign.Head allow a p) × Satisfied (trial.Required d.0.1)
+
 pub assigned : {allow : Bool} {a b : Parser} {r : Step} → (d : assign.Derive (assign.assignment-in allow) a b r) →
     Satisfied (Assignment d) → Run (operand-in allow a b r)
 assigned d calls = node d (supply (Assignment d) calls)

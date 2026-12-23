@@ -8,7 +8,7 @@ const ranks = [
   'binding_element enumeration parse_control parse_export parse_import parse_doc_parameter parse_parameters parse_switch parse_try parse_tuple parse_type_parameters parse_variables',
   'arrow_signature parse_for parse_index_signature parse_jsdoc_function parse_method parse_signature',
   'arrow_start class_member parse_function parse_member parse_property',
-  'items parse_members',
+  'items parse_members try_arrow',
   'parse_mapped parse_primary parse_tail parse_type_body',
   'parse_base parse_chain',
   'parse_heritage parse_left parse_operand',

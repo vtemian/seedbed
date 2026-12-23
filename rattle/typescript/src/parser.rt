@@ -683,7 +683,7 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
 #[cfg(test)]
 mod tests {
     use super::{
-        ARROW_FUNCTION, BINARY_EXPRESSION, CALL_EXPRESSION, END_OF_FILE, FUNCTION_TYPE,
+        ARROW_FUNCTION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE, FUNCTION_TYPE,
         SOURCE_FILE, Node, append_nodes, parse,
     };
 
@@ -863,6 +863,11 @@ mod tests {
     #[test]
     fn speculative_arrow_depth() {
         probe_depth(b"(x, y: ", b"keyof ", 253, b"T) => y;", ARROW_FUNCTION);
+    }
+
+    #[test]
+    fn conditional_arrow_depth() {
+        probe_depth(b"c ? (a) : b => ", b"!", 251, b"x;", CONDITIONAL_EXPRESSION);
     }
 
     #[test]

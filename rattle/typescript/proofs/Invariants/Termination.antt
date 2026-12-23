@@ -165,6 +165,9 @@ parser-expression-parse_sequence = record {
 abbrev pub parser-expression-parse_expr-size : MutValue Parser → Bool → ℕ
 parser-expression-parse_expr-size p _ = (256 - p.old.depth) * 14 + 0
 
+abbrev pub parser-expression-try_arrow-size : MutValue Parser → Bool → ℕ
+parser-expression-try_arrow-size p _ = (256 - p.old.depth) * 14 + 7
+
 abbrev pub parser-expression-arrow_start-size : MutValue Parser → ℕ
 parser-expression-arrow_start-size p = (256 - p.old.depth) * 14 + 6
 

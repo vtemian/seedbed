@@ -1,12 +1,11 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, None, Some, inl, inr, refl, ◌||◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod AssignmentProof (cap : ℕ) (allow : Bool) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Take, Emit, mark, close, enter, depth-limit, issue
-from Rattle.seedbed_typescript.specs.JumpRules cap use child
 from Rattle.seedbed_typescript.specs.AssignmentRules cap use Derive, End, Finish, Operator, Invalid, Yields, More
 from Rattle.seedbed_typescript.specs.AssignmentForms use assignment-in
-from Rattle.seedbed_typescript.specs.Goals use ArrowHead
-from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, node, Assignment, arrow-probe
+use Rattle.seedbed_typescript.specs.ArrowChoiceProof cap as trial
+from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, node, Assignment
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance, binary
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind
 from Rattle.seedbed_typescript.specs.DispatchAt cap use restore
@@ -90,24 +89,20 @@ suffix a p b c r s (choose {q} _ l x) (choose _ u y) =
     test a q b c r s x (rw (move.emit {a = p} {k = 58} l u) y)
 
 data Ordinary (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
-    error : {b : Parser} {e : Diagnostic} → Evidence mode (arrow-probe (enter a) b (Err e)) → Ordinary mode a b (Err e)
-    lambda : {q b : Parser} {h : ArrowHead} {r : Step} → Evidence mode (arrow-probe (enter a) q (Ok (Some h))) →
-        Evidence mode (links.arrow (mark a) h.0 (allow || h.1) q (child b r) r) → Ordinary mode a b r
-    decline : {b : Parser} {r : Step} → Evidence mode (arrow-probe (enter a) (enter a) (Ok None)) →
+    error : {b : Parser} {e : Diagnostic} → trial.Plan allow mode (enter a) b (Err e) → Ordinary mode a b (Err e)
+    lambda : {b : Parser} → trial.Plan allow mode (enter a) (enter b) (Ok true) → Ordinary mode a b (Ok tt)
+    decline : {b : Parser} {r : Step} → trial.Plan allow mode (enter a) (enter a) (Ok false) →
         Then (Call (binary 1)) (Suffix a) mode (enter a) b r → Ordinary mode a b r
 
 ordinary : Agrees Ordinary
-ordinary _ _ c _ _ (error l) (error {e = e} u) = grind only (l c (Err e) u)
-ordinary _ _ _ _ _ (error l) (lambda {q} {h = f} u _) = absurd (grind only (l q (Ok (Some f)) u))
-ordinary a _ _ _ _ (error l) (decline u _) = absurd (grind only (l (enter a) (Ok None) u))
-ordinary _ _ c _ _ (lambda l _) (error {e = e} u) = absurd (grind only (l c (Err e) u))
-ordinary a _ _ _ _ (lambda l _) (decline u _) = absurd (grind only (l (enter a) (Ok None) u))
-ordinary _ _ c _ _ (decline l _) (error {e = e} u) = absurd (grind only (l c (Err e) u))
-ordinary _ _ _ _ _ (decline l _) (lambda {q} {h = f} u _) = absurd (grind only (l q (Ok (Some f)) u))
-ordinary _ b c r s (lambda {h = f} l x) (lambda {q} {h = g} u y) =
-    let eq = l q (Ok (Some g)) u in
-    let same : f ≡ g = grind only (eq.1) in
-    restore {b = b} {c = c} {r = r} {s = s} (x (child c s) s (rw (same, eq.0) y))
+ordinary _ _ _ _ _ (error l) (error u) = grind only (trial.agree l u)
+ordinary _ _ _ _ _ (error l) (lambda u) = absurd (grind only (trial.agree l u))
+ordinary _ _ _ _ _ (error l) (decline u _) = absurd (grind only (trial.agree l u))
+ordinary _ _ _ _ _ (lambda l) (error u) = absurd (grind only (trial.agree l u))
+ordinary _ _ _ _ _ (lambda l) (lambda u) = grind only (trial.agree l u)
+ordinary _ _ _ _ _ (lambda l) (decline u _) = absurd (grind only (trial.agree l u))
+ordinary _ _ _ _ _ (decline l _) (error u) = absurd (grind only (trial.agree l u))
+ordinary _ _ _ _ _ (decline l _) (lambda u) = absurd (grind only (trial.agree l u))
 ordinary a b c r s (decline _ x) (decline _ y) =
     bind {f = Call (binary 1)} {g = Suffix a} (infixes.operands 1) (suffix a) (enter a) b c r s x y
 
@@ -158,29 +153,28 @@ plan _ (assign.depth ge e) _ = inl (ge, e.0, grind only (e.1))
 plan _ (assign.bare-yield {p = p} d h eq) _ = inr (d.0, inl (d.1, p, d.2, inl (h, eq, refl)))
 plan _ (assign.yielded {p = p} {q} {x} d h take _ eq) calls =
     inr (d.0, inl (d.1, p, d.2, inr (h, q, take, (x, calls _ refl, eq))))
-plan _ (assign.probe-error d _) calls = inr (d.0, inr (d.1, error (calls _ refl)))
-plan _ (assign.lambda d _ _) calls =
-    inr (d.0, inr (d.1, lambda (calls _ (inl refl)) (calls _ (inr refl))))
+plan _ (assign.probe-error d h) calls = inr (d.0, inr (d.1, error (h, calls)))
+plan _ (assign.lambda d h) calls = inr (d.0, inr (d.1, lambda (h, calls)))
 plan _ (assign.infix-error d _) calls =
-    inr (d.0.0, inr (d.0.1, decline (calls _ (inl refl)) (stop (calls _ (inr refl)))))
+    inr (d.0.0, inr (d.0.1, decline (d.1, λ g n. calls g (inl n)) (stop (calls _ (inr refl)))))
 plan _ (assign.plain d n h eq) calls =
-    inr (d.0.0.0, inr (d.0.0.1, decline (calls _ (inl refl))
+    inr (d.0.0.0, inr (d.0.0.1, decline (d.0.1, λ g n. calls g (inl n))
         (next (calls _ (inr refl)) (plain n h eq))))
 plan _ (assign.invalid d h k e) calls =
-    inr (d.0.0.0, inr (d.0.0.1, decline (calls _ (inl refl))
+    inr (d.0.0.0, inr (d.0.0.1, decline (d.0.1, λ g n. calls g (inl n))
         (next (calls _ (inr refl)) (invalid h k e))))
 plan _ (assign.assign {x = x} d h n emit _ eq) calls =
-    inr (d.0.0.0, inr (d.0.0.1, decline (calls _ (inl refl))
+    inr (d.0.0.0, inr (d.0.0.1, decline (d.0.1, λ g n. calls g (inl n))
         (next (calls _ (inr (inl refl))) (assign-op h n emit (x, calls _ (inr (inr refl)), eq)))))
 plan _ (assign.true-error t _) calls =
-    inr (t.0.0.0.0, inr (t.0.0.0.1, decline (calls _ (inl refl))
+    inr (t.0.0.0.0, inr (t.0.0.0.1, decline (t.0.0.1, λ g n. calls g (inl n))
         (next (calls _ (inr (inl refl))) (choose t.1 t.2 (stop (calls _ (inr (inr refl))))))))
 plan _ (assign.missing-colon t _ h e) calls =
-    inr (t.0.0.0.0, inr (t.0.0.0.1, decline (calls _ (inl refl))
+    inr (t.0.0.0.0, inr (t.0.0.0.1, decline (t.0.0.1, λ g n. calls g (inl n))
         (next (calls _ (inr (inl refl))) (choose t.1 t.2
             (next (calls _ (inr (inr refl))) (inl (h, e.0, grind only (e.1))))))))
 plan _ (assign.conditional {y = y} {z} t _ h emit _ eq) calls =
-    inr (t.0.0.0.0, inr (t.0.0.0.1, decline (calls _ (inl refl))
+    inr (t.0.0.0.0, inr (t.0.0.0.1, decline (t.0.0.1, λ g n. calls g (inl n))
         (next (calls _ (inr (inl refl))) (choose t.1 t.2
             (next (calls _ (inr (inr (inl refl)))) (inr (h, y, emit, (z, calls _ (inr (inr (inr refl))), eq))))))))
 

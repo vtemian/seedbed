@@ -1585,6 +1585,24 @@ function generatedFixtures(test, recovery = false) {
       ]
       controls.forEach((s, j) => example('index-control-' + j, s, 0, ext))
     }
+    for (const ext of ['.ts', '.tsx']) {
+      const heads = [
+        '(a)', 'async(a)', '(a, b)', '(a = x)', '([a])', '({a})', '(a /*b*/)',
+        'k = (a)', 'h => (a)', 'q ? z : (a)', '(a) => (a)', 'h => async(a)'
+      ]
+      const tails = ['b', 'b : z', 'q ? x : y', 'q ? x : y : z', '{}', '{} : z', 'b +']
+      heads.forEach((head, i) => {
+        tails.forEach((tail, j) => {
+          example('colon-arrow-' + i + '-' + j, 'x = c ? ' + head + ' : b => ' + tail + ';', Number(tail === 'b +'), ext)
+        })
+      })
+      const definite = ['(a:T)', '()', '(...a)', '(a?)', '(h:T) => (a)']
+      definite.forEach((head, i) => {
+        const input = 'x = c ? ' + head + ' : b => b'
+        example('colon-required-' + i, input + ';', 1, ext)
+        example('colon-present-' + i, input + ' : z;', 0, ext)
+      })
+    }
     const instantiationTails = [
       ['.x', 1], ['.#p', 1], ['.', 1], ['?.x', 1], ['?.#p', 1], ['?.class', 1],
       ['?.\nname', 1], ['?.\n#private', 1], ['?.', 1], ['?.+3', 1], ['()?.x', 0],

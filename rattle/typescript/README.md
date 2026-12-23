@@ -341,6 +341,13 @@ now enters the arrow's own async context and clears the generator flag
 for parameters. Generic parameters and return annotations use the outer
 context. Restoring the outer generator flag too early broke two proofs.
 
+The 188 conditional arrow cases compare ambiguous and definite heads,
+async calls, assignment and nested conditional arms in both language modes.
+The binary at `53bdd2c5` matched 116. For `x = c ? (a) : b => b;`, the
+first colon belongs to the conditional. In `x = c ? (a) : b => b : z;`
+it introduces a return type. The unit test `conditional_arrow_depth`
+checks that one extra unary operator in a provisional body returns 2321.
+
 The 112 constructor and element-access cases cover both TS and TSX.
 The binary at `fc954836` matched 68. With a line break between
 `new A<T>` and `[x]()`, the [tail rule](specs/TailRules.antt) wraps
@@ -756,7 +763,7 @@ The IO drivers are outside this termination claim.
 
 [Invariants.antt](proofs/Invariants.antt) and the generated
 [recursive measures](proofs/Invariants/Termination.antt) give loop invariants
-and measures. Regenerate the latter with `node termination.mjs`. For the 97
+and measures. Regenerate the latter with `node termination.mjs`. For the 98
 mutually recursive productions the measure is `14 * (256 - depth) + rank` in
 natural numbers, with subtraction truncated at zero. A successful entry
 consumes one unit of the depth budget. Other calls in the cycle must decrease
@@ -1328,6 +1335,15 @@ generic lookahead, typed parameter lookahead and a single unparenthesized parame
 It compares the restored state on a newline, JSX choice or failed speculation, and the
 consumed arrow or first diagnostic on a committed parse. Allowing a tentative signature
 to roll back diagnostic 2321 broke agreement between rejection and rollback.
+
+[ArrowChoice](specs/ArrowChoice.antt) distinguishes an absent head, a failed
+probe and a provisional body. In the middle arm of a conditional, an
+ambiguous head with a return annotation needs a colon after the body.
+If that colon is absent, `try_arrow` restores the checkpoint unless the
+body ran out of depth. [Agreement](specs/ArrowChoiceProof.antt) compares
+both the probe and the body even on rollback. [Replay](specs/ArrowChoiceReplay.antt)
+lifts both calls to a larger budget. [The evaluator](specs/ArrowChoiceDriver.antt)
+constructs the choice used in the expression induction.
 
 [AssignmentProof](specs/AssignmentProof.antt) discharges both arrow bodies and assignment
 expressions. It uses the probe outcome to separate a lambda from an infix expression, checks
@@ -2046,7 +2062,7 @@ and initializer expressions are linked to the recursive grammar through
 | [Control statements](proofs/Control.antt) | If, while and with have a parenthesized sequence followed by a recursive statement. An if consumes an else exactly when present after its first child. A do statement takes the child first, then while, a condition and an optional semicolon. All conditions, including the switch discriminant, allow `in` and restore the enclosing flag before checking the closing parenthesis. Failures cover each condition, delimiter and child |
 | [Jump derivations](proofs/Jumps.antt) | Break, continue, debugger, return and throw use the label, sequence or empty operand selected by the keyword and lookahead. A line break after throw emits a zero-width identifier. Each expression operand has a sequence run, including failed expressions and successful operands followed by a missing semicolon. A successful operand requires the semicolon rule before the parent can be emitted |
 | [Arrow lookahead](specs/Arrows.antt) | A trace accounts for the head token, optional async modifier and line break, a simple parameter or a signature attempt, and whether a missing arrow must be reported. A definite parenthesized head commits to a signature, including its errors. After a successful signature, a following block also forces an error if the arrow is missing. Success requires emitting the arrow token. A declined attempt restores the entire input state. In TSX an angle must pass the generic lookahead to commit to a signature. A negative decision restores the input without trying the signature. A compound attempt retains the signature run up to the actual position before rollback or arrow emission. This includes failed signatures. The signature in turn retains the generic list, parameter list and return annotation runs it attempted. The recursive agreement theorem determines the probe result and final state |
-| [Assignment derivations](specs/Assignments.antt) | Every `parse_expr` call must exhibit a depth error, a yield, an arrow probe error, an arrow function or a binary parse at minimum precedence 1 with its continuation. An arrow probe error requires a failed run. An arrow body requires a committed probe with the chosen async flag. Every binary path requires a declined probe returning to the state after depth entry, even on failure. Conditionals derive both arms recursively, allow `in` in the middle and restore the flag before the colon. An assignment checks the left root, emits the operator and parses the right operand recursively. Each outcome explains the enclosing node or propagates a specific error. Left-hand-side semantics remain partial |
+| [Assignment derivations](specs/Assignments.antt) | Every `parse_expr` call must exhibit a depth error, a yield, an arrow probe error, an arrow function or a binary parse at minimum precedence 1 with its continuation. A failed arrow choice requires a failed probe or a committed body error. Every binary path requires a declined choice returning to the state after depth entry, even on failure. Conditionals derive both arms recursively, allow `in` in the middle and restore the flag before the colon. An assignment checks the left root, emits the operator and parses the right operand recursively. Each outcome explains the enclosing node or propagates a specific error. Left-hand-side semantics remain partial |
 | [Arrow bodies](proofs/Assignments.antt) | The probe must commit before `parse_expr` can choose an arrow. Its body sets the chosen async flag and clears the generator flag. It rejects four statement keywords, parses a block with `in` enabled or requires another assignment derivation. Success restores all three flags and appends the arrow root. The full set of invalid starts is still open |
 | [Links](specs/Links.antt) | A run is an inductive tree with a local derivation and a smaller run for each required child. Its root determines each child's input, output and outcome. Each expression statement needs a sequence run for the state before restoring its enclosing `in` flag. Each additional operand needs the previous sequence prefix and the recursive assignment derivation for that operand. A block requires a run for each statement, including a failed last statement. A nested block recursively carries the same proof. Assignment links descend through a yielded value, a right operand, both branches of a conditional, and either form of arrow body. An arrow block in turn requires each nested statement. A binary operand starts at minimum precedence 1 after the depth check and arrow probe. The proof follows its unary and chain runs through grouping, index expressions, nested constructors, collections, calls and assignment operands of object properties. Control conditions and bodies, switch clauses, variable lists and their initializers also require runs |
 | [Sequence derivations](proofs/Sequences.antt) | Success starts with one assignment expression, emits each comma leaf and appends a left-associated binary parent after each right operand. Failure propagates an operand diagnostic or a progress failure. The loop carries a linked derivation for the prefix, including the assignment proof for every successful or failed operand |
@@ -2364,6 +2380,12 @@ the missing name and reports 1128 at byte 17. This parser stops at
 TypeScript includes them. In `type T = /*c*/ *;` the star node starts
 at byte 15 here and at byte 9 in TypeScript.
 
+Arrow recovery remains incomplete. For example, TypeScript accepts
+`x = c ? (a) : function(){};`. Here the provisional return type can
+consume `function()` and the block forces a missing-arrow error.
+Nested ambiguous conditionals can reparse the same suffix repeatedly.
+The termination proof gives no polynomial time bound.
+
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
@@ -2414,8 +2436,8 @@ contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
 The current library has 280 functions marked total, each with a
-postcondition. All 122 tracked rules have grammar clauses. The current
-inventory places 110 under composition and 12 under terminal. Every
+postcondition. All 123 tracked rules have grammar clauses. The current
+inventory places 111 under composition and 12 under terminal. Every
 primary alternative now requires a terminal transition or the matching
 child derivations. These counts describe the form of the contracts.
 Uniqueness for file derivations follows from `FileProof.exact`.

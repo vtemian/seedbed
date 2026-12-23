@@ -24,11 +24,11 @@ These counts exclude unimplemented language productions. See the [definitions](R
 | Scope | Functions |
 | --- | ---: |
 | terminal | 12 |
-| composition | 110 |
+| composition | 111 |
 | success | 0 |
 | dispatch | 0 |
 | pending | 0 |
-| All | 122 |
+| All | 123 |
 
 ## Agreement of recursive calls
 

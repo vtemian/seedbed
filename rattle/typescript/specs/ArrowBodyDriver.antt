@@ -1,16 +1,14 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, Some, length, inl, inr, refl, ◌||◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod ArrowBodyDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
-from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, issue, enter
-use Rattle.seedbed_typescript.specs.JumpRules cap as jump
+from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, issue
 from Rattle.seedbed_typescript.specs.AssignmentRules cap use
-    Forbidden, End, context, Ordinary, forbidden, block, expression, lambda
-from Rattle.seedbed_typescript.specs.Goals use ArrowHead
-from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, node, arrow, arrow-probe, operand
+    Forbidden, End, context, forbidden, block, expression
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, node, arrow
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
-from Rattle.seedbed_typescript.specs.SequenceDriver cap use BelowAt, OperandAt
-from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, progressed
+from Rattle.seedbed_typescript.specs.SequenceDriver cap use BelowAt
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
 use Rattle.seedbed_typescript.specs.BlockDriver as blocks
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
@@ -51,25 +49,3 @@ total m async allow a cur statements below =
           finish m async allow a d.0 d.1 d.3 (λ _ end.
               node (expression other.0 other.1 (project d.2) end) (λ _ h. rw h d.2))
     ]
-
-pub assignment : (allow : Bool) (a q : Parser) (h : ArrowHead) → Ready cap 6 a → Ordinary a →
-    Run (arrow-probe (enter a) q (Ok (Some h))) → Done cap (enter a) q (Ok tt) → a.end < q.end →
-    Statements (cost cap 0 a) → BelowAt (allow || h.1) (cost cap 0 a) → OperandAt allow a
-assignment allow a q h cur ordinary probe pre strict statements below =
-    let depth = (pre.3 refl).0 in
-    let ready : Ready cap 6 q = progressed a q cur (pre.3 refl).1 strict
-        (grind only (depth)) pre.1 (grind only (strict)) in
-    let d = total (mark a) h.0 (allow || h.1) q ready
-        (λ x r lt. statements x r (grind only (lt, ordinary.0, depth)))
-        (λ x r lt. below x r (grind only (lt, ordinary.0, depth))) in
-    let full = frame.compose (enter a) q d.0 pre d.3 in
-    let out = frame.nested cap a d.0 d.1 ordinary.0 full in
-    let b = frame.leave a d.0 d.1 in
-    let child : Run (arrow (mark a) h.0 (allow || h.1) q (jump.child b d.1) d.1) =
-        rw out.1 d.2 in
-    (b, d.1, node (lambda ordinary (project probe) (project child))
-        (λ _ h. elim h [ | inl l ↦ rw l probe | inr r ↦ rw r child ]), out.0,
-        λ ok.
-            let same : b ≡ record d.0 { depth = a.depth } = rw ok refl in
-            let root = d.4 ok in
-            rw same (grind only (root.1, pre.0.2), root.0.0, inr (inl root.0.1)))
