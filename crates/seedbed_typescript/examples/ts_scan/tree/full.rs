@@ -1139,12 +1139,17 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
     };
     let rule = match name {
         "type_parameter" => NodeRule::TypeParameter,
+        "parenthesized_type" => NodeRule::ParenthesizedType,
+        "primary_type" => NodeRule::PrimaryType,
+        "tuple_type" => NodeRule::TupleType,
+        "type_literal" => NodeRule::TypeLiteral,
         "parameter" => NodeRule::Parameter,
         "this_parameter" => NodeRule::ThisParameter,
         "annotation" => NodeRule::Annotation,
         "return_annotation" => NodeRule::ReturnAnnotation,
         "signature_return" => NodeRule::SignatureReturn,
         "type_or_predicate" => NodeRule::TypeOrPredicate,
+        "mapped_type" => NodeRule::MappedType,
         "function_type" => NodeRule::FunctionType,
         "constructor_type" => NodeRule::ConstructorType,
         "decorator" => NodeRule::Decorator,
@@ -1323,8 +1328,16 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("type")
     } else if matches!(target, Rule::Node(NodeRule::TypePredicate)) {
         Ok("type_predicate")
+    } else if matches!(target, Rule::Node(NodeRule::AssertsPredicate)) {
+        Ok("asserts_predicate")
     } else if matches!(target, Rule::Node(NodeRule::Block)) {
         Ok("block")
+    } else if matches!(target, Rule::Node(NodeRule::MappedTypeParameter)) {
+        Ok("mapped_type_parameter")
+    } else if matches!(target, Rule::Node(NodeRule::TupleElement)) {
+        Ok("tuple_element")
+    } else if matches!(target, Rule::Items(ItemsRule::TypeMemberList)) {
+        Ok("type_member_list")
     } else if matches!(target, Rule::Access(AccessRule::OptionalSuffix)) {
         Ok("optional_suffix")
     } else if matches!(target, Rule::Node(NodeRule::ClassExpression)) {
@@ -1399,6 +1412,10 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::LogicalOr
                 | NodeRule::ConditionalExpression
                 | NodeRule::TypeParameter
+                | NodeRule::ParenthesizedType
+                | NodeRule::PrimaryType
+                | NodeRule::TupleType
+                | NodeRule::TypeLiteral
                 | NodeRule::Parameter
                 | NodeRule::ThisParameter
                 | NodeRule::Annotation
@@ -1429,6 +1446,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::ArrayLiteral
                 | NodeRule::PrimaryExpression
                 | NodeRule::NewExpression
+                | NodeRule::MappedType
                 | NodeRule::ObjectLiteral
                 | NodeRule::Property
                 | NodeRule::Decorator
