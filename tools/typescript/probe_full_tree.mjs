@@ -49,6 +49,8 @@ const {
   driverChoices,
   driverElements,
   driverArrays,
+  driverEntries,
+  driverLiterals,
   driverObjects,
   driverKeys,
   jumps,
@@ -4169,7 +4171,7 @@ const driverTemplateRules = new Map([
   ['template_literal_type', 'template_type_span'],
 ])
 
-function templateResult(file, row, rule, context, failure) {
+function compareDriverResult(file, row, rule, context, failure) {
   const expected = failure ? { tree: failure, trace: [], marks: [] } : row.full
   assert.deepEqual(row.driver, expected, file.text)
   rustRule(file, rule, row.pos, row.driver.tree, row.driver.trace, context)
@@ -4198,7 +4200,7 @@ for (const row of driverTemplates) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks, spans], [[], [], []], text)
     const failure = code === 1109 ? { pending: 'arrow_function' } : code === 1110 ? { pending: 'type' } : null
-    templateResult(file, row, rule, context, failure)
+    compareDriverResult(file, row, rule, context, failure)
     seen.add(code)
     continue
   }
@@ -4212,7 +4214,7 @@ for (const row of driverTemplates) {
     assert.equal(pos, view.offset((tagged ? expr.operatorToken : node).pos), text)
     assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
     assert.deepEqual(spans, [], text)
-    templateResult(file, row, rule, context)
+    compareDriverResult(file, row, rule, context)
     seen.add('miss')
     continue
   }
@@ -4237,7 +4239,7 @@ for (const row of driverTemplates) {
     const scope = [...typeGoals(file, child), tagged ? 'taggedTemplateContinuation' : 'templateContinuation']
     templateValue(file, part, span, labels, scope)
     const issue = typed ? { pending: 'type' } : driverExpressionFailure(file, child, 7)
-    templateResult(file, part, spanRule, context, issue)
+    compareDriverResult(file, part, spanRule, context, issue)
     if (!failure && issue) {
       failure = issue
       seen.add((i ? 'later.' : '') + (issue.pending ?? issue.error))
@@ -4246,7 +4248,7 @@ for (const row of driverTemplates) {
     goals.push(...scope)
   }
   templateValue(file, row, node, marks, goals)
-  templateResult(file, row, rule, context, failure)
+  compareDriverResult(file, row, rule, context, failure)
   if (!failure && children.length) {
     if (marks.some(([id]) => id === 'expression.comma')) seen.add('comma')
     if (marks.some(([id]) => id === 'yield_expression.delegate')) seen.add('delegate')
@@ -4443,6 +4445,135 @@ for (const ext of ['ts', 'tsx']) {
       for (const label of ['bare', 'rest.bare', 'value', 'delegate', 'exhausted']) expected.add(label)
     }
     assert.deepEqual(driverElementCoverage.get(key), expected, key)
+  }
+}
+
+function arrayEntry(file, view, node, rule) {
+  const start = view.offset(node.pos)
+  if (ts.isOmittedExpression(node)) {
+    const comma = ts.getTokenAtPosition(file, ts.skipTrivia(file.text, node.pos))
+    assert.deepEqual([comma.kind, comma.pos, node.end], [k.CommaToken, node.pos, node.pos], file.text)
+    const stop = view.offset(comma.end)
+    return { tree: [projectFull(file, layouts, node), stop], leaf: comma,
+      marks: [['array_element.elision', start, stop]], label: 'elision' }
+  }
+  const spread = ts.isSpreadElement(node)
+  const value = spread ? node.expression : node
+  const label = spread ? 'spread' : 'assignment'
+  const ids = rule === 'spread_element' ? [] : [rule + '.' + label]
+  if (spread) ids.push('spread_element.dots')
+  const marks = ids.map(id => [id, start, view.offset(node.end)])
+  marks.push(...parameterExpression(view, value, true))
+  const [result] = driverYield(file, value, 'assignment_expression', spread ? 6 : 7)
+  const failure = result.kind ? null : result
+  return { tree: projectFull(file, layouts, node), leaf: node, marks, failure,
+    label: label + '.' + (failure?.pending ?? failure?.error ?? 'hit') }
+}
+
+const driverEntryCoverage = new Map()
+for (const row of driverEntries) {
+  const { name, text, context, pos, rule, code, full } = row
+  const key = [name.split('.').at(-1), context, rule].join('/')
+  if (!driverEntryCoverage.has(key)) driverEntryCoverage.set(key, new Set())
+  const seen = driverEntryCoverage.get(key)
+  if (code) {
+    const file = parse(name, text)
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    compareDriverResult(file, row, rule, context, code === 1109 ? { pending: 'arrow_function' } : null)
+    seen.add(code)
+    continue
+  }
+  const { file, node: owner } = returnOperand(name, text, context)
+  const view = sourceView(file)
+  const [node] = ts.isCallExpression(owner) ? owner.arguments : owner.elements
+  assert.equal(pos, view.offset(node.pos), text)
+  if ((rule === 'spread_element' && !ts.isSpreadElement(node)) ||
+      (rule === 'argument' && ts.isOmittedExpression(node))) {
+    assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
+    compareDriverResult(file, row, rule, context, rule === 'argument' ? { pending: 'arrow_function' } : null)
+    seen.add('miss')
+    continue
+  }
+  const entry = arrayEntry(file, view, node, rule)
+  assert.deepEqual([full.tree, full.marks], [entry.tree, entry.marks], text)
+  compareTrace(file, full.trace, entry.leaf)
+  assert.ok(full.trace.every(([goal]) => goal === 'normal'), text)
+  compareDriverResult(file, row, rule, context, entry.failure)
+  seen.add(entry.label)
+}
+
+const driverLiteralCoverage = new Map()
+for (const row of driverLiterals) {
+  const { name, text, context, pos, code, full, items } = row
+  const key = [name.split('.').at(-1), context].join('/')
+  if (!driverLiteralCoverage.has(key)) driverLiteralCoverage.set(key, new Set())
+  const seen = driverLiteralCoverage.get(key)
+  if (code) {
+    const file = parse(name, text)
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    const issue = code === 1109 ? { pending: 'arrow_function' } : null
+    compareDriverResult(file, row, 'array_literal', context, issue)
+    if (items) {
+      assert.deepEqual(items.full, full, text)
+      compareDriverResult(file, items, 'array_elements', context, issue)
+    }
+    seen.add(code)
+    continue
+  }
+  const { file, node } = returnOperand(name, text, context)
+  const view = sourceView(file)
+  assert.equal(pos, view.offset(node.pos), text)
+  if (!ts.isArrayLiteralExpression(node)) {
+    assert.equal(items, null, text)
+    assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
+    compareDriverResult(file, row, 'array_literal', context)
+    seen.add('miss')
+    continue
+  }
+  const tree = projectFull(file, layouts, node)
+  assert.deepEqual(full.tree, tree, text)
+  compareTrace(file, full.trace, node)
+  assert.ok(full.trace.every(([goal]) => goal === 'normal'), text)
+  const list = node.elements
+  assert.equal(items.pos, view.offset(list.pos), text)
+  const entries = Array.from(list, n => arrayEntry(file, view, n, 'array_element'))
+  const marks = [['array_elements.list', items.pos, view.offset(list.end)], ...entries.flatMap(e => e.marks)]
+  assert.deepEqual(full.marks, [['array_literal.brackets', pos, view.offset(node.end)], ...marks], text)
+  assert.deepEqual(items.full, { tree: tree.fields[0][1], trace: full.trace.slice(1, -1), marks }, text)
+  const first = entries.find(e => e.failure)
+  const failure = first?.failure ?? { pending: 'arrow_function' }
+  compareDriverResult(file, items, 'array_elements', context, failure)
+  compareDriverResult(file, row, 'array_literal', context, failure)
+  seen.add(first ? failure.pending ?? failure.error : 'closing')
+  if (!list.length) seen.add('empty')
+  if (list.hasTrailingComma) seen.add('trailing')
+  if (node.multiLine) seen.add('multiLine')
+  if (list.some(ts.isOmittedExpression)) seen.add('elision')
+  if (list.some(ts.isSpreadElement)) seen.add('spread')
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const [context, flags] of functions) {
+    const key = [ext, context].join('/')
+    for (const rule of ['array_element', 'argument', 'spread_element']) {
+      const expected = new Set([1010, 1109, rule === 'array_element' ? 'elision' : 'miss'])
+      for (const label of rule === 'spread_element' ? ['spread'] : ['spread', 'assignment']) {
+        expected.add(label + '.arrow_function')
+        if (flags & YieldContext) {
+          expected.add(label + '.exhausted')
+          expected.add(label + '.hit')
+        }
+      }
+      assert.deepEqual(driverEntryCoverage.get(key + '/' + rule), expected, key + '/' + rule)
+    }
+    const expected = new Set([1010, 1109, 'miss', 'closing', 'arrow_function', 'empty',
+      'trailing', 'multiLine', 'elision', 'spread'])
+    if (flags & YieldContext) {
+      expected.add(1005)
+      expected.add('exhausted')
+    }
+    assert.deepEqual(driverLiteralCoverage.get(key), expected, key)
   }
 }
 

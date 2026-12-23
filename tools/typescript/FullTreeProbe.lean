@@ -3167,6 +3167,90 @@ private def driverTemplateCases : IO (Array Json) := do
             ("driver", ← driverNodeReply src (read (incremental driverRules) 9 pos false))])
   return cases
 
+private def driverEntryReply (src : Source) (pos : Nat) (answer : Initial.Reply Node) : IO Json := do
+  if let .hit n stop tr := answer then
+    if n.kind == .omittedExpression then
+      unless n.span == ⟨pos, pos⟩ && decide (pos < stop) do
+        throw (IO.userError "Invalid elision range")
+      let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+      return Json.mkObj [("tree", .arr #[← treeJson src n, toJson stop]),
+        ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
+  driverNodeReply src answer
+
+private def driverEntryCases : IO (Array Json) := do
+  let common := ["x", "obj.value", "... /*π*/ xs", "yield", "...yield", ",", " /*π*/ , ,x"]
+  let nested := ["yield yield", "yield* yield", "yield yield yield", "...yield* yield",
+    "...yield yield yield", "yield* x", "...yield x", "yield yield yield yield",
+    "...yield yield yield yield"]
+  let errors := [("/*", 1010), ("... /*", 1010), ("...", 1109)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions do
+      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let valid := common ++ (if ctx.flags.yieldContext then nested else [])
+      for rule in [Rule.array_element, .argument, .spread_element] do
+        for (input, code) in valid.map (·, 0) ++ errors do
+          let call := rule == .argument && !input.contains ','
+          let before := head ++ " f(){return " ++ (if call then "g(" else "[")
+          let pos := before.toUTF8.size
+          let after := if code == 1010 then "" else if call then ");}" else "];}"
+          let text := before ++ " /*🍐*/ " ++ input ++ after
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            let run := Initial.run g src d
+            driverEntryReply src pos (if rule == .argument then run .argument ctx pos
+              else if rule == .array_element then run .array_element ctx pos else run .spread_element ctx pos)
+          let depth := if rule == .spread_element then 7 else 8
+          cases := cases.push (Json.mkObj [("name", .str s!"driverEntry{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("rule", .str rule.name),
+            ("pos", toJson pos), ("code", toJson code), ("full", ← read grammar (ranks.fuel src)),
+            ("driver", ← read (incremental driverRules) depth)])
+  return cases
+
+private def driverItemsReply (src : Source) (pos : Nat) (answer : Initial.Reply (Items Node)) : IO Json := do
+  match answer with
+  | .fail why => driverNodeReply src (.fail why)
+  | .hit xs stop tr =>
+    unless xs.span == ⟨pos, stop⟩ do throw (IO.userError "Invalid array list range")
+    let items ← itemsJson xs fun n _ => treeJson src n
+    let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+    return Json.mkObj [("tree", items), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
+
+private def driverLiteralCases : IO (Array Json) := do
+  let common := ["x", "[]", "[\n]", "[ /*π*/ ]", "[ /*\n*/ , ,]", "[x]", "[π,]",
+    "[x, ...obj.value]", "[...x, ...y,]", "[,,x,,]"]
+  let nested := ["[yield]", "[yield /*π*/, ...yield,]", "[,,yield, yield* yield,...yield yield]",
+    "[yield, obj.x]", "[yield, yield yield yield yield]", "[yield, ...yield yield yield yield]"]
+  let errors := [("/*", 1010), ("[ /*", 1010), ("[, /*", 1010), ("[... /*", 1010), ("[...]", 1109)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions do
+      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let before := head ++ " f(){return"
+      let pos := before.toUTF8.size
+      let opening := before ++ " /*🍐*/ "
+      let valid := common ++ (if ctx.flags.yieldContext then nested else [])
+      let bad := errors ++ (if ctx.flags.yieldContext then [("[yield", 1005)] else [])
+      for (input, code) in valid.map (·, 0) ++ bad do
+        let text := opening ++ input ++ (if code == 1010 || code == 1005 then "" else ";}")
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          driverNodeReply src (Initial.run g src d .array_literal ctx pos) (some .arrayLiteralExpression)
+        let items ← if input.startsWith "[" then do
+          let p := opening.toUTF8.size + 1
+          let list := fun (g : Initial.Grammar Value) (d : Nat) =>
+            driverItemsReply src p (Initial.run g src d .array_elements ctx p)
+          pure (Json.mkObj [("pos", toJson p), ("full", ← list grammar (ranks.fuel src)),
+            ("driver", ← list (incremental driverRules) 9)])
+        else pure Json.null
+        cases := cases.push (Json.mkObj [("name", .str s!"driverLiteral{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 10),
+          ("items", items)])
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -3187,6 +3271,8 @@ private def probeGroups : List ProbeGroup := [
   [("driverChoices", driverChoiceCases)],
   [("driverElements", driverElementCases)],
   [("driverArrays", driverArrayCases)],
+  [("driverEntries", driverEntryCases)],
+  [("driverLiterals", driverLiteralCases)],
   [("driverObjects", driverObjectCases)],
   [("driverKeys", driverKeyCases)],
   [("jumps", jumpCases)],

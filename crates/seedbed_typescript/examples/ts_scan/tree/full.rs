@@ -713,6 +713,10 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "object_binding_pattern" => (NodeRule::ObjectBindingPattern, 8),
         "property_name" => (NodeRule::PropertyName, 5),
         "computed_name" => (NodeRule::ComputedName, 4),
+        "spread_element" => (NodeRule::SpreadElement, 7),
+        "array_element" => (NodeRule::ArrayElement, 8),
+        "argument" => (NodeRule::Argument, 8),
+        "array_literal" => (NodeRule::ArrayLiteral, 10),
         "statement" => (NodeRule::Statement, 2),
         "property_identifier" => (NodeRule::PropertyIdentifier, 1),
         "identifier_reference" => (NodeRule::IdentifierReference, 1),
@@ -847,6 +851,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
     let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
     let (rule, depth) = match name {
         "modifier_list" => (Rule::Items(ItemsRule::ModifierList), 2),
+        "array_elements" => (Rule::Items(ItemsRule::ArrayElements), 9),
         "automatic_semicolon" => (Rule::Terminator(TerminatorRule::AutomaticSemicolon), 1),
         "for_separator" => (Rule::Terminator(TerminatorRule::ForSeparator), 1),
         "terminator" => (Rule::Terminator(TerminatorRule::Terminator), 2),
@@ -891,8 +896,12 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
                 | NodeRule::ObjectBindingPattern
                 | NodeRule::PropertyName
                 | NodeRule::ComputedName
+                | NodeRule::SpreadElement
+                | NodeRule::ArrayElement
+                | NodeRule::Argument
+                | NodeRule::ArrayLiteral
                 | NodeRule::Statement
-        )
+        ) | Rule::Items(ItemsRule::ArrayElements)
     );
     let result = if incremental {
         full::probe_incremental(src, &mut state, request, rule)
