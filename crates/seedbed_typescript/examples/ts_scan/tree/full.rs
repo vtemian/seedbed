@@ -591,6 +591,8 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "optional_modifier" => (NodeRule::OptionalModifier, 1),
         "definite_assignment" => (NodeRule::DefiniteAssignment, 1),
         "assignment_operator" => (NodeRule::AssignmentOperator, 1),
+        "assignment_expression" => (NodeRule::AssignmentExpression, 6),
+        "yield_expression" => (NodeRule::YieldExpression, 6),
         "import_head" => (NodeRule::ImportHead, 1),
         "super_expression" => (NodeRule::SuperExpression, 2),
         "identifier_or_keyword" => (NodeRule::IdentifierOrKeyword, 2),
@@ -670,7 +672,16 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
         },
     };
     let mut state = full::Parser::empty(mode);
-    let mut row = match full::parse_rule(src, &mut state, request, rule) {
+    let incremental = matches!(
+        rule,
+        Rule::Node(NodeRule::AssignmentExpression | NodeRule::YieldExpression)
+    );
+    let result = if incremental {
+        full::probe_incremental(src, &mut state, request, rule)
+    } else {
+        full::parse_rule(src, &mut state, request, rule)
+    };
+    let mut row = match result {
         Ok(full::Value::Items(items)) => items_json(src, &state, &items)?,
         Ok(full::Value::Node(parsed)) => parsed_json(src, &state, &parsed)?,
         Ok(full::Value::At(parsed, stop)) => {
@@ -679,6 +690,12 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
         }
         Ok(full::Value::Terminator(value)) => terminator_json(value),
         Err(full::StageError::Parse(ParseError::Miss)) => String::from("null"),
+        Err(full::StageError::Pending(Rule::Node(NodeRule::ArrowFunction))) if incremental => {
+            String::from(r#"{"pending":"arrow_function"}"#)
+        }
+        Err(full::StageError::Parse(ParseError::Exhausted)) if incremental => {
+            return Ok(String::from(r#"{"error":"exhausted"}"#));
+        }
         Err(full::StageError::Pending(_)) => return Err(io::Error::other("pending full rule")),
         Err(full::StageError::Parse(ParseError::SyntaxError { offset })) => {
             return Ok(format!(r#"{{"error":"syntaxError","offset":{offset}}}"#));

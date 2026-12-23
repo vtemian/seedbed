@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Spec.TypeScript.Full.Checks
+import Spec.TypeScript.Full.DriverRun
 import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Full.ModuleIndicator
 import Spec.TypeScript.Full.PragmaFile
@@ -2856,6 +2857,41 @@ private def modifierListCases : IO (Array Json) := do
           ("text", .str text), ("scope", .str scope), ("pos", toJson pos), ("code", toJson code)] ++ fields))
   return cases
 
+private def driverYieldCases : IO (Array Json) := do
+  let common := ["yield", "yield x", "yield* x", "yield yield", "yield\nx", "yield /*π\n*/ x",
+    "yield [x]", "yield +x", "yield /x/g", "yield import('m')", "x", "[,,a,...b,]", "(a,b)"]
+  let nested := ["yield * yield", "yield /*π*/ *\n yield", "yield yield\nx",
+    "yield /*π*/ yield /*🍐*/ yield", "yield* yield yield", "yield yield* yield",
+    "yield* yield* yield", "yield* yield x", "yield* [x]", "yield {a:1}",
+    "yield yield yield yield", "yield* yield yield* yield", "yield yield yield x"]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions.take 2 do
+      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let before := head ++ " f(){return"
+      let pos := before.toUTF8.size
+      for input in common ++ (if fn == .generator then nested else []) do
+        let text := before ++ " /*🍐*/ " ++ input ++ ";}"
+        let src := Spec.Lexical.utf8_text text
+        let read := Initial.run (incremental driverRules) src 6
+        for direct in [true, false] do
+          let rule := if direct then Rule.yield_expression else .assignment_expression
+          let parsed : Initial.Reply Node :=
+            if direct then read .yield_expression ctx pos else read .assignment_expression ctx pos
+          let (tree, trace, marks) ← match parsed with
+            | .hit n stop tr => do
+              unless n.span.stop == stop do throw (IO.userError s!"Bad yield range in {text}")
+              pure (← treeJson src n, tr.tokens.map fun t => (t.goal.name, t.row), tr.marks.map markJson)
+            | .fail .miss => pure (Json.null, [], [])
+            | .fail (.pending r) => pure (Json.mkObj [("pending", .str r.name)], [], [])
+            | .fail .exhausted => pure (Json.mkObj [("error", .str "exhausted")], [], [])
+            | _ => throw (IO.userError s!"Unexpected {rule.name} failure in {text}")
+          cases := cases.push (Json.mkObj [("name", .str s!"driverYield{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("rule", .str rule.name),
+            ("tree", tree), ("trace", toJson trace), ("marks", toJson marks)])
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2870,6 +2906,7 @@ private def probeGroups : List ProbeGroup := [
   [("jsxMembers", jsxMemberCases)],
   [("modifierFollows", modifierFollowCases)],
   [("modifierLists", modifierListCases)],
+  [("driverYields", driverYieldCases)],
   [("jumps", jumpCases)],
   [("exportNamespaces", exportNamespaceCases)],
   [("literalTypes", nodeCases "literalType" literalTypeSites),

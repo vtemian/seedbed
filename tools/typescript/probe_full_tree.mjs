@@ -43,6 +43,7 @@ const {
   jsxMembers,
   modifierFollows,
   modifierLists,
+  driverYields,
   jumps,
   exportNamespaces,
   literalTypes, probedLiteralTypes, literalTypeMisses,
@@ -4042,6 +4043,54 @@ for (const [ext, seen] of modifierListCoverage) {
     'miss.stopStatic', 'hit.asyncGenerator', 'secondStatic', 'staticBlock', 'all']
   assert.deepEqual(seen, new Set(['hit.' + ordinary, 'miss.' + ordinary, 1010, 1260,
     'probe', 'decorator', ...extra]), ext)
+}
+
+function driverYield(file, node, rule) {
+  const view = sourceView(file)
+  const marks = []
+  let depth = 6
+  for (let n = node; n; n = n.expression) {
+    const direct = rule === 'yield_expression' && n === node
+    depth -= direct ? 1 : 2
+    if (depth < 0) return [{ error: 'exhausted' }, []]
+    if (!ts.isYieldExpression(n)) return [direct ? null : { pending: 'arrow_function' }, []]
+    const span = [view.offset(n.pos), view.offset(n.end)]
+    if (!direct) marks.push(['assignment_expression.yield', ...span])
+    marks.push(['yield_expression.' + yieldLabel(n), ...span])
+  }
+  return [projectFull(file, layouts, node), marks]
+}
+
+const driverYieldCoverage = new Map()
+for (const { name, text, context, pos, rule, tree, trace, marks } of driverYields) {
+  const { file, node } = returnOperand(name, text, context)
+  assert.equal(pos, sourceView(file).offset(node.pos), text)
+  assert.deepEqual([tree, marks], driverYield(file, node, rule), text)
+  rustRule(file, rule, pos, tree, trace, context)
+  const key = [name.split('.').at(-1), context, rule].join('/')
+  if (!driverYieldCoverage.has(key)) driverYieldCoverage.set(key, new Set())
+  const seen = driverYieldCoverage.get(key)
+  if (tree?.kind) {
+    seen.add(yieldLabel(node))
+    compareTrace(file, trace, node)
+    assert.ok(trace.every(([goal]) => goal === 'normal'), text)
+  } else {
+    assert.deepEqual(trace, [], text)
+    seen.add(tree?.pending ?? tree?.error ?? 'miss')
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const context of ['ordinary', 'generator']) {
+    for (const rule of ['yield_expression', 'assignment_expression']) {
+      const expected = new Set(['arrow_function'])
+      if (rule === 'yield_expression') expected.add('miss')
+      if (context === 'generator') {
+        for (const label of ['bare', 'value', 'delegate', 'exhausted']) expected.add(label)
+      }
+      const key = [ext, context, rule].join('/')
+      assert.deepEqual(driverYieldCoverage.get(key), expected, key)
+    }
+  }
 }
 
 const atomKinds = new Map([
