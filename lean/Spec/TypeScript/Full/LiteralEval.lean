@@ -8,6 +8,21 @@ open Initial
 
 variable {Out : Rule → Type} {r : Rule} {src : Source} {call : Call Out} {ctx : Context} {pos : Nat}
 
+private def keywordFields : (layout : List Slot) → Option (Fields Node layout)
+  | [] => some .nil
+  | _ :: _ => none
+
+def keywordNode (entry : Option (Leaf r)) (span : Span) (flags : Flags) : Option Node :=
+  entry.bind fun x =>
+    (keywordFields x.kind.layout).map fun fs => .mk span x.kind fs flags
+
+theorem keywordNode_span {entry : Option (Leaf r)} {span : Span} {flags : Flags} {n : Node}
+    (h : keywordNode entry span flags = some n) : n.span = span := by
+  unfold keywordNode at h
+  obtain ⟨_, _, hm⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hm
+  rfl
+
 def Leaf.hit (leaf : Leaf r) (ctx : Context) (pos : Nat) (t : Token) : Reply Node :=
   .hit (Node.inContext ctx t.span leaf.kind (leaf.fields t)) t.span.stop
     ⟨[t], [⟨r, leaf.label.val, pos, t.span.stop⟩]⟩

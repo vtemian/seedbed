@@ -13,25 +13,10 @@ theorem modifierSelect_some {k : TokenKind} {x : Leaf .modifier} :
     modifierSelect k = some x ↔ x ∈ modifierKeywords ++ [staticModifier] ∧ k = x.token :=
   findToken_some modifierKeywords_distinct.1
 
-private def modifierFields : (layout : List Slot) → Option (Fields Node layout)
-  | [] => some .nil
-  | _ :: _ => none
-
-def modifierNode (k : TokenKind) (span : Span) (flags : Flags) : Option Node :=
-  (modifierSelect k).bind fun x =>
-    (modifierFields x.kind.layout).map fun fs => .mk span x.kind fs flags
-
-theorem modifierNode_span {k : TokenKind} {span : Span} {flags : Flags} {n : Node}
-    (h : modifierNode k span flags = some n) : n.span = span := by
-  unfold modifierNode at h
-  obtain ⟨_, _, hm⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hm
-  rfl
-
 theorem modifierSelect_node {k : TokenKind} {x : Leaf .modifier}
     (hs : modifierSelect k = some x) (t : Token) (flags : Flags) :
-    modifierNode k t.span flags = some (.mk t.span x.kind (x.fields t) flags) := by
-  rw [modifierNode, hs]
+    keywordNode (modifierSelect k) t.span flags = some (.mk t.span x.kind (x.fields t) flags) := by
+  rw [hs]
   have hm := (modifierSelect_some.mp hs).1
   simp only [modifierKeywords, List.cons_append, List.nil_append, List.mem_cons,
     List.not_mem_nil, or_false] at hm

@@ -35,7 +35,7 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .PrivateIdentifier => some (.mk span .privateIdentifier (.derived .nil) flags)
     | .ThisType => some (.mk span .thisType .nil flags)
     | .AsyncKeyword => some (.mk span .asyncKeyword .nil flags)
-    | .KeywordType k => Full.primitiveNode (specTokenKind k) span flags
+    | .KeywordType k => Full.keywordNode (Full.primitiveSelect (specTokenKind k)) span flags
     | .ThisKeyword => some (.mk span .thisKeyword .nil flags)
     | .SuperKeyword => some (.mk span .superKeyword .nil flags)
     | .ImportKeyword => some (.mk span .importKeyword .nil flags)
@@ -165,7 +165,7 @@ theorem Means.bounds (h : Means src a i v) :
     all_goals first
       | cases hd; rfl
       | obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hd; rfl
-      | exact Full.primitiveNode_span hd
+      | exact Full.keywordNode_span hd
       | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
         obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hc
         rfl

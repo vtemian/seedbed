@@ -15,25 +15,10 @@ theorem primitiveSelect_some {k : TokenKind} {x : Leaf .keyword_type} :
     primitiveSelect k = some x ↔ x ∈ primitiveKeywords ∧ k = x.token :=
   findToken_some primitiveKeywords_distinct
 
-private def primitiveFields : (layout : List Slot) → Option (Fields Node layout)
-  | [] => some .nil
-  | _ :: _ => none
-
-def primitiveNode (k : TokenKind) (span : Span) (flags : Flags) : Option Node :=
-  (primitiveSelect k).bind fun x =>
-    (primitiveFields x.kind.layout).map fun fs => .mk span x.kind fs flags
-
-theorem primitiveNode_span {k : TokenKind} {span : Span} {flags : Flags} {n : Node}
-    (h : primitiveNode k span flags = some n) : n.span = span := by
-  unfold primitiveNode at h
-  obtain ⟨_, _, hm⟩ := Option.bind_eq_some_iff.mp h
-  obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hm
-  rfl
-
 theorem primitiveSelect_node {k : TokenKind} {x : Leaf .keyword_type}
     (hs : primitiveSelect k = some x) (t : Token) (flags : Flags) :
-    primitiveNode k t.span flags = some (.mk t.span x.kind (x.fields t) flags) := by
-  rw [primitiveNode, hs]
+    keywordNode (primitiveSelect k) t.span flags = some (.mk t.span x.kind (x.fields t) flags) := by
+  rw [hs]
   have hm := (primitiveSelect_some.mp hs).1
   simp only [primitiveKeywords, dottedKeywords, List.cons_append, List.nil_append,
     List.mem_cons, List.not_mem_nil, or_false] at hm
