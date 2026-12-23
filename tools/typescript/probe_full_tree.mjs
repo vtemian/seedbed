@@ -38,6 +38,7 @@ const {
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
   typeParameters, modifiers, decorators, decoratorLists,
   thisParameters, parameters, parameterLists, terminals, terminalMisses,
+  nameParts, namePartMisses,
 } = JSON.parse(raw)
 const layouts = new Map(schema)
 compareSourceFiles(sources, layouts)
@@ -3016,6 +3017,78 @@ for (const { name, text, rule, pos } of terminalMisses) {
   if (rule.startsWith('rest_')) assert.equal(next.dotDotDotToken, undefined, text)
   if (rule === 'jsdoc_all_type') assert.ok(ts.isTypeReferenceNode(next), text)
   if (rule === 'assignment_operator') assert.equal(next.kind, ts.SyntaxKind.EqualsEqualsToken, text)
+  rustRule(file, rule, pos, null, [])
+}
+
+const partKinds = new Map([
+  ['module_export_name.name', k.Identifier], ['module_export_name.string', k.StringLiteral],
+  ['namespace_segment.dot', k.Identifier], ['single_parameter.identifier', k.Parameter],
+  ['property_access.name', k.Identifier], ['property_access.private', k.PrivateIdentifier],
+])
+const missingParts = new Map(['ts', 'tsx', 'd.ts'].map(ext => [ext, new Set(partKinds.keys())]))
+for (const { name, text, rule, label, tree, trace } of nameParts) {
+  const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [stmt] = file.statements
+  let node, dot
+  if (rule === 'module_export_name') {
+    const [spec] = stmt.importClause.namedBindings.elements
+    assert.equal(spec.name.text, 'local', text)
+    node = spec.propertyName
+  } else if (rule === 'namespace_segment') {
+    assert.ok(ts.isModuleDeclaration(stmt.body), text)
+    node = stmt.body.name
+    dot = stmt.getChildren(file).at(-2)
+    assert.deepEqual([dot.kind, dot.pos, dot.end], [k.DotToken, stmt.name.end, node.pos], text)
+    assert.equal(trace[0][0], 'normal', text)
+    compareTrace(file, trace.slice(0, 1), dot)
+  } else if (rule === 'single_parameter') {
+    const arrow = stmt.declarationList.declarations[0].initializer
+    assert.ok(ts.isArrowFunction(arrow) && arrow.parameters.length === 1, text)
+    node = arrow.parameters[0]
+  } else {
+    const expr = stmt.expression
+    const access = ts.isBinaryExpression(expr) ? expr.left : expr
+    assert.ok(ts.isPropertyAccessExpression(access), text)
+    node = access.name
+  }
+  const id = rule + '.' + label
+  assert.equal(node.kind, partKinds.get(id), text)
+  missingParts.get(name.slice(name.indexOf('.') + 1)).delete(id)
+  compareLeaf(file, node, tree, dot ? trace.slice(1) : trace)
+  const start = (dot ?? node).pos
+  assert.equal(start, text.indexOf(' /*🍐*/ '), text)
+  rustRule(file, rule, sourceView(file).offset(start), tree, trace)
+}
+for (const [ext, missing] of missingParts) assert.deepEqual([...missing], [], ext)
+
+for (const { name, text, rule, pos } of namePartMisses) {
+  const file = parse(name, text)
+  const [stmt] = file.statements
+  const view = sourceView(file)
+  let next
+  if (rule === 'property_access') {
+    next = stmt.expression.name
+    assert.ok(ts.isIdentifier(next) && next.pos === next.end, text)
+    const [error] = file.parseDiagnostics
+    const at = text.endsWith('in y;') ? pos : view.offset(ts.skipTrivia(text, next.pos))
+    assert.deepEqual([error.code, view.offset(error.start)], [1003, at], text)
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    if (rule === 'module_export_name') {
+      next = stmt.importClause.namedBindings.elements
+      assert.equal(next.length, 0, text)
+    } else if (rule === 'namespace_segment') {
+      next = stmt.body
+      assert.ok(ts.isModuleBlock(next), text)
+    } else {
+      const arrow = stmt.declarationList.declarations[0].initializer
+      assert.ok(ts.isArrowFunction(arrow), text)
+      next = arrow.getFirstToken(file)
+      assert.equal(next.kind, k.OpenParenToken, text)
+    }
+  }
+  assert.equal(view.offset(next.pos), pos, text)
   rustRule(file, rule, pos, null, [])
 }
 

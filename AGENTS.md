@@ -1079,6 +1079,14 @@ The type delimiter goal takes only the star from `*=v` in a type.
 The normal goal consumes both bytes for the assignment operator.
 Lean's `assignmentEntries` supplies all 16 assignment spellings.
 
+For `module_export_name`, only a missed name permits a quoted string.
+The `namespace_segment` rule commits the dot and requires a name. The
+returned name excludes the dot, while the trace contains both tokens.
+The single arrow parameter wraps an identifier in the enclosing context.
+After a dot, a property starting on a new line needs another lookahead.
+If another property name follows on that line, `property_access` misses
+and leaves both tokens untouched. This includes private names.
+
 `make ts-tree-probes` also compares the 17 file operations in both modes and
 the whole-file witnesses in `crates/seedbed_typescript/resources/full/`.
 Each row of `full/cases.tsv` names a committed alternative and its UTF-8 byte

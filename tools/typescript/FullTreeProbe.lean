@@ -2207,18 +2207,28 @@ private def terminalCases : IO (Array Json) := do
     return (⟨.assignment_operator, e.label, id, "x", " y;", [word]⟩ : NodeSite)
   nodeCases "terminal" (simple ++ operators)
 
-private def terminalMisses : IO (Array Json) := do
+private def namePartSites : List NodeSite :=
+  [⟨.module_export_name, ⟨"name", by decide⟩, id, "import {", " as local } from 'm';",
+    ["x", "default", "if", "type", "\\u0069f", "𐐀", "#x", "#\\u{61}"]⟩,
+   ⟨.module_export_name, ⟨"string", by decide⟩, id, "import {", " as local } from 'm';",
+    ["'x-y'", "'\\uD800'", "\"π\\u{1F350}\""]⟩,
+   ⟨.namespace_segment, ⟨"dot", by decide⟩, id, "namespace N", " {}",
+    [".x", ". /*π*/ if", ".\\u{61}", ".#x", ".#\\u0061", ".\n𐐀"]⟩,
+   ⟨.single_parameter, ⟨"identifier", by decide⟩, id, "const f =", " => 1;",
+    ["x", "π", "𐐀", "\\u0078", "\\u{78}", "async", "yield"]⟩,
+   ⟨.single_parameter, ⟨"identifier", by decide⟩, id, "const f = async", " => 1;", ["x"]⟩,
+   ⟨.property_access, ⟨"name", by decide⟩, id, "obj.", ";",
+    ["x", "if", "\\u0069f", "𐐀", "\nname", "/*π\n*/ x", "x in y", "\nx\nin y"]⟩,
+   ⟨.property_access, ⟨"private", by decide⟩, id, "obj.", ";",
+    ["#x", "#\\u{61}", "\n#x", "#x in y", "\n#x\nin y"]⟩]
+
+private def missCases (group : String) (misses : List (Rule × String × String)) : IO (Array Json) := do
   let mut cases := #[]
-  let misses : List (Rule × String × String) := [
-    (.empty_statement, "", "x;"), (.semicolon_element, "class C {", "x: T;}"),
-    (.rest_binding, "const [", "x] = a;"), (.rest_parameter, "function f(", "x) {}"),
-    (.definite_assignment, "let x", "\n!y;"), (.definite_assignment, "let x", "/*π\n*/ !y;"),
-    (.jsdoc_all_type, "let x:", "T;"), (.assignment_operator, "x", "== y;")]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("miss." ++ ext) | throw (IO.userError ext)
     let ctx := Initial.Context.forFile kind false
     for (rule, before, after) in misses do
-      let name := s!"terminalMiss{cases.size}.{ext}"
+      let name := s!"{group}{cases.size}.{ext}"
       let text := before ++ " /*🍐*/ " ++ after
       let src := Spec.Lexical.utf8_text text
       let pos := before.toUTF8.size
@@ -2227,6 +2237,19 @@ private def terminalMisses : IO (Array Json) := do
       cases := cases.push (Json.mkObj [("name", .str name), ("text", .str text),
         ("rule", .str rule.name), ("pos", toJson pos)])
   return cases
+
+private def terminalMisses : IO (Array Json) :=
+  missCases "terminalMiss" [
+    (.empty_statement, "", "x;"), (.semicolon_element, "class C {", "x: T;}"),
+    (.rest_binding, "const [", "x] = a;"), (.rest_parameter, "function f(", "x) {}"),
+    (.definite_assignment, "let x", "\n!y;"), (.definite_assignment, "let x", "/*π\n*/ !y;"),
+    (.jsdoc_all_type, "let x:", "T;"), (.assignment_operator, "x", "== y;")]
+
+private def namePartMisses : IO (Array Json) :=
+  missCases "namePartMiss" [
+    (.module_export_name, "import {", "} from 'm';"), (.namespace_segment, "namespace N", "{}"),
+    (.single_parameter, "const f =", "(x) => 1;"), (.property_access, "obj.", ";"),
+    (.property_access, "obj.", "\nx in y;"), (.property_access, "obj.", "/*π\n*/ #x in y;")]
 
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
@@ -2239,6 +2262,7 @@ private def probeGroups : List ProbeGroup := [
   [("sources", sourceCases)],
   [("names", nameCases)],
   [("terminals", terminalCases), ("terminalMisses", terminalMisses)],
+  [("nameParts", nodeCases "namePart" namePartSites), ("namePartMisses", namePartMisses)],
   [("assignments", binaryPairs true), ("operators", operatorCases)],
   [("declarations", declarationCases), ("modules", moduleCases), ("pragmas", pragmaCases)],
   [("classes", classCases), ("callables", callableCases), ("arrows", arrowCases)],
