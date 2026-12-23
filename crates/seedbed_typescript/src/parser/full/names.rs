@@ -90,6 +90,144 @@ impl Table {
     }
 }
 
+fn named(t: &Table, kind: &K) -> Status {
+    if let K::ImportClause {
+        name,
+        named_bindings,
+        ..
+    } = kind
+    {
+        return join(t.optional(*name), t.optional(*named_bindings));
+    }
+    if let K::ImportSpecifier {
+        property_name,
+        name,
+        ..
+    }
+    | K::ExportSpecifier {
+        property_name,
+        name,
+        ..
+    } = kind
+    {
+        return join(t.optional(*property_name), t.child(*name));
+    }
+    if let K::JsxNamespacedName {
+        namespace: parent,
+        name,
+    }
+    | K::PropertyAccessExpression {
+        expression: parent,
+        name,
+    } = kind
+    {
+        return join(t.child(*parent), t.child(*name));
+    }
+    Status::Missing
+}
+
+fn compound(t: &Table, kind: &K) -> Status {
+    if let K::ConditionalExpression(test, question, yes, colon, no) = kind {
+        return join(
+            t.child(*test),
+            join(
+                t.child(*question),
+                join(t.child(*yes), join(t.child(*colon), t.child(*no))),
+            ),
+        );
+    }
+    if let K::BindingElement {
+        dot_dot_dot_token,
+        property_name,
+        name,
+        initializer,
+    } = kind
+    {
+        return join(
+            t.optional(*dot_dot_dot_token),
+            join(
+                t.optional(*property_name),
+                join(t.child(*name), t.optional(*initializer)),
+            ),
+        );
+    }
+    Status::Missing
+}
+
+fn arrow(t: &Table, kind: &K) -> Status {
+    if let K::SimpleArrow {
+        modifier,
+        parameter,
+        marker,
+        body,
+        ..
+    } = kind
+    {
+        return join(
+            t.optional(*modifier),
+            join(t.child(*parameter), join(t.child(*marker), t.child(*body))),
+        );
+    }
+    if let K::ParenArrow {
+        modifier,
+        type_parameters,
+        parameters,
+        result,
+        marker,
+        body,
+        ..
+    } = kind
+    {
+        let end = join(t.optional(*result), join(t.child(*marker), t.child(*body)));
+        let rest = join(t.items(parameters), end);
+        return join(
+            t.optional(*modifier),
+            join(t.optional_items(type_parameters), rest),
+        );
+    }
+    Status::Missing
+}
+
+fn declaration(t: &Table, n: &Node) -> Summary {
+    if let K::ThisParameter { name_stop, ty } = n.kind {
+        return plain(join(name(n.span.start, name_stop), t.optional(ty)));
+    }
+    if let K::ModifiedParameter { modifiers, value } = &n.kind {
+        return parameter(t.items(modifiers), t.get(*value).body);
+    }
+    if let K::Parameter {
+        modifiers,
+        dots,
+        name,
+        question,
+        ty,
+        init,
+    } = &n.kind
+    {
+        let end = join(
+            t.optional(*question),
+            join(t.optional(*ty), t.optional(*init)),
+        );
+        let body = join(t.optional(*dots), join(t.child(*name), end));
+        return parameter(t.optional_items(modifiers), body);
+    }
+    if let K::TypeParameter {
+        modifiers,
+        name,
+        constraint,
+        default_type,
+        expression,
+    } = &n.kind
+    {
+        let end = join(
+            t.optional(*constraint),
+            join(t.optional(*default_type), t.optional(*expression)),
+        );
+        return plain(join(t.optional_items(modifiers), join(t.child(*name), end)));
+    }
+    plain(Status::Missing)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Status, Table, join, name, parameter, plain};
