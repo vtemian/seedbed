@@ -489,6 +489,30 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertNotIn("ensures.target_atom", term)
                 self.assertIn("known.in_ok-budget.field-0", term)
 
+    def test_annotated_target_retries_members_on_a_group_miss_and_requires_colon(self):
+        path = "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.annotated_target(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(suffix):
+            return proof.split(f"annotated_target-returns{suffix}-clause-assignment known =", 1)[1].split("\n\n", 1)[0]
+
+        self.assertNotIn("parse_single_subscript_attribute_target", clause("-in_err-found"))
+        self.assertIn("ensures.final_target f", clause("-in_err-found-2"))
+        self.assertNotIn("parse_expression", clause("-then-not-at"))
+        self.assertNotIn("annotation_value", clause("-else-found-2"))
+        self.assertNotIn("known.finish", clause("-in_err-value"))
+        saved = clause("")
+        self.assertIn("known.parenthesized_single_target-found.ensures.annotation f", saved)
+        self.assertIn("way.parse_single_subscript_attribute_target-found.ensures.final_target f", saved)
+        self.assertIn("known.annotation_value-value.ensures.annotation f", saved)
+        self.assertIn("known.finish.ensures.model", saved)
+
     def test_annotated_name_stores_the_name_after_the_annotation_and_optional_value(self):
         path = "src/parser/statement.rt"
         original = (native_model.link.RATTLE / path).read_text()

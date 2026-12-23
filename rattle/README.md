@@ -1108,6 +1108,11 @@ before parsing the annotation. It reads the optional value at the
 annotation's end and only then stores the name. The final statement
 has `simple = 1` and ends at the position returned by that read.
 
+`linked/AnnotatedTarget.antt` tries a parenthesized target first.
+Only a miss passes the resulting state to the attribute or subscript
+rule at the original position. A colon must follow the target.
+The statement keeps the target node and sets `simple = 0`.
+
 `linked/StarredTarget.antt` consumes one star and rejects a second
 before calling the child. A hit builds a store node spanning from
 the first star to the child end. A miss retries the unstarred rule

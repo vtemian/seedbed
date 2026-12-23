@@ -3405,6 +3405,36 @@ def annotation_tail(finish):
     }
 
 
+def annotated_target(target):
+    tail = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
+    rename = {"-in_err-found": "-in_err-found-3", "-else-found": "-else-found-2"}
+    for path, out in hit_outcomes(annotation_tail({"": "known.finish.ensures.model"}), hit="in-Some-found-2").items():
+        out = out.replace("known.in_err-found.", "known.in_err-found-3.")
+        tail[rename.get(path, path)] = f"""(λ _. inl (grind default_tactic, λ ready. (known.borrow-parse_expression.new,
+            known.parse_expression-found.result, known.parse_expression-found.ensures.expr f ready.0, {out})))"""
+    head = """(known.borrow-parenthesized_single_target.new, known.parenthesized_single_target-found.result,
+        known.parenthesized_single_target-found.ensures.annotation f, """
+    pick = head + """elim known.match-found.branch [
+        | inl way ↦ inr (inl (way.in-Some.field-0, grind default_tactic, grind default_tactic, grind default_tactic))
+        | inr way ↦ inr (inr (grind default_tactic, grind only (way.parse_single_subscript_attribute_target-found.ensures.final_target f,
+            way.in_ok-found-2.is, way.found-is, way.state-is)))
+      ])"""
+    cases = {k: f"(known.match-found.state, Ok known.match-found.found, {pick}, {out})"
+             for k, out in hit_outcomes(tail, hit="in-Some-found").items() if k != "-in_err-found"}
+    for suffix in ("", "-2"):
+        e = f"known.in_err-found{suffix}.field-0"
+        child = "parse_single_subscript_attribute_target" if suffix else "parenthesized_single_target"
+        first = ("""inr (inr (grind default_tactic, grind only (known.in_err-found-2.is,
+            known.parse_single_subscript_attribute_target-found.ensures.final_target f)))""" if suffix else
+                 f"inl ({e}, grind default_tactic, refl, refl)")
+        cases["-in_err-found" + suffix] = f"""(known.borrow-{child}.new, Err {e}, {head}{first}),
+            inl ({e}, refl, grind default_tactic, grind default_tactic))"""
+    name = "annotated_target"
+    paths(target, "parser/statement", name, native_atoms.signature(name), "AnnotatedTarget", "Target",
+          "annotated_target_model", tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True,
+          label="assignment", evidence=expression_depth(cases))
+
+
 def annotated_name(target):
     save = """(known.borrow-store_name.new, known.store_name-target.result,
             grind only (known.at.ensures.bound, known.if-not-at.is, known.parse_expression-found.ensures.frame.0,
@@ -4489,7 +4519,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
-               "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget", "Annotation", "AnnotatedName",
+               "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget",
+               "Annotation", "AnnotatedName", "AnnotatedTarget",
                "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
@@ -4636,6 +4667,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     single_targets(target)
     annotation_parts(target)
     annotated_name(target)
+    annotated_target(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)
