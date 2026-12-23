@@ -2068,6 +2068,12 @@ A separate index bounds the number of recursive `elif` calls covered
 by the input condition. The caller can supply any finite index.
 It does not consume the nesting index of the surrounding block.
 
+`linked/ForHeader.antt` follows the target list and `in` test before
+calling the iterable parser. The two list conditions can use different
+indices. A match returns the pair of node IDs in source order and the
+position just after the colon. The two token tests can each return a
+miss with the parser left by the preceding list.
+
 `linked/WhileLoop.antt` keeps the original statement position while
 `parse_while_stmt` reads the header and optional `else` block. On a
 miss, `finish_while` receives an empty list and the end of the header.

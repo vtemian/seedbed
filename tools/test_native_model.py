@@ -1982,6 +1982,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
+    def test_for_header_reads_the_iterable_only_after_targets_and_in(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.for_header(self.root)
+        proof = self.lib.read_text()
+        early = ("-in_err-found", "-else-found", "-then-not-at")
+        for path in (*early, "-in_err-found-2", "-else-found-2", "-then-not-at-2", ""):
+            key = f"for_header-returns{path}-clause-action known = for_header_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.parse_star_targets-found.ensures.targets", body)
+            self.assertEqual("known.parse_star_expressions-found.ensures.stars" in body, path not in early)
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_if_chain_prefers_a_single_elif_and_falls_back_to_else_after_a_miss(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()

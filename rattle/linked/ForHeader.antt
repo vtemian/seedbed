@@ -1,0 +1,46 @@
+from Prim.Native.Nat use ℕ
+from ml.Base.Data use Prod-coded
+from ml.Base.Iter use Coded
+from ml.SeedbedPython.FunsPart022 use for_header, parse-star_targets, parse-star-expressions
+from ml.SeedbedPython.Types use TokenKind-kw_in-con as inside, TokenKind-colon-con as colon
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, leaf, prove
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use done, prefix, followed
+from Rattle.seedbed_python.specs.StarList use Enabled as Expressions
+from Rattle.seedbed_python.specs.TargetList use Enabled as Targets
+from RattleGenerated.Prelude use List, Result, Option
+from std.Path use refl
+
+abbrev pub pair : Coded (Word × Word)
+pair = Prod-coded Word ⦃cα = word_code⦄ Word ⦃cβ = word_code⦄
+
+abbrev pub view : Word × Word → rt.tree-NodeId × rt.tree-NodeId
+view z = (project.tree-NodeId z.0, project.tree-NodeId z.1)
+
+abbrev pub Out : Type 0
+Out = Result (Option (rt.parser-Hit (rt.tree-NodeId × rt.tree-NodeId))) rt.error-ParseError
+
+abbrev pub some_level : (ℕ → Domain) → Domain
+some_level P xs old i d = (n : ℕ) × P n xs old i d
+
+abbrev plan : Plan pair view
+plan =
+    let targets = leaf word_code project.tree-NodeId parse-star_targets (some_level Targets) in
+    let items = leaf word_code project.tree-NodeId parse-star-expressions (some_level Expressions) in
+    followed pair view word_code project.tree-NodeId targets (λ x.
+        prefix pair view inside (followed pair view word_code project.tree-NodeId items (λ y.
+            prefix pair view colon (done pair view (x, y)))))
+
+abbrev pub Input : Domain
+Input = plan.1
+
+abbrev pub Header : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Header = Claim pair view for_header Input
+
+pub for_header_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    plan.2 xs old new i d r → Header xs old new i d r
+for_header_model = prove pair view for_header plan refl

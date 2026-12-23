@@ -2309,6 +2309,23 @@ def branch_ending(name, occurrence):
     }
 
 
+def for_header(target):
+    header = pattern_signature("for_header").removeprefix("pub(super) ").replace("NodeId", "(NodeId, NodeId)")
+    tail = {"-then-not-at": "(λ x same. inr (grind default_tactic))"}
+    close = {"-then-not-at-2": "(λ y eq. inr (grind default_tactic))",
+             "": "(λ y eq. inl (grind default_tactic))"}
+    for suffix, result in hit_outcomes(close, repeat=True).items():
+        if suffix == "-else-found":
+            suffix = "-else-found-2"
+        tail[suffix] = f"""(λ x same. inl (grind default_tactic, (known.borrow-parse_star_expressions.new,
+            known.parse_star_expressions-found.result,
+            (λ ready. known.parse_star_expressions-found.ensures.stars ready.0 ready.1), {result})))"""
+    targets = "(λ ready. known.parse_star_targets-found.ensures.targets ready.0 ready.1)"
+    branches = child_call("parse_star_targets", tail, targets)
+    paths(target, "parser/compound", "for_header", header, "ForHeader", "Header", "for_header_model",
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=branches)
+
+
 def conditional_statements(target):
     header = pattern_signature("if_chain").removeprefix("pub(super) ").replace(
         ") -> Step<NodeId>", "    keyword: TokenKind,\n) -> Step<NodeId>")
@@ -5019,7 +5036,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "WhileLoop", "IfChain", "CompoundEntry", "Nesting",
+               "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -5151,6 +5168,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     else_block(target)
     while_loop(target)
     conditional_statements(target)
+    for_header(target)
     compound_entry(target)
     name_actions(target)
     captures(target)
