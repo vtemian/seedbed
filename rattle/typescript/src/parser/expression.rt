@@ -165,6 +165,20 @@ fn definite_arrow(p: &Parser) -> bool
 }
 
 #[total]
+fn exclude_arrow(p: &Parser) -> bool
+    ensures prediction { (result ≡ true) ↔ arrow.Excluded p.now }
+{
+    if !p.at(OPEN_PAREN) {
+        return p.tsx && p.at(LESS_THAN);
+    }
+    let head = p.nth(1);
+    let tail = p.nth(2);
+    !matches!(head, OPEN_BRACE | OPEN_BRACKET)
+        && (!(head == THIS_KW || context_name(p, head))
+            || !matches!(tail, COMMA | EQUALS | CLOSE_PAREN))
+}
+
+#[total]
 fn try_arrow(p: &mut Parser, allow_return_type: bool) -> Result<bool, Diagnostic>
     ensures derivation { links.ArrowDecision allow_return_type p.old p.new result }
     ensures rollback { result ≡ Ok false → p.new ≡ p.old }
@@ -250,7 +264,7 @@ fn arrow_start(p: &mut Parser) -> Result<Option<(bool, bool, bool, Option<usize>
     }
     prove! { arrow.Prefix args.p.old p.old asynchronous };
     let definite = definite_arrow(p);
-    if !definite && p.tsx && p.at(LESS_THAN) {
+    if !definite && exclude_arrow(p) {
         p.restore(point);
         return Ok(None);
     }
@@ -1114,6 +1128,17 @@ mod tests {
         choice(b"(a:T) : b => b", false, true);
         choice(b"(a) => b", false, true);
         choice(b"(a) : b => b +", false, false);
+    }
+
+    #[test]
+    fn ambiguous_arrow_heads() {
+        choice(b"(@d x:T) => x", true, false);
+        choice(b"async (@d x) => x", true, false);
+        choice(b"(a, @d x:T) => x", true, true);
+        choice(b"<T,>(@d x:T) => x", true, true);
+        choice(b"({x}) => x", true, true);
+        choice(b"([x]) => x", true, true);
+        choice(b"(x = 0) => x", true, true);
     }
 
     #[test]

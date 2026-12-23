@@ -86,8 +86,14 @@ Single async p x ok =
     (ok ≡ true → (q : Parser) × Emit 80 p q × x ≡ close (mark p) 170 q) ×
     (ok ≡ false → x ≡ p)
 
+abbrev pub Ambiguous : Parser → ℕ → ℕ → Type 0
+Ambiguous p head tail =
+    (head ≡ 19) ⊎ (head ≡ 23) ⊎
+    (((head ≡ 110) ⊎ ContextName p head) × ((tail ≡ 28) ⊎ (tail ≡ 64) ⊎ (tail ≡ 22)))
+
 abbrev pub Excluded : Parser → Type 0
-Excluded p = Angle p
+Excluded p = Angle p ⊎ (p.token.kind ≡ 21 × (head tail : ℕ) ×
+    Nth p 1 head × Nth p 2 tail × ¬ (Ambiguous p head tail))
 
 abbrev pub Attempt : Parser → Parser → Bool → Bool → Bool → Type 0
 Attempt a x async sure ok =

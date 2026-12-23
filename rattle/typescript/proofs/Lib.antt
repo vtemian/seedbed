@@ -80,8 +80,8 @@ from RattleGenerated.Prelude use
 from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-finish-returns-clause-frame-goal, parser-append_nodes-loop-i-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-contextual_operand-returns-clause-frame-goal
 use Rattle.seedbed_typescript.specs.Arrows as arrow
-from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-at-clause-derivation-goal
-from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-at-clause-frame-goal, parser-expression-arrow_start-returns-then-at-clause-rollback-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation-goal
+from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame-goal, parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-derivation-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-arrow_start-returns-clause-frame-goal, parser-expression-arrow_start-returns-clause-rollback-goal
 from Rattle.seedbed_typescript.crate.needs use parser-expression-type_args-returns-clause-frame-goal, parser-expression-type_args-returns-clause-rollback-goal
@@ -294,8 +294,8 @@ pub parser-expression-contextual_operand-returns-clause-frame {𝓁} : parser-ex
 parser-expression-contextual_operand-returns-clause-frame known =
     (grind, grind, grind with_elements, grind, λ i d lt. grind arena)
 
-pub parser-expression-arrow_start-returns-then-at-clause-frame {𝓁} : parser-expression-arrow_start-returns-then-at-clause-frame-goal {𝓁}
-parser-expression-arrow_start-returns-then-at-clause-frame known =
+pub parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame {𝓁} : parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame-goal {𝓁}
+parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame known =
     (grind, grind, grind with_elements, grind, λ i d lt. grind arena)
 
 pub parser-expression-arrow_start-returns-clause-frame {𝓁} : parser-expression-arrow_start-returns-clause-frame-goal {𝓁}
@@ -415,15 +415,15 @@ parser-types-infer_bound-returns-then-at-clause-derivation known =
         (grind) (grind) (grind with_elements) (grind) (grind) (grind with_elements),
      grind only (child, known.in_ok-type_expression.is))
 
-pub parser-expression-arrow_start-returns-then-at-clause-rollback {𝓁} : parser-expression-arrow_start-returns-then-at-clause-rollback-goal {𝓁}
-parser-expression-arrow_start-returns-then-at-clause-rollback known = λ _.
-    let nodes = preserved known.args.p.old known.args.p.new (parser-expression-arrow_start-returns-then-at-clause-frame known) (grind with_elements) in
+pub parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback {𝓁} : parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback-goal {𝓁}
+parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback known = λ _.
+    let nodes = preserved known.args.p.old known.args.p.new (parser-expression-arrow_start-returns-then-exclude_arrow-clause-frame known) (grind with_elements) in
     grind with_elements
 
-pub parser-expression-arrow_start-returns-then-at-clause-derivation {𝓁} :
-    parser-expression-arrow_start-returns-then-at-clause-derivation-goal {𝓁}
-parser-expression-arrow_start-returns-then-at-clause-derivation known =
-    rw (parser-expression-arrow_start-returns-then-at-clause-rollback known (grind))
+pub parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation {𝓁} :
+    parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation-goal {𝓁}
+parser-expression-arrow_start-returns-then-exclude_arrow-clause-derivation known =
+    rw (parser-expression-arrow_start-returns-then-exclude_arrow-clause-rollback known (grind))
         (links.checked-arrow-probe (arrow.excluded known.prove (grind) (grind) (grind)) tt)
 
 pub parser-expression-arrow_start-returns-clause-rollback {𝓁} : parser-expression-arrow_start-returns-clause-rollback-goal {𝓁}

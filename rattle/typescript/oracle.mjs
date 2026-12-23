@@ -127,9 +127,6 @@ function generatedFixtures(test, recovery = false) {
       example('outer-async', 'async function f(@await() x:T) {}', 0)
       example('outer-export', 'export function f(@await() x:T) {}', 1)
       for (const ext of ['.ts', '.tsx']) {
-        example('arrow-decorator-0', 'const f=async (@await() x:T)=>x;', 1, ext)
-        example('arrow-decorator-1', 'async function f(){ const g=(@await() x:T)=>x; }', 1, ext)
-        example('arrow-decorator-2', 'async function f(){ const g=(@d(await(p)) x=await(y))=>x; }', 1, ext)
         example('arrow-decorator-generic', 'async function f(){ const g=<T,>(@await() x:T)=>x; }', 1, ext)
       }
       example('module-await', 'await(p); export {};', 0)
@@ -2062,6 +2059,36 @@ function generatedFixtures(test, recovery = false) {
       }
     }
     example('bigint-member', 'class A { readonly 1n:T }', 0)
+    const arrowHeads = [
+      ['const x = (@d x:T) => x;', 1],
+      ['const x = async (@d x) => x;', 1],
+      ['const x = (a, @d x:T) => x;', 0],
+      ['const x = <T,>(@d x:T) => x;', 0],
+      ['const x = ({x}) => x;', 0],
+      ['const x = ([x]) => x;', 0],
+      ['const x = (x = 0) => x;', 0],
+      ['const x = (@deco() x) => x;', 1],
+      ['const x = async (@d() x) => x;', 1],
+      ['const x = (x, @d y) => y;', 0],
+      ['const x = (@d class C {});', 0],
+      ['const x = (@d class C {},x);', 0],
+      ['const x = (this) => x;', 0],
+      ['const x = (x as T) => x;', 1],
+      ['const x = (this: T) => x;', 0],
+      ['const x = (public x: T) => x;', 0],
+      ['const x = (a = @d class C {})=>a;', 0],
+      ['const x = (@d x: T);', 1],
+      ['const x = (@d x:T) {};', 1],
+      ['const x = (async x) => x;', 1],
+      ['const x = (x ? a : b);', 0],
+      ['const x = (...xs: T[])=>xs;', 0],
+      ['const f=async (@await() x:T)=>x;', 1],
+      ['async function f(){ const g=(@await() x:T)=>x; }', 1],
+      ['async function f(){ const g=(@d(await(p)) x=await(y))=>x; }', 1]
+    ]
+    for (const [i, [source, status]] of arrowHeads.entries()) {
+      for (const ext of ['.ts', '.tsx']) example('arrow-head-' + i, source, status, ext)
+    }
     const decoratorModes = [
       ['async function f(@await() x:T) {}', 0],
       ['export function f(@await() x:T) {}', 1],

@@ -1,12 +1,26 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Prediction use Name, ModifierKind, ContextName
-from Rattle.seedbed_typescript.specs.ArrowRules 256 use Following
+from Rattle.seedbed_typescript.specs.Prediction use Name, ModifierKind, ContextName, Nth
+from Rattle.seedbed_typescript.specs.ArrowRules 256 use Following, Ambiguous, Excluded
 from Rattle.seedbed_typescript.specs.TerminalProof use same-line
 from Rattle.seedbed_typescript.specs.Arrows use
     Angle, Separator, Generic, Compound, Candidate, Prefix, Typed, Definite, Single
 from Rattle.seedbed_typescript.specs.ArgumentProof use bit
 use Rattle.seedbed_typescript.specs.Movement as move
+
+pub exclude : (p : Parser) (h t : ℕ) {b : Bool} → p.token.kind ≡ 21 → Nth p 1 h → Nth p 2 t →
+    ((b ≡ true) ↔ ¬ (Ambiguous p h t)) → ((b ≡ true) ↔ Excluded p)
+exclude p h t {b} left first second result =
+    let yes : b ≡ true → Excluded p = λ hit.
+        inr (left, h, t, first, second, grind only (result, hit)) in
+    let no : Excluded p → b ≡ true = λ d. elim d [
+      | inl a ↦ absurd (grind only (a, left))
+      | inr test ↦
+          let one = move.nth {p = p} first test.3 in
+          let two = move.nth {p = p} second test.4 in
+          grind only (result, one, two, test.5)
+    ] in
+    grind only (yes, no)
 
 separator : (p : Parser) (i : ℕ) {x y : Bool} → Separator p i x → Separator p i y → x ≡ y
 separator p _ {y = y} l r =

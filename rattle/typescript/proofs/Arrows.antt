@@ -13,6 +13,14 @@ from Rattle.seedbed_typescript.specs.TreeEncoding use prefix
 from Rattle.seedbed_typescript.specs.Grammar use frame-compose
 from Rattle.seedbed_typescript.specs.FrameDriver use same
 
+from Rattle.seedbed_typescript.specs.ArrowLook use exclude
+
+pub parser-expression-exclude_arrow-returns-clause-prediction :
+    needs.parser-expression-exclude_arrow-returns-clause-prediction-goal
+parser-expression-exclude_arrow-returns-clause-prediction known =
+    exclude known.args.p.now known.nth-head.result known.nth-tail.result
+        (grind) known.nth-head.ensures.trace known.nth-tail.ensures.trace (grind)
+
 pub parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation-goal
 parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation known =
