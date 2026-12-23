@@ -6,7 +6,7 @@ use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
-fn boundary(kind: TokenKind) -> bool {
+pub(super) fn boundary(kind: TokenKind) -> bool {
     matches!(
         kind,
         TokenKind::Greater
