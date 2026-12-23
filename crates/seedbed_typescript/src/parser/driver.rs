@@ -21,6 +21,7 @@ mod member;
 mod object_binding;
 mod power;
 mod predicate;
+mod returns;
 mod template;
 mod unary;
 mod yield_expression;
@@ -382,6 +383,8 @@ fn enter_secondary(
         Rule::Node(NodeRule::TemplateTypeSpan) => template::span(inner, Flavor::Type),
         Rule::Node(NodeRule::ArrowFunction) => arrow::start(src, state, inner),
         Rule::Node(NodeRule::ConciseBody) => concise::start(src, state.mode, inner),
+        Rule::Node(NodeRule::SignatureReturn) => returns::signature(src, state, inner),
+        Rule::Node(NodeRule::ReturnAnnotation) => returns::annotation(src, state.mode, inner),
         Rule::Node(NodeRule::YieldExpression) => yield_expression::start(src, state, inner),
         Rule::Node(NodeRule::Initializer) => initializer(src, state, inner),
         Rule::Node(NodeRule::Annotation) => annotation::start(src, state, inner),
