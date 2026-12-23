@@ -106,6 +106,36 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
     case ParenArrow =>
       obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
       exact h.parenArrow hf
+    case IndexSignature =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      obtain ⟨_, hparams, rest⟩ := Option.bind_eq_some_iff.mp hf
+      obtain ⟨_, hresult, last⟩ := Option.bind_eq_some_iff.mp rest
+      cases last
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.items hparams).combine (h.optional hresult)
+    case CallSignature | ConstructSignature =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      obtain ⟨_, htypes, rest⟩ := Option.bind_eq_some_iff.mp hf
+      obtain ⟨_, hparams, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hresult, last⟩ := Option.bind_eq_some_iff.mp rest
+      cases last
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using!
+        (h.optionalItems htypes).combine ((h.items hparams).combine (h.optional hresult))
+    case GetAccessor | SetAccessor =>
+      obtain ⟨_, result, rfl⟩ := Option.map_eq_some_iff.mp hd
+      obtain ⟨_, hk, rest⟩ := Option.bind_eq_some_iff.mp result
+      obtain ⟨_, ht, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hp, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hr, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hb, last⟩ := Option.bind_eq_some_iff.mp rest
+      cases last
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child hk).combine
+        ((h.optionalItems ht).combine ((h.items hp).combine ((h.optional hr).combine (h.optional hb))))
     case FunctionType =>
       obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
       exact h.functionType hf
@@ -241,6 +271,29 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       simpa [Full.Fields.children, show (Full.Kind.newExpression != Full.Kind.identifier) = true by rfl,
         ← Bool.and_assoc, Full.Node.callTarget_complete] using!
         (h.child ha).combine (h.optionalItems hb)
+    case MethodSignature =>
+      obtain ⟨_, result, rfl⟩ := Option.map_eq_some_iff.mp hd
+      obtain ⟨_, hk, rest⟩ := Option.bind_eq_some_iff.mp result
+      obtain ⟨_, hq, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, ht, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hp, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hr, last⟩ := Option.bind_eq_some_iff.mp rest
+      cases last
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child hk).combine
+        ((h.optional hq).combine ((h.optionalItems ht).combine ((h.items hp).combine (h.optional hr))))
+    case PropertySignature =>
+      obtain ⟨_, result, rfl⟩ := Option.map_eq_some_iff.mp hd
+      obtain ⟨_, hk, rest⟩ := Option.bind_eq_some_iff.mp result
+      obtain ⟨_, hq, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hi, last⟩ := Option.bind_eq_some_iff.mp rest
+      cases last
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child hk).combine
+        ((h.optional hq).combine ((h.optional ha).combine (h.optional hi)))
     case ImportClause | YieldExpression =>
       obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest

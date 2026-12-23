@@ -74,6 +74,50 @@ def resolveAccess (src : Source) (t : Table) : Access → Option Full.Access
   | .Element i => (resolve t i).map .element
   | .NonNull => some .nonNull
 
+def resolveIndexSignature (src : Source) (t : Table) (parameters : Items) (result : Option NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.indexSignature.layout) := do
+  let ps ← resolveItems src t parameters
+  let ty ← resolveOptional t result
+  return .optionalMany none (.many ps (.optional ty (.derived .nil)))
+
+def resolveCallSignature (src : Source) (t : Table) (types : Option Items)
+    (parameters : Items) (result : Option NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.callSignature.layout) := do
+  let ts ← resolveOptionalItems src t types
+  let ps ← resolveItems src t parameters
+  let ty ← resolveOptional t result
+  return .optionalMany ts (.many ps (.optional ty (.derived .nil)))
+
+def resolveMethodSignature (src : Source) (t : Table) (key : NodeId) (question : Option NodeId)
+    (types : Option Items) (ps : Items) (ty : Option NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.methodSignature.layout) := do
+  let k ← resolve t key
+  let q ← resolveOptional t question
+  let ts ← resolveOptionalItems src t types
+  let args ← resolveItems src t ps
+  let result ← resolveOptional t ty
+  return .optionalMany none (.child k (.optional q (.optionalMany ts
+    (.many args (.optional result (.derived .nil))))))
+
+def resolvePropertySignature (t : Table) (key : NodeId) (question ty init : Option NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.propertySignature.layout) := do
+  let k ← resolve t key
+  let q ← resolveOptional t question
+  let a ← resolveOptional t ty
+  let value ← resolveOptional t init
+  return .optionalMany none (.child k (.optional q (.optional a (.optional value .nil))))
+
+def resolveAccessor (src : Source) (t : Table) (key : NodeId) (types : Option Items)
+    (parameters : Items) (ty body : Option NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.getAccessor.layout) := do
+  let n ← resolve t key
+  let ts ← resolveOptionalItems src t types
+  let ps ← resolveItems src t parameters
+  let value ← resolveOptional t ty
+  let block ← resolveOptional t body
+  return .optionalMany none (.child n (.optionalMany ts
+    (.many ps (.optional value (.optional block (.derived .nil))))))
+
 def resolveFunctionType (src : Source) (t : Table) (typeParameters : Option Items)
     (parameters : Items) (result : NodeId) :
     Option (Full.Fields Full.Node Full.Kind.functionType.layout) := do
@@ -296,6 +340,12 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .tupleType (.many items .nil) flags
     | .TypeLiteral xs => (resolveItems src t xs).map fun items =>
       .mk span .typeLiteral (.many items .nil) flags
+    | .MethodSignature key question types ps ty =>
+      (resolveMethodSignature src t key question types ps ty).map fun fields =>
+        .mk span .methodSignature fields flags
+    | .PropertySignature key question ty init =>
+      (resolvePropertySignature t key question ty init).map fun fields =>
+        .mk span .propertySignature fields flags
     | .ArrayBindingPattern xs => (resolveItems src t xs).map fun items =>
       .mk span .arrayBindingPattern (.many items .nil) flags
     | .ObjectBindingPattern xs => (resolveItems src t xs).map fun items =>
@@ -338,6 +388,21 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolveParenArrow src t pos modifier typeParameters parameters result marker body).map fun fields =>
         .mk span .arrowFunction fields flags
     | .EqualsGreaterThanToken => some (.mk span .equalsGreaterThanToken .nil flags)
+    | .IndexSignature parameters result =>
+      (resolveIndexSignature src t parameters result).map fun fields =>
+        .mk span .indexSignature fields flags
+    | .CallSignature types parameters result =>
+      (resolveCallSignature src t types parameters result).map fun fields =>
+        .mk span .callSignature fields flags
+    | .ConstructSignature types parameters result =>
+      (resolveCallSignature src t types parameters result).map fun fields =>
+        .mk span .constructSignature fields flags
+    | .GetAccessor key types parameters ty body =>
+      (resolveAccessor src t key types parameters ty body).map fun fields =>
+        .mk span .getAccessor fields flags
+    | .SetAccessor key types parameters ty body =>
+      (resolveAccessor src t key types parameters ty body).map fun fields =>
+        .mk span .setAccessor fields flags
     | .FunctionType typeParameters parameters result =>
       (resolveFunctionType src t typeParameters parameters result).map fun fields =>
         .mk span .functionType fields flags
