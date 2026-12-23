@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverIndexClose
+import Proofs.TypeScript.Parser.DriverHeritageFinish
 import Proofs.TypeScript.Parser.DriverAttributeClose
 import Proofs.TypeScript.Parser.DriverCommaClose
 import Proofs.TypeScript.Parser.DriverChain
@@ -12,17 +13,20 @@ open Spec.TypeScript
 open list (Head)
 
 def Owner.canPublish : Owner → Prop
+  | .Heritage _ => U32.max < Usize.max
   | .Attributes _ _ => U32.max < Usize.max
   | _ => True
 
 def Owner.output : Owner → Type
   | .Index => Full.Delimited
+  | .Heritage _ => Full.Node
   | .Attributes _ _ => Full.Node
   | .Properties => Initial.Items Full.Node
   | .Enclosed _ => Full.Delimited
 
 def Owner.rel : (o : Owner) → Source → full.Parser → dispatch.Value → o.output → Nat → Prop
   | .Index => dispatch.DelimitedValue
+  | .Heritage _ => dispatch.NodeValue
   | .Attributes _ _ => dispatch.NodeValue
   | .Properties => dispatch.ItemsValue
   | .Enclosed _ => dispatch.DelimitedValue
@@ -30,12 +34,14 @@ def Owner.rel : (o : Owner) → Source → full.Parser → dispatch.Value → o.
 def Owner.doneWith : (o : Owner) → Source → Initial.Context → Nat →
     Initial.Items Full.Node → Initial.Reply o.output
   | .Index => Full.indexFinish
+  | .Heritage e => Full.heritageFinish e
   | .Attributes a l => Full.attributeFinish a l
   | .Properties => fun _ _ _ => Full.propertyDone
   | .Enclosed p => Full.enclosedFinish p.form
 
 def Owner.item : Owner → rule.NodeRule
   | .Index => .Parameter
+  | .Heritage _ => .HeritageElement
   | .Attributes _ _ => .AttributeEntry
   | .Properties => .Property
   | .Enclosed .Arguments => .Argument
@@ -45,6 +51,7 @@ def Owner.item : Owner → rule.NodeRule
 theorem Owner.acceptsCursor (o : Owner) : nodeLike o.item = true := by
   cases o with
   | Index => rfl
+  | Heritage _ => rfl
   | Attributes _ _ => rfl
   | Properties => rfl
   | Enclosed p => cases p <;> rfl
@@ -54,6 +61,7 @@ def Owner.read (o : Owner) (src : Slice U8) (ctx : Initial.Context) (depth : Nat
   let raw := nodeRun (specSource src) depth o.item ctx
   match o with
   | .Index => raw
+  | .Heritage _ => raw
   | .Attributes _ _ => raw
   | .Properties => Full.propertyRead (specSource src) ctx raw
   | .Enclosed _ => raw
@@ -62,6 +70,7 @@ theorem Owner.progress (o : Owner) (src : Slice U8) (ctx : Initial.Context) (dep
     Full.ArrayProgress (specSource src) (o.read src ctx depth) := by
   cases o with
   | Index => exact nodeProgress .Parameter rfl
+  | Heritage _ => exact nodeProgress .HeritageElement rfl
   | Attributes _ _ => exact nodeProgress .AttributeEntry rfl
   | Properties => exact Full.propertyRead_progress (nodeProgress .Property rfl)
   | Enclosed p =>
@@ -85,6 +94,9 @@ theorem finish_spec {src : Slice U8} {s t : full.Parser} {head : Head}
     rintro ⟨step, out⟩ ⟨r, rfl, result⟩
     apply Delivers.done
     exact dispatch.StagePost.prepend ext ht Full.indexFinish_committed Full.indexFinish_settled result
+  | Heritage e =>
+    rw [finish]
+    exact heritage_clause.finish_spec src s t head ctx items first e hc publish ext valid ht
   | Attributes a l =>
     rw [finish]
     exact import_attributes.finish_spec src s t head ctx items first a l hm hc publish ext valid ht

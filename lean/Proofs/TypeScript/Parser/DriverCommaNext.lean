@@ -12,6 +12,7 @@ private theorem request_eq (o : Owner) (head : Head) :
     request o head = ok (.Call (.Node o.item) (child head) (.Comma o head)) := by
   cases o with
   | Index => rfl
+  | Heritage _ => rfl
   | Attributes _ _ => rfl
   | Properties => rfl
   | Enclosed p => cases p <;> rfl
@@ -27,6 +28,9 @@ theorem next_spec (src : Slice U8) (mode : token.Mode) (o : Owner) (head : Head)
         a = .fail (.syntaxError p.val)) ⦄ := by
   cases o with
   | Index =>
+    simp only [next, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, request_eq, WP.spec_ok]
+    exact .inl (by constructor <;> trivial)
+  | Heritage _ =>
     simp only [next, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, request_eq, WP.spec_ok]
     exact .inl (by constructor <;> trivial)
   | Attributes _ _ =>
