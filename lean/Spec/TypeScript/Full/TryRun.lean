@@ -53,7 +53,9 @@ private theorem eval_tryHandlers :
         bindReply (controlCheck src ctx p (fun k => caught.isSome || k == .kwFinally)) fun _ q =>
           bindReply (optReply q (call .finally_clause ctx q)) fun last stop =>
             .hit (caught, last) stop {} := by
-  simp only [tryHandlers, eval_seq, handlerHead, eval_opt, eval_ref, bindReply_assoc, bindReply_pure]
+  unfold tryHandlers
+  rw [eval_seq, handlerHead]
+  simp only [eval_opt, eval_ref, bindReply_assoc, bindReply_pure]
 
 theorem run_incremental_try_statement (d : Nat) (on : extra .try_statement = true) :
     run (incremental extra) src (d + 1) .try_statement ctx pos =

@@ -18,8 +18,8 @@ def catchClose (src : Source) (ctx : Context) (call : Call Value) (start : Nat)
     catchBody src ctx call start (some decl) q
 
 def catchDecl (src : Source) (ctx : Context) (call : Call Value) (p : Nat) : Reply Node :=
-  bindReply (recoverExpression src ctx p (call .binding_name ctx p)) fun name q =>
-    variableType call ctx name none q
+  bindReply (recoverExpression src ctx p (call .binding_name ctx p)) fun ident q =>
+    variableType call ctx ident none q
 
 def catchNeed (src : Source) (ctx : Context) (call : Call Value) (start p : Nat) : Reply Node :=
   bindReply (catchDecl src ctx call p) (catchClose src ctx call start)
@@ -69,9 +69,9 @@ theorem controlRecoveryCommitted (a : Reply Node) :
 
 theorem catchTypeCommitted (id : Node) :
     variableType call ctx id none pos ≠ .fail .miss := by
-  apply controlCommitted (controlOptCommitted ..)
+  apply controlCommitted (controlOptCommitted _ _)
   intro ty p
-  apply controlCommitted (controlOptCommitted ..)
+  apply controlCommitted (controlOptCommitted _ _)
   intro v q h
   cases h
 
@@ -89,18 +89,18 @@ theorem catchNeedCommitted : catchNeed src ctx call start pos ≠ .fail .miss :=
 
 private theorem recover_binding (a : Reply Node) :
     recoverExpression src ctx pos (bindReply a (variableAfterName call ctx false)) =
-      bindReply (recoverExpression src ctx pos a) (fun name q => variableType call ctx name none q) := by
+      bindReply (recoverExpression src ctx pos a) (fun ident q => variableType call ctx ident none q) := by
   cases a with
   | fail why =>
     cases why <;> try rfl
     simp only [bindReply, recoverExpression_miss, missingExpressionReply]
     split <;> rfl
-  | hit name q tr =>
+  | hit ident q tr =>
     simp only [recoverExpression, choiceReply, import_bind_hit, variableAfterName, Bool.false_and,
       Bool.false_eq_true, ↓reduceIte]
-    cases h : variableType call ctx name none q with
+    cases h : variableType call ctx ident none q with
     | hit => rfl
-    | fail why => cases why <;> first | rfl | exact False.elim (catchTypeCommitted name h)
+    | fail why => cases why <;> first | rfl | exact False.elim (catchTypeCommitted ident h)
 
 theorem eval_catchBinding :
     eval src call ctx pos catchBinding =
