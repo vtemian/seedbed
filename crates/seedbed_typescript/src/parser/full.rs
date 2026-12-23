@@ -93,6 +93,8 @@ pub enum Kind {
     Operator(TokenKind),
     ImportKeyword,
     MetaProperty { keyword: TokenKind, name: NodeId },
+    NamespaceImport(NodeId),
+    NamespaceExport(NodeId),
     SingleParameter(NodeId),
 }
 

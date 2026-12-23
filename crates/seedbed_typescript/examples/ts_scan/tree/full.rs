@@ -153,6 +153,19 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
             let raw = spelling(src, node.span)?;
             ("RegularExpressionLiteral", format!(r#"["text",{raw}]"#))
         }
+        full::Kind::NamespaceImport(id) | full::Kind::NamespaceExport(id) => {
+            let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+            let kind = match (&node.kind, &name.kind) {
+                (full::Kind::NamespaceImport(_), full::Kind::Identifier) => "NamespaceImport",
+                (
+                    full::Kind::NamespaceExport(_),
+                    full::Kind::Identifier | full::Kind::StringLiteral { .. },
+                ) => "NamespaceExport",
+                _ => return Err(io::Error::other("invalid namespace name")),
+            };
+            let value = node_json(src, state, name)?;
+            (kind, format!(r#"["name",{value}]"#))
+        }
         full::Kind::SingleParameter(id) => {
             let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
             if !matches!(name.kind, full::Kind::Identifier) {
@@ -229,6 +242,8 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "meta_property" => (NodeRule::MetaProperty, 3),
         "module_export_name" => (NodeRule::ModuleExportName, 3),
         "namespace_segment" => (NodeRule::NamespaceSegment, 3),
+        "namespace_import" => (NodeRule::NamespaceImport, 2),
+        "namespace_export" => (NodeRule::NamespaceExport, 4),
         "single_parameter" => (NodeRule::SingleParameter, 2),
         "property_access" => (NodeRule::PropertyAccess, 2),
         _ => return Err(io::Error::other("unknown full rule")),
@@ -256,7 +271,8 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
     let (yield_context, await_context, ambient) = match scope {
         "ordinary" => (false, false, false),
         "generator" => (true, false, false),
-        "asyncFunction" => (false, true, false),
+        "asyncFunction" | "exportBody" => (false, true, false),
+        "ambientExport" => (false, true, true),
         "asyncGenerator" => (true, true, false),
         "ambient" => (false, false, true),
         _ => return Err(io::Error::other("unknown function context")),
