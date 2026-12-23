@@ -2431,8 +2431,22 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
     mark(n, 'unary_expression.update', update ? update[0] : 'update_expression.operand')
     leftHandSide(update ? n.operand : n)
   }
+  function instantiation(base, owner) {
+    const file = base.getSourceFile()
+    const close = base.getChildren(file).find(n => n.kind === k.GreaterThanToken)
+    const start = view.offset(base.expression.end)
+    const stop = view.offset(close.end)
+    expected.push([owner + '.instantiation', start, stop], ['type_arguments_in_expression.list', start, stop])
+    for (const arg of base.typeArguments) {
+      expected.push(['type_argument.type', view.offset(arg.pos), view.offset(arg.end)],
+        ...typeMarks(file, view, arg))
+    }
+    const label = typeFollow(file, close, base.flags & ts.NodeFlags.DisallowInContext)
+    expected.push(['type_arguments_in_expression.' + label, stop, stop])
+  }
   function argumentsList(base, rule) {
-    const span = [view.offset(base.expression.end), view.offset(base.end)]
+    const start = base.typeArguments ? typeEnd(base.getSourceFile(), base) : base.expression.end
+    const span = [view.offset(start), view.offset(base.end)]
     expected.push([rule, ...span], ['arguments.parentheses', ...span])
     for (const arg of base.arguments) {
       if (ts.isSpreadElement(arg)) {
@@ -2472,8 +2486,8 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
       return expression(base.argumentExpression)
     }
     if (ts.isCallExpression(base)) {
-      assert.equal(base.typeArguments, undefined)
       leftHandSide(base.expression)
+      if (base.typeArguments) instantiation(base, 'left_hand_side')
       return argumentsList(base, 'left_hand_side.call')
     }
     if (ts.isPropertyAccessExpression(base)) {
@@ -2496,10 +2510,11 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
     else if (ts.isPrivateIdentifier(base)) mark(base, 'primary_expression.private', 'private_name.hash')
     else if (base.kind === k.ThisKeyword) mark(base, 'primary_expression.this', 'this_expression.keyword')
     else if (ts.isNewExpression(base)) {
-      assert.equal(base.typeArguments, undefined)
       mark(base, 'primary_expression.new')
-      expected.push(['new_expression.constructor', view.offset(base.pos), view.offset(base.expression.end)])
+      const end = base.typeArguments ? typeEnd(base.getSourceFile(), base) : base.expression.end
+      expected.push(['new_expression.constructor', view.offset(base.pos), view.offset(end)])
       leftHandSide(base.expression, 'member_expression')
+      if (base.typeArguments) instantiation(base, 'member_expression')
       if (base.arguments) argumentsList(base, 'new_expression.arguments')
     } else if (ts.isTemplateExpression(base)) {
       mark(base, 'primary_expression.template', 'template_expression.substituted')
@@ -4167,25 +4182,19 @@ function driverAssignmentFailure(file, node, depth = 64) {
   }
   if (ts.isArrowFunction(node)) {
     for (const p of node.typeParameters ?? []) {
-      if (p.constraint) return { pending: 'jsdoc_question_type' }
       if (p.expression) {
         const failure = unaryFailure(file, p.expression)
         if (failure) return failure
       }
-      if (p.default) return { pending: 'jsdoc_question_type' }
     }
     for (const p of node.parameters) {
-      if (p.type) return { pending: 'jsdoc_question_type' }
       if (p.initializer) {
         const failure = driverAssignmentFailure(file, p.initializer, depth - 6)
         if (failure) return failure
       }
     }
-    if (node.type) return { pending: 'jsdoc_question_type' }
     return ts.isBlock(node.body) ? { pending: 'block' } : driverAssignmentFailure(file, node.body, depth - 3)
   }
-  if (ts.isParenthesizedExpression(node) && ts.isIdentifier(node.expression) &&
-      file.text[ts.skipTrivia(file.text, node.end)] === ':') return { pending: 'jsdoc_question_type' }
   if (ts.isConditionalExpression(node)) {
     return unaryFailure(file, node.condition) ?? driverAssignmentFailure(file, node.whenTrue, depth - 2) ??
       driverAssignmentFailure(file, node.whenFalse, depth - 2)
@@ -4226,6 +4235,7 @@ for (const { name, text, context, pos, rule, tree, trace, marks } of driverYield
       const rhs = node.right
       if (ts.isBinaryExpression(rhs) && ts.isAssignmentOperator(rhs.operatorToken.kind)) seen.add('rhs.assignment')
       if (ts.isConditionalExpression(rhs)) seen.add('rhs.conditional')
+      if (ts.isArrowFunction(rhs) && rhs.parameters.some(p => p.type)) seen.add('rhs.typed')
       if (ts.isArrowFunction(rhs) && ts.isArrowFunction(rhs.body)) seen.add('rhs.nestedArrow')
       if (ts.isArrowFunction(rhs) && marks.some(([id]) => id === 'parenthesized_head.parameters')) {
         seen.add(rhs.typeParameters ? 'rhs.generic' : 'rhs.parenthesized')
@@ -4234,7 +4244,10 @@ for (const { name, text, context, pos, rule, tree, trace, marks } of driverYield
   }
   if (tree?.kind) {
     if (ts.isYieldExpression(node)) seen.add(yieldLabel(node))
-    else if (ts.isArrowFunction(node)) seen.add(marks[1][0].split('.')[1])
+    else if (ts.isArrowFunction(node)) {
+      seen.add(marks[1][0].split('.')[1])
+      if (node.parameters.some(p => p.type)) seen.add('typed')
+    }
     else if (ts.isParenthesizedExpression(node)) seen.add('group')
     else seen.add('fallback')
     if (marks.some(([id]) => id === 'optional_suffix.property')) seen.add('optional_suffix')
@@ -4252,7 +4265,7 @@ for (const ext of ['ts', 'tsx']) {
       if (rule === 'yield_expression') expected.add('miss')
       else {
         for (const label of ['fallback', 'group', 'simple', 'async_simple', 'parenthesized', 'async_parenthesized',
-          'generic', 'async_generic', 'jsdoc_question_type', 'optional_suffix', 'block']) {
+          'generic', 'async_generic', 'typed', 'optional_suffix', 'block']) {
           expected.add(label)
         }
       }
@@ -4262,7 +4275,7 @@ for (const ext of ['ts', 'tsx']) {
       if (rule === 'assignment_expression') {
         for (const op of assignmentOps) expected.add('assign.' + op)
         for (const label of ['assignment', 'conditional', 'nestedArrow', 'block', 'parenthesized',
-          'jsdoc_question_type', 'generic']) expected.add('rhs.' + label)
+          'typed', 'generic']) expected.add('rhs.' + label)
       }
       const key = [ext, context, rule].join('/')
       assert.deepEqual(driverYieldCoverage.get(key), expected, key)
@@ -4368,8 +4381,7 @@ for (const row of driverTemplates) {
     const file = parse(name, text)
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks, spans], [[], [], []], text)
-    const failure = code === 1110 ? { pending: 'jsdoc_question_type' } : null
-    compareDriverResult(file, row, rule, context, failure)
+    compareDriverResult(file, row, rule, context)
     seen.add(code)
     continue
   }
@@ -4407,8 +4419,8 @@ for (const row of driverTemplates) {
       [spanRule + (last ? '.tail' : '.middle'), end, view.offset(span.end)]]
     const scope = [...typeGoals(file, child), tagged ? 'taggedTemplateContinuation' : 'templateContinuation']
     templateValue(file, part, span, labels, scope)
-    const direct = typed ? (ts.isTypeReferenceNode(child) ? { pending: 'jsdoc_question_type' } : null)
-      : driverExpressionFailure(file, child, 63)
+    if (typed && ts.isTypeReferenceNode(child)) seen.add('reference')
+    const direct = typed ? null : driverExpressionFailure(file, child, 63)
     compareDriverResult(file, part, spanRule, context, direct)
     const issue = typed ? direct : driverExpressionFailure(file, child, 62)
     if (!failure && (issue || ts.isParenthesizedExpression(child))) {
@@ -4433,7 +4445,7 @@ for (const ext of ['ts', 'tsx']) {
       const expected = new Set(['miss', 'multi', 1010, 1160])
       if (rule === 'template_literal_type') {
         if (context !== 'ordinary') continue
-        for (const label of ['jsdoc_question_type', 'substituted', 1110, 1488]) expected.add(label)
+        for (const label of ['reference', 'substituted', 1110, 1488]) expected.add(label)
       } else {
         const tagged = rule === 'tagged_template'
         for (const label of ['literal', 'substituted', 'group', 'later.group',
@@ -4581,7 +4593,7 @@ for (const row of driverTypePredicates) {
   const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
   assert.deepEqual(shallow, immediate ? full : exhausted, text)
   rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
-  compareDriverResult(file, row, rule, context, target === 'jsdoc_question_type' && { pending: target })
+  compareDriverResult(file, row, rule, context)
   if (target === 'miss' || target === 'look') {
     assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
   } else if (target === 'lex') {
@@ -4605,7 +4617,7 @@ for (const row of driverTypePredicates) {
   }
 }
 
-function signatureReply(file, { context, pos, rule }) {
+function signatureReply(file, { context, pos, rule, full }) {
   const view = sourceView(file)
   const scan = scannerOracle(file, view)
   const empty = tree => ({ tree, trace: [], marks: [] })
@@ -4614,13 +4626,10 @@ function signatureReply(file, { context, pos, rule }) {
     const [kind, start, end] = row.split('\t')
     return { kind, row, end: Number(end), error: kind === 'error' && { error: start, offset: Number(end) } }
   }
-  function target(p) {
-    return empty(read(p).error || { pending: 'jsdoc_question_type' })
-  }
-  if (rule === 'type_or_predicate') return target(pos)
+  if (rule === 'type_or_predicate') return full
   const first = read(pos)
   if (first.error) return empty(first.error)
-  if (rule === 'signature_return' && first.kind === 'arrow') return target(first.end)
+  if (rule === 'signature_return' && first.kind === 'arrow') return full
   const self = rule === 'this_parameter'
   if (self && first.kind !== 'kwThis') return empty(null)
   const colon = self ? read(first.end) : first
@@ -4631,12 +4640,11 @@ function signatureReply(file, { context, pos, rule }) {
     return { tree: projectFull(file, layouts, node), trace: [['normal', first.row]],
       marks: [['this_parameter.this', pos, first.end]] }
   }
-  if (rule === 'signature_return' || rule === 'return_annotation') return target(colon.end)
-  if (context !== 'typeProbe') return empty(read(colon.end).error || { pending: 'jsdoc_question_type' })
+  if (rule === 'signature_return' || rule === 'return_annotation' || context !== 'typeProbe') return full
   const boundary = read(colon.end, 'typeDelimiter')
   if (boundary.error) return empty(boundary.error)
   if (!['greater', 'comma', 'rightParen', 'rightBracket', 'colon', 'equal', 'arrow'].includes(boundary.kind)) {
-    return empty({ pending: 'jsdoc_question_type' })
+    return full
   }
   const end = colon.end
   const fixed = parse(file.fileName, file.text.slice(0, view.utf16(end)) + ' T);')
@@ -4662,18 +4670,22 @@ for (const row of driverSignatures) {
   const file = parse(name, text)
   const expected = signatureReply(file, row)
   assert.deepEqual(driver, expected, text)
-  const first = scannerOracle(file, sourceView(file))(pos, 'normal').split('\t')[0]
-  const exhausted = rule === 'type_or_predicate' || expected.tree?.pending ||
-    (rule === 'this_parameter' && first === 'kwThis') ||
-    (context !== 'typeProbe' && (first === 'colon' || (rule === 'signature_return' && first === 'arrow')))
+  const scan = scannerOracle(file, sourceView(file))
+  const [first, , end] = scan(pos, 'normal').split('\t')
+  const readsType = first === 'colon' || (rule === 'signature_return' && first === 'arrow')
+  const boundary = context === 'typeProbe' && first === 'colon' &&
+    ['greater', 'comma', 'rightParen', 'rightBracket', 'colon', 'equal', 'arrow', 'error']
+      .includes(scan(Number(end), 'typeDelimiter').split('\t')[0])
+  const exhausted = rule === 'type_or_predicate' || (rule === 'this_parameter' && first === 'kwThis') ||
+    (readsType && !boundary)
   assert.deepEqual(shallow, exhausted ? { tree: { error: 'exhausted' }, trace: [], marks: [] } : expected, text)
   rustRule(file, rule, pos, driver.tree, driver.trace, context)
   rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
   const key = [name.split('.').at(-1), rule].join('/')
   if (!signatureCoverage.has(key)) signatureCoverage.set(key, new Set())
   const { tree } = driver
-  signatureCoverage.get(key).add(tree?.kind ?? tree?.pending ?? tree?.error ?? 'miss')
-  if (!tree?.pending) assert.deepEqual(full, driver, text)
+  signatureCoverage.get(key).add(tree?.kind ?? tree?.error ?? 'miss')
+  assert.deepEqual(full, driver, text)
   if (input.endsWith('/*')) {
     const view = sourceView(file)
     const offset = view.offset(text.length)
@@ -4707,12 +4719,13 @@ for (const row of driverSignatures) {
 }
 for (const ext of ['ts', 'tsx']) {
   for (const rule of ['this_parameter', 'annotation', 'return_annotation', 'signature_return', 'type_or_predicate']) {
-    const expected = new Set(['jsdoc_question_type', scannerDiagnostics[1010]])
-    if (rule !== 'type_or_predicate') expected.add('miss')
-    if (rule === 'this_parameter') expected.add('Parameter')
-    if (rule === 'annotation') expected.add('TypeReference')
     const key = [ext, rule].join('/')
-    assert.deepEqual(signatureCoverage.get(key), expected, key)
+    const seen = signatureCoverage.get(key)
+    const expected = [scannerDiagnostics[1010], rule === 'this_parameter' ? 'Parameter' : 'TypeReference']
+    if (rule !== 'type_or_predicate') expected.push('miss')
+    if (rule === 'this_parameter' || rule === 'annotation') expected.push('syntaxError')
+    else expected.push('TypePredicate')
+    for (const label of expected) assert.ok(seen?.has(label), key + ' ' + label)
   }
 }
 
@@ -5201,12 +5214,11 @@ for (const row of driverAngles) {
   const expr = rule === 'type_arguments_in_expression'
   const probe = context === 'typeProbe'
   const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
-  const waiting = { pending: 'jsdoc_question_type' }
   if (rule === 'type_argument') {
     const early = ['>', ',', '/*'].includes(input)
     assert.deepEqual(shallow, early ? full : exhausted, text)
     rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
-    compareDriverResult(file, row, rule, context, input === 'T' && waiting)
+    compareDriverResult(file, row, rule, context)
     if (input === '>') assert.deepEqual(full, emptyAccess, text)
     else if (early) {
       const code = input === ',' ? 1110 : 1010
@@ -5226,8 +5238,7 @@ for (const row of driverAngles) {
   const early = { tree: expr ? null : error ?? null, trace: [], marks: [] }
   assert.deepEqual(shallow, pending ? exhausted : early, text)
   rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
-  const blocked = ['<T>', '< /*π*/ π', '<F<π>>', '<<T>()=>U>'].some(prefix => input.startsWith(prefix))
-  compareDriverResult(file, row, rule, context, blocked && waiting)
+  compareDriverResult(file, row, rule, context)
   if (input === '<number ;') {
     const semicolon = view.offset(text.indexOf(';'))
     checkFirstError(file, 1005, semicolon, 'syntaxError')
@@ -5338,7 +5349,6 @@ function memberFailure(file, node, depth = 64) {
   const issue = primaryFailure(file, base, primaryBranch(base))
   if (issue) return issue
   for (const n of parts) {
-    if (n.typeArguments?.some(ts.isTypeReferenceNode)) return { pending: 'jsdoc_question_type' }
     let failure
     if (ts.isCallExpression(n)) failure = commaFailure(file, n.arguments, true)
     if (ts.isElementAccessExpression(n)) failure = driverExpressionFailure(file, n.argumentExpression, depth - 2)
@@ -5415,6 +5425,7 @@ for (const row of driverDecorators) {
         if (i) seen.add('later.' + issue.pending)
         continue
       }
+      if (operand.typeArguments?.length) seen.add(i ? 'later.typed' : 'typed')
       marks.push(...parameterExpression(view, operand, 'lhs'))
       if (operand.questionDotToken) {
         seen.add('optional_suffix')
@@ -5440,10 +5451,10 @@ for (const ext of ['ts', 'tsx']) {
   for (const context of functions.keys()) {
     for (const rule of ['decorator', 'decorator_expression', 'decorator_list']) {
       const expected = new Set([1010, 1109, 'miss', 'hit', 'group', 'argument',
-        'groupedArgument', 'optional_suffix', 'jsdoc_question_type'])
+        'groupedArgument', 'optional_suffix', 'typed'])
       if (context === 'ordinary') expected.add('binding')
       if (rule === 'decorator_list') {
-        for (const label of ['stacked', 'later.optional_suffix', 'later.jsdoc_question_type']) expected.add(label)
+        for (const label of ['stacked', 'later.optional_suffix', 'later.typed']) expected.add(label)
       }
       const key = [ext, context, rule].join('/')
       assert.deepEqual(driverDecoratorCoverage.get(key), expected, key)
@@ -5547,7 +5558,7 @@ for (const row of driverParameters) {
 for (const ext of ['ts', 'tsx']) {
   const seen = driverParameterCoverage.get(ext)
   for (const label of [...functions.keys(), ...Array.from(functions.keys(), s => s + 'OuterAwait'),
-    ...parameterIds, 'await', 'yield', 'staticName', 'secondKeywords', 'miss', 'jsdoc_question_type',
+    ...parameterIds, 'await', 'yield', 'staticName', 'secondKeywords', 'miss', 'annotation.colon',
     'optional_suffix', 'arrow_function.parenthesized', 'block', 'probe ...', 'probe ...#p', 'probe ... /*π*/ ? : =',
     'probe public this', 1003, 1010, 1109, 1110, 1260, 1359, 1433, 18009]) {
     assert.ok(seen?.has(label), ext + ' parameter ' + label)
@@ -5691,10 +5702,10 @@ for (const ext of ['ts', 'tsx']) {
     const seen = driverTypeParameterCoverage.get(key)
     const special = rule === 'type_parameter'
       ? ['staticName', 'escapedName', 'modifiedExpression', 'expressionRegex', 1003, 1109, 17006, 18016]
-      : ['empty', 'trailing', 'multiple', 'nested', 'generic.declined', 'generic.accepted', 'generic.jsdoc_question_type',
+      : ['empty', 'trailing', 'multiple', 'nested', 'generic.declined', 'generic.accepted',
         'generic.error', 1005, 1110, 1139, 1359]
     for (const label of ['ordinary', 'asyncGenerator', 'typeProbe', 'miss', 'plain', 'const', 'in', 'out',
-      'activeModifiers', 'expression', 'expressionAwait', 'constrained', 'default', 'jsdoc_question_type', 1010, 1260,
+      'activeModifiers', 'expression', 'expressionAwait', 'constrained', 'default', 1010, 1260,
       ...special]) assert.ok(seen?.has(label), key + ' ' + label)
   }
 }
@@ -5956,8 +5967,7 @@ for (const row of driverTypeEntries) {
     seen.add('exactDepth')
   }
   const dotted = input === 'number.member'
-  if (dotted) assert.equal(target, 'jsdoc_question_type', text)
-  compareDriverResult(file, row, rule, context, dotted && { pending: target })
+  compareDriverResult(file, row, rule, context)
   seen.add(context)
   seen.add(code || target)
   if (code) {
@@ -6017,14 +6027,13 @@ for (const row of driverCallables) {
   const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
   assert.deepEqual(shallow, immediate ? full : exhausted, text)
   rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
-  const pending = target === 'jsdoc_question_type'
-  compareDriverResult(file, row, rule, context, pending && { pending: target })
+  compareDriverResult(file, row, rule, context)
   seen.add(context)
   seen.add(code || target)
   if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
-  } else if (pending || target === 'hit') {
+  } else if (target === 'hit') {
     assert.deepEqual(file.parseDiagnostics, [], text)
     const node = file.statements[0].type
     assert.ok(constructor ? ts.isConstructorTypeNode(node) : ts.isFunctionTypeNode(node), text)
@@ -6059,7 +6068,7 @@ for (const ext of ['ts', 'tsx']) {
     const special = rule === 'function_type'
       ? ['function_type.parenthesized', 'function_type.generic', 'missingName', 'array', 'object', 1109]
       : ['constructor_type.new', 'constructor_type.abstract', 1260]
-    for (const label of ['ordinary', 'typeProbe', 'jsdoc_question_type', 'hit', 'miss', 'decline', 1005, 1010,
+    for (const label of ['ordinary', 'typeProbe', 'hit', 'miss', 'decline', 1005, 1010,
       'recover', 'split', 'implicit', 'absentArrow', ...special]) assert.ok(seen?.has(label), key + ' ' + label)
   }
 }
@@ -6105,7 +6114,7 @@ for (const row of driverTupleElements) {
     rule === 'named_tuple_member' && input === '/*'
   assert.deepEqual(shallow, leaf ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
   rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
-  compareDriverResult(file, row, rule, context, target && !['miss', 'hole'].includes(target) && { pending: target })
+  compareDriverResult(file, row, rule, context)
   if (code) {
     const end = sourceView(file).offset(text.length)
     const at = sourceView(file).offset(text.length - 2)
@@ -6348,13 +6357,14 @@ for (const ext of ['ts', 'tsx']) {
   const tuple = ['tuple_element.named', 'tuple_element.unnamed', 'optional_type.question',
     'rest_type.dots', 'tuple_type.brackets', 'holes', 'missingClose', 'afterHole', 1110]
   for (const [rule, labels] of [
-    ['parenthesized_type', ['miss', 'parenthesized_type.group', 'jsdoc_question_type', 1005]],
+    ['parenthesized_type', ['miss', 'parenthesized_type.group', 'type_reference.entity', 1005]],
     ['tuple_type', ['miss', ...tuple]],
     ['mapped_type', ['miss', 'look', 'mapped_type.braces', 'mapped_type_parameter', 1005, 1110]],
     ['type_literal', ['miss', 'type_literal.braces', 'type_member_list', 1110]],
-    ['primary_type', [...tuple, 'jsdoc_question_type', 'primary_type.query', 'type_query.name', 'type_query.arguments',
-      'primary_type.import', 'import_type.plain', 'import_type.typeof', 'primary_type.all', 'jsdoc_all_type.star',
-      'type_predicate.this', 'asserts_predicate.name', 'mapped_type_parameter',
+    ['primary_type', [...tuple, 'primary_type.query', 'type_query.name', 'type_query.arguments',
+      'type_reference.entity', 'type_reference.arguments', 'primary_type.import', 'primary_type.jsdoc_function',
+      'import_type.plain', 'import_type.typeof', 'jsdoc_all_type.star',
+      'primary_type.bang', 'primary_type.question', 'primary_type.all', 'type_predicate.this', 'asserts_predicate.name', 'mapped_type_parameter',
       'type_member_list', 'escaped', 1260, ...typeKeywords.map(label => 'keyword_type.' + label),
       ...[...typeLiterals.values(), 'negative_number', 'negative_bigint'].map(label => 'literal_type.' + label),
       ...['group', 'tuple', 'mapped', 'object', 'template', 'this_predicate', 'reference'].map(label => 'primary_type.' + label)]],
@@ -6451,7 +6461,7 @@ for (const ext of ['ts', 'tsx']) {
     const key = ext + '/' + rule
     const seen = driverSeriesCoverage.get(key)
     const special = rule === 'union_type' ? ['mixed', 1385, 1386] : ['bar', 1387, 1388]
-    for (const label of ['ordinary', 'typeProbe', 'jsdoc_question_type', 'tuple_type.brackets', 1010,
+    for (const label of ['ordinary', 'typeProbe', 'type_reference.entity', 'tuple_type.brackets', 1010,
       'hole', 'split', 'FunctionType', 'ConstructorType', rule + '.first', rule + '.leading', rule + '.more',
       ...special]) assert.ok(seen?.has(label), key + ' ' + label)
   }
@@ -6515,7 +6525,7 @@ for (const ext of ['ts', 'tsx']) {
   const seen = driverListCoverage.get(ext)
   for (const label of [...functions.keys(), 'ordinaryOuterAwait', 'miss', 'empty', 'trailing',
     'secondKeywords', 'parameter.this', 'binding_name.array', 'binding_name.object', 'rest_parameter.dots',
-    'jsdoc_question_type', 'optional_suffix', 'block', 'probeChild', 'missingClose', 'missing.colon', 'missing.equal',
+    'annotation.colon', 'optional_suffix', 'block', 'probeChild', 'missingClose', 'missing.colon', 'missing.equal',
     'missing.decorator', 'missing.keyword', 'kwConst', 'kwDefault', 'kwExport', 'kwIn', ...stalledParameters,
     1003, 1005, 1010, 1109, 1138, 1390, 1433, 18009]) assert.ok(seen?.has(label), ext + ' parameter list ' + label)
 }
@@ -6533,7 +6543,6 @@ for (const row of driverArrows) {
   if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
-    if (code === 1005) failure = { pending: 'jsdoc_question_type' }
     seen.add(code)
   } else {
     assert.deepEqual(file.parseDiagnostics, [], text)
@@ -6551,6 +6560,7 @@ for (const row of driverArrows) {
       if (failure) seen.add((node.parameters.some(p => p.initializer) ? 'initializer.' : '') + failure.pending)
       else {
         seen.add(context + '.' + marks[0][0])
+        if (node.parameters.some(p => p.type)) seen.add('typed')
         if (node.typeParameters?.some(p => p.expression)) seen.add('expressionConstraint')
         if (node.typeParameters?.some(p => p.modifiers?.some(m => m.kind === k.InKeyword))) seen.add('variance')
         if (ts.isArrowFunction(node.body)) seen.add('nested')
@@ -6566,7 +6576,7 @@ for (const row of driverArrows) {
 }
 for (const ext of ['ts', 'tsx']) {
   const expected = new Set([1005, 1010, 1109, 'rollback', 'asyncRollback', 'empty', 'nested', 'trailing',
-    'expressionConstraint', 'variance', 'jsdoc_question_type', 'block', 'initializer.block'])
+    'expressionConstraint', 'variance', 'typed', 'block', 'initializer.block'])
   for (const context of functions.keys()) {
     expected.add(context + '.arrow_function.parenthesized')
     expected.add(context + '.arrow_function.async_parenthesized')
@@ -6686,7 +6696,7 @@ for (const row of driverMembers) {
       const label = member ? 'primary' : base.kind === k.SuperKeyword ? 'super' :
         base.kind === k.ImportKeyword ? 'import' : ts.isMetaProperty(base) ? 'import_meta' : 'primary'
       assert.deepEqual(full.marks[0], [rule + '.' + label, pos, view.offset(base.end)], text)
-      failure = input === 'g < x' ? { pending: 'jsdoc_question_type' } : memberFailure(file, node)
+      failure = memberFailure(file, node)
       if (!failure && full.marks.some(([id]) => id === rule + '.instantiation')) seen.add('instantiation')
       if (input === 'g<number>+x') {
         assert.equal(full.trace.length, 1, text)
@@ -6704,7 +6714,7 @@ for (const ext of ['ts', 'tsx']) {
     for (const rule of ['member_expression', 'left_hand_side']) {
       const key = [ext, context, rule].join('/')
       const expected = new Set([1003, 1010, 1011, 1110, 1477, 'miss', 'hit', 'group',
-        'jsdoc_question_type', 'instantiation', 'rollback'])
+        'instantiation', 'rollback'])
       if (rule === 'left_hand_side') {
         for (const id of [1005, 18030, 'block', 'chain.miss', 'chain.hit', 'chain.block', 'chain.rejected',
           'chain.lexical', 'optional_chain.start', 'optional_chain.non_null', 'optional_chain.property',
@@ -6725,15 +6735,11 @@ function unaryFailure(file, node) {
   if (ts.isBinaryExpression(node)) {
     const left = unaryFailure(file, node.left)
     if (left) return left
-    if (node.operatorToken.kind === k.LessThanToken && ts.isIdentifier(node.right)) {
-      return { pending: 'jsdoc_question_type' }
-    }
     return unaryFailure(file, node.right)
   }
-  if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) {
-    return unaryFailure(file, node.expression) ?? { pending: 'jsdoc_question_type' }
+  if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isTypeAssertionExpression(node)) {
+    return unaryFailure(file, node.expression)
   }
-  if (ts.isTypeAssertionExpression(node)) return { pending: 'jsdoc_question_type' }
   if (jsxRoot(node)) return { pending: 'jsx_fragment' }
   if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) return unaryFailure(file, node.operand)
   if (ts.isAwaitExpression(node) || ts.isTypeOfExpression(node) ||
@@ -6786,7 +6792,6 @@ for (const row of driverUnaries) {
   } else if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
-    if (code === 17007 || code === 1110 || input === '<T>') failure = { pending: 'jsdoc_question_type' }
     if (code === 2657) failure = { pending: 'jsx_fragment' }
     seen.add(code)
   } else {
@@ -6825,7 +6830,7 @@ for (const ext of ['ts', 'tsx']) {
           expected.clear()
           expected.add('disabled')
           expected.add('shallow.miss')
-        } else expected.add('jsdoc_question_type')
+        } else expected.add('hit')
       } else {
         expected.add('hit')
         expected.add('call')
@@ -6834,15 +6839,15 @@ for (const ext of ['ts', 'tsx']) {
         expected.add(2657)
         expected.add('jsx_fragment')
       }
-      if (rule === 'unary_expression' || rule === 'exponentiation_expression') {
-        expected.add(ext === 'ts' ? 'jsdoc_question_type' : 'jsx_fragment')
+      if (ext === 'tsx' && (rule === 'unary_expression' || rule === 'exponentiation_expression')) {
+        expected.add('jsx_fragment')
       }
       if (rule === 'exponentiation_expression') {
         expected.add(17006)
         if (ext === 'ts') expected.add(17007)
       }
       if (rule === 'relational') {
-        for (const label of ['noIn', 'jsdoc_question_type', 1110, 1260]) expected.add(label)
+        for (const label of ['noIn', 1110, 1260]) expected.add(label)
       }
       const key = [ext, context, rule].join('/')
       assert.deepEqual(unaryCoverage.get(key), expected, key)
@@ -6913,7 +6918,7 @@ for (const row of driverConditionals) {
 for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
     const expected = new Set(['miss', 'binary', 'ternary', 'test.group',
-      'whenTrue.jsdoc_question_type', 'whenFalse.group', 'noIn', 'noIn.hit', 1005, 1010, 1109])
+      'whenTrue.group', 'whenFalse.group', 'noIn', 'noIn.hit', 1005, 1010, 1109])
     if (flags & YieldContext) {
       for (const label of ['missingColon', 'whenTrue.exhausted', 'whenFalse.exhausted']) expected.add(label)
     }
@@ -6942,8 +6947,7 @@ function primaryBranch(node) {
 function primaryFailure(file, node, branch) {
   if (branch === 'object') return commaFailure(file, node.properties, false)
   if (branch === 'new') return memberFailure(file, node.expression, 63) ??
-    (node.typeArguments?.some(ts.isTypeReferenceNode) ? { pending: 'jsdoc_question_type' }
-      : node.arguments && commaFailure(file, node.arguments, true))
+    (node.arguments && commaFailure(file, node.arguments, true))
   if (branch === 'class') return { pending: 'class_expression' }
   if (branch === 'function' || (branch === 'name' && node.text === 'async')) return { pending: 'function_expression' }
   if (branch === 'group') return driverExpressionFailure(file, node.expression, 63)
@@ -7054,7 +7058,7 @@ for (const ext of ['ts', 'tsx']) {
       'private.done', 'name.done', 'super.done', 'template.done', 'new_target.done', 'group.done',
       'array.done', 'group.nested', 'array.nested', 'template.nested',
       'new.done', 'new.nested', 'new.get_accessor',
-      'new.class_expression', 'new.jsdoc_question_type', 'new_expression.hit', 'object.get_accessor',
+      'new.class_expression', 'new_expression.hit', 'object.get_accessor',
       'object.nested', 'object.done', 'object_literal.hit',
       'class.class_expression', 'function.function_expression', 'name.function_expression',
       'shallow.lexical', 'shallow.exhausted'])
