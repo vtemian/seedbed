@@ -19,6 +19,7 @@ import Proofs.TypeScript.Parser.DriverArrowStart
 import Proofs.TypeScript.Parser.DriverConcise
 import Proofs.TypeScript.Parser.DriverCallableFunction
 import Proofs.TypeScript.Parser.DriverTypeOperator
+import Proofs.TypeScript.Parser.DriverTypeDoc
 import Proofs.TypeScript.Parser.DriverCallableConstructor
 import Proofs.TypeScript.Parser.DriverConditionalTypeStart
 import Proofs.TypeScript.Parser.DriverTypeEntry
@@ -229,6 +230,8 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     let next ← callable.function s q
     ok (next, s)
   | .type_operator => type_operator.start src s q
+  | .jsdoc_question_type => type_doc.start src s q true
+  | .jsdoc_non_nullable_type => type_doc.start src s q false
   | .constructor_type => callable.construct src s q
   | .conditional_type => do
     let next ← conditional_type.start s q
@@ -363,7 +366,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | mapped_type => exact mapped.start_spec src s q ctx hm hc h h32 ih
   | primary_expression => exact atom.start_spec src s q ctx hm hc h h32 ih
   | parenthesized_type => exact type_group.start_spec src s q ctx hm hc h h32 ih
-  | primary_type => exact type_primary.start_spec src s q ctx hm hc h ih
+  | primary_type => exact type_primary.start_spec src s q ctx hm hc h h32 ih
   | jsdoc_function_type => exact jsdoc.start_spec src s q ctx hm hc h h32 ih
   | jsdoc_parameters => exact jsdoc.parameters_spec src s q ctx hm hc h ih
   | jsdoc_parameter =>
@@ -434,6 +437,12 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     apply keep_parser (s := s) (entry := callable.function s q)
     exact callable.start_spec src s q ctx hm hc h h32 ih
   | type_operator => exact type_operator.start_spec src s q ctx hm hc h h32 ih
+  | jsdoc_question_type =>
+    rw [Full.run_incremental_jsdoc_question_type _ rfl]
+    exact type_doc.start_spec src s q true ctx hm hc h h32 ih
+  | jsdoc_non_nullable_type =>
+    rw [Full.run_incremental_jsdoc_non_nullable_type _ rfl]
+    exact type_doc.start_spec src s q false ctx hm hc h h32 ih
   | constructor_type => exact callable.construct_spec src s q ctx hm hc h h32 ih
   | conditional_type => exact conditional_type.start_spec src s q ctx hm hc h h32 ih
   | type => exact conditional_type.entry_spec src s q ctx hm hc h ih
