@@ -7,6 +7,7 @@ import Proofs.TypeScript.Parser.DriverArrayStart
 import Proofs.TypeScript.Parser.DriverObjectStart
 import Proofs.TypeScript.Parser.DriverComputedStart
 import Proofs.TypeScript.Parser.DriverAngle
+import Proofs.TypeScript.Parser.DriverChainEntry
 import Proofs.TypeScript.Parser.DriverPropertyName
 import Proofs.TypeScript.Parser.DriverPropertyStart
 import Proofs.TypeScript.Parser.DriverBinaryStart
@@ -88,9 +89,7 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     ok (next, s)
   | .array_literal => array.literal src s q .Array
   | .object_literal => array.literal src s q .Object
-  | .new_expression => do
-    let next ← constructor.start src s q
-    ok (next, s)
+  | .new_expression => constructor.start src s q
   | .primary_expression => atom.start src s q
   | .property => array.spread src s q .Property
   | .property_list => do
@@ -103,6 +102,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     ok (step, s)
   | .type_arguments_in_expression => do
     let step ← angle.start src s.mode q .Expression
+    ok (step, s)
+  | .optional_chain => do
+    let step ← member.optional src s.mode q
     ok (step, s)
   | _ => fallback
 
@@ -194,11 +196,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   · exact array.elements_spec src s q ctx hm hc h ih
   · exact array.literal_spec src s q .Array ctx hm hc h h32 ih
   · exact array.literal_spec src s q .Object ctx hm hc h h32 ih
-  · rw [beginRule]
-    apply WP.spec_bind (constructor.start_spec src s q ctx hm hc h ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
+  · exact constructor.start_spec src s q ctx hm hc h h32 ih
   · exact atom.start_spec src s q ctx hm hc h h32 ih
   · exact array.spread_spec src s q .Property ctx hm hc h h32 ih
   · exact comma.properties_spec src s q ctx hm hc h ih
@@ -211,6 +209,11 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact result
   · rw [beginRule]
     apply WP.spec_bind (angle.start_spec src s q .Expression ctx hm hc h ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
+  · rw [beginRule]
+    apply WP.spec_bind (member.optional_spec src s q ctx hm hc h ih)
     intro next result
     rw [WP.spec_ok]
     exact result
