@@ -29,7 +29,7 @@ private theorem built (flags : Full.Flags) (q : Option Full.Node) (left : Full.N
       show (Full.Kind.callExpression != Full.Kind.identifier) = true by rfl,
       show (Full.Kind.taggedTemplateExpression != Full.Kind.identifier) = true by rfl,
       show (Full.Kind.expressionWithTypeArguments != Full.Kind.identifier) = true by rfl,
-      show (Full.Kind.nonNullExpression != Full.Kind.identifier) = true by rfl] <;> rfl
+      show (Full.Kind.nonNullExpression != Full.Kind.identifier) = true by rfl]
 
 variable {src : Source} {t : Table} {table : full.Table} {q : Option NodeId}
   {question : Option Full.Node} {a : Access} {v : Full.Access}
