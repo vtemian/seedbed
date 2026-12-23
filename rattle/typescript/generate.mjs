@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
+import { reference } from './oracle.mjs'
 import { declarationCases, parserFunctions, statementCases, statementFields } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
@@ -160,6 +161,93 @@ output('specs/CompilerFields.antt', [
   'InternalModifiers v = Many ModifierLike v', '',
   'pub data Layout : ℕ → View → Type 0 where',
   ...layouts
+])
+
+function notation(items) {
+  return items.length ? `[ ${items.join(', ')} ]` : '[]'
+}
+
+function blockTrace(source) {
+  let i = 0
+  function forest() {
+    if (i === source.length || source[i] === '}') return 'done'
+    if (source[i++] === ';') return `(semi (grind) ${forest()})`
+    if (source[i - 1] !== '{') throw Error('Expected a block')
+    const inside = forest()
+    if (source[i++] !== '}') throw Error('Expected a closing brace')
+    return `(brace (grind) ${inside} (grind) ${forest()})`
+  }
+  const proof = forest()
+  if (i !== source.length) throw Error('Unexpected trailing bytes')
+  return proof
+}
+
+function example(name, source) {
+  function expected(mode) {
+    const ts = reference('example.ts', mode, source)
+    const tsx = reference('example.tsx', mode, source)
+    if (JSON.stringify(ts) !== JSON.stringify(tsx)) throw Error(`Dialect difference in ${name}`)
+    return ts
+  }
+  const bytes = notation([...Buffer.from(source)])
+  const tokens = expected('tokens').rows.map(row => 'token ' + row)
+  const trail = tokens.slice(0, -1)
+  const result = expected('tree')
+  const rows = result.rows.map(row => 'node ' + row)
+  const answer = result.status ? result.rows[0].replace(/^error /, 'failure ') : 'Ok ' + notation(rows)
+  const lines = [
+    '', `pub ${name} : Agrees ${bytes}`,
+    `    ${notation(tokens)}`, `    (${answer})`, `${name} =`
+  ]
+  let prefix = 'begin'
+  for (const [i, t] of trail.entries()) {
+    lines.push(`    let t${i} : Raw ${bytes} ${i} (${t}) = grind with_elements in`)
+    prefix = `(next {t = ${t}} ${prefix} t${i} (grind with_elements))`
+  }
+  const scan = `(${notation(trail)}, ${prefix}, grind with_elements)`
+  if (result.status) {
+    if (!/^;*[})\]]$/.test(source)) throw Error('Expected an unmatched delimiter')
+    let proof = ''
+    for (const [i, t] of trail.entries()) {
+      const look = `(found empty t${i} (grind with_elements))`
+      const args = `{t = ${t}} {line = false} ${look}`
+      proof += i + 1 === trail.length ? `(bad.invalid ${args} (grind) (grind))`
+        : `(bad.semi ${args} (grind) (grind) `
+    }
+    lines.push('    reject (grind with_elements)', '        ' + scan, '        ' + proof + ')'.repeat(trail.length - 1))
+  } else {
+    lines.push(`    accept ${notation(rows.slice(0, -2))} (grind with_elements)`,
+      '        ' + scan, '        ' + blockTrace(source) + ' (grind with_elements)')
+  }
+  return lines
+}
+
+output('specs/CompilerExamples.antt', [
+  'from RattleGenerated.Prelude use ℕ, [], ◌∷◌, Ok, Err, false',
+  'from Rattle.core.specs.Lemmas.Auto use with_elements',
+  'from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node',
+  'from Rattle.seedbed_typescript.specs.File use Output',
+  'from Rattle.seedbed_typescript.specs.Lexeme use Raw, begin, next, found, empty',
+  'from Rattle.seedbed_typescript.specs.BlockGrammar use semi, brace, empty as done',
+  'from Rattle.seedbed_typescript.specs.Examples use Agrees, accept, reject',
+  'use Rattle.seedbed_typescript.specs.InvalidFile as bad', '',
+  'abbrev token : ℕ → ℕ → ℕ → Token',
+  'token k i j = record { kind = k; start = i; end = j; code = 0; offset = 0 }', '',
+  'abbrev node : ℕ → ℕ → ℕ → ℕ → Node',
+  'node k i j f = record { kind = k; start = i; end = j; first = f }', '',
+  'abbrev failure : ℕ → ℕ → Output',
+  'failure c i = Err record { code = c; offset = i }',
+  ...example('blank', ''),
+  ...example('semicolon', ';'),
+  ...example('block', '{}'),
+  ...example('nested', ';{;{}}'),
+  ...example('siblings', '{;}{};'),
+  ...example('closing-brace', '}'),
+  ...example('closing-paren', ')'),
+  ...example('closing-bracket', ']'),
+  ...example('late-brace', ';}'),
+  ...example('late-paren', ';;)'),
+  ...example('late-bracket', ';;;]')
 ])
 
 const keywords = Object.entries(ts.textToKeywordObj).sort((a, b) => a[1] - b[1])
