@@ -69,6 +69,7 @@ theorem eval_typeCloseReply {r : Rule} (ne : kind ≠ .eof) :
       by_cases hk : t.kind = kind
       · rw [typeClose_match kind hs hk, eval_requiredRight ne]
         simp only [ite_eq_left hk, typeCloseRequired]
+        rfl
       · simp only [ite_eq_right hk]
         exact typeClose_missing kind probe hs hk
 

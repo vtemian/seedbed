@@ -174,7 +174,7 @@ theorem eval_mappedOpen :
           .hit t t.span.stop {tokens := [t]} := by simp [tok, eval, hs, hk]
       rw [look_seq _ left, look_lead]
       cases ahead : mappedLead src ctx t.span.stop <;>
-        simp [hk, answer, left, Derivation.append]
+        simp [hk, answer, left, ahead, Derivation.append]
     · simp [eval, tok, hs, hk, lookReply, Failure.speculate]
 
 theorem mappedOpening_scan (hit : mappedOpening src ctx pos = some t) :

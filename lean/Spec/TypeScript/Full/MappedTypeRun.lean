@@ -147,7 +147,7 @@ theorem mappedPrefix_progress {modifier : Option Node} {q : Nat} {first : Deriva
     | hit n stop tr =>
       rw [hm] at front
       cases front
-      exact (Ranks.run_progress grammar_checked (r := .readonly_modifier) rfl opened.2 hm).1.le
+      exact Nat.le_of_lt (Ranks.run_progress grammar_checked (r := .readonly_modifier) rfl opened.2 hm).1
   exact ⟨Nat.lt_trans (Nat.lt_of_lt_of_le opened.1 cursor) step.1, step.2⟩
 
 end Spec.TypeScript.Full

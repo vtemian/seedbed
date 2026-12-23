@@ -110,10 +110,9 @@ theorem eval_tupleItem (blocked : ∀ q, call .tuple_element ctx q = .fail (tupl
         cases typeAheadAt src ctx t with
         | false => rfl
         | true =>
-          dsimp only
-          rw [eval_ref, blocked]
+          simp only [↓reduceIte, eval_ref, blocked]
       rw [act]
-      cases ctx.flags.typeProbe <;> cases typeAheadAt src ctx t <;>
-        simp only [ite_eq_right hk, ↓reduceIte, choiceReply] <;> rfl
+      cases ctx.flags.typeProbe <;> cases ha : typeAheadAt src ctx t <;>
+        simp [hk, ha, choiceReply]
 
 end Spec.TypeScript.Full

@@ -1,5 +1,6 @@
 import Spec.TypeScript.Full.ArrayBindingRun
 import Spec.TypeScript.Full.CompoundClose
+import Spec.TypeScript.Full.SpreadRun
 import Spec.TypeScript.Full.TupleListRun
 import Spec.TypeScript.Full.TypeMemberEval
 
@@ -31,6 +32,7 @@ private theorem eval_compoundMap {α : Type} {r : Rule} (build : Context → α 
     eval src call ctx pos (.mapWithContext build body) =
       eval src call ctx pos (.map (build ctx) body) := by
   rw [eval_mapWithContext, eval]
+  rfl
 
 private theorem eval_compound {α : Type} (f : CompoundForm) (inner : Body f.rule (Items α))
     (pack : Items α → Items Node) :

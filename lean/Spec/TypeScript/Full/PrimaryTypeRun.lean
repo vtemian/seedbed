@@ -75,8 +75,9 @@ theorem eval_primaryType (off : extra .jsdoc_function_type = false) :
     eval src (run (incremental extra) src d) ctx pos primaryType =
       primaryTypeReply src (run (incremental extra) src d) ctx pos := by
   simp only [primaryType, eval_choice, eval_tag, active, ↓reduceIte, eval_ref,
-    eval_primaryTypeThis, primaryTypeReply, primaryTypePredicate, primaryTypeSuffix, assoc,
+    primaryTypeReply, primaryTypePredicate, primaryTypeSuffix, assoc,
     final_choice off]
+  erw [eval_primaryTypeThis]
 
 theorem run_incremental_primary_type (d : Nat) (on : extra .primary_type = true)
     (off : extra .jsdoc_function_type = false) :

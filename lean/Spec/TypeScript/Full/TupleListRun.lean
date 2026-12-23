@@ -37,6 +37,7 @@ theorem tupleList_committed : tupleList src ctx d items fuel ≠ .fail .miss := 
     | lexical | strict | done => simp
     | element => cases d <;> simp [tuplePending]
     | hole c =>
+      dsimp only
       specialize ih (items := pushArray items (Node.missingType ctx items.span.stop) c.span.stop true)
       cases h : tupleList src ctx d
           (pushArray items (Node.missingType ctx items.span.stop) c.span.stop true) fuel with
@@ -106,6 +107,7 @@ private theorem eval_tupleGather
     | hole c =>
       simp only [ite_eq_right (Nat.not_le_of_lt step)]
       rw [← ih (items := pushed) next remaining]
+      simp only [pushed, pushArray]
       cases gather (fun p => eval src call ctx p (.seq (tok .comma) tupleItem)) t.span.stop fuel with
       | fail => rfl
       | hit => exact collectTuple_cons ..
@@ -129,7 +131,7 @@ theorem eval_tupleList (blocked : ∀ q, call .tuple_element ctx q = .fail (tupl
   cases first : tupleSlot src ctx pos with
   | hole t =>
     dsimp only
-    rw [eval, eval_many, ← eval_tupleGather (items := emptyArrayItems pos) blocked first
+    rw [eval, eval_many, ← eval_tupleGather (items := emptyArrayItems pos) (fuel := src.length - pos + 1) blocked first
       (Nat.lt_succ_self _)]
     simp only [emptyArrayItems]
     cases hg : gather (fun p => eval src call ctx p (.seq (tok .comma) tupleItem)) pos
