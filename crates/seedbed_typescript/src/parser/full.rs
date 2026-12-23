@@ -67,6 +67,12 @@ pub enum Kind {
     BigIntLiteral,
     StringLiteral { extended_unicode_escape: bool },
     RegularExpressionLiteral,
+    EmptyStatement,
+    SemicolonClassElement,
+    DotDotDotToken,
+    ExclamationToken,
+    JsDocAllType,
+    Operator(TokenKind),
     ImportKeyword,
     MetaProperty { keyword: TokenKind, name: NodeId },
 }

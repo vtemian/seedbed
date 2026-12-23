@@ -28,6 +28,54 @@ fn escaped_text(src: &[u8], span: Span) -> io::Result<String> {
     Ok(format!(r#"["escapedText",[{raw},{value}]]"#))
 }
 
+fn operator_kind(k: TokenKind) -> io::Result<&'static str> {
+    match crate::name(k) {
+        "power" => Ok("AsteriskAsteriskToken"),
+        "star" => Ok("AsteriskToken"),
+        "slash" => Ok("SlashToken"),
+        "percent" => Ok("PercentToken"),
+        "plus" => Ok("PlusToken"),
+        "minus" => Ok("MinusToken"),
+        "leftShift" => Ok("LessThanLessThanToken"),
+        "rightShift" => Ok("GreaterThanGreaterThanToken"),
+        "unsignedRightShift" => Ok("GreaterThanGreaterThanGreaterThanToken"),
+        "less" => Ok("LessThanToken"),
+        "greater" => Ok("GreaterThanToken"),
+        "lessEqual" => Ok("LessThanEqualsToken"),
+        "greaterEqual" => Ok("GreaterThanEqualsToken"),
+        "kwInstanceof" => Ok("InstanceOfKeyword"),
+        "kwIn" => Ok("InKeyword"),
+        "equalEqual" => Ok("EqualsEqualsToken"),
+        "notEqual" => Ok("ExclamationEqualsToken"),
+        "strictEqual" => Ok("EqualsEqualsEqualsToken"),
+        "strictNotEqual" => Ok("ExclamationEqualsEqualsToken"),
+        "ampersand" => Ok("AmpersandToken"),
+        "caret" => Ok("CaretToken"),
+        "bar" => Ok("BarToken"),
+        "logicalAnd" => Ok("AmpersandAmpersandToken"),
+        "logicalOr" => Ok("BarBarToken"),
+        "nullish" => Ok("QuestionQuestionToken"),
+        "comma" => Ok("CommaToken"),
+        "equal" => Ok("EqualsToken"),
+        "plusAssign" => Ok("PlusEqualsToken"),
+        "minusAssign" => Ok("MinusEqualsToken"),
+        "starAssign" => Ok("AsteriskEqualsToken"),
+        "powerAssign" => Ok("AsteriskAsteriskEqualsToken"),
+        "slashAssign" => Ok("SlashEqualsToken"),
+        "percentAssign" => Ok("PercentEqualsToken"),
+        "leftShiftAssign" => Ok("LessThanLessThanEqualsToken"),
+        "rightShiftAssign" => Ok("GreaterThanGreaterThanEqualsToken"),
+        "unsignedRightShiftAssign" => Ok("GreaterThanGreaterThanGreaterThanEqualsToken"),
+        "ampersandAssign" => Ok("AmpersandEqualsToken"),
+        "barAssign" => Ok("BarEqualsToken"),
+        "caretAssign" => Ok("CaretEqualsToken"),
+        "logicalAndAssign" => Ok("AmpersandAmpersandEqualsToken"),
+        "logicalOrAssign" => Ok("BarBarEqualsToken"),
+        "nullishAssign" => Ok("QuestionQuestionEqualsToken"),
+        _ => Err(io::Error::other("expected a binary operator")),
+    }
+}
+
 fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<String> {
     let Span { start, stop } = node.span;
     if start > stop || stop > src.len() {
@@ -43,6 +91,12 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
         full::Kind::TrueKeyword => ("TrueKeyword", String::new()),
         full::Kind::FalseKeyword => ("FalseKeyword", String::new()),
         full::Kind::ImportKeyword => ("ImportKeyword", String::new()),
+        full::Kind::EmptyStatement => ("EmptyStatement", String::new()),
+        full::Kind::SemicolonClassElement => ("SemicolonClassElement", String::new()),
+        full::Kind::DotDotDotToken => ("DotDotDotToken", String::new()),
+        full::Kind::ExclamationToken => ("ExclamationToken", String::new()),
+        full::Kind::JsDocAllType => ("JSDocAllType", String::new()),
+        full::Kind::Operator(k) => (operator_kind(k)?, String::new()),
         full::Kind::NumericLiteral => {
             let raw = spelling(src, node.span)?;
             let bits = numeric_flags(src, node.span)?;
@@ -108,6 +162,13 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
         "this_expression" => (NodeRule::ThisExpression, 1),
         "super_keyword" => (NodeRule::SuperKeyword, 1),
         "literal" => (NodeRule::Literal, 1),
+        "empty_statement" => (NodeRule::EmptyStatement, 1),
+        "semicolon_element" => (NodeRule::SemicolonElement, 1),
+        "rest_binding" => (NodeRule::RestBinding, 1),
+        "rest_parameter" => (NodeRule::RestParameter, 1),
+        "jsdoc_all_type" => (NodeRule::JsdocAllType, 1),
+        "definite_assignment" => (NodeRule::DefiniteAssignment, 1),
+        "assignment_operator" => (NodeRule::AssignmentOperator, 1),
         "import_head" => (NodeRule::ImportHead, 1),
         "super_expression" => (NodeRule::SuperExpression, 2),
         "identifier_or_keyword" => (NodeRule::IdentifierOrKeyword, 2),
