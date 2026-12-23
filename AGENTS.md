@@ -1057,10 +1057,18 @@ expanding this subset.
 Depth zero reports exhaustion. At positive depth, an unavailable rule
 returns `StageError::Pending` with its exact ID. Only a miss can select
 another alternative or become an absent optional value. Negative lookahead
-restores the live token prefix even on success. The direct name probes in
-`make ts-tree-probes` compare Rust with the same Lean and compiler results
-for bindings, references, labels and dotted property names. The public
-file entry points still use the initial grammar.
+restores the live token prefix even on success. The public file entry
+points still use the initial grammar.
+
+The direct rule probes in `make ts-tree-probes` compare Rust with Lean and
+the compiler for bindings, references, labels, dotted property names,
+private names, literals, `this`, `super`, `import` and meta properties.
+For a regex the scanner starts again before leading trivia with the regex
+goal. Only the second read enters the token trace. The `import` head peeks
+at the following delimiter before committing. A `super` expression commits
+the keyword even if the delimiter is missing. In a meta property the dot
+commits the required name. A hash name there produces an Identifier node
+and keeps its PrivateIdentifier token.
 
 `make ts-tree-probes` also compares the 17 file operations in both modes and
 the whole-file witnesses in `crates/seedbed_typescript/resources/full/`.
