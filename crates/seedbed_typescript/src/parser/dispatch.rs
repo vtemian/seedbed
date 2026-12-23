@@ -1,8 +1,12 @@
 use crate::error::ParseError;
+use crate::parser::export_namespace::parse_namespace_export_declaration;
 use crate::parser::full::{Parsed, Parser, Request};
 use crate::parser::jsdoc_path::parse_jsdoc_namepath_type;
 use crate::parser::jsx_delimiter::{parse_jsx_closing_fragment, parse_jsx_opening_fragment};
 use crate::parser::jsx_word::{parse_jsx_attribute_name, parse_jsx_namespaced_name};
+use crate::parser::jump::{
+    parse_break_statement, parse_continue_statement, parse_debugger_statement,
+};
 use crate::parser::keyword_head::{
     parse_identifier_or_keyword, parse_import_head, parse_meta_property, parse_super_expression,
 };
@@ -208,6 +212,18 @@ fn secondary_rule(
         Rule::Node(NodeRule::Modifier) => node_result(parse_modifier(src, state, request)),
         Rule::Node(NodeRule::QualifiedName) => {
             node_result(parse_qualified_name(src, state, request))
+        }
+        Rule::Node(NodeRule::BreakStatement) => {
+            node_result(parse_break_statement(src, state, request))
+        }
+        Rule::Node(NodeRule::ContinueStatement) => {
+            node_result(parse_continue_statement(src, state, request))
+        }
+        Rule::Node(NodeRule::DebuggerStatement) => {
+            node_result(parse_debugger_statement(src, state, request))
+        }
+        Rule::Node(NodeRule::NamespaceExportDeclaration) => {
+            node_result(parse_namespace_export_declaration(src, state, request))
         }
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Access(_) | Rule::Chain(_) => {
             unavailable(rule, request.depth)
