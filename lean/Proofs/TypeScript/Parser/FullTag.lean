@@ -50,4 +50,34 @@ theorem full.Post.prepend {A B : Type} {rel : full.Parser → A → B → Nat �
     obtain ⟨v, stop, tr, rfl, hv, ht⟩ := result
     exact ⟨v, stop, first.append tr, rfl, hv, by simp [ht, tokens, Initial.Derivation.append]⟩
 
+private abbrev ChoiceResult (A : Type) := core.result.Result A error.ParseError × full.Parser
+
+theorem full.Post.choice {A B : Type} {rel : full.Parser → A → B → Nat → Prop}
+    {s : full.Parser} {first rest : Initial.Reply B}
+    {m : Result (ChoiceResult A)} {k : ChoiceResult A → Result (ChoiceResult A)}
+    (hm : m ⦃ r t => full.Post rel s r t first ⦄)
+    (keep : ∀ r t, r ≠ .Err .Miss → k (r, t) = ok (r, t))
+    (miss : ∀ t : full.Parser, t.mode = s.mode → t.log.Valid →
+      k (.Err .Miss, t) ⦃ r out => full.Post rel t r out rest ⦄) :
+    Std.bind m k ⦃ r out => full.Post rel s r out (Initial.choiceReply first rest) ⦄ := by
+  apply WP.spec_bind hm
+  rintro ⟨r, t⟩ ⟨ext, post⟩
+  by_cases he : r = .Err .Miss
+  · subst r
+    rw [post.2, Initial.choiceReply]
+    apply WP.spec_mono (miss t ext.1 ext.2.1)
+    rintro ⟨_, _⟩ retryPost
+    exact full.Post.retry ext post.1 retryPost
+  · rw [keep r t he, WP.spec_ok]
+    refine ⟨ext, ?_⟩
+    cases r with
+    | Ok p =>
+      obtain ⟨v, stop, tr, rfl, rel, tokens⟩ := post
+      exact ⟨v, stop, tr, rfl, rel, tokens⟩
+    | Err e =>
+      cases e
+      case Miss => contradiction
+      case TooLarge => exact post
+      all_goals rw [post]; rfl
+
 end seedbed_typescript.parser
