@@ -73,7 +73,7 @@ theorem question_spec {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : 
       rw [← hp]
       cases peek with
       | Err =>
-        simp only [failed, WP.spec_ok]
+        simp only [failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨grow, rfl⟩
       | Ok y =>
         apply WP.spec_bind (select_spec marked y.kind)
