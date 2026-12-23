@@ -3042,6 +3042,48 @@ private def driverSignatureCases : IO (Array Json) := do
             ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverParameterCases : IO (Array Json) := do
+  let valid := ["", "this", "th\\u0069s", "x", "𐐀 /*π*/ ?", "x? = 1", "...args", "...[x, y]",
+    "[x = 1, , y] = a", "{x: y, z}", "public ...args", "@d[x]?", "@a.b /*🍐*/ @d() readonly x",
+    "static static", "static export @d readonly static", "export @d readonly static protected x"]
+  let errors := [("...this", 1359), ("...#x", 18009), ("... /*🍐*/", 1003), ("public this", 1433),
+    ("public #p", 18009), ("@d /*🍐*/", 1003), ("publ\\u0069c x", 1260), ("x = /*🍐*/", 1109),
+    ("/*", 1010), ("... /*", 1010), ("x = /*", 1010)]
+  let pending := [("this: T", 0, "type"), ("public this: T", 1433, "type"), ("@d this:", 1110, "type"),
+    ("public x?: T = 1", 0, "type"), ("@a @d?.[x] y", 0, "optional_suffix"),
+    ("public x = f<T>()", 0, "type_argument"), ("x = (x) => x", 0, "parenthesized_head"),
+    ("x = x => {}", 0, "block")]
+  let probe := ["...", "...#p", "... /*π*/ ? : =", "public this"]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (fn, context, head) in functions do
+      for outer in [false, true] do
+        let parent := if outer then root.enter (.functionBody .asyncFunction) else root
+        let params := parent.enter (.parameters fn)
+        let before := (if outer then "async function outer(){" else "") ++ head ++ " f("
+        let pos := before.toUTF8.size
+        let common := [("@d public x = await +y", 0, ""), ("@d x = yield +y", 0, ""),
+          ("@await x", if outer then 1109 else 0, "")]
+        let base := !outer && context == "ordinary"
+        let all := if base then common ++ valid.map (·, 0, "") ++
+          errors.map (fun (s, n) => (s, n, "")) ++ pending else common
+        let more := if base then [("typeProbe", params.enter .typeProbe, probe.map (·, 0, ""))] else []
+        let scope := context ++ (if outer then "OuterAwait" else "")
+        for (label, ctx, inputs) in (scope, params, all) :: more do
+          for (input, code, target) in inputs do
+            let after := if input.endsWith "/*" then "" else if outer then ");}" else ");"
+            let text := before ++ " /*🍐*/ " ++ input ++ after
+            let src := Spec.Lexical.utf8_text text
+            let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+              driverNodeReply src (Initial.run g src d .parameter ctx pos) (some .parameter) ctx.flags.typeProbe
+            cases := cases.push (Json.mkObj [("name", .str s!"driverParameter{cases.size}.{ext}"),
+              ("text", .str text), ("context", .str label), ("pos", toJson pos), ("input", .str input),
+              ("code", toJson code), ("target", .str target), ("full", ← read grammar (ranks.fuel src)),
+              ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverKeyCases : IO (Array Json) := do
   let keys := ["", "π", "default", "\\u0069f", "#x", "#𐐀", "0x1_F", "0b1_1n",
     "'\\u{1F350}'", "[k]", "[ /*π*/ a + b ]", "[(k)]", "/*", "[ /*"]
@@ -3722,6 +3764,7 @@ private def probeGroups : List ProbeGroup := [
   [("modifierLists", modifierListCases)],
   [("driverYields", driverYieldCases)],
   [("driverSignatures", driverSignatureCases)],
+  [("driverParameters", driverParameterCases)],
   [("driverExpressions", driverExpressionCases)],
   [("driverTemplates", driverTemplateCases)],
   [("driverChoices", driverChoiceCases)],

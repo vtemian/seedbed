@@ -45,6 +45,7 @@ const {
   modifierLists,
   driverYields,
   driverSignatures,
+  driverParameters,
   driverExpressions,
   driverTemplates,
   driverChoices,
@@ -5204,6 +5205,109 @@ for (const ext of ['ts', 'tsx']) {
       const key = [ext, context, rule].join('/')
       assert.deepEqual(driverDecoratorCoverage.get(key), expected, key)
     }
+  }
+}
+
+function speculativeParameter(file, { pos, input }) {
+  const clean = parse(file.fileName, 'function f(x);')
+  const flags = projectFlags(clean.statements[0].parameters[0], sourceView(clean))
+  const scan = scannerOracle(file, sourceView(file))
+  const trace = []
+  const marks = []
+  let end = pos
+  function read(kind) {
+    const row = scan(end, 'normal')
+    const [token, start, stop] = row.split('\t')
+    assert.equal(token, kind, file.text)
+    trace.push(['normal', row])
+    end = Number(stop)
+    return [Number(start), end]
+  }
+  const node = (kind, span, fields = []) => ({ kind, span, flags, fields })
+  const identifier = (span = [end, end], text = '') =>
+    node(text.startsWith('#') ? 'PrivateIdentifier' : 'Identifier', span, [['escapedText', [text, text]]])
+  let modifiers = null, dots = null, name, question = null, type = null, init = null
+  if (input === 'public this') {
+    const keyword = node('PublicKeyword', read('kwPublic'))
+    modifiers = { span: [pos, end], values: [keyword], trailingComma: false }
+    for (const id of ['parameter.modifiers', 'modifier_list.keywords', 'modifier.public']) marks.push([id, pos, end])
+    const from = end
+    name = identifier(read('kwThis'), 'this')
+    marks.push(['parameter.this', from, end], ['this_parameter.this', from, end])
+  } else {
+    dots = node('DotDotDotToken', read('ellipsis'))
+    const afterDots = end
+    name = input.endsWith('#p') ? identifier(read('privateIdentifier'), '#p') : identifier()
+    marks.push(['parameter.binding', pos, end], ['rest_parameter.dots', pos, afterDots])
+    if (end > afterDots) marks.push(['private_name.hash', afterDots, end])
+    if (input.includes('?')) {
+      question = node('QuestionToken', read('question'))
+      marks.push(['parameter.optional', afterDots, end])
+      const afterQuestion = end
+      read('colon')
+      type = node('TypeReference', [end, end], [['typeName', identifier()], ['typeArguments', null]])
+      marks.push(['parameter.annotation', afterQuestion, end], ['annotation.colon', afterQuestion, end])
+      const afterColon = end
+      read('equal')
+      init = identifier()
+      marks.push(['parameter.default', afterColon, end], ['initializer.equal', afterColon, end])
+    }
+  }
+  assert.ok(scan(end, 'normal').startsWith('rightParen\t'), file.text)
+  const tree = node('Parameter', [Number(trace[0][1].split('\t')[1]), end],
+    [['modifiers', modifiers], ['dotDotDotToken', dots], ['name', name], ['questionToken', question],
+      ['type', type], ['initializer', init]])
+  return { tree, trace, marks }
+}
+
+const driverParameterCoverage = new Map()
+for (const row of driverParameters) {
+  const { name, text, context, input, pos, code, target, full, shallow } = row
+  const ext = name.split('.').at(-1)
+  if (!driverParameterCoverage.has(ext)) driverParameterCoverage.set(ext, new Set())
+  const seen = driverParameterCoverage.get(ext)
+  const file = parse(name, text)
+  const view = sourceView(file)
+  assert.deepEqual(shallow, { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+  rustRule(file, 'parameter_shallow', pos, shallow.tree, shallow.trace, context)
+  compareDriverResult(file, row, 'parameter', context, target && { pending: target })
+  if (target) seen.add(target)
+  if (context === 'typeProbe') {
+    assert.deepEqual(full, speculativeParameter(file, row), text)
+    seen.add('probe ' + input)
+  } else if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    seen.add(code)
+  } else if (!input) {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    assert.deepEqual(full, emptyAccess, text)
+    seen.add('miss')
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const nested = context.endsWith('OuterAwait')
+    const [owner] = nested ? file.statements[0].body.statements : file.statements
+    assert.equal(owner.parameters.length, 1, text)
+    const [p] = owner.parameters
+    assert.equal(view.offset(p.pos), pos, text)
+    assert.deepEqual(full.tree, projectFull(file, layouts, p), text)
+    compareTrace(file, full.trace, p)
+    const flags = functions.get(context.replace(/OuterAwait$/, ''))
+    const expected = parameterMarks(file, view, p, flags, false, id => seen.add(id), !target)
+    const selected = rows => target ? rows.filter(([id, start]) =>
+      (!p.initializer || start < view.offset(p.initializer.pos)) &&
+      (parameterIds.includes(id) || bindingIds.has(id) || id.startsWith('modifier.'))) : rows
+    assert.deepEqual(selected(full.marks), selected(expected), text)
+    seen.add(context)
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  const seen = driverParameterCoverage.get(ext)
+  for (const label of [...functions.keys(), ...Array.from(functions.keys(), s => s + 'OuterAwait'),
+    ...parameterIds, 'await', 'yield', 'staticName', 'secondKeywords', 'miss', 'type', 'type_argument',
+    'optional_suffix', 'parenthesized_head', 'block', 'probe ...', 'probe ...#p', 'probe ... /*π*/ ? : =',
+    'probe public this', 1003, 1010, 1109, 1110, 1260, 1359, 1433, 18009]) {
+    assert.ok(seen?.has(label), ext + ' parameter ' + label)
   }
 }
 
