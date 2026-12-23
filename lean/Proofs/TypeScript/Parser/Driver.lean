@@ -15,6 +15,8 @@ import Proofs.TypeScript.Parser.DriverPower
 import Proofs.TypeScript.Parser.DriverConditional
 import Proofs.TypeScript.Parser.DriverArrowStart
 import Proofs.TypeScript.Parser.DriverConcise
+import Proofs.TypeScript.Parser.DriverCallableFunction
+import Proofs.TypeScript.Parser.DriverCallableConstructor
 import Proofs.TypeScript.Parser.DriverGenericArrowHead
 import Proofs.TypeScript.Parser.DriverTypeParameterStart
 import Proofs.TypeScript.Parser.DriverParenthesizedHead
@@ -173,6 +175,10 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .generic_arrow_head => do
     let next ← generic_arrow_head.start src s.mode q
     ok (next, s)
+  | .function_type => do
+    let next ← callable.function s q
+    ok (next, s)
+  | .constructor_type => callable.construct src s q
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -333,6 +339,12 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     intro next result
     rw [WP.spec_ok]
     exact result
+  · rw [beginRule]
+    apply WP.spec_bind (callable.start_spec src s q ctx hm hc h h32 ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
+  · exact callable.construct_spec src s q ctx hm hc h h32 ih
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
