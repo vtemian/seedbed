@@ -3,6 +3,7 @@ mod Atoms {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation
+use Rattle.seedbed_typescript.specs.TemplateFields 256 as template-fields
 use Rattle.seedbed_typescript.specs.Atoms as rule
 use Rattle.seedbed_typescript.specs.OptionalChain as chain
 use Rattle.seedbed_typescript.specs.Links as links
@@ -626,3 +627,13 @@ pub parser-impl-Parser-a-rescan_template-returns-clause-kind :
     needs.parser-impl-Parser-a-rescan_template-returns-clause-kind-goal
 parser-impl-Parser-a-rescan_template-returns-clause-kind known =
     continuation.derive {a = known.args.self.old} {b = known.args.self.new} (grind)
+
+pub parser-context-parse_template-returns-then-simple-clause-fields :
+    needs.parser-context-parse_template-returns-then-simple-clause-fields-goal
+parser-context-parse_template-returns-then-simple-clause-fields known = λ _.
+    template-fields.derive (parser-context-parse_template-returns-then-simple-clause-derivation known)
+
+pub parser-context-parse_template-returns-then-tail-clause-fields :
+    needs.parser-context-parse_template-returns-then-tail-clause-fields-goal
+parser-context-parse_template-returns-then-tail-clause-fields known = λ _.
+    template-fields.derive (parser-context-parse_template-returns-then-tail-clause-derivation known)

@@ -8,6 +8,7 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
+ghost { use Rattle.seedbed_typescript.specs.TemplateFields as template_fields };
 ghost { use Rattle.seedbed_typescript.specs.Jsx as jsx };
 ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
@@ -148,6 +149,7 @@ fn template_value(p: &mut Parser) -> Step
 pub(super) fn parse_template(p: &mut Parser, tagged: bool) -> Step
     requires { (p.old.token.kind ≡ 15) ⊎ (p.old.token.kind ≡ 16) }
     ensures derivation { links.ExpressionTemplate tagged p.old p.new result }
+    ensures fields { result ≡ Ok tt → template_fields.Meaning 256 p.old p.new }
     ensures form {
         result ≡ Ok tt → forms.Root (grammar.mark p.old) (cond (eqb p.old.token.kind 15) 15 229) p.new ×
           length p.old.nodes < length p.new.nodes
