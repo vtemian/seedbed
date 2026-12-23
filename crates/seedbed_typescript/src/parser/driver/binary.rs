@@ -687,7 +687,7 @@ mod tests {
         let mut s = Parser::empty(Mode::Tsx);
         assert!(matches!(
             keyword_assertions(src, &mut s, 0),
-            Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::TypeArgument))))
+            Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery))))
         ));
         assert_eq!(s.log.checkpoint(), 0);
     }

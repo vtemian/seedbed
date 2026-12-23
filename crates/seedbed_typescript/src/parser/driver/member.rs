@@ -809,17 +809,17 @@ mod tests {
     #[test]
     fn pending_suffixes_restore_the_preexisting_prefix() {
         for (text, rule, expected) in [
-            ("p f.x[yield].y<T>", MEMBER, NodeRule::TypeArgument),
+            ("p f.x[yield].y<T>", MEMBER, NodeRule::TypeQuery),
             ("p f.x![x=>{}]", MEMBER, NodeRule::Block),
             ("p f.x`a${x=>{}}`", LEFT, NodeRule::Block),
             ("p f(yield).y(x=>{})", LEFT, NodeRule::Block),
-            ("p f(yield)<<T", LEFT, NodeRule::TypeArgument),
+            ("p f(yield)<number, T>", LEFT, NodeRule::TypeQuery),
         ] {
             let src = text.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
             let name = Rule::Node(NodeRule::IdentifierReference);
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
-            let mut q = request(16);
+            let mut q = request(64);
             q.pos = 1;
             let Err(StageError::Pending(Rule::Node(target))) =
                 probe_incremental(src, &mut state, q, rule)
