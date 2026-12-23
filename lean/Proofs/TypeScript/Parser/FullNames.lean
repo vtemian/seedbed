@@ -1,6 +1,5 @@
-import Proofs.TypeScript.Parser.FullPost
+import Proofs.TypeScript.Parser.FullRecord
 import Proofs.TypeScript.Parser.NameRole
-import Proofs.TypeScript.Parser.Terminal
 import Spec.TypeScript.Full.NameEval
 open Aeneas Aeneas.Std Result
 
@@ -18,23 +17,6 @@ private theorem permits_reference_eq (ctx : Initial.Context) (k : token.TokenKin
   all_goals
     apply Bool.eq_iff_iff.mpr
     simp_all
-
-private theorem name_hit {s : full.Parser} {src : Source} {t : trace.Trace} {x : token.Token}
-    (ctx : Initial.Context) (owner : Rule) (pos : Nat)
-    (h32 : U32.max < Usize.max) (hv : t.Valid) (ht : t.tokens = s.log.tokens ++ [x])
-    (hb : x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ src.length) :
-    full.Parser.push { s with log := t } ⟨x.span, full.project ctx, .Identifier⟩ ⦃ r out =>
-      full.NodePost src s r out (.hit (.inContext ctx (specSpan x.span) .identifier (.derived .nil))
-        x.span.stop.val ⟨[specToken x], [⟨owner, "name", pos, x.span.stop.val⟩]⟩) ⦄ := by
-  have hp : s.log.tokens <+: t.tokens := by rw [ht]; exact List.prefix_append ..
-  apply WP.spec_mono (full.Parser.push_spec _ _ h32)
-  rintro ⟨r, out⟩ (⟨rfl, rfl, hl⟩ | ⟨id, rfl, hi, _, hm, ht', hn⟩)
-  · exact ⟨⟨rfl, hv, by simp, hp⟩, Or.inl hl⟩
-  · refine ⟨⟨hm, ht' ▸ hv, ?_, ht' ▸ hp⟩, _, _, _, rfl,
-      ⟨rfl, rfl, full.Means.identifier hi hn hb⟩, ?_⟩
-    · rw [hn]
-      exact List.prefix_append ..
-    · simp [ht', ht]
 
 private def accepts (ctx : Initial.Context) (role : name_role.NameRole) (reference : Bool) :
     TokenKind → Bool :=
@@ -69,23 +51,15 @@ private theorem name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       change allow = (specNameRole role).accepts (specToken x).kind at hk
       subst allow
       by_cases ha : (specNameRole role).accepts (specToken x).kind = true
-      · have hb := (Initial.scan_valid (t := specToken x) hi.symm).1
-        have hn := Initial.NameRole.accepts_ne_eof ha
-        have hlo : x.span.start.val < x.span.stop.val := by simpa [hn] using! hb.2.2
-        have hhi : x.span.stop.val ≤ (specSource src).length := hb.1.bounds.2
+      · have hb := scanned_bounds (x := x) hi.symm
         have hk' : specTokenKind x.kind = (specToken x).kind := rfl
         cases reference <;> cases hg : ctx.permitsReference (specToken x).kind <;>
           simp only [specScan, Full.nameReply, accepts, ha, hc, permits_reference_eq, hk', hg,
             Std.bind_ok, Bool.true_and, Bool.false_eq_true, ↓reduceIte]
         all_goals try exact (by rw [WP.spec_ok]; exact ⟨.refl h, rfl, rfl⟩)
         all_goals
-          step with trace.Trace.trace_push_spec s.log x h as ⟨r, log, ht⟩
-          rcases ht with ⟨rfl, rfl, hl⟩ | ⟨rfl, hv, _, ht⟩
-          · simp [core.result.Result.Insts.CoreOpsTry.branch,
-              core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-            exact ⟨.refl h, Or.inr (hl ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
-          · simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-            exact name_hit ctx owner q.pos.val h32 hv ht ⟨hlo.le, hhi⟩
+          refine record_spec h h32 ?_ rfl
+          simp [full.decodeNode, hb, full.fullFlags_project, Full.Node.inContext]
       · rw [ite_eq_right ha, WP.spec_ok]
         refine ⟨.refl h, rfl, ?_⟩
         cases reference <;> simp [Full.nameReply, accepts, specScan, ha]
