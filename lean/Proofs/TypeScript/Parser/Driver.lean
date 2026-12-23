@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Parser.DriverInitializer
 import Proofs.TypeScript.Parser.DriverAssignment
 import Proofs.TypeScript.Parser.DriverYieldStart
+import Proofs.TypeScript.Parser.DriverSelection
 import Spec.TypeScript.Full.IncrementalGrowth
 open Aeneas Aeneas.Std Result
 
@@ -19,6 +20,13 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .initializer => initializer src s q
   | .assignment_expression => ok (.Call (.Node .YieldExpression) q (.AfterYield q), s)
   | .yield_expression => yield_expression.start src s q
+  | .binding_name => ok (.Call (.Node .BindingIdentifier) q (.Retry q .BindingArray), s)
+  | .statement => ok (.Call (.Node .EmptyStatement) q (.Retry q .StatementBlock), s)
+  | .function_body => ok (.Call (.Node .Block) q .Forward, s)
+  | .auto_accessor => ok (.Call (.Node .PropertyDeclaration) q .Forward, s)
+  | .iteration_statement => ok (.Call (.Node .WhileStatement) q (.Retry q .IterationDo), s)
+  | .module_declaration => ok (.Call (.Node .NamespaceBody) q (.Retry q .ModuleAmbient), s)
+  | .tuple_element_type => ok (.Call (.Node .RestType) q (.Retry q .TupleElement), s)
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -59,6 +67,20 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact assignment_spec src s q ctx hm hc h ih
   · rw [Full.run_incremental_yield q.depth.val rfl]
     exact yield_expression.start_spec src s q ctx hm hc h h32 ih
+  · rw [beginRule, WP.spec_ok]
+    exact binding_name_spec src s q ctx hm hc h ih
+  · rw [beginRule, WP.spec_ok]
+    exact statement_spec src s q ctx hm hc h ih
+  · rw [beginRule, WP.spec_ok]
+    exact function_body_spec src s q ctx hm hc h ih
+  · rw [beginRule, WP.spec_ok]
+    exact auto_accessor_spec src s q ctx hm hc h ih
+  · rw [beginRule, WP.spec_ok]
+    exact iteration_statement_spec src s q ctx hm hc h ih
+  · rw [beginRule, WP.spec_ok]
+    exact module_declaration_spec src s q ctx hm hc h ih
+  · rw [beginRule, WP.spec_ok]
+    exact tuple_element_type_spec src s q ctx hm hc h ih
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
