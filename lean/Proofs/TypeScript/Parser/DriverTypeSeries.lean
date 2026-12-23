@@ -1,0 +1,107 @@
+import Proofs.TypeScript.Parser.DriverSeriesTail
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.type_series
+
+open Spec.TypeScript
+
+private def blank (s : full.Parser) (q : full.Request) : list.Head :=
+  ⟨s.log.live, q.pos, q.depth, q.context,
+    ⟨⟨q.pos, q.pos⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
+
+private theorem first_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (level : Level)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val)
+    (bound : q.pos.val ≤ (specSource src).length) :
+    Goal src s q.depth.val (level.spec.initial (specSource src) ctx (calls src q.depth.val)
+      q.pos.val none (level.spec.read (calls src q.depth.val) ctx q.pos.val))
+      (ask ⟨level, blank s q, none⟩ q.pos level.child .First) s := by
+  let head : Head := ⟨level, blank s q, none⟩
+  rw [read_eq]
+  apply Delivers.call (Nat.lt_succ_self _)
+    (ih.node (q := q) level.child level.plain hm hc h)
+  intro r t answer
+  obtain ⟨ext, reply⟩ := answer
+  rw [driver.resume, resume_type]
+  cases r with
+  | Err err =>
+    cases err with
+    | Pending target =>
+      simp only [resume, blank]
+      apply pending_spec h ext
+      rw [reply.2]
+      rfl
+    | Parse e =>
+      cases e <;> simp only [resume, retry, failed, Std.bind_ok, WP.spec_ok]
+      all_goals
+        apply Delivers.done
+        refine ⟨ext, ?_⟩
+      case Miss => exact ⟨reply.1, by rw [reply.2]; rfl⟩
+      case TooLarge => exact reply
+      all_goals rw [reply]; rfl
+  | Ok x =>
+    obtain ⟨v, _, tr, hit, ⟨item, rfl, rel⟩, seen⟩ := reply
+    have progress := nodeProgress level.child level.strict bound hit
+    rw [rel.1] at progress
+    rw [hit, rel.1]
+    let marks := level.spec.marked "first" q.pos.val item.span.stop.val none tr
+    have valid := list.Head.Valid.initial (specSource src) t s.log.live q.pos q.depth q.context
+      q.pos (Nat.le_refl _) bound
+    have step := advance_spec src s t head ctx q.depth.val q.pos.val [] item v marks
+      ((specSource src).length - item.span.stop.val + 1) h wide ih hm hc rfl rfl ext valid
+      (by intro a eq; cases eq) ⟨rfl, rel.2⟩ progress.1 seen (Nat.lt_succ_self _)
+    simp only [resume, accept, blank]
+    cases q.context.type_probe <;> exact step
+
+theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (level : Level)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
+    start src s q level ⦃ next u => Goal src s q.depth.val
+      (level.spec.reply (specSource src) ctx (calls src q.depth.val) q.pos.val) next u ⦄ := by
+  rw [start, Full.TypeSeries.reply]
+  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  intro token hs
+  simp only [specGoal, ← hm] at hs
+  rw [← hs]
+  cases token with
+  | Err e =>
+    simp only [failed, Std.bind_ok, WP.spec_ok]
+    exact Delivers.done ⟨.refl h, rfl⟩
+  | Ok op =>
+    have scan : Initial.scan (specSource src) q.pos.val .normal ctx.mode =
+        .ok (specToken op) := hs.symm
+    have valid := (Initial.scan_valid scan).1.1.bounds
+    have bound := Nat.le_trans valid.1 valid.2
+    simp only [specScan, trace.Trace.checkpoint, list.begin_eq, separator_eq, kind_eq,
+      op_eq, Std.bind_ok, decide_eq_true_iff, show (specToken op).kind = specTokenKind op.kind by rfl]
+    by_cases hk : specTokenKind op.kind = level.spec.token
+    case neg =>
+      simp only [ite_eq_right hk, member_eq, request_eq, Std.bind_ok, WP.spec_ok]
+      exact first_spec src s q level ctx hm hc h wide ih bound
+    have ne : (specToken op).kind ≠ .eof := by
+      change specTokenKind op.kind ≠ _
+      rw [hk]
+      cases level <;> decide
+    have progress : q.pos.val < op.span.stop.val ∧ op.span.stop.val ≤ (specSource src).length :=
+      Initial.scan_progress scan ne
+    have left := (primary.scanned_bounds (x := op) scan).1
+    let head : Head := ⟨level, blank s q, some op.span.start⟩
+    let done := level.spec.initial (specSource src) ctx (calls src q.depth.val)
+      q.pos.val (some (specToken op))
+    simp only [ite_eq_left hk]
+    apply separate_spec src s s head ctx q.depth.val op done (.refl h)
+    intro t ext pushed
+    refine ⟨h, wide, ih, hm.trans (congrArg specMode ext.1.symm), hc, rfl, rfl, ext,
+      progress.2, fun _ => rfl, ?_⟩
+    intro u item v tr grow node lo tokens
+    have ok := list.Head.Valid.initial (specSource src) u s.log.live q.pos q.depth q.context q.pos
+      (Nat.le_refl _) bound
+    let marks := level.spec.marked "leading" q.pos.val item.span.stop.val (some (specToken op)) tr
+    have history : u.log.tokens.map specToken = s.log.tokens.map specToken ++ marks.tokens := by
+      simp [tokens, pushed, marks, Full.TypeSeries.marked]
+    exact advance_spec src s u head ctx q.depth.val q.pos.val [] item v marks
+      ((specSource src).length - item.span.stop.val + 1) h wide ih hm hc rfl rfl (ext.trans grow) ok
+      (fun a eq => by cases eq; exact left.trans lo) node (Nat.lt_of_lt_of_le progress.1 lo)
+      history (Nat.lt_succ_self _)
+
+end seedbed_typescript.parser.driver.type_series
