@@ -142,3 +142,39 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 {goal} known = ({frame}, {proof})
 """
     lib.write_text(text)
+
+
+def compare_tail(target, paths):
+    signature = """fn compare_tail(
+    source: &[u8],
+    state: &mut Parser,
+    pos: usize,
+    budget: usize,
+    left: super::Hit<NodeId>,
+) -> Step<NodeId>"""
+    args = ("source.now", "state.old", "state.new", "pos", "budget", "left")
+    witnesses = (f"borrow-{RULE}.new", f"{RULE}.result", f"{RULE}.ensures.model")
+    some = f"known.in-Some.field-0, grind only (known.in_ok-{RULE}.is, known.in-Some.is)"
+    kept = "refl, known.end-state"
+    advance = f"inr (inr ({some}, grind only known.if-end-end.is,"
+    cases = {
+        f"-in_err-{RULE}": f"(inl (known.in_err-{RULE}.field-0, known.in_err-{RULE}.is, {kept}))",
+        f"-else-{RULE}": f"(inr (inl (inl (grind only (known.in_ok-{RULE}.is, known.in-None.is)), ({kept}))))",
+        "-then-end-end": f"(inr (inl (inr ({some}, known.if-end-end.is), ({kept}))))",
+        "-then-can_skip_comparison": f"""({advance}
+        inl (grind only (known.can_skip_comparison.ensures.model, known.if-can_skip_comparison.is),
+             known.finish_compare.ensures.model))))""",
+    }
+    finish = """(inr (grind only known.if-end-end-2.is,
+            grind only (known.deref.ensures.value, known.deref-2.ensures.value, known.finish_compare-2.ensures.model)))"""
+    for branch, variant, proof in (("-in_err-pairs", "err", f"({kept})"),
+                                   ("-then-end-end-2", "ok", f"(inl (known.if-end-end-2.is, ({kept})))"),
+                                   ("", "ok", finish)):
+        result = f"known.in_{variant}-pairs"
+        cases[branch] = f"""({advance}
+        inr (known.borrow-repeat_compare_pair.new, {variant.title()} {result}.field-0,
+            grind only (known.new.ensures.value, known.new-2.ensures.value, known.push.ensures.value,
+                known.push-2.ensures.value, {result}.is, known.repeat_compare_pair-pairs.ensures.model),
+            {proof}))))"""
+    paths(target, FILE, "compare_tail", signature, "ComparisonTail", "Tail", "collect_tail",
+          tuple(k for k in cases if k), args, recursive=True, witnesses=witnesses, evidence=cases)

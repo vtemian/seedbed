@@ -1683,6 +1683,12 @@ and the new end on every advancing hit. A miss or a nonadvancing
 hit returns both vectors unchanged with the last parser state.
 Only advancing hits require another pair at the next position.
 
+`linked/ComparisonTail.antt` starts the loop with empty vectors.
+It uses the extracted stopping theorem to justify the single-pair
+shortcut in `compare_tail`. Both the shortcut and the general loop
+feed the same `finish_compare` contract with the exact operator and
+operand lists and the original start position.
+
 `linked/BuildNode.antt` compares a child call followed by a single
 node allocation. The child starts after the optional prefix, and
 the parent range starts at the original position. The generated

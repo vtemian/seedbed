@@ -3329,7 +3329,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
-               "Comparison", "ComparisonLoop", "Guarded", "BuildNode", "Unary", "Power", "Augassign",
+               "Comparison", "ComparisonLoop", "ComparisonTail", "Guarded", "BuildNode", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
@@ -3430,6 +3430,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     (_, _, tags), = native_cases.enums(types, rows)["Compare"]
     native_comparisons.attach(target, draft, tags, paths, pattern_signature, choice_evidence)
     native_comparisons.repeat_pairs(target, paths)
+    native_comparisons.compare_tail(target, paths)
     augassign(target)
     single_node(target)
     constants(target)

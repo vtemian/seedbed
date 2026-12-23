@@ -572,6 +572,20 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual("parse_bitwise_or-found.ensures.operand" in body, end in {"-in_err-found", "-else-found", ""})
             self.assertEqual("known.compare_operator.ensures.value" in body, not end)
 
+    def test_comparison_tail_links_every_exit_including_the_single_pair_shortcut(self):
+        path = self.root / "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()
+        path.write_text(original)
+        native_comparisons.compare_tail(self.root, native_model.paths)
+        self.assertEqual(port_runtime.erase("parser/expression", original).split(),
+                         port_runtime.erase("parser/expression", path.read_text()).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_compare_op_bitwise_or_pair.ensures.model"), 7)
+        self.assertEqual(proof.count("known.repeat_compare_pair-pairs.ensures.model"), 3)
+        self.assertIn("known.can_skip_comparison.ensures.model", proof)
+        self.assertIn("known.finish_compare.ensures.model", proof)
+        self.assertIn("known.finish_compare-2.ensures.model", proof)
+
     def test_comparison_loop_advances_both_vectors_and_threads_the_last_parser_state(self):
         for file in ("src/parser/expression.rt", "proofs/Invariants.antt"):
             (self.root / file).write_text((native_model.link.RATTLE / file).read_text())
