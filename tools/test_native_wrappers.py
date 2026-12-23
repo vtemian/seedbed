@@ -63,6 +63,8 @@ class WrapperCalls(unittest.TestCase):
             self.assertEqual("-in_err-budget" in facts, name.startswith("parse_"))
             self.assertNotIn(f"known.{child}", facts["-then-not-at"])
             self.assertIn(f"known.{child}.ensures.", facts[""])
+        guard = edges.evidence("parse_guard", "parse_named_expression", limits, native_model.child_call)
+        self.assertIn("known.parse_named_expression.ensures.named ready", guard[""])
         for name, (_, _, child) in edges.SUFFIX.items():
             facts = edges.evidence(name, child, limits, native_model.child_call)
             self.assertEqual(set(facts), {"-in_err-found", "-else-found", "-then-at", ""})

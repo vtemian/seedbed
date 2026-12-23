@@ -609,6 +609,30 @@ def expression_entry(target):
           }))
 
 
+def named_expressions(target):
+    save = """(known.borrow-store_name.new, known.store_name-target.result,
+            grind only (known.at.ensures.bound, known.if-not-at.is, known.parse_expression-found.ensures.frame.0),
+            known.store_name-target.ensures.model, {})"""
+    finish = {"-in_err-target": save.format("grind default_tactic"),
+              "": save.format("grind only (known.in_ok-target.is, known.finish.ensures.model)")}
+    cases = {"-then-not-at": "(λ _. grind default_tactic)"}
+    for path, proof in child_call("parse_expression", finish,
+                                  "(known.parse_expression-found.ensures.expr arg.0 arg.1)").items():
+        cases[path] = f"(λ ready. ((λ starts. let arg = ready starts in {proof}), grind default_tactic))"
+    element = choice_evidence("parse_assignment_expression", "known.expression_without_walrus.ensures.edge",
+                              "known.parse_assignment_expression-found.ensures.named")
+    star = choice_evidence("starred", "known.parse_named_expression.ensures.named", "known.starred-found.ensures.built")
+    for name, result, proof, facts in (
+        ("parse_assignment_expression", "Assignment", "assignment_model", native_choices.descending(cases)),
+        ("genexp_element", "Element", "element_model", element),
+        ("parse_named_expression", "Named", "named_expr_model", native_choices.descending(element)),
+        ("parse_star_named_expression", "Starred", "star_model", native_choices.descending(star)),
+    ):
+        header = pattern_signature(name) if name.startswith("parse_") else native_atoms.signature(name)
+        paths(target, "parser/expression", name, header, "NamedExpr", result, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="named")
+
+
 def primary_entry(target):
     paths(target, "parser", "left_recursive", memo_signature("left_recursive"), "PrimaryEntry", "Lookup", "left_primary",
           (), MEMO_ARGS, recursive=True, witnesses=("memo_get.result", "memo_get.ensures.model"), label="primary",
@@ -3626,7 +3650,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryRaw",
-               "Guarded", "Edges", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
+               "Guarded", "Edges", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
@@ -3738,6 +3762,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     atoms(target)
     primary_entry(target)
     primary_raw(target)
+    named_expressions(target)
     augassign(target)
     single_node(target)
     constants(target)

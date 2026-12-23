@@ -229,6 +229,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.parse_primary-found.ensures.lookup ready"), 4)
         self.assertIn("known.element-value.value", proof)
 
+    def test_assignment_builds_the_target_only_after_the_right_hand_side(self):
+        path = "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.named_expressions(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count(" = assignment_model "), 6)
+        self.assertEqual(proof.count("known.store_name-target.ensures.model"), 2)
+        self.assertEqual(proof.count("known.parse_expression-found.ensures.expr"), 4)
+        self.assertEqual(proof.count("known.expression_without_walrus.ensures.edge"), 2)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+        self.assertIn("known.starred-found.ensures.built", proof)
+        self.assertIn("known.parse_named_expression.ensures.named", proof)
+
     def test_atom_helpers_check_all_three_string_starts_and_each_delimiter(self):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()

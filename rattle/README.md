@@ -892,8 +892,14 @@ that consume one token before trying their child. These include
 annotations, defaults, function returns, raise causes and assert
 messages. The child condition applies only after a matching prefix.
 Three other rules reject a following comma or walrus operator while
-retaining the child's state. The guard and single-slice proofs still
-require depth exhaustion when they enter their child.
+retaining the child's state. The single-slice proof still requires
+depth exhaustion on entry to `parse_slice`.
+
+`linked/NamedExpr.antt` checks the name and walrus tokens before
+parsing the right-hand expression. Only a successful child reaches
+the target allocation and named expression node. Generator elements
+and named expressions both retry the ordinary expression rule on a
+miss. Pattern guards and starred named expressions use this choice.
 
 `linked/AtomGate.antt` selects the string parser for ordinary,
 formatted and template string tokens. A string start requires the

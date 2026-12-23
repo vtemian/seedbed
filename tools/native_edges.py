@@ -30,7 +30,7 @@ from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ColdMemo use Ready
 from Rattle.seedbed_python.specs.Edges use prefix, reject
-from Rattle.seedbed_python.specs.ExpressionEntry use roll
+from Rattle.seedbed_python.specs.NamedExpr use Expr, Enabled as Named
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, prove
 from Rattle.seedbed_python.specs.OperandMemo use Enabled
 from Rattle.seedbed_python.specs.Ordered use Evidence
@@ -39,9 +39,6 @@ from std.Path use refl
 """
 
 DOMAINS = """
-abbrev pub Expr : Domain
-Expr xs old i d = (f : ℕ) × roll f xs old i d
-
 abbrev pub Star : Domain
 Star xs old i d = (f : ℕ) × Enabled model.Memoized-star_expression-con f xs old i d
 """
@@ -52,6 +49,8 @@ def condition(child, limits):
         return "Expr", "expr ready.0 ready.1"
     if child == "parse_star_expression":
         return "Star", "operand ready.0 ready.1"
+    if child == "parse_named_expression":
+        return "Named", "named ready"
     if child == "parse_star_target":
         return "(λ xs old i d. Ready old i d model.Memoized-star_target-con)", "lookup ready"
     return f"(λ xs old i d. d ≤ {limits[child]})", "ordered ready"
