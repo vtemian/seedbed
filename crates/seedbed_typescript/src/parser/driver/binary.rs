@@ -135,9 +135,9 @@ fn assertion(level: Level, item: &Token) -> Option<Assertion> {
     if !matches!(level, Level::Relational) || item.preceding_line_break() {
         return None;
     }
-    if matches!(item.kind, TokenKind::KwAs) {
+    if item.kind == TokenKind::KwAs {
         Some(Assertion::As)
-    } else if matches!(item.kind, TokenKind::KwSatisfies) {
+    } else if item.kind == TokenKind::KwSatisfies {
         Some(Assertion::Satisfies)
     } else {
         None
@@ -208,17 +208,18 @@ fn tail(src: &[u8], state: &mut Parser, head: Head, left: Parsed) -> Step {
 }
 
 fn after_operand(kind: TokenKind) -> Option<NodeRule> {
-    if matches!(
-        kind,
-        TokenKind::Power | TokenKind::Star | TokenKind::Slash | TokenKind::Percent
-    ) {
+    if kind == TokenKind::Power
+        || kind == TokenKind::Star
+        || kind == TokenKind::Slash
+        || kind == TokenKind::Percent
+    {
         Some(NodeRule::ExponentiationExpression)
-    } else if matches!(kind, TokenKind::Plus | TokenKind::Minus) {
+    } else if kind == TokenKind::Plus || kind == TokenKind::Minus {
         Some(NodeRule::Multiplicative)
-    } else if matches!(
-        kind,
-        TokenKind::LeftShift | TokenKind::RightShift | TokenKind::UnsignedRightShift
-    ) {
+    } else if kind == TokenKind::LeftShift
+        || kind == TokenKind::RightShift
+        || kind == TokenKind::UnsignedRightShift
+    {
         Some(NodeRule::Additive)
     } else {
         None
