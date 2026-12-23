@@ -15,6 +15,8 @@ import Proofs.TypeScript.Parser.DriverPower
 import Proofs.TypeScript.Parser.DriverConditional
 import Proofs.TypeScript.Parser.DriverArrowStart
 import Proofs.TypeScript.Parser.DriverConcise
+import Proofs.TypeScript.Parser.DriverDecorator
+import Proofs.TypeScript.Parser.DriverDecorators
 import Proofs.TypeScript.Parser.DriverAnnotation
 import Proofs.TypeScript.Parser.DriverThisParameter
 import Proofs.TypeScript.Parser.DriverPredicate
@@ -148,6 +150,13 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .signature_return => returns.signature src s q
   | .return_annotation => do
     let next ← returns.annotation src s.mode q
+    ok (next, s)
+  | .decorator_expression => do
+    let next ← decorator.expression q
+    ok (next, s)
+  | .decorator => decorator.start src s q
+  | .decorator_list => do
+    let next ← decorators.start s q
     ok (next, s)
   | _ => fallback
 
@@ -292,6 +301,13 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     intro next result
     rw [WP.spec_ok]
     exact result
+  · rw [beginRule]
+    apply WP.spec_bind (decorator.expression_spec src s q ctx hm hc h ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
+  · exact decorator.start_spec src s q ctx hm hc h h32 ih
+  · exact decorators.start_spec src s q ctx hm hc h ih
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
