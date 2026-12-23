@@ -17,7 +17,7 @@ source : {s : List ℕ} {i j : ℕ} {v : View} → sources.Shape s i j v →
     (name attrs : View) × One ts.Expression name × Optional schema.ImportAttributes attrs × v ≡ join name attrs
 unfolding join
 source (sources.simple {v = v} d) = (v, nil, sources.one d, inl refl, refl)
-source (sources.options {first = first} {end = end} {v} {rows} d _ _ _) =
+source (sources.options {first = first} {end = end} {v} {rows} d _ _ _ _) =
     (v, add nil 301 first end rows, sources.one d, inr (row refl), refl)
 
 path : {s : List ℕ} {i j : ℕ} {v : View} → entities.Path s i j v → One schema.ModuleReference v
