@@ -1386,6 +1386,16 @@ fn node_fields(
         | full::Kind::ImportAttributes(..)
         | full::Kind::ImportType { .. }
         | full::Kind::TypeOfImport(_) => import_node_fields(src, state, node)?,
+        full::Kind::MappedType { readonly, parameter, name, question, ty, ref members } => {
+            let ro = optional_node(src, state, readonly)?;
+            let param = node_by_id(src, state, parameter)?;
+            let name = optional_node(src, state, name)?;
+            let question = optional_node(src, state, question)?;
+            let ty = optional_node(src, state, ty)?;
+            let members = items_json(src, state, members)?;
+            let fields = format!(r#"["readonlyToken",{ro}],["typeParameter",{param}],["nameType",{name}],["questionToken",{question}],["type",{ty}],["members",{members}]"#);
+            ("MappedType", fields)
+        }
         full::Kind::TypePredicate { modifier, subject, ty } => {
             predicate_fields(src, state, modifier, subject, ty)?
         }

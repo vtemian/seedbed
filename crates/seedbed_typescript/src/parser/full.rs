@@ -176,6 +176,14 @@ pub enum Kind {
         arguments: Option<Items>,
     },
     TypeOfImport(NodeId),
+    MappedType {
+        readonly: Option<NodeId>,
+        parameter: NodeId,
+        name: Option<NodeId>,
+        question: Option<NodeId>,
+        ty: Option<NodeId>,
+        members: Items,
+    },
     TypePredicate {
         modifier: Option<NodeId>,
         subject: NodeId,

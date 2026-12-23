@@ -165,6 +165,29 @@ fn compound(t: &Table, kind: &K) -> Status {
             join(t.child(*name), join(t.optional(*question), t.child(*ty))),
         );
     }
+    if let K::MappedType {
+        readonly,
+        parameter,
+        name,
+        question,
+        ty,
+        members,
+    } = kind
+    {
+        return join(
+            t.optional(*readonly),
+            join(
+                t.child(*parameter),
+                join(
+                    t.optional(*name),
+                    join(
+                        t.optional(*question),
+                        join(t.optional(*ty), t.items(members)),
+                    ),
+                ),
+            ),
+        );
+    }
     if let K::TypePredicate {
         modifier,
         subject,
@@ -429,6 +452,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ImportSpecifier { .. }
         | K::ExportSpecifier { .. } => named(t, &n.kind),
         K::ImportType { .. }
+        | K::MappedType { .. }
         | K::NamedTupleMember { .. }
         | K::TypePredicate { .. }
         | K::BindingElement { .. }
