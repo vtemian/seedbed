@@ -1,0 +1,4 @@
+[tool.seedbed]
+source = ["apps", "assets/studio/tools", "typings"]
+tests = ["apps/stories/tests"]
+scripts = ["manage.py"]
