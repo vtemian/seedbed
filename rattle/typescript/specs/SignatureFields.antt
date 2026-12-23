@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use mark, last, Span, Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, type-parameters, parameters, arrow-signature
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
-from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore, scoped
 from Rattle.seedbed_typescript.specs.ArrowRules cap use returned
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Return, ordinary, predicate
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax, enter
@@ -89,14 +89,14 @@ result-type a b (node d next) rows =
           (t.0, rw t.1.3 (typed t.1.2), after a q b entry.1 t.2)
     ]
 
-pub header : (async gen awaited yielded : Bool) (a t p b : Parser) →
+pub header : (async gen awaited yielded before after-mode : Bool) (a t p b : Parser) →
     Run (type-parameters true a t (Ok tt)) →
-    Run (parameters false true (context async gen t) p (Ok tt)) →
-    Run (annotation true true (context awaited yielded p) b (Ok tt)) → Meaning a b
-header async gen awaited yielded a t p b type-list args ret rows =
+    Run (parameters false true (scoped async gen before t) p (Ok tt)) →
+    Run (annotation true true (scoped awaited yielded after-mode p) b (Ok tt)) → Meaning a b
+header async gen awaited yielded before after-mode a t p b type-list args ret rows =
     let left = generics type-list rows in
     let middle = params args left.3 in
-    let right = result-type (context awaited yielded p) b ret middle.3 in
+    let right = result-type (scoped awaited yielded after-mode p) b ret middle.3 in
     let xs = join (join left.0 middle.0) right.0 in
     let shape : Layout xs left.0 middle.0 right.0 = (left.1, middle.1, right.1, refl) in
     (xs, (left.0, middle.0, right.0, shape, λ _ _ _ d. unique shape d),
@@ -106,7 +106,7 @@ pub arrow : {async : Bool} {a b : Parser} {r : Step} →
     Run (arrow-signature async a b r) → r ≡ Ok tt → Meaning a b
 arrow {r = Err _} _ ok = absurd (grind only (ok))
 arrow {async} {a} {b} {r = Ok _} (node (returned {p} {q} _ _ _) next) _ =
-    header async false a.in_async a.generator a p q b
+    header async false a.in_async a.generator p.decorator_await q.decorator_await a p q b
         (next (type-parameters true a p (Ok tt)) (inl refl))
         (next (parameters false true (context async false p) q (Ok tt)) (inr (inl refl)))
         (next (annotation true true (restore a q) b (Ok tt)) (inr (inr refl)))

@@ -8,8 +8,11 @@ from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
 from Rattle.seedbed_typescript.specs.ParameterLists cap use Parameters
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, type-parameters, parameters, annotation
 
+abbrev pub scoped : Bool → Bool → Bool → Parser → Parser
+scoped async gen outer a = record a { in_async = async; generator = gen; decorator_await = outer }
+
 abbrev pub context : Bool → Bool → Parser → Parser
-context async gen a = record a { in_async = async; generator = gen }
+context async gen a = scoped async gen a.decorator_await a
 
 abbrev pub restore : Parser → Parser → Parser
 restore a b = context a.in_async a.generator b

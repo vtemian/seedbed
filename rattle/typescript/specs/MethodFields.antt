@@ -38,7 +38,8 @@ derive {m} {k} {async} {gen} {obj} {exported} {a} {b} {r = Ok _}
     let types = next (type-parameters true a d.0 (Ok tt)) (inl (inl refl)) in
     let args = next (parameters false true (context async gen d.0) d.1 (Ok tt)) (inl (inr (inl refl))) in
     let ret = next (annotation true true (context (a.in_async || exported) a.generator d.1) x (Ok tt)) (inl (inr (inr refl))) in
-    let head = header async gen (a.in_async || exported) a.generator a d.0 d.1 x types args ret cur.1 in
+    let head = header async gen (a.in_async || exported) a.generator
+        d.0.decorator_await d.1.decorator_await a d.0 d.1 x types args ret cur.1 in
     let moved = compose (compose (run types) (run args)) (run ret) in
     let now = advance a x cur moved in
     let cases : (x.token.kind ≡ 19) ⊎ ¬ (x.token.kind ≡ 19) = grind in
