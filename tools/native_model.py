@@ -2389,7 +2389,7 @@ def conditional_statements(target):
 
 
 def compound_entry(target):
-    supported = {"compound_if": "IfTest", "compound_while": "LoopTest"}
+    supported = {"compound_if": "IfTest", "compound_for": "ForTest", "compound_while": "LoopTest"}
     for fn, model in supported.items():
         name = fn.removeprefix("compound_")
         header = f"fn {fn}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"

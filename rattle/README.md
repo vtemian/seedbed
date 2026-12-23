@@ -2092,10 +2092,12 @@ parser left by the `else` attempt. The proof requires the header and
 `else` conditions only on the paths that reach them.
 
 `linked/CompoundEntry.antt` follows the same statement order with
-`if` and `while` enabled. Their guards call the corresponding parser
+`if`, `for` and `while` enabled. Their guards call the corresponding parser
 at the current position only on a matching keyword. Each miss passes
-the updated parser to the next alternative. The other five guards
+the updated parser to the next alternative. The other four guards
 must miss if reached. A miss on `while` reaches the `match` test.
+The `for` guard accepts both `for` and `async`. In the full sequence,
+the earlier function and `with` guards still exclude `async`.
 The nested block conditions come from `Nesting.lines`.
 
 `linked/Blocks.antt` compares `parse_block` at every depth.
@@ -2808,12 +2810,12 @@ state on a miss or error, under the same token conditions.
 
 `linked/Nesting.antt` indexes the compound statement condition.
 At zero, `CompoundOrder.Ready` covers the depth limit and missed
-guards. At a successor, `CompoundEntry.Input` can accept `if` and
-`while` with every body at the preceding index. Each sibling
+guards. At a successor, `CompoundEntry.Input` can accept `if`, `for`
+and `while` with every body at the preceding index. Each sibling
 gets the same index. The index is a proof parameter independent of
 the parser's depth budget. The file and its diagnostic retry can use
-different indices. Each still needs the named expression and simple
-statement conditions on the paths that call those parsers.
+different indices. Each still needs the header and simple statement
+conditions on the paths that call those parsers.
 
 `linked/StreamFile.antt` applies the same EOF and allocation proofs
 to the wider statement loop. Public `parse` needs the loop condition

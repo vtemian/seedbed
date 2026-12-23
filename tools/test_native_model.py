@@ -1961,7 +1961,7 @@ class ImplementationLinks(unittest.TestCase):
             body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.at_soft_keyword.ensures.model" in body, suffix != "-in_err-budget")
 
-    def test_compound_entry_follows_if_and_while_and_retries_match_only_on_miss(self):
+    def test_compound_entry_follows_if_for_and_while_and_retries_match_only_on_miss(self):
         source = self.root / "src/parser/statement.rt"
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
         source.write_text(original)
@@ -1969,14 +1969,16 @@ class ImplementationLinks(unittest.TestCase):
         native_model.compound_order(self.root)
         native_model.compound_entry(self.root)
         proof = self.lib.read_text()
-        for child in ("if", "while"):
+        for child in ("if", "for", "while"):
             self.assertIn(f"known.parse_{child}_stmt.ensures.action level", proof)
         before_if = ("-in_err-budget", "-in-Some")
-        before_while = (*before_if, "-in_err-found-2", "-in-Some-2", "-in-Some-6")
+        before_for = (*before_if, "-in_err-found-2", "-in-Some-2", "-in-Some-4")
+        before_while = (*before_for, "-in_err-found-5", "-in-Some-5", "-in-Some-6")
         for path in (*before_while, "-in_err-found-7", "-in-Some-7", ""):
             key = f"parse_compound_stmt-returns{path}-clause-action known = λ level. enter_compound (layers.lines level)"
             body = proof.split(key, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.compound_if-found.ensures.action level" in body, path not in before_if)
+            self.assertEqual("known.compound_for-found.ensures.action level" in body, path not in before_for)
             self.assertEqual("known.compound_while-found.ensures.action level" in body, path not in before_while)
             self.assertEqual("known.parse_match_stmt.ensures.model" in body, not path)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
