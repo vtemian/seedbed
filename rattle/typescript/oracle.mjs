@@ -121,6 +121,15 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
+    if (recovery === 'contexts') {
+      example('doc-variadic', 'type T = function(...\n* number): void', 0)
+      example('doc-indented', 'type T = function(...\n  *string): void', 0)
+      example('outer-async', 'async function f(@await() x:T) {}', 0)
+      example('outer-export', 'export function f(@await() x:T) {}', 1)
+      example('module-await', 'await(p); export {};', 0)
+      example('nested-await', 'function f(){await(p);} export {};', 0)
+      return
+    }
     if (!recovery || recovery === 'constructors') {
       const constructorForms = [
         'constructor() {}', 'constructor<T>() {}', 'constructor<T>(v: T);', 'constructor() : T {}',
@@ -2225,7 +2234,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

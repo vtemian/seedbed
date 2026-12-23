@@ -2567,6 +2567,15 @@ the missing name and reports 1128 at byte 17. This parser stops at
 TypeScript includes them. In `type T = /*c*/ *;` the star node starts
 at byte 15 here and at byte 9 in TypeScript.
 
+Run `node oracle.mjs tree contexts ../bazel-bin/typescript/tree`
+to compare six additional cases. The optimized executable at `48261f7c`
+matched all six raw scans and only the nested function's tree. Both
+variadic JSDoc types with a line-leading star are valid in TypeScript.
+The parser here reports 1005. It rejects the valid decorator in
+`async function f(@await() x:T) {}` and accepts its invalid counterpart in
+`export function f(@await() x:T) {}`. In `await(p); export {};`, it builds
+a call where TypeScript reparses the statement as an await expression.
+
 Nested ambiguous conditionals can reparse the same suffix repeatedly.
 The termination proof gives no polynomial time bound.
 
