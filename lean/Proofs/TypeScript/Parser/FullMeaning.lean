@@ -333,13 +333,11 @@ theorem Means.lookup (h : Means src a i v) :
   rw [← resolve_push src _ hl, ← resolve_prefix src hp (by simpa using hi)]
   exact h
 
-theorem Means.bounds (h : Means src a i v) :
-    v.span.start ≤ v.span.stop ∧ v.span.stop ≤ src.length := by
-  obtain ⟨n, _, hd⟩ := h.lookup
+theorem decodeNode_span {src : Source} {t : Table} {n : Node} {v : Full.Node}
+    (hd : decodeNode src t n = some v) : v.span = specSpan n.span := by
   unfold decodeNode at hd
   split at hd
-  next hb =>
-    suffices v.span = specSpan n.span by rw [this]; exact hb
+  next =>
     cases hk : n.kind <;> simp only [hk] at hd
     all_goals first
       | cases hd; rfl
@@ -368,6 +366,15 @@ theorem Means.bounds (h : Means src a i v) :
         split at hc
         · cases hc; rfl
         · split at hc <;> cases hc; rfl
+  next => contradiction
+
+theorem Means.bounds (h : Means src a i v) :
+    v.span.start ≤ v.span.stop ∧ v.span.stop ≤ src.length := by
+  obtain ⟨n, _, hd⟩ := h.lookup
+  rw [decodeNode_span hd]
+  unfold decodeNode at hd
+  split at hd
+  next hb => exact hb
   next => contradiction
 
 theorem resolve_child {parent : NodeId}
