@@ -99,6 +99,7 @@ use Rattle.seedbed_typescript.specs.Classes as classes
 use Rattle.seedbed_typescript.specs.Declarations as decl
 use Rattle.seedbed_typescript.specs.Atoms as atoms
 use Rattle.seedbed_typescript.specs.Unary as unary
+use Rattle.seedbed_typescript.specs.PowerAgreement 256 as powers
 use Rattle.seedbed_typescript.specs.Binary as binary
 from native.List use get_or
 from RattleGenerated.Prelude use ℕ, [], length, ⊤, Result, Bool, None, Some, ◌||◌, ◌&&◌, cond, eqb, Ok, Err, false, true, inl, inr, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
@@ -497,11 +498,11 @@ abbrev pub UnaryHead : Parser → ℕ → Parser → Type 0
 UnaryHead a k b = (d : unary.Head a k b) × Satisfied (UnaryHeadCalls d)
 
 abbrev pub Unary : Bool → Parser → Parser → Step → Type 0
-Unary outer a b r = unary.DeriveIn outer a b r × Run (unary-in outer a b r)
+Unary outer a b r = unary.DeriveIn outer a b r × Run (unary-in outer a b r) × powers.Admissible outer a b r
 
 pub checked-unary : {outer : Bool} {a b : Parser} {r : Step} → (d : unary.DeriveIn outer a b r) →
     Satisfied (UnaryCalls d) → Unary outer a b r
-checked-unary d calls = (d, node d (supply (UnaryCalls d) calls))
+checked-unary d calls = (d, node d (supply (UnaryCalls d) calls), powers.prove d)
 
 abbrev pub Chain : Bool → Bool → Bool → Parser → Parser → Step → Type 0
 Chain ctor heritage deco a b r = atoms.Chain ctor heritage deco a true b r × Run (chain ctor heritage deco a b r)

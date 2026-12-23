@@ -1,0 +1,36 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, ◌↔◌, ◌≡◌
+mod PowerAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.CompilerOperators use UpdateHead
+from Rattle.seedbed_typescript.specs.UnaryRules cap use Choose, Start, Head, operator, assertion, Update,
+    AwaitPower, Power, End, DeriveIn, jsx, bare, postfix, update, prefix
+
+abbrev pub Forbidden : Bool → Parser → Parser → Type 0
+Forbidden outer a b = outer ≡ true × b.token.kind ≡ 43 × ¬ (UpdateHead a.tsx a.token.kind)
+
+pub suffix : (outer : Bool) (a b : Parser) → Choose a 0 → AwaitPower outer a b ↔ Forbidden outer a b
+suffix outer a b d = grind only (d.0, d.1, d.2, d.5, d.6)
+
+pub unary : (outer : Bool) (a b : Parser) (k : ℕ) → Start a k → Power outer a b ↔ Forbidden outer a b
+unary outer a b k d = grind only (d.0.7, d.1)
+
+started : {a u : Parser} {k : ℕ} → Head a k u → Start a k
+started (operator d _ _) = d
+started (assertion d _ _ _) = d
+
+abbrev pub Admissible : Bool → Parser → Parser → Step → Type 0
+Admissible outer a b r =
+    r ≡ Ok tt → outer ≡ true → b.token.kind ≡ 43 → UpdateHead a.tsx a.token.kind
+
+ordinary : (outer : Bool) (a b : Parser) (r : Step) → Choose a 0 → End outer a b r → Admissible outer a b r
+ordinary outer a b r d h = grind only (h, suffix outer a b d)
+
+pub prove : {outer : Bool} {a b : Parser} {r : Step} → DeriveIn outer a b r → Admissible outer a b r
+prove {r = Err _} _ = λ ok. absurd (grind only (ok))
+prove {r = Ok _} (jsx _ tag _ _ _) = grind only (tag)
+prove {outer} {a} {b} {r = Ok _} (bare d _ h) = ordinary outer a b (Ok tt) d.0.0 h
+prove {outer} {a} {b} {r = Ok _} (postfix d _ _ _ h) = ordinary outer a b (Ok tt) d.0.0 h
+prove {r = Ok _} (update _ op _ _) = grind only (op)
+prove {outer} {a} {b} {r = Ok _} (prefix {x = x} {k = k} d _ _ _ guard done) =
+    grind only (guard, done, unary outer a x k (started d))

@@ -92,6 +92,7 @@ pub mod TemplateReplay
 pub mod Expressions
 pub mod UnaryRules
 pub mod Unary
+pub mod PowerAgreement
 pub mod TypeEntry
 pub mod EntryReplay
 pub mod TypeArguments
