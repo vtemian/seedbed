@@ -2266,6 +2266,22 @@ def compound_guards(target):
               ("-then-not-at",), MEMO_ARGS[:-1], recursive=True)
 
 
+def blocks(target):
+    indented = pattern_signature("block_indented").removeprefix("pub(super) ").replace("NodeId", "Vec<NodeId>")
+    finish = {"-then-not-at-2": "inr (grind default_tactic)", "": "inl (grind default_tactic)"}
+    child = child_call("parse_statements", finish, "known.parse_statements-found.ensures.action")
+    cases = {"-then-not-at": "(grind default_tactic)"}
+    cases.update({k: f"((λ _. {v}), grind default_tactic)" for k, v in child.items()})
+    paths(target, "parser/compound", "block_indented", indented, "Blocks", "Body", "indented_model",
+          tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=cases)
+    signature = pattern_signature("parse_block").replace("NodeId", "Vec<NodeId>")
+    choices = choice_evidence("block_indented", "known.parse_simple_stmts.ensures.action",
+                              "known.block_indented-found.ensures.action")
+    branches = native_choices.descending(choices)
+    paths(target, "parser/compound", "parse_block", signature, "Blocks", "Parse", "block_model",
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=branches)
+
+
 def compound_order(target):
     arms = tuple(f"compound_{arm}" for arm in COMPOUND)
     source = (target / "src/parser/statement.rt").read_text()
@@ -4854,7 +4870,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
-               "StatementList", "BatchEntry", "BatchStream", "StreamFile",
+               "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -4981,6 +4997,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     match_start(target)
     compound_guards(target)
     compound_order(target)
+    blocks(target)
     name_actions(target)
     captures(target)
     pattern_nodes(target)

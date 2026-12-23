@@ -116,8 +116,11 @@ pub statement_action : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) 
 statement_action = prove model.Statements-coded project.parser-statement-Statements statement_batch statement
     (λ j src s p b. statement_batch-eq_def src s p b j)
 
+abbrev pub SimpleInput : Domain
+SimpleInput = simple.1
+
 abbrev pub SimpleList : List ℕ → Parser → Parser → ℕ → ℕ → nodes.Out → Type 0
-SimpleList = Claim vector values parse-simple_stmts simple.1
+SimpleList = Claim vector values parse-simple_stmts SimpleInput
 
 pub simple_nodes : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : nodes.Out) (v : Out) →
     Simple xs old new i d v → Convert v r → SimpleList xs old new i d r

@@ -1961,6 +1961,24 @@ class ImplementationLinks(unittest.TestCase):
             body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.at_soft_keyword.ensures.model" in body, suffix != "-in_err-budget")
 
+    def test_block_checks_indentation_and_tries_the_simple_line_only_after_a_miss(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.blocks(self.root)
+        proof = self.lib.read_text()
+        for path in ("-then-not-at", "-in_err-found", "-else-found", "-then-not-at-2", ""):
+            key = f"block_indented-returns{path}-clause-action known = indented_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_statements-found.ensures.action" in body, path != "-then-not-at")
+        for path in ("-in_err-budget", "-in_err-found", "-in-Some", ""):
+            key = f"parse_block-returns{path}-clause-action known = block_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.block_indented-found.ensures.action" in body, path != "-in_err-budget")
+            self.assertEqual("known.parse_simple_stmts.ensures.action" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_compound_statements_prove_an_unchanged_miss_for_each_failed_guard(self):
         source = self.root / "src/parser/statement.rt"
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()

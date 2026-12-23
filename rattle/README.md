@@ -2048,6 +2048,14 @@ prefixes where applicable. When none of a guard's tokens match,
 the native and extracted helpers return a miss without changing
 the parser, even at depth zero. The caller spends depth separately.
 
+`linked/Blocks.antt` compares `parse_block` at every depth.
+After a newline and indent, the statement loop starts two tokens
+past the original position. A successful body must end at a dedent,
+which the block consumes. Only a miss can start the simple line
+alternative, using the parser left by the indented attempt even
+when that attempt failed at the closing dedent. The two paths
+use the statement loop and simple line conditions respectively.
+
 `linked/CompoundOrder.antt` follows `parse_compound_stmt` through
 these seven guards and the final `match` test. Depth zero always
 returns the recursion error. At depth one, seven failed guards
