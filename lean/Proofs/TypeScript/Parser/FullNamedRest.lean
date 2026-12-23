@@ -31,7 +31,7 @@ theorem named_rest_loop_spec (src : Slice U8) (s : full.Parser) (q : full.Reques
     | Err e =>
       cases e <;> simp only [WP.spec_ok]
       case Miss =>
-        have rel := (ids.grow (t := t) ext.2.2.1).items (items := items) lo hi
+        have rel := (ids.grow (t := t) ext.2.2.1).toItems (items := items) lo hi
         rw [nt] at rel
         rw [post.2]
         exact ⟨ext, _, _, _, rfl, rel, by simp [post.1]⟩
@@ -52,7 +52,7 @@ theorem named_rest_loop_spec (src : Slice U8) (s : full.Parser) (q : full.Reques
         case Miss =>
           rw [post.2]
           let trailing : full.Items := ⟨⟨items.span.start, pos⟩, items.values, true⟩
-          have rel := kept.items (items := trailing) (lo.trans step1.1.le) step1.2
+          have rel := kept.toItems (items := trailing) (lo.trans step1.1.le) step1.2
           exact ⟨grow, _, _, _, rfl, rel, by rw [post.1]; exact tokens⟩
         case TooLarge => exact ⟨grow, post⟩
         all_goals exact ⟨grow, by rw [post]; rfl⟩

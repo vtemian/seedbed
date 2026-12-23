@@ -22,7 +22,7 @@ theorem named_items_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       rw [post.2]
       let empty : full.Items := ⟨⟨q.pos, q.pos⟩, alloc.vec.Vec.new _, false⟩
       have ids : full.Resolved (specSource src) t empty.values.val [] := rfl
-      exact ⟨ext, _, _, _, rfl, ids.items (items := empty) (Nat.le_refl _) hi, by simp [post.1]⟩
+      exact ⟨ext, _, _, _, rfl, ids.toItems (items := empty) (Nat.le_refl _) hi, by simp [post.1]⟩
     case TooLarge => exact ⟨ext, post⟩
     all_goals exact ⟨ext, by rw [post]; rfl⟩
   | Ok item =>

@@ -41,7 +41,7 @@ theorem Resolved.push {id : NodeId} {child : Full.Node}
   unfold Means at hv
   simp [List.mapM_append, h, hv]
 
-theorem Resolved.items (h : Resolved src s items.values.val vs)
+theorem Resolved.toItems (h : Resolved src s items.values.val vs)
     (lo : items.span.start.val ≤ items.span.stop.val) (hi : items.span.stop.val ≤ src.length) :
     ItemsRel src s items ⟨specSpan items.span, vs, items.trailing_comma⟩ items.span.stop.val := by
   refine ⟨rfl, ?_⟩
