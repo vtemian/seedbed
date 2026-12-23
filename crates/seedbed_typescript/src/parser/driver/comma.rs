@@ -3,7 +3,7 @@ use super::{Frame, Reply, Step, failed};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Parser, Request};
-use crate::parser::rule::{NodeRule, Rule};
+use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
@@ -79,6 +79,14 @@ pub(super) fn arguments(src: &[u8], state: &mut Parser, inner: Request) -> Step 
 
 pub(super) fn parameters(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     enclosed(src, state, inner, Paren::Parameters)
+}
+
+pub(super) fn parenthesized(inner: Request) -> Step {
+    Step::Call(
+        Rule::Delimited(DelimitedRule::ParameterList),
+        inner,
+        Frame::Forward,
+    )
 }
 
 pub(super) fn close(src: &[u8], state: &mut Parser, head: Head) -> Step {
