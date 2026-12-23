@@ -1,0 +1,150 @@
+import Proofs.TypeScript.Parser.DriverAnnotation
+import Proofs.TypeScript.Parser.DriverPending
+import Spec.TypeScript.Full.IncrementalGrowth
+import Spec.TypeScript.Full.TypeOperatorRun
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.type_operator
+
+open Spec.TypeScript
+
+theorem boundary_eq (k : token.TokenKind) (s : Full.TypeSeries) :
+    boundary k s.isIntersection =
+      ok (Full.constituentBoundary s (specTokenKind k)) := by
+  cases s <;> cases k <;> simp only [boundary, annotation.boundary_eq, kind_eq, Std.bind_ok] <;> rfl
+
+structure Prefix (src : Slice U8) (s t : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (x : token.Token) : Prop where
+  mode : ctx.mode = specMode t.mode
+  context : q.context = full.project ctx
+  valid : s.log.Valid
+  wide : U32.max < Usize.max
+  children : Children src q.depth.val
+  ext : full.Extends s t
+  tokens : t.log.tokens = s.log.tokens ++ [x]
+  bounds : x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ (specSource src).length
+
+def header (s : full.Parser) (q : full.Request) (x : token.Token)
+    (op : full.TypeOperator) : Head := ⟨q.context, s.log.live, x.span, op⟩
+
+abbrev child (q : full.Request) (x : token.Token) := { q with pos := x.span.stop }
+
+abbrev read (src : Slice U8) (q : full.Request) (ctx : Initial.Context) (x : token.Token) :=
+  Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+    .type_operator ctx x.span.stop.val
+
+variable {src : Slice U8} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
+  {x : token.Token}
+
+theorem Prefix.finish_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator)
+    (u : full.Parser) (item : full.Parsed) (value : Full.Node) (tr : Initial.Derivation)
+    (more : full.Extends t u) (rel : full.NodeRel (specSource src) u item value item.span.stop.val)
+    (advance : x.span.stop.val ≤ item.span.stop.val)
+    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    finish u (header s q x op) item ⦃ next out => Delivers src (q.depth.val + 1)
+      (nodePost src s (Full.typeOperatorFinish ctx q.pos.val op.decode (specToken x)
+        (.hit value item.span.stop.val tr))) next out ⦄ := by
+  let node : full.Node :=
+    ⟨⟨x.span.start, item.span.stop⟩, q.context, .TypeOperator op item.id⟩
+  let result := op.decode.node (specSpan node.span) (Full.Flags.ofContext ctx) value
+  have limits := rel.2.2.bounds
+  rw [rel.2.1] at limits
+  have bounds : node.span.start.val ≤ node.span.stop.val ∧
+      node.span.stop.val ≤ (specSource src).length := ⟨a.bounds.1.trans advance, limits.2⟩
+  have means := rel.2.2
+  unfold full.Means at means
+  have decode : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val) node =
+      some result := by
+    rw [full.decodeNode, ite_eq_left bounds]
+    simp only [node, a.context, means]
+    rfl
+  have eq : op.decode.node ⟨(specToken x).span.start, value.span.stop⟩
+      (Full.Flags.ofContext ctx) value = result := by rw [rel.2.1]; rfl
+  simp only [Full.typeOperatorFinish, Initial.cutReply, eq]
+  unfold finish
+  apply WP.spec_mono (publish_spec (n := node) more.2.1 a.wide decode rfl)
+  rintro ⟨next, out⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
+  · exact Delivers.done ⟨(a.ext.trans more).trans grow, Or.inl size⟩
+  apply Delivers.done
+  refine ⟨(a.ext.trans more).trans grow, _, _, _, rfl, ⟨p, rfl, built⟩, ?_⟩
+  simp [same, tokens, a.tokens]
+
+theorem Prefix.request_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator) :
+    Delivers src (q.depth.val + 1) (nodePost src s (Full.typeOperatorFinish ctx q.pos.val
+      op.decode (specToken x) (read src q ctx x)))
+      (.Call (.Node .TypeOperator) (child q x) (.Types (.Operand (header s q x op)))) t := by
+  apply Delivers.call (Nat.lt_succ_self _)
+    (a.children t (child q x) (.Node .TypeOperator) ctx rfl a.mode a.context a.ext.2.1)
+  intro r u post
+  change dispatch.StagePost (NodeValue (specSource src)) t r u (read src q ctx x) at post
+  obtain ⟨more, reply⟩ := post
+  have grow := a.ext.trans more
+  rw [resume, resume_type]
+  cases r with
+  | Err err =>
+    cases err with
+    | Pending target =>
+      simp only [after_operand, header]
+      exact pending_spec a.valid grow (by rw [reply.2]; rfl)
+    | Parse e =>
+      cases e <;> simp only [after_operand, failed, Std.bind_ok, WP.spec_ok]
+      all_goals
+        apply Delivers.done
+        refine ⟨grow, ?_⟩
+      case Miss => rw [reply.2]; rfl
+      case TooLarge => exact reply
+      all_goals rw [reply]; rfl
+  | Ok value =>
+    obtain ⟨v, _, tr, hit, ⟨item, rfl, rel⟩, tokens⟩ := reply
+    have progress := Full.incremental_progress (r := .type_operator) rfl a.bounds.2 hit
+    rw [rel.1] at progress
+    rw [hit, rel.1]
+    exact a.finish_spec op u item v tr more ⟨rfl, rel.2⟩ progress.1.le tokens
+
+theorem Prefix.operand_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator) :
+    operand src t (header s q x op) (child q x) ⦃ next out => Delivers src (q.depth.val + 1)
+      (nodePost src s (Full.typeOperatorFinish ctx q.pos.val op.decode (specToken x)
+        (Full.constituentReply (specSource src) ctx x.span.stop.val .intersection
+          (read src q ctx x)))) next out ⦄ := by
+  have probe : (child q x).context.type_probe = ctx.flags.typeProbe := by
+    simp only [child, a.context]
+    rfl
+  rw [operand, Full.constituentReply, probe]
+  cases ctx.flags.typeProbe with
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+    exact a.request_spec op
+  | true =>
+    simp only [↓reduceIte]
+    apply WP.spec_bind (scanner.scan_correct src x.span.stop .TypeDelimiter t.mode)
+    intro item hs
+    simp only [specGoal, ← a.mode] at hs
+    rw [← hs]
+    cases item with
+    | Err =>
+      simp only [failed, Std.bind_ok, WP.spec_ok]
+      exact Delivers.done ⟨a.ext, rfl⟩
+    | Ok next =>
+      have test := boundary_eq next.kind .intersection
+      change boundary next.kind true =
+        ok (Full.constituentBoundary .intersection (specTokenKind next.kind)) at test
+      simp only [specScan, test, Std.bind_ok,
+        show (specToken next).kind = specTokenKind next.kind by rfl]
+      cases Full.constituentBoundary .intersection (specTokenKind next.kind) with
+      | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+        exact a.request_spec op
+      | true =>
+        simp only [↓reduceIte]
+        apply WP.spec_bind (annotation.missing_spec (specSource src) t (child q x)
+          ctx a.context a.ext.2.1 a.wide a.bounds.2)
+        rintro ⟨result, u⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
+        · erw [WP.spec_ok]
+          exact Delivers.done ⟨a.ext.trans more, Or.inl size⟩
+        have stop : x.span.stop.val = p.span.stop.val := built.1
+        have final := a.finish_spec op u p (Full.Node.missingType ctx x.span.stop.val)
+          {} more ⟨rfl, built.2⟩ stop.le (by simp [same])
+        rw [← stop] at final
+        exact final
+
+end seedbed_typescript.parser.driver.type_operator
