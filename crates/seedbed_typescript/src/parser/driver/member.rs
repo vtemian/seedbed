@@ -1,10 +1,10 @@
-use super::{Frame, Reply, Step, TypeFrame, failed, pending};
+use super::{Frame, Reply, Step, TypeFrame, chain, failed, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
 use crate::parser::keyword_head::property_or_eof;
 use crate::parser::named::property_word;
-use crate::parser::rule::{AccessRule, ChainRule, DelimitedRule, NodeRule, Rule};
+use crate::parser::rule::{ChainRule, DelimitedRule, NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
@@ -34,24 +34,6 @@ pub(super) enum Choice {
 pub(super) struct Prefix {
     head: Head,
     left: Parsed,
-}
-
-pub(super) fn optional(src: &[u8], mode: Mode, inner: Request) -> Step {
-    let question = match scan(src, inner.pos, Goal::Normal, mode) {
-        Ok(t) => t,
-        Err(e) => return failed(ParseError::Lexical(e)),
-    };
-    if question.kind != TokenKind::QuestionDot {
-        return failed(ParseError::Miss);
-    }
-    Step::Call(
-        Rule::Access(AccessRule::OptionalSuffix),
-        Request {
-            pos: question.span.stop,
-            ..inner
-        },
-        Frame::Forward,
-    )
 }
 
 fn candidate(head: Head, choice: Choice) -> Step {
@@ -425,8 +407,14 @@ pub(super) fn after_angle(src: &[u8], state: &mut Parser, prefix: Prefix, reply:
     }
 }
 
-pub(super) fn after_chain(state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+pub(super) fn after_chain(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
     match reply {
+        Ok(Value::Chain(parts)) => {
+            match chain::apply(state, prefix.head.inner.context, prefix.left, parts) {
+                Ok(left) => tail(src, state, Prefix { left, ..prefix }),
+                Err(e) => failed(e),
+            }
+        }
         Err(StageError::Parse(ParseError::Miss)) => Step::Done(Ok(Value::Node(prefix.left))),
         Err(StageError::Pending(target)) => pending(state, prefix.head.saved, target),
         other => Step::Done(other),
@@ -630,7 +618,7 @@ mod tests {
     }
 
     #[test]
-    fn optional_chain_peeks_before_requesting_the_first_suffix() {
+    fn optional_chain_records_only_a_matched_question_dot_before_its_suffix() {
         let mut state = Parser::empty(Mode::Tsx);
         assert!(matches!(
             probe_incremental(b"/*", &mut state, request(0), CHAIN),
@@ -653,6 +641,7 @@ mod tests {
             Err(StageError::Parse(ParseError::Exhausted))
         ));
         let src = b" ?. /*";
+        let mut state = Parser::empty(Mode::Tsx);
         let target = Rule::Access(AccessRule::OptionalSuffix);
         let Step::Call(Rule::Access(AccessRule::OptionalSuffix), child, _) =
             enter(src, &mut state, request(2), CHAIN)
@@ -661,15 +650,22 @@ mod tests {
         };
         assert_eq!((child.pos, child.depth), (3, 1));
         assert!(child.context.yield_context && !child.context.allow_in);
-        for rule in [CHAIN, target] {
+        assert_eq!(state.log.checkpoint(), 1);
+        assert!(matches!(
+            state.log.token(0).unwrap().kind,
+            TokenKind::QuestionDot
+        ));
+        for (rule, pos) in [(CHAIN, 0), (target, child.pos)] {
+            let mut state = Parser::empty(Mode::Tsx);
+            let mut q = request(3);
+            q.pos = pos;
             assert!(matches!(
-                probe_incremental(src, &mut state, request(2), rule),
-                Err(StageError::Pending(Rule::Access(
-                    AccessRule::OptionalSuffix
+                probe_incremental(src, &mut state, q, rule),
+                Err(StageError::Parse(ParseError::Lexical(
+                    LexError::UnterminatedComment { offset: 6 }
                 )))
             ));
         }
-        assert_eq!(state.log.checkpoint(), 0);
     }
 
     #[test]
@@ -766,11 +762,8 @@ mod tests {
         assert_eq!(state.log.checkpoint(), 4);
         assert!(matches!(
             probe_incremental(b"f<number>?.#x", &mut state, request(64), LEFT),
-            Err(StageError::Pending(Rule::Access(
-                AccessRule::OptionalSuffix
-            )))
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 11 }))
         ));
-        assert_eq!(state.log.checkpoint(), 4);
     }
 
     #[test]
@@ -830,17 +823,15 @@ mod tests {
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());
         }
-        let src = b"p f.x(yield)!.y?.z";
+        let src = b"p f.x(yield)!.y?.(z => {})";
         let mut state = Parser::empty(Mode::Ts);
         let name = Rule::Node(NodeRule::IdentifierReference);
         assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
-        let mut q = request(6);
+        let mut q = request(64);
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, LEFT),
-            Err(StageError::Pending(Rule::Access(
-                AccessRule::OptionalSuffix
-            )))
+            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(state.log.token(1).is_none());

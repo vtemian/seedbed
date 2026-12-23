@@ -12,6 +12,7 @@ mod binary;
 mod binding_element;
 mod binding_property;
 mod callable;
+mod chain;
 mod comma;
 mod compound;
 mod concise;
@@ -38,6 +39,7 @@ mod list;
 mod mapped;
 mod member;
 mod object_binding;
+mod optional;
 mod parameter;
 mod parameter_binding;
 mod parameter_probe;
@@ -73,7 +75,7 @@ use self::template::Flavor;
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value, parse_rule};
 use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
-use crate::parser::rule::{ChainRule, DelimitedRule, ItemsRule, NodeRule, Rule};
+use crate::parser::rule::{AccessRule, ChainRule, DelimitedRule, ItemsRule, NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
@@ -167,6 +169,8 @@ enum Frame {
     MemberTag(member::Prefix),
     MemberAngle(member::Prefix),
     MemberChain(member::Prefix),
+    ChainStart(Request, usize, NodeId),
+    Optional(chain::Work, optional::Branch),
     ConstructorMember(constructor::Head),
     ConstructorArguments(constructor::Head, Parsed),
     ArrayBinding(list::Head),
@@ -559,7 +563,8 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
             member::start(state, inner, member::Owner::Member)
         }
         Rule::Node(NodeRule::LeftHandSide) => member::start(state, inner, member::Owner::Left),
-        Rule::Chain(ChainRule::OptionalChain) => member::optional(src, state.mode, inner),
+        Rule::Chain(ChainRule::OptionalChain) => chain::start(src, state, inner),
+        Rule::Access(AccessRule::OptionalSuffix) => optional::start(state, inner),
         Rule::Node(NodeRule::SpreadElement) => {
             array::spread(src, state, inner, array::SpreadForm::Element)
         }
@@ -607,11 +612,9 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::PrimaryType) => type_primary::start(inner),
         Rule::Node(NodeRule::TypeReference) => type_reference::start(src, state, inner),
         Rule::Node(NodeRule::TypeQuery) => type_query::start(src, state, inner),
-        Rule::Node(_)
-        | Rule::Items(_)
-        | Rule::Delimited(_)
-        | Rule::Access(_)
-        | Rule::Terminator(_) => enter_secondary(src, state, request, inner, rule),
+        Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Terminator(_) => {
+            enter_secondary(src, state, request, inner, rule)
+        }
     }
 }
 
@@ -753,7 +756,11 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::MemberElement(prefix) => member::after_element(src, state, prefix, reply),
         Frame::MemberTag(prefix) => member::after_tag(src, state, prefix, reply),
         Frame::MemberAngle(prefix) => member::after_angle(src, state, prefix, reply),
-        Frame::MemberChain(prefix) => member::after_chain(state, prefix, reply),
+        Frame::MemberChain(prefix) => member::after_chain(src, state, prefix, reply),
+        Frame::ChainStart(q, saved, question) => {
+            chain::after_first(state, q, saved, question, reply)
+        }
+        Frame::Optional(work, branch) => optional::resume(src, state, work, branch, reply),
         Frame::ConstructorMember(head) => constructor::after_member(src, state, head, reply),
         Frame::ConstructorArguments(head, ctor) => {
             constructor::after_arguments(state, head, ctor, reply)
