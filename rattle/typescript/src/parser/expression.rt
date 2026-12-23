@@ -478,6 +478,9 @@ fn parse_unary(p: &mut Parser, outer: bool) -> Step
                 p.bump();
                 p.finish(m, POSTFIX_UNARY_EXPRESSION);
             }
+            if op == AWAIT_KW && outer && p.at(ASTERISK_ASTERISK) {
+                return Err(Diagnostic { code: 17006, offset: m.start });
+            }
             return Ok(());
         }
     };
@@ -1237,6 +1240,24 @@ mod tests {
         choice(b"async b\n=> d", true, false);
         choice(b"async b /*\n*/ => d", true, false);
         choice(b"async b /*x*/ => d", true, true);
+    }
+
+    #[test]
+    fn await_identifier_power() {
+        let Err(error) = parse(b"x = await ** 2;", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 17006);
+        assert_eq!(error.offset, 4);
+        let Err(error) = parse(b"await++ ** y;", true) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 17006);
+        assert_eq!(error.offset, 0);
+        assert!(parse(b"(await.x) ** y;", true).is_ok());
+        assert!(parse(b"++await ** y;", false).is_ok());
     }
 
     #[test]

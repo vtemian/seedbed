@@ -26,8 +26,9 @@ derive h clear (jsx {a} {b} test angle look tag d) =
     (jsx test angle look tag (body {a = a} {b = b} h d), same clear)
 derive _ _ (invalid-tag test angle look tag err) = (invalid-tag test angle look tag err, none)
 derive h clear (left-error test d) = (left-error test (left h clear d), same clear)
-derive h _ (bare d test) = (bare (d.0, left h tt d.1) test, same tt)
-derive h _ (postfix {x = x} d test skip end) = (postfix {x = x} (d.0, left h tt d.1) test skip end, same tt)
+derive h _ (bare d test last) = (bare (d.0, left h tt d.1) test last, same tt)
+derive h _ (postfix {x = x} d test skip end last) =
+    (postfix {x = x} (d.0, left h tt d.1) test skip end last, same tt)
 derive _ clear (depth _ _ _ _ limit) = absurd (clear (grind only (limit)))
 derive h clear (type-error {a} begin lt d) = (type-error (start {a = a} h begin) lt (entry h clear d), same clear)
 derive h _ (greater-error {a} begin lt d err) = (greater-error (start {a = a} h begin) lt (entry h tt d) err, same tt)

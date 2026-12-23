@@ -32,15 +32,15 @@ choose {a} {k} {l} x y =
         λ h g. await {a = a} (x.4 h g) (y.4 h g) in
     grind only (special, x.0, x.1, x.2, x.3, x.5, x.6, x.7, y.0, y.1, y.2, y.3, y.5, y.6, y.7)
 
-abbrev Post : Parser → Clause
-Post a _ p b r = r ≡ Ok tt ×
+abbrev Post : Bool → Parser → Clause
+Post outer a _ p b r = op.End outer a b r ×
     ((¬ (Postfix p) × b ≡ p) ⊎ (Postfix p × (x : Parser) × Skip p x × b ≡ close (mark a) 226 x))
 
-post : (a : Parser) → Agrees (Post a)
-post _ _ _ _ _ _ (u, inl x) (v, inl y) = grind only (u, v, x.1, y.1)
-post _ _ _ _ _ _ (_, inl x) (_, inr y) = absurd (x.0 y.0)
-post _ _ _ _ _ _ (_, inr x) (_, inl y) = absurd (y.0 x.0)
-post _ p _ _ _ _ (u, inr x) (v, inr y) = grind only (u, v, move.skip {a = p} x.2 y.2, x.3, y.3)
+post : (outer : Bool) (a : Parser) → Agrees (Post outer a)
+post _ _ _ _ _ _ _ (u, inl x) (v, inl y) = grind only (u, v, x.1, y.1)
+post _ _ _ _ _ _ _ (_, inl x) (_, inr y) = absurd (x.0 y.0)
+post _ _ _ _ _ _ _ (_, inr x) (_, inl y) = absurd (y.0 x.0)
+post _ _ p _ _ _ _ (u, inr x) (v, inr y) = grind only (u, v, move.skip {a = p} x.2 y.2, x.3, y.3)
 
 abbrev StartTag : Clause
 StartTag mode a b r =
@@ -53,16 +53,16 @@ tag a _ _ _ _ (_, l, inl x) (_, u, inr y) = absurd (y.0 (rw (← move.nth {p = a
 tag a _ _ _ _ (_, l, inr x) (_, u, inl y) = absurd (x.0 (rw (move.nth {p = a} l u) y.0))
 tag _ _ _ _ _ (_, _, inr x) (_, _, inr y) = grind only (x, y)
 
-abbrev Base : Parser → Clause
-Base a mode p b r = (JsxStart a × StartTag mode p b r) ⊎
-    (¬ (JsxStart a) × Then (Call (chain false false false)) (Post a) mode p b r)
+abbrev Base : Bool → Parser → Clause
+Base outer a mode p b r = (JsxStart a × StartTag mode p b r) ⊎
+    (¬ (JsxStart a) × Then (Call (chain false false false)) (Post outer a) mode p b r)
 
-base : (a : Parser) → Agrees (Base a)
-base _ p b c r s (inl x) (inl y) = tag p b c r s x.1 y.1
-base _ _ _ _ _ _ (inl x) (inr y) = absurd (y.0 x.0)
-base _ _ _ _ _ _ (inr x) (inl y) = absurd (x.0 y.0)
-base a p b c r s (inr x) (inr y) =
-    bind {f = Call (chain false false false)} {g = Post a} (λ _ _ j _ z h d. h j z d) (post a) p b c r s x.1 y.1
+base : (outer : Bool) (a : Parser) → Agrees (Base outer a)
+base outer _ p b c r s (inl x) (inl y) = tag p b c r s x.1 y.1
+base outer _ _ _ _ _ _ (inl x) (inr y) = absurd (y.0 x.0)
+base outer _ _ _ _ _ _ (inr x) (inl y) = absurd (x.0 y.0)
+base outer a p b c r s (inr x) (inr y) =
+    bind {f = Call (chain false false false)} {g = Post outer a} (λ _ _ j _ z h d. h j z d) (post outer a) p b c r s x.1 y.1
 
 abbrev Assertion : Clause
 Assertion = Then (Token 30) (Then (Call (typed true)) (Token 32))
@@ -118,12 +118,12 @@ prefix outer a k = bind {f = Head k} {g = Then (Argument a) (End outer a k)} (he
 
 abbrev Plan : Bool → Clause
 Plan outer mode a b r =
-    (Choose a 0 × Base a mode a b r) ⊎
+    (Choose a 0 × Base outer a mode a b r) ⊎
     ((k : ℕ) × Choose a k × ¬ (k ≡ 0) × cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
     ((k : ℕ) × Start a k × Prefix outer a k mode (enter a) b r)
 
 agree : (outer : Bool) → Agrees (Plan outer)
-agree outer a b c r s (inl x) (inl y) = base a a b c r s x.1 y.1
+agree outer a b c r s (inl x) (inl y) = base outer a a b c r s x.1 y.1
 agree outer a _ _ _ _ (inl x) (inr (inl y)) = absurd (y.2 (choose {a = a} y.1 x.0))
 agree outer a _ _ _ _ (inl x) (inr (inr y)) = absurd (y.1.1 (choose {a = a} y.1.0 x.0))
 agree outer a _ _ _ _ (inr (inl x)) (inl y) = absurd (x.2 (choose {a = a} x.1 y.0))
@@ -145,9 +145,9 @@ plan _ (op.jsx {n = n} h start look name _) child = inl (h, inl (start, (n, look
 plan _ (op.invalid-tag {n = n} h start look bad e) _ =
     inl (h, inl (start, (n, look, inr (bad, e.0, grind only (e.1)))))
 plan _ (op.left-error h _) child = inl (h.0, inr (h.1, stop (child _ refl)))
-plan _ (op.bare d h) child = inl (d.0.0, inr (d.0.1, next (child _ refl) (refl, inl (h, refl))))
-plan _ (op.postfix {y = y} d h step eq) child =
-    inl (d.0.0, inr (d.0.1, next (child _ refl) (refl, inr (h, y, step, eq))))
+plan _ (op.bare d h last) child = inl (d.0.0, inr (d.0.1, next (child _ refl) (last, inl (h, refl))))
+plan _ (op.postfix {y = y} d h step eq last) child =
+    inl (d.0.0, inr (d.0.1, next (child _ refl) (last, inr (h, y, step, eq))))
 plan _ (op.depth {k = k} d h ge eq e) _ = inr (inl (k, d, h, ge, eq, grind only (e)))
 plan _ (op.type-error h left _) child = inr (inr (217, h, stop (inr (refl, next left (stop (child _ refl))))))
 plan _ (op.greater-error h left _ right) child =

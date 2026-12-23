@@ -1584,6 +1584,16 @@ function generatedFixtures(test, recovery = false) {
         example('update-' + i + '-' + j, 'x = ' + op + ' ' + value + ';', Number(j >= operands.length))
       }
     }
+    const awaitPowers = [
+      ['(await) ** y;', '(await.x) ** y;', '++await ** y;', 'await.x **= y;', 'await++ + y;', 'x ** await;'],
+      ['await ** y;', 'x = await ** 2;', 'await.x ** y;', 'await++ ** y;', 'await-- ** y;',
+        'await! ** y;', 'await(x) ** y;', 'await[1] ** y;', 'await\n** y;', '!!await ** y;']
+    ]
+    for (const ext of ['.ts', '.tsx']) {
+      for (const [status, rows] of awaitPowers.entries()) {
+        for (const [i, source] of rows.entries()) example('await-power-' + status + '-' + i, source, status, ext)
+      }
+    }
     const unaryPowers = [
       ['(!!x) ** y;', '(-!x) ** y;', '++x ** !!y;', 'x++ ** y;', 'type T<A extends ++x ** y> = A;'],
       ['!!x ** y;', '-~x ** y;', 'typeof !x ** y;', 'delete void x ** y;', 'x = ++x ** !y ** z;',

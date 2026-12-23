@@ -37,8 +37,8 @@ left (chain.done d _ _ _) = left d
 
 base : {a b : Parser} → unary.Derive a b (Ok tt) → Live a
 base (unary.jsx _ h _ _ _) = grind only (h)
-base (unary.bare d _) = left d.1.0
-base (unary.postfix d _ _ _) = left d.1.0
+base (unary.bare d _ _) = left d.1.0
+base (unary.postfix d _ _ _ _) = left d.1.0
 base (unary.update _ h _ _) = grind only (h)
 base (unary.prefix (unary.operator d _ _) _ _ _ _ _) = grind only (d.0.7, d.1)
 base (unary.prefix (unary.assertion _ h _ _) _ _ _ _ _) = grind only (h.0)

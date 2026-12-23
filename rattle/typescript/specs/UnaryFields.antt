@@ -62,10 +62,10 @@ wrap {a} {u} {x} {b} (rules.assertion {q} {x = t} _ l ty r) calls child eq =
 
 pub derive : {outer : Bool} {a b : Parser} → Run (unary-in outer a b (Ok tt)) → Meaning a b
 derive {a} {b} (node (rules.jsx _ _ _ _ _) calls) = tagged (calls (jsx-element a b (Ok tt)) refl)
-derive {a} {b} (node (rules.bare _ _) calls) =
+derive {a} {b} (node (rules.bare _ _ _) calls) =
     let v = member.derive (calls (chain false false false a b (Ok tt)) refl) in
     (v.0, base v.1, v.2)
-derive {a} {b} (node (rules.postfix {x = x} {y} _ _ token eq) calls) =
+derive {a} {b} (node (rules.postfix {x = x} {y} _ _ token eq _) calls) =
     let v = member.derive (calls (chain false false false a x (Ok tt)) refl) in
     let out = before a x y v.2 token in
     (add nil 226 a.token.start b.end v.0, post v.1, finish a y b 226 out eq)

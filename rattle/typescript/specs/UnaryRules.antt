@@ -42,6 +42,14 @@ pub data Head (a : Parser) : ℕ → Parser → Type 0 where
 abbrev pub Power : Bool → Parser → Parser → Type 0
 Power outer a x = (outer ≡ true × x.token.kind ≡ 43) × ¬ (Update a.token.kind)
 
+abbrev pub AwaitPower : Bool → Parser → Parser → Type 0
+AwaitPower outer a b = outer ≡ true × a.token.kind ≡ 135 × b.token.kind ≡ 43
+
+abbrev pub End : Bool → Parser → Parser → Step → Type 0
+End outer a b r =
+    (AwaitPower outer a b × r ≡ Err record { code = 17006; offset = a.token.start }) ⊎
+    (¬ (AwaitPower outer a b) × r ≡ Ok tt)
+
 abbrev pub Tag : ℕ → Type 0
 Tag k = (k ≡ 32) ⊎ (80 ≤ k)
 
@@ -70,9 +78,9 @@ pub data DeriveIn : Bool → Parser → Parser → Step → Type 0 where
     invalid-tag : {a b : Parser} {e : Diagnostic} {n : ℕ} {outer : Bool} → Choose a 0 → JsxStart a → Nth a 1 n →
         ¬ (Tag n) → Reject 1109 a b e → DeriveIn outer a b (Err e)
     left-error : {a b : Parser} {e : Diagnostic} {outer : Bool} → Plain a → LeftSide false a b (Err e) → DeriveIn outer a b (Err e)
-    bare : {a b : Parser} {outer : Bool} → Base a b → ¬ (Postfix b) → DeriveIn outer a b (Ok tt)
-    postfix : {a x y b : Parser} {outer : Bool} → Base a x → Postfix x → Skip x y →
-        b ≡ close (mark a) 226 y → DeriveIn outer a b (Ok tt)
+    bare : {a b : Parser} {outer : Bool} {r : Step} → Base a b → ¬ (Postfix b) → End outer a b r → DeriveIn outer a b r
+    postfix : {a x y b : Parser} {outer : Bool} {r : Step} → Base a x → Postfix x → Skip x y →
+        b ≡ close (mark a) 226 y → End outer a b r → DeriveIn outer a b r
     depth : {a b : Parser} {e : Diagnostic} {k : ℕ} {outer : Bool} → Choose a k → ¬ (k ≡ 0) →
         cap ≤ a.depth → b ≡ a → e ≡ depth-limit a → DeriveIn outer a b (Err e)
     type-error : {a q b : Parser} {e : Diagnostic} {outer : Bool} → Start a 217 →
@@ -107,8 +115,8 @@ abbrev pub UnaryCalls : {outer : Bool} {a b : Parser} {r : Step} → DeriveIn ou
 UnaryCalls (jsx {a} {b} {r} _ _ _ _ _) = one (jsx-element a b r)
 UnaryCalls (invalid-tag _ _ _ _ _) = empty
 UnaryCalls (left-error {a} {b} {e} _ _) = one (chain false false false a b (Err e))
-UnaryCalls (bare {a} {b} _ _) = one (chain false false false a b (Ok tt))
-UnaryCalls (postfix {a} {x} _ _ _ _) = one (chain false false false a x (Ok tt))
+UnaryCalls (bare {a} {b} _ _ _) = one (chain false false false a b (Ok tt))
+UnaryCalls (postfix {a} {x} _ _ _ _ _) = one (chain false false false a x (Ok tt))
 UnaryCalls (depth _ _ _ _ _) = empty
 UnaryCalls (type-error {q} {b} {e} _ _ _) = one (typed true q b (Err e))
 UnaryCalls (greater-error {q} {x} _ _ _ _) = one (typed true q x (Ok tt))

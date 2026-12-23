@@ -17,8 +17,8 @@ head {a = a} {u} (assertion {q} {x} _ l _ r) next =
 pub unary : {cap : ℕ} {outer : Bool} {a b : Parser} {r : Step} → GoalStep cap (unary-in outer a b r)
 unary {r = Err _} _ _ = tt
 unary {a = a} {b} {r = Ok _} (jsx _ _ _ _ _) next = next (jsx-element a b (Ok tt)) refl
-unary {a = a} {b} {r = Ok _} (bare _ _) next = next (chain false false false a b (Ok tt)) refl
-unary {a = a} {r = Ok _} (postfix {x = x} {y} _ _ token end) next =
+unary {a = a} {b} {r = Ok _} (bare _ _ _) next = next (chain false false false a b (Ok tt)) refl
+unary {a = a} {r = Ok _} (postfix {x = x} {y} _ _ token end _) next =
     let pre = next (chain false false false a x (Ok tt)) refl in
     root {a = a} {b = y} {k = 226} (compose pre (skip x y token)) end
 unary {a = a} {r = Ok _} (update {u = u} {x} {k = k} d _ _ end) next =
