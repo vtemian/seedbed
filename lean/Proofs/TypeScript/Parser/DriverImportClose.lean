@@ -59,7 +59,8 @@ theorem Ready.close_spec (h : Ready src s t lead ctx kw first pos) (origin : Nat
   simp only [show specTokenKind .RightParen = .rightParen by rfl] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow, ?_⟩
     cases e
@@ -69,7 +70,8 @@ theorem Ready.close_spec (h : Ready src s t lead ctx kw first pos) (origin : Nat
   | Ok stop =>
     obtain ⟨_, _, last, hit, ⟨_, rfl, lo, hi⟩, seen⟩ := post
     rw [hit, Full.import_bind_hit, Initial.prependReply, Initial.prependReply, Initial.markReply,
-      Full.import_bind_hit, h.start]
+      Full.import_bind_hit]
+    simp only [h.start]
     let tr := first.append (last.append {})
     let marked := { tr with marks :=
       ⟨.import_type_body, "parentheses", origin, stop.val⟩ :: tr.marks }

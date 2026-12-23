@@ -119,7 +119,8 @@ theorem Ready.arguments_spec (h : Ready src s t head ctx arg attrs first)
   rw [← hs]
   cases item with
   | Err =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     exact Delivers.done ⟨h.ext, rfl⟩
   | Ok x =>
     simp only [specScan, yield_expression.preceding_line_break_eq, Std.bind_ok, Full.namedTypeAttach,

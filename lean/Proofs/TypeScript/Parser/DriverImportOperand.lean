@@ -95,7 +95,7 @@ theorem Ready.operand_spec (h : Ready src s t lead ctx kw first lead.q.pos) (ori
     obtain ⟨arg, _, tr, hit, ⟨p, rfl, rfl, _, means⟩, seen⟩ := reply
     have progress := Full.incremental_progress (r := .type) rfl h.bounds.2 hit
     have next := h.advance u p.span.stop tr more progress.1.le progress.2 seen
-    rw [hit, Initial.cutReply, Full.import_bind_hit, deliver, Full.prependReply_append]
+    rw [hit, Full.import_cut_hit, Full.import_bind_hit, deliver, Full.prependReply_append]
     simp only [after_operand, WP.spec_ok]
     exact next.options_spec (p := p) origin arg means
 

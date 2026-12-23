@@ -18,7 +18,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [import_token.Mode.read, show specTokenKind .KwImport = .kwImport by rfl] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
@@ -35,7 +36,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [import_token.Mode.read, show specTokenKind .LeftParen = .leftParen by rfl] at post
     cases r with
     | Err e =>
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨grow, ?_⟩
       cases e
@@ -44,7 +46,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       all_goals rw [post]; rfl
     | Ok left =>
       obtain ⟨_, _, tr, hit', ⟨_, rfl, _, le, hi⟩, last⟩ := post
-      rw [hit', Full.import_bind_hit, Full.prependReply_append, WP.spec_ok]
+      rw [hit', Full.import_bind_hit, Full.prependReply_append]
+      erw [WP.spec_ok]
       let lead : Lead := ⟨s.log.live, { q with pos := left.stop }, kw.start⟩
       have ready : Ready src s u lead ctx word (first.append tr) left.stop :=
         ⟨hm.trans (congrArg specMode grow.1.symm), hc, h, h32, ih, rfl, grow,

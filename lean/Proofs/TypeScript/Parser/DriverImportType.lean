@@ -74,7 +74,8 @@ private theorem prefixed_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
   simp only [import_token.Mode.read, show specTokenKind .KwTypeof = .kwTypeof by rfl] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
@@ -83,7 +84,8 @@ private theorem prefixed_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
     all_goals rw [post]; rfl
   | Ok kw =>
     obtain ⟨_, _, first, hit, ⟨span, rfl, lo, _, hi⟩, seen⟩ := post
-    rw [hit, Full.import_bind_hit, span, WP.spec_ok]
+    rw [hit, Full.import_bind_hit, span]
+    erw [WP.spec_ok]
     apply Delivers.tagged
     apply Delivers.call (Nat.lt_succ_self _)
       (ih t { q with pos := kw.stop } (.Node .ImportTypeBody) ctx rfl

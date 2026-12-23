@@ -55,7 +55,8 @@ theorem Ready.start_spec (h : Ready src s t head ctx arg attrs first) :
         Full.import_bind_hit, Full.prependReply_append]
       exact next.arguments_spec (id := none) (qualifierNode := none) rfl
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨grow, ?_⟩
     case TooLarge => exact post
@@ -70,23 +71,25 @@ theorem Ready.start_spec (h : Ready src s t head ctx arg attrs first) :
     rw [← hs]
     cases item with
     | Err err =>
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       exact Delivers.done ⟨grow, rfl⟩
     | Ok x =>
       simp only [specScan, keyword_head.property_or_eof_eq, Std.bind_ok]
       cases Full.propertyWord (specToken x) || (specToken x).kind == .eof with
       | false =>
-        simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+        simp only [Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨grow, rfl⟩
       | true =>
-        simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+        simp only [↓reduceIte]
         apply WP.spec_bind (type_query.required_spec src u { head.q with pos := dot.stop }
           ctx mode h.context grow.2.1 h.wide)
         rintro ⟨r, v⟩ ⟨extra, post⟩
         have advanced := more.trans extra
         cases r with
         | Err e =>
-          simp only [failed, Std.bind_ok, WP.spec_ok]
+          simp only [failed, Std.bind_ok]
+          erw [WP.spec_ok]
           apply Delivers.done
           refine ⟨h.ext.trans advanced, ?_⟩
           cases e

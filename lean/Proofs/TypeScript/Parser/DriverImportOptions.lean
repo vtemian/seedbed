@@ -33,10 +33,10 @@ private theorem request_spec (src : Slice U8) (s t : full.Parser) (q : full.Requ
     simp only [specScan, allowed_eq, Std.bind_ok, show specTokenKind x.kind = (specToken x).kind by rfl]
     cases (specToken x).kind == .kwWith || (specToken x).kind == .kwAssert with
     | false =>
-      simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
+      simp only [Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
       exact Delivers.done ⟨ext, rfl⟩
     | true =>
-      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+      simp only [↓reduceIte, WP.spec_ok]
       apply Delivers.call (Nat.lt_succ_self _)
         (ih t q (.Node .ImportAttributes) ctx rfl hm hc ext.2.1)
       intro r u post
@@ -58,7 +58,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [import_token.Mode.read, show specTokenKind .Comma = .comma by rfl] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
@@ -75,7 +76,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [import_token.Mode.read, show specTokenKind .LeftBrace = .leftBrace by rfl] at post
     cases r with
     | Err e =>
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨grow, ?_⟩
       cases e

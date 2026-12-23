@@ -25,7 +25,8 @@ private theorem close_spec (src : Slice U8) (s t : full.Parser) (ctx : Initial.C
   have grow := ext.trans more
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow, ?_⟩
     cases e
@@ -34,7 +35,8 @@ private theorem close_spec (src : Slice U8) (s t : full.Parser) (ctx : Initial.C
     all_goals rw [post]; rfl
   | Ok stop =>
     obtain ⟨_, _, last, hit, ⟨_, rfl, _⟩, seen⟩ := post
-    rw [hit, WP.spec_ok]
+    rw [hit]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow, _, _, _, rfl, ⟨value, stop, rfl, rfl, rel.grow more⟩, ?_⟩
     simp [seen, ht, Initial.Derivation.append]
@@ -64,7 +66,8 @@ private theorem trailing_spec (src : Slice U8) (s t : full.Parser) (ctx : Initia
       exact close_spec src s u ctx value v value.span.stop (first.append {}) mode grow
         (rel.grow more) hi (by simp [post.1, ht, Initial.Derivation.append])
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨grow, ?_⟩
     case TooLarge => exact post
@@ -105,7 +108,7 @@ theorem finish_spec (src : Slice U8) (s t u : full.Parser) (ctx : Initial.Contex
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, rfl, ⟨value, rfl, rfl, span, means⟩, seen⟩ := post
-    rw [finish, Full.importOptionsAfter, Initial.cutReply, Full.import_bind_hit,
+    rw [finish, Full.importOptionsAfter, Full.import_cut_hit, Full.import_bind_hit,
       Full.prependReply_append]
     exact trailing_spec src s u ctx value v (first.append tr)
       (hm.trans (congrArg specMode more.1.symm)) grow ⟨rfl, span, means⟩
