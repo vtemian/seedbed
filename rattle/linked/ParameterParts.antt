@@ -1,0 +1,155 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use empty_parts
+from ml.SeedbedPython.FunsPart022 use parse-slash_no_default, parse-slash_with_default, parse-star_etc, parameters_full,
+    seedbed_python-parser-parameter-slash_no_default-parameters as left,
+    seedbed_python-parser-parameter-slash_with_default-parameters as right,
+    seedbed_python-parser-parameter-plain-parameters as plain_rule,
+    seedbed_python-parser-parameter-defaulted_parameters as default_rule,
+    seedbed_python-parser-parameter-star-parameters as star_rule,
+    seedbed_python-parser-parameter-parameters-tail as read,
+    seedbed_python-parser-parameter-optional-star_etc as optional,
+    seedbed_python-parser-parameter-finish-parameters as finish
+from ml.SeedbedPython.Types use seedbed_python-parser-parameter-ParametersTail-coded as tail,
+    seedbed_python-parser-parameter-StarTail-coded as stars, ArgumentParts-coded as arg,
+    SlashWithDefault-coded as slash, StarEtc-coded as star
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-parameter-ParametersTail as fields,
+    parser-parameter-StarTail as last, parser-action-ArgumentParts as parts, tree-NodeId as node
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ArgumentValues use Parts
+from Rattle.seedbed_python.specs.BuildArguments use Parameters
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values, empty, hit
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, alt, prove
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParameterSlash use Input as Left, DefaultInput as Right, plain, defaults, advanced
+from Rattle.seedbed_python.specs.ParameterStar use ending
+from Rattle.seedbed_python.specs.ParameterTail use Input as Tail, StarInput, Parameters as Read, Optional
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, followed
+from Rattle.seedbed_python.specs.Steps use with_value
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.WhileLoop use Node
+from RattleGenerated.Prelude use List, Result
+from std.Path use refl, subst, ◌≡◌
+
+abbrev write : Count → model.ArgumentParts → Node
+write p a =
+    (λ src s e d. finish s a p e,
+     (λ _ _ _ _. Unit {0}),
+     (λ xs old new i d r. Parameters old new (parts a) (count p) i r),
+     λ xs old new i d r h _ src s e b bytes same pos budget. h s a p e same refl refl pos)
+
+abbrev regular : Count → Vec Word → Maybe model.SlashWithDefault → Vec Word → Node
+regular p first second names =
+    ending tail fields read Tail word_code node (λ t. t.end)
+        (λ t. write p record { slash_without_default = first; slash_with_default = second; plain_names = names;
+            names_with_default = t.names_with_default; star_etc = t.star_etc }) (λ _ _ _ _. tt)
+
+abbrev pub shared : Count → Vec Word → Vec model.NameDefaultPair → Node
+shared p names ys =
+    ending stars last optional StarInput word_code node (λ t. t.end)
+        (λ t. write p record { slash_without_default = empty; slash_with_default = none; plain_names = names;
+            names_with_default = ys; star_etc = t.star_etc }) (λ _ _ _ _. tt)
+
+abbrev set_star : model.ArgumentParts → model.StarEtc → model.ArgumentParts
+set_star a x = record { slash_without_default = a.slash_without_default; slash_with_default = a.slash_with_default;
+    plain_names = a.plain_names; names_with_default = a.names_with_default; star_etc = some x }
+
+abbrev only_star : Count → model.StarEtc → Node
+only_star p x =
+    (λ src s e d. bind ⦃cα = arg⦄ ⦃cβ = state_code step_code⦄ empty_parts
+        (λ a. finish s (set_star a x) p e),
+     (λ _ _ _ _. Unit {0}),
+     (λ xs old new i d r. (v : rt.parser-action-ArgumentParts) × Parts v ×
+         ((a : model.ArgumentParts) → v ≡ parts a → Parameters old new (parts (set_star a x)) (count p) i r)),
+     λ xs old new i d r h _ src s e b bytes same pos budget.
+        with_value arg parts match_code hit _ _ h.0 r new h.1
+            (λ a eq. h.2 a eq s (set_star a x) p e same refl refl pos))
+
+abbrev left_plan : Node
+left_plan = capture word_code node (λ p. followed word_code node vector values
+    (leaf vector values parse-slash_no_default Left)
+    (λ xs. plain word_code node (λ _ q. regular p xs none q.items)))
+
+abbrev right_plan : Node
+right_plan = capture word_code node (λ p. followed word_code node slash project.parser-SlashWithDefault
+    (leaf slash project.parser-SlashWithDefault parse-slash_with_default Right)
+    (λ x. regular p empty (some x) empty))
+
+abbrev plain_plan : Node
+plain_plan = plain word_code node (λ p q. advanced word_code node p (regular p empty none q.items))
+
+abbrev default_plan : Node
+default_plan = defaults word_code node (λ p q. advanced word_code node p (shared p empty q.items))
+
+abbrev star_plan : Node
+star_plan = capture word_code node (λ p. followed word_code node star project.parser-StarEtc
+    (leaf star project.parser-StarEtc parse-star_etc StarInput) (only_star p))
+
+abbrev full : Node
+full =
+    let next = alt word_code node in
+    next left left_plan.1 (next right right_plan.1 (next plain_rule plain_plan.1
+        (next default_rule default_plan.1 (leaf word_code node star_rule star_plan.1))))
+
+abbrev pub Input : Domain
+Input = full.1
+
+pub at_tail : {xs : List ℕ} {old new : rt.parser-Parser} {i j d : ℕ}
+    {r : Result rt.parser-parameter-ParametersTail rt.error-ParseError} →
+    i ≡ j → Read xs old new i d r → Read xs old new j d r
+at_tail {xs} {old} {new} {i} {j} {d} {r} eq = subst (λ pos. Read xs old new pos d r) eq
+
+pub at_star : {xs : List ℕ} {old new : rt.parser-Parser} {i j d : ℕ}
+    {r : Result rt.parser-parameter-StarTail rt.error-ParseError} →
+    i ≡ j → Optional xs old new i d r → Optional xs old new j d r
+at_star {xs} {old} {new} {i} {j} {d} {r} eq = subst (λ pos. Optional xs old new pos d r) eq
+
+abbrev pub LeftGroup : Evidence
+LeftGroup = Claim word_code node left left_plan.1
+
+pub left_plan_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    left_plan.2 xs old new i d r → LeftGroup xs old new i d r
+left_plan_model = prove word_code node left left_plan refl
+
+abbrev pub RightGroup : Evidence
+RightGroup = Claim word_code node right right_plan.1
+
+pub right_plan_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    right_plan.2 xs old new i d r → RightGroup xs old new i d r
+right_plan_model = prove word_code node right right_plan refl
+
+abbrev pub Plain : Evidence
+Plain = Claim word_code node plain_rule plain_plan.1
+
+pub plain_plan_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    plain_plan.2 xs old new i d r → Plain xs old new i d r
+plain_plan_model = prove word_code node plain_rule plain_plan refl
+
+abbrev pub Defaulted : Evidence
+Defaulted = Claim word_code node default_rule default_plan.1
+
+pub default_plan_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    default_plan.2 xs old new i d r → Defaulted xs old new i d r
+default_plan_model = prove word_code node default_rule default_plan refl
+
+abbrev pub Star : Evidence
+Star = Claim word_code node star_rule star_plan.1
+
+pub star_plan_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    star_plan.2 xs old new i d r → Star xs old new i d r
+star_plan_model = prove word_code node star_rule star_plan refl
+
+abbrev pub Full : Evidence
+Full = Claim word_code node parameters_full full.1
+
+pub parameters_full_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    full.2 xs old new i d r → Full xs old new i d r
+parameters_full_model = prove word_code node parameters_full full refl

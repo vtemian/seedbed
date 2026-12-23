@@ -398,6 +398,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_parameter_alternatives_finish_their_own_argument_parts(self):
+        source = self.root / "src/parser/parameter.rt"
+        original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
+        source.write_text(original)
+        native_model.parameter_parts(self.root)
+        proof = self.lib.read_text()
+        order = ["slash_no_default", "slash_with_default", "plain", "defaulted", "star"]
+        full = proof.split("parser-parameter-parameters_full-returns-clause-model known =", 1)[1].split("\n\n", 1)[0]
+        offsets = [full.index(f"{name}_parameters") for name in order]
+        self.assertEqual(offsets, sorted(offsets))
+        for name in order:
+            prefix = f"parser-parameter-{name}_parameters-returns-clause-model known ="
+            body = proof.split(prefix, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.finish_parameters.ensures.model", body)
+            self.assertEqual("known.empty_parts-parts.ensures.model" in body, name == "star")
+        self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
+                         port_runtime.erase("parser/parameter", source.read_text()).split())
+
     def test_parameter_tail_tries_named_bare_and_double_stars_in_order(self):
         source = self.root / "src/parser/parameter.rt"
         original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()

@@ -1105,6 +1105,12 @@ the optional star group and the full tail of defaulted and
 keyword-only parameters. Each retry starts at the same token
 with the state returned by the preceding attempt.
 
+`linked/ParameterParts.antt` compares the five alternatives of
+`parameters_full` in order. Each sends the original start, the
+last consumed position and the assembled argument parts to
+`finish_parameters`. Only the star-only form starts with
+`empty_parts` and replaces its star group.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

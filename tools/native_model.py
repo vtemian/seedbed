@@ -681,6 +681,57 @@ def parameter_calls(field, label, paths, facts, names, *, final=False, transport
     return result
 
 
+def parameter_parts(target):
+    module = "ParameterParts"
+    args = MEMO_ARGS[:-1]
+    lib = target / "proofs/Lib.antt"
+    use = ("use Rattle.seedbed_python.specs.ParameterParts as parameterparts\n"
+           "from Rattle.seedbed_python.specs.FileTail use empty_eq as no_names\n")
+    lib.write_text(use + lib.read_text())
+
+    def finish(facts):
+        return f"(grind only (pos, {facts}, known.finish_parameters.ensures.model))"
+
+    def tail(facts, default=False, direct=False):
+        child, label = ("optional_star_etc", "star") if default else ("parameters_tail", "tail")
+        move = None if direct else f"parameterparts.at_{label} (λ t. (items t).end)"
+        return parameter_calls(child, label, {"": finish("ending, " + facts)}, "pos", "t ending", transport=move)
+
+    def group(slash=False, default=False):
+        if slash:
+            calls = tail("names, items")
+        else:
+            blanks = "known.new-2.ensures.value" + (", known.new-3.ensures.value" if default else "")
+            calls = tail("items, no_names, " + blanks, default)
+            calls = {k: f"(grind default_tactic, λ diff. {v})" for k, v in calls.items()}
+            calls["-then-end-pos"] = "(grind default_tactic)"
+        form, label = ("with", "defaulted") if default else ("no", "plain")
+        return parameter_calls(f"repeat_param_{form}_default", label, calls, "known.new.ensures.value",
+                               ("j start" if slash else "p pos") + " q items")
+
+    def hit(child, calls):
+        proof = child_call(child, {k: f"(λ x names. {v})" for k, v in calls.items()})
+        return {k: f"(λ p pos. {v})" for k, v in proof.items()}
+
+    right = tail("names, no_names, known.new.ensures.value, known.new-2.ensures.value", direct=True)
+    star = {"": "(known.empty_parts-parts.result, known.empty_parts-parts.ensures.model, λ a eq. " + finish("names, eq") + ")"}
+    rules = {
+        "slash_no_default_parameters": ("LeftGroup", "left_plan", hit("parse_slash_no_default", group(slash=True))),
+        "slash_with_default_parameters": ("RightGroup", "right_plan", hit("parse_slash_with_default", right)),
+        "plain_parameters": ("Plain", "plain_plan", group()),
+        "defaulted_parameters": ("Defaulted", "default_plan", group(default=True)),
+        "star_parameters": ("Star", "star_plan", hit("parse_star_etc", star)),
+    }
+    full = native_choices.ordered(tuple(rules), choice_evidence, "known.star_parameters.ensures.model")
+    rules["parameters_full"] = ("Full", "parameters_full", full)
+    for name, (model, proof, cases) in rules.items():
+        header = pattern_signature(name).removeprefix("pub(super) ")
+        if name in ("plain_parameters", "star_parameters", "parameters_full"):
+            header = f"fn {name}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+        paths(target, "parser/parameter", name, header, module, model, proof + "_model",
+              tuple(k for k in cases if k), args, recursive=True, evidence=cases)
+
+
 def parameter_tail(target):
     file = "parser/parameter"
     module = "ParameterTail"
@@ -6175,7 +6226,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash", "ParameterStar", "ParameterTail",
+               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash", "ParameterStar", "ParameterTail", "ParameterParts",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -6319,6 +6370,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     parameter_slash(target)
     parameter_star(target)
     parameter_tail(target)
+    parameter_parts(target)
     augassign(target)
     single_node(target)
     constants(target)
