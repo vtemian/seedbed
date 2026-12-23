@@ -24,7 +24,7 @@ theorem next_spec (src : Slice U8) (mode : token.Mode) (o : Owner) (head : Head)
   cases o with
   | Arguments =>
     simp only [next, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, request_eq, WP.spec_ok]
-    exact .inl ⟨rfl, rfl⟩
+    exact .inl (by constructor <;> trivial)
   | Properties =>
     simp only [next, Std.bind_ok, ↓reduceIte, Owner.read, Full.propertyRead]
     apply WP.spec_bind (scanner.scan_correct src head.items.span.stop .Normal mode)
@@ -43,6 +43,6 @@ theorem next_spec (src : Slice U8) (mode : token.Mode) (o : Owner) (head : Head)
       · simp only [ite_eq_left ha, failed, WP.spec_ok]
         exact .inr (.inr ⟨t.span.start, rfl, rfl⟩)
       · simp only [ite_eq_right ha, request_eq, WP.spec_ok]
-        exact .inl ⟨rfl, rfl⟩
+        exact .inl (by constructor <;> trivial)
 
 end seedbed_typescript.parser.driver.comma

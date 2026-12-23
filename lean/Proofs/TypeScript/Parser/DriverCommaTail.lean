@@ -25,14 +25,16 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (o : Owner) (head : Head)
     have mode := hm.trans (congrArg specMode ext.1.symm)
     have cursor : items.span.stop = head.items.span.stop.val := congrArg Span.stop valid.rel.span
     have hi : items.span.stop ≤ (specSource src).length := by rw [cursor]; exact valid.rel.bounds.2
-    have progress := o.progress src ctx depth
+    have progress : Full.ArrayProgress (specSource src) (o.read src ctx depth) :=
+      o.progress src ctx depth
     rw [Full.commaCollect_succ progress]
     apply WP.spec_mono (next_spec src t.mode o head ctx depth mode)
     intro k started
     rcases started with ⟨rfl, called⟩ | ⟨e, rfl, bad⟩ | ⟨p, rfl, bad⟩
-    all_goals first
-      | rw [← cursor] at bad; rw [bad]; exact Delivers.done ⟨ext, rfl⟩
-      | skip
+    all_goals try
+      rw [← cursor] at bad
+      rw [bad]
+      exact Delivers.done ⟨ext, rfl⟩
     have room : (child head).depth.val < depth + 1 := Nat.lt_succ_of_le hd.le
     have ih' : Children src (child head).depth.val := hd.symm ▸ ih
     apply Delivers.call room (ih'.node (q := child head) o.item o.plain mode hc ext.2.1)
