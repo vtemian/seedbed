@@ -13,6 +13,11 @@ private theorem star_complete (ctx : Context) (star : Option text.Span) :
   erw [Full.Node.completeNames_mk]
   rfl
 
+private theorem async_complete (s : text.Span) (ctx : Context) :
+    (Full.Node.mk (specSpan s) .asyncKeyword .nil (fullFlags ctx)).completeNames = true := by
+  erw [Full.Node.completeNames_mk]
+  rfl
+
 theorem Valid.functionDeclaration (h : Valid t table) {ctx : Context}
     {fields : FunctionFields} {body : Option NodeId}
     {fs : Full.Fields Full.Node Full.Kind.functionDeclaration.layout}
@@ -54,7 +59,7 @@ theorem Valid.functionExpression (h : Valid t table) {ctx : Context}
   apply matches_plain rfl
   erw [Full.Node.completeNames_mk]
   cases modifier <;>
-    simpa [Full.Fields.children, star_complete, functionModifiers, Full.Node.completeNames_mk] using!
+    simpa [Full.Fields.children, star_complete, functionModifiers, async_complete] using!
       (h.optional hn).combine
         ((h.optionalItems ht).combine
         ((h.items hp).combine
