@@ -49,6 +49,10 @@ fn can_follow_export(kind: TokenKind) -> bool {
             && can_follow_modifier(kind))
 }
 
+fn can_follow_static(kind: TokenKind, stop_at_block: bool) -> bool {
+    can_follow_modifier(kind) && !(stop_at_block && kind == TokenKind::LeftBrace)
+}
+
 fn same_line(src: &[u8], pos: usize, mode: Mode, kind: TokenKind) -> bool {
     let Ok(next) = scan(src, pos, Goal::Normal, mode) else {
         return false;
@@ -109,8 +113,7 @@ fn modifier_follows(src: &[u8], pos: usize, mode: Mode, context: Context, kind: 
             next.kind == TokenKind::KwEnum
         }
     } else if kind == TokenKind::KwStatic {
-        can_follow_modifier(next.kind)
-            && !(context.stop_at_static_block && next.kind == TokenKind::LeftBrace)
+        can_follow_static(next.kind, context.stop_at_static_block)
     } else {
         !next.preceding_line_break() && can_follow_modifier(next.kind)
     }
