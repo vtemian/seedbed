@@ -38,7 +38,7 @@ fn automatic(pos: usize, item: &Token) -> Result<Terminator, ParseError> {
     }
 }
 
-fn terminator(
+pub(super) fn terminator(
     state: &mut Parser,
     pos: usize,
     depth: usize,

@@ -9,6 +9,7 @@ mod jsdoc_path;
 pub(crate) mod jsx;
 mod jsx_delimiter;
 mod jsx_word;
+mod jump;
 mod keyword;
 mod keyword_head;
 mod literal_type;
