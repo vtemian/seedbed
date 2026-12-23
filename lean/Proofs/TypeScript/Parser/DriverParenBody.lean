@@ -10,7 +10,7 @@ namespace seedbed_typescript.parser.driver.paren_arrow
 
 open Spec.TypeScript
 
-private theorem colon_eq (src : Slice U8) (mode : token.Mode) (pos : Usize)
+theorem colon_eq (src : Slice U8) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
     colon src mode pos = ok (Full.parenColon (specSource src) ctx pos.val) := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src pos .Normal mode)

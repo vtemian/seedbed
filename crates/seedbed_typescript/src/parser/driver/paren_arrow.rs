@@ -226,7 +226,7 @@ fn marker(
     })
 }
 
-fn colon(src: &[u8], mode: Mode, pos: usize) -> bool {
+pub(super) fn colon(src: &[u8], mode: Mode, pos: usize) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t.kind == TokenKind::Colon,
         Err(_) => false,

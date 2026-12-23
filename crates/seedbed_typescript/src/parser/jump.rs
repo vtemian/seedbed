@@ -31,7 +31,7 @@ pub(super) fn checked_stop(
     }
 }
 
-fn ends_statement(item: &Token) -> bool {
+pub(super) fn ends_statement(item: &Token) -> bool {
     item.kind == TokenKind::Semicolon
         || item.kind == TokenKind::Eof
         || item.kind == TokenKind::RightBrace

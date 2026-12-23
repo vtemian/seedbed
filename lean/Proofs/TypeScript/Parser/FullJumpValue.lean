@@ -19,7 +19,7 @@ def ValueRel (src : Source) (pos : Nat) (out : full.Parser) (p : Option full.Par
 
 abbrev ValuePost (src : Source) (pos : Nat) := full.Post (ValueRel src pos)
 
-private theorem ends_statement_eq (x : token.Token) :
+theorem ends_statement_eq (x : token.Token) :
     ends_statement x = ok (Initial.termination .statement 0 (specToken x)).isSome := by
   have toEq {m : Result Bool} {v : Bool} (hr : m ⦃ r => r = v ⦄) : m = ok v := by
     cases m <;> simp_all
