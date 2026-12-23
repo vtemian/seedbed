@@ -66,10 +66,10 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   rintro _ rfl
   cases Full.variableAhead (specSource src) ctx q.pos.val with
   | none =>
-    simp only [Option.isSome_none, Bool.not_false, ↓reduceIte, failed, WP.spec_ok]
+    simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   | some kind =>
-    simp only [Option.isSome_some, Bool.not_true, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+    simp only [Option.isSome_some, ↓reduceIte, WP.spec_ok]
     apply Delivers.tagged
     let child := { q with context := { q.context with allow_in := true } }
     have context : child.context = full.project (ctx.enter .allowIn) := by
