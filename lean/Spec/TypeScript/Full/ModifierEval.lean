@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.AssignmentOperator
 import Spec.TypeScript.Full.CallEval
 import Spec.TypeScript.Full.LiteralEval
 
@@ -12,6 +13,23 @@ theorem modifierKeywords_distinct :
     ((modifierKeywords ++ [staticModifier]).map Leaf.token).Nodup ∧
     ((modifierKeywords ++ [staticModifier]).map (fun leaf => leaf.label.val)).Nodup ∧
     ((modifierKeywords ++ [staticModifier]).map Leaf.kind).Nodup := by decide +kernel
+
+def modifierSelect (k : TokenKind) : Option (Leaf .modifier) :=
+  (modifierKeywords ++ [staticModifier]).find? (fun x => k == x.token)
+
+theorem modifierSelect_some {k : TokenKind} {x : Leaf .modifier} :
+    modifierSelect k = some x ↔ x ∈ modifierKeywords ++ [staticModifier] ∧ k = x.token :=
+  findToken_some modifierKeywords_distinct.1
+
+theorem modifierSelect_node {k : TokenKind} {x : Leaf .modifier}
+    (hs : modifierSelect k = some x) (t : Token) (flags : Flags) :
+    keywordNode (modifierSelect k) t.span flags = some (.mk t.span x.kind (x.fields t) flags) := by
+  rw [hs]
+  have hm := (modifierSelect_some.mp hs).1
+  simp only [modifierKeywords, List.cons_append, List.nil_append, List.mem_cons,
+    List.not_mem_nil, or_false] at hm
+  rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl | rfl | rfl <;> rfl
 
 private theorem modifierChoice_hit {xs : List (Leaf .modifier)}
     (hit : eval src call ctx pos (xs.foldr (fun leaf rest => .choice (modifierForm leaf) rest)

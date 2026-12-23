@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.FullArena
+import Spec.TypeScript.Full.ModifierEval
 import Spec.TypeScript.Full.Operator
 import Spec.TypeScript.Full.TypeKeywordEval
 open Aeneas Aeneas.Std
@@ -36,6 +37,7 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .ThisType => some (.mk span .thisType .nil flags)
     | .AsyncKeyword => some (.mk span .asyncKeyword .nil flags)
     | .KeywordType k => Full.keywordNode (Full.primitiveSelect (specTokenKind k)) span flags
+    | .Modifier k => Full.keywordNode (Full.modifierSelect (specTokenKind k)) span flags
     | .ThisKeyword => some (.mk span .thisKeyword .nil flags)
     | .SuperKeyword => some (.mk span .superKeyword .nil flags)
     | .ImportKeyword => some (.mk span .importKeyword .nil flags)

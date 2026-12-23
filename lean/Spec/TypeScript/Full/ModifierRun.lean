@@ -1,27 +1,9 @@
-import Spec.TypeScript.Full.AssignmentOperator
 import Spec.TypeScript.Full.ModifierEval
 import Spec.TypeScript.Full.ModifierFollow
 
 namespace Spec.TypeScript.Full
 
 open Initial
-
-def modifierSelect (k : TokenKind) : Option (Leaf .modifier) :=
-  (modifierKeywords ++ [staticModifier]).find? (fun x => k == x.token)
-
-theorem modifierSelect_some {k : TokenKind} {x : Leaf .modifier} :
-    modifierSelect k = some x ↔ x ∈ modifierKeywords ++ [staticModifier] ∧ k = x.token :=
-  findToken_some modifierKeywords_distinct.1
-
-theorem modifierSelect_node {k : TokenKind} {x : Leaf .modifier}
-    (hs : modifierSelect k = some x) (t : Token) (flags : Flags) :
-    keywordNode (modifierSelect k) t.span flags = some (.mk t.span x.kind (x.fields t) flags) := by
-  rw [hs]
-  have hm := (modifierSelect_some.mp hs).1
-  simp only [modifierKeywords, List.cons_append, List.nil_append, List.mem_cons,
-    List.not_mem_nil, or_false] at hm
-  rcases hm with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl <;> rfl
 
 def Leaf.modifierResult (x : Leaf .modifier) (src : Source) (ctx : Context) (pos : Nat)
     (t : Token) : Reply Node :=

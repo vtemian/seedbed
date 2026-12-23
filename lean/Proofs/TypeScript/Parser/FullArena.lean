@@ -21,6 +21,8 @@ def project (ctx : Initial.Context) : Context :=
     allow_conditional_type := ctx.flags.allowConditionalType
     in_with_statement := ctx.flags.inWithStatement
     type_probe := ctx.flags.typeProbe
+    permit_const_modifier := ctx.flags.permitConstModifier
+    stop_at_static_block := ctx.flags.stopAtStaticBlock
     jsx_entry := projectEntry ctx.flags.jsxEntry }
 
 def fullFlags (c : Context) : Full.Flags :=
