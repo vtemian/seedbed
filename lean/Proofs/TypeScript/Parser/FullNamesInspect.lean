@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Parser.FullNamesAction
 import Proofs.TypeScript.Parser.FullNamesLeaves
 import Proofs.TypeScript.Parser.FullNamesFunction
+import Proofs.TypeScript.Parser.FullNamesObject
 import Proofs.TypeScript.Parser.FullNamesFunctions
 import Proofs.TypeScript.Parser.FullCallTarget
 open Aeneas Aeneas.Std Result
@@ -55,6 +56,8 @@ private def family : full.Kind → Family
   | .ModifiedTypeMember .. | .SimpleArrow .. | .ParenArrow .. | .IndexSignature .. |
     .CallSignature .. | .ConstructSignature .. | .GetAccessor .. | .SetAccessor .. |
     .TypeAliasDeclaration .. | .InterfaceDeclaration .. | .FunctionType .. |
+    .PropertyAssignment .. | .ShorthandPropertyAssignment .. | .ValueGetter .. |
+    .ValueSetter .. | .MethodDeclaration .. |
     .FunctionDeclaration .. | .FunctionExpression .. |
     .ConstructorType .. | .Parameter .. | .ModifiedParameter .. | .TypeParameter .. |
     .ThisParameter .. | .SingleParameter .. | .MethodSignature .. |
@@ -81,6 +84,7 @@ private theorem inspect_signature {src : Source} {t : Table} {table : full.Table
   next =>
     cases kind <;> try contradiction
     all_goals simp only [inspect, declaration, parameters, arrow, callable, function_status,
+      object_member, object_status,
       signature, name_eq,
       optional_eq, items_eq, optional_items_eq, child_eq, get_eq, join_eq, plain_eq,
       parameter_eq, Std.bind_ok, WP.spec_ok]
@@ -149,6 +153,28 @@ private theorem inspect_signature {src : Source} {t : Table} {table : full.Table
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! (h.child hi).combine
         ((h.optionalItems hp).combine ((h.optionalItems hc).combine (h.items hm)))
+    case PropertyAssignment =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.objectValue hf
+    case ShorthandPropertyAssignment =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.shortValue hf
+    case ValueGetter | ValueSetter =>
+      obtain ⟨_, result, rfl⟩ := Option.map_eq_some_iff.mp hd
+      obtain ⟨_, hm, rest⟩ := Option.bind_eq_some_iff.mp result
+      obtain ⟨_, hk, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, ht, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hp, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hr, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hb, last⟩ := Option.bind_eq_some_iff.mp rest
+      cases last
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.optionalItems hm).combine ((h.child hk).combine
+        ((h.optionalItems ht).combine ((h.items hp).combine ((h.optional hr).combine (h.optional hb)))))
+    case MethodDeclaration =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.objectMethod hf
     case FunctionDeclaration =>
       obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
       exact h.functionDeclaration hf

@@ -130,6 +130,57 @@ def resolveAccessor (src : Source) (t : Table) (key : NodeId) (types : Option It
 def functionStar (ctx : Context) (star : Option text.Span) : Option Full.Node :=
   star.map fun s => .mk (specSpan s) .asteriskToken .nil (fullFlags ctx)
 
+def objectQuestion (ctx : Context) (span : Option text.Span) : Option Full.Node :=
+  span.map fun s => .mk (specSpan s) .questionToken .nil (fullFlags ctx)
+
+def objectBang (ctx : Context) (span : Option text.Span) : Option Full.Node :=
+  span.map fun s => .mk (specSpan s) .exclamationToken .nil (fullFlags ctx)
+
+def objectEqual (ctx : Context) (span : Option text.Span) : Option Full.Node :=
+  span.map fun s => .mk (specSpan s) .equalsToken .nil (fullFlags ctx)
+
+def resolveObjectValue (src : Source) (t : Table) (ctx : Context) (mods : Option Items)
+    (field : ObjectField) (value : NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.propertyAssignment.layout) := do
+  let ms ← resolveOptionalItems src t mods
+  let key ← resolve t field.name
+  let v ← resolve t value
+  return .optionalMany ms (.child key (.optional (objectQuestion ctx field.question)
+    (.optional (objectBang ctx field.bang) (.child v .nil))))
+
+def resolveShortValue (src : Source) (t : Table) (ctx : Context) (mods : Option Items)
+    (field : ObjectField) (equal : Option text.Span) (value : Option NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.shorthandPropertyAssignment.layout) := do
+  let ms ← resolveOptionalItems src t mods
+  let key ← resolve t field.name
+  let v ← resolveOptional t value
+  return .optionalMany ms (.child key (.optional (objectQuestion ctx field.question)
+    (.optional (objectBang ctx field.bang) (.optional (objectEqual ctx equal) (.optional v .nil)))))
+
+def resolveValueAccessor (src : Source) (t : Table) (mods : Option Items) (key : NodeId)
+    (tail : ObjectBody) : Option (Full.Fields Full.Node Full.Kind.getAccessor.layout) := do
+  let ms ← resolveOptionalItems src t mods
+  let k ← resolve t key
+  let ts ← resolveOptionalItems src t tail.types
+  let ps ← resolveItems src t tail.parameters
+  let ty ← resolveOptional t tail.result
+  let b ← resolveOptional t tail.body
+  return .optionalMany ms (.child k (.optionalMany ts
+    (.many ps (.optional ty (.optional b (.derived .nil))))))
+
+def resolveObjectMethod (src : Source) (t : Table) (ctx : Context) (mods : Option Items)
+    (star : Option text.Span) (field : ObjectField) (tail : ObjectBody) :
+    Option (Full.Fields Full.Node Full.Kind.methodDeclaration.layout) := do
+  let ms ← resolveOptionalItems src t mods
+  let key ← resolve t field.name
+  let ts ← resolveOptionalItems src t tail.types
+  let ps ← resolveItems src t tail.parameters
+  let ty ← resolveOptional t tail.result
+  let b ← resolveOptional t tail.body
+  return .optionalMany ms (.optional (functionStar ctx star) (.child key
+    (.optional (objectQuestion ctx field.question) (.optional (objectBang ctx field.bang)
+      (.optionalMany ts (.many ps (.optional ty (.optional b (.derived .nil)))))))))
+
 def functionModifiers (ctx : Context) (pos : Usize) (modifier : Option text.Span) :
     Option (Initial.Items Full.Node) :=
   modifier.map fun s =>
@@ -553,6 +604,19 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
         (resolveOptionalItems src t params).bind fun types =>
           (resolve t body).map fun ty => .mk span .typeAliasDeclaration
             (.optionalMany none (.child key (.optionalMany types (.child ty .nil)))) flags
+    | .PropertyAssignment ms field value =>
+      (resolveObjectValue src t n.context ms field value).map fun fs =>
+        .mk span .propertyAssignment fs flags
+    | .ShorthandPropertyAssignment ms field equal value =>
+      (resolveShortValue src t n.context ms field equal value).map fun fs =>
+        .mk span .shorthandPropertyAssignment fs flags
+    | .ValueGetter ms key body =>
+      (resolveValueAccessor src t ms key body).map fun fs => .mk span .getAccessor fs flags
+    | .ValueSetter ms key body =>
+      (resolveValueAccessor src t ms key body).map fun fs => .mk span .setAccessor fs flags
+    | .MethodDeclaration ms star field body =>
+      (resolveObjectMethod src t n.context ms star field body).map fun fs =>
+        .mk span .methodDeclaration fs flags
     | .FunctionDeclaration fields body =>
       (resolveFunctionDeclaration src t n.context fields body).map fun fs =>
         .mk span .functionDeclaration fs flags
