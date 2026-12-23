@@ -1,44 +1,19 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Option, Some, None, Ok, Err, length,
     inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
-from Prim.Native.Nat use zero, suc
 from native.List use get_or
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.JsxTokens use
     Plain, EscapeIssue, Identifier, Extended, early, missing, escape, receiver, name
 from Rattle.seedbed_typescript.specs.Identifier use Suffix
 from Rattle.seedbed_typescript.specs.LetterDriver use allowed, suffix
-from Rattle.seedbed_typescript.specs.Runs use Decide
+pub from Rattle.seedbed_typescript.specs.KeywordEscape use every
+from Rattle.seedbed_typescript.specs.KeywordEscape use plain
 from Rattle.seedbed_typescript.specs.MovementDriver use nth, emit
 from Rattle.seedbed_typescript.specs.DepthRoom use Pending, State
 from Rattle.seedbed_typescript.specs.TerminalDriver use Answer
 use Rattle.seedbed_typescript.specs.EscapeDriver as escaped
 use Rattle.seedbed_typescript.specs.TerminalDriver as token
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
-
-abbrev All : (ℕ → Type 0) → ℕ → Type 0
-All P n = (i : ℕ) → i < n → P i
-
-pub every : (n : ℕ) (P : ℕ → Type 0) → Decide P → All P n ⊎ ¬ (All P n)
-every zero P decide = inl (λ _ lt. absurd (grind only (lt)))
-every (suc n) P decide =
-    elim (every n P decide) [
-      | inr miss ↦ inr (λ all. miss (λ i lt. all i (grind only (lt))))
-      | inl pre ↦
-          elim (decide n) [
-            | inr bad ↦ inr (λ all. bad (all n (grind)))
-            | inl end ↦ inl (λ i lt.
-                let cases : (i < n) ⊎ (i ≡ n) = grind only (lt) in
-                elim cases [ | inl old ↦ pre i old | inr last ↦ rw last end ])
-          ]
-    ]
-
-plain : (s : List ℕ) (start stop : ℕ) → Plain s start stop ⊎ ¬ (Plain s start stop)
-plain s start stop =
-    let P : ℕ → Type 0 = λ j. start ≤ j → ¬ (get_or s j 0 ≡ 92) in
-    elim (every stop P (λ _. grind)) [
-      | inl all ↦ inl (λ i lo hi. all i hi lo)
-      | inr miss ↦ inr (λ all. miss (λ i hi lo. all i lo hi))
-    ]
 
 abbrev pub AnswerAt : Parser → ℕ → Type 0
 AnswerAt p stop = (e : Option Diagnostic) × EscapeIssue p stop e × Pending e

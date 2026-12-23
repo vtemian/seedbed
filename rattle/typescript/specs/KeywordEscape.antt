@@ -1,0 +1,55 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, cond, eqb, inl, inr, refl, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc, ◌-◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Runs use Decide
+
+abbrev pub Plain : List ℕ → ℕ → ℕ → Type 0
+Plain s start stop = (i : ℕ) → start ≤ i → i < stop → ¬ (get_or s i 0 ≡ 92)
+
+abbrev All : (ℕ → Type 0) → ℕ → Type 0
+All P n = (i : ℕ) → i < n → P i
+
+pub every : (n : ℕ) (P : ℕ → Type 0) → Decide P → All P n ⊎ ¬ (All P n)
+every zero P decide = inl (λ _ lt. absurd (grind only (lt)))
+every (suc n) P decide =
+    elim (every n P decide) [
+      | inr miss ↦ inr (λ all. miss (λ i lt. all i (grind only (lt))))
+      | inl pre ↦
+          elim (decide n) [
+            | inr bad ↦ inr (λ all. bad (all n (grind)))
+            | inl end ↦ inl (λ i lt.
+                let cases : (i < n) ⊎ (i ≡ n) = grind only (lt) in
+                elim cases [ | inl old ↦ pre i old | inr last ↦ rw last end ])
+          ]
+    ]
+
+pub plain : (s : List ℕ) (start stop : ℕ) → Plain s start stop ⊎ ¬ (Plain s start stop)
+plain s start stop =
+    let P : ℕ → Type 0 = λ j. start ≤ j → ¬ (get_or s j 0 ≡ 92) in
+    elim (every stop P (λ _. grind)) [
+      | inl all ↦ inl (λ i lo hi. all i hi lo)
+      | inr miss ↦ inr (λ all. miss (λ i hi lo. all i lo hi))
+    ]
+
+pub spelling : (s : List ℕ) (start stop : ℕ) → (b : Bool) × ((b ≡ true) ↔ Plain s start stop)
+spelling s start stop =
+    elim (plain s start stop) [
+      | inl ok ↦ (true, (λ _. ok, λ _. refl))
+      | inr bad ↦ (false, (λ h. absurd (grind only (h)), λ ok. absurd (bad ok)))
+    ]
+
+abbrev pub check : List ℕ → Token → Bool
+check s t =
+    cond (eqb (83 - t.kind) 0)
+      (cond (eqb (t.kind - 166) 0) (spelling s t.start t.end).0 true)
+      true
+
+pub escaped : (s : List ℕ) (t : Token) →
+    (check s t ≡ false) ↔ (83 ≤ t.kind × t.kind ≤ 166 × ¬ (Plain s t.start t.end))
+escaped s t =
+    let h = (spelling s t.start t.end).1 in
+    (λ miss. (grind only (miss), grind only (miss), λ ok. absurd (grind only (miss, h.1 ok))),
+     λ bad.
+        let miss : ¬ ((spelling s t.start t.end).0 ≡ true) = λ ok. bad.2 (h.0 ok) in
+        grind only (bad.0, bad.1, miss))

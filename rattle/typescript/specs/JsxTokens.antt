@@ -4,6 +4,7 @@ from Rattle.seedbed_typescript.specs.Lexeme use Wide
 from Rattle.seedbed_typescript.specs.Prediction use Nth, Name
 from Rattle.seedbed_typescript.specs.Modules use Dot, EntityRight
 from native.List use get_or
+pub from Rattle.seedbed_typescript.specs.KeywordEscape use Plain
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Node as Node, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, Reset, Reject, Expect, Take, mark, close, issue, IdentifierName
@@ -45,9 +46,6 @@ MissingDots p e =
     let blank = (p.token.kind ≡ 3) ⊎ (p.token.kind ≡ 1 × p.end < p.token.start) in
     ¬ (p.token.kind ≡ 26) × (blank → e ≡ record { code = 1109; offset = p.end }) ×
         (¬ blank → Priority p 1005 e)
-
-abbrev pub Plain : List ℕ → ℕ → ℕ → Type 0
-Plain s start stop = (i : ℕ) → start ≤ i → i < stop → ¬ (get_or s i 0 ≡ 92)
 
 abbrev pub EscapeIssue : Parser → ℕ → Option Diagnostic → Type 0
 EscapeIssue a stop answer =

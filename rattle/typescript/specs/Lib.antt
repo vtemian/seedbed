@@ -27,6 +27,7 @@ pub mod Escapes
 pub mod Spelling
 pub mod NameProof
 pub mod Keywords
+pub mod KeywordEscape
 pub mod Tokens
 pub mod Quoted
 pub mod QuoteProof
