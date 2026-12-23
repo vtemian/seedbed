@@ -2578,7 +2578,9 @@ private def jsxMemberCases : IO (Array Json) := do
   let closing : JsxPartSite := ⟨.jsx_closing_element, id, .expression, "const v = <A>", "</A>;",
     ["<B/>", "{x}", "🍐"]⟩
   let pairs := names.map fun key =>
-    { closing with before := tag.before ++ key ++ ">🍐", after := "===x;",
+    { closing with
+      before := tag.before ++ key ++ ">🍐"
+      after := "===x;"
       samples := ["</" ++ key ++ " /*π*/ >"] }
   let valid := [tag, member, closing, { tag with samples := [">x</>"], after := ";" }] ++ pairs
   let dots := [(1003, ["A.", "A. /*π*/ #x", "A.B. #x", "A.\n x y"]),
