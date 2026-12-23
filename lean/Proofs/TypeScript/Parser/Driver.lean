@@ -9,6 +9,9 @@ import Proofs.TypeScript.Parser.DriverComputedStart
 import Proofs.TypeScript.Parser.DriverAngle
 import Proofs.TypeScript.Parser.DriverChainEntry
 import Proofs.TypeScript.Parser.DriverMemberStart
+import Proofs.TypeScript.Parser.DriverAssertion
+import Proofs.TypeScript.Parser.DriverUnary
+import Proofs.TypeScript.Parser.DriverPower
 import Proofs.TypeScript.Parser.DriverPropertyName
 import Proofs.TypeScript.Parser.DriverPropertyStart
 import Proofs.TypeScript.Parser.DriverBinaryStart
@@ -112,6 +115,15 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     ok (step, s)
   | .left_hand_side => do
     let step ← member.start s q .Left
+    ok (step, s)
+  | .update_expression => unary.update src s q
+  | .await_expression => unary.await_start src s q
+  | .type_assertion => do
+    let step ← unary.assertion src s.mode q
+    ok (step, s)
+  | .unary_expression => unary.start src s q
+  | .exponentiation_expression => do
+    let step ← power.start src s q
     ok (step, s)
   | _ => fallback
 
@@ -226,6 +238,15 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact result
   · exact member.start_spec src s q .Member ctx hm hc h h32 ih
   · exact member.start_spec src s q .Left ctx hm hc h h32 ih
+  · exact unary.update_spec src s q ctx hm hc h h32 ih
+  · exact unary.await_start_spec src s q ctx hm hc h h32 ih
+  · rw [beginRule]
+    apply WP.spec_bind (unary.assertion_spec src s q ctx hm hc h ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
+  · exact unary.start_spec src s q ctx hm hc h h32 ih
+  · exact power.start_spec src s q ctx hm hc h h32 ih
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by

@@ -222,4 +222,20 @@ example : (match generatorAt .new_expression "new C ?.x" 6, generatorAt .left_ha
     | .fail (.syntaxError 6), .fail (.pending .optional_suffix) => true
     | _, _ => false) = true := by decide +kernel
 
+example : (match generatorAt .update_expression "x\n++" 8,
+    generatorAt .await_expression "await x++" 10,
+    generatorAt .unary_expression "!<A/>" 5 with
+    | .hit n 1 _, .hit a 9 tr, .fail (.pending .jsx_fragment) =>
+      n.kind == .identifier && a.kind == .awaitExpression &&
+        tr.marks.contains ⟨.update_expression, "post_increment", 7, 9⟩
+    | _, _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .exponentiation_expression "++x**-y" 12,
+    generatorAt .exponentiation_expression "-x**y" 12,
+    generatorAt .type_assertion "<T>x" 2 with
+    | .hit value 7 tr, .fail (.syntaxError 0), .fail .miss =>
+      value.kind == .binaryExpression &&
+        tr.marks.contains ⟨.exponentiation_expression, "power", 3, 7⟩
+    | _, _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.DriverExamples
