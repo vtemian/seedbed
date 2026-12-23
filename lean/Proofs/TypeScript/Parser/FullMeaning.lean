@@ -65,6 +65,11 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (Full.BinaryOp.all.find? (fun op => specTokenKind key == op.token)).map fun op =>
         .mk span op.kind (by cases op <;> exact .nil) flags
     | .MetaProperty k i => (resolve t i).bind fun child => decodeMeta k child span flags
+    | .JsxOpeningFragment => some (.mk span .jsxOpeningFragment .nil flags)
+    | .JsxClosingFragment => some (.mk span .jsxClosingFragment .nil flags)
+    | .JsxNamespacedName ns i =>
+      (resolve t ns).bind fun left => (resolve t i).map fun right =>
+        .mk span .jsxNamespacedName (.child left (.child right .nil)) flags
     | .NamespaceImport i =>
       (resolve t i).map fun child => .mk span .namespaceImport (.child child .nil) flags
     | .NamespaceExport i =>
@@ -161,6 +166,9 @@ theorem Means.bounds (h : Means src a i v) :
       | cases hd; rfl
       | obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hd; rfl
       | exact Full.primitiveNode_span hd
+      | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
+        obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hc
+        rfl
       | obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
         unfold decodeUnary at hc
         split at hc <;> cases hc; rfl

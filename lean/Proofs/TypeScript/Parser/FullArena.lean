@@ -6,6 +6,12 @@ namespace seedbed_typescript.parser.full
 
 open Spec.TypeScript
 
+def projectEntry : Initial.JsxEntry → JsxEntry
+  | .expression => .Expression
+  | .unary => .Unary
+  | .attribute => .Attribute
+  | .child _ => .Child
+
 def project (ctx : Initial.Context) : Context :=
   { ambient := ctx.flags.ambient
     allow_in := ctx.flags.allowIn
@@ -14,7 +20,8 @@ def project (ctx : Initial.Context) : Context :=
     decorator := ctx.flags.decorator
     allow_conditional_type := ctx.flags.allowConditionalType
     in_with_statement := ctx.flags.inWithStatement
-    type_probe := ctx.flags.typeProbe }
+    type_probe := ctx.flags.typeProbe
+    jsx_entry := projectEntry ctx.flags.jsxEntry }
 
 def fullFlags (c : Context) : Full.Flags :=
   { ambient := c.ambient
