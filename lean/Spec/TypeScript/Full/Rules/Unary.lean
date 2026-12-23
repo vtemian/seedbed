@@ -35,7 +35,7 @@ def typeAssertion : Body .type_assertion Node :=
     (.seq (tok .less) (.cut (.seq (.ref .type)
       (.seq typeArgumentClose (.choice (.ref .unary_expression) missingExpression))))))
 
-private def keywordUnary (label : Alternative .unary_expression) (keyword : TokenKind)
+def keywordUnary (label : Alternative .unary_expression) (keyword : TokenKind)
     (kind : Kind) (fields : Node → Fields Node kind.layout) : Body .unary_expression Node :=
   .tag label (.mapWithContext (fun ctx (t, operand) =>
     Node.inContext ctx ⟨t.span.start, operand.span.stop⟩ kind (fields operand))
