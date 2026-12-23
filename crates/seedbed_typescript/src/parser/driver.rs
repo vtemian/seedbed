@@ -470,6 +470,9 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Items(ItemsRule::ArrayElements) => array::elements(state, inner),
         Rule::Items(ItemsRule::PropertyList) => comma::properties(src, state, inner),
         Rule::Delimited(DelimitedRule::Arguments) => comma::arguments(src, state, inner),
+        Rule::Delimited(DelimitedRule::ParameterList) if !inner.context.type_probe => {
+            comma::parameters(src, state, inner)
+        }
         Rule::Delimited(DelimitedRule::TypeArguments) => {
             angle::start(src, state.mode, inner, angle::Site::Type)
         }

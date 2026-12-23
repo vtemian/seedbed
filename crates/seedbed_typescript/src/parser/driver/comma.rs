@@ -9,15 +9,22 @@ use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 
 #[derive(Clone, Copy)]
+pub(super) enum Paren {
+    Arguments,
+    Parameters,
+}
+
+#[derive(Clone, Copy)]
 pub(super) enum Owner {
     Properties,
-    Arguments,
+    Enclosed(Paren),
 }
 
 fn request(owner: Owner, head: Head) -> Step {
     let target = match owner {
         Owner::Properties => NodeRule::Property,
-        Owner::Arguments => NodeRule::Argument,
+        Owner::Enclosed(Paren::Arguments) => NodeRule::Argument,
+        Owner::Enclosed(Paren::Parameters) => NodeRule::Parameter,
     };
     let child = Request {
         pos: head.items.span.stop,
@@ -51,7 +58,7 @@ pub(super) fn properties(src: &[u8], state: &Parser, inner: Request) -> Step {
     next(src, state.mode, Owner::Properties, head)
 }
 
-pub(super) fn arguments(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+fn enclosed(src: &[u8], state: &mut Parser, inner: Request, paren: Paren) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -63,16 +70,28 @@ pub(super) fn arguments(src: &[u8], state: &mut Parser, inner: Request) -> Step 
     if let Err(e) = state.log.push(left) {
         return failed(e);
     }
-    next(src, state.mode, Owner::Arguments, head)
+    next(src, state.mode, Owner::Enclosed(paren), head)
 }
 
-fn close(src: &[u8], state: &mut Parser, head: Head) -> Step {
+pub(super) fn arguments(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+    enclosed(src, state, inner, Paren::Arguments)
+}
+
+pub(super) fn parameters(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+    enclosed(src, state, inner, Paren::Parameters)
+}
+
+fn close(src: &[u8], state: &mut Parser, head: Head, paren: Paren) -> Step {
     let offset = head.items.span.stop;
     let right = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
     if right.kind != TokenKind::RightParen {
+        let offset = match paren {
+            Paren::Arguments => offset,
+            Paren::Parameters => right.span.start,
+        };
         return failed(ParseError::SyntaxError { offset });
     }
     let span = Span {
@@ -88,7 +107,7 @@ fn close(src: &[u8], state: &mut Parser, head: Head) -> Step {
 fn finish(src: &[u8], state: &mut Parser, owner: Owner, head: Head) -> Step {
     match owner {
         Owner::Properties => Step::Done(Ok(Value::Items(head.items))),
-        Owner::Arguments => close(src, state, head),
+        Owner::Enclosed(paren) => close(src, state, head, paren),
     }
 }
 
@@ -130,6 +149,70 @@ mod tests {
 
     const ARGUMENTS: Rule = Rule::Delimited(DelimitedRule::Arguments);
     const PROPERTIES: Rule = Rule::Items(ItemsRule::PropertyList);
+
+    const PARAMETERS: Rule = Rule::Delimited(DelimitedRule::ParameterList);
+
+    #[test]
+    fn parameter_lists_preserve_modifier_context_inner_trivia_and_trailing_commas() {
+        let src = b"  ( @a x?, ...y,  )  ";
+        let mut s = Parser::empty(Mode::Tsx);
+        let mut q = generator(64);
+        q.context = Context::root();
+        let Ok(Value::Delimited(span, list)) = probe_incremental(src, &mut s, q, PARAMETERS) else {
+            panic!("expected two parameters");
+        };
+        assert_eq!((span.start, span.stop), (2, 19));
+        assert_eq!((list.span.start, list.span.stop), (3, 16));
+        assert!(list.trailing_comma);
+        assert_eq!(list.values.len(), 2);
+        let first = s.node(list.values[0]).unwrap();
+        let rest = s.node(list.values[1]).unwrap();
+        assert!(matches!(
+            first.kind,
+            Kind::Parameter {
+                modifiers: Some(_),
+                question: Some(_),
+                ..
+            }
+        ));
+        assert!(matches!(rest.kind, Kind::Parameter { dots: Some(_), .. }));
+        assert_eq!(s.log.checkpoint(), 10);
+    }
+
+    #[test]
+    fn parameter_closers_report_the_offending_token_after_trivia() {
+        let mut q = generator(64);
+        q.context = Context::root();
+        for (src, offset) in [("(,)", 1), ("(  ", 3), ("(x /*π*/ y)", 10), ("(x, ,)", 4)] {
+            let mut s = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(src.as_bytes(), &mut s, q, PARAMETERS),
+                Err(StageError::Parse(ParseError::SyntaxError { offset: at })) if at == offset
+            ));
+        }
+    }
+
+    #[test]
+    fn parameter_list_depth_is_reused_between_siblings() {
+        let mut s = Parser::empty(Mode::Ts);
+        let mut q = generator(1);
+        assert!(matches!(
+            probe_incremental(b"()", &mut s, q, PARAMETERS),
+            Err(StageError::Parse(ParseError::Exhausted))
+        ));
+        let mut src = alloc::vec![b'('];
+        for _ in 0..512 {
+            src.extend_from_slice(b"x,");
+        }
+        src.push(b')');
+        q.depth = 8;
+        let Ok(Value::Delimited(span, list)) = probe_incremental(&src, &mut s, q, PARAMETERS)
+        else {
+            panic!("expected a wide list");
+        };
+        assert_eq!(span.stop, src.len());
+        assert_eq!(list.values.len(), 512);
+    }
 
     fn generator(depth: usize) -> Request {
         Request {
