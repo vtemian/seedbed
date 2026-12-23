@@ -23,7 +23,7 @@ private theorem first_spec {kw : token.Token}
     apply WP.spec_mono (parameter.start_byte_spec rel head)
     intro k eq
     simp only [Option.bind_some, head, Option.getD_some, eq]
-    exact ⟨rfl, bound.trans (Initial.scan_valid hs).1.1.bounds.1⟩
+    exact ⟨trivial, bound.trans (Initial.scan_valid hs).1.1.bounds.1⟩
 
 private theorem call_accessor (h : Ready src s t q ctx first)
     (groups : Mods (specSource src) t ms mods) (getter : Bool) (kw : Token)
@@ -92,10 +92,10 @@ theorem accessor_spec (h : Ready src s t q ctx first)
       show (specToken kw).kind = specTokenKind kw.kind by rfl]
     by_cases same : specTokenKind kw.kind = Full.accessorWord getter
     case neg =>
-      simp only [ite_eq_right same, decide_eq_false same, Bool.false_eq_true, ↓reduceIte]
+      simp only [ite_eq_right same, ↓reduceIte]
       exact rollback_node h.valid h.ext
     have low := first_spec (q := q) (ctx := ctx) (kw := kw) groups hs.symm
-    simp only [ite_eq_left same, decide_eq_true same, Bool.false_eq_true, ↓reduceIte, Full.accessorHead,
+    simp only [ite_eq_left same, Bool.false_eq_true, ↓reduceIte, Full.accessorHead,
       show (specToken kw).span.stop = kw.span.stop.val by rfl]
     apply WP.spec_bind (scanner.scan_correct src kw.span.stop .Normal t.mode)
     intro next hn
@@ -127,8 +127,8 @@ theorem accessor_spec (h : Ready src s t q ctx first)
             from h.ext.2.1))⟩
         have more : full.Extends t {t with log} := full.Extends.append_log valid tokens
         have ready := (h.grow more (tr := {tokens := [specToken kw]})
-          (by simp [groups.recorded, tokens])).atPos kw.span.stop
+          (by simp [driver.groups.recorded, tokens])).atPos kw.span.stop
         simp only [Full.import_bind_hit, Full.prependReply_append]
-        exact call_accessor ready groups.mods getter (specToken kw) (start := k) startEq lo
+        exact call_accessor ready groups.resolve getter (specToken kw) (start := k) startEq lo
 
 end seedbed_typescript.parser.driver.object_function

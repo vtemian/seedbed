@@ -17,7 +17,7 @@ inductive Groups (src : Source) (t : full.Parser) (pos : Nat) :
 variable {src : Slice U8} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {mods : Modifiers} {ms : Option full.Items} {first : Initial.Derivation} {start : Usize}
 
-theorem Groups.mods {src : Source} {pos : Nat} (h : Groups src t pos ms mods) :
+theorem Groups.resolve {src : Source} {pos : Nat} (h : Groups src t pos ms mods) :
     Mods src t ms mods := by
   cases h with
   | none => rfl
@@ -59,7 +59,7 @@ theorem method_spec (h : Ready src s t q ctx first)
   cases item with
   | Err err =>
     simp only [specScan, Nodes, marked]
-    exact call_method h groups.mods low (Full.methodAsync ctx mods) none
+    exact call_method h groups.resolve low (Full.methodAsync ctx mods) none
   | Ok x =>
     simp only [specScan, kind_eq, Std.bind_ok, decide_eq_true_eq,
       show (specToken x).kind = specTokenKind x.kind by rfl,
@@ -67,7 +67,7 @@ theorem method_spec (h : Ready src s t q ctx first)
     by_cases hk : specTokenKind x.kind = .star
     case neg =>
       simp only [ite_eq_right hk, Nodes, marked]
-      exact call_method h groups.mods low (Full.methodAsync ctx mods) none
+      exact call_method h groups.resolve low (Full.methodAsync ctx mods) none
     simp only [ite_eq_left hk, Nodes, marked]
     step with trace.Trace.trace_push_spec t.log x h.ext.2.1 as ⟨r, log, push⟩
     rcases push with ⟨rfl, rfl, top⟩ | ⟨rfl, valid, _, tokens⟩
@@ -76,8 +76,8 @@ theorem method_spec (h : Ready src s t q ctx first)
         from h.ext.2.1))⟩
     have more : full.Extends t {t with log} := full.Extends.append_log valid tokens
     have h' := (h.grow more (tr := {tokens := [specToken x]})
-      (by simp [groups.recorded, tokens])).atPos x.span.stop
+      (by simp [driver.groups.recorded, tokens])).atPos x.span.stop
     have lower : Lower (specSource src) ctx start x.span.stop.val := Or.inl (star_low low hs.symm)
-    exact call_method h' (groups.mods.grow more) lower (Full.methodAsync ctx mods) (some x.span)
+    exact call_method h' (groups.resolve.grow more) lower (Full.methodAsync ctx mods) (some x.span)
 
 end seedbed_typescript.parser.driver.object_function

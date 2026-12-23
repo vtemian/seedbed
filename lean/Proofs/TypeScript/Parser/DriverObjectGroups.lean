@@ -51,13 +51,13 @@ theorem after_empty (h : Ready src s t q ctx {}) (hs : o.scanned src ctx q) :
       (o.post src s ctx q (.hit none q.pos.val {})) next u ⦄ := by
   cases o with
   | Accessor getter =>
-    simp only [after_groups, Origin.post, Origin.result, marked, Full.import_bind_hit]
+    simp only [after_groups, Std.bind_ok, Origin.post, Origin.result, marked, Full.import_bind_hit]
     exact object_function.accessor_spec h .none getter
   | Method start =>
-    simp only [after_groups, Origin.post, Origin.result]
+    simp only [after_groups, Std.bind_ok, Origin.post, Origin.result]
     exact object_function.method_spec h .none (Or.inr hs) _
   | Data start =>
-    simp only [after_groups, Origin.post, Origin.result]
+    simp only [after_groups, Std.bind_ok, Origin.post, Origin.result]
     apply WP.spec_bind (object_data.start_spec h (Nat.le_refl _) (startByte := start)
       (Or.inr hs) (ms := none) (mods := none) rfl)
     intro k done
@@ -75,21 +75,21 @@ theorem after_hit (h : Ready src s t q ctx first) (hs : o.scanned src ctx q)
   have ready := h.atPos a.span.stop
   cases o with
   | Accessor getter =>
-    simp only [after_groups, Origin.post, Origin.result, marked, Full.import_bind_hit]
+    simp only [after_groups, Std.bind_ok, Origin.post, Origin.result, marked, Full.import_bind_hit]
     exact object_function.accessor_spec ready g getter
   | Method start =>
     obtain ⟨x, scan, rfl⟩ := hs
     have low := Full.objectModifiers_bound scan hit
-    simp only [after_groups, Origin.post, Origin.result]
+    simp only [after_groups, Std.bind_ok, Origin.post, Origin.result]
     exact object_function.method_spec ready g (start := x.span.start) (Or.inl low) q.pos.val
   | Data start =>
     obtain ⟨x, scan, rfl⟩ := hs
     have low := Full.objectModifiers_bound scan hit
     have before := Full.leading_bound (s := (specToken x).span)
       (ss := (specToken x).leading.map Trivia.span) (Initial.scan_valid scan).1.1
-    simp only [after_groups, Origin.post, Origin.result]
+    simp only [after_groups, Std.bind_ok, Origin.post, Origin.result]
     apply WP.spec_bind (object_data.start_spec ready (before.trans low) (startByte := x.span.start)
-      (Or.inl low) g.mods)
+      (Or.inl low) g.resolve)
     intro k done
     rw [WP.spec_ok]
     exact done
@@ -102,7 +102,7 @@ theorem grouped (h : Ready src s s q ctx {}) (hs : o.scanned src ctx q) :
   apply groups.begin_spec (q := q) (ctx := ctx)
   refine ⟨h.mode, ?_, h.valid, h.wide, h.children, rfl, ?_, ?_, ?_, ?_⟩
   · intro p
-    simp only [groups.Head.at, h.context, groups.child]
+    simp only [groups.Head.at, h.context, groups.child, Std.bind_ok]
     rfl
   · intro t ext ht miss
     unfold groups.read at miss
@@ -135,17 +135,17 @@ theorem begin_spec (h : Ready src s s q ctx {}) (hs : o.scanned src ctx q) :
     cases ctx.flags.classMember <;> rfl
   cases o with
   | Data =>
-    simp only [«begin», trace.Trace.checkpoint, Std.bind_ok, Bool.true_or, ↓reduceIte]
+    simp only [«begin», trace.Trace.checkpoint, Std.bind_ok, ↓reduceIte]
     exact grouped h hs
   | Accessor | Method =>
-    simp only [«begin», trace.Trace.checkpoint, none, Std.bind_ok, Bool.false_or,
+    simp only [«begin», trace.Trace.checkpoint, none, Std.bind_ok,
       Origin.read, Full.memberMods]
     cases ctx.flags.classMember with
     | none =>
-      simp only [Option.isNone_none, Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
+      simp only [Option.isNone_none, Option.isSome_none, Bool.false_eq_true, Std.bind_ok, ↓reduceIte]
       exact grouped h hs
     | some =>
-      simp only [Option.isNone_some, Option.isSome_some, Bool.false_eq_true, ↓reduceIte]
+      simp only [Option.isNone_some, Option.isSome_some, Bool.false_eq_true, Std.bind_ok, ↓reduceIte]
       exact after_empty h hs
 
 end seedbed_typescript.parser.driver.object_entry

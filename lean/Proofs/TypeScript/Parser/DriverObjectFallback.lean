@@ -25,12 +25,16 @@ abbrev memberChild (q : full.Request) :=
 private theorem resume_other (src : Slice U8) (t : full.Parser) (q : full.Request)
     (c : Candidate) (r : Reply) (ne : r ≠ .Err (.Parse .Miss)) :
     driver.resume src t (.Signatures (.Candidate q c)) r = ok (.Done r, t) := by
+  simp only [driver.resume, resume_signature, after_member]
   cases r with
-  | Ok => rfl
+  | Ok => simp
   | Err err =>
     cases err with
-    | Pending => rfl
-    | Parse e => cases e <;> first | rfl | exact False.elim (ne rfl)
+    | Pending => simp
+    | Parse e =>
+      cases e
+      case Miss => contradiction
+      all_goals simp
 
 private theorem choose (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (c : Candidate) (hm : ctx.mode = specMode s.mode)
@@ -45,7 +49,7 @@ private theorem choose (src : Slice U8) (s : full.Parser) (q : full.Request)
       (.Signatures (.Candidate q c))) := by cases c <;> rfl
   rw [eq, WP.spec_ok]
   have scope : (memberChild q).context = full.project (ctx.enter .objectMember) := by
-    simp only [memberChild, hc]
+    simp only [hc]
     rfl
   apply Delivers.call (Nat.lt_succ_self _)
     (ih.cursorNode (q := memberChild q) (ctx := ctx.enter .objectMember) c.rule
@@ -79,7 +83,7 @@ theorem fallback_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   apply choose src s q ctx .Getter hm hc h ih setAnswer
   intro t ht _
   have mt := hm.trans (congrArg specMode ht.1.symm)
-  simp only [after_member]
+  simp [after_member]
   refine WP.spec_bind (choose src t q ctx .Setter mt hc ht.2.1 ih methodAnswer ?_) ?_
   rotate_left
   · intro k tail
@@ -87,14 +91,14 @@ theorem fallback_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     exact tail
   intro u hu _
   have mu := mt.trans (congrArg specMode hu.1.symm)
-  simp only [after_member]
+  simp [after_member]
   refine WP.spec_bind (choose src u q ctx .Method mu hc hu.2.1 ih dataAnswer ?_) ?_
   rotate_left
   · intro k tail
     rw [WP.spec_ok]
     exact tail
   intro v hv _
-  simp only [after_member]
+  simp [after_member]
   exact data_spec src v q ctx (mu.trans (congrArg specMode hv.1.symm)) hc hv.2.1 h32 ih
 
 end seedbed_typescript.parser.driver.object_entry

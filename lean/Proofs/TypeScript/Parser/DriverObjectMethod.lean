@@ -67,7 +67,8 @@ theorem method_name (h : Ready src s t q ctx first) (groups : Mods (specSource s
   cases r with
   | Err e =>
     obtain ⟨bad, post⟩ := result
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
@@ -83,7 +84,7 @@ theorem method_name (h : Ready src s t q ctx first) (groups : Mods (specSource s
     cases star with
     | some span =>
       simp only [core.option.Option.is_none, core.option.Option.is_some, Option.isSome,
-        Bool.false_eq_true, ↓reduceIte, Initial.bindReply_pure]
+        ↓reduceIte, Initial.bindReply_pure]
       exact next
     | none =>
       simp only [core.option.Option.is_none, core.option.Option.is_some, Option.isSome,
@@ -104,7 +105,7 @@ theorem method_name (h : Ready src s t q ctx first) (groups : Mods (specSource s
           simp only [Bool.false_eq_true, ↓reduceIte]
           exact rollback_node h.valid ext
         | true =>
-          simp only [Bool.false_eq_true, ↓reduceIte, Initial.bindReply_pure]
+          simp only [↓reduceIte, Initial.bindReply_pure]
           exact next
 
 theorem call_method (h : Ready src s t q ctx first) (groups : Mods (specSource src) t ms mods)
@@ -133,9 +134,11 @@ theorem call_method (h : Ready src s t q ctx first) (groups : Mods (specSource s
       case Miss =>
         rw [result.2]
         cases star with
-        | none => exact rollback_node h.valid ext
+        | none =>
+          simp only [Std.bind_ok, ↓reduceIte]
+          exact rollback_node h.valid ext
         | some =>
-          simp only [failed, Std.bind_ok, WP.spec_ok]
+          simp only [failed, Std.bind_ok, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
           exact Delivers.done ⟨ext, rfl⟩
       all_goals
         simp only [WP.spec_ok]
