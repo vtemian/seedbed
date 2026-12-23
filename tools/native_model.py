@@ -2574,6 +2574,19 @@ def clause_blocks(target):
               domain="lines", evidence=branches)
 
 
+def handler_name(target):
+    tail = {
+        "-then-not-at": "(λ k same. grind default_tactic)",
+        "": """(λ k same. ((λ _. (known.args.pos, known.in-Some.field-0.value, known.node_range-name.result,
+            pos, same, known.node_range-name.ensures.model, known.handler_body.ensures.action level)),
+            grind default_tactic))""",
+    }
+    expr = "(λ ready. known.parse_expression-found.ensures.expr ready.0 ready.1)"
+    calls = child_call("parse_expression", tail, expr)
+    branches = {k: f"(λ p pos. {v})" for k, v in calls.items()}
+    handler_variants(target, "named", "HandlerName", branches)
+
+
 def handler_types(target):
     header = "fn expression_ends_at(state: &Parser, start: usize, end: usize) -> bool"
     paths(target, "parser/compound", "expression_ends_at", header, "HandlerTypes", "Ends", "expression_ends_model",
@@ -5318,7 +5331,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "WhileLoop", "IfChain",
+               "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName", "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
@@ -5454,6 +5467,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     handler_body(target)
     handler_starts(target)
     handler_types(target)
+    handler_name(target)
     while_loop(target)
     conditional_statements(target)
     for_header(target)

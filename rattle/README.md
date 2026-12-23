@@ -2084,6 +2084,12 @@ at the original expression start in the returned state. A matched
 entry with the same end suppresses the duplicate body attempt.
 Unknown entries, misses and different ends allow it.
 
+`linked/HandlerName.antt` compares `named_clause`, `except_named`
+and `except_star_named`. Starting at the expression end, the parser
+looks for `as`, a name and a colon. Only a complete suffix reads the
+name range and enters the block. The range covers the name alone.
+A partial suffix leaves the parser as returned by the expression.
+
 `linked/TryTail.antt` compares `try_tail` after the handlers. It reads
 the optional `else` and `finally` blocks in order. A miss contributes
 an empty list and keeps that clause's starting cursor. The second
