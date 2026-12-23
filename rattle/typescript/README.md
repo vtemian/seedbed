@@ -446,6 +446,23 @@ first colon belongs to the conditional. In `x = c ? (a) : b => b : z;`
 it introduces a return type. The unit test `conditional_arrow_depth`
 checks that one extra unary operator in a provisional body returns 2321.
 
+Another 548 cases cover contextual single parameters, bare generator
+yields, line breaks before arrows and JSDoc function return annotations.
+A single parameter after `async` needs the arrow on the same line.
+A parenthesized parameter list can span the break. The
+[return-type guard](specs/ArrowReturn.antt) peels only parenthesized
+types, stopping at the saved node count. It lets the parser reconsider
+`x = c ? (a) : function(){};` as a conditional. Unwrapping an array
+instead broke both the loop invariant and the return proof.
+
+A separate probe extends the `doc-clause` loop in `oracle.mjs` to
+the remaining three annotations, allowing case 6 for the two ambiguous
+heads. Of the 24 additional cases, 12 disagree at `33c1c78e`. Four
+valid conditionals such as `x = c ? (a) : () => function(){};` are
+rejected. Eight errors for array and union annotations point two bytes
+too far into the source. These cases need a provisional block parse
+before committing to a missing arrow.
+
 The 112 constructor and element-access cases cover both TS and TSX.
 The binary at `fc954836` matched 68. With a line break between
 `new A<T>` and `[x]()`, the [tail rule](specs/TailRules.antt) wraps
@@ -454,17 +471,17 @@ the instantiation, indexes it and then constructs the result. In
 the bracket instead starts a computed class key. Reversing the decorator
 guard broke two AnTT obligations.
 
-The last full verified run below is at `ab10b4c1`. All 33 Rattle unit tests passed
+The last full verified run below is at `33c1c78e`. All 38 Rattle unit tests passed
 on a separate run with the Bazel test result cache disabled. The benchmark section
 records the hashes of the executables used for these comparisons.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 10,778 | 8,960 | 19,738/19,738 | 19,738/19,738 |
+| Fixtures and generated cases | 11,138 | 9,148 | 20,286/20,286 | 20,286/20,286 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 11,205 | 9,569 | 20,774/20,774 | 20,774/20,774 |
+| Total | 11,565 | 9,757 | 21,322/21,322 | 21,322/21,322 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -2487,14 +2504,14 @@ The termination proof gives no polynomial time bound.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `ab10b4c1` matched 10 of 18, outside the table above.
+The verified build at `33c1c78e` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `ab10b4c1` matched 23 of 30, including all
+The verified build at `33c1c78e` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -2504,7 +2521,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `ab10b4c1` matched 216 of 224 first diagnostics.
+The verified build at `33c1c78e` matched 216 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -2533,7 +2550,7 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 280 functions marked total, each with a
+The current library has 281 functions marked total, each with a
 postcondition. All 123 tracked rules have grammar clauses. The current
 inventory places 111 under composition and 12 under terminal. Every
 primary alternative now requires a terminal transition or the matching
@@ -3434,19 +3451,21 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.290 | 18.599 | 1.152 | 19.756 | 38.779 | 279.770 |
-| 2 | 8.290 | 18.541 | 1.150 | 19.774 | 38.640 | 300.192 |
+| 1 | 8.619 | 19.381 | 1.218 | 20.270 | 39.514 | 314.732 |
+| 2 | 8.466 | 19.127 | 1.205 | 20.075 | 39.514 | 317.765 |
 
-For `ab10b4c1` the first run varied from 261.30 to 315.87 ms for
-TypeScript and 19.71 to 19.97 ms for Rattle checked parsing. The two
-runs used the same three optimized binaries. Their SHA-256 digests
-are listed below.
+For `33c1c78e` the first run varied from 286.93 to 381.53 ms for
+TypeScript and 19.82 to 31.56 ms for Rattle checked parsing. The two
+runs used the same three optimized binaries. A focused proof check
+overlapped part of the first run on the shared host. The table gives
+medians across all rounds, including the slow rounds. The SHA-256
+digests below identify the binaries.
 
 | Binary | SHA-256 |
 | --- | --- |
 | tokens | `234ea1052ebf03e091ecf0a0329d6967ea275a3b2b0210217e6f62e8b355a81e` |
-| tree | `54eabaefcb5ab9f116512155652c0332c139c21dfbfdec2b99dae40134f625f1` |
-| bench | `4bc9558482f3161d66965167209b68ae97ff9ed6ebb69d553374c8cc6bc074e9` |
+| tree | `b6f7d2ab58e40c6a64a2367c9bb64e36b569e9a20ed87e5ce355e7c25596b8d6` |
+| bench | `fc60617e9ecdb9e54487ecd3f2ecb47a8813827ae21993e7225c0c35a1103047` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
