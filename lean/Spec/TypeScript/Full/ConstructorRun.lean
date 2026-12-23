@@ -63,7 +63,8 @@ theorem eval_constructorHead :
       · simp [dot, markReply, prependReply]
       by_cases valid : (t.kind == .eof || primaryLead ctx t.kind) = true
       case neg => simp [dot, valid, markReply, prependReply]
-      simp only [bne_iff_ne, dot, not_false_eq_true, valid, ↓reduceIte]
+      have lead : (t.kind != .dot) = true := bne_iff_ne.mpr dot
+      simp only [ite_eq_left lead, ite_eq_left valid, ite_eq_right dot]
       rw [eval, eval_cut, eval_ref]
       cases cutReply kw.span.stop (call .member_expression ctx kw.span.stop) with
       | fail => rfl
@@ -82,6 +83,7 @@ theorem eval_newExpression :
   cases constructorReply src ctx pos (call .member_expression ctx) with
   | fail => rfl
   | hit pair q first =>
+    dsimp only
     rw [eval, eval_opt, constructorArguments, eval_tag, ite_eq_left (by rfl), eval_ref]
     simp only [bindReply, constructReply, eval_here]
     cases optReply q (markReply .new_expression "arguments" q (call .arguments ctx q)) <;> rfl
