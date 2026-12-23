@@ -6,6 +6,7 @@ ghost { use Rattle.seedbed_typescript.specs.AwaitRows as rows };
 ghost { use Rattle.seedbed_typescript.specs.AwaitScan as marks };
 ghost { use Rattle.seedbed_typescript.specs.ScheduleScan as entries };
 ghost { use Rattle.seedbed_typescript.specs.AwaitPlan as replay };
+ghost { use Rattle.seedbed_typescript.specs.AwaitCursor as cursor };
 
 #[total]
 fn await_name(s: &[u8], node: Node) -> bool
@@ -178,9 +179,65 @@ pub(super) fn plan(s: &[u8], nodes: &[Node]) -> Vec<(usize, bool)>
     schedule(s, nodes, &flags, hi)
 }
 
+#[total]
+fn next_plain(entries: &[(usize, bool)], stop: usize) -> usize
+    requires { stop ≤ length entries.now }
+    ensures boundary { result ≡ cursor.seek entries.now stop }
+{
+    let mut pos = stop;
+    while pos > 0 {
+        if !entries[pos - 1].1 {
+            return pos;
+        }
+        pos -= 1;
+    }
+    0
+}
+
+#[total]
+pub(super) fn mode(entries: &[(usize, bool)], left: usize, reparsing: bool, end: usize) -> (usize, bool)
+    ensures cursor { result ≡ cursor.advance entries.now left reparsing end }
+{
+    if left > entries.len() {
+        return (0, false);
+    }
+    if left == 0 {
+        return (0, reparsing);
+    }
+    let entry = entries[left - 1];
+    if reparsing {
+        if end == entry.0 {
+            return (left - 1, false);
+        }
+        if end < entry.0 {
+            return (left, true);
+        }
+    } else if !entry.1 {
+        return (left - 1, false);
+    }
+    (next_plain(entries, left - 1), true)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Node, active, await_flags, await_name, child_role, marked_child, node_flag, parse, passes, plan, previous, schedule};
+    use super::{Node, active, await_flags, await_name, child_role, marked_child, mode, node_flag, parse, passes, plan, previous, schedule};
+
+    #[test]
+    fn cursor_consumes_runs_and_extends_across_old_boundaries() {
+        let entries = [(50, false), (40, true), (30, false), (20, true), (10, true), (0, false)];
+        assert_eq!(mode(&entries, 6, false, 0), (5, false));
+        assert_eq!(mode(&entries, 5, false, 10), (3, true));
+        assert_eq!(mode(&entries, 3, true, 21), (3, true));
+        assert_eq!(mode(&entries, 3, true, 30), (2, false));
+        assert_eq!(mode(&entries, 2, false, 40), (1, true));
+        assert_eq!(mode(&entries, 3, true, 44), (1, true));
+        assert_eq!(mode(&entries, 3, true, 55), (1, true));
+        assert_eq!(mode(&entries, 1, true, 50), (0, false));
+        assert_eq!(mode(&entries, 1, true, 52), (0, true));
+        assert_eq!(mode(&entries, 7, false, 0), (0, false));
+        assert_eq!(mode(&[], 0, true, 3), (0, true));
+        assert_eq!(mode(&[], 0, false, 0), (0, false));
+    }
 
     fn selection(source: &[u8], count: usize) {
         let Ok(nodes) = parse(source, false) else {

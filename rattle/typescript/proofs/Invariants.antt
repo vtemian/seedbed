@@ -19,7 +19,9 @@ from Rattle.seedbed_typescript.crate.given use check-spans-given, check-children
 from Rattle.seedbed_typescript.specs.ForestCheck use Remaining
 from Rattle.seedbed_typescript.crate.given use parser-external-marker_child-given, parser-external-module_declarations-given,
     parser-external-contains_meta-given
-from Rattle.seedbed_typescript.crate.given use parser-awaits-marked_child-given, parser-awaits-await_flags-given, parser-awaits-schedule-given
+from Rattle.seedbed_typescript.crate.given use parser-awaits-marked_child-given, parser-awaits-await_flags-given, parser-awaits-schedule-given,
+    parser-awaits-next_plain-given
+use Rattle.seedbed_typescript.specs.AwaitCursor as await-cursor
 use Rattle.seedbed_typescript.specs.ScheduleScan as entries
 use Rattle.seedbed_typescript.specs.AwaitScan as marks
 use Rattle.seedbed_typescript.specs.DescendantScan as descendants
@@ -79,6 +81,12 @@ parser-expression-doc_return = record {
 abbrev pub parser-expression-optional_receiver {𝓁} : parser-expression-optional_receiver-given {𝓁, _}
 parser-expression-optional_receiver = record {
   loop-pos = λ now. chain.Remaining now.nodes.now now.lo now.parent now.pos;
+  loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub parser-awaits-next_plain {𝓁} : parser-awaits-next_plain-given {𝓁, _}
+parser-awaits-next_plain = record {
+  loop-pos = λ now. await-cursor.Remaining now.entries.now now.stop now.pos;
   loop-pos-measure = λ now. now.pos;
 }
 

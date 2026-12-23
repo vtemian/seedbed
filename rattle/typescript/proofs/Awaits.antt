@@ -3,6 +3,7 @@ mod Awaits {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 from Rattle.core.specs.Lemmas.Auto use with_elements
 use Rattle.seedbed_typescript.specs.AwaitRole as role
+use Rattle.seedbed_typescript.specs.AwaitCursor as cursor
 use Rattle.seedbed_typescript.specs.AwaitScan as marks
 use Rattle.seedbed_typescript.specs.ScheduleScan as entries
 
@@ -82,3 +83,20 @@ pub parser-awaits-plan-returns-clause-plan :
 parser-awaits-plan-returns-clause-plan known =
     entries.select known.is_external.ensures.module known.if-not-is_external.is
         (grind) known.if-not-marked_child.is (grind)
+
+pub parser-awaits-next_plain-returns-then-not-entries-clause-boundary :
+    needs.parser-awaits-next_plain-returns-then-not-entries-clause-boundary-goal
+parser-awaits-next_plain-returns-then-not-entries-clause-boundary known =
+    let step = cursor.step known.requires known.loop-pos.invariant (grind) known.element-entries.is in
+    grind
+
+pub parser-awaits-next_plain-loop-pos-preserved :
+    needs.parser-awaits-next_plain-loop-pos-preserved-goal
+parser-awaits-next_plain-loop-pos-preserved known =
+    let step = cursor.step known.requires known.loop-pos.invariant (grind) known.element-entries.is in
+    grind
+
+pub parser-awaits-next_plain-returns-clause-boundary :
+    needs.parser-awaits-next_plain-returns-clause-boundary-goal
+parser-awaits-next_plain-returns-clause-boundary known =
+    let done = cursor.zero-left known.loop-pos.invariant known.loop-pos-test.is in grind
