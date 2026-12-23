@@ -73,7 +73,12 @@ def driverRules : Rule → Bool
   | .type_parameters => true
   | .generic_arrow_head => true
   | .function_type => true
+  | .type_operator => true
   | .constructor_type => true
+  | .intersection_type => true
+  | .union_type => true
+  | .infer_type => true
+  | .postfix_type => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}

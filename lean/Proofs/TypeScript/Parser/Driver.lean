@@ -16,7 +16,11 @@ import Proofs.TypeScript.Parser.DriverConditional
 import Proofs.TypeScript.Parser.DriverArrowStart
 import Proofs.TypeScript.Parser.DriverConcise
 import Proofs.TypeScript.Parser.DriverCallableFunction
+import Proofs.TypeScript.Parser.DriverTypeOperator
 import Proofs.TypeScript.Parser.DriverCallableConstructor
+import Proofs.TypeScript.Parser.DriverTypeSeries
+import Proofs.TypeScript.Parser.DriverInferStart
+import Proofs.TypeScript.Parser.DriverTypePostfix
 import Proofs.TypeScript.Parser.DriverGenericArrowHead
 import Proofs.TypeScript.Parser.DriverTypeParameterStart
 import Proofs.TypeScript.Parser.DriverParenthesizedHead
@@ -189,7 +193,14 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .function_type => do
     let next ← callable.function s q
     ok (next, s)
+  | .type_operator => type_operator.start src s q
   | .constructor_type => callable.construct src s q
+  | .intersection_type => type_series.start src s q .Intersection
+  | .union_type => type_series.start src s q .Union
+  | .infer_type => infer.start src s q
+  | .postfix_type => do
+    let next ← type_postfix.start s q
+    ok (next, s)
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -360,7 +371,18 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     intro next result
     rw [WP.spec_ok]
     exact result
+  · exact type_operator.start_spec src s q ctx hm hc h h32 ih
   · exact callable.construct_spec src s q ctx hm hc h h32 ih
+  · rw [Full.run_incremental_intersection_type _ rfl]
+    exact type_series.start_spec src s q .Intersection ctx hm hc h h32 ih
+  · rw [Full.run_incremental_union_type _ rfl]
+    exact type_series.start_spec src s q .Union ctx hm hc h h32 ih
+  · exact infer.start_spec src s q ctx hm hc h h32 ih
+  · rw [beginRule]
+    apply WP.spec_bind (type_postfix.start_spec src s q ctx hm hc h h32 ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
