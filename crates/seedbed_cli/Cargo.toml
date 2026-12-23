@@ -15,5 +15,8 @@ path = "src/main.rs"
 seedbed_project = { path = "../seedbed_project" }
 seedbed_rules = { path = "../seedbed_rules" }
 
+[dev-dependencies]
+seedbed_python_ast = { path = "../seedbed_python_ast" }
+
 [lints]
 workspace = true

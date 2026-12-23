@@ -1,6 +1,6 @@
-use seedbed_python::{ExceptHandler, Mod, NodeId, NodeKind, NodeList, Stmt, Tree};
+use seedbed_python::{ExceptHandler, Mod, NodeId, NodeKind, NodeList, Stmt};
 
-use crate::index::position;
+use crate::Ast;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BlockName {
@@ -32,16 +32,16 @@ pub struct Block<'ast> {
 }
 
 struct Blocks<'ast> {
-    tree: &'ast Tree,
+    ast: &'ast Ast,
     found: Vec<Block<'ast>>,
 }
 
-pub(crate) fn blocks(tree: &Tree, id: NodeId) -> Vec<Block<'_>> {
+pub(crate) fn blocks(ast: &Ast, id: NodeId) -> Vec<Block<'_>> {
     let mut blocks = Blocks {
-        tree,
+        ast,
         found: Vec::new(),
     };
-    match blocks.kind(id) {
+    match ast.kind(id) {
         NodeKind::Mod(Mod::Module { body, .. } | Mod::Interactive { body }) => {
             blocks.add(id, BlockName::Body, *body);
         }
@@ -63,18 +63,9 @@ pub(crate) fn blocks(tree: &Tree, id: NodeId) -> Vec<Block<'_>> {
     blocks.found
 }
 
-impl<'ast> Blocks<'ast> {
-    fn kind(&self, id: NodeId) -> &'ast NodeKind {
-        &self.tree.nodes[position(id.0)].kind
-    }
-
-    fn list(&self, list: NodeList) -> &'ast [NodeId] {
-        let start = position(list.start);
-        &self.tree.lists[start..start + position(list.len)]
-    }
-
+impl Blocks<'_> {
     fn add(&mut self, owner: NodeId, name: BlockName, list: NodeList) {
-        let statements = self.list(list);
+        let statements = self.ast.list(list);
         if !statements.is_empty() {
             self.found.push(Block {
                 owner,
@@ -136,9 +127,9 @@ impl<'ast> Blocks<'ast> {
     }
 
     fn handlers(&mut self, handlers: NodeList) {
-        for id in self.list(handlers) {
+        for id in self.ast.list(handlers) {
             if let NodeKind::ExceptHandler(ExceptHandler::ExceptHandler { body, .. }) =
-                self.kind(*id)
+                self.ast.kind(*id)
             {
                 self.add(*id, BlockName::Handler, *body);
             }
@@ -146,8 +137,8 @@ impl<'ast> Blocks<'ast> {
     }
 
     fn cases(&mut self, cases: NodeList) {
-        for id in self.list(cases) {
-            if let NodeKind::MatchCase(case) = self.kind(*id) {
+        for id in self.ast.list(cases) {
+            if let NodeKind::MatchCase(case) = self.ast.kind(*id) {
                 self.add(*id, BlockName::Case, case.body);
             }
         }

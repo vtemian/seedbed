@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::PathBuf;
+use std::time::Instant;
 
 use seedbed_rules::{Check, Diagnostic, Rule, all};
 
@@ -19,6 +20,7 @@ const USAGE: &str = "usage:
 
   --format text|json         check and survey
   --rows                     survey: print the findings too
+  --timings                  check: print the time each stage took
   --force                    baseline: record every rule again
   --help
 ";
@@ -32,33 +34,65 @@ pub(crate) struct Answer {
 #[derive(Default)]
 struct Flags {
     format: Option<Format>,
-    rows: bool,
-    force: bool,
-    help: bool,
+    switches: BTreeSet<Switch>,
     words: Vec<OsString>,
+}
+
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+enum Switch {
+    Help,
+    Rows,
+    Timings,
+    Force,
+}
+
+impl Flags {
+    fn has(&self, switch: Switch) -> bool {
+        self.switches.contains(&switch)
+    }
 }
 
 enum Command {
     Help,
     List,
     Explain(String),
-    Check { paths: Vec<PathBuf>, format: Format },
-    Survey { rows: bool, format: Format },
-    Baseline { force: bool },
+    Check {
+        paths: Vec<PathBuf>,
+        format: Format,
+        timings: bool,
+    },
+    Survey {
+        rows: bool,
+        format: Format,
+    },
+    Baseline {
+        force: bool,
+    },
 }
 
 pub(crate) fn answer(
     session: &Session<'_>,
     extra_rules: &[&'static Rule],
 ) -> Result<Answer, Failure> {
+    let started = Instant::now();
     let command = parse(session.arguments)?;
     let rules = registered(extra_rules)?;
     match command {
         Command::Help => Ok(printed(USAGE.to_owned())),
         Command::List => Ok(printed(output::list(&rules))),
         Command::Explain(rule) => explain(&rules, &rule),
-        Command::Check { paths, format } => {
-            check(session, &analyse(session.folder, &rules, &paths)?, format)
+        Command::Check {
+            paths,
+            format,
+            timings,
+        } => {
+            let analysis = analyse(session.folder, &rules, &paths)?;
+            let mut answer = check(session, &analysis, format)?;
+            if timings {
+                let spent = output::timings(&analysis, started.elapsed());
+                answer.err.push_str(&spent);
+            }
+            Ok(answer)
         }
         Command::Survey { rows, format } => {
             Ok(survey(&analyse(session.folder, &rules, &[])?, rows, format))
@@ -79,7 +113,7 @@ fn registered(extra_rules: &[&'static Rule]) -> Result<Vec<&'static Rule>, Failu
     let rules: Vec<&'static Rule> = all().iter().chain(extra_rules).copied().collect();
     let mut names = BTreeSet::new();
     match rules.iter().find(|rule| !names.insert(rule.name)) {
-        Some(rule) => Err(Failure(format!(
+        Some(rule) => Err(Failure::new(&format!(
             "two rules are registered as `{}`",
             rule.name
         ))),
@@ -93,9 +127,10 @@ fn flags(arguments: &[OsString]) -> Result<Flags, Failure> {
     while let Some(argument) = rest.next() {
         match argument.to_str() {
             Some("--") => flags.words.extend(rest.by_ref().cloned()),
-            Some("--help" | "-h") => flags.help = true,
-            Some("--rows") => flags.rows = true,
-            Some("--force") => flags.force = true,
+            Some("--help" | "-h") => _ = flags.switches.insert(Switch::Help),
+            Some("--rows") => _ = flags.switches.insert(Switch::Rows),
+            Some("--timings") => _ = flags.switches.insert(Switch::Timings),
+            Some("--force") => _ = flags.switches.insert(Switch::Force),
             Some("--format") => {
                 flags.format = Some(format_of(rest.next().and_then(|value| value.to_str()))?);
             }
@@ -103,7 +138,7 @@ fn flags(arguments: &[OsString]) -> Result<Flags, Failure> {
                 flags.format = Some(format_of(flag.strip_prefix("--format="))?);
             }
             Some(flag) if flag.starts_with('-') => {
-                return Err(Failure(format!("no flag `{flag}`")));
+                return Err(Failure::new(&format!("no flag `{flag}`")));
             }
             Some(_) | None => flags.words.push(argument.clone()),
         }
@@ -115,17 +150,17 @@ fn format_of(value: Option<&str>) -> Result<Format, Failure> {
     match value {
         Some("text") => Ok(Format::Text),
         Some("json") => Ok(Format::Json),
-        Some(_) | None => Err(Failure("`--format` takes `text` or `json`".to_owned())),
+        Some(_) | None => Err(Failure::new("`--format` takes `text` or `json`")),
     }
 }
 
 fn parse(arguments: &[OsString]) -> Result<Command, Failure> {
     let flags = flags(arguments)?;
-    if flags.help {
+    if flags.has(Switch::Help) {
         return Ok(Command::Help);
     }
     let Some((name, operands)) = flags.words.split_first() else {
-        return Err(Failure(format!("no command\n{USAGE}")));
+        return Err(Failure::new("no command").followed_by(USAGE));
     };
     let name = name.to_string_lossy();
     let format = flags.format.unwrap_or(Format::Text);
@@ -135,17 +170,22 @@ fn parse(arguments: &[OsString]) -> Result<Command, Failure> {
         "check" => Command::Check {
             paths: operands.iter().map(PathBuf::from).collect(),
             format,
+            timings: flags.has(Switch::Timings),
         },
         "survey" => Command::Survey {
-            rows: flags.rows,
+            rows: flags.has(Switch::Rows),
             format,
         },
-        "baseline" => Command::Baseline { force: flags.force },
-        other => return Err(Failure(format!("no command `{other}`\n{USAGE}"))),
+        "baseline" => Command::Baseline {
+            force: flags.has(Switch::Force),
+        },
+        other => {
+            return Err(Failure::new(&format!("no command `{other}`")).followed_by(USAGE));
+        }
     };
     takes(&name, &flags)?;
     if !operands.is_empty() && name != "check" {
-        return Err(Failure(format!("`{name}` takes no path")));
+        return Err(Failure::new(&format!("`{name}` takes no path")));
     }
     Ok(command)
 }
@@ -153,14 +193,15 @@ fn parse(arguments: &[OsString]) -> Result<Command, Failure> {
 fn takes(name: &str, flags: &Flags) -> Result<(), Failure> {
     let refused = [
         ("--format", flags.format.is_some(), &["check", "survey"][..]),
-        ("--rows", flags.rows, &["survey"]),
-        ("--force", flags.force, &["baseline"]),
+        ("--rows", flags.has(Switch::Rows), &["survey"]),
+        ("--timings", flags.has(Switch::Timings), &["check"]),
+        ("--force", flags.has(Switch::Force), &["baseline"]),
     ];
     match refused
         .iter()
         .find(|(_, given, commands)| *given && !commands.contains(&name))
     {
-        Some((flag, _, _)) => Err(Failure(format!("`{name}` takes no `{flag}`"))),
+        Some((flag, _, _)) => Err(Failure::new(&format!("`{name}` takes no `{flag}`"))),
         None => Ok(()),
     }
 }
@@ -169,7 +210,7 @@ fn explanation(flags: &Flags, operands: &[OsString]) -> Result<Command, Failure>
     takes("explain", flags)?;
     match operands {
         [rule] => Ok(Command::Explain(rule.to_string_lossy().into_owned())),
-        [..] => Err(Failure("explain takes one rule".to_owned())),
+        [..] => Err(Failure::new("explain takes one rule")),
     }
 }
 
@@ -182,7 +223,7 @@ fn explain(rules: &[&'static Rule], wanted: &str) -> Result<Answer, Failure> {
                 .iter()
                 .find(|rule| output::code(rule.origin) == Some(wanted))
         })
-        .ok_or_else(|| Failure(format!("no rule is named `{wanted}`")))?;
+        .ok_or_else(|| Failure::new(&format!("no rule is named `{wanted}`")))?;
     Ok(printed(output::explanation(rule)))
 }
 
@@ -211,6 +252,7 @@ fn check(session: &Session<'_>, analysis: &Analysis, format: Format) -> Result<A
     if analysis.partial {
         err.push_str("seedbed: only the named paths were read: project rules and unused allow entries are skipped\n");
     }
+    err.push_str(skipped_project_rules(analysis));
     err.push_str(&unknown(&recorded, analysis));
     let counts = new_counts(analysis, &fresh, &found, &recorded);
     err.push_str(&output::advice(&counts, &analysis.rules, &recorded));
@@ -246,7 +288,7 @@ fn new_counts<'run>(
     let report = &analysis.report;
     let mut counts: BTreeMap<&str, u64> = BTreeMap::new();
     let mut counted = BTreeSet::new();
-    for diagnostic in fresh.iter().filter(|one| one.position.line > 0) {
+    for diagnostic in fresh.iter().filter(|one| !one.fault) {
         let new = if !analysis.records(diagnostic) {
             1
         } else if counted.insert((
@@ -294,6 +336,13 @@ fn settle(
     settled
 }
 
+fn skipped_project_rules(analysis: &Analysis) -> &'static str {
+    if analysis.partial || !analysis.misses_project_rules() {
+        return "";
+    }
+    "seedbed: a file was refused, so project rules are skipped and their counts are kept\n"
+}
+
 fn unknown(recorded: &Baseline, analysis: &Analysis) -> String {
     let names = recorded.unknown(&analysis.rules);
     if names.is_empty() {
@@ -322,6 +371,13 @@ fn status(clean: bool) -> Status {
 }
 
 fn survey(analysis: &Analysis, rows: bool, format: Format) -> Answer {
+    Answer {
+        err: skipped_project_rules(analysis).to_owned(),
+        ..surveyed(analysis, rows, format)
+    }
+}
+
+fn surveyed(analysis: &Analysis, rows: bool, format: Format) -> Answer {
     let report = &analysis.report;
     if format == Format::Json {
         let every: Vec<&Diagnostic> = report.diagnostics.iter().collect();
@@ -347,7 +403,10 @@ fn record(analysis: &Analysis, force: bool) -> Result<Answer, Failure> {
         if matches!(rule.check, Check::Refused(_)) {
             continue;
         }
-        let line = if force || !recorded.has(rule.name) {
+        let skipped = analysis.misses_project_rules() && matches!(rule.check, Check::Project(_));
+        let line = if skipped {
+            format!("{}: not recorded, a file was refused\n", rule.name)
+        } else if force || !recorded.has(rule.name) {
             next.record(rule, &found, analysis);
             format!("{}: {} recorded\n", rule.name, next.sum(rule.name))
         } else {
@@ -359,6 +418,7 @@ fn record(analysis: &Analysis, force: bool) -> Result<Answer, Failure> {
     baseline::write(&analysis.root, &next)?;
     let mut answer = unrecordable(analysis, out);
     answer.err.insert_str(0, &unknown(&recorded, analysis));
+    answer.err.insert_str(0, skipped_project_rules(analysis));
     Ok(answer)
 }
 
@@ -382,7 +442,7 @@ fn unrecordable(analysis: &Analysis, mut out: String) -> Answer {
 }
 
 fn why_not(found: &Diagnostic) -> String {
-    if found.position.line == 0 {
+    if found.fault {
         return "seedbed: a faulty allow entry cannot be recorded: fix it in pyproject.toml\n"
             .to_owned();
     }

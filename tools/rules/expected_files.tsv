@@ -1,0 +1,8 @@
+tree	kind	path	detail
+stdlib	refused	test/encoded_modules/module_iso_8859_1.py	not UTF-8: unexpected byte 0xE9
+stdlib	refused	test/encoded_modules/module_koi8_r.py	not UTF-8: unexpected byte 0xF0
+stdlib	refused	test/tokenizedata/bad_coding.py	declares an encoding other than UTF-8
+stdlib	refused	test/tokenizedata/bad_coding2.py	declares an encoding other than UTF-8
+stdlib	refused	test/tokenizedata/badsyntax_3131.py	unexpected character U+20AC
+stdlib	refused	test/tokenizedata/badsyntax_pep3120.py	not UTF-8: unexpected byte 0xF6
+stdlib	refused	test/tokenizedata/coding20731.py	declares an encoding other than UTF-8

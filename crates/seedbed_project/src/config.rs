@@ -1,5 +1,4 @@
 use std::collections::BTreeMap;
-use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
@@ -7,6 +6,7 @@ use toml::de::DeTable;
 
 use crate::discover::{excludes, excludes_something};
 use crate::error::ProjectError;
+use crate::files::read_text;
 
 mod table;
 mod version;
@@ -61,7 +61,7 @@ pub struct Config {
 impl Config {
     pub fn load(project: &Path) -> Result<Self, ProjectError> {
         let path = project.join("pyproject.toml");
-        match fs::read_to_string(&path) {
+        match read_text(&path) {
             Ok(text) => Self::parse(&text),
             Err(error) if error.kind() == ErrorKind::NotFound => {
                 Err(ProjectError::MissingPyproject { path })

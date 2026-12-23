@@ -328,6 +328,58 @@ mod tests {
         }
     }
 
+    fn timed(folder: &Path, arguments: &[&str]) -> Vec<(String, u64, String)> {
+        err(&seedbed(folder, arguments))
+            .lines()
+            .filter_map(|line| line.strip_prefix("timings: "))
+            .map(|line| {
+                let mut words = line.splitn(4, ' ').filter(|word| !word.is_empty());
+                let stage = words.next().expect("a stage").to_owned();
+                let spent = words.next().expect("a number").parse().expect("integer");
+                assert_eq!(words.next(), Some("us"), "{line}");
+                (stage, spent, words.next().expect("a label").to_owned())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn timings_split_the_run_by_stage_on_the_error_stream() {
+        let folder = apps("timings");
+        let plain = seedbed(&folder, &["check"]);
+        assert!(!err(&plain).contains("timings"));
+        let output = seedbed(&folder, &["check", "--timings"]);
+        assert_eq!(output.status.code(), plain.status.code());
+        assert_eq!(output.stdout, plain.stdout);
+        let rows = timed(&folder, &["check", "--timings"]);
+        let stages: Vec<&str> = rows.iter().map(|(stage, _, _)| stage.as_str()).collect();
+        assert_eq!(
+            stages,
+            ["discover", "read", "parse", "analyse", "rules", "total"]
+        );
+        let labels: Vec<&str> = rows.iter().map(|(_, _, label)| label.as_str()).collect();
+        assert_eq!((labels[0], labels[5]), ("wall", "wall"));
+        for label in &labels[1..5] {
+            let workers = label
+                .strip_prefix("summed over ")
+                .and_then(|rest| rest.split_once(' '))
+                .and_then(|(count, _)| count.parse::<usize>().ok());
+            assert!(
+                workers.is_some_and(|count| count == 1 || count == 2),
+                "{label}"
+            );
+        }
+        assert!(rows[5].1 >= rows[0].1, "{rows:?}");
+        assert!(rows[2].1 > 0, "{rows:?}");
+        assert!(rows[3].1 > 0, "{rows:?}");
+        refused(
+            &folder,
+            &["survey", "--timings"],
+            "`survey` takes no `--timings`",
+        );
+        let help = out(&seedbed(&folder, &["--help"]));
+        assert!(help.iter().any(|line| line.contains("--timings")));
+    }
+
     #[test]
     fn a_closed_pipe_is_not_a_failure() {
         let many: String = (0..3000)
@@ -345,5 +397,85 @@ mod tests {
             assert_eq!(output.status.code(), Some(expected), "{arguments:?}");
             assert!(!err(&output).contains("panic"), "{}", err(&output));
         }
+    }
+
+    fn ended(folder: &Path, arguments: &[&str]) -> Output {
+        let mut child = command(folder, arguments)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .expect("the binary runs");
+        for _ in 0..1000 {
+            if child.try_wait().expect("the binary is waited on").is_some() {
+                return child.wait_with_output().expect("the binary ends");
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        child.kill().expect("the binary is stopped");
+        panic!("seedbed {arguments:?} blocks");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_of_the_project_that_is_not_regular_is_never_opened() {
+        for path in ["pyproject.toml", "seedbed/baseline.json", ".gitignore"] {
+            let folder = apps("fifo");
+            fs::create_dir_all(folder.join("seedbed")).expect("writable");
+            if folder.join(path).exists() {
+                fs::remove_file(folder.join(path)).expect("removable");
+            }
+            let made = Command::new("mkfifo")
+                .arg(folder.join(path))
+                .status()
+                .expect("mkfifo runs");
+            assert!(made.success());
+            let output = ended(&folder.join("apps"), &["check"]);
+            assert_eq!(output.status.code(), Some(2), "{path}: {}", err(&output));
+            assert!(
+                err(&output).contains("not a regular file"),
+                "{}",
+                err(&output)
+            );
+            assert!(err(&output).contains(path), "{}", err(&output));
+        }
+    }
+
+    #[test]
+    fn a_full_run_that_finds_no_python_file_is_an_error() {
+        let folder = project(
+            "hidden_by_repository",
+            &[
+                (".git/HEAD", ""),
+                (".gitignore", "*\n"),
+                ("proj/pyproject.toml", "[tool.seedbed]\nsource = [\".\"]\n"),
+                ("proj/apps/a.py", ONE),
+            ],
+        );
+        let proj = folder.join("proj");
+        for arguments in [&["check"][..], &["check", "."], &["survey"], &["baseline"]] {
+            refused(
+                &proj,
+                arguments,
+                "no Python file found: ignore files hide them",
+            );
+        }
+        skipped(
+            &proj,
+            &["check", "apps/a.py"],
+            "seedbed: skipped `apps/a.py`: not a file of this project",
+        );
+        fs::write(folder.join(".gitignore"), "*.py\n").expect("writable");
+        refused(
+            &proj,
+            &["check"],
+            "no Python file found: ignore files hide them",
+        );
+        let folder = project(
+            "no_python",
+            &[("pyproject.toml", CONFIG), ("apps/notes.txt", "")],
+        );
+        let output = seedbed(&folder, &["check"]);
+        assert_eq!(output.status.code(), Some(2));
+        assert_eq!(err(&output), "seedbed: no Python file found\n");
     }
 }

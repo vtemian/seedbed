@@ -8,13 +8,13 @@ const TABLES: &str = "an array of tables";
 
 pub(super) struct Entry<'doc> {
     pub(super) key: &'doc str,
-    line: usize,
+    at: usize,
     value: &'doc DeValue<'doc>,
 }
 
 pub(super) struct Table<'doc> {
     pub(super) name: String,
-    line: usize,
+    at: usize,
     text: &'doc str,
     values: &'doc DeTable<'doc>,
 }
@@ -31,17 +31,16 @@ impl<'doc> Table<'doc> {
     pub(super) const fn document(text: &'doc str, values: &'doc DeTable<'doc>) -> Self {
         Self {
             name: String::new(),
-            line: 1,
+            at: 0,
             text,
             values,
         }
     }
 
     pub(super) fn entries(&self) -> impl Iterator<Item = Entry<'doc>> {
-        let text = self.text;
-        self.values.iter().map(move |(key, value)| Entry {
+        self.values.iter().map(|(key, value)| Entry {
             key: key.get_ref(),
-            line: line_of(text, key.span().start),
+            at: key.span().start,
             value: value.get_ref(),
         })
     }
@@ -53,7 +52,7 @@ impl<'doc> Table<'doc> {
     pub(super) fn allow_only(&self, known: &[&str]) -> Result<(), ProjectError> {
         match self.entries().find(|entry| !known.contains(&entry.key)) {
             Some(entry) => Err(ProjectError::UnknownKey {
-                line: entry.line,
+                line: line_of(self.text, entry.at),
                 table: self.name.clone(),
                 key: entry.key.to_owned(),
             }),
@@ -68,7 +67,7 @@ impl<'doc> Table<'doc> {
         found: &DeValue<'_>,
     ) -> ProjectError {
         ProjectError::WrongType {
-            line: entry.line,
+            line: line_of(self.text, entry.at),
             table: self.name.clone(),
             key: entry.key.to_owned(),
             expected,
@@ -78,7 +77,7 @@ impl<'doc> Table<'doc> {
 
     pub(super) fn invalid(&self, key: &str, value: &str, reason: &'static str) -> ProjectError {
         ProjectError::InvalidValue {
-            line: self.entry(key).map_or(self.line, |entry| entry.line),
+            line: line_of(self.text, self.entry(key).map_or(self.at, |entry| entry.at)),
             table: self.name.clone(),
             key: key.to_owned(),
             value: value.to_owned(),
@@ -92,7 +91,7 @@ impl<'doc> Table<'doc> {
         value: Option<T>,
     ) -> Result<T, ProjectError> {
         value.ok_or_else(|| ProjectError::MissingKey {
-            line: self.line,
+            line: line_of(self.text, self.at),
             table: self.name.clone(),
             key,
         })
@@ -140,7 +139,7 @@ impl<'doc> Table<'doc> {
 
     pub(super) fn table_of(&self, entry: &Entry<'doc>) -> Result<Self, ProjectError> {
         match entry.value.as_table() {
-            Some(values) => Ok(self.child(entry, entry.line, values)),
+            Some(values) => Ok(self.child(entry, entry.at, values)),
             None => Err(self.wrong_type(entry, "a table", entry.value)),
         }
     }
@@ -170,12 +169,12 @@ impl<'doc> Table<'doc> {
         item: &'doc Spanned<DeValue<'doc>>,
     ) -> Result<Self, ProjectError> {
         match item.get_ref().as_table() {
-            Some(values) => Ok(self.child(entry, line_of(self.text, item.span().start), values)),
+            Some(values) => Ok(self.child(entry, item.span().start, values)),
             None => Err(self.wrong_type(entry, TABLES, item.get_ref())),
         }
     }
 
-    fn child(&self, entry: &Entry<'doc>, line: usize, values: &'doc DeTable<'doc>) -> Self {
+    fn child(&self, entry: &Entry<'doc>, at: usize, values: &'doc DeTable<'doc>) -> Self {
         let name = if self.name.is_empty() {
             entry.key.to_owned()
         } else {
@@ -183,7 +182,7 @@ impl<'doc> Table<'doc> {
         };
         Self {
             name,
-            line,
+            at,
             text: self.text,
             values,
         }

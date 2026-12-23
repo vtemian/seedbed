@@ -135,6 +135,7 @@ mod tests {
             "outer",
             &[
                 (".gitignore", "*.py\n"),
+                ("inner/.git/HEAD", ""),
                 ("inner/.git/info/exclude", "excluded.py\n"),
                 ("inner/.ignore", "ignored.py\n"),
                 ("inner/apps/excluded.py", ""),
@@ -221,5 +222,194 @@ mod tests {
         }
         std::os::unix::fs::symlink(&folder, &link).expect("linked");
         assert_eq!(paths(&link, "source = [\".\"]\n"), ["apps/x.py"]);
+    }
+
+    fn refused(folder: &Path, body: &str, unread: &str, why: &str) {
+        let (folder, body) = (folder.to_path_buf(), body.to_owned());
+        let expected = folder.join(unread);
+        let (sent, received) = std::sync::mpsc::channel();
+        std::thread::spawn(move || sent.send(found(&folder, &body)));
+        let result = received
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("nothing blocks");
+        let Err(ProjectError::Unreadable { path, reason }) = result else {
+            panic!("{unread} is read: {result:?}");
+        };
+        assert_eq!(
+            path,
+            fs::canonicalize(expected.parent().expect("a parent"))
+                .expect("present")
+                .join(expected.file_name().expect("a name"))
+        );
+        assert!(reason.contains(why), "{reason}");
+    }
+
+    #[cfg(unix)]
+    fn fifo(path: &Path) {
+        let made = std::process::Command::new("mkfifo")
+            .arg(path)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_ignore_file_that_is_a_link_or_not_a_regular_file_is_refused() {
+        let folder = project(
+            "linked_ignore",
+            &[
+                ("apps/web/x.py", ""),
+                ("rules", "x.py\n"),
+                (".git/HEAD", ""),
+            ],
+        );
+        let body = "source = [\"apps\"]\n";
+        for path in [".gitignore", "apps/.gitignore", "apps/web/.gitignore"] {
+            std::os::unix::fs::symlink(folder.join("rules"), folder.join(path)).expect("linked");
+            refused(&folder, body, path, "symbolic link");
+            fs::remove_file(folder.join(path)).expect("removed");
+            fifo(&folder.join(path));
+            refused(&folder, body, path, "not a regular file");
+            fs::remove_file(folder.join(path)).expect("removed");
+            fs::create_dir(folder.join(path)).expect("made");
+            refused(&folder, body, path, "not a regular file");
+            fs::remove_dir(folder.join(path)).expect("removed");
+        }
+        assert_eq!(paths(&folder, body), ["apps/web/x.py"]);
+    }
+
+    #[test]
+    fn the_gitignore_files_from_the_repository_root_down_count() {
+        let folder = project(
+            "repository",
+            &[
+                (".git", "gitdir: elsewhere\n"),
+                (".gitignore", "*_local.py\n/service/gen/\n/apps/\nweb/\n"),
+                ("service/.gitignore", "!kept_local.py\n"),
+                ("service/apps/a.py", ""),
+                ("service/apps/kept_local.py", ""),
+                ("service/apps/dropped_local.py", ""),
+                ("service/gen/x.py", ""),
+                ("service/apps/gen/x.py", ""),
+                ("service/apps/web/x.py", ""),
+                ("service/inner/.gitignore", "!*_local.py\nweb_kept.py\n"),
+                ("service/inner/apps/b_local.py", ""),
+                ("service/inner/apps/web_kept.py", ""),
+            ],
+        );
+        assert_eq!(
+            paths(&folder.join("service"), "source = [\".\"]\n"),
+            [
+                "apps/a.py",
+                "apps/gen/x.py",
+                "apps/kept_local.py",
+                "inner/apps/b_local.py",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_project_in_an_ignored_folder_of_its_repository_is_still_read() {
+        let folder = project(
+            "ignored_project",
+            &[
+                (".git/HEAD", ""),
+                (".gitignore", "build/\n"),
+                ("build/service/apps/a.py", ""),
+                ("build/service/apps/build/b.py", ""),
+            ],
+        );
+        assert_eq!(
+            paths(&folder.join("build/service"), "source = [\"apps\"]\n"),
+            ["apps/a.py"]
+        );
+    }
+
+    #[test]
+    fn outside_a_repository_nothing_above_the_project_counts() {
+        let folder = std::env::temp_dir().join(format!("seedbed_outside_{}", std::process::id()));
+        if folder.exists() {
+            fs::remove_dir_all(&folder).expect("removed");
+        }
+        fs::create_dir_all(folder.join("inner/apps")).expect("made");
+        fs::write(folder.join(".gitignore"), "*.py\n").expect("written");
+        fs::write(folder.join("inner/apps/a.py"), "").expect("written");
+        assert!(folder.ancestors().all(|above| !above.join(".git").exists()));
+        assert_eq!(
+            paths(&folder.join("inner"), "source = [\"apps\"]\n"),
+            ["apps/a.py"]
+        );
+        fs::remove_dir_all(&folder).expect("removed");
+    }
+
+    #[test]
+    fn braces_in_an_ignore_file_are_literal() {
+        let folder = project(
+            "braces",
+            &[
+                (
+                    ".gitignore",
+                    "{m,a}.py\nx{y/\n*{*\n[{]k.py\n[[:digit:]{]{n}.py\n\\{e}.py\n[x{.py\n",
+                ),
+                ("{m,a}.py", ""),
+                ("m.py", ""),
+                ("a.py", ""),
+                ("x{y/z.py", ""),
+                ("o{p.py", ""),
+                ("{k.py", ""),
+                ("1{n}.py", ""),
+                ("{e}.py", ""),
+                ("[x{.py", ""),
+            ],
+        );
+        assert_eq!(paths(&folder, "source = [\".\"]\n"), ["a.py", "m.py"]);
+    }
+
+    #[test]
+    fn braces_in_exclude_are_literal() {
+        let folder = project(
+            "exclude_braces",
+            &[("{m,a}.py", ""), ("m.py", ""), ("x{y/z.py", "")],
+        );
+        assert_eq!(
+            paths(
+                &folder,
+                "source = [\".\"]\nexclude = [\"{m,a}.py\", \"x{y/\"]\n"
+            ),
+            ["m.py"]
+        );
+    }
+
+    #[test]
+    fn a_git_folder_without_head_is_not_a_repository() {
+        let folder = project(
+            "empty_git",
+            &[
+                (".git/HEAD", ""),
+                (".gitignore", "dropped.py\n"),
+                ("service/.git/info/exclude", ""),
+                ("service/apps/a.py", ""),
+                ("service/apps/dropped.py", ""),
+            ],
+        );
+        assert_eq!(
+            paths(&folder.join("service"), "source = [\"apps\"]\n"),
+            ["apps/a.py"]
+        );
+    }
+
+    #[test]
+    fn a_last_line_that_ends_in_a_carriage_return_loses_it() {
+        let folder = project(
+            "carriage_return",
+            &[
+                (".gitignore", "one.py\r\ntwo.py\r"),
+                ("one.py", ""),
+                ("two.py", ""),
+                ("three.py", ""),
+            ],
+        );
+        assert_eq!(paths(&folder, "source = [\".\"]\n"), ["three.py"]);
     }
 }

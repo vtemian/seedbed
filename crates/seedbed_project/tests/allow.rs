@@ -10,7 +10,7 @@ mod tests {
 
     fn keys<'config>(entries: impl Iterator<Item = AllowEntry<'config>>) -> Vec<String> {
         entries
-            .map(|entry| format!("{} {} {}", entry.rule, entry.path, entry.key))
+            .map(|entry| format!("{} {}", entry.rule, entry.key))
             .collect()
     }
 
@@ -18,11 +18,11 @@ mod tests {
     fn an_entry_excuses_its_rule_path_and_name_only() {
         let config = config("[tool.seedbed.allow.classes]\n\"apps/a.py::A\" = \"adapter\"\n");
         let mut allowances = Allowances::new(&config, &RULES).expect("known");
-        assert!(allowances.excuses("classes", "apps/a.py", "A"));
-        assert!(allowances.excuses("classes", "apps/a.py", "A"));
-        assert!(!allowances.excuses("classes", "apps/a.py", "B"));
-        assert!(!allowances.excuses("classes", "apps/b.py", "A"));
-        assert!(!allowances.excuses("one-liner", "apps/a.py", "A"));
+        assert!(allowances.excuses("classes", "apps/a.py", Some("A")));
+        assert!(allowances.excuses("classes", "apps/a.py", Some("A")));
+        assert!(!allowances.excuses("classes", "apps/a.py", Some("B")));
+        assert!(!allowances.excuses("classes", "apps/b.py", Some("A")));
+        assert!(!allowances.excuses("one-liner", "apps/a.py", Some("A")));
         assert!(keys(allowances.unused()).is_empty());
         assert!(keys(allowances.without_reason()).is_empty());
     }
@@ -33,13 +33,10 @@ mod tests {
             "[tool.seedbed.allow.classes]\n\"apps/a.py::A\" = \"x\"\n\"apps/gone.py::B\" = \"x\"\n\"loose\" = \"x\"\n",
         );
         let mut allowances = Allowances::new(&config, &RULES).expect("known");
-        assert!(allowances.excuses("classes", "apps/a.py", "A"));
+        assert!(allowances.excuses("classes", "apps/a.py", Some("A")));
         assert_eq!(
             keys(allowances.unused()),
-            [
-                "classes apps/gone.py apps/gone.py::B",
-                "classes loose loose"
-            ]
+            ["classes apps/gone.py::B", "classes loose"]
         );
     }
 
@@ -49,13 +46,10 @@ mod tests {
             "[tool.seedbed.allow.classes]\n\"apps/a.py::A\" = \"\"\n\"apps/a.py::B\" = \" \\t\"\n\"apps/a.py::C\" = \"x\"\n",
         );
         let mut allowances = Allowances::new(&config, &RULES).expect("known");
-        assert!(allowances.excuses("classes", "apps/a.py", "A"));
+        assert!(allowances.excuses("classes", "apps/a.py", Some("A")));
         assert_eq!(
             keys(allowances.without_reason()),
-            [
-                "classes apps/a.py apps/a.py::A",
-                "classes apps/a.py apps/a.py::B"
-            ]
+            ["classes apps/a.py::A", "classes apps/a.py::B"]
         );
     }
 
@@ -74,6 +68,37 @@ mod tests {
         assert_eq!(
             error.to_string(),
             "pyproject.toml: [tool.seedbed.allow.clases]: no rule is named `clases`"
+        );
+    }
+
+    #[test]
+    fn a_path_entry_excuses_only_findings_without_a_subject() {
+        let config = config("[tool.seedbed.allow.classes]\n\"apps/a.py\" = \"x\"\n");
+        let mut allowances = Allowances::new(&config, &RULES).expect("known");
+        assert!(!allowances.excuses("classes", "apps/a.py", Some("A")));
+        assert!(!allowances.excuses("classes", "apps/b.py", None));
+        assert_eq!(keys(allowances.unused()), ["classes apps/a.py"]);
+        assert!(allowances.excuses("classes", "apps/a.py", None));
+        assert!(keys(allowances.unused()).is_empty());
+    }
+
+    #[test]
+    fn an_entry_is_about_a_path_that_holds_two_colons() {
+        let config = config(
+            "[tool.seedbed.allow.classes]\n\"apps/a::b.py\" = \"\"\n\"apps/a::b.py::A\" = \"\"\n",
+        );
+        let mut allowances = Allowances::new(&config, &RULES).expect("known");
+        assert!(
+            allowances
+                .without_reason()
+                .all(|entry| entry.is_about("apps/a::b.py"))
+        );
+        assert!(
+            !allowances
+                .without_reason()
+                .any(|entry| entry.is_about("apps/a::b"))
+                && allowances.excuses("classes", "apps/a::b.py", None)
+                && allowances.excuses("classes", "apps/a::b.py", Some("A"))
         );
     }
 }

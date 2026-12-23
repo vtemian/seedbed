@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
+use std::time::Duration;
 
 use seedbed_rules::{Diagnostic, Origin, Report, Rule};
 
@@ -83,13 +84,25 @@ fn row(report: &Report, found: &Diagnostic) -> String {
 pub(crate) fn on_one_line(text: &str) -> String {
     let mut shown = String::with_capacity(text.len());
     for character in text.chars() {
-        if character.is_control() {
+        if character.is_control() || reorders_or_breaks(character) {
             shown.extend(character.escape_default());
         } else {
             shown.push(character);
         }
     }
     shown
+}
+
+fn reorders_or_breaks(character: char) -> bool {
+    matches!(
+        character,
+        '\u{2028}' | '\u{2029}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2066}'..='\u{2069}'
+            | '\u{200e}'
+            | '\u{200f}'
+            | '\u{61c}'
+    )
 }
 
 fn object(analysis: &Analysis, found: &Diagnostic) -> String {
@@ -139,6 +152,25 @@ pub(crate) fn quoted(text: &str) -> String {
 
 fn hex(digit: u32) -> char {
     char::from_digit(digit, 16).unwrap_or('0')
+}
+
+pub(crate) fn timings(analysis: &Analysis, total: Duration) -> String {
+    let timings = &analysis.report.timings;
+    let summed = format!("summed over {} workers", timings.workers);
+    let stages = [
+        ("discover", analysis.discover, "wall"),
+        ("read", timings.read, summed.as_str()),
+        ("parse", timings.parse, &summed),
+        ("analyse", timings.analyse, &summed),
+        ("rules", timings.rules, &summed),
+        ("total", total, "wall"),
+    ];
+    let mut text = String::new();
+    for (stage, spent, label) in stages {
+        let _infallible: std::fmt::Result =
+            writeln!(text, "timings: {stage} {} us {label}", spent.as_micros());
+    }
+    text
 }
 
 pub(crate) fn advice(counts: &BTreeMap<&str, u64>, rules: &[&Rule], baseline: &Baseline) -> String {

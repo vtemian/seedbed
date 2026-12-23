@@ -1,0 +1,4 @@
+[tool.seedbed]
+source = ["src/backend"]
+tests = ["tests"]
+scripts = ["scripts", "tools", "vendor"]

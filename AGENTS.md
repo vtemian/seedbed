@@ -50,10 +50,12 @@ make release    # native profile-guided release of the library and executables
 make bench      # time that release and ast.parse over the same accepted python3.14 standard library files
 make bench-baseline  # same benchmark with Cargo's ordinary release profile
 make bench-compare BASELINE=/path/to/bench  # compare with a saved release on this host
-make rules         # rule fixtures and coverage; prints a placeholder until Batch 08 of the rules plan
-make rules-corpus  # no tree node is reached twice on the python3.14 standard library, or on SEEDBED_STDLIB=<folder>
-                   # (not part of make check); rules against their oracles from Batch 08 on
-make bench-rules   # time seedbed check on those projects (not part of make check); placeholder too
+make rules         # rule fixtures, and the inventory against the registered rules
+make rules-corpus  # rules against their references on sisif, kos, helmut and the python3.14 standard library
+                   # (not part of make check: it needs the checkouts named in tools/rules/corpus.tsv)
+make rules-corpus ONLY=<rule>  # only that rule; SEEDBED_STDLIB=<folder> takes another standard library
+make rules-tools   # install the pinned ruff, pylint, vulture and import-linter into .tools/rules-venv
+make bench-rules   # time a release seedbed check on the three projects, best of 7 (not part of make check)
 ```
 
 `make check` runs the pinned toolchain check, `make ts-oracle`, `cargo fmt --check`, clippy
@@ -64,7 +66,8 @@ with warnings denied, Rust tests and the release driver unit tests, `tools/check
 from the file in the index or is not tracked, `make tokens`, which compares our tokens with CPython's `tokenize` on the files in
 `crates/seedbed_python/resources/tokens/` and checks
 that both seedbed and CPython (`tokenize` or `compile`) refuse every file in
-`crates/seedbed_python/resources/tokens_reject/`, `make ast` (see Testing), `make rules`, and `make verify`, which retranslates the
+`crates/seedbed_python/resources/tokens_reject/`, `make ast` (see Testing), `make rules`, which runs the tests of `seedbed_rules` and
+`tools/rules/check_rules.py` (see Rules), and `make verify`, which retranslates the
 crate, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit` or
 `native_decide` appears in `lean/Proofs`, `lean/Spec` or `lean/SeedbedPython`, or if `omega`,
 `set_option` or a comment appears in `lean/Proofs` or `lean/Spec`, and builds the three Lean
@@ -680,8 +683,8 @@ Left as documented differences, none of which the pass can refuse:
 
 ## Rules
 
-Follow [the rules plan](plans/2026-12-23-rules.md). The crates below exist as empty skeletons; the
-plan's batches fill them in.
+Follow [the rules plan](plans/2026-12-23-rules.md). Its batches fill the crates below in, and
+`crates/seedbed_rules/pending.txt` lists the house rules that are still to be written.
 
 ```text
 crates/
@@ -703,7 +706,7 @@ every crate still applies in full, including the ban on comments that `tools/che
 in every crate. `clippy.toml` is shared too, so `Cell`, `RefCell`, `Rc`, `Arc` and the listed
 atomics stay disallowed. Do not change `crates/seedbed_python/src` or `lean/` for the sake of a rule.
 
-Each rule is one declaration (kebab-case name, summary, advice, origin, scope, exempt roles, check
+Each rule is one declaration (kebab-case name, summary, advice, origin, exempt roles, check
 function) in one registry, with a test that fails when a declared rule is not registered.
 
 Decided by Vlad on 2026-12-23:
@@ -714,7 +717,8 @@ Decided by Vlad on 2026-12-23:
 - One rule set for every project, with little to no customisation per rule. Drifted copies are
   unified into one definition, and no setting reproduces one project's variant.
 - Project-specific checks are made general where that makes sense. The rest are written in Rust or
-  a small DSL. No check stays a Python script.
+  a small DSL. No check stays a Python script, except the parts that read `.ts`, `.tsx` or
+  `index.html`, which stay where they are until seedbed reads those languages.
 - ruff, tree-sitter and `attic/` are never used as a parser. ruff, pylint, vulture and
   import-linter are test oracles, run as programs by `tools/rules/` only.
 
@@ -733,7 +737,9 @@ names:
   subclass in the project.
 - D6: the only dependencies are `toml` and `ignore`. Threads come from `std::thread::scope`.
 - D7: a project writes its own rule in Rust, in a small crate that uses `seedbed_rules` and
-  `seedbed_cli` as libraries and builds its own binary. No DSL now.
+  `seedbed_cli` as libraries and builds its own binary. Its rules also name types of
+  `seedbed_project`, `seedbed_python`, `seedbed_python_ast` and `seedbed_python_semantic`, so it
+  depends on those it names. No DSL now.
 - D8: `ruff format`, `mypy` and import sorting (`I001`, `I002`) are out of the plan.
 - D9: a file's role comes from its path, and the roles exempt from a rule are part of its
   declaration. No per-file ignores.
@@ -742,6 +748,185 @@ names:
 - D12: kos's `egress_proxy` is not a lint and becomes a test in kos.
 - D13: `tool_calls` follows sisif: any process start outside the modules listed in
   `[tool.seedbed.owners] processes` is a finding.
+
+### Rule template
+
+A house rule is one file under `crates/seedbed_rules/src/house/`, one constant in the registry
+(`registry.rs`) and one fixture folder. This is `nesting.rs`, whole:
+
+```rust
+use seedbed_python::{NodeId, NodeKind, Stmt};
+
+use crate::diagnostic::Diagnostics;
+use crate::rule::{Check, Origin, Rule};
+use crate::run::FileContext;
+
+const MAX_DEPTH: usize = 1;
+
+pub(crate) const NESTING: Rule = Rule {
+    name: "nesting",
+    summary: "control flow nested more than one level inside a function",
+    advice: "flatten with early returns, continue or helpers",
+    origin: Origin::House,
+    exempt_roles: &[],
+    check: Check::File(check),
+};
+
+fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
+    for function in file.ast.functions() {
+        check_function(file, function, found);
+    }
+}
+
+fn check_function(file: &FileContext<'_>, function: NodeId, found: &mut Diagnostics) {
+    let name = file.ast.function_name(function).unwrap_or_default();
+    let mut waiting = vec![(function, 0)];
+    while let Some((parent, depth)) = waiting.pop() {
+        for child in file.ast.children(parent) {
+            if file.ast.opens_scope(child) {
+                continue;
+            }
+            let level = level_of(file, parent, child, depth);
+            if level > depth && level > MAX_DEPTH {
+                let message = format!("control flow nested deeper than {MAX_DEPTH} in {name}");
+                found.push(file, child, message);
+            }
+            waiting.push((child, level));
+        }
+    }
+}
+
+fn level_of(file: &FileContext<'_>, parent: NodeId, child: NodeId, depth: usize) -> usize {
+    if is_control(file.ast.kind(child)) && !file.ast.is_sole_orelse_if(parent, child) {
+        return depth + 1;
+    }
+    depth
+}
+
+fn is_control(kind: &NodeKind) -> bool {
+    matches!(
+        kind,
+        NodeKind::Stmt(
+            Stmt::If { .. }
+                | Stmt::For { .. }
+                | Stmt::AsyncFor { .. }
+                | Stmt::While { .. }
+                | Stmt::Try { .. }
+                | Stmt::TryStar { .. }
+                | Stmt::With { .. }
+                | Stmt::AsyncWith { .. }
+                | Stmt::Match { .. }
+        )
+    )
+}
+```
+
+- A rule never recurses over children: a sum of 50,000 terms is a tree 50,000 nodes deep, and
+  recursion would overflow the stack. Keep a `waiting` stack, as above, or loop over
+  `file.ast.nodes()`. `every_rule_survives_a_tree_fifty_thousand_nodes_deep` in `tests/run.rs`
+  runs every registered rule on such a tree.
+- `Check::File` sees one file, `Check::Project` all of them after the last file is read, and
+  `Check::Refused` a file that does not parse. Project rules need every file: a partial run
+  (`seedbed check <path>`) skips them, and so does a run in which a file is refused. Such a run says
+  so on the error stream, keeps their baseline counts and does not report their allow entries as
+  stale. `baseline` does not record them then.
+- A `ProjectContext` holds the parsed `files`, the `config` and the project's `root`, from which
+  `ModuleRoots::new(root, config)` names modules.
+- `exempt_roles` is the only way to leave files out. `Diagnostics` drops a finding in such a file, so
+  the check does not test the role.
+- `push` reports a node. `push_named` also gives the finding a subject, such as the name of a
+  function, so that an allow entry can name it. `push_range` reports a range that is not a node, and
+  `push_range_named` such a range with a subject, for example inside a quoted annotation.
+- A project check takes `ProjectDiagnostics`, which has every method of `Diagnostics` and also
+  `push_path`; file and refused checks cannot call it.
+- `push_path` reports on a path relative to the project that is not a parsed file, such as a config
+  file or a template, at a line and column or at line 0 for the whole file. No role exempts such a
+  path; if it names a file of the run, that file's role applies as to any finding. Allow entries by
+  path and the baseline apply.
+- An allow entry is `"<path>" = "<reason>"` or `"<path>::<subject>" = "<reason>"` under
+  `[tool.seedbed.allow.<rule>]`. The first form excuses the findings of that rule in that file that
+  were pushed without a subject, the second those pushed with that subject, and neither excuses the
+  other's. An entry without a reason, or one that excuses nothing in a full run, is itself a finding.
+- The findings of a refused file cannot be allowed or recorded. An entry under
+  `[tool.seedbed.allow.syntax-error]` excuses nothing and is itself a finding.
+- `enclosing_function` and `enclosing_class` are lexical: the decorators, defaults and annotations
+  of a function belong to that function, although they run outside it. Where code runs is a
+  question for `seedbed_python_semantic`.
+
+### Fixtures
+
+`crates/seedbed_rules/resources/<group>/<rule>/` holds `bad__<n>.py`, each with a `bad__<n>.txt` of
+`line:column: message` lines, and `ok__<n>.py`, which must give no finding of the rule. The group of
+a house rule is `house`. Every rule needs both kinds: one bad file for each branch of its
+definition, one ok file for each exemption. `tests/fixtures.rs` runs each fixture in every role
+and expects nothing in an exempt one.
+
+### Inventory
+
+`crates/seedbed_rules/inventory.tsv` has a row (name, origin, group, batch) for every rule the plan
+asks for. `tools/rules/check_rules.py` compares it with what `seedbed list` prints. A rule with a row is
+registered and has fixtures, or its name is in `pending.txt`; a registered rule has a row with the
+same origin and is not in `pending.txt`. Names only leave `pending.txt`: the batch that registers a
+rule removes it. The script compares both files with their versions at `HEAD`: a name of the
+committed inventory must stay in `inventory.tsv`, and only a rule with a new inventory row may be
+added to `pending.txt`.
+
+### References
+
+`tools/rules/corpus.tsv` pins the commits of sisif, kos, helmut and the seedbed skill.
+`tools/rules/corpus.py` exports them with `git archive` into `target/rules-corpus/` and never writes
+in the repositories. It exports again when the commit, the config, `corpus.py` or any exported file
+changes: the stamp beside each tree holds a digest of them. Files that are not Python and hold a NUL
+byte are exported empty. The projects have no `[tool.seedbed]` table of their own, so
+`tools/rules/projects/<project>.toml` is appended to the exported `pyproject.toml`.
+
+`tools/rules/references.tsv` names the script each house rule replaces and the exported tree it is
+read from. `tools/rules/diff_house.py` gives that script every file seedbed checked, drops the
+findings of both sides in the rule's exempt roles, and compares path, line and message. It prints a
+line for every difference and fails on one that nobody explained. A rule with no script has a row
+with `none` as its tree and the reason in the `module` column: the run lists it as not compared. A
+new house rule needs one of the two rows, and a registered rule without a row fails the run after
+the others are compared.
+
+The run also fails when a tree has no file compared, or when a `.py` or `.pyi` file is left out of
+discovery, refused by seedbed or unreadable by the reference without a row in
+`tools/rules/expected_files.tsv` (tree, kind, path, error), and when a listed file is present and no
+longer behaves that way. The wanted files are the tracked ones of a pinned tree and, for the standard
+library, every file of the folder outside `site-packages`, hidden folders included. The default
+folder is that of the `python3.14` on `PATH`, which may hold no `test/` folder (655 files for the
+pinned 3.14.10); the run prints the folder and version it read. The full comparison needs
+`SEEDBED_STDLIB` naming a full library (1871 files for 3.14.7).
+
+A difference is a bug to fix, or it is meant. A meant one has a predicate in
+`tools/rules/expected.py` and an entry of the same name in `crates/seedbed_rules/differences.md`,
+which describes the format. A predicate that explains nothing in any tree fails the run, also with
+`ONLY` for that rule, so one that matches only in the full standard library needs `SEEDBED_STDLIB`.
+So do predicates of a rule that is not registered. Never narrow the corpus or a fixture to hide a
+difference.
+
+### Command line
+
+`seedbed check [path...]`, `survey`, `baseline`, `list` and `explain <rule>`; `seedbed --help` lists the
+flags. The exit code is 0 without new findings, 1 with findings and 2 when seedbed could not run (a bad
+flag, a broken config, an unreadable file, or a full run that finds no Python file; the message says
+when ignore files hide them). Named paths that are all skipped exit 0. Text from the project in text
+rows and on the error stream has its control characters, line and paragraph separators and
+bidirectional controls escaped.
+
+seedbed reads regular files only. A `pyproject.toml`, `.gitignore`, source file given to the runner
+or baseline that is a symbolic link or not a regular file is never opened: it is an error with exit
+code 2. The walk does not follow links, so a linked source file is left out.
+
+The walk honours the `.gitignore` files of the folders it visits and, when the project is inside a git
+repository, those from the folder that holds `.git` (a file, or a folder with `HEAD`) down to the
+project. In them and in `exclude`, braces are literal, as in git. Their patterns apply to
+what is inside the project, so a project that is itself in an ignored folder is still read. Nothing
+above the repository, no global ignore file and no `.git/info/exclude` is read.
+
+`seedbed check --timings` prints integer microseconds on the error stream. `discover` (the config and
+the walk) and `total` are wall time. `read`, `parse` (tokenize, parse, check and the `Ast` index),
+`analyse` (the semantic model, with annotations deferred when the lowest `requires-python` version is
+3.14 or later) and `rules` are summed over the workers, so together they exceed `total`.
 
 ## Rules for every crate
 
@@ -2173,8 +2358,8 @@ may stay in `Spec` namespaces for dot notation.
 ## Release builds
 
 `make release` runs `tools/pgo/build.py` with the pinned Rust toolchain. It builds for the
-host triple at the default CPU baseline. The workspace libraries, the `seedbed` binary and three example binaries (`bench`,
-`tokens`, `tree`) go under `target/pgo/<host>/release/`, with executables in `examples/`.
+host triple at the default CPU baseline. The workspace libraries and the `seedbed` binary go directly under `target/pgo/<host>/release/`,
+and the example binaries (`bench`, `tokens`, `tree`, `corpus`) under its `examples/`.
 Plain `cargo build --release` retains its ordinary profile. No global compiler flags change.
 
 The driver installs the matching `llvm-tools-preview` component through rustup if needed.
@@ -2191,8 +2376,8 @@ also runs the Rust test suite with that profile. Temporary profiles are removed 
 The compiler flags apply only to the release subprocesses. Translation and Lean verification
 continue to use the same Rust sources and proof obligations.
 
-The Rust guardrails workflow checks formatting, Clippy, structural rules, tests
-and Python fixtures on pull requests and pushes to main. Pull requests also
+The Rust guardrails workflow checks formatting, Clippy, structural rules, tests,
+Python fixtures and the rule inventory on pull requests and pushes to main. Pull requests also
 compare profile-guided builds of the base and proposed merge on one Linux
 runner. The full translation and proof checks run in the commit hook and the
 release workflow.

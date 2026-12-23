@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
-use seedbed_project::{Config, SourceFile, discover};
+use seedbed_project::{Config, SourceFile, contains};
 use seedbed_rules::{Check, Diagnostic, Report, Rule, Runner};
 
 use crate::failure::Failure;
@@ -14,6 +15,7 @@ pub(crate) struct Analysis {
     pub(crate) report: Report,
     pub(crate) partial: bool,
     pub(crate) skipped: Vec<String>,
+    pub(crate) discover: Duration,
     known: BTreeSet<String>,
     folders: Vec<String>,
 }
@@ -38,7 +40,7 @@ impl Analysis {
             .rules
             .iter()
             .any(|rule| rule.name == found.rule && matches!(rule.check, Check::Refused(_)));
-        found.position.line > 0 && !refusal
+        !found.fault && !refusal
     }
 
     pub(crate) fn looked_at(&self) -> BTreeSet<&str> {
@@ -56,8 +58,16 @@ impl Analysis {
     }
 
     pub(crate) fn removed(&self, key: &str) -> bool {
-        self.folders.iter().any(|folder| is_under(key, folder))
+        self.folders.iter().any(|folder| contains(folder, key))
             && !paths_in(key).any(|path| self.root.join(path).is_file())
+    }
+
+    pub(crate) fn misses_project_rules(&self) -> bool {
+        !self.report.refused.is_empty()
+            && self
+                .rules
+                .iter()
+                .any(|rule| matches!(rule.check, Check::Project(_)))
     }
 
     pub(crate) fn refused(&self) -> BTreeSet<&str> {
@@ -74,18 +84,19 @@ pub(crate) fn analyse(
     rules: &[&'static Rule],
     paths: &[PathBuf],
 ) -> Result<Analysis, Failure> {
+    let started = Instant::now();
     let folder = canonical(folder, folder)?;
     let Some(root) = folder
         .ancestors()
-        .find(|above| above.join("pyproject.toml").is_file())
+        .find(|above| above.join("pyproject.toml").symlink_metadata().is_ok())
     else {
-        return Err(Failure(format!(
+        return Err(Failure::new(&format!(
             "no pyproject.toml in {} or any folder above it",
             folder.display()
         )));
     };
     let config = Config::load(root)?;
-    let mut files = discover(root, &config)?;
+    let mut files = seedbed_project::discover(root, &config)?;
     let known = files.iter().map(|file| file.path.clone()).collect();
     let project = Project {
         root,
@@ -94,9 +105,13 @@ pub(crate) fn analyse(
     };
     let selection = project.select(&files, paths)?;
     let partial = !paths.is_empty() && !project.covers_every_root(&selection.named);
+    if !partial && files.is_empty() {
+        return Err(no_python_file(root, &config));
+    }
     if partial {
         files.retain(|file| selection.wanted.contains(&file.path));
     }
+    let discover = started.elapsed();
     let runner = Runner {
         root,
         config: &config,
@@ -113,13 +128,23 @@ pub(crate) fn analyse(
         report,
         partial,
         skipped: selection.skipped,
+        discover,
         known,
         folders: selection.folders,
     })
 }
 
+fn no_python_file(root: &Path, config: &Config) -> Failure {
+    let why = if seedbed_project::hidden_by_ignores(root, config) {
+        ": ignore files hide them"
+    } else {
+        ""
+    };
+    Failure::new(&format!("no Python file found{why}"))
+}
+
 fn canonical(path: &Path, shown: &Path) -> Result<PathBuf, Failure> {
-    fs::canonicalize(path).map_err(|error| Failure(format!("`{}`: {error}", shown.display())))
+    fs::canonicalize(path).map_err(|error| Failure::new(&format!("`{}`: {error}", shown.display())))
 }
 
 impl Project<'_> {
@@ -146,7 +171,7 @@ impl Project<'_> {
         };
         let under: Vec<String> = files
             .iter()
-            .filter(|file| is_under(&file.path, &inside))
+            .filter(|file| contains(&inside, &file.path))
             .map(|file| file.path.clone())
             .collect();
         let is_folder = full.is_dir();
@@ -185,12 +210,12 @@ impl Project<'_> {
 
     fn touches_a_root(&self, inside: &str) -> bool {
         self.roots()
-            .any(|root| is_under(inside, root) || is_under(root, inside))
+            .any(|root| contains(root, inside) || contains(inside, root))
     }
 
     fn covers_every_root(&self, named: &[String]) -> bool {
         self.roots()
-            .all(|root| named.iter().any(|path| is_under(root, path)))
+            .all(|root| named.iter().any(|path| contains(path, root)))
     }
 
     fn why_not(&self, inside: &str, is_folder: bool, excluded: bool) -> &'static str {
@@ -217,11 +242,4 @@ fn skipped(path: &str, why: &str) -> String {
 fn paths_in(key: &str) -> impl Iterator<Item = &str> {
     key.match_indices("::")
         .filter_map(move |(at, _)| key.get(..at))
-}
-
-fn is_under(file: &str, inside: &str) -> bool {
-    inside.is_empty()
-        || file
-            .strip_prefix(inside)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
 }

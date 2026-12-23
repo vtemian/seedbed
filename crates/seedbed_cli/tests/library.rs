@@ -6,7 +6,11 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use seedbed_cli::{Session, Status, execute};
-    use seedbed_rules::{Check, Diagnostics, FileContext, Origin, ProjectContext, Rule};
+    use seedbed_project::{ModuleRoots, Role};
+    use seedbed_python_ast::Position;
+    use seedbed_rules::{
+        Check, Diagnostics, FileContext, Origin, ProjectContext, ProjectDiagnostics, Rule,
+    };
 
     const AWKWARD: &str = "say \"é😀\" \\ tab\there\nnext\r\u{8}\u{c}\u{1}\u{1f}\u{7f}";
     const FUNCTIONS: Rule = rule("functions", Origin::Ruff("F999"), Check::File(functions));
@@ -32,7 +36,7 @@ mod tests {
         }
     }
 
-    fn whole(project: &ProjectContext<'_>, found: &mut Diagnostics) {
+    fn whole(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
         for file in &project.files {
             functions(file, found);
         }
@@ -230,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn forcing_takes_the_found_counts_of_a_project_rule_when_a_file_is_refused() {
+    fn forcing_keeps_the_counts_of_a_project_rule_when_a_file_is_refused() {
         let root = project(
             "forced_refused",
             "",
@@ -245,8 +249,222 @@ mod tests {
         fs::write(root.join("c.py"), "x = = 1\n").expect("writable");
         ran(&root, &[&WHOLE], &["baseline", "--force"]);
         let baseline = fs::read_to_string(root.join("seedbed/baseline.json")).expect("written");
-        assert!(baseline.contains("\"a.py::function f\": 2"), "{baseline}");
+        assert!(baseline.contains("\"a.py::function f\": 1"), "{baseline}");
         assert!(baseline.contains("\"b.py::function g\": 1"), "{baseline}");
         assert!(baseline.contains("\"c.py::function h\": 1"), "{baseline}");
+    }
+
+    #[test]
+    fn a_path_allow_entry_excuses_only_findings_without_a_subject() {
+        let tables = "[tool.seedbed.allow.quoting]\n\"a.py\" = \"needed\"\n\"b.py\" = \"\"\n\"gone.py\" = \"x\"\n[tool.seedbed.allow.functions]\n\"a.py\" = \"needed\"\n";
+        let root = project(
+            "allow_path",
+            tables,
+            &[("a.py", "def f(): pass\n"), ("b.py", "x = 1\n")],
+        );
+        let found = ran(&root, &[&QUOTING, &FUNCTIONS], &["check"]);
+        assert_eq!(
+            found.out,
+            "a.py:0:0: functions: allow entry `a.py` matches no finding; delete it\n\
+             a.py:1:1: functions: function f\n\
+             b.py:0:0: quoting: allow entry `b.py` has no reason\n\
+             gone.py:0:0: quoting: allow entry `gone.py` matches no finding; delete it\n"
+        );
+    }
+
+    #[test]
+    fn an_allow_entry_is_filed_under_a_path_that_holds_two_colons() {
+        let tables = "[tool.seedbed.allow.functions]\n\"a::b.py::gone\" = \"x\"\n";
+        let root = project("allow_colons", tables, &[("a::b.py", "x = 1\n")]);
+        let found = ran(&root, &[&FUNCTIONS], &["check"]);
+        assert_eq!(
+            found.out,
+            "a::b.py:0:0: functions: allow entry `a::b.py::gone` matches no finding; delete it\n"
+        );
+        let part = ran(&root, &[&FUNCTIONS], &["check", "a::b.py"]);
+        assert_eq!(part.out, "");
+    }
+
+    #[test]
+    fn a_refused_file_skips_the_project_rules_and_keeps_their_counts() {
+        let tables = "[tool.seedbed.allow.whole]\n\"a.py::g\" = \"x\"\n[tool.seedbed.allow.functions]\n\"a.py::gone\" = \"x\"\n";
+        let root = project(
+            "refused_project",
+            tables,
+            &[
+                ("a.py", "def f(): pass\ndef g(): pass\n"),
+                ("b.py", "x = 1\n"),
+            ],
+        );
+        let rules: [&'static Rule; 2] = [&WHOLE, &FUNCTIONS];
+        ran(&root, &rules, &["baseline"]);
+        let before = fs::read_to_string(root.join("seedbed/baseline.json")).expect("written");
+        fs::write(root.join("b.py"), "x = = 1\n").expect("writable");
+        let checked = ran(&root, &rules, &["check"]);
+        assert_eq!(
+            checked.out,
+            "a.py:0:0: functions: allow entry `a.py::gone` matches no finding; delete it\n\
+             b.py:1:1: syntax-error: invalid syntax\n"
+        );
+        let notes = checked
+            .err
+            .lines()
+            .filter(|line| line.contains("project rules are skipped"))
+            .count();
+        assert_eq!(notes, 1, "{}", checked.err);
+        for arguments in [&["survey"][..], &["baseline", "--force"]] {
+            let said = ran(&root, &rules, arguments);
+            assert!(
+                said.err.contains("project rules are skipped"),
+                "{arguments:?}: {}",
+                said.err
+            );
+        }
+        let after = fs::read_to_string(root.join("seedbed/baseline.json")).expect("written");
+        assert_eq!(before, after);
+    }
+
+    #[test]
+    fn a_refused_file_does_not_record_a_project_rule_as_empty() {
+        let root = project(
+            "refused_record",
+            "",
+            &[("a.py", "def f(): pass\n"), ("b.py", "x = = 1\n")],
+        );
+        let recorded = ran(&root, &[&WHOLE], &["baseline"]);
+        assert!(
+            recorded.out.contains("whole: not recorded"),
+            "{}",
+            recorded.out
+        );
+        let baseline = fs::read_to_string(root.join("seedbed/baseline.json")).expect("written");
+        assert!(!baseline.contains("whole"), "{baseline}");
+    }
+
+    #[test]
+    fn text_from_the_project_cannot_break_the_error_stream() {
+        let root = project("escaped_error", "\"a\\n\\u001b[31mb\" = 1\n", &[]);
+        let failed = ran(&root, &[], &["check"]);
+        assert_eq!(failed.status, Status::Failed);
+        assert_eq!(failed.err.lines().count(), 1, "{:?}", failed.err);
+        assert!(!failed.err.contains('\u{1b}'), "{:?}", failed.err);
+        assert!(failed.err.contains("a\\n\\u{1b}[31mb"), "{:?}", failed.err);
+        let unknown = ran(&root, &[], &["a\n\u{1b}b"]);
+        assert!(!unknown.err.contains('\u{1b}'), "{:?}", unknown.err);
+        assert!(
+            unknown.err.contains("usage:\n  seedbed check"),
+            "{:?}",
+            unknown.err
+        );
+    }
+
+    const OUTSIDE: Rule = Rule {
+        name: "outside",
+        summary: "a test rule",
+        advice: "change it",
+        origin: Origin::House,
+        exempt_roles: &[Role::Production, Role::Test, Role::Script, Role::Migration],
+        check: Check::Project(outside),
+    };
+
+    fn outside(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
+        let roots = ModuleRoots::new(project.root, project.config);
+        let modules: Vec<String> = project
+            .files
+            .iter()
+            .filter_map(|file| roots.module_of(file.place.path))
+            .map(|module| module.name)
+            .collect();
+        let settings = fs::read_to_string(project.root.join("settings.toml")).unwrap_or_default();
+        for (at, name) in settings.lines().enumerate() {
+            if !modules.iter().any(|module| module == name) {
+                let position = Position {
+                    line: at + 1,
+                    column: 1,
+                };
+                found.push_path("settings.toml", position, format!("no module {name}"));
+            }
+        }
+        let whole = Position { line: 0, column: 0 };
+        found.push_path("templates/x.html", whole, "a template".to_owned());
+    }
+
+    #[test]
+    fn a_project_rule_reports_on_a_path_that_is_not_a_parsed_file() {
+        let root = project(
+            "outside",
+            "",
+            &[("a.py", ""), ("settings.toml", "a\nb\nc\n")],
+        );
+        let found = ran(&root, &[&OUTSIDE], &["check"]);
+        assert_eq!(
+            found.out,
+            "settings.toml:2:1: outside: no module b\n\
+             settings.toml:3:1: outside: no module c\n\
+             templates/x.html:0:0: outside: a template\n"
+        );
+        assert!(
+            found
+                .err
+                .contains("outside: 3 new (0 in the baseline): change it\n"),
+            "{}",
+            found.err
+        );
+        assert_eq!(ran(&root, &[&OUTSIDE], &["baseline"]).status, Status::Clean);
+        assert_eq!(ran(&root, &[&OUTSIDE], &["check"]).status, Status::Clean);
+        let config = "[tool.seedbed]\nsource = [\".\"]\n[tool.seedbed.allow.outside]\n\
+                      \"templates/x.html\" = \"kept\"\n\"templates/y.html\" = \"gone\"\n";
+        fs::write(root.join("pyproject.toml"), config).expect("writable");
+        fs::remove_file(root.join("seedbed/baseline.json")).expect("removable");
+        let allowed = ran(&root, &[&OUTSIDE], &["check"]);
+        assert_eq!(
+            allowed.out,
+            "settings.toml:2:1: outside: no module b\n\
+             settings.toml:3:1: outside: no module c\n\
+             templates/y.html:0:0: outside: allow entry `templates/y.html` matches no finding; delete it\n"
+        );
+    }
+
+    #[test]
+    fn a_refused_file_cannot_be_allowed() {
+        let tables = "[tool.seedbed.allow.syntax-error]\n\"a.py\" = \"later\"\n\"b.py\" = \"\"\n";
+        let root = project(
+            "allow_refused",
+            tables,
+            &[("a.py", "x = = 1\n"), ("b.py", "x = 1\n")],
+        );
+        let fault = "allow entry `a.py` excuses nothing: a refused file cannot be allowed";
+        let expected = format!(
+            "a.py:0:0: syntax-error: {fault}\n\
+             a.py:1:1: syntax-error: invalid syntax\n\
+             b.py:0:0: syntax-error: {}\n",
+            fault.replace("a.py", "b.py")
+        );
+        let checked = ran(&root, &[], &["check"]);
+        assert_eq!(checked.status, Status::Findings);
+        assert_eq!(checked.out, expected);
+        assert_eq!(ran(&root, &[], &["baseline"]).status, Status::Findings);
+        assert_eq!(ran(&root, &[], &["check"]).out, expected);
+        fs::write(root.join("a.py"), "x = 1\n").expect("writable");
+        let fixed = ran(&root, &[], &["check", "a.py"]);
+        assert_eq!(fixed.status, Status::Findings);
+        assert_eq!(fixed.out, format!("a.py:0:0: syntax-error: {fault}\n"));
+    }
+
+    const SEPARATORS: &str = "a\u{2028}b\u{2029}c\u{202a}\u{202b}\u{202c}\u{202d}\u{202e}\u{2066}\u{2067}\u{2068}\u{2069}\u{200e}\u{200f}\u{61c}d";
+    const SEPARATING: Rule = rule("separating", Origin::House, Check::File(separating));
+
+    fn separating(file: &FileContext<'_>, found: &mut Diagnostics) {
+        found.push(file, file.ast.root(), SEPARATORS.to_owned());
+    }
+
+    #[test]
+    fn line_separators_and_bidirectional_controls_are_escaped() {
+        let root = project("separators", "", &[("a.py", "x = 1\n")]);
+        let checked = ran(&root, &[&SEPARATING], &["check"]);
+        assert_eq!(
+            checked.out,
+            "a.py:1:1: separating: a\\u{2028}b\\u{2029}c\\u{202a}\\u{202b}\\u{202c}\\u{202d}\\u{202e}\\u{2066}\\u{2067}\\u{2068}\\u{2069}\\u{200e}\\u{200f}\\u{61c}d\n"
+        );
     }
 }

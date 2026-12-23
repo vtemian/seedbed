@@ -1,6 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use seedbed_python::NodeId;
+    use seedbed_python::{Mod, NodeId, NodeKind};
     use seedbed_python_ast::{Ast, Field};
 
     fn read(source: &str) -> Ast {
@@ -91,5 +91,19 @@ mod tests {
         assert_eq!(fields(&ast, slice), [("upper", "b")]);
         let ast = read("pass\n");
         assert_eq!(fields(&ast, statement(&ast)), []);
+    }
+
+    #[test]
+    fn a_node_list_is_read_as_a_slice() {
+        let ast = read("a\nb\n");
+        let NodeKind::Mod(Mod::Module { body, .. }) = ast.kind(ast.root()) else {
+            panic!("no module");
+        };
+        let listed: Vec<&str> = ast
+            .list(*body)
+            .iter()
+            .map(|node| ast.text(ast.range(*node)))
+            .collect();
+        assert_eq!(listed, ["a", "b"]);
     }
 }

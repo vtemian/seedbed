@@ -7,9 +7,12 @@ mod tests {
     use std::time::Duration;
 
     use seedbed_project::{Config, ProjectError, Role, SourceFile};
-    use seedbed_python::TextRange;
+    use seedbed_python::{Expr, NodeKind, TextRange};
+    use seedbed_python_ast::Position;
+    use seedbed_python_semantic::Place;
     use seedbed_rules::{
-        Check, Diagnostics, FileContext, Origin, ProjectContext, Report, Rule, Runner, all,
+        Check, Diagnostics, FileContext, Origin, ProjectContext, ProjectDiagnostics, Report, Rule,
+        Runner, all,
     };
 
     const FUNCTIONS: Rule = rule("functions", &[], Check::File(functions));
@@ -23,6 +26,13 @@ mod tests {
         rule("files-outside-tests", &[Role::Test], Check::Project(files));
     const UNORDERED: Rule = rule("unordered", &[], Check::File(unordered));
     const PANICKING: Rule = rule("panicking", &[], Check::File(panicking));
+
+    const CALLS: Rule = rule("calls", &[], Check::File(calls));
+    const PROJECT_CALLS: Rule = rule("project-calls", &[], Check::Project(project_calls));
+    const AT_IMPORT: Rule = rule("at-import", &[], Check::File(at_import));
+    const RANGED: Rule = rule("ranged", &[], Check::File(ranged));
+    const PATHS: Rule = rule("paths", &[Role::Test], Check::Project(paths));
+    const ANNOTATED: &[u8] = b"class C:\n    field: build()\n";
 
     const fn rule(name: &'static str, exempt_roles: &'static [Role], check: Check) -> Rule {
         Rule {
@@ -42,7 +52,7 @@ mod tests {
         }
     }
 
-    fn files(project: &ProjectContext<'_>, found: &mut Diagnostics) {
+    fn files(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
         for file in &project.files {
             let message = format!("one of {}", project.files.len());
             found.push(file, file.ast.root(), message);
@@ -63,6 +73,46 @@ mod tests {
         assert!(!file.place.path.ends_with("7.py"), "the rule went wrong");
     }
 
+    fn calls(file: &FileContext<'_>, found: &mut Diagnostics) {
+        for node in file.ast.nodes() {
+            let NodeKind::Expr(Expr::Call { func, .. }) = file.ast.kind(node) else {
+                continue;
+            };
+            let place = Place::file(*func);
+            if let Some(name) = file.semantic.qualified_name(file.ast, place) {
+                found.push(file, node, name.path);
+            }
+        }
+    }
+
+    fn project_calls(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
+        for file in &project.files {
+            calls(file, found);
+        }
+    }
+
+    fn at_import(file: &FileContext<'_>, found: &mut Diagnostics) {
+        for node in file.ast.nodes() {
+            let NodeKind::Expr(Expr::Call { .. }) = file.ast.kind(node) else {
+                continue;
+            };
+            let runs = file.semantic.runs_on_import(Place::file(node));
+            found.push(file, node, runs.to_string());
+        }
+    }
+
+    fn ranged(file: &FileContext<'_>, found: &mut Diagnostics) {
+        let range = TextRange { start: 4, end: 5 };
+        found.push_range_named(&file.place, range, "x", "quoted".to_owned());
+    }
+
+    fn paths(_project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
+        for path in ["a.py", "b.py", "c.toml"] {
+            let position = Position { line: 1, column: 1 };
+            found.push_path(path, position, "named".to_owned());
+        }
+    }
+
     fn project(name: &str, files: &[(&str, &[u8])]) -> PathBuf {
         let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
         fs::create_dir_all(&root).expect("the folder is writable");
@@ -77,9 +127,19 @@ mod tests {
         files: &[(&str, Role)],
         rules: &[&'static Rule],
     ) -> Result<Report, ProjectError> {
+        run_as(root, "", files, rules)
+    }
+
+    fn run_as(
+        root: &Path,
+        metadata: &str,
+        files: &[(&str, Role)],
+        rules: &[&'static Rule],
+    ) -> Result<Report, ProjectError> {
+        let text = format!("{metadata}[tool.seedbed]\nsource = [\".\"]\n");
         let runner = Runner {
             root,
-            config: &Config::parse("[tool.seedbed]\nsource = [\".\"]\n").expect("valid"),
+            config: &Config::parse(&text).expect("valid"),
             rules,
         };
         let files = files.iter().map(|(path, role)| SourceFile {
@@ -142,6 +202,52 @@ mod tests {
     }
 
     #[test]
+    fn file_and_project_rules_read_the_qualified_name_of_a_call() {
+        let root = project(
+            "qualified",
+            &[("a.py", b"import subprocess as sp\nsp.run([])\n")],
+        );
+        let report = run(
+            &root,
+            &[("a.py", Role::Production)],
+            &[&CALLS, &PROJECT_CALLS],
+        );
+        assert_eq!(
+            rows(&report.expect("readable")),
+            [
+                "a.py:2:1: calls: subprocess.run",
+                "a.py:2:1: project-calls: subprocess.run",
+            ]
+        );
+    }
+
+    #[test]
+    fn annotations_are_deferred_from_python_3_14_on() {
+        let root = project("annotations", &[("a.py", ANNOTATED)]);
+        let cases = [
+            ("", true),
+            ("[project]\nrequires-python = \">=3.13\"\n", true),
+            ("[project]\nrequires-python = \"<4\"\n", true),
+            ("[project]\nrequires-python = \">=3.14\"\n", false),
+            ("[project]\nrequires-python = \"~=3.15\"\n", false),
+            ("[project]\nrequires-python = \">=4.0\"\n", false),
+        ];
+        for (metadata, runs) in cases {
+            let report = run_as(
+                &root,
+                metadata,
+                &[("a.py", Role::Production)],
+                &[&AT_IMPORT],
+            );
+            assert_eq!(
+                rows(&report.expect("readable")),
+                [format!("a.py:2:12: at-import: {runs}")],
+                "{metadata:?}"
+            );
+        }
+    }
+
+    #[test]
     fn no_other_rule_reads_a_refused_file() {
         let root = project(
             "refused",
@@ -157,7 +263,6 @@ mod tests {
         assert_eq!(
             rows(&report),
             [
-                "a.py:1:1: files: one of 1",
                 "a.py:1:1: functions: f",
                 "b.py:2:1: syntax-error: invalid syntax",
             ]
@@ -243,5 +348,72 @@ mod tests {
             .count();
         assert_eq!(nested, 3);
         assert!(!rows(&report).iter().any(|row| row.contains("syntax-error")));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_source_file_that_is_a_link_or_not_a_regular_file_is_not_read() {
+        let root = project("special", &[("real", b"x = 1\n")]);
+        for name in ["link.py", "pipe.py"] {
+            if root.join(name).symlink_metadata().is_ok() {
+                fs::remove_file(root.join(name)).expect("removable");
+            }
+        }
+        std::os::unix::fs::symlink("real", root.join("link.py")).expect("linked");
+        let made = std::process::Command::new("mkfifo")
+            .arg(root.join("pipe.py"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success());
+        for (name, why) in [
+            ("link.py", "symbolic link"),
+            ("pipe.py", "not a regular file"),
+        ] {
+            let (sent, received) = std::sync::mpsc::channel();
+            let folder = root.clone();
+            thread::spawn(move || {
+                sent.send(run(&folder, &[(name, Role::Production)], all()).map(drop))
+            });
+            let result = received
+                .recv_timeout(Duration::from_secs(10))
+                .expect("nothing blocks");
+            let Err(ProjectError::Unreadable { reason, .. }) = result else {
+                panic!("{name} is read: {result:?}");
+            };
+            assert!(reason.contains(why), "{reason}");
+        }
+    }
+
+    #[test]
+    fn a_range_can_carry_a_subject_that_an_allow_entry_names() {
+        let root = project("ranged", &[("a.py", b"y = x\n")]);
+        let files = [("a.py", Role::Production)];
+        let report = run(&root, &files, &[&RANGED]).expect("readable");
+        assert_eq!(rows(&report), ["a.py:1:5: ranged: quoted"]);
+        assert_eq!(report.diagnostics[0].subject.as_deref(), Some("x"));
+        let allow = "[tool.seedbed.allow.ranged]\n\"a.py::x\" = \"needed\"\n";
+        let config =
+            Config::parse(&format!("[tool.seedbed]\nsource = [\".\"]\n{allow}")).expect("valid");
+        let runner = Runner {
+            root: &root,
+            config: &config,
+            rules: &[&RANGED],
+        };
+        let files = vec![SourceFile {
+            path: "a.py".to_owned(),
+            role: Role::Production,
+        }];
+        assert!(runner.run(files).expect("readable").diagnostics.is_empty());
+    }
+
+    #[test]
+    fn a_path_that_names_a_file_of_the_run_keeps_its_exempt_roles() {
+        let root = project("named_roles", &[("a.py", b""), ("b.py", b"")]);
+        let files = [("a.py", Role::Test), ("b.py", Role::Production)];
+        let report = run(&root, &files, &[&PATHS]).expect("readable");
+        assert_eq!(
+            rows(&report),
+            ["b.py:1:1: paths: named", "c.toml:1:1: paths: named"]
+        );
     }
 }

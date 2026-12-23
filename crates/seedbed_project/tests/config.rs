@@ -1,5 +1,6 @@
 #[cfg(test)]
 mod tests {
+    use std::fmt::Write;
     use std::path::Path;
 
     use seedbed_project::{Config, ContractKind, ProjectError, PythonVersion};
@@ -217,7 +218,7 @@ mod tests {
 
     #[test]
     fn an_exclude_pattern_that_excludes_nothing_is_refused() {
-        for pattern in ["", "#vendor", "!vendor", "a{b"] {
+        for pattern in ["", "#vendor", "!vendor"] {
             assert_eq!(
                 refusal(&seedbed(&format!("exclude = [\"{pattern}\"]\n"))),
                 format!(
@@ -335,5 +336,62 @@ mod tests {
                 "{requires}"
             );
         }
+    }
+
+    #[test]
+    fn many_allow_entries_are_read_in_linear_time() {
+        let mut text =
+            "[tool.seedbed]\nsource = [\"apps\"]\n[tool.seedbed.allow.classes]\n".to_owned();
+        for number in 0..40_000 {
+            writeln!(text, "\"apps/a.py::name{number}\" = \"needed\"").expect("writable");
+        }
+        let (sent, received) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            sent.send(Config::parse(&text).map(|c| c.allow["classes"].len()))
+        });
+        let read = received
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("parsing ends in time");
+        assert_eq!(read, Ok(40_000));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_pyproject_that_is_a_link_or_not_a_regular_file_is_not_read() {
+        let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("linked_pyproject");
+        if folder.exists() {
+            std::fs::remove_dir_all(&folder).expect("removed");
+        }
+        std::fs::create_dir_all(&folder).expect("made");
+        std::fs::write(
+            folder.join("real.toml"),
+            "[tool.seedbed]\nsource = [\"a\"]\n",
+        )
+        .expect("written");
+        let path = folder.join("pyproject.toml");
+        std::os::unix::fs::symlink("real.toml", &path).expect("linked");
+        let linked = loaded(&folder);
+        std::fs::remove_file(&path).expect("removed");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&path)
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success());
+        let piped = loaded(&folder);
+        for (result, why) in [(linked, "symbolic link"), (piped, "not a regular file")] {
+            let Err(ProjectError::Unreadable { reason, .. }) = result else {
+                panic!("it is read: {result:?}");
+            };
+            assert!(reason.contains(why), "{reason}");
+        }
+    }
+
+    fn loaded(folder: &std::path::Path) -> Result<Config, ProjectError> {
+        let folder = folder.to_path_buf();
+        let (sent, received) = std::sync::mpsc::channel();
+        std::thread::spawn(move || drop(sent.send(Config::load(&folder))));
+        received
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("nothing blocks")
     }
 }

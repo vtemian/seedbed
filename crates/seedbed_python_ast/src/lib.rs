@@ -12,8 +12,8 @@ use std::borrow::Cow;
 use std::string::FromUtf8Error;
 
 use seedbed_python::{
-    Expr, LexError, Literal, LiteralKind, NodeId, NodeKind, ParseError, Stmt, TextRange, Token,
-    Tree, parse_checked, tokenize,
+    Expr, LexError, Literal, LiteralKind, NodeId, NodeKind, NodeList, ParseError, Stmt, TextRange,
+    Token, Tree, parse_checked, tokenize,
 };
 
 pub use annotation::Annotation;
@@ -126,6 +126,12 @@ impl Ast {
     }
 
     #[must_use]
+    pub fn list(&self, list: NodeList) -> &[NodeId] {
+        let start = position(list.start);
+        &self.tree.lists[start..start + position(list.len)]
+    }
+
+    #[must_use]
     pub fn text(&self, range: TextRange) -> &str {
         self.source.get(range.start..range.end).unwrap_or_default()
     }
@@ -158,7 +164,7 @@ impl Ast {
 
     #[must_use]
     pub fn blocks(&self, id: NodeId) -> Vec<Block<'_>> {
-        block::blocks(&self.tree, id)
+        block::blocks(self, id)
     }
 
     fn is_interpolated_piece(&self, id: NodeId) -> bool {
