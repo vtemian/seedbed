@@ -22,6 +22,7 @@ mod generic_arrow_head;
 mod groups;
 mod groups_join;
 mod groups_static;
+mod infer;
 mod key;
 mod list;
 mod mapped;
@@ -95,6 +96,7 @@ enum Next {
 }
 
 enum TypeFrame {
+    Infer(infer::Head, infer::Phase),
     Postfix(type_postfix::Head),
     Index(type_postfix::Prefix, usize),
 }
@@ -435,6 +437,7 @@ fn enter_secondary(
         Rule::Node(NodeRule::ArrowFunction) => arrow::start(src, state, inner),
         Rule::Node(NodeRule::FunctionType) => callable::function(state, inner),
         Rule::Node(NodeRule::ConstructorType) => callable::construct(src, state, inner),
+        Rule::Node(NodeRule::InferType) => infer::start(src, state, inner),
         Rule::Node(NodeRule::ConciseBody) => concise::start(src, state.mode, inner),
         Rule::Node(NodeRule::SignatureReturn) => returns::signature(src, state, inner),
         Rule::Node(NodeRule::ReturnAnnotation) => returns::annotation(src, state.mode, inner),
@@ -598,6 +601,7 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
         TypeFrame::Postfix(head) => type_postfix::after_head(src, state, head, reply),
+        TypeFrame::Infer(head, phase) => infer::resume(src, state, head, phase, reply),
         TypeFrame::Index(prefix, pos) => type_postfix::after_index(src, state, prefix, pos, reply),
     }
 }
