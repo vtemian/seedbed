@@ -26,7 +26,7 @@ private def wrapper (context : full.Context) (left : full.Parsed) (types : Optio
 private theorem wrap_eq (s : full.Parser) (context : full.Context) (left : full.Parsed)
     (types : Option full.Items) (stop : Usize) :
     wrap s context left types stop = publish s (wrapper context left types stop) := by
-  cases types <;> rfl
+  cases types <;> simp only [wrap, Std.bind_ok, wrapper]
 
 variable {src : Slice U8} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {left : full.Parsed} {node : Full.Node} {first : Initial.Derivation}
@@ -61,8 +61,8 @@ theorem wrap_spec {types : Option full.Items} {args : Option Full.Delimited}
     unfold full.Means at hl
     rw [full.decodeNode, ite_eq_left bounds, Full.Node.heritageBase, ite_eq_right plain, rel.2.1, hc]
     cases a with
-    | absent => simp only [wrapper, hl] <;> rfl
-    | present hv => simp only [wrapper, hl, hv] <;> rfl
+    | absent => simp only [wrapper, hl]; rfl
+    | present hv => simp only [wrapper, hl, hv]; rfl
   rw [wrap_eq]
   apply WP.spec_mono (publish_spec ext.2.1 h32 hd span)
   rintro ⟨next, u⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨item, rfl, result⟩)⟩
