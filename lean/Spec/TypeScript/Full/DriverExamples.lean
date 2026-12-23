@@ -4,7 +4,8 @@ import Spec.TypeScript.Full.IncrementalGrowth
 namespace Spec.TypeScript.Full.DriverExamples
 
 private def beforeNames (r : Rule) : Bool :=
-  driverRules r && r != .binding_name && r != .binding_element && r != .array_binding_pattern
+  driverRules r && r != .binding_name && r != .binding_element &&
+    r != .array_binding_pattern && r != .object_binding_pattern
 private def names (r : Rule) : Bool := beforeNames r || r == .binding_name
 private def arrays (r : Rule) : Bool := names r || r == .array_binding_pattern
 private def patterns (r : Rule) : Bool :=
@@ -65,7 +66,7 @@ private def elementAt (text : String) (d : Nat) : Initial.Reply Node :=
     ((Initial.Context.root .tsx).enter (.functionBody .generator)) 0
 
 example : (match elementAt " ," 1, elementAt " ..." 3 with
-    | .hit n 2 tr, .fail (.pending .object_binding_pattern) =>
+    | .hit n 2 tr, .fail (.syntaxError 4) =>
       n.kind == .omittedExpression && n.span == ⟨0, 0⟩ && tr.tokens.map Token.kind == [.comma]
     | _, _ => false) = true := by decide +kernel
 
@@ -73,6 +74,12 @@ example : (match elementAt " ...x=yield" 4, elementAt "x=y" 4 with
     | .hit n 11 tr, .fail (.pending .arrow_function) =>
       n.kind == .bindingElement && n.span == ⟨1, 11⟩ &&
       tr.tokens.map Token.kind == [.ellipsis, .identifier, .equal, .kwYield]
+    | _, _ => false) = true := by decide +kernel
+
+example : (match binding driverRules "[x,,...r,]", binding driverRules "{}" with
+    | .hit n 10 tr, .fail (.pending .binding_property) =>
+      n.kind == .arrayBindingPattern && tr.tokens.map Token.kind ==
+        [.leftBracket, .identifier, .comma, .comma, .ellipsis, .identifier, .comma, .rightBracket]
     | _, _ => false) = true := by decide +kernel
 
 end Spec.TypeScript.Full.DriverExamples

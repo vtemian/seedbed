@@ -4,6 +4,7 @@ import Proofs.TypeScript.Parser.DriverYieldStart
 import Proofs.TypeScript.Parser.DriverSelection
 import Proofs.TypeScript.Parser.DriverBindingStart
 import Proofs.TypeScript.Parser.DriverArrayStart
+import Proofs.TypeScript.Parser.DriverObjectStart
 import Spec.TypeScript.Full.IncrementalGrowth
 open Aeneas Aeneas.Std Result
 
@@ -31,6 +32,7 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .tuple_element_type => ok (.Call (.Node .RestType) q (.Retry q .TupleElement), s)
   | .binding_element => binding_element.start src s q
   | .array_binding_pattern => array_binding.start src s q
+  | .object_binding_pattern => object_binding.start src s q
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -87,6 +89,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact tuple_element_type_spec src s q ctx hm hc h ih
   · exact binding_element.start_spec src s q ctx hm hc h h32 ih
   · exact array_binding.start_spec src s q ctx hm hc h h32 ih
+  · exact object_binding.start_spec src s q ctx hm hc h h32 ih
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by

@@ -9,7 +9,7 @@ def driverRules : Rule → Bool
   | .initializer | .assignment_expression | .yield_expression => true
   | .binding_name | .statement | .function_body | .auto_accessor | .iteration_statement
   | .module_declaration | .tuple_element_type | .binding_element => true
-  | .array_binding_pattern => true
+  | .array_binding_pattern | .object_binding_pattern => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}
