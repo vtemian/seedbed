@@ -23,6 +23,7 @@ mod power;
 mod predicate;
 mod returns;
 mod template;
+mod this_parameter;
 mod unary;
 mod yield_expression;
 
@@ -115,6 +116,7 @@ enum Frame {
     AfterYield(Request),
     AfterArrow(Request),
     ArrowBody(arrow::Head),
+    ThisType(this_parameter::Head),
     AssignmentHead(usize, Request),
     AssignmentOperator(assignment::Head),
     Initializer(usize),
@@ -388,6 +390,7 @@ fn enter_secondary(
         Rule::Node(NodeRule::YieldExpression) => yield_expression::start(src, state, inner),
         Rule::Node(NodeRule::Initializer) => initializer(src, state, inner),
         Rule::Node(NodeRule::Annotation) => annotation::start(src, state, inner),
+        Rule::Node(NodeRule::ThisParameter) => this_parameter::start(src, state, inner),
         Rule::Node(NodeRule::TypeOrPredicate) => predicate::start(src, state, inner),
         Rule::Node(NodeRule::AssignmentExpression) => Step::Call(
             Rule::Node(NodeRule::YieldExpression),
@@ -483,6 +486,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             other => Step::Done(other),
         },
         Frame::ArrowBody(head) => arrow::finish(src, state, &head, reply),
+        Frame::ThisType(head) => this_parameter::finish(state, head, reply),
         Frame::Retry(q, next) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => retry(q, next),
             other => Step::Done(other),

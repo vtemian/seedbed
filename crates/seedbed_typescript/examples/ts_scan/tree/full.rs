@@ -398,11 +398,31 @@ fn identifier_json(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Re
     node_json(src, state, child)
 }
 
-fn parameter_fields(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Result<String> {
-    let value = identifier_json(src, state, id)?;
-    Ok(format!(
-        r#"["modifiers",null],["dotDotDotToken",null],["name",{value}],["questionToken",null],["type",null],["initializer",null]"#
-    ))
+fn parameter_fields(value: &str, ty: &str) -> String {
+    format!(
+        r#"["modifiers",null],["dotDotDotToken",null],["name",{value}],["questionToken",null],["type",{ty}],["initializer",null]"#
+    )
+}
+
+fn this_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+    stop: usize,
+    ty: Option<full::NodeId>,
+) -> io::Result<String> {
+    let start = node.span.start;
+    if start >= stop || stop > node.span.stop || (ty.is_none() && stop != node.span.stop) {
+        return Err(io::Error::other("invalid this parameter"));
+    }
+    let name = full::Node {
+        span: Span { start, stop },
+        context: node.context,
+        kind: full::Kind::Identifier,
+    };
+    let value = node_json(src, state, &name)?;
+    let ty = optional_node(src, state, ty)?;
+    Ok(parameter_fields(&value, &ty))
 }
 
 fn qualified_fields(
@@ -869,7 +889,13 @@ fn node_fields(
         | full::Kind::CallExpression(..)
         | full::Kind::NewExpression(..) => access_fields(src, state, node)?,
         full::Kind::JsxClosingElement(id) => ("JsxClosingElement", closing_fields(src, state, id)?),
-        full::Kind::SingleParameter(id) => ("Parameter", parameter_fields(src, state, id)?),
+        full::Kind::SingleParameter(id) => {
+            let value = identifier_json(src, state, id)?;
+            ("Parameter", parameter_fields(&value, "null"))
+        }
+        full::Kind::ThisParameter { name_stop, ty } => {
+            ("Parameter", this_fields(src, state, node, name_stop, ty)?)
+        }
         full::Kind::MetaProperty { keyword, name } => {
             ("MetaProperty", meta_fields(src, state, keyword, name)?)
         }
