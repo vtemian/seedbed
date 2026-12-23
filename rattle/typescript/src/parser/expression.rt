@@ -17,6 +17,7 @@ ghost { use Rattle.seedbed_typescript.specs.AssignmentFields as operand_fields }
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
 ghost { use Rattle.seedbed_typescript.specs.Unary as unary };
+ghost { use Rattle.seedbed_typescript.specs.UnaryFields as unary_fields };
 ghost { use Rattle.seedbed_typescript.specs.Binary as binary };
 ghost { use Rattle.seedbed_typescript.specs.BinaryFields as infix_fields };
 ghost { use Rattle.seedbed_typescript.specs.Greater as greater_spec };
@@ -411,6 +412,7 @@ pub(super) fn constraint_value(p: &mut Parser) -> Step
 #[total]
 fn parse_unary(p: &mut Parser) -> Step
     ensures derivation { links.Unary p.old p.new result }
+    ensures fields { result ≡ Ok tt → unary_fields.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Unary p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Unary {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Unary as rule
+use Rattle.seedbed_typescript.specs.UnaryFields 256 as fields
 use Rattle.seedbed_typescript.specs.Links as links
 from RattleGenerated.Prelude use inl, inr
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -88,3 +89,23 @@ pub parser-expression-parse_unary-returns-then-tsx-clause-derivation :
 parser-expression-parse_unary-returns-then-tsx-clause-derivation known =
     links.checked-unary (rule.jsx {n = known.nth-next.result}
         (grind) (grind) known.nth-next.ensures.trace (grind) (grind with_elements)) (grind)
+
+pub parser-expression-parse_unary-returns-clause-fields :
+    needs.parser-expression-parse_unary-returns-clause-fields-goal
+parser-expression-parse_unary-returns-clause-fields known = λ _.
+    fields.derive (parser-expression-parse_unary-returns-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-then-matches-clause-fields :
+    needs.parser-expression-parse_unary-returns-then-matches-clause-fields-goal
+parser-expression-parse_unary-returns-then-matches-clause-fields known = λ _.
+    fields.derive (parser-expression-parse_unary-returns-then-matches-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-2-clause-fields :
+    needs.parser-expression-parse_unary-returns-2-clause-fields-goal
+parser-expression-parse_unary-returns-2-clause-fields known = λ _.
+    fields.derive (parser-expression-parse_unary-returns-2-clause-derivation known).1
+
+pub parser-expression-parse_unary-returns-then-tsx-clause-fields :
+    needs.parser-expression-parse_unary-returns-then-tsx-clause-fields-goal
+parser-expression-parse_unary-returns-then-tsx-clause-fields known = λ ok.
+    fields.derive (rw ok at (parser-expression-parse_unary-returns-then-tsx-clause-derivation known).1)

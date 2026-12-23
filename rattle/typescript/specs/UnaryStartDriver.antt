@@ -53,7 +53,7 @@ choose a =
     ]
 
 pub operator : (a : Parser) (k : ℕ) → Start a k →
-    Unary k × 1 < a.token.kind × (k ≡ 217 → a.token.kind ≡ 30)
+    Unary k × 1 < a.token.kind × (k ≡ 217 → a.token.kind ≡ 30) × ((k ≡ 217) ⊎ (221 ≤ k × k ≤ 225))
 operator a k start =
     let d = start.0 in
     let await : a.token.kind ≡ 135 → k ≡ 224 = λ kw.
@@ -65,7 +65,7 @@ operator a k start =
     let valid : (k ≡ 217) ⊎ (221 ≤ k × k ≤ 225) =
         grind only (start.1, d.0, d.1, d.2, await, d.5, d.6, d.7) in
     (inr (inr (grind only (valid))), grind only (d.7, start.1),
-        grind only (d.0, d.1, d.2, await, d.5, d.7))
+        grind only (d.0, d.1, d.2, await, d.5, d.7), valid)
 
 abbrev pub Element : Parser → Type 0
 Element a = (b : Parser) × (r : Step) × Run (jsx-element a b r) × Done cap a b r ×
