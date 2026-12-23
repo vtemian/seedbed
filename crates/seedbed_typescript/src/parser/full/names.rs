@@ -295,27 +295,28 @@ fn callable(t: &Table, kind: &K) -> Status {
     Status::Missing
 }
 
-fn declaration(t: &Table, n: &Node) -> Summary {
-    if let K::InterfaceDeclaration(id, ts, cs, ms) = &n.kind {
+fn declaration(t: &Table, kind: &K) -> Status {
+    if let K::InterfaceDeclaration(id, ts, cs, ms) = kind {
         let rest = join(t.optional_items(cs), t.items(ms));
-        return plain(join(t.child(*id), join(t.optional_items(ts), rest)));
+        return join(t.child(*id), join(t.optional_items(ts), rest));
     }
-    if let K::TypeAliasDeclaration(id, ts, body) = &n.kind {
-        return plain(join(
-            t.child(*id),
-            join(t.optional_items(ts), t.child(*body)),
-        ));
+    if let K::TypeAliasDeclaration(id, ts, body) = kind {
+        return join(t.child(*id), join(t.optional_items(ts), t.child(*body)));
     }
     if let K::VariableDeclaration {
         name,
         bang,
         ty,
         init,
-    } = n.kind
+    } = kind
     {
-        let tail = join(t.optional(bang), join(t.optional(ty), t.optional(init)));
-        return plain(join(t.child(name), tail));
+        let tail = join(t.optional(*bang), join(t.optional(*ty), t.optional(*init)));
+        return join(t.child(*name), tail);
     }
+    Status::Missing
+}
+
+fn parameters(t: &Table, n: &Node) -> Summary {
     if let K::ThisParameter { name_stop, ty } = n.kind {
         return plain(join(name(n.span.start, name_stop), t.optional(ty)));
     }
@@ -509,11 +510,11 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::FunctionType { .. } | K::ConstructorType { .. } => callable(t, &n.kind),
         K::InterfaceDeclaration(..)
         | K::TypeAliasDeclaration(..)
-        | K::ThisParameter { .. }
-        | K::VariableDeclaration { .. }
+        | K::VariableDeclaration { .. } => declaration(t, &n.kind),
+        K::ThisParameter { .. }
         | K::Parameter { .. }
         | K::ModifiedParameter { .. }
-        | K::TypeParameter { .. } => return declaration(t, n),
+        | K::TypeParameter { .. } => return parameters(t, n),
     };
     plain(all)
 }

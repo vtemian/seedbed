@@ -46,7 +46,7 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
   unfold decodeNode at hd
   split at hd
   next =>
-    cases kind <;> simp only [inspect, declaration, statement, compound, arrow, callable, signature, named, name_eq, action_eq,
+    cases kind <;> simp only [inspect, declaration, parameters, statement, compound, arrow, callable, signature, named, name_eq, action_eq,
       optional_eq, items_eq, optional_items_eq, child_eq, get_eq, join_eq, plain_eq, parameter_eq,
       Std.bind_ok, WP.spec_ok]
     case LoopDeclarations =>
