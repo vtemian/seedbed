@@ -83,7 +83,7 @@ def EntityEnd (src : Source) (ctx : Context) (p stop : Nat) (tr : Derivation) : 
         next.kind = .less ∧ stop = t.span.stop ∧
         tr = ⟨[t], [⟨.entity_name, "type_dot", p, stop⟩]⟩))
 
-private theorem afterDot {dot : Token}
+theorem afterDot {dot : Token}
     (miss : eval src call ctx pos qualifiedName = .fail .miss)
     (hs : scan src pos .normal ctx.mode = .ok dot) (hk : dot.kind = .dot) :
     ∃ t, scan src dot.span.stop .normal ctx.mode = .ok t ∧ t.kind = .less := by
