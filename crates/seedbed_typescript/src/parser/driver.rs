@@ -27,6 +27,7 @@ mod object_binding;
 mod parameter;
 mod parameter_binding;
 mod parameter_probe;
+mod paren_arrow;
 mod power;
 mod predicate;
 mod returns;
@@ -125,6 +126,7 @@ enum Frame {
     AfterYield(Request),
     AfterArrow(Request),
     ArrowBody(arrow::Head),
+    ParenArrow(paren_arrow::Phase),
     Decorator(decorator::Head),
     ThisType(this_parameter::Head),
     GroupFirst(groups::Head),
@@ -470,6 +472,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Items(ItemsRule::PropertyList) => comma::properties(src, state, inner),
         Rule::Delimited(DelimitedRule::Arguments) => comma::arguments(src, state, inner),
         Rule::Delimited(DelimitedRule::ParameterList) => parameter_probe::start(src, state, inner),
+        Rule::Delimited(DelimitedRule::ParenthesizedHead) => comma::parenthesized(inner),
         Rule::Delimited(DelimitedRule::TypeArguments) => {
             angle::start(src, state.mode, inner, angle::Site::Type)
         }
@@ -541,6 +544,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::Forward => Step::Done(reply),
         Frame::Cut(saved, pos) => resume_cut(state, saved, pos, reply),
         Frame::ArrowBody(head) => arrow::finish(src, state, &head, reply),
+        Frame::ParenArrow(p) => paren_arrow::resume(src, state, p, reply),
         Frame::Decorator(head) => decorator::finish(src, state, &head, reply),
         Frame::GroupFirst(head) => groups::first(src, state, head, reply),
         Frame::GroupTrailing(middle) => groups::trailing(src, state, middle, reply),

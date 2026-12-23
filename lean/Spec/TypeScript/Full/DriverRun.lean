@@ -63,6 +63,7 @@ def driverRules : Rule → Bool
   | .decorator => true
   | .decorator_list => true
   | .parameter_list => true
+  | .parenthesized_head => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}
