@@ -23,7 +23,7 @@ def binaryStep {r : Rule} (src : Source) (ctx : Context) (ops : List (Infix r))
     | some op => binaryRight ctx pos op t (child t.span.stop)
 
 def Infix.plain {r : Rule} (x : Infix r) (ctx : Context) : Bool :=
-  enabled r x.label ctx && decide (x.op ≠ .kwIn)
+  enabled r x.label ctx && decide (x.op ≠ .kwIn ∧ x.op ≠ .kwInstanceof)
 
 theorem BinaryOp.token_ne_eof (op : BinaryOp) : op.token ≠ .eof := by
   cases op <;> decide
@@ -54,14 +54,18 @@ private theorem eval_binaryTail (operand : Body r Node) (x : Infix r)
     eval src call ctx pos (x.tail operand) =
       binaryStep src ctx [x] (fun p => eval src call ctx p operand) pos := by
   have ⟨ha, hn⟩ := Bool.and_eq_true_iff.mp active
-  have hk : x.op ≠ .kwIn := of_decide_eq_true hn
-  simp only [Infix.tail, ite_eq_right hk]
-  rw [eval_tag, ite_eq_left ha, eval_mapWithContext, eval, tok, eval, binaryStep]
+  have hk : x.op ≠ .kwIn ∧ x.op ≠ .kwInstanceof := of_decide_eq_true hn
+  have plain (t : Token) : x.op.escaped t = false := by
+    have a : (x.op == .kwIn) = false := by simpa using hk.1
+    have b : (x.op == .kwInstanceof) = false := by simpa using hk.2
+    simp [BinaryOp.escaped, a, b]
+  simp only [Infix.tail, ite_eq_right hk.1]
+  rw [eval_tag, ite_eq_left ha, eval_mapWithContext, eval, eval, tok, eval, binaryStep]
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
     by_cases h : t.kind = x.op.token
-    · simp [h, x.op.token_ne_eof, eval_cut, binaryRight]
+    · simp [h, x.op.token_ne_eof, plain, eval_cut, binaryRight]
       cases cutReply t.span.stop (eval src call ctx t.span.stop operand) <;> rfl
     · have unselected : (t.kind == x.op.token) = false := by simpa using h
       simp [h, unselected, markReply]

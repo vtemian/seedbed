@@ -9,13 +9,18 @@ structure Infix (r : Rule) where
   label : Alternative r
   op : BinaryOp
 
+def BinaryOp.escaped (op : BinaryOp) (t : Token) : Bool :=
+  (op == .kwIn || op == .kwInstanceof) && (t.flags.fixed || t.flags.braced)
+
 def Infix.tail {r} (entry : Infix r) (operand : Body r Node) : Body r (Node → Node) :=
   let operator := tok (r := r) (Out := Value) entry.op.token
   let allowed := if entry.op = .kwIn then
       .guard (fun ctx _ => ctx.flags.allowIn) operator
     else operator
   .tag entry.label (.mapWithContext (fun ctx (t, right) left =>
-    Node.binary ctx left entry.op t.span right) (.seq allowed (.cut operand)))
+    Node.binary ctx left entry.op t.span right)
+    (.seq (.validate (fun _ t => if entry.op.escaped t then some t.span.start else none) allowed)
+      (.cut operand)))
 
 def binaryTails {r} (operand : Body r Node)
     (first : Infix r) (rest : List (Infix r) := []) : Body r (Node → Node) :=

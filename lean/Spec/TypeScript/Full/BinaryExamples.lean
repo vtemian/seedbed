@@ -69,6 +69,11 @@ example : errorAt "a+" 2 := by decide +kernel
 example : errorAt "a**" 3 := by decide +kernel
 example : errorAt "x as T + ;" 9 := by decide +kernel
 example : errorAt "x s\\u0061tisfies T" 2 := by decide +kernel
+example : errorAt "x \\u0069n y" 2 := by decide +kernel
+example : errorAt "x inst\\u{61}nceof y" 2 := by decide +kernel
+example : (match parse "x \\u0069n y" false with
+    | .hit n 1 ⟨[t], _⟩ => n.flags.disallowIn && t.kind == .identifier
+    | _ => false) = true := by decide +kernel
 example : errorAt "super" 5 := by decide +kernel
 example : (match parse "super.x" with
     | .hit n 7 ⟨tokens, marks⟩ =>
