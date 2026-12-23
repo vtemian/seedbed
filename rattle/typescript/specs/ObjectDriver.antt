@@ -59,7 +59,7 @@ field a short p key sub pre =
       | inl colon ↦
           let q = skip p in
           let mid = after a p q.0 pre (frame.skip cap p q.0 pre.1.0 q.1) in
-          let d = mid.2.1.0.0 q.0 mid.1 (grind only (colon)) in
+          let d = mid.2.1.0.0 (record q.0 { no_in = false }) mid.1 (grind only (colon)) in
           let b = assign a 304 d.0 d.1 (frame.compose a q.0 d.0 mid.0 d.3) in
           (b.0, d.1, node (value key (colon, q.1) (project d.2) b.1)
               (λ g h. elim h [ | inl l ↦ sub g l | inr r ↦ rw r d.2 ]), b.2)
@@ -74,7 +74,7 @@ field a short p key sub pre =
             | inl eq ↦
                 let q = take cap 64 p pre.1.0 in
                 let mid = after a p q.0 pre q.2 in
-                let d = mid.2.1.0.0 q.0 mid.1 (grind only (eq)) in
+                let d = mid.2.1.0.0 (record q.0 { no_in = false }) mid.1 (grind only (eq)) in
                 let b = assign a 305 d.0 d.1 (frame.compose a q.0 d.0 mid.0 d.3) in
                 (b.0, d.1, node (shorthand f.0 hit.0
                     (λ _. (q.0, q.1, project d.2)) (λ bad. absurd (bad eq)) b.1)
@@ -94,7 +94,7 @@ call a k async gen x pre =
     routine.total (mark a) k async gen true false x (pre.1.0, grind only (pre.1.1)) d.0 d.1
 
 abbrev Head : Parser → Bool → Parser → Type 0
-Head a async p = Run (modifiers false (record a { no_in = false }) p (Ok async))
+Head a async p = Run (modifiers false a p (Ok async))
 
 decide : (gen : Bool) (x : Parser) → Signature gen x ⊎ ¬ (Signature gen x)
 decide gen x = grind
@@ -135,7 +135,7 @@ ordinary a async gen q start mods-run pre =
             ])
 
 named : (a : Parser) → ¬ (a.token.kind ≡ 26) → Ready cap 6 a → Inputs (cost cap 6 a) →
-    mods.ListAnswer false (record a { no_in = false }) → Answer cap Rule a
+    mods.ListAnswer false a → Answer cap Rule a
 named a other _ _ (b, Err e, bad, tail) =
     (b, Err e, node (modifier-error other (project bad)) (λ _ h. rw h bad), tail)
 named a other cur inputs (p, Ok async, mods-run, step) =
@@ -176,8 +176,7 @@ total a cur inputs =
           let b = finish a 306 d.0 d.1 (frame.compose a q.0 d.0 step d.3) in
           (b.0, d.1, node (spread dots q.1 (project d.2) b.1) (λ _ h. rw h d.2), b.2)
       | inr other ↦
-          let p = record a { no_in = false } in
-          let d = mods.total false p (cur.0, grind only (cur.1))
+          let d = mods.total false a (cur.0, grind only (cur.1))
               (λ ctor heritage deco x ready lt. inputs.1.0.2 ctor heritage deco x ready (grind only (lt))) in
-          named a other cur inputs (mods.listed false p d)
+          named a other cur inputs (mods.listed false a d)
     ]

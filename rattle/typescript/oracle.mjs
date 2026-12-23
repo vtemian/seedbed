@@ -2044,6 +2044,20 @@ function generatedFixtures(test, recovery = false) {
         }
       }
     }
+    const objectMethodsInFor = [
+      ['f(a = (b in c)) {}', 'set f(a = (b in c)) {}', 'f() { function nested(a = (b in c)) {} }',
+        'f: b in c', 'f = b in c', '[b in c](){}', '...(b in c)', 'get f(){return b in c;}',
+        'x: b in c, f(a = (b in c)) {}'],
+      ['f(a = b in c) {}', 'set f(a = b in c) {}', 'f() { function nested(a = b in c) {} }',
+        '...b in c', 'async f(a = b in c) {}', '*f(a = b in c) {}', 'f<T>(a = b in c) {}',
+        '[b in c](a = b in c) {}', 'f(a = b in c) {}, g: b in c', 'x: b in c, f(a = b in c) {}']
+    ]
+    for (const [status, members] of objectMethodsInFor.entries()) {
+      for (const ext of ['.ts', '.tsx']) {
+        members.forEach((value, i) => example('loop-object-' + status + '-' + i,
+          'for (const x = { ' + value + ' };;) {}', status, ext))
+      }
+    }
     const goodLoops = [
       'for (;;) break;', 'for (; a in b; i++,j++) {}', 'for (let x = 0; x < 5; x++) for (k in obj) f(k)',
       'for (const x = function(){ for (k in x in y) {} };;) {}',

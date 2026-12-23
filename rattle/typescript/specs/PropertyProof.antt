@@ -21,7 +21,7 @@ Closed a k x = λ b r. Exit a (elim r [ | Ok _ ↦ close (mark a) k x | Err _ �
 
 abbrev Init : Clause
 Init mode p x r =
-    (p.token.kind ≡ 64 → (q : Parser) × Take 64 p q × Evidence mode (operand q x r)) ×
+    (p.token.kind ≡ 64 → (q : Parser) × Take 64 p q × Evidence mode (operand (record q { no_in = false }) x r)) ×
     (¬ (p.token.kind ≡ 64) → x ≡ p × r ≡ Ok tt)
 
 init : Agrees Init
@@ -43,7 +43,7 @@ data Field (a : Parser) (short mode : Bool) (p : Parser) : Parser → Step → T
     shorthand : {x b : Parser} {r : Step} → short ≡ true → ¬ (p.token.kind ≡ 59) →
         Init mode p x r → Closed a 305 x b r → Field a short mode p b r
     missing : {b : Parser} {e : Diagnostic} → short ≡ false → Expect 59 p b (Err e) → Field a short mode p b (Err e)
-    value : {q x b : Parser} {r : Step} → Expect 59 p q (Ok tt) → Evidence mode (operand q x r) →
+    value : {q x b : Parser} {r : Step} → Expect 59 p q (Ok tt) → Evidence mode (operand (record q { no_in = false }) x r) →
         Closed a 304 x b r → Field a short mode p b r
 
 field : (a : Parser) (short : Bool) → Agrees (Field a short)
@@ -98,16 +98,13 @@ name a async p b c r s (q, _, l, inr x) (_, _, u, inr y) =
     bind {f = Call property-name} {g = Marks a async x.1 x.2} (λ _ _ j _ z h d. h j z d)
         (marks a async x.1 x.2) x.2 b c r s x.5 (rw (eq, terminal.take {k = 42} {a = q} {c = y.2} x.3 (rw same y.3)) y.5)
 
-abbrev Start : Parser → Parser
-Start a = record a { no_in = false }
-
 data Plan (mode : Bool) (a : Parser) : Parser → Step → Type 0 where
     spread : {p x b : Parser} {r : Step} → a.token.kind ≡ 26 → Skip a p → Evidence mode (operand p x r) →
         (elim r [ | Ok _ ↦ b ≡ close (mark a) 306 x | Err _ ↦ b ≡ x ]) → Plan mode a b r
     failed : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 26) →
-        Evidence mode (modifiers false (Start a) b (Err e)) → Plan mode a b (Err e)
+        Evidence mode (modifiers false a b (Err e)) → Plan mode a b (Err e)
     regular : {p b : Parser} {async : Bool} {r : Step} → ¬ (a.token.kind ≡ 26) →
-        Evidence mode (modifiers false (Start a) p (Ok async)) → Name a async mode p b r → Plan mode a b r
+        Evidence mode (modifiers false a p (Ok async)) → Name a async mode p b r → Plan mode a b r
 
 agree : Agrees Plan
 agree a _ _ _ s (spread _ l f h) (spread {x = y} _ u d k) =
@@ -124,7 +121,7 @@ agree a b c r s (regular {p} {async = f} _ l x) (regular {p = q} {async = g} _ u
     let same : f ≡ g = grind only (eq.1) in name a f p b c r s x (rw (eq.0, same) y)
 
 key : (mode : Bool) {a p b : Parser} {async gen short : Bool} {r : Step} → (d : Key a async gen short p) →
-    Evidence mode (modifiers false (Start a) d.3.1.1 (Ok async)) → Evidence mode (property-name d.0 d.1 (Ok tt)) →
+    Evidence mode (modifiers false a d.3.1.1 (Ok async)) → Evidence mode (property-name d.0 d.1 (Ok tt)) →
     Choice a async gen short mode p b r → Plan mode a b r
 key _ {p = p} {gen = gen} {short} d first second rest =
     regular d.3.1.0 first (d.3.0, 175, d.3.1.3, inr (refl, gen, d.0, d.3.2, d.3.3,

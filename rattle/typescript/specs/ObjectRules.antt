@@ -13,7 +13,7 @@ from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, guarded, operan
 abbrev pub Prefix : Parser → Bool → ℕ → Parser → Type 0
 Prefix a async kind x =
     ¬ (a.token.kind ≡ 26) × (p : Parser) ×
-    Modifiers false (record a { no_in = false }) p (Ok async) × Accessor 175 p x kind
+    Modifiers false a p (Ok async) × Accessor 175 p x kind
 
 abbrev pub Ordinary : Parser → Bool → Bool → Parser → Type 0
 Ordinary a async gen q =
@@ -38,7 +38,7 @@ pub data Property (a : Parser) : Parser → Step → Type 0 where
         a.token.kind ≡ 26 → Skip a p → Derive assignment p x r →
         (elim r [ | Ok _ ↦ b ≡ close (mark a) 306 x | Err _ ↦ b ≡ x ]) → Property a b r
     modifier-error : {b : Parser} {e : Diagnostic} → ¬ (a.token.kind ≡ 26) →
-        Modifiers false (record a { no_in = false }) b (Err e) → Property a b (Err e)
+        Modifiers false a b (Err e) → Property a b (Err e)
     accessor-error : {p b : Parser} {async : Bool} {k : ℕ} {e : Diagnostic} →
         Prefix a async k p → ¬ (k ≡ 175) → PropertyName p b (Err e) → Property a b (Err e)
     accessor : {p q x b : Parser} {async : Bool} {k : ℕ} {r : Step} →
@@ -51,25 +51,25 @@ pub data Property (a : Parser) : Parser → Step → Type 0 where
         Method (mark a) 175 async gen true false p x r → Exit a x b r → Property a b r
     shorthand : {p x b : Parser} {r : Step} →
         Field a true p → ¬ (p.token.kind ≡ 59) →
-        (p.token.kind ≡ 64 → (q : Parser) × Take 64 p q × Derive assignment q x r) →
+        (p.token.kind ≡ 64 → (q : Parser) × Take 64 p q × Derive assignment (record q { no_in = false }) x r) →
         (¬ (p.token.kind ≡ 64) → x ≡ p × r ≡ Ok tt) →
         Exit a (elim r [ | Ok _ ↦ close (mark a) 305 x | Err _ ↦ x ]) b r → Property a b r
     missing-colon : {p b : Parser} {e : Diagnostic} →
         Field a false p → Expect 59 p b (Err e) → Property a b (Err e)
     value : {p q x b : Parser} {short : Bool} {r : Step} →
-        Field a short p → Expect 59 p q (Ok tt) → Derive assignment q x r →
+        Field a short p → Expect 59 p q (Ok tt) → Derive assignment (record q { no_in = false }) x r →
         Exit a (elim r [ | Ok _ ↦ close (mark a) 304 x | Err _ ↦ x ]) b r → Property a b r
 
 abbrev pub PropertyStartCalls : {a : Parser} {async : Bool} {kind : ℕ} {p : Parser} →
     Prefix a async kind p → Calls
-PropertyStartCalls {a} {async} head = one (modifiers false (record a { no_in = false }) head.1 (Ok async))
+PropertyStartCalls {a} {async} head = one (modifiers false a head.1 (Ok async))
 
 abbrev pub KeyCalls : {a : Parser} {async gen short : Bool} {x : Parser} → Key a async gen short x → Calls
 KeyCalls {a} key = both (PropertyStartCalls {a = a} key.3.1) (one (property-name key.0 key.1 (Ok tt)))
 
 abbrev pub PropertyCalls : {a b : Parser} {r : Step} → Property a b r → Calls
 PropertyCalls (spread {p} {x} {r} _ _ _ _) = one (operand p x r)
-PropertyCalls {a} (modifier-error {b} {e} _ _) = one (modifiers false (record a { no_in = false }) b (Err e))
+PropertyCalls {a} (modifier-error {b} {e} _ _) = one (modifiers false a b (Err e))
 PropertyCalls {a} (accessor-error {p} {b} {e} head _ _) =
     both (PropertyStartCalls {a = a} head) (one (property-name p b (Err e)))
 PropertyCalls {a} (accessor {p} {q} {x} {k} {r} head _ _ _ _) =
@@ -80,6 +80,6 @@ PropertyCalls {a} (name-error {p} {b} {e} head _) =
 PropertyCalls {a} (method {p} {x} {async} {gen} {r} key _ _ _) =
     both (KeyCalls {a = a} key) (one (member (mark a) 175 async gen true false p x r))
 PropertyCalls {a} (shorthand {p} {x} {r} item _ init _ _) =
-    both (KeyCalls {a = a} item.1) (guarded p.token.kind 64 (λ h. one (operand (init h).0 x r)))
+    both (KeyCalls {a = a} item.1) (guarded p.token.kind 64 (λ h. one (operand (record (init h).0 { no_in = false }) x r)))
 PropertyCalls {a} (missing-colon item _) = KeyCalls {a = a} item.1
-PropertyCalls {a} (value {q} {x} {r} item _ _ _) = both (KeyCalls {a = a} item.1) (one (operand q x r))
+PropertyCalls {a} (value {q} {x} {r} item _ _ _) = both (KeyCalls {a = a} item.1) (one (operand (record q { no_in = false }) x r))

@@ -939,7 +939,6 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
         return Ok(());
     }
     let outer = p.no_in;
-    p.no_in = false;
     let asynchronous = parse_modifiers(p, false)?;
     let method = method_kind(p, METHOD_DECLARATION);
     prove! { links.PropertyStart args.p.old asynchronous method p.old };
@@ -960,11 +959,13 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
         parse_method(p, m, method, asynchronous, generator, true, false)?;
     } else if shorthand && !p.at(COLON) {
         if p.take(EQUALS) {
+            p.no_in = false;
             parse_expr(p, true)?;
         }
         p.finish(m, SHORTHAND_PROPERTY_ASSIGNMENT);
     } else {
         p.expect(COLON)?;
+        p.no_in = false;
         parse_expr(p, true)?;
         p.finish(m, PROPERTY_ASSIGNMENT);
     }

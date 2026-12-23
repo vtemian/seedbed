@@ -35,7 +35,7 @@ pub key : (cap : ℕ) (a : Parser) (async gen short : Bool) (x : Parser) →
     (d : o.Key cap a async gen short x) → All (o.KeyCalls cap {a = a} d) → Grows a x
 key _ a async _ _ x d next =
     let lead = d.3.1 in
-    let mods = next (modifiers false (record a { no_in = false }) lead.1 (Ok async)) (inl refl) in
+    let mods = next (modifiers false a lead.1 (Ok async)) (inl refl) in
     let prefix : Grows a d.3.0 = rw (lead.3.2 refl) mods in
     let star = take 42 d.3.0 d.0 d.3.2 in
     let prop = next (property-name d.0 d.1 (Ok tt)) (inr refl) in
@@ -47,7 +47,7 @@ item {r = Err _} _ _ = tt
 item {a = a} {r = Ok _} (o.spread {p} {x} _ token _ end) next =
     root {a = a} {b = x} {k = 306} (compose (skip a p token) (next (operand p x (Ok tt)) refl)) end
 item {a = a} {r = Ok _} (o.accessor {p} {q} {x} {async = async} {k} d ne _ _ end) next =
-    let mods = next (modifiers false (record a { no_in = false }) d.1 (Ok async)) (inl refl) in
+    let mods = next (modifiers false a d.1 (Ok async)) (inl refl) in
     let prop = next (property-name p q (Ok tt)) (inr (inl refl)) in
     let pre = compose (compose mods (skip d.1 p (d.3.3 ne))) prop in
     rw end (next (method (mark a) k false false true false q x (Ok tt)) (inr (inr refl)) (track a) refl pre)
@@ -58,10 +58,10 @@ item {cap} {a} {r = Ok _} (o.shorthand {p} {x} d _ init same end) next =
     let pre = key cap a d.0 false true p d.1 (λ g h. next g (inl h)) in
     let cases : (p.token.kind ≡ 64) ⊎ ¬ (p.token.kind ≡ 64) = grind in
     let body : Grows p x = elim cases [
-      | inl h ↦ let v = init h in compose (take 64 p v.0 v.1) (next (operand v.0 x (Ok tt)) (inr (h, refl)))
+      | inl h ↦ let v = init h in compose (take 64 p v.0 v.1) (next (operand (record v.0 { no_in = false }) x (Ok tt)) (inr (h, refl)))
       | inr h ↦ rw (same h).0 identity
     ] in rw end (root {a = a} {b = x} {c = close (mark a) 305 x} {k = 305} (compose pre body) refl)
 item {cap} {a} {r = Ok _} (o.value {p} {q} {x} {short = short} d token _ end) next =
     let pre = key cap a d.0 false short p d.1 (λ g h. next g (inl h)) in
-    let body = compose (skip p q token.1) (next (operand q x (Ok tt)) (inr refl)) in
+    let body = compose (skip p q token.1) (next (operand (record q { no_in = false }) x (Ok tt)) (inr refl)) in
     rw end (root {a = a} {b = x} {c = close (mark a) 304 x} {k = 304} (compose pre body) refl)
