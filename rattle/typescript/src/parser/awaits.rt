@@ -163,8 +163,8 @@ fn schedule(s: &[u8], probe: bool, nodes: &[Node], flags: &[bool], hi: usize) ->
 }
 
 #[total]
-pub(super) fn plan(s: &[u8], nodes: &[Node]) -> Vec<(usize, bool)>
-    ensures plan { replay.Answer s.now nodes.now result }
+pub(super) fn plan(s: &[u8], probe: bool, nodes: &[Node]) -> Vec<(usize, bool)>
+    ensures plan { replay.Answer (s.now, probe) nodes.now result }
 {
     if nodes.len() < 2 {
         return Vec::new();
@@ -173,11 +173,11 @@ pub(super) fn plan(s: &[u8], nodes: &[Node]) -> Vec<(usize, bool)>
         return Vec::new();
     }
     let hi = nodes.len() - 2;
-    let flags = await_flags(s, false, nodes, hi);
-    if !marked_child(s, false, nodes, &flags, 0, hi, SOURCE_FILE) {
+    let flags = await_flags(s, probe, nodes, hi);
+    if !marked_child(s, probe, nodes, &flags, 0, hi, SOURCE_FILE) {
         return Vec::new();
     }
-    schedule(s, false, nodes, &flags, hi)
+    schedule(s, probe, nodes, &flags, hi)
 }
 
 #[total]
@@ -301,7 +301,7 @@ mod tests {
 
     #[test]
     fn reparse_requires_both_module_and_file_flag() {
-        assert!(plan(b"", &[]).is_empty());
+        assert!(plan(b"", false, &[]).is_empty());
         selection(b"", 0);
         selection(b"await(p);", 0);
         selection(b"await(p); import a = b.c;", 0);
@@ -330,6 +330,12 @@ mod tests {
         assert_eq!(retry[2], (0, true));
         assert_eq!(retry[1], (10, false));
         assert!(!retry[0].1);
+        assert!(plan(source, false, &p.nodes).is_empty());
+        let selected = plan(source, true, &p.nodes);
+        assert_eq!(selected.len(), retry.len());
+        assert_eq!(selected[2], retry[2]);
+        assert_eq!(selected[1], retry[1]);
+        assert_eq!(selected[0], retry[0]);
     }
 
     #[test]

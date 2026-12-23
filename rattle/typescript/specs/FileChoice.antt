@@ -1,44 +1,52 @@
-from RattleGenerated.Prelude use ℕ, List, length, [], Bool, false, Ok, Err, inl, inr, refl, ◌≡◌
+from RattleGenerated.Prelude use ℕ, List, length, [], Bool, false, Ok, Err, refl, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Forest use View
 from Rattle.seedbed_typescript.specs.TreeEncoding use encode, exact, injective
 from Rattle.seedbed_typescript.specs.ExternalFile use File
-from Rattle.seedbed_typescript.specs.AwaitPlan use Entry, Plan, Answer, script, reparse, schedule, enabled, same
+from Rattle.seedbed_typescript.specs.AwaitPlan use Entry, Plan, Answer, choose as select, same
+from Rattle.seedbed_typescript.specs.AwaitTree use Context
 
 abbrev pub Origin : List Node → Type 0
 Origin xs = (v : View) × (i n : ℕ) × xs ≡ encode (File v i n) []
 
-abbrev pub Choice : List ℕ → List Node → Step → List Entry → Type 0
-Choice s xs (Err _) entries = entries ≡ []
-Choice s xs (Ok _) entries =
+abbrev pub Pick : Context → List Node → Step → List Entry → Type 0
+Pick s xs (Err _) entries = entries ≡ []
+Pick s xs (Ok _) entries =
     (v : View) × (i n : ℕ) × xs ≡ encode (File v i n) [] × Plan s v entries
 
-pub unique : {s : List ℕ} {xs : List Node} {r : Step} {a b : List Entry} →
-    Choice s xs r a → Choice s xs r b → a ≡ b
-unique {r = Err _} left right = grind only (left, right)
-unique {r = Ok _} (v, i, n, x, left) (w, j, m, y, right) =
+pub same-pick : {s : Context} {xs : List Node} {r : Step} {a b : List Entry} →
+    Pick s xs r a → Pick s xs r b → a ≡ b
+same-pick {r = Err _} left right = grind only (left, right)
+same-pick {r = Ok _} (v, i, n, x, left) (w, j, m, y, right) =
     let eq = injective {x = File v i n} {y = File w j m} (grind only (x, y)) in
     let body : v ≡ w = grind only (eq) in
     same left (rw body right)
 
-pub choose : (s : List ℕ) (xs : List Node) (r : Step) →
-    (r ≡ Ok tt → Origin xs) → (entries : List Entry) × Choice s xs r entries
-choose _ _ (Err _) _ = ([], refl)
-choose s xs (Ok _) success =
+pub pick : (s : Context) (xs : List Node) (r : Step) →
+    (r ≡ Ok tt → Origin xs) → (entries : List Entry) × Pick s xs r entries
+pick _ _ (Err _) _ = ([], refl)
+pick s xs (Ok _) success =
     let body = success refl in
     let v = body.0 in
-    elim (enabled s v) [
-      | inr off ↦ ([], (v, body.1, body.2, body.3, script off))
-      | inl on ↦
-          let rows = schedule (s, false) v in
-          (rows.0, (v, body.1, body.2, body.3, reparse on rows.1))
-    ]
+    let rows = select s v in
+    (rows.0, (v, body.1, body.2, body.3, rows.1))
 
-pub from-plan : {s : List ℕ} {xs : List Node} {a : List Entry} →
-    Origin xs → Answer s xs a → Choice s xs (Ok tt) a
+pub from-plan : {s : Context} {xs : List Node} {a : List Entry} →
+    Origin xs → Answer s xs a → Pick s xs (Ok tt) a
 from-plan {xs = xs} (v, i, n, eq) answer =
     (v, i, n, eq, answer v i n ((exact (File v i n) xs).0 eq))
+
+abbrev pub Choice : List ℕ → List Node → Step → List Entry → Type 0
+Choice s = Pick (s, false)
+
+pub unique : {s : List ℕ} {xs : List Node} {r : Step} {a b : List Entry} →
+    Choice s xs r a → Choice s xs r b → a ≡ b
+unique {s} {xs} {r} = same-pick {s = (s, false)} {xs = xs} {r = r}
+
+pub choose : (s : List ℕ) (xs : List Node) (r : Step) →
+    (r ≡ Ok tt → Origin xs) → (entries : List Entry) × Choice s xs r entries
+choose s = pick (s, false)
 
 abbrev pub install : Parser → List Entry → Parser
 install p entries = record p {

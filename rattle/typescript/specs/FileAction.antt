@@ -37,7 +37,7 @@ origin {cap} {s} {tsx} {a} {b} start (p, pre, end) =
         close {cap = cap} {s = s} {tsx = tsx} {a = a} {p = p} {b = b} start body.1 end)
 
 pub choose : {cap : ℕ} {s : List ℕ} {tsx : Bool} {b : Parser} {r : Step} {entries : List Entry} →
-    Attempt cap s tsx [] false b r → (r ≡ Ok tt → Answer s b.nodes entries) →
+    Attempt cap s tsx [] false b r → (r ≡ Ok tt → Answer (s, false) b.nodes entries) →
     (¬ (r ≡ Ok tt) → entries ≡ []) → Choice s b.nodes r entries
 choose {r = Err _} _ _ failed = failed (grind)
 choose {cap} {s} {tsx} {b} {r = Ok _} (a, start, d) answer _ =

@@ -67,22 +67,22 @@ step cur eq hit small flag last =
         let w = cur.1 v d in
         consume hit flag last w.2 (rw eq at w.1))
 
-pub short : {s : List ℕ} {xs : List Node} → length xs < 2 → plan.Answer s xs []
+pub short : {s : Context} {xs : List Node} → length xs < 2 → plan.Answer s xs []
 short lt _ _ _ d = absurd (grind only (lt, (file.body-view d).0))
 
-pub local-file : {s : List ℕ} {xs : List Node} {flag : Bool} →
-    file.Answer s xs flag → flag ≡ false → plan.Answer s xs []
+pub local-file : {s : Context} {xs : List Node} {flag : Bool} →
+    file.Answer s.0 xs flag → flag ≡ false → plan.Answer s xs []
 local-file check off v start size d =
     plan.script (λ h. absurd (grind only (off, (check v start size d).1 h.0)))
 
-pub unmarked : {s : List ℕ} {xs : List Node} {flag : Bool} →
-    marks.Answer (s, false) xs 0 (length xs - 2) 308 flag → flag ≡ false → plan.Answer s xs []
+pub unmarked : {s : Context} {xs : List Node} {flag : Bool} →
+    marks.Answer s xs 0 (length xs - 2) 308 flag → flag ≡ false → plan.Answer s xs []
 unmarked check off v _ _ d =
     plan.script (λ h. absurd (grind only (off, (check v (file.body-view d).1).1 h.1)))
 
-pub select : {s : List ℕ} {xs : List Node} {head flag : Bool} {out : List Entry} →
-    file.Answer s xs head → head ≡ true → marks.Answer (s, false) xs 0 (length xs - 2) 308 flag →
-    flag ≡ true → Answer (s, false) xs (length xs - 2) out → plan.Answer s xs out
+pub select : {s : Context} {xs : List Node} {head flag : Bool} {out : List Entry} →
+    file.Answer s.0 xs head → head ≡ true → marks.Answer s xs 0 (length xs - 2) 308 flag →
+    flag ≡ true → Answer s xs (length xs - 2) out → plan.Answer s xs out
 select check on seen hit scan v start size d =
     let body = (file.body-view d).1 in
     plan.reparse ((check v start size d).0 on, (seen v body).0 hit) (scan v body)

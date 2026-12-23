@@ -688,7 +688,7 @@ fn preview(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>)
     ensures restored { result.1 ≡ Ok tt → result.0.depth ≡ 0 }
 {
     let (p, status) = pass(source, tsx, &[], false);
-    let entries = if status.is_ok() { awaits::plan(source, &p.nodes) } else { Vec::new() };
+    let entries = if status.is_ok() { awaits::plan(source, false, &p.nodes) } else { Vec::new() };
     (p, status, entries)
 }
 
