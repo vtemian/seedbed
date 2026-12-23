@@ -1,6 +1,5 @@
 import Spec.TypeScript.Full.MetaEval
-import Spec.TypeScript.Full.AngleRun
-import Spec.TypeScript.Full.TypeReplayEval
+import Spec.TypeScript.Full.AccessFollowRun
 
 namespace Spec.TypeScript.Full
 
@@ -31,10 +30,42 @@ def accessOptional (ctx : Context) (site : AccessSite) (call : Call Value) (pos 
       .hit (.inr chain) q
         { first with marks := ⟨.left_hand_side, "optional", pos, q⟩ :: first.marks }
 
-def accessAngles (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
+def accessStrict (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
     Reply AccessGroup :=
-  choiceReply (accessChild site "instantiation" pos (fun (args : Delimited) => .instantiation args.items)
-    (call .type_arguments_in_expression ctx pos)) (accessOptional ctx site call pos)
+  match call .type_arguments ctx pos with
+  | .fail .miss | .hit .. => accessOptional ctx site call pos
+  | .fail why => .fail why
+
+def accessPreview (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
+    Reply AccessGroup :=
+  if ctx.flags.typeProbe then accessOptional ctx site call pos
+  else
+    match call .type_arguments_in_expression (ctx.enter .typeProbe) pos with
+    | .hit .. => accessStrict ctx site call pos
+    | .fail why =>
+      match why.speculate with
+      | .miss => accessOptional ctx site call pos
+      | bad => .fail bad
+
+def AccessSite.optional : AccessSite → Bool
+  | .member => false
+  | .left => true
+
+def accessInstantiation (src : Source) (ctx : Context) (site : AccessSite) (call : Call Value)
+    (pos : Nat) (args : Delimited) (q : Nat) (tr : Derivation) : Reply AccessGroup :=
+  match instantiationCheck src ctx call site.optional q with
+  | .ok _ => .fail (.syntaxError args.span.start)
+  | .error .miss =>
+    .hit (.inl ⟨.instantiation args.items, q⟩) q
+      { tr with marks := ⟨site.rule, "instantiation", pos, q⟩ :: tr.marks }
+  | .error why => .fail why
+
+def accessAngles (src : Source) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
+    Reply AccessGroup :=
+  match call .type_arguments_in_expression ctx pos with
+  | .fail .miss => accessPreview ctx site call pos
+  | .fail why => .fail why
+  | .hit args q tr => accessInstantiation src ctx site call pos args q tr
 
 def accessBang (src : Source) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
     Reply AccessGroup :=
@@ -44,7 +75,7 @@ def accessBang (src : Source) (ctx : Context) (site : AccessSite) (call : Call V
     if t.kind = .bang ∧ t.precedingLineBreak = false then
       .hit (.inl ⟨.nonNull, t.span.stop⟩) t.span.stop
         ⟨[t], [⟨site.rule, "non_null", pos, t.span.stop⟩]⟩
-    else accessAngles ctx site call pos
+    else accessAngles src ctx site call pos
 
 def accessTagged (src : Source) (ctx : Context) (site : AccessSite) (call : Call Value) (pos : Nat) :
     Reply AccessGroup :=
@@ -77,37 +108,5 @@ def accessStep (src : Source) (ctx : Context) (site : AccessSite) (call : Call V
   | .left =>
     choiceReply (accessChild .left "call" pos (fun (args : Delimited) => .call args.items)
       (call .arguments ctx pos)) (accessMember src ctx .left call pos)
-
-variable {src : Source} {ctx : Context} {pos d : Nat} {extra : Rule → Bool} {r : Rule}
-
-theorem incremental_type_arguments_in_expression_fail (d : Nat)
-    (angles : extra .type_arguments_in_expression = true) (off : extra .type_argument = false) :
-    ∃ why, run (incremental extra) src d .type_arguments_in_expression ctx pos = .fail why := by
-  cases d with
-  | zero => exact ⟨_, rfl⟩
-  | succ d => exact ⟨_, run_incremental_type_arguments_in_expression d angles off⟩
-
-theorem eval_incremental_expressionArguments
-    (angles : extra .type_arguments_in_expression = true) (off : extra .type_argument = false) :
-    eval src (run (incremental extra) src d) ctx pos (expressionArguments (r := r)) =
-      run (incremental extra) src d .type_arguments_in_expression ctx pos := by
-  cases hp : ctx.flags.typeProbe with
-  | true => exact expressionArguments_typeProbe hp
-  | false =>
-    rw [expressionArguments, eval_choice, eval_ref, typeArgumentDiagnostic_result]
-    cases d with
-    | zero => rfl
-    | succ d =>
-      simp only [run_incremental_type_arguments_in_expression d angles off, hp, Bool.false_eq_true,
-        ↓reduceIte, angleEntry, Context.enter_mode]
-      cases scan src pos .typeDelimiter ctx.mode with
-      | error => rfl
-      | ok left =>
-        by_cases hk : left.kind = .less
-        · simp only [ite_eq_left hk]
-          rw [angleFailure_step (ctx := ctx)]
-          simp only [angleRead, hp, Bool.false_eq_true, ↓reduceIte]
-          cases d <;> rfl
-        · simp only [ite_eq_right hk] <;> rfl
 
 end Spec.TypeScript.Full

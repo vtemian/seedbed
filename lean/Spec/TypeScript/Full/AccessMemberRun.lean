@@ -12,7 +12,7 @@ private def actionGroup : Reply Access → Reply AccessGroup
   | .fail why => .fail why
   | .hit value q first => .hit (.inl ⟨value, q⟩) q first
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
+variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat}
   {r : Rule}
 
 private theorem eval_taken (action : Body r Access) :
@@ -47,7 +47,7 @@ private def AccessSite.instLabel (s : AccessSite) : Alternative s.rule :=
 
 private def accessActions (s : AccessSite) : Body s.rule Access :=
   .choice (memberSuffix s.propLabel s.elemLabel s.tagLabel s.bangLabel)
-    (instantiationSuffix s.instLabel (match s with | .member => false | .left => true))
+    (instantiationSuffix s.instLabel s.optional)
 
 private theorem prop_choice (s : AccessSite) :
     choiceReply (actionGroup (eval src call ctx pos (propertySuffix s.propLabel)))
@@ -89,7 +89,7 @@ private theorem tag_choice (s : AccessSite) :
 
 private theorem bang_choice (s : AccessSite) :
     choiceReply (actionGroup (eval src call ctx pos (nonNullSuffix s.bangLabel)))
-      (accessAngles ctx s call pos) = accessBang src ctx s call pos := by
+      (accessAngles src ctx s call pos) = accessBang src ctx s call pos := by
   have on : enabled s.rule s.bangLabel ctx = true := by cases s <;> rfl
   rw [nonNullSuffix, eval_tag, ite_eq_left on, eval, postfixToken, eval, tok, eval, accessBang]
   cases scan src pos .normal ctx.mode with
@@ -102,27 +102,43 @@ private theorem bang_choice (s : AccessSite) :
         AccessSite.bangLabel]
     · simp [hk, markReply, actionGroup, choiceReply]
 
-private theorem angle_choice (s : AccessSite) (optional : Bool)
-    (angles : extra .type_arguments_in_expression = true) (off : extra .type_argument = false) :
-    choiceReply (actionGroup (eval src (run (incremental extra) src d) ctx pos
-      (instantiationSuffix s.instLabel optional)))
-      (accessOptional ctx s (run (incremental extra) src d) pos) =
-      accessAngles ctx s (run (incremental extra) src d) pos := by
+private theorem angle_choice (s : AccessSite) :
+    choiceReply (actionGroup (eval src call ctx pos (instantiationSuffix s.instLabel s.optional)))
+      (accessOptional ctx s call pos) =
+      accessAngles src ctx s call pos := by
   have on : enabled s.rule s.instLabel ctx = true := by cases s <;> rfl
   rw [instantiationSuffix, eval_tag, ite_eq_left on, eval, eval, eval,
-    eval_incremental_expressionArguments angles off, accessAngles]
-  obtain ⟨why, blocked⟩ := incremental_type_arguments_in_expression_fail
-    (src := src) (ctx := ctx) (pos := pos) d angles off
-  rw [blocked]
-  rfl
+    expressionArguments, eval_choice, eval_ref, typeArgumentDiagnostic_result, accessAngles]
+  cases call .type_arguments_in_expression ctx pos with
+  | fail why =>
+    cases why
+    case miss =>
+      rw [accessPreview]
+      cases ctx.flags.typeProbe with
+      | true => rfl
+      | false =>
+        cases call .type_arguments_in_expression (ctx.enter .typeProbe) pos with
+        | fail why => cases why <;> rfl
+        | hit =>
+          unfold accessStrict
+          cases call .type_arguments ctx pos with
+          | hit => rfl
+          | fail why => cases why <;> rfl
+    all_goals rfl
+  | hit args q tr =>
+    simp only [choiceReply, eval_opt, eval_instantiationCheck, accessInstantiation]
+    cases instantiationCheck src ctx call s.optional q with
+    | ok => rfl
+    | error why =>
+      cases why <;> simp [rebaseCheck, optReply, markReply, actionGroup, choiceReply,
+        Derivation.append, AccessSite.instLabel]
 
-private theorem eval_actions (s : AccessSite)
-    (angles : extra .type_arguments_in_expression = true) (off : extra .type_argument = false) :
-    choiceReply (actionGroup (eval src (run (incremental extra) src d) ctx pos (accessActions s)))
-      (accessOptional ctx s (run (incremental extra) src d) pos) =
-      accessMember src ctx s (run (incremental extra) src d) pos := by
+private theorem eval_actions (s : AccessSite) :
+    choiceReply (actionGroup (eval src call ctx pos (accessActions s)))
+      (accessOptional ctx s call pos) =
+      accessMember src ctx s call pos := by
   unfold accessActions
-  rw [eval_choice, choose_action, angle_choice s _ angles off,
+  rw [eval_choice, choose_action, angle_choice s,
     memberSuffix, eval_choice, choose_action, eval_choice, choose_action, eval_choice,
     choose_action, bang_choice, tag_choice, elem_choice, prop_choice]
 
@@ -131,14 +147,13 @@ private theorem action_end (a : Reply AccessGroup) : choiceReply a (.fail .miss)
   | hit => rfl
   | fail why => cases why <;> rfl
 
-theorem eval_constructorSuffix
-    (angles : extra .type_arguments_in_expression = true) (off : extra .type_argument = false) :
-    liftGroup Sum.inl (eval src (run (incremental extra) src d) ctx pos constructorSuffix) =
-      accessStep src ctx .member (run (incremental extra) src d) pos := by
-  change liftGroup Sum.inl (eval src (run (incremental extra) src d) ctx pos
+theorem eval_constructorSuffix :
+    liftGroup Sum.inl (eval src call ctx pos constructorSuffix) =
+      accessStep src ctx .member call pos := by
+  change liftGroup Sum.inl (eval src call ctx pos
     (takenSuffix (accessActions .member))) =
-      accessMember src ctx .member (run (incremental extra) src d) pos
-  rw [eval_taken, ← eval_actions .member angles off]
+      accessMember src ctx .member call pos
+  rw [eval_taken, ← eval_actions .member]
   exact (action_end _).symm
 
 private theorem eval_left_group :
@@ -155,12 +170,11 @@ private theorem call_eq :
   rw [eval, callSuffix, eval_tag, ite_eq_left (by rfl), eval_ref]
   cases call .arguments ctx pos <;> rfl
 
-theorem eval_accessGroup
-    (angles : extra .type_arguments_in_expression = true) (off : extra .type_argument = false) :
-    eval src (run (incremental extra) src d) ctx pos accessGroup =
-      accessStep src ctx .left (run (incremental extra) src d) pos := by
+theorem eval_accessGroup :
+    eval src call ctx pos accessGroup =
+      accessStep src ctx .left call pos := by
   rw [eval_left_group, accessSuffix, eval_taken, eval_choice, choose_action, call_eq,
-    accessStep, ← eval_actions .left angles off]
+    accessStep, ← eval_actions .left]
   rfl
 
 end Spec.TypeScript.Full

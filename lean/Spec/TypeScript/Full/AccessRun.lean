@@ -101,8 +101,7 @@ private theorem eval_accessFold {α : Type} {r : Rule} (start : Body r Node)
     rw [eval_many, ← access_gather view (fun t => eval src call ctx t tail) mapped]
     cases gather (fun t => eval src call ctx t tail) p (src.length - p + 1) <;> rfl
 
-theorem run_incremental_member_expression (d : Nat) (on : extra .member_expression = true)
-    (angles : extra .type_arguments_in_expression = true) (off : extra .type_argument = false) :
+theorem run_incremental_member_expression (d : Nat) (on : extra .member_expression = true) :
     run (incremental extra) src (d + 1) .member_expression ctx pos =
       accessReply src ctx .member (run (incremental extra) src d)
         (markReply .member_expression "primary" pos
@@ -112,12 +111,11 @@ theorem run_incremental_member_expression (d : Nat) (on : extra .member_expressi
   have eq := eval_accessFold (site := .member) (src := src) (ctx := ctx) (pos := pos)
     (call := run (incremental extra) src d) (r := .member_expression)
     (.tag ⟨"primary", by decide⟩ (.ref .primary_expression)) constructorSuffix Sum.inl
-    (fun _ => eval_constructorSuffix angles off)
+    (fun _ => eval_constructorSuffix)
   rw [eval_tag, ite_eq_left (by rfl), eval_ref] at eq
   exact eq
 
-theorem run_incremental_left_hand_side (d : Nat) (on : extra .left_hand_side = true)
-    (angles : extra .type_arguments_in_expression = true) (off : extra .type_argument = false) :
+theorem run_incremental_left_hand_side (d : Nat) (on : extra .left_hand_side = true) :
     run (incremental extra) src (d + 1) .left_hand_side ctx pos =
       accessReply src ctx .left (run (incremental extra) src d)
         (eval src (run (incremental extra) src d) ctx pos leftHead) := by
@@ -125,7 +123,7 @@ theorem run_incremental_left_hand_side (d : Nat) (on : extra .left_hand_side = t
   change eval src (run (incremental extra) src d) ctx pos leftHandSide = _
   refine eval_accessFold leftHead accessGroup id ?_
   intro p
-  rw [eval_accessGroup angles off]
+  rw [eval_accessGroup]
   cases accessStep src ctx .left (run (incremental extra) src d) p <;> rfl
 
 end Spec.TypeScript.Full
