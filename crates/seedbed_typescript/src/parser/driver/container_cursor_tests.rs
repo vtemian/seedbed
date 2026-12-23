@@ -176,8 +176,10 @@ fn optional_indexes_and_calls_keep_their_own_closing_positions() {
         assert_eq!(s.node(index).unwrap().span.stop, src.find(" .y").unwrap());
         let saved = s.log.checkpoint();
         assert!(matches!(
-            read("π f?.[x as .y](z=>{})", &mut s, left),
-            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+            read("π f?.[x as .y](z=>{class C{}})", &mut s, left),
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::ExportedDeclaration
+            )))
         ));
         assert_eq!(s.log.checkpoint(), saved);
     }
@@ -212,8 +214,10 @@ fn later_failure_uses_the_cursor_and_pending_restores_the_prefix() {
     ));
     let saved = s.log.checkpoint();
     assert!(matches!(
-        read("π [x as .y, z=>{}]", &mut s, array),
-        Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+        read("π [x as .y, z=>{class C{}}]", &mut s, array),
+        Err(StageError::Pending(Rule::Node(
+            NodeRule::ExportedDeclaration
+        )))
     ));
     let properties = Rule::Items(ItemsRule::PropertyList);
     assert!(matches!(

@@ -298,8 +298,11 @@ mod tests {
     fn pending_members_and_arguments_rewind_the_keyword() {
         for (text, expected) in [
             ("p new class {}", NodeRule::ClassExpression),
-            ("p new C<{[K in T]: U; get x(){}}>", NodeRule::Block),
-            ("p new C.x(x=>{})", NodeRule::Block),
+            (
+                "p new C<{[K in T]: U; get x(){class C{}}}>",
+                NodeRule::ExportedDeclaration,
+            ),
+            ("p new C.x(x=>{class C{}})", NodeRule::ExportedDeclaration),
             ("p new C({})", NodeRule::GetAccessor),
         ] {
             let src = text.as_bytes();

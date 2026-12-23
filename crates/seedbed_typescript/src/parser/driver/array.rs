@@ -407,24 +407,26 @@ mod tests {
     #[test]
     fn spread_and_list_pending_restore_the_original_prefix() {
         for (src, rule) in [
-            ("p ...x=>{}", SPREAD),
-            ("p ...x=>{}", PROPERTY),
-            ("p ...x=>{}", ARGUMENT),
-            ("p ...x=>{}", ELEMENT),
-            ("p ,yield, ...yield, x=>{}]", ELEMENTS),
-            ("p [x=>{}]", LITERAL),
-            ("p [,,x=>{}]", LITERAL),
-            ("p [yield, ...x=>{}]", LITERAL),
+            ("p ...x=>{class C{}}", SPREAD),
+            ("p ...x=>{class C{}}", PROPERTY),
+            ("p ...x=>{class C{}}", ARGUMENT),
+            ("p ...x=>{class C{}}", ELEMENT),
+            ("p ,yield, ...yield, x=>{class C{}}]", ELEMENTS),
+            ("p [x=>{class C{}}]", LITERAL),
+            ("p [,,x=>{class C{}}]", LITERAL),
+            ("p [yield, ...x=>{class C{}}]", LITERAL),
         ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Tsx);
             let name = Rule::Node(NodeRule::IdentifierReference);
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
-            let mut q = request(16);
+            let mut q = request(32);
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut state, q, rule),
-                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+                Err(StageError::Pending(Rule::Node(
+                    NodeRule::ExportedDeclaration
+                )))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());

@@ -169,7 +169,7 @@ fn speculative_transitions_preserve_depth_and_rollback() {
 
 #[test]
 fn nested_options_rewind_to_the_existing_prefix_when_an_entry_is_pending() {
-    let src = b"p typeof import('m', {with:{x:1, y:b=>{}}})";
+    let src = b"p typeof import('m', {with:{x:1, y:b=>{class C{}}}})";
     let mut s = Parser::empty(Mode::Tsx);
     let name = Rule::Node(NodeRule::IdentifierReference);
     let mut q = request(64, false);
@@ -177,7 +177,9 @@ fn nested_options_rewind_to_the_existing_prefix_when_an_entry_is_pending() {
     q.pos = 1;
     assert!(matches!(
         probe_incremental(src, &mut s, q, IMPORT),
-        Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+        Err(StageError::Pending(Rule::Node(
+            NodeRule::ExportedDeclaration
+        )))
     ));
     assert_eq!(s.log.checkpoint(), 1);
     assert_eq!(s.log.token(0).unwrap().span.stop, 1);

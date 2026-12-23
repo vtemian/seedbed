@@ -803,17 +803,29 @@ mod tests {
     fn pending_suffixes_restore_the_preexisting_prefix() {
         for (text, rule, expected) in [
             (
-                "p f.x[yield].y<{[K in T]: U; get x(){}}>",
+                "p f.x[yield].y<{[K in T]: U; get x(){class C{}}}>",
                 MEMBER,
-                NodeRule::Block,
+                NodeRule::ExportedDeclaration,
             ),
-            ("p f.x![x=>{}]", MEMBER, NodeRule::Block),
-            ("p f.x`a${x=>{}}`", LEFT, NodeRule::Block),
-            ("p f(yield).y(x=>{})", LEFT, NodeRule::Block),
             (
-                "p f(yield)<number, {[K in T]: U; get x(){}}>",
+                "p f.x![x=>{class C{}}]",
+                MEMBER,
+                NodeRule::ExportedDeclaration,
+            ),
+            (
+                "p f.x`a${x=>{class C{}}}`",
                 LEFT,
-                NodeRule::Block,
+                NodeRule::ExportedDeclaration,
+            ),
+            (
+                "p f(yield).y(x=>{class C{}})",
+                LEFT,
+                NodeRule::ExportedDeclaration,
+            ),
+            (
+                "p f(yield)<number, {[K in T]: U; get x(){class C{}}}>",
+                LEFT,
+                NodeRule::ExportedDeclaration,
             ),
         ] {
             let src = text.as_bytes();
@@ -831,7 +843,7 @@ mod tests {
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());
         }
-        let src = b"p f.x(yield)!.y?.(z => {})";
+        let src = b"p f.x(yield)!.y?.(z => {class C{}})";
         let mut state = Parser::empty(Mode::Ts);
         let name = Rule::Node(NodeRule::IdentifierReference);
         assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
@@ -839,7 +851,9 @@ mod tests {
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, LEFT),
-            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::ExportedDeclaration
+            )))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(state.log.token(1).is_none());

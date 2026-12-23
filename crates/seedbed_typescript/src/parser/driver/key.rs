@@ -253,8 +253,8 @@ mod tests {
                 )))
             ));
             for src in [
-                "p [(x:{[K in T]: U; get x(){}})=>x]",
-                "p [(x): {[K in T]: U; get x(){}} => x]",
+                "p [(x:{[K in T]: U; get x(){class C{}}})=>x]",
+                "p [(x): {[K in T]: U; get x(){class C{}}} => x]",
             ] {
                 let mut state = Parser::empty(Mode::Tsx);
                 let src = src.as_bytes();
@@ -266,7 +266,9 @@ mod tests {
                 };
                 assert!(matches!(
                     probe_incremental(src, &mut state, q, rule),
-                    Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+                    Err(StageError::Pending(Rule::Node(
+                        NodeRule::ExportedDeclaration
+                    )))
                 ));
                 assert_eq!(state.log.checkpoint(), 1);
                 assert!(matches!(

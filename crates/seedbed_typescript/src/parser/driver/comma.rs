@@ -543,18 +543,30 @@ mod tests {
     #[test]
     fn pending_items_rewind_commas_and_parentheses_and_keep_the_prior_prefix() {
         for (text, rule, expected) in [
-            ("p (x=>{})", ARGUMENTS, NodeRule::Block),
-            ("p (yield, {})", ARGUMENTS, NodeRule::GetAccessor),
-            ("p (yield, ...x=>{})", ARGUMENTS, NodeRule::Block),
             (
-                "p <T, U = {[K in T]: T; get x(){}}>",
+                "p (x=>{class C{}})",
+                ARGUMENTS,
+                NodeRule::ExportedDeclaration,
+            ),
+            ("p (yield, {})", ARGUMENTS, NodeRule::GetAccessor),
+            (
+                "p (yield, ...x=>{class C{}})",
+                ARGUMENTS,
+                NodeRule::ExportedDeclaration,
+            ),
+            (
+                "p <T, U = {[K in T]: T; get x(){class C{}}}>",
                 TYPE_PARAMETERS,
-                NodeRule::Block,
+                NodeRule::ExportedDeclaration,
             ),
             ("p }", PROPERTIES, NodeRule::GetAccessor),
             ("p ...yield, }", PROPERTIES, NodeRule::GetAccessor),
             ("p ...yield, name", PROPERTIES, NodeRule::GetAccessor),
-            ("p ...yield, ...x=>{}", PROPERTIES, NodeRule::Block),
+            (
+                "p ...yield, ...x=>{class C{}}",
+                PROPERTIES,
+                NodeRule::ExportedDeclaration,
+            ),
         ] {
             let src = text.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
