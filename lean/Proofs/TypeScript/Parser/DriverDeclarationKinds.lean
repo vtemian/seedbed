@@ -39,7 +39,7 @@ theorem follows_export_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Co
     cases item with
     | Err => rfl
     | Ok y =>
-      simp only [specScan, named_eq, exported_eq, Std.bind_ok,
+      simp only [specScan, named_eq,
         show (specToken y).kind = specTokenKind y.kind by rfl]
       cases Full.exportLead (specTokenKind y.kind) <;> rfl
 
@@ -56,7 +56,7 @@ def Route.ofWord (k : TokenKind) : Route :=
 
 theorem route_eq (k : token.TokenKind) : route k = ok (Route.ofWord (specTokenKind k)) := by
   simp only [route, kind_eq, Std.bind_ok]
-  cases k <;> rfl
+  cases k <;> simp only [Std.bind_ok] <;> rfl
 
 theorem skip_prefix_eq (word next : token.Token) :
     skip_prefix word.kind next = ok (Full.declarationPrefixStep (specToken word) (specToken next)) := by
@@ -67,7 +67,7 @@ theorem skip_prefix_eq (word next : token.Token) :
   simp only [skip_prefix, kind_eq, kind_ne, ne, Std.bind_ok, yield_expression.preceding_line_break_eq,
     exported_eq, Full.declarationPrefixStep, show (specToken word).kind = specTokenKind word.kind by rfl,
     show (specToken next).kind = specTokenKind next.kind by rfl]
-  cases word.kind <;> first | rfl |
+  cases word.kind <;> simp only [Std.bind_ok] <;> first | rfl |
     (cases (specToken next).precedingLineBreak <;> cases Full.exportLead (specTokenKind next.kind) <;> rfl)
 
 def Route.accepts (src : Source) (ctx : Initial.Context) (pos : Nat) (next : Token) : Route → Bool
@@ -120,6 +120,8 @@ theorem terminal_eq (src : Slice U8) (mode : token.Mode) (q : full.Request)
     simp only [Route.accepts, Full.staticImportStart, Full.moduleNameToken,
       seedbed_typescript.parser.named.property_word_eq, Std.bind_ok,
       show (specToken next).kind = specTokenKind next.kind by rfl]
-    cases Full.propertyWord (specToken next) <;> cases next.kind <;> rfl
+    cases Full.propertyWord (specToken next) with
+    | true => rfl
+    | false => cases next.kind <;> rfl
 
 end seedbed_typescript.parser.driver.declaration_ahead

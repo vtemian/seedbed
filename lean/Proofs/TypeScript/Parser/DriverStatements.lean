@@ -38,7 +38,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     cases err with
     | Pending d =>
       simp only [resume, resume_statement, after_item]
-      exact decorators.pending_list h ext (by rw [reply.2]; rfl)
+      exact decorators.pending_list h ext (by rw [reply.2])
     | Parse e =>
       cases e
       case Miss =>

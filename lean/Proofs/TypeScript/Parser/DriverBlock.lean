@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverBlockClose
+import Proofs.TypeScript.Parser.DriverPending
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.block
@@ -63,7 +64,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [import_token.Mode.read, show specTokenKind .LeftBrace = .leftBrace by rfl] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
@@ -74,9 +76,11 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     obtain ⟨left, _, tr, hit, ⟨hs, rfl, lo, _, _⟩, seen⟩ := post
     have mode := hm.trans (congrArg specMode ext.1.symm)
     have opening : left.span.start = span.start.val := congrArg Span.start hs
-    obtain ⟨item, eq, peek⟩ := file.result_of_spec (scanner.scan_correct src span.stop .Normal t.mode)
+    rw [hit, Full.import_bind_hit, opening, Full.blockPeek]
+    apply WP.spec_bind (scanner.scan_correct src span.stop .Normal t.mode)
+    intro item peek
     simp only [specGoal, ← mode] at peek
-    rw [hit, Full.import_bind_hit, opening, Full.blockPeek, eq, Std.bind_ok, ← peek]
+    rw [← peek]
     cases item with
     | Err =>
       simp only [failed, Std.bind_ok, WP.spec_ok]

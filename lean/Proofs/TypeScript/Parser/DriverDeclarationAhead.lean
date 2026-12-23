@@ -25,7 +25,7 @@ private theorem walk_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Cont
     | true =>
       obtain ⟨item, eq, hn⟩ := file.result_of_spec (scanner.scan_correct src word.span.stop .Normal mode)
       simp only [specGoal, ← hm] at hn
-      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, eq, ← hn, Std.bind_ok]
+      simp only [↓reduceIte, eq, ← hn, Std.bind_ok]
       cases item with
       | Err => rfl
       | Ok next =>
@@ -74,7 +74,7 @@ private theorem pair_eq (src : Slice U8) (mode : token.Mode) (p : Usize)
     | true =>
       obtain ⟨item, en, hn⟩ := file.result_of_spec (scanner.scan_correct src word.span.stop .Normal mode)
       simp only [specGoal, ← hm] at hn
-      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, en, ← hn, Std.bind_ok]
+      simp only [↓reduceIte, en, ← hn, Std.bind_ok]
       cases item with
       | Err => rfl
       | Ok next =>
@@ -92,7 +92,7 @@ theorem item_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [item, pair_eq src s.mode q.pos ctx hm, ahead_eq src s.mode q ctx hm hc, Std.bind_ok]
   cases Full.modifierPair (specSource src) ctx q.pos.val <;>
     cases Full.declarationAhead (specSource src) ctx q.pos.val <;>
-      simp only [Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
+      simp only [Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
   all_goals first
     | exact Delivers.done ⟨.refl h, rfl, rfl⟩
     | exact Delivers.forward (ih s q (.Node .Statement) ctx rfl hm hc h)
