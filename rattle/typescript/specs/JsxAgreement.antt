@@ -1,0 +1,120 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, inl, inr, length, refl, ◌⊎◌, ◌≡◌
+mod JsxAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use enter, close, mark
+from Rattle.seedbed_typescript.specs.Goals use jsx-element, type-arguments
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, finish
+from Rattle.seedbed_typescript.specs.TreeEncoding use branch, vacant
+from Rattle.seedbed_typescript.specs.JsxContainers cap use row
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, One, Layout, JsxChild
+from Rattle.seedbed_typescript.specs.CompilerKinds use TypeNode
+from Rattle.seedbed_typescript.specs.JsxTree use Meaning, Checked
+from Rattle.seedbed_typescript.specs.JsxLists cap use Runs, Nested, attributes, children
+use Rattle.seedbed_typescript.specs.JsxTree as tree
+use Rattle.seedbed_typescript.specs.JsxNames as names
+use Rattle.seedbed_typescript.specs.TypeArgumentFields cap as types
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.JsxRules cap as jsx
+use Rattle.seedbed_typescript.specs.JsxTokens as tokens
+
+arguments : {v : View} → types.ListOfTypes v → Many TypeNode v × Checked v
+arguments types.empty = (schema.empty, tree.empty)
+arguments (types.snoc pre h) =
+    let l = arguments pre in (schema.append l.0 (grind only (h)), tree.argument l.1 (grind only (h)))
+
+types-at : {a x : Parser} {i j loc : ℕ} → (d : jsx.Named a i j loc x) →
+    Runs (jsx.TagArguments d.1 x) → types.Meaning d.1 x
+types-at {x = x} d next =
+    let split : (d.1.token.kind ≡ 30) ⊎ ¬ (d.1.token.kind ≡ 30) = grind in
+    elim split [
+      | inl h ↦ types.derive (next (type-arguments d.1 x (Ok tt)) (h, refl))
+      | inr h ↦ (nil, types.empty, grind only (d.9 h, vacant d.1.nodes))
+    ]
+
+abbrev Start : Parser → Parser → Type 0
+Start a p = (v : View) × Layout 286 v × Layout 287 v × Checked v × Output a p v
+
+named : {a x p : Parser} {i j loc : ℕ} → (d : jsx.Named a i j loc x) →
+    Runs (jsx.TagArguments d.1 x) → tree.Attributes x p → Start a p
+named {a} {x} {p} d next list =
+    let tag = names.derive d.6 in
+    let name = add nil tag.0 d.0.token.start d.1.end tag.1 in
+    let name-row : One schema.JsxTagNameExpression name = row tag.2 in
+    let ty = types-at {a = a} {x = x} d next in
+    let ts = arguments ty.1 in
+    let attrs = add nil 293 (tokens.list-mark x).start p.end list.0 in
+    let attr-row : One schema.JsxAttributes attrs = row refl in
+    let v = join name (join ty.0 attrs) in
+    let single : Layout 286 v = schema.jsx-self-closing-element
+        {slot-attributes = attrs} {slot-tagName = name} {slot-typeArguments = ty.0} attr-row name-row ts.0 in
+    let start : Layout 287 v = schema.jsx-opening-element
+        {slot-attributes = attrs} {slot-tagName = name} {slot-typeArguments = ty.0} attr-row name-row ts.0 in
+    let pre : Output a d.1 name = after (enter a) d.0 d.1 d.2.1.1 tag.5 in
+    let checked = tree.tag {tag = true} {a = d.0} {b = d.1} tag in
+    (v, single, start, tree.merge checked (tree.merge ts.1 (tree.nested tree.empty list.1 list.2)),
+        merge a d.1 p pre (merge d.1 x p ty.2 list.3))
+
+abbrev Opening : Bool → Parser → Parser → Type 0
+Opening f a p = (kids : View) × Layout (cond f 290 287) kids × Checked kids × Output a p kids
+
+opening : {a p : Parser} {i j loc : ℕ} {f : Bool} → (d : jsx.Head a f i j loc p) →
+    Runs (jsx.HeadCalls d) → Nested (jsx.HeadCalls d) → Opening f a p
+opening {a} (jsx.fragment h _ frag _ _ _) _ _ =
+    (nil, rw frag schema.jsx-opening-fragment, tree.empty, grind only (h.1.1.1, vacant a.nodes))
+opening {a} {p} (jsx.named {x} d flag list _) next ih =
+    let attrs = attributes list (λ g h. next g (inr h)) (λ x y h. ih x y (inr h)) in
+    let tag = named {a = a} {x = x} {p = p} d (λ g h. next g (inl h)) attrs in
+    (tag.0, rw flag tag.2, tag.3, tag.4)
+
+abbrev Closing : Bool → Parser → Parser → Type 0
+Closing f a p = (kids : View) × Layout (cond f 291 288) kids × Checked kids × Output a p kids
+
+closing : {f : Bool} {i j : ℕ} {a b : Parser} → tokens.ClosingName f i j a b (Ok tt) → Closing f a b
+closing {a = a} (tokens.fragment-end frag slash _) =
+    (nil, rw frag schema.jsx-closing-fragment, tree.empty, grind only (slash.1.1, vacant a.nodes))
+closing {a = a} {b} (tokens.paired {p} flag slash d _) =
+    let tag = names.derive d in
+    let v = add nil tag.0 p.token.start b.end tag.1 in
+    let layout : Layout 288 v = schema.jsx-closing-element (row tag.2) in
+    (v, rw flag layout, tree.tag {tag = true} {a = p} {b = b} tag, grind only (tag.5, slash.1.1))
+
+paired : (f : Bool) (i j l r : ℕ) (u v w : View) → Many JsxChild v →
+    Layout (cond f 289 285) (join (add nil (cond f 290 287) i j u) (join v (add nil (cond f 291 288) l r w)))
+paired true i j l r u v w kids =
+    schema.jsx-fragment {slot-children = v} {slot-closingFragment = add nil 291 l r w}
+        {slot-openingFragment = add nil 290 i j u} kids (row refl) (row refl)
+paired false i j l r u v w kids =
+    schema.jsx-element {slot-children = v} {slot-closingElement = add nil 288 l r w}
+        {slot-openingElement = add nil 287 i j u} kids (row refl) (row refl)
+
+success : {a b : Parser} → (d : jsx.Element a b (Ok tt)) →
+    Runs (jsx.JsxElementCalls d) → Nested (jsx.JsxElementCalls d) → Meaning a b
+success {a} {b} (jsx.self-closing {x = x} {p} {q} {z} d list l r eq) next ih =
+    let attrs = attributes list (λ g h. next g (inr h)) (λ x y h. ih x y (inr h)) in
+    let tag = named {a = a} {x = x} {p = p} d (λ g h. next g (inl h)) attrs in
+    let out = before a q z (before a p q tag.4 l.1) r.1 in
+    (286, tag.0, grind, tag.1, tag.3, rw eq (finish a z (close (mark a) 286 z) 286 out refl))
+success {a} {b} (jsx.paired-element {f = f} {q} {x} {p} {y} d k eq kids
+        (tokens.closing {z} {w} ending r end)) next ih =
+    let l = opening d (λ g h. next g (inl h)) (λ x y h. ih x y (inl h)) in
+    let mid = children kids (λ g h. next g (inr h)) (λ x y h. ih x y (inr h)) in
+    let last = closing ending in
+    let start = add nil (cond f 290 287) a.token.start p.end l.0 in
+    let stop = add nil (cond f 291 288) y.end w.end last.0 in
+    let v = join start (join mid.0 stop) in
+    let lead : Output a p start = finish a x p (cond f 290 287) (before a q x l.3 k.1) eq in
+    let tail = close record { first = length y.nodes; start = y.end } (cond f 291 288) w in
+    let suffix : Output y tail stop =
+        grind only (branch (cond f 291 288) y.end w.end last.0 y.nodes, before y z w last.3 r.1) in
+    let out : Output a tail v = merge a p tail lead (merge p y tail mid.3 suffix) in
+    let root = cond f 289 285 in
+    let checked : Checked v = tree.merge (tree.nested tree.empty l.1 l.2)
+        (tree.merge mid.2 (tree.nested tree.empty last.1 last.2)) in
+    (root, v, grind, paired f a.token.start p.end y.end w.end l.0 mid.0 last.0 mid.1, checked,
+        rw end (finish a tail (close (mark a) root tail) root out refl))
+
+pub derive : {a b : Parser} → Run (jsx-element a b (Ok tt)) → Meaning a b
+derive (node d next) =
+    success d next (λ x y h. derive (next (jsx-element x y (Ok tt)) h))

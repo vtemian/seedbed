@@ -616,6 +616,7 @@ pub mod EntityFields
 pub mod JsxNames
 pub mod JsxTree
 pub mod JsxLists
+pub mod JsxAgreement
 pub mod ImportClauseFields
 pub mod ImportFields
 pub mod ModulePath
