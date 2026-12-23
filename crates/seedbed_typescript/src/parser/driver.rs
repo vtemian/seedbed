@@ -92,6 +92,12 @@ mod member;
 mod member_look;
 mod named_signature;
 mod object_binding;
+mod object_data;
+mod object_entry;
+mod object_function;
+mod object_marks;
+#[cfg(test)]
+mod object_tests;
 mod optional;
 mod parameter;
 mod parameter_binding;
@@ -246,6 +252,10 @@ enum SignatureFrame {
     MemberSignature(Request),
     MemberBody(Request, parameter::Front, type_member::Phase),
     Named(named_signature::Phase),
+    Candidate(Request, object_entry::Candidate),
+    ObjectName(object_function::Lead),
+    FieldKey(object_data::Lead, bool),
+    FieldValue(object_data::Head),
     Accessor(accessor_signature::Phase),
     FunctionName(functions::Name),
     Function(function_signature::Phase),
@@ -717,6 +727,9 @@ fn enter_types(
         }
         Rule::Node(NodeRule::IndexSignature) => index_signature::start(src, state, inner),
         Rule::Node(NodeRule::CallSignature) => signature::start(src, state, inner),
+        Rule::Node(NodeRule::GetAccessor) => object_entry::accessor(src, state, inner, true),
+        Rule::Node(NodeRule::SetAccessor) => object_entry::accessor(src, state, inner, false),
+        Rule::Node(NodeRule::MethodDeclaration) => object_entry::method(src, state, inner),
         Rule::Node(NodeRule::AccessorSignature) => accessor_signature::start(src, state, inner),
         Rule::Node(NodeRule::FunctionDeclaration) => functions::start(src, state, inner, false),
         Rule::Node(NodeRule::FunctionExpression) => functions::start(src, state, inner, true),
@@ -915,6 +928,14 @@ fn resume_signature(src: &[u8], state: &mut Parser, frame: SignatureFrame, reply
         SignatureFrame::IndexAnnotation(tail) => {
             index_signature::after_annotation(src, state, tail, reply)
         }
+        SignatureFrame::Candidate(q, which) => {
+            object_entry::after_member(src, state, q, which, reply)
+        }
+        SignatureFrame::ObjectName(lead) => object_function::resume(src, state, lead, reply),
+        SignatureFrame::FieldKey(lead, short) => {
+            object_data::after_key(src, state, lead, short, reply)
+        }
+        SignatureFrame::FieldValue(head) => object_data::after_value(state, head, reply),
         SignatureFrame::Accessor(phase) => accessor_signature::resume(src, state, phase, reply),
         SignatureFrame::FunctionName(name) => functions::resume(state, name, reply),
         SignatureFrame::Function(phase) => function_signature::resume(src, state, phase, reply),

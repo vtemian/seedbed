@@ -17,9 +17,7 @@ pub(super) enum SpreadForm {
 fn spread_fallback(form: SpreadForm, inner: Request) -> Step {
     match form {
         SpreadForm::Element => failed(ParseError::Miss),
-        SpreadForm::Property => {
-            Step::Call(Rule::Node(NodeRule::GetAccessor), inner, Frame::Forward)
-        }
+        SpreadForm::Property => super::object_entry::fallback(inner),
     }
 }
 
@@ -374,7 +372,7 @@ mod tests {
         ));
         assert!(matches!(
             probe_incremental(src, &mut state, request(2), PROPERTY),
-            Err(StageError::Pending(Rule::Node(NodeRule::GetAccessor)))
+            Err(StageError::Parse(ParseError::Exhausted))
         ));
         assert_eq!(state.log.checkpoint(), 0);
     }
@@ -550,15 +548,15 @@ mod tests {
             probe_incremental(b"{}", &mut state, request(1), OBJECT),
             Err(StageError::Parse(ParseError::Exhausted))
         ));
-        let src = b"p { x: 1 }";
+        let src = b"p { x: class C {} }";
         let mut state = Parser::empty(Mode::Tsx);
         let name = Rule::Node(NodeRule::IdentifierReference);
         assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
-        let mut q = request(4);
+        let mut q = request(64);
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, OBJECT),
-            Err(StageError::Pending(Rule::Node(NodeRule::GetAccessor)))
+            Err(StageError::Pending(Rule::Node(NodeRule::ClassExpression)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(state.log.token(1).is_none());

@@ -187,7 +187,7 @@ fn missing(src: &[u8], state: &mut Parser, head: Head) -> Step {
         return groups::begin(Groups {
             saved: head.saved,
             inner,
-            probe: Some(head),
+            target: groups::Target::Probe(head),
         });
     }
     let stop = t.span.stop;

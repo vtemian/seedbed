@@ -6,17 +6,25 @@ use crate::parser::full::{Items, Parser, Request};
 use crate::parser::modifier_list::{modifier_rest, parse_modifier_list};
 use crate::parser::rule::{ItemsRule, Rule};
 
+pub(super) enum Target {
+    Parameter,
+    Probe(list::Head),
+    Object(super::object_entry::Start),
+}
+
 pub(super) struct Head {
     pub(super) saved: usize,
     pub(super) inner: Request,
-    pub(super) probe: Option<list::Head>,
+    pub(super) target: Target,
 }
 
 impl Head {
     fn at(&self, pos: usize) -> Request {
         let mut q = self.inner;
         q.pos = pos;
-        q.context.await_context = q.context.parameter_outer_await;
+        if !matches!(self.target, Target::Object(_)) {
+            q.context.await_context = q.context.parameter_outer_await;
+        }
         q
     }
 }
@@ -31,7 +39,7 @@ pub(super) fn start(state: &Parser, inner: Request) -> Step {
     begin(Head {
         saved: state.log.checkpoint(),
         inner,
-        probe: None,
+        target: Target::Parameter,
     })
 }
 
@@ -44,9 +52,12 @@ pub(super) fn begin(head: Head) -> Step {
 }
 
 fn complete(src: &[u8], state: &mut Parser, head: Head, mods: Option<Items>) -> Step {
-    match head.probe {
-        Some(list) => parameter_probe::after_groups(src, state, list, mods),
-        None => parameter::after_groups(src, state, &head, mods),
+    match head.target {
+        Target::Probe(list) => parameter_probe::after_groups(src, state, list, mods),
+        Target::Parameter => parameter::after_groups(src, state, &head, mods),
+        Target::Object(entry) => {
+            super::object_entry::after_groups(src, state, head.inner, entry, mods)
+        }
     }
 }
 

@@ -189,11 +189,11 @@ example : (match generatorAt .new_expression "new.target" 2,
     | _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .primary_expression "new C" 3, generatorAt .primary_expression "{}" 5 with
-    | .fail .exhausted, .fail (.pending .get_accessor) => true
+    | .fail .exhausted, .fail .exhausted => true
     | _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .property "...yield" 3, generatorAt .property "x" 2 with
-    | .hit n 8 tr, .fail (.pending .get_accessor) =>
+    | .hit n 8 tr, .fail .exhausted =>
       n.kind == .spreadAssignment && tr.marks.map Initial.Mark.rule ==
         [.property, .assignment_expression, .yield_expression]
     | _, _ => false) = true := by decide +kernel
