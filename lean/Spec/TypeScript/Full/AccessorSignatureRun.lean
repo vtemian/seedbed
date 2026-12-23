@@ -51,6 +51,7 @@ theorem accessorStage_bind {α β : Type} (anchor : Nat) (first : Derivation) (a
   | fail why => cases why <;> rfl
   | hit v q tr =>
     rw [import_bind_hit]
+    conv => rhs; unfold accessorStage; simp only [cutReply]
     cases f v q with
     | fail why => cases why <;> rfl
     | hit => simp [accessorStage, cutReply, prependReply, Derivation.append]

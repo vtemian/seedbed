@@ -58,7 +58,7 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos start : Nat}
 
 private theorem eval_accessorBlock :
     eval (owner := .accessor_signature) src call ctx pos
-        (.map Prod.snd (.seq (nextKind .leftBrace)
+        (show Body .accessor_signature Node from .map Prod.snd (.seq (nextKind .leftBrace)
           (.cut (.within (.functionBody .ordinary) (.ref .function_body))))) =
       accessorBlock src ctx pos call := by
   rw [eval, eval, nextKind, eval, eval, accessorBlock]
@@ -98,6 +98,7 @@ private theorem eval_accessorTailWith {α : Type} (ending : Body .accessor_signa
           .hit (a.1, a.2.1, a.2.2.1, a.2.2.2, last) k {} := by
   simp only [accessorTailWith, eval_seq, eval_ref, eval_opt, eval_memberParameters,
     returnAfter_result, accessorHeader, accessorReturn, bindReply_assoc, bindReply_pure]
+  rfl
 
 theorem eval_accessorBodyPart (label : Alternative .accessor_signature) (getter : Bool)
     (on : enabled .accessor_signature label ctx = true)
