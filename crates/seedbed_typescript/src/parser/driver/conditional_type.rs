@@ -1,7 +1,7 @@
-use super::{Frame, Next, Reply, Step, TypeFrame, annotation, failed, pending, publish};
+use super::{Frame, Next, Reply, Step, TypeFrame, annotation, cursor, failed, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
+use crate::parser::full::{Context, Kind, Node, NodeId, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
 use crate::scanner::scan;
@@ -12,7 +12,7 @@ use crate::token::{Goal, TokenKind};
 pub(super) struct Head {
     saved: usize,
     q: Request,
-    check: Parsed,
+    check: cursor::Read,
 }
 
 #[derive(Clone, Copy)]
@@ -103,39 +103,66 @@ fn arm(src: &[u8], state: &mut Parser, head: Head, phase: Phase, pos: usize) -> 
     operand(src, state, head, phase, next)
 }
 
-fn emit(state: &mut Parser, head: Head, bound: NodeId, yes: NodeId, no: Parsed) -> Step {
-    publish(
+fn emit(state: &mut Parser, head: Head, bound: NodeId, yes: NodeId, no: cursor::Read) -> Step {
+    cursor::publish(
         state,
         Node {
             span: Span {
-                start: head.check.span.start,
-                stop: no.span.stop,
+                start: head.check.node.span.start,
+                stop: no.node.span.stop,
             },
             context: head.q.context,
-            kind: Kind::ConditionalType(head.check.id, bound, yes, no.id),
+            kind: Kind::ConditionalType(head.check.node.id, bound, yes, no.node.id),
         },
+        no.stop,
     )
 }
 
-fn after_yes(src: &[u8], state: &mut Parser, head: Head, bound: NodeId, yes: Parsed) -> Step {
-    let phase = Phase::No(bound, yes.id);
-    match arm(src, state, head, phase, yes.span.stop) {
-        Step::Done(Ok(Value::Node(n))) => emit(state, head, bound, yes.id, n),
+fn after_yes(src: &[u8], state: &mut Parser, head: Head, bound: NodeId, yes: cursor::Read) -> Step {
+    let phase = Phase::No(bound, yes.node.id);
+    match arm(src, state, head, phase, yes.stop) {
+        Step::Done(Ok(Value::Node(node))) => emit(
+            state,
+            head,
+            bound,
+            yes.node.id,
+            cursor::Read {
+                node,
+                stop: node.span.stop,
+            },
+        ),
         other @ (Step::Call(..) | Step::Done(_)) => other,
     }
 }
 
-fn after_bound(src: &[u8], state: &mut Parser, head: Head, bound: Parsed) -> Step {
-    let phase = Phase::Yes(bound.id);
-    match arm(src, state, head, phase, bound.span.stop) {
-        Step::Done(Ok(Value::Node(n))) => after_yes(src, state, head, bound.id, n),
+fn after_bound(src: &[u8], state: &mut Parser, head: Head, bound: cursor::Read) -> Step {
+    let phase = Phase::Yes(bound.node.id);
+    match arm(src, state, head, phase, bound.stop) {
+        Step::Done(Ok(Value::Node(node))) => after_yes(
+            src,
+            state,
+            head,
+            bound.node.id,
+            cursor::Read {
+                node,
+                stop: node.span.stop,
+            },
+        ),
         other @ (Step::Call(..) | Step::Done(_)) => other,
     }
 }
 
 fn body(src: &[u8], state: &mut Parser, head: Head) -> Step {
     match operand(src, state, head, Phase::Bound, head.q.pos) {
-        Step::Done(Ok(Value::Node(n))) => after_bound(src, state, head, n),
+        Step::Done(Ok(Value::Node(node))) => after_bound(
+            src,
+            state,
+            head,
+            cursor::Read {
+                node,
+                stop: node.span.stop,
+            },
+        ),
         other @ (Step::Call(..) | Step::Done(_)) => other,
     }
 }
@@ -148,18 +175,21 @@ pub(super) fn after_check(
     reply: Reply,
 ) -> Step {
     let check = match reply {
-        Ok(Value::Node(item)) => item,
-        other => return Step::Done(other),
+        Ok(value) => match cursor::unpack(&value) {
+            Some(item) => item,
+            None => return Step::Done(Ok(value)),
+        },
+        other @ Err(_) => return Step::Done(other),
     };
     if !q.context.allow_conditional_type {
-        return Step::Done(Ok(Value::Node(check)));
+        return cursor::done(check);
     }
-    let kw = match scan(src, check.span.stop, Goal::Normal, state.mode) {
+    let kw = match scan(src, check.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
     if kw.preceding_line_break() || kw.kind != TokenKind::KwExtends {
-        return Step::Done(Ok(Value::Node(check)));
+        return cursor::done(check);
     }
     if invalid_escape(q.context, kw.flags) {
         return failed(ParseError::SyntaxError {
@@ -178,6 +208,14 @@ pub(super) fn after_check(
     body(src, state, head)
 }
 
+fn advance(src: &[u8], state: &mut Parser, head: Head, phase: Phase, item: cursor::Read) -> Step {
+    match phase {
+        Phase::Bound => after_bound(src, state, head, item),
+        Phase::Yes(bound) => after_yes(src, state, head, bound, item),
+        Phase::No(bound, yes) => emit(state, head, bound, yes, item),
+    }
+}
+
 pub(super) fn resume(
     src: &[u8],
     state: &mut Parser,
@@ -186,16 +224,15 @@ pub(super) fn resume(
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::Node(n)) => match phase {
-            Phase::Bound => after_bound(src, state, head, n),
-            Phase::Yes(bound) => after_yes(src, state, head, bound, n),
-            Phase::No(bound, yes) => emit(state, head, bound, yes, n),
+        Ok(value) => match cursor::unpack(&value) {
+            Some(item) => advance(src, state, head, phase, item),
+            None => Step::Done(Ok(value)),
         },
         Err(StageError::Pending(target)) => pending(state, head.saved, target),
         Err(StageError::Parse(ParseError::Miss)) => {
             failed(ParseError::SyntaxError { offset: head.q.pos })
         }
-        other => Step::Done(other),
+        other @ Err(_) => Step::Done(other),
     }
 }
 
@@ -266,6 +303,30 @@ mod tests {
     fn nested_conditionals_clear_function_flags_and_infer_owns_the_inner_constraint() {
         nested(Mode::Ts);
         nested(Mode::Tsx);
+    }
+
+    #[test]
+    fn conditional_type_preserves_recovery_in_each_arm() {
+        let mut q = request();
+        q.context.type_probe = true;
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut s = Parser::empty(mode);
+            assert!(matches!(
+                probe_incremental(b" .x", &mut s, q, TYPE),
+                Ok(Value::At(n, 3)) if n.span.stop == 0
+            ));
+            let src = b"number extends string ? .x : .y";
+            let Ok(Value::At(n, end)) = probe_incremental(src, &mut s, q, TYPE) else {
+                panic!("expected a recovered conditional type")
+            };
+            assert_eq!(end, src.len());
+            assert_eq!(n.span.stop, src.len() - 3);
+            let Kind::ConditionalType(_, _, yes, no) = s.node(n.id).unwrap().kind else {
+                panic!("expected both arms")
+            };
+            assert_eq!(s.node(yes).unwrap().span.stop, 23);
+            assert_eq!(s.node(no).unwrap().span.stop, n.span.stop);
+        }
     }
 
     #[test]
