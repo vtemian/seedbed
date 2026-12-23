@@ -3101,6 +3101,15 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.push.ensures.value", proof)
         self.assertEqual(proof.count("= early_line known.args.source.now"), 2)
         self.assertIn("= end_line known.args.source.now", proof)
+        self.assertIn("TrackBatches now.args.source.now", frames.read_text())
+        self.assertIn("ensures keywords { batchloop.Repeat source.now state.old budget sequence state.new result }",
+                      source.read_text())
+        self.assertEqual(proof.count("known.statement_batch-found.ensures.keywords"), 3)
+        self.assertIn("way.seq_extend-items.ensures.model", proof)
+        self.assertIn("way.deref.ensures.value", proof)
+        self.assertIn("known.statement_batch-found.ensures.frame.0", proof)
+        self.assertIn("= end_batches known.args.source.now", proof)
+        self.assertEqual(proof.count("= early_batches known.args.source.now"), 2)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 

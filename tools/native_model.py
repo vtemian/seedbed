@@ -765,37 +765,64 @@ def repeat_line(target):
 ) -> Result<Sequence, ParseError>"""
     args = ("source.now", "state.old", "budget", "sequence", "state.new")
     ensure_model(target, "parser/statement", signature, "PassLoop", "Repeat", args, recursive=True, label="line")
+    ensure_model(target, "parser/statement", signature, "BatchLoop", "Repeat", args, recursive=True, label="keywords")
     module = "Rattle.seedbed_python.specs.PassLoop"
+    batches = "Rattle.seedbed_python.specs.BatchLoop"
     file = target / "proofs/Invariants.antt"
     anchor = "(now.state.old ≡ now.args.state.old) × (now.sequence ≡ now.args.sequence));"
     stronger = anchor[:-1] + """ ×
-      TrackLine now.args.source.now now.args.state.old now.args.budget now.args.sequence now.state.old now.sequence;"""
-    file.write_text(f"from {module} use Track as TrackLine\n" + link.replace_once(file.read_text(), anchor, stronger))
+      TrackLine now.args.source.now now.args.state.old now.args.budget now.args.sequence now.state.old now.sequence ×
+      TrackBatches now.args.source.now now.args.state.old now.args.budget now.args.sequence now.state.old now.sequence;"""
+    file.write_text(f"from {module} use Track as TrackLine\nfrom {batches} use Track as TrackBatches\n" +
+                    link.replace_once(file.read_text(), anchor, stronger))
     inputs = "known.args.source.now known.args.state.old known.args.budget known.args.sequence"
     current = """known.loop-state.state
     (record { items = known.loop-state.sequence-items; end = known.loop-state.sequence-end })"""
-    child = f"""{current}
-    known.borrow-statement_batch.new known.statement_batch-found.result known.loop-state.invariant.2
+    call = """{current}
+    known.borrow-statement_batch.new known.statement_batch-found.result known.loop-state.invariant.{index}
     (grind only (known.ends_statements.ensures.value, known.if-ends_statements.is))
-    known.statement_batch-found.ensures.model"""
+    known.statement_batch-found.ensures.{label}"""
+    child = call.format(current=current, index=2, label="model")
+    group = call.format(current=current, index=3, label="keywords")
     early = f"early_line {inputs} known.args.state.new _\n    {child}"
+    failed = f"early_batches {inputs} known.args.state.new _\n    {group}"
     proofs = {
-        "loop-state-init": f"(grind default_tactic, grind default_tactic, begin_line {inputs})",
+        "loop-state-init": f"(grind default_tactic, grind default_tactic, begin_line {inputs}, begin_batches {inputs})",
         "loop-state-preserved": f"""(grind default_tactic, grind default_tactic, keep_line {inputs}
     {child}
     known.in-Some.field-0 known.match-value.sequence-items (grind default_tactic)
     (λ id one. elim known.match-value.branch [
       | inl way ↦ grind only (one, way.in-One.is, way.push.ensures.value, way.sequence-items-is)
       | inr way ↦ absurd (grind only (one, way.in-Many.is))
+    ]), keep_batches {inputs}
+    {group} known.statement_batch-found.ensures.frame.0
+    known.in-Some.field-0 known.match-value.sequence-items (grind default_tactic) known.if-end-end.is
+    (elim known.match-value.branch [
+      | inl way ↦ (batch_types.parser-statement-Statements.One way.in-One.field-0, way.in-One.is,
+          (grind only (way.push.ensures.value, way.sequence-items-is),
+           grind only (known.ranges-loop-state.sequence-items-facts.0, known.wide_words.address_space)))
+      | inr way ↦ (batch_types.parser-statement-Statements.Many way.in-Many.field-0, way.in-Many.is,
+          grind only (way.seq_extend-items.ensures.model, way.deref.ensures.value, way.sequence-items-is))
     ]))""",
         "returns-then-ends_statements-clause-line": f"""end_line {inputs} known.args.state.new _
     {current} known.loop-state.invariant.2 (grind default_tactic) (grind default_tactic)""",
         "returns-in_err-found-clause-line": f"{early} (grind only known.in_err-found.is)",
         "returns-clause-line": f"{early} (grind only (known.in_ok-found.is, known.after-match-found-2.branch))",
+        "returns-then-ends_statements-clause-keywords": f"""end_batches {inputs} known.args.state.new _
+    {current} known.loop-state.invariant.3 (grind default_tactic) (grind default_tactic)""",
+        "returns-in_err-found-clause-keywords": f"""{failed}
+    (inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))""",
+        "returns-clause-keywords": f"""{failed}
+    (inr (elim known.after-match-found-2.branch [
+      | inl way ↦ inr (way.in-Some.field-0, grind default_tactic, inl (way.if-end-end.is, (refl, known.end-state)))
+      | inr way ↦ inl (grind default_tactic, (refl, known.end-state))
+    ]))""",
     }
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     imports = f"from {module} use begin_line, keep_line, early_line, end_line\n"
+    imports += f"from {batches} use begin_batches, keep_batches, early_batches, end_batches\n"
+    imports += "use Rattle.seedbed_python.types as batch_types\n"
     text = link.replace_once(lib.read_text(), needs, imports + needs)
     for ending, proof in proofs.items():
         goal = f"parser-statement-repeat_statement-{ending}"
@@ -3123,7 +3150,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
-               "PatternNodes", "Choices", "PassStep", "PassLoop", "PassStatements", "PassFile", "PassTree", "PassParse",
+               "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
+               "PassStatements", "PassFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",

@@ -2156,6 +2156,16 @@ on entry, so the same boundary gives `Ok(None)` from budget 66 onward.
 
 `linked/PassStep.antt` follows a batch containing one node through
 the extracted loop's progress check, vector append and next boundary.
+`linked/BatchStep.antt` and `linked/BatchLoop.antt` compare
+`repeat_statement` at depth 65 or greater. The starting position and
+every position after a newline must have a supported keyword, dedent
+or EOF. Every semicolon must be followed by a supported keyword.
+The invariant composes each iteration with the rest of the loop.
+It preserves the original sequence prefix, appends one node or the
+entire group in order, and keeps the parser returned by a failed,
+missing or nonadvancing batch. There is no limit on the number of
+lines in the proof.
+
 `linked/PassLoop.antt` checks the native loop for a fresh `pass` and
 newline followed by a dedent or end marker, with budget at least 65
 and room for one more node and one more sequence item. The invariant
