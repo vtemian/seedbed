@@ -32,7 +32,7 @@ abbrev pub roll : ℕ → Domain
 roll zero = λ _ _ _ _. ⊥
 roll (suc n) = (rule (roll n) n).1
 
-abbrev grouped : ℕ → Node
+abbrev pub grouped : ℕ → Node
 grouped n = group (roll n)
 
 abbrev pub Group : Evidence

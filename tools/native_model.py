@@ -3395,6 +3395,23 @@ def target_name(action, order):
     return facts
 
 
+def annotation_parts(target):
+    name = "parenthesized_single_target"
+    facts = native_edges.closed_evidence(True, "parse_single_target", "single f ready", child_call)
+    paths(target, "parser/statement", name, pattern_signature(name).removeprefix("pub(super) "),
+          "Annotation", "Group", "assignment_group", tuple(k for k in facts if k), MEMO_ARGS[:-1],
+          recursive=True, label="annotation", evidence=expression_depth(facts))
+
+    name = "annotation_value"
+    header = pattern_signature(name).removeprefix("pub(super) ")
+    header = header.replace("Step<NodeId>", "Result<(Option<NodeId>, usize), ParseError>")
+    read = """(inl (grind default_tactic, known.parse_annotated_rhs-found.result,
+        known.parse_annotated_rhs-found.ensures.emission, grind default_tactic))"""
+    cases = {"-then-not-at": "(inr (grind default_tactic))", "-in_err-found": read, "": read}
+    paths(target, "parser/statement", name, header, "Annotation", "Value", "annotation_value",
+          ("-then-not-at", "-in_err-found"), MEMO_ARGS[:-1], recursive=True, label="annotation", evidence=cases)
+
+
 def single_targets(target):
     name = "single_target_group"
     child = "parse_single_target"
@@ -4446,7 +4463,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
-               "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget",
+               "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget", "Annotation",
                "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
@@ -4591,6 +4608,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     starred_targets(target)
     target_memo(target)
     single_targets(target)
+    annotation_parts(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)

@@ -1098,6 +1098,11 @@ The inner target supplies the node ID and the outer hit ends just
 after the closing parenthesis. Each group consumes a proof step
 and the inner parser checks its own depth budget.
 
+`linked/Annotation.antt` uses that group proof for a parenthesized
+assignment target. The optional value reads the right-hand side
+only after `=`. A miss keeps the position of the equals sign and
+the state left by the attempted parse. An error propagates.
+
 `linked/StarredTarget.antt` consumes one star and rejects a second
 before calling the child. A hit builds a store node spanning from
 the first star to the child end. A miss retries the unstarred rule

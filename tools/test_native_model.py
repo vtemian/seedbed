@@ -489,6 +489,28 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertNotIn("ensures.target_atom", term)
                 self.assertIn("known.in_ok-budget.field-0", term)
 
+    def test_annotation_reads_a_value_only_after_equals_and_reuses_the_single_target_group(self):
+        path = "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.annotation_parts(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(name, suffix):
+            return proof.split(f"{name}-returns{suffix}-clause-annotation known =", 1)[1].split("\n\n", 1)[0]
+
+        for name, child in (("parenthesized_single_target", "parse_single_target"),
+                            ("annotation_value", "parse_annotated_rhs")):
+            self.assertNotIn(child, clause(name, "-then-not-at"))
+            for suffix in ("-in_err-found", ""):
+                self.assertIn(f"known.{child}-found.result", clause(name, suffix))
+        self.assertIn("known.parse_single_target-found.ensures.single f ready",
+                      clause("parenthesized_single_target", "-then-not-at-2"))
+        self.assertEqual(proof.count("known.parse_annotated_rhs-found.ensures.emission"), 2)
+
     def test_single_target_retries_name_and_group_only_after_a_member_miss(self):
         path = "src/parser/target.rt"
         original = (native_model.link.RATTLE / path).read_text()
