@@ -25,12 +25,12 @@ private theorem Returning.push (h : Returning src s t tail ctx origin types ps c
       (first.append {tokens := [specToken x]}) x.span.stop := by
   have bounds := (Initial.scan_valid (t := specToken x) hs).1.1.bounds
   exact ⟨h.mode, h.log, h.width, h.children, h.saved, h.ext.trans (full.Extends.append_log hv ht),
-    h.valid.grow (List.prefix_refl _), h.anchor, h.lo.trans bounds.1, bounds.2,
+    h.valid.grow (List.prefix_refl _), h.anchor, h.lo.trans bounds.1, bounds.2, h.lower.trans bounds.1,
     by simp [ht, h.tokens, Initial.Derivation.append]⟩
 
 theorem result_spec (h : Returning src s t tail ctx origin types ps cursor first pos) :
     result src t tail pos ⦃ next u => Delivers src (tail.head.lead.q.depth.val + 1)
-      (nodePost src s (Full.callableFinish ctx tail.head.lead.q.pos.val cursor origin types first ps
+      (cursorPost src tail.head.lead.q.pos.val s (Full.callableFinish ctx tail.head.lead.q.pos.val cursor origin types first ps
         (Full.callableResultReply (specSource src) ctx pos.val
           (Initial.run (Full.incremental Full.driverRules) (specSource src)
             tail.head.lead.q.depth.val)))) next u ⦄ := by

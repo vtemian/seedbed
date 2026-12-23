@@ -12,7 +12,7 @@ variable {src : Slice U8} {s t : full.Parser} {tail : Tail} {ctx : Initial.Conte
 
 private theorem Returning.predicate (h : Returning src s t tail ctx origin types ps cursor first pos)
     (anchor : Usize) :
-    Delivers src (tail.head.lead.q.depth.val + 1) (nodePost src s
+    Delivers src (tail.head.lead.q.depth.val + 1) (cursorPost src tail.head.lead.q.pos.val s
       (Full.callableFinish ctx tail.head.lead.q.pos.val cursor origin types first ps
         (Initial.cutReply anchor.val
           (Initial.run (Full.incremental Full.driverRules) (specSource src)
@@ -25,7 +25,7 @@ private theorem Returning.predicate (h : Returning src s t tail ctx origin types
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t child (.Node .TypeOrPredicate) (ctx.enter .signatureReturn) rfl mode rfl h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
     (Initial.run (Full.incremental Full.driverRules) (specSource src)
       tail.head.lead.q.depth.val .type_or_predicate (ctx.enter .signatureReturn) pos.val) at post
   apply h.resume_spec anchor _ post
@@ -35,7 +35,7 @@ private theorem Returning.predicate (h : Returning src s t tail ctx origin types
 theorem Returning.probe_operand_spec (h : Returning src s t tail ctx origin types ps cursor first pos)
     (anchor : Usize) (probe : ctx.flags.typeProbe = true) :
     probe_operand src t tail pos anchor ⦃ next u =>
-      Delivers src (tail.head.lead.q.depth.val + 1) (nodePost src s
+      Delivers src (tail.head.lead.q.depth.val + 1) (cursorPost src tail.head.lead.q.pos.val s
         (Full.callableFinish ctx tail.head.lead.q.pos.val cursor origin types first ps
           (Initial.cutReply anchor.val (Full.callableProbeOperand (specSource src) ctx pos.val
             (Initial.run (Full.incremental Full.driverRules) (specSource src)

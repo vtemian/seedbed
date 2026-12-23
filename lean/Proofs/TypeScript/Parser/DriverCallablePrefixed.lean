@@ -16,7 +16,7 @@ private theorem missing_parameters (src : Slice U8) (s t : full.Parser) (head : 
     let items : full.Items := ⟨⟨pos, pos⟩, alloc.vec.Vec.new full.NodeId, false⟩
     let ps : Full.Delimited := ⟨⟨pos.val, pos.val⟩, ⟨⟨pos.val, pos.val⟩, [], false⟩⟩
     result src t ⟨head, items⟩ pos ⦃ next u => Delivers src (head.lead.q.depth.val + 1)
-      (nodePost src s (Full.callableAfterParameters (specSource src) ctx head.lead.q.pos.val pos.val
+      (cursorPost src head.lead.q.pos.val s (Full.callableAfterParameters (specSource src) ctx head.lead.q.pos.val pos.val
         (Initial.run (Full.incremental Full.driverRules) (specSource src) head.lead.q.depth.val)
         origin types first (.hit ps pos.val {}))) next u ⦄ := by
   intro items ps
@@ -25,7 +25,7 @@ private theorem missing_parameters (src : Slice U8) (s t : full.Parser) (head : 
     ⟨valid.context, valid.site, valid.start ps pref, valid.typeParameters,
       ids.toItems (items := items) (Nat.le_refl _) hi⟩
   have ready : Returning src s t ⟨head, items⟩ ctx origin types ps pos.val (first.append {}) pos :=
-    ⟨hm, h, h32, ih, saved, ext, fields, valid.anchor, valid.lo pref, hi,
+    ⟨hm, h, h32, ih, saved, ext, fields, valid.anchor, valid.lo pref, hi, valid.lower,
       by simp [Initial.Derivation.append, ht]⟩
   exact result_spec ready
 
@@ -38,7 +38,7 @@ theorem prefixed_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     (pref : origin.afterPrefix types = true)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     prefixed src t head pos ⦃ next u => Delivers src (head.lead.q.depth.val + 1)
-      (nodePost src s (Full.callableRun (specSource src) ctx head.lead.q.pos.val pos.val
+      (cursorPost src head.lead.q.pos.val s (Full.callableRun (specSource src) ctx head.lead.q.pos.val pos.val
         (Initial.run (Full.incremental Full.driverRules) (specSource src) head.lead.q.depth.val)
         origin types first)) next u ⦄ := by
   have probe : head.lead.q.context.type_probe = ctx.flags.typeProbe := by rw [valid.context]; rfl

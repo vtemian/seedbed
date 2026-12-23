@@ -26,7 +26,7 @@ theorem after_parameters_spec (src : Slice U8) (s t u : full.Parser) (head : Hea
         .parameter_list (ctx.enter (.parameters .ordinary)) pos.val)) :
     let call := Initial.run (Full.incremental Full.driverRules) (specSource src) head.lead.q.depth.val
     after_parameters src u head r ⦃ next out => Delivers src (head.lead.q.depth.val + 1)
-      (nodePost src s (Full.callableAfterParameters (specSource src) ctx head.lead.q.pos.val pos.val
+      (cursorPost src head.lead.q.pos.val s (Full.callableAfterParameters (specSource src) ctx head.lead.q.pos.val pos.val
         call origin types first (call .parameter_list (ctx.enter (.parameters .ordinary)) pos.val)))
       next out ⦄ := by
   intro call
@@ -39,7 +39,7 @@ theorem after_parameters_spec (src : Slice U8) (s t u : full.Parser) (head : Hea
     cases err with
     | Pending target =>
       simp only [after_parameters, saved]
-      exact pending_spec h grow (by rw [reply.2]; rfl)
+      exact cursor_pending_spec h grow (by rw [reply.2]; rfl)
     | Parse e =>
       cases e <;> simp only [after_parameters, failed, Std.bind_ok, WP.spec_ok]
       all_goals
@@ -58,7 +58,8 @@ theorem after_parameters_spec (src : Slice U8) (s t u : full.Parser) (head : Hea
     have ready : Returning src s u ⟨head.aligned span, items⟩ ctx origin types ps pos.val
         (first.append last) span.stop :=
       ⟨hm.trans (congrArg specMode more.1.symm), h, h32, ih, saved, grow, fields, valid.anchor,
-        lo, rel.bound, by simp [tokens, ht, Initial.Derivation.append]⟩
+        lo, rel.bound, valid.lower.trans (progress.1.le.trans rel.cursor.le),
+        by simp [tokens, ht, Initial.Derivation.append]⟩
     rw [hit, rel.cursor, after_parameters_ok]
     exact result_spec ready
 
@@ -72,7 +73,7 @@ theorem parameters_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     let call := Initial.run (Full.incremental Full.driverRules) (specSource src) head.lead.q.depth.val
     parameters head pos ⦃ next => Delivers src (head.lead.q.depth.val + 1)
-      (nodePost src s (Full.callableAfterParameters (specSource src) ctx head.lead.q.pos.val pos.val
+      (cursorPost src head.lead.q.pos.val s (Full.callableAfterParameters (specSource src) ctx head.lead.q.pos.val pos.val
         call origin types first (call .parameter_list (ctx.enter (.parameters .ordinary)) pos.val)))
       next t ⦄ := by
   intro call
@@ -97,7 +98,7 @@ theorem parenthesized_spec (src : Slice U8) (s t : full.Parser) (lead : Lead)
     (seen : ∃ left, Initial.scan (specSource src) lead.q.pos.val .normal ctx.mode = .ok left ∧
       left.kind = .leftParen) :
     parameters ⟨lead, .Function, lead.q.pos, lead.q.pos, none⟩ lead.q.pos ⦃ next =>
-      Delivers src (lead.q.depth.val + 1) (nodePost src s (Full.callableRun (specSource src) ctx
+      Delivers src (lead.q.depth.val + 1) (cursorPost src lead.q.pos.val s (Full.callableRun (specSource src) ctx
         lead.q.pos.val lead.q.pos.val
         (Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val)
         .function none {})) next t ⦄ := by
@@ -106,7 +107,7 @@ theorem parenthesized_spec (src : Slice U8) (s t : full.Parser) (lead : Lead)
   have hi := bounds.1.trans bounds.2
   let head : Head := ⟨lead, .Function, lead.q.pos, lead.q.pos, none⟩
   have valid : head.Valid (specSource src) t ctx .function none lead.q.pos.val :=
-    ⟨hc, True.intro, rfl, rfl, by simp [Full.CallableOrigin.afterPrefix],
+    ⟨hc, True.intro, rfl, rfl, by simp [Full.CallableOrigin.afterPrefix], Nat.le_refl _,
       by simp [Full.CallableOrigin.afterPrefix]⟩
   simp only [Full.callableRun, Full.callableParametersReply, hs, ite_eq_left hk]
   exact parameters_spec src s t head ctx .function none lead.q.pos {} hm h h32 ih saved ext
