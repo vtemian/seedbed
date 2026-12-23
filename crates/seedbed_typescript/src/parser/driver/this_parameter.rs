@@ -36,7 +36,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     Step::Call(Rule::Node(NodeRule::Annotation), child, Frame::ThisType(head))
 }
 
-pub(super) fn finish(state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn finish(state: &mut Parser, head: &Head, reply: Reply) -> Step {
     let (ty, stop) = match reply {
         Ok(Value::Node(ty)) => (Some(ty.id), ty.span.stop),
         Err(StageError::Parse(ParseError::Miss)) => (None, head.name.stop),
@@ -128,7 +128,8 @@ mod tests {
         let mut state = Parser::empty(Mode::Ts);
         let src = b"x this : T";
         let mut q = request(3, false);
-        assert!(probe_incremental(src, &mut state, q, Rule::Node(NodeRule::IdentifierName)).is_ok());
+        let name = Rule::Node(NodeRule::BindingIdentifier);
+        assert!(probe_incremental(src, &mut state, q, name).is_ok());
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, THIS),

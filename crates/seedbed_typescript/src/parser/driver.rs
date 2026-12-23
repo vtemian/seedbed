@@ -510,7 +510,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::Cut(saved, pos) => resume_cut(state, saved, pos, reply),
         Frame::ArrowBody(head) => arrow::finish(src, state, &head, reply),
         Frame::Decorator(head) => decorator::finish(src, state, &head, reply),
-        Frame::ThisType(head) => this_parameter::finish(state, head, reply),
+        Frame::ThisType(head) => this_parameter::finish(state, &head, reply),
         Frame::Retry(q, next) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => retry(q, next),
             other => Step::Done(other),
