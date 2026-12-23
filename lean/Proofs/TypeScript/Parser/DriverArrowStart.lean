@@ -13,7 +13,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     start src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
       (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
         .arrow_function ctx q.pos.val)) next u ⦄ := by
-  rw [Full.run_incremental_arrow_choices _ rfl rfl]
+  rw [Full.run_incremental_arrow_choices _ rfl]
   unfold start
   apply WP.spec_bind (arrow_read.read_spec src s.mode q ctx false hm hc)
   intro first read
