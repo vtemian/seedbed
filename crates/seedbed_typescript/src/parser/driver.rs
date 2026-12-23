@@ -27,6 +27,7 @@ mod container_cursor_tests;
 mod cursor;
 #[cfg(test)]
 mod cursor_tests;
+mod declarations;
 mod decorator;
 mod decorators;
 mod enumeration;
@@ -139,6 +140,7 @@ enum Next {
     TypePostfix,
     BindingArray,
     BindingObject,
+    AwaitUsing,
     PropertyPrivate,
     PropertyIdentifier,
     ConstructorType,
@@ -448,6 +450,7 @@ fn retry(q: Request, next: Next) -> Step {
             Frame::Retry(q, Next::BindingObject),
         ),
         Next::BindingObject => (NodeRule::ObjectBindingPattern, Frame::Forward),
+        Next::AwaitUsing => (NodeRule::AwaitUsingDeclaration, Frame::Forward),
         Next::PropertyPrivate => (
             NodeRule::PrivateName,
             Frame::Retry(q, Next::PropertyIdentifier),
@@ -593,6 +596,11 @@ fn enter_statements(
 ) -> Step {
     match rule {
         Rule::Node(NodeRule::InterfaceDeclaration) => interface::start(src, state, inner),
+        Rule::Node(NodeRule::DeclarationList) => declarations::start(src, state, inner),
+        Rule::Node(NodeRule::UsingDeclaration) => {
+            declarations::using_declaration(src, state, inner)
+        }
+        Rule::Node(NodeRule::AwaitUsingDeclaration) => declarations::await_using(src, state, inner),
         Rule::Node(NodeRule::VariableDeclaration) => variable::start(state, inner),
         Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),

@@ -2,7 +2,7 @@ use super::list::{self, Head};
 use super::{Frame, Reply, Step, cursor, failed};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Parser, Request};
+use crate::parser::full::{DeclarationKind, Parser, Request};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
@@ -20,6 +20,7 @@ pub(super) enum Owner {
     Index,
     Heritage(bool),
     Attributes(bool, bool),
+    Declarations(DeclarationKind),
     Properties,
     Enclosed(Enclosure),
 }
@@ -29,6 +30,7 @@ fn request(owner: Owner, head: Head) -> Step {
         Owner::Index => NodeRule::Parameter,
         Owner::Heritage(_) => NodeRule::HeritageElement,
         Owner::Attributes(_, _) => NodeRule::AttributeEntry,
+        Owner::Declarations(_) => NodeRule::VariableDeclaration,
         Owner::Properties => NodeRule::Property,
         Owner::Enclosed(Enclosure::Arguments) => NodeRule::Argument,
         Owner::Enclosed(Enclosure::Parameters) => NodeRule::Parameter,
@@ -185,6 +187,7 @@ fn finish(src: &[u8], state: &mut Parser, owner: Owner, head: Head) -> Step {
         Owner::Attributes(assertion, multiline) => {
             super::import_attributes::finish(src, state, head, assertion, multiline)
         }
+        Owner::Declarations(kind) => super::declarations::finish(state, head, kind, false),
         Owner::Properties => Step::Done(Ok(Value::Items(head.items))),
         Owner::Enclosed(form) => close_enclosed(src, state, head, form),
     }
