@@ -16912,14 +16912,14 @@ def parser.driver.angle.holes_loop
   := do
   let r ← scanner.scan src pos token.Goal.Normal mode
   match r with
-  | core.result.Result.Ok token =>
+  | core.result.Result.Ok item =>
     let b ←
       core.cmp.PartialEq.ne.trait_default
-        token.TokenKind.Insts.CoreCmpPartialEqTokenKind token.kind
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind item.kind
         token.TokenKind.Comma
     if b
     then parser.driver.angle.first inner pos
-    else parser.driver.angle.holes_loop mode src inner site token.span.stop
+    else parser.driver.angle.holes_loop mode src inner site item.span.stop
   | core.result.Result.Err e => parser.driver.angle.diagnostic site e
 partial_fixpoint
 
@@ -16942,17 +16942,17 @@ def parser.driver.angle.start
   := do
   let r ← scanner.scan src inner.pos token.Goal.TypeDelimiter mode
   match r with
-  | core.result.Result.Ok token =>
+  | core.result.Result.Ok item =>
     let b ←
       core.cmp.PartialEq.ne.trait_default
-        token.TokenKind.Insts.CoreCmpPartialEqTokenKind token.kind
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind item.kind
         token.TokenKind.Less
     if b
     then parser.driver.failed error.ParseError.Miss
     else
       if inner.context.type_probe
-      then parser.driver.angle.holes src mode inner site token.span.stop
-      else parser.driver.angle.first inner token.span.stop
+      then parser.driver.angle.holes src mode inner site item.span.stop
+      else parser.driver.angle.first inner item.span.stop
   | core.result.Result.Err e => parser.driver.angle.diagnostic site e
 
 /-- [seedbed_typescript::parser::driver::array::{impl core::clone::Clone for seedbed_typescript::parser::driver::array::SpreadForm}::clone]:
