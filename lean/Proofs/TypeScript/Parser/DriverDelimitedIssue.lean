@@ -56,7 +56,7 @@ theorem head_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
     rw [ite_eq_right (show q.depth.val ≠ 0 by scalar_tac)]
     cases isAsync
     case false =>
-      cases generic <;> simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte, WP.spec_ok] <;> rfl
+      cases generic <;> simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok] <;> rfl
     simp only [↓reduceIte]
     apply WP.spec_bind (scanner.scan_correct src q.pos .Normal mode)
     intro item hs
@@ -70,9 +70,9 @@ theorem head_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
       simp only [hc, type_word.invalid_escape_eq, Std.bind_ok, specScan]
       cases (!ctx.flags.typeProbe && ((specToken kw).flags.fixed || (specToken kw).flags.braced))
       case true =>
-        rw [WP.spec_ok]
+        simp only [↓reduceIte, WP.spec_ok]
         rfl
-      cases generic <;> simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte, WP.spec_ok] <;> rfl
+      cases generic <;> simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok] <;> rfl
 
 theorem speculate_spec {e : dispatch.StageError} {why : Initial.Failure}
     (agree : StageFailure e why) :
@@ -102,7 +102,7 @@ theorem issue_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
   cases result with
   | Err err =>
     cases err <;> simp only [arrow_probe.DecisionPost] at post
-    all_goals first | contradiction | (rw [post, WP.spec_ok]; rfl)
+    all_goals rw [post, WP.spec_ok]; rfl
   | Ok decision =>
     simp only [arrow_probe.DecisionPost] at post
     rw [post]

@@ -56,13 +56,11 @@ theorem names_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
         simp only [Full.simpleArrowRead, hs, Full.arrowModifiersReply, ↓reduceIte,
           Full.run_async_arrow_head, Full.asyncArrowHeadReply, start, ite_eq_left key, bad,
           Bool.false_eq_true, stop, hn, specScan]
-        simp [peekResult, core.result.Result.Insts.CoreOpsTry.branch,
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+        simp [peekResult, core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         rfl
       | Ok param =>
         simp only [specScan] at hn
-        simp only [peekResult, core.result.Result.Insts.CoreOpsTry.branch,
-          yield_expression.preceding_line_break_eq, Std.bind_ok]
+        simp only [peekResult, yield_expression.preceding_line_break_eq, Std.bind_ok]
         cases line : (specToken param).precedingLineBreak
         case true =>
           simp only [↓reduceIte, WP.spec_ok, Full.simpleArrowRead, hs, Full.arrowModifiersReply,

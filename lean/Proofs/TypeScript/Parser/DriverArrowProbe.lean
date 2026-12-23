@@ -63,7 +63,7 @@ theorem decide_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
   | Ok first =>
     cases isAsync
     case false => exact probe_spec src mode q.pos.val ctx first generic hm
-    simp only [specScan, kind_ne, Std.bind_ok, Bool.false_eq_true, ↓reduceIte,
+    simp only [specScan, kind_ne, Std.bind_ok, ↓reduceIte,
       show (specToken first).kind = specTokenKind first.kind by rfl,
       show (specToken first).span.stop = first.span.stop.val by rfl,
       show specTokenKind .KwAsync = .kwAsync by rfl]
@@ -84,7 +84,7 @@ theorem decide_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
       simp only [specScan, yield_expression.preceding_line_break_eq, Std.bind_ok]
       cases (specToken left).precedingLineBreak
       · exact probe_spec src mode q.pos.val ctx left generic hm
-      · rw [WP.spec_ok]
+      · simp only [↓reduceIte, WP.spec_ok]
         rfl
 
 end seedbed_typescript.parser.driver.arrow_probe

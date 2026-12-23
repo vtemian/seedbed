@@ -27,15 +27,19 @@ theorem delimited_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
     delimited_arrow.issue_spec src mode q ctx isAsync generic hm hc
   unfold delimited Full.delimitedResult
   apply ordered (one false false)
-  simp only [Std.bind_ok, ↓reduceIte]
+  simp only [Std.bind_ok]
   apply ordered (one false true)
-  simp only [Std.bind_ok, ↓reduceIte]
+  simp only [Std.bind_ok]
   apply ordered (one true false)
+  simp only [Std.bind_ok]
   exact one true true
   all_goals
     intro e ne
     cases e with
-    | Pending => rfl
-    | Parse reason => cases reason <;> first | rfl | exact False.elim (ne rfl)
+    | Pending => simp only [Std.bind_ok]; rfl
+    | Parse reason =>
+      cases reason
+      case Miss => exact False.elim (ne rfl)
+      all_goals simp only [Std.bind_ok]; rfl
 
 end seedbed_typescript.parser.driver.arrow

@@ -44,11 +44,10 @@ theorem following_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
     rw [← ha]
     cases after with
     | Err e =>
-      simp [core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+      simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
         readFollowing, specScan]
     | Ok value =>
-      simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
+      simp only [Std.bind_ok, WP.spec_ok]
       rfl
 
 theorem tsx_after_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
@@ -66,8 +65,9 @@ theorem tsx_after_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
       readFollowing, readDecision]
   | Ok value =>
     obtain ⟨next, bound⟩ := value
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, type_tail_eq, Std.bind_ok,
-      WP.spec_ok, readDecision, decode_encode, readFollowing]
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, type_tail_eq, Std.bind_ok, readFollowing]
+    apply (WP.spec_ok _).mpr
+    simp only [readDecision, decode_encode]
 
 theorem paren_at_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode mode) :
@@ -96,11 +96,10 @@ theorem paren_at_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
       rw [← result]
       cases next with
       | Err e =>
-        simp [core.result.Result.Insts.CoreOpsTry.branch,
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
           readDecision, specScan]
       | Ok t =>
-        simp only [core.result.Result.Insts.CoreOpsTry.branch, empty_eq, Std.bind_ok,
+        simp only [empty_eq, Std.bind_ok,
           WP.spec_ok, readDecision, decode_encode, specScan,
           show (specToken t).kind = specTokenKind t.kind by rfl]
     simp only [ite_eq_right close]
@@ -115,12 +114,12 @@ theorem paren_at_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
     rw [← h]
     cases pair with
     | Err e =>
-      simp [core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+      simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
         readFollowing, readDecision]
     | Ok value =>
       obtain ⟨next, after⟩ := value
-      simp only [core.result.Result.Insts.CoreOpsTry.branch, named_eq, Std.bind_ok,
-        WP.spec_ok, readDecision, decode_encode, readFollowing]
+      simp only [named_eq, Std.bind_ok, readFollowing]
+      apply (WP.spec_ok _).mpr
+      simp only [readDecision, decode_encode]
 
 end seedbed_typescript.parser.driver.arrow_probe

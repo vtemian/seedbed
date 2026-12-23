@@ -43,15 +43,14 @@ private theorem is_modifier_eq (k : token.TokenKind) :
 theorem empty_eq (k : token.TokenKind) :
     empty k = ok (encode (if specTokenKind k == .arrow || specTokenKind k == .colon ||
         specTokenKind k == .leftBrace then .definite else .declined)) := by
-  cases k <;> rfl
+  cases k <;> simp only [empty, Std.bind_ok] <;> rfl
 
 theorem other_eq (k : token.TokenKind) :
     other k = ok (encode (match specTokenKind k with
       | .leftBrace | .leftBracket => .possible
       | .ellipsis => .definite
       | _ => .declined)) := by
-  simp only [other, kind_eq, Std.bind_ok]
-  cases k <;> rfl
+  cases k <;> simp only [other, kind_eq, Std.bind_ok] <;> rfl
 
 private theorem after_question_eq (after : Option token.TokenKind) :
     after_question after = ok ((after.map specTokenKind).any
@@ -72,7 +71,7 @@ private def nameTail (next : TokenKind) (after : Option TokenKind) : Full.ArrowD
 private theorem name_tail_eq (next : token.TokenKind) (after : Option token.TokenKind) :
     name_tail next after = ok (encode (nameTail (specTokenKind next) (after.map specTokenKind))) := by
   simp only [name_tail, kind_eq, after_question_eq, Std.bind_ok, nameTail]
-  cases next <;> try rfl
+  cases next <;> simp only [Std.bind_ok] <;> try rfl
   cases (after.map specTokenKind).any
     (fun k => k == .colon || k == .comma || k == .equal || k == .rightParen) <;> rfl
 
@@ -99,13 +98,13 @@ private theorem valid_bound_eq (bound : Option token.TokenKind) :
       (fun k => k != .equal && k != .greater && k != .slash)) := by
   cases bound with
   | none => rfl
-  | some k => cases k <;> rfl
+  | some k => cases k <;> simp only [valid_bound, Std.bind_ok] <;> rfl
 
 theorem type_tail_eq (next : token.TokenKind) (bound : Option token.TokenKind) :
     type_tail next bound =
       ok (encode (Full.tsxArrowDecision (specTokenKind next) (bound.map specTokenKind))) := by
   simp only [type_tail, kind_eq, valid_bound_eq, Std.bind_ok, Full.tsxArrowDecision]
-  cases next <;> try rfl
+  cases next <;> simp only [Std.bind_ok] <;> try rfl
   cases (bound.map specTokenKind).any (fun k => k != .equal && k != .greater && k != .slash) <;> rfl
 
 end seedbed_typescript.parser.driver.arrow_probe

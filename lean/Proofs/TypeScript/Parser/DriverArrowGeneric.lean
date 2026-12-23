@@ -39,7 +39,7 @@ theorem generic_at_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
       case neg =>
         simp only [ite_eq_right constant]
         cases Full.arrowName ctx (specTokenKind first.kind)
-        · rw [WP.spec_ok]
+        · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
           rfl
         · exact tsx_after_spec src .Tsx first.span.stop ctx hm
       simp only [ite_eq_left constant]
@@ -49,15 +49,14 @@ theorem generic_at_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
       rw [← hw]
       cases word with
       | Err e =>
-        simp [core.result.Result.Insts.CoreOpsTry.branch,
-          core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
+        simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
           readDecision, specScan]
       | Ok t =>
-        simp only [core.result.Result.Insts.CoreOpsTry.branch, property_eq, Std.bind_ok, specScan,
+        simp only [property_eq, Std.bind_ok, specScan,
           show (specToken t).kind = specTokenKind t.kind by rfl,
           show (specToken t).span.stop = t.span.stop.val by rfl]
         cases Initial.NameRole.property.accepts (specTokenKind t.kind)
-        · rw [WP.spec_ok]
+        · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
           rfl
         · exact tsx_after_spec src .Tsx t.span.stop ctx hm
 
