@@ -1,0 +1,55 @@
+from RattleGenerated.Prelude use ℕ, List, length, true, false, Ok, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from native.List use get_or
+from Rattle.core.specs.Sequences.Slice use between
+from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node
+from Rattle.seedbed_typescript.specs.Ascii use part, start_char
+from Rattle.seedbed_typescript.specs.Keywords use Classify
+from Rattle.seedbed_typescript.specs.Identifier use Name, NamePrefix, empty-name, letter, ascii
+from Rattle.seedbed_typescript.specs.KeywordEscape use check, escaped, Plain
+from Rattle.seedbed_typescript.specs.TokenProof use Tokens
+from Rattle.seedbed_typescript.specs.File use Output
+from Rattle.seedbed_typescript.specs.StatementGrammar use File, finish
+from Rattle.seedbed_typescript.specs.DepthRoom use budget
+from Rattle.seedbed_typescript.specs.Examples use Agrees, verify
+use Rattle.seedbed_typescript.specs.StatementProof as statements
+
+pub data Letters (s : List ℕ) (j : ℕ) : ℕ → Type 0 where
+    last : Letters s j j
+    more : {i : ℕ} → part (get_or s i 0) ≡ true → Letters s j (i + 1) → Letters s j i
+
+member : {s : List ℕ} {j i : ℕ} → Letters s j i →
+    (x : ℕ) → i ≤ x → x < j → part (get_or s x 0) ≡ true
+member last x lo hi = absurd (grind only (lo, hi))
+member {i = i} (more d tail) x lo hi =
+    let cases : (i ≡ x) ⊎ (i + 1 ≤ x) = grind only (lo) in
+    elim cases [ | inl eq ↦ rw (← eq) d | inr later ↦ member tail x later hi ]
+
+pub word : (s : List ℕ) (t : Token) → t.code ≡ 0 → t.offset ≡ 0 →
+    80 ≤ t.kind → t.kind ≤ 166 → t.start < t.end → t.end ≤ length s →
+    start_char (get_or s t.start 0) ≡ true → Letters s t.end (t.start + 1) →
+    (t.end < length s → get_or s t.end 0 < 128 × ¬ (get_or s t.end 0 ≡ 92) × part (get_or s t.end 0) ≡ false) →
+    Classify (between s t.start t.end) t.kind → Name s t.start t × check s t ≡ true
+word s t code offset lo hi width bound head tail stop kind =
+    let b = get_or s t.start 0 in
+    let start : b < 128 × ¬ (b ≡ 92) × ¬ (b ≡ 35) = grind only (head) in
+    let pre : NamePrefix s t.start t.end 0 0 false =
+        letter {c = b} {w = 1} {issue = 0} empty-name (grind only (width, bound))
+           (inr (start.1, ascii refl start.0, refl)) (grind) (grind only (width, bound))
+           (grind only (start, head)) (grind)
+           ((grind only (width), λ _. bound, member tail), λ lt. (stop lt).2)
+           (grind only (start)) in
+    let plain : Plain s t.start t.end = λ i a z.
+        let cases : (i ≡ t.start) ⊎ (t.start + 1 ≤ i) = grind only (a) in
+        elim cases [ | inl eq ↦ rw eq start.1 | inr later ↦ grind only (member tail i later z) ] in
+    let clean : check s t ≡ true = grind only ((escaped s t).0, plain) in
+    let prefix : NamePrefix s t.start t.end t.code t.offset false = rw code (rw offset pre) in
+    ((refl, inr (false, grind only (width, start),
+       (grind only (width, start), bound, grind only (prefix, start), λ lt. inl (grind only (width, start, stop lt))),
+       λ h. absurd (grind only (h, start)), λ _. (λ bad. absurd (bad code), (lo, hi), λ _ _. kind, λ _ bad. absurd (grind only (bad))))),
+      clean)
+
+pub accept : {s : List ℕ} {ts : List Token} {out : Output} → (ys : List Node) →
+    budget s ≤ 256 → Tokens s ts → File s 256 0 ys → out ≡ Ok (finish 0 (length s) ys) → Agrees s ts out
+accept ys room tokens tree eq = rw eq (verify room tokens
+    (λ _ _ d. (statements.raw d 256 0 ys (grind) tree).0)
+    (λ _ _ d. (statements.checked d 256 0 ys (grind) tree).0))

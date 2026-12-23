@@ -212,7 +212,24 @@ function blockTrace(source) {
   return proof
 }
 
-function example(name, source) {
+function jumpTrace(spans) {
+  const end = spans.length - 1
+  let i = 0
+  function forest() {
+    if (i === end) return 'statement.empty'
+    const at = i++
+    const stop = i
+    const semi = spans[i].kind === ts.SyntaxKind.SemicolonToken
+    if (semi) i++
+    else if (i !== end) throw Error('Expected jump terminator')
+    const term = semi ? 'inl (refl, refl, refl)' : 'inr (grind)'
+    const separator = `(${spans[stop].token}, false, a${stop}.1, ${term})`
+    return `(statement.leaf {t = ${spans[at].token}} a${at} (inr (grind, ${separator})) ${forest()})`
+  }
+  return `(${spans[0].token}, ${spans[end].token}, ${spans[end].start}, a0, refl, ${forest()}, a${end}, refl, refl, refl)`
+}
+
+function example(name, source, jumps = false) {
   function expected(mode) {
     const ts = reference('example.ts', mode, source)
     const tsx = reference('example.tsx', mode, source)
@@ -220,7 +237,19 @@ function example(name, source) {
     return ts
   }
   const bytes = notation([...Buffer.from(source)])
-  const tokens = expected('tokens').rows.map(row => 'token ' + row)
+  let cursor = 0
+  const spans = expected('tokens').rows.map(row => {
+    const [kind, start, end] = row.split(' ').map(Number)
+    if (start !== cursor || end < start || (end === start) !== (kind === ts.SyntaxKind.EndOfFileToken)) {
+      throw Error('Expected adjacent token spans for ' + name)
+    }
+    cursor = end
+    return { kind, start, end, token: 'token ' + row }
+  })
+  if (cursor !== Buffer.byteLength(source) || spans.at(-1).kind !== ts.SyntaxKind.EndOfFileToken) {
+    throw Error('Expected a complete scan of ' + name)
+  }
+  const tokens = spans.map(span => span.token)
   const trail = tokens.slice(0, -1)
   const result = expected('tree')
   const rows = result.rows.map(row => 'node ' + row)
@@ -230,9 +259,25 @@ function example(name, source) {
     `    ${notation(tokens)}`, `    (${answer})`, `${name} =`
   ]
   let prefix = 'begin'
-  for (const [i, t] of trail.entries()) {
-    lines.push(`    let t${i} : Raw ${bytes} ${i} (${t}) = grind with_elements in`)
-    prefix = `(next {t = ${t}} ${prefix} t${i} (grind with_elements))`
+  for (const [i, { token, start, kind, end }] of spans.entries()) {
+    const eof = kind === ts.SyntaxKind.EndOfFileToken
+    if (eof && !jumps) break
+    let proof = 'grind with_elements'
+    let clean = 'refl'
+    if (kind >= ts.SyntaxKind.FirstKeyword && kind <= ts.SyntaxKind.LastKeyword) {
+      const word = ts.tokenToString(kind)
+      if (Buffer.from(source).subarray(start, end).toString() !== word) throw Error('Expected a literal keyword')
+      let tail = 'words.last'
+      for (let j = start + 1; j < end; j++) tail = '(words.more refl ' + tail + ')'
+      lines.push(`    let w${i} = words.word ${bytes} (${token}) refl refl (grind) (grind) (grind) (grind with_elements)`,
+        `        refl ${tail} (grind with_elements) (kw.hit (kw.kw-${word} (grind with_elements))) in`)
+      proof = `grind only (w${i}.0, with_elements)`
+      clean = `w${i}.1`
+    }
+    lines.push(`    let t${i} : Raw ${bytes} ${start} (${token}) = ${proof} in`)
+    if (jumps) lines.push(`    let a${i} : statement.At ${bytes} ${start} (${token}) =`,
+      `        (false, found empty t${i} (grind with_elements), refl, ${clean}) in`)
+    if (!eof) prefix = `(next {t = ${token}} ${prefix} t${i} (grind with_elements))`
   }
   const scan = `(${notation(trail)}, ${prefix}, grind with_elements)`
   if (result.status) {
@@ -246,20 +291,25 @@ function example(name, source) {
     }
     lines.push('    reject (grind with_elements)', '        ' + scan, '        ' + proof + ')'.repeat(trail.length - 1))
   } else {
-    lines.push(`    accept ${notation(rows.slice(0, -2))} (grind with_elements)`,
-      '        ' + scan, '        ' + blockTrace(source) + ' (grind with_elements)')
+    const accept = jumps ? 'words.accept' : 'accept'
+    const trace = jumps ? jumpTrace(spans) : blockTrace(source)
+    lines.push(`    ${accept} ${notation(rows.slice(0, -2))} (grind with_elements)`,
+      '        ' + scan, '        ' + trace + ' (grind with_elements)')
   }
   return lines
 }
 
 output('specs/CompilerExamples.antt', [
-  'from RattleGenerated.Prelude use ℕ, [], ◌∷◌, Ok, Err, false',
+  'from RattleGenerated.Prelude use ℕ, [], ◌∷◌, Ok, Err, false, inl, inr, refl',
   'from Rattle.core.specs.Lemmas.Auto use with_elements',
   'from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as Node',
   'from Rattle.seedbed_typescript.specs.File use Output',
   'from Rattle.seedbed_typescript.specs.Lexeme use Raw, begin, next, found, empty',
   'from Rattle.seedbed_typescript.specs.BlockGrammar use semi, brace, empty as done',
   'from Rattle.seedbed_typescript.specs.Examples use Agrees, accept, reject',
+  'use Rattle.seedbed_typescript.specs.Keywords as kw',
+  'use Rattle.seedbed_typescript.specs.WordExamples as words',
+  'use Rattle.seedbed_typescript.specs.StatementGrammar as statement',
   'use Rattle.seedbed_typescript.specs.InvalidFile as bad', '',
   'abbrev token : ℕ → ℕ → ℕ → Token',
   'token k i j = record { kind = k; start = i; end = j; code = 0; offset = 0 }', '',
@@ -272,6 +322,12 @@ output('specs/CompilerExamples.antt', [
   ...example('block', '{}'),
   ...example('nested', ';{;{}}'),
   ...example('siblings', '{;}{};'),
+  ...['break', 'continue', 'return', 'debugger'].flatMap(word => [
+    ...example('bare-' + word, word, true),
+    ...example('terminated-' + word, word + ';', true)
+  ]),
+  ...example('successive-jumps', 'break;continue;return', true),
+  ...example('successive-terminated', 'debugger;return;', true),
   ...example('closing-brace', '}'),
   ...example('closing-paren', ')'),
   ...example('closing-bracket', ']'),

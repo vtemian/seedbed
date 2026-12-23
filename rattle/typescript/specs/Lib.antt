@@ -529,6 +529,7 @@ pub mod FileResult
 pub mod Language
 pub mod CheckedFile
 pub mod Examples
+pub mod WordExamples
 pub mod CompilerExamples
 pub mod RuleBudget
 pub mod StatementBudget
