@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Modules as m
+use Rattle.seedbed_typescript.specs.EntityFields as entities
 use Rattle.seedbed_typescript.specs.SpecifierFields as specifiers
 use Rattle.seedbed_typescript.specs.SourceFields 256 as sources
 use Rattle.seedbed_typescript.specs.ExportFields 256 as outgoing
@@ -696,3 +697,13 @@ pub parser-statement-parse_export-returns-clause-fields :
     needs.parser-statement-parse_export-returns-clause-fields-goal
 parser-statement-parse_export-returns-clause-fields known = λ _.
     outgoing.derive (parser-statement-parse_export-returns-clause-derivation known)
+
+pub parser-types-entity_name-returns-then-at-clause-fields :
+    needs.parser-types-entity_name-returns-then-at-clause-fields-goal
+parser-types-entity_name-returns-then-at-clause-fields known = λ _.
+    entities.derive (parser-types-entity_name-returns-then-at-clause-derivation known)
+
+pub parser-types-entity_name-returns-clause-fields :
+    needs.parser-types-entity_name-returns-clause-fields-goal
+parser-types-entity_name-returns-clause-fields known = λ _.
+    entities.derive (parser-types-entity_name-returns-clause-derivation known)

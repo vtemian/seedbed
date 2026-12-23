@@ -561,6 +561,7 @@ pub mod SequenceFields
 pub mod SourceFields
 pub mod SpecifierFields
 pub mod ExportFields
+pub mod EntityFields
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath
