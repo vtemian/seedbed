@@ -38,7 +38,6 @@ private theorem scanned_bounds (valid : lead.Scanned src ctx pos) :
     lead.start.val ≤ lead.marker.span.stop.val ∧ lead.marker.span.stop.val ≤ src.length := by
   have marker := (Initial.scan_valid valid.2.2).1.1.bounds
   refine ⟨Nat.le_trans ?_ marker.1, marker.2⟩
-  change lead.start.val ≤ lead.parameter.span.stop.val
   cases hm : lead.modifier with
   | none =>
     simp only [arrow_read.Lead.start, hm]

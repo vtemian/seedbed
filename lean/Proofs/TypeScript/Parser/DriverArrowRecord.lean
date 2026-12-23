@@ -53,10 +53,9 @@ theorem commit_modifier_spec (q : full.Request) (hc : q.context = full.project c
     simp only [commit_modifier, hc]
     step with record_at (x := kw) h h32 decode rfl as ⟨r, t, ext, result⟩
     rcases result with ⟨rfl, size⟩ | ⟨p, rfl, rel, tokens⟩
-    · simp only [core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        Std.bind_ok, WP.spec_ok]
-      exact ⟨ext, Or.inl ⟨rfl, size⟩⟩
+    · simp [core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+      exact ⟨ext, size⟩
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
     refine ⟨ext, Or.inr ⟨some p.id, ?_, ?_, tokens⟩⟩
     · have lo : kw.span.start = p.span.start :=
