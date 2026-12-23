@@ -42,6 +42,14 @@ theorem left_hand_side_spec {id : full.NodeId} (h : full.Means src s id v) :
   split at hd
   next =>
     cases kind <;> rw [WP.spec_ok]
+    case Optional =>
+      obtain ⟨_, _, rest⟩ := Option.bind_eq_some_iff.mp hd
+      split at rest
+      next =>
+        obtain ⟨_, _, tail⟩ := Option.bind_eq_some_iff.mp rest
+        obtain ⟨action, _, rfl⟩ := Option.map_eq_some_iff.mp tail
+        cases action <;> rfl
+      next => contradiction
     case KeywordType => exact (primitive_leaf hd).symm
     case Modifier => exact (modifier_leaf hd).symm
     case Operator =>

@@ -31,6 +31,7 @@ import Proofs.TypeScript.Parser.FullJsxTag
 import Proofs.TypeScript.Parser.FullJsxClosing
 import Proofs.TypeScript.Parser.FullEntity
 import Proofs.TypeScript.Parser.FullSpecifier
+import Proofs.TypeScript.Parser.FullAccess
 import Proofs.TypeScript.Parser.FullItems
 import Proofs.TypeScript.Parser.FullNamedList
 import Proofs.TypeScript.Parser.FullModuleChoice
@@ -58,7 +59,26 @@ def ValueRel {B : Type} (src : Source) (out : full.Parser) (v : Value) (x : B) (
   | .Delimited span items =>
     ∃ d : Full.Delimited, HEq x d ∧ full.DelimitedRel src out span items d stop
   | .At p cursor => ∃ n : Full.Node, HEq x n ∧ full.AtRel src out (p, cursor) n stop
+  | .Access p => ∃ a : Full.Access, HEq x a ∧ stop = p.stop.val ∧ full.AccessRel src out p.action a
+  | .Chain p => ∃ c : Initial.Chain Full.Node, HEq x c ∧ full.ChainRel src out p c stop
   | .Terminator p => ∃ t : Initial.Terminator, HEq x t ∧ terminator.TermRel out p t stop
+
+def AccessValue (src : Source) (out : full.Parser) (x : Value) (v : Full.Access) (stop : Nat) : Prop :=
+  ∃ p, x = .Access p ∧ stop = p.stop.val ∧ full.AccessRel src out p.action v
+
+def ChainValue (src : Source) (out : full.Parser) (x : Value) (v : Initial.Chain Full.Node)
+    (stop : Nat) : Prop :=
+  ∃ p, x = .Chain p ∧ full.ChainRel src out p v stop
+
+theorem AccessValue.value {src : Source} {out : full.Parser} {x : Value} {v : Full.Access} {stop : Nat}
+    (h : AccessValue src out x v stop) : ValueRel src out x v stop := by
+  obtain ⟨p, rfl, rel⟩ := h
+  exact ⟨v, HEq.rfl, rel⟩
+
+theorem ChainValue.value {src : Source} {out : full.Parser} {x : Value} {v : Initial.Chain Full.Node}
+    {stop : Nat} (h : ChainValue src out x v stop) : ValueRel src out x v stop := by
+  obtain ⟨p, rfl, rel⟩ := h
+  exact ⟨v, HEq.rfl, rel⟩
 
 def NodeValue (src : Source) (out : full.Parser) (x : Value) (v : Full.Node) (stop : Nat) : Prop :=
   ∃ p, x = .Node p ∧ full.NodeRel src out p v stop
@@ -103,6 +123,8 @@ def EntryRel (src : Source) :
     (owner : Rule) → full.Parser → Value → Full.Value owner → Nat → Prop
   | .readonly_modifier | .optional_modifier | .entity_name => ValueRel src
   | .element_access | .import_type_attributes => AtValue src
+  | .optional_suffix => AccessValue src
+  | .optional_chain => ChainValue src
   | .binding_element | .array_element => ElementValue src
   | owner => resultRel src (Initial.resultKind owner)
 
@@ -123,7 +145,13 @@ theorem EntryRel.value {src : Source} {owner : Rule} {out : full.Parser} {x : Va
     ValueRel src out x v stop := by
   unfold EntryRel at h
   split at h
-  all_goals first | exact h | exact AtValue.value h | exact ElementValue.value h | exact result_value h
+  all_goals first
+    | exact h
+    | exact AtValue.value h
+    | exact AccessValue.value h
+    | exact ChainValue.value h
+    | exact ElementValue.value h
+    | exact result_value h
 
 theorem StagePost.value {src : Source} {owner : Rule} {s out : full.Parser} {reply}
     {a : Initial.Reply (Full.Value owner)} (post : StagePost (EntryRel src owner) s reply out a) :

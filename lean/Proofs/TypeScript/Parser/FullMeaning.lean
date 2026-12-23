@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.FullArena
 import Spec.TypeScript.Full.AttributeWord
+import Spec.TypeScript.Full.CallEval
 import Spec.TypeScript.Full.ModifierEval
 import Spec.TypeScript.Full.Operator
 import Spec.TypeScript.Full.Rules.Arrow
@@ -61,6 +62,17 @@ def resolveOptionalItems (src : Source) (t : Table) :
     Option Items → Option (Option (Initial.Items Full.Node))
   | none => some none
   | some xs => (resolveItems src t xs).map some
+
+def resolveAccess (src : Source) (t : Table) : Access → Option Full.Access
+  | .Call none args => (resolveItems src t args).map .call
+  | .Call (some types) args => (resolveItems src t types).bind fun ts =>
+    (resolveItems src t args).map (.genericCall ts)
+  | .Tagged none tpl => (resolve t tpl).map .tagged
+  | .Tagged (some types) tpl => (resolveItems src t types).bind fun ts =>
+    (resolve t tpl).map (.genericTagged ts)
+  | .Property i => (resolve t i).map .property
+  | .Element i => (resolve t i).map .element
+  | .NonNull => some .nonNull
 
 def resolveFunctionType (src : Source) (t : Table) (typeParameters : Option Items)
     (parameters : Items) (result : NodeId) :
@@ -169,6 +181,14 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     match n.kind with
     | .Identifier => some (.mk span .identifier (.derived .nil) flags)
     | .PrivateIdentifier => some (.mk span .privateIdentifier (.derived .nil) flags)
+    | .QuestionDotToken => some (.mk span .questionDotToken .nil flags)
+    | .Optional e q action =>
+      (resolve t e).bind fun left =>
+      if left.span.start = span.start then
+        (resolveOptional t q).bind fun question =>
+        (resolveAccess src t action).map fun a =>
+          Full.Suffix.build { flags with optionalChain := true } question left ⟨a, span.stop⟩
+      else none
     | .ThisType => some (.mk span .thisType .nil flags)
     | .MissingTypeReference =>
       let child := Full.Node.mk span .identifier (.derived .nil) flags
@@ -509,6 +529,15 @@ theorem decodeNode_span {src : Source} {t : Table} {n : Node} {v : Full.Node}
   split at hd
   next =>
     cases hk : n.kind <;> simp only [hk] at hd
+    case Optional =>
+      obtain ⟨left, _, rest⟩ := Option.bind_eq_some_iff.mp hd
+      split at rest
+      next eq =>
+        obtain ⟨_, _, tail⟩ := Option.bind_eq_some_iff.mp rest
+        obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp tail
+        rw [Full.Suffix.build_span, eq]
+        rfl
+      next => contradiction
     all_goals first
       | cases hd; rfl
       | obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hd; rfl
