@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, eqb, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
 mod TypeAgreement (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use mark, last, close
@@ -19,7 +19,9 @@ from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.TreeAction use Builds
 from Rattle.seedbed_typescript.specs.Fields use Output, join, left, merge, before, after, finish
 from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
-from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Return, ReturnCalls, Predicate, ordinary, predicate,
+    Assertion, AssertionCalls, Asserted, bare, asserted
 from Rattle.seedbed_typescript.specs.CompilerFields use One, Layout
 use Rattle.seedbed_typescript.specs.CompilerFields as schema
 use Rattle.seedbed_typescript.specs.CompilerKinds as ts
@@ -97,3 +99,55 @@ infer {a = a} {b} (infer-finish {p} {q} {x} _ keyword name d end) sub =
     let v = add nil 169 p.token.start y.end kids in
     let param : Output a y v = after a p y keyword (finish p x y 169 out refl) in
     (v, schema.infer-type (row refl), finish a y b 196 param end)
+
+abbrev pub Returned : Parser → Parser → Type 0
+Returned a b = (v : View) × One ts.TypeNode v × Output a b v ×
+    (Predicate a false ⊎ (Predicate a true × (kids : View) × Layout 183 kids ×
+        v ≡ add nil 183 a.token.start b.end kids))
+
+pub returned : {a b : Parser} → (d : Return a b (Ok tt)) →
+    ((g : Goal) → Need (ReturnCalls d) g → Run g) → Returned a b
+returned {a} {b} (ordinary test entry) sub =
+    let t = child a b entry (sub (typed true a b (Ok tt)) refl) in
+    (t.0, t.1, t.2, inl test)
+returned {a} {b} (predicate {q} {x} {y} test token is entry end) sub =
+    let t = child x y entry (sub (typed true x y (Ok tt)) refl) in
+    let name = add nil 80 a.token.start a.token.end nil in
+    let kids = join name t.0 in
+    let rows = merge a q y {x = name} {y = t.0} (leaf 80 a q token) (after q x y is.1 t.2) in
+    let shape = schema.type-predicate {slot-assertsModifier = nil} {slot-parameterName = name}
+        {slot-type = t.0} (inl refl) (row (grind)) (inr t.1) in
+    (add nil 183 a.token.start b.end kids, row (grind), finish a y b 183 rows end,
+        inr (test, kids, rw (← left kids) shape, refl))
+
+abbrev pub AssertionType : Parser → Parser → Type 0
+AssertionType a b = (prefix name ty : View) × One schema.AssertsKeyword prefix ×
+    One schema.PredicateName name × schema.Optional ts.TypeNode ty × Layout 183 (join prefix (join name ty)) ×
+    Builds a b 183 (join prefix (join name ty))
+
+subject : (a p : Parser) → Asserted a p → (prefix name : View) × One schema.AssertsKeyword prefix ×
+    One schema.PredicateName name × Output a p (join prefix name)
+subject a p h =
+    let q = h.0 in
+    let k = cond (eqb q.token.kind 110) 198 80 in
+    let prefix = add nil 131 a.token.start a.token.end nil in
+    let name = add nil k q.token.start q.token.end nil in
+    (prefix, name, row refl, row (grind),
+        merge a q p {x = prefix} {y = name} (leaf 131 a q h.1) (leaf k q p h.3))
+
+pub assertion : {m : Mark} {a b : Parser} → (d : Assertion m a b (Ok tt)) →
+    ((g : Goal) → Need (AssertionCalls d) g → Run g) → m ≡ mark a → AssertionType a b
+unfolding join
+assertion {a = a} {b} (bare {p} h _ end) _ start =
+    let name = subject a p h in
+    (name.0, name.1, nil, name.2, name.3, inl refl,
+        schema.type-predicate {slot-type = nil} (inr name.2) name.3 (inl refl),
+        finish a p b 183 name.4 (grind only (end, start)))
+assertion {a = a} {b} (asserted {p} {x} {y} h is entry end) sub start =
+    let name = subject a p h in
+    let t = child x y entry (sub (typed true x y (Ok tt)) refl) in
+    let out = merge a p y name.4 (after p x y is.1 t.2) in
+    let rows : Output a y (join name.0 (join name.1 t.0)) = rw (← assoc name.0 name.1 t.0) out in
+    (name.0, name.1, t.0, name.2, name.3, inr t.1,
+        schema.type-predicate (inr name.2) name.3 (inr t.1),
+        finish a y b 183 rows (grind only (end, start)))

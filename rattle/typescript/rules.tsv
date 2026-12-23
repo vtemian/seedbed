@@ -85,8 +85,8 @@ export_bindings	composition	derivation=Modules.ExportBindings	BindingsDriver.exp
 parse_export	composition	derivation=Links.Export	ExportDriver.total
 parse_annotation	composition	derivation=Types.AnnotationMode,run=Links.Run	TypeDriver.annotate
 parse_return_annotation	composition	derivation=Types.Annotation,run=Links.Run	ReturnDriver.annotate
-parse_return_type	composition	derivation=Links.Return	ReturnDriver.total
-parse_assertion	composition	derivation=Links.Assertion	ReturnDriver.assertion
+parse_return_type	composition	derivation=Links.Return,compiler=TypeAgreement.Returned	ReturnDriver.total
+parse_assertion	composition	derivation=Links.Assertion,compiler=TypeAgreement.AssertionType	ReturnDriver.assertion
 type_parameter_head	composition	derivation=Signatures.TypeParameterHead	GenericHeadDriver.total
 constraint_value	composition	derivation=Links.ConstraintValue	ConstraintDriver.total
 expression_constraint	composition	derivation=Links.ExpressionConstraint	DefaultDriver.total
