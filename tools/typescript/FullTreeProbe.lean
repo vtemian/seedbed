@@ -2329,6 +2329,32 @@ private def signedMisses : IO (Array Json) :=
     (.optional_modifier, "type O = { [K in T]", ": U };"),
     (.jsdoc_namepath_type, "type J = function(", "moduleName, U): V;")]
 
+private def literalTypeSite (label : Alternative .literal_type) (words : List String) : NodeSite :=
+  ⟨.literal_type, label, id, "type L =", ";", words⟩
+
+private def literalTypeSites : List NodeSite :=
+  [literalTypeSite ⟨"null", by decide⟩ ["null"],
+   literalTypeSite ⟨"true", by decide⟩ ["true"],
+   literalTypeSite ⟨"false", by decide⟩ ["false"],
+   literalTypeSite ⟨"number", by decide⟩ ["0", ".5", "1_2.3e-4", "0xA_F", "0o17"],
+   literalTypeSite ⟨"bigint", by decide⟩ ["0b1_0n", "99_999n"],
+   literalTypeSite ⟨"negative_number", by decide⟩ ["-0", "-.5", "- /*π*/ 1_2.3e-4", "-\n0xA_F"],
+   literalTypeSite ⟨"negative_bigint", by decide⟩ ["-42n", "- /*🍐\n*/ 0xA_Fn"],
+   literalTypeSite ⟨"string", by decide⟩ ["'\\uD800'", "\"π\\u{1F350}\""],
+   literalTypeSite ⟨"template", by decide⟩
+     ["``", "`🍐\r\nπ`", "`\\uD800`", "`\\u{1F350}`", "`\\8`", "`\\x41\\8\\u0042\\u{43}`"]]
+
+private def probedLiteralTypeSites : List NodeSite :=
+  [literalTypeSite ⟨"null", by decide⟩ ["n\\u0075ll"],
+   literalTypeSite ⟨"true", by decide⟩ ["\\u{74}rue"],
+   literalTypeSite ⟨"false", by decide⟩ ["fa\\u006cse"]]
+
+private def literalTypeMisses : IO (Array Json) :=
+  missCases "literalTypeMiss" [
+    (.literal_type, "type L =", "T;"), (.literal_type, "type L =", "`a${T}`;"),
+    (.literal_type, "const x =", "- /*π*/ false;"), (.literal_type, "const x =", "+1;"),
+    (.literal_type, "const x =", "/x/g;")]
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2339,6 +2365,9 @@ private def probeGroups : List ProbeGroup := [
   [("expressionTypes", expressionTypeCases)],
   [("sources", sourceCases)],
   [("names", nameCases)],
+  [("literalTypes", nodeCases "literalType" literalTypeSites),
+   ("probedLiteralTypes", nodeCases "probedLiteralType" probedLiteralTypeSites true),
+   ("literalTypeMisses", literalTypeMisses)],
   [("signed", signedCases), ("signedMisses", signedMisses)],
   [("typeWords", nodeCases "typeWord" typeWordSites),
    ("probedWords", nodeCases "probedWord" typeProbeSites true),

@@ -39,6 +39,7 @@ const {
   typeParameters, modifiers, decorators, decoratorLists,
   signed, signedMisses,
   typeWords, probedWords, typeWordMisses,
+  literalTypes, probedLiteralTypes, literalTypeMisses,
   thisParameters, parameters, parameterLists, terminals, terminalMisses,
   nameParts, namePartMisses,
   namespaceWords, namespaceWordMisses,
@@ -3263,6 +3264,63 @@ for (const [ext, seen] of signedCoverage) {
     'readonly_modifier.minus', 'optional_modifier.question', 'optional_modifier.plus',
     'optional_modifier.minus', 'jsdoc_namepath_type.module', 'readonly_modifier.miss',
     'optional_modifier.miss', 'jsdoc_namepath_type.miss']), ext)
+}
+
+const literalTypeCoverage = new Map(['ts', 'tsx', 'd.ts'].map(ext => [ext, new Set()]))
+for (const [probe, samples] of [[false, literalTypes], [true, probedLiteralTypes]]) {
+  for (const { name, text, rule, label, tree, trace } of samples) {
+    const file = parse(name, text)
+    const view = sourceView(file)
+    const node = file.statements[0].type
+    assert.ok(ts.isLiteralTypeNode(node), text)
+    assert.equal(rule, 'literal_type')
+    assert.equal(node.pos, text.indexOf(' /*🍐*/ '), text)
+    const pos = view.offset(node.pos)
+    const { literal } = node
+    const signed = ts.isPrefixUnaryExpression(literal)
+    if (signed) assert.equal(literal.operator, k.MinusToken, text)
+    const leaf = signed ? literal.operand : literal
+    assert.equal(label, (signed ? 'negative_' : '') + typeLiterals.get(leaf.kind), text)
+    assert.deepEqual(trace.map(([g]) => g), signed ? ['normal', 'normal'] : ['normal'], text)
+    const seen = literalTypeCoverage.get(name.slice(name.indexOf('.') + 1))
+    if (probe) {
+      const span = view.span(node)
+      assert.deepEqual(file.parseDiagnostics.map(d => [d.code, view.diagnostic(d)]), [[1260, span]], text)
+      const clean = parse(name, text.replace(view.raw(node), label))
+      const plain = clean.statements[0].type
+      assert.equal(node.flags, plain.flags, text)
+      assert.equal(literal.flags, plain.literal.flags | ts.NodeFlags.ThisNodeHasError, text)
+      assert.deepEqual(view.span(literal), span, text)
+      const expected = projectFull(clean, layouts, plain)
+      expected.span = span
+      expected.fields[0][1].span = span
+      assert.deepEqual(tree, expected, text)
+      assert.deepEqual(trace, [['normal', scannerOracle(file, view)(pos, 'normal')]], text)
+    } else {
+      assert.deepEqual(projectFull(file, layouts, node), tree, text)
+      compareTrace(file, trace, node)
+      if (leaf.templateFlags & ts.TokenFlags.ContainsInvalidEscape) seen.add('invalidEscape')
+    }
+    seen.add((probe ? 'probe.' : '') + label)
+    const context = probe ? (file.isDeclarationFile ? 'ambientProbe' : 'typeProbe') : undefined
+    rustRule(file, rule, pos, tree, trace, context)
+  }
+}
+for (const { name, text, rule, pos } of literalTypeMisses) {
+  const file = parse(name, text)
+  const [stmt] = file.statements
+  const next = stmt.type ?? stmt.declarationList.declarations[0].initializer
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  assert.equal(rule, 'literal_type')
+  assert.equal(sourceView(file).offset(next.pos), pos, text)
+  assert.ok(!ts.isLiteralTypeNode(next), text)
+  const seen = literalTypeCoverage.get(name.slice(name.indexOf('.') + 1))
+  seen.add(next.operator === k.MinusToken ? 'minusMiss' : 'miss')
+  rustRule(file, rule, pos, null, [])
+}
+for (const [ext, seen] of literalTypeCoverage) {
+  assert.deepEqual(seen, new Set([...typeLiterals.values(), 'negative_number', 'negative_bigint',
+    'probe.null', 'probe.true', 'probe.false', 'invalidEscape', 'miss', 'minusMiss']), ext)
 }
 
 const atomKinds = new Map([
