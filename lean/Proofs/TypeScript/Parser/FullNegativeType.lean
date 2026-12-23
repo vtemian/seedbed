@@ -65,7 +65,7 @@ private theorem negative_hit_spec {src : Source} {s : full.Parser} {ctx : Initia
   | Ok p =>
     obtain ⟨_, _, _, hit, rel, tokens⟩ := post
     cases hit
-    simp only [Std.bind_ok]
+    simp
     let span : Span := ⟨minus.span.start.val, x.span.stop.val⟩
     let unary := Full.Node.inContext ctx span .prefixUnaryExpression
       (.token .minus (by decide) (.child v .nil))
@@ -97,10 +97,14 @@ private theorem negative_hit_spec {src : Source} {s : full.Parser} {ctx : Initia
     | Ok u =>
       obtain ⟨_, _, _, hit, result, tokens⟩ := post
       cases hit
-      simp only [Std.bind_ok]
+      simp
       have result' : full.NodeRel src out u unary x.span.stop.val := by
         rw [rel.1]
         exact result
+      have finish : Full.negativeTypeHit ctx pos (specToken minus) (specToken x) label v =
+          .hit (Full.Node.inContext ctx unary.span .literalType (.child unary .nil))
+            x.span.stop.val tr := rfl
+      rw [finish]
       exact literal_wrapper_spec (ctx := ctx) (tr := tr) result' extendsState h32 tokens
 
 theorem negative_literal_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)

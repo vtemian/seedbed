@@ -15,7 +15,8 @@ theorem invalid_keyword_eq (ctx : Initial.Context) (x : token.Token) :
   unfold Full.invalidLiteralKeyword
   rw [show (specToken x).kind = specTokenKind x.kind by rfl]
   generalize x.kind = k
-  cases k <;> first | rfl | exact type_word.invalid_escape_eq ctx x
+  cases k <;> simp only [invalid_keyword, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
+    first | rfl | exact type_word.invalid_escape_eq ctx x
 
 theorem unsigned_literal_spec {src : Source} {s : full.Parser} {ctx : Initial.Context}
     {x : token.Token} {k : full.Kind} {v : Full.Node} {pos : Nat} {label : String}
@@ -40,7 +41,7 @@ theorem unsigned_literal_spec {src : Source} {s : full.Parser} {ctx : Initial.Co
   | Ok p =>
     obtain ⟨_, _, _, hit, rel, tokens⟩ := post
     cases hit
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+    simp [core.result.Result.Insts.CoreOpsTry.branch]
     have publish := literal_wrapper_spec (ctx := ctx)
       (tr := ⟨[specToken x], [⟨.literal_type, label, pos, x.span.stop.val⟩]⟩)
       rel grow h32 tokens
