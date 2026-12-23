@@ -352,7 +352,13 @@ function singleTrace(spans, proof) {
   const term = semi
     ? `inr (refl, ${spans[end].token}, a${end}, refl, refl, refl, refl)`
     : 'inl (refl, refl, refl, refl)'
-  return `(${proof} {t = ${spans[0].token}} {u = ${spans[last].token}} a0 refl refl (a${last}, ${term}))`
+  const head = `${proof} {t = ${spans[0].token}} {u = ${spans[last].token}}`
+  const stop = `(a${last}, ${term})`
+  if (proof === 'variable.pattern' && last === 3) {
+    return `(${head} {v = ${spans[1].token}} {w = ${spans[2].token}} a0 refl refl a1 a2 (grind) ${stop})`
+  }
+  if (last !== 1) throw Error('Unexpected tokens for ' + proof)
+  return `(${head} a0 refl refl ${stop})`
 }
 
 function example(name, source, proof = 'block') {
@@ -459,6 +465,10 @@ output('specs/CompilerExamples.antt', [
   ...example('successive-terminated', 'debugger;return;', 'jump'),
   ...example('bare-var', 'var', 'variable.bare'),
   ...example('terminated-var', 'var;', 'variable.bare'),
+  ...[['array', '[]'], ['object', '{}']].flatMap(([name, pattern]) => [
+    ...example('var-' + name, 'var' + pattern, 'variable.pattern'),
+    ...example('var-' + name + '-semi', 'var' + pattern + ';', 'variable.pattern')
+  ]),
   ...example('closing-brace', '}'),
   ...example('closing-paren', ')'),
   ...example('closing-bracket', ']'),
