@@ -21,6 +21,10 @@ def decodeMeta (key : token.TokenKind) (child : Full.Node) (span : Span) (flags 
     some (.mk span .metaProperty (.token .kwImport (by decide) (.child child .nil)) flags)
   else none
 
+def resolveOptional (t : Table) : Option NodeId → Option (Option Full.Node)
+  | none => some none
+  | some i => (resolve t i).map some
+
 def decodeUnary (key : token.TokenKind) (child : Full.Node) (span : Span) (flags : Full.Flags) :
     Option Full.Node :=
   if specTokenKind key = .minus then
@@ -53,6 +57,11 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .StringLiteral braced =>
       some (.mk span .stringLiteral (.derived (.derived (.flag braced .nil))) flags)
     | .RegularExpressionLiteral => some (.mk span .regularExpressionLiteral (.derived .nil) flags)
+    | .BreakStatement id => (resolveOptional t id).map fun child =>
+      .mk span .breakStatement (.optional child .nil) flags
+    | .ContinueStatement id => (resolveOptional t id).map fun child =>
+      .mk span .continueStatement (.optional child .nil) flags
+    | .DebuggerStatement => some (.mk span .debuggerStatement .nil flags)
     | .EmptyStatement => some (.mk span .emptyStatement .nil flags)
     | .SemicolonClassElement => some (.mk span .semicolonClassElement .nil flags)
     | .DotDotDotToken => some (.mk span .dotDotDotToken .nil flags)
@@ -72,6 +81,9 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .JsxNamespacedName ns i =>
       (resolve t ns).bind fun left => (resolve t i).map fun right =>
         .mk span .jsxNamespacedName (.child left (.child right .nil)) flags
+    | .NamespaceExportDeclaration i =>
+      (resolve t i).map fun child =>
+        .mk span .namespaceExportDeclaration (.optionalMany none (.child child .nil)) flags
     | .NamespaceImport i =>
       (resolve t i).map fun child => .mk span .namespaceImport (.child child .nil) flags
     | .NamespaceExport i =>
