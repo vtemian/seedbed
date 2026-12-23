@@ -35,9 +35,8 @@ private theorem required_spec (src : Slice U8) (s : full.Parser) (pos : Usize)
     simp only [ite_eq_left hr, Bool.false_eq_true, ↓reduceIte]
     step with trace.Trace.trace_push_spec s.log right h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
-    · simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        core.convert.FromSame, WP.spec_ok]
+    · simp [core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
       exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
     have bounds := (Initial.scan_valid (t := specToken right) hi.symm).1.1.bounds

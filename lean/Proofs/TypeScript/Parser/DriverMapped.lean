@@ -73,7 +73,8 @@ private theorem front_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
       exact binder_spec src s u { q with pos := left.span.stop } ctx { tokens := [specToken left] }
         mode hc h ih grow (by simp [post.1, ht])
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨grow, ?_⟩
     case TooLarge => exact post

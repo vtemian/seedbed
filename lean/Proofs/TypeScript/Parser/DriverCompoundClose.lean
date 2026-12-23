@@ -53,13 +53,23 @@ theorem close_spec (src : Slice U8) (s : full.Parser) (f : Form) (context : full
       dispatch.StagePost (NodeValue (specSource src)) s r out
         (Full.compoundClose f.target (specSource src) ctx start.val v items.span.stop.val) ⦄ := by
   have probe : context.type_probe = ctx.flags.typeProbe := by rw [hc]; rfl
-  simp only [close, closing_eq, Std.bind_ok, probe, Full.compoundClose]
+  have unfold_close : close src s (f, context) start items = (do
+      let (r, u) ← type_close.read src s items.span.stop (closeToken f) ctx.flags.typeProbe
+      match r with
+      | .Ok stop => emit u f context ⟨start, stop⟩ items
+      | .Err e => do
+        let step ← failed e
+        ok (step, u)) := by
+    simp only [close, closing_eq, Std.bind_ok, ← probe]
+    rfl
+  rw [unfold_close, Full.compoundClose]
   apply WP.spec_bind (type_close.read_spec src s items.span.stop (closeToken f) ctx hm h rel.bounds.2)
   rintro ⟨r, u⟩ ⟨more, post⟩
   rw [closeToken_eq] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     refine ⟨_, rfl, more, ?_⟩
     cases e
     case Miss => exact False.elim (Full.typeCloseReply_committed post.2)

@@ -57,7 +57,7 @@ private theorem members_spec (src : Slice U8) (s t u : full.Parser) (q : full.Re
       simp only [members]
       exact pending_spec h grow (by rw [reply.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [members, failed, Std.bind_ok, WP.spec_ok] <;>
+      cases e <;> simp only [members, failed, Std.bind_ok] <;> erw [WP.spec_ok] <;>
         apply Delivers.done <;> refine ⟨grow, ?_⟩
       case Miss => rw [reply.2]; rfl
       case TooLarge => exact reply

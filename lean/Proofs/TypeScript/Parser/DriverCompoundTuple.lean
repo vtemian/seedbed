@@ -82,10 +82,10 @@ theorem tuple_spec (src : Slice U8) (s t : full.Parser) (head : list.Head) (ctx 
       simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte, probe]
       cases ctx.flags.typeProbe with
       | false =>
-        simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+        simp only [Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨ext, rfl⟩
       | true =>
-        simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, Full.prependReply_append]
+        simp only [↓reduceIte, Full.prependReply_append]
         have advance := Initial.scan_progress scan (by
           change specTokenKind x.kind ≠ .eof
           rw [hk]
@@ -102,7 +102,8 @@ theorem tuple_spec (src : Slice U8) (s t : full.Parser) (head : list.Head) (ctx 
           rfl
         apply WP.spec_bind (driver.push_spec ext.2.1 h32 decode rfl)
         rintro ⟨r, u⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨v, rfl, rel⟩)⟩
-        · simp only [failed, Std.bind_ok, WP.spec_ok]
+        · simp only [failed, Std.bind_ok]
+          erw [WP.spec_ok]
           exact Delivers.done ⟨ext.trans more, Or.inl size⟩
         step with trace.Trace.trace_push_spec u.log x more.2.1 as ⟨r, log, hp⟩
         rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, added⟩

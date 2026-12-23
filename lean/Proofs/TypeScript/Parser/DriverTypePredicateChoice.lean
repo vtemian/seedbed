@@ -51,11 +51,11 @@ private theorem predicate_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
 private theorem keep_keyword {src : Slice U8} {t : full.Parser} {q : full.Request} {r : Reply}
     (hne : r ≠ .Err (.Parse .Miss)) : resume src t (.TypeKeyword q) r = ok (.Done r, t) := by
   cases r with
-  | Ok => rfl
+  | Ok => simp only [resume, after_keyword, Std.bind_ok]
   | Err err =>
     cases err with
-    | Pending => rfl
-    | Parse e => cases e <;> first | rfl | exact False.elim (hne rfl)
+    | Pending => simp only [resume, after_keyword, Std.bind_ok]
+    | Parse e => cases e <;> first | exact False.elim (hne rfl) | simp only [resume, after_keyword, Std.bind_ok]
 
 theorem keyword_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
