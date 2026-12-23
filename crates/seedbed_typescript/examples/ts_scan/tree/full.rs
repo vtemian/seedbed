@@ -347,6 +347,24 @@ fn template_fields(
     template_fragment(src, node.span, &node.kind)
 }
 
+fn type_operator_fields(
+    src: &[u8],
+    state: &full::Parser,
+    op: full::TypeOperator,
+    id: full::NodeId,
+) -> io::Result<(&'static str, String)> {
+    let key = crate::name(match op {
+        full::TypeOperator::Keyof => TokenKind::KwKeyof,
+        full::TypeOperator::Unique => TokenKind::KwUnique,
+        full::TypeOperator::Readonly => TokenKind::KwReadonly,
+    });
+    let ty = node_by_id(src, state, id)?;
+    Ok((
+        "TypeOperator",
+        format!(r#"["operator","{key}"],["type",{ty}]"#),
+    ))
+}
+
 fn postfix_type_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1088,15 +1106,7 @@ fn node_fields(
         full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
         full::Kind::MissingTypeReference => ("TypeReference", missing_type(node)?),
         full::Kind::KeywordType(k) => (keyword_kind(k)?, String::new()),
-        full::Kind::TypeOperator(op, id) => {
-            let key = crate::name(match op {
-                full::TypeOperator::Keyof => TokenKind::KwKeyof,
-                full::TypeOperator::Unique => TokenKind::KwUnique,
-                full::TypeOperator::Readonly => TokenKind::KwReadonly,
-            });
-            let ty = node_by_id(src, state, id)?;
-            ("TypeOperator", format!(r#"["operator","{key}"],["type",{ty}]"#))
-        }
+        full::Kind::TypeOperator(op, id) => type_operator_fields(src, state, op, id)?,
         full::Kind::Modifier(k) => (modifier_kind(k)?, String::new()),
         full::Kind::BreakStatement(id) => ("BreakStatement", label_fields(src, state, id)?),
         full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
