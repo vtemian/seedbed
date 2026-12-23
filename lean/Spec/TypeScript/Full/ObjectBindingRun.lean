@@ -1,5 +1,4 @@
-import Spec.TypeScript.Full.ArrayBindingRun
-import Spec.TypeScript.Full.CommaItemsRun
+import Spec.TypeScript.Full.CommaCollect
 
 namespace Spec.TypeScript.Full
 
@@ -60,23 +59,7 @@ theorem objectBindingTail_succ (progress : ArrayProgress src element) :
         | .hit next _ more => prependReply (first.append more)
             (if next.trailingComma then objectBindingTail src ctx start next element
               else objectBindingFinish src ctx start next) := by
-  rw [objectBindingTail, commaItemsTail_succ progress]
-  cases element items.span.stop with
-  | fail why =>
-    cases why
-    case miss => exact bindReply_pure items items.span.stop (fun done _ =>
-      objectBindingFinish src ctx start done)
-    all_goals rfl
-  | hit value q first =>
-    dsimp only
-    cases commaAfterReply src ctx items value q with
-    | fail => rfl
-    | hit next stop more =>
-      dsimp only
-      rw [bind_prepend]
-      split
-      · rfl
-      · rw [bindReply_pure]
+  exact commaCollect_succ progress (objectBindingFinish src ctx start)
 
 def objectBindingReply (src : Source) (ctx : Context) (pos : Nat)
     (element : Nat → Reply Node) : Reply Node :=
