@@ -986,7 +986,7 @@ absent. Otherwise the rule returns the same node ID and advances
 by one token. The generator uses this for groups, decorators,
 class heads, group patterns and parenthesized assignment and
 deletion targets. Patterns still require the child depth bound
-and the two target rules still require the memo condition.
+and the two target groups use the indexed proofs below.
 
 `linked/StatementSuffix.antt` follows a required first expression
 with an optional assertion message or exception cause. A missing
@@ -1071,6 +1071,11 @@ After an attribute miss it retries the subscript at the original
 position in the new state. Both calls carry the same store or
 delete context. The single member rule ends there. The two raw
 target rules try their respective atoms after a second miss.
+Parenthesized store and delete targets use the cached lookup at
+index zero. Each higher index also permits a fresh lookup when
+the corresponding raw target condition holds at the preceding
+index. This allows nested groups without assuming that each inner
+target already has a memo entry.
 
 `linked/SingleTarget.antt` retries a name or parenthesized target
 only after the member rule misses. A group needs both delimiters.

@@ -25,8 +25,6 @@ CLOSED = {
     "decorator": ("compound", ("at", "newline"), "parse_named_expression"),
     "parse_group": ("expression", ("lpar", "rpar"), "group_inner"),
     "parse_group_pattern": ("pattern", ("lpar", "rpar"), "parse_pattern"),
-    "parenthesized_target": ("target", ("lpar", "rpar"), "parse_target_with_star_atom"),
-    "del_parenthesized": ("target", ("lpar", "rpar"), "parse_del_target"),
 }
 
 ARGS = "word_code project.tree-NodeId"
@@ -68,7 +66,7 @@ def condition(child, limits):
         return "Group", "emission ready.0 ready.1"
     if child == "parse_name_or_attr":
         return "(λ _ _ _ _. Unit {0})", "model"
-    if child in {"parse_star_target", "parse_target_with_star_atom", "parse_del_target"}:
+    if child == "parse_star_target":
         tag = child.removeprefix("parse_")
         return f"(λ xs old i d. Ready old i d model.Memoized-{tag}-con)", "lookup ready"
     return f"(λ xs old i d. d ≤ {limits[child]})", "ordered ready"
@@ -147,7 +145,7 @@ def attach(target, draft, paths, signature, call):
     (target / "specs/EdgeRules.antt").write_text(render(rules, index, limits))
     for name, (module, _, child) in rules.items():
         header = signature(name)
-        if name in {"single_star_target", "expression_without_walrus", "parenthesized_target"}:
+        if name in {"single_star_target", "expression_without_walrus"}:
             header = header.removeprefix("pub(super) ")
         elif not name.startswith("parse_"):
             header = f"fn {name}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"

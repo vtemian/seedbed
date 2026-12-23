@@ -484,7 +484,7 @@ class ImplementationLinks(unittest.TestCase):
             suffix = "-found" if last else ""
             self.assertIn(f"known.subscript_target{suffix}.ensures.target_sub {context} refl n", term)
             if last:
-                self.assertIn(f"known.{last}.ensures.target_atom", term)
+                self.assertIn(f"known.{last}.ensures.target_atom n", term)
             else:
                 self.assertNotIn("ensures.target_atom", term)
                 self.assertIn("known.in_ok-budget.field-0", term)
@@ -951,7 +951,15 @@ class ImplementationLinks(unittest.TestCase):
         for op, group, pair, items in (("store_name", "parenthesized_target", "tuple_target", "list_target"),
                                        ("add_name", "del_parenthesized", "del_tuple", "del_list")):
             self.assertEqual(proof.count(f"known.{op}-name.ensures.model"), 2)
-            self.assertEqual(proof.count(f"known.{group}-found.ensures.edge"), 5)
+            self.assertEqual(proof.count(f"known.{group}-found.ensures.edge f"), 5)
+            child = "parse_del_target" if op == "add_name" else "parse_target_with_star_atom"
+            head = f"{group}-returns"
+            missing = proof.split(f"{head}-then-not-at-clause-edge known =", 1)[1].split("\n\n", 1)[0]
+            self.assertNotIn(child, missing)
+            for suffix in ("-in_err-found", "-then-not-at-2", ""):
+                call = proof.split(f"{head}{suffix}-clause-edge known =", 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.{child}-found.ensures.lookup ready", call)
+                self.assertIn(f"known.{child}-found.ensures.targets f ready", call)
             self.assertEqual(proof.count(f"known.{pair}-found.ensures.display"), 3)
             self.assertEqual(proof.count(f"known.{items}.ensures.display"), 1)
 

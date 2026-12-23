@@ -809,7 +809,7 @@ def target_final(target):
             actions = attempt(attr, f"known.{index}.ensures.target_sub {ctx} refl n")
             cases = native_choices.descending(actions)
         else:
-            cases = native_choices.ordered((attr, index, atom), attempt, f"known.{atom}.ensures.target_atom")
+            cases = native_choices.ordered((attr, index, atom), attempt, f"known.{atom}.ensures.target_atom n")
         paths(target, "parser/target", name, pattern_signature(name), "TargetFinal", result, proof,
               tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, label="final_target",
               evidence={k: f"(λ n. {term})" for k, term in cases.items()})
@@ -3389,8 +3389,20 @@ def single_targets(target):
 
 
 def target_atoms(target):
+    for name, child, result, proof in (
+        ("parenthesized_target", "parse_target_with_star_atom", "StoredGroup", "store_group"),
+        ("del_parenthesized", "parse_del_target", "DeletedGroup", "delete_group"),
+    ):
+        header = (pattern_signature(name).removeprefix("pub(super) ") if name == "parenthesized_target"
+                  else native_atoms.signature(name))
+        saved = native_edges.closed_evidence(True, child, "lookup ready", child_call)
+        nested = native_edges.closed_evidence(True, child, "targets f ready", child_call)
+        cases = {k: f"({term}, λ f. {nested[k]})" for k, term in saved.items()}
+        paths(target, "parser/target", name, header, "TargetFinal", result, proof,
+              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, label="edge", evidence=cases)
+
     def attempt(child, fallback):
-        label = "edge" if child in {"parenthesized_target", "del_parenthesized"} else "display"
+        label = "edge f" if child in {"parenthesized_target", "del_parenthesized"} else "display"
         return choice_evidence(child, fallback, f"known.{child}-found.ensures.{label}")
 
     for name, result, proof, action, children in (
@@ -3400,8 +3412,9 @@ def target_atoms(target):
         order = native_choices.ordered(children, attempt, f"known.{children[-1]}.ensures.display")
         facts = target_name(action, order)
         cases = native_choices.descending(facts)
-        paths(target, "parser/target", name, pattern_signature(name), "TargetAtom", result, proof,
-              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases, label="target_atom")
+        paths(target, "parser/target", name, pattern_signature(name), "TargetFinal", result, proof,
+              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, label="target_atom",
+              evidence=expression_depth(cases))
 
 
 def sequence_front(target):
