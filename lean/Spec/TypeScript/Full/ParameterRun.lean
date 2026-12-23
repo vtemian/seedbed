@@ -46,16 +46,16 @@ private theorem this_lead (hs : scan src pos .normal ctx.mode = .ok t) :
   | succ d =>
     cases on : extra .this_parameter with
     | false =>
-      rw [run, incremental_pending rfl on, if_neg (Nat.succ_ne_zero _)]
+      rw [run, incremental_pending rfl on, ite_eq_right (Nat.succ_ne_zero _)]
       exact True.intro
     | true =>
       rw [run_incremental_this_parameter d on, thisParameterReply, hs]
       by_cases hk : t.kind = .kwThis
-      · rw [if_pos hk, thisParameterFinish]
+      · simp only [ite_eq_left hk, thisParameterFinish]
         cases run (incremental extra) src d .annotation ctx t.span.stop with
         | hit => exact hk
         | fail why => cases why <;> first | exact hk | exact True.intro
-      · rw [if_neg hk]
+      · simp only [ite_eq_right hk]
         exact hk
 
 private theorem parameterStart_none :
@@ -65,6 +65,7 @@ private theorem parameterStart_none :
   | hit => rfl
   | fail why =>
     cases why <;> try rfl
+    simp only [parameterAfterThis]
     cases eval src call (ctx.enter .parameterBinding) pos bindingParameter <;> rfl
 
 private def modifiedParameter (ctx : Context) (mods : Items Node) (t : Token) (body : Reply Node) :
@@ -90,8 +91,9 @@ private theorem parameterStart_some (mods : Items Node) (hs : scan src pos .norm
   | fail why =>
     cases why <;> try rfl
     change t.kind ≠ .kwThis at lead
+    simp only [parameterAfterThis]
     cases eval src (run (incremental extra) src d) (ctx.enter .parameterBinding) pos bindingParameter
-      <;> simp [parameterAfterThis, choiceReply, markReply, modifiedParameter, modifierIssue,
+      <;> simp [choiceReply, markReply, modifiedParameter, modifierIssue,
         parameterBindingReply, lead]
 
 theorem eval_parameter :
