@@ -1677,6 +1677,14 @@ function generatedFixtures(test, recovery = false) {
         }
       }
     }
+    for (const ext of ['.ts', '.tsx']) {
+      const heads = ['b', 'async', 'async b', 'async type', 'async await', 'async (b)', '(b)', 'async /*c*/ b']
+      const seams = [' ', '/* x */', '\n', '\r', '\r\n', '\u2028', '\u2029', ' /*\n*/ ', ' //x\n']
+      heads.forEach((head, i) => seams.forEach((gap, j) => {
+        const bad = [2, 3, 4, 7].includes(i) && j > 1
+        example('parameter-line-' + i + '-' + j, 'x = ' + head + gap + '=> d;', Number(bad), ext)
+      }))
+    }
     const arrowHeads = [
       '()', '(x)', '(x = 0)', '(x?)', '(...a)', '(...a:T[])', '([x])', '(this:T)', '(a,b)',
       '(x): T', '<T>(x:T)', 'x', 'async'

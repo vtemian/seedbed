@@ -5,7 +5,7 @@ from RattleGenerated.Prelude use ◌+◌, Option, None, Some, length
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close, issue, last
 from Rattle.seedbed_typescript.specs.Prediction use Nth, Name, ModifierKind, ContextName
-from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation, SameLine
 from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
 from Rattle.seedbed_typescript.specs.ParameterLists cap use Parameters
 from Rattle.seedbed_typescript.specs.HeaderRules cap use SignatureHeader, context, restore
@@ -75,10 +75,13 @@ Definite p sure =
             (head ≡ 22 → ((sure ≡ true) ↔ ((tail ≡ 39) ⊎ (tail ≡ 59) ⊎ (tail ≡ 19)))) ×
             (¬ (head ≡ 22) → Typed p head tail sure)))
 
-abbrev pub Single : Parser → Parser → Bool → Type 0
-Single p x ok =
+abbrev pub Following : Bool → Parser → ℕ → Type 0
+Following async p n = (async ≡ true → SameLine p n) × (async ≡ false → Nth p 1 n)
+
+abbrev pub Single : Bool → Parser → Parser → Bool → Type 0
+Single async p x ok =
     (¬ (ContextName p p.token.kind) → ok ≡ false) ×
-    (ContextName p p.token.kind → (n : ℕ) × Nth p 1 n × ((ok ≡ true) ↔ (n ≡ 39))) ×
+    (ContextName p p.token.kind → (n : ℕ) × Following async p n × ((ok ≡ true) ↔ (n ≡ 39))) ×
     (ok ≡ true → (q : Parser) × Emit 80 p q × x ≡ close (mark p) 170 q) ×
     (ok ≡ false → x ≡ p)
 
@@ -87,7 +90,7 @@ Attempt a x async sure ok =
     (p : Parser) × Prefix a p async × (async ≡ true → p.line ≡ false) × (Definite p sure × (Angle p → sure ≡ true)) ×
     (Compound p.token.kind → (r : Step) × Signature async p x r × ((ok ≡ true) ↔ (r ≡ Ok tt)) ×
         ((e : Diagnostic) → r ≡ Err e → sure ≡ false × ¬ (e.code ≡ 2321))) ×
-    (¬ (Compound p.token.kind) → Single p x ok)
+    (¬ (Compound p.token.kind) → Single async p x ok)
 
 abbrev pub annotated : ℕ → Parser → Bool
 annotated count p =

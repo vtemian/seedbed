@@ -240,7 +240,8 @@ fn arrow_start(p: &mut Parser) -> Result<Option<(bool, bool, bool)>, Diagnostic>
         } else {
             true
         }
-    } else if context_name(p, p.kind()) && p.nth(1) == EQUALS_GREATER_THAN
+    } else if context_name(p, p.kind())
+        && (if asynchronous { peek_same_line(p) } else { p.nth(1) }) == EQUALS_GREATER_THAN
     {
         let parameter = p.mark();
         p.emit(IDENTIFIER);
@@ -1090,6 +1091,16 @@ mod tests {
         assert_eq!(error.code, 1005);
         assert_eq!(error.offset, 24);
         assert!(parse(b"function* f(){x = yield x => d;}", false).is_ok());
+    }
+
+    #[test]
+    fn line_before_arrow() {
+        choice(b"b\n=> d", true, true);
+        choice(b"async\n=> d", true, true);
+        choice(b"async (b)\n=> d", true, true);
+        choice(b"async b\n=> d", true, false);
+        choice(b"async b /*\n*/ => d", true, false);
+        choice(b"async b /*x*/ => d", true, true);
     }
 
     fn receiver(source: &[u8], expected: bool) {

@@ -1,6 +1,8 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Prediction use Name, ModifierKind, ContextName
+from Rattle.seedbed_typescript.specs.ArrowRules 256 use Following
+from Rattle.seedbed_typescript.specs.TerminalProof use same-line
 from Rattle.seedbed_typescript.specs.Arrows use
     Angle, Separator, Generic, Compound, Candidate, Prefix, Typed, Definite, Single
 from Rattle.seedbed_typescript.specs.ArgumentProof use bit
@@ -107,12 +109,17 @@ prefix a {x = x} {y} l r =
       | inr h ↦ grind only (l.4 h, r.4 (rw (← eq) h))
     ], eq)
 
-pub single : (p : Parser) {a b : Parser} {x y : Bool} → Single p a x → Single p b y → a ≡ b × x ≡ y
-single p {x = x} {y} l r =
+following : (async : Bool) (p : Parser) {i j : ℕ} → Following async p i → Following async p j → i ≡ j
+following true p d e = same-line {a = p} (d.0 refl) (e.0 refl)
+following false p d e = move.nth {p = p} (d.1 refl) (e.1 refl)
+
+pub single : (async : Bool) (p : Parser) {a b : Parser} {x y : Bool} →
+    Single async p a x → Single async p b y → a ≡ b × x ≡ y
+single async p {x = x} {y} l r =
     let cases : ContextName p p.token.kind ⊎ ¬ (ContextName p p.token.kind) = grind in
     let eq : x ≡ y = elim cases [
       | inr h ↦ grind only (l.0 h, r.0 h)
-      | inl h ↦ bit {y = y} (l.1 h).2 (rw (move.nth {p = p} (l.1 h).1 (r.1 h).1) (r.1 h).2)
+      | inl h ↦ bit {y = y} (l.1 h).2 (rw (following async p (l.1 h).1 (r.1 h).1) (r.1 h).2)
     ] in
     let ok : (x ≡ true) ⊎ (x ≡ false) = grind in
     (elim ok [
