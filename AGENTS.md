@@ -1070,8 +1070,13 @@ identifier immediately after the equals sign.
 
 Binary levels and comma expressions reuse the same depth for each operand.
 The comma loop can finish with yield operands. Multiplication, addition and
-shifts call the power rule. Equality and the levels above it still reach
-the pending relational rule. Template substitutions
+shifts call the power rule. Relational operators feed equality, bitwise,
+logical and conditional expressions. A disallowed `in` stays unread, even
+when escaped. A selected escaped `in` or `instanceof` fails at its start.
+The same-line `as` and `satisfies` suffixes still reach the pending type
+rule. In a conditional, only the true branch restores `in` and clears
+the decorator flag. A pending branch rewinds tokens through the test.
+Both branches can finish with generator yields. Template substitutions
 use the expression entry or the type entry according to the enclosing rule.
 Tagged substitutions use their own continuation goal. Each additional span
 reuses the depth of the first span.
