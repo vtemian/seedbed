@@ -48,16 +48,15 @@ theorem eval_relationalAssertion (off : extra .type = false)
       .fail ((relationalIssue d t).getD .miss) := by
   rw [assertionSuffix, eval_map, eval_seq, eval_choice,
     eval_assertionTail .asType off hs, eval_assertionTail .satisfies off hs]
-  by_cases a : t.kind = .kwAs
-  · have other : t.kind ≠ .kwSatisfies := by rw [a]; decide
-    simp only [Assertion.token, ite_eq_left a, ite_eq_right other, choice_end,
-      issue_known (Or.inl a)]
+  by_cases a : t.kind = Assertion.asType.token
+  · have other : t.kind ≠ Assertion.satisfies.token := by rw [a]; decide
+    rw [ite_eq_left a, ite_eq_right other, choice_end, issue_known (Or.inl a)]
     rfl
-  by_cases b : t.kind = .kwSatisfies
-  · simp only [Assertion.token, ite_eq_right a, ite_eq_left b, issue_known (Or.inr b)]
+  by_cases b : t.kind = Assertion.satisfies.token
+  · rw [ite_eq_right a, ite_eq_left b, issue_known (Or.inr b)]
     rfl
   have neither : ¬ (t.kind = .kwAs ∨ t.kind = .kwSatisfies) := fun h => h.elim a b
-  simp only [Assertion.token, ite_eq_right a, ite_eq_right b, relationalIssue, ite_eq_right neither]
+  rw [ite_eq_right a, ite_eq_right b, relationalIssue, ite_eq_right neither]
   rfl
 
 end Spec.TypeScript.Full

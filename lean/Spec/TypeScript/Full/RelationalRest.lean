@@ -45,8 +45,14 @@ theorem operatorRest_plain (other : r ≠ .relational) :
     operatorRest src ctx d ops child left pos fuel = binaryRest src ctx ops child left pos fuel := by
   have step : operatorStep src ctx d ops child = binaryStep src ctx ops child := by
     funext p
-    simp only [operatorStep, operatorIssue, operatorEscaped, ite_eq_right other, Option.getD,
-      Bool.false_eq_true, ↓reduceIte, binaryStep]
+    rw [operatorStep, binaryStep]
+    cases scan src p .normal ctx.mode with
+    | error => rfl
+    | ok t =>
+      dsimp only
+      cases ops.find? (fun x => t.kind == x.op.token) with
+      | none => simp [operatorIssue, other]
+      | some => simp [operatorEscaped, other]
   rw [operatorRest, step, binaryRest]
 
 theorem operatorReply_plain (other : r ≠ .relational) :

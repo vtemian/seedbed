@@ -33,7 +33,13 @@ theorem relationalRest_succ (progress : ArrayProgress src child) (fuel : Nat) :
             | .hit v q first =>
               prependReply ⟨t :: first.tokens, ⟨.relational, op.label.val, pos, q⟩ :: first.marks⟩
                 (relationalRest src ctx d child (Node.binary ctx left op.op t.span v) q fuel) := by
-  exact operatorRest_succ (ops := relationalOps ctx.flags.allowIn) progress fuel
+  unfold relationalRest
+  rw [operatorRest_succ progress fuel]
+  cases scan src pos .normal ctx.mode with
+  | error => rfl
+  | ok t =>
+    dsimp only
+    cases (relationalOps ctx.flags.allowIn).find? (fun x => t.kind == x.op.token) <;> rfl
 
 theorem run_incremental_relational (d : Nat) (on : extra .relational = true)
     (off : extra .type = false) :

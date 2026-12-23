@@ -80,8 +80,8 @@ theorem eval_relationalKeywords (hs : scan src pos .normal ctx.mode = .ok t) :
   have inToken : relationalIn.op.token = .kwIn := rfl
   simp only [first, last, instanceToken, inToken, and_true]
   by_cases inst : t.kind = .kwInstanceof
-  · simp [inst, relationalKeywords, List.find?_cons, instanceToken, keep_comparisonResult]
+  · simp [inst, relationalKeywords, instanceToken, keep_comparisonResult]
   cases allow : ctx.flags.allowIn <;> by_cases kw : t.kind = .kwIn <;>
-    simp [inst, kw, relationalKeywords, List.find?_cons, instanceToken, inToken, choiceReply]
+    simp [inst, kw, relationalKeywords, instanceToken, inToken, choiceReply]
 
 end Spec.TypeScript.Full
