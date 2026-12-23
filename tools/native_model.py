@@ -666,6 +666,36 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
+def parameter_follow(target):
+    file = "parser/parameter"
+    module = "ParameterFollow"
+    args = MEMO_ARGS[:-1]
+    paths(target, file, "width", "fn width(self) -> usize", module, "Width", "parameter_width_model", (),
+          ("self",), owner="Follow", evidence="""(elim known.match-self.branch [
+        | inl way ↦ (_, way.in-Comma.is, way.value-is)
+        | inr way ↦ (_, way.in-Rpar.is, way.value-is) ])""")
+    checked = """(λ x same. (known.follows.result, grind only (tag, known.follows.ensures.model),
+        grind default_tactic, grind default_tactic))"""
+    for child, suffix, model, proof, wrapper, close in (
+        ("param_then", "", "Then", "parameter_then_model", "Plain", "no_default_model"),
+        ("star_param_then", "_star_annotation", "StarThen", "star_then_model", "Starred", "star_no_default_model"),
+    ):
+        header = pattern_signature(child).removeprefix("pub(super) ").replace("\n)", "\n    follow: Follow,\n)")
+        calls = child_call("parse_param" + suffix, dict.fromkeys(("-then-not-follows", ""), checked))
+        paths(target, file, child, header, module, model, proof, tuple(k for k in calls if k), (*args, "follow"),
+              recursive=True, evidence={k: f"(λ w tag. {v})" for k, v in calls.items()})
+        comma = f"(known.{child}-found.ensures.model model.seedbed_python-parser-parameter-Follow-comma-con refl)"
+        rpar = f"(known.{child}.ensures.model model.Follow-rpar-con refl)"
+        arms = native_choices.descending(choice_evidence(child, rpar, comma))
+        rule = "parse_param_no_default" + suffix
+        paths(target, file, rule, pattern_signature(rule), module, wrapper, close, tuple(k for k in arms if k),
+              args, recursive=True, evidence=arms)
+    kwds = native_choices.descending({"-then-not-at": "inr (grind default_tactic)",
+                                      "": "inl (grind default_tactic, known.parse_param_no_default.ensures.model)"})
+    paths(target, file, "parse_kwds", pattern_signature("parse_kwds"), module, "Keywords", "kw_parameter_model",
+          tuple(k for k in kwds if k), args, recursive=True, evidence=kwds)
+
+
 def parameter_names(target):
     def build(child):
         return f"""(λ x eq. (grind only (pos, known.at.ensures.bound, known.if-not-at.is,
@@ -5950,7 +5980,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName",
+               "ParameterName", "ParameterFollow",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -6087,6 +6117,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     function_finish(target)
     function_tail(target)
     parameter_names(target)
+    parameter_follow(target)
     augassign(target)
     single_node(target)
     constants(target)

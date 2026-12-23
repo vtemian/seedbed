@@ -398,6 +398,28 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_following_comma_consumes_one_token_and_rpar_is_left_to_the_function(self):
+        source = self.root / "src/parser/parameter.rt"
+        original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
+        source.write_text(original)
+        native_model.parameter_follow(self.root)
+        proof = self.lib.read_text()
+        self.assertIn("way.in-Rpar.is", proof)
+        for child, suffix in (("param_then", ""), ("star_param_then", "_star_annotation")):
+            for i, path in enumerate(("-in_err-found", "-else-found", "-then-not-follows", "")):
+                key = f"parser-parameter-{child}-returns{path}-clause-model known ="
+                body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.parse_param{suffix}-found.ensures.model", body)
+                self.assertEqual("known.follows.ensures.model" in body, i >= 2)
+            for path in ("-in_err-budget", "-in_err-found", "-in-Some", ""):
+                key = f"parser-parameter-parse_param_no_default{suffix}-returns{path}-clause-model known ="
+                body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual("Follow-comma-con" in body, path != "-in_err-budget")
+                self.assertEqual("Follow-rpar-con" in body, not path)
+        self.assertIn("known.parse_param_no_default.ensures.model", proof)
+        self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
+                         port_runtime.erase("parser/parameter", source.read_text()).split())
+
     def test_parameter_name_requires_a_star_annotation_only_on_the_star_path(self):
         source = self.root / "src/parser/parameter.rt"
         original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()

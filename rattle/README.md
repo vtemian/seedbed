@@ -1066,6 +1066,12 @@ the annotation and keep its token index valid across that call.
 An absent ordinary annotation still builds a parameter at the end
 of the name. The starred rule requires an annotation hit.
 
+`linked/ParameterFollow.antt` compares the ordinary and starred
+parameter rules without defaults. Each tries a comma first, then
+retries at the original position on a miss to test `)`. A comma
+advances by one. The closing parenthesis stays available to the
+caller. `parse_kwds` uses the ordinary rule after `**`.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the
