@@ -25,7 +25,7 @@ private theorem Types.tag_spec (x : Types p t u) (go : p.Handles x.tagAnswer pos
   obtain ⟨more, result⟩ := child
   have grow := x.start.ext.trans (x.more.trans more)
   unfold tagAnswer at go
-  rw [driver.resume, resume, after_typed_tag]
+  simp only [driver.resume, resume, after_typed_tag]
   cases r with
   | Err err =>
     cases err with
@@ -37,7 +37,11 @@ private theorem Types.tag_spec (x : Types p t u) (go : p.Handles x.tagAnswer pos
       cases e
       case Miss =>
         rw [result.2] at go
-        simp only [p.phase_first_eq, Std.bind_ok, phase_eta, decide_eq_true_eq]
+        simp only
+        apply WP.spec_bind p.phase_first_eq
+        rintro _ rfl
+        change (if decide (p.site = .first) = true then _ else _) ⦃ k u => p.send post k u ⦄
+        simp only [decide_eq_true_eq]
         by_cases ph : p.site = .first
         · simp only [ite_eq_left ph] at go ⊢
           apply WP.spec_bind ((x.grow more result.1).required_spec ph go)
@@ -73,7 +77,7 @@ theorem Ready.angle (h : p.Ready t)
     (p.read .type_arguments_in_expression p.ctx p.pos) at child
   obtain ⟨more, result⟩ := child
   have grow := h.ext.trans more
-  rw [driver.resume, resume, after_angle]
+  simp only [driver.resume, resume, after_angle]
   cases r with
   | Err err =>
     cases err with
@@ -97,10 +101,12 @@ theorem Ready.angle (h : p.Ready t)
         exact (h.move more result.1).probe_spec go
       case TooLarge => exact go.reject grow (by intro bad; cases bad) result
       all_goals
-        apply go.reject grow (by intro bad; cases bad)
-        simp only [full.FailurePost, Full.optionalTyped, Full.optionalGeneric, Full.optionalAngles,
-          result, Initial.choiceReply, Initial.bindReply, Initial.markReply]
-        cases p.site <;> rfl
+        have fail := result
+        simp only [full.FailurePost] at fail
+        have eq := congrArg (Initial.choiceReply ·
+          (.fail (Full.optionalDiagnostic p.ctx p.read p.pos))) fail
+        rw [Full.optionalTyped_fail _ (show Full.optionalAngles p.ctx p.read p.pos = _ from eq)] at go
+        exact go.reject grow (by intro bad; cases bad) rfl
   | Ok value =>
     obtain ⟨args, _, tr, hit, ⟨span, ids, rfl, rel⟩, seen⟩ := result
     have typed : Full.optionalAngles p.ctx p.read p.pos = .hit args span.stop.val tr := by
@@ -108,17 +114,23 @@ theorem Ready.angle (h : p.Ready t)
       rfl
     let x : Types p t u := ⟨h, more, ids, args, span.stop, tr, rel.inner.2, seen⟩
     rw [Full.optionalTyped_hit _ typed] at go
-    simp only [p.phase_member_eq, Std.bind_ok, phase_eta, decide_eq_true_eq]
+    simp only
+    apply WP.spec_bind p.phase_member_eq
+    rintro _ rfl
+    change (if decide (p.site = .member) = true then _ else _) ⦃ k u => p.send post k u ⦄
+    simp only [decide_eq_true_eq]
     cases ph : p.site with
     | member =>
       simp only [↓reduceIte, typed_call, Std.bind_ok, WP.spec_ok]
       apply x.call_spec
-      simp only [x, Types.callAnswer, ph, reduceCtorEq, ↓reduceIte] at go ⊢
+      simp only [x, Types.callAnswer, fallbackReply, Full.optionalArgs, ph,
+        Bool.false_eq_true, reduceCtorEq, ↓reduceIte] at go ⊢
       exact go
     | tagged | first =>
       simp only [reduceCtorEq, ↓reduceIte, WP.spec_ok]
       apply x.tag_spec
-      simp only [x, Types.tagAnswer, Types.requiredAnswer, ph, reduceCtorEq, ↓reduceIte] at go ⊢
+      simp only [x, Types.tagAnswer, Types.requiredAnswer, ph,
+        reduceCtorEq, ↓reduceIte] at go ⊢
       exact go
 
 end seedbed_typescript.parser.driver.optional.Plan

@@ -54,7 +54,7 @@ theorem call_spec (x : Types p t u) (go : p.Handles x.callAnswer post) :
   obtain ⟨more, result⟩ := child
   have grow := x.start.ext.trans (x.more.trans more)
   unfold callAnswer at go
-  rw [driver.resume, resume, after_typed_call]
+  simp only [driver.resume, resume, after_typed_call]
   cases r with
   | Err err =>
     cases err with
@@ -66,7 +66,11 @@ theorem call_spec (x : Types p t u) (go : p.Handles x.callAnswer post) :
       cases e
       case Miss =>
         rw [result.2] at go
-        simp only [p.phase_first_eq, Std.bind_ok, phase_eta, decide_eq_true_eq]
+        simp only
+        apply WP.spec_bind p.phase_first_eq
+        rintro _ rfl
+        change (if decide (p.site = .first) = true then _ else _) ⦃ k u => p.send post k u ⦄
+        simp only [decide_eq_true_eq]
         by_cases ph : p.site = .first
         · simp only [ite_eq_left ph, driver.failed, Std.bind_ok, WP.spec_ok]
           simp only [ite_eq_left ph] at go
@@ -100,7 +104,7 @@ theorem required_spec (x : Types p t u) (site : p.site = .first)
   rw [requiredAnswer, Full.optionalArgs, ← hs] at go
   cases item with
   | Err =>
-    simp only [driver.failed, Std.bind_ok, WP.spec_ok]
+    simp only [driver.failed, WP.spec_ok]
     exact go.failed ext (by intro bad; cases bad) rfl
   | Ok k =>
     simp only [kind_ne, Std.bind_ok, show specTokenKind .LeftParen = .leftParen by rfl,
@@ -110,7 +114,7 @@ theorem required_spec (x : Types p t u) (site : p.site = .first)
       apply x.call_spec
       simp only [callAnswer, site, ↓reduceIte]
       simpa only [specScan, ok, ↓reduceIte] using go
-    · simp only [ite_eq_right ok, ↓reduceIte, driver.failed, Std.bind_ok, WP.spec_ok]
+    · simp only [ite_eq_right ok, ↓reduceIte, driver.failed, WP.spec_ok]
       simp only [specScan, ite_eq_right ok, ↓reduceIte] at go
       exact go.failed ext (by intro bad; cases bad) rfl
 

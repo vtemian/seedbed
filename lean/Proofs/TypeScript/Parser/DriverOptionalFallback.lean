@@ -53,7 +53,7 @@ theorem Ready.element (h : p.Ready t) {rest : Initial.Reply Full.Access}
   obtain ⟨more, result⟩ := child
   have grow := h.ext.trans more
   unfold Full.optionalChild at go
-  rw [driver.resume, resume]
+  simp only [driver.resume, resume]
   cases r with
   | Err err =>
     cases err with
@@ -65,7 +65,11 @@ theorem Ready.element (h : p.Ready t) {rest : Initial.Reply Full.Access}
       case Miss =>
         rw [result.2] at go
         have next := retry (h.move more result.1) go
-        simp only [p.phase_first_eq, Std.bind_ok, phase_eta, decide_eq_true_eq]
+        simp only
+        apply WP.spec_bind p.phase_first_eq
+        rintro _ rfl
+        change (if decide (p.site = .first) = true then _ else _) ⦃ k u => p.send post k u ⦄
+        simp only [decide_eq_true_eq]
         exact next
       case TooLarge => exact go.reject grow (by intro bad; cases bad) result
       all_goals rw [result] at go; exact go.reject grow (by intro bad; cases bad) rfl
@@ -84,9 +88,9 @@ theorem Ready.fallback_spec (h : p.Ready t)
     simp only [fallback, ph]
     apply p.name_spec p.q.pos true h.ext {} (by simp [h.same])
     rw [eq] at go ⊢
-    simp only [Full.optionalFallback, Full.optionalProperty] at go
-    cases Full.optionalName p.source p.ctx p.read p.pos true <;>
-      simp [Initial.prependReply, Initial.Derivation.append, pos] at go ⊢ <;> exact go
+    simp only [Full.optionalFallback, Full.optionalProperty, pos] at go
+    cases hn : Full.optionalName p.source p.ctx p.read p.q.pos true <;>
+      simp [Initial.prependReply, Initial.Derivation.append, pos, hn] at go ⊢ <;> exact go
   | Tagged =>
     simp only [fallback, ph]
     exact go.miss h (by rw [site, ph]; rfl)

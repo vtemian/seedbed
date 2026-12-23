@@ -19,7 +19,7 @@ theorem Ready.tag (h : p.Ready t)
   obtain ⟨more, result⟩ := child
   have grow := h.ext.trans more
   unfold Full.optionalTag Full.optionalChild at go
-  rw [driver.resume, resume]
+  simp only [driver.resume, resume]
   cases r with
   | Err err =>
     cases err with
@@ -56,7 +56,7 @@ theorem Ready.call (h : p.Ready t)
     (p.read .arguments p.ctx p.pos) at child
   obtain ⟨more, result⟩ := child
   have grow := h.ext.trans more
-  rw [driver.resume, resume]
+  simp only [driver.resume, resume]
   cases r with
   | Err err =>
     cases err with
@@ -68,7 +68,11 @@ theorem Ready.call (h : p.Ready t)
       case Miss =>
         rw [result.2] at go
         have ready := h.move more result.1
-        simp only [p.phase_first_eq, Std.bind_ok, phase_eta, decide_eq_true_eq]
+        simp only
+        apply WP.spec_bind p.phase_first_eq
+        rintro _ rfl
+        change (if decide (p.site = .first) = true then _ else _) ⦃ k u => p.send post k u ⦄
+        simp only [decide_eq_true_eq]
         cases eq : p.site with
         | first =>
           simp only [optional.element, Std.bind_ok, WP.spec_ok, ↓reduceIte]

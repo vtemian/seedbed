@@ -35,7 +35,7 @@ private theorem Ready.strict (h : p.Ready t) (saved : Usize) (eq : saved = t.log
   obtain ⟨more, result⟩ := child
   have grow := h.ext.trans more
   unfold strictReply at go
-  rw [driver.resume, resume, after_strict]
+  simp only [driver.resume, resume, after_strict]
   cases r with
   | Ok x =>
     obtain ⟨_, _, _, hit, ⟨_, _, rfl, _⟩, _⟩ := result
@@ -72,7 +72,7 @@ theorem Ready.probe_spec (h : p.Ready t)
     simp only [flag, Bool.false_eq_true, ↓reduceIte] at go
     simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
     have projected : p.trial.context = full.project (p.ctx.enter .typeProbe) := by
-      simp only [trial, q, p.context]
+      rw [show p.trial.context = { p.work.q.context with type_probe := true } by rfl, p.context]
       rfl
     apply Delivers.call (Nat.lt_succ_self _)
       (p.children t p.trial (.Delimited .TypeArgumentsInExpression)
@@ -82,7 +82,7 @@ theorem Ready.probe_spec (h : p.Ready t)
       (p.read .type_arguments_in_expression (p.ctx.enter .typeProbe) p.pos) at child
     obtain ⟨more, result⟩ := child
     have grow := h.ext.trans more
-    rw [driver.resume, resume, after_probe]
+    simp only [driver.resume, resume, after_probe]
     cases r with
     | Ok value =>
       obtain ⟨_, _, _, hit, ⟨_, _, rfl, _⟩, _⟩ := result
@@ -91,7 +91,9 @@ theorem Ready.probe_spec (h : p.Ready t)
       rintro log ⟨ok, live, same⟩
       have ext : full.Extends t { u with log } := ⟨more.1, ok, more.2.2.1, by simp [same]⟩
       rw [WP.spec_ok]
-      exact (h.move ext same).strict _ live.symm go
+      apply (h.move ext same).strict _ live.symm
+      unfold strictReply
+      cases eq : p.read .type_arguments p.ctx p.pos <;> rw [eq] at go <;> exact go
     | Err err =>
       cases err with
       | Pending target =>

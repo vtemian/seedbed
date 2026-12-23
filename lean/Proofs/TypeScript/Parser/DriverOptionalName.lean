@@ -16,7 +16,7 @@ private theorem property_private {src : Source} {pos d stop : Nat} {ctx : Initia
   cases d with
   | zero => cases hit
   | succ d =>
-    rw [Full.run_property_access, Full.propertyAccessReply, hs] at hit
+    simp only [Full.run_property_access, Full.propertyAccessReply, hs] at hit
     split at hit
     · contradiction
     split at hit
@@ -69,9 +69,11 @@ theorem name_spec (p : Plan) (pos : Usize) (first : Bool)
     by_cases okName : allowed = true
     case neg =>
       simp only [ite_eq_right okName, driver.failed, Std.bind_ok, WP.spec_ok]
+      unfold allowed at okName
       simp only [specScan, ite_eq_right okName] at go
       exact go.failed ext (by intro bad; cases bad) rfl
     simp only [ite_eq_left okName]
+    unfold allowed at okName
     simp only [specScan, ite_eq_left okName, p.property_run pos] at go
     apply WP.spec_bind (named.parse_property_access_spec p.src t (p.child pos) p.ctx
       (p.mode_at ext) p.context ext.2.1 p.wide)
@@ -79,7 +81,7 @@ theorem name_spec (p : Plan) (pos : Usize) (first : Bool)
     have grow := ext.trans more
     cases r with
     | Err e =>
-      cases e <;> simp only [driver.failed, Std.bind_ok, WP.spec_ok]
+      cases e <;> simp only [driver.failed, Std.bind_ok] <;> erw [WP.spec_ok]
       case TooLarge => exact go.failed grow (by intro bad; cases bad) result
       case Miss =>
         rw [result.2] at go
@@ -95,7 +97,8 @@ theorem name_spec (p : Plan) (pos : Usize) (first : Bool)
         show specTokenKind .PrivateIdentifier = .privateIdentifier by rfl,
         show specTokenKind x.kind = (specToken x).kind by rfl]
       by_cases priv : (specToken x).kind = .privateIdentifier
-      · simp only [ite_eq_left priv, driver.failed, Std.bind_ok, WP.spec_ok]
+      · simp only [ite_eq_left priv, driver.failed, Std.bind_ok]
+        erw [WP.spec_ok]
         simp only [ite_eq_left priv] at go
         exact go.failed grow (by intro bad; cases bad) rfl
       simp only [ite_eq_right priv]

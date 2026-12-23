@@ -47,21 +47,19 @@ theorem phase_first_eq (p : Plan) :
     (match p.work.phase with
     | .First => ok (chain.Phase.First, true)
     | .Tagged _ => ok (p.work.phase, false)
-    | .Member _ _ _ => ok (p.work.phase, false)) =
-      ok (p.work.phase, decide (p.site = .first)) := by
+    | .Member _ _ _ => ok (p.work.phase, false)) ⦃
+        v => v = (p.work.phase, decide (p.site = .first)) ⦄ := by
   unfold site
-  cases p.work.phase <;> rfl
+  cases p.work.phase <;> rw [WP.spec_ok] <;> rfl
 
 theorem phase_member_eq (p : Plan) :
     (match p.work.phase with
     | .First => ok (chain.Phase.First, false)
     | .Tagged _ => ok (p.work.phase, false)
-    | .Member _ _ _ => ok (p.work.phase, true)) =
-      ok (p.work.phase, decide (p.site = .member)) := by
+    | .Member _ _ _ => ok (p.work.phase, true)) ⦃
+        v => v = (p.work.phase, decide (p.site = .member)) ⦄ := by
   unfold site
-  cases p.work.phase <;> rfl
-
-theorem phase_eta (w : chain.Work) : {w with phase := w.phase} = w := rfl
+  cases p.work.phase <;> rw [WP.spec_ok] <;> rfl
 
 structure Ready (p : Plan) (t : full.Parser) : Prop where
   ext : full.Extends p.s t
