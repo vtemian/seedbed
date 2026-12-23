@@ -116,6 +116,28 @@ fn keyword_kind(k: TokenKind) -> io::Result<&'static str> {
     })
 }
 
+fn node_by_id(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Result<String> {
+    let node = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+    node_json(src, state, node)
+}
+
+fn specifier_fields(
+    src: &[u8],
+    state: &full::Parser,
+    is_type_only: bool,
+    property_name: Option<full::NodeId>,
+    name: full::NodeId,
+) -> io::Result<String> {
+    let key = match property_name {
+        Some(id) => node_by_id(src, state, id)?,
+        None => String::from("null"),
+    };
+    let value = node_by_id(src, state, name)?;
+    Ok(format!(
+        r#"["isTypeOnly",{is_type_only}],["propertyName",{key}],["name",{value}]"#
+    ))
+}
+
 fn namespace_fields(
     src: &[u8],
     state: &full::Parser,
@@ -365,6 +387,22 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
                 format!(r#"["modifiers",null],["name",{value}]"#),
             )
         }
+        full::Kind::ImportSpecifier {
+            is_type_only,
+            property_name,
+            name,
+        } => (
+            "ImportSpecifier",
+            specifier_fields(src, state, is_type_only, property_name, name)?,
+        ),
+        full::Kind::ExportSpecifier {
+            is_type_only,
+            property_name,
+            name,
+        } => (
+            "ExportSpecifier",
+            specifier_fields(src, state, is_type_only, property_name, name)?,
+        ),
         full::Kind::NamespaceImport(id) | full::Kind::NamespaceExport(id) => {
             let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
             namespace_fields(src, state, &node.kind, name)?
@@ -458,6 +496,8 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "identifier_or_keyword" => (NodeRule::IdentifierOrKeyword, 2),
         "meta_property" => (NodeRule::MetaProperty, 3),
         "module_export_name" => (NodeRule::ModuleExportName, 3),
+        "import_specifier" => (NodeRule::ImportSpecifier, 4),
+        "export_specifier" => (NodeRule::ExportSpecifier, 4),
         "namespace_segment" => (NodeRule::NamespaceSegment, 3),
         "namespace_export_declaration" => (NodeRule::NamespaceExportDeclaration, 3),
         "namespace_import" => (NodeRule::NamespaceImport, 2),

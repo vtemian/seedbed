@@ -35,6 +35,7 @@ pub use crate::parser::punctuation::{
 };
 pub use crate::parser::qualified::parse_qualified_name;
 pub use crate::parser::signed::{parse_optional_modifier, parse_readonly_modifier};
+pub use crate::parser::specifier::{parse_export_specifier, parse_import_specifier};
 pub use crate::parser::terminator::{
     Insertion, Terminator, parse_automatic_semicolon, parse_do_while_terminator,
     parse_for_separator, parse_terminator, parse_type_member_terminator,
@@ -158,6 +159,16 @@ pub enum Kind {
         name: NodeId,
     },
     JsxClosingElement(NodeId),
+    ImportSpecifier {
+        is_type_only: bool,
+        property_name: Option<NodeId>,
+        name: NodeId,
+    },
+    ExportSpecifier {
+        is_type_only: bool,
+        property_name: Option<NodeId>,
+        name: NodeId,
+    },
     NamespaceImport(NodeId),
     NamespaceExport(NodeId),
     NamespaceExportDeclaration(NodeId),
