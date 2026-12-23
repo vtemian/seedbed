@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, declarationCases, declarationLookahead, expressionFields, listCases, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, declarationCases, declarationLookahead, expressionFields, listCases, nonArrayCases, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -85,6 +85,37 @@ output('specs/CompilerLists.antt', [
   'from RattleGenerated.Prelude use ℕ, Bool, true, ◌≡◌, ◌⊎◌',
   ...[...listCases(parser)].flatMap(listPredicates)
 ])
+
+function statementPredicates(actions) {
+  const groups = new Map()
+  for (const [k, { name, guard, recovery }] of actions) {
+    const rule = recovery ? 'Recovery' : guard ? guard.slice(2) : name.slice(5)
+    if (!groups.has(rule)) groups.set(rule, [])
+    groups.get(rule).push(k)
+  }
+  const tests = [...groups].flatMap(([rule, tokens]) => [
+    '', `abbrev pub ${rule} : ℕ → Type 0`, `${rule} k = ${alternatives(tokens)}`
+  ])
+  return [
+    'from RattleGenerated.Prelude use ℕ, ◌≡◌, ◌⊎◌',
+    ...tests, '',
+    'abbrev pub Control : ℕ → Type 0',
+    'Control k = IfStatement k ⊎ DoStatement k ⊎ WhileStatement k ⊎ WithStatement k', '',
+    'abbrev pub Jump : ℕ → Type 0',
+    'Jump k = BreakOrContinueStatement k ⊎ ReturnStatement k ⊎ ThrowStatement k ⊎ DebuggerStatement k', '',
+    'abbrev pub Fixed : ℕ → Type 0',
+    'Fixed k = Block k ⊎ EmptyStatement k ⊎ Control k ⊎ ForOrForInOrForOfStatement k ⊎',
+    '    SwitchStatement k ⊎ TryStatement k ⊎ Jump k', '',
+    'abbrev pub Immediate : ℕ → Type 0',
+    'Immediate k = FunctionDeclaration k ⊎ ClassDeclaration k ⊎ Declaration k', '',
+    'abbrev pub Binding : ℕ → Type 0',
+    'Binding k = LetDeclaration k ⊎ UsingDeclaration k ⊎ AwaitUsingDeclaration k', '',
+    'abbrev pub Fallback : ℕ → Type 0',
+    'Fallback k = ¬ (Fixed k ⊎ Recovery k ⊎ VariableStatement k ⊎ Immediate k ⊎ Binding k ⊎ StartOfDeclaration k)'
+  ]
+}
+
+output('specs/CompilerStatements.antt', statementPredicates(statementActions(parser.get('parseStatement'))))
 
 function declarationPredicates({ groups, tests }) {
   const cases = [...groups].flatMap(([name, tokens]) => {
