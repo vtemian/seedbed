@@ -108,31 +108,23 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn finish(src: &[u8], state: &mut Parser, input: Operand, reply: Reply) -> Step {
-    let value = match reply {
+pub(super) fn finish(src: &[u8], s: &mut Parser, op: Operand, reply: Reply) -> Step {
+    let n = match reply {
         Ok(Value::Node(n)) => n,
-        Err(StageError::Pending(target)) => return pending(state, input.head.saved, target),
+        Err(StageError::Pending(target)) => return pending(s, op.head.saved, target),
         Err(StageError::Parse(ParseError::Miss)) => {
-            return missing_expression(src, state, input.pos);
+            return missing_expression(src, s, op.pos);
         }
         other => return Step::Done(other),
     };
-    let next = match scan(src, value.span.stop, Goal::Normal, state.mode) {
+    let next = match scan(src, n.span.stop, Goal::Normal, s.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
-    if next.kind == TokenKind::Power && !power::allows(state.mode, input.kind) {
-        return failed(ParseError::SyntaxError {
-            offset: input.start,
-        });
+    if next.kind == TokenKind::Power && !power::allows(s.mode, op.kind) {
+        return failed(ParseError::SyntaxError { offset: op.start });
     }
-    complete(
-        state,
-        input.head,
-        Some(value.id),
-        value.span.stop,
-        next.kind,
-    )
+    complete(s, op.head, Some(n.id), n.span.stop, next.kind)
 }
 
 #[cfg(test)]
