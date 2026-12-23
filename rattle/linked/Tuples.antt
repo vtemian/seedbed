@@ -99,7 +99,7 @@ complete true first p new r last q s same h =
     ]
 
 mod _ (f : Rule) (k : Separated) (u : Choice k) (multi : Bool) where
-  abbrev collect : Bytes → Count → Count → Act
+  abbrev pub collect : Bytes → Count → Count → Act
   collect src p b s h = bind ⦃cα = model.Sequence-coded⦄ ⦃cβ = state_code step_code⦄ (first_item h.value h.end)
       (λ q. attempt model.Sequence-coded match_code (result multi h.end p) (repeat_separated src s b k q))
 
@@ -110,7 +110,7 @@ mod _ (f : Rule) (k : Separated) (u : Choice k) (multi : Bool) where
   Need n xs old i d = Input k u n xs old i d × ((mid : Parser) (h : Hit) →
       Exact f xs old mid i d (Ok (Some h)) → Rest k (Input k u n) xs mid h.end d)
 
-  abbrev Body : List ℕ → Parser → ℕ → ℕ → NativeStep → Post
+  abbrev pub Body : List ℕ → Parser → ℕ → ℕ → NativeStep → Post
   Body xs new i d r mid h = (seed : Seq) × (last : Parser) × (out : Result Seq rt.error-ParseError) ×
       First h.value h.end seed × Repeat xs mid d (project.parser-Separated k) seed last out ×
       Passed (After multi h.end i new r last) r new last out
@@ -118,7 +118,7 @@ mod _ (f : Rule) (k : Separated) (u : Choice k) (multi : Bool) where
   abbrev Ready : ℕ → List ℕ → Parser → ℕ → ℕ → NativeStep → Post
   Ready n xs new i d r mid h = Body xs new i d r mid h × Rest k (Input k u n) xs mid h.end d
 
-  good : (src : Bytes) (p b : Count) (n : ℕ) (new : Parser) (r : NativeStep) →
+  pub good : (src : Bytes) (p b : Count) (n : ℕ) (new : Parser) (r : NativeStep) →
       Good (collect src p b) (Ready n (source src) new (count p) (count b) r) new r
   good src p b n new r mid s x same h =
       let a = h.0 in

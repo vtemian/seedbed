@@ -934,6 +934,12 @@ memo dispatch, including the bitwise operand after a star and
 the ordinary expression retry after a miss. The separated loop
 uses this proof for every comma followed by another star expression.
 
+`linked/StarList.antt` proves that `parse_star_expressions`
+returns the first hit unchanged when no comma follows. With a
+comma the rule starts the tuple at the original position, even
+if the next item misses. It consumes an optional trailing comma
+before storing the list and finishing the tuple.
+
 `linked/NamedExpr.antt` checks the name and walrus tokens before
 parsing the right-hand expression. Only a successful child reaches
 the target allocation and named expression node. Generator elements

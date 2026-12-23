@@ -313,6 +313,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.finish.ensures.model"), 2)
         self.assertEqual(proof.count("known.slices_tuple.ensures.tuple n"), 1)
 
+    def test_star_list_keeps_the_first_hit_unless_a_comma_starts_a_tuple(self):
+        path = "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.star_lists(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_star_expression.ensures.star"), 6)
+        self.assertEqual(proof.count("known.repeat_separated-sequence.ensures.items"), 3)
+        self.assertEqual(proof.count("known.optional-end.ensures.model"), 2)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+        self.assertIn("known.star_expressions_body.ensures.stars f", proof)
+        single = proof.split("star_expressions_body-returns-then-not-at-clause-stars known =", 1)[1].split("\n\n", 1)[0]
+        self.assertNotIn("first_item", single)
+
     def test_expression_lists_retry_after_tuple_misses_before_bare_expression(self):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()

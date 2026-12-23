@@ -2147,6 +2147,23 @@ def tuples(target):
               evidence={key: f"(λ n. {term})" for key, term in facts.items()}, label="tuple")
 
 
+def star_lists(target):
+    tail = {k: f"inl (grind default_tactic, {v})" for k, v in tuple_items(False).items()}
+    tail["-then-not-at"] = "inr (grind default_tactic)"
+    child = "parse_star_expression"
+    cases = child_call(child, tail, f"known.{child}.ensures.star")
+    body = {k.replace("found", child): v.replace(f"{child}-found", child).replace("in_err-found", f"in_err-{child}")
+            for k, v in cases.items()}
+    name = "star_expressions_body"
+    paths(target, "parser/expression", name, pattern_signature(name).removeprefix("pub(super) "),
+          "StarList", "Body", "star_list_body", tuple(k for k in body if k), MEMO_ARGS[:-1],
+          recursive=True, label="stars", evidence=body)
+    entry = "parse_star_expressions"
+    paths(target, "parser/expression", entry, pattern_signature(entry), "StarList", "Expressions", "star_list_entry",
+          ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="stars",
+          evidence=expression_depth(depth_evidence(name, "known.star_expressions_body.ensures.stars f")))
+
+
 def expression_lists(target):
     tail = {"-then-not-at": "inr (grind default_tactic)"}
     for path, variant, ids, finish in (
@@ -3839,7 +3856,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "SliceInput", "SliceBounds", "SliceChoice", "Tuples", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
+               "LookaheadRules", "OptionalMatch", "SliceInput", "SliceBounds", "SliceChoice", "Tuples", "StarList", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
@@ -4011,6 +4028,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     slice_choices(target)
     tuples(target)
     expression_lists(target)
+    star_lists(target)
     lambda_slash(target)
     rule_values(target)
     native_rules.attach(target, paths)
