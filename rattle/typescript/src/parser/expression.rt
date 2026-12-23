@@ -12,6 +12,7 @@ ghost { use Rattle.seedbed_typescript.specs.CallFields as call_fields };
 ghost { use Rattle.seedbed_typescript.specs.ElementAgreement as element_schema };
 ghost { use Rattle.seedbed_typescript.specs.ObjectFields as object_fields };
 ghost { use Rattle.seedbed_typescript.specs.GroupedFields as grouped_fields };
+ghost { use Rattle.seedbed_typescript.specs.PrimaryAgreement as primary_schema };
 ghost { use Rattle.seedbed_typescript.specs.OptionalChain as chain };
 ghost { use Rattle.seedbed_typescript.specs.ChainAgreement as chain_schema };
 ghost { use Rattle.seedbed_typescript.specs.ChainFields as chain_fields };
@@ -831,6 +832,7 @@ fn parse_chain(p: &mut Parser, constructor: bool, heritage: bool, decorated: boo
 pub(super) fn grouped(p: &mut Parser, close: usize) -> Step
     ensures derivation { links.Group close p.old p.new result }
     ensures fields { result ≡ Ok tt → grouped_fields.Meaning 256 p.old p.new }
+    ensures compiler { result ≡ Ok tt → primary_schema.Group 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

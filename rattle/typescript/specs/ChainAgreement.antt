@@ -9,20 +9,16 @@ use Rattle.seedbed_typescript.specs.CompilerFields as schema
 use Rattle.seedbed_typescript.specs.CompilerKinds as ts
 use Rattle.seedbed_typescript.specs.KindAgreement as kinds
 use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as roots
-use Rattle.seedbed_typescript.specs.PrimaryFields cap as primary
+use Rattle.seedbed_typescript.specs.PrimaryAgreement cap as primary
 use Rattle.seedbed_typescript.specs.ChainFields cap as fields
 use Rattle.seedbed_typescript.specs.TypeArgumentFields cap as types
 from Rattle.seedbed_typescript.specs.ElementAgreement cap use Values, values, many
 use Rattle.seedbed_typescript.specs.TemplateFields cap as templates
 use Rattle.seedbed_typescript.specs.TemplateAgreement cap as spans
-use Rattle.seedbed_typescript.specs.GroupedFields cap as groups
 
 pub type-list : {v : View} → types.ListOfTypes v → Many ts.TypeNode v
 type-list types.empty = schema.empty
 type-list (types.snoc {k = k} d h) = schema.append (type-list d) ((kinds.type-node cap k).1 (inl (inl h)))
-
-pub child : {v : View} → groups.Child v → One ts.Expression v
-child d = (d.1, d.2, (d.0, d.3, (kinds.expression d.0).1 (inl d.4), d.5))
 
 dot : {opt : Bool} {v : View} → fields.Optional opt v → schema.Optional schema.QuestionDotToken v
 dot fields.absent = inl refl
@@ -65,7 +61,7 @@ new {i} {x} {v} {t} {a} d ty items =
 
 pub prove : {ctor : Bool} {i j : ℕ} {v : View} → fields.Layout ctor i j v → Layout ctor i j v
 unfolding join
-prove (fields.atom d) = atom d
+prove (fields.atom d) = atom (primary.prove d)
 prove (fields.construct d t a) =
     let rows = values (grind) a in
     construct (prove d) rows (new d t rows)
@@ -73,7 +69,7 @@ prove (fields.property {i = i} {x} {l} {j} {k} d m _ h) =
     property (prove d) (schema.property-access-expression {slot-name = add nil k l j nil}
         (i, x, roots.chain d) (row (grind only (h))) (dot m))
 prove (fields.index {i = i} {x} {v = v} {m} {key} d q _ e) =
-    index {m = m} {key = key} (prove d) (rw (assoc v m key) (schema.element-access-expression (child e) (i, x, roots.chain d) (dot q)))
+    index {m = m} {key = key} (prove d) (rw (assoc v m key) (schema.element-access-expression (primary.child e) (i, x, roots.chain d) (dot q)))
 prove (fields.non-null {i = i} {x} d) =
     let r = roots.chain d in
     non-null (prove d) (schema.non-null-expression (i, x, (r.0, r.1, grind only (r.2), r.3)))

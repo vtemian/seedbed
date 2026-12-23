@@ -607,6 +607,7 @@ pub mod SignatureAgreement
 pub mod ExpressionAgreement
 pub mod TemplateAgreement
 pub mod ElementAgreement
+pub mod PrimaryAgreement
 pub mod ChainAgreement
 pub mod UnaryAgreement
 pub mod BinaryAgreement
