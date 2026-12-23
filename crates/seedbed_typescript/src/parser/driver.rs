@@ -114,6 +114,7 @@ mod type_reference;
 mod type_series;
 mod unary;
 mod variable;
+mod variable_statement;
 mod yield_expression;
 
 use alloc::vec::Vec;
@@ -238,6 +239,7 @@ enum ParameterFrame {
 enum StatementFrame {
     VariableName(usize, Request),
     DeclaratorField(variable::Head, variable::Phase),
+    VariableStatement(Request),
 }
 
 enum Frame {
@@ -596,6 +598,9 @@ fn enter_statements(
 ) -> Step {
     match rule {
         Rule::Node(NodeRule::InterfaceDeclaration) => interface::start(src, state, inner),
+        Rule::Node(NodeRule::VariableStatement) => {
+            variable_statement::start(src, state.mode, inner)
+        }
         Rule::Node(NodeRule::DeclarationList) => declarations::start(src, state, inner),
         Rule::Node(NodeRule::UsingDeclaration) => {
             declarations::using_declaration(src, state, inner)
@@ -933,9 +938,10 @@ fn resume_parameter(src: &[u8], state: &mut Parser, frame: ParameterFrame, reply
     }
 }
 
-fn resume_statement(state: &mut Parser, frame: StatementFrame, reply: Reply) -> Step {
+fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply: Reply) -> Step {
     match frame {
         StatementFrame::VariableName(saved, q) => variable::after_name(state, saved, q, reply),
+        StatementFrame::VariableStatement(q) => variable_statement::finish(src, state, q, reply),
         StatementFrame::DeclaratorField(head, phase) => {
             variable::after_field(state, head, phase, reply)
         }
@@ -947,7 +953,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::Parameters(kind) => resume_parameter(src, state, kind, reply),
         Frame::Signatures(kind) => resume_signature(src, state, kind, reply),
         Frame::Types(kind) => resume_type(src, state, kind, reply),
-        Frame::Statements(kind) => resume_statement(state, kind, reply),
+        Frame::Statements(kind) => resume_statement(src, state, kind, reply),
         Frame::Forward => Step::Done(reply),
         Frame::Cut(saved, pos) => resume_cut(state, saved, pos, reply),
         Frame::ArrowBody(head) => arrow::finish(src, state, &head, reply),
