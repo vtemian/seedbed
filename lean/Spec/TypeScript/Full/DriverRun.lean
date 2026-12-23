@@ -56,6 +56,7 @@ def driverRules : Rule → Bool
   | .jsdoc_parameter => true
   | .enum_member => true
   | .enum_declaration => true
+  | .return_statement | .throw_statement | .expression_statement | .if_statement => true
   | .type_reference => true
   | .type_query => true
   | .property => true
