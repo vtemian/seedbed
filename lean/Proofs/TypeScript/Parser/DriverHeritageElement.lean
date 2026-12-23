@@ -20,16 +20,16 @@ theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   cases r with
   | Err err =>
     obtain ⟨e, rfl⟩ := errCase err rfl
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok b =>
     cases b with
     | false =>
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     | true =>
       simp only [heritage_look.Answer, Initial.bindReply_pure, trace.Trace.checkpoint,
-        Std.bind_ok, WP.spec_ok]
+        ↓reduceIte, Std.bind_ok, WP.spec_ok]
       apply Delivers.tagged
       apply Delivers.call (Nat.lt_succ_self _)
         (ih s q (.Node .LeftHandSide) ctx rfl hm hc h)
@@ -38,7 +38,7 @@ theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
           .left_hand_side ctx q.pos.val) at post
       obtain ⟨ext, answer⟩ := post
-      rw [driver.resume, resume_type, resume]
+      simp only [driver.resume, resume_type, resume]
       cases reply with
       | Err err =>
         rw [WP.spec_ok]
