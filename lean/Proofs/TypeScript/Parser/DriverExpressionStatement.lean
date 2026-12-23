@@ -9,7 +9,8 @@ namespace seedbed_typescript.parser.driver.expression_statement
 open Spec.TypeScript
 
 private theorem allowed_eq (k : token.TokenKind) :
-    allowed k = ok (Full.statementToken (specTokenKind k)) := by cases k <;> rfl
+    allowed k = ok (Full.statementToken (specTokenKind k)) := by
+  cases k <;> simp only [allowed, Std.bind_ok] <;> rfl
 
 private theorem lead_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
     (first : token.Token) (hm : ctx.mode = specMode mode) :
@@ -22,7 +23,8 @@ private theorem lead_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Cont
     show (specToken first).span.stop = first.span.stop.val by rfl]
   cases Full.statementToken (specTokenKind first.kind) <;>
     cases Full.startsExpressionAt (specSource src) ctx (specToken first) <;>
-      cases Full.arrowName ctx (specTokenKind first.kind) <;> rfl
+      cases Full.arrowName ctx (specTokenKind first.kind) <;>
+        simp [Std.bind_ok]
 
 private theorem child_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -71,7 +73,8 @@ private theorem child_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     have resolved := valid.node_rel.2.2.grow grow.2.2.1
     unfold full.Means at resolved
     rw [full.decodeNode, ite_eq_left ⟨low, high⟩]
-    simp [hc, resolved, Full.statementExpressionNode, valid.node_rel.2.1] <;> rfl
+    simp [hc, resolved, Full.statementExpressionNode, valid.node_rel.2.1]
+    rfl
 
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -93,7 +96,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rw [← hc] at eq
     simp only [specScan, eq, Std.bind_ok]
     cases Full.expressionStatementLead (specSource src) ctx (specToken x) <;>
-      simp only [Bool.not_false, Bool.not_true, Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
+      simp only [Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
     · exact Delivers.done ⟨.refl h, rfl, rfl⟩
     · exact (child_spec src s q ctx hm hc h h32 ih).tagged _ _ _
 

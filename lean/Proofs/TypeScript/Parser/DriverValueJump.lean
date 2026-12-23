@@ -15,13 +15,16 @@ private theorem begin_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   let k : token.TokenKind := if throwing then .KwThrow else .KwReturn
   have hk : specTokenKind k = if throwing then .kwThrow else .kwReturn := by
     cases throwing <;> rfl
-  simp only [start, trace.Trace.checkpoint, Std.bind_ok, Full.valueJumpReply]
+  have choose : (if throwing then ok token.TokenKind.KwThrow else ok token.TokenKind.KwReturn) =
+      ok k := by cases throwing <;> rfl
+  simp only [start, trace.Trace.checkpoint, choose, Std.bind_ok, Full.valueJumpReply]
   apply WP.spec_bind (import_token.take_spec src s q.pos k (.Word q.context) ctx hm h hc)
   rintro ⟨r, t⟩ ⟨ext, post⟩
   simp only [import_token.Mode.read, hk] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
@@ -38,7 +41,8 @@ private theorem begin_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rw [← hi]
     cases item with
     | Err =>
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       exact Delivers.done ⟨ext, rfl⟩
     | Ok x =>
       let lead : Lead := ⟨{q with pos := span.stop}, span.start, s.log.live, throwing⟩

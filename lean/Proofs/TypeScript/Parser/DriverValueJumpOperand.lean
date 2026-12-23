@@ -37,7 +37,8 @@ theorem Ready.implicit_spec (h : Ready src s t lead ctx first) :
   rw [«implicit»]
   apply WP.spec_bind (push_spec h.ext.2.1 h.width hd (full.decodeNode_span hd))
   rintro ⟨r, u⟩ ⟨more, log, (⟨rfl, size⟩ | ⟨item, rfl, result⟩)⟩
-  · simp only [failed, WP.spec_ok]
+  · simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     exact Delivers.done ⟨h.ext.trans more, Or.inl size⟩
   apply finish_spec (first := first) _ (h.mode.trans (congrArg specMode more.1.symm))
     h.context h.width (h.ext.trans more) (by rw [log, h.tokens]) h.lo h.hi
@@ -45,7 +46,8 @@ theorem Ready.implicit_spec (h : Ready src s t lead ctx first) :
   have resolved := result.2.2.grow grow.2.2.1
   unfold full.Means at resolved
   rw [full.decodeNode, ite_eq_left ⟨low, high⟩]
-  simp [h.context, resolved, Full.throwNode] <;> rfl
+  simp [h.context, resolved, Full.throwNode]
+  rfl
 
 theorem Ready.operand_spec (h : Ready src s t lead ctx first) :
     operand lead ⦃ next => Delivers src (lead.q.depth.val + 1)
@@ -99,23 +101,24 @@ theorem Ready.operand_spec (h : Ready src s t lead ctx first) :
   | Ok x =>
     obtain ⟨v, _, tr, hit, rel, seen⟩ := post
     obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
-    rw [hit, valid.end_eq, Full.recoverExpression, Initial.choiceReply, Full.statementValue,
+    simp only [hit, valid.end_eq, Full.recoverExpression, Initial.choiceReply, Full.statementValue,
       Full.import_bind_hit, Full.prependReply_append]
     simp only [resume, unpacked, Std.bind_ok]
-    let q := {lead.q with pos := item.stop}
-    have low := h.lo.trans (valid.lo.trans valid.gap)
-    have ht : u.log.tokens.map specToken =
-        s.log.tokens.map specToken ++ (first.append tr).tokens := by
-      simp [seen, h.tokens, Initial.Derivation.append]
-    cases he : lead.throwing <;> simp only [Bool.false_eq_true, ↓reduceIte]
+    cases lead.throwing <;> simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_ok]
     all_goals
+      let q := {lead.q with pos := item.stop}
+      have low := h.lo.trans (valid.lo.trans valid.gap)
+      have ht : u.log.tokens.map specToken =
+          s.log.tokens.map specToken ++ (first.append tr).tokens := by
+        simp [seen, h.tokens, Initial.Derivation.append]
       apply finish_spec (q := q) (first := first.append tr) _ mode h.context h.width grow ht low valid.bound
       intro out ext stop lo hi
       have resolved := valid.node_rel.2.2.grow ext.2.2.1
       unfold full.Means at resolved
       rw [full.decodeNode, ite_eq_left ⟨lo, hi⟩]
       simp [q, h.context, resolved, full.resolveOptional, Full.jumpOperandNode, Full.returnNode,
-        Full.throwNode] <;> rfl
+        Full.throwNode]
+      rfl
 
 theorem Ready.route_spec (h : Ready src s t lead ctx first) (x : token.Token) :
     route src t lead x ⦃ next out => Delivers src (lead.q.depth.val + 1)
