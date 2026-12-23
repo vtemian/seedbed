@@ -28,15 +28,20 @@ theorem queryRecovery_succ (fuel : Nat) :
   rw [queryRecovery, gather]
   cases h : run grammar src d .qualified_name ctx pos with
   | fail why =>
-    cases why <;> cases queryDot src ctx pos hole <;>
-      simp [attemptReply, Failure.speculate, prependReply, Derivation.append]
+    cases why <;> cases hd : queryDot src ctx pos hole <;>
+      simp [attemptReply, Failure.speculate, prependReply, Derivation.append, hd]
   | hit v next first =>
     have advance := (entityPart_progress h).1
     simp only [attemptReply, ite_eq_right (Nat.not_le_of_lt advance), queryRecovery]
-    cases gather (fun p => attemptReply (run grammar src d .qualified_name ctx p)) next fuel with
-    | fail => rfl
+    cases hg : gather (fun p => attemptReply (run grammar src d .qualified_name ctx p)) next fuel with
+    | fail =>
+      simp only [attemptReply] at hg
+      rw [hg]
+      rfl
     | hit items last rest =>
-      cases queryDot src ctx last hole <;> simp [prependReply, Derivation.append]
+      simp only [attemptReply] at hg
+      rw [hg]
+      cases dot : queryDot src ctx last hole <;> simp [prependReply, Derivation.append, dot]
 
 theorem queryDot_committed : queryDot src ctx pos hole ≠ .fail .miss := by
   unfold queryDot
@@ -54,8 +59,8 @@ theorem queryRecovery_committed : queryRecovery src ctx pos d hole fuel ≠ .fai
     | hit _ q first =>
       have ne := ih (pos := q)
       cases h : queryRecovery src ctx q d hole fuel with
-      | hit => simp [prependReply]
-      | fail why => cases why <;> simp [prependReply]; exact ne h
+      | hit => simp [h, prependReply]
+      | fail why => cases why <;> simp [h, prependReply]; exact ne h
 
 theorem queryRecovery_bounds (hi : pos ≤ src.length)
     (hit : queryRecovery src ctx pos d hole fuel = .hit value stop tr) :
@@ -85,7 +90,7 @@ theorem queryRecovery_bounds (hi : pos ≤ src.length)
         simp only [part, tail, prependReply] at hit
         cases hit
         have bounds := ih progress.2 tail
-        exact ⟨progress.1.le.trans bounds.1, bounds.2⟩
+        exact ⟨Nat.le_trans (Nat.le_of_lt progress.1) bounds.1, bounds.2⟩
 
 private theorem incremental_qualified_name :
     run (incremental extra) src d .qualified_name = run grammar src d .qualified_name := by
@@ -103,8 +108,9 @@ theorem eval_missingQueryName (hs : scan src pos .normal ctx.mode = .ok t) :
     cases hp : ctx.flags.typeProbe <;> cases hw : propertyWord t <;>
       simp [missingTypeAt, boundary, Node.missingType, eval, hp, hs, hw, Derivation.append]
   rw [missingQueryName, eval, eval, first]
-  split
-  case isFalse => rfl
+  by_cases ok : (ctx.flags.typeProbe && !propertyWord t) = true
+  case neg => simp only [ite_eq_right ok]
+  simp only [ite_eq_left ok]
   simp only [eval_seq, eval_many, eval_attempt, eval_ref, incremental_qualified_name, queryRecovery]
   cases gather (fun p => attemptReply (run grammar src d .qualified_name ctx p)) pos
       (src.length - pos + 1) with

@@ -27,7 +27,7 @@ private theorem first_cursor
           have order := valid.2.2
           split at order
           · simp only [order, Nat.le_refl]
-          · exact order.le
+          · exact Nat.le_of_lt order
         rw [hs, nameReply] at hit
         split at hit
         · cases hit; exact bounds
@@ -55,7 +55,7 @@ private theorem rest_cursor (lo : head.span.start ≤ pos) (hi : pos ≤ src.len
         split at hit
         · cases hit
           have range := (scan_valid ht).1.1.bounds
-          exact ⟨lo.trans range.1, range.2⟩
+          exact ⟨Nat.le_trans lo range.1, range.2⟩
         · cases hit; exact ⟨lo, hi⟩
     | hit right next first =>
       rw [part] at hit
@@ -65,7 +65,7 @@ private theorem rest_cursor (lo : head.span.start ≤ pos) (hi : pos ≤ src.len
       | hit value last rest =>
         simp only [tail, prependReply] at hit
         cases hit
-        exact ih (head := Node.qualify ctx head right) (lo.trans advance.1.le) advance.2 tail
+        exact ih (head := Node.qualify ctx head right) (Nat.le_trans lo (Nat.le_of_lt advance.1)) advance.2 tail
 
 theorem entity_cursor (hit : run grammar src d .entity_name ctx pos = .hit n stop tr) :
     n.span.start ≤ stop ∧ stop ≤ src.length := by

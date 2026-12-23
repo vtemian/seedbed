@@ -54,7 +54,7 @@ theorem queryName_bounds {value : Node} {stop : Nat} {tr : Derivation}
   · exact queryRecovery_bounds hi hit
   · have bounds := Ranks.run_progress grammar_checked (r := .entity_name) rfl hi
       (requiredProperty_hit hit)
-    exact ⟨bounds.1.le, bounds.2⟩
+    exact ⟨Nat.le_of_lt bounds.1, bounds.2⟩
 
 private theorem eval_queryName (hs : scan src pos .normal ctx.mode = .ok next) :
     eval src (run (incremental extra) src d) ctx pos
@@ -77,8 +77,9 @@ private theorem eval_queryHead :
     by_cases hk : kw.kind = .kwTypeof
     case neg => simp [hk, markReply]
     simp only [ite_eq_left hk]
-    split
-    · rfl
+    by_cases bad : (!ctx.flags.typeProbe && (kw.flags.fixed || kw.flags.braced)) = true
+    · simp only [ite_eq_left bad]; rfl
+    simp only [ite_eq_right bad]
     rw [eval, eval]
     cases hs : scan src kw.span.stop .normal ctx.mode with
     | error => simp [eval, hs, markReply]
