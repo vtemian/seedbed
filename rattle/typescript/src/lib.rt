@@ -10,6 +10,6 @@ mod parser;
 mod punctuation;
 mod unicode;
 
-pub use check::{check, parse_checked};
+pub use check::{check, parse_checked, parse_declaration_file_checked};
 pub use lexer::{Token, tokenize};
-pub use parser::{Diagnostic, Node, parse};
+pub use parser::{Diagnostic, Node, parse, parse_declaration_file};

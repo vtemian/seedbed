@@ -211,6 +211,8 @@ test('public contracts are unconditional and refer to the promised relations and
   assert.throws(change(/^ +ensures verified.*\n/m, ''), /parse_checked verified/)
   assert.throws(change('CheckedFile as checkedfile', 'Other as checkedfile'), /parse_checked verified/)
   assert.throws(change('computed.Raw source.now tsx', 'computed.Raw source.now false'), /parse settled/)
+  assert.throws(change('ambient.Parse 256 source.now false', 'ambient.Parse 256 source.now true'), /parse_declaration_file run/)
+  assert.throws(change('limits.Stable ambient.Checked', 'limits.Stable ambient.Parse'), /parse_declaration_file_checked stable/)
   assert.throws(change('actions.Raw source.now', 'actions.Checked source.now'), /parse actions/)
   assert.throws(change('recursive.Checked', 'recursive.Layout'), /check recursive/)
   assert.throws(change(/^ +ensures computed.*\n/m, ''), /tokenize computed/)

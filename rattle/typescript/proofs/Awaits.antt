@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ThisTarget
+from RattleGenerated.Prelude use ThisTarget, false
 mod Awaits {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -8,6 +8,38 @@ use Rattle.seedbed_typescript.specs.FileDriver as driver
 use Rattle.seedbed_typescript.specs.AwaitCursor as cursor
 use Rattle.seedbed_typescript.specs.AwaitScan as marks
 use Rattle.seedbed_typescript.specs.ScheduleScan as entries
+
+use Rattle.seedbed_typescript.specs.DeclarationFile as ambient
+
+pub parser-parse_declaration_file-returns-clause-exact :
+    needs.parser-parse_declaration_file-returns-clause-exact-goal
+parser-parse_declaration_file-returns-clause-exact known =
+    ambient.exact {cap = 256} {tsx = false} (grind with_elements)
+
+pub parser-parse_declaration_file-returns-clause-stable :
+    needs.parser-parse_declaration_file-returns-clause-stable-goal
+parser-parse_declaration_file-returns-clause-stable known =
+    ambient.stable {tsx = false} (grind with_elements)
+
+pub check-parse_declaration_file_checked-returns-clause-exact :
+    needs.check-parse_declaration_file_checked-returns-clause-exact-goal
+check-parse_declaration_file_checked-returns-clause-exact known =
+    ambient.checked-exact {cap = 256} {tsx = false} (grind with_elements)
+
+pub check-parse_declaration_file_checked-returns-clause-stable :
+    needs.check-parse_declaration_file_checked-returns-clause-stable-goal
+check-parse_declaration_file_checked-returns-clause-stable known =
+    ambient.checked-stable {tsx = false} (grind with_elements)
+
+pub check-parse_declaration_file_checked-returns-in_err-nodes-clause-exact :
+    needs.check-parse_declaration_file_checked-returns-in_err-nodes-clause-exact-goal
+check-parse_declaration_file_checked-returns-in_err-nodes-clause-exact known =
+    ambient.checked-exact {cap = 256} {tsx = false} (grind with_elements)
+
+pub check-parse_declaration_file_checked-returns-in_err-nodes-clause-stable :
+    needs.check-parse_declaration_file_checked-returns-in_err-nodes-clause-stable-goal
+check-parse_declaration_file_checked-returns-in_err-nodes-clause-stable known =
+    ambient.checked-stable {tsx = false} (grind with_elements)
 
 pub parser-preview-returns-clause-choice :
     needs.parser-preview-returns-clause-choice-goal
