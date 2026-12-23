@@ -1098,6 +1098,16 @@ star export. A namespace import requires `as` there. The import name is an
 identifier reference. An export also accepts quoted names, private names
 and reserved words. Both rules record the star, keyword and name in order.
 
+The mapped type rules `readonly_modifier` and `optional_modifier` return
+`full::Value::At(node, stop)`. In `-readonly` and `+?` the sign is the
+entire node, while the cursor advances past both tokens. A missing second
+token is a syntax error. The unsigned forms consume one token.
+
+For `jsdoc_namepath_type`, the first scan checks the `module` keyword.
+Only the rescan under the `jsdocNamepath` goal enters the trace.
+An extended namepath requires an immediate token boundary. Leading trivia
+on the next token or a lexical error there fails this check at the path end.
+
 `make ts-tree-probes` also compares the 17 file operations in both modes and
 the whole-file witnesses in `crates/seedbed_typescript/resources/full/`.
 Each row of `full/cases.tsv` names a committed alternative and its UTF-8 byte
