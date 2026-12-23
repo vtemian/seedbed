@@ -44,7 +44,8 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
       cases selected : (head.level.ops ctx).find? (fun op => (specToken x).kind == op.op.token) with
       | none =>
         simp only [Option.isSome, Bool.false_eq_true, ↓reduceIte]
-        exact fallback_spec src s t head ctx left a first x depth h ih mode hc hd saved ext rel ht
+        exact fallback_spec src s t head ctx left a first x depth fuel h h32 ih hm hc hd saved
+          ext rel ht bound scan recur
       | some op =>
         have picked := List.find?_some selected
         simp only [Option.isSome, ↓reduceIte, hc,
@@ -95,7 +96,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
             | Parse e =>
               cases e
               case Miss =>
-                simp only [resume, right, failed, Std.bind_ok, WP.spec_ok]
+                simp only [resume, right, Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
                 apply Delivers.done
                 exact ⟨all, by rw [reply.2, opRel.1]; rfl⟩
               all_goals
@@ -112,7 +113,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
             rw [rel.2.1] at lo
             have rhs : full.NodeRel (specSource src) out p v p.span.stop.val := ⟨rfl, span, means⟩
             rw [hit]
-            simp only [resume, right, hc, Initial.cutReply, Full.prependReply_append]
+            simp only [resume, right, Bool.false_eq_true, ↓reduceIte, hc, Initial.cutReply, Full.prependReply_append]
             step with push_binary_spec ctx all.2.1 h32 (rel.grow (more.trans advance))
               (opRel.grow advance) rhs (lo.trans step.1.le) as ⟨added, final, bigger, same, built⟩
             rcases built with ⟨rfl, size⟩ | ⟨node, rfl, valid⟩

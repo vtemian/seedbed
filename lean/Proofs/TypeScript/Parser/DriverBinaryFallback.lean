@@ -1,5 +1,4 @@
-import Proofs.TypeScript.Parser.DriverBinaryLevel
-import Proofs.TypeScript.Parser.DriverChoice
+import Proofs.TypeScript.Parser.DriverBinaryCast
 import Proofs.TypeScript.Parser.DriverYieldLex
 open Aeneas Aeneas.Std Result
 
@@ -30,119 +29,105 @@ theorem escaped_eq (l : Level) (x : token.Token) (op : Full.BinaryOp)
     simp only [escaped, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
     rfl
 
-private theorem assertion_eq (k : token.TokenKind) :
-    assertion k = ok (if specTokenKind k = .kwAs ∨ specTokenKind k = .kwSatisfies then true else false) := by
-  simp only [assertion, kind_eq, Std.bind_ok,
-    show specTokenKind .KwAs = .kwAs by rfl, show specTokenKind .KwSatisfies = .kwSatisfies by rfl]
-  by_cases a : specTokenKind k = .kwAs <;> by_cases b : specTokenKind k = .kwSatisfies <;>
-    simp [a, b]
-
-private def assertionStep (head : Head) (left : full.Parsed) (x : token.Token) : Step :=
-  if (specToken x).kind = .kwAs ∨ (specToken x).kind = .kwSatisfies then
-    if (specToken x).precedingLineBreak then .Done (.Ok (.Node left))
-    else if (specToken x).flags.fixed || (specToken x).flags.braced then
-      .Done (.Err (.Parse (.SyntaxError x.span.start)))
-    else .Call (.Node .«Type») ⟨x.span.stop, head.depth, head.context⟩ (.Initializer head.saved)
-  else .Done (.Ok (.Node left))
-
-private theorem fallback_eq (head : Head) (left : full.Parsed) (x : token.Token) :
-    fallback head left x =
-      ok (if rule.decode (.Node head.level.rule) = .relational then assertionStep head left x
-        else .Done (.Ok (.Node left))) := by
-  obtain ⟨l, saved, depth, ctx⟩ := head
+private theorem assertion_eq (l : Level) (x : token.Token) :
+    assertion l x = ok ((Full.operatorAssertion (rule.decode (.Node l.rule)) (specToken x)).map
+      encodeAssertion) := by
   cases l
   case Relational =>
-    simp only [fallback, assertion_eq, assertionStep, yield_expression.preceding_line_break_eq,
-      Std.bind_ok, ↓reduceIte, show (specToken x).kind = specTokenKind x.kind by rfl,
-      show (specToken x).flags.fixed = x.flags.fixed by rfl,
-      show (specToken x).flags.braced = x.flags.braced by rfl]
-    by_cases key : specTokenKind x.kind = .kwAs ∨ specTokenKind x.kind = .kwSatisfies
-    · simp only [ite_eq_left key]
-      cases (specToken x).precedingLineBreak <;> cases x.flags.fixed <;> cases x.flags.braced <;> rfl
-    · simp only [ite_eq_right key]
-      rfl
+    simp only [assertion, yield_expression.preceding_line_break_eq, Std.bind_ok, ↓reduceIte,
+      Full.operatorAssertion, show rule.decode (.Node Level.Relational.rule) = .relational by rfl,
+      show (specToken x).kind = specTokenKind x.kind by rfl]
+    cases (specToken x).precedingLineBreak
+    · cases x.kind <;> rfl
+    · rfl
   all_goals
-    simp only [fallback, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
+    simp only [assertion, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
     rfl
-
-private theorem request_type (src : Slice U8) (s t : full.Parser) (q : full.Request)
-    (ctx : Initial.Context) (depth : Nat) (h : s.log.Valid) (ih : Children src depth)
-    (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
-    (hd : q.depth.val = depth) (ext : full.Extends s t) :
-    Delivers src (depth + 1) (nodePost src s
-      (.fail (if depth = 0 then .exhausted else .pending .type)))
-      (.Call (.Node .«Type») q (.Initializer s.log.live)) t := by
-  apply Delivers.call (Nat.lt_succ_of_le hd.le)
-    (ih t q (.Node .«Type») ctx hd hm hc ext.2.1)
-  intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
-      .type ctx q.pos.val) at post
-  have off : Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
-      .type ctx q.pos.val = .fail (if depth = 0 then .exhausted else .pending .type) := by
-    rw [Initial.run, Full.incremental_pending rfl rfl, hd]
-    cases depth <;> rfl
-  rw [off] at post
-  obtain ⟨more, result⟩ := post
-  have grow := ext.trans more
-  unfold resume
-  cases r with
-  | Ok =>
-    obtain ⟨_, _, _, hit, _⟩ := result
-    contradiction
-  | Err err =>
-    cases err with
-    | Pending target =>
-      simp
-      step with trace.Trace.rollback h grow.2.1 grow.2.2.2 as ⟨log, valid, _, tokens⟩
-      apply Delivers.done
-      exact ⟨⟨grow.1, valid, grow.2.2.1, by simp [tokens]⟩, tokens, result.2⟩
-    | Parse e =>
-      simp
-      apply Delivers.done
-      refine ⟨grow, ?_⟩
-      cases e
-      case Miss =>
-        have impossible := result.2
-        cases depth <;> simp at impossible
-      all_goals exact result
 
 theorem fallback_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (left : full.Parsed) (a : Full.Node) (first : Initial.Derivation)
-    (x : token.Token) (depth : Nat) (h : s.log.Valid) (ih : Children src depth)
-    (hm : ctx.mode = specMode t.mode) (hc : head.context = full.project ctx)
+    (x : token.Token) (depth fuel : Nat) (h : s.log.Valid) (h32 : U32.max < Usize.max)
+    (ih : Children src depth) (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
     (ext : full.Extends s t) (rel : full.NodeRel (specSource src) t left a left.span.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
-    (do let step ← fallback head left x; ok (step, t)) ⦃ next u =>
-      Delivers src (depth + 1) (nodePost src s (Initial.prependReply first
-        (match Full.operatorIssue (rule.decode (.Node head.level.rule)) depth (specToken x) with
-         | none => .hit a left.span.stop.val {}
-         | some why => .fail why))) next u ⦄ := by
-  have close : Delivers src (depth + 1) (nodePost src s
-      (Initial.prependReply first (.hit a left.span.stop.val {}))) (.Done (.Ok (.Node left))) t := by
+    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (bound : (specSource src).length - left.span.stop.val < fuel + 1)
+    (scan : Initial.scan (specSource src) left.span.stop.val .normal ctx.mode = .ok (specToken x))
+    (nextTail : OuterTail src s head ctx depth fuel) :
+    fallback t head left x ⦃ next u => Delivers src (depth + 1) (nodePost src s
+      (Initial.prependReply first (Full.operatorFallback (rule.decode (.Node head.level.rule))
+        (specSource src) ctx (Initial.run (Full.incremental Full.driverRules) (specSource src) depth)
+        a left.span.stop.val (specToken x) (fun v q => Full.operatorRest (specSource src) ctx depth
+          (head.level.ops ctx) (nodeRun (specSource src) depth head.level.operand ctx)
+          v q fuel)))) next u ⦄ := by
+  simp only [fallback, assertion_eq, Std.bind_ok, Full.operatorFallback]
+  cases selected : Full.operatorAssertion (rule.decode (.Node head.level.rule)) (specToken x) with
+  | none =>
+    simp only [Option.map, WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, a, left.span.stop.val, first.append {}, rfl, ⟨left, rfl, rel⟩, ?_⟩
     simp [Initial.Derivation.append, ht]
-  rw [fallback_eq, Std.bind_ok, WP.spec_ok, Full.operatorIssue]
-  by_cases owner : rule.decode (.Node head.level.rule) = .relational
-  case neg =>
-    simp only [ite_eq_right owner]
-    exact close
-  simp only [ite_eq_left owner, Full.relationalIssue, assertionStep]
-  by_cases key : (specToken x).kind = .kwAs ∨ (specToken x).kind = .kwSatisfies
-  case neg =>
-    simp only [ite_eq_right key]
-    exact close
-  simp only [ite_eq_left key]
-  cases (specToken x).precedingLineBreak
-  case true => exact close
-  cases ((specToken x).flags.fixed || (specToken x).flags.braced)
-  case true =>
-    apply Delivers.done
-    exact ⟨ext, rfl⟩
-  let child : full.Request := ⟨x.span.stop, head.depth, head.context⟩
-  rw [saved]
-  exact request_type src s t child ctx depth h ih hm hc hd ext
+  | some kind =>
+    simp only [Option.map, show (specToken x).flags.fixed = x.flags.fixed by rfl,
+      show (specToken x).flags.braced = x.flags.braced by rfl]
+    cases x.flags.fixed
+    case true =>
+      simp [failed]
+      exact Delivers.done ⟨ext, rfl⟩
+    cases x.flags.braced
+    case true =>
+      simp [failed]
+      exact Delivers.done ⟨ext, rfl⟩
+    simp only [Bool.false_or, Bool.false_eq_true, ↓reduceIte]
+    step with trace.Trace.trace_push_spec t.log x ext.2.1 as ⟨r, log, hp⟩
+    rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, pushed⟩
+    · simp only [failed, Std.bind_ok, WP.spec_ok]
+      apply Delivers.done
+      exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩
+    simp only [WP.spec_ok]
+    let w := { t with log }
+    let child : full.Request := ⟨x.span.stop, head.depth, head.context⟩
+    have written : full.Extends t w := full.Extends.append_log hv pushed
+    have mode := hm.trans (congrArg specMode ext.1.symm)
+    apply Delivers.call (Nat.lt_succ_of_le hd.le)
+      (ih w child (.Node .«Type») ctx hd mode hc hv)
+    intro result u post
+    change dispatch.StagePost (NodeValue (specSource src)) w result u
+      (Initial.run (Full.incremental Full.driverRules) (specSource src) head.depth.val
+        .type ctx (specToken x).span.stop) at post
+    rw [hd] at post
+    obtain ⟨more, reply⟩ := post
+    have grow := written.trans more
+    have all := ext.trans grow
+    cases result with
+    | Err err =>
+      cases err with
+      | Pending target =>
+        simp only [resume, binary.cast, saved]
+        exact pending_spec (target := target) h all (by rw [reply.2]; rfl)
+      | Parse e =>
+        cases e <;> simp only [resume, binary.cast, failed, Std.bind_ok, WP.spec_ok]
+        all_goals
+          apply Delivers.done
+          refine ⟨all, ?_⟩
+        case TooLarge => exact reply
+        case Miss => rw [reply.2]; rfl
+        all_goals rw [reply]; rfl
+    | Ok value =>
+      obtain ⟨ty, _, tr, hit, ⟨p, rfl, rfl, span, means⟩, tokens⟩ := reply
+      have advance := Full.assertion_progress scan selected hit
+      have remaining := Full.assertion_remaining bound scan selected hit
+      have lo := rel.2.2.bounds.1
+      rw [rel.2.1] at lo
+      let last := Full.assertionTrace kind left.span.stop.val (specToken x) p.span.stop.val tr
+      have history : u.log.tokens.map specToken =
+          s.log.tokens.map specToken ++ (first.append last).tokens := by
+        rw [tokens]
+        simp [w, pushed, ht, last, Full.assertionTrace, Initial.Derivation.append]
+      rw [hit]
+      simp only [resume, Initial.cutReply, Full.prependReply_append]
+      exact cast_hit src s u head ctx left a kind x.span.stop p ty (first.append last)
+        depth fuel h h32 ih hm hc hd saved all (rel.grow grow) ⟨rfl, span, means⟩
+        (lo.trans advance.1.le) history remaining nextTail
 
 end seedbed_typescript.parser.driver.binary
