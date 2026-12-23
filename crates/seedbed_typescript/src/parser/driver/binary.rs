@@ -52,28 +52,27 @@ fn operand(level: Level) -> NodeRule {
 
 fn accepts(level: Level, kind: TokenKind) -> bool {
     match level {
-        Level::Multiplicative => matches!(
-            kind,
-            TokenKind::Star | TokenKind::Slash | TokenKind::Percent
-        ),
-        Level::Additive => matches!(kind, TokenKind::Plus | TokenKind::Minus),
-        Level::Shift => matches!(
-            kind,
-            TokenKind::LeftShift | TokenKind::RightShift | TokenKind::UnsignedRightShift
-        ),
-        Level::Equality => matches!(
-            kind,
-            TokenKind::EqualEqual
-                | TokenKind::NotEqual
-                | TokenKind::StrictEqual
-                | TokenKind::StrictNotEqual
-        ),
-        Level::BitwiseAnd => matches!(kind, TokenKind::Ampersand),
-        Level::BitwiseXor => matches!(kind, TokenKind::Caret),
-        Level::BitwiseOr => matches!(kind, TokenKind::Bar),
-        Level::LogicalAnd => matches!(kind, TokenKind::LogicalAnd),
-        Level::LogicalOr => matches!(kind, TokenKind::LogicalOr | TokenKind::Nullish),
-        Level::Expression => matches!(kind, TokenKind::Comma),
+        Level::Multiplicative => {
+            kind == TokenKind::Star || kind == TokenKind::Slash || kind == TokenKind::Percent
+        }
+        Level::Additive => kind == TokenKind::Plus || kind == TokenKind::Minus,
+        Level::Shift => {
+            kind == TokenKind::LeftShift
+                || kind == TokenKind::RightShift
+                || kind == TokenKind::UnsignedRightShift
+        }
+        Level::Equality => {
+            kind == TokenKind::EqualEqual
+                || kind == TokenKind::NotEqual
+                || kind == TokenKind::StrictEqual
+                || kind == TokenKind::StrictNotEqual
+        }
+        Level::BitwiseAnd => kind == TokenKind::Ampersand,
+        Level::BitwiseXor => kind == TokenKind::Caret,
+        Level::BitwiseOr => kind == TokenKind::Bar,
+        Level::LogicalAnd => kind == TokenKind::LogicalAnd,
+        Level::LogicalOr => kind == TokenKind::LogicalOr || kind == TokenKind::Nullish,
+        Level::Expression => kind == TokenKind::Comma,
     }
 }
 
