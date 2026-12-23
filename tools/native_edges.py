@@ -113,6 +113,17 @@ edge_{name} = prove {ARGS} {fn} {name}-plan {eq}
     return HEADER + "".join(f"use ml.{m} as {a}\n" for m, a in imports.items()) + DOMAINS + "".join(blocks)
 
 
+def closed_evidence(opening, child, proof, call):
+    missing = "-then-not-at-2" if opening else "-then-not-at"
+    tail = {missing: "inr (grind default_tactic)", "": "inl (grind default_tactic)"}
+    paths = call(child, tail, f"(known.{child}-found.ensures.{proof})")
+    facts = {key: f"(λ ready. {term})" for key, term in paths.items()}
+    if opening:
+        facts = {"-then-not-at": "(inr (grind default_tactic))"} | {
+            key: f"(inl (grind default_tactic, {term}))" for key, term in facts.items()}
+    return facts
+
+
 def evidence(name, child, limits, call):
     proof = condition(child, limits)[1]
     if name in PREFIX:
@@ -121,13 +132,7 @@ def evidence(name, child, limits, call):
         return native_choices.descending(facts) if name.startswith("parse_") else facts
     if name in CLOSED:
         opening, _ = CLOSED[name][1]
-        missing = "-then-not-at-2" if opening else "-then-not-at"
-        tail = {missing: "inr (grind default_tactic)", "": "inl (grind default_tactic)"}
-        paths = call(child, tail, f"(known.{child}-found.ensures.{proof})")
-        facts = {key: f"(λ ready. {term})" for key, term in paths.items()}
-        if opening:
-            facts = {"-then-not-at": "(inr (grind default_tactic))"} | {
-                key: f"(inl (grind default_tactic, {term}))" for key, term in facts.items()}
+        facts = closed_evidence(opening, child, proof, call)
         return native_choices.descending(facts) if name.startswith("parse_") else facts
     tail = dict.fromkeys(("-then-at", ""), "(grind default_tactic)")
     paths = call(child, tail, f"(known.{child}-found.ensures.{proof})")

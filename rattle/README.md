@@ -1072,6 +1072,12 @@ position in the new state. Both calls carry the same store or
 delete context. The single member rule ends there. The two raw
 target rules try their respective atoms after a second miss.
 
+`linked/SingleTarget.antt` retries a name or parenthesized target
+only after the member rule misses. A group needs both delimiters.
+The inner target supplies the node ID and the outer hit ends just
+after the closing parenthesis. Each group consumes a proof step
+and the inner parser checks its own depth budget.
+
 `linked/StarredTarget.antt` consumes one star and rejects a second
 before calling the child. A hit builds a store node spanning from
 the first star to the child end. A miss retries the unstarred rule

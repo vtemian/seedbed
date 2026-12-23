@@ -489,6 +489,30 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertNotIn("ensures.target_atom", term)
                 self.assertIn("known.in_ok-budget.field-0", term)
 
+    def test_single_target_retries_name_and_group_only_after_a_member_miss(self):
+        path = "src/parser/target.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.single_targets(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/target", original).split(),
+                         port_runtime.erase("parser/target", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(name, suffix=""):
+            return proof.split(f"{name}-returns{suffix}-clause-single known =", 1)[1].split("\n\n", 1)[0]
+
+        entry = "parse_single_target"
+        group = "single_target_group"
+        self.assertNotIn("parse_single_subscript", clause(entry, "-in_err-budget"))
+        self.assertNotIn("store_name", clause(entry, "-in-Some"))
+        self.assertIn("known.store_name-name.ensures.model", clause(entry, "-then-at"))
+        self.assertIn("known.parse_single_subscript_attribute_target-found.ensures.final_target f", clause(entry))
+        self.assertIn("known.single_target_group.ensures.single f", clause(entry))
+        self.assertNotIn("parse_single_target", clause(group, "-then-not-at"))
+        for suffix in ("-then-not-at-2", ""):
+            self.assertIn("known.parse_single_target-found.ensures.single f ready", clause(group, suffix))
+
     def test_starred_target_descends_only_past_one_star_and_shares_target_dispatch(self):
         names = ("parser", "parser/target")
         for name in names:

@@ -3358,6 +3358,36 @@ def target_sequences(target):
               tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="gather")
 
 
+def target_name(action, order):
+    seen = "grind only (known.at.ensures.value, known.if-at.is)"
+    write = f"""inl ({seen}, (known.{action}-name.result, known.at.ensures.bound known.if-at.is,
+          known.{action}-name.ensures.model, grind default_tactic))"""
+    facts = dict.fromkeys(("-in_err-name", "-then-at"), write)
+    facts.update({key: f"inr ({seen}, {term})" for key, term in order.items()})
+    return facts
+
+
+def single_targets(target):
+    name = "single_target_group"
+    child = "parse_single_target"
+    facts = native_edges.closed_evidence(True, child, "single f ready", child_call)
+    paths(target, "parser/target", name, pattern_signature(name).removeprefix("pub(super) "),
+          "SingleTarget", "Group", "single_target_group_model", tuple(k for k in facts if k), MEMO_ARGS[:-1],
+          recursive=True, label="single", evidence=expression_depth(facts))
+
+    member = "parse_single_subscript_attribute_target"
+
+    def attempt(end):
+        return choice_evidence(member, end, f"known.{member}-found.ensures.final_target f")
+
+    cases = attempt("")
+    fallback = target_name("store_name", {"": f"known.{name}.ensures.single f"})
+    cases.update({key: attempt(term)[""] for key, term in fallback.items()})
+    paths(target, "parser/target", child, pattern_signature(child), "SingleTarget", "Single", "single_target_model",
+          ("-in_err-budget", *(k for k in cases if k)), MEMO_ARGS[:-1], recursive=True, label="single",
+          evidence=expression_depth(native_choices.descending(cases)))
+
+
 def target_atoms(target):
     def attempt(child, fallback):
         label = "edge" if child in {"parenthesized_target", "del_parenthesized"} else "display"
@@ -3368,11 +3398,7 @@ def target_atoms(target):
         ("parse_del_t_atom", "Delete", "delete_atom", "add_name", ("del_parenthesized", "del_tuple", "del_list")),
     ):
         order = native_choices.ordered(children, attempt, f"known.{children[-1]}.ensures.display")
-        seen = "grind only (known.at.ensures.value, known.if-at.is)"
-        write = f"""inl ({seen}, (known.{action}-name.result, known.at.ensures.bound known.if-at.is,
-          known.{action}-name.ensures.model, grind default_tactic))"""
-        facts = dict.fromkeys(("-in_err-name", "-then-at"), write)
-        facts.update({key: f"inr ({seen}, {term})" for key, term in order.items()})
+        facts = target_name(action, order)
         cases = native_choices.descending(facts)
         paths(target, "parser/target", name, pattern_signature(name), "TargetAtom", result, proof,
               tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases, label="target_atom")
@@ -4379,7 +4405,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
-               "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo",
+               "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "SingleTarget",
                "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
@@ -4523,6 +4549,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     target_final(target)
     starred_targets(target)
     target_memo(target)
+    single_targets(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)
