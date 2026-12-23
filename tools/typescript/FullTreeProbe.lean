@@ -2185,16 +2185,57 @@ private def readWitnesses : IO (Array Json) := do
     rows := rows.push (← sourceCase name text)
   return rows
 
+private def literalCases : IO (Array Json) := do
+  let mut literals := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    for (label, text) in literalSources do
+      let name := s!"literal{literals.size}.{ext}"
+      literals := literals.push (← literalFile name text label)
+  return literals
+
+private abbrev ProbeGroup := List (String × IO (Array Json))
+
+private def probeGroups : List ProbeGroup := [
+  [("expressions", expressionCases)],
+  [("types", typeCases)],
+  [("pairs", binaryPairs false)],
+  [("expressionErrors", expressionErrors)],
+  [("expressionTypes", expressionTypeCases)],
+  [("sources", sourceCases)],
+  [("names", nameCases)],
+  [("assignments", binaryPairs true), ("operators", operatorCases)],
+  [("declarations", declarationCases), ("modules", moduleCases), ("pragmas", pragmaCases)],
+  [("classes", classCases), ("callables", callableCases), ("arrows", arrowCases)],
+  [("jsx", jsxCases), ("angles", angleCases)],
+  [("parameters", parameterCases), ("parameterLists", parameterListCases)],
+  [("modifiers", modifierCases), ("thisParameters", thisParameterCases),
+   ("decorators", decoratorCases false), ("decoratorLists", decoratorCases true)],
+  [("returns", returnCases), ("signatureReturns", signatureReturnCases),
+   ("typeParameters", typeParameterCases)],
+  [("callSignatures", signatureCases .call_signature),
+   ("namedSignatures", signatureCases .named_signature),
+   ("indexSignatures", signatureCases .index_signature),
+   ("accessorSignatures", signatureCases .accessor_signature)],
+  [("typeStarts", typeStarts), ("inferRollbacks", inferRollbacks), ("jsdocChecks", jsdocCheckCases)],
+  [("awaits", awaitCases), ("bindings", bindingCases),
+   ("yields", yieldCases true), ("yieldChains", yieldCases false)],
+  [("literals", literalCases), ("keywords", nodeCases "keyword" keywordSites),
+   ("atoms", nodeCases "atom" atomSites)]]
+
+private def runGroup (group : ProbeGroup) : IO (List (String × Json)) :=
+  group.mapM fun (key, action) => do
+    return (key, Json.arr (← action))
+
 def main (args : List String) : IO Unit := do
   if args == ["witnesses"] then
     IO.println (Json.mkObj [("schema", toJson schema), ("sources", .arr (← readWitnesses)),
       ("self", ← directSelfClosing)]).compress
     return
-  let sources ← sourceCases
   if args == ["files"] then
-    IO.println (Json.mkObj [("schema", toJson schema), ("sources", .arr sources)]).compress
+    IO.println (Json.mkObj [("schema", toJson schema), ("sources", .arr (← sourceCases))]).compress
     return
   unless args.isEmpty do throw (IO.userError "Expected no arguments or files")
+  let tasks ← probeGroups.mapM fun group => IO.asTask (runGroup group)
   let cases ← Examples.files.mapM fun (name, text, node) => do
     let src := Spec.Lexical.utf8_text text
     let .mk _ .sourceFile (.many statements _) _ := node
@@ -2203,32 +2244,11 @@ def main (args : List String) : IO Unit := do
       ("indicator", indicatorJson src statements.values)]
   let contexts := (Examples.contexts ++ parameterContexts).map fun (name, text, flags) =>
     Json.mkObj [("name", .str name), ("text", .str text), ("flags", flagsJson flags)]
-  let mut literals := #[]
-  for ext in ["ts", "tsx", "d.ts"] do
-    for (label, text) in literalSources do
-      let name := s!"literal{literals.size}.{ext}"
-      literals := literals.push (← literalFile name text label)
-  IO.println (Json.mkObj [("schema", toJson schema), ("cases", toJson cases), ("literals", .arr literals),
-    ("names", .arr (← nameCases)), ("keywords", .arr (← nodeCases "keyword" keywordSites)),
-    ("atoms", .arr (← nodeCases "atom" atomSites)), ("operators", .arr (← operatorCases)),
+  let mut fields := [("schema", toJson schema), ("cases", toJson cases),
     ("leftHandSides", toJson ((kinds.filter Kind.isLeftHandSide).map Kind.name)),
-    ("pairs", .arr (← binaryPairs false)), ("assignments", .arr (← binaryPairs true)),
-    ("expressions", .arr (← expressionCases)), ("expressionErrors", .arr (← expressionErrors)),
-    ("awaits", .arr (← awaitCases)), ("bindings", .arr (← bindingCases)), ("types", .arr (← typeCases)),
-    ("inferRollbacks", .arr (← inferRollbacks)), ("typeStarts", .arr (← typeStarts)),
-    ("expressionTypes", .arr (← expressionTypeCases)), ("returns", .arr (← returnCases)),
-    ("jsdocChecks", .arr (← jsdocCheckCases)), ("arrows", .arr (← arrowCases)),
-    ("callables", .arr (← callableCases)), ("classes", .arr (← classCases)),
-    ("jsx", .arr (← jsxCases)), ("angles", .arr (← angleCases)),
-    ("declarations", .arr (← declarationCases)), ("modules", .arr (← moduleCases)),
-    ("pragmas", .arr (← pragmaCases)), ("sources", .arr sources),
-    ("signatureReturns", .arr (← signatureReturnCases)), ("typeParameters", .arr (← typeParameterCases)),
-    ("callSignatures", .arr (← signatureCases .call_signature)),
-    ("namedSignatures", .arr (← signatureCases .named_signature)),
-    ("indexSignatures", .arr (← signatureCases .index_signature)),
-    ("accessorSignatures", .arr (← signatureCases .accessor_signature)),
-    ("modifiers", .arr (← modifierCases)), ("thisParameters", .arr (← thisParameterCases)),
-    ("decorators", .arr (← decoratorCases false)), ("decoratorLists", .arr (← decoratorCases true)),
-    ("parameters", .arr (← parameterCases)), ("parameterLists", .arr (← parameterListCases)),
-    ("yields", .arr (← yieldCases true)), ("yieldChains", .arr (← yieldCases false)),
-    ("contexts", toJson contexts)]).compress
+    ("contexts", toJson contexts)]
+  for task in tasks do
+    match ← IO.wait task with
+    | .ok entries => fields := fields ++ entries
+    | .error e => throw e
+  IO.println (Json.mkObj fields).compress
