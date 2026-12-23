@@ -265,6 +265,7 @@ modifier.protected	seedbed_typescript.parser.modifier.parse_modifier
 modifier.public	seedbed_typescript.parser.modifier.parse_modifier
 modifier.readonly	seedbed_typescript.parser.modifier.parse_modifier
 modifier.static	seedbed_typescript.parser.modifier.parse_modifier
+modifier_list.keywords	seedbed_typescript.parser.modifier_list.parse_modifier_list
 module_export_name.name	seedbed_typescript.parser.named.parse_module_export_name
 module_export_name.string	seedbed_typescript.parser.named.parse_module_export_name
 multi_line_comment.block	seedbed_typescript.scanner.trivia.scan_multi_line_comment
