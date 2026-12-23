@@ -23,7 +23,7 @@ theorem index_close_spec (src : Slice U8) (t : full.Parser) (head : Head) (ctx :
   have spec : specTokenKind .RightBracket = .rightBracket := rfl
   cases r with
   | Err e =>
-    cases e <;> simp only [failed, Std.bind_ok, WP.spec_ok]
+    cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok]
     case Miss => exact False.elim (Full.typeCloseReply_committed post.2)
     case TooLarge => exact ⟨_, rfl, ext, post⟩
     all_goals
@@ -34,7 +34,7 @@ theorem index_close_spec (src : Slice U8) (t : full.Parser) (head : Head) (ctx :
   | Ok ending =>
     obtain ⟨right, _, tr, hit, ⟨span, rfl, advance, bound⟩, seen⟩ := post
     rw [spec] at hit
-    rw [hit, WP.spec_ok]
+    erw [hit, WP.spec_ok]
     refine ⟨_, rfl, ext, _, _, tr, rfl, ⟨_, _, rfl, ?_⟩, seen⟩
     exact ⟨rfl, by simp [specSpan, span], lo, advance, bound, rel.grow ext.2.2.1⟩
 
