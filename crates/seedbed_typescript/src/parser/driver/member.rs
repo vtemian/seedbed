@@ -809,11 +809,11 @@ mod tests {
     #[test]
     fn pending_suffixes_restore_the_preexisting_prefix() {
         for (text, rule, expected) in [
-            ("p f.x[yield].y<T>", MEMBER, NodeRule::ImportType),
+            ("p f.x[yield].y<T>", MEMBER, NodeRule::JsdocQuestionType),
             ("p f.x![x=>{}]", MEMBER, NodeRule::Block),
             ("p f.x`a${x=>{}}`", LEFT, NodeRule::Block),
             ("p f(yield).y(x=>{})", LEFT, NodeRule::Block),
-            ("p f(yield)<number, T>", LEFT, NodeRule::ImportType),
+            ("p f(yield)<number, T>", LEFT, NodeRule::JsdocQuestionType),
         ] {
             let src = text.as_bytes();
             let mut state = Parser::empty(Mode::Ts);

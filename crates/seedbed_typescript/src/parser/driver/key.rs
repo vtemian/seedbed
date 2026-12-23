@@ -260,7 +260,7 @@ mod tests {
                 };
                 assert!(matches!(
                     probe_incremental(src, &mut state, q, rule),
-                    Err(StageError::Pending(Rule::Node(NodeRule::ImportType)))
+                    Err(StageError::Pending(Rule::Node(NodeRule::JsdocQuestionType)))
                 ));
                 assert_eq!(state.log.checkpoint(), 1);
                 assert!(matches!(

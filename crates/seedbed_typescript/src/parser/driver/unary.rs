@@ -545,7 +545,7 @@ mod tests {
         ));
         assert!(matches!(
             probe_incremental(b"<T>", &mut state, request(16), ASSERTION),
-            Err(StageError::Pending(Rule::Node(NodeRule::ImportType)))
+            Err(StageError::Pending(Rule::Node(NodeRule::JsdocQuestionType)))
         ));
         assert!(matches!(
             probe_incremental(b"<<T>", &mut state, request(1), ASSERTION),
@@ -696,7 +696,7 @@ mod tests {
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, UNARY),
-            Err(StageError::Pending(Rule::Node(NodeRule::ImportType)))
+            Err(StageError::Pending(Rule::Node(NodeRule::JsdocQuestionType)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(matches!(
