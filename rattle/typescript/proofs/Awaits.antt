@@ -4,6 +4,7 @@ use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 from Rattle.core.specs.Lemmas.Auto use with_elements
 use Rattle.seedbed_typescript.specs.AwaitRole as role
 use Rattle.seedbed_typescript.specs.FileAction as file
+use Rattle.seedbed_typescript.specs.FileDriver as driver
 use Rattle.seedbed_typescript.specs.AwaitCursor as cursor
 use Rattle.seedbed_typescript.specs.AwaitScan as marks
 use Rattle.seedbed_typescript.specs.ScheduleScan as entries
@@ -13,6 +14,14 @@ pub parser-preview-returns-clause-choice :
 parser-preview-returns-clause-choice known =
     file.choose {cap = 256} {tsx = known.args.tsx} {b = known.pass-p.result.0} {r = known.pass-p.result.1}
         known.pass-p.ensures.run (λ ok. grind with_elements) (λ bad. grind with_elements)
+
+pub parser-reparse-returns-clause-run :
+    needs.parser-reparse-returns-clause-run-goal
+parser-reparse-returns-clause-run known =
+    driver.scheduled {cap = 256} {s = known.args.source.now} {tsx = known.args.tsx}
+        {b = known.args.first} {p = known.if-is_empty.value.0}
+        {r = known.args.status} {t = known.if-is_empty.value.1} {entries = known.args.entries.now}
+        known.requires.0 known.requires.1 (grind with_elements)
 
 pub parser-awaits-name_role-returns-in_170-clause-role :
     needs.parser-awaits-name_role-returns-in_170-clause-role-goal

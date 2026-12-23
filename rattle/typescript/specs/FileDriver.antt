@@ -5,12 +5,12 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as
 from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, advance, scanned, issue, depth-limit
 from Rattle.seedbed_typescript.specs.Lexeme use Look, found, empty as blank
-from Rattle.seedbed_typescript.specs.LookProof use significant
+from Rattle.seedbed_typescript.specs.LookProof use significant, unique
 from Rattle.seedbed_typescript.specs.Cursor use Valid, point, initial, ending
 from Rattle.seedbed_typescript.specs.Goals use statement
 from Rattle.seedbed_typescript.specs.Derivations use Run, node
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
-from Rattle.seedbed_typescript.specs.FileRules use Start, Initial, Seed, Selected, Prefix, empty, snoc, End, File, Pending, Report, Parse
+from Rattle.seedbed_typescript.specs.FileRules use Start, Initial, Seed, Selected, Attempt, Scheduled, Prefix, empty, snoc, End, File, Pending, Report, Parse
 from Rattle.seedbed_typescript.specs.FileAgreement use exact
 from Rattle.seedbed_typescript.specs.FileAction use origin as encoded
 from Rattle.seedbed_typescript.specs.FileChoice use Choice, seed, install, choose as plan
@@ -95,6 +95,19 @@ selected {a = a} {b} {r} o run choice =
     let same : seed a ≡ a = grind only (o.12) in
     (o.0, o.1, o.2, o.3, o.4, o.5, o.6, o.7, o.8, o.9, o.10, o.11,
         (b, r, rw same run, choice, refl, refl))
+
+transport : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a c : Parser} →
+    a ≡ c → Selected cap s tsx a → Selected cap s tsx c
+transport eq d = rw eq at d
+
+pub scheduled : {cap : ℕ} {s : List ℕ} {tsx : Bool} {b p : Parser} {r t : Step} {entries : List Entry} →
+    Attempt cap s tsx [] b r → Choice s b.nodes r entries →
+    Attempt cap s tsx entries p t → Scheduled cap s tsx p t
+scheduled {cap} {s} {tsx} {b} {r = r} {entries = entries} (a, o, first) choice (c, fresh, second) =
+    let same : install a entries ≡ c = grind only (o, fresh, unique o.3 fresh.3) in
+    let input = selected {cap = cap} {s = s} {tsx = tsx} {a = a} {b = b} {r = r}
+        {entries = entries} o first choice in
+    (c, transport {cap = cap} {s = s} {tsx = tsx} same input, second)
 
 pub preview : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) →
     Seed cap s tsx a → Statements cap a →

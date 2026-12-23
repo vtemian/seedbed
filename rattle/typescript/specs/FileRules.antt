@@ -81,6 +81,13 @@ Preview source p =
 abbrev pub Selected : List ℕ → Bool → Parser → Type 0
 Selected source tsx p = Start source tsx p (Preview source p)
 
+abbrev pub Scheduled : List ℕ → Bool → Parser → Step → Type 0
+Scheduled source tsx p r = (a : Parser) × Selected source tsx a × File a p r
+
+abbrev pub Finished : List ℕ → Parser → Step → Type 0
+Finished s p r = p.depth ≤ cap ×
+    (r ≡ Ok tt → Roots p.nodes 0 × Source p.nodes (length s) × p.depth ≡ 0)
+
 abbrev pub Initial : List ℕ → Bool → Parser → Type 0
 Initial = Seed
 

@@ -692,6 +692,21 @@ fn preview(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>)
 }
 
 #[total]
+fn reparse<'a>(
+    source: &'a [u8], tsx: bool, first: Parser<'a>, status: Step, entries: &'a [(usize, bool)],
+) -> (Parser<'a>, Step)
+    requires {
+        program.Attempt source.now tsx [] first status ×
+        selection.Choice source.now first.nodes status entries.now ×
+        program.Finished source.now first status
+    }
+    ensures run { program.Scheduled source.now tsx result.0 result.1 }
+    ensures finished { program.Finished source.now result.0 result.1 }
+{
+    if entries.is_empty() { (first, status) } else { pass(source, tsx, entries) }
+}
+
+#[total]
 pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures run { program.Parse source.now tsx result }
     ensures exhaustion { budget.Limit source.now result }
@@ -734,8 +749,29 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
 mod tests {
     use super::{
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
-        FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass,
+        FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass, preview, reparse,
     };
+
+    #[test]
+    fn reparse_can_join_statements_or_reject_a_call() {
+        let join = b"await\nx; export {};";
+        let (first, status, plan) = preview(join, false);
+        assert!(status.is_ok());
+        let (p, next) = reparse(join, false, first, status, &plan);
+        assert!(next.is_ok());
+        assert_eq!(p.nodes[1].kind, AWAIT_EXPRESSION);
+        assert_eq!(p.nodes[1].end, 7);
+        let invalid = b"await(); export {};";
+        let (first, status, plan) = preview(invalid, true);
+        assert!(status.is_ok());
+        let (_, second) = reparse(invalid, true, first, status, &plan);
+        let Err(d) = second else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(d.code, 1109);
+        assert_eq!(d.offset, 6);
+    }
 
     #[test]
     fn file_leaves_await_context_at_the_next_unmarked_statement() {
