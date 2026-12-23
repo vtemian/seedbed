@@ -230,6 +230,17 @@ fn parameter_fields(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::R
     ))
 }
 
+fn jsx_name_fields(
+    src: &[u8],
+    state: &full::Parser,
+    namespace: full::NodeId,
+    name: full::NodeId,
+) -> io::Result<String> {
+    let ns = identifier_json(src, state, namespace)?;
+    let key = identifier_json(src, state, name)?;
+    Ok(format!(r#"["namespace",{ns}],["name",{key}]"#))
+}
+
 fn label_fields(src: &[u8], state: &full::Parser, id: Option<full::NodeId>) -> io::Result<String> {
     let label = match id {
         None => String::from("null"),
@@ -308,20 +319,23 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
             let raw = spelling(src, node.span)?;
             ("RegularExpressionLiteral", format!(r#"["text",{raw}]"#))
         }
+        full::Kind::NamespaceExportDeclaration(id) => {
+            let value = identifier_json(src, state, id)?;
+            (
+                "NamespaceExportDeclaration",
+                format!(r#"["modifiers",null],["name",{value}]"#),
+            )
+        }
         full::Kind::NamespaceImport(id) | full::Kind::NamespaceExport(id) => {
             let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
             namespace_fields(src, state, &node.kind, name)?
         }
         full::Kind::JsxOpeningFragment => ("JsxOpeningFragment", String::new()),
         full::Kind::JsxClosingFragment => ("JsxClosingFragment", String::new()),
-        full::Kind::JsxNamespacedName { namespace, name } => {
-            let ns = identifier_json(src, state, namespace)?;
-            let key = identifier_json(src, state, name)?;
-            (
-                "JsxNamespacedName",
-                format!(r#"["namespace",{ns}],["name",{key}]"#),
-            )
-        }
+        full::Kind::JsxNamespacedName { namespace, name } => (
+            "JsxNamespacedName",
+            jsx_name_fields(src, state, namespace, name)?,
+        ),
         full::Kind::SingleParameter(id) => ("Parameter", parameter_fields(src, state, id)?),
         full::Kind::MetaProperty { keyword, name } => {
             ("MetaProperty", meta_fields(src, state, keyword, name)?)
@@ -395,6 +409,7 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "meta_property" => (NodeRule::MetaProperty, 3),
         "module_export_name" => (NodeRule::ModuleExportName, 3),
         "namespace_segment" => (NodeRule::NamespaceSegment, 3),
+        "namespace_export_declaration" => (NodeRule::NamespaceExportDeclaration, 3),
         "namespace_import" => (NodeRule::NamespaceImport, 2),
         "namespace_export" => (NodeRule::NamespaceExport, 4),
         "single_parameter" => (NodeRule::SingleParameter, 2),

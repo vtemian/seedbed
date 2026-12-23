@@ -146,6 +146,7 @@ pub enum Kind {
     },
     NamespaceImport(NodeId),
     NamespaceExport(NodeId),
+    NamespaceExportDeclaration(NodeId),
     SingleParameter(NodeId),
 }
 
