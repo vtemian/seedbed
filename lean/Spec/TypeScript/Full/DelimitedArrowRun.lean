@@ -6,9 +6,9 @@ open Initial
 
 variable {src : Source} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
 
-theorem eval_delimitedArrow (d : Nat) (label : Alternative .arrow_function)
+theorem eval_disabledArrow (d : Nat) (label : Alternative .arrow_function)
     (isAsync generic : Bool) (active : enabled .arrow_function label ctx = true)
-    (parens : extra .parenthesized_head = false) (types : extra .generic_arrow_head = false) :
+    (disabled : extra (delimitedTarget generic) = false) :
     eval src (run (incremental extra) src d) ctx pos (delimitedArrow label isAsync generic) =
       .fail (delimitedIssue src ctx pos d isAsync generic) := by
   have probe := eval_arrowDecision (src := src) (ctx := ctx) (pos := pos)
@@ -23,7 +23,7 @@ theorem eval_delimitedArrow (d : Nat) (label : Alternative .arrow_function)
     obtain ⟨hq, ht⟩ := arrowDecision_hit probe
     subst q
     subst tr
-    have head := eval_delimitedArrowHead (d := d) parens types hd
+    have head := eval_disabledArrowHead (d := d) disabled hd
     cases v with
     | declined =>
       simp only [Form.mapWithContext, eval, probe, markReply,
@@ -42,6 +42,16 @@ theorem eval_delimitedArrow (d : Nat) (label : Alternative .arrow_function)
       all_goals
         simp only [Form.mapWithContext, eval, probe, head, markReply,
           show (ArrowDecision.definite == .definite) = true by rfl, ↓reduceIte]
+
+theorem eval_delimitedArrow (d : Nat) (label : Alternative .arrow_function)
+    (isAsync generic : Bool) (active : enabled .arrow_function label ctx = true)
+    (parens : extra .parenthesized_head = false) (types : extra .generic_arrow_head = false) :
+    eval src (run (incremental extra) src d) ctx pos (delimitedArrow label isAsync generic) =
+      .fail (delimitedIssue src ctx pos d isAsync generic) := by
+  apply eval_disabledArrow d label isAsync generic active
+  cases generic
+  · exact parens
+  · exact types
 
 def issueChoice (first rest : Failure) : Failure :=
   if first = .miss then rest else first
