@@ -43,7 +43,7 @@ pub unary : {i j : ℕ} {v : View} → operators.Shape i j v → Item ts.Unary i
 unary (operators.base d) =
     let root = chain d in
     (root.0, root.1, grind only (root.2), root.3)
-unary (operators.tag h) = node (grind only (h))
+unary (operators.tag h _ _) = node (grind only (h))
 unary (operators.post _) = node (grind)
 unary (operators.update _) = node (grind)
 unary (operators.prefix lo hi _) = node (grind only (lo, hi))

@@ -315,8 +315,8 @@ Changing the comparison at that threshold failed verification. Casts and
 Prefix operators have a single operand. Prefix and postfix updates wrap
 a left-hand-side expression. An angle-bracket assertion has a type
 followed by a recursively interpreted operand. Reversing those children
-failed verification. The JSX case constrains its root kind
-and span.
+failed verification. The JSX case retains the root kind, span and
+recursive layout evidence from [JsxAgreement](specs/JsxAgreement.antt).
 
 [PowerAgreement](specs/PowerAgreement.antt) relates the two exponentiation
 guards to the compiler's `isUpdateExpression` switch. A successful outer
@@ -409,7 +409,8 @@ layout identifies its body and leaves the header to the loop rules.
 
 [CompilerFields](specs/CompilerFields.antt) gives an independent child
 layout for all 30 ordinary statement kinds, 29 expression-related
-kinds including template spans, and the 24 dedicated type-node kinds.
+kinds including template spans, 24 dedicated type-node kinds and 13 JSX
+kinds including text and fragment delimiters.
 [The generator](generate.mjs)
 calls TypeScript 5.9.3's `forEachChild` on a probe for each kind and reads
 the visited members from `typescript.d.ts` with the compiler's type checker.
@@ -466,10 +467,22 @@ including the decorators, and [ClassPath.locate](specs/ClassPath.antt)
 applies to each direct member. The separate chain proof keeps only the
 final block for function expressions and the root for class expressions.
 
-JSX still has only a root category in that proof. The layouts classify
-type arguments and the expressions
-inside groups, arguments and substitutions without recursively checking
-all their children.
+[JsxAgreement.derive](specs/JsxAgreement.antt) follows successful
+`parse_jsx` derivations through opening and closing elements, self-closing
+tags and fragments. [JsxNames](specs/JsxNames.antt) checks receiver,
+dotted and namespaced names. [JsxLists](specs/JsxLists.antt) keeps ordered
+attributes and children, including recursive evidence for nested elements
+in either list. [JsxContainers](specs/JsxContainers.antt) distinguishes
+a spread attribute from a child expression with an optional spread token.
+The corresponding parser functions have compiler layout postconditions.
+Moving the closing tag before the children, reversing namespace fields
+or restricting a spread attribute to an identifier broke the proofs.
+
+[JsxTree.Checked](specs/JsxTree.antt) stops at type arguments and the
+expressions inside braces. These fields must have the compiler's root
+categories. The separate expression proofs also classify the roots inside
+groups, arguments and substitutions without recursively checking all
+their children.
 
 The public [statement result](specs/StatementPath.antt) includes this
 recursive proof for every expression statement reached on a stated path.

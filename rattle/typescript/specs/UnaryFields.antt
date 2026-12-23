@@ -5,7 +5,9 @@ from Rattle.seedbed_typescript.specs.Grammar use enter, last, close, mark
 from Rattle.seedbed_typescript.specs.Goals use Goal, Need, typed, unary-in, chain, jsx-element
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
-from Rattle.seedbed_typescript.specs.JsxGrowth true use success
+from Rattle.seedbed_typescript.specs.JsxAgreement cap use derive as element
+from Rattle.seedbed_typescript.specs.JsxTree use Checked
+from Rattle.seedbed_typescript.specs.CompilerFields use Layout
 from Rattle.seedbed_typescript.specs.Roots use Jsx
 from Rattle.seedbed_typescript.specs.UnaryRules cap use Head, UnaryHeadCalls, required
 from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use operator
@@ -13,15 +15,13 @@ from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax
 pub from Rattle.seedbed_typescript.specs.TypeArgumentFields cap use target
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 use Rattle.seedbed_typescript.specs.ChainFields cap as member
-from Rattle.seedbed_typescript.specs.TreeEncoding use interval, prefix as original
 from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, finish
-from native.List use take-length
 from Rattle.seedbed_typescript.specs.JsxTokens use leave
 use Rattle.seedbed_typescript.specs.UnaryRules cap as rules
 
 pub data Shape : ℕ → ℕ → View → Type 0 where
     base : {i j : ℕ} {v : View} → member.Shape i j v → Shape i j v
-    tag : {i j k : ℕ} {kids : View} → Jsx k → Shape i j (add nil k i j kids)
+    tag : {i j k : ℕ} {kids : View} → Jsx k → Layout k kids → Checked kids → Shape i j (add nil k i j kids)
     post : {i x j : ℕ} {v : View} → member.Shape i x v → Shape i j (add nil 226 i j v)
     update : {i x j : ℕ} {v : View} → member.Shape x j v → Shape i j (add nil 225 i j v)
     prefix : {i x j k : ℕ} {v : View} → 221 ≤ k → k ≤ 225 →
@@ -33,13 +33,9 @@ abbrev pub Meaning : Parser → Parser → Type 0
 Meaning a b = (v : View) × Shape a.token.start b.end v × Output a b v
 
 tagged : {a b : Parser} → Run (jsx-element a b (Ok tt)) → Meaning a b
-tagged {a} {b} (node d next) =
-    let s = success {cap = cap} {a = a} {b = b} d (λ g h. run (next g h)) in
-    let p = s.1 in
-    let grow = s.4.0 in
-    let out : Output a p grow.1.0 = grind only (interval grow.1.1 (grind), original grow.0, take-length p.nodes) in
-    (add nil s.0 a.token.start b.end grow.1.0, tag s.2,
-        grind only (s.3, finish a p (close (mark a) s.0 p) s.0 out refl))
+tagged {a} {b} d =
+    let s = element d in
+    (add nil s.0 a.token.start b.end s.1, tag s.2 s.3 s.4, s.5)
 
 wrap : {a u x b : Parser} {k : ℕ} → (d : Head a k u) →
     ((g : Goal) → Need (UnaryHeadCalls d) g → Run g) → Meaning u x →
