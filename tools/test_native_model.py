@@ -2180,6 +2180,31 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/compound", original).split(),
                          port_runtime.erase("parser/compound", source.read_text()).split())
 
+    def test_try_statement_prefers_finally_then_plain_handlers_then_starred(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.try_statement(self.root)
+        proof = self.lib.read_text()
+        paths = ("-in_err-budget", "-then-not-at", "-in_err-after", "-in_err-found", "-else-found",
+                 "-in_err-found-2", "-in-Some", "-in_err-handlers", "-in_err-tail", "-then-end-end",
+                 "-in_err-handlers-2", "-then-end-end-2", "-in_err-tail-2", "")
+        for i, path in enumerate(paths):
+            key = f"parse_try_stmt-returns{path}-clause-action known = λ level. try_model (layers.lines level)"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.forced-after.ensures.model" in body, i >= 2)
+            self.assertEqual("known.parse_block-found.ensures.action level" in body, i >= 3)
+            self.assertEqual("known.parse_finally_block-found.ensures.action level" in body, i >= 5)
+            self.assertEqual("known.repeat_except_block-handlers.ensures.action" in body, i >= 7)
+            self.assertEqual("known.repeat_except_star_block-handlers.ensures.action" in body, i >= 10)
+            self.assertEqual("known.try_tail-tail.ensures.action" in body, i in (8, 9))
+            self.assertEqual("known.try_tail-tail-2.ensures.action" in body, i >= 12)
+            self.assertEqual("known.finish_try.ensures.model" in body, i == 6)
+            self.assertEqual("known.finish_try-then-end-end.ensures.model" in body, i == 9)
+            self.assertEqual("known.finish_try-2.ensures.model" in body, i == 13)
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_handler_loops_extend_only_on_an_advancing_hit(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()

@@ -2110,6 +2110,15 @@ the optional `else` and `finally` blocks in order. A miss contributes
 an empty list and keeps that clause's starting cursor. The second
 block uses the parser returned by the first. Either error propagates.
 
+`linked/TryStatement.antt` compares `parse_try_stmt`. A successful
+`finally` immediately after the body skips both handler loops.
+Otherwise the plain loop runs first. If it does not advance, the
+starred loop starts with an empty list at the same body end in the
+parser returned by the plain loop. An unchanged starred cursor is
+a miss. A selected group reads the optional tail and calls
+`finish_try` with the corresponding flag. Each child condition is
+needed only on paths reaching that child.
+
 `linked/IfChain.antt` compares `parse_if_stmt`, `parse_elif_stmt` and
 the shared `if_chain`. A successful `elif` becomes a one-element list
 before `finish_if`. Only a miss tries the optional `else` block.

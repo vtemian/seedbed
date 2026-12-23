@@ -2574,6 +2574,56 @@ def clause_blocks(target):
               domain="lines", evidence=branches)
 
 
+def try_statement(target):
+    def group(star, retry):
+        child = "repeat_except_star_block" if star else "repeat_except_block"
+        number, empty, finish = ("-2", "new-3", "finish_try-2") if star else ("", "new-2", "finish_try-then-end-end")
+        handlers = f"in_ok-handlers{number}"
+        head = f"""(known.borrow-{child}.new, known.{child}-handlers.result,
+            grind only (known.{child}-handlers.ensures.action level, known.{empty}.ensures.value), """
+        cases = {"-in_err-handlers" + number: head + f"""inl (known.in_err-handlers{number}.field-0,
+            known.in_err-handlers{number}.is, refl, known.end-state))"""}
+        start = head + f"inr (known.{handlers}.field-0, known.{handlers}.is, "
+        for path, end in retry.items():
+            cases[path] = start + f"inr (grind only known.if-end-end{number}.is, {end})))"
+        for failed in (False, True):
+            tag = "Err" if failed else "Ok"
+            branch = f"known.in_{tag.lower()}-tail{number}"
+            end = "(refl, known.end-state)" if failed else f"""grind only (pos, items, known.{finish}.ensures.model)"""
+            path = "-in_err-tail" + number if failed else "" if star else "-then-end-end"
+            cases[path] = start + f"""inl (grind only known.if-end-end{number}.is, (known.borrow-try_tail{number}.new,
+            {tag} {branch}.field-0, grind only (known.try_tail-tail{number}.ensures.action level, {branch}.is), {end}))))"""
+        return cases
+
+    starred = group(True, {"-then-end-end-2": "(known.no_match-then-end-end.ensures.value, known.end-state)"})
+    final = """(λ v items. (known.borrow-parse_finally_block.new, known.parse_finally_block-found.result,
+        known.parse_finally_block-found.ensures.action level, """
+    body = {
+        "-in_err-found-2": final + "inl (known.in_err-found-2.field-0, known.in_err-found-2.is, refl, known.end-state)))",
+        "-in-Some": final + """inr (inr (known.in-Some-found.field-0,
+            grind only (known.in_ok-found-2.is, known.in-Some-found.is),
+            grind only (pos, items, known.new.ensures.value, known.new-in-Some.ensures.value,
+                known.finish_try.ensures.model)))))""",
+    }
+    for path, chain in group(False, starred).items():
+        body[path] = final + f"inr (inl (grind only (known.in_ok-found-2.is, known.in-None-found.is), {chain}))))"
+    block = child_call("parse_block", body, "known.parse_block-found.ensures.action level")
+    head = """inl (grind only (known.at.ensures.value, known.if-not-at.is),
+        (known.forced-after.result, known.forced-after.ensures.model, """
+    calls = {"-then-not-at": "inr (grind default_tactic)",
+             "-in_err-after": head + "inl (known.in_err-after.field-0, known.in_err-after.is, refl, known.end-state)))"}
+    forced = "grind only (known.forced-after.ensures.value, known.in_ok-after.is)"
+    for path, rest in block.items():
+        rest = rest.replace("known.in-Some.field-0, grind default_tactic",
+                            "known.in-Some.field-0, grind only (known.in_ok-found.is, known.in-Some.is)")
+        calls[path] = head + f"""inr (known.in_ok-after.field-0, known.in_ok-after.is,
+            {forced}, {forced}, {rest})))"""
+    branches = native_choices.descending({k: f"(λ p pos. {v})" for k, v in calls.items()})
+    paths(target, "parser/compound", "parse_try_stmt", pattern_signature("parse_try_stmt"), "TryStatement",
+          "Parse", "try_model", tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True,
+          label="action", domain="lines", evidence=branches)
+
+
 def gather_loops(target):
     args = ("source.now", "state.old", "budget", "sequence")
     initial = " ".join(f"now.args.{arg}" for arg in args)
@@ -5410,7 +5460,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName", "HandlerChoice", "GatherLoop",
+               "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
+               "HandlerChoice", "GatherLoop", "TryStatement",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -5550,6 +5601,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     handler_name(target)
     handler_choice(target)
     gather_loops(target)
+    try_statement(target)
     while_loop(target)
     conditional_statements(target)
     for_header(target)
