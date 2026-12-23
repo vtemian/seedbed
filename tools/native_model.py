@@ -3405,6 +3405,63 @@ def annotation_tail(finish):
     }
 
 
+def assigned_targets(target):
+    args = ("source.now", "state.old", "budget", "sequence")
+    signature = """fn repeat_assigned_target(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError>"""
+    ensure_model(target, "parser/statement", signature, "AssignedTargets", "Repeat", (*args, "state.new"),
+                 recursive=True, label="assigned")
+    module = "Rattle.seedbed_python.specs.AssignedTargets"
+    inv = target / "proofs/Invariants.antt"
+    old = """parser-statement-repeat_assigned_target = record {
+  loop-state = λ now. Preserves now.args.state.old now.state.old;"""
+    initial = " ".join(f"now.args.{arg}" for arg in args)
+    new = old[:-1] + f" ×\n      TrackAssigned {initial} now.state.old now.sequence;"
+    inv.write_text(f"from {module} use Track as TrackAssigned\n" + link.replace_once(inv.read_text(), old, new))
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    current = """known.loop-state.state
+    (record { items = known.loop-state.sequence-items; end = known.loop-state.sequence-end })"""
+    tracked = """known.loop-state.invariant.1
+    (grind only (known.no_assignment_marker.ensures.model, known.if-no_assignment_marker.is))"""
+    call = f"""{current} known.borrow-parse_star_targets.new known.parse_star_targets-found.result
+    {tracked} known.parse_star_targets-found.ensures.targets"""
+    end = f"end_targets {inputs} known.args.state.new _\n    {call}"
+    proofs = {
+        "loop-state-init": f"(grind default_tactic, begin_targets {inputs})",
+        "loop-state-preserved": f"""(grind only (known.loop-state.invariant.0, known.parse_star_targets-found.ensures.frame),
+    keep_target {inputs}
+    {call} known.in-Some.field-0
+    (record {{ items = known.borrow-push.new; end = known.in-Some.field-0.end + 1 }})
+    (grind only (known.in_ok-found.is, known.in-Some.is)) (grind only (known.at.ensures.value, known.if-not-at.is))
+    (known.push.ensures.value, refl,
+        grind only (known.ranges-loop-state.sequence-items-facts.0, known.wide_words.address_space)))""",
+        "returns-then-no_assignment_marker-clause-assigned": f"""skip_targets {inputs} known.args.state.new _
+    {current} {tracked} (grind default_tactic)""",
+        "returns-in_err-found-clause-assigned": f"""{end}
+    (inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))""",
+        "returns-else-found-clause-assigned": f"{end} (inr (inl (grind default_tactic)))",
+        "returns-then-not-at-clause-assigned": f"""{end}
+    (inr (inr (known.in-Some.field-0, grind only (known.in_ok-found.is, known.in-Some.is),
+        inl (grind only (known.at.ensures.value, known.if-not-at.is), (refl, known.end-state)))))""",
+    }
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    use = f"from Prim.Native.Nat use ◌+◌\nfrom {module} use begin_targets, keep_target, skip_targets, end_targets\n"
+    text = link.replace_once(lib.read_text(), needs, use + needs)
+    for ending, proof in proofs.items():
+        goal = f"parser-statement-repeat_assigned_target-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def assignment_scan(target, labels):
     source = (target / "src/parser/statement.rt").read_text()
     body = source.split("fn assignment_marker(", 1)[1].split("\n}", 1)[0]
@@ -4592,7 +4649,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
                "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget",
-               "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented", "AssignmentScan",
+               "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented", "AssignmentScan", "AssignedTargets",
                "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
@@ -4742,6 +4799,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     annotated_target(target)
     augmented_assignment(target)
     assignment_scan(target, labels)
+    assigned_targets(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)

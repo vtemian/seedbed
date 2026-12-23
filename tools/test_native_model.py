@@ -489,6 +489,35 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertNotIn("ensures.target_atom", term)
                 self.assertIn("known.in_ok-budget.field-0", term)
 
+    def test_assignment_loop_adds_a_target_only_after_equals(self):
+        path = "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.assigned_targets(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+        self.assertIn("TrackAssigned now.args.source.now now.args.state.old now.args.budget", inv.read_text())
+        proof = self.lib.read_text()
+
+        def clause(path):
+            return proof.split(f"repeat_assigned_target-{path} known =", 1)[1].split("\n\n", 1)[0]
+
+        skip = clause("returns-then-no_assignment_marker-clause-assigned")
+        self.assertIn("skip_targets", skip)
+        self.assertNotIn("parse_star_targets", skip)
+        for exit_name in ("in_err-found", "else-found", "then-not-at"):
+            term = clause(f"returns-{exit_name}-clause-assigned")
+            self.assertIn("known.parse_star_targets-found.ensures.targets", term)
+            self.assertNotIn("known.borrow-push", term)
+        step = clause("loop-state-preserved")
+        self.assertIn("known.no_assignment_marker.ensures.model", step)
+        self.assertIn("known.borrow-push.new", step)
+        self.assertIn("known.in-Some.field-0.end + 1", step)
+        self.assertIn("known.wide_words.address_space", step)
+
     def test_assignment_lookahead_checks_both_limits_and_each_token_exit(self):
         path = "src/parser/statement.rt"
         original = (native_model.link.RATTLE / path).read_text()
