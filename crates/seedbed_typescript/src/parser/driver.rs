@@ -20,6 +20,8 @@ mod conditional;
 mod conditional_type;
 mod constructor;
 mod cursor;
+#[cfg(test)]
+mod cursor_tests;
 mod decorator;
 mod decorators;
 mod generic_arrow_head;
@@ -44,6 +46,8 @@ mod object_binding;
 mod optional;
 mod parameter;
 mod parameter_binding;
+#[cfg(test)]
+mod parameter_cursor_tests;
 mod parameter_probe;
 mod paren_arrow;
 mod power;
