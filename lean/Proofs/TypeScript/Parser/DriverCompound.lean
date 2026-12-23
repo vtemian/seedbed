@@ -42,7 +42,8 @@ private theorem members_spec (src : Slice U8) (s t u : full.Parser) (q : full.Re
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ [left]) (lo : left.span.start.val ≤ left.span.stop.val)
-    (post : dispatch.StagePost (dispatch.ItemsValue (specSource src)) t r u
+    (bound : left.span.stop.val ≤ (specSource src).length)
+    (post : dispatch.StagePost (dispatch.MembersValue (specSource src)) t r u
       (innerRun .Literal (specSource src) q.depth.val ctx left.span.stop.val)) :
     members src u (s.log.live, left.span) q.context r ⦃ next out =>
       Delivers src (q.depth.val + 1) (nodePost src s
@@ -65,9 +66,10 @@ private theorem members_spec (src : Slice U8) (s t u : full.Parser) (q : full.Re
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok x =>
-    obtain ⟨v, stop, tr, hit, ⟨items, rfl, rel⟩, tokens⟩ := reply
+    obtain ⟨v, stop, tr, hit, ⟨items, rfl, listed⟩, tokens⟩ := reply
     have span := Full.incremental_type_member_list_span (extra := Full.driverRules)
       (src := specSource src) (ctx := ctx) (pos := left.span.stop.val) (d := q.depth.val) hit
+    have rel := listed.bounded (by rw [span]; exact bound)
     have start : left.span.stop.val = items.span.start.val :=
       (congrArg Span.start span).symm.trans (congrArg Span.start rel.span)
     have lower : left.span.start.val ≤ items.span.stop.val := by
@@ -138,6 +140,6 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : Fo
         (ih t child (.Items .TypeMemberList) ctx rfl hm hc hv)
       intro reply u post
       rw [resume, resume_type]
-      exact members_spec src s t u q ctx left reply hm hc h h32 ext ht bounds.1 post
+      exact members_spec src s t u q ctx left reply hm hc h h32 ext ht bounds.1 bounds.2 post
 
 end seedbed_typescript.parser.driver.compound

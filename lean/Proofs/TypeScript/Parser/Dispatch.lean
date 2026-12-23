@@ -52,10 +52,17 @@ def StagePost {A B : Type} (rel : full.Parser → A → B → Nat → Prop) (s :
   | .Err (.Parse e) => full.FailurePost s out e answer
   | .Ok p => full.HitPost s out (rel out p) answer
 
+def Listed (src : Source) (out : full.Parser) (items : full.Items)
+    (v : Initial.Items Full.Node) (stop : Nat) : Prop :=
+  full.ItemsRel src out items v stop ∨
+    (src.length < stop ∧ v = ⟨⟨stop, stop⟩, [], false⟩ ∧
+      items.span.start.val = stop ∧ items.span.stop.val = stop ∧
+      items.values.val = [] ∧ items.trailing_comma = false)
+
 def ValueRel {B : Type} (src : Source) (out : full.Parser) (v : Value) (x : B) (stop : Nat) : Prop :=
   match v with
   | .Node p => ∃ n : Full.Node, HEq x n ∧ full.NodeRel src out p n stop
-  | .Items p => ∃ xs : Initial.Items Full.Node, HEq x xs ∧ full.ItemsRel src out p xs stop
+  | .Items p => ∃ xs : Initial.Items Full.Node, HEq x xs ∧ Listed src out p xs stop
   | .Delimited span items =>
     ∃ d : Full.Delimited, HEq x d ∧ full.DelimitedRel src out span items d stop
   | .At p cursor => ∃ n : Full.Node, HEq x n ∧ full.AtRel src out (p, cursor) n stop
@@ -131,6 +138,23 @@ theorem ElementValue.value {src : Source} {pos : Nat} {out : full.Parser} {x : V
   · exact AtValue.value h
   · exact CursorValue.value h
 
+def MembersValue (src : Source) (out : full.Parser) (x : Value) (v : Initial.Items Full.Node)
+    (stop : Nat) : Prop :=
+  ∃ p, x = .Items p ∧ Listed src out p v stop
+
+theorem MembersValue.value {src : Source} {out : full.Parser} {x : Value}
+    {v : Initial.Items Full.Node} {stop : Nat} (h : MembersValue src out x v stop) :
+    ValueRel src out x v stop := by
+  obtain ⟨p, rfl, rel⟩ := h
+  exact ⟨v, HEq.rfl, rel⟩
+
+theorem Listed.bounded {src : Source} {out : full.Parser} {items : full.Items}
+    {v : Initial.Items Full.Node} {stop : Nat} (h : Listed src out items v stop)
+    (bound : v.span.start ≤ src.length) : full.ItemsRel src out items v stop := by
+  rcases h with normal | ⟨past, rfl, _⟩
+  · exact normal
+  · exact False.elim (Nat.not_lt_of_ge bound past)
+
 def EntryRel (src : Source) (pos : Nat) :
     (owner : Rule) → full.Parser → Value → Full.Value owner → Nat → Prop
   | .attribute_entry => CursorValue src pos
@@ -155,13 +179,17 @@ def EntryRel (src : Source) (pos : Nat) :
   | .optional_suffix => AccessValue src
   | .optional_chain => ChainValue src
   | .binding_element | .array_element => ElementValue src pos
+  | .type_member_list => MembersValue src
   | owner => resultRel src (Initial.resultKind owner)
 
 private theorem result_value {src : Source} {kind : Initial.ResultKind} {out : full.Parser} {x : Value}
     {v : Initial.ResultKind.interpret Full.Node Full.Delimited kind} {stop : Nat}
     (h : resultRel src kind out x v stop) : ValueRel src out x v stop := by
   cases kind
-  case node | items =>
+  case items =>
+    obtain ⟨p, rfl, rel⟩ := h
+    exact ⟨v, HEq.rfl, Or.inl rel⟩
+  case node =>
     obtain ⟨p, rfl, rel⟩ := h
     exact ⟨v, HEq.rfl, rel⟩
   case delimited =>
@@ -180,6 +208,7 @@ theorem EntryRel.value {src : Source} {pos : Nat} {owner : Rule} {out : full.Par
     | exact AccessValue.value h
     | exact ChainValue.value h
     | exact ElementValue.value h
+    | exact MembersValue.value h
     | exact CursorValue.value h
     | exact result_value h
 
