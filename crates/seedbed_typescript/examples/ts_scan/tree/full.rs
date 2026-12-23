@@ -79,20 +79,38 @@ fn operator_kind(k: TokenKind) -> io::Result<&'static str> {
 }
 
 fn keyword_kind(k: TokenKind) -> io::Result<&'static str> {
-    Ok(match k {
-        TokenKind::KwAny => "AnyKeyword",
-        TokenKind::KwUnknown => "UnknownKeyword",
-        TokenKind::KwString => "StringKeyword",
-        TokenKind::KwNumber => "NumberKeyword",
-        TokenKind::KwBigint => "BigIntKeyword",
-        TokenKind::KwSymbol => "SymbolKeyword",
-        TokenKind::KwBoolean => "BooleanKeyword",
-        TokenKind::KwUndefined => "UndefinedKeyword",
-        TokenKind::KwNever => "NeverKeyword",
-        TokenKind::KwObject => "ObjectKeyword",
-        TokenKind::KwVoid => "VoidKeyword",
+    Ok(match crate::name(k) {
+        "kwAny" => "AnyKeyword",
+        "kwUnknown" => "UnknownKeyword",
+        "kwString" => "StringKeyword",
+        "kwNumber" => "NumberKeyword",
+        "kwBigint" => "BigIntKeyword",
+        "kwSymbol" => "SymbolKeyword",
+        "kwBoolean" => "BooleanKeyword",
+        "kwUndefined" => "UndefinedKeyword",
+        "kwNever" => "NeverKeyword",
+        "kwObject" => "ObjectKeyword",
+        "kwVoid" => "VoidKeyword",
         _ => return Err(io::Error::other("expected a type keyword")),
     })
+}
+
+fn namespace_fields(
+    src: &[u8],
+    state: &full::Parser,
+    owner: &full::Kind,
+    name: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    let kind = match (owner, &name.kind) {
+        (full::Kind::NamespaceImport(_), full::Kind::Identifier) => "NamespaceImport",
+        (
+            full::Kind::NamespaceExport(_),
+            full::Kind::Identifier | full::Kind::StringLiteral { .. },
+        ) => "NamespaceExport",
+        _ => return Err(io::Error::other("invalid namespace name")),
+    };
+    let value = node_json(src, state, name)?;
+    Ok((kind, format!(r#"["name",{value}]"#)))
 }
 
 fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<String> {
@@ -155,16 +173,7 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
         }
         full::Kind::NamespaceImport(id) | full::Kind::NamespaceExport(id) => {
             let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
-            let kind = match (&node.kind, &name.kind) {
-                (full::Kind::NamespaceImport(_), full::Kind::Identifier) => "NamespaceImport",
-                (
-                    full::Kind::NamespaceExport(_),
-                    full::Kind::Identifier | full::Kind::StringLiteral { .. },
-                ) => "NamespaceExport",
-                _ => return Err(io::Error::other("invalid namespace name")),
-            };
-            let value = node_json(src, state, name)?;
-            (kind, format!(r#"["name",{value}]"#))
+            namespace_fields(src, state, &node.kind, name)?
         }
         full::Kind::SingleParameter(id) => {
             let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
