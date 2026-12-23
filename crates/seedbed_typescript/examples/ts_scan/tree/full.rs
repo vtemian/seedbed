@@ -814,6 +814,7 @@ fn node_fields(
         BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right)?,
         full::Kind::ConditionalExpression(..) => conditional_fields(src, state, &node.kind)?,
         full::Kind::SimpleArrow { .. } => arrow_fields(src, state, &node.kind)?,
+        full::Kind::Decorator(id) => expression_fields(src, state, "Decorator", id)?,
         full::Kind::EqualsGreaterThanToken => ("EqualsGreaterThanToken", String::new()),
         full::Kind::OmittedExpression => ("OmittedExpression", String::new()),
         ComputedPropertyName(id) => expression_fields(src, state, "ComputedPropertyName", id)?,

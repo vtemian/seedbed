@@ -14,6 +14,7 @@ mod comma;
 mod concise;
 mod conditional;
 mod constructor;
+mod decorator;
 mod delimited_arrow;
 mod key;
 mod list;
@@ -116,6 +117,7 @@ enum Frame {
     AfterYield(Request),
     AfterArrow(Request),
     ArrowBody(arrow::Head),
+    Decorator(decorator::Head),
     ThisType(this_parameter::Head),
     AssignmentHead(usize, Request),
     AssignmentOperator(assignment::Head),
@@ -383,6 +385,8 @@ fn enter_secondary(
         Rule::Node(NodeRule::TemplateSpan) => template::span(inner, Flavor::Ordinary),
         Rule::Node(NodeRule::TaggedTemplateSpan) => template::span(inner, Flavor::Tagged),
         Rule::Node(NodeRule::TemplateTypeSpan) => template::span(inner, Flavor::Type),
+        Rule::Node(NodeRule::DecoratorExpression) => decorator::expression(inner),
+        Rule::Node(NodeRule::Decorator) => decorator::start(src, state, inner),
         Rule::Node(NodeRule::ArrowFunction) => arrow::start(src, state, inner),
         Rule::Node(NodeRule::ConciseBody) => concise::start(src, state.mode, inner),
         Rule::Node(NodeRule::SignatureReturn) => returns::signature(src, state, inner),
@@ -486,6 +490,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             other => Step::Done(other),
         },
         Frame::ArrowBody(head) => arrow::finish(src, state, &head, reply),
+        Frame::Decorator(head) => decorator::finish(src, state, &head, reply),
         Frame::ThisType(head) => this_parameter::finish(state, head, reply),
         Frame::Retry(q, next) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => retry(q, next),

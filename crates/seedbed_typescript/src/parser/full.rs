@@ -246,6 +246,7 @@ pub enum Kind {
     NamespaceExport(NodeId),
     NamespaceExportDeclaration(NodeId),
     SingleParameter(NodeId),
+    Decorator(NodeId),
     ThisParameter {
         name_stop: usize,
         ty: Option<NodeId>,
