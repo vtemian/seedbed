@@ -5,14 +5,15 @@ open Aeneas Aeneas.Std Result
 namespace seedbed_typescript.parser.driver.array_binding
 
 open Spec.TypeScript
-open list (Head child)
+open list (Head)
 
-def Processed (src : Source) (s : full.Parser) (head : Head) (items : Initial.Items Full.Node)
+def Processed (owner : Owner) (src : Source) (s : full.Parser) (head : Head)
+    (items : Initial.Items Full.Node)
     (answer : Initial.Reply Full.ArrayPart) (step : Step) (out : full.Parser) : Prop :=
   full.Extends s out ∧
   ((∃ e, step = .Done (.Err (.Parse e)) ∧ e ≠ .Miss ∧ full.FailurePost s out e answer) ∨
     ∃ next : Head, ∃ value flag stop tr, answer = .hit (value, flag) stop tr ∧
-      step = .Call (.Node .BindingElement) (child next) (.ArrayBinding next) ∧
+      step = owner.request next ∧
       next.saved = head.saved ∧ next.start = head.start ∧ next.depth = head.depth ∧
       next.context = head.context ∧
       next.Valid src out (Full.pushArray items value stop (flag.getD true)) ∧
@@ -21,18 +22,18 @@ def Processed (src : Source) (s : full.Parser) (head : Head) (items : Initial.It
 variable {src : Slice U8} {s t : full.Parser} {head : Head} {items : Initial.Items Full.Node}
   {value : Full.Node} {p : full.Parsed} {first : Initial.Derivation} {mode : Mode}
 
-private theorem append_entry {stop : Usize} {flag : Option Bool}
+private theorem append_entry (owner : Owner) {stop : Usize} {flag : Option Bool}
     (ext : full.Extends s t) (valid : head.Valid (specSource src) t items)
     (means : full.Means (specSource src) t p.id value)
     (lt : head.items.span.stop.val < stop.val) (hi : stop.val ≤ (specSource src).length)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
-    append head p stop (flag.getD true) ⦃ next =>
-      Processed (specSource src) s head items (.hit (value, flag) stop.val first) next t ⦄ := by
-  apply WP.spec_mono (append_spec src t head p stop (flag.getD true) valid means lt hi)
+    append head p stop (flag.getD true) owner ⦃ next =>
+      Processed owner (specSource src) s head items (.hit (value, flag) stop.val first) next t ⦄ := by
+  apply WP.spec_mono (append_spec src t head p stop (flag.getD true) owner valid means lt hi)
   rintro next ⟨after, call, saved, start, depth, context, ok⟩
   exact ⟨ext, Or.inr ⟨after, _, _, _, _, rfl, call, saved, start, depth, context, ok, tokens⟩⟩
 
-private theorem separator_spec
+private theorem separator_spec (owner : Owner)
     (ext : full.Extends s t) (valid : head.Valid (specSource src) t items)
     (hm : mode = specMode t.mode)
     (means : full.Means (specSource src) t p.id value)
@@ -40,7 +41,7 @@ private theorem separator_spec
     (lt : head.items.span.stop.val < p.span.stop.val)
     (hi : p.span.stop.val ≤ (specSource src).length)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
-    separator src t head p ⦃ next out => Processed (specSource src) s head items
+    separator src t head p owner ⦃ next out => Processed owner (specSource src) s head items
       (Full.arrayEntryReply (specSource src) mode (.hit value p.span.stop.val first)) next out ⦄ := by
   unfold separator
   rw [Full.arrayEntryReply, ite_eq_right ordinary]
@@ -62,7 +63,7 @@ private theorem separator_spec
       simp only [ite_eq_right hc]
       by_cases hr : specTokenKind x.kind = .rightBracket
       · simp only [ite_eq_left hr]
-        apply WP.spec_bind (append_entry (flag := some false) ext valid means lt hi tokens)
+        apply WP.spec_bind (append_entry owner (flag := some false) ext valid means lt hi tokens)
         intro next done
         rw [WP.spec_ok]
         exact done
@@ -82,32 +83,32 @@ private theorem separator_spec
       exact hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1)
     have grow := full.Extends.append_log (s := t) hv ht
     have order' : head.items.span.stop.val < x.span.stop.val := Nat.lt_trans lt order.1
-    apply WP.spec_bind (append_entry (first := first.append {tokens := [specToken x]})
+    apply WP.spec_bind (append_entry owner (first := first.append {tokens := [specToken x]})
       (flag := some true) (ext.trans grow) (valid.grow grow) (means.grow grow.2.2.1)
       order' order.2 (by simp [ht, tokens, Initial.Derivation.append]))
     intro next done
     rw [WP.spec_ok]
     exact done
 
-theorem process_hit {x : dispatch.Value} {stop : Nat}
+theorem process_hit (owner : Owner) {x : dispatch.Value} {stop : Nat}
     (ext : full.Extends s t) (valid : head.Valid (specSource src) s items)
     (hm : mode = specMode t.mode)
     (rel : dispatch.ElementValue (specSource src) t x value stop)
     (lt : head.items.span.stop.val < stop) (hi : stop ≤ (specSource src).length)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
-    after_element src t head (.Ok x) ⦃ next out => Processed (specSource src) s head items
+    after_element src t head (.Ok x) owner ⦃ next out => Processed owner (specSource src) s head items
       (Full.arrayEntryReply (specSource src) mode (.hit value stop first)) next out ⦄ := by
   unfold dispatch.ElementValue at rel
   split at rel
   next omitted =>
     obtain ⟨item, cursor, rfl, rfl, _, _, means⟩ := rel
     rw [Full.arrayEntryReply, ite_eq_left omitted, after_element]
-    apply WP.spec_bind (append_entry (flag := none) ext (valid.grow ext) means lt hi tokens)
+    apply WP.spec_bind (append_entry owner (flag := none) ext (valid.grow ext) means lt hi tokens)
     intro next done
     rw [WP.spec_ok]
     exact done
   next ordinary =>
     obtain ⟨item, rfl, rfl, _, means⟩ := rel
-    exact separator_spec ext (valid.grow ext) hm means ordinary lt hi tokens
+    exact separator_spec owner ext (valid.grow ext) hm means ordinary lt hi tokens
 
 end seedbed_typescript.parser.driver.array_binding

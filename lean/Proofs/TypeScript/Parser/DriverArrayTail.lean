@@ -82,12 +82,12 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     | Ok x =>
       obtain ⟨value, stop, tr, hit, rel, tokens⟩ := reply
       have step := progress hi hit
-      have processed : after_element src u head (.Ok x) ⦃ next out =>
-          Processed (specSource src) t head items
+      have processed : after_element src u head (.Ok x) .Binding ⦃ next out =>
+          Processed .Binding (specSource src) t head items
             (Full.arrayEntryReply (specSource src) ctx.mode
               (elements src ctx depth items.span.stop)) next out ⦄ := by
         rw [hit]
-        exact process_hit more valid mode' rel (cursor ▸ step.1) step.2 tokens
+        exact process_hit .Binding more valid mode' rel (cursor ▸ step.1) step.2 tokens
       apply WP.spec_mono processed
       rintro ⟨next, out⟩ ⟨advance, fail | success⟩
       · obtain ⟨e, rfl, committed, outcome⟩ := fail
