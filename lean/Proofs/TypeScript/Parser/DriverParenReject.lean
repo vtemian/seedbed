@@ -1,11 +1,22 @@
-import Proofs.TypeScript.Parser.DriverDelimitedIssue
 import Proofs.TypeScript.Parser.DriverPending
+import Proofs.TypeScript.Parser.TokenEq
 import Spec.TypeScript.Full.ParenArrowRun
 open Aeneas Aeneas.Std Result
 
-namespace seedbed_typescript.parser.driver.paren_arrow
+namespace seedbed_typescript.parser.driver
 
 open Spec.TypeScript
+
+def StageFailure (actual : dispatch.StageError) (why : Initial.Failure) : Prop :=
+  match actual with
+  | .Pending target => why = .pending (rule.decode target)
+  | .Parse .Miss => why = .miss
+  | .Parse .Exhausted => why = .exhausted
+  | .Parse (.Lexical e) => why = .lexical (specLexError e)
+  | .Parse (.SyntaxError offset) => why = .syntaxError offset.val
+  | .Parse .TooLarge => False
+
+namespace paren_arrow
 
 variable {src : Slice U8} {depth : Nat} {s t : full.Parser}
 
@@ -54,4 +65,5 @@ theorem reject_spec {lead : Lead} {ctx : Initial.Context} {call : Initial.Call F
       | exact rollback_spec h ext
       | exact Delivers.done ⟨ext, rfl⟩
 
-end seedbed_typescript.parser.driver.paren_arrow
+end paren_arrow
+end seedbed_typescript.parser.driver
