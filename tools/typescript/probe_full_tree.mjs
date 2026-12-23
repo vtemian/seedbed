@@ -54,6 +54,8 @@ const {
   driverTypeEntries,
   driverTypeSeries,
   driverInfers,
+  driverTypeReferences,
+  driverTypeQueries,
   driverPrimaryTypes,
   driverParameterLists,
   driverArrows,
@@ -5963,6 +5965,119 @@ function probeTupleHoles(file, row, seen) {
   const marks = primaryTypeMarks(fixed, node, rule).filter(([, start]) => !missing.has(start))
   for (const mark of marks) if (mark[1] === pos) mark[2] = cursor
   return { tree, trace, marks }
+}
+
+function namedTypeTrace(file, pos, stop) {
+  const scan = scannerOracle(file, sourceView(file))
+  const trace = []
+  for (let cursor = pos; cursor < stop;) {
+    const [kind, , end] = scan(cursor, 'normal').split('\t')
+    const goal = ['less', 'greater'].includes(kind) ? 'typeDelimiter' : 'normal'
+    assert.ok(Number(end) > cursor && Number(end) <= stop, file.text)
+    trace.push([goal, scan(cursor, goal)])
+    cursor = Number(end)
+  }
+  return trace
+}
+
+function probeReference(file, { name, pos, text, target }) {
+  const view = sourceView(file)
+  const stop = view.offset(text.indexOf(';'))
+  const dot = target === 'dot'
+  const hole = target === 'hole'
+  const gap = hole ? view.offset(text.indexOf(' ,')) : stop
+  const source = hole ? text.replace(' ,', 'T,') : text.replace(';', dot ? 'T;' : '>;')
+  const fixed = parse(name, source)
+  assert.deepEqual(fixed.parseDiagnostics, [], text)
+  const node = fixed.statements[0].type
+  const tree = projectFull(fixed, layouts, node)
+  const marks = primaryTypeMarks(fixed, node, 'type_reference').filter(([, start]) => start !== gap)
+  const { typeName, typeArguments } = Object.fromEntries(tree.fields)
+  tree.span[1] = stop
+  for (const mark of marks) if (mark[2] > stop) mark[2] = stop
+  if (dot || hole) {
+    const parent = hole ? typeArguments.values[0] : typeName
+    const id = Object.fromEntries(parent.fields)[hole ? 'typeName' : 'right']
+    if (dot) parent.span[1] = gap
+    else parent.span = [gap, gap]
+    id.span = [gap, gap]
+    id.fields = [['escapedText', ['', '']]]
+  }
+  return { tree, marks, trace: namedTypeTrace(file, pos, stop) }
+}
+
+for (const row of driverTypeReferences) {
+  const { name, text, context, code, pos, target, shallow, full } = row
+  const file = parse(name, text)
+  const pending = target === 'import_type'
+  assert.deepEqual(shallow, { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+  rustRule(file, 'type_reference_shallow', pos, shallow.tree, shallow.trace, context)
+  compareDriverResult(file, row, 'type_reference', context, pending && { pending: target })
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.marks, full.trace], [[], []], text)
+  } else if (target === 'miss') {
+    assert.deepEqual(full, emptyAccess, text)
+  } else if (['dot', 'hole', 'close'].includes(target)) {
+    assert.equal(context, 'typeProbe', text)
+    assert.deepEqual(full, probeReference(file, row), text)
+  } else {
+    const clean = target === 'line' ? parse(name, text.replace('\n<number>', '')) : file
+    assert.deepEqual(clean.parseDiagnostics, [], text)
+    const node = clean.statements[0].type
+    assert.ok(ts.isTypeReferenceNode(node), text)
+    templateValue(clean, row, node, primaryTypeMarks(clean, node, 'type_reference'), typeGoals(clean, node))
+  }
+}
+
+function probeMissingQuery(file, { name, pos, text, input }) {
+  const view = sourceView(file)
+  const stop = view.offset(text.indexOf(';'))
+  const gap = view.offset(text.indexOf('typeof') + 'typeof'.length)
+  const fixed = parse(name, input === 'typeof' ? text.replace(';', ' f;') : text.replace('  .', ' f.'))
+  const node = fixed.statements[0].type
+  const tree = projectFull(fixed, layouts, node)
+  const marks = primaryTypeMarks(fixed, node, 'type_query').filter(([key, start]) =>
+    !key.startsWith('entity_name.') && !key.startsWith('identifier_or_keyword.') &&
+    !(key === 'property_identifier.name' && start === gap))
+  for (const mark of marks) {
+    if (mark[0] === 'qualified_name.dot') mark[1] = gap
+    if (mark[2] > stop) mark[2] = stop
+  }
+  const dummy = parse(name, 'type X = T;')
+  const hole = projectFull(dummy, layouts, dummy.statements[0].type)
+  hole.span = [gap, gap]
+  const id = Object.fromEntries(hole.fields).typeName
+  id.span = [gap, gap]
+  id.fields = [['escapedText', ['', '']]]
+  tree.fields.find(([key]) => key === 'exprName')[1] = hole
+  tree.span[1] = stop
+  return { tree, marks, trace: namedTypeTrace(file, pos, stop) }
+}
+
+for (const row of driverTypeQueries) {
+  const { name, text, context, code, pos, target, shallow, full } = row
+  const file = parse(name, text)
+  const early = target === 'miss' || target === 'early'
+  assert.deepEqual(shallow, early ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+  rustRule(file, 'type_query_shallow', pos, shallow.tree, shallow.trace, context)
+  compareDriverResult(file, row, 'type_query', context, target === 'import_type' && { pending: target })
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.marks, full.trace], [[], []], text)
+  } else if (target === 'miss') {
+    assert.deepEqual(full, emptyAccess, text)
+    assert.deepEqual(file.parseDiagnostics, [], text)
+  } else if (target === 'hole') {
+    assert.equal(context, 'typeProbe', text)
+    assert.deepEqual(full, probeMissingQuery(file, row), text)
+  } else {
+    const clean = ['line', 'shift'].includes(target)
+      ? parse(name, text.replace('\n<number>', '').replace(' << T', '')) : file
+    const node = clean.statements[0].type
+    assert.ok(ts.isTypeQueryNode(node), text)
+    templateValue(clean, row, node, primaryTypeMarks(clean, node, 'type_query'), typeGoals(clean, node))
+  }
 }
 
 const primaryTypeCoverage = new Map()

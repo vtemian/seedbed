@@ -3681,6 +3681,65 @@ private def driverCallableCases : IO (Array Json) := do
             ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverTypeReferenceCases : IO (Array Json) := do
+  let ordinary := ["F", "A.B.class", "number.member", "n\\u0075mber.\\u0069f", "A.< >",
+      "A.π /*x*/ . /*y*/ <number>", "F<boolean, string,>", "F<number[] | string>",
+      "A.B< (number), false >"].map (·, 0, "") ++
+    [("F<T>", 0, "import_type"), ("A.<T>", 0, "import_type"), ("F\n<number>", 0, "line"),
+      ("(number)", 0, "miss"), ("F.#x", 1003, ""), ("F.(", 1003, ""), ("F<if>", 1005, ""),
+      ("F<number", 1005, ""), ("F<,>", 1110, ""), ("F. /*", 1010, "")]
+  let probes := [("F.", 0, "dot"), ("F< , number>", 0, "hole"), ("F<number", 0, "close"),
+    ("A.B<string>", 0, "")]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    let before := "type F ="
+    let pos := before.toUTF8.size
+    for (context, ctx, inputs) in [("ordinary", root, ordinary), ("typeProbe", root.enter .typeProbe, probes)] do
+      for (input, code, target) in inputs do
+        let text := before ++ " /*🍐*/ " ++ input ++ (if input.endsWith "/*" then "" else ";")
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          driverNodeReply src (Initial.run g src d .type_reference ctx pos)
+            (some .typeReference) ctx.flags.typeProbe
+        cases := cases.push (Json.mkObj [("name", .str s!"driverTypeReference{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str context), ("pos", toJson pos),
+          ("input", .str input), ("code", toJson code), ("target", .str target),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+          ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
+private def driverTypeQueryCases : IO (Array Json) := do
+  let ordinary := ["typeof f", "typeof f<>", "typeof A.B<string,>", "typeof A\n.<number>",
+      "typeof this", "typeof if", "typeof #lead.class", "typeof t\\u0068is.\\u0069f",
+      "typeof A /*🍐*/ . B /*π*/ <boolean>", "typeof g<typeof x, typeof Y.Z>"].map (·, 0, "") ++
+    [("typeof f<T>", 0, "import_type"), ("typeof f\n<number>", 0, "line"),
+      ("typeof f << T", 0, "shift"), ("typeof import('m').X", 0, "miss"),
+      ("number", 0, "miss"), ("typeof .X", 1003, "early"), ("typeof [1]", 1003, "early"),
+      ("type\\u006ff A.B", 1260, "early"), ("typeof /*", 1010, "early"),
+      ("typeof A.#y", 1003, ""), ("typeof A<,>", 1110, ""), ("typeof A<if>", 1005, "")]
+  let probes := [("typeof", 0, "hole"), ("typeof  .X<number>", 0, "hole"),
+    ("typeof  .<number>", 0, "hole"), ("typeof A.B<string>", 0, "")]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    let before := "type F ="
+    let pos := before.toUTF8.size
+    for (context, ctx, inputs) in [("ordinary", root, ordinary), ("typeProbe", root.enter .typeProbe, probes)] do
+      for (input, code, target) in inputs do
+        let text := before ++ " /*🍐*/ " ++ input ++ (if input.endsWith "/*" then "" else ";")
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          driverNodeReply src (Initial.run g src d .type_query ctx pos) (some .typeQuery) ctx.flags.typeProbe
+        cases := cases.push (Json.mkObj [("name", .str s!"driverTypeQuery{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str context), ("pos", toJson pos),
+          ("input", .str input), ("code", toJson code), ("target", .str target),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+          ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverPrimaryTypeCases : IO (Array Json) := do
   let groups := ["(T)", "((T))", "(A | B)", "( /*π*/ () => T )"].map (·, 0, "import_type") ++
     [("(T", 1005, "import_type"), ("(/*", 1010, ""), ("(number)", 0, "")]
@@ -4238,6 +4297,8 @@ private def probeGroups : List ProbeGroup := [
   [("driverTypeEntries", driverTypeEntryCases)],
   [("driverTypeSeries", driverTypeSeriesCases)],
   [("driverInfers", driverInferCases)],
+  [("driverTypeReferences", driverTypeReferenceCases)],
+  [("driverTypeQueries", driverTypeQueryCases)],
   [("driverPrimaryTypes", driverPrimaryTypeCases)],
   [("driverParameterLists", driverParameterListCases)],
   [("driverArrows", driverArrowCases)],
