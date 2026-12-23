@@ -1,7 +1,7 @@
 use super::import_token::{self, Mode};
 use super::{
-    Frame, Reply, StatementFrame, Step, cursor, failed, missing_expression, pending, publish,
-    switch,
+    Frame, Reply, StatementFrame, Step, cursor, failed, handlers, missing_expression, pending,
+    publish, switch,
 };
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
@@ -16,6 +16,9 @@ pub(super) enum Entry {
     Case,
     Default,
     Switch,
+    Catch,
+    Finally,
+    Try,
 }
 
 #[derive(Clone, Copy)]
@@ -30,11 +33,20 @@ pub(super) enum Phase {
     CaseTest,
     SwitchTest,
     SwitchBody(NodeId),
+    CatchName,
+    CatchType(Parsed),
+    CatchInit(Parsed, Option<NodeId>),
+    CatchBody(Option<NodeId>),
+    TryBody,
+    TryCatch(NodeId),
+    TryFinal(NodeId, Option<NodeId>),
 }
 
+#[derive(Clone, Copy)]
 pub(super) enum Gate {
     Brace,
     End,
+    Handler(bool),
 }
 
 fn accepts(gate: Gate, kind: TokenKind) -> bool {
@@ -44,6 +56,7 @@ fn accepts(gate: Gate, kind: TokenKind) -> bool {
             kind,
             TokenKind::KwCase | TokenKind::KwDefault | TokenKind::RightBrace
         ),
+        Gate::Handler(caught) => caught || kind == TokenKind::KwFinally,
     }
 }
 
@@ -99,6 +112,9 @@ fn keyword(entry: Entry) -> TokenKind {
         Entry::Case => TokenKind::KwCase,
         Entry::Default => TokenKind::KwDefault,
         Entry::Switch => TokenKind::KwSwitch,
+        Entry::Catch => TokenKind::KwCatch,
+        Entry::Finally => TokenKind::KwFinally,
+        Entry::Try => TokenKind::KwTry,
     }
 }
 
@@ -107,6 +123,9 @@ fn begin(src: &[u8], state: &mut Parser, lead: Lead, entry: Entry) -> Step {
         Entry::Case => ask(lead, NodeRule::Expression, Phase::CaseTest),
         Entry::Default => switch::colon(src, state, lead, None),
         Entry::Switch => switch::opening(src, state, lead),
+        Entry::Catch => handlers::binding(src, state, lead),
+        Entry::Finally => handlers::last(src, state, lead),
+        Entry::Try => handlers::body(src, state, lead, Phase::TryBody),
     }
 }
 
@@ -131,8 +150,19 @@ pub(super) fn decline(state: &mut Parser, saved: usize) -> Step {
 
 fn absent(src: &[u8], state: &mut Parser, lead: Lead, phase: Phase) -> Step {
     match phase {
-        Phase::CaseTest | Phase::SwitchTest => missing_expression(src, state, lead.q.pos),
+        Phase::CaseTest | Phase::SwitchTest | Phase::CatchName => {
+            missing_expression(src, state, lead.q.pos)
+        }
         Phase::SwitchBody(_) => decline(state, lead.saved),
+        Phase::TryBody | Phase::CatchBody(_) => {
+            failed(ParseError::SyntaxError { offset: lead.q.pos })
+        }
+        Phase::CatchType(id) => ask(lead, NodeRule::Initializer, Phase::CatchInit(id, None)),
+        Phase::CatchInit(id, ty) => handlers::declaration(src, state, lead, id, (ty, None)),
+        Phase::TryCatch(block) => handlers::after_catch(src, state, lead, block, None),
+        Phase::TryFinal(block, caught) => {
+            emit(state, lead, Kind::TryStatement(block, caught, None))
+        }
     }
 }
 
@@ -141,6 +171,23 @@ fn accept(src: &[u8], state: &mut Parser, lead: Lead, phase: Phase, item: Parsed
         Phase::CaseTest => switch::colon(src, state, lead, Some(item.id)),
         Phase::SwitchTest => switch::close(src, state, lead, item.id),
         Phase::SwitchBody(test) => emit(state, lead, Kind::SwitchStatement(test, item.id)),
+        Phase::CatchName => ask(lead, NodeRule::Annotation, Phase::CatchType(item)),
+        Phase::CatchType(id) => ask(
+            lead,
+            NodeRule::Initializer,
+            Phase::CatchInit(id, Some(item.id)),
+        ),
+        Phase::CatchInit(id, ty) => {
+            handlers::declaration(src, state, lead, id, (ty, Some(item.id)))
+        }
+        Phase::CatchBody(decl) => emit(state, lead, Kind::CatchClause(decl, item.id)),
+        Phase::TryBody => ask(lead, NodeRule::CatchClause, Phase::TryCatch(item.id)),
+        Phase::TryCatch(block) => handlers::after_catch(src, state, lead, block, Some(item.id)),
+        Phase::TryFinal(block, caught) => emit(
+            state,
+            lead,
+            Kind::TryStatement(block, caught, Some(item.id)),
+        ),
     }
 }
 

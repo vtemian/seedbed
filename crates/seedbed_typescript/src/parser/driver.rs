@@ -51,6 +51,7 @@ mod generic_arrow_head;
 mod groups;
 mod groups_join;
 mod groups_static;
+mod handlers;
 mod heritage;
 mod heritage_clause;
 #[cfg(test)]
@@ -668,6 +669,15 @@ fn enter_statements(
         Rule::Node(NodeRule::CaseBlock) => case_list::start(src, state, inner),
         Rule::Node(NodeRule::SwitchStatement) => {
             control::start(src, state, inner, control::Entry::Switch)
+        }
+        Rule::Node(NodeRule::CatchClause) => {
+            control::start(src, state, inner, control::Entry::Catch)
+        }
+        Rule::Node(NodeRule::FinallyClause) => {
+            control::start(src, state, inner, control::Entry::Finally)
+        }
+        Rule::Node(NodeRule::TryStatement) => {
+            control::start(src, state, inner, control::Entry::Try)
         }
         Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
