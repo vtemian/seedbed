@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverArrayAppend
+import Proofs.TypeScript.Parser.DriverArrayOmitted
 import Spec.TypeScript.Full.ArrayItemsRun
 open Aeneas Aeneas.Std Result
 
@@ -33,19 +34,19 @@ private theorem append_entry (owner : Owner) {stop : Usize} {flag : Option Bool}
   rintro next ⟨after, call, saved, start, depth, context, ok⟩
   exact ⟨ext, Or.inr ⟨after, _, _, _, _, rfl, call, saved, start, depth, context, ok, tokens⟩⟩
 
-private theorem separator_spec (owner : Owner)
+private theorem separator_spec (owner : Owner) {endAt : Usize}
     (ext : full.Extends s t) (valid : head.Valid (specSource src) t items)
     (hm : mode = specMode t.mode)
     (means : full.Means (specSource src) t p.id value)
     (ordinary : value.kind ≠ .omittedExpression)
-    (lt : head.items.span.stop.val < p.span.stop.val)
-    (hi : p.span.stop.val ≤ (specSource src).length)
+    (lt : head.items.span.stop.val < endAt.val)
+    (hi : endAt.val ≤ (specSource src).length)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
-    separator src t head p owner ⦃ next out => Processed owner (specSource src) s head items
-      (Full.arrayEntryReply (specSource src) mode (.hit value p.span.stop.val first)) next out ⦄ := by
+    separator src t head ⟨p, endAt⟩ owner ⦃ next out => Processed owner (specSource src) s head items
+      (Full.arrayEntryReply (specSource src) mode (.hit value endAt.val first)) next out ⦄ := by
   unfold separator
   rw [Full.arrayEntryReply, ite_eq_right ordinary]
-  apply WP.spec_bind (scanner.scan_correct src p.span.stop .Normal t.mode)
+  apply WP.spec_bind (scanner.scan_correct src endAt .Normal t.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -68,9 +69,9 @@ private theorem separator_spec (owner : Owner)
         rw [WP.spec_ok]
         exact done
       · simp only [ite_eq_right hr, failed, Std.bind_ok, WP.spec_ok]
-        exact ⟨ext, Or.inl ⟨.SyntaxError p.span.stop, rfl, (fun bad => nomatch bad), rfl⟩⟩
+        exact ⟨ext, Or.inl ⟨.SyntaxError endAt, rfl, (fun bad => nomatch bad), rfl⟩⟩
     simp only [ite_eq_left hc]
-    have scan : Initial.scan (specSource src) p.span.stop.val .normal mode = .ok (specToken x) :=
+    have scan : Initial.scan (specSource src) endAt.val .normal mode = .ok (specToken x) :=
       hs.symm
     have order := Initial.scan_progress scan (by
       change specTokenKind x.kind ≠ .eof
@@ -90,10 +91,10 @@ private theorem separator_spec (owner : Owner)
     rw [WP.spec_ok]
     exact done
 
-theorem process_hit (owner : Owner) {x : dispatch.Value} {stop : Nat}
+theorem process_hit (owner : Owner) {x : dispatch.Value} {start stop : Nat}
     (ext : full.Extends s t) (valid : head.Valid (specSource src) s items)
     (hm : mode = specMode t.mode)
-    (rel : dispatch.ElementValue (specSource src) t x value stop)
+    (rel : dispatch.ElementValue (specSource src) start t x value stop)
     (lt : head.items.span.stop.val < stop) (hi : stop ≤ (specSource src).length)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     after_element src t head (.Ok x) owner ⦃ next out => Processed owner (specSource src) s head items
@@ -103,12 +104,21 @@ theorem process_hit (owner : Owner) {x : dispatch.Value} {stop : Nat}
   next omitted =>
     obtain ⟨item, cursor, rfl, rfl, _, _, means⟩ := rel
     rw [Full.arrayEntryReply, ite_eq_left omitted, after_element]
+    apply WP.spec_bind (omitted_spec means)
+    intro flag eq
+    simp only [eq, decide_eq_true_eq, ite_eq_left omitted]
     apply WP.spec_bind (append_entry owner (flag := none) ext (valid.grow ext) means lt hi tokens)
     intro next done
     rw [WP.spec_ok]
     exact done
   next ordinary =>
-    obtain ⟨item, rfl, rfl, _, means⟩ := rel
-    exact separator_spec owner ext (valid.grow ext) hm means ordinary lt hi tokens
+    rcases rel with ⟨item, rfl, rfl, _, means⟩ | ⟨⟨item, cursor, rfl, rfl, _, _, means⟩, _⟩
+    · exact separator_spec owner (endAt := item.span.stop) ext (valid.grow ext) hm means
+        ordinary lt hi tokens
+    rw [after_element]
+    apply WP.spec_bind (omitted_spec means)
+    intro flag eq
+    simp only [eq, decide_eq_true_eq, ite_eq_right ordinary]
+    exact separator_spec owner (endAt := cursor) ext (valid.grow ext) hm means ordinary lt hi tokens
 
 end seedbed_typescript.parser.driver.array_binding

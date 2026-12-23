@@ -107,18 +107,6 @@ theorem AtValue.value {src : Source} {out : full.Parser} {x : Value}
   obtain ⟨p, k, rfl, rel⟩ := h
   exact ⟨v, HEq.rfl, rel⟩
 
-def ElementValue (src : Source) (out : full.Parser) (x : Value) (v : Full.Node) (stop : Nat) : Prop :=
-  if v.kind = .omittedExpression then AtValue src out x v stop else NodeValue src out x v stop
-
-theorem ElementValue.value {src : Source} {out : full.Parser} {x : Value}
-    {v : Full.Node} {stop : Nat} (h : ElementValue src out x v stop) :
-    ValueRel src out x v stop := by
-  unfold ElementValue at h
-  split at h
-  · exact AtValue.value h
-  · obtain ⟨p, rfl, rel⟩ := h
-    exact ⟨v, HEq.rfl, rel⟩
-
 def CursorValue (src : Source) (pos : Nat) (out : full.Parser)
     (x : Value) (v : Full.Node) (stop : Nat) : Prop :=
   NodeValue src out x v stop ∨
@@ -131,14 +119,27 @@ theorem CursorValue.value {src : Source} {pos : Nat} {out : full.Parser} {x : Va
   · exact ⟨v, HEq.rfl, rel⟩
   · exact atValue.value
 
+def ElementValue (src : Source) (pos : Nat) (out : full.Parser) (x : Value) (v : Full.Node)
+    (stop : Nat) : Prop :=
+  if v.kind = .omittedExpression then AtValue src out x v stop else CursorValue src pos out x v stop
+
+theorem ElementValue.value {src : Source} {pos : Nat} {out : full.Parser} {x : Value}
+    {v : Full.Node} {stop : Nat} (h : ElementValue src pos out x v stop) :
+    ValueRel src out x v stop := by
+  unfold ElementValue at h
+  split at h
+  · exact AtValue.value h
+  · exact CursorValue.value h
+
 def EntryRel (src : Source) (pos : Nat) :
     (owner : Rule) → full.Parser → Value → Full.Value owner → Nat → Prop
   | .attribute_entry => CursorValue src pos
+  | .binding_property => CursorValue src pos
   | .readonly_modifier | .optional_modifier | .entity_name => ValueRel src
   | .element_access | .import_type_attributes => AtValue src
   | .optional_suffix => AccessValue src
   | .optional_chain => ChainValue src
-  | .binding_element | .array_element => ElementValue src
+  | .binding_element | .array_element => ElementValue src pos
   | owner => resultRel src (Initial.resultKind owner)
 
 private theorem result_value {src : Source} {kind : Initial.ResultKind} {out : full.Parser} {x : Value}

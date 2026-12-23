@@ -15,12 +15,12 @@ theorem call_shorthand (src : Slice U8) (s t : full.Parser) (q : full.Request)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
     (hd : OptionalNode (specSource src) t savedDots dots)
     (lo : ∀ v, dots = some v → v.span.start ≤ q.pos.val ∧ q.pos.val ≤ (specSource src).length)
-    (plain : dots = none → t.log.tokens = s.log.tokens) :
+    (prior : pos ≤ q.pos.val) (plain : dots = none → t.log.tokens = s.log.tokens) :
     let child := Initial.run (Full.incremental Full.driverRules) (specSource src)
       q.depth.val .property_name ctx q.pos.val
     let ident := Initial.run (Full.incremental Full.driverRules) (specSource src)
       q.depth.val .binding_identifier ctx q.pos.val
-    Delivers src (q.depth.val + 1) (nodePost src s (Full.propertyChoice (specSource src) ctx pos dots
+    Delivers src (q.depth.val + 1) (cursorPost src pos s (Full.propertyChoice (specSource src) ctx pos dots
       first ident (if dots.isSome then Initial.cutReply q.pos.val child else child)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .binding_name ctx)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .initializer ctx)))
@@ -48,7 +48,7 @@ theorem call_shorthand (src : Slice U8) (s t : full.Parser) (q : full.Request)
         obtain ⟨tokens, miss⟩ := reply
         rw [miss, Full.propertyChoice]
         exact call_key src s u q ctx savedDots dots first pos mode hc h h32 ih grow
-          (by rw [tokens]; exact ht) (hd.grow more) lo (fun eq => tokens.trans (plain eq))
+          (by rw [tokens]; exact ht) (hd.grow more) lo prior (fun eq => tokens.trans (plain eq))
       case TooLarge =>
         apply Delivers.done
         exact ⟨grow, reply⟩
@@ -68,7 +68,7 @@ theorem call_shorthand (src : Slice U8) (s t : full.Parser) (q : full.Request)
         exact range.1.trans (rel.1 ▸ progress.1.le)
     have finish := call_init src s u q ctx savedDots dots none none p v (first.append tr) pos
       mode hc h h32 ih grow (by simp [tokens, ht, Initial.Derivation.append]) (hd.grow more)
-      OptionalNode.none ⟨rfl, rel.2⟩ start bounds.2
+      OptionalNode.none ⟨rfl, rel.2⟩ start ((prior.trans (Initial.run_hit_le hit)).trans rel.1.le) bounds.2
     rw [hit, rel.1, Full.propertyChoice, Full.hasPropertyColon]
     simp only [resume, shorthand]
     apply WP.spec_bind (scanner.scan_correct src p.span.stop .Normal u.mode)
@@ -93,7 +93,7 @@ theorem call_shorthand (src : Slice U8) (s t : full.Parser) (q : full.Request)
       simp only [renamed, Std.bind_ok, WP.spec_ok]
       have back : full.Extends t { u with log } := ⟨more.1, valid, more.2.2.1, by simp [original]⟩
       exact call_key src s { u with log } q ctx savedDots dots first pos mode hc h h32 ih
-        (ext.trans back) (by simp [original, ht]) (hd.grow back) lo
+        (ext.trans back) (by simp [original, ht]) (hd.grow back) lo prior
           (fun eq => original.trans (plain eq))
 
 end seedbed_typescript.parser.driver.binding_property

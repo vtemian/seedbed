@@ -15,9 +15,9 @@ private theorem colon_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ (first.append tr).tokens)
     (hd : OptionalNode (specSource src) t savedDots dots)
     (hk : full.NodeRel (specSource src) t p v p.span.stop.val)
-    (lo : (dots.getD v).span.start ≤ p.span.stop.val) :
+    (lo : (dots.getD v).span.start ≤ p.span.stop.val) (prior : pos ≤ p.span.stop.val) :
     key src t ⟨q, s.log.live, savedDots⟩ (.Ok (.Node p)) ⦃ next out =>
-      Delivers src (q.depth.val + 1) (nodePost src s
+      Delivers src (q.depth.val + 1) (cursorPost src pos s
         (Full.renamedKey (specSource src) ctx pos dots first (.hit v p.span.stop.val tr)
           (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .binding_name ctx)
           (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .initializer ctx)))
@@ -52,7 +52,7 @@ private theorem colon_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
     rw [WP.spec_ok]
     refine call_target src s { t with log } q ctx savedDots dots p v
       ((first.append tr).append {tokens := [specToken colon]}) pos colon.span.stop hm hc h h32 ih
-      (ext.trans grow) ?_ (hd.grow grow) (hk.grow grow) (lo.trans bounds.1) bounds.2
+      (ext.trans grow) ?_ (hd.grow grow) (hk.grow grow) (lo.trans bounds.1) (prior.trans bounds.1) bounds.2
     simp [tokens, ht, Initial.Derivation.append]
 
 theorem call_key (src : Slice U8) (s t : full.Parser) (q : full.Request)
@@ -64,10 +64,10 @@ theorem call_key (src : Slice U8) (s t : full.Parser) (q : full.Request)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
     (hd : OptionalNode (specSource src) t savedDots dots)
     (lo : ∀ v, dots = some v → v.span.start ≤ q.pos.val ∧ q.pos.val ≤ (specSource src).length)
-    (plain : dots = none → t.log.tokens = s.log.tokens) :
+    (prior : pos ≤ q.pos.val) (plain : dots = none → t.log.tokens = s.log.tokens) :
     let child := Initial.run (Full.incremental Full.driverRules) (specSource src)
       q.depth.val .property_name ctx q.pos.val
-    Delivers src (q.depth.val + 1) (nodePost src s (Full.renamedKey (specSource src) ctx pos dots first
+    Delivers src (q.depth.val + 1) (cursorPost src pos s (Full.renamedKey (specSource src) ctx pos dots first
       (if dots.isSome then Initial.cutReply q.pos.val child else child)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .binding_name ctx)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .initializer ctx)))
@@ -130,5 +130,6 @@ theorem call_key (src : Slice U8) (s t : full.Parser) (q : full.Request)
     exact colon_spec src s u q ctx savedDots dots p v first tr pos
       (hm.trans (congrArg specMode more.1.symm)) hc h h32 ih grow
       (by simp [tokens, ht, Initial.Derivation.append]) (hd.grow more) ⟨rfl, rel.2⟩ (rel.1 ▸ start)
+      ((prior.trans (Initial.run_hit_le hit)).trans rel.1.le)
 
 end seedbed_typescript.parser.driver.binding_property

@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Proofs.TypeScript.Parser.DriverChoice
 import Proofs.TypeScript.Parser.DriverBindingWrap
 import Spec.TypeScript.Full.BindingPropertyRun
@@ -11,11 +12,18 @@ open Spec.TypeScript
 variable {src : Slice U8} {s t u : full.Parser} {depth pos next : Nat} {ctx : Initial.Context}
   {dots key : Option Full.Node} {binding : Full.Node} {r : Reply} {first : Initial.Derivation}
 
-abbrev result (src : Slice U8) (s : full.Parser) (a : Initial.Reply Full.Node) : Post :=
-  fun reply out => dispatch.StagePost (dispatch.ElementValue (specSource src)) s reply out a
+abbrev result (src : Slice U8) (pos : Nat) (s : full.Parser) (a : Initial.Reply Full.Node) : Post :=
+  fun reply out => dispatch.StagePost (dispatch.ElementValue (specSource src) pos) s reply out a
 
-private def bindingValue (owner : Rule) (src : Source) :=
-  if owner = .binding_element then dispatch.ElementValue src else NodeValue src
+private def bindingValue (owner : Rule) (src : Source) (pos : Nat) :=
+  if owner = .binding_element then dispatch.ElementValue src pos else dispatch.CursorValue src pos
+
+private theorem published_value {src : Source} {out : full.Parser} {x : dispatch.Value}
+    {init : Option Full.Node} {stop : Nat} {owner : Rule}
+    (h : dispatch.CursorValue src pos out x (Full.Node.binding ctx dots key binding init) stop) :
+    bindingValue owner src pos out x (Full.Node.binding ctx dots key binding init) stop := by
+  unfold bindingValue
+  split <;> exact h
 
 private def marked (owner : Rule) (label : String) (ctx : Initial.Context) (pos : Nat)
     (dots key : Option Full.Node) (binding : Full.Node) (next : Nat)
@@ -37,15 +45,14 @@ private theorem publish_item {i : Option full.Parsed} {init : Option Full.Node}
     (hit : a = .hit (Full.Node.binding ctx dots key binding init) (init.getD binding).span.stop tr)
     (tokens : u.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     wrap u head i ⦃ next out =>
-      Delivers src depth (relatedPost (bindingValue owner (specSource src)) s a) next out ⦄ := by
+      Delivers src depth (relatedPost (bindingValue owner (specSource src) pos) s a) next out ⦄ := by
   apply WP.spec_mono (wrap_spec head i ctx ext.2.1 h32 hc hd hk hn hi lo)
   rintro ⟨step, out⟩ ⟨more, log, (⟨rfl, size⟩ | ⟨p, rfl, rel⟩)⟩
   · apply Delivers.done
     exact ⟨ext.trans more, Or.inl size⟩
   · apply Delivers.done
     refine ⟨ext.trans more, _, _, tr, hit, ?_, by rw [log]; exact tokens⟩
-    unfold bindingValue
-    split <;> exact ⟨p, rfl, rel⟩
+    exact published_value (Or.inl ⟨p, rfl, rel⟩)
 
 private theorem finish_at {a : Initial.Reply Full.Node} (owner : Rule) (label : String) (head : Head)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
@@ -55,10 +62,10 @@ private theorem finish_at {a : Initial.Reply Full.Node} (owner : Rule) (label : 
     (hk : OptionalNode (specSource src) t head.property key)
     (hn : full.NodeRel (specSource src) t head.«name» binding next)
     (lo : (dots.getD (key.getD binding)).span.start ≤ next)
-    (advance : ∀ v stop tr, a = .hit v stop tr → next ≤ stop)
-    (post : dispatch.StagePost (NodeValue (specSource src)) t r u a) :
+    (prior : pos ≤ next) (advance : ∀ v stop tr, a = .hit v stop tr → next ≤ stop)
+    (post : dispatch.StagePost (dispatch.CursorValue (specSource src) next) t r u a) :
     finish u head r ⦃ nextStep out =>
-      Delivers src depth (relatedPost (bindingValue owner (specSource src)) s
+      Delivers src depth (relatedPost (bindingValue owner (specSource src) pos) s
         (marked owner label ctx pos dots key binding next first a)) nextStep out ⦄ := by
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -91,16 +98,24 @@ private theorem finish_at {a : Initial.Reply Full.Node} (owner : Rule) (label : 
         refine ⟨grow, ?_⟩
         first | exact reply | (rw [reply]; rfl)
   | Ok x =>
-    obtain ⟨v, stop, tr, hit, ⟨p, rfl, rel⟩, tokens⟩ := reply
-    have endValue : v.span.stop = stop := by rw [rel.2.1, rel.1]; rfl
-    refine publish_item (tr := ⟨first.tokens ++ tr.tokens,
-      ⟨owner, label, pos, stop⟩ :: (first.marks ++ tr.marks)⟩) h32 grow hc
-      (hd.grow more) (hk.grow more) (hn.grow more) (OptionalNode.some rel) ?_ ?_ ?_
-    · exact (lo.trans (advance v stop tr hit)).trans endValue.symm.le
-    · rw [hit]
-      simp only [Option.getD_some, endValue]
-      rfl
-    · simp [tokens, ht]
+    obtain ⟨v, stop, tr, hit, relation, tokens⟩ := reply
+    obtain ⟨item, unpack, valid⟩ := cursor.unpack_spec relation (advance v stop tr hit)
+    have span : v.span.stop = item.node.span.stop.val := congrArg Span.stop valid.node_rel.2.1
+    have le : next ≤ v.span.stop := valid.lo.trans span.symm.le
+    rw [hit, valid.end_eq]
+    simp only [unpack, Std.bind_ok]
+    apply WP.spec_bind (wrap_spec head (some item.node) ctx grow.2.1 h32 hc (hd.grow more)
+      (hk.grow more) (hn.grow more) (OptionalNode.some valid.node_rel) (lo.trans le))
+    rintro ⟨step, out⟩ published
+    apply WP.spec_bind (cursor.carry_spec (stop := item.stop) published (prior.trans le)
+      (span.le.trans valid.gap) valid.bound)
+    rintro k ⟨bigger, same, (⟨rfl, size⟩ | ⟨value, rfl, built⟩)⟩
+    · rw [WP.spec_ok]
+      exact Delivers.done ⟨grow.trans bigger, Or.inl size⟩
+    rw [WP.spec_ok]
+    apply Delivers.done
+    refine ⟨grow.trans bigger, _, _, _, rfl, published_value built, ?_⟩
+    simp [same, tokens, ht, marked, Initial.markReply, Initial.optReply, Initial.Derivation.append]
 
 theorem finish_spec {a : Initial.Reply Full.Node} (head : Head)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
@@ -110,12 +125,12 @@ theorem finish_spec {a : Initial.Reply Full.Node} (head : Head)
     (hk : OptionalNode (specSource src) t head.property none)
     (hn : full.NodeRel (specSource src) t head.«name» binding next)
     (lo : (dots.getD binding).span.start ≤ next)
-    (advance : ∀ v stop tr, a = .hit v stop tr → next ≤ stop)
-    (post : dispatch.StagePost (NodeValue (specSource src)) t r u a) :
-    finish u head r ⦃ nextStep out => Delivers src depth (result src s
+    (prior : pos ≤ next) (advance : ∀ v stop tr, a = .hit v stop tr → next ≤ stop)
+    (post : dispatch.StagePost (dispatch.CursorValue (specSource src) next) t r u a) :
+    finish u head r ⦃ nextStep out => Delivers src depth (result src pos s
       (Full.bindingElementFinish ctx pos dots binding next first a)) nextStep out ⦄ :=
   finish_at (pos := pos) (depth := depth) .binding_element "item" head h h32 ext hp hc ht
-    hd hk hn lo advance post
+    hd hk hn lo prior advance post
 
 theorem property_finish_spec {a : Initial.Reply Full.Node} (head : Head)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
@@ -125,11 +140,11 @@ theorem property_finish_spec {a : Initial.Reply Full.Node} (head : Head)
     (hk : OptionalNode (specSource src) t head.property key)
     (hn : full.NodeRel (specSource src) t head.«name» binding next)
     (lo : (dots.getD (key.getD binding)).span.start ≤ next)
-    (advance : ∀ v stop tr, a = .hit v stop tr → next ≤ stop)
-    (post : dispatch.StagePost (NodeValue (specSource src)) t r u a) :
-    finish u head r ⦃ nextStep out => Delivers src depth (nodePost src s
+    (prior : pos ≤ next) (advance : ∀ v stop tr, a = .hit v stop tr → next ≤ stop)
+    (post : dispatch.StagePost (dispatch.CursorValue (specSource src) next) t r u a) :
+    finish u head r ⦃ nextStep out => Delivers src depth (cursorPost src pos s
       (Full.propertyFinish ctx pos dots key binding next first a)) nextStep out ⦄ :=
   finish_at (pos := pos) (depth := depth) .binding_property
-    (if key.isSome then "renamed" else "shorthand") head h h32 ext hp hc ht hd hk hn lo advance post
+    (if key.isSome then "renamed" else "shorthand") head h h32 ext hp hc ht hd hk hn lo prior advance post
 
 end seedbed_typescript.parser.driver.binding_element

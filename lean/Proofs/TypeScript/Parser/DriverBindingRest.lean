@@ -9,7 +9,7 @@ theorem call_rest (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (valid : q.pos.val ≤ (specSource src).length) :
-    Delivers src (q.depth.val + 1) (result src s (Full.bindingRestReply ctx q.pos.val
+    Delivers src (q.depth.val + 1) (result src q.pos.val s (Full.bindingRestReply ctx q.pos.val
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
         .rest_binding ctx q.pos.val)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .binding_name ctx)
@@ -30,7 +30,8 @@ theorem call_rest (src : Slice U8) (s : full.Parser) (q : full.Request)
     rw [endEq] at bounds
     simp only [resume, after_rest, Std.bind_ok, WP.spec_ok, hit, rel.1]
     refine call_name src s t { q with pos := p.span.stop } ctx (some p) (some v) tr
-      q.pos.val mode hc h h32 ih ext tokens (OptionalNode.some rel) ?_ bounds.2 (by simp)
+      q.pos.val mode hc h h32 ih ext tokens (OptionalNode.some rel) ?_ bounds.2
+      ((Initial.run_hit_le hit).trans rel.1.le) (by simp)
     rintro _ eq
     cases eq
     exact bounds.1
@@ -46,7 +47,7 @@ theorem call_rest (src : Slice U8) (s : full.Parser) (q : full.Request)
         obtain ⟨tokens, miss⟩ := post
         rw [miss]
         refine call_name src s t q ctx none none {} q.pos.val mode hc h h32 ih ext ?_
-          OptionalNode.none ?_ valid (fun _ => tokens)
+          OptionalNode.none ?_ valid (Nat.le_refl _) (fun _ => tokens)
         · simp [tokens]
         · simp
       case TooLarge =>

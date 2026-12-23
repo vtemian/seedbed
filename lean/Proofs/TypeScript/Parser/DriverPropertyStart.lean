@@ -9,7 +9,7 @@ open binding_element (OptionalNode)
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
-    start s q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
+    start s q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .binding_property ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_binding_property _ rfl]
@@ -29,7 +29,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rw [endEq] at bounds
     simp only [resume, after_rest, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok, hit, rel.1]
     refine call_shorthand src s t { q with pos := p.span.stop } ctx (some p) (some v) tr
-      q.pos.val mode hc h h32 ih ext tokens (OptionalNode.some rel) ?_ (by simp)
+      q.pos.val mode hc h h32 ih ext tokens (OptionalNode.some rel) ?_
+      ((Initial.run_hit_le hit).trans rel.1.le) (by simp)
     rintro _ eq
     cases eq
     exact bounds
@@ -45,7 +46,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         obtain ⟨tokens, miss⟩ := post
         rw [miss]
         refine call_shorthand src s t q ctx none none {} q.pos.val mode hc h h32 ih ext ?_
-          OptionalNode.none ?_ (fun _ => tokens)
+          OptionalNode.none ?_ (Nat.le_refl _) (fun _ => tokens)
         · simp [tokens]
         · simp
       case TooLarge =>

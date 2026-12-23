@@ -26,6 +26,7 @@ def nodeLike : rule.NodeRule → Bool
   | _ => true
 
 def plainNode : rule.NodeRule → Bool
+  | .BindingProperty => false
   | .AttributeEntry => false
   | k => nodeLike k
 

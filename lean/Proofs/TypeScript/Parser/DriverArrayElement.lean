@@ -63,11 +63,11 @@ theorem argument_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [argument, choice, full.Request.fresh_assignment_eq, Std.bind_ok, WP.spec_ok]
   exact choice_spec src s child .argument inner inner hm project hm project h ih
 
-private theorem element_post {src : Source} {s t : full.Parser} {r : Reply}
+private theorem element_post {src : Source} {pos : Nat} {s t : full.Parser} {r : Reply}
     {answer : Initial.Reply Full.Node}
     (ordinary : ∀ v q tr, answer = .hit v q tr → v.kind ≠ .omittedExpression)
-    (post : dispatch.StagePost (NodeValue src) s r t answer) :
-    dispatch.StagePost (dispatch.ElementValue src) s r t answer := by
+    (post : dispatch.StagePost (dispatch.CursorValue src pos) s r t answer) :
+    dispatch.StagePost (dispatch.ElementValue src pos) s r t answer := by
   obtain ⟨ext, result⟩ := post
   refine ⟨ext, ?_⟩
   cases r with
@@ -81,7 +81,7 @@ private theorem element_post {src : Source} {s t : full.Parser} {r : Reply}
 theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
-    element src s q ⦃ next t => Delivers src (q.depth.val + 1) (binding_element.result src s
+    element src s q ⦃ next t => Delivers src (q.depth.val + 1) (binding_element.result src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .array_element ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_array_element _ rfl, Full.arrayElementReply]
@@ -109,7 +109,7 @@ theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       apply Delivers.mono (choice_spec src s q .array_element ctx (ctx.enter .freshAssignment)
         hm hc hm (q.freshAt_project q.pos hc) h ih)
       intro r t post
-      refine element_post ?_ post
+      refine element_post ?_ (post.cursor q.pos.val)
       intro v stop tr hit
       exact Full.spreadChoice_not_omitted (extra := Full.driverRules) hit
     simp only [ite_eq_left comma, Bool.false_eq_true, ↓reduceIte]

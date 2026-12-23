@@ -37,7 +37,7 @@ private theorem beyond_spec (src : Slice U8) (s : full.Parser) (q : full.Request
   rw [initial_failure failed committed]
   apply Delivers.call (Nat.lt_succ_self _) (ih s q (.Node .ArrayElement) ctx rfl hm hc h)
   intro r t stage
-  change dispatch.StagePost (dispatch.ElementValue (specSource src)) s r t
+  change dispatch.StagePost (dispatch.ElementValue (specSource src) q.pos.val) s r t
     (readElement src ctx q.depth.val q.pos.val) at stage
   rw [failed] at stage
   obtain ⟨ext, reply⟩ := stage

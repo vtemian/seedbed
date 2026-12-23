@@ -9,7 +9,7 @@ theorem elision_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (owner : Rule) (token : token.Token)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (valid : q.pos.val ≤ (specSource src).length) :
-    elision s q token ⦃ next t => Delivers src (q.depth.val + 1) (result src s
+    elision s q token ⦃ next t => Delivers src (q.depth.val + 1) (result src q.pos.val s
       (.hit (Full.Node.inContext ctx ⟨q.pos.val, q.pos.val⟩ .omittedExpression .nil)
         token.span.stop.val ⟨[specToken token], [⟨owner, "elision", q.pos.val, token.span.stop.val⟩]⟩))
       next t ⦄ := by
@@ -48,7 +48,7 @@ theorem elision_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
-    start src s q ⦃ next t => Delivers src (q.depth.val + 1) (result src s
+    start src s q ⦃ next t => Delivers src (q.depth.val + 1) (result src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .binding_element ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_binding_element _ rfl, Full.bindingElementReply]

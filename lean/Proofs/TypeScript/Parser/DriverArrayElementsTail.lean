@@ -36,7 +36,7 @@ theorem elements_tail (src : Slice U8) (s t : full.Parser) (head : Head)
     apply Delivers.call (Nat.lt_succ_of_le hd.le)
       (ih t q (.Node .ArrayElement) ctx hd mode hc ext.2.1)
     intro r u post
-    change dispatch.StagePost (dispatch.ElementValue (specSource src)) t r u
+    change dispatch.StagePost (dispatch.ElementValue (specSource src) head.items.span.stop.val) t r u
       (readElement src ctx head.depth.val head.items.span.stop.val) at post
     rw [hd, ← cursor] at post
     obtain ⟨more, reply⟩ := post

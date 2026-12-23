@@ -15,10 +15,10 @@ theorem call_name (src : Slice U8) (s t : full.Parser) (q : full.Request)
     (hd : OptionalNode (specSource src) t savedDots dots)
     (lo : ∀ v, dots = some v → v.span.start ≤ q.pos.val)
     (upper : q.pos.val ≤ (specSource src).length)
-    (plain : dots = none → t.log.tokens = s.log.tokens) :
+    (prior : pos ≤ q.pos.val) (plain : dots = none → t.log.tokens = s.log.tokens) :
     let child := Initial.run (Full.incremental Full.driverRules) (specSource src)
       q.depth.val .binding_name ctx q.pos.val
-    Delivers src (q.depth.val + 1) (result src s (Full.bindingNameFinish ctx pos dots first
+    Delivers src (q.depth.val + 1) (result src pos s (Full.bindingNameFinish ctx pos dots first
       (if dots.isSome then Initial.cutReply q.pos.val child else child)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .initializer ctx)))
       (.Call (.Node .BindingName) q (.BindingName q s.log.live savedDots)) t := by
@@ -76,15 +76,16 @@ theorem call_name (src : Slice U8) (s t : full.Parser) (q : full.Request)
     simp only [resume, after_name, WP.spec_ok]
     let next := { q with pos := p.span.stop }
     have mode := hm.trans (congrArg specMode more.1.symm)
-    apply Delivers.call (Nat.lt_succ_self _) (ih u next (.Node .Initializer) ctx rfl mode hc more.2.1)
+    apply Delivers.call (Nat.lt_succ_self _) (ih.cursorNode (q := next) .Initializer rfl mode hc more.2.1)
     intro value out answer
     unfold resume
     refine finish_spec (ctx := ctx) (pos := pos) (dots := dots) (binding := v)
       (next := p.span.stop.val) (first := first.append tr)
       ⟨s.log.live, q.context, savedDots, none, p⟩ h h32 grow rfl hc ?_ (hd.grow more) OptionalNode.none
-        ⟨rfl, rel.2⟩ ?_ ?_ answer
+        ⟨rfl, rel.2⟩ ?_ ?_ ?_ answer
     · simp [tokens, ht, Initial.Derivation.append]
     · exact rel.1 ▸ start
+    · exact (prior.trans progress.1.le).trans rel.1.le
     · intro node endPos last ok
       exact (Full.incremental_progress (r := .initializer) rfl (rel.1 ▸ progress.2) ok).1.le
 

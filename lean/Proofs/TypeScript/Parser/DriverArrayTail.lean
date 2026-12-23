@@ -47,7 +47,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     apply Delivers.call room (ih t (child head) (.Node .BindingElement)
       (ctx.enter .allowIn) hd ((Initial.Context.enter_mode _ _).trans mode) allowed ext.2.1)
     intro r u post
-    change dispatch.StagePost (dispatch.ElementValue (specSource src)) t r u
+    change dispatch.StagePost (dispatch.ElementValue (specSource src) head.items.span.stop.val) t r u
       (elements src ctx head.depth.val head.items.span.stop.val) at post
     rw [hd, ← cursor] at post
     obtain ⟨more, reply⟩ := post
