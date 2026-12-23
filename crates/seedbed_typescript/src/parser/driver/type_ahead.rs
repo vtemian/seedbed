@@ -113,7 +113,7 @@ fn group(src: &[u8], mode: Mode, context: Context, mut pos: usize) -> bool {
     }
 }
 
-fn ahead(src: &[u8], mode: Mode, context: Context, first: &Token) -> bool {
+pub(super) fn ahead(src: &[u8], mode: Mode, context: Context, first: &Token) -> bool {
     if first.kind == TokenKind::LeftParen {
         group(src, mode, context, first.span.stop)
     } else {

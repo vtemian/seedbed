@@ -12,6 +12,7 @@ mod binding_element;
 mod binding_property;
 mod callable;
 mod comma;
+mod compound;
 mod concise;
 mod conditional;
 mod constructor;
@@ -118,6 +119,7 @@ enum Frame {
     ArrayBinding(list::Head),
     ArrayElements(list::Head),
     ArrayLiteral(array::Literal),
+    TypeLiteral(usize, Span, Context),
     Decorators(list::Head),
     Comma(comma::Owner, list::Head),
     SpreadOperand(array::Spread),
@@ -501,6 +503,12 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
             angle::start(src, state.mode, inner, angle::Site::Expression)
         }
         Rule::Node(NodeRule::ArrayLiteral) => array::literal(src, state, inner, array::Form::Array),
+        Rule::Node(NodeRule::TupleType) => {
+            compound::start(src, state, inner, compound::Form::Tuple)
+        }
+        Rule::Node(NodeRule::TypeLiteral) => {
+            compound::start(src, state, inner, compound::Form::Literal)
+        }
         Rule::Node(NodeRule::ObjectLiteral) => {
             array::literal(src, state, inner, array::Form::Object)
         }
@@ -629,6 +637,9 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             array_binding::after_element(src, state, head, reply, Owner::Elements)
         }
         Frame::ArrayLiteral(head) => array::after_elements(src, state, head, reply),
+        Frame::TypeLiteral(saved, left, context) => {
+            compound::members(src, state, (saved, left), context, reply)
+        }
         Frame::Decorators(head) => decorators::after_item(state, head, reply),
         Frame::Comma(owner, head) => comma::after_item(src, state, owner, head, reply),
         Frame::SpreadOperand(head) => array::after_spread(state, head, reply),
