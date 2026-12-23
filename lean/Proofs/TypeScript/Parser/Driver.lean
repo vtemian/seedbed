@@ -45,6 +45,7 @@ import Proofs.TypeScript.Parser.DriverPredicate
 import Proofs.TypeScript.Parser.DriverImportType
 import Proofs.TypeScript.Parser.DriverTypePredicate
 import Proofs.TypeScript.Parser.DriverReturns
+import Proofs.TypeScript.Parser.DriverNamedSignature
 import Proofs.TypeScript.Parser.DriverPropertyName
 import Proofs.TypeScript.Parser.DriverPropertyStart
 import Proofs.TypeScript.Parser.DriverBinaryStart
@@ -153,6 +154,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .mapped_type_parameter => mapped_parameter.start src s q
   | .remap => mapped_parameter.remap src s q
   | .primary_expression => atom.start src s q
+  | .named_signature => do
+    let k ← named_signature.start s q
+    ok (k, s)
   | .parenthesized_type => type_group.start src s q
   | .primary_type => do
     let next ← type_primary.start q
@@ -379,6 +383,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | mapped_type_parameter => exact mapped_parameter.start_spec src s q ctx hm hc h h32 ih
   | remap => exact mapped_parameter.remap_spec src s q ctx hm hc h ih
   | primary_expression => exact atom.start_spec src s q ctx hm hc h h32 ih
+  | named_signature => exact named_signature.start_spec src s q ctx hm hc h h32 ih
   | parenthesized_type => exact type_group.start_spec src s q ctx hm hc h h32 ih
   | primary_type => exact type_primary.start_spec src s q ctx hm hc h h32 ih
   | jsdoc_function_type => exact jsdoc.start_spec src s q ctx hm hc h h32 ih

@@ -42,6 +42,7 @@ def driverRules : Rule → Bool
   | .mapped_type_parameter => true
   | .remap => true
   | .primary_expression => true
+  | .named_signature => true
   | .parenthesized_type => true
   | .primary_type => true
   | .jsdoc_function_type => true
