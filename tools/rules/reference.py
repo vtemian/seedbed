@@ -1,0 +1,57 @@
+from __future__ import annotations
+
+import ast
+import importlib
+import json
+import re
+import sys
+from pathlib import Path
+
+ROW = re.compile(r"(.+?):(\d+): (.*)", re.DOTALL)
+
+
+def readable(path: Path) -> bool:
+    try:
+        ast.parse(path.read_text())
+    except (SyntaxError, ValueError, RecursionError):
+        return False
+    return True
+
+
+def parsed(root: Path, row: str) -> tuple[str, int, str]:
+    found = ROW.fullmatch(row)
+    if found is None:
+        raise SystemExit(f"the reference printed a row without a path and a line: {row}")
+    path = Path(found.group(1))
+    inside = path.relative_to(root) if path.is_absolute() else path
+    return inside.as_posix(), int(found.group(2)), found.group(3)
+
+
+def rows(name: str, files: list[str]) -> list[str]:
+    module = importlib.import_module(name)
+    kept: list[str] = []
+
+    def keep(_name: str, bad: list[str], _advice: str) -> int:
+        kept.extend(bad)
+        return 0
+
+    module.findings.report = keep
+    if files:
+        module.main(files)
+    return kept
+
+
+def main() -> int:
+    scripts, name, tree = sys.argv[1:]
+    root = Path(tree)
+    listed = [root / line for line in sys.stdin.read().splitlines()]
+    read = [path for path in listed if readable(path)]
+    sys.path.insert(0, scripts)
+    found = [parsed(root, row) for row in rows(name, [str(path) for path in read])]
+    unread = [path.relative_to(root).as_posix() for path in set(listed) - set(read)]
+    print(json.dumps({"rows": found, "unread": sorted(unread)}))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

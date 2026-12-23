@@ -1,8 +1,9 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
-use seedbed_project::{Config, SourceFile, discover};
+use seedbed_project::{Config, SourceFile};
 use seedbed_rules::{Check, Diagnostic, Report, Rule, Runner};
 
 use crate::failure::Failure;
@@ -14,6 +15,7 @@ pub(crate) struct Analysis {
     pub(crate) report: Report,
     pub(crate) partial: bool,
     pub(crate) skipped: Vec<String>,
+    pub(crate) discover: Duration,
     known: BTreeSet<String>,
     folders: Vec<String>,
 }
@@ -74,6 +76,7 @@ pub(crate) fn analyse(
     rules: &[&'static Rule],
     paths: &[PathBuf],
 ) -> Result<Analysis, Failure> {
+    let started = Instant::now();
     let folder = canonical(folder, folder)?;
     let Some(root) = folder
         .ancestors()
@@ -85,7 +88,7 @@ pub(crate) fn analyse(
         )));
     };
     let config = Config::load(root)?;
-    let mut files = discover(root, &config)?;
+    let mut files = seedbed_project::discover(root, &config)?;
     let known = files.iter().map(|file| file.path.clone()).collect();
     let project = Project {
         root,
@@ -97,6 +100,7 @@ pub(crate) fn analyse(
     if partial {
         files.retain(|file| selection.wanted.contains(&file.path));
     }
+    let discover = started.elapsed();
     let runner = Runner {
         root,
         config: &config,
@@ -113,6 +117,7 @@ pub(crate) fn analyse(
         report,
         partial,
         skipped: selection.skipped,
+        discover,
         known,
         folders: selection.folders,
     })

@@ -15,6 +15,7 @@ use seedbed_python_ast::{Ast, LineIndex, Position, SyntaxError, SyntaxFailure};
 
 use crate::diagnostic::{Diagnostic, Diagnostics, PathId};
 use crate::rule::{Check, Rule};
+use crate::timings::{Stopwatch, Timings};
 
 pub struct Place<'run> {
     pub id: PathId,
@@ -44,6 +45,7 @@ pub struct Report {
     pub files: Vec<SourceFile>,
     pub diagnostics: Vec<Diagnostic>,
     pub refused: Vec<PathId>,
+    pub timings: Timings,
     unlisted: Vec<String>,
 }
 
@@ -121,6 +123,7 @@ type Queue<'run> = Mutex<Enumerate<Iter<'run, SourceFile>>>;
 struct Analysed {
     parsed: Result<Ast, SyntaxFailure>,
     diagnostics: Vec<Diagnostic>,
+    spent: Timings,
 }
 
 impl Runner<'_> {
@@ -136,13 +139,23 @@ impl Runner<'_> {
         let names: Vec<&str> = self.rules.iter().map(|rule| rule.name).collect();
         let allowances = Allowances::new(self.config, &names)?;
         files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
-        let mut analysed = self.analyse_all(&files)?;
+        let workers = workers(files.len());
+        let mut analysed = self.analyse_all(&files, workers)?;
+        let mut timings = Timings {
+            workers,
+            ..Timings::default()
+        };
+        for file in &analysed {
+            timings.add(&file.spent);
+        }
         let mut diagnostics: Vec<Diagnostic> = analysed
             .iter_mut()
             .flat_map(|file| take(&mut file.diagnostics))
             .collect();
         if scope == Scope::Whole {
+            let mut watch = Stopwatch::start();
             diagnostics.extend(self.check_project(&files, &analysed));
+            timings.rules += watch.lap();
         }
         let refused = analysed.iter().enumerate();
         let refused = refused
@@ -153,6 +166,7 @@ impl Runner<'_> {
             files,
             diagnostics,
             refused,
+            timings,
             unlisted: Vec::new(),
         };
         self.apply(allowances, scope, &mut report);
@@ -209,11 +223,12 @@ impl Runner<'_> {
         });
     }
 
-    fn analyse_all(&self, files: &[SourceFile]) -> Result<Vec<Analysed>, ProjectError> {
+    fn analyse_all(
+        &self,
+        files: &[SourceFile],
+        workers: usize,
+    ) -> Result<Vec<Analysed>, ProjectError> {
         let queue = Mutex::new(files.iter().enumerate());
-        let workers = available_parallelism()
-            .map_or(1, NonZero::get)
-            .min(files.len());
         let mut done = thread::scope(|scope| {
             let running: Vec<_> = (0..workers)
                 .map(|_| scope.spawn(|| self.work(&queue)))
@@ -233,12 +248,15 @@ impl Runner<'_> {
     }
 
     fn analyse(&self, at: usize, file: &SourceFile) -> Result<Analysed, ProjectError> {
+        let mut watch = Stopwatch::start();
         let path = self.root.join(&file.path);
         let source = fs::read(&path).map_err(|error| ProjectError::Unreadable {
             path,
             reason: error.to_string(),
         })?;
+        let read = watch.lap();
         let parsed = Ast::read(source);
+        let parse = watch.lap();
         let diagnostics = match &parsed {
             Ok(ast) => self.check_file(&self.context(at, file, ast)),
             Err(failure) => self.check_refused(&RefusedFile {
@@ -247,9 +265,16 @@ impl Runner<'_> {
                 error: &failure.error,
             }),
         };
+        let spent = Timings {
+            workers: 1,
+            read,
+            parse,
+            rules: watch.lap(),
+        };
         Ok(Analysed {
             parsed,
             diagnostics,
+            spent,
         })
     }
 
@@ -306,6 +331,10 @@ impl Runner<'_> {
             .flat_map(|rule| Diagnostics::of(rule, |found| run(rule.check, found)))
             .collect()
     }
+}
+
+fn workers(files: usize) -> usize {
+    available_parallelism().map_or(1, NonZero::get).min(files)
 }
 
 fn next<'run>(queue: &Queue<'run>) -> Option<(usize, &'run SourceFile)> {

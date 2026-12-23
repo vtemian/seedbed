@@ -1,6 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::PathBuf;
+use std::time::Instant;
 
 use seedbed_rules::{Check, Diagnostic, Rule, all};
 
@@ -19,6 +20,7 @@ const USAGE: &str = "usage:
 
   --format text|json         check and survey
   --rows                     survey: print the findings too
+  --timings                  check: print the time each stage took
   --force                    baseline: record every rule again
   --help
 ";
@@ -32,33 +34,65 @@ pub(crate) struct Answer {
 #[derive(Default)]
 struct Flags {
     format: Option<Format>,
-    rows: bool,
-    force: bool,
-    help: bool,
+    switches: BTreeSet<Switch>,
     words: Vec<OsString>,
+}
+
+#[derive(Clone, Copy, Eq, Ord, PartialEq, PartialOrd)]
+enum Switch {
+    Help,
+    Rows,
+    Timings,
+    Force,
+}
+
+impl Flags {
+    fn has(&self, switch: Switch) -> bool {
+        self.switches.contains(&switch)
+    }
 }
 
 enum Command {
     Help,
     List,
     Explain(String),
-    Check { paths: Vec<PathBuf>, format: Format },
-    Survey { rows: bool, format: Format },
-    Baseline { force: bool },
+    Check {
+        paths: Vec<PathBuf>,
+        format: Format,
+        timings: bool,
+    },
+    Survey {
+        rows: bool,
+        format: Format,
+    },
+    Baseline {
+        force: bool,
+    },
 }
 
 pub(crate) fn answer(
     session: &Session<'_>,
     extra_rules: &[&'static Rule],
 ) -> Result<Answer, Failure> {
+    let started = Instant::now();
     let command = parse(session.arguments)?;
     let rules = registered(extra_rules)?;
     match command {
         Command::Help => Ok(printed(USAGE.to_owned())),
         Command::List => Ok(printed(output::list(&rules))),
         Command::Explain(rule) => explain(&rules, &rule),
-        Command::Check { paths, format } => {
-            check(session, &analyse(session.folder, &rules, &paths)?, format)
+        Command::Check {
+            paths,
+            format,
+            timings,
+        } => {
+            let analysis = analyse(session.folder, &rules, &paths)?;
+            let mut answer = check(session, &analysis, format)?;
+            if timings {
+                let spent = output::timings(&analysis, started.elapsed());
+                answer.err.push_str(&spent);
+            }
+            Ok(answer)
         }
         Command::Survey { rows, format } => {
             Ok(survey(&analyse(session.folder, &rules, &[])?, rows, format))
@@ -93,9 +127,10 @@ fn flags(arguments: &[OsString]) -> Result<Flags, Failure> {
     while let Some(argument) = rest.next() {
         match argument.to_str() {
             Some("--") => flags.words.extend(rest.by_ref().cloned()),
-            Some("--help" | "-h") => flags.help = true,
-            Some("--rows") => flags.rows = true,
-            Some("--force") => flags.force = true,
+            Some("--help" | "-h") => _ = flags.switches.insert(Switch::Help),
+            Some("--rows") => _ = flags.switches.insert(Switch::Rows),
+            Some("--timings") => _ = flags.switches.insert(Switch::Timings),
+            Some("--force") => _ = flags.switches.insert(Switch::Force),
             Some("--format") => {
                 flags.format = Some(format_of(rest.next().and_then(|value| value.to_str()))?);
             }
@@ -121,7 +156,7 @@ fn format_of(value: Option<&str>) -> Result<Format, Failure> {
 
 fn parse(arguments: &[OsString]) -> Result<Command, Failure> {
     let flags = flags(arguments)?;
-    if flags.help {
+    if flags.has(Switch::Help) {
         return Ok(Command::Help);
     }
     let Some((name, operands)) = flags.words.split_first() else {
@@ -135,12 +170,15 @@ fn parse(arguments: &[OsString]) -> Result<Command, Failure> {
         "check" => Command::Check {
             paths: operands.iter().map(PathBuf::from).collect(),
             format,
+            timings: flags.has(Switch::Timings),
         },
         "survey" => Command::Survey {
-            rows: flags.rows,
+            rows: flags.has(Switch::Rows),
             format,
         },
-        "baseline" => Command::Baseline { force: flags.force },
+        "baseline" => Command::Baseline {
+            force: flags.has(Switch::Force),
+        },
         other => return Err(Failure(format!("no command `{other}`\n{USAGE}"))),
     };
     takes(&name, &flags)?;
@@ -153,8 +191,9 @@ fn parse(arguments: &[OsString]) -> Result<Command, Failure> {
 fn takes(name: &str, flags: &Flags) -> Result<(), Failure> {
     let refused = [
         ("--format", flags.format.is_some(), &["check", "survey"][..]),
-        ("--rows", flags.rows, &["survey"]),
-        ("--force", flags.force, &["baseline"]),
+        ("--rows", flags.has(Switch::Rows), &["survey"]),
+        ("--timings", flags.has(Switch::Timings), &["check"]),
+        ("--force", flags.has(Switch::Force), &["baseline"]),
     ];
     match refused
         .iter()

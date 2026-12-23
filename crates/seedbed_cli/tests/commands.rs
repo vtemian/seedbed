@@ -328,6 +328,54 @@ mod tests {
         }
     }
 
+    fn timed(folder: &Path, arguments: &[&str]) -> Vec<(String, u64, String)> {
+        err(&seedbed(folder, arguments))
+            .lines()
+            .filter_map(|line| line.strip_prefix("timings: "))
+            .map(|line| {
+                let mut words = line.splitn(4, ' ').filter(|word| !word.is_empty());
+                let stage = words.next().expect("a stage").to_owned();
+                let spent = words.next().expect("a number").parse().expect("integer");
+                assert_eq!(words.next(), Some("us"), "{line}");
+                (stage, spent, words.next().expect("a label").to_owned())
+            })
+            .collect()
+    }
+
+    #[test]
+    fn timings_split_the_run_by_stage_on_the_error_stream() {
+        let folder = apps("timings");
+        let plain = seedbed(&folder, &["check"]);
+        assert!(!err(&plain).contains("timings"));
+        let output = seedbed(&folder, &["check", "--timings"]);
+        assert_eq!(output.status.code(), plain.status.code());
+        assert_eq!(output.stdout, plain.stdout);
+        let rows = timed(&folder, &["check", "--timings"]);
+        let stages: Vec<&str> = rows.iter().map(|(stage, _, _)| stage.as_str()).collect();
+        assert_eq!(stages, ["discover", "read", "parse", "rules", "total"]);
+        let labels: Vec<&str> = rows.iter().map(|(_, _, label)| label.as_str()).collect();
+        assert_eq!((labels[0], labels[4]), ("wall", "wall"));
+        for label in &labels[1..4] {
+            let workers = label
+                .strip_prefix("summed over ")
+                .and_then(|rest| rest.split_once(' '))
+                .and_then(|(count, _)| count.parse::<usize>().ok());
+            assert!(
+                workers.is_some_and(|count| count == 1 || count == 2),
+                "{label}"
+            );
+        }
+        assert!(rows[4].1 >= rows[0].1, "{rows:?}");
+        assert!(rows[2].1 > 0, "{rows:?}");
+        refused(
+            &folder,
+            &["survey", "--timings"],
+            "`survey` takes no `--timings`",
+        );
+        let help = out(&seedbed(&folder, &["--help"]));
+        assert!(help.iter().any(|line| line.contains("--timings")));
+    }
+
     #[test]
     fn a_closed_pipe_is_not_a_failure() {
         let many: String = (0..3000)
