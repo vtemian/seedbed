@@ -31,6 +31,7 @@ mod import_tail;
 #[cfg(test)]
 mod import_tests;
 mod import_token;
+mod import_type;
 mod infer;
 mod key;
 mod list;
@@ -113,6 +114,8 @@ enum Next {
 }
 
 enum TypeFrame {
+    ImportPlain(Request),
+    ImportOf(usize, usize, Context),
     ImportOperand(import_body::Lead),
     ImportOptions(import_body::Lead, Parsed),
     ImportArguments(import_tail::Head, Option<NodeId>),
@@ -497,6 +500,7 @@ fn enter_secondary(
         Rule::Node(NodeRule::ImportAttributes) => import_attributes::start(src, state, inner),
         Rule::Node(NodeRule::ImportTypeAttributes) => import_options::start(src, state, inner),
         Rule::Node(NodeRule::ImportTypeBody) => import_body::start(src, state, inner),
+        Rule::Node(NodeRule::ImportType) => import_type::start(inner),
         Rule::Node(NodeRule::TypePredicate) => type_predicate::simple(src, state, inner),
         Rule::Node(NodeRule::AssertsPredicate) => type_predicate::assertion(src, state, inner),
         Rule::Node(NodeRule::AssignmentExpression) => Step::Call(
@@ -655,6 +659,10 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
+        TypeFrame::ImportPlain(q) => import_type::after_plain(src, state, q, reply),
+        TypeFrame::ImportOf(saved, start, context) => {
+            import_type::after_of(state, saved, start, context, reply)
+        }
         TypeFrame::ImportOperand(lead) => import_body::after_operand(state, lead, reply),
         TypeFrame::ImportOptions(lead, arg) => {
             import_body::after_options(src, state, lead, arg, reply)

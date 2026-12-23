@@ -13,6 +13,7 @@ fn request(depth: usize, probe: bool) -> Request {
     }
 }
 
+const IMPORT: Rule = Rule::Node(NodeRule::ImportType);
 const BODY: Rule = Rule::Node(NodeRule::ImportTypeBody);
 const OPTIONS: Rule = Rule::Node(NodeRule::ImportTypeAttributes);
 const ATTRS: Rule = Rule::Node(NodeRule::ImportAttributes);
@@ -102,4 +103,83 @@ fn committed_errors_preserve_the_diagnostic_byte() {
             "{text}"
         );
     }
+}
+
+#[test]
+fn import_fields_include_legacy_attributes_and_qualified_arguments() {
+    let src = b" typeof import('m', {assert: {\n'x': 'y'}}).A.B<number,>";
+    let mut s = Parser::empty(Mode::Ts);
+    let Ok(Value::Node(n)) = probe_incremental(src, &mut s, request(64, false), IMPORT) else {
+        panic!("expected typeof import")
+    };
+    assert_eq!((n.span.start, n.span.stop), (1, src.len()));
+    let Kind::TypeOfImport(id) = s.node(n.id).unwrap().kind else {
+        panic!("expected a prefixed node")
+    };
+    let body = s.node(id).unwrap();
+    assert_eq!(body.span.start, 8);
+    let Kind::ImportType {
+        attributes: Some(attrs),
+        qualifier: Some(name),
+        arguments: Some(ref args),
+        ..
+    } = body.kind
+    else {
+        panic!("incomplete import")
+    };
+    assert!(matches!(
+        s.node(name).unwrap().kind,
+        Kind::QualifiedName { .. }
+    ));
+    assert!(matches!(
+        s.node(attrs).unwrap().kind,
+        Kind::ImportAttributes(true, _, true)
+    ));
+    assert_eq!(args.values.len(), 1);
+    assert!(args.trailing_comma);
+}
+
+#[test]
+fn speculative_transitions_preserve_depth_and_rollback() {
+    let mut s = Parser::empty(Mode::Ts);
+    let src = b"id typeof other";
+    let name = Rule::Node(NodeRule::IdentifierReference);
+    assert!(probe_incremental(src, &mut s, request(1, false), name).is_ok());
+    let mut q = request(64, false);
+    q.pos = 2;
+    assert!(matches!(
+        probe_incremental(src, &mut s, q, IMPORT),
+        Err(StageError::Parse(ParseError::Miss))
+    ));
+    assert_eq!(s.log.checkpoint(), 1);
+    for (src, rule) in [
+        ("other", IMPORT),
+        ("import('m')", BODY),
+        (", {with:{}}", OPTIONS),
+        ("assert:{}", ATTRS),
+        ("x:1", ENTRY),
+    ] {
+        let mut s = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(src.as_bytes(), &mut s, request(1, false), rule),
+            Err(StageError::Parse(ParseError::Exhausted))
+        ));
+    }
+}
+
+#[test]
+fn nested_options_rewind_to_the_existing_prefix_when_an_entry_is_pending() {
+    let src = b"p typeof import('m', {with:{x:1, y:b=>{}}})";
+    let mut s = Parser::empty(Mode::Tsx);
+    let name = Rule::Node(NodeRule::IdentifierReference);
+    let mut q = request(64, false);
+    assert!(probe_incremental(src, &mut s, q, name).is_ok());
+    q.pos = 1;
+    assert!(matches!(
+        probe_incremental(src, &mut s, q, IMPORT),
+        Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+    ));
+    assert_eq!(s.log.checkpoint(), 1);
+    assert_eq!(s.log.token(0).unwrap().span.stop, 1);
+    assert!(s.log.token(1).is_none());
 }
