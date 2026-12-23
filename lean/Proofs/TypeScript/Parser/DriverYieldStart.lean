@@ -109,7 +109,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv', _, ht'⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done
-        exact ⟨ext, Or.inr (hmax ▸ (show log.live.val ≤ log.slots.val.length from hv))⟩
+        exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from hv))⟩
       simp only [Operand.pos, Std.bind_ok, WP.spec_ok]
       have grow := ext.trans (full.Extends.append_log (s := t) hv' ht')
       exact call_operand src s { s with log := log' } q ctx keyword (some next)

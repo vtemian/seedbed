@@ -43,7 +43,7 @@ theorem expression_lead_eq (ctx : Initial.Context) (k : token.TokenKind) :
     obtain ⟨_, eq, rfl⟩ := file.result_of_spec (name_role.NameRole.accepts_spec .Ordinary k)
     exact eq
   simp only [expression_lead, role, binary_lead_eq ctx, Std.bind_ok, or_result]
-  cases k <;> rfl
+  cases k <;> simp only [expression_atom, Std.bind_ok, Bool.true_or, Bool.false_or] <;> rfl
 
 theorem expression_start_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
     (next : token.Token) (hm : ctx.mode = specMode mode) :

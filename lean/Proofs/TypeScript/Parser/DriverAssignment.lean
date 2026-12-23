@@ -46,8 +46,9 @@ private theorem after_yield (src : Slice U8) (s : full.Parser) (q : full.Request
         rw [arrow_reply (specSource src) ctx]
         apply change_relation (dispatch.StagePost.retry ext ht arrow)
         intro _ _ _ _ hit _
-        rw [← arrow_reply] at hit
-        cases q.depth.val <;> cases hit
+        have impossible := (arrow_reply (specSource src) ctx q.pos.val q.depth.val).trans hit
+        by_cases zero : q.depth.val = 0 <;>
+          simp [Full.afterYieldReply, Initial.choiceReply, Initial.markReply, zero] at impossible
       case TooLarge =>
         apply Delivers.done
         exact ⟨ext, result⟩
