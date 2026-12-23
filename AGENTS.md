@@ -1093,6 +1093,12 @@ reference. It checks for the dot before validating keyword escapes.
 before looking for a line break. A speculative type probe defers the escape
 error. The committed scan still keeps both escape flags.
 
+The `literal_type` reader wraps the literal in a LiteralType node. A minus
+commits only when the next nontrivia bytes start a number. The intervening
+PrefixUnaryExpression spans the minus and operand. The operand keeps its
+own span. A template with no substitutions retains its raw text, cooked
+UTF-16 and escape flags, including deferred escape errors.
+
 After a star, a missing `as` lets a namespace export fall back to a bare
 star export. A namespace import requires `as` there. The import name is an
 identifier reference. An export also accepts quoted names, private names
