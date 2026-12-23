@@ -39,7 +39,7 @@ theorem finish_spec (src : Slice U8) (s t : full.Parser) (head : list.Head)
   | Ok stop =>
     obtain ⟨right, q, last, hit, ⟨endEq, rfl, le, bound⟩, seen⟩ := post
     rw [hit]
-    simp only [endEq]
+    simp only [Full.import_bind_hit, endEq]
     let node : full.Node := ⟨⟨head.start, stop⟩, full.project ctx,
       .ImportAttributes assertion head.items multiline⟩
     let value := Full.Node.inContext ctx (specSpan node.span) .importAttributes

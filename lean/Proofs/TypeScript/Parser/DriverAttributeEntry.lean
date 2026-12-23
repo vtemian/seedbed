@@ -23,9 +23,9 @@ private theorem text_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [hs, Full.Leaf.read, show Full.moduleExportString.token = .stringLiteral by rfl] at post
     by_cases hk : x.kind = .stringLiteral
     case neg =>
-      rw [ite_eq_right hk] at post ⊢
+      simp only [ite_eq_right hk] at post ⊢
       exact post
-    rw [ite_eq_left hk] at post ⊢
+    simp only [ite_eq_left hk] at post ⊢
     cases r with
     | Err e =>
       cases e
@@ -52,7 +52,8 @@ private theorem quoted_spec (src : Slice U8) (s t : full.Parser) (q : full.Reque
   obtain ⟨more, post⟩ := full.Post.retry ext same hp
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨more, ?_⟩
     cases e
@@ -85,7 +86,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       rw [post.2]
       exact quoted_spec src s t q ctx hm hc h h32 ih ext post.1
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨ext, ?_⟩
     case TooLarge => exact post

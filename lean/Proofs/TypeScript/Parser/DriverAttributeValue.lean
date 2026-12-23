@@ -54,7 +54,7 @@ private theorem finish_spec (src : Slice U8) (s t u : full.Parser) (ctx : Initia
       case TooLarge => exact post
       all_goals rw [post]; rfl
   | Ok x =>
-    obtain ⟨v, _, tr, hit, ⟨value, rfl, span, means⟩, seen⟩ := post
+    obtain ⟨v, _, tr, hit, ⟨value, rfl, rfl, span, means⟩, seen⟩ := post
     have progress := Full.incremental_progress (r := .assignment_expression) rfl hi hit
     have bounds := rel.2.2.bounds
     rw [rel.2.1] at bounds
@@ -98,7 +98,8 @@ theorem colon_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
   have grow := ext.trans more
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow, ?_⟩
     cases e
@@ -108,7 +109,8 @@ theorem colon_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
   | Ok delim =>
     obtain ⟨_, _, middle, hit, ⟨_, rfl, _, lo, hi⟩, seen⟩ := post
     rw [hit, Full.import_bind_hit, Full.prependReply_append]
-    simp only [full.Request.fresh_assignment_eq, Std.bind_ok, WP.spec_ok]
+    simp only [full.Request.fresh_assignment_eq, Std.bind_ok]
+    erw [WP.spec_ok]
     have mode := hm.trans (congrArg specMode grow.1.symm)
     apply Delivers.call (Nat.lt_succ_self _)
       (ih u (q.freshAt delim.stop) (.Node .AssignmentExpression) (ctx.enter .freshAssignment)

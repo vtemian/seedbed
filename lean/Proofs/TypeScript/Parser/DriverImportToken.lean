@@ -18,7 +18,7 @@ def Mode.Valid (ctx : Initial.Context) : Mode → Prop
   | _ => True
 
 def Mode.read (src : Source) (ctx : Initial.Context) (pos : Nat) (k : TokenKind) :
-    Mode → Initial.Reply Token
+    Mode → Initial.Reply Spec.TypeScript.Token
   | .Word _ => Full.importWord src ctx pos k
   | .Token => Full.importToken src ctx pos k
   | .Required => Full.typeCloseRequired src ctx pos k
@@ -57,12 +57,14 @@ theorem take_spec (src : Slice U8) (s : full.Parser) (pos : Usize)
         change context = _ at valid
         subst context
         rw [escaped, type_word.invalid_escape_eq] at he
-        cases he
+        simp only [Result.ok.injEq] at he
+        subst b
         simp only [Mode.read, Full.importWord, ← hi, specScan, ite_eq_left hk]
         rfl
       | Token | Required =>
         rw [escaped] at he
-        cases he
+        simp only [Result.ok.injEq] at he
+        subst b
         simp only [Mode.read, Full.importToken, Full.typeCloseRequired,
           ← hi, specScan, ite_eq_left hk]
         rfl

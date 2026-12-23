@@ -18,7 +18,8 @@ private theorem legacy_spec (src : Slice U8) (s : full.Parser) (q : full.Request
     show specTokenKind .KwAssert = Full.attributeWord true by rfl] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
@@ -66,7 +67,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       rintro ⟨next, u⟩ result
       exact result.mono fun _ _ hp => dispatch.StagePost.retry ext post.1 hp
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨ext, ?_⟩
     case TooLarge => exact post

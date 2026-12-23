@@ -57,7 +57,8 @@ theorem colon_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
   have grow := ext.trans more
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow, ?_⟩
     cases e
@@ -74,7 +75,8 @@ theorem colon_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
     have advanced := grow.trans extra
     cases r with
     | Err e =>
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨advanced, ?_⟩
       cases e
