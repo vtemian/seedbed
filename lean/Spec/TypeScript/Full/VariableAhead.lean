@@ -83,13 +83,13 @@ private theorem variableKeyword_eq (k : TokenKind) (kind : DeclarationKind) :
   · rintro rfl
     cases kind <;> rfl
 
-private def variableMatches (src : Source) (ctx : Context) (pos : Nat)
+def variableMatches (src : Source) (ctx : Context) (pos : Nat)
     (kind : DeclarationKind) : Bool :=
   match scan src pos .normal ctx.mode with
   | .error _ => false
   | .ok t => if t.kind = kind.keyword then variableAllowed src ctx t.span.stop kind else false
 
-private theorem variableAhead_eq (kind : DeclarationKind) :
+theorem variableAhead_eq (kind : DeclarationKind) :
     variableAhead src ctx pos = some kind ↔ variableMatches src ctx pos kind = true := by
   rw [variableAhead, variableMatches]
   cases scan src pos .normal ctx.mode with
