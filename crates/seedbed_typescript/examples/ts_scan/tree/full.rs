@@ -619,6 +619,50 @@ fn binary_fields(
     Ok(("BinaryExpression", fields))
 }
 
+fn singleton(
+    src: &[u8],
+    state: &full::Parser,
+    id: full::NodeId,
+    start: usize,
+) -> io::Result<String> {
+    let stop = state.node(id).ok_or(io::ErrorKind::InvalidData)?.span.stop;
+    let items = full::Items {
+        span: Span { start, stop },
+        values: vec![id],
+        trailing_comma: false,
+    };
+    items_json(src, state, &items)
+}
+
+fn arrow_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    let full::Kind::SimpleArrow {
+        pos,
+        modifier,
+        parameter_start,
+        parameter,
+        marker,
+        body,
+    } = *kind
+    else {
+        return Err(io::Error::other("expected a simple arrow"));
+    };
+    let mods = match modifier {
+        Some(kw) => singleton(src, state, kw, pos)?,
+        None => "null".to_owned(),
+    };
+    let params = singleton(src, state, parameter, parameter_start)?;
+    let arrow = node_by_id(src, state, marker)?;
+    let body = node_by_id(src, state, body)?;
+    let fields = format!(
+        r#"["modifiers",{mods}],["typeParameters",null],["parameters",{params}],["type",null],["equalsGreaterThanToken",{arrow}],["body",{body}],["typeArguments",null]"#
+    );
+    Ok(("ArrowFunction", fields))
+}
+
 fn conditional_fields(
     src: &[u8],
     state: &full::Parser,
@@ -734,6 +778,8 @@ fn node_fields(
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
         BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right)?,
         full::Kind::ConditionalExpression(..) => conditional_fields(src, state, &node.kind)?,
+        full::Kind::SimpleArrow { .. } => arrow_fields(src, state, &node.kind)?,
+        full::Kind::EqualsGreaterThanToken => ("EqualsGreaterThanToken", String::new()),
         full::Kind::OmittedExpression => ("OmittedExpression", String::new()),
         ComputedPropertyName(id) => expression_fields(src, state, "ComputedPropertyName", id)?,
         ParenthesizedExpression(id) => {
