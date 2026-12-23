@@ -11,7 +11,8 @@ theorem findToken_some {α : Type} {xs : List α} {key : α → TokenKind} {k : 
     xs.find? (fun y => k == key y) = some x ↔ x ∈ xs ∧ k = key x := by
   constructor
   · intro h
-    exact ⟨List.mem_of_find?_eq_some h, eq_of_beq (List.find?_some h)⟩
+    have hit := List.find?_some h
+    exact ⟨List.mem_of_find?_eq_some h, eq_of_beq hit⟩
   rintro ⟨hx, rfl⟩
   induction xs with
   | nil => contradiction
@@ -77,7 +78,7 @@ private theorem eval_entry (x : Infix .assignment_operator) (hx : x ∈ assignme
     by_cases h : t.kind = x.op.token
     · simp [h, ne, markReply]
     · have hn : (t.kind == x.op.token) = false := by simpa using h
-      simp [List.find?_cons, h, hn, markReply]
+      simp [h, hn, markReply]
 
 private theorem eval_entries (xs ys : List (Infix .assignment_operator))
     (acc : Body .assignment_operator Node)
