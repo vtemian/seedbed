@@ -36,24 +36,24 @@ Parser = rt.parser-Parser
 abbrev Seq : Type 0
 Seq = rt.parser-Sequence
 
-abbrev start : ℕ → Seq
+abbrev pub start : ℕ → Seq
 start i = record { items = []; end = i }
 
 abbrev pub body : Parser → ℕ → rt.parser-Hit (List rt.tree-NodeId)
 body old i = record { value = [ (advanced old i).value ]; end = i + 1 + 1 }
 
-abbrev decide : Count → model.Sequence → model.Parser → Run lists
+abbrev pub decide : Count → model.Sequence → model.Parser → Run lists
 decide p q s = ite (Eqᵖ Count q.end p) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end p⦄
     (give Option-none-con s) (give (Option-some-con (record { value = q.items; end = q.end })) s)
 
 abbrev Parse : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
 Parse = Model (Vec-coded ⦃cα = word_code⦄) values parse-statements
 
-abbrev Post : ℕ → Out → Seq → Type 0
+abbrev pub Post : ℕ → Out → Seq → Type 0
 Post i r q = (q.end ≡ i → r ≡ Ok None) ×
     (¬ (q.end ≡ i) → r ≡ Ok (Some record { value = q.items; end = q.end }))
 
-finish : (p : Count) (new : Parser) (r : Out) (q : model.Sequence) (s : model.Parser) →
+pub finish : (p : Count) (new : Parser) (r : Out) (q : model.Sequence) (s : model.Parser) →
     new ≡ project.parser-Parser s → Post (count p) r (project.parser-Sequence q) →
     Agrees lists view (decide p q s) r new
 finish p new r q s same h =

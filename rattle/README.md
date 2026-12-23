@@ -2097,6 +2097,14 @@ can fall back to a bare handler. Each miss passes its returned state
 to the next alternative at the original position. A hit or an error
 stops the search.
 
+`linked/Decorators.antt` compares `decorator`, `repeat_decorator`
+and `parse_decorators`. A line requires an at sign, a named expression
+and a newline. Only the expression needs its own input condition.
+The loop uses the same invariant as the exception handlers. After
+the depth check it starts with an empty list. An unchanged cursor
+means no match, otherwise the result carries every expression ID
+and the cursor after the last newline.
+
 `linked/GatherLoop.antt` compares `repeat_except_block` and
 `repeat_except_star_block` from any initial sequence. The loop
 invariant connects each later parser, list and cursor to that

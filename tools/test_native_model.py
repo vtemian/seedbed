@@ -2205,7 +2205,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/compound", original).split(),
                          port_runtime.erase("parser/compound", source.read_text()).split())
 
-    def test_handler_loops_extend_only_on_an_advancing_hit(self):
+    def test_decorators_require_a_newline_and_a_nonempty_sequence(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.decorators(self.root)
+        proof = self.lib.read_text()
+        for path in ("-then-not-at", "-in_err-found", "-else-found", "-then-not-at-2", ""):
+            key = f"compound-decorator-returns{path}-clause-action known = decorator_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_named_expression-found.ensures.named" in body, path != "-then-not-at")
+            self.assertEqual("λ x same." in body, path in ("-then-not-at-2", ""))
+        for path in ("-in_err-budget", "-in_err-sequence", "-then-end-pos", ""):
+            key = f"parse_decorators-returns{path}-clause-action known = decorators_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.repeat_decorator-sequence.ensures.action" in body, path != "-in_err-budget")
+            self.assertEqual("known.in_ok-sequence.field-0" in body, path in ("-then-end-pos", ""))
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
+    def test_gather_loops_extend_only_on_an_advancing_hit(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
         source.write_text(original)
@@ -2213,15 +2232,18 @@ class ImplementationLinks(unittest.TestCase):
         inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
         native_model.gather_loops(self.root)
         proof = self.lib.read_text()
-        for rule, program, domain in (("except_block", "plain", "Input"), ("except_star_block", "star", "StarInput")):
-            prefix = "parser-compound-repeat_" + rule
-            entry = f"gather.{program} (handlers.{domain} (layers.lines level))"
+        for child, entry, arg in (
+            ("parse_except_block", "gather.plain (handlers.Input (layers.lines level))", " level"),
+            ("parse_except_star_block", "gather.star (handlers.StarInput (layers.lines level))", " level"),
+            ("decorator", "decor.program decor.One", ""),
+        ):
+            prefix = "parser-compound-repeat_" + child.removeprefix("parse_")
             self.assertIn(f"gather.Invariant {entry}", inv.read_text())
             for suffix, op in (("loop-found-init", "begin"), ("loop-found-preserved", "keep"),
                                ("returns-in_err-found-clause-action", "exit"), ("returns-clause-action", "exit")):
                 body = proof.split(f"{prefix}-{suffix} known = ", 1)[1].split("\n\n", 1)[0]
                 self.assertIn(f"gather.{op} {entry}", body)
-                self.assertEqual(f"known.parse_{rule}-found.ensures.action level" in body, op != "begin")
+                self.assertEqual(f"known.{child}-found.ensures.action{arg}" in body, op != "begin")
                 self.assertEqual("known.seq_extend-items.ensures.model" in body, op == "keep")
                 self.assertEqual("known.singleton_seq.ensures.model" in body, op == "keep")
                 self.assertEqual("known.after-match-found-2.branch" in body, suffix == "returns-clause-action")

@@ -2624,6 +2624,27 @@ def try_statement(target):
           label="action", domain="lines", evidence=branches)
 
 
+def decorators(target):
+    header = "fn decorator(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+    tail = {"-then-not-at-2": "(λ x same. inr (grind default_tactic))",
+            "": "(λ x same. inl (grind default_tactic, grind default_tactic))"}
+    head = child_call("parse_named_expression", tail, "known.parse_named_expression-found.ensures.named")
+    branches = {"-then-not-at": "(inr (grind default_tactic))"}
+    branches.update({s: f"(inl (grind default_tactic, {c}))" for s, c in head.items()})
+    paths(target, "parser/compound", "decorator", header, "Decorators", "Line", "decorator_model",
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=branches)
+
+    signature = pattern_signature("parse_decorators").replace("NodeId", "Vec<NodeId>")
+    batch = """known.new.result, known.new.ensures.value, known.repeat_decorator-sequence.result,
+        known.repeat_decorator-sequence.ensures.action, """
+    result = "inr (known.in_ok-sequence.field-0, known.in_ok-sequence.is, grind default_tactic)"
+    exits = {"-in_err-sequence": "inl (known.in_err-sequence.field-0, known.in_err-sequence.is, refl)",
+             "-then-end-pos": result, "": result}
+    calls = native_choices.descending({k: f"({batch}{term})" for k, term in exits.items()})
+    paths(target, "parser/compound", "parse_decorators", signature, "Decorators", "Parse", "decorators_model",
+          tuple(k for k in calls if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=calls)
+
+
 def gather_loops(target):
     args = ("source.now", "state.old", "budget", "sequence")
     initial = " ".join(f"now.args.{arg}" for arg in args)
@@ -2632,6 +2653,7 @@ def gather_loops(target):
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     use = ("use Rattle.seedbed_python.specs.GatherLoop as gather\n"
+           "use Rattle.seedbed_python.specs.Decorators as decor\n"
            "use Rattle.seedbed_python.specs.HandlerChoice as handlers\n")
     layers = "use Rattle.seedbed_python.specs.Nesting as layers\n"
     inv = use + invariants.read_text()
@@ -2639,33 +2661,36 @@ def gather_loops(target):
         inv = layers + inv
     text = lib.read_text()
     text = link.replace_once(text, needs, use + ("" if layers in text else layers) + needs)
-    for rule, program, model, domain in (
-        ("except_block", "plain", "Ordinary", "handlers.Input"),
-        ("except_star_block", "star", "Starred", "handlers.StarInput"),
+    for child, module, model, entry, domain in (
+        ("parse_except_block", "GatherLoop", "Ordinary", "gather.plain (handlers.Input (layers.lines level))", "lines"),
+        ("parse_except_star_block", "GatherLoop", "Starred", "gather.star (handlers.StarInput (layers.lines level))", "lines"),
+        ("decorator", "Decorators", "Many", "decor.program decor.One", None),
     ):
-        name, child = "repeat_" + rule, "parse_" + rule
+        name = "repeat_" + child.removeprefix("parse_")
+        binder = "λ level. " if domain else ""
+        level = " level" if domain else ""
+        index = "(level : ℕ) → " if domain else ""
         signature = f"""fn {name}(
     source: &[u8],
     state: &mut Parser,
     budget: usize,
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>"""
-        ensure_model(target, "parser/compound", signature, "GatherLoop", model, (*args, "state.new"),
-                     recursive=True, label="action", domain="lines")
+        ensure_model(target, "parser/compound", signature, module, model, (*args, "state.new"),
+                     recursive=True, label="action", domain=domain)
         prefix = f"parser-compound-{name}"
-        entry = f"gather.{program} ({domain} (layers.lines level))"
         anchor = prefix + " = record {\n  loop-found = λ now. Preserves now.args.state.old now.state.old;"
         inv = link.replace_once(inv, anchor, anchor[:-1] + f""" ×
-      ((level : ℕ) → gather.Invariant {entry}
+      ({index}gather.Invariant {entry}
           {initial} now.state.old now.sequence);""")
         call = f"""known.loop-found.state
     (record {{ items = known.loop-found.sequence-items; end = known.loop-found.sequence-end }})
-    known.borrow-{child}.new known.{child}-found.result (known.loop-found.invariant.1 level)
-    (known.{child}-found.ensures.action level)"""
-        stop = f"λ level. gather.exit {entry} {inputs} known.args.state.new _\n    {call}"
+    known.borrow-{child}.new known.{child}-found.result (known.loop-found.invariant.1{level})
+    (known.{child}-found.ensures.action{level})"""
+        stop = f"{binder}gather.exit {entry} {inputs} known.args.state.new _\n    {call}"
         proofs = {
-            "loop-found-init": f"(grind default_tactic, λ level. gather.begin {entry} {inputs})",
-            "loop-found-preserved": f"""(grind default_tactic, λ level. gather.keep {entry} {inputs}
+            "loop-found-init": f"(grind default_tactic, {binder}gather.begin {entry} {inputs})",
+            "loop-found-preserved": f"""(grind default_tactic, {binder}gather.keep {entry} {inputs}
     {call} known.in-Some.field-0 known.singleton_seq.result known.seq_extend-items.result
     (grind default_tactic) known.if-end-end.is known.singleton_seq.ensures.model
     (grind only (known.seq_extend-items.ensures.model, known.deref.ensures.value)))""",
@@ -5461,7 +5486,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
-               "HandlerChoice", "GatherLoop", "TryStatement",
+               "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -5601,6 +5626,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     handler_name(target)
     handler_choice(target)
     gather_loops(target)
+    decorators(target)
     try_statement(target)
     while_loop(target)
     conditional_statements(target)
