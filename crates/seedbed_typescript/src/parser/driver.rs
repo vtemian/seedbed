@@ -1,6 +1,9 @@
 mod angle;
 mod array;
 mod array_binding;
+mod arrow;
+mod arrow_probe;
+mod arrow_read;
 mod assignment;
 mod atom;
 mod binary;
@@ -10,6 +13,7 @@ mod comma;
 mod concise;
 mod conditional;
 mod constructor;
+mod delimited_arrow;
 mod key;
 mod list;
 mod member;
@@ -106,6 +110,7 @@ enum Frame {
     TemplateSpans(Flavor, NodeId, list::Head),
     AfterYield(Request),
     AfterArrow(Request),
+    ArrowBody(arrow::Head),
     AssignmentHead(usize, Request),
     AssignmentOperator(assignment::Head),
     Initializer(usize),
@@ -372,6 +377,7 @@ fn enter_secondary(
         Rule::Node(NodeRule::TemplateSpan) => template::span(inner, Flavor::Ordinary),
         Rule::Node(NodeRule::TaggedTemplateSpan) => template::span(inner, Flavor::Tagged),
         Rule::Node(NodeRule::TemplateTypeSpan) => template::span(inner, Flavor::Type),
+        Rule::Node(NodeRule::ArrowFunction) => arrow::start(src, state, inner),
         Rule::Node(NodeRule::ConciseBody) => concise::start(src, state.mode, inner),
         Rule::Node(NodeRule::YieldExpression) => yield_expression::start(src, state, inner),
         Rule::Node(NodeRule::Initializer) => initializer(src, state, inner),
@@ -461,6 +467,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
 fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Forward => Step::Done(reply),
+        Frame::ArrowBody(head) => arrow::finish(src, state, &head, reply),
         Frame::Retry(q, next) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => retry(q, next),
             other => Step::Done(other),
