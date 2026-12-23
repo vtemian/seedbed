@@ -12,19 +12,6 @@ variable {src : Source} {s t : full.Parser} {ctx : Initial.Context}
   {identifier : full.NodeId} {ident : Full.Node} {expr : Option full.NodeId}
   {start stop : Usize}
 
-theorem optional_items_grow
-    (hm : full.resolveOptionalItems src (full.decode src s.nodes.val) modifiers = some mods)
-    (hp : s.nodes.val <+: t.nodes.val) :
-    full.resolveOptionalItems src (full.decode src t.nodes.val) modifiers = some mods := by
-  cases modifiers with
-  | none => exact hm
-  | some items =>
-    rw [full.resolveOptionalItems] at hm ⊢
-    obtain ⟨v, hv, rfl⟩ := Option.map_eq_some_iff.mp hm
-    have rel : full.ItemsRel src s items v items.span.stop.val := ⟨rfl, hv⟩
-    rw [(rel.grow hp).2]
-    rfl
-
 theorem first_spec {first : Usize} {p : full.Parsed} {next : Nat}
     (hm : full.resolveOptionalItems src (full.decode src s.nodes.val) modifiers = some mods)
     (hn : full.NodeRel src s p ident next)

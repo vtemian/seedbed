@@ -25,7 +25,7 @@ variable {src : Source} {s t u : full.Parser} {ctx : Initial.Context}
 theorem Valid.grow {lead : Lead} {front : Full.TypeParamLead}
     (valid : Valid src t lead front stop) (hp : t.nodes.val <+: u.nodes.val) :
     Valid src u lead front stop :=
-  ⟨type_parameter.optional_items_grow valid.mods hp, valid.ident.grow hp, valid.first,
+  ⟨full.resolveOptionalItems_grow valid.mods hp, valid.ident.grow hp, valid.first,
     valid.cursor, valid.bounds⟩
 
 private theorem ident_committed

@@ -87,6 +87,19 @@ theorem DelimitedRel.bounds {span : text.Span} {value : Full.Delimited}
     span.start.val ≤ span.stop.val ∧ span.stop.val ≤ src.length :=
   ⟨h.lo.trans (h.inner.bounds.1.trans h.hi), h.bound⟩
 
+theorem resolveOptionalItems_grow {xs : Option Items} {values : Option (Initial.Items Full.Node)}
+    (hm : resolveOptionalItems src (decode src s.nodes.val) xs = some values)
+    (hp : s.nodes.val <+: t.nodes.val) :
+    resolveOptionalItems src (decode src t.nodes.val) xs = some values := by
+  cases xs with
+  | none => exact hm
+  | some items =>
+    rw [resolveOptionalItems] at hm ⊢
+    obtain ⟨v, hv, rfl⟩ := Option.map_eq_some_iff.mp hm
+    have rel : ItemsRel src s items v items.span.stop.val := ⟨rfl, hv⟩
+    rw [(rel.grow hp).2]
+    rfl
+
 theorem DelimitedRel.grow {span : text.Span} {value : Full.Delimited}
     (h : DelimitedRel src s span items value stop) (hp : s.nodes.val <+: t.nodes.val) :
     DelimitedRel src t span items value stop :=
