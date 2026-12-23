@@ -277,3 +277,29 @@ export function entryPoints(load = read) {
     }
   }
 }
+
+export function compilerInventory(names, text = read('compiler-rules.tsv')) {
+  const local = new Set(read('rules.tsv').trimEnd().split('\n').slice(1)
+    .map(row => row.split('\t')).filter(([, scope]) => scope !== 'pending').map(([name]) => name))
+  const counts = { mapped: 0, partial: 0, support: 0, pending: 0 }
+  const unseen = new Set(names)
+  const [header, ...rows] = text.trimEnd().split('\n')
+  if (header !== 'compiler\tstatus\tproductions\tnote') throw Error('Bad compiler inventory header')
+  for (const row of rows) {
+    const [name, status, targets, note, extra] = row.split('\t')
+    if (!unseen.delete(name)) throw Error('Unexpected compiler rule ' + name)
+    const linked = status === 'mapped' || status === 'partial'
+    if (!Object.hasOwn(counts, status) || extra !== undefined || !note?.trim() ||
+        (status === 'mapped') !== (note === '-') || linked === (targets === '-')) {
+      throw Error('Bad compiler rule ' + name)
+    }
+    const seen = new Set()
+    for (const target of linked ? targets.split(',') : []) {
+      if (!local.has(target) || seen.has(target)) throw Error('Bad production ' + name + ' ' + target)
+      seen.add(target)
+    }
+    counts[status]++
+  }
+  if (unseen.size) throw Error('Missing compiler rules ' + [...unseen].join(', '))
+  return counts
+}

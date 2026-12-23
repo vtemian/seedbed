@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { compilerRules, parserFunctions, statementCases } from './compiler.mjs'
-import { agreement, budgets, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
+import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
 const file = table.split('\n').find(row => row.startsWith('file\t'))
@@ -199,4 +199,17 @@ test('the compiler inventory follows callbacks and source file reparsing', () =>
   for (const name of ['parseIsolatedEntityName2', 'parseJsonText2', 'parseTokenNodeJSDoc']) {
     assert.ok(!rules.includes(name), name)
   }
+})
+
+test('all upstream rules link to known contracts or explain their status', () => {
+  const names = compilerRules()
+  const txt = readFileSync('compiler-rules.tsv', 'utf8')
+  const row = txt.split('\n').find(line => line.startsWith('parseStatement\t'))
+  assert.deepEqual(compilerInventory(names, txt), { mapped: 212, partial: 15, support: 17, pending: 1 })
+  const check = value => () => compilerInventory(names, value)
+  assert.throws(check(txt.replace(row + '\n', '')), /Missing compiler rules parseStatement/)
+  assert.throws(check(txt + row), /Unexpected compiler rule/)
+  assert.throws(check(txt.replace(row, row.replace('parse_statement', 'unknown'))), /Bad production/)
+  assert.throws(check(txt.replace(row, row.replace('mapped', 'pending'))), /Bad compiler rule/)
+  assert.throws(check(txt.replace(/reparseTopLevelAwait.+/, 'reparseTopLevelAwait\tpending\t-\t-')), /Bad compiler rule/)
 })
