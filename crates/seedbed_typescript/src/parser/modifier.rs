@@ -6,7 +6,7 @@ use crate::parser::type_word::invalid_escape;
 use crate::scanner::scan;
 use crate::token::{Goal, Mode, TokenKind};
 
-fn modifier_kind(kind: TokenKind) -> bool {
+pub(super) fn modifier_kind(kind: TokenKind) -> bool {
     matches!(
         kind,
         TokenKind::KwAbstract
