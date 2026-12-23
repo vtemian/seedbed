@@ -1060,6 +1060,21 @@ another alternative or become an absent optional value. Negative lookahead
 restores the live token prefix even on success. The public file entry
 points still use the initial grammar.
 
+`full::probe_incremental` exercises recursive work while the closed stage
+stays available. `Full.incremental` enables the stage and the extra bodies in
+`Full.driverRules`. The current probe calls assignment from an initializer
+and yield from assignment. A pending child restores the live token prefix,
+including on a path that consumed an equals sign. In a type probe, a missing
+initializer before a comma or closing delimiter can succeed with a zero-width
+identifier immediately after the equals sign.
+
+The driver loops over a stack of saved continuations. Every child spends one
+depth unit. A sibling reuses the same depth and the same slot. The proof of
+`Delivers.call` works with any valid stack suffix and bounds the slot count by
+the initial depth. `probe_incremental_full` relates every non-pending result to
+the full grammar under the same resource conditions as the closed stage.
+Keep unfinished rules in the pending lists until all their paths are covered.
+
 The direct rule probes in `make ts-tree-probes` compare Rust with Lean and
 the compiler for bindings, references, labels, dotted property names,
 private names, literals, `this`, `super`, `import` and meta properties.
