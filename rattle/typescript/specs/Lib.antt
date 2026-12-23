@@ -613,6 +613,7 @@ pub mod TypeOperandAgreement
 pub mod UnionAgreement
 pub mod TypeResult
 pub mod TemplateTypeAgreement
+pub mod LiteralAgreement
 pub mod ExpressionAgreement
 pub mod TemplateAgreement
 pub mod ElementAgreement

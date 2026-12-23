@@ -4,6 +4,7 @@ use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Types as rule
 use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TemplateTypeAgreement 256 as templates
+use Rattle.seedbed_typescript.specs.LiteralAgreement 256 as literals
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.DocAnchor as anchors
 use Rattle.seedbed_typescript.specs.Links as links
@@ -373,6 +374,24 @@ pub parser-types-parse_base-returns-in_41-clause-run :
 parser-types-parse_base-returns-in_41-clause-run known =
     (λ _. rule.negative {p = known.borrow-bump-in_41.new} {x = known.borrow-leaf.new}
         (grind) (grind) (grind) (grind), grind, grind)
+
+pub parser-types-parse_base-returns-in_41-clause-literal :
+    needs.parser-types-parse_base-returns-in_41-clause-literal-goal
+parser-types-parse_base-returns-in_41-clause-literal known = λ start _.
+    literals.derive {m = known.args.mark} {a = known.args.p.old} {b = known.args.p.new}
+        (parser-types-parse_base-returns-in_41-clause-run known) start
+
+pub parser-types-parse_base-returns-in_9-clause-literal :
+    needs.parser-types-parse_base-returns-in_9-clause-literal-goal
+parser-types-parse_base-returns-in_9-clause-literal known = λ start _.
+    literals.derive {m = known.args.mark} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) start
+
+pub parser-types-parse_base-returns-in_15-clause-literal :
+    needs.parser-types-parse_base-returns-in_15-clause-literal-goal
+parser-types-parse_base-returns-in_15-clause-literal known = λ start _.
+    literals.derive {m = known.args.mark} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) start
 
 pub parser-types-parse_base-returns-then-start-end-clause-rescan :
     needs.parser-types-parse_base-returns-then-start-end-clause-rescan-goal

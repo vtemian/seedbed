@@ -1,0 +1,52 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod LiteralAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, close
+from Rattle.seedbed_typescript.specs.Types use Literals, Negative, negative, LiteralStart, Numeric
+from Rattle.seedbed_typescript.specs.TemplateFields cap use token
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Fields use Output, after, finish
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.CompilerFields use Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+
+pub data Value (i : ℕ) : ℕ → View → Type 0 where
+    simple : {k j : ℕ} → LiteralStart k ⊎ (k ≡ 15) → Value i k (add nil k i j nil)
+    minus : {j k start : ℕ} → Numeric k → Layout 225 (add nil k start j nil) →
+        Value i 41 (add nil 225 i j (add nil k start j nil))
+
+layout : {i k : ℕ} {v : View} → Value i k v → Layout 202 v
+layout (simple h) = schema.literal-type (row (grind only (h)))
+layout (minus _ _) = schema.literal-type (row (grind))
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (LiteralStart a.token.kind ⊎ (a.token.kind ≡ 15) ⊎ (a.token.kind ≡ 41)) →
+    (v : View) × Value a.token.start a.token.kind v × Layout 202 v × Builds a b 202 v
+
+signed : {m : Mark} {a b : Parser} → Negative m a b (Ok tt) → m ≡ mark a →
+    (v : View) × Value a.token.start 41 v × Builds a b 202 v
+signed {a = a} {b} (negative {p} {x} skip k emit end) start =
+    let y = close (mark a) 225 x in
+    let num = add nil p.token.kind p.token.start p.token.end nil in
+    let out = after a p x skip (leaf p.token.kind p x emit) in
+    let v = add nil 225 a.token.start p.token.end num in
+    let rows : Output a y v = grind only (finish a x y 225 out refl, emit.1) in
+    (v, minus k (schema.prefix-unary-expression (row (grind only (k)))),
+        finish a y b 202 rows (grind only (start, end)))
+
+pub derive : {m : Mark} {a b : Parser} → Literals m a b (Ok tt) → m ≡ mark a → Meaning a b
+derive {a = a} {b} d start (inl h) =
+    let one = d.1 h in
+    let v = add nil a.token.kind a.token.start a.token.end nil in
+    let value : Value a.token.start a.token.kind v = simple (inl h) in
+    (v, value, layout value, finish a one.0 b 202 (leaf a.token.kind a one.0 one.1) (grind only (start, one.2)))
+derive {a = a} {b} d start (inr (inl h)) =
+    let one = d.2 h in
+    let v = add nil a.token.kind a.token.start a.token.end nil in
+    let value : Value a.token.start a.token.kind v = simple (inr h) in
+    (v, value, layout value, finish a one.0 b 202 (token true a one.0 one.1).0 (grind only (start, one.2)))
+derive d start (inr (inr h)) =
+    let v = signed (d.0 h) start in
+    (v.0, rw h v.1, layout v.1, v.2)
