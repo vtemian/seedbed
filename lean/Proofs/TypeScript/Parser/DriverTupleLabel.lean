@@ -80,7 +80,7 @@ private theorem question_spec (hm : ctx.mode = specMode mode)
     simp only [ite_eq_right q]
     by_cases c : specTokenKind x.kind = .colon
     · simp only [ite_eq_left c, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
-      exact ⟨rfl, hd, hn, fun _ eq => by cases eq, lo.trans bounds.1, bounds.2⟩
+      exact ⟨rfl, hd, hn, (fun _ eq => by cases eq), lo.trans bounds.1, bounds.2⟩
     · simp only [ite_eq_right c, ↓reduceIte, WP.spec_ok]
       rfl
 
@@ -115,8 +115,8 @@ theorem read_spec (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context) (
   | Err => rw [WP.spec_ok]; rfl
   | Ok x =>
     cases active
-    · simp only [Bool.not_false, ↓reduceIte, WP.spec_ok]; rfl
-    simp only [specScan, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+    · simp only [specScan, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]; rfl
+    simp only [specScan, ↓reduceIte,
       kind_eq, Std.bind_ok, decide_eq_true_eq,
       show (specToken x).kind = specTokenKind x.kind by rfl,
       show specTokenKind .Ellipsis = .ellipsis by rfl]

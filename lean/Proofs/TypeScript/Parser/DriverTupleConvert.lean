@@ -49,10 +49,10 @@ theorem optional_node_spec {id : full.NodeId} (h : full.Means src s id v) :
     case JsDocNullableType inner suffix =>
       obtain ⟨child, resolves, rfl⟩ := Option.map_eq_some_iff.mp hd
       cases suffix
-      · rw [WP.spec_ok]; rfl
+      · erw [WP.spec_ok]; rfl
       · have result := (full.resolve_child (a := s) (parent := id) resolves).2
         unfold full.Means at result
-        rw [WP.spec_ok]
+        erw [WP.spec_ok]
         refine ⟨_, rfl, ?_, rfl⟩
         rw [full.decodeNode, ite_eq_left limits]
         simp only [result]

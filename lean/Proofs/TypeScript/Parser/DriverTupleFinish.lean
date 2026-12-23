@@ -52,14 +52,12 @@ private theorem matches_decode {a : Source} {start : Usize} {shape : Shape} {p :
       ⟨⟨start, p.span.stop⟩, full.project ctx, shape.build p.id⟩ = some (pre.build ctx v) := by
   have limits := rel.2.2.bounds
   rw [rel.2.1] at limits
-  rw [full.decodeNode, ite_eq_left (And.intro lo limits.2)]
+  erw [full.decodeNode, ite_eq_left (And.intro lo limits.2)]
   have means := rel.2.2
   unfold full.Means at means
   cases shape <;> cases pre <;> simp only [Matches] at fields
   · simp only [Shape.build, means, Full.TuplePrefix.build, rel.2.1, fields]
     rfl
-  · contradiction
-  · contradiction
   · obtain ⟨hd, hn, hq, startEq⟩ := fields
     have dots := arrow.optional_grow (t := t) hd ext.2.2.1
     have question := arrow.optional_grow (t := t) hq ext.2.2.1
@@ -71,7 +69,7 @@ private theorem matches_decode {a : Source} {start : Usize} {shape : Shape} {p :
 
 private theorem finish_eq (t : full.Parser) (head : Head) (p : full.Parsed) :
     finish t head p = publish t ⟨⟨head.start, p.span.stop⟩, head.inner.context, head.shape.build p.id⟩ := by
-  cases hs : head.shape <;> simp only [finish, hs, Shape.build, Std.bind_ok] <;> rfl
+  cases hs : head.shape <;> simp only [finish, hs, Shape.build, Std.bind_ok]
 
 theorem Ready.finish_spec (a : Ready src s t head ctx pre first)
     (u : full.Parser) (item : full.Parsed) (value : Full.Node) (tr : Initial.Derivation)

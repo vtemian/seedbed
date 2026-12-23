@@ -12,7 +12,7 @@ variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Conte
 
 private theorem request_eq : request head =
     ok (.Call (.Node head.shape.rule) head.inner (.Types (.TupleOperand head))) := by
-  cases shape : head.shape <;> simp only [request, shape, Shape.rule, Std.bind_ok] <;> rfl
+  cases shape : head.shape <;> simp only [request, shape, Shape.rule]
 
 private theorem boundary_eq (k : token.TokenKind) : boundary k =
     ok (specTokenKind k == .rightBracket || specTokenKind k == .comma) := by
@@ -68,7 +68,8 @@ private theorem Ready.missing_spec (a : Ready src s t head ctx pre first) :
   unfold missing
   apply WP.spec_bind (driver.push_spec a.ext.2.1 a.wide decode rfl)
   rintro ⟨r, u⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
-  · simp only [failed, Std.bind_ok, WP.spec_ok]
+  · simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     exact Delivers.done ⟨a.ext.trans more, Or.inl size⟩
   have stop : head.inner.pos.val = p.span.stop.val := built.1
   have finish := a.finish_spec u p (Full.Node.missingType ctx head.inner.pos.val)

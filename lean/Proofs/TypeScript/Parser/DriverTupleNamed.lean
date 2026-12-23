@@ -45,7 +45,7 @@ theorem named_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [failed, Std.bind_ok, WP.spec_ok]
     apply Delivers.done
     refine ⟨.refl h, ?_⟩
-    cases err <;> simp only [LabelResult] at hr <;> first | contradiction | rw [hr]
+    cases err <;> simp only [LabelResult] at hr <;> rw [hr]
     case Miss => exact ⟨rfl, rfl⟩
     all_goals rfl
   | Ok l =>

@@ -114,7 +114,7 @@ theorem element_spec (src : Slice U8) (s t : full.Parser) (head : list.Head)
         simp [log, tokens, ht, Initial.Derivation.append]
       have probe : after.context.type_probe = ctx.flags.typeProbe := by rw [context', hc]; rfl
       rw [entry]
-      simp only [Full.bind_prepend, Full.prependReply_append, trailing, probe, Std.bind_ok]
+      simp only [Full.bind_prepend, Full.prependReply_append, trailing, probe]
       rw [← start']
       have again := recur out after next (first.append (tr.append marks)) (context'.trans hc)
         ((congrArg UScalar.val depth').trans hd) (saved'.trans saved) ext' ok history
@@ -123,6 +123,6 @@ theorem element_spec (src : Slice U8) (s t : full.Parser) (head : list.Head)
         (mode.trans (congrArg specMode advanced.1.symm)) (context'.trans hc) h32 ext' ok history
       cases next.trailingComma <;> cases ctx.flags.typeProbe <;>
         simp only [Bool.false_or, Bool.true_or, ↓reduceIte, Bool.false_eq_true,
-          Initial.bindReply_pure, Std.bind_ok] <;> first | exact again | exact endNow
+          Initial.bindReply_pure] <;> first | exact again | exact endNow
 
 end seedbed_typescript.parser.driver.compound

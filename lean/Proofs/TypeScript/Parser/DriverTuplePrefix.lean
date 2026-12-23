@@ -43,7 +43,7 @@ private def mark (ctx : Initial.Context) (t : Token) :=
   Full.Node.inContext ctx t.span .questionToken .nil
 
 private theorem first_pos_eq (l : Label) : first_pos l = ok (firstPos l.dots l.name) := by
-  cases hl : l.dots <;> simp only [first_pos, firstPos, hl] <;> rfl
+  cases hl : l.dots <;> simp only [first_pos, firstPos, hl]
 
 theorem prefix_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (l : Label) (valid : l.Valid (specSource src))
@@ -58,52 +58,50 @@ theorem prefix_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (full.decode (specSource src) s.nodes.val) ⟨t.span, full.project ctx, .DotDotDotToken⟩ =
         some (dot ctx (specToken t)) := by
     intro t eq
-    rw [full.decodeNode, ite_eq_left (valid.1 t eq)]
+    erw [full.decodeNode, ite_eq_left (valid.1 t eq)]
     rfl
   simp only [«prefix», trace.Trace.checkpoint, first_pos_eq, Std.bind_ok, hc]
   step with marker_spec s ctx l.dots .DotDotDotToken (dot ctx) h h32 dots (fun _ => rfl)
     as ⟨r, t, ext, result⟩
   rcases result with ⟨rfl, size⟩ | ⟨d, rfl, hd, td⟩
-  · simp only [core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, Std.bind_ok, WP.spec_ok]
-    exact Or.inl ⟨rfl, ext, size⟩
+  · simp [core.result.Result.Insts.CoreOpsTry.branch,
+      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+    exact ⟨ext, size⟩
   have labelToken : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
       ⟨l.name.span, full.project ctx, .Identifier⟩ =
         some (Full.Node.inContext ctx (specToken l.name).span .identifier (.derived .nil)) := by
-    rw [full.decodeNode, ite_eq_left valid.2.1]
+    erw [full.decodeNode, ite_eq_left valid.2.1]
     rfl
   simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
   step with arrow.record_at (x := l.name) ext.2.1 h32 labelToken rfl as ⟨r, u, more, result⟩
   have grow := ext.trans more
   rcases result with ⟨rfl, size⟩ | ⟨n, rfl, hn, tn⟩
-  · simp only [core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, Std.bind_ok, WP.spec_ok]
-    exact Or.inl ⟨rfl, grow, size⟩
+  · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+    exact ⟨grow, size⟩
   have question : ∀ t, l.question = some t → full.decodeNode (specSource src)
       (full.decode (specSource src) u.nodes.val) ⟨t.span, full.project ctx, .QuestionToken⟩ =
         some (mark ctx (specToken t)) := by
     intro t eq
-    rw [full.decodeNode, ite_eq_left (valid.2.2.1 t eq)]
+    erw [full.decodeNode, ite_eq_left (valid.2.2.1 t eq)]
     rfl
-  simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+  simp only [Std.bind_ok]
   step with marker_spec u ctx l.question .QuestionToken (mark ctx) more.2.1 h32 question (fun _ => rfl)
     as ⟨r, v, last, result⟩
   have all := grow.trans last
   rcases result with ⟨rfl, size⟩ | ⟨m, rfl, hq, tq⟩
-  · simp only [core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, Std.bind_ok, WP.spec_ok]
-    exact Or.inl ⟨rfl, all, size⟩
-  simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+  · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+    exact ⟨all, size⟩
+  simp only [Std.bind_ok]
   step with trace.Trace.trace_push_spec v.log l.colon last.2.1 as ⟨r, log, hp⟩
   rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
-  · simp only [core.result.Result.Insts.CoreOpsTry.branch,
-      core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, Std.bind_ok, WP.spec_ok]
-    exact Or.inl ⟨rfl, all, Or.inr (hmax ▸ (show v.log.live.val ≤ v.log.slots.val.length from last.2.1))⟩
-  simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
+  · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+    exact ⟨all, Or.inr (hmax ▸ (show v.log.live.val ≤ v.log.slots.val.length from last.2.1))⟩
+  simp only [Std.bind_ok, WP.spec_ok]
   let head : tuple.Head := ⟨s.log.live, {q with pos := l.colon.span.stop},
     firstPos l.dots l.name, .Named d n.id m⟩
-  refine Or.inr ⟨head, ?_, rfl, rfl, hm.trans (congrArg specMode all.1.symm), hc, h, h32, ih,
+  refine Or.inr ⟨head, ?_, ?_, rfl, hm.trans (congrArg specMode all.1.symm), hc, h, h32, ih,
     all.trans (full.Extends.append_log hv ht), rfl, valid.2.2.2, ?_, ?_⟩
+  · simp only [head, hc]
   · simp only [head, hc]
   · refine ⟨arrow.optional_grow (t := v) hd (more.trans last).2.2.1,
       hn.2.2.grow last.2.2.1, hq, ?_⟩
