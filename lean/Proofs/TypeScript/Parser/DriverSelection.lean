@@ -28,10 +28,12 @@ theorem binding_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
         .binding_name ctx q.pos.val)) (.Call (.Node .BindingIdentifier) q (.Retry q .BindingArray)) s := by
   rw [Full.run_incremental_binding_name (extra := Full.driverRules) q.depth.val rfl]
-  iterate 2
-    refine select_ref ih hm hc h ?_
-    intro s hm h
-    simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .BindingIdentifier) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .ArrayBindingPattern) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
   exact Delivers.forward (ih.value s q (.Node .ObjectBindingPattern) ctx rfl hm hc h)
 
 theorem statement_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
@@ -41,10 +43,51 @@ theorem statement_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
         .statement ctx q.pos.val)) (.Call (.Node .EmptyStatement) q (.Retry q .StatementBlock)) s := by
   rw [Full.run_incremental_statement (extra := Full.driverRules) q.depth.val rfl]
-  iterate 15
-    refine select_ref ih hm hc h ?_
-    intro s hm h
-    simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .EmptyStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .Block) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .VariableStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .Declaration) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .IfStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .LabelledStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .BreakStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .ContinueStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .ReturnStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .ThrowStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .WithStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .DebuggerStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .IterationStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .SwitchStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .TryStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
   exact Delivers.forward (ih.value s q (.Node .ExpressionStatement) ctx rfl hm hc h)
 
 theorem function_body_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
@@ -72,10 +115,12 @@ theorem iteration_statement_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
         .iteration_statement ctx q.pos.val)) (.Call (.Node .WhileStatement) q (.Retry q .IterationDo)) s := by
   rw [Full.run_incremental_iteration_statement (extra := Full.driverRules) q.depth.val rfl]
-  iterate 2
-    refine select_ref ih hm hc h ?_
-    intro s hm h
-    simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .WhileStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .DoStatement) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
   exact Delivers.forward (ih.value s q (.Node .ForStatement) ctx rfl hm hc h)
 
 theorem module_declaration_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
@@ -85,10 +130,12 @@ theorem module_declaration_spec (src : Slice U8) (s : full.Parser) (q : full.Req
       (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
         .module_declaration ctx q.pos.val)) (.Call (.Node .NamespaceBody) q (.Retry q .ModuleAmbient)) s := by
   rw [Full.run_incremental_module_declaration (extra := Full.driverRules) q.depth.val rfl]
-  iterate 2
-    refine select_ref ih hm hc h ?_
-    intro s hm h
-    simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .NamespaceBody) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .AmbientModule) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
   exact Delivers.forward (ih.value s q (.Node .GlobalAugmentation) ctx rfl hm hc h)
 
 theorem tuple_element_type_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
@@ -98,10 +145,9 @@ theorem tuple_element_type_spec (src : Slice U8) (s : full.Parser) (q : full.Req
       (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
         .tuple_element_type ctx q.pos.val)) (.Call (.Node .RestType) q (.Retry q .TupleElement)) s := by
   rw [Full.run_incremental_tuple_element_type (extra := Full.driverRules) q.depth.val rfl]
-  iterate 1
-    refine select_ref ih hm hc h ?_
-    intro s hm h
-    simp only [retry, WP.spec_ok]
+  refine select_ref (k := .Node .RestType) ih hm hc h ?_
+  intro s hm h
+  simp only [retry, WP.spec_ok]
   exact Delivers.forward (ih.value s q (.Node .OptionalType) ctx rfl hm hc h)
 
 end seedbed_typescript.parser.driver
