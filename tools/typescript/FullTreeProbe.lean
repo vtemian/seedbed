@@ -3414,6 +3414,38 @@ private def driverExpressionCursorCases : IO (Array Json) := do
         ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64)])
   return cases
 
+private def driverTypeAliasCases : IO (Array Json) := do
+  let aliases := ["type A = intrinsic", "type B = intrinsic.X", "type C = (intrinsic)",
+    "type type = interface;", "type X = [number?]", "type 𐐀 /*🍐*/ <T extends U = V,> = F<T, U>;",
+    "type X = import('m').T", "type F<T,>=T", "type S = T\n type U = S;"].map (·, 0) ++
+    [("type T = ;", 1110), ("type T number;", 1005), ("type X = intrinsic<T>", 1005),
+      ("type X = intrinsic | T", 1005), ("type X = intr\\u0069nsic", 1260), ("t\\u0079pe X = T", 1260)]
+  let bodies := [" intrinsic;", " intrinsic .X;", " (intrinsic)", " /*π*/ T | string",
+    " F<number>;", " readonly T[];"].map (·, 0) ++ [(" intr\\u0069nsic;", 1260), (" ;", 1110)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (body, inputs) in [(true, bodies), (false, aliases)] do
+      let before := if body then "type A =" else ""
+      let pos := before.toUTF8.size
+      let samples := inputs.map (fun (text, code) => (text, code, false)) ++
+        [(if body then " .X;" else "type A = .X;", 0, true)]
+      for (input, code, probe) in samples do
+        let text := before ++ input
+        let ctx := if probe then root.enter .typeProbe else root
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          let reply := if body then Initial.run g src d .type_alias_body ctx pos
+            else Initial.run g src d .type_alias_declaration ctx pos
+          if probe then driverCursorNode src reply else driverNodeReply src reply
+        cases := cases.push (Json.mkObj [("name", .str s!"driverAlias{cases.size}.{ext}"),
+          ("text", .str text), ("body", toJson body), ("pos", toJson pos),
+          ("code", toJson code), ("probe", toJson probe),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+          ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverExpressionCases : IO (Array Json) := do
   let deep := String.intercalate " " (List.replicate 32 "yield")
   let common := ["x", "yield", "yield, yield", "yield x", "x, /*π*/ obj.value",
@@ -4810,6 +4842,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverArrows", driverArrowCases)],
   [("driverContainerCursors", driverContainerCursorCases)],
   [("driverExpressionCursors", driverExpressionCursorCases)],
+  [("driverTypeAliases", driverTypeAliasCases)],
   [("driverExpressions", driverExpressionCases)],
   [("driverTemplates", driverTemplateCases)],
   [("driverChoices", driverChoiceCases)],

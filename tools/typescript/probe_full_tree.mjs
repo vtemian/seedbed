@@ -70,6 +70,7 @@ const {
   driverArrows,
   driverContainerCursors,
   driverExpressionCursors,
+  driverTypeAliases,
   driverExpressions,
   driverTemplates,
   driverChoices,
@@ -6008,6 +6009,40 @@ function recoveredTypeOperator(file, row) {
   id.span = [stop, stop]
   id.fields = [['escapedText', ['', '']]]
   return { tree, trace: [['normal', token]], marks: [['type_operator.' + label, pos, stop]] }
+}
+
+for (const row of driverTypeAliases) {
+  const { name, text, body, pos, code, probe, full, shallow } = row
+  const file = parse(name, text)
+  const rule = body ? 'type_alias_body' : 'type_alias_declaration'
+  const context = probe ? (file.isDeclarationFile ? 'ambientProbe' : 'typeProbe') : undefined
+  compareDriverResult(file, row, rule, context)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  const immediate = body ? text.endsWith(' intrinsic;') || code === 1260 : text.startsWith('t\\u')
+  assert.deepEqual(shallow, immediate ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    continue
+  }
+  const view = sourceView(file)
+  if (probe) {
+    const start = view.offset(text.indexOf('=') + 1)
+    const end = view.offset(text.indexOf(';'))
+    const hole = body ? full.tree[0] : Object.fromEntries(full.tree.fields).type
+    assert.deepEqual(hole.span, [start, start], text)
+    assert.equal(hole.kind, 'TypeReference', text)
+    assert.equal(body ? full.tree[1] : full.tree.span[1], body ? end : end + 1, text)
+    assert.ok(full.marks.some(([id, p, q]) => id === 'type_alias_body.type' && p === start && q === end), text)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const declaration = file.statements[0]
+  const node = body ? declaration.type : declaration
+  const all = typeMarks(file, view, declaration)
+  const first = all.findIndex(([id]) => id.startsWith(rule + '.'))
+  assert.ok(first >= 0, text)
+  const last = body ? all.findIndex(([id]) => id.startsWith('terminator.')) : all.length
+  templateValue(file, row, node, all.slice(first, last), typeGoals(file, node))
 }
 
 for (const row of driverTypeOperators) {
