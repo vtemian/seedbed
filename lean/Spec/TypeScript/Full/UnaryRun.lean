@@ -59,7 +59,7 @@ theorem eval_unaryReply (active : extra .type_assertion = true)
     (off : extra .jsx_fragment = false) :
     eval src (run (incremental extra) src d) ctx pos unaryExpression =
       unaryReply src ctx pos (run (incremental extra) src d) := by
-  rw [unaryExpression, unaryPrefixes]
+  delta unaryExpression unaryPrefixes
   simp only [List.foldr]
   rw [eval_choice, eval_prefixUnary (r := .unary_expression) ⟨"plus", by decide⟩ .plus
     (by decide) unaryOperand (by rfl)]

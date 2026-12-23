@@ -54,14 +54,13 @@ theorem eval_powerReply :
       | ok t =>
         by_cases op : t.kind = .power
         case neg =>
-          simp [op, powerIssue, markReply, eval_opt, eval_tag, eval, tok, hs, optReply,
-            Derivation.append]
+          simp [op, powerIssue, eval_opt, eval, tok, hs, optReply, Derivation.append]
         have ne : t.kind ≠ .eof := by rw [op]; decide
         cases allowed : allowsPower ctx.mode first.kind with
-        | false => simp [powerIssue, op, allowed, markReply]
+        | false => simp [powerIssue, op, allowed]
         | true =>
           simp only [powerIssue, op, allowed, beq_self_eq_true, Bool.not_true, Bool.and_false,
-            markReply, ↓reduceIte]
+            Bool.false_eq_true, ↓reduceIte]
           rw [eval_opt, eval_tag, ite_eq_left (by rfl), eval, tok, eval, hs]
           simp only [ite_eq_left (And.intro op ne), eval_cut, eval_ref, powerRight]
           cases call .exponentiation_expression ctx t.span.stop with
