@@ -999,6 +999,13 @@ the first node at the original position. The comma loop starts at
 that hit's end in the updated parser. The result carries both lists
 and the loop's final cursor. A first miss skips insertion and the loop.
 
+`linked/KeywordTail.antt` compares `double_starred_after`.
+Without a comma it returns the first pair and end immediately.
+A comma starts the second group in double-star mode. If that
+attempt misses, the first pair and end survive in the returned
+parser. A hit extends each list separately and uses the second
+group's end. An error propagates without extending either list.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

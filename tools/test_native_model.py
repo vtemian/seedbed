@@ -398,6 +398,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_double_starred_after_keeps_first_lists_and_cursor_until_a_hit(self):
+        source = self.root / "src/parser/argument.rt"
+        original = (native_model.link.RATTLE / "src/parser/argument.rt").read_text()
+        source.write_text(original)
+        native_model.keyword_tail(self.root)
+        proof = self.lib.read_text()
+        for path in ("-then-not-at", "-in_err-found", "-else-found", ""):
+            key = f"double_starred_after-returns{path}-clause-model known = double_after_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.keyword_gather-found.ensures.model double_tag refl f" in body, path != "-then-not-at")
+            self.assertEqual("known.matched.ensures.value" in body, path == "-then-not-at")
+            self.assertEqual("known.matched-else-found.ensures.value" in body, path == "-else-found")
+            for name in ("starred", "keywords"):
+                self.assertEqual(f"known.seq_extend-{name}.ensures.model" in body, not path)
+            self.assertEqual("known.matched-2.ensures.value" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/argument", original).split(),
+                         port_runtime.erase("parser/argument", source.read_text()).split())
+
     def test_keyword_gather_seeds_both_lists_only_after_the_first_item(self):
         source = self.root / "src/parser/argument.rt"
         original = (native_model.link.RATTLE / "src/parser/argument.rt").read_text()
