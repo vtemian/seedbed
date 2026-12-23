@@ -666,6 +666,13 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
+def default_runs(target):
+    for form, kind in (("with", "Required"), ("maybe", "Optional")):
+        name = f"param_{form}_default"
+        repeat_nodes(target, "parser/parameter", "repeat_" + name, "parse_" + name,
+                     "DefaultRun", kind.lower() + "_run", pairs=kind)
+
+
 def parameter_run(target):
     repeat_nodes(target, "parser/parameter", "repeat_param_no_default", "parse_param_no_default",
                  "ParameterRun", "plain_run")
@@ -1847,7 +1854,7 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
-def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=False):
+def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=False, pairs=""):
     prefix = f"{file_name.replace('/', '-')}-{name}"
     args = ("source.now", "state.old", "budget", *(("which",) if separated else ()), "sequence")
     initial = " ".join(f"now.args.{arg}" for arg in args)
@@ -1861,16 +1868,17 @@ def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=Fal
     imports = ""
     new = old[:-1]
     for module, _, _, _ in tracks:
-        imports += f"from Rattle.seedbed_python.specs.{module} use Track as Track{module}\n"
-        new += f" ×\n      Track{module} {initial}\n          now.state.old now.sequence"
+        imports += f"from Rattle.seedbed_python.specs.{module} use Track{pairs} as Track{module}{pairs}\n"
+        new += f" ×\n      Track{module}{pairs} {initial}\n          now.state.old now.sequence"
     file.write_text(imports + link.replace_once(file.read_text(), old, new + ";"))
     which = "\n    which: Separated," if separated else ""
+    sequence = "PairSequence" if pairs else "Sequence"
     signature = f"""fn {name}(
     source: &[u8],
     state: &mut Parser,
     budget: usize,{which}
-    sequence: Sequence,
-) -> Result<Sequence, ParseError>"""
+    sequence: {sequence},
+) -> Result<{sequence}, ParseError>"""
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     inputs = " ".join(f"known.args.{arg}" for arg in args)
@@ -1884,7 +1892,7 @@ def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=Fal
         if separated and label == "model":
             call += " known.loop-found.invariant.0.0"
         stop = f"{call} (grind default_tactic)"
-        paths(target, file_name, name, signature, module, "Repeat", f"end_{rule}",
+        paths(target, file_name, name, signature, module, "Repeat" + pairs, f"end_{rule}",
               ("-in_err-found",), (*args, "state.new"), recursive=True, label=label, evidence={
                   "-in_err-found": f"{stop} (Err known.in_err-found.field-0, known.in_err-found.is, refl)",
                   "": f"""{stop}
@@ -6029,7 +6037,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun",
+               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -6169,6 +6177,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     parameter_follow(target)
     parameter_defaults(target)
     parameter_run(target)
+    default_runs(target)
     augassign(target)
     single_node(target)
     constants(target)

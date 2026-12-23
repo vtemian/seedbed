@@ -1,0 +1,223 @@
+from Prim.Native.Nat use ℕ, suc, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-push, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.SeedbedPython.FunsPart022 use parse-param_with_default, parse-param_maybe_default,
+    seedbed_python-parser-parameter-repeat-param_with_default as with_entry,
+    seedbed_python-parser-parameter-repeat-param_with_default-loop as with_loop,
+    seedbed_python-parser-parameter-repeat-param_maybe_default as maybe_entry,
+    seedbed_python-parser-parameter-repeat-param_maybe_default-loop as maybe_loop
+from ml.SeedbedPython.FunsPart023 use seedbed_python-parser-parameter-repeat-param_with_default-loop-eq_def as with_eq
+from ml.SeedbedPython.FunsPart024 use seedbed_python-parser-parameter-repeat-param_maybe_default-loop-eq_def as maybe_eq
+from ml.SeedbedPython.Types use seedbed_python-parser-parameter-PairSequence as Sequence,
+    seedbed_python-parser-parameter-PairSequence-coded as seq, NameDefaultPair-coded as pair,
+    closed-efc9ad9089e5 as run_code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-parameter-PairSequence as sequence, parser-NameDefaultPair as entry
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Arena use max64, vector_size, append_room
+from Rattle.seedbed_python.specs.ArgumentValues use pairs
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.ParameterDefault use Output, Input, MaybeInput
+from Rattle.seedbed_python.specs.ParameterRun use Remaining
+from Rattle.seedbed_python.specs.Series use matches, view
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Steps use Agrees, Passed, attempt, chain, with_value, Run as Compute
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, length, Result, Ok, Err, Option, Some, None, ◌⊎◌, inl, inr, ◌++◌, ◌∷◌, []
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Rule : Type 0
+Rule = PairFnT model.NameDefaultPair ⦃cT = pair⦄
+
+abbrev Run : Type 0
+Run = Compute seq
+
+abbrev Loop : Type 0
+Loop = Bytes → model.Parser → Count → Sequence → Run
+
+abbrev Found : Type 0
+Found = model.seedbed_python-parser-Hit model.NameDefaultPair
+
+abbrev Hit : Type 0
+Hit = rt.parser-Hit rt.parser-NameDefaultPair
+
+abbrev Seq : Type 0
+Seq = rt.parser-parameter-PairSequence
+
+abbrev Answer : Type 0
+Answer = Result Seq rt.error-ParseError
+
+abbrev Exit : Seq → Output → Answer → Type 0
+Exit q (Err e) out = out ≡ Err e
+Exit q (Ok None) out = out ≡ Ok q
+Exit q (Ok (Some h)) out = (h.end ≤ q.end) × (out ≡ Ok q)
+
+mod _ (go : Loop) (src : Bytes) (d : Count) (q : Sequence) (t : model.Parser) where
+  abbrev stop : Run
+  stop = returned ⦃cα = run_code⦄ (success q, t)
+
+  abbrev append : Found → Run
+  append h = bind ⦃cα = Vec-coded ⦃cα = pair⦄⦄ ⦃cβ = run_code⦄ (Vec-push ⦃cα = pair⦄ q.items h.value)
+      (λ ys. go src t d record { items = ys; end = h.end })
+
+  abbrev resume : Maybe Found → Run
+  resume x = elim x [
+    | none ↦ stop
+    | some z ↦ ite (Nat-Ltᵖ (count q.end) (count z.end)) ⦃h = Nat-dec_lt (count q.end) (count z.end)⦄
+        (append z) stop
+  ]
+
+abbrev step : Rule → Loop → Loop
+step f go src s d q = attempt (matches pair) seq (λ x t. resume go src d q t x) (f src s q.end d)
+
+abbrev Program : Type 0
+Program = (f : Rule) × (run : Loop) × (go : Loop) × (run ≡ go) × (go ≡ step f go)
+
+abbrev required : Program
+required = (parse-param_with_default, with_entry, with_loop, refl, λ j src s d q. with_eq src s d q j)
+
+abbrev optional : Program
+optional = (parse-param_maybe_default, maybe_entry, maybe_loop, refl, λ j src s d q. maybe_eq src s d q j)
+
+mod _ (k : Program) where
+  abbrev Compare : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+  Compare xs old d initial new out = (src : Bytes) (s : model.Parser) (depth : Count) (q : Sequence) →
+      xs ≡ source src → old ≡ project.parser-Parser s → d ≡ count depth → initial ≡ sequence q →
+      Agrees seq sequence (k.1 src s depth q) out new
+
+  abbrev Halt : Seq → Parser → Parser → Answer → Type 0
+  Halt q mid new out = (out ≡ Ok q) × (new ≡ mid)
+
+  abbrev After : List ℕ → ℕ → Seq → Parser → Parser → Answer → Option Hit → Type 0
+  After xs d q mid new out None = Halt q mid new out
+  After xs d q mid new out (Some h) = ((h.end ≤ q.end) × Halt q mid new out) ⊎
+      ((q.end < h.end) × (length q.items < 18446744073709551615) ×
+          Compare xs mid d (record { items = q.items ++ [ h.value ]; end = h.end }) new out)
+
+  mod _ (src : Bytes) (d : Count) (q : Sequence) (xs : List ℕ) (mid new : Parser) (out : Answer) where
+    next : xs ≡ source src → (x : Maybe Found) (t : model.Parser) → mid ≡ project.parser-Parser t →
+        After xs (count d) (sequence q) mid new out (view entry x) →
+        Agrees seq sequence (resume k.2 src d q t x) out new
+    next bytes none t same h = ((success q, t), refl, λ i. (h.0 i, (h.1 ∙ same) i))
+    next bytes (some z) t same (inl h) =
+        let i = count q.end in
+        let j = count z.end in
+        ((success q, t), ite-eq_right (Nat-Ltᵖ i j) (Nat-dec_lt i j)
+            (λ lt. absurd (grind only (h.0, from_lt i j lt))) Run (Aeneas-Std-Result-coded ⦃cα = run_code⦄)
+            _ (stop k.2 src d q t), λ u. (h.1.0 u, (h.1.1 ∙ same) u))
+    next bytes (some z) t same (inr h) =
+        let push = append_room pair entry q.items z.value (grind only (h.1, max64, vector_size pair entry q.items)) in
+        let a : Agrees seq sequence (append k.2 src d q t z) out new =
+            with_value (Vec-coded ⦃cα = pair⦄) pairs seq sequence _ _ _ out new push (λ ys eq.
+                let u : Sequence = record { items = ys; end = z.end } in
+                let b = h.2 src t d u bytes same refl (λ j. record { items = eq j; end = count z.end }) in
+                (b.0, sym (λ j. k.3 j src t d u) ∙ b.1, b.2)) in
+        let i = count q.end in
+        let j = count z.end in
+        (a.0, ite-eq_left (Nat-Ltᵖ i j) (Nat-dec_lt i j) (to_lt i j h.0) Run
+            (Aeneas-Std-Result-coded ⦃cα = run_code⦄) _ (stop k.2 src d q t) ∙ a.1, a.2)
+
+  iteration : (xs : List ℕ) (old : Parser) (d : ℕ) (initial : Seq) (mid : Parser) (v : Output)
+      (new : Parser) (out : Answer) → Model pair entry k.0 xs old mid initial.end d v →
+      Passed (After xs d initial mid new out) out new mid v → Compare xs old d initial new out
+  iteration xs old d initial mid v new out call pass src s depth q bytes st budget start =
+      let p = subst (λ P. P) (λ i. Passed (After xs (budget i) (start i) mid new out) out new mid v) pass in
+      let z = chain (matches pair) seq (λ x t. resume k.2 src depth q t x) (view entry) sequence
+          mid new out (After xs (count depth) (sequence q) mid new out) (k.0 src s q.end depth) v
+          (call src s q.end depth bytes st (λ i. (start i).end) budget) p (next src depth q xs mid new out bytes) in
+      (z.0, (λ j. k.3 j src s depth q) ∙ (λ j. k.4 j src s depth q) ∙ z.1, z.2)
+
+  mod _ (P : Domain) where
+    abbrev Ready : Domain
+    Ready = Remaining pair entry k.0 P
+
+    mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
+      abbrev Track : Parser → Seq → Type 0
+      Track mid q = Ready xs old seed.end d → Ready xs mid q.end d ×
+          ((new : Parser) (out : Answer) → Compare xs mid d q new out → Compare xs old d seed new out)
+
+      begin : Track old seed
+      begin ready = (ready, λ _ _ tail. tail)
+
+      abbrev Keep : Type 0
+      Keep = (mid : Parser) (q : Seq) (after : Parser) (v : Output) → Track mid q →
+          Claim pair entry k.0 P xs mid after q.end d v → (h : Hit) (items : List rt.parser-NameDefaultPair) →
+          v ≡ Ok (Some h) → q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
+          Track after (record { items = items; end = h.end })
+
+      keep : Keep
+      keep mid q after v track child h items ok more pushed room ready =
+          let a = track ready in
+          let call = child (a.0 1).0 in
+          ((λ n. (a.0 (suc n)).1 after h (subst (Model pair entry k.0 xs mid after q.end d) ok call) more),
+           λ new out tail. a.1 new out (iteration xs mid d q after v new out call
+              (subst (Passed (After xs d q after new out) out new after) (sym ok)
+                  (inr (more, room, subst (λ ys. Compare xs after d record { items = ys; end = h.end } new out)
+                      pushed tail)))))
+
+      abbrev Repeat : Parser → Answer → Type 0
+      Repeat new out = Ready xs old seed.end d → Compare xs old d seed new out
+
+      done : (q : Seq) (after new : Parser) (out : Answer) → new ≡ after → (v : Output) → Exit q v out →
+          Passed (After xs d q after new out) out new after v
+      done q after new out final (Err e) h = (h, final)
+      done q after new out final (Ok None) h = (h, final)
+      done q after new out final (Ok (Some z)) h = inl (h.0, (h.1, final))
+
+      abbrev End : Type 0
+      End = (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (v : Output) →
+          Track mid q → Claim pair entry k.0 P xs mid after q.end d v → new ≡ after →
+          ((x : Output) × (v ≡ x) × Exit q x out) → Repeat new out
+
+      finish : End
+      finish new out mid q after v track child final exit ready =
+          let a = track ready in
+          a.1 new out (iteration xs mid d q after v new out (child (a.0 1).0)
+              (subst (Passed (After xs d q after new out) out new after) (sym exit.1)
+                  (done q after new out final exit.0 exit.2)))
+
+abbrev pub RequiredInput : Domain
+RequiredInput = Ready required Input
+
+abbrev pub OptionalInput : Domain
+OptionalInput = Ready optional MaybeInput
+
+mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
+  abbrev pub TrackRequired : Parser → Seq → Type 0
+  TrackRequired = Track required Input xs old d seed
+
+  abbrev pub RepeatRequired : Parser → Answer → Type 0
+  RepeatRequired = Repeat required Input xs old d seed
+
+  pub begin_required_run : TrackRequired old seed
+  begin_required_run = begin required Input xs old d seed
+
+  pub keep_required_run : Keep required Input xs old d seed
+  keep_required_run = keep required Input xs old d seed
+
+  pub end_required_run : End required Input xs old d seed
+  end_required_run = finish required Input xs old d seed
+
+  abbrev pub TrackOptional : Parser → Seq → Type 0
+  TrackOptional = Track optional MaybeInput xs old d seed
+
+  abbrev pub RepeatOptional : Parser → Answer → Type 0
+  RepeatOptional = Repeat optional MaybeInput xs old d seed
+
+  pub begin_optional_run : TrackOptional old seed
+  begin_optional_run = begin optional MaybeInput xs old d seed
+
+  pub keep_optional_run : Keep optional MaybeInput xs old d seed
+  keep_optional_run = keep optional MaybeInput xs old d seed
+
+  pub end_optional_run : End optional MaybeInput xs old d seed
+  end_optional_run = finish optional MaybeInput xs old d seed

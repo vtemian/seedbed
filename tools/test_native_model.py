@@ -398,6 +398,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_default_runs_distinguish_required_and_optional_values(self):
+        source = self.root / "src/parser/parameter.rt"
+        original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
+        source.write_text(original)
+        invariant = self.root / "proofs/Invariants.antt"
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.default_runs(self.root)
+        proof = self.lib.read_text()
+        for form, kind in (("with", "Required"), ("maybe", "Optional")):
+            child = f"param_{form}_default"
+            name = f"parser-parameter-repeat_{child}"
+            loop = invariant.read_text().split(f"{name} = record {{", 1)[1].split("\n}", 1)[0]
+            self.assertIn(f"TrackDefaultRun{kind} now.args.source.now", loop)
+            self.assertIn(f"defaultrun.Repeat{kind} ", source.read_text())
+            for path in ("loop-found-preserved", "returns-in_err-found-clause-model", "returns-clause-model"):
+                body = proof.split(f"{name}-{path} known =", 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.parse_{child}-found.ensures.model", body)
+                self.assertIn(f"_{kind.lower()}_run ", body)
+        self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
+                         port_runtime.erase("parser/parameter", source.read_text()).split())
+
     def test_parameter_run_tracks_the_plain_call_at_each_advancing_end(self):
         source = self.root / "src/parser/parameter.rt"
         original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()

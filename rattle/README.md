@@ -1084,6 +1084,11 @@ advances. A miss or a nonadvancing hit returns the existing list
 in the parser state left by that attempt. Each advancing step
 carries the annotation conditions to the next position.
 
+`linked/DefaultRun.antt` compares the two loops that collect
+name and default pairs. Each step uses the corresponding rule for
+required or optional values. The proof preserves pair order and
+the last parser state, including on an error or a stalled read.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the
