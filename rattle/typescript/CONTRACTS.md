@@ -16,19 +16,19 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 ## Grammar obligations
 
-[rules.tsv](rules.tsv) tracks each free parser function returning `Step` and every mutually
-recursive parser function. The scopes describe the local grammar contract on each function.
+[rules.tsv](rules.tsv) tracks mutually recursive parser functions and free parser functions
+returning `Step` alone or alongside a parser. Each scope describes the local contract.
 The check validates names and contract references. It cannot establish semantic completeness.
 These counts exclude unimplemented language productions. See the [definitions](README.md#grammar-obligations).
 
 | Scope | Functions |
 | --- | ---: |
 | terminal | 12 |
-| composition | 111 |
+| composition | 114 |
 | success | 0 |
 | dispatch | 0 |
 | pending | 0 |
-| All | 123 |
+| All | 126 |
 
 ## TypeScript compiler inventory
 
@@ -40,9 +40,9 @@ and separate JSON entry point are outside this inventory.
 | Status | Functions | Meaning |
 | --- | ---: | --- |
 | Mapped | 212 | Corresponding Rattle production identified |
-| Partial | 15 | Known limitation listed alongside the production |
+| Partial | 16 | Known limitation listed alongside the production |
 | Support | 17 | Shared operation or repeated parsing pattern |
-| Pending | 1 | No matching production |
+| Pending | 0 | No matching production |
 | All | 245 | Reachable names in the selected families |
 
 The check enforces complete bookkeeping and validates production names. A mapping gives

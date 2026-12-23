@@ -2,6 +2,9 @@ function	scope	clauses	construction
 identifier_name	terminal	transition=Grammar.IdentifierName	TerminalDriver.name
 context_identifier	terminal	grammar=Prediction.ContextIdentifier	TerminalDriver.context
 file	composition	run=File.File,pass=FileProof.Pass	StatementInduction.settled
+pass	composition	run=File.Attempt	FileDriver.file
+preview	composition	run=File.Attempt,choice=FileChoice.Choice	FileDriver.preview
+reparse	composition	run=File.Scheduled	FileDriver.scheduled
 attribute_string	composition	derivation=Jsx.AttributeString	JsxStringDriver.total
 parse_regex	composition	derivation=Atoms.Regex	RegexDriver.total
 template_value	composition	derivation=Links.Substitution	TemplateDriver.total

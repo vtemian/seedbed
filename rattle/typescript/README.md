@@ -2739,9 +2739,10 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 284 functions marked total, each with a
-postcondition. All 123 tracked rules have grammar clauses. The current
-inventory places 111 under composition and 12 under terminal. Every
+The current library has 309 functions marked total, each with a
+postcondition. All 126 tracked rules have grammar clauses, including
+`pass`, `preview` and `reparse`, which return a parser alongside a
+step. The inventory places 114 under composition and 12 under terminal. Every
 primary alternative now requires a terminal transition or the matching
 child derivations. These counts describe the form of the contracts.
 Uniqueness for file derivations follows from `FileProof.exact`.

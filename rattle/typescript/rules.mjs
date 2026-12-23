@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 
 const read = path => readFileSync(path, 'utf8')
-const tracked = new Set(['derivation', 'failure', 'nested', 'start', 'jumps', 'transition', 'grammar', 'run', 'compiler', 'origin', 'pass'])
+const tracked = new Set(['derivation', 'failure', 'nested', 'start', 'jumps', 'transition', 'grammar', 'run', 'compiler', 'origin', 'pass', 'choice'])
 const sections = ['terminal', 'composition', 'success', 'dispatch', 'pending']
 
 function obligations() {
@@ -18,7 +18,8 @@ function obligations() {
       .map(([, spec, alias]) => [alias, spec]))
     const heads = /^(?:pub(?:\(\w+\))? )?fn (\w+)\b([^\n]*)([\s\S]*?)^(?:\{|\})/gm
     for (const [, name, signature, contracts] of source.matchAll(heads)) {
-      if (!recursive.has(name) && !signature.endsWith(' -> Step')) continue
+      const header = (signature + contracts).split(/\n +(?:ensures|requires|total_if|panics_only_if) /, 1)[0].trimEnd()
+      if (!recursive.has(name) && !/-> (?:Step$|\(Parser<[^>]+>, Step[,)])/.test(header)) continue
       if (wanted.has(name)) throw Error('Duplicate production ' + name)
       const clauses = new Map()
       for (const [, label, alias, spec] of contracts.matchAll(

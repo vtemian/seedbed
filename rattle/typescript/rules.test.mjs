@@ -62,6 +62,8 @@ test('each grammar obligation occurs once', () => {
 })
 
 test('covered rules identify actual contracts', () => {
+  assert.throws(() => inventory(table.replace(',choice=FileChoice.Choice', '')), /Unlisted grammar clause preview choice/)
+  assert.throws(() => inventory(table.replace(/^reparse\t.*\n/m, '')), /Unlisted rules reparse/)
   assert.throws(() => inventory(table.replace('run=File.File', 'missing=File.File')), /Stale clause/)
   assert.throws(() => inventory(table.replace('run=File.File', 'run=File.Report')), /Stale clause/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
@@ -306,7 +308,7 @@ test('all upstream rules link to known contracts or explain their status', () =>
   const names = compilerRules()
   const txt = readFileSync('compiler-rules.tsv', 'utf8')
   const row = txt.split('\n').find(line => line.startsWith('parseStatement\t'))
-  assert.deepEqual(compilerInventory(names, txt), { mapped: 212, partial: 15, support: 17, pending: 1 })
+  assert.deepEqual(compilerInventory(names, txt), { mapped: 212, partial: 16, support: 17, pending: 0 })
   const check = value => () => compilerInventory(names, value)
   assert.throws(check(txt.replace(row + '\n', '')), /Missing compiler rules parseStatement/)
   assert.throws(check(txt + row), /Unexpected compiler rule/)

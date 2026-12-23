@@ -11,7 +11,7 @@ parseArrayLiteralExpression	mapped	parse_primary,items	-
 parseArrowFunctionExpressionBody	mapped	parse_arrow	-
 parseAssertsTypePredicate	mapped	parse_assertion	-
 parseAssignmentExpressionOrHigher	mapped	parse_expr	-
-parseAwaitExpression	partial	parse_unary	No source file reparse in module context
+parseAwaitExpression	partial	parse_unary,reparse	Ambiguous operands may prevent completion of the script pass
 parseBinaryExpressionOrHigher	mapped	parse_binary	-
 parseBinaryExpressionRest	mapped	parse_binary	-
 parseBindingIdentifier	mapped	context_identifier,parse_binding	-
@@ -178,7 +178,7 @@ parseSemicolonAfterPropertyName	mapped	field_end	-
 parseSignatureMember	mapped	parse_signature	-
 parseSimpleArrowFunctionExpression	mapped	arrow_start,parse_arrow	-
 parseSimpleUnaryExpression	mapped	parse_unary	-
-parseSourceFileWorker	partial	file	No top-level await reparse or declaration file switch
+parseSourceFileWorker	partial	file,pass,preview,reparse	Declaration files use one pass and ordinary files require an initial tree to select module context
 parseSpreadElement	mapped	items,parse_expr	-
 parseStatement	mapped	parse_statement	-
 parseSuperExpression	mapped	parse_primary	-
@@ -231,7 +231,7 @@ parseVoidExpression	mapped	parse_unary	-
 parseWhileStatement	mapped	parse_control	-
 parseWithStatement	mapped	parse_control	-
 parseYieldExpression	mapped	parse_expr	-
-reparseTopLevelAwait	pending	-	Reparse marked statements after detecting an external module
+reparseTopLevelAwait	partial	preview,reparse	Replays marked runs in external modules but lacks first-pass error recovery
 tryParse	support	-	Parser.restore after speculative parsing
 tryParseAsyncSimpleArrowFunctionExpression	mapped	arrow_start,parse_arrow	-
 tryParseConstraintOfInferType	partial	infer_bound	Speculative failure and recovery can differ
