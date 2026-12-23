@@ -7,6 +7,7 @@ ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.LoopAction as loopAction };
 ghost { use Rattle.seedbed_typescript.specs.VariableFields as variable_fields };
+ghost { use Rattle.seedbed_typescript.specs.VariableListFields as variable_lists };
 ghost { use Rattle.seedbed_typescript.specs.Functional as functional };
 ghost { use Rattle.seedbed_typescript.specs.BlockAgreement as blockRuns };
 ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
@@ -316,6 +317,7 @@ fn variable_start(p: &Parser) -> bool
 pub(super) fn parse_variables(p: &mut Parser, in_for: bool) -> Step
     requires { decl.Head p.old }
     ensures derivation { decl.Variables in_for p.old p.new result }
+    ensures fields { result ≡ Ok tt → variable_lists.Meaning 256 in_for p.old p.new }
     ensures run { links.Run (links.variables in_for p.old p.new result) }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 262 p.new }

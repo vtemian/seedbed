@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, cond, true, false, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod VariableListFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use binding-variable, variables, Goal, Need
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.Slots use Token, token
+from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
+from Rattle.seedbed_typescript.specs.VariableRules cap use Intro, Prefix, VariableSteps,
+    begin, append, empty, stopped, last
+use Rattle.seedbed_typescript.specs.VariableFields cap as variable
+
+abbrev pub Heading : List ℕ → ℕ → ℕ → ℕ → Type 0
+Heading s i start j =
+    ((k : ℕ) × ((k ≡ 87) ⊎ (k ≡ 115) ⊎ (k ≡ 121) ⊎ (k ≡ 160)) × Observed s i start j k) ⊎
+    ((m : ℕ) × Observed s i start m 135 × Token s m 160 j)
+
+pub data Series (s : List ℕ) (loop : Bool) (i start : ℕ) : Bool → ℕ → View → Type 0 where
+    first : {j : ℕ} → Heading s i start j → Series s loop i start true j nil
+    more : {j l r pos : ℕ} {pre kids : View} → Series s loop i start true j pre →
+        variable.Shape s (cond loop false true) j pos l kids → Token s l 28 r →
+        Series s loop i start true r (add pre 261 pos l kids)
+    final : {j l pos : ℕ} {pre kids : View} → Series s loop i start true j pre →
+        variable.Shape s (cond loop false true) j pos l kids →
+        Series s loop i start false l (add pre 261 pos l kids)
+
+abbrev Rows : Bool → Parser → Parser → Type 0
+Rows loop a p = (v : View) × Series a.source.now loop a.end a.token.start true p.end v ×
+    Output a p v × Ready p × a.source.now ≡ p.source.now
+
+intro : (loop : Bool) (a x : Parser) → Intro a x → Ready a → Rows loop a x
+intro loop a x d cur =
+    let cases : (a.token.kind ≡ 135) ⊎ ¬ (a.token.kind ≡ 135) = grind in
+    let seen = ordinary cur.0 (grind only (d.1)) in
+    elim cases [
+      | inl h ↦
+          let first-token = d.2 h in
+          let now = pass a d.0 cur first-token.0 in
+          let using = token d.0 160 (grind) now.0 first-token.1 in
+          let head : Heading a.source.now a.end a.token.start x.end =
+              inr (a.token.end, grind only (h, seen), grind only (first-token.0.1, d.4.1, using)) in
+          (nil, first head, grind only (first-token.0.1, d.4.1, vacant a.nodes),
+              pass d.0 x now d.4, grind only (first-token.0.1, d.4.1))
+      | inr h ↦
+          let same = d.3 h in
+          let head : Heading a.source.now a.end a.token.start x.end =
+              inl (a.token.kind, grind only (d.1, h), grind only (same, d.4.1, seen)) in
+          (nil, first head, grind only (same, d.4.1, vacant a.nodes),
+              pass d.0 x (rw same cur) d.4, grind only (same, d.4.1))
+    ]
+
+prefix : {loop : Bool} {a p : Parser} → (d : Prefix loop a p) →
+    ((g : Goal) → Need (VariableSteps d) g → Run g) → Ready a → Rows loop a p
+unfolding join
+prefix {loop} {a} (begin {x} d _ end) _ cur = rw end (intro loop a x d cur)
+prefix {loop} {a} {p = b} (append {p} {x} d _ sep _) child cur =
+    let pre = prefix d (λ g n. child g (inl n)) cur in
+    let call = child (binding-variable (cond loop false true) p x (Ok tt)) (inr refl) in
+    let v = variable.derive call refl pre.3 in
+    let step = run call in
+    let now = advance p x pre.3 step in
+    let comma = token x 28 (grind) now.0 sep.0 in
+    let out = merge a p x {x = pre.0} {y = add nil 261 p.token.start x.end v.0} pre.2 v.2 in
+    (add pre.0 261 p.token.start x.end v.0,
+        more pre.1 (rw pre.4 v.1) (grind only (comma, pre.4, (step.1 pre.3.0).3, sep.1.1)),
+        before a x b {v = add pre.0 261 p.token.start x.end v.0} out sep.1, pass x b now sep.1,
+        grind only (pre.4, (step.1 pre.3.0).3, sep.1.1))
+
+abbrev pub Shape : List ℕ → Bool → ℕ → ℕ → ℕ → View → Type 0
+Shape s loop i start stop rows = (more-ok : Bool) × Series s loop i start more-ok stop rows
+
+abbrev pub Meaning : Bool → Parser → Parser → Type 0
+Meaning loop a b = Ready a →
+    (rows : View) × Shape a.source.now loop a.end a.token.start b.end rows × Builds a b 262 rows
+
+pub derive : {loop : Bool} {a b : Parser} {r : Step} →
+    Run (variables loop a b r) → r ≡ Ok tt → Meaning loop a b
+unfolding join
+derive {r = Err _} _ ok _ = absurd (grind only (ok))
+derive {loop} {a} {b} {r = Ok _} (node (empty {x} d _ end) _) _ cur =
+    let v = intro loop a x d cur in
+    (v.0, (true, grind only (end, v.1)), finish a x b 262 v.2 end)
+derive {loop} {a} {b} {r = Ok _} (node (stopped {p} d _ _ end) calls) _ cur =
+    let v = prefix d calls cur in
+    (v.0, (true, grind only (end, v.1)),
+        finish a (record p { no_in = a.no_in }) b 262 {v = v.0} v.2 end)
+derive {loop} {a} {b} {r = Ok _} (node (last {p} {x} d _ _ end) calls) _ cur =
+    let pre = prefix d (λ g n. calls g (inl n)) cur in
+    let call = calls (binding-variable (cond loop false true) p x (Ok tt)) (inr refl) in
+    let v = variable.derive call refl pre.3 in
+    let out = merge a p x {x = pre.0} {y = add nil 261 p.token.start x.end v.0} pre.2 v.2 in
+    let rows = add pre.0 261 p.token.start x.end v.0 in
+    let shape : Series a.source.now loop a.end a.token.start false x.end rows = final pre.1 (rw pre.4 v.1) in
+    (rows, (false, grind only (end, shape)),
+        finish a (record x { no_in = a.no_in }) b 262 {v = rows} out end)
