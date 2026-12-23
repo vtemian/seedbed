@@ -9,6 +9,7 @@ mod jsdoc_path;
 pub(crate) mod jsx;
 mod keyword;
 mod keyword_head;
+mod literal_type;
 mod named;
 mod namespace_word;
 pub(crate) mod postfix;
