@@ -231,8 +231,8 @@ pub(super) fn activate(p: &mut Parser)
 #[cfg(test)]
 mod tests {
     use super::{
-        Node, Parser, activate, active, await_flags, await_name, child_role, marked_child, mode, node_flag, parse,
-        passes, plan, previous, schedule, significant,
+        Node, Parser, activate, active, await_flags, await_name, child_role, marked_child, mode, node_flag, pass,
+        passes, plan, preview, previous, schedule, significant,
     };
 
     #[test]
@@ -274,22 +274,24 @@ mod tests {
         assert_eq!(mode(&[], 0, false, 0), (0, false));
     }
 
+    #[test]
+    fn failed_script_has_no_statement_schedule() {
+        let (_, status, entries) = preview(b"export {}; let = ;", false);
+        assert!(status.is_err());
+        assert!(entries.is_empty());
+    }
+
     fn selection(source: &[u8], count: usize) {
-        let Ok(nodes) = parse(source, false) else {
-            assert!(false);
-            return;
-        };
-        assert_eq!(plan(source, &nodes).len(), count);
+        let (_, status, entries) = preview(source, false);
+        assert!(status.is_ok());
+        assert_eq!(entries.len(), count);
     }
 
     #[test]
     fn compiler_schedule_after_multibyte_trivia() {
         let source = b"/*\xcf\x80*/export {};\n await(p); y;";
-        let Ok(nodes) = parse(source, false) else {
-            assert!(false);
-            return;
-        };
-        let entries = plan(source, &nodes);
+        let (_, status, entries) = preview(source, false);
+        assert!(status.is_ok());
         assert_eq!(entries.len(), 3);
         assert_eq!(entries[0], (27, false));
         assert_eq!(entries[1], (16, true));
@@ -314,10 +316,9 @@ mod tests {
     #[test]
     fn schedules_use_full_starts_in_reverse_statement_order() {
         let source = b" /* a */ x; /* b */ await(p);\n y;";
-        let Ok(nodes) = parse(source, false) else {
-            assert!(false);
-            return;
-        };
+        let (p, status) = pass(source, false, &[]);
+        assert!(status.is_ok());
+        let nodes = p.nodes;
         let hi = nodes.len() - 2;
         let table = await_flags(source, &nodes, hi);
         let entries = schedule(source, &nodes, &table, hi);
@@ -329,10 +330,9 @@ mod tests {
     }
 
     fn flags(source: &[u8], own: bool, file: bool) {
-        let Ok(nodes) = parse(source, false) else {
-            assert!(false);
-            return;
-        };
+        let (p, status) = pass(source, false, &[]);
+        assert!(status.is_ok());
+        let nodes = p.nodes;
         let hi = nodes.len() - 2;
         let table = await_flags(source, &nodes, hi);
         assert_eq!(table.len(), hi);
@@ -375,10 +375,9 @@ mod tests {
     }
 
     fn gate(source: &[u8], expected: bool) {
-        let Ok(xs) = parse(source, false) else {
-            assert!(false);
-            return;
-        };
+        let (p, status) = pass(source, false, &[]);
+        assert!(status.is_ok());
+        let xs = p.nodes;
         let i = xs.len() - 3;
         assert_eq!(active(&xs, 0, i, xs[i].kind), expected);
     }
