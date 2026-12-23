@@ -8,7 +8,7 @@ use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
-fn allowed_name(ctx: Context, kind: TokenKind, exporting: bool) -> bool {
+pub(super) fn allowed_name(ctx: Context, kind: TokenKind, exporting: bool) -> bool {
     let allowed = if exporting {
         property_word(kind) || kind == TokenKind::StringLiteral
     } else {
