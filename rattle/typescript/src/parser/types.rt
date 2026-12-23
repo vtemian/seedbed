@@ -4,6 +4,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
+ghost { use Rattle.seedbed_typescript.specs.TypeArgumentFields as argument_fields };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
@@ -228,6 +229,7 @@ pub(super) fn parse_type_parameters(p: &mut Parser, conditional: bool) -> Step
 pub(super) fn parse_type_arguments(p: &mut Parser) -> Step
     ensures derivation { ty.Arguments p.old p.new result }
     ensures run { links.Run (links.type-arguments p.old p.new result) }
+    ensures fields { result ≡ Ok tt → argument_fields.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

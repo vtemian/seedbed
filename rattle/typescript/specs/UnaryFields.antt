@@ -9,10 +9,10 @@ from Rattle.seedbed_typescript.specs.JsxGrowth true use success
 from Rattle.seedbed_typescript.specs.Roots use Left, Jsx
 from Rattle.seedbed_typescript.specs.UnaryRules cap use Head, UnaryHeadCalls, required
 from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use operator
-from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax, Entry, enter as entered
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax
+pub from Rattle.seedbed_typescript.specs.TypeArgumentFields cap use target
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
-from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
-from Rattle.seedbed_typescript.specs.TreeAction use action, Builds
+from Rattle.seedbed_typescript.specs.TreeAction use action
 from Rattle.seedbed_typescript.specs.TreeEncoding use interval, prefix as original
 from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, finish
 from native.List use take-length
@@ -31,13 +31,6 @@ pub data Shape : ℕ → ℕ → View → Type 0 where
 
 abbrev pub Meaning : Parser → Parser → Type 0
 Meaning a b = (v : View) × Shape a.token.start b.end v × Output a b v
-
-pub target : (a b : Parser) → Entry a b (Ok tt) → Grows a.nodes b.nodes →
-    (kids : View) × Syntax (last b).kind × Builds a b (last b).kind kids
-target a b (entered d end) growth =
-    let parsed = (d.2 refl).0 in
-    let tree = action a b growth (rw end parsed.3) (rw end parsed.2) in
-    (tree.0, rw end parsed.4, tree.1)
 
 tagged : {a b : Parser} → Run (jsx-element a b (Ok tt)) → Meaning a b
 tagged {a} {b} (node d next) =

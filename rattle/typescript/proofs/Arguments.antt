@@ -590,3 +590,10 @@ pub parser-types-parse_annotation-returns-clause-fields :
     needs.parser-types-parse_annotation-returns-clause-fields-goal
 parser-types-parse_annotation-returns-clause-fields known =
     initial.annotation-field (parser-types-parse_annotation-returns-clause-run known)
+
+use Rattle.seedbed_typescript.specs.TypeArgumentFields 256 as argument-fields
+
+pub parser-types-parse_type_arguments-returns-clause-fields :
+    needs.parser-types-parse_type_arguments-returns-clause-fields-goal
+parser-types-parse_type_arguments-returns-clause-fields known = λ ok.
+    argument-fields.derive (rw ok at (parser-types-parse_type_arguments-returns-clause-run known))

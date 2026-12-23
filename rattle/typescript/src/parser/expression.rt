@@ -16,6 +16,7 @@ ghost { use Rattle.seedbed_typescript.specs.Assignments as assign };
 ghost { use Rattle.seedbed_typescript.specs.AssignmentFields as operand_fields };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
+ghost { use Rattle.seedbed_typescript.specs.TypeArgumentFields as argument_fields };
 ghost { use Rattle.seedbed_typescript.specs.Unary as unary };
 ghost { use Rattle.seedbed_typescript.specs.UnaryFields as unary_fields };
 ghost { use Rattle.seedbed_typescript.specs.Binary as binary };
@@ -512,6 +513,7 @@ pub(super) fn parse_heritage(p: &mut Parser) -> Step
 fn type_args(p: &mut Parser, heritage: bool) -> Result<bool, Diagnostic>
     ensures derivation { ty.Speculate heritage p.old p.new result }
     ensures run { links.Run (links.probe heritage p.old p.new result) }
+    ensures fields { result ≡ Ok true → argument_fields.Meaning 256 p.old p.new }
     ensures rollback { result ≡ Ok false → p.new ≡ p.old }
     ensures form {
         result ≡ Ok false → p.new.end ≡ p.old.end ×

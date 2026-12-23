@@ -24,6 +24,8 @@ pub mod Signatures
 pub mod Switch
 pub mod Unary
 
+use Rattle.seedbed_typescript.specs.TypeArgumentFields 256 as argument-fields
+from Rattle.seedbed_typescript.crate.needs use parser-expression-type_args-returns-then-follows_instantiation-clause-fields-goal
 from Rattle.seedbed_typescript.crate.needs use check-children-loop-pos-preserved-goal, check-children-returns-goal
 use Rattle.seedbed_typescript.specs.ForestCheck as children
 from Rattle.seedbed_typescript.crate.needs use check-check-returns-then-not-spans-clause-recursive-goal,
@@ -484,6 +486,11 @@ pub parser-expression-type_args-returns-then-follows_instantiation-clause-deriva
     parser-expression-type_args-returns-then-follows_instantiation-clause-derivation-goal {𝓁}
 parser-expression-type_args-returns-then-follows_instantiation-clause-derivation known =
     links.project (parser-expression-type_args-returns-then-follows_instantiation-clause-run known)
+
+pub parser-expression-type_args-returns-then-follows_instantiation-clause-fields {𝓁} :
+    parser-expression-type_args-returns-then-follows_instantiation-clause-fields-goal {𝓁}
+parser-expression-type_args-returns-then-follows_instantiation-clause-fields known = λ _.
+    argument-fields.applied (parser-expression-type_args-returns-then-follows_instantiation-clause-run known)
 
 pub parser-expression-type_args-returns-clause-run {𝓁} :
     parser-expression-type_args-returns-clause-run-goal {𝓁}
