@@ -15,6 +15,7 @@ mod concise;
 mod conditional;
 mod constructor;
 mod decorator;
+mod decorators;
 mod delimited_arrow;
 mod key;
 mod list;
@@ -99,6 +100,7 @@ enum Frame {
     ArrayBinding(list::Head),
     ArrayElements(list::Head),
     ArrayLiteral(array::Literal),
+    Decorators(list::Head),
     Comma(comma::Owner, list::Head),
     SpreadOperand(array::Spread),
     AfterSpread(Request),
@@ -370,6 +372,7 @@ fn enter_secondary(
             inner,
             Frame::Retry(inner, Next::ModuleAmbient),
         ),
+        Rule::Items(ItemsRule::DecoratorList) => decorators::start(state, inner),
         Rule::Node(NodeRule::TupleElementType) => Step::Call(
             Rule::Node(NodeRule::RestType),
             inner,
@@ -527,6 +530,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             array_binding::after_element(src, state, head, reply, Owner::Elements)
         }
         Frame::ArrayLiteral(head) => array::after_elements(src, state, head, reply),
+        Frame::Decorators(head) => decorators::after_item(state, head, reply),
         Frame::Comma(owner, head) => comma::after_item(src, state, owner, head, reply),
         Frame::SpreadOperand(head) => array::after_spread(state, head, reply),
         Frame::AfterSpread(inner) => match reply {
