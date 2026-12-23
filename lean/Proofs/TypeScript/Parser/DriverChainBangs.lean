@@ -52,17 +52,17 @@ theorem bangs_spec (z : Trail d) (fuel : Nat)
         show specTokenKind .Bang = .bang by rfl]
       by_cases hk : specTokenKind x.kind = .bang
       case neg =>
-        simp only [ite_eq_right hk, ↓reduceIte, Std.bind_ok]
+        simp only [ite_eq_right hk, ↓reduceIte]
         exact z.done fuel eq (by simp [Full.optionalBang, scan, kind, hk])
       cases line : (specToken x).precedingLineBreak
       case true =>
-        simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte, Std.bind_ok]
+        simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
         exact z.done fuel eq (by simp [Full.optionalBang, scan, line])
       simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
       have hit : Full.optionalBang l.p.source l.p.ctx z.pos.val =
           .hit ⟨.nonNull, x.span.stop.val⟩ x.span.stop.val
             ⟨[specToken x], [⟨.optional_chain, "non_null", z.pos.val, x.span.stop.val⟩]⟩ := by
-        rw [Full.optionalBang, scan, ite_eq_left ⟨kind.trans hk, line⟩]
+        simp [Full.optionalBang, scan, kind, hk, line]
         rfl
       have progress : z.pos.val < x.span.stop.val ∧ x.span.stop.val ≤ l.p.source.length :=
         Initial.scan_progress scan (by rw [kind, hk]; decide)
@@ -106,7 +106,7 @@ theorem Loop.after_tag_miss (l : Loop) {u : full.Parser} (more : full.Extends l.
     rfl
   apply WP.spec_bind (z.bangs_spec _ (Nat.lt_succ_self _) eq)
   rintro ⟨k, log⟩ out
-  rw [WP.spec_ok]
+  erw [WP.spec_ok]
   exact out
 
 end seedbed_typescript.parser.driver.chain

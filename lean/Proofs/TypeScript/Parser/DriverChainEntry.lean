@@ -15,14 +15,14 @@ private theorem State.first_spec (p : State) (pos : Nat) (x : token.Token)
       (.Call (.Access .OptionalSuffix) (p.q x.span.stop)
         (.ChainStart (p.q x.span.stop) p.s.log.live question)) t := by
   apply Delivers.call (Nat.lt_succ_self _)
-    (p.children t _ (.Access .OptionalSuffix) p.ctx rfl
+    (p.children t (p.q x.span.stop) (.Access .OptionalSuffix) p.ctx rfl
       (p.mode.trans (congrArg specMode ext.1.symm)) rfl ext.2.1)
   intro r u post
   change dispatch.StagePost (dispatch.AccessValue p.source) t r u
     (p.read .optional_suffix p.ctx x.span.stop.val) at post
   obtain ⟨more, result⟩ := post
   have grow := ext.trans more
-  rw [resume, after_first, Full.chainBody]
+  simp only [resume, after_first, Full.chainBody]
   rw [show (specToken x).span.stop = x.span.stop.val by rfl]
   cases r with
   | Err err =>

@@ -55,9 +55,11 @@ theorem member_hit (z : Trail d) (eq : z.Final) {out : full.Parser} {action : fu
     rw [eq, hit]
     rfl
   simp only [plan, Loop.plan, accept]
-  apply WP.spec_bind (extend_spec l.c.rest (alloc.vec.Vec.deref z.bangs) room)
+  have deref : (alloc.vec.Vec.deref z.bangs).val = z.bangs.val := by simp [alloc.vec.Vec.deref]
+  rw [Std.bind_assoc]
+  apply WP.spec_bind (extend_spec l.c.rest (alloc.vec.Vec.deref z.bangs) (by rw [deref]; exact room))
   intro rest ids
-  apply WP.spec_bind (l.append_spec more rest (by rw [ids]; exact parts) access
+  apply WP.spec_bind (l.append_spec more rest (by rw [ids, deref]; exact parts) access
     (by simp [tokens, z.seen, Initial.Derivation.append]) step adv lt)
   intro k done
   rw [WP.spec_ok]
