@@ -79,11 +79,11 @@ theorem assignment_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   rw [Full.run_incremental_assignment_expression _ rfl, Full.assignmentReply]
   apply assignment_choice (Or.inl rfl) (ih s q (.Node .YieldExpression) ctx rfl hm hc h)
   intro t ext
-  rw [resume, WP.spec_ok]
+  simp only [resume, after_yield, Std.bind_ok, WP.spec_ok]
   have mode : ctx.mode = specMode t.mode := hm.trans (congrArg specMode ext.1.symm)
   apply assignment_choice (Or.inr rfl) (ih t q (.Node .ArrowFunction) ctx rfl mode hc ext.2.1)
   intro u more
-  simp only [resume, assignment.fallback, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
+  simp only [resume, after_arrow, assignment.fallback, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
   exact assignment_fallback src u q ctx (mode.trans (congrArg specMode more.1.symm))
     hc more.2.1 h32 ih
 

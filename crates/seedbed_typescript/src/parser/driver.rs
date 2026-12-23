@@ -518,6 +518,24 @@ fn initializer_value(
     }
 }
 
+fn after_yield(child: Request, reply: Reply) -> Step {
+    match reply {
+        Err(StageError::Parse(ParseError::Miss)) => Step::Call(
+            Rule::Node(NodeRule::ArrowFunction),
+            child,
+            Frame::AfterArrow(child),
+        ),
+        other => Step::Done(other),
+    }
+}
+
+fn after_arrow(state: &Parser, child: Request, reply: Reply) -> Step {
+    match reply {
+        Err(StageError::Parse(ParseError::Miss)) => assignment::fallback(state, child),
+        other => Step::Done(other),
+    }
+}
+
 fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Forward => Step::Done(reply),
@@ -602,18 +620,8 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             template::after_span(state, flavor, head, spans, reply)
         }
         Frame::YieldOperand(head) => yield_expression::finish(state, head, reply),
-        Frame::AfterYield(child) => match reply {
-            Err(StageError::Parse(ParseError::Miss)) => Step::Call(
-                Rule::Node(NodeRule::ArrowFunction),
-                child,
-                Frame::AfterArrow(child),
-            ),
-            other => Step::Done(other),
-        },
-        Frame::AfterArrow(child) => match reply {
-            Err(StageError::Parse(ParseError::Miss)) => assignment::fallback(state, child),
-            other => Step::Done(other),
-        },
+        Frame::AfterYield(child) => after_yield(child, reply),
+        Frame::AfterArrow(child) => after_arrow(state, child, reply),
         Frame::AssignmentHead(saved, inner) => assignment::after_head(state, saved, inner, reply),
         Frame::AssignmentOperator(head) => assignment::after_operator(state, &head, reply),
         Frame::InitializerValue(saved, pos) => initializer_value(src, state, saved, pos, reply),
