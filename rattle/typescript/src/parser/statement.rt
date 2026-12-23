@@ -14,6 +14,7 @@ ghost { use Rattle.seedbed_typescript.specs.BlockAgreement as blockRuns };
 ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
+ghost { use Rattle.seedbed_typescript.specs.SpecifierFields as specifiers };
 
 #[total]
 fn restricted(k: usize) -> bool
@@ -699,6 +700,7 @@ fn type_specifier(p: &Parser) -> bool
 #[total]
 fn parse_specifier(p: &mut Parser, importing: bool) -> Step
     ensures derivation { modules.Specifier importing p.old p.new result }
+    ensures fields { result ≡ Ok tt → specifiers.Item importing p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
@@ -729,6 +731,7 @@ fn parse_specifier(p: &mut Parser, importing: bool) -> Step
 #[total]
 fn parse_specifiers(p: &mut Parser, importing: bool) -> Step
     ensures derivation { modules.Specifiers importing p.old p.new result }
+    ensures fields { result ≡ Ok tt → specifiers.Meaning importing p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) (cond importing 276 280) p.new }
     ensures depth { p.new.depth ≡ p.old.depth }

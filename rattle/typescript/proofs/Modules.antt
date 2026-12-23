@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Modules as m
+use Rattle.seedbed_typescript.specs.SpecifierFields as specifiers
 use Rattle.seedbed_typescript.specs.SourceFields 256 as sources
 use Rattle.seedbed_typescript.specs.Unions as joins
 use Rattle.seedbed_typescript.specs.Links as links
@@ -422,6 +423,16 @@ pub parser-statement-parse_specifiers-returns-clause-derivation :
     needs.parser-statement-parse_specifiers-returns-clause-derivation-goal
 parser-statement-parse_specifiers-returns-clause-derivation known =
     m.right-brace {q = known.borrow-expect-2.new} known.prove (grind) (grind)
+
+pub parser-statement-parse_specifier-returns-clause-fields :
+    needs.parser-statement-parse_specifier-returns-clause-fields-goal
+parser-statement-parse_specifier-returns-clause-fields known = λ _.
+    specifiers.item (parser-statement-parse_specifier-returns-clause-derivation known)
+
+pub parser-statement-parse_specifiers-returns-clause-fields :
+    needs.parser-statement-parse_specifiers-returns-clause-fields-goal
+parser-statement-parse_specifiers-returns-clause-fields known = λ _.
+    specifiers.derive (parser-statement-parse_specifiers-returns-clause-derivation known)
 
 pub parser-statement-parse_module_source-returns-in_err-parse_module_specifier-clause-derivation :
     needs.parser-statement-parse_module_source-returns-in_err-parse_module_specifier-clause-derivation-goal
