@@ -306,6 +306,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::SpreadAssignment(i)
         | K::ComputedPropertyName(i)
         | K::ParenthesizedExpression(i)
+        | K::ParenthesizedType(i)
         | K::NonNullExpression(i)
         | K::JsxClosingElement(i)
         | K::NamespaceImport(i)
@@ -328,6 +329,8 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ObjectBindingPattern(xs)
         | K::NamedImports(xs)
         | K::NamedExports(xs)
+        | K::TypeLiteral(xs)
+        | K::TupleType(xs)
         | K::ArrayLiteralExpression(xs, _)
         | K::ObjectLiteralExpression(xs, _) => t.items(xs),
         K::BreakStatement(i) | K::ContinueStatement(i) => t.optional(*i),

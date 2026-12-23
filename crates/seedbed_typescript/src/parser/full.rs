@@ -219,10 +219,13 @@ pub enum Kind {
     SpreadAssignment(NodeId),
     ArrayLiteralExpression(Items, bool),
     ObjectLiteralExpression(Items, bool),
+    TupleType(Items),
+    TypeLiteral(Items),
     ArrayBindingPattern(Items),
     ObjectBindingPattern(Items),
     ComputedPropertyName(NodeId),
     ParenthesizedExpression(NodeId),
+    ParenthesizedType(NodeId),
     BindingElement {
         dot_dot_dot_token: Option<NodeId>,
         property_name: Option<NodeId>,

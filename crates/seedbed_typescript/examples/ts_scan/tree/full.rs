@@ -1027,6 +1027,10 @@ fn node_fields(
         ParenthesizedExpression(id) => {
             expression_fields(src, state, "ParenthesizedExpression", id)?
         }
+        full::Kind::ParenthesizedType(id) => {
+            let value = node_by_id(src, state, id)?;
+            ("ParenthesizedType", format!(r#"["type",{value}]"#))
+        }
         SpreadElement(id) => expression_fields(src, state, "SpreadElement", id)?,
         SpreadAssignment(id) => expression_fields(src, state, "SpreadAssignment", id)?,
         full::Kind::AwaitExpression(id) => expression_fields(src, state, "AwaitExpression", id)?,
@@ -1073,6 +1077,11 @@ fn node_fields(
             specifier_fields(src, state, &node.kind)?
         }
         ArrayBindingPattern(ref xs) => elements_fields(src, state, "ArrayBindingPattern", xs)?,
+        full::Kind::TupleType(ref xs) => elements_fields(src, state, "TupleType", xs)?,
+        full::Kind::TypeLiteral(ref xs) => {
+            let members = items_json(src, state, xs)?;
+            ("TypeLiteral", format!(r#"["members",{members}]"#))
+        }
         ObjectBindingPattern(ref xs) => elements_fields(src, state, "ObjectBindingPattern", xs)?,
         NamedImports(ref xs) => elements_fields(src, state, "NamedImports", xs)?,
         NamedExports(ref xs) => elements_fields(src, state, "NamedExports", xs)?,

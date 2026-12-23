@@ -218,6 +218,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .arrayLiteralExpression (.many items (.flag multiLine .nil)) flags
     | .ObjectLiteralExpression xs multiLine => (resolveItems src t xs).map fun items =>
       .mk span .objectLiteralExpression (.many items (.flag multiLine .nil)) flags
+    | .TupleType xs => (resolveItems src t xs).map fun items =>
+      .mk span .tupleType (.many items .nil) flags
+    | .TypeLiteral xs => (resolveItems src t xs).map fun items =>
+      .mk span .typeLiteral (.many items .nil) flags
     | .ArrayBindingPattern xs => (resolveItems src t xs).map fun items =>
       .mk span .arrayBindingPattern (.many items .nil) flags
     | .ObjectBindingPattern xs => (resolveItems src t xs).map fun items =>
@@ -226,6 +230,8 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .computedPropertyName (.child child .nil) flags
     | .ParenthesizedExpression i => (resolve t i).map fun child =>
       .mk span .parenthesizedExpression (.child child .nil) flags
+    | .ParenthesizedType i => (resolve t i).map fun child =>
+      .mk span .parenthesizedType (.child child .nil) flags
     | .BindingElement dots property binding init =>
       (resolveOptional t dots).bind fun rest => (resolveOptional t property).bind fun key =>
         (resolve t binding).bind fun target => (resolveOptional t init).map fun value =>
