@@ -4194,6 +4194,16 @@ for (const { name, text, context, pos, rule, tree, trace, marks } of driverYield
   const key = [name.split('.').at(-1), context, rule].join('/')
   if (!driverYieldCoverage.has(key)) driverYieldCoverage.set(key, new Set())
   const seen = driverYieldCoverage.get(key)
+  if (rule === 'assignment_expression' && ts.isBinaryExpression(node) &&
+      ts.isAssignmentOperator(node.operatorToken.kind)) {
+    if (tree?.kind) {
+      seen.add('assign.' + ts.tokenToString(node.operatorToken.kind))
+      const rhs = node.right
+      if (ts.isBinaryExpression(rhs) && ts.isAssignmentOperator(rhs.operatorToken.kind)) seen.add('rhs.assignment')
+      if (ts.isConditionalExpression(rhs)) seen.add('rhs.conditional')
+      if (ts.isArrowFunction(rhs) && ts.isArrowFunction(rhs.body)) seen.add('rhs.nestedArrow')
+    } else seen.add('rhs.' + tree?.pending)
+  }
   if (tree?.kind) {
     if (ts.isYieldExpression(node)) seen.add(yieldLabel(node))
     else if (ts.isArrowFunction(node)) seen.add(node.modifiers ? 'async_simple' : 'simple')
@@ -4217,6 +4227,11 @@ for (const ext of ['ts', 'tsx']) {
       }
       if (context === 'generator') {
         for (const label of ['bare', 'delegate', 'exhausted', 'get_accessor']) expected.add(label)
+      }
+      if (rule === 'assignment_expression') {
+        for (const op of assignmentOps) expected.add('assign.' + op)
+        for (const label of ['assignment', 'conditional', 'nestedArrow', 'block', 'parenthesized_head',
+          'generic_arrow_head']) expected.add('rhs.' + label)
       }
       const key = [ext, context, rule].join('/')
       assert.deepEqual(driverYieldCoverage.get(key), expected, key)

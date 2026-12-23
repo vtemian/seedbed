@@ -2858,9 +2858,13 @@ private def modifierListCases : IO (Array Json) := do
   return cases
 
 private def driverYieldCases : IO (Array Json) := do
+  let operators ← assignmentOps.mapM operatorText
   let common := ["yield", "yield x", "yield* x", "yield yield", "yield\nx", "yield /*π\n*/ x",
     "yield [x]", "yield +x", "yield /x/g", "yield import('m')", "x", "[,,a,...b,]", "(a,b)",
-    "x=>x", "async x=>x", "x=>{}", "<T,>(x:T)=>x"]
+    "x=>x", "async x=>x", "x=>{}", "<T,>(x:T)=>x",
+    "obj.π /*🍐*/ = x += y **= z", "x = y + z * q ** t > u && v ? w : q = r",
+    "f = x => async y => await y", "f = x => {}", "f = (x) => x", "f = async <T,>(x:T)=>x"] ++
+    operators.map (fun op => "x " ++ op ++ " y")
   let nested := ["yield * yield", "yield /*π*/ *\n yield", "yield yield\nx",
     "yield /*π*/ yield /*🍐*/ yield", "yield* yield yield", "yield yield* yield",
     "yield* yield* yield", "yield* yield x", "yield* [x]", "yield {a:1}",
