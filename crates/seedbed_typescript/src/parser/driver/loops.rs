@@ -175,30 +175,26 @@ mod tests {
                 ("do ; while(x) next", 13, 6, true),
                 ("do ; while(x)\nnext", 13, 6, true),
             ] {
-                let rule = Rule::Node(NodeRule::IterationStatement);
-                let mut s = Parser::empty(mode);
-                let Ok(Value::Node(loop_node)) =
-                    probe_incremental(src.as_bytes(), &mut s, request(), rule)
-                else {
-                    panic!("expected iteration in {src}")
-                };
-                assert_eq!(loop_node.span.stop, stop);
-                assert_eq!(s.log.checkpoint(), tokens);
-                match s.node(loop_node.id).unwrap().kind {
-                    Kind::DoStatement(body, test) if post => {
-                        assert!(
-                            s.node(body).unwrap().span.stop <= s.node(test).unwrap().span.start
-                        );
-                    }
-                    Kind::WhileStatement(test, body) if !post => {
-                        assert!(
-                            s.node(test).unwrap().span.stop <= s.node(body).unwrap().span.start
-                        );
-                    }
-                    _ => panic!("unexpected iteration in {src}"),
-                }
+                check_iteration(mode, src, stop, tokens, post);
             }
         }
+    }
+
+    fn check_iteration(mode: Mode, src: &str, stop: usize, tokens: usize, post: bool) {
+        let rule = Rule::Node(NodeRule::IterationStatement);
+        let mut s = Parser::empty(mode);
+        let Ok(Value::Node(loop_node)) = probe_incremental(src.as_bytes(), &mut s, request(), rule)
+        else {
+            panic!("expected iteration in {src}")
+        };
+        assert_eq!(loop_node.span.stop, stop);
+        assert_eq!(s.log.checkpoint(), tokens);
+        let (first, last) = match s.node(loop_node.id).unwrap().kind {
+            Kind::DoStatement(body, test) if post => (body, test),
+            Kind::WhileStatement(test, body) if !post => (test, body),
+            _ => panic!("unexpected iteration in {src}"),
+        };
+        assert!(s.node(first).unwrap().span.stop <= s.node(last).unwrap().span.start);
     }
 
     #[test]

@@ -74,12 +74,10 @@ fn header_allows_in_again_after_the_first_separator() {
                     assert_eq!(aw.is_some(), src.starts_with("for await"));
                     assert!(s.node(value).unwrap().context.allow_in);
                 }
-                Kind::ForInStatement(_, keys, _) => assert!(s.node(keys).unwrap().context.allow_in),
-                Kind::ForStatement(_, test, _, _) => {
-                    if let Some(id) = test {
-                        assert!(s.node(id).unwrap().context.allow_in);
-                    }
+                Kind::ForInStatement(_, id, _) | Kind::ForStatement(_, Some(id), _, _) => {
+                    assert!(s.node(id).unwrap().context.allow_in);
                 }
+                Kind::ForStatement(_, None, _, _) => {}
                 _ => panic!("unexpected loop"),
             }
         }
