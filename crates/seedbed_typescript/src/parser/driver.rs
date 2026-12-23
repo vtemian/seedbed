@@ -54,6 +54,9 @@ mod index_signature;
 #[cfg(test)]
 mod index_signature_tests;
 mod infer;
+mod interface;
+#[cfg(test)]
+mod interface_tests;
 mod jsdoc;
 mod key;
 mod list;
@@ -159,6 +162,7 @@ enum Next {
 }
 
 enum TypeFrame {
+    Interface(interface::Phase),
     Heritage(heritage::Phase),
     Alias(type_alias::Phase),
     DocList(list::Head),
@@ -594,6 +598,7 @@ fn enter_types(
         }
         Rule::Node(NodeRule::HeritageElement) => heritage::element(src, state, inner),
         Rule::Node(NodeRule::HeritageClause) => heritage_clause::start(src, state, inner),
+        Rule::Node(NodeRule::InterfaceDeclaration) => interface::start(src, state, inner),
         Rule::Node(NodeRule::InferType) => infer::start(src, state, inner),
         Rule::Node(NodeRule::ConciseBody) => concise::start(src, state.mode, inner),
         Rule::Node(NodeRule::SignatureReturn) => returns::signature(src, state, inner),
@@ -796,6 +801,7 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
     match frame {
         TypeFrame::Alias(phase) => type_alias::resume(src, state, phase, reply),
         TypeFrame::Heritage(phase) => heritage::resume(src, state, phase, reply),
+        TypeFrame::Interface(phase) => interface::resume(src, state, phase, reply),
         TypeFrame::DocList(head) => jsdoc::after_item(src, state, head, reply),
         TypeFrame::DocSignature(lead) => jsdoc::after_parameters(src, state, lead, reply),
         TypeFrame::DocResult(lead, items, stop) => {
