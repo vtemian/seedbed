@@ -1,11 +1,14 @@
-use super::{Frame, Reply, SignatureFrame, Step, cursor, failed, pending, publish, signature};
+use super::{
+    Frame, Reply, SignatureFrame, Step, cursor, failed, member_look, pending, publish, signature,
+};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parser, Request};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
+use crate::parser::type_word::invalid_escape;
 use crate::scanner::scan;
 use crate::text::Span;
-use crate::token::{Goal, Mode, TokenKind};
+use crate::token::{Goal, Mode, Token, TokenKind};
 
 pub(super) struct Lead {
     q: Request,
@@ -243,4 +246,53 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
         Phase::Result(tail) => after_result(src, state, tail, reply),
         Phase::Body(tail, ty, pos) => after_body(state, tail, ty, pos, reply),
     }
+}
+
+fn name_ahead(kind: TokenKind) -> bool {
+    kind == TokenKind::LeftBracket || member_look::literal(kind)
+}
+
+fn keyword(src: &[u8], state: &mut Parser, q: Request, kw: Token, getter: bool) -> Step {
+    let Ok(next) = scan(src, kw.span.stop, Goal::Normal, state.mode) else {
+        return failed(ParseError::Miss);
+    };
+    if !name_ahead(next.kind) {
+        return failed(ParseError::Miss);
+    }
+    if invalid_escape(q.context, kw.flags) {
+        return failed(ParseError::SyntaxError {
+            offset: kw.span.start,
+        });
+    }
+    let lead = Lead {
+        q,
+        saved: state.log.checkpoint(),
+        keyword: kw.span,
+        getter,
+    };
+    let child = Request {
+        pos: kw.span.stop,
+        ..q
+    };
+    if let Err(e) = state.log.push(kw) {
+        return failed(e);
+    }
+    Step::Call(
+        Rule::Node(NodeRule::PropertyName),
+        child,
+        Frame::Signatures(SignatureFrame::Accessor(Phase::Name(lead))),
+    )
+}
+
+pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+    let Ok(kw) = scan(src, q.pos, Goal::Normal, state.mode) else {
+        return failed(ParseError::Miss);
+    };
+    if kw.kind == TokenKind::KwGet {
+        return keyword(src, state, q, kw, true);
+    }
+    if kw.kind == TokenKind::KwSet {
+        return keyword(src, state, q, kw, false);
+    }
+    failed(ParseError::Miss)
 }

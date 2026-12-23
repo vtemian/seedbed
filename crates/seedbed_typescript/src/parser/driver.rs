@@ -1,3 +1,6 @@
+mod accessor_signature;
+#[cfg(test)]
+mod accessor_signature_tests;
 mod angle;
 mod annotation;
 mod array;
@@ -181,6 +184,7 @@ enum TypeFrame {
 }
 
 enum SignatureFrame {
+    Accessor(accessor_signature::Phase),
     IndexParameters(index_signature::Lead),
     IndexAnnotation(index_signature::Tail),
     Signature(signature::Phase),
@@ -539,6 +543,7 @@ fn enter_secondary(
         }
         Rule::Node(NodeRule::IndexSignature) => index_signature::start(src, state, inner),
         Rule::Node(NodeRule::CallSignature) => signature::start(src, state, inner),
+        Rule::Node(NodeRule::AccessorSignature) => accessor_signature::start(src, state, inner),
         Rule::Node(NodeRule::ConstructorType) => callable::construct(src, state, inner),
         Rule::Node(NodeRule::IntersectionType) => {
             type_series::start(src, state, inner, type_series::Level::Intersection)
@@ -729,6 +734,7 @@ fn resume_signature(src: &[u8], state: &mut Parser, frame: SignatureFrame, reply
         SignatureFrame::IndexAnnotation(tail) => {
             index_signature::after_annotation(src, state, tail, reply)
         }
+        SignatureFrame::Accessor(phase) => accessor_signature::resume(src, state, phase, reply),
         SignatureFrame::Signature(phase) => signature::resume(src, state, phase, reply),
     }
 }
