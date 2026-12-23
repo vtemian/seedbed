@@ -5,7 +5,7 @@ from Rattle.core.specs.Sequences.Slice use between
 from Rattle.seedbed_typescript.specs.Identifier use
     LiteralRun, retained, WordPrefix, initial, commit, Pending, Word, blocked, long, cooked
 from Rattle.seedbed_typescript.specs.Runs use cut
-from Rattle.seedbed_typescript.specs.Spelling use Exact, exact
+from Rattle.seedbed_typescript.specs.Spelling use Exact, exact, IsMeta, Meta, meta, text
 use Rattle.seedbed_typescript.specs.EscapeDriver as escape
 use Rattle.seedbed_typescript.specs.Keywords as keywords
 
@@ -60,3 +60,13 @@ pub total : (s : List ℕ) (start stop : ℕ) → start ≤ stop → stop ≤ le
 total s start stop lo hi =
     let r = read (suc stop) s start stop start [] initial lo hi (grind) in
     (r.0, exact r.1, r.2, r.3)
+
+pub is-meta : (s : List ℕ) (start stop : ℕ) → start ≤ stop → stop ≤ length s →
+    Meta s start stop ⊎ ¬ (Meta s start stop)
+is-meta s start stop lo hi =
+    let w = (total s start stop lo hi).1.0 in
+    let cases : IsMeta (text w) ⊎ ¬ (IsMeta (text w)) = grind in
+    elim cases [
+      | inl match-meta ↦ inl ((meta w).0 match-meta)
+      | inr miss ↦ inr (λ h. miss ((meta w).1 h))
+    ]
