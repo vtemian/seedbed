@@ -167,7 +167,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   split at active
   · exact initializer_spec src s q ctx hm hc h h32 ih
   · rw [beginRule, WP.spec_ok]
-    exact assignment_spec src s q ctx hm hc h ih
+    exact assignment_spec src s q ctx hm hc h h32 ih
   · rw [Full.run_incremental_yield q.depth.val rfl]
     exact yield_expression.start_spec src s q ctx hm hc h h32 ih
   · rw [beginRule, WP.spec_ok]
