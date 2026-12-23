@@ -292,6 +292,26 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       erw [Full.Node.completeNames_mk]
       cases aw <;> simpa [loopAwait, Full.Fields.children, Full.Node.completeNames_mk] using!
         (h.child a).combine ((h.child b).combine (h.child c))
+    case SwitchStatement =>
+      obtain ⟨_, test, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, body, rfl⟩ := Option.map_eq_some_iff.mp h₁
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child test).combine (h.child body)
+    case TryStatement =>
+      obtain ⟨_, body, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, caught, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, last, rfl⟩ := Option.map_eq_some_iff.mp h₂
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child body).combine
+        ((h.optional caught).combine (h.optional last))
+    case CatchClause =>
+      obtain ⟨_, decl, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, body, rfl⟩ := Option.map_eq_some_iff.mp h₁
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.optional decl).combine (h.child body)
     case BinaryExpression | ForInStatement =>
       obtain ⟨_, lhs, h₁⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, op, h₂⟩ := Option.bind_eq_some_iff.mp h₁
@@ -312,14 +332,15 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! h.optional hi
-    case VariableDeclarationList | NamedImports | NamedExports | ArrayBindingPattern | ObjectBindingPattern |
+    case VariableDeclarationList | CaseBlock | DefaultClause |
+        NamedImports | NamedExports | ArrayBindingPattern | ObjectBindingPattern |
         ArrayLiteralExpression | ObjectLiteralExpression | TupleType | TypeLiteral |
         IntersectionType | UnionType | ImportAttributes | HeritageClause =>
       obtain ⟨_, hi, rfl⟩ := Option.map_eq_some_iff.mp hd
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! h.items hi
-    case TemplateExpression | TemplateLiteralType | ExpressionWithTypeArguments =>
+    case CaseClause | TemplateExpression | TemplateLiteralType | ExpressionWithTypeArguments =>
       obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
       apply matches_plain rfl

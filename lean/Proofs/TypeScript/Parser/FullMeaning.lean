@@ -397,6 +397,24 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolve t body).map fun stmt =>
         .mk span .forOfStatement
           (.optional (loopAwait flags aw) (.child first (.child rhs (.child stmt .nil)))) flags
+    | .SwitchStatement test body =>
+      (resolve t test).bind fun condition => (resolve t body).map fun block =>
+        .mk span .switchStatement (.child condition (.child block (.flag false .nil))) flags
+    | .CaseBlock xs =>
+      (resolveItems src t xs).map fun items => .mk span .caseBlock (.many items .nil) flags
+    | .CaseClause test xs =>
+      (resolve t test).bind fun condition => (resolveItems src t xs).map fun items =>
+        .mk span .caseClause (.child condition (.many items .nil)) flags
+    | .DefaultClause xs =>
+      (resolveItems src t xs).map fun items => .mk span .defaultClause (.many items .nil) flags
+    | .TryStatement body caught last =>
+      (resolve t body).bind fun block =>
+      (resolveOptional t caught).bind fun handler =>
+      (resolveOptional t last).map fun finalBlock =>
+        .mk span .tryStatement (.child block (.optional handler (.optional finalBlock .nil))) flags
+    | .CatchClause decl body =>
+      (resolveOptional t decl).bind fun variableNode => (resolve t body).map fun block =>
+        .mk span .catchClause (.optional variableNode (.child block .nil)) flags
     | .BreakStatement id => (resolveOptional t id).map fun child =>
       .mk span .breakStatement (.optional child .nil) flags
     | .ContinueStatement id => (resolveOptional t id).map fun child =>

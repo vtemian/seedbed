@@ -431,6 +431,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::WhileStatement(a, b)
         | K::DoStatement(a, b)
         | K::TypeAssertionExpression(a, b) | K::AsExpression(a, b)
+        | K::SwitchStatement(a, b)
         | K::SatisfiesExpression(a, b) | K::ElementAccessExpression(a, b)
         | K::WithStatement(a, b)
         | K::LabeledStatement(a, b)
@@ -441,6 +442,8 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::ArrayBindingPattern(xs) | K::ObjectBindingPattern(xs)
         | K::VariableDeclarationList(_, xs, _)
         | K::HeritageClause(_, xs) | K::ImportAttributes(_, xs, _)
+        | K::CaseBlock(xs)
+        | K::DefaultClause(xs)
         | K::NamedImports(xs) | K::NamedExports(xs) | K::TypeLiteral(xs)
         | K::TupleType(xs) | K::IntersectionType(xs) | K::UnionType(xs)
         | K::ArrayLiteralExpression(xs, _) | K::ObjectLiteralExpression(xs, _) => t.items(xs),
@@ -455,6 +458,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::BreakStatement(i) | K::ContinueStatement(i) | K::ReturnStatement(i) => t.optional(*i),
         K::YieldExpression(a, b) => join(t.optional(*a), t.optional(*b)),
         K::TemplateExpression(i, xs)
+        | K::CaseClause(i, xs)
         | K::TemplateLiteralType(i, xs)
         | K::ExpressionWithTypeArguments(i, xs)
         | K::EnumDeclaration(i, xs)
@@ -471,6 +475,11 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::ForInStatement(init, expr, body) | K::ForOfStatement(_, init, expr, body) => {
             join(t.child(*init), join(t.child(*expr), t.child(*body)))
         }
+        K::TryStatement(block, caught, last) => join(
+            t.child(*block),
+            join(t.optional(*caught), t.optional(*last)),
+        ),
+        K::CatchClause(decl, block) => join(t.optional(*decl), t.child(*block)),
         K::BinaryExpression(lhs, op, rhs) => join(t.child(*lhs), join(t.child(*op), t.child(*rhs))),
         K::JsxNamespacedName { .. }
         | K::PropertyAccessExpression { .. }

@@ -1812,6 +1812,35 @@ fn node_fields(
             let stmt = node_by_id(src, state, body)?;
             ("ForOfStatement", format!(r#"["awaitModifier",{aw}],["initializer",{first}],["expression",{expr}],["statement",{stmt}]"#))
         }
+        full::Kind::SwitchStatement(test, body) => {
+            let test = node_by_id(src, state, test)?;
+            let body = node_by_id(src, state, body)?;
+            ("SwitchStatement", format!(r#"["expression",{test}],["caseBlock",{body}],["possiblyExhaustive",false]"#))
+        }
+        full::Kind::CaseBlock(ref xs) => {
+            let clauses = items_json(src, state, xs)?;
+            ("CaseBlock", format!(r#"["clauses",{clauses}]"#))
+        }
+        full::Kind::CaseClause(test, ref xs) => {
+            let test = node_by_id(src, state, test)?;
+            let statements = items_json(src, state, xs)?;
+            ("CaseClause", format!(r#"["expression",{test}],["statements",{statements}]"#))
+        }
+        full::Kind::DefaultClause(ref xs) => {
+            let statements = items_json(src, state, xs)?;
+            ("DefaultClause", format!(r#"["statements",{statements}]"#))
+        }
+        full::Kind::TryStatement(body, caught, last) => {
+            let body = node_by_id(src, state, body)?;
+            let caught = optional_node(src, state, caught)?;
+            let last = optional_node(src, state, last)?;
+            ("TryStatement", format!(r#"["tryBlock",{body}],["catchClause",{caught}],["finallyBlock",{last}]"#))
+        }
+        full::Kind::CatchClause(decl, body) => {
+            let decl = optional_node(src, state, decl)?;
+            let body = node_by_id(src, state, body)?;
+            ("CatchClause", format!(r#"["variableDeclaration",{decl}],["block",{body}]"#))
+        }
         full::Kind::BreakStatement(id) => ("BreakStatement", label_fields(src, state, id)?),
         full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
@@ -1996,6 +2025,13 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "for_init" => NodeRule::ForInit,
         "for_statement" => NodeRule::ForStatement,
         "iteration_statement" => NodeRule::IterationStatement,
+        "case_clause" => NodeRule::CaseClause,
+        "default_clause" => NodeRule::DefaultClause,
+        "case_block" => NodeRule::CaseBlock,
+        "switch_statement" => NodeRule::SwitchStatement,
+        "catch_clause" => NodeRule::CatchClause,
+        "finally_clause" => NodeRule::FinallyClause,
+        "try_statement" => NodeRule::TryStatement,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
@@ -2331,6 +2367,13 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::ForInit
                 | NodeRule::ForStatement
                 | NodeRule::IterationStatement
+                | NodeRule::CaseClause
+                | NodeRule::DefaultClause
+                | NodeRule::CaseBlock
+                | NodeRule::SwitchStatement
+                | NodeRule::CatchClause
+                | NodeRule::FinallyClause
+                | NodeRule::TryStatement
                 | NodeRule::InferType
                 | NodeRule::MappedType
                 | NodeRule::MappedTypeParameter
