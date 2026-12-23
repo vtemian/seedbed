@@ -658,6 +658,7 @@ pub mod OperandAgreement
 pub mod ModuleAgreement
 pub mod StatementAgreement
 pub mod StatementPath
+pub mod SourceAgreement
 pub mod StatementOrder
 pub mod ArmPath
 pub mod ActionResult
