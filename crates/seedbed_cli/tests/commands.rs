@@ -1,0 +1,349 @@
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::path::{Path, PathBuf};
+    use std::process::{Command, Output, Stdio};
+
+    const ONE: &str = "def f(a):\n    if a:\n        if a:\n            pass\n";
+    const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in f";
+    const CONFIG: &str = "[tool.seedbed]\nsource = [\"apps\"]\n";
+
+    fn project(name: &str, files: &[(&str, &str)]) -> PathBuf {
+        let root = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("commands_{name}"));
+        if root.exists() {
+            fs::remove_dir_all(&root).expect("the folder is removable");
+        }
+        for (path, text) in files {
+            let path = root.join(path);
+            fs::create_dir_all(path.parent().expect("a file has a folder")).expect("writable");
+            fs::write(path, text).expect("writable");
+        }
+        fs::create_dir_all(&root).expect("writable");
+        root
+    }
+
+    fn apps(name: &str) -> PathBuf {
+        project(
+            name,
+            &[
+                ("pyproject.toml", CONFIG),
+                ("apps/a.py", ONE),
+                ("apps/web/b.py", ONE),
+                ("docs/c.py", ONE),
+            ],
+        )
+    }
+
+    fn command(folder: &Path, arguments: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_seedbed"));
+        command.args(arguments).current_dir(folder).env_remove("CI");
+        command
+    }
+
+    fn seedbed(folder: &Path, arguments: &[&str]) -> Output {
+        command(folder, arguments)
+            .output()
+            .expect("the binary runs")
+    }
+
+    fn out(output: &Output) -> Vec<String> {
+        let text = String::from_utf8(output.stdout.clone()).expect("UTF-8");
+        text.lines().map(str::to_owned).collect()
+    }
+
+    fn err(output: &Output) -> String {
+        String::from_utf8(output.stderr.clone()).expect("UTF-8")
+    }
+
+    fn refused(folder: &Path, arguments: &[&str], message: &str) {
+        let output = seedbed(folder, arguments);
+        assert_eq!(output.status.code(), Some(2), "{arguments:?}");
+        assert!(out(&output).is_empty(), "{arguments:?}");
+        assert!(
+            err(&output).contains(message),
+            "{arguments:?}: {}",
+            err(&output)
+        );
+    }
+
+    fn row(path: &str) -> String {
+        ROW.replace("a.py", path)
+    }
+
+    #[test]
+    fn list_names_every_rule_with_origin_and_summary() {
+        let output = seedbed(&project("list", &[]), &["list"]);
+        assert_eq!(output.status.code(), Some(0));
+        let rows = out(&output);
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0].starts_with("nesting "));
+        assert!(rows[0].contains(" house "));
+        assert!(rows[0].ends_with("control flow nested more than one level inside a function"));
+        assert!(rows[1].starts_with("syntax-error "));
+    }
+
+    #[test]
+    fn explain_gives_origin_summary_and_advice() {
+        let folder = project("explain", &[]);
+        let output = seedbed(&folder, &["explain", "nesting"]);
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(
+            out(&output),
+            [
+                "nesting",
+                "origin: house",
+                "summary: control flow nested more than one level inside a function",
+                "advice: flatten with early returns, continue or helpers",
+            ]
+        );
+        refused(&folder, &["explain", "nope"], "no rule is named `nope`");
+        refused(&folder, &["explain"], "explain takes one rule");
+        refused(&folder, &["explain", "a", "b"], "explain takes one rule");
+    }
+
+    #[test]
+    fn help_is_printed_to_the_output() {
+        let folder = project("help", &[]);
+        for arguments in [&["--help"][..], &["check", "--help"], &["-h"]] {
+            let output = seedbed(&folder, arguments);
+            assert_eq!(output.status.code(), Some(0));
+            assert!(
+                out(&output)
+                    .iter()
+                    .any(|line| line.contains("seedbed check"))
+            );
+        }
+    }
+
+    #[test]
+    fn unknown_commands_and_flags_are_refused() {
+        let folder = apps("unknown");
+        refused(&folder, &[], "seedbed check");
+        refused(&folder, &["lint"], "no command `lint`");
+        refused(&folder, &["check", "--fix"], "no flag `--fix`");
+        refused(&folder, &["check", "--rows"], "`check` takes no `--rows`");
+        refused(&folder, &["check", "--force"], "`check` takes no `--force`");
+        refused(
+            &folder,
+            &["list", "--format", "json"],
+            "`list` takes no `--format`",
+        );
+        refused(&folder, &["list", "apps"], "`list` takes no path");
+        refused(&folder, &["survey", "apps"], "`survey` takes no path");
+        refused(&folder, &["baseline", "apps"], "`baseline` takes no path");
+        refused(
+            &folder,
+            &["check", "--format"],
+            "`--format` takes `text` or `json`",
+        );
+        refused(
+            &folder,
+            &["check", "--format", "xml"],
+            "`--format` takes `text` or `json`",
+        );
+    }
+
+    #[test]
+    fn a_missing_project_or_a_bad_config_is_refused() {
+        let folder = project(
+            "no_table",
+            &[("pyproject.toml", "[project]\nname = \"x\"\n")],
+        );
+        refused(&folder, &["check"], "no [tool.seedbed] table");
+        let root = Path::new("/");
+        refused(root, &["check"], "no pyproject.toml");
+        let folder = project(
+            "unknown_table",
+            &[
+                (
+                    "pyproject.toml",
+                    "[tool.seedbed]\nsource = [\"apps\"]\n[tool.seedbed.allow.nope]\n",
+                ),
+                ("apps/a.py", ""),
+            ],
+        );
+        refused(&folder, &["check"], "no rule is named `nope`");
+    }
+
+    #[test]
+    fn check_reads_the_project_of_the_nearest_folder_above() {
+        let folder = apps("upward");
+        let output = seedbed(&folder.join("apps/web"), &["check"]);
+        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(out(&output), [row("apps/a.py"), row("apps/web/b.py")]);
+        assert!(!err(&output).contains("skipped"));
+    }
+
+    #[test]
+    fn explicit_paths_are_relative_to_the_folder_and_read_once() {
+        let folder = apps("explicit");
+        let web = folder.join("apps/web");
+        let output = seedbed(&web, &["check", "b.py", ".", "b.py", "../web/b.py"]);
+        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(out(&output), [row("apps/web/b.py")]);
+        assert!(err(&output).contains("skipped"));
+        let absolute = folder.join("apps/a.py");
+        let output = seedbed(&web, &["check", absolute.to_str().expect("UTF-8")]);
+        assert_eq!(out(&output), [row("apps/a.py")]);
+    }
+
+    fn skipped(folder: &Path, arguments: &[&str], line: &str) {
+        let output = seedbed(folder, arguments);
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{arguments:?}: {}",
+            err(&output)
+        );
+        assert!(out(&output).is_empty(), "{arguments:?}");
+        assert!(
+            err(&output).lines().any(|found| found == line),
+            "{arguments:?}: {}",
+            err(&output)
+        );
+    }
+
+    #[test]
+    fn a_path_that_is_not_a_project_file_is_skipped_with_its_reason() {
+        let folder = project(
+            "skips",
+            &[
+                (
+                    "pyproject.toml",
+                    "[tool.seedbed]\nsource = [\"apps\"]\nexclude = [\"apps/vendor\"]\n",
+                ),
+                ("apps/a.py", ONE),
+                ("apps/notes.txt", "x\n"),
+                ("apps/vendor/v.py", ONE),
+                ("apps/.hidden/h.py", ONE),
+                ("setup.py", ONE),
+                ("docs/c.py", ONE),
+            ],
+        );
+        for (path, reason) in [
+            ("setup.py", "outside the source, tests and scripts roots"),
+            ("docs", "outside the source, tests and scripts roots"),
+            ("apps/vendor/v.py", "excluded"),
+            ("apps/vendor", "excluded"),
+            ("apps/notes.txt", "not a Python file"),
+            ("apps/.hidden/h.py", "not a file of this project"),
+        ] {
+            let line = format!("seedbed: skipped `{path}`: {reason}");
+            skipped(&folder, &["check", path], &line);
+        }
+        let output = seedbed(&folder, &["check", ".."]);
+        assert_eq!(output.status.code(), Some(0), "{}", err(&output));
+        assert!(err(&output).contains("skipped `..`: outside the project at "));
+        let output = seedbed(&folder, &["check", "setup.py", "apps/a.py"]);
+        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(out(&output), [row("apps/a.py")]);
+        assert!(err(&output).contains("skipped `setup.py`"));
+        refused(&folder, &["check", "nope.py"], "`nope.py`");
+        refused(&folder, &["check", "apps", "nope.py"], "`nope.py`");
+    }
+
+    #[test]
+    fn paths_that_cover_every_root_are_a_full_run() {
+        let folder = project(
+            "covering",
+            &[
+                (
+                    "pyproject.toml",
+                    "[tool.seedbed]\nsource = [\"src/app\"]\ntests = [\"tests\"]\n",
+                ),
+                ("src/app/a.py", ONE),
+                ("tests/t.py", ONE),
+            ],
+        );
+        for arguments in [
+            &["check", "."][..],
+            &["check", "src", "tests"],
+            &["check", "tests", "src/app"],
+        ] {
+            let output = seedbed(&folder, arguments);
+            assert_eq!(out(&output), [row("src/app/a.py"), row("tests/t.py")]);
+            assert!(
+                !err(&output).contains("only the named paths"),
+                "{arguments:?}"
+            );
+        }
+        let output = seedbed(&folder, &["check", "src"]);
+        assert_eq!(out(&output), [row("src/app/a.py")]);
+        assert!(err(&output).contains("only the named paths"));
+    }
+
+    #[test]
+    fn the_format_can_be_joined_to_its_flag() {
+        let folder = apps("joined");
+        let output = seedbed(&folder, &["check", "--format=json"]);
+        assert_eq!(output.status.code(), Some(1), "{}", err(&output));
+        assert!(out(&output)[0].starts_with("{\"rule\":\"nesting\""));
+        let output = seedbed(&folder, &["check", "--format=text"]);
+        assert_eq!(out(&output)[0], row("apps/a.py"));
+        refused(
+            &folder,
+            &["check", "--format=xml"],
+            "`--format` takes `text` or `json`",
+        );
+    }
+
+    #[test]
+    fn survey_counts_every_rule_and_ignores_the_baseline() {
+        let folder = apps("survey");
+        assert_eq!(seedbed(&folder, &["baseline"]).status.code(), Some(0));
+        let output = seedbed(&folder, &["survey"]);
+        assert_eq!(output.status.code(), Some(0));
+        assert_eq!(
+            out(&output),
+            [
+                "syntax-error  0 findings in 0 files",
+                "nesting       2 findings in 2 files",
+            ]
+        );
+        let output = seedbed(&folder, &["survey", "--rows"]);
+        assert_eq!(
+            out(&output),
+            [
+                "syntax-error  0 findings in 0 files".to_owned(),
+                "nesting       2 findings in 2 files".to_owned(),
+                format!("    {}", row("apps/a.py")),
+                format!("    {}", row("apps/web/b.py")),
+            ]
+        );
+    }
+
+    #[test]
+    fn json_is_one_object_per_finding() {
+        let folder = apps("json");
+        let expected = [
+            "{\"rule\":\"nesting\",\"path\":\"apps/a.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in f\"}",
+            "{\"rule\":\"nesting\",\"path\":\"apps/web/b.py\",\"line\":3,\"column\":9,\"message\":\"control flow nested deeper than 1 in f\"}",
+        ];
+        for arguments in [
+            ["check", "--format", "json"],
+            ["survey", "--format", "json"],
+        ] {
+            let output = seedbed(&folder, &arguments);
+            assert_eq!(out(&output), expected, "{arguments:?}");
+        }
+    }
+
+    #[test]
+    fn a_closed_pipe_is_not_a_failure() {
+        let many: String = (0..3000)
+            .map(|number| ONE.replace("def f", &format!("def f{number}")))
+            .collect();
+        let folder = project("pipe", &[("pyproject.toml", CONFIG), ("apps/a.py", &many)]);
+        for (arguments, expected) in [(&["list"][..], 0), (&["check"], 1)] {
+            let mut child = command(&folder, arguments)
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .expect("the binary runs");
+            drop(child.stdout.take());
+            let output = child.wait_with_output().expect("the binary ends");
+            assert_eq!(output.status.code(), Some(expected), "{arguments:?}");
+            assert!(!err(&output).contains("panic"), "{}", err(&output));
+        }
+    }
+}

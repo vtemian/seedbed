@@ -125,6 +125,46 @@ mod tests {
         }
     }
 
+    fn constants_answered(source: &str) -> Vec<bool> {
+        let file = read(source);
+        file.nodes()
+            .filter(|id| file.constant(*id).is_some())
+            .map(|id| file.quoted_annotation(id).is_some())
+            .collect()
+    }
+
+    #[test]
+    fn text_ending_in_a_backslash_is_refused() {
+        for source in ["x: \"a\\\\\" = 1\n", "x: \"a |\\nb\\\\\"\n"] {
+            assert!(!constants_answered(source).contains(&true), "{source}");
+        }
+    }
+
+    #[test]
+    fn a_backslash_ending_a_comment_or_joining_lines_is_allowed() {
+        assert_eq!(found("x: 'Any # c\\\\'\n"), same(&["Any"]));
+        assert_eq!(found("x: 'Any |\\\\\\n B'\n"), same(&["Any", "B"]));
+    }
+
+    #[test]
+    fn a_piece_of_an_interpolated_string_is_not_an_annotation() {
+        for source in [
+            "f\"a\"\n",
+            "t\"a\"\n",
+            "f\"{z:int}\"\n",
+            "t\"{z:int}\"\n",
+            "'a' f'b'\n",
+            "f\"{z=}\"\n",
+            "f\"{z:'\\N{DIGIT ONE}a'}\"\n",
+            "t\"{z:'\\N{DIGIT ONE}a'}\"\n",
+        ] {
+            let answered = constants_answered(source);
+            assert!(!answered.is_empty(), "{source}");
+            assert!(!answered.contains(&true), "{source}");
+        }
+        assert_eq!(constants_answered("f\"{'int'}\"\n"), [true]);
+    }
+
     #[test]
     fn a_long_union_is_read() {
         let source = format!("x: '{}'\n", vec!["Any"; 20_000].join(" | "));

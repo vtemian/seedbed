@@ -1,0 +1,1 @@
+2:6: closing bracket without an opening one

@@ -112,7 +112,17 @@ fn expression_tokens(text: &str) -> Option<Vec<Token>> {
     let tokens = tokenize(wrapped.as_bytes()).ok()?;
     let inside = tokens.into_iter().skip(1);
     let inside = inside.filter(|token| token.range.start < close - 1 || is_last(token.kind));
-    Some(inside.map(|token| unwrapped(&token, text.len())).collect())
+    let inside: Vec<Token> = inside.map(|token| unwrapped(&token, text.len())).collect();
+    if text.ends_with('\\') && !ends_in_comment(&inside, text.len()) {
+        return None;
+    }
+    Some(inside)
+}
+
+fn ends_in_comment(tokens: &[Token], length: usize) -> bool {
+    tokens
+        .iter()
+        .any(|token| token.kind == TokenKind::Comment && token.range.end == length)
 }
 
 fn is_last(kind: TokenKind) -> bool {
