@@ -878,8 +878,8 @@ eligible primary call spends 14 depth units. A hit at an expression
 boundary bypasses the full parser. A miss or a hit before a boundary
 restarts the full parser at the original position and depth with the
 primary call's final state. A primary error propagates immediately.
-The primary call still needs a saved result. Seven memoized rules
-still need fresh dispatch proofs.
+The shortcut accepts fresh primary results under the growth
+condition. Its current proof uses the absent-bracket condition.
 
 `ExpressionEntry.roll` lets the alternative of a conditional and
 the body of a lambda use the same expression proof recursively.
@@ -979,7 +979,10 @@ resulting state. Only a hit followed by the closing bracket
 allocates the subscript node. Index zero keeps the absent-bracket
 condition. Each successor uses the corresponding slice proof.
 The raw primary and memo dispatch proofs accept either case.
-The growth loop still uses index zero.
+`linked/IndexGrowth.antt` carries the same index through every
+iteration of the primary loop, then through `left_recursive` and
+`parse_primary`. This permits successive attribute and subscript
+rounds under the corresponding conditions at each updated state.
 
 `linked/PrimaryEntry.antt` connects `parse_primary` to that loop.
 Only a fresh entry after descent requires the growth condition.

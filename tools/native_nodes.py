@@ -42,7 +42,7 @@ def condition(name, bounds):
     if name in NODES or name in CHOICES:
         return f"{name}-plan.1", "built"
     if name == "parse_primary":
-        return "Primary", "primary"
+        return "Primary", "primary 0"
     if name in bounds:
         return f"(λ xs old i d. d ≤ {bounds[name]})", "ordered"
     if name.removeprefix("parse_") in native_wrappers.MEMO["expression"]:

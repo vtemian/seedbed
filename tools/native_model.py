@@ -365,7 +365,7 @@ def cold_calls(target):
 
 def growth_loop(target):
     ensure_model(target, "parser", memo_signature("grow"), "Growth", "Grow", MEMO_ARGS, recursive=True)
-    ensure_model(target, "parser", memo_signature("grow"), "GuardedGrowth", "Primary", MEMO_ARGS,
+    ensure_model(target, "parser", memo_signature("grow"), "IndexGrowth", "Primary", MEMO_ARGS,
                  recursive=True, label="primary")
     module = "Rattle.seedbed_python.specs.Growth"
     file = target / "proofs/Invariants.antt"
@@ -377,7 +377,7 @@ def growth_loop(target):
       ActivePrimary now.args.source.now now.args.state.old now.args.pos now.args.budget now.args.rule
           now.state.old now.best now.best_end;"""
     imports = f"""from {module} use Supported, Track as TrackGrowth
-from Rattle.seedbed_python.specs.GuardedGrowth use Active as ActivePrimary
+from Rattle.seedbed_python.specs.IndexGrowth use Active as ActivePrimary
 """
     file.write_text(imports + link.replace_once(file.read_text(), old, new))
     inputs = "known.args.source.now known.args.state.old known.args.pos known.args.budget known.args.rule"
@@ -394,16 +394,16 @@ from Rattle.seedbed_python.specs.GuardedGrowth use Active as ActivePrimary
       | inr way ↦ inr (grind only way.not-then-best_end-pos.branch,
           grind only (way.state-is, way.value-is, way.memo_dispatch-found.ensures.model))
     ])"""
-    args = """primaryKey atomAllowed Later known.args.source.now known.args.pos known.args.budget known.args.rule
+    args = """primaryKey atomAllowed (Later n) known.args.source.now known.args.pos known.args.budget known.args.rule
     known.args.state.old"""
-    primary_write = write.replace(inputs, args).replace("invariant.1", "invariant.2")
+    primary_write = write.replace(inputs, args).replace("known.loop-state.invariant.1", "(known.loop-state.invariant.2 n)")
     primary_child = f"""{primary_write} known.memo_put.ensures.frame.0 {test}
     known.after-if-best_end-pos.state known.after-if-best_end-pos.value
     (elim known.after-if-best_end-pos.branch [
       | inl way ↦ inl ((way.if-best_end-pos.is, way.if-budget-gt0.is),
           grind only (way.state-is, way.value-is, way.first_round-found.ensures.atom))
       | inr way ↦ inr (grind only way.not-then-best_end-pos.branch,
-          grind only (way.state-is, way.value-is, way.memo_dispatch-found.ensures.member 0))
+          grind only (way.state-is, way.value-is, way.memo_dispatch-found.ensures.member n))
     ])"""
     finish = f"end_growth StaticRules {child} known.args.state.new _ (grind default_tactic)"
     primary_finish = f"end_loop {primary_child} known.args.state.new _ (grind default_tactic)"
@@ -414,23 +414,24 @@ from Rattle.seedbed_python.specs.GuardedGrowth use Active as ActivePrimary
       | inr way ↦ (Ok None, grind default_tactic, grind default_tactic)
     ])"""
     proofs = {
-        "loop-state-init": f"(grind default_tactic, begin_growth StaticRules {inputs}, begin_loop {args})",
+        "loop-state-init": f"(grind default_tactic, begin_growth StaticRules {inputs}, λ n. begin_loop {args})",
         "loop-state-preserved": f"""(grind default_tactic, keep_growth StaticRules {child}
-    {hit}, keep_loop {primary_child} {hit})""",
+    {hit}, λ n. keep_loop {primary_child} {hit})""",
         "returns-then-stop_growth-clause-model": f"""stop_early StaticRules {write} known.args.state.new _ {test}
     (grind default_tactic) (grind default_tactic)""",
         "returns-in_err-found-clause-model": f"{finish} {error}",
         "returns-clause-model": f"{finish} {last}",
-        "returns-then-stop_growth-clause-primary": f"""stop_loop {primary_write} known.args.state.new _ {test}
+        "returns-then-stop_growth-clause-primary": f"""λ n. stop_loop {primary_write} known.args.state.new _ {test}
     (grind default_tactic) (grind default_tactic)""",
-        "returns-in_err-found-clause-primary": f"{primary_finish} {error}",
-        "returns-clause-primary": f"{primary_finish} {last}",
+        "returns-in_err-found-clause-primary": f"λ n. {primary_finish} {error}",
+        "returns-clause-primary": f"λ n. {primary_finish} {last}",
     }
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     imports = f"""from {module} use Supported as StaticRules, begin_growth, keep_growth, stop_early, end_growth
 from Rattle.seedbed_python.specs.StopGrowth use Stop
-from Rattle.seedbed_python.specs.GuardedGrowth use Later, begin_loop, keep_loop, end_loop, stop_loop
+from Rattle.seedbed_python.specs.IndexGrowth use Later
+from Rattle.seedbed_python.specs.GuardedGrowth use begin_loop, keep_loop, end_loop, stop_loop
 from Rattle.seedbed_python.specs.Atom use Allowed as atomAllowed
 from ml.SeedbedPython.Types use Memoized-primary-con as primaryKey
 """
@@ -583,7 +584,7 @@ def expression_entry(target):
     def attempt(who, tail):
         return f"""inl (grind only (known.can_try_primary.ensures.model, {who}.if-can_try_primary.is),
             ({who}.sub.passed, {who}.borrow-parse_primary.new, {who}.parse_primary-found.result,
-             {who}.parse_primary-found.ensures.primary, {tail}))"""
+             {who}.parse_primary-found.ensures.primary 0, {tail}))"""
 
     error = "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)"
     hit = """inr (inr (known.in-Some.field-0, grind default_tactic,
@@ -635,7 +636,7 @@ def named_expressions(target):
 
 
 def primary_entry(target):
-    paths(target, "parser", "left_recursive", memo_signature("left_recursive"), "PrimaryEntry", "Lookup", "left_primary",
+    paths(target, "parser", "left_recursive", memo_signature("left_recursive"), "IndexGrowth", "Lookup", "left_primary",
           (), MEMO_ARGS, recursive=True, witnesses=("memo_get.result", "memo_get.ensures.model"), label="primary",
           evidence="""(elim known.after-match-memo_get.branch [
       | inl way ↦ inl (way.in-Unknown.is, grind only (way.value-is, way.grow.ensures.primary))
@@ -643,7 +644,7 @@ def primary_entry(target):
           grind only (way.value-is, way.memo_found.ensures.value))
     ])""")
     pair = "(known.left_recursive.ensures.model, known.left_recursive.ensures.primary)"
-    paths(target, "parser/expression", "parse_primary", pattern_signature("parse_primary"), "PrimaryEntry", "Parse",
+    paths(target, "parser/expression", "parse_primary", pattern_signature("parse_primary"), "IndexGrowth", "Parse",
           "primary_entry", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="primary",
           evidence=depth_evidence("left_recursive", pair))
 
@@ -3788,7 +3789,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "SliceBounds", "SliceChoice", "Tuples", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
-               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript",
+               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",

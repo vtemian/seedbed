@@ -1,11 +1,10 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌<◌
 from ml.Base.Data use true, false
 from ml.SeedbedPython.FunsPart024 use first_round, memo_dispatch, seedbed_python-parser-grow as grow
-from ml.SeedbedPython.Types use Memoized, Memoized-primary-con as primary
+from ml.SeedbedPython.Types use Memoized
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use NativeStep
-from Rattle.seedbed_python.specs.Atom use Allowed
 from Rattle.seedbed_python.specs.Cached use Call
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
 use Rattle.seedbed_python.specs.Growth as core
@@ -13,7 +12,6 @@ from Rattle.seedbed_python.specs.GrowthStep use First
 from Rattle.seedbed_python.specs.Guarded use Domain
 from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoWrite use Put
-from Rattle.seedbed_python.specs.PrimaryRaw use Need
 from Rattle.seedbed_python.specs.StopGrowth use Stop, Halt
 from RattleGenerated.Prelude use Ok, Some, List, ◌⊎◌, inl, inr
 from std.Bool use true≢false
@@ -114,15 +112,3 @@ mod _ (key : Memoized) where
         end_loop choice new out state done tag ready src s p b bytes st pos budget =
             core.end_growth Only xs old i d name mid best j t (track tag ready).0 put test next v
                 (child choice tag ready) new out state done src s p b key refl bytes st pos budget tag
-
-abbrev pub Later : Domain
-Later = Need
-
-abbrev pub Active : List ℕ → Parser → ℕ → ℕ → Tag → Parser → Memo → ℕ → Type 0
-Active xs old i d name = Track primary Allowed Later xs i d name old
-
-abbrev pub Primary : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
-Primary xs old new i d name = Grow primary Allowed Later xs i d name old new
-
-abbrev pub Required : Domain
-Required xs old i d = Start primary Allowed Later xs i d rt.Primary old

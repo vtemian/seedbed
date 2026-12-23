@@ -204,7 +204,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         proof = self.lib.read_text()
         self.assertEqual(proof.count(" = raw_expression_model "), 4)
-        self.assertEqual(proof.count("parse_primary-found.ensures.primary"), 3)
+        self.assertEqual(proof.count("parse_primary-found.ensures.primary 0"), 3)
         self.assertIn("way.grow.ensures.primary", proof)
         self.assertIn("(known.left_recursive.ensures.model, known.left_recursive.ensures.primary)", proof)
         self.assertIn("parse_primary-returns-in_err-budget-clause-primary", proof)
@@ -363,7 +363,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("Preserves now.args.state.old now.state.old ×", invariant)
         self.assertIn("TrackGrowth Supported now.args.source.now", invariant)
         self.assertIn("ActivePrimary now.args.source.now", invariant)
-        self.assertIn("ensures primary { guardedgrowth.Primary ", parser)
+        self.assertIn("ensures primary { indexgrowth.Primary ", parser)
         self.assertIn("now.state.old now.best now.best_end", invariant)
         self.assertIn("loop-state-measure = λ now. 18446744073709551616 - now.best_end", invariant)
         proof = self.lib.read_text()
@@ -376,11 +376,11 @@ class ImplementationLinks(unittest.TestCase):
             for fn in ("first_round", "memo_dispatch"):
                 self.assertEqual(f"way.{fn}-found.ensures.model" in body, suffix != "-then-stop_growth")
             primary = proof.split(f"parser-grow-returns{suffix}-clause-primary known = ", 1)[1].split("\n\n", 1)[0]
-            self.assertIn("known.loop-state.invariant.2", primary)
+            self.assertIn("known.loop-state.invariant.2 n", primary)
             self.assertIn("known.stop_growth.ensures.model", primary)
             self.assertEqual("way.first_round-found.ensures.atom" in primary, suffix != "-then-stop_growth")
-        self.assertIn("keep_loop primaryKey atomAllowed Later", proof)
-        self.assertIn("way.memo_dispatch-found.ensures.member", proof)
+        self.assertIn("keep_loop primaryKey atomAllowed (Later n)", proof)
+        self.assertIn("way.memo_dispatch-found.ensures.member n", proof)
         for fn in ("parse_dotted_name-found", "dotted_name_extend-found", "dotted_name_raw", "attr_raw", "memo_dispatch",
                    "left_recursive", "grow", "memo_get"):
             self.assertIn(f".{fn}.ensures.model", proof)
