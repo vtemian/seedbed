@@ -49,7 +49,8 @@ private theorem after_elements_spec (src : Slice U8) (s t u : full.Parser) (q : 
       apply Nat.le_trans lo
       rw [start]
       exact rel.bounds.1
-    rw [hit, rel.1, Initial.cutReply, Full.arrayLiteralFinish_hit, Full.prependReply_append]
+    rw [hit, rel.1]
+    simp only [Initial.cutReply, Full.arrayLiteralFinish_hit, Full.prependReply_append]
     let head : Literal := ⟨s.log.live, left.span, q.context, multi⟩
     apply WP.spec_mono (close_spec src u head items ctx (v := v)
       (hm.trans (congrArg specMode grow.1.symm)) hc grow.2.1 h32 lower ⟨rfl, rel.2⟩)
