@@ -67,13 +67,18 @@ private theorem eval_parameterRequired :
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
-    unfold parameterLead
-    split
-    · simp only [↓reduceIte, eval_choice, missingParameterName_result]
-      cases eval src call ctx pos parameterName with
-      | hit => rfl
-      | fail why => cases why <;> cases ctx.flags.typeProbe <;> rfl
-    · rfl
+    by_cases valid : parameterLead ctx t.kind = true
+    case neg =>
+      unfold parameterLead at valid ⊢
+      simp [valid, cutReply]
+    unfold parameterLead at valid ⊢
+    simp only [ite_eq_left valid, eval_choice, missingParameterName_result]
+    cases eval src call ctx pos parameterName with
+    | hit => rfl
+    | fail why =>
+      cases why
+      case miss => cases probe : ctx.flags.typeProbe <;> simp [probe, parameterRequired, choiceReply, cutReply]
+      all_goals rfl
 
 theorem eval_parameterReadHead :
     eval src call ctx pos parameterHead =
@@ -96,6 +101,11 @@ theorem eval_parameterReadHead :
       simp only [ite_eq_left good]
       cases parameterLookup ctx (call .binding_name ctx q) (call .private_name ctx q) with
       | hit => rfl
-      | fail why => cases why <;> cases ctx.flags.typeProbe <;> rfl
+      | fail why =>
+        cases why
+        case miss =>
+          cases probe : ctx.flags.typeProbe <;>
+            simp [parameterRequired, parameterPair, choiceReply, probe, Derivation.append]
+        all_goals rfl
 
 end Spec.TypeScript.Full
