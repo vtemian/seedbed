@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Parser.DriverIndexSignature
 import Proofs.TypeScript.Parser.DriverSignatureStart
 import Proofs.TypeScript.Parser.DriverAccessorStart
+import Proofs.TypeScript.Parser.DriverFunctionStart
 import Proofs.TypeScript.Parser.DriverTypeAliasStart
 import Proofs.TypeScript.Parser.DriverTypeAliasBody
 import Proofs.TypeScript.Parser.DriverInitializer
@@ -330,6 +331,8 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .index_parameters => comma.index_parameters src s q
   | .call_signature => signature.start src s q
   | .accessor_signature => accessor_signature.start src s q
+  | .function_declaration => functions.start src s q false
+  | .function_expression => functions.start src s q true
   | .constructor_type => callable.construct src s q
   | .conditional_type => do
     let next ← conditional_type.start s q
@@ -606,6 +609,8 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | index_parameters => exact comma.index_parameters_spec src s q ctx hm hc h ih
   | call_signature => exact signature.start_spec src s q ctx hm hc h h32 ih
   | accessor_signature => exact accessor_signature.start_spec src s q ctx hm hc h h32 ih
+  | function_declaration => exact functions.declaration_spec src s q ctx hm hc h h32 ih
+  | function_expression => exact functions.expression_spec src s q ctx hm hc h h32 ih
   | constructor_type => exact callable.construct_spec src s q ctx hm hc h h32 ih
   | conditional_type => exact conditional_type.start_spec src s q ctx hm hc h h32 ih
   | type => exact conditional_type.entry_spec src s q ctx hm hc h ih
