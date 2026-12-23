@@ -993,6 +993,12 @@ starred list. Other tokens append to the keyword list. The proof
 tracks the order and capacity of the selected list, preserves the
 other list and propagates the final parser even on a miss or error.
 
+`linked/KeywordGather.antt` compares `keyword_gather` and
+`keywords_only`. The first hit starts both lists empty and inserts
+the first node at the original position. The comma loop starts at
+that hit's end in the updated parser. The result carries both lists
+and the loop's final cursor. A first miss skips insertion and the loop.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

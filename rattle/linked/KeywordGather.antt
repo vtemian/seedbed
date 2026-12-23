@@ -1,0 +1,117 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Init.Prelude use Option-some-con as some
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.Proofs.Parser.TotalB use keyword-gather-eq_def, keywords_only-eq_def
+from ml.SeedbedPython.FunsPart001 use add-keyword_item as add
+from ml.SeedbedPython.FunsPart024 use keyword-gather, repeat-keywords, keywords_only
+from ml.SeedbedPython.Types use KeywordGather as Gather, KeywordGather-coded as seq
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-argument-KeywordGather as entries, parser-argument-KeywordItem as mode
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, prove
+use Rattle.seedbed_python.specs.KeywordArgument as item
+from Rattle.seedbed_python.specs.KeywordLoop use Seq, Answer, Add, Repeat, Remaining
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, followed, done, give, emit, matches, view
+from Rattle.seedbed_python.specs.SlashArguments use both
+from Rattle.seedbed_python.specs.Steps use Run, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Result, Option, Some, Ok, Err, [], ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev pub Pair : Type 0
+Pair = Vec Word × Vec Word
+
+abbrev pub lists : Pair → Nodes × Nodes
+lists pair = (values pair.0, values pair.1)
+
+abbrev pub Arguments : Type 0
+Arguments = Result (Option (rt.parser-Hit (Nodes × Nodes))) rt.error-ParseError
+
+abbrev pub Output : Type 0
+Output = Result (Option (rt.parser-Hit Seq)) rt.error-ParseError
+
+abbrev close : Gather → model.Parser → Run (matches seq)
+close q t = give seq entries (some record { value = q; end = q.end }) t
+
+abbrev Hit : Output → Seq → Type 0
+Hit r z = r ≡ Ok (Some record { value = z; end = z.end })
+
+abbrev End : Output → Answer → Type 0
+End r w = ((e : rt.error-ParseError) × (w ≡ Err e) × (r ≡ Err e)) ⊎ ((z : Seq) × (w ≡ Ok z) × Hit r z)
+
+result : (r : Output) (w : Answer) (new : Parser) → End r w → Passed (Hit r) r new new w
+result r w new (inl a) = subst (Passed (Hit r) r new new) (sym a.1) (a.2, refl)
+result r w new (inr a) = subst (Passed (Hit r) r new new) (sym a.1) a.2
+
+mod _ (k : model.KeywordItem) (f : ℕ) where
+  mod _ (p : Count) (x : Word) where
+    abbrev seed : Gather
+    seed = record { starred = empty; keywords = empty; end = p }
+
+    abbrev run : PairFnT Gather ⦃cT = seq⦄
+    run src s q b = bind ⦃cα = seq⦄ ⦃cβ = state_code (code (matches seq))⦄ (add s seed p x q)
+        (λ a. attempt seq (matches seq) close (repeat-keywords src s b k a))
+
+    abbrev Call : List ℕ → Parser → Parser → ℕ → ℕ → Output → Type 0
+    Call xs old new i d r = (z : Seq) × (w : Answer) ×
+        Add old record { starred = []; keywords = []; end = count p } (count p) (project.tree-NodeId x) i z ×
+        (z.end ≡ i) × Repeat xs old d (mode k) z new w × End r w
+
+    pub rest_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Output) →
+        Call xs old new i d r → Claim seq entries run (Remaining k f) xs old new i d r
+    rest_model xs old new i d r h ready src s q b bytes same pos budget =
+        let add_ok = h.2 s seed p x q same
+            (λ j. record { starred = empty_eq j; keywords = empty_eq j; end = count p }) refl refl pos in
+        let child = h.4 k refl f (subst (λ j. Remaining k f xs old j d) (sym h.3) ready) in
+        with_value seq entries (matches seq) (view entries) _ _ h.0 r new add_ok (λ a initial.
+            chain seq (matches seq) close entries (view entries) new new r (Hit r)
+                (repeat-keywords src s b k a) h.1 (child src s b a bytes same budget initial)
+                (result r h.1 new h.5)
+                (λ z t at ok. emit seq entries (some record { value = z; end = z.end }) t new r ok at))
+
+    abbrev rest : Plan seq entries
+    rest = (run, Remaining k f, Call, rest_model)
+
+  abbrev plan : Plan seq entries
+  plan = capture seq entries (λ p. followed seq entries word_code project.tree-NodeId
+      (leaf word_code project.tree-NodeId (item.rule k) (item.Input k f)) (rest p))
+
+  abbrev pub Input : Domain
+  Input = plan.1
+
+abbrev pub gather : model.KeywordItem → PairFnT Gather ⦃cT = seq⦄
+gather k src s p d = keyword-gather src s p d k
+
+abbrev pub just : model.KeywordItem → PairFnT Pair ⦃cT = both⦄
+just k src s p d = keywords_only src s p d k
+
+abbrev pub strip : model.KeywordItem → ℕ → Plan both lists
+strip k f = followed both lists seq entries (leaf seq entries (gather k) (Input k f))
+    (λ q. done both lists (q.starred, q.keywords))
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : item.Mode) where
+  abbrev pub Read : Output → Type 0
+  Read r = (k : model.KeywordItem) → w ≡ mode k → (f : ℕ) → Claim seq entries (gather k) (Input k f) xs old new i d r
+
+  pub keyword_gather_model : (r : Output) → ((k : model.KeywordItem) → w ≡ mode k → (f : ℕ) →
+      (plan k f).2 xs old new i d r) → Read r
+  keyword_gather_model r h k tag f = prove seq entries (gather k) (plan k f)
+      (λ j src s p b. keyword-gather-eq_def src s p b k j) xs old new i d r (h k tag f)
+
+  abbrev pub Only : Arguments → Type 0
+  Only r = (k : model.KeywordItem) → w ≡ mode k → (f : ℕ) →
+      Claim both lists (just k) (strip k f).1 xs old new i d r
+
+  pub keywords_only_model : (r : Arguments) → ((k : model.KeywordItem) → w ≡ mode k → (f : ℕ) →
+      (strip k f).2 xs old new i d r) → Only r
+  keywords_only_model r h k tag f = prove both lists (just k) (strip k f)
+      (λ j src s p b. keywords_only-eq_def src s p b k j) xs old new i d r (h k tag f)

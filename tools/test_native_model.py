@@ -398,6 +398,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_keyword_gather_seeds_both_lists_only_after_the_first_item(self):
+        source = self.root / "src/parser/argument.rt"
+        original = (native_model.link.RATTLE / "src/parser/argument.rt").read_text()
+        source.write_text(original)
+        native_model.keyword_gather(self.root)
+        proof = self.lib.read_text()
+        for path in ("-in_err-found", "-else-found", "-in_err-sequence", ""):
+            key = f"keyword_gather-returns{path}-clause-model known = keyword_gather_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.keyword_item-found.ensures.argument k tag f", body)
+            for fact in ("new", "new-2", "add_keyword_item-sequence", "repeat_keywords-sequence"):
+                self.assertEqual(f"known.{fact}.ensures" in body, path in ("-in_err-sequence", ""))
+            self.assertEqual("known.matched.ensures.value" in body, not path)
+        for path in ("-in_err-found", ""):
+            key = f"keywords_only-returns{path}-clause-model known = keywords_only_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.keyword_gather-found.ensures.model k tag f", body)
+            self.assertEqual("known.match-found.branch" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/argument", original).split(),
+                         port_runtime.erase("parser/argument", source.read_text()).split())
+
     def test_keyword_loop_extends_only_the_selected_list_on_an_advancing_hit(self):
         source = self.root / "src/parser/argument.rt"
         original = (native_model.link.RATTLE / "src/parser/argument.rt").read_text()

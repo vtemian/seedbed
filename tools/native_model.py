@@ -661,6 +661,40 @@ def expression_entry(target):
           }))
 
 
+def keyword_gather(target):
+    def signature(name, result):
+        return pattern_signature(name).removeprefix("pub(super) ").replace("NodeId", result).replace(
+            ") ->", "    which: KeywordItem,\n) ->")
+
+    args = (*MEMO_ARGS[:-1], "which")
+    head = """(λ x node. (known.add_keyword_item-sequence.result, known.repeat_keywords-sequence.result,
+        grind only (pos, node, known.new.ensures.value, known.new-2.ensures.value,
+            known.add_keyword_item-sequence.ensures.model),
+        known.add_keyword_item-sequence.ensures.progress,
+        grind only (tag, known.repeat_keywords-sequence.ensures.model), """
+    rest = {
+        "-in_err-sequence": head + "inl (known.in_err-sequence.field-0, known.in_err-sequence.is, refl)))",
+        "": head + "inr (known.in_ok-sequence.field-0, known.in_ok-sequence.is, known.matched.ensures.value)))",
+    }
+    call = child_call("keyword_item", rest, "known.keyword_item-found.ensures.argument k tag f")
+    paths(target, "parser/argument", "keyword_gather", signature("keyword_gather", "KeywordGather"),
+          "KeywordGather", "Read", "keyword_gather_model", tuple(k for k in call if k), args, recursive=True,
+          evidence={k: f"(λ k tag f p pos. {term})" for k, term in call.items()})
+
+    read = """(λ k tag f. (known.args.state.new, known.keyword_gather-found.result,
+        known.keyword_gather-found.ensures.model k tag f, """
+    cases = {
+        "-in_err-found": read + "inl (known.in_err-found.field-0, known.in_err-found.is, refl, refl)))",
+        "": read + """elim known.match-found.branch [
+          | inl way ↦ inr (inr (way.in-Some.field-0, grind default_tactic,
+              (λ q eq. (grind only (eq, way.value-is, way.matched.ensures.value), refl))))
+          | inr way ↦ inr (inl (grind default_tactic, (grind default_tactic)))
+        ]))""",
+    }
+    paths(target, "parser/argument", "keywords_only", signature("keywords_only", "(Vec<NodeId>, Vec<NodeId>)"),
+          "KeywordGather", "Only", "keywords_only_model", ("-in_err-found",), args, recursive=True, evidence=cases)
+
+
 def keyword_loop(target):
     add = """fn add_keyword_item(
     state: &Parser,
@@ -5617,7 +5651,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
-               "HandlerChoice", "GatherLoop", "TryStatement", "Decorators", "KeywordArgument", "KeywordLoop",
+               "HandlerChoice", "GatherLoop", "TryStatement", "Decorators", "KeywordArgument", "KeywordLoop", "KeywordGather",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -5743,6 +5777,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     argument_items(target)
     keyword_arguments(target)
     keyword_loop(target)
+    keyword_gather(target)
     augassign(target)
     single_node(target)
     constants(target)
