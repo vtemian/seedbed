@@ -40,6 +40,9 @@ pub enum ProjectError {
         value: String,
         reason: &'static str,
     },
+    UnknownRule {
+        rule: String,
+    },
     NoRoots,
     RepeatedRoot {
         root: String,
@@ -103,6 +106,10 @@ impl fmt::Display for ProjectError {
             } => write!(
                 formatter,
                 "pyproject.toml:{line}: `{value}` for `{key}` in [{table}] {reason}"
+            ),
+            Self::UnknownRule { rule } => write!(
+                formatter,
+                "pyproject.toml: [tool.seedbed.allow.{rule}]: no rule is named `{rule}`"
             ),
             Self::NoRoots => write!(
                 formatter,
