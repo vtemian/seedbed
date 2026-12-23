@@ -1,7 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::PathBuf;
-use std::slice::Iter;
 
 use seedbed_rules::{Check, Diagnostic, Rule, all};
 
@@ -97,7 +96,12 @@ fn flags(arguments: &[OsString]) -> Result<Flags, Failure> {
             Some("--help" | "-h") => flags.help = true,
             Some("--rows") => flags.rows = true,
             Some("--force") => flags.force = true,
-            Some("--format") => flags.format = Some(format_after(&mut rest)?),
+            Some("--format") => {
+                flags.format = Some(format_of(rest.next().and_then(|value| value.to_str()))?);
+            }
+            Some(flag) if flag.starts_with("--format=") => {
+                flags.format = Some(format_of(flag.strip_prefix("--format="))?);
+            }
             Some(flag) if flag.starts_with('-') => {
                 return Err(Failure(format!("no flag `{flag}`")));
             }
@@ -107,8 +111,8 @@ fn flags(arguments: &[OsString]) -> Result<Flags, Failure> {
     Ok(flags)
 }
 
-fn format_after(rest: &mut Iter<'_, OsString>) -> Result<Format, Failure> {
-    match rest.next().and_then(|value| value.to_str()) {
+fn format_of(value: Option<&str>) -> Result<Format, Failure> {
+    match value {
         Some("text") => Ok(Format::Text),
         Some("json") => Ok(Format::Json),
         Some(_) | None => Err(Failure("`--format` takes `text` or `json`".to_owned())),
@@ -182,6 +186,13 @@ fn explain(rules: &[&'static Rule], wanted: &str) -> Result<Answer, Failure> {
     Ok(printed(output::explanation(rule)))
 }
 
+#[derive(Default)]
+struct Settled {
+    err: String,
+    stale: bool,
+    unwritten: bool,
+}
+
 fn check(session: &Session<'_>, analysis: &Analysis, format: Format) -> Result<Answer, Failure> {
     let recorded = baseline::read(&analysis.root, &analysis.rules)?;
     let found = Found::of(analysis);
@@ -196,37 +207,109 @@ fn check(session: &Session<'_>, analysis: &Analysis, format: Format) -> Result<A
                     > recorded.allows(&analysis.report, diagnostic)
         })
         .collect();
-    let mut err = String::new();
+    let mut err = analysis.skipped.concat();
     if analysis.partial {
         err.push_str("seedbed: only the named paths were read: project rules and unused allow entries are skipped\n");
     }
-    err.push_str(&output::advice(&fresh, &analysis.rules, &lowered));
-    let gone = recorded.gone(&lowered);
-    let stale = !gone.is_empty() && session.ci;
-    if stale {
-        err.push_str("seedbed: the baseline allows findings that are gone; run `seedbed baseline` and commit seedbed/baseline.json\n");
-        err.push_str(&gone);
-    } else if !gone.is_empty() {
-        baseline::write(&analysis.root, &lowered)?;
-        err.push_str(
-            "seedbed: findings were fixed, so seedbed/baseline.json now allows fewer; commit it\n",
-        );
+    err.push_str(&unknown(&recorded, analysis));
+    let counts = new_counts(analysis, &fresh, &found, &recorded);
+    err.push_str(&output::advice(&counts, &analysis.rules, &recorded));
+    let new_findings = fresh.iter().any(|diagnostic| analysis.records(diagnostic));
+    let settled = if new_findings {
+        Settled::default()
+    } else {
+        settle(session, analysis, &recorded, &lowered)
+    };
+    err.push_str(&settled.err);
+    let clean = fresh.is_empty() && !settled.stale;
+    if clean && !settled.unwritten {
+        err.push_str(&nothing_new(&lowered, analysis));
     }
-    let clean = fresh.is_empty() && !stale;
-    if clean {
-        err.push_str(&nothing_new(&lowered));
-    }
+    let status = if settled.unwritten {
+        Status::Failed
+    } else {
+        status(clean)
+    };
     Ok(Answer {
         out: output::findings(analysis, &fresh, format),
         err,
-        status: status(clean),
+        status,
     })
 }
 
-fn nothing_new(baseline: &Baseline) -> String {
+fn new_counts<'run>(
+    analysis: &Analysis,
+    fresh: &[&'run Diagnostic],
+    found: &Found,
+    recorded: &Baseline,
+) -> BTreeMap<&'run str, u64> {
+    let report = &analysis.report;
+    let mut counts: BTreeMap<&str, u64> = BTreeMap::new();
+    let mut counted = BTreeSet::new();
+    for diagnostic in fresh.iter().filter(|one| one.position.line > 0) {
+        let new = if !analysis.records(diagnostic) {
+            1
+        } else if counted.insert((
+            diagnostic.rule,
+            report.path(diagnostic.path),
+            diagnostic.message.as_str(),
+        )) {
+            let allowed = recorded.allows(report, diagnostic);
+            found.count(report, diagnostic).saturating_sub(allowed)
+        } else {
+            continue;
+        };
+        let count = counts.entry(diagnostic.rule).or_default();
+        *count = count.saturating_add(new);
+    }
+    counts
+}
+
+fn settle(
+    session: &Session<'_>,
+    analysis: &Analysis,
+    recorded: &Baseline,
+    lowered: &Baseline,
+) -> Settled {
+    let gone = recorded.gone(lowered);
+    let mut settled = Settled::default();
+    if gone.is_empty() {
+        return settled;
+    }
+    if session.ci {
+        settled.stale = true;
+        settled.err.push_str("seedbed: the baseline allows findings that are gone; run `seedbed baseline` and commit seedbed/baseline.json\n");
+        settled.err.push_str(&gone);
+        return settled;
+    }
+    match baseline::write(&analysis.root, lowered) {
+        Ok(()) => settled.err.push_str(
+            "seedbed: findings were fixed, so seedbed/baseline.json now allows fewer; commit it\n",
+        ),
+        Err(failure) => {
+            settled.unwritten = true;
+            settled.err = format!("seedbed: {failure}\n");
+        }
+    }
+    settled
+}
+
+fn unknown(recorded: &Baseline, analysis: &Analysis) -> String {
+    let names = recorded.unknown(&analysis.rules);
+    if names.is_empty() {
+        return String::new();
+    }
+    let names: Vec<String> = names.into_iter().map(output::on_one_line).collect();
+    format!(
+        "seedbed: the baseline holds rules this binary does not know, kept as they are: {}\n",
+        names.join(", ")
+    )
+}
+
+fn nothing_new(baseline: &Baseline, analysis: &Analysis) -> String {
     format!(
         "seedbed: nothing new ({} in the baseline)\n",
-        baseline.total()
+        baseline.total(&analysis.rules)
     )
 }
 
@@ -274,7 +357,9 @@ fn record(analysis: &Analysis, force: bool) -> Result<Answer, Failure> {
         out.push_str(&line);
     }
     baseline::write(&analysis.root, &next)?;
-    Ok(unrecordable(analysis, out))
+    let mut answer = unrecordable(analysis, out);
+    answer.err.insert_str(0, &unknown(&recorded, analysis));
+    Ok(answer)
 }
 
 fn unrecordable(analysis: &Analysis, mut out: String) -> Answer {

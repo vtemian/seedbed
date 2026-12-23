@@ -187,17 +187,103 @@ mod tests {
         assert_eq!(out(&output), [row("apps/a.py")]);
     }
 
+    fn skipped(folder: &Path, arguments: &[&str], line: &str) {
+        let output = seedbed(folder, arguments);
+        assert_eq!(
+            output.status.code(),
+            Some(0),
+            "{arguments:?}: {}",
+            err(&output)
+        );
+        assert!(out(&output).is_empty(), "{arguments:?}");
+        assert!(
+            err(&output).lines().any(|found| found == line),
+            "{arguments:?}: {}",
+            err(&output)
+        );
+    }
+
     #[test]
-    fn a_path_that_is_not_a_project_file_is_refused() {
-        let folder = apps("outside");
+    fn a_path_that_is_not_a_project_file_is_skipped_with_its_reason() {
+        let folder = project(
+            "skips",
+            &[
+                (
+                    "pyproject.toml",
+                    "[tool.seedbed]\nsource = [\"apps\"]\nexclude = [\"apps/vendor\"]\n",
+                ),
+                ("apps/a.py", ONE),
+                ("apps/notes.txt", "x\n"),
+                ("apps/vendor/v.py", ONE),
+                ("apps/.hidden/h.py", ONE),
+                ("setup.py", ONE),
+                ("docs/c.py", ONE),
+            ],
+        );
+        for (path, reason) in [
+            ("setup.py", "outside the source, tests and scripts roots"),
+            ("docs", "outside the source, tests and scripts roots"),
+            ("apps/vendor/v.py", "excluded"),
+            ("apps/vendor", "excluded"),
+            ("apps/notes.txt", "not a Python file"),
+            ("apps/.hidden/h.py", "not a file of this project"),
+        ] {
+            let line = format!("seedbed: skipped `{path}`: {reason}");
+            skipped(&folder, &["check", path], &line);
+        }
+        let output = seedbed(&folder, &["check", ".."]);
+        assert_eq!(output.status.code(), Some(0), "{}", err(&output));
+        assert!(err(&output).contains("skipped `..`: outside the project at "));
+        let output = seedbed(&folder, &["check", "setup.py", "apps/a.py"]);
+        assert_eq!(output.status.code(), Some(1));
+        assert_eq!(out(&output), [row("apps/a.py")]);
+        assert!(err(&output).contains("skipped `setup.py`"));
         refused(&folder, &["check", "nope.py"], "`nope.py`");
-        refused(&folder, &["check", "docs"], "no file of the project");
-        refused(&folder, &["check", "docs/c.py"], "no file of the project");
-        refused(&folder, &["check", ".."], "outside the project");
+        refused(&folder, &["check", "apps", "nope.py"], "`nope.py`");
+    }
+
+    #[test]
+    fn paths_that_cover_every_root_are_a_full_run() {
+        let folder = project(
+            "covering",
+            &[
+                (
+                    "pyproject.toml",
+                    "[tool.seedbed]\nsource = [\"src/app\"]\ntests = [\"tests\"]\n",
+                ),
+                ("src/app/a.py", ONE),
+                ("tests/t.py", ONE),
+            ],
+        );
+        for arguments in [
+            &["check", "."][..],
+            &["check", "src", "tests"],
+            &["check", "tests", "src/app"],
+        ] {
+            let output = seedbed(&folder, arguments);
+            assert_eq!(out(&output), [row("src/app/a.py"), row("tests/t.py")]);
+            assert!(
+                !err(&output).contains("only the named paths"),
+                "{arguments:?}"
+            );
+        }
+        let output = seedbed(&folder, &["check", "src"]);
+        assert_eq!(out(&output), [row("src/app/a.py")]);
+        assert!(err(&output).contains("only the named paths"));
+    }
+
+    #[test]
+    fn the_format_can_be_joined_to_its_flag() {
+        let folder = apps("joined");
+        let output = seedbed(&folder, &["check", "--format=json"]);
+        assert_eq!(output.status.code(), Some(1), "{}", err(&output));
+        assert!(out(&output)[0].starts_with("{\"rule\":\"nesting\""));
+        let output = seedbed(&folder, &["check", "--format=text"]);
+        assert_eq!(out(&output)[0], row("apps/a.py"));
         refused(
             &folder,
-            &["check", "apps", "docs"],
-            "no file of the project",
+            &["check", "--format=xml"],
+            "`--format` takes `text` or `json`",
         );
     }
 

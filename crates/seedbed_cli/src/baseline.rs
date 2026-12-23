@@ -65,15 +65,13 @@ fn unseen<'run>(analysis: &'run Analysis, rule: &str) -> impl Fn(&str) -> bool +
     let rule = analysis.rules.iter().find(|known| known.name == rule);
     let looked_at = analysis.looked_at();
     let refused = analysis.refused();
-    move |key: &str| {
-        let path = key.split_once("::").map_or(key, |(path, _)| path);
-        match rule.map(|rule| rule.check) {
-            None => true,
-            Some(Check::Project(_)) => analysis.partial || !refused.is_empty(),
-            Some(Check::File(_) | Check::Refused(_)) => {
-                analysis.partial && !looked_at.contains(path) || refused.contains(path)
-            }
-        }
+    move |key: &str| match rule.map(|rule| rule.check) {
+        None => true,
+        Some(Check::Project(_)) => analysis.partial || !refused.is_empty(),
+        Some(Check::File(_) | Check::Refused(_)) => match analysis.path_of(key) {
+            Some(path) => analysis.partial && !looked_at.contains(path) || refused.contains(path),
+            None => analysis.partial && !analysis.removed(key),
+        },
     }
 }
 
@@ -92,8 +90,18 @@ impl Baseline {
             .map_or(0, |counts| summed(counts.values()))
     }
 
-    pub(crate) fn total(&self) -> u64 {
-        summed(self.rules.values().flat_map(BTreeMap::values))
+    pub(crate) fn total(&self, rules: &[&Rule]) -> u64 {
+        rules
+            .iter()
+            .fold(0, |total, rule| total.saturating_add(self.sum(rule.name)))
+    }
+
+    pub(crate) fn unknown(&self, rules: &[&Rule]) -> Vec<&str> {
+        self.rules
+            .keys()
+            .map(String::as_str)
+            .filter(|name| rules.iter().all(|rule| rule.name != *name))
+            .collect()
     }
 
     pub(crate) fn lowered(&self, found: &Found, analysis: &Analysis) -> Self {
@@ -114,7 +122,11 @@ impl Baseline {
         let unseen = unseen(analysis, rule.name);
         let mut counts = found.rules.get(rule.name).cloned().unwrap_or_default();
         let held = self.rules.remove(rule.name).unwrap_or_default();
-        counts.extend(held.into_iter().filter(|(key, _)| unseen(key)));
+        for (key, count) in held {
+            if unseen(&key) {
+                counts.entry(key).or_insert(count);
+            }
+        }
         self.rules.insert(rule.name.to_owned(), counts);
     }
 

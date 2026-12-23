@@ -114,6 +114,11 @@ mod tests {
         let output = seedbed(&root, &["check"]);
         assert_eq!(code(&output), Some(1));
         assert_eq!(out(&output), [ROW.to_owned(), ROW.replace(":3:", ":9:")]);
+        assert!(
+            err(&output).contains("nesting: 1 new (1 in the baseline)"),
+            "{}",
+            err(&output)
+        );
     }
 
     #[test]
@@ -287,5 +292,129 @@ mod tests {
         let output = seedbed(&root, &["check"]);
         assert_eq!(code(&output), Some(2));
         assert!(err(&output).contains("seedbed/baseline.json"));
+    }
+
+    #[test]
+    fn a_deleted_file_lowers_the_count_and_fails_under_ci() {
+        let root = recorded("deleted", &[("a.py", ONE), ("b.py", ONE)]);
+        let before = baseline(&root);
+        fs::remove_file(root.join("b.py")).expect("removable");
+        let output = seedbed_under(Some("1"), &root, &["check"]);
+        assert_eq!(code(&output), Some(1));
+        assert!(err(&output).contains("b.py::"), "{}", err(&output));
+        assert_eq!(baseline(&root), before);
+        assert_eq!(code(&seedbed(&root, &["check"])), Some(0));
+        assert!(!baseline(&root).contains("b.py::"));
+    }
+
+    #[test]
+    fn a_named_folder_examines_the_files_deleted_from_it() {
+        let root = recorded(
+            "deleted_under",
+            &[("sub/a.py", ONE), ("sub/b.py", ONE), ("c.py", ONE)],
+        );
+        let before = baseline(&root);
+        fs::remove_file(root.join("sub/b.py")).expect("removable");
+        fs::remove_file(root.join("c.py")).expect("removable");
+        let output = seedbed_under(Some("1"), &root, &["check", "sub"]);
+        assert_eq!(code(&output), Some(1), "{}", err(&output));
+        assert!(err(&output).contains("sub/b.py::"), "{}", err(&output));
+        assert!(!err(&output).contains("    nesting: c.py::"));
+        assert_eq!(baseline(&root), before);
+        assert_eq!(code(&seedbed(&root, &["check", "sub"])), Some(0));
+        let left = baseline(&root);
+        assert!(!left.contains("sub/b.py::"), "{left}");
+        assert!(left.contains("sub/a.py::"), "{left}");
+        assert!(left.contains("\"c.py::"), "{left}");
+        fs::remove_file(root.join("sub/a.py")).expect("removable");
+        assert_eq!(code(&seedbed(&root, &["check", "sub"])), Some(0));
+        assert!(!baseline(&root).contains("sub/"));
+    }
+
+    #[test]
+    fn a_renamed_file_leaves_the_record_as_it_was() {
+        let root = recorded("renamed", &[("a.py", ONE)]);
+        let before = baseline(&root);
+        fs::rename(root.join("a.py"), root.join("b.py")).expect("renamable");
+        for ci in [None, Some("1")] {
+            let output = seedbed_under(ci, &root, &["check"]);
+            assert_eq!(code(&output), Some(1));
+            assert_eq!(out(&output), [ROW.replace("a.py", "b.py")]);
+            assert_eq!(
+                err(&output),
+                "nesting: 1 new (1 in the baseline): flatten with early returns, continue or helpers\n"
+            );
+            assert_eq!(baseline(&root), before);
+        }
+        assert_eq!(code(&seedbed(&root, &["baseline", "--force"])), Some(0));
+        assert_eq!(code(&seedbed_under(Some("1"), &root, &["check"])), Some(0));
+    }
+
+    #[test]
+    fn the_project_root_as_a_path_fails_a_stale_count_under_ci() {
+        let root = recorded("root_path", &[("a.py", ONE)]);
+        write(&root, "a.py", FIXED);
+        let output = seedbed_under(Some("1"), &root, &["check", "."]);
+        assert_eq!(code(&output), Some(1), "{}", err(&output));
+        assert!(err(&output).contains("run `seedbed baseline`"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn findings_are_printed_when_the_baseline_cannot_be_written() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let locked = recorded("unwritable", &[("a.py", &format!("{ONE}\n\n{ONE}"))]);
+        write(&locked, "a.py", ONE);
+        write(&locked, "s.py", BROKEN);
+        let folder = locked.join("seedbed");
+        let mode = |bits| fs::set_permissions(&folder, fs::Permissions::from_mode(bits));
+        mode(0o555).expect("the mode is set");
+        let output = seedbed(&locked, &["check"]);
+        mode(0o755).expect("the mode is set");
+        assert_eq!(code(&output), Some(2));
+        assert_eq!(out(&output), ["s.py:1:1: syntax-error: invalid syntax"]);
+        assert!(
+            err(&output).contains("seedbed/baseline.json"),
+            "{}",
+            err(&output)
+        );
+        assert!(!err(&output).contains("commit it"), "{}", err(&output));
+        assert!(!err(&output).contains("nothing new"), "{}", err(&output));
+    }
+
+    #[test]
+    fn a_path_that_holds_two_colons_keeps_its_counts() {
+        let root = recorded("colons", &[("a::b.py", ONE)]);
+        let before = baseline(&root);
+        write(&root, "a::b.py", BROKEN);
+        assert_eq!(code(&seedbed(&root, &["check"])), Some(1));
+        assert_eq!(baseline(&root), before);
+        write(&root, "a::b.py", FIXED);
+        assert_eq!(code(&seedbed(&root, &["check", "a::b.py"])), Some(0));
+        assert_eq!(baseline(&root), "{\n \"nesting\": {}\n}\n");
+    }
+
+    #[test]
+    fn rules_this_binary_does_not_know_are_named_and_not_counted() {
+        let root = project("unknown_rules", &[("a.py", ONE)]);
+        write(
+            &root,
+            "seedbed/baseline.json",
+            &format!(
+                "{{\"house-own\": {{\"a.py::x\": 2}}, \"nesting\": {{\"{KEY}\": 1}}, \"other\": {{}}}}"
+            ),
+        );
+        let named = "seedbed: the baseline holds rules this binary does not know, kept as they are: house-own, other\n";
+        let output = seedbed(&root, &["check"]);
+        assert_eq!(code(&output), Some(0), "{}", err(&output));
+        assert_eq!(
+            err(&output),
+            format!("{named}seedbed: nothing new (1 in the baseline)\n")
+        );
+        let output = seedbed(&root, &["baseline"]);
+        assert_eq!(code(&output), Some(0));
+        assert_eq!(err(&output), named);
+        assert!(baseline(&root).contains("\"a.py::x\": 2"));
     }
 }

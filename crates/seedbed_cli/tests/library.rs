@@ -185,6 +185,18 @@ mod tests {
             part.out,
             "a.py:0:0: functions: allow entry `a.py::f` has no reason\n"
         );
+        assert!(!part.err.contains("change it"), "{}", part.err);
+        let covering = ran(&root, &[&FUNCTIONS], &["check", "."]);
+        assert_eq!(covering.out, checked.out);
+        fs::write(root.join("b.py"), "def g(): pass\n").expect("writable");
+        let mixed = ran(&root, &[&FUNCTIONS], &["check"]);
+        assert!(
+            mixed
+                .err
+                .contains("functions: 1 new (0 in the baseline): change it\n"),
+            "{}",
+            mixed.err
+        );
     }
 
     #[test]
@@ -215,5 +227,26 @@ mod tests {
             };
             assert_eq!(execute(session, &[]), expected);
         }
+    }
+
+    #[test]
+    fn forcing_takes_the_found_counts_of_a_project_rule_when_a_file_is_refused() {
+        let root = project(
+            "forced_refused",
+            "",
+            &[
+                ("a.py", "def f(): pass\n"),
+                ("b.py", "def g(): pass\n"),
+                ("c.py", "def h(): pass\n"),
+            ],
+        );
+        assert_eq!(ran(&root, &[&WHOLE], &["baseline"]).status, Status::Clean);
+        fs::write(root.join("a.py"), "def f(): pass\ndef f(): pass\n").expect("writable");
+        fs::write(root.join("c.py"), "x = = 1\n").expect("writable");
+        ran(&root, &[&WHOLE], &["baseline", "--force"]);
+        let baseline = fs::read_to_string(root.join("seedbed/baseline.json")).expect("written");
+        assert!(baseline.contains("\"a.py::function f\": 2"), "{baseline}");
+        assert!(baseline.contains("\"b.py::function g\": 1"), "{baseline}");
+        assert!(baseline.contains("\"c.py::function h\": 1"), "{baseline}");
     }
 }

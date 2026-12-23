@@ -80,7 +80,7 @@ fn row(report: &Report, found: &Diagnostic) -> String {
     )
 }
 
-fn on_one_line(text: &str) -> String {
+pub(crate) fn on_one_line(text: &str) -> String {
     let mut shown = String::with_capacity(text.len());
     for character in text.chars() {
         if character.is_control() {
@@ -141,11 +141,7 @@ fn hex(digit: u32) -> char {
     char::from_digit(digit, 16).unwrap_or('0')
 }
 
-pub(crate) fn advice(fresh: &[&Diagnostic], rules: &[&Rule], baseline: &Baseline) -> String {
-    let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for diagnostic in fresh {
-        *counts.entry(diagnostic.rule).or_default() += 1;
-    }
+pub(crate) fn advice(counts: &BTreeMap<&str, u64>, rules: &[&Rule], baseline: &Baseline) -> String {
     let mut text = String::new();
     for rule in rules {
         if let Some(count) = counts.get(rule.name) {

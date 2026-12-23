@@ -6,12 +6,30 @@ use seedbed_project::{Config, SourceFile, discover};
 use seedbed_rules::{Check, Diagnostic, Report, Rule, Runner};
 
 use crate::failure::Failure;
+use crate::output::on_one_line;
 
 pub(crate) struct Analysis {
     pub(crate) root: PathBuf,
     pub(crate) rules: Vec<&'static Rule>,
     pub(crate) report: Report,
     pub(crate) partial: bool,
+    pub(crate) skipped: Vec<String>,
+    known: BTreeSet<String>,
+    folders: Vec<String>,
+}
+
+#[derive(Default)]
+struct Selection {
+    named: Vec<String>,
+    folders: Vec<String>,
+    wanted: BTreeSet<String>,
+    skipped: Vec<String>,
+}
+
+struct Project<'run> {
+    root: &'run Path,
+    folder: &'run Path,
+    config: &'run Config,
 }
 
 impl Analysis {
@@ -29,6 +47,17 @@ impl Analysis {
             .iter()
             .map(|file| file.path.as_str())
             .collect()
+    }
+
+    pub(crate) fn path_of<'key>(&self, key: &'key str) -> Option<&'key str> {
+        paths_in(key)
+            .filter(|path| self.known.contains(*path))
+            .last()
+    }
+
+    pub(crate) fn removed(&self, key: &str) -> bool {
+        self.folders.iter().any(|folder| is_under(key, folder))
+            && !paths_in(key).any(|path| self.root.join(path).is_file())
     }
 
     pub(crate) fn refused(&self) -> BTreeSet<&str> {
@@ -57,9 +86,16 @@ pub(crate) fn analyse(
     };
     let config = Config::load(root)?;
     let mut files = discover(root, &config)?;
-    let partial = !paths.is_empty();
+    let known = files.iter().map(|file| file.path.clone()).collect();
+    let project = Project {
+        root,
+        folder: &folder,
+        config: &config,
+    };
+    let selection = project.select(&files, paths)?;
+    let partial = !paths.is_empty() && !project.covers_every_root(&selection.named);
     if partial {
-        files = selected(root, &folder, files, paths)?;
+        files.retain(|file| selection.wanted.contains(&file.path));
     }
     let runner = Runner {
         root,
@@ -76,6 +112,9 @@ pub(crate) fn analyse(
         rules: rules.to_vec(),
         report,
         partial,
+        skipped: selection.skipped,
+        known,
+        folders: selection.folders,
     })
 }
 
@@ -83,42 +122,101 @@ fn canonical(path: &Path, shown: &Path) -> Result<PathBuf, Failure> {
     fs::canonicalize(path).map_err(|error| Failure(format!("`{}`: {error}", shown.display())))
 }
 
-fn selected(
-    root: &Path,
-    folder: &Path,
-    mut files: Vec<SourceFile>,
-    paths: &[PathBuf],
-) -> Result<Vec<SourceFile>, Failure> {
-    let mut wanted = BTreeSet::new();
-    for path in paths {
-        let inside = inside(root, folder, path)?;
-        let mut under = files
+impl Project<'_> {
+    fn select(&self, files: &[SourceFile], paths: &[PathBuf]) -> Result<Selection, Failure> {
+        let mut selection = Selection::default();
+        for path in paths {
+            self.name(files, path, &mut selection)?;
+        }
+        Ok(selection)
+    }
+
+    fn name(
+        &self,
+        files: &[SourceFile],
+        path: &Path,
+        selection: &mut Selection,
+    ) -> Result<(), Failure> {
+        let full = canonical(&self.folder.join(path), path)?;
+        let shown = path.display().to_string();
+        let Some(inside) = self.inside(&full) else {
+            let why = format!("outside the project at {}", self.root.display());
+            selection.skipped.push(skipped(&shown, &why));
+            return Ok(());
+        };
+        let under: Vec<String> = files
             .iter()
             .filter(|file| is_under(&file.path, &inside))
-            .peekable();
-        if under.peek().is_none() {
-            return Err(Failure(format!(
-                "`{}`: no file of the project is there: only the Python files under the `source`, `tests` and `scripts` roots are checked",
-                path.display()
-            )));
+            .map(|file| file.path.clone())
+            .collect();
+        let is_folder = full.is_dir();
+        let excluded = self.config.excludes(&inside, is_folder);
+        let empty = under.is_empty();
+        if empty {
+            let why = self.why_not(&inside, is_folder, excluded);
+            selection.skipped.push(skipped(&shown, why));
         }
-        wanted.extend(under.map(|file| file.path.clone()));
+        selection.wanted.extend(under);
+        if empty && (excluded || !self.touches_a_root(&inside)) {
+            return Ok(());
+        }
+        if is_folder {
+            selection.folders.push(inside.clone());
+        }
+        selection.named.push(inside);
+        Ok(())
     }
-    files.retain(|file| wanted.contains(&file.path));
-    Ok(files)
+
+    fn inside(&self, full: &Path) -> Option<String> {
+        let relative = full.strip_prefix(self.root).ok()?;
+        let parts: Vec<_> = relative.iter().map(|part| part.to_string_lossy()).collect();
+        Some(parts.join("/"))
+    }
+
+    fn roots(&self) -> impl Iterator<Item = &str> {
+        let config = self.config;
+        config
+            .source
+            .iter()
+            .chain(&config.tests)
+            .chain(&config.scripts)
+            .map(|root| if root == "." { "" } else { root.as_str() })
+    }
+
+    fn touches_a_root(&self, inside: &str) -> bool {
+        self.roots()
+            .any(|root| is_under(inside, root) || is_under(root, inside))
+    }
+
+    fn covers_every_root(&self, named: &[String]) -> bool {
+        self.roots()
+            .all(|root| named.iter().any(|path| is_under(root, path)))
+    }
+
+    fn why_not(&self, inside: &str, is_folder: bool, excluded: bool) -> &'static str {
+        if !self.touches_a_root(inside) {
+            return "outside the source, tests and scripts roots";
+        }
+        if excluded {
+            return "excluded";
+        }
+        let python = Path::new(inside)
+            .extension()
+            .is_some_and(|suffix| suffix == "py" || suffix == "pyi");
+        if !is_folder && !python {
+            return "not a Python file";
+        }
+        "not a file of this project"
+    }
 }
 
-fn inside(root: &Path, folder: &Path, path: &Path) -> Result<String, Failure> {
-    let full = canonical(&folder.join(path), path)?;
-    let Ok(relative) = full.strip_prefix(root) else {
-        return Err(Failure(format!(
-            "`{}` is outside the project at {}",
-            path.display(),
-            root.display()
-        )));
-    };
-    let parts: Vec<_> = relative.iter().map(|part| part.to_string_lossy()).collect();
-    Ok(parts.join("/"))
+fn skipped(path: &str, why: &str) -> String {
+    format!("seedbed: skipped `{}`: {why}\n", on_one_line(path))
+}
+
+fn paths_in(key: &str) -> impl Iterator<Item = &str> {
+    key.match_indices("::")
+        .filter_map(move |(at, _)| key.get(..at))
 }
 
 fn is_under(file: &str, inside: &str) -> bool {
