@@ -25,8 +25,8 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (o : Owner) (head : Head)
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel recur =>
     have mode := hm.trans (congrArg specMode ext.1.symm)
-    have cursor : items.span.stop = head.items.span.stop.val := congrArg Span.stop valid.rel.span
-    have hi : items.span.stop ≤ (specSource src).length := by rw [cursor]; exact valid.rel.bounds.2
+    have itemEnd : items.span.stop = head.items.span.stop.val := congrArg Span.stop valid.rel.span
+    have hi : items.span.stop ≤ (specSource src).length := by rw [itemEnd]; exact valid.rel.bounds.2
     have progress : Full.ArrayProgress (specSource src) (o.read src ctx depth) :=
       o.progress src ctx depth
     rw [Full.commaCollect_step progress.comma]
@@ -34,7 +34,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (o : Owner) (head : Head)
     intro k started
     rcases started with ⟨rfl, called⟩ | ⟨e, rfl, bad⟩ | ⟨p, rfl, bad⟩
     all_goals try
-      rw [← cursor] at bad
+      rw [← itemEnd] at bad
       rw [bad]
       exact Delivers.done ⟨ext, rfl⟩
     have room : (child head).depth.val < depth + 1 := Nat.lt_succ_of_le hd.le
@@ -43,7 +43,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (o : Owner) (head : Head)
     intro r u post
     change dispatch.StagePost (dispatch.CursorValue (specSource src) head.items.span.stop.val) t r u
       (nodeRun (specSource src) head.depth.val o.item ctx head.items.span.stop.val) at post
-    rw [hd, ← called, ← cursor] at post
+    rw [hd, ← called, ← itemEnd] at post
     obtain ⟨more, reply⟩ := post
     have grow := ext.trans more
     have mode' := mode.trans (congrArg specMode more.1.symm)
@@ -77,7 +77,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (o : Owner) (head : Head)
       rw [hit]
       simp only [resume, after_item, unpack, Std.bind_ok]
       step with list.comma_at_spec src u head item.node item.stop ctx mode' grow.2.1
-        (valid.grow more) validItem.node_rel (cursor ▸ step.1) step.2 as ⟨result, out, answer⟩
+        (valid.grow more) validItem.node_rel (itemEnd ▸ step.1) step.2 as ⟨result, out, answer⟩
       obtain ⟨advanced, post⟩ := answer
       have ext' := grow.trans advanced
       cases result with
