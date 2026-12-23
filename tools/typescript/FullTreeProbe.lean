@@ -2918,6 +2918,7 @@ private def driverChoiceCases : IO (Array Json) := do
             | .hit n stop tr => do
               unless n.span.stop == stop do throw (IO.userError s!"Bad {rule.name} range in {text}")
               pure (← treeJson src n, tr.tokens.map fun t => (t.goal.name, t.row), tr.marks.map markJson)
+            | .fail .miss => pure (Json.null, [], [])
             | .fail (.pending r) => pure (Json.mkObj [("pending", .str r.name)], [], [])
             | .fail .exhausted => pure (Json.mkObj [("error", .str "exhausted")], [], [])
             | .fail (.lexical d) =>
@@ -2967,11 +2968,11 @@ private def driverElementCases : IO (Array Json) := do
           ("tree", tree), ("trace", toJson trace), ("marks", toJson marks)])
   return cases
 
-private def arrayProbeReply (src : Source) (answer : Initial.Reply Node) : IO Json := do
+private def patternProbeReply (src : Source) (kind : Full.Kind) (answer : Initial.Reply Node) : IO Json := do
   let (tree, trace, marks) ← match answer with
     | .hit n stop tr => do
-      unless n.kind == .arrayBindingPattern && n.span.stop == stop do
-        throw (IO.userError "Invalid array binding span or kind")
+      unless n.kind == kind && n.span.stop == stop do
+        throw (IO.userError "Invalid binding pattern span or kind")
       pure (← treeJson src n, tr.tokens.map fun t => (t.goal.name, t.row), tr.marks.map markJson)
     | .fail .miss => pure (Json.null, [], [])
     | .fail (.pending r) => pure (Json.mkObj [("pending", .str r.name)], [], [])
@@ -2980,14 +2981,15 @@ private def arrayProbeReply (src : Source) (answer : Initial.Reply Node) : IO Js
       pure (Json.mkObj [("error", .str "syntaxError"), ("offset", toJson p)], [], [])
     | .fail (.lexical d) =>
       pure (Json.mkObj [("error", .str d.kind.name), ("offset", toJson d.offset)], [], [])
-    | .fail .noProgress => throw (IO.userError "Array binding made no progress")
+    | .fail .noProgress => throw (IO.userError "Binding pattern made no progress")
   return Json.mkObj [("tree", tree), ("trace", toJson trace), ("marks", toJson marks)]
 
 private def driverArrayCases : IO (Array Json) := do
   let common := ["x", "{}", "[]", "[ /*π*/ ]", "[,]", "[,,]", "[π,]", "[x,,...xs]",
     "[a\\u{62}, /*🍐*/ , \n c /*π*/ ]", "[... /*π*/ xs]", "[, [x,], , ...ys]",
-    "[...[x,y]]", "[[[]]]", "[{key:name}]", "[, x=y]", "[...xs=y]"]
-  let nested := ["[x=yield]", "[x=yield yield,]", "[, x=yield* y]"]
+    "[...[x,y]]", "[[[]]]", "[{key:name}]", "[[{}]]", "[, x=y]", "[...xs=y]", "[[x=y]]"]
+  let nested := ["[x=yield]", "[x=yield yield,]", "[, x=yield* y]", "[[x=yield]]",
+    "[[x=yield yield]]", "[x=yield yield yield]"]
   let errors := [("[x...xs]", 1005), ("[...]", 1003), ("[x=]", 1109),
     ("/*", 1010), ("[x, /*", 1010), ("[, ... /*", 1010), ("[x /*", 1010)]
   let mut cases := #[]
@@ -3002,8 +3004,30 @@ private def driverArrayCases : IO (Array Json) := do
         let text := before ++ " /*🍐*/ " ++ input ++ (if code == 1010 then "" else " = src;}")
         let src := Spec.Lexical.utf8_text text
         let run := fun (g : Initial.Grammar Value) (depth : Nat) =>
-          arrayProbeReply src (Initial.run g src depth .array_binding_pattern ctx pos)
+          patternProbeReply src .arrayBindingPattern (Initial.run g src depth .array_binding_pattern ctx pos)
         cases := cases.push (Json.mkObj [("name", .str s!"driverArray{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
+          ("full", ← run grammar (ranks.fuel src)), ("driver", ← run (incremental driverRules) 8)])
+  return cases
+
+private def driverObjectCases : IO (Array Json) := do
+  let common := ["x", "[]", "{}", "{ /*🍐*/ }", "{x}", "{a\\u{62}, π,}", "{x = y}",
+    "{key: value}", "{x: [a,,...b]}", "{nested:{a}}", "{if: x, 'π':y}", "{[k]: x}",
+    "{...xs}", "{a, /*π*/ ...rest}"]
+  let errors := [("/*", 1010), ("{ /*", 1010), ("{x:}", 1003), ("{x=}", 1109)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions do
+      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let before := head ++ " f(){var"
+      let pos := before.toUTF8.size
+      for (input, code) in common.map (·, 0) ++ errors do
+        let text := before ++ " /*🍐*/ " ++ input ++ (if code == 1010 then "" else " = src;}")
+        let src := Spec.Lexical.utf8_text text
+        let run := fun (g : Initial.Grammar Value) (depth : Nat) =>
+          patternProbeReply src .objectBindingPattern (Initial.run g src depth .object_binding_pattern ctx pos)
+        cases := cases.push (Json.mkObj [("name", .str s!"driverObject{cases.size}.{ext}"),
           ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
           ("full", ← run grammar (ranks.fuel src)), ("driver", ← run (incremental driverRules) 8)])
   return cases
@@ -3026,6 +3050,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverChoices", driverChoiceCases)],
   [("driverElements", driverElementCases)],
   [("driverArrays", driverArrayCases)],
+  [("driverObjects", driverObjectCases)],
   [("jumps", jumpCases)],
   [("exportNamespaces", exportNamespaceCases)],
   [("literalTypes", nodeCases "literalType" literalTypeSites),
