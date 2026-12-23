@@ -49,10 +49,13 @@ const {
   driverSignatures,
   driverParameters,
   driverTypeParameters,
+  driverDocPrefixes,
   driverPostfixTypes,
   driverTypeOperators,
   driverCallables,
   driverTypeEntries,
+  driverPrimaryRecovery,
+  driverCursorWrappers,
   driverTypeSeries,
   driverJSDoc,
   driverInfers,
@@ -5755,6 +5758,25 @@ function recoveredCallable(file, row, seen) {
   return { tree, marks, trace }
 }
 
+for (const row of driverDocPrefixes) {
+  const { name, text, context, rule, pos, full, shallow, target } = row
+  const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  assert.deepEqual(shallow, target ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  compareDriverResult(file, row, rule, context)
+  if (target === 'miss') {
+    assert.deepEqual(full, emptyAccess, text)
+    continue
+  }
+  const type = file.statements[0].type
+  const node = target === 'unknown' ? type.types[0] : type
+  const marks = typeMarks(file, sourceView(file), node)
+  const start = marks.findIndex(([id]) => id.startsWith(rule + '.'))
+  assert.ok(start >= 0, text)
+  templateValue(file, row, node, marks.slice(start), typeGoals(file, node))
+}
+
 for (const row of driverPostfixTypes) {
   const { name, text, context, input, pos, shallow, target } = row
   const file = parse(name, text)
@@ -6424,6 +6446,68 @@ function recoveredSeries(file, row, seen) {
 }
 
 const driverSeriesCoverage = new Map()
+for (const row of driverPrimaryRecovery) {
+  const { name, text, pos, full, shallow, input } = row
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const scan = scannerOracle(file, view)
+  const stop = view.offset(text.indexOf(';'))
+  const dummy = parse(name, 'type X = T;')
+  const hole = projectFull(dummy, layouts, dummy.statements[0].type)
+  hole.span = [pos, pos]
+  const id = Object.fromEntries(hole.fields).typeName
+  id.span = [pos, pos]
+  id.fields = [['escapedText', ['', '']]]
+  const trace = []
+  for (let cursor = pos; cursor < stop;) {
+    const [kind, , end] = scan(cursor, 'normal').split('\t')
+    const goal = ['less', 'greater'].includes(kind) ? 'typeDelimiter' : 'normal'
+    assert.ok(Number(end) > cursor && Number(end) <= stop, text)
+    trace.push([goal, scan(cursor, goal)])
+    cursor = Number(end)
+  }
+  const marks = [['primary_type.reference', pos, stop]]
+  if (input !== '.') {
+    const angles = input.startsWith('<') || input.startsWith('.<')
+    const source = angles ? text.replace(/[. ]</, 'T<') : text.replace('.', ' ')
+    const fixed = parse(name, source)
+    assert.deepEqual(fixed.parseDiagnostics, [], text)
+    const all = typeMarks(fixed, sourceView(fixed), fixed.statements[0].type)
+    const first = all.findIndex(([id]) => id === (angles ? 'type_arguments.list' : 'type_reference.entity'))
+    assert.ok(first > 0, text)
+    const next = angles && input.startsWith('<') ? pos : view.offset(text.indexOf('.') + 1)
+    const old = all[first][1]
+    for (const [label, start, end] of all.slice(first)) marks.push([label, start === old ? next : start, end])
+  }
+  assert.deepEqual(full, { tree: [hole, stop], trace, marks }, text)
+  assert.deepEqual(shallow, { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+  rustRule(file, 'primary_type_shallow', pos, shallow.tree, shallow.trace, 'typeProbe')
+  compareDriverResult(file, row, 'primary_type', 'typeProbe')
+}
+
+for (const row of driverCursorWrappers) {
+  const { name, text, pos, rule, full } = row
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const scan = scannerOracle(file, view)
+  const hole = view.offset(text.indexOf(' /*🍐*/'))
+  const after = view.offset(text.indexOf('Y') + 1)
+  const end = view.offset(text.indexOf(';'))
+  const closed = rule === 'parenthesized_type' || rule === 'tuple_type'
+  const [node, stop] = closed ? [full.tree, full.tree.span[1]] : full.tree
+  assert.equal(stop, end, text)
+  assert.equal(node.span[1], closed ? end : hole, text)
+  assert.ok(full.marks.some(([label, start, finish]) =>
+    label === 'primary_type.reference' && start === hole && finish === after), text)
+  let cursor = pos
+  for (const [goal, token] of full.trace) {
+    assert.equal(token, scan(cursor, goal), text)
+    cursor = Number(token.split('\t')[2])
+  }
+  assert.equal(cursor, end, text)
+  compareDriverResult(file, row, rule, 'typeProbe')
+}
+
 for (const row of driverTypeSeries) {
   const { name, text, context, rule, input, pos, code, target, full, shallow } = row
   const key = name.split('.').at(-1) + '/' + rule

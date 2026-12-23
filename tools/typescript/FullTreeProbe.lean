@@ -3618,6 +3618,34 @@ private def driverTypeParameterCases : IO (Array Json) := do
             ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverDocPrefixCases : IO (Array Json) := do
+  let questions := ["?number", "?number[]", "? x.y", "? ?number", "?number | string"].map (·, "") ++
+    [("? | string", "unknown"), ("number", "miss")]
+  let bangs := ["!number", "!new", "!keyof<number>", "!readonly", "!infer", "!unique",
+    "! /*π*/ string", "!?number", "!T"].map (·, "") ++ [("number", "miss")]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    let before := "type F ="
+    let pos := before.toUTF8.size
+    for (context, ctx) in [("ordinary", root), ("typeProbe", root.enter .typeProbe)] do
+      for (rule, entries) in [(Rule.jsdoc_question_type, questions), (.jsdoc_non_nullable_type, bangs)] do
+        for (input, target) in entries do
+          let text := before ++ " /*🍐*/ " ++ input ++ ";"
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            let answer : Initial.Reply Node :=
+              if rule == .jsdoc_question_type then Initial.run g src d .jsdoc_question_type ctx pos
+              else Initial.run g src d .jsdoc_non_nullable_type ctx pos
+            driverNodeReply src answer none ctx.flags.typeProbe
+          cases := cases.push (Json.mkObj [("name", .str s!"driverDocPrefix{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos),
+            ("rule", .str rule.name), ("target", .str target),
+            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+            ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverPostfixTypeCases : IO (Array Json) := do
   let suffixes := ["number", "string[]", "true[ /*π*/ ][]", "boolean /*🍐*/ ?",
     "number!", "number![]?", "string!!", "0x1f[]",
@@ -3957,6 +3985,75 @@ private def driverPrimaryTypeCases : IO (Array Json) := do
             ("input", .str input), ("code", toJson code), ("target", .str target),
             ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
             ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
+private def driverRecoveredPrimary (src : Source) (answer : Initial.Reply Node) : IO Json := do
+  match answer with
+  | .fail why => driverNodeReply src (.fail why)
+  | .hit n stop tr =>
+    let tree ← treeJsonAt src (fun _ => false) false true n
+    let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+    return Json.mkObj [("tree", .arr #[tree, toJson stop]), ("trace", toJson trace),
+      ("marks", toJson (tr.marks.map markJson))]
+
+private def driverPrimaryRecoveryCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := (Initial.Context.forFile kind false).enter .typeProbe
+    let before := "type F ="
+    let pos := before.toUTF8.size
+    for input in [".", ".x", ".π.𐐀", ". x<number>", "<number>", ".<string>"] do
+      let text := before ++ " /*🍐*/ " ++ input ++ ";"
+      let src := Spec.Lexical.utf8_text text
+      let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+        driverRecoveredPrimary src (Initial.run g src d .primary_type ctx pos)
+      cases := cases.push (Json.mkObj [("name", .str s!"driverPrimaryRecovery{cases.size}.{ext}"),
+        ("text", .str text), ("pos", toJson pos), ("input", .str input),
+        ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+        ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
+private def driverCursorWrapperCases : IO (Array Json) := do
+  let entries : List (Rule × String × String) := [
+    (.optional_type, "", ""), (.rest_type, " ...", ""), (.tuple_element_type, " ...", ""),
+    (.tuple_element, " name:", ""), (.named_tuple_member, " ...xs:", ""),
+    (.annotation, " :", ""), (.signature_return, " =>", ""),
+    (.return_annotation, " : x is", ""), (.type_or_predicate, "", ""),
+    (.type_or_predicate, " x is", ""), (.type_predicate, " this is", ""),
+    (.asserts_predicate, " asserts x is", ""), (.function_type, " () =>", ""),
+    (.constructor_type, " abstract new () =>", ""), (.parenthesized_type, " (", ")"),
+    (.tuple_type, " [x:", ", number]"), (.tuple_type, " [...", " number]")]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := (Initial.Context.forFile kind false).enter .typeProbe
+    let before := "type F ="
+    let pos := before.toUTF8.size
+    for (rule, pre, tail) in entries do
+      let text := before ++ pre ++ " /*🍐*/ .Y" ++ tail ++ ";"
+      let src := Spec.Lexical.utf8_text text
+      let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+        let answer : Initial.Reply Node := match rule with
+          | .optional_type => Initial.run g src d .optional_type ctx pos
+          | .rest_type => Initial.run g src d .rest_type ctx pos
+          | .tuple_element_type => Initial.run g src d .tuple_element_type ctx pos
+          | .tuple_element => Initial.run g src d .tuple_element ctx pos
+          | .named_tuple_member => Initial.run g src d .named_tuple_member ctx pos
+          | .annotation => Initial.run g src d .annotation ctx pos
+          | .signature_return => Initial.run g src d .signature_return ctx pos
+          | .return_annotation => Initial.run g src d .return_annotation ctx pos
+          | .type_or_predicate => Initial.run g src d .type_or_predicate ctx pos
+          | .type_predicate => Initial.run g src d .type_predicate ctx pos
+          | .asserts_predicate => Initial.run g src d .asserts_predicate ctx pos
+          | .function_type => Initial.run g src d .function_type ctx pos
+          | .constructor_type => Initial.run g src d .constructor_type ctx pos
+          | .parenthesized_type => Initial.run g src d .parenthesized_type ctx pos
+          | _ => Initial.run g src d .tuple_type ctx pos
+        if tail.isEmpty then driverRecoveredPrimary src answer else driverNodeReply src answer none true
+      cases := cases.push (Json.mkObj [("name", .str s!"driverCursorWrapper{cases.size}.{ext}"),
+        ("text", .str text), ("pos", toJson pos), ("rule", .str rule.name),
+        ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64)])
   return cases
 
 private def driverTypeSeriesCases : IO (Array Json) := do
@@ -4494,10 +4591,13 @@ private def probeGroups : List ProbeGroup := [
   [("driverSignatures", driverSignatureCases)],
   [("driverParameters", driverParameterCases)],
   [("driverTypeParameters", driverTypeParameterCases)],
+  [("driverDocPrefixes", driverDocPrefixCases)],
   [("driverPostfixTypes", driverPostfixTypeCases)],
   [("driverTypeOperators", driverTypeOperatorCases)],
   [("driverCallables", driverCallableCases)],
   [("driverTypeEntries", driverTypeEntryCases)],
+  [("driverPrimaryRecovery", driverPrimaryRecoveryCases)],
+  [("driverCursorWrappers", driverCursorWrapperCases)],
   [("driverTypeSeries", driverTypeSeriesCases)],
   [("driverJSDoc", driverJSDocCases)],
   [("driverInfers", driverInferCases)],
