@@ -144,20 +144,21 @@ private def fieldsJson (render : Derived → IO Json) :
   | .derived name value :: _, .derived rest, visit => do
     return (name, ← render value) :: (← fieldsJson render rest visit)
 
-private def treeJsonAt (src : Source) (throwStop : Option Nat) (inAttribute : Bool) : Node → IO Json
+private def treeJsonAt (src : Source) (allowEmpty : Nat → Bool) (inAttribute typeProbe : Bool) : Node → IO Json
   | .mk span kind fields flags => do
     if (kind == .identifier || kind == .privateIdentifier) && span.start == span.stop &&
-        !(kind == .identifier && throwStop.any (fun stop => span.start <= stop)) then
+        !(kind == .identifier && allowEmpty span.start) then
       throw (IO.userError "Unexpected empty identifier")
-    let stop := if kind == .throwStatement then some span.stop else none
+    let childEmpty := fun pos => (kind == .throwStatement && decide (pos <= span.stop)) ||
+      (typeProbe && kind == .typeReference && span.start == span.stop && pos == span.stop)
     let values ← fieldsJson (derivedJson src span inAttribute) fields fun child _ =>
-      treeJsonAt src stop (kind == .jsxAttribute) child
+      treeJsonAt src childEmpty (kind == .jsxAttribute) typeProbe child
     return .mkObj [("kind", .str kind.name), ("span", rangeJson span),
       ("flags", flagsJson flags), ("fields", toJson values)]
 termination_by root => sizeOf root
 decreasing_by apply Node.child_lt; assumption
 
-private def treeJson (src : Source) : Node → IO Json := treeJsonAt src none false
+private def treeJson (src : Source) : Node → IO Json := treeJsonAt src (fun _ => false) false false
 
 private def operatorText (op : BinaryOp) : IO String := do
   let raw := (ordinaryPunctuators.lookup op.token).map fun bytes =>
@@ -2976,12 +2977,13 @@ private def driverElementCases : IO (Array Json) := do
   return cases
 
 private def driverNodeReply (src : Source) (answer : Initial.Reply Node)
-    (expected : Option Full.Kind := none) : IO Json := do
+    (expected : Option Full.Kind := none) (typeProbe := false) : IO Json := do
   let (tree, trace, marks) ← match answer with
     | .hit n stop tr => do
       if expected.any (· != n.kind) || n.span.stop != stop then
         throw (IO.userError "Invalid driver node span or kind")
-      pure (← treeJson src n, tr.tokens.map fun t => (t.goal.name, t.row), tr.marks.map markJson)
+      let tree ← treeJsonAt src (fun _ => false) false typeProbe n
+      pure (tree, tr.tokens.map fun t => (t.goal.name, t.row), tr.marks.map markJson)
     | .fail .miss => pure (Json.null, [], [])
     | .fail (.pending r) => pure (Json.mkObj [("pending", .str r.name)], [], [])
     | .fail .exhausted => pure (Json.mkObj [("error", .str "exhausted")], [], [])
@@ -2991,6 +2993,47 @@ private def driverNodeReply (src : Source) (answer : Initial.Reply Node)
       pure (Json.mkObj [("error", .str d.kind.name), ("offset", toJson d.offset)], [], [])
     | .fail .noProgress => throw (IO.userError "Driver rule made no progress")
   return Json.mkObj [("tree", tree), ("trace", toJson trace), ("marks", toJson marks)]
+
+private def driverSignatureCases : IO (Array Json) := do
+  let groups : List (Rule × String × List String) := [
+    (.this_parameter, "function f(", ["this);", "th\\u0069s);", "\\u{74}his /*a*/ );", "this : T);",
+      "this: );", "this /*", "this: /*", "x);", "/*"]),
+    (.annotation, "function f(x", [");", ": T);", ": F<π>);", ": );", ": ,", ": ]", ": :",
+      ": =", ": =>", ": /*π*/ >>=", ": }", ": /*", "/*"]),
+    (.return_annotation, "const f = (x)", [": T => x;", ": x is T => x;", "=> x;", ": /*", "/*"]),
+    (.signature_return, "function f()", [";", ": T;", ": this is T;", ": x is T;", ": /*", "/*"]),
+    (.signature_return, "type F = (x: T)", ["=> T;", "=> x is T;", "=> /*"]),
+    (.type_or_predicate, "function f():", ["T;", "this is T;", "x is T;", "asserts x is T;",
+      "asserts is T;", "x /*\n*/ is;", "yield is T;", "await is T;", "x /*", "/*"])]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (rule, prefixText, inputs) in groups do
+      let extra := if rule == .annotation || rule == .this_parameter then [("typeProbe", root.enter .typeProbe)]
+        else if rule == .type_or_predicate then [("asyncGenerator", root.enter (.functionBody .asyncGenerator))]
+        else []
+      for (context, ctx) in ("ordinary", root) :: extra do
+        let nested := context == "asyncGenerator"
+        let before := (if nested then "async function* g(){ " else "") ++ prefixText
+        let pos := before.toUTF8.size
+        for input in inputs do
+          let text := before ++ " /*🍐*/ " ++ input ++ (if nested && !input.endsWith "/*" then " }" else "")
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            let run := Initial.run g src d
+            let reply : Initial.Reply Node := match rule with
+              | .this_parameter => run .this_parameter ctx pos
+              | .annotation => run .annotation ctx pos
+              | .return_annotation => run .return_annotation ctx pos
+              | .signature_return => run .signature_return ctx pos
+              | _ => run .type_or_predicate ctx pos
+            driverNodeReply src reply (typeProbe := ctx.flags.typeProbe)
+          cases := cases.push (Json.mkObj [("name", .str s!"driverSignature{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("rule", .str rule.name),
+            ("input", .str input), ("full", ← read grammar (ranks.fuel src)),
+            ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
+  return cases
 
 private def driverKeyCases : IO (Array Json) := do
   let keys := ["", "π", "default", "\\u0069f", "#x", "#𐐀", "0x1_F", "0b1_1n",
@@ -3631,6 +3674,7 @@ private def probeGroups : List ProbeGroup := [
   [("modifierFollows", modifierFollowCases)],
   [("modifierLists", modifierListCases)],
   [("driverYields", driverYieldCases)],
+  [("driverSignatures", driverSignatureCases)],
   [("driverExpressions", driverExpressionCases)],
   [("driverTemplates", driverTemplateCases)],
   [("driverChoices", driverChoiceCases)],

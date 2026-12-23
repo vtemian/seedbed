@@ -44,6 +44,7 @@ const {
   modifierFollows,
   modifierLists,
   driverYields,
+  driverSignatures,
   driverExpressions,
   driverTemplates,
   driverChoices,
@@ -4413,6 +4414,116 @@ for (const ext of ['ts', 'tsx']) {
       const key = [ext, context, rule].join('/')
       assert.deepEqual(driverTemplateCoverage.get(key), expected, key)
     }
+  }
+}
+
+function signatureReply(file, { context, pos, rule }) {
+  const view = sourceView(file)
+  const scan = scannerOracle(file, view)
+  const empty = tree => ({ tree, trace: [], marks: [] })
+  function read(p, goal = 'normal') {
+    const row = scan(p, goal)
+    const [kind, start, end] = row.split('\t')
+    return { kind, row, end: Number(end), error: kind === 'error' && { error: start, offset: Number(end) } }
+  }
+  function target(p) {
+    const s = ts.createScanner(file.languageVersion, true, file.languageVariant, file.text, undefined, view.utf16(p))
+    const first = s.scan()
+    const flags = functions.get(context)
+    const blocked = (first === k.YieldKeyword && (flags & YieldContext)) ||
+      (first === k.AwaitKeyword && (flags & AwaitContext))
+    const name = first === k.Identifier || (first > k.LastReservedWord && first <= k.LastKeyword)
+    const predicate = name && !blocked && s.scan() === k.IsKeyword && !s.hasPrecedingLineBreak()
+    return empty({ pending: predicate ? 'type_predicate' : 'type' })
+  }
+  if (rule === 'type_or_predicate') return target(pos)
+  const first = read(pos)
+  if (first.error) return empty(first.error)
+  if (rule === 'signature_return' && first.kind === 'arrow') return target(first.end)
+  const self = rule === 'this_parameter'
+  if (self && first.kind !== 'kwThis') return empty(null)
+  const colon = self ? read(first.end) : first
+  if (colon.error) return empty(colon.error)
+  if (colon.kind !== 'colon') {
+    if (!self) return empty(null)
+    const node = file.statements[0].parameters[0]
+    return { tree: projectFull(file, layouts, node), trace: [['normal', first.row]],
+      marks: [['this_parameter.this', pos, first.end]] }
+  }
+  if (rule === 'signature_return' || rule === 'return_annotation') return target(colon.end)
+  if (context !== 'typeProbe') return empty({ pending: 'type' })
+  const boundary = read(colon.end, 'typeDelimiter')
+  if (boundary.error) return empty(boundary.error)
+  if (!['greater', 'comma', 'rightParen', 'rightBracket', 'colon', 'equal', 'arrow'].includes(boundary.kind)) {
+    return empty({ pending: 'type' })
+  }
+  const end = colon.end
+  const fixed = parse(file.fileName, file.text.slice(0, view.utf16(end)) + ' T);')
+  const parameter = projectFull(fixed, layouts, fixed.statements[0].parameters[0])
+  const type = parameter.fields.find(([key]) => key === 'type')[1]
+  const identifier = type.fields.find(([key]) => key === 'typeName')[1]
+  identifier.span = [end, end]
+  identifier.fields = [['escapedText', ['', '']]]
+  type.span = [end, end]
+  parameter.span[1] = end
+  const marks = [['annotation.colon', self ? first.end : pos, end]]
+  const trace = [['normal', colon.row]]
+  if (self) {
+    marks.unshift(['this_parameter.this', pos, end])
+    trace.unshift(['normal', first.row])
+  }
+  return { tree: self ? parameter : type, trace, marks }
+}
+
+const signatureCoverage = new Map()
+for (const row of driverSignatures) {
+  const { name, text, input, pos, rule, context, full, driver, shallow } = row
+  const file = parse(name, text)
+  const expected = signatureReply(file, row)
+  assert.deepEqual(driver, expected, text)
+  const exhausted = expected.tree?.pending || (rule === 'this_parameter' &&
+    scannerOracle(file, sourceView(file))(pos, 'normal').startsWith('kwThis\t'))
+  assert.deepEqual(shallow, exhausted ? { tree: { error: 'exhausted' }, trace: [], marks: [] } : expected, text)
+  rustRule(file, rule, pos, driver.tree, driver.trace, context)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  const key = [name.split('.').at(-1), rule].join('/')
+  if (!signatureCoverage.has(key)) signatureCoverage.set(key, new Set())
+  const { tree } = driver
+  signatureCoverage.get(key).add(tree?.kind ?? tree?.pending ?? tree?.error ?? 'miss')
+  if (!tree?.pending) assert.deepEqual(full, driver, text)
+  if (input.endsWith('/*')) {
+    checkFirstError(file, 1010, sourceView(file).offset(text.length), scannerDiagnostics[1010])
+    continue
+  }
+  if (input.endsWith(': );')) {
+    checkFirstError(file, 1110, sourceView(file).offset(text.indexOf(')')), 'syntaxError')
+    continue
+  }
+  if (!input.endsWith(';') || (context === 'asyncGenerator' && /^(await|yield) is/.test(input))) continue
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  if (tree === null) continue
+  const outer = file.statements[0]
+  const owner = context === 'asyncGenerator' ? outer.body.statements[0] : outer
+  let node = owner.type
+  if (rule === 'this_parameter') node = owner.parameters[0]
+  if (rule === 'annotation') node = owner.parameters[0].type
+  if (rule === 'return_annotation') node = owner.declarationList.declarations[0].initializer.type
+  if (ts.isTypeAliasDeclaration(owner)) node = owner.type.type
+  assert.deepEqual(full.tree, projectFull(file, layouts, node), text)
+  const delimited = rule !== 'this_parameter' && rule !== 'type_or_predicate'
+  compareTrace(file, full.trace.slice(Number(delimited)), node)
+  if (delimited) assert.deepEqual(full.trace[0], ['normal', scannerOracle(file, sourceView(file))(pos, 'normal')], text)
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const rule of ['this_parameter', 'annotation', 'return_annotation', 'signature_return', 'type_or_predicate']) {
+    const expected = new Set(['type'])
+    if (rule !== 'type_or_predicate') {
+      expected.add('miss')
+      expected.add(scannerDiagnostics[1010])
+    }
+    expected.add(rule === 'this_parameter' ? 'Parameter' : rule === 'annotation' ? 'TypeReference' : 'type_predicate')
+    const key = [ext, rule].join('/')
+    assert.deepEqual(signatureCoverage.get(key), expected, key)
   }
 }
 

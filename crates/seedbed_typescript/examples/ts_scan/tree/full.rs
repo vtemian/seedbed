@@ -985,6 +985,16 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "private_name" => (NodeRule::PrivateName, 1),
         "this_expression" => (NodeRule::ThisExpression, 1),
         "this_type" => (NodeRule::ThisType, 1),
+        "this_parameter" => (NodeRule::ThisParameter, 64),
+        "this_parameter_shallow" => (NodeRule::ThisParameter, 1),
+        "annotation" => (NodeRule::Annotation, 64),
+        "annotation_shallow" => (NodeRule::Annotation, 1),
+        "return_annotation" => (NodeRule::ReturnAnnotation, 64),
+        "return_annotation_shallow" => (NodeRule::ReturnAnnotation, 1),
+        "signature_return" => (NodeRule::SignatureReturn, 64),
+        "signature_return_shallow" => (NodeRule::SignatureReturn, 1),
+        "type_or_predicate" => (NodeRule::TypeOrPredicate, 64),
+        "type_or_predicate_shallow" => (NodeRule::TypeOrPredicate, 1),
         "async_arrow_head" => (NodeRule::AsyncArrowHead, 1),
         "keyword_type" => (NodeRule::KeywordType, 1),
         "modifier" => (NodeRule::Modifier, 1),
@@ -1097,6 +1107,8 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("jsx_fragment")
     } else if matches!(target, Rule::Node(NodeRule::Type)) {
         Ok("type")
+    } else if matches!(target, Rule::Node(NodeRule::TypePredicate)) {
+        Ok("type_predicate")
     } else if matches!(target, Rule::Node(NodeRule::Block)) {
         Ok("block")
     } else if matches!(target, Rule::Access(AccessRule::OptionalSuffix)) {
@@ -1161,6 +1173,11 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::LogicalAnd
                 | NodeRule::LogicalOr
                 | NodeRule::ConditionalExpression
+                | NodeRule::ThisParameter
+                | NodeRule::Annotation
+                | NodeRule::ReturnAnnotation
+                | NodeRule::SignatureReturn
+                | NodeRule::TypeOrPredicate
                 | NodeRule::TemplateExpression
                 | NodeRule::TemplateSpan
                 | NodeRule::TaggedTemplate
