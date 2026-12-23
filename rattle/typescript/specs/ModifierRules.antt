@@ -81,10 +81,10 @@ abbrev pub Modified : Parser → Parser → Type 0
 Modified a q = (async : Bool) × Modifiers false a q (Ok async)
 
 abbrev pub decorator-input : Parser → Parser
-decorator-input a = a
+decorator-input a = record a { in_async = a.decorator_await }
 
 abbrev pub parameter-resume : Parser → Parser → Parser
-parameter-resume _ p = p
+parameter-resume a p = record p { in_async = a.in_async }
 
 abbrev pub ParameterHead : Parser → Parser → Type 0
 ParameterHead a q = (p : Parser) × Modified (decorator-input a) p × q ≡ parameter-resume a p

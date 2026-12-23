@@ -568,7 +568,10 @@ fn parse_parameter(p: &mut Parser, conditional: bool) -> Step
 {
     let mark = p.mark();
     let start = p.end;
+    let inner = p.in_async;
+    p.in_async = p.decorator_await;
     parse_modifiers(p, false)?;
+    p.in_async = inner;
     prove! { links.Modified args.p.old p.old };
     if p.at(THIS_KW) {
         if p.nodes.len() != mark.first {

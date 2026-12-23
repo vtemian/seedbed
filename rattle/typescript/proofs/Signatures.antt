@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Signatures as rule
+from Rattle.seedbed_typescript.specs.ModifierRules 256 use parameter-resume
 use Rattle.seedbed_typescript.specs.CopyProof as copies
 use Rattle.seedbed_typescript.specs.CopyDriver as driver
 from RattleGenerated.Prelude use ◌≡◌
@@ -144,51 +145,58 @@ parser-declaration-parse_parameter-returns-then-len-first-clause-derivation know
 pub parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-derivation-goal
 parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-derivation known =
-    links.checked-parameter (rule.this-error {q = known.borrow-parse_modifiers.new} {x = known.borrow-emit.new}
+    let q = parameter-resume known.args.p.old known.borrow-parse_modifiers.new in
+    links.checked-parameter (rule.this-error {q = q} {x = known.borrow-emit.new}
         (known.prove.0, grind) (grind) known.emit.ensures.transition (grind)) (known.prove.1, grind)
 
 pub parser-declaration-parse_parameter-returns-then-at-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-then-at-clause-derivation-goal
 parser-declaration-parse_parameter-returns-then-at-clause-derivation known =
-    links.checked-parameter (rule.this-parameter {q = known.borrow-parse_modifiers.new} {x = known.borrow-emit.new}
+    let q = parameter-resume known.args.p.old known.borrow-parse_modifiers.new in
+    links.checked-parameter (rule.this-parameter {q = q} {x = known.borrow-emit.new}
         {y = known.borrow-parse_annotation.new}
         (known.prove.0, grind) (grind) known.emit.ensures.transition (grind) (grind)) (known.prove.1, grind)
 
 pub parser-declaration-parse_parameter-returns-then-matches-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-then-matches-clause-derivation-goal
 parser-declaration-parse_parameter-returns-then-matches-clause-derivation known =
+    let q = parameter-resume known.args.p.old known.borrow-parse_modifiers.new in
     links.checked-parameter (rule.forbidden {p = known.borrow-take.new}
-        (known.borrow-parse_modifiers.new, known.prove.0, grind, grind) (grind)) known.prove.1
+        (q, known.prove.0, grind, grind) (grind)) known.prove.1
 
 pub parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-derivation-goal
 parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-derivation known =
+    let q = parameter-resume known.args.p.old known.borrow-parse_modifiers.new in
     links.checked-parameter (rule.target-error {p = known.borrow-take.new}
-        (known.borrow-parse_modifiers.new, known.prove.0, grind, grind) (grind with_elements)) (known.prove.1, grind)
+        (q, known.prove.0, grind, grind) (grind with_elements)) (known.prove.1, grind)
 
 pub parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-derivation-goal
 parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-derivation known =
+    let q = parameter-resume known.args.p.old known.borrow-parse_modifiers.new in
     links.checked-parameter (rule.annotation-error {y = known.borrow-take-2.new}
         (known.borrow-take.new, known.borrow-parse_binding.new,
-         (known.borrow-parse_modifiers.new, known.prove.0, grind, grind),
+         (q, known.prove.0, grind, grind),
          grind with_elements, grind) (grind)) (known.prove.1, (grind, grind))
 
 pub parser-declaration-parse_parameter-returns-in_err-initializer-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-in_err-initializer-clause-derivation-goal
 parser-declaration-parse_parameter-returns-in_err-initializer-clause-derivation known =
+    let q = parameter-resume known.args.p.old known.borrow-parse_modifiers.new in
     links.checked-parameter (rule.default-error {y = known.borrow-take-2.new} {z = known.borrow-parse_annotation-2.new}
         (known.borrow-take.new, known.borrow-parse_binding.new,
-         (known.borrow-parse_modifiers.new, known.prove.0, grind, grind),
+         (q, known.prove.0, grind, grind),
          grind with_elements, grind) (grind) (grind)) (known.prove.1, (grind, (grind, grind)))
 
 pub parser-declaration-parse_parameter-returns-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-clause-derivation-goal
 parser-declaration-parse_parameter-returns-clause-derivation known =
+    let q = parameter-resume known.args.p.old known.borrow-parse_modifiers.new in
     links.checked-parameter (rule.named {y = known.borrow-take-2.new} {z = known.borrow-parse_annotation-2.new}
         {u = known.borrow-initializer.new}
         (known.borrow-take.new, known.borrow-parse_binding.new,
-         (known.borrow-parse_modifiers.new, known.prove.0, grind, grind),
+         (q, known.prove.0, grind, grind),
          grind with_elements, grind) (grind) (grind) (grind)) (known.prove.1, (grind, (grind, grind)))
 
 pub parser-declaration-scan_modifiers-loop-p-init :

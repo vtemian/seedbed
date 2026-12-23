@@ -126,6 +126,12 @@ function generatedFixtures(test, recovery = false) {
       example('doc-indented', 'type T = function(...\n  *string): void', 0)
       example('outer-async', 'async function f(@await() x:T) {}', 0)
       example('outer-export', 'export function f(@await() x:T) {}', 1)
+      for (const ext of ['.ts', '.tsx']) {
+        example('arrow-decorator-0', 'const f=async (@await() x:T)=>x;', 1, ext)
+        example('arrow-decorator-1', 'async function f(){ const g=(@await() x:T)=>x; }', 1, ext)
+        example('arrow-decorator-2', 'async function f(){ const g=(@d(await(p)) x=await(y))=>x; }', 1, ext)
+        example('arrow-decorator-generic', 'async function f(){ const g=<T,>(@await() x:T)=>x; }', 1, ext)
+      }
       example('module-await', 'await(p); export {};', 0)
       example('nested-await', 'function f(){await(p);} export {};', 0)
       return
@@ -2056,6 +2062,37 @@ function generatedFixtures(test, recovery = false) {
       }
     }
     example('bigint-member', 'class A { readonly 1n:T }', 0)
+    const decoratorModes = [
+      ['async function f(@await() x:T) {}', 0],
+      ['export function f(@await() x:T) {}', 1],
+      ['async function f(@d(await(x)) y=await(x)){}', 0],
+      ['export function f(@d(await(x)) y=await(x)){}', 0],
+      ['async function f(){interface I{m(@d(await(x)) y=await(x)):U}}', 0],
+      ['async function f(){interface I{m(@await() x:T):U}}', 1],
+      ['async function f(){interface I{new(@await() x:T):U}}', 1],
+      ['async function f(){interface I{(@await() x:T):U}}', 1],
+      ['async function f(){interface I{set m(@await() x:T)}}', 1],
+      ['async function f(){type T={m(@await() x:T):U}}', 0],
+      ['export async function f(x:new(@await() y:T)=>U){}', 0],
+      ['export async function f(x:new(@await() y:T)=>U,@await() z:T){}', 1],
+      ['export async function f(x=class{[k:T,@await() y:U=await(p)]:V}){}', 0],
+      ['export async function f(x=class{[k:T,@await() y:U=await(p)]:V},@await() z:T){}', 1],
+      ['const f=async (a,@await() x:T)=>x;', 0],
+      ['const f=async <T,>(@await() x:T)=>x;', 0],
+      ['async function f(){ const g=(a,@await() x:T)=>x; }', 1],
+      ['async function f(){ const g=(a,@d(await(p)) x=await(y))=>x; }', 0],
+      ['async function f(){ const g=<T,>(@d(await(p)) x=await(y))=>x; }', 0],
+      ['class X { async f(@d(await(x)) y=await(x)){} }', 0],
+      ['export class X { f(@d(await(x)) y=await(x)){} }', 0],
+      ['async function f(){ function g(@d(await(x)) y=await(x)){} }', 0],
+      ['export function f(@await x:T) {}', 1],
+      ['function f(@await() x:T) {}', 0],
+      ['async function f(@await() x=await()) {}', 1],
+      ['async function f(@d((await(x))) x: T, @await() y=await(p)){}', 0]
+    ]
+    for (const [i, [source, status]] of decoratorModes.entries()) {
+      for (const ext of ['.ts', '.tsx']) example('parameter-await-' + i, source, status, ext)
+    }
     example('export-decorator', 'function f(export @d x:T){}', 0)
     example('default-decorator', 'function f(default @d x:T){}', 0)
     example('export-default-decorator', 'function f(export default @d x:T){}', 0)
