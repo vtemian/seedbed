@@ -1175,6 +1175,13 @@ For import-equals cases the compiler exposes only the binding and phase.
 The direct probes compare those fields and use a matching `from`
 declaration to check the standalone clause tree and trace.
 
+The `modifier_list` reader returns `full::Value::Items` with at least one
+modifier. Its span starts before leading trivia and ends on the last keyword.
+Each modifier uses the same child depth. A second `static` stays available
+as a member name. In class modifier context the reader also stops before a
+static block. Direct probes compare each group between decorators with the
+compiler's modifier array, including token flags and the list's byte range.
+
 `make ts-tree-probes` also compares the 17 file operations in both modes and
 the whole-file witnesses in `crates/seedbed_typescript/resources/full/`.
 Each row of `full/cases.tsv` names a committed alternative and its UTF-8 byte
