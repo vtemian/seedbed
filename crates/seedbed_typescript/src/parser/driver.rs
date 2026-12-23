@@ -79,6 +79,7 @@ mod type_close;
 mod type_doc;
 mod type_fallback;
 mod type_group;
+mod type_member;
 mod type_operator;
 mod type_parameter;
 mod type_parameter_modifiers;
@@ -185,6 +186,8 @@ enum TypeFrame {
 }
 
 enum SignatureFrame {
+    MemberSignature(Request),
+    MemberBody(Request, parameter::Front, type_member::Phase),
     Named(named_signature::Phase),
     Accessor(accessor_signature::Phase),
     IndexParameters(index_signature::Lead),
@@ -650,6 +653,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::TupleType) => {
             compound::start(src, state, inner, compound::Form::Tuple)
         }
+        Rule::Node(NodeRule::TypeMember) => type_member::start(inner),
         Rule::Node(NodeRule::TypeLiteral) => {
             compound::start(src, state, inner, compound::Form::Literal)
         }
@@ -740,6 +744,10 @@ fn resume_signature(src: &[u8], state: &mut Parser, frame: SignatureFrame, reply
         }
         SignatureFrame::Accessor(phase) => accessor_signature::resume(src, state, phase, reply),
         SignatureFrame::Signature(phase) => signature::resume(src, state, phase, reply),
+        SignatureFrame::MemberSignature(q) => type_member::after_signature(src, state, q, reply),
+        SignatureFrame::MemberBody(q, front, phase) => {
+            type_member::after_body(state, q, front, phase, reply)
+        }
     }
 }
 

@@ -591,6 +591,41 @@ fn type_parameter_fields(
     Ok(("TypeParameter", fields))
 }
 
+fn index_fields(
+    src: &[u8],
+    state: &full::Parser,
+    modifiers: Option<&full::Items>,
+    parameters: &full::Items,
+    result: Option<full::NodeId>,
+) -> io::Result<(&'static str, String)> {
+    let mods = match modifiers {
+        Some(xs) => items_json(src, state, xs)?,
+        None => "null".to_owned(),
+    };
+    let params = items_json(src, state, parameters)?;
+    let ty = optional_node(src, state, result)?;
+    let fields = format!(
+        r#"["modifiers",{mods}],["parameters",{params}],["type",{ty}],["typeArguments",null]"#
+    );
+    Ok(("IndexSignature", fields))
+}
+
+fn modified_member_fields(
+    src: &[u8],
+    state: &full::Parser,
+    mods: &full::Items,
+    id: full::NodeId,
+) -> io::Result<(&'static str, String)> {
+    let child = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+    match &child.kind {
+        full::Kind::IndexSignature(ps, result) => index_fields(src, state, Some(mods), ps, *result),
+        full::Kind::GetAccessor(..) | full::Kind::SetAccessor(..) => {
+            accessor_fields(src, state, &child.kind, Some(mods))
+        }
+        _ => named_fields(src, state, &child.kind, Some(mods)),
+    }
+}
+
 fn named_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1489,13 +1524,11 @@ fn node_fields(
         full::Kind::ConditionalExpression(..) | full::Kind::ConditionalType(..) => {
             conditional_fields(src, state, &node.kind)?
         }
+        full::Kind::ModifiedTypeMember(ref mods, child) => {
+            modified_member_fields(src, state, mods, child)?
+        }
         full::Kind::IndexSignature(ref ps, result) => {
-            let params = items_json(src, state, ps)?;
-            let ty = optional_node(src, state, result)?;
-            let fields = format!(
-                r#"["modifiers",null],["parameters",{params}],["type",{ty}],["typeArguments",null]"#
-            );
-            ("IndexSignature", fields)
+            index_fields(src, state, None, ps, result)?
         }
         full::Kind::CallSignature(ref types, ref ps, result) => (
             "CallSignature",
@@ -1626,6 +1659,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "named_tuple_member" => NodeRule::NamedTupleMember,
         "optional_type" => NodeRule::OptionalType,
         "rest_type" => NodeRule::RestType,
+        "type_member" => NodeRule::TypeMember,
         "named_signature" => NodeRule::NamedSignature,
         "type_literal" => NodeRule::TypeLiteral,
         "jsdoc_question_type" => NodeRule::JsdocQuestionType,
@@ -1841,8 +1875,6 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("jsdoc_parameter_type")
     } else if matches!(target, Rule::Node(NodeRule::Block)) {
         Ok("block")
-    } else if matches!(target, Rule::Items(ItemsRule::TypeMemberList)) {
-        Ok("type_member_list")
     } else if matches!(target, Rule::Node(NodeRule::ClassExpression)) {
         Ok("class_expression")
     } else if matches!(target, Rule::Node(NodeRule::FunctionExpression)) {
@@ -1857,6 +1889,8 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
 fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
     Ok(match name {
         "modifier_list" => (Rule::Items(ItemsRule::ModifierList), 2),
+        "type_member_list" => (Rule::Items(ItemsRule::TypeMemberList), 64),
+        "type_member_list_shallow" => (Rule::Items(ItemsRule::TypeMemberList), 1),
         "decorator_list" => (Rule::Items(ItemsRule::DecoratorList), 64),
         "decorator_list_shallow" => (Rule::Items(ItemsRule::DecoratorList), 1),
         "array_elements" => (Rule::Items(ItemsRule::ArrayElements), 64),
@@ -1947,6 +1981,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::RestType
                 | NodeRule::JsdocFunctionType
                 | NodeRule::JsdocParameter
+                | NodeRule::TypeMember
                 | NodeRule::NamedSignature
                 | NodeRule::TypeLiteral
                 | NodeRule::JsdocQuestionType
@@ -2005,7 +2040,10 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::DecoratorExpression
                 | NodeRule::Statement
         ) | Rule::Items(
-            ItemsRule::ArrayElements | ItemsRule::PropertyList | ItemsRule::DecoratorList
+            ItemsRule::ArrayElements
+                | ItemsRule::PropertyList
+                | ItemsRule::DecoratorList
+                | ItemsRule::TypeMemberList
         ) | Rule::Access(AccessRule::OptionalSuffix)
             | Rule::Chain(ChainRule::OptionalChain)
             | Rule::Delimited(

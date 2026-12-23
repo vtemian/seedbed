@@ -384,6 +384,7 @@ pub enum Kind {
         ty: Option<NodeId>,
         init: Option<NodeId>,
     },
+    ModifiedTypeMember(Items, NodeId),
     ModifiedParameter {
         modifiers: Items,
         value: NodeId,

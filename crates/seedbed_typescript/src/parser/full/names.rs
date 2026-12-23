@@ -462,6 +462,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::NewExpression(i, xs) | K::TypeReference(i, xs) | K::TypeQuery(i, xs) => {
             join(t.child(*i), t.optional_items(xs))
         }
+        K::ModifiedTypeMember(mods, i) => join(t.items(mods), t.child(*i)),
         K::BinaryExpression(lhs, op, rhs) => join(t.child(*lhs), join(t.child(*op), t.child(*rhs))),
         K::JsxNamespacedName { .. }
         | K::PropertyAccessExpression { .. }
