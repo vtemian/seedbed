@@ -1,5 +1,6 @@
 mod array;
 mod array_binding;
+mod atom;
 mod binary;
 mod binding_element;
 mod binding_property;
@@ -27,6 +28,7 @@ type Reply = Result<Value, StageError>;
 
 #[derive(Clone, Copy)]
 enum Next {
+    Primary(atom::Alternative),
     BindingArray,
     BindingObject,
     PropertyPrivate,
@@ -68,6 +70,7 @@ enum Frame {
     BindingName(Request, usize, Option<Parsed>),
     BindingInit(binding_element::Head),
     ComputedName(key::Head),
+    Group(atom::Head),
     PropertyRest(Request, usize),
     Shorthand(binding_property::Head, usize),
     PropertyKey(binding_property::Head),
@@ -196,6 +199,7 @@ fn initializer(src: &[u8], state: &mut Parser, inner: Request) -> Step {
 
 fn retry(q: Request, next: Next) -> Step {
     let (target, frame) = match next {
+        Next::Primary(alt) => return atom::retry(q, alt),
         Next::BindingArray => (
             NodeRule::ArrayBindingPattern,
             Frame::Retry(q, Next::BindingObject),
@@ -297,6 +301,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::BindingProperty) => binding_property::start(state, inner),
         Rule::Node(NodeRule::PropertyName) => key::property_name(src, state, inner),
         Rule::Node(NodeRule::ComputedName) => key::computed_name(src, state, inner),
+        Rule::Node(NodeRule::PrimaryExpression) => atom::start(src, state, inner),
         Rule::Node(NodeRule::BindingName) => Step::Call(
             Rule::Node(NodeRule::BindingIdentifier),
             inner,
@@ -394,6 +399,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             binding_property::target(state, &head, key, pos, reply)
         }
         Frame::ComputedName(head) => key::finish(src, state, &head, reply),
+        Frame::Group(head) => atom::finish(src, state, &head, reply),
         Frame::TemplateChild(flavor, context) => {
             template::after_child(src, state, flavor, context, reply)
         }
