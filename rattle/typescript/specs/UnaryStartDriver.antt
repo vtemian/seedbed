@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
 from Rattle.seedbed_typescript.specs.Roots use Builds, Jsx, Unary
 from Rattle.seedbed_typescript.specs.AtomStart use JsxStart
-from Rattle.seedbed_typescript.specs.Prediction use Name, Operand
+from Rattle.seedbed_typescript.specs.Prediction use Operand, OperandAhead
 from Rattle.seedbed_typescript.specs.PredictionDriver use flag
 from Rattle.seedbed_typescript.specs.UnaryRules cap use
     Choose, Postfix, Tag, Plain, Start, Update, invalid-tag, jsx, left-error, bare, postfix
@@ -20,8 +20,7 @@ use Rattle.seedbed_typescript.specs.TerminalDriver as token
 pub operand : (a : Parser) → (b : Bool) × Operand a b
 operand a =
     let step = skip a in
-    let k = step.0.token.kind in
-    let d = flag (step.0.line ≡ false × (Name k ⊎ (k ≡ 81) ⊎ (9 ≤ k × k ≤ 11))) (grind) in
+    let d = flag (OperandAhead a step.0) (grind) in
     (d.0, (step.0, step.1, d.1))
 
 pub choose : (a : Parser) → (k : ℕ) × Choose a k

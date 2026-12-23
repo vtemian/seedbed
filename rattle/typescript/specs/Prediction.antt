@@ -32,10 +32,18 @@ Adjacent a p = a.tsx ≡ true × a.token.kind ≡ 30 × p.token.kind ≡ 30 × �
 abbrev pub overlap : Parser → Diagnostic
 overlap a = record { code = 2657; offset = a.token.start }
 
+abbrev pub RetryOperand : Parser → ℕ → Type 0
+RetryOperand a k =
+    a.token.kind ≡ 135 × a.reparsing ≡ true × length a.schedule.now ≡ 0 ×
+    ((k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 30) ⊎ (k ≡ 44) ⊎ (46 ≤ k × k ≤ 47) ⊎ (54 ≤ k × k ≤ 55) ⊎ (k ≡ 69))
+
+abbrev pub OperandAhead : Parser → Parser → Type 0
+OperandAhead a q =
+    let k = q.token.kind in
+    (q.line ≡ false × (Name k ⊎ (k ≡ 81) ⊎ (9 ≤ k × k ≤ 11))) ⊎ RetryOperand a k
+
 abbrev pub Operand : Parser → Bool → Type 0
-Operand a result =
-    (q : Parser) × Skip a q ×
-    ((result ≡ true) ↔ (q.line ≡ false × (Name q.token.kind ⊎ (q.token.kind ≡ 81) ⊎ (9 ≤ q.token.kind × q.token.kind ≤ 11))))
+Operand a result = (q : Parser) × Skip a q × ((result ≡ true) ↔ OperandAhead a q)
 
 abbrev pub ContextName : Parser → ℕ → Type 0
 ContextName p k =

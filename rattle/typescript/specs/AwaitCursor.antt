@@ -87,11 +87,15 @@ inert _ = refl
 abbrev pub activate : Parser → Parser
 activate p =
     let next = advance p.schedule.now p.left p.reparsing p.end in
-    record p { left = next.0; reparsing = next.1; in_async = next.1 }
+    record p { left = next.0; reparsing = next.1; in_async = cond (eqb (length p.schedule.now) 0) false next.1 }
 
 pub script : (p : Parser) → p.schedule.now ≡ [] → p.left ≡ 0 → p.reparsing ≡ false →
     activate p ≡ record p { in_async = false }
 script p none start plain = grind only (none, start, plain, inert p.end)
+
+pub probing : (p : Parser) → p.schedule.now ≡ [] → p.left ≡ 0 → p.reparsing ≡ true →
+    activate p ≡ record p { in_async = false }
+probing p none start active = grind only (none, start, active)
 
 pub limit : (p : Parser) →
     (activate p).left ≤ p.left × (activate p).left ≤ length p.schedule.now

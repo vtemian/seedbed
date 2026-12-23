@@ -117,11 +117,14 @@ fn contextual_operand(p: &mut Parser) -> bool
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {
+    let retry = p.at(AWAIT_KW) && p.reparsing && p.schedule.is_empty();
     let point = p.save();
     p.bump();
-    let ok = !p.line
+    let ok = (!p.line
         && (is_name(p.kind())
-            || matches!(p.kind(), PRIVATE_IDENTIFIER | NUMERIC_LITERAL..=STRING_LITERAL));
+            || matches!(p.kind(), PRIVATE_IDENTIFIER | NUMERIC_LITERAL..=STRING_LITERAL)))
+        || (retry && matches!(p.kind(), OPEN_BRACE | OPEN_BRACKET | LESS_THAN | SLASH
+            | PLUS_PLUS | MINUS_MINUS | EXCLAMATION | TILDE | SLASH_EQUALS));
     p.restore(point);
     ok
 }
@@ -1116,6 +1119,26 @@ mod tests {
             left: 0,
             reparsing: false,
         }
+    }
+
+    #[test]
+    fn probe_enables_only_ambiguous_await_operands() {
+        let mut p = initial(b"await /x/;");
+        assert!(!super::contextual_operand(&mut p));
+        p.reparsing = true;
+        super::awaits::activate(&mut p);
+        assert!(p.reparsing && !p.in_async);
+        assert!(super::contextual_operand(&mut p));
+        assert_eq!(p.end, 0);
+        let mut p = initial(b"await!x;");
+        p.reparsing = true;
+        assert!(super::contextual_operand(&mut p));
+        let mut p = initial(b"await(p);");
+        p.reparsing = true;
+        assert!(!super::contextual_operand(&mut p));
+        let mut p = initial(b"yield!x;");
+        p.reparsing = true;
+        assert!(!super::contextual_operand(&mut p));
     }
 
     #[test]

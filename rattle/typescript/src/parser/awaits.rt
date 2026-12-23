@@ -225,7 +225,7 @@ pub(super) fn activate(p: &mut Parser)
     let (left, reparsing) = mode(p.schedule, p.left, p.reparsing, p.end);
     p.left = left;
     p.reparsing = reparsing;
-    p.in_async = reparsing;
+    p.in_async = reparsing && !p.schedule.is_empty();
 }
 
 #[cfg(test)]
