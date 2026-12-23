@@ -1,0 +1,99 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Proofs.Parser.StarTargetTotal use star_targets_tuple-eq_def, parse-star_targets-eq_def
+from ml.SeedbedPython.FunsPart001 use first_item
+from ml.SeedbedPython.FunsPart022 use parse-star_targets
+from ml.SeedbedPython.FunsPart024 use star_targets_tuple, single-star-target
+from ml.SeedbedPython.Types use ExprContext-store-con as store
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep, Finish, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Act, Post, Good, Outcome, on_hit
+from Rattle.seedbed_python.specs.CommaLoop use target, Repeat, Rest
+from Rattle.seedbed_python.specs.EdgeRules use single_star_target-plan as single
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, depth, leaf, prove
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Singletons use First
+from Rattle.seedbed_python.specs.Steps use Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Tuples use End, trailing, trailing_model
+from RattleGenerated.Prelude use List, Result, Ok, Some, inl, inr
+from std.Path use refl, sym, subst, ◌∙◌
+
+abbrev Seq : Type 0
+Seq = rt.parser-Sequence
+
+abbrev collect : Bytes → Count → Count → Act
+collect src p b s h = bind ⦃cα = model.Sequence-coded⦄ ⦃cβ = state_code step_code⦄ (first_item h.value h.end)
+    (λ q. attempt model.Sequence-coded match_code (trailing store p) (target.2 src s b q))
+
+abbrev Need : Domain
+Need xs old i d = target.1 xs old i d × ((mid : Parser) (h : Hit) →
+    Exact target.0 xs old mid i d (Ok (Some h)) → Rest target xs mid h.end d)
+
+abbrev Body : List ℕ → Parser → ℕ → ℕ → NativeStep → Post
+Body xs new i d r mid h = (seed : Seq) × (last : Parser) × (out : Result Seq rt.error-ParseError) ×
+    First h.value h.end seed × Repeat target xs mid d seed last out × Passed (End store i new r last) r new last out
+
+abbrev Ready : List ℕ → Parser → ℕ → ℕ → NativeStep → Post
+Ready xs new i d r mid h = Body xs new i d r mid h × Rest target xs mid h.end d
+
+good : (src : Bytes) (p b : Count) (new : Parser) (r : NativeStep) →
+    Good (collect src p b) (Ready (source src) new (count p) (count b) r) new r
+good src p b new r mid s x same h =
+    let a = h.0 in
+    let seed = a.3.1 x.value x.end refl refl in
+    let loop = a.4 (subst (λ j. Rest target (source src) mid j (count b)) (λ j. (sym a.3.0 j).end) h.1)
+        src s b seed.0 refl same refl seed.2 in
+    let run = λ (q : model.Sequence). attempt model.Sequence-coded match_code (trailing store p) (target.2 src s b q) in
+    let out = chain model.Sequence-coded match_code (trailing store p) project.parser-Sequence hit a.1 new r
+        (End store (count p) new r a.1) _ a.2 loop a.5 (trailing_model store p new r a.1) in
+    (out.0, follow model.Sequence-coded (state_code step_code) _ seed.0 run _ seed.1 out.1, out.2)
+
+abbrev Calls : Evidence
+Calls xs old new i d r = (mid : Parser) × (v : NativeStep) ×
+    Claim word_code project.tree-NodeId target.0 target.1 xs old mid i d v × Outcome (Body xs new i d r) mid new r v
+
+abbrev pub Tuple : Evidence
+Tuple = Claim word_code project.tree-NodeId star_targets_tuple Need
+
+pub target_tuple : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Calls xs old new i d r → Tuple xs old new i d r
+unfolding Add Finish
+target_tuple xs old new i d r h ready src s p b bytes same pos budget =
+    let fst = h.2 ready.0 in
+    let Q = Ready xs new i d r in
+    let next : Outcome Q h.0 new r h.1 = elim h.3 [
+      | inl bad ↦ inl bad
+      | inr rest ↦ inr (elim rest [
+          | inl missed ↦ inl missed
+          | inr found ↦ inr (found.0, found.1, (found.2,
+              ready.1 h.0 found.0 (subst (Exact target.0 xs old h.0 i d) found.1 fst)))
+        ])
+    ] in
+    let a = on_hit (collect src p b) Q h.0 new r h.1 (target.0 src s p b) (fst src s p b bytes same pos budget) next
+        (subst (λ A. Good (collect src p b) A new r)
+            (λ j. Ready (sym bytes j) new (sym pos j) (sym budget j) r) (good src p b new r)) in
+    (a.0, star_targets_tuple-eq_def src s p b ∙ a.1, a.2)
+
+abbrev all : Plan word_code project.tree-NodeId
+all = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId single-star-target single.1
+    (leaf word_code project.tree-NodeId star_targets_tuple Need))
+
+abbrev pub Enabled : Domain
+Enabled = all.1
+
+abbrev pub Targets : Evidence
+Targets = Claim word_code project.tree-NodeId parse-star_targets Enabled
+
+pub star_targets : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    all.2 xs old new i d r → Targets xs old new i d r
+star_targets = prove word_code project.tree-NodeId parse-star_targets all
+    (λ j src s p b. parse-star_targets-eq_def src s p b j)

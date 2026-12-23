@@ -995,6 +995,13 @@ A miss returns no list and a hit seeds the sequence with one item.
 Four rules consume an optional trailing comma. Positional patterns
 leave it for the enclosing class pattern.
 
+`linked/TargetList.antt` follows `parse_star_targets` through the
+single-target test and the tuple alternative. The tuple retries at
+the original position with the state from the single-target miss.
+It collects comma-separated targets and builds a tuple in the store
+context. Each target lookup still requires a saved entry or depth
+exhaustion.
+
 `linked/SequenceFront.antt` follows a required first comma in tuple
 expressions and open sequence patterns. An absent tail gives a
 singleton ending just after the comma. A matching tail keeps its

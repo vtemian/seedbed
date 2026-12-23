@@ -712,6 +712,23 @@ class ImplementationLinks(unittest.TestCase):
         last = proof.split("parse_positional_patterns-returns-clause-gather known =", 1)[1]
         self.assertNotIn("known.optional-end", last)
 
+    def test_star_targets_try_a_single_target_before_building_the_store_tuple(self):
+        path = "src/parser/target.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.target_lists(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/target", original).split(),
+                         port_runtime.erase("parser/target", linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_star_target-found.ensures.lookup"), 5)
+        self.assertEqual(proof.count("known.repeat_star_target-sequence.ensures.comma"), 3)
+        self.assertEqual(proof.count("known.optional-end.ensures.model"), 2)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+        self.assertEqual(proof.count("known.single_star_target-found.ensures.edge"), 3)
+        self.assertEqual(proof.count("known.star_targets_tuple.ensures.targets"), 1)
+        self.assertIn("parse_star_targets-returns-in_err-budget-clause-targets", proof)
+
     def test_sequence_front_requires_the_comma_and_prepends_only_to_a_matching_tail(self):
         for name in ("parser/expression", "parser/pattern"):
             path = f"src/{name}.rt"

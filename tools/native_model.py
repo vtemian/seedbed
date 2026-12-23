@@ -2251,7 +2251,7 @@ def slice_choices(target):
               evidence={key: f"(λ n. {term})" for key, term in facts.items()}, label="slice")
 
 
-def tuple_items(multi):
+def tuple_items(multi, repeat="repeat_separated", label="items"):
     cases = {}
     for branch in ("-in_err-sequence", "-then-end-after_first", "-in_err-elts", ""):
         result, status = "Ok known.in_ok-sequence.field-0", "ok"
@@ -2271,9 +2271,9 @@ def tuple_items(multi):
                 {finish}))"""
             if multi:
                 post = f"inr (grind only known.if-end-after_first.is, {post})"
-        cases[branch] = f"""(known.first_item.result, known.borrow-repeat_separated.new, {result},
+        cases[branch] = f"""(known.first_item.result, known.borrow-{repeat}.new, {result},
             known.first_item.ensures.model,
-            grind only (known.in_{status}-sequence.is, known.repeat_separated-sequence.ensures.items), {post})"""
+            grind only (known.in_{status}-sequence.is, known.{repeat}-sequence.ensures.{label}), {post})"""
     return cases
 
 
@@ -3158,6 +3158,22 @@ def comma_lists(target):
         signature = pattern_signature(fn).replace("Step<NodeId>", "Step<Vec<NodeId>>")
         paths(target, f"parser/{module}", fn, signature, "CommaLists", name, name + "_model",
               tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence, label="gather")
+
+
+def target_lists(target):
+    tail = tuple_items(False, "repeat_star_target", "comma")
+    calls = child_call("parse_star_target", tail, "known.parse_star_target-found.ensures.lookup")
+    choice = choice_evidence("single_star_target", "known.star_targets_tuple.ensures.targets",
+                             "known.single_star_target-found.ensures.edge")
+    for name, result, proof, facts in (
+        ("star_targets_tuple", "Tuple", "target_tuple", calls),
+        ("parse_star_targets", "Targets", "star_targets", native_choices.descending(choice)),
+    ):
+        header = pattern_signature(name)
+        if name == "star_targets_tuple":
+            header = header.removeprefix("pub(super) ")
+        paths(target, "parser/target", name, header, "TargetList", result, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="targets")
 
 
 def sequence_front(target):
@@ -4160,7 +4176,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
-               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
+               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "FieldPositions", "Continuation", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
@@ -4294,6 +4310,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     repeat_lambda_params(target)
     comma_loops(target)
     comma_lists(target)
+    target_lists(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)
