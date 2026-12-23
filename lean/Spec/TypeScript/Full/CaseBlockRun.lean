@@ -48,7 +48,7 @@ theorem caseRest_succ (values : List Node) (fuel : Nat) (lo : pos ≤ src.length
   cases caseEntry (run (incremental extra) src d) ctx pos with
   | fail why => cases why <;> first | rfl | exact bindReply_pure ..
   | hit n q trace =>
-    unfold caseRest
+    dsimp only [caseRest]
     cases decoratorRest (caseEntry (run (incremental extra) src d) ctx) inside q (values ++ [n]) fuel with
     | fail => rfl
     | hit items p other =>
@@ -67,17 +67,15 @@ theorem caseRest_step (values : List Node) (fuel : Nat) (lo : pos ≤ src.length
   cases run (incremental extra) src d .case_clause ctx pos with
   | hit => rfl
   | fail why =>
-    cases why <;> try rfl
-    all_goals
-      cases run (incremental extra) src d .default_clause ctx pos with
-      | hit => rfl
-      | fail why => cases why <;> rfl
+    cases why <;> rfl
 
 private theorem eval_caseItems :
     eval src call ctx pos caseItems =
       decoratorRest (caseEntry call ctx) pos pos [] (src.length - pos + 1) := by
   simp only [caseItems, eval_map, eval_seq, eval_ref, eval_here, eval_many, eval_choice,
-    bindReply_assoc, bindReply_pure, decoratorRest, caseEntry]
+    bindReply_assoc, bindReply_pure, decoratorRest]
+  rw [show caseEntry call ctx = (fun q => choiceReply (call .case_clause ctx q)
+    (call .default_clause ctx q)) by rfl]
   cases gather (fun p => choiceReply (call .case_clause ctx p) (call .default_clause ctx p))
     pos (src.length - pos + 1) <;> simp [bindReply, Derivation.append]
 
@@ -88,7 +86,7 @@ private theorem cut_caseItems :
   cases hg : gather (caseEntry call ctx) pos (src.length - pos + 1) with
   | hit => simp
   | fail why =>
-    cases why <;> try simp
+    cases why <;> simp
     exact False.elim (gather_committed hg)
 
 theorem run_incremental_case_block (d : Nat) (on : extra .case_block = true) :
@@ -104,6 +102,7 @@ theorem run_incremental_case_block (d : Nat) (on : extra .case_block = true) :
     eval_importToken (by decide : TokenKind.leftBrace ≠ .eof),
     eval_importRequired (by decide : TokenKind.rightBrace ≠ .eof), import_cut_required,
     bindReply_assoc, bindReply_pure]
-  simp only [eval_caseItems, caseRest, caseClose, caseBlockNode, Enclosed.span]
+  simp only [eval_caseItems, caseRest, Enclosed.span]
+  rfl
 
 end Spec.TypeScript.Full
