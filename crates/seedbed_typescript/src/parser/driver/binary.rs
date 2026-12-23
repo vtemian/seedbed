@@ -303,15 +303,31 @@ mod tests {
     }
 
     #[test]
+    fn arithmetic_levels_reach_the_power_lookahead_before_unary() {
+        for (owner, needed) in [
+            (NodeRule::Multiplicative, 2),
+            (NodeRule::Additive, 3),
+            (NodeRule::Shift, 4),
+        ] {
+            let mut state = Parser::empty(Mode::Ts);
+            let rule = Rule::Node(owner);
+            assert!(matches!(
+                probe_incremental(b"/*", &mut state, request(needed - 1), rule),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+            assert!(matches!(
+                probe_incremental(b"/*", &mut state, request(needed), rule),
+                Err(StageError::Parse(ParseError::Lexical(
+                    LexError::UnterminatedComment { offset: 2 }
+                )))
+            ));
+            assert_eq!(state.log.checkpoint(), 0);
+        }
+    }
+
+    #[test]
     fn levels_descend_to_the_first_unavailable_operand_before_scanning() {
         for (owner, needed, pending) in [
-            (
-                NodeRule::Multiplicative,
-                2,
-                NodeRule::ExponentiationExpression,
-            ),
-            (NodeRule::Additive, 3, NodeRule::ExponentiationExpression),
-            (NodeRule::Shift, 4, NodeRule::ExponentiationExpression),
             (NodeRule::Equality, 2, NodeRule::Relational),
             (NodeRule::BitwiseAnd, 3, NodeRule::Relational),
             (NodeRule::BitwiseXor, 4, NodeRule::Relational),

@@ -11,6 +11,7 @@ mod key;
 mod list;
 mod member;
 mod object_binding;
+mod power;
 mod template;
 mod unary;
 mod yield_expression;
@@ -66,6 +67,8 @@ enum Frame {
     Retry(Request, Next),
     BinaryFirst(binary::Head),
     BinaryRight(binary::Prefix),
+    PowerBase(power::Base),
+    PowerRight(power::Prefix),
     UnaryOperand(unary::Head),
     UpdateOperand(Context),
     MemberHead(member::Head, member::Choice),
@@ -381,6 +384,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::LogicalAnd) => binary::start(state, inner, Level::LogicalAnd),
         Rule::Node(NodeRule::LogicalOr) => binary::start(state, inner, Level::LogicalOr),
         Rule::Node(NodeRule::Expression) => binary::start(state, inner, Level::Expression),
+        Rule::Node(NodeRule::ExponentiationExpression) => power::start(src, state, inner),
         Rule::Node(NodeRule::UnaryExpression) => unary::start(src, state, inner),
         Rule::Node(NodeRule::TypeAssertion) => unary::assertion(src, state.mode, inner),
         Rule::Node(NodeRule::AwaitExpression) => unary::await_start(src, state, inner),
@@ -437,6 +441,8 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         },
         Frame::BinaryFirst(head) => binary::first(src, state, head, reply),
         Frame::BinaryRight(prefix) => binary::right(src, state, prefix, reply),
+        Frame::PowerBase(base) => power::after_base(src, state, base, reply),
+        Frame::PowerRight(head) => power::right(state, head, reply),
         Frame::UnaryOperand(head) => unary::finish(state, head, reply),
         Frame::UpdateOperand(ctx) => unary::postfix(src, state, ctx, reply),
         Frame::MemberHead(head, choice) => member::after_head(src, state, head, choice, reply),
