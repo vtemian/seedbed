@@ -368,9 +368,9 @@ def growth_loop(target):
     old = """parser-grow = record {
   loop-state = λ now. Preserves now.args.state.old now.state.old;"""
     new = old[:-1] + """ ×
-      TrackGrowth now.args.source.now now.args.state.old now.args.pos now.args.budget now.args.rule
+      TrackGrowth Supported now.args.source.now now.args.state.old now.args.pos now.args.budget now.args.rule
           now.state.old now.best now.best_end;"""
-    file.write_text(f"from {module} use Track as TrackGrowth\n" + link.replace_once(file.read_text(), old, new))
+    file.write_text(f"from {module} use Supported, Track as TrackGrowth\n" + link.replace_once(file.read_text(), old, new))
     inputs = "known.args.source.now known.args.state.old known.args.pos known.args.budget known.args.rule"
     write = f"""{inputs}
     known.loop-state.state known.loop-state.best known.loop-state.best_end known.borrow-memo_put.new
@@ -385,12 +385,12 @@ def growth_loop(target):
       | inr way ↦ inr (grind only way.not-then-best_end-pos.branch,
           grind only (way.state-is, way.value-is, way.memo_dispatch-found.ensures.model))
     ])"""
-    finish = f"end_growth {child} known.args.state.new _ (grind default_tactic)"
+    finish = f"end_growth StaticRules {child} known.args.state.new _ (grind default_tactic)"
     proofs = {
-        "loop-state-init": f"(grind default_tactic, begin_growth {inputs})",
-        "loop-state-preserved": f"""(grind default_tactic, keep_growth {child}
+        "loop-state-init": f"(grind default_tactic, begin_growth StaticRules {inputs})",
+        "loop-state-preserved": f"""(grind default_tactic, keep_growth StaticRules {child}
     known.in-Some.field-0 (grind default_tactic) known.if-end-best_end.is)""",
-        "returns-then-stop_growth-clause-model": f"""stop_early {write} known.args.state.new _ {test}
+        "returns-then-stop_growth-clause-model": f"""stop_early StaticRules {write} known.args.state.new _ {test}
     (grind default_tactic) (grind default_tactic)""",
         "returns-in_err-found-clause-model": f"{finish} (Err known.in_err-found.field-0, known.in_err-found.is, refl)",
         "returns-clause-model": f"""{finish}
@@ -401,7 +401,7 @@ def growth_loop(target):
     }
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
-    imports = f"""from {module} use begin_growth, keep_growth, stop_early, end_growth
+    imports = f"""from {module} use Supported as StaticRules, begin_growth, keep_growth, stop_early, end_growth
 from Rattle.seedbed_python.specs.StopGrowth use Stop
 """
     text = link.replace_once(lib.read_text(), needs, imports + needs)

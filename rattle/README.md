@@ -911,7 +911,8 @@ return. Only the initial position with a positive budget selects
 that match. A miss or shorter or equal match returns the prior best
 with the child's updated state. An error keeps that state as well.
 
-`linked/Growth.antt` defines the loop invariant for dotted names and attributes.
+`linked/Growth.antt` takes the set of memoized rules as a parameter.
+The unconditional proof uses only dotted names and attributes.
 It equates the initial call with the remaining loop at the current
 state, best match and end. The native loop supplies the write, test
 and selected child contracts on each iteration. The existing measure

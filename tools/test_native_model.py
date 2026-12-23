@@ -257,12 +257,14 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn(f"ensures model {{ {model} source.now state.old state.new pos budget rule result }}", parser)
         invariant = (self.root / files[2]).read_text().split("parser-grow = record {", 1)[1].split("\n}", 1)[0]
         self.assertIn("Preserves now.args.state.old now.state.old ×", invariant)
+        self.assertIn("TrackGrowth Supported now.args.source.now", invariant)
         self.assertIn("now.state.old now.best now.best_end", invariant)
         self.assertIn("loop-state-measure = λ now. 18446744073709551616 - now.best_end", invariant)
         proof = self.lib.read_text()
         for suffix in ("-then-stop_growth", "-in_err-found", ""):
             clause = f"parser-grow-returns{suffix}-clause-model known = "
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("StaticRules known.args.source.now", body)
             self.assertIn("known.memo_put.ensures.model", body)
             self.assertIn("known.stop_growth.ensures.model", body)
             for fn in ("first_round", "memo_dispatch"):
