@@ -21,6 +21,7 @@ pub use crate::parser::keyword_head::{
 };
 pub use crate::parser::literal_type::parse_literal_type;
 pub use crate::parser::modifier::parse_modifier;
+pub use crate::parser::modifier_list::parse_modifier_list;
 pub use crate::parser::named::{
     parse_module_export_name, parse_namespace_segment, parse_property_access,
     parse_single_parameter,
