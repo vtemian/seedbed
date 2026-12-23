@@ -2927,6 +2927,45 @@ private def driverChoiceCases : IO (Array Json) := do
             ("tree", tree), ("trace", toJson trace), ("marks", toJson marks)])
   return cases
 
+private def driverElementCases : IO (Array Json) := do
+  let common := ["x", "π, y", "a\\u{62}", ",", ", , ...xs", "... /*π*/ xs",
+    "[]", "{key:name}", "...[x]", "...{key:name}", "x = y", "...xs = y", "x = yield",
+    "/*", "... /*", "x /*", "x = /*"]
+  let nested := ["x = yield /*π*/, y", "...xs = yield", "x = yield yield",
+    "x = yield /*π*/ * yield", "x = yield yield yield", "x = yield* y",
+    "x = yield yield yield yield"]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions do
+      let ctx := ((Initial.Context.forFile kind false).enter (.functionBody fn)).enter .allowIn
+      let before := head ++ " f(){var ["
+      let pos := before.toUTF8.size
+      for input in common ++ (if ctx.flags.yieldContext then nested else []) do
+        let text := before ++ " /*🍐*/ " ++ input ++ (if input.endsWith "/*" then "" else "] = src;}")
+        let src := Spec.Lexical.utf8_text text
+        let parsed : Initial.Reply Node :=
+          Initial.run (incremental driverRules) src 8 .binding_element ctx pos
+        let (tree, trace, marks) ← match parsed with
+          | .hit n stop tr => do
+            let value ← treeJson src n
+            let omitted := n.kind == .omittedExpression
+            if omitted then
+              unless n.span == ⟨pos, pos⟩ && decide (pos < stop) do throw (IO.userError text)
+            else
+              unless n.kind == .bindingElement && n.span.stop == stop do throw (IO.userError text)
+            let tree := if omitted then Json.arr #[value, toJson stop] else value
+            pure (tree, tr.tokens.map fun t => (t.goal.name, t.row), tr.marks.map markJson)
+          | .fail (.pending r) => pure (Json.mkObj [("pending", .str r.name)], [], [])
+          | .fail .exhausted => pure (Json.mkObj [("error", .str "exhausted")], [], [])
+          | .fail (.lexical d) =>
+            pure (Json.mkObj [("error", .str d.kind.name), ("offset", toJson d.offset)], [], [])
+          | _ => throw (IO.userError s!"Unexpected binding element failure in {text}")
+        cases := cases.push (Json.mkObj [("name", .str s!"driverElement{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str context), ("pos", toJson pos),
+          ("tree", tree), ("trace", toJson trace), ("marks", toJson marks)])
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2943,6 +2982,7 @@ private def probeGroups : List ProbeGroup := [
   [("modifierLists", modifierListCases)],
   [("driverYields", driverYieldCases)],
   [("driverChoices", driverChoiceCases)],
+  [("driverElements", driverElementCases)],
   [("jumps", jumpCases)],
   [("exportNamespaces", exportNamespaceCases)],
   [("literalTypes", nodeCases "literalType" literalTypeSites),

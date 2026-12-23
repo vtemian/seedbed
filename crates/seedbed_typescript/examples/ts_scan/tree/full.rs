@@ -584,6 +584,7 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
     Ok(match name {
         "binding_identifier" => (NodeRule::BindingIdentifier, 1),
         "binding_name" => (NodeRule::BindingName, 2),
+        "binding_element" => (NodeRule::BindingElement, 8),
         "statement" => (NodeRule::Statement, 2),
         "property_identifier" => (NodeRule::PropertyIdentifier, 1),
         "identifier_reference" => (NodeRule::IdentifierReference, 1),
@@ -720,6 +721,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
             NodeRule::AssignmentExpression
                 | NodeRule::YieldExpression
                 | NodeRule::BindingName
+                | NodeRule::BindingElement
                 | NodeRule::Statement
         )
     );
