@@ -403,7 +403,7 @@ from Rattle.seedbed_python.specs.GuardedGrowth use Active as ActivePrimary
       | inl way ↦ inl ((way.if-best_end-pos.is, way.if-budget-gt0.is),
           grind only (way.state-is, way.value-is, way.first_round-found.ensures.atom))
       | inr way ↦ inr (grind only way.not-then-best_end-pos.branch,
-          grind only (way.state-is, way.value-is, way.memo_dispatch-found.ensures.member))
+          grind only (way.state-is, way.value-is, way.memo_dispatch-found.ensures.member 0))
     ])"""
     finish = f"end_growth StaticRules {child} known.args.state.new _ (grind default_tactic)"
     primary_finish = f"end_loop {primary_child} known.args.state.new _ (grind default_tactic)"
@@ -714,9 +714,14 @@ def primary_tails(target):
     inside = ("", "-in_err-found-2", "-then-not-at-2")
     invoke = dict.fromkeys((*inside, "-in-Some", "-in_err-args", "-in_err-args-2",
                             "-in_err-keywords", "-in_err-keywords-2"), entered)
-    index = dict.fromkeys((*inside, "-else-found-2"), entered)
-    for tail in (invoke, index):
-        tail["-then-not-at"] = "(λ _. grind default_tactic)"
+    invoke["-then-not-at"] = "(λ _. grind default_tactic)"
+    closed = {"-then-not-at-2": "inr (grind default_tactic)",
+              "": "inl (grind default_tactic, known.finish.ensures.model)"}
+    slices = hit_outcomes(closed, repeat=True)
+    slices["-else-found-2"] = slices.pop("-else-found")
+    index = {k: f"""inl (grind default_tactic, (known.borrow-parse_slices.new,
+        known.parse_slices-found.result, known.parse_slices-found.ensures.tuple, {v}))""" for k, v in slices.items()}
+    index["-then-not-at"] = "inr (grind default_tactic)"
     outcomes = hit_outcomes("(absurd (never known.in-Some-found.field-0 (grind default_tactic)))", repeat=True)
     outcomes["-else-found-2"] = outcomes.pop("-else-found")
     outcomes["-in_err-args"] = outcomes["-in_err-keywords"] = outcomes[""]
@@ -725,13 +730,14 @@ def primary_tails(target):
     for name, result, proof, tail in (
         ("call_with_generator", "GeneratorRule", "generator_rule_model", generator),
         ("call", "CallRule", "invoke_model", invoke),
-        ("subscript", "IndexRule", "index_rule_model", index),
+        ("subscript", "Index", "index_rule_model", index),
     ):
         header = (pattern_signature(name).removeprefix("pub(super) ") if name == "call_with_generator"
                   else native_atoms.signature(name))
         calls = child_call("parse_primary", tail, "known.parse_primary-found.ensures.lookup ready")
         facts = {key: f"(λ ready. {term})" for key, term in calls.items()}
-        paths(target, "parser/expression", name, header, "PrimaryTail", result, proof,
+        module = "Subscript" if name == "subscript" else "PrimaryTail"
+        paths(target, "parser/expression", name, header, module, result, proof,
               tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="member")
 
 
@@ -742,17 +748,19 @@ def primary_raw(target):
           "attribute_model", tuple(k for k in member if k), MEMO_ARGS[:-1], recursive=True, evidence=member, label="member")
     actions = ("attribute", "call_with_generator", "call", "subscript", "parse_atom")
     facts = native_choices.ordered(actions, lambda child, tail: choice_evidence(
-        child, tail, f"known.{child}-found.ensures.member"), "known.parse_atom.ensures.atom")
-    paths(target, "parser/expression", "primary_raw", pattern_signature("primary_raw"), "PrimaryRaw", "Primary",
-          "primary_raw_model", tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="member")
+        child, tail, f"known.{child}-found.ensures.member" + (" n" if child == "subscript" else "")),
+        "known.parse_atom.ensures.atom")
+    paths(target, "parser/expression", "primary_raw", pattern_signature("primary_raw"), "Subscript", "Primary",
+          "primary_raw_model", tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, label="member",
+          evidence={key: f"(λ n. {term})" for key, term in facts.items()})
     header = memo_signature("memo_dispatch")
     block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
     arms = re.findall(r"(Memoized::\w+) =>", block)
     if len(arms) != 14 or arms.count("Memoized::Primary") != 1:
         raise ValueError("unexpected primary dispatch")
-    child = dispatch_proof(arms, "Primary", "primary_raw", "member")
-    paths(target, "parser", "memo_dispatch", header, "PrimaryRaw", "Dispatch", "primary_dispatch", (), MEMO_ARGS,
-          recursive=True, label="member", evidence=f"({child})")
+    child = dispatch_proof(arms, "Primary", "primary_raw", "member n")
+    paths(target, "parser", "memo_dispatch", header, "Subscript", "Dispatch", "primary_dispatch", (), MEMO_ARGS,
+          recursive=True, label="member", evidence=f"(λ n. {child})")
 
 
 def attributes(target):
@@ -3780,7 +3788,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "SliceBounds", "SliceChoice", "Tuples", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
-               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw",
+               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",

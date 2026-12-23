@@ -224,7 +224,8 @@ class ImplementationLinks(unittest.TestCase):
             linked = (self.root / path).read_text()
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         proof = self.lib.read_text()
-        self.assertIn("way.primary_raw.ensures.member", proof)
+        self.assertIn("way.primary_raw.ensures.member n", proof)
+        self.assertEqual(proof.count("known.subscript-found.ensures.member n"), 3)
         self.assertEqual(proof.count("known.attribute-found.ensures.member"), 9)
         self.assertEqual(proof.count("known.parse_primary-found.ensures.lookup ready"), 4)
         self.assertIn("known.element-value.value", proof)
@@ -242,6 +243,8 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertEqual(proof.count("known.parse_primary-found.ensures.lookup ready"), 25)
         self.assertEqual(proof.count("known.parse_genexp-found.ensures.opening"), 5)
+        self.assertEqual(proof.count("known.parse_slices-found.ensures.tuple"), 4)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
         self.assertIn("known.in_err-found-2.field-0", proof)
         self.assertEqual(proof.count("absurd (never known.in-Some-found.field-0"), 3)
 

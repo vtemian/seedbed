@@ -969,11 +969,17 @@ rounds, including stops, errors and nonadvancing results.
 parsing. After an attribute miss, `linked/PrimaryTail.antt` follows
 the generator call, ordinary call and subscript in order. Each
 child needs a cached primary or zero depth. On a primary match
-the corresponding opening delimiter must be absent at its end.
-The generator rule can still return a depth error. If every
-alternative misses, the fallback uses the atom condition in
-the last parser state. Matching call and subscript delimiters
-still need proofs of the argument and slice parsers.
+the call rules require an absent opening parenthesis. The
+generator rule can still return a depth error. If every alternative
+misses, the fallback uses the atom condition in the last parser state.
+
+`linked/Subscript.antt` follows a matching opening square bracket
+through `parse_slices` and checks the closing bracket in the
+resulting state. Only a hit followed by the closing bracket
+allocates the subscript node. Index zero keeps the absent-bracket
+condition. Each successor uses the corresponding slice proof.
+The raw primary and memo dispatch proofs accept either case.
+The growth loop still uses index zero.
 
 `linked/PrimaryEntry.antt` connects `parse_primary` to that loop.
 Only a fresh entry after descent requires the growth condition.

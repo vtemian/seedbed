@@ -4,11 +4,10 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
 from ml.Proofs.Parser.PrimaryAlts use parse-primary-eq
 from ml.Proofs.Parser.PrimaryCallDef use call-eq, call_tail
 from ml.Proofs.Parser.PrimaryCalls use call_with_generator_eq, gen_tail, add_two
-from ml.Proofs.Parser.PrimarySub use subscript-eq, sub_tail
 from ml.Proofs.Parser.SeedAlt use seed_then
 from ml.SeedbedPython.FunsPart001 use singleton_seq, seedbed_python-parser-action-finish as finish
 from ml.SeedbedPython.FunsPart024 use parse-primary, parse-genexp, call_with_generator,
-    seedbed_python-parser-expression-call as invoke, subscript
+    seedbed_python-parser-expression-call as invoke
 from ml.SeedbedPython.Types use Memoized-primary-con as primary
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
@@ -101,15 +100,6 @@ pub invoke_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeSte
     CallRule xs old new i d r
 invoke_model = skip model.TokenKind-lpar-con invoke call_tail call-eq
     (λ z src s p b away. rejected (state_code step_code) s z.end model.TokenKind-lpar-con _ (miss s) away)
-
-abbrev pub IndexRule : Evidence
-IndexRule = Skip model.TokenKind-lsqb-con subscript
-
-pub index_rule_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (Seed xs old i d → Call parse-primary xs old new i d r (Later (Away model.TokenKind-lsqb-con) (Empty new r) xs d)) →
-    IndexRule xs old new i d r
-index_rule_model = skip model.TokenKind-lsqb-con subscript sub_tail subscript-eq
-    (λ z src s p b away. rejected (state_code step_code) s z.end model.TokenKind-lsqb-con _ (miss s) away)
 
 abbrev Never : Post
 Never s h = ⊥
