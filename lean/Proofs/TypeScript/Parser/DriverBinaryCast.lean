@@ -24,7 +24,7 @@ private theorem cast_eq (src : Slice U8) (s : full.Parser) (head : Head) (left :
       | .Err e =>
         let next ← failed e
         ok (next, u)) := by
-  cases kind <;> rfl
+  cases kind <;> simp only [binary.cast, encodeAssertion, Std.bind_ok, assertionNode] <;> congr 1
 
 private theorem push_assertion_spec {src : Source} {s : full.Parser}
     (ctx : Initial.Context) (kind : Full.Assertion) {left p : full.Parsed} {a ty : Full.Node}

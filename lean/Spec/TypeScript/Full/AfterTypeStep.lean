@@ -62,14 +62,18 @@ theorem afterTypeSelect_token (selected : afterTypeSelect kind = some (level, op
   | some x =>
     rw [a] at selected
     cases selected
-    exact eq_of_beq (List.find?_some a)
+    unfold AfterLevel.find at a
+    have picked := List.find?_some a
+    exact eq_of_beq picked
   | none =>
     rw [a] at selected
     cases b : AfterLevel.sums.find kind with
     | some x =>
       rw [b] at selected
       cases selected
-      exact eq_of_beq (List.find?_some b)
+      unfold AfterLevel.find at b
+      have picked := List.find?_some b
+      exact eq_of_beq picked
     | none =>
       rw [b] at selected
       cases c : AfterLevel.shifts.find kind with
@@ -77,7 +81,9 @@ theorem afterTypeSelect_token (selected : afterTypeSelect kind = some (level, op
       | some x =>
         rw [c] at selected
         cases selected
-        exact eq_of_beq (List.find?_some c)
+        unfold AfterLevel.find at c
+        have picked := List.find?_some c
+        exact eq_of_beq picked
 
 private theorem eval_afterOperand (level : AfterLevel) :
     eval src call ctx pos level.operand =

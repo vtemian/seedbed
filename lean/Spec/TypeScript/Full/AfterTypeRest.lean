@@ -22,7 +22,7 @@ theorem foldBuilders_succ (step : Nat → Reply (Node → Node)) (left : Node) (
     foldBuilders step left pos (fuel + 1) finish =
       foldBuilder (step pos) left pos (finish left pos)
         (fun v q => foldBuilders step v q fuel finish) := by
-  rw [foldBuilders, gather, foldBuilder]
+  rw [foldBuilders, gather, foldBuilder.eq_def]
   cases step pos with
   | fail why =>
     cases why <;> try rfl

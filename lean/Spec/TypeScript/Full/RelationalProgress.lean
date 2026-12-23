@@ -67,10 +67,10 @@ private theorem foldBuilder_afterType {mk : Node → Node} {q : Nat}
     cases why <;> first | rfl | exact False.elim (gather_committed hg)
   | hit xs last rest =>
     have bound := (gather_hit_iff.mp hg).2.bounds
-    have advance := Nat.lt_of_lt_of_le lt ((Nat.le_add_right q xs.length).trans bound)
+    have advance := Nat.lt_of_lt_of_le lt (Nat.le_trans (Nat.le_add_right q xs.length) bound)
     simp only [bind_hit, prependReply, foldBuilder, ite_eq_right (Nat.not_le_of_lt advance)]
     cases more (xs.foldl (fun v op => op v) (mk left)) last <;>
-      simp [prependReply, Derivation.append]
+      simp [Derivation.append]
 
 theorem operatorFallback_step (hs : scan src pos .normal ctx.mode = .ok t) :
     foldBuilder (operatorFallbackStep r src ctx (run (incremental extra) src d) pos t)

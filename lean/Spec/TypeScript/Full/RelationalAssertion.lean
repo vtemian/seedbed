@@ -91,7 +91,7 @@ private theorem eval_assertionHead (hs : scan src pos .normal ctx.mode = .ok t) 
     · have other : t.kind ≠ .kwSatisfies := by rw [first]; decide
       simp only [Bool.false_eq_true, ite_eq_left first, ite_eq_right other, ↓reduceIte, choice_end]
     by_cases second : t.kind = .kwSatisfies <;>
-      simp only [Bool.false_eq_true, first, second, ↓reduceIte, choiceReply]
+      simp [first, second, choiceReply]
 
 theorem eval_relationalAssertion (hs : scan src pos .normal ctx.mode = .ok t) :
     eval src call ctx pos assertionSuffix =
