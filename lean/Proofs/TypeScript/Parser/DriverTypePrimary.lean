@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.type_primary
 open Spec.TypeScript
 
 private inductive Path (q : full.Request) : Step → List ChoiceRow → Prop where
-  | keyword : Path q (.Call (.Node .KeywordType) q (.TypeKeyword q)) [(.KeywordType, "keyword")]
+  | keyword : Path q (.Call (.Node .KeywordType) q (.Types (.Keyword q))) [(.KeywordType, "keyword")]
   | more {k label next tail rest} (plain : plainNode k = true)
       (jump : driver.retry q next = ok tail) (path : Path q tail rest) :
       Path q (.Call (.Node k) q (.Retry q next)) ((k, label) :: rest)

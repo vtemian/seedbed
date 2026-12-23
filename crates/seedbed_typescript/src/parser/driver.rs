@@ -99,6 +99,8 @@ enum Next {
 }
 
 enum TypeFrame {
+    Group(type_group::Head),
+    Keyword(Request),
     Series(type_series::Head, type_series::Phase),
     Operand(type_operator::Head),
     Infer(infer::Head, infer::Phase),
@@ -147,8 +149,6 @@ enum Frame {
     BindingInit(binding_element::Head),
     Bracket(key::Head),
     Group(atom::Head),
-    TypeGroup(type_group::Head),
-    TypeKeyword(Request),
     PropertyRest(Request, usize),
     Shorthand(binding_property::Head, usize),
     PropertyKey(binding_property::Head),
@@ -613,6 +613,8 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
+        TypeFrame::Group(head) => type_group::finish(src, state, &head, reply),
+        TypeFrame::Keyword(q) => type_primary::after_keyword(src, state.mode, q, reply),
         TypeFrame::Postfix(head) => type_postfix::after_head(src, state, head, reply),
         TypeFrame::Series(head, phase) => type_series::resume(src, state, head, phase, reply),
         TypeFrame::Operand(head) => type_operator::after_operand(state, head, reply),
@@ -700,8 +702,6 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         }
         Frame::Bracket(head) => key::finish(src, state, &head, reply),
         Frame::Group(head) => atom::finish(src, state, &head, reply),
-        Frame::TypeGroup(head) => type_group::finish(src, state, &head, reply),
-        Frame::TypeKeyword(q) => type_primary::after_keyword(src, state.mode, q, reply),
         Frame::TemplateChild(flavor, context) => {
             template::after_child(src, state, flavor, context, reply)
         }

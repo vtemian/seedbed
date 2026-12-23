@@ -17,7 +17,7 @@ private theorem call_type (src : Slice U8) (s t : full.Parser) (q : full.Request
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
           .type ctx left.span.stop.val)))
       (.Call (.Node .«Type») { q with pos := left.span.stop }
-        (.TypeGroup ⟨s.log.live, q.context, left.span⟩)) t := by
+        (.Types (.Group ⟨s.log.live, q.context, left.span⟩))) t := by
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t { q with pos := left.span.stop } (.Node .«Type») ctx rfl
       (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1)
@@ -31,10 +31,10 @@ private theorem call_type (src : Slice U8) (s t : full.Parser) (q : full.Request
   | Err err =>
     cases err with
     | Pending d =>
-      simp only [resume, finish]
+      simp only [resume, resume_type, finish]
       exact pending_spec h grow (by rw [reply.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [resume, finish, failed, Std.bind_ok, WP.spec_ok] <;>
+      cases e <;> simp only [resume, resume_type, finish, failed, Std.bind_ok, WP.spec_ok] <;>
         apply Delivers.done <;> refine ⟨grow, ?_⟩
       case Miss => rw [reply.2]; rfl
       case TooLarge => exact reply

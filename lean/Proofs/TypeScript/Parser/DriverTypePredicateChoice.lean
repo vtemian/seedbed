@@ -49,13 +49,13 @@ private theorem predicate_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
       exact (suffix_chain q).delivers .primary_type ih hm hc h
 
 private theorem keep_keyword {src : Slice U8} {t : full.Parser} {q : full.Request} {r : Reply}
-    (hne : r ≠ .Err (.Parse .Miss)) : resume src t (.TypeKeyword q) r = ok (.Done r, t) := by
+    (hne : r ≠ .Err (.Parse .Miss)) : resume src t (.Types (.Keyword q)) r = ok (.Done r, t) := by
   cases r with
-  | Ok => simp only [resume, after_keyword, Std.bind_ok]
+  | Ok => simp only [resume, resume_type, after_keyword, Std.bind_ok]
   | Err err =>
     cases err with
-    | Pending => simp only [resume, after_keyword, Std.bind_ok]
-    | Parse e => cases e <;> first | exact False.elim (hne rfl) | simp only [resume, after_keyword, Std.bind_ok]
+    | Pending => simp only [resume, resume_type, after_keyword, Std.bind_ok]
+    | Parse e => cases e <;> first | exact False.elim (hne rfl) | simp only [resume, resume_type, after_keyword, Std.bind_ok]
 
 theorem keyword_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -65,14 +65,14 @@ theorem keyword_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         (nodeRun (specSource src) q.depth.val .KeywordType ctx q.pos.val))
         (Full.primaryTypePredicate (specSource src)
           (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
-          ctx q.pos.val))) (.Call (.Node .KeywordType) q (.TypeKeyword q)) s := by
+          ctx q.pos.val))) (.Call (.Node .KeywordType) q (.Types (.Keyword q))) s := by
   apply Delivers.call (Nat.lt_succ_self _) (ih.node .KeywordType rfl hm hc h)
   intro r t post
   by_cases miss : r = .Err (.Parse .Miss)
   · subst r
     obtain ⟨ext, tokens, hit⟩ := post
     rw [hit]
-    simp only [resume, after_keyword, Initial.markReply, Initial.choiceReply]
+    simp only [resume, resume_type, after_keyword, Initial.markReply, Initial.choiceReply]
     apply WP.spec_bind (predicate_spec src t q ctx
       (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1 ih)
     intro result tail

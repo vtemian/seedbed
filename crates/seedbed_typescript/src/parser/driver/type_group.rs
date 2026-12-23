@@ -1,4 +1,4 @@
-use super::{Frame, Reply, Step, failed, pending, publish, type_close};
+use super::{Frame, Reply, Step, TypeFrame, failed, pending, publish, type_close};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
@@ -26,7 +26,11 @@ fn group(state: &mut Parser, inner: Request, left: Token) -> Step {
     if let Err(e) = state.log.push(left) {
         return failed(e);
     }
-    Step::Call(Rule::Node(NodeRule::Type), child, Frame::TypeGroup(head))
+    Step::Call(
+        Rule::Node(NodeRule::Type),
+        child,
+        Frame::Types(TypeFrame::Group(head)),
+    )
 }
 
 pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {

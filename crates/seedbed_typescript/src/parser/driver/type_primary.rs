@@ -1,4 +1,4 @@
-use super::{Frame, Next, Reply, Step, failed};
+use super::{Frame, Next, Reply, Step, TypeFrame, failed};
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::Request;
@@ -43,9 +43,11 @@ pub(super) fn retry(q: Request, alt: Alternative) -> Step {
         Alternative::Object => candidate(q, NodeRule::TypeLiteral, Alternative::Literal),
         Alternative::Literal => candidate(q, NodeRule::LiteralType, Alternative::Template),
         Alternative::Template => candidate(q, NodeRule::TemplateLiteralType, Alternative::Keyword),
-        Alternative::Keyword => {
-            Step::Call(Rule::Node(NodeRule::KeywordType), q, Frame::TypeKeyword(q))
-        }
+        Alternative::Keyword => Step::Call(
+            Rule::Node(NodeRule::KeywordType),
+            q,
+            Frame::Types(TypeFrame::Keyword(q)),
+        ),
         Alternative::Asserts => candidate(q, NodeRule::AssertsPredicate, Alternative::This),
         Alternative::This => candidate(q, NodeRule::ThisType, Alternative::Query),
         Alternative::Query => candidate(q, NodeRule::TypeQuery, Alternative::Import),
