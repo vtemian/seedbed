@@ -548,7 +548,11 @@ mod tests {
                 ARGUMENTS,
                 NodeRule::ExportedDeclaration,
             ),
-            ("p (yield, {})", ARGUMENTS, NodeRule::GetAccessor),
+            (
+                "p (yield, {x:class C{}})",
+                ARGUMENTS,
+                NodeRule::ClassExpression,
+            ),
             (
                 "p (yield, ...x=>{class C{}})",
                 ARGUMENTS,
@@ -559,9 +563,17 @@ mod tests {
                 TYPE_PARAMETERS,
                 NodeRule::ExportedDeclaration,
             ),
-            ("p }", PROPERTIES, NodeRule::GetAccessor),
-            ("p ...yield, }", PROPERTIES, NodeRule::GetAccessor),
-            ("p ...yield, name", PROPERTIES, NodeRule::GetAccessor),
+            ("p key:class C{}", PROPERTIES, NodeRule::ClassExpression),
+            (
+                "p ...yield, x=class C{}",
+                PROPERTIES,
+                NodeRule::ClassExpression,
+            ),
+            (
+                "p ...yield, [class C{}]:1",
+                PROPERTIES,
+                NodeRule::ClassExpression,
+            ),
             (
                 "p ...yield, ...x=>{class C{}}",
                 PROPERTIES,

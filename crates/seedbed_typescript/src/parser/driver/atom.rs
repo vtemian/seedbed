@@ -389,7 +389,7 @@ mod tests {
         for (text, expected) in [
             ("p (x=>{class C{}})", NodeRule::ExportedDeclaration),
             ("p (yield, x=>{class C{}})", NodeRule::ExportedDeclaration),
-            ("p [{}]", NodeRule::GetAccessor),
+            ("p [{x:class C{}}]", NodeRule::ClassExpression),
             ("p `a${x=>{class C{}}}`", NodeRule::ExportedDeclaration),
             ("p new C(x=>{class C{}})", NodeRule::ExportedDeclaration),
             ("p class C {}", NodeRule::ClassExpression),
@@ -404,7 +404,7 @@ mod tests {
             let mut state = Parser::empty(Mode::Tsx);
             let name = Rule::Node(NodeRule::IdentifierReference);
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
-            let mut q = request(32);
+            let mut q = request(64);
             q.pos = 1;
             q.context.yield_context = true;
             let Err(StageError::Pending(Rule::Node(target))) =
@@ -418,10 +418,10 @@ mod tests {
         }
         let mut state = Parser::empty(Mode::Ts);
         assert!(matches!(
-            probe_incremental(b"{}", &mut state, request(5), PRIMARY),
-            Err(StageError::Pending(Rule::Node(NodeRule::GetAccessor)))
+            probe_incremental(b"{}", &mut state, request(16), PRIMARY),
+            Ok(Value::Node(_))
         ));
-        assert_eq!(state.log.checkpoint(), 0);
+        assert_eq!(state.log.checkpoint(), 2);
     }
 
     #[test]

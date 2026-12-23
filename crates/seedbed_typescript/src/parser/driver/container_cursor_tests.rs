@@ -221,8 +221,8 @@ fn later_failure_uses_the_cursor_and_pending_restores_the_prefix() {
     ));
     let properties = Rule::Items(ItemsRule::PropertyList);
     assert!(matches!(
-        read("π ...x as .y, key", &mut s, properties),
-        Err(StageError::Pending(Rule::Node(NodeRule::GetAccessor)))
+        read("π ...x as .y, key:class C{}", &mut s, properties),
+        Err(StageError::Pending(Rule::Node(NodeRule::ClassExpression)))
     ));
     assert_eq!(s.log.checkpoint(), saved);
 }

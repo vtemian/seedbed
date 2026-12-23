@@ -303,7 +303,7 @@ mod tests {
                 NodeRule::ExportedDeclaration,
             ),
             ("p new C.x(x=>{class C{}})", NodeRule::ExportedDeclaration),
-            ("p new C({})", NodeRule::GetAccessor),
+            ("p new C({x:class C{}})", NodeRule::ClassExpression),
         ] {
             let src = text.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
