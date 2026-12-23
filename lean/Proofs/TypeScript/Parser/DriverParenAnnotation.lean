@@ -6,15 +6,15 @@ namespace seedbed_typescript.parser.driver.paren_arrow
 open Spec.TypeScript
 
 variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
-    {first : Token} {mods : Option (Initial.Items Full.Node)} {pos : Usize}
-    {tr : Initial.Derivation} {ps : Full.Delimited} {params : full.Items}
+    {first : Token} {mods : Option (Initial.Items Full.Node)} {types : Option Full.Delimited}
+    {pos : Usize} {tr : Initial.Derivation} {ps : Full.Delimited} {params : full.Items}
 
-theorem annotation_spec (ready : Ready src s t head ctx first mods pos tr)
+theorem annotation_spec (ready : Ready src s t head ctx first mods types pos tr)
     (items : full.ItemsRel (specSource src) t params ps.items params.span.stop.val) :
     annotation head params pos ⦃ next =>
       Delivers src (head.lead.q.depth.val + 1) (nodePost src s (afterHead src ctx head
         (Initial.prependReply tr (Full.parenAfterList (specSource src) ctx
-          (calls src head) first mods ps pos.val)))) next t ⦄ := by
+          (calls src head) first mods types ps pos.val)))) next t ⦄ := by
   rw [annotation, WP.spec_ok]
   let q := {head.lead.q with pos}
   apply Delivers.call (Nat.lt_succ_self _)

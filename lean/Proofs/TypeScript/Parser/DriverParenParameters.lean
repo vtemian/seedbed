@@ -15,13 +15,16 @@ private theorem parameters_eq (head : Head) (ctx : Initial.Context) (pos : Usize
   cases head.lead.is_async <;> rfl
 
 theorem parameters_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
-    (first : Token) (mods : Option (Initial.Items Full.Node)) (pos : Usize) (tr : Initial.Derivation)
+    (first : Token) (mods : Option (Initial.Items Full.Node)) (types : Option Full.Delimited)
+    (pos : Usize) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : head.lead.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.lead.q.depth.val)
     (saved : head.lead.saved = s.log.live) (ext : full.Extends s t)
     (start : head.start.val = first.span.start)
     (modifiers : ∃ value, full.resolveOptional (full.decode (specSource src) t.nodes.val)
       head.modifier = some value ∧ value.map (Full.arrowSingleton head.lead.q.pos.val) = mods)
+    (resolvedTypes : full.resolveOptionalItems (specSource src) (full.decode (specSource src) t.nodes.val)
+      head.type_parameters = some (types.map Full.Delimited.items))
     (seen : ∃ left, Initial.scan (specSource src) pos.val .normal ctx.mode = .ok left ∧
       left.kind = .leftParen ∧ first.span.start ≤ left.span.start)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
@@ -30,7 +33,7 @@ theorem parameters_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx 
       (Full.parenAfterHead (specSource src) ctx head.lead.q.pos.val call head.lead.is_async
         head.lead.definite (Initial.prependReply tr (Initial.bindReply
           (call .parenthesized_head (Full.parenScope ctx head.lead.is_async) pos.val)
-          (Full.parenAfterList (specSource src) ctx call first mods))))) next t ⦄ := by
+          (Full.parenAfterList (specSource src) ctx call first mods types))))) next t ⦄ := by
   intro call
   rw [parameters_eq head ctx pos hc, WP.spec_ok]
   let scope := Full.parenScope ctx head.lead.is_async
@@ -45,7 +48,7 @@ theorem parameters_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx 
   change driver.resume src u (.ParenArrow (.Parameters head)) r ⦃ next out => Delivers src (head.lead.q.depth.val + 1) (nodePost src s
     (afterHead src ctx head (Initial.prependReply tr (Initial.bindReply
       (call .parenthesized_head scope pos.val)
-      (Full.parenAfterList (specSource src) ctx call first mods))))) next out ⦄
+      (Full.parenAfterList (specSource src) ctx call first mods types))))) next out ⦄
   cases r with
   | Err err =>
     cases err with
@@ -69,9 +72,10 @@ theorem parameters_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx 
     have hb : first.span.start ≤ span.stop.val := lo.trans (beginEq.ge.trans rel.bounds.1)
     have mode := hm.trans (congrArg specMode more.1.symm)
     obtain ⟨v, hm, eq⟩ := modifiers
-    have ready : Ready src s u head ctx first mods span.stop (tr.append last) :=
+    have ready : Ready src s u head ctx first mods types span.stop (tr.append last) :=
       ⟨mode, hc, h, h32, ih, saved, grow, start, ⟨v, arrow.optional_grow hm more.2.2.1, eq⟩,
-        ⟨hb, rel.bound⟩, by simp [ht, tokens, Initial.Derivation.append]⟩
+        full.resolveOptionalItems_grow resolvedTypes more.2.2.1, ⟨hb, rel.bound⟩,
+        by simp [ht, tokens, Initial.Derivation.append]⟩
     rw [hit, rel.cursor, bind_hit, Full.prependReply_append]
     simp only [driver.resume, resume]
     apply WP.spec_bind (annotation_spec (ps := ps) ready rel.inner)

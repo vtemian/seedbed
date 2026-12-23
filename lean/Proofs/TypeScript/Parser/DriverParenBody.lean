@@ -29,7 +29,7 @@ private theorem colon_eq (src : Slice U8) (mode : token.Mode) (pos : Usize)
 private theorem needs_colon_eq {src : Source} {t : full.Parser} {ctx : Initial.Context}
     {a : Full.ArrowHead} (input : Body) (hc : input.head.lead.q.context = full.project ctx)
     (fields : arrow.ParenFields src t ctx input.head.start input.head.lead.q.pos
-      input.head.modifier input.parameters input.result input.marker a) :
+      input.head.modifier input.head.type_parameters input.parameters input.result input.marker a) :
     needs_colon input = ok (Full.parenNeedsColon ctx input.head.lead.definite a) := by
   have present : input.result.isSome = a.result.isSome := by
     have ty := fields.annotation
@@ -52,14 +52,14 @@ private theorem finish_eq (src : Slice U8) (t : full.Parser) (input : Body) (ctx
     (a : Full.ArrowHead) (p : full.Parsed) (hm : ctx.mode = specMode t.mode)
     (hc : input.head.lead.q.context = full.project ctx)
     (fields : arrow.ParenFields (specSource src) t ctx input.head.start input.head.lead.q.pos
-      input.head.modifier input.parameters input.result input.marker a) :
+      input.head.modifier input.head.type_parameters input.parameters input.result input.marker a) :
     finish src t input (.Ok (.Node p)) =
       if Full.parenNeedsColon ctx input.head.lead.definite a &&
           !Full.parenColon (specSource src) ctx p.span.stop.val then
         rollback t input.head.lead.saved
       else publish t ⟨⟨input.head.start, p.span.stop⟩, full.project ctx,
-        .ParenArrow input.head.lead.q.pos input.head.modifier input.parameters input.result
-          input.marker p.id⟩ := by
+        .ParenArrow input.head.lead.q.pos input.head.modifier input.head.type_parameters
+          input.parameters input.result input.marker p.id⟩ := by
   simp only [finish, needs_colon_eq input hc fields, colon_eq src t.mode p.span.stop ctx hm,
     Std.bind_ok, hc]
   cases Full.parenNeedsColon ctx input.head.lead.definite a <;>
@@ -80,7 +80,7 @@ theorem body_spec (src : Slice U8) (s t : full.Parser) (input : Body) (ctx : Ini
     (h32 : U32.max < Usize.max) (ih : Children src input.head.lead.q.depth.val)
     (saved : input.head.lead.saved = s.log.live) (ext : full.Extends s t)
     (fields : arrow.ParenFields (specSource src) t ctx input.head.start input.head.lead.q.pos
-      input.head.modifier input.parameters input.result input.marker a)
+      input.head.modifier input.head.type_parameters input.parameters input.result input.marker a)
     (bounds : a.start ≤ input.stop.val ∧ input.stop.val ≤ (specSource src).length)
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     body input ⦃ next => Delivers src (input.head.lead.q.depth.val + 1) (nodePost src s

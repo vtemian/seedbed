@@ -15,8 +15,8 @@ abbrev afterHead (src : Slice U8) (ctx : Initial.Context) (head : Head) :=
     head.lead.is_async head.lead.definite
 
 structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
-    (first : Token) (mods : Option (Initial.Items Full.Node)) (pos : Usize)
-    (tr : Initial.Derivation) : Prop where
+    (first : Token) (mods : Option (Initial.Items Full.Node)) (types : Option Full.Delimited)
+    (pos : Usize) (tr : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : head.lead.q.context = full.project ctx
   valid : s.log.Valid
@@ -27,22 +27,24 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initia
   start : head.start.val = first.span.start
   modifiers : ∃ value, full.resolveOptional (full.decode (specSource src) t.nodes.val)
     head.modifier = some value ∧ value.map (Full.arrowSingleton head.lead.q.pos.val) = mods
+  resolvedTypes : full.resolveOptionalItems (specSource src) (full.decode (specSource src) t.nodes.val)
+    head.type_parameters = some (types.map Full.Delimited.items)
   bounds : first.span.start ≤ pos.val ∧ pos.val ≤ (specSource src).length
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens
 
 variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
-    {first : Token} {mods : Option (Initial.Items Full.Node)} {pos : Usize}
-    {tr : Initial.Derivation} {ps : Full.Delimited} {params : full.Items}
+    {first : Token} {mods : Option (Initial.Items Full.Node)} {types : Option Full.Delimited}
+    {pos : Usize} {tr : Initial.Derivation} {ps : Full.Delimited} {params : full.Items}
 
 theorem Ready.advance {next : Usize} {last : Initial.Derivation}
-    (ready : Ready src s t head ctx first mods pos tr) (more : full.Extends t u)
+    (ready : Ready src s t head ctx first mods types pos tr) (more : full.Extends t u)
     (bounds : pos.val ≤ next.val ∧ next.val ≤ (specSource src).length)
     (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
-    Ready src s u head ctx first mods next (tr.append last) := by
+    Ready src s u head ctx first mods types next (tr.append last) := by
   obtain ⟨v, hm, eq⟩ := ready.modifiers
   exact ⟨by rw [more.1, ready.mode], ready.context, ready.valid, ready.wide, ready.children,
     ready.saved, ready.ext.trans more, ready.start, ⟨v, arrow.optional_grow hm more.2.2.1, eq⟩,
-    ⟨ready.bounds.1.trans bounds.1, bounds.2⟩,
+    full.resolveOptionalItems_grow ready.resolvedTypes more.2.2.1, ⟨ready.bounds.1.trans bounds.1, bounds.2⟩,
     by simp [tokens, ready.tokens, Initial.Derivation.append]⟩
 
 theorem bind_hit {α β : Type} (x : α) (p : Nat) (trace : Initial.Derivation)
@@ -51,13 +53,13 @@ theorem bind_hit {α β : Type} (x : α) (p : Nat) (trace : Initial.Derivation)
   cases eq : next x p <;> simp [Initial.bindReply, eq, Initial.prependReply]
 
 theorem marker_spec {result : Option full.NodeId} {ty : Option Full.Node}
-    (ready : Ready src s t head ctx first mods pos tr)
+    (ready : Ready src s t head ctx first mods types pos tr)
     (items : full.ItemsRel (specSource src) t params ps.items params.span.stop.val)
     (ann : full.resolveOptional (full.decode (specSource src) t.nodes.val) result = some ty) :
     marker src t head params (result, pos) ⦃ next u =>
       Delivers src (head.lead.q.depth.val + 1) (nodePost src s (afterHead src ctx head
         (Initial.prependReply tr (Initial.bindReply (Full.requiredArrow (specSource src) ctx pos.val)
-          (fun x stop => .hit ⟨first.span.start, mods, none, ps.items, ty, x⟩ stop {}))))) next u ⦄ := by
+          (fun x stop => .hit ⟨first.span.start, mods, types, ps.items, ty, x⟩ stop {}))))) next u ⦄ := by
   simp only [marker, Full.requiredArrow]
   step as ⟨r, hs⟩
   simp only [specGoal, ← ready.mode] at hs
@@ -91,12 +93,13 @@ theorem marker_spec {result : Option full.NodeId} {ty : Option Full.Node}
     have stop : x.span.stop.val = p.span.stop.val := rel.1
     have mode : ctx.mode = specMode u.mode := by rw [more.1, ready.mode]
     obtain ⟨v, hm, eq⟩ := ready.modifiers
-    let a : Full.ArrowHead := ⟨first.span.start, mods, none, ps.items, ty, specToken x⟩
+    let a : Full.ArrowHead := ⟨first.span.start, mods, types, ps.items, ty, specToken x⟩
     let input : Body := ⟨head, params, result, p.id, p.span.stop⟩
     let trace := tr.append ((⟨[specToken x], []⟩ : Initial.Derivation).append {})
     have fields : arrow.ParenFields (specSource src) u ctx head.start head.lead.q.pos
-        head.modifier params result p.id a :=
-      ⟨ready.start, ⟨v, arrow.optional_grow hm more.2.2.1, eq⟩, rfl, items.grow more.2.2.1,
+        head.modifier head.type_parameters params result p.id a :=
+      ⟨ready.start, ⟨v, arrow.optional_grow hm more.2.2.1, eq⟩,
+        full.resolveOptionalItems_grow ready.resolvedTypes more.2.2.1, items.grow more.2.2.1,
         arrow.optional_grow ann more.2.2.1, rel.2.2⟩
     have hb : a.start ≤ input.stop.val ∧ input.stop.val ≤ (specSource src).length :=
       ⟨(ready.bounds.1.trans progress).trans stop.le, stop.ge.trans bounds.2⟩
