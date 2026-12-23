@@ -230,6 +230,14 @@ fn parameter_fields(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::R
     ))
 }
 
+fn label_fields(src: &[u8], state: &full::Parser, id: Option<full::NodeId>) -> io::Result<String> {
+    let label = match id {
+        None => String::from("null"),
+        Some(id) => identifier_json(src, state, id)?,
+    };
+    Ok(format!(r#"["label",{label}]"#))
+}
+
 fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<String> {
     let Span { start, stop } = node.span;
     if start > stop || stop > src.len() {
@@ -249,6 +257,9 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
         full::Kind::TrueKeyword => ("TrueKeyword", String::new()),
         full::Kind::FalseKeyword => ("FalseKeyword", String::new()),
         full::Kind::ImportKeyword => ("ImportKeyword", String::new()),
+        full::Kind::BreakStatement(id) => ("BreakStatement", label_fields(src, state, id)?),
+        full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
+        full::Kind::DebuggerStatement => ("DebuggerStatement", String::new()),
         full::Kind::EmptyStatement => ("EmptyStatement", String::new()),
         full::Kind::SemicolonClassElement => ("SemicolonClassElement", String::new()),
         full::Kind::DotDotDotToken => ("DotDotDotToken", String::new()),
@@ -365,6 +376,9 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "jsx_closing_fragment" => (NodeRule::JsxClosingFragment, 1),
         "jsx_namespaced_name" => (NodeRule::JsxNamespacedName, 1),
         "jsx_attribute_name" => (NodeRule::JsxAttributeName, 2),
+        "break_statement" => (NodeRule::BreakStatement, 3),
+        "continue_statement" => (NodeRule::ContinueStatement, 3),
+        "debugger_statement" => (NodeRule::DebuggerStatement, 3),
         "empty_statement" => (NodeRule::EmptyStatement, 1),
         "semicolon_element" => (NodeRule::SemicolonElement, 1),
         "rest_binding" => (NodeRule::RestBinding, 1),
