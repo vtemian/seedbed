@@ -306,6 +306,27 @@ Each kernel checked 188,584 items on the Rattle side. The 6,384 statement
 checks still passed. For each of the three drivers, erasing the proof
 annotations preserved the quoted MIR and the O3 executable byte for byte.
 
+### Python 3.14.10 proof comparison
+
+The Rust sources at `288fa986` and the Rattle library at `7eb46961`
+include the updated t-string interpolation range. The two AnTT
+kernels on Linux ARM64 accepted every declaration in both exports.
+
+| Export | Declarations | Items checked by each kernel |
+| --- | ---: | ---: |
+| Rust reference | 88,332 | 169,266 |
+| Extracted Rattle implementation with statement checks | 94,862 | 188,568 |
+
+The comparison found proof terms for all 6,381 theorems and
+examples on each side. Each Rattle proof also type-checked against
+the corresponding Rust statement under the helper and array-bound
+mappings. The separate comparison of 264 required statements and
+imports passed, including `parse_tstring_replacement_field_text`.
+On x86-64 Linux, erasing the proof annotations preserved all 147
+quoted MIR files for each of the benchmark and token drivers and
+all 180 for the tree driver. Each O3 executable was byte-identical.
+The direct native contracts below have their own coverage limits.
+
 ### Native contracts
 
 The library exports `tokenize`, `parse`, `parse_rule`, `check` and `parse_checked`.

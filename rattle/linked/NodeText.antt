@@ -5,7 +5,8 @@ from ml.Base.Iter use Coded
 from ml.Base.NatLaws use ble_of_le, le_of_ble
 from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Leᵖ, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
-from ml.SeedbedPython.FunsPart001 use node-text-range, node-start, interpolation_text, closed-4008483fc0ee as origin
+from ml.SeedbedPython.FunsPart001 use node-text-range, node-start, interpolation-text as interpolation_text,
+    closed-4008483fc0ee as origin
 from ml.SeedbedPython.Types use Parser, Token, Token-coded, TextRange, TextRange-coded as code,
     seedbed_python-tree-Node as Node, seedbed_python-tree-Node-coded as node_code
 use Rattle.seedbed_python.types as rt
