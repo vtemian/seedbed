@@ -7,6 +7,9 @@ pub use crate::parser::dispatch::{
 pub use crate::parser::export_namespace::parse_namespace_export_declaration;
 pub use crate::parser::jsdoc_path::parse_jsdoc_namepath_type;
 pub use crate::parser::jsx_delimiter::{parse_jsx_closing_fragment, parse_jsx_opening_fragment};
+pub use crate::parser::jsx_member::{
+    parse_jsx_closing_element, parse_jsx_member_name, parse_jsx_tag_name,
+};
 pub use crate::parser::jsx_word::{parse_jsx_attribute_name, parse_jsx_namespaced_name};
 pub use crate::parser::jump::{
     parse_break_statement, parse_continue_statement, parse_debugger_statement,
