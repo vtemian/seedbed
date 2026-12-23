@@ -5,6 +5,7 @@ ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.SequenceProof as sequence };
+ghost { use Rattle.seedbed_typescript.specs.SequenceFields as sequence_fields };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.OptionalChain as chain };
 ghost { use Rattle.seedbed_typescript.specs.Arrows as arrow };
@@ -24,6 +25,7 @@ pub(super) fn parse_sequence(p: &mut Parser) -> Step
     ensures derivation { expr.Sequence true p.old p.new result }
     ensures agreement { sequence.Agreement p.old p.new result }
     ensures run { links.Run (links.seq true p.old p.new result) }
+    ensures fields { result ≡ Ok tt → sequence_fields.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Expression p.old p.new × ¬ (p.new.token.kind ≡ 28) }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

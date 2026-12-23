@@ -105,3 +105,10 @@ pub parser-expression-parse_sequence-returns-clause-agreement :
     needs.parser-expression-parse_sequence-returns-clause-agreement-goal
 parser-expression-parse_sequence-returns-clause-agreement known =
     sequence.agrees (parser-expression-parse_sequence-returns-clause-run known)
+
+use Rattle.seedbed_typescript.specs.SequenceFields 256 as fields
+
+pub parser-expression-parse_sequence-returns-clause-fields :
+    needs.parser-expression-parse_sequence-returns-clause-fields-goal
+parser-expression-parse_sequence-returns-clause-fields known = λ _.
+    fields.derive (parser-expression-parse_sequence-returns-clause-run known)
