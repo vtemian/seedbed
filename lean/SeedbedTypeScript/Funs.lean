@@ -9470,7 +9470,7 @@ def parser.primary.parse_literal
     Source: 'crates/seedbed_typescript/src/parser/primary.rs', lines 82:0-101:1 -/
 def parser.primary.fixed_leaf
   (src : Slice Std.U8) (state : parser.full.Parser)
-  (request : parser.full.Request) (token : token.TokenKind)
+  (request : parser.full.Request) (expected : token.TokenKind)
   (kind : parser.full.Kind) :
   Result ((core.result.Result parser.full.Parsed error.ParseError) ×
     parser.full.Parser)
@@ -9482,7 +9482,7 @@ def parser.primary.fixed_leaf
     match r with
     | core.result.Result.Ok item =>
       let b ←
-        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq item.kind token
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq item.kind expected
       if b
       then parser.primary.record state request.context item kind
       else ok (core.result.Result.Err error.ParseError.Miss, state)
