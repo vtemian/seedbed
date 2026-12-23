@@ -29,6 +29,7 @@ import Proofs.TypeScript.Parser.DriverCallableConstructor
 import Proofs.TypeScript.Parser.DriverConditionalTypeStart
 import Proofs.TypeScript.Parser.DriverTypeEntry
 import Proofs.TypeScript.Parser.DriverTypeSeries
+import Proofs.TypeScript.Parser.DriverHeritageElement
 import Proofs.TypeScript.Parser.DriverInferStart
 import Proofs.TypeScript.Parser.DriverTypePostfix
 import Proofs.TypeScript.Parser.DriverJSDocFunction
@@ -269,6 +270,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     ok (next, s)
   | .intersection_type => type_series.start src s q .Intersection
   | .union_type => type_series.start src s q .Union
+  | .heritage_element => do
+    let next ← heritage.element src s q
+    ok (next, s)
   | .infer_type => infer.start src s q
   | .postfix_type => do
     let next ← type_postfix.start s q
@@ -493,6 +497,9 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | union_type =>
     rw [Full.run_incremental_union_type _ rfl]
     exact type_series.start_spec src s q .Union ctx hm hc h h32 ih
+  | heritage_element =>
+    apply keep_parser (s := s) (entry := heritage.element src s q)
+    exact heritage.element_spec src s q ctx hm hc h h32 ih
   | infer_type => exact infer.start_spec src s q ctx hm hc h h32 ih
   | postfix_type =>
     apply keep_parser (s := s) (entry := type_postfix.start s q)

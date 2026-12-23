@@ -108,6 +108,7 @@ def driverRules : Rule → Bool
   | .type => true
   | .intersection_type => true
   | .union_type => true
+  | .heritage_element => true
   | .infer_type => true
   | .postfix_type => true
   | _ => false
