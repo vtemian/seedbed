@@ -2542,6 +2542,9 @@ for (const { name, text, tree, trace, marks, code, start, error, miss } of modif
     assert.equal(code, 1260, text)
     assert.equal(file.parseDiagnostics.length, 1, text)
     assert.deepEqual(view.diagnostic(checkFirstError(file, code, start, error)), view.span(modifier), text)
+    if (!active && !file.isDeclarationFile) {
+      rustRule(file, 'modifier', view.offset(modifier.pos), { error, offset: start }, [], isEnum ? 'root' : 'permitConst')
+    }
     continue
   }
   assert.deepEqual(file.parseDiagnostics, [], text)
@@ -3432,6 +3435,7 @@ for (const { name, text, pos, probe, tree, trace, marks, start, error } of quali
     assert.ok(!probe && token.kind === k.DotToken, text)
     const code = text.endsWith('/*') ? 1010 : 1003
     checkFirstError(file, code, start, error)
+    rustRule(file, 'qualified_name', pos, { error, offset: start }, [])
     seen.add(code)
     continue
   }
@@ -3498,6 +3502,7 @@ for (const { name, text, context, word, pos, code, error, start, tree, trace, ma
   const seen = jumpCoverage.get(word + name.slice(name.indexOf('.')))
   if (error) {
     checkFirstError(file, code, start, error)
+    rustRule(file, rule, pos, { error, offset: start }, [], context)
     seen.add(code)
     continue
   }

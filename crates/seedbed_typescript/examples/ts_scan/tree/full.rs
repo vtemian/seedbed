@@ -467,7 +467,16 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
         Ok(full::Value::Terminator(value)) => terminator_json(value),
         Err(full::StageError::Parse(ParseError::Miss)) => String::from("null"),
         Err(full::StageError::Pending(_)) => return Err(io::Error::other("pending full rule")),
-        Err(full::StageError::Parse(_)) => return Err(io::Error::other("failed full rule")),
+        Err(full::StageError::Parse(ParseError::SyntaxError { offset })) => {
+            return Ok(format!(r#"{{"error":"syntaxError","offset":{offset}}}"#));
+        }
+        Err(full::StageError::Parse(ParseError::Lexical(error))) => {
+            let (kind, offset) = crate::lex_error(error);
+            return Ok(format!(r#"{{"error":"{kind}","offset":{offset}}}"#));
+        }
+        Err(full::StageError::Parse(ParseError::TooLarge | ParseError::Exhausted)) => {
+            return Err(io::Error::other("full parser resource limit"));
+        }
     };
     super::append_trace(&mut row, &state.log)?;
     Ok(row)
