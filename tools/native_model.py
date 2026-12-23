@@ -3405,6 +3405,26 @@ def annotation_tail(finish):
     }
 
 
+def assignment(target):
+    children = ("annotated_name", "annotated_target", "chained_assignment", "augmented_assignment")
+    choice = native_choices.ordered(children, lambda child, tail: choice_evidence(
+        child, tail, f"known.{child}-found.ensures.assignment f"), "known.augmented_assignment.ensures.assignment f")
+    cases = expression_depth(native_choices.descending(choice))
+    name = "assignment_full"
+    paths(target, "parser/statement", name, native_atoms.signature(name), "Assignment", "Full",
+          "assignment_full_model", tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True,
+          label="assignment", evidence=cases)
+
+    name = "parse_assignment"
+    scan = "grind only (known.no_assignment_marker.ensures.model, known.if-no_assignment_marker.is)"
+    paths(target, "parser/statement", name, pattern_signature(name), "Assignment", "Assignment",
+          "parse_assignment_model", ("-then-no_assignment_marker",), MEMO_ARGS[:-1], recursive=True,
+          label="assignment", evidence={
+              "-then-no_assignment_marker": f"(inl ({scan}, (known.no_match.ensures.value, known.end-state)))",
+              "": f"(inr ({scan}, known.assignment_full.ensures.assignment))",
+          })
+
+
 def chained_assignment(target):
     value = {"-then-at": """inl (grind only (known.at.ensures.value, known.if-at.is),
             (known.no_match-then-at.ensures.value, known.end-state))"""}
@@ -4678,7 +4698,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
                "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget",
-               "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented", "AssignmentScan", "AssignedTargets", "ChainedAssignment",
+               "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented", "AssignmentScan",
+               "AssignedTargets", "ChainedAssignment", "Assignment",
                "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
@@ -4830,6 +4851,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     assignment_scan(target, labels)
     assigned_targets(target)
     chained_assignment(target)
+    assignment(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)

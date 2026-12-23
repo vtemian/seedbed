@@ -489,6 +489,32 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertNotIn("ensures.target_atom", term)
                 self.assertIn("known.in_ok-budget.field-0", term)
 
+    def test_assignment_runs_the_scan_before_descending_and_retries_only_on_miss(self):
+        path = "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.assignment(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(name, suffix=""):
+            return proof.split(f"{name}-returns{suffix}-clause-assignment known =", 1)[1].split("\n\n", 1)[0]
+
+        skip = clause("parse_assignment", "-then-no_assignment_marker")
+        self.assertIn("known.no_assignment_marker.ensures.model", skip)
+        self.assertNotIn("assignment_full", skip)
+        self.assertIn("known.assignment_full.ensures.assignment", clause("parse_assignment"))
+        self.assertNotIn("annotated_name", clause("assignment_full", "-in_err-budget"))
+        names = ("annotated_name", "annotated_target", "chained_assignment", "augmented_assignment")
+        for index, suffix in enumerate(("", "-2", "-3")):
+            for outcome in ("-in_err-found", "-in-Some"):
+                term = clause("assignment_full", outcome + suffix)
+                self.assertIn(f"known.{names[index]}-found.ensures.assignment f", term)
+                self.assertNotIn(names[index + 1], term)
+        self.assertIn("known.augmented_assignment.ensures.assignment f", clause("assignment_full"))
+
     def test_chained_assignment_checks_the_value_boundary_before_storing_the_targets(self):
         path = "src/parser/statement.rt"
         original = (native_model.link.RATTLE / path).read_text()

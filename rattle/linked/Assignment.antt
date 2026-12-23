@@ -1,0 +1,61 @@
+from Prim.Native.Nat use ℕ
+from ml.Base.Data use true, false
+from ml.Proofs.Parser.AssignmentStep use assignment_full_eq
+from ml.Proofs.Parser.AssignmentTotal use parse-assignment-eq_def
+from ml.SeedbedPython.FunsPart001 use no_assignment-marker as scan
+from ml.SeedbedPython.FunsPart024 use annotated_name, annotated_target, chained_assignment,
+    augmented_assignment, assignment_full, parse-assignment
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep
+from Rattle.seedbed_python.specs.AnnotatedName use Input as Name
+from Rattle.seedbed_python.specs.AnnotatedTarget use Input as Target
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.AssignmentScan use Skip
+from Rattle.seedbed_python.specs.Augmented use Input as Augmented
+from Rattle.seedbed_python.specs.ChainedAssignment use Input as Chained
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, leaf, depth
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.SliceChoice use Indexed, Paths, via
+from Rattle.seedbed_python.specs.TokenChoice use resolve
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use List, ◌⊎◌, inl, inr
+from std.Path use ◌∙◌, ◌≡◌
+
+abbrev plan : ℕ → Plan word_code project.tree-NodeId
+plan n = depth word_code project.tree-NodeId
+    (alt word_code project.tree-NodeId annotated_name (Name n)
+    (alt word_code project.tree-NodeId annotated_target (Target n)
+    (alt word_code project.tree-NodeId chained_assignment (Chained n)
+    (leaf word_code project.tree-NodeId augmented_assignment (Augmented n)))))
+
+abbrev pub Full : Evidence
+Full = Indexed assignment_full plan
+
+pub assignment_full_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Paths assignment_full plan xs old new i d r → Full xs old new i d r
+assignment_full_model = via assignment_full plan (λ n. assignment_full_eq)
+
+abbrev pub Input : ℕ → Domain
+Input n xs old i d = Skip old i d false → (plan n).1 xs old i d
+
+abbrev pub Assignment : Evidence
+Assignment xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId parse-assignment (Input n) xs old new i d r
+
+pub parse_assignment_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Skip old i d true × Miss old new r) ⊎ (Skip old i d false × Full xs old new i d r) →
+    Assignment xs old new i d r
+parse_assignment_model xs old new i d r (inl a) n ready src s p b bytes same pos budget =
+    let eq = a.0 s p b same pos budget in
+    let h = absent s new r (a.1.0, a.1.1 ∙ same) in
+    (h.0, parse-assignment-eq_def src s p b ∙
+        resolve (state_code step_code) (scan s p b) (miss s) (assignment_full src s p b)
+            {P = true ≡ true} (true, eq, grind) true (grind) ∙ h.1, h.2)
+parse_assignment_model xs old new i d r (inr a) n ready src s p b bytes same pos budget =
+    let eq = a.0 s p b same pos budget in
+    let h = a.1 n (ready a.0) src s p b bytes same pos budget in
+    (h.0, parse-assignment-eq_def src s p b ∙
+        resolve (state_code step_code) (scan s p b) (miss s) (assignment_full src s p b)
+            {P = false ≡ true} (false, eq, grind) false (grind) ∙ h.1, h.2)

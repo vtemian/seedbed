@@ -1138,6 +1138,13 @@ stores the targets in source order and uses the end of the value for
 the `Assign` span. The proof requires the target and value entry
 conditions at their respective calls.
 
+`linked/Assignment.antt` connects `parse_assignment` to the scan
+and `assignment_full`. Only the full path spends depth. It tries
+annotated names, other annotated targets, chained assignments and
+augmented assignments in order. A miss passes the resulting state
+to the next alternative at the original position. The entry
+conditions apply only to alternatives reached along this path.
+
 `linked/StarredTarget.antt` consumes one star and rejects a second
 before calling the child. A hit builds a store node spanning from
 the first star to the child end. A miss retries the unstarred rule
