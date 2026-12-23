@@ -30,12 +30,12 @@ private theorem pick_spec (src : Slice U8) (mode : token.Mode) (q : full.Request
   cases result with
   | Err err =>
     cases err <;> simp only [arrow_probe.DecisionPost] at post
-    all_goals rw [post, WP.spec_ok] <;> rfl
+    all_goals rw [post, WP.spec_ok]; rfl
   | Ok decision =>
     simp only [arrow_probe.DecisionPost] at post
     cases decision <;> rw [WP.spec_ok]
-    case Declined => rw [post] <;> rfl
-    all_goals exact ⟨post, by rw [post] <;> rfl⟩
+    case Declined => rw [post]; rfl
+    all_goals exact ⟨post, by rw [post]; rfl⟩
 
 private theorem candidate_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
     (ctx : Initial.Context) (isAsync : Bool) (selected : Bool → Bool → Initial.Reply Full.Node)
@@ -87,6 +87,7 @@ theorem delimited_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl⟩
     rw [plain]
+    unfold after probe
     apply WP.spec_bind (candidate_spec src s.mode q ctx true (selected true) (.fail .miss) hm hc)
     intro second again
     cases second with
