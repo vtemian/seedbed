@@ -111,6 +111,13 @@ fn question(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
     annotation(head, stop)
 }
 
+fn reserved(kind: TokenKind) -> bool {
+    matches!(
+        kind,
+        TokenKind::KwConst | TokenKind::KwDefault | TokenKind::KwExport | TokenKind::KwIn
+    )
+}
+
 fn stalled(kind: TokenKind) -> bool {
     matches!(
         kind,
@@ -148,10 +155,7 @@ pub(super) fn after_groups(
         Err(e) => return failed(ParseError::Lexical(e)),
     };
     let stop = t.span.stop;
-    if matches!(
-        t.kind,
-        TokenKind::KwConst | TokenKind::KwDefault | TokenKind::KwExport | TokenKind::KwIn
-    ) {
+    if reserved(t.kind) {
         if let Err(e) = state.log.push(t) {
             return failed(e);
         }
