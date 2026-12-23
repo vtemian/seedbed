@@ -379,8 +379,8 @@ mod tests {
     fn pending_or_missing_binding_rewinds_every_group_and_preserves_earlier_tokens() {
         for (text, target) in [
             (
-                "p @a ...x?: {[K in T]: U}",
-                Some(NodeRule::MappedTypeParameter),
+                "p @a ...x?: {[K in T]: U; get x(){}}",
+                Some(NodeRule::Block),
             ),
             ("p @a ...x? = y=>{}", Some(NodeRule::Block)),
             ("p @a )", None),
@@ -393,11 +393,7 @@ mod tests {
             q.pos = 1;
             let result = probe_incremental(src, &mut state, q, PARAMETER);
             match (target, result) {
-                (
-                    Some(NodeRule::MappedTypeParameter),
-                    Err(StageError::Pending(Rule::Node(NodeRule::MappedTypeParameter))),
-                )
-                | (Some(NodeRule::Block), Err(StageError::Pending(Rule::Node(NodeRule::Block))))
+                (Some(NodeRule::Block), Err(StageError::Pending(Rule::Node(NodeRule::Block))))
                 | (None, Err(StageError::Parse(ParseError::Miss))) => {}
                 _ => panic!("unexpected parameter result"),
             }

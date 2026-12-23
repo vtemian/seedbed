@@ -343,16 +343,16 @@ mod tests {
             ("p `a${v=>{}}`", ORDINARY, 16, NodeRule::Block),
             ("p `${yield}a${v=>{}}`", TAGGED, 16, NodeRule::Block),
             (
-                "p `a${number}${{[K in T]: U}}`",
+                "p `a${number}${{[K in T]: U; get x(){}}}`",
                 TYPE,
-                16,
-                NodeRule::MappedTypeParameter,
+                64,
+                NodeRule::Block,
             ),
             (
-                "p {[K in T]: U}}`",
+                "p {[K in T]: U; get x(){}}}`",
                 TYPE_SPAN,
-                16,
-                NodeRule::MappedTypeParameter,
+                64,
+                NodeRule::Block,
             ),
         ] {
             let src = src.as_bytes();

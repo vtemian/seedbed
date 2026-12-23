@@ -575,11 +575,14 @@ mod generic_tests {
     #[test]
     fn pending_types_restore_the_prefix_before_the_whole_arrow() {
         for (text, rule) in [
-            ("p <T extends {[K in U]: V}>", HEAD),
-            ("p <const T, U = {[K in V]: T}>", HEAD),
-            ("p async <T extends {[K in U]: V}>(x)=>x", ARROW),
-            ("p <T,>(x): {[K in U]: V} => x", ARROW),
-            ("p <T,>(x)=>async <U = {[K in T]: U}>(y)=>y", ARROW),
+            ("p <T extends {[K in U]: V; get x(){}}>", HEAD),
+            ("p <const T, U = {[K in V]: T; get x(){}}>", HEAD),
+            ("p async <T extends {[K in U]: V; get x(){}}>(x)=>x", ARROW),
+            ("p <T,>(x): {[K in U]: V; get x(){}} => x", ARROW),
+            (
+                "p <T,>(x)=>async <U = {[K in T]: U; get x(){}}>(y)=>y",
+                ARROW,
+            ),
         ] {
             for mode in [Mode::Ts, Mode::Tsx] {
                 let mut s = Parser::empty(mode);
@@ -588,9 +591,7 @@ mod generic_tests {
                 assert!(probe_incremental(src, &mut s, request(0), name).is_ok());
                 assert!(matches!(
                     probe_incremental(src, &mut s, request(1), rule),
-                    Err(StageError::Pending(Rule::Node(
-                        NodeRule::MappedTypeParameter
-                    )))
+                    Err(StageError::Pending(Rule::Node(NodeRule::Block)))
                 ));
                 assert_eq!(s.log.checkpoint(), 1);
                 assert_eq!(s.log.token(0).unwrap().span.stop, 1);

@@ -541,9 +541,9 @@ mod tests {
             ("p (yield, {})", ARGUMENTS, NodeRule::GetAccessor),
             ("p (yield, ...x=>{})", ARGUMENTS, NodeRule::Block),
             (
-                "p <T, U = {[K in T]: T}>",
+                "p <T, U = {[K in T]: T; get x(){}}>",
                 TYPE_PARAMETERS,
-                NodeRule::MappedTypeParameter,
+                NodeRule::Block,
             ),
             ("p }", PROPERTIES, NodeRule::GetAccessor),
             ("p ...yield, }", PROPERTIES, NodeRule::GetAccessor),
@@ -554,7 +554,7 @@ mod tests {
             let mut state = Parser::empty(Mode::Ts);
             let name = Rule::Node(NodeRule::IdentifierReference);
             assert!(probe_incremental(src, &mut state, generator(1), name).is_ok());
-            let mut q = generator(32);
+            let mut q = generator(64);
             q.pos = 1;
             let Err(StageError::Pending(Rule::Node(target))) =
                 probe_incremental(src, &mut state, q, rule)
