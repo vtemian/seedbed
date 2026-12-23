@@ -1,0 +1,335 @@
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use seedbed_python_ast::Ast;
+    use seedbed_python_semantic::{
+        Annotations, BindingId, Reference, ReferenceKind, Resolution, ScopeKind, Semantic,
+    };
+
+    struct File {
+        ast: Ast,
+        semantic: Semantic,
+    }
+
+    fn read_with(source: &str, annotations: Annotations) -> File {
+        let Ok(ast) = Ast::read(source.into()) else {
+            panic!("refused: {source}");
+        };
+        let semantic = Semantic::new(&ast, annotations);
+        File { ast, semantic }
+    }
+
+    fn read(source: &str) -> File {
+        read_with(source, Annotations::Deferred)
+    }
+
+    fn last<'file>(file: &'file File, name: &str) -> &'file Reference {
+        let named = file
+            .semantic
+            .references()
+            .map(|(_, reference)| reference)
+            .filter(|reference| file.semantic.name(reference.name) == name);
+        named
+            .last()
+            .unwrap_or_else(|| panic!("no reference {name}"))
+    }
+
+    fn resolved(source: &str, name: &str) -> String {
+        let file = read(source);
+        describe(&file, last(&file, name).resolution)
+    }
+
+    fn describe(file: &File, resolution: Resolution) -> String {
+        match resolution {
+            Resolution::Symbol(id) => {
+                let scope = file.semantic.symbol(id).scope;
+                format!("{:?}", file.semantic.scope(scope).kind)
+            }
+            Resolution::ClassCell(_) => "cell".to_owned(),
+            Resolution::ClassAttribute => "class attribute".to_owned(),
+            Resolution::ModuleAttribute => "module attribute".to_owned(),
+            Resolution::Builtin => "builtin".to_owned(),
+            Resolution::StarImport => "star".to_owned(),
+            Resolution::Unresolved => "unresolved".to_owned(),
+        }
+    }
+
+    fn lines(file: &File, bindings: &[BindingId]) -> Vec<usize> {
+        let source = file.ast.source();
+        bindings
+            .iter()
+            .map(|id| {
+                let start = file.semantic.binding(*id).range.start;
+                source
+                    .bytes()
+                    .take(start)
+                    .filter(|byte| *byte == b'\n')
+                    .count()
+                    + 1
+            })
+            .collect()
+    }
+
+    fn reaching(source: &str) -> (Vec<usize>, bool) {
+        let file = read(source);
+        let found = file.semantic.reaching(last(&file, "x"));
+        (lines(&file, &found.bindings), found.may_be_unbound)
+    }
+
+    #[test]
+    fn names_resolve_in_the_order_of_python() {
+        let cases = [
+            ("x = 1\ndef f(x): x\n", "x", "Function"),
+            ("x = 1\ndef f(): x\n", "x", "Module"),
+            ("x = 1\ndef f():\n  x = 2\n  def g(): x\n", "x", "Function"),
+            ("def f(): x\nx = 1\n", "x", "Module"),
+            ("def f(): x; x = 1\n", "x", "Function"),
+            ("x = 1\ndef f():\n  global x\n  def g(): x\n", "x", "Module"),
+            ("def f():\n  global x\n  x = 1\ndef g(): x\n", "x", "Module"),
+            (
+                "def f():\n  x = 1\n  def g():\n    nonlocal x\n    def h(): x\n",
+                "x",
+                "Function",
+            ),
+            ("print\n", "print", "builtin"),
+            ("x\n", "x", "unresolved"),
+            ("from m import *\nx\n", "x", "star"),
+            ("from m import *\nprint\n", "print", "builtin"),
+            ("__name__\n", "__name__", "module attribute"),
+            ("def f[T](a: T): pass\n", "T", "TypeParameters"),
+            ("class C[T]:\n  def m(self): T\n", "T", "TypeParameters"),
+            ("[x for x in y]\n", "x", "Comprehension"),
+            ("[x for x in x]\n", "x", "Comprehension"),
+            ("lambda x: x\n", "x", "Lambda"),
+            ("match 1:\n  case x: x\n", "x", "Module"),
+        ];
+        for (source, name, expected) in cases {
+            assert_eq!(resolved(source, name), expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_class_scope_is_not_seen_from_inside_its_functions() {
+        let cases = [
+            ("class C:\n  x = 1\n  def m(self): x\n", "unresolved"),
+            ("class C:\n  x = 1\n  y = x\n", "Class"),
+            ("class C:\n  x = 1\n  [1 for y in x]\n", "Class"),
+            ("class C:\n  x = 1\n  [x for y in 1]\n", "unresolved"),
+            (
+                "class C:\n  x = 1\n  [1 for y in 1 for z in x]\n",
+                "unresolved",
+            ),
+            ("class C:\n  x = 1\n  lambda: x\n", "unresolved"),
+            ("class C:\n  x = 1\n  def m(self, a: x): pass\n", "Class"),
+            ("class C:\n  x = 1\n  def m[T: x](self): pass\n", "Class"),
+            ("class C:\n  x = 1\n  def m[T](self) -> x: pass\n", "Class"),
+            ("class C:\n  x = 1\n  type Y = x\n", "Class"),
+            (
+                "class C:\n  x = 1\n  type Y = [x for y in 1]\n",
+                "unresolved",
+            ),
+            ("class C:\n  x = 1\n  a: x\n", "Class"),
+            ("class C:\n  x = 1\n  def m[x](self, a: x): pass\n", "Class"),
+            (
+                "class C:\n  x = 1\n  class D[x](x): pass\n",
+                "TypeParameters",
+            ),
+            ("class C:\n  x = 1\n  def m[x](self): x\n", "TypeParameters"),
+        ];
+        for (source, expected) in cases {
+            assert_eq!(resolved(source, "x"), expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_class_body_falls_back_to_the_module() {
+        assert_eq!(resolved("x = 1\nclass C:\n  x = x\n", "x"), "Module");
+        assert_eq!(resolved("class C:\n  int = int\n", "int"), "builtin");
+        let function = "x = 1\ndef f():\n  x = 2\n  class C:\n    x = x\n";
+        assert_eq!(resolved(function, "x"), "Module");
+        let file = read("x = 1\nclass C:\n  if a: x = 2\n  y = x\n");
+        let reference = last(&file, "x");
+        assert_eq!(describe(&file, reference.resolution), "Class");
+        let fallback = file.semantic.symbol(reference.fallback.unwrap());
+        assert_eq!(file.semantic.scope(fallback.scope).kind, ScopeKind::Module);
+        assert_eq!(fallback.references.len(), 1);
+    }
+
+    #[test]
+    fn a_class_body_that_binds_one_name_many_times_is_read_quickly() {
+        let step = "  if a: x = 1\n  x.y\n";
+        let source = format!("x = 0\nclass C:\n{}", step.repeat(20_000));
+        let started = Instant::now();
+        let file = read(&source);
+        assert!(started.elapsed() < Duration::from_secs(20));
+        assert!(last(&file, "x").fallback.is_some());
+    }
+
+    #[test]
+    fn class_names_python_provides() {
+        assert_eq!(
+            resolved("class C:\n  def m(self): __class__\n", "__class__"),
+            "cell"
+        );
+        assert_eq!(
+            resolved(
+                "class C:\n  def m(self): return lambda: __class__\n",
+                "__class__"
+            ),
+            "cell"
+        );
+        assert_eq!(resolved("class C: __class__\n", "__class__"), "unresolved");
+        assert_eq!(
+            resolved("class C: __qualname__\n", "__qualname__"),
+            "class attribute"
+        );
+        assert_eq!(
+            resolved("class C:\n  def m(self): __qualname__\n", "__qualname__"),
+            "unresolved"
+        );
+    }
+
+    #[test]
+    fn a_private_name_resolves_with_its_class() {
+        assert_eq!(
+            resolved("class C:\n  __x = 1\n  y = __x\n", "_C__x"),
+            "Class"
+        );
+        assert_eq!(
+            resolved("_C__x = 1\nclass C:\n  def m(self): __x\n", "_C__x"),
+            "Module"
+        );
+    }
+
+    #[test]
+    fn every_read_of_a_name_is_a_reference() {
+        let file = read("x += 1\ndel x\nx.a = x[0] = 1\n");
+        let kinds: Vec<ReferenceKind> = file
+            .semantic
+            .references()
+            .map(|(_, reference)| reference.kind)
+            .collect();
+        let expected = [
+            ReferenceKind::Augmented,
+            ReferenceKind::Delete,
+            ReferenceKind::Load,
+            ReferenceKind::Load,
+        ];
+        assert_eq!(kinds, expected);
+        let module = file.semantic.module_scope();
+        let symbol = file.semantic.symbol_named(module, "x").unwrap();
+        assert_eq!(file.semantic.symbol(symbol).references.len(), 4);
+        assert_eq!(file.semantic.symbol(symbol).bindings.len(), 2);
+    }
+
+    #[test]
+    fn a_reference_reaches_the_bindings_that_may_hold_its_value() {
+        let cases: [(&str, &[usize], bool); 26] = [
+            ("x = 1\nx = 2\nx\n", &[2], false),
+            ("x\nx = 1\n", &[], true),
+            ("x: int\nx\n", &[], true),
+            ("x = 1\ndel x\nx\n", &[], true),
+            (
+                "try:\n  import x\nexcept ImportError:\n  x = None\nx\n",
+                &[2, 4],
+                false,
+            ),
+            (
+                "x = 0\ntry:\n  x = 1\nexcept E:\n  pass\nx\n",
+                &[1, 3],
+                false,
+            ),
+            ("try:\n  x = 1\n  x = 2\nexcept E: x\n", &[2, 3], true),
+            ("if a:\n  x = 1\nelse:\n  x = 2\nx\n", &[2, 4], false),
+            (
+                "x = 0\nif a:\n  x = 1\nelif b:\n  x = 2\nelse:\n  x = 3\nx\n",
+                &[3, 5, 7],
+                false,
+            ),
+            ("x = 0\nif a:\n  x = 1\nx\n", &[1, 3], false),
+            ("x = 0\nif a:\n  x = 1\nelse: x\n", &[1], false),
+            ("if a:\n  x = 1\n  x = 2\nx\n", &[3], true),
+            ("while a:\n  x\n  x = 1\n", &[3], true),
+            ("while a:\n  x = 1\n  x\n  x = 2\n", &[2], false),
+            (
+                "while a:\n  x = 1\n  while b:\n    x\n    x = 2\n",
+                &[2, 5],
+                false,
+            ),
+            ("for b in a:\n  if b:\n    x = 1\n  else: x\n", &[3], true),
+            ("x = 0\nfor x in a: pass\nx\n", &[1, 2], false),
+            ("x = 0\na and (x := 1)\nx\n", &[1, 2], false),
+            ("(x := 1) and a\nx\n", &[1], false),
+            ("x = 0\n[(x := b) for b in a]\nx\n", &[1, 2], false),
+            ("x = 0\nx = 1\ndef f(): x\nx = 2\n", &[2, 4], false),
+            ("def f(): x\ndef x(): pass\n", &[2], false),
+            ("x = 0\ndef f():\n  global x\n  x = 1\nx\n", &[1, 4], false),
+            ("try: pass\nexcept E as x: pass\nx\n", &[], true),
+            ("try: pass\nexcept E as x: x\n", &[2], false),
+            (
+                "match a:\n  case 1:\n    x = 1\n  case _:\n    x = 2\nx\n",
+                &[3, 5],
+                false,
+            ),
+        ];
+        for (source, expected, unbound) in cases {
+            assert_eq!(reaching(source), (expected.to_vec(), unbound), "{source}");
+        }
+    }
+
+    #[test]
+    fn bindings_in_different_arms_exclude_each_other() {
+        let exclusive = |source: &str| {
+            let file = read(source);
+            let module = file.semantic.module_scope();
+            let symbol = file.semantic.symbol_named(module, "x").unwrap();
+            let bindings = &file.semantic.symbol(symbol).bindings;
+            file.semantic.exclusive(bindings[0], bindings[1])
+        };
+        assert!(exclusive("if a: x = 1\nelse: x = 2\n"));
+        assert!(exclusive("if a: x = 1\nelif b: x = 2\n"));
+        assert!(exclusive("try: pass\nexcept A: x = 1\nexcept B: x = 2\n"));
+        assert!(!exclusive("try: x = 1\nexcept A: x = 2\n"));
+        assert!(!exclusive("if a: x = 1\nx = 2\n"));
+        assert!(!exclusive("if a: x = 1\nif a: x = 2\n"));
+    }
+
+    #[test]
+    fn names_in_a_quoted_annotation_are_references() {
+        let source =
+            "x: 'list[Foo]' = 1\ndef f(a: \"dict[str, 'Foo']\") -> 'Foo': pass\nclass Foo: pass\n";
+        for annotations in [Annotations::Deferred, Annotations::Evaluated] {
+            let file = read_with(source, annotations);
+            let found: Vec<(&str, String, bool)> = file
+                .semantic
+                .references()
+                .map(|(_, reference)| {
+                    let text = file.ast.text(reference.range);
+                    assert_eq!(text, file.semantic.name(reference.name));
+                    let resolution = describe(&file, reference.resolution);
+                    (text, resolution, reference.place.quoted.is_some())
+                })
+                .collect();
+            let mut foos = found.iter().filter(|found| found.0 == "Foo");
+            assert!(foos.all(|found| found.1 == "Module" && found.2));
+            assert_eq!(found.iter().filter(|found| found.0 == "Foo").count(), 3);
+            assert_eq!(file.semantic.quoted().count(), 4);
+            let foo = last(&file, "Foo");
+            let reached = file.semantic.reaching(foo);
+            assert_eq!(lines(&file, &reached.bindings), [3]);
+        }
+    }
+
+    #[test]
+    fn only_strings_that_stand_for_a_type_are_read_as_annotations() {
+        let source = "from typing import Literal as L, Annotated\nimport typing as t\na: L['A']\nb: t.Literal['B']\nc: Annotated['C', 'D']\nd: g('E')\ne = 'F'\nf: f'{1}G'\ntype H[T: 'I'] = 'J'\n";
+        let file = read(source);
+        let quoted: Vec<&str> = file
+            .semantic
+            .quoted()
+            .map(|(_, quoted)| quoted.annotation.ast().source())
+            .collect();
+        assert_eq!(quoted, ["C", "I", "J"]);
+    }
+}

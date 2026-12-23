@@ -186,6 +186,7 @@ dependencies = [
 name = "seedbed_python_semantic"
 version = "0.0.0"
 dependencies = [
+ "seedbed_python",
  "seedbed_python_ast",
 ]
 
