@@ -42,13 +42,16 @@ private theorem is_static_spec {id : full.NodeId} {v : Full.Node} (h : full.Mean
   obtain ⟨⟨span, context, kind⟩, found, hd⟩ := h.lookup
   obtain ⟨_, hx, rfl⟩ := file.result_of_spec (full.Parser.node_spec s id)
   rw [found] at hx
+  rw [is_static, hx, Std.bind_ok]
   unfold full.decodeNode at hd
   split at hd
   next =>
     cases kind
     case Modifier =>
-      rw [modifier_leaf hd, modifier_eq hx, WP.spec_ok]
-    all_goals rw [is_static, hx, Std.bind_ok, WP.spec_ok]
+      have eq := modifier_eq hx
+      rw [is_static, hx, Std.bind_ok] at eq
+      rw [eq, modifier_leaf hd, WP.spec_ok]
+    all_goals rw [WP.spec_ok]
     case KeywordType => exact (primitive_leaf hd).symm
     case Operator =>
       obtain ⟨op, _, rfl⟩ := Option.map_eq_some_iff.mp hd
