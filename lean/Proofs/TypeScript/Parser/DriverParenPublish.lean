@@ -21,7 +21,7 @@ variable {src : Source} {s t : full.Parser} {ctx : Initial.Context}
   {start pos : Usize} {modifier result : Option full.NodeId} {parameters : full.Items}
   {marker : full.NodeId} {a : Full.ArrowHead} {body : full.Parsed} {value : Full.Node}
 
-private theorem optional_grow {id : Option full.NodeId} {v : Option Full.Node}
+theorem optional_grow {id : Option full.NodeId} {v : Option Full.Node}
     (h : full.resolveOptional (full.decode src s.nodes.val) id = some v)
     (hp : s.nodes.val <+: t.nodes.val) :
     full.resolveOptional (full.decode src t.nodes.val) id = some v := by
