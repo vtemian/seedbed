@@ -61,11 +61,11 @@ def resolveOptionalItems (src : Source) (t : Table) :
   | some xs => (resolveItems src t xs).map some
 
 def resolveParameter (src : Source) (t : Table) (modifiers : Option Items)
-    (dots : Option NodeId) (name : NodeId) (question ty init : Option NodeId) :
+    (dots : Option NodeId) (bindingId : NodeId) (question ty init : Option NodeId) :
     Option (Full.Fields Full.Node Full.Kind.parameter.layout) := do
   let mods ← resolveOptionalItems src t modifiers
   let rest ← resolveOptional t dots
-  let binding ← resolve t name
+  let binding ← resolve t bindingId
   let marker ← resolveOptional t question
   let annotation ← resolveOptional t ty
   let value ← resolveOptional t init
@@ -271,8 +271,8 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolve t i).map fun child => .mk span .namespaceExport (.child child .nil) flags
     | .Decorator i =>
       (resolve t i).map fun child => .mk span .decorator (.child child .nil) flags
-    | .Parameter modifiers dots name question ty init =>
-      (resolveParameter src t modifiers dots name question ty init).map fun fields =>
+    | .Parameter modifiers dots bindingId question ty init =>
+      (resolveParameter src t modifiers dots bindingId question ty init).map fun fields =>
         .mk span .parameter fields flags
     | .ModifiedParameter modifiers value =>
       (resolveModifiedParameter src t modifiers value).map fun fields =>
