@@ -16,7 +16,7 @@ use Rattle.seedbed_typescript.specs.OperandRules as o
 use Rattle.seedbed_typescript.specs.UnionRules as u
 use Rattle.seedbed_typescript.specs.CallableRules as c
 
-bound : {cap : ℕ} {mode : Bool} {a b : Parser} → (d : o.InferBound cap mode a b (Ok tt)) →
+pub bound : {cap : ℕ} {mode : Bool} {a b : Parser} → (d : o.InferBound cap mode a b (Ok tt)) →
     All (o.ConstraintCalls cap d) → Grows a b
 bound (o.unbounded _ eq) _ = rw eq identity
 bound (o.ambiguous _ _ _ _ _ eq) _ = rw eq identity

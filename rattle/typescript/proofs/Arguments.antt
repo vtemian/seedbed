@@ -280,6 +280,18 @@ parser-types-parse_index_type-returns-clause-derivation known =
     (rule.array-type {p = known.borrow-bump.new} {x = known.borrow-expect-2.new}
         (grind) (grind) (grind) (grind) (grind), tt)
 
+pub parser-types-parse_index_type-returns-then-type_start-clause-compiler :
+    needs.parser-types-parse_index_type-returns-then-type_start-clause-compiler-goal
+parser-types-parse_index_type-returns-then-type_start-clause-compiler known = λ _.
+    let d = parser-types-parse_index_type-returns-then-type_start-clause-derivation known in
+    schema.bracket d.0 (links.supply (links.IndexCalls d.0) d.1)
+
+pub parser-types-parse_index_type-returns-clause-compiler :
+    needs.parser-types-parse_index_type-returns-clause-compiler-goal
+parser-types-parse_index_type-returns-clause-compiler known = λ _.
+    let d = parser-types-parse_index_type-returns-clause-derivation known in
+    schema.bracket d.0 (links.supply (links.IndexCalls d.0) d.1)
+
 pub parser-types-parse_base-returns-in_err-parse_type-2-clause-transition :
     needs.parser-types-parse_base-returns-in_err-parse_type-2-clause-transition-goal
 parser-types-parse_base-returns-in_err-parse_type-2-clause-transition known =

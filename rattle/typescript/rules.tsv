@@ -100,9 +100,9 @@ type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	TypeEx
 parse_union	composition	derivation=Unions.Union	UnionDriver.total
 parse_intersection	composition	derivation=Unions.Intersection	UnionDriver.intersection
 parse_constituent	composition	derivation=Unions.Constituent	UnionDriver.constituent
-parse_index_type	composition	derivation=Links.Index	TypeSuffixDriver.index
+parse_index_type	composition	derivation=Links.Index,compiler=TypeAgreement.Index	TypeSuffixDriver.index
 infer_bound	composition	derivation=Links.InferBound	InferDriver.bound
-parse_infer	composition	derivation=Links.Infer	InferDriver.total
+parse_infer	composition	derivation=Links.Infer,compiler=TypeAgreement.Wrapped	InferDriver.total
 parse_operand	composition	derivation=Modules.OperandParse	OperandDriver.operands
 parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Links.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate,compiler=KindAgreement.NonArrayDispatch,choice=SignatureAgreement.ObjectType,origin=TypeAgreement.Grouping	BaseDriver.bases
 parse_doc_value	composition	derivation=Links.DocValue	DocValueDriver.value
