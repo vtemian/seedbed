@@ -68,7 +68,7 @@ private theorem look_sees (start : Nat) (test : Context → Token → Bool) :
           | .error _ => false
           | .ok next => test ctx next) := by
   cases hs : scan src pos .normal ctx.mode with
-  | error => rw [sees, eval, eval, eval, hs] <;> rfl
+  | error => rw [sees, eval, eval, eval, hs]; rfl
   | ok next =>
     rw [sees_ok hs]
     dsimp only
@@ -104,19 +104,19 @@ private theorem look_defaultFollow (start : Nat) :
         (afterWord .kwAsync (sees fun _ t => !t.precedingLineBreak && t.kind == .kwFunction))))) = _
   rw [defaultAhead, eval_choice]
   cases hs : scan src pos .normal ctx.mode with
-  | error => rw [sees, eval, eval, eval, hs] <;> rfl
+  | error => rw [sees, eval, eval, eval, hs]; rfl
   | ok first =>
     simp only [sees_ok hs, eval_choice]
     by_cases ha : first.kind = .kwAbstract
     · have h : isDefaultTarget first.kind ≠ true := by rw [ha]; decide
       have hn : first.kind ≠ .kwAsync := by simp [ha]
       rw [ite_eq_left ha, ite_eq_right h, skipMiss, afterWord_miss hs hn, trimMiss,
-        look_afterWord hs ha (by decide), look_sees] <;> rfl
+        look_afterWord hs ha (by decide), look_sees]; rfl
     rw [ite_eq_right ha, afterWord_miss hs ha, skipMiss]
     by_cases hf : first.kind = .kwAsync
     · have h : isDefaultTarget first.kind ≠ true := by rw [hf]; decide
       rw [ite_eq_left hf, ite_eq_right h, skipMiss, look_afterWord hs hf (by decide),
-        look_sees] <;> rfl
+        look_sees]; rfl
     rw [ite_eq_right hf, afterWord_miss hs hf, trimMiss]
     cases isDefaultTarget first.kind <;> rfl
 
@@ -129,7 +129,7 @@ private theorem look_exportFollow (start : Nat) :
         (sees fun _ t => t.kind != .kwDefault && t.kind != .kwType && canFollowExport t)))) = _
   rw [exportAhead, eval_choice]
   cases hs : scan src pos .normal ctx.mode with
-  | error => rw [afterWord, eval, eval, tok, eval, hs] <;> rfl
+  | error => rw [afterWord, eval, eval, tok, eval, hs]; rfl
   | ok first =>
     simp only [eval_choice, sees_ok hs]
     by_cases hd : first.kind = .kwDefault
@@ -172,6 +172,6 @@ theorem eval_modifierFollow (k : TokenKind) :
     simp only [ite_eq_right hc, ite_eq_right hs]
     unfold modifierFollow
     split <;> first | contradiction | rfl
-  rw [form, look_sees] <;> rfl
+  rw [form, look_sees]; rfl
 
 end Spec.TypeScript.Full
