@@ -227,6 +227,26 @@ mod tests {
         }
     }
 
+    fn check_pending(text: &str, mode: Mode) {
+        let src = text.as_bytes();
+        let mut s = Parser::empty(mode);
+        let name = Rule::Node(NodeRule::IdentifierReference);
+        assert!(probe_incremental(src, &mut s, request(1), name).is_ok());
+        let mut q = request(16);
+        q.pos = 1;
+        let Err(StageError::Pending(target)) = probe_incremental(src, &mut s, q, PARAM) else {
+            panic!("expected a pending child in {text}")
+        };
+        if text.ends_with("?.y") {
+            assert!(matches!(target, Rule::Access(AccessRule::OptionalSuffix)));
+        } else {
+            assert!(matches!(target, Rule::Node(NodeRule::Type)));
+        }
+        assert_eq!(s.log.checkpoint(), 1);
+        assert_eq!(s.log.token(0).unwrap().span.stop, 1);
+        assert!(s.log.token(1).is_none());
+    }
+
     #[test]
     fn pending_constraints_and_defaults_restore_the_previous_prefix() {
         for text in [
@@ -236,26 +256,8 @@ mod tests {
             "p out T extends +x = Y",
             "p T extends +x?.y",
         ] {
-            for mode in [Mode::Ts, Mode::Tsx] {
-                let src = text.as_bytes();
-                let mut s = Parser::empty(mode);
-                let name = Rule::Node(NodeRule::IdentifierReference);
-                assert!(probe_incremental(src, &mut s, request(1), name).is_ok());
-                let mut q = request(16);
-                q.pos = 1;
-                let Err(StageError::Pending(target)) = probe_incremental(src, &mut s, q, PARAM)
-                else {
-                    panic!("expected a pending child in {text}")
-                };
-                if text.ends_with("?.y") {
-                    assert!(matches!(target, Rule::Access(AccessRule::OptionalSuffix)));
-                } else {
-                    assert!(matches!(target, Rule::Node(NodeRule::Type)));
-                }
-                assert_eq!(s.log.checkpoint(), 1);
-                assert_eq!(s.log.token(0).unwrap().span.stop, 1);
-                assert!(s.log.token(1).is_none());
-            }
+            check_pending(text, Mode::Ts);
+            check_pending(text, Mode::Tsx);
         }
     }
 
