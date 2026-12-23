@@ -1,0 +1,65 @@
+from RattleGenerated.Prelude use ℕ, List, [], ◌∷◌, ◌++◌, Bool, refl, ◌≡◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use suc
+from native.List use get_elem?
+from std.List use append-nil, append_assoc
+from std.Option use some
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, zero
+from Rattle.seedbed_typescript.specs.AwaitRows use Last
+from Rattle.seedbed_typescript.specs.AwaitScan use Flag
+from Rattle.seedbed_typescript.specs.AwaitPlan use Entry, Schedule
+use Rattle.seedbed_typescript.specs.AwaitPlan as plan
+
+abbrev pub Answer : List ℕ → List Node → ℕ → List Entry → Type 0
+Answer s xs hi out = (v : View) → Means xs 0 hi v → Schedule s v out
+
+abbrev Rest : List ℕ → List Node → View → ℕ → List Entry → Type 0
+Rest s xs v pos out =
+    (w : View) × Means xs 0 pos w ×
+    ((tail : List Entry) → Schedule s w tail → Schedule s v (out ++ tail))
+
+abbrev pub Remaining : List ℕ → List Node → ℕ → ℕ → List Entry → Type 0
+Remaining s xs hi pos out = pos ≤ hi × ((v : View) → Means xs 0 hi v → Rest s xs v pos out)
+
+pub begin : (s : List ℕ) (xs : List Node) (hi : ℕ) → Remaining s xs hi hi []
+begin _ _ _ = (grind, λ v d. (v, d, λ _ h. h))
+
+pub end : {s : List ℕ} {xs : List Node} {hi pos : ℕ} {out : List Entry} →
+    Remaining s xs hi pos out → pos ≤ 0 → Answer s xs hi out
+end {pos = pos} {out} cur done v d =
+    let w = cur.1 v d in
+    let eq : pos ≡ 0 = grind only (done) in
+    let none : w.0 ≡ nil = zero (rw (← eq) at w.1) in
+    rw (← append-nil out) (w.2 [] (rw none plan.empty))
+
+bound : {xs : List Node} {i : ℕ} {n : Node} {w : View} →
+    get_elem? xs i ≡ some n → Means xs 0 (suc i) w → n.first ≤ i
+bound hit (snoc read _ _ right _ _) = grind only (hit, read, right)
+
+pub reject : {s : List ℕ} {xs : List Node} {hi pos i : ℕ} {out : List Entry} {n : Node} →
+    Remaining s xs hi pos out → pos ≡ suc i → get_elem? xs i ≡ some n →
+    pos ≤ n.first → Answer s xs hi out
+reject cur eq hit bad v d =
+    let w = cur.1 v d in
+    absurd (grind only (bad, eq, bound hit (rw eq at w.1)))
+
+consume : {s : List ℕ} {xs : List Node} {i k j : ℕ} {n : Node} {b : Bool} {v w : View} {out : List Entry} →
+    get_elem? xs i ≡ some n → Flag s xs i n b → Last xs 0 n.first k j →
+    ((tail : List Entry) → Schedule s w tail → Schedule s v (out ++ tail)) →
+    Means xs 0 (suc i) w → Rest s xs v n.first (out ++ [ (j, b) ])
+consume {j = j} {n} {b} {out = out} hit flag last more (snoc {n = m} {siblings} {children} read _ _ _ pre kids) =
+    let eq : n ≡ m = grind only (hit, read) in
+    let before = last siblings (rw eq pre) in
+    let own = flag children (rw eq kids) in
+    (siblings, rw eq pre, λ tail prior.
+        let step = plan.snoc prior (rw eq at own) in
+        rw (append_assoc out [ (j, b) ] tail) (more ((j, b) ∷ tail) (rw before.1 step)))
+
+pub step : {s : List ℕ} {xs : List Node} {hi pos i k j : ℕ} {out : List Entry} {n : Node} {b : Bool} →
+    Remaining s xs hi pos out → pos ≡ suc i → get_elem? xs i ≡ some n → n.first < pos →
+    Flag s xs i n b → Last xs 0 n.first k j →
+    Remaining s xs hi n.first (out ++ [ (j, b) ])
+step cur eq hit small flag last =
+    (grind only (cur.0, small), λ v d.
+        let w = cur.1 v d in
+        consume hit flag last w.2 (rw eq at w.1))

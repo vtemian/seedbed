@@ -4,6 +4,7 @@ ghost { use Rattle.seedbed_typescript.specs.AwaitSource as flag };
 ghost { use Rattle.seedbed_typescript.specs.AwaitRole as role };
 ghost { use Rattle.seedbed_typescript.specs.AwaitRows as rows };
 ghost { use Rattle.seedbed_typescript.specs.AwaitScan as marks };
+ghost { use Rattle.seedbed_typescript.specs.ScheduleScan as entries };
 
 #[total]
 fn await_name(s: &[u8], node: Node) -> bool
@@ -139,9 +140,45 @@ fn await_flags(s: &[u8], nodes: &[Node], hi: usize) -> Vec<bool>
     flags
 }
 
+#[total]
+fn schedule(s: &[u8], nodes: &[Node], flags: &[bool], hi: usize) -> Vec<(usize, bool)>
+    requires { hi ≤ length nodes.now × hi ≤ length flags.now × marks.Table s.now nodes.now flags.now }
+    ensures starts { entries.Answer s.now nodes.now hi result }
+{
+    let mut out = Vec::new();
+    let mut pos = hi;
+    while pos > 0 {
+        let n = nodes[pos - 1];
+        if n.first >= pos {
+            return out;
+        }
+        let start = previous(nodes, 0, n.first).1;
+        out.push((start, flags[pos - 1]));
+        pos = n.first;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Node, active, await_flags, await_name, child_role, marked_child, node_flag, parse, passes, previous};
+    use super::{Node, active, await_flags, await_name, child_role, marked_child, node_flag, parse, passes, previous, schedule};
+
+    #[test]
+    fn schedules_use_full_starts_in_reverse_statement_order() {
+        let source = b" /* a */ x; /* b */ await(p);\n y;";
+        let Ok(nodes) = parse(source, false) else {
+            assert!(false);
+            return;
+        };
+        let hi = nodes.len() - 2;
+        let table = await_flags(source, &nodes, hi);
+        let entries = schedule(source, &nodes, &table, hi);
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0], (29, false));
+        assert_eq!(entries[1], (11, true));
+        assert_eq!(entries[2], (0, false));
+        assert!(schedule(source, &nodes, &table, 0).is_empty());
+    }
 
     fn flags(source: &[u8], own: bool, file: bool) {
         let Ok(nodes) = parse(source, false) else {

@@ -4,6 +4,7 @@ use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 from Rattle.core.specs.Lemmas.Auto use with_elements
 use Rattle.seedbed_typescript.specs.AwaitRole as role
 use Rattle.seedbed_typescript.specs.AwaitScan as marks
+use Rattle.seedbed_typescript.specs.ScheduleScan as entries
 
 pub parser-awaits-name_role-returns-in_170-clause-role :
     needs.parser-awaits-name_role-returns-in_170-clause-role-goal
@@ -36,3 +37,25 @@ parser-awaits-await_flags-loop-i-preserved known =
     let flags = marks.push known.loop-i.invariant.2 known.loop-i.invariant.1
         known.element-nodes.is known.node_flag-b.ensures.own in
     (grind, grind with_elements, rw known.push.ensures.value flags)
+
+pub parser-awaits-schedule-loop-pos-init :
+    needs.parser-awaits-schedule-loop-pos-init-goal
+parser-awaits-schedule-loop-pos-init known =
+    rw known.new-out.ensures.value (entries.begin _ _ _)
+
+pub parser-awaits-schedule-returns-then-first-pos-clause-starts :
+    needs.parser-awaits-schedule-returns-then-first-pos-clause-starts-goal
+parser-awaits-schedule-returns-then-first-pos-clause-starts known =
+    entries.reject known.loop-pos.invariant (grind) known.element-nodes.is known.if-first-pos.is
+
+pub parser-awaits-schedule-loop-pos-preserved :
+    needs.parser-awaits-schedule-loop-pos-preserved-goal
+parser-awaits-schedule-loop-pos-preserved known =
+    let row = known.requires.2 _ _ _ known.element-nodes.is known.element-flags.is in
+    rw known.push.ensures.value (entries.step known.loop-pos.invariant (grind) known.element-nodes.is
+        known.if-first-pos.is row known.previous-start.ensures.sibling)
+
+pub parser-awaits-schedule-returns-clause-starts :
+    needs.parser-awaits-schedule-returns-clause-starts-goal
+parser-awaits-schedule-returns-clause-starts known =
+    entries.end known.loop-pos.invariant known.loop-pos-test.is
