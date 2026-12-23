@@ -1,0 +1,60 @@
+import Spec.TypeScript.Combinators
+import Spec.TypeScript.Full.Incremental
+import Spec.TypeScript.Full.LiteralEval
+
+namespace Spec.TypeScript.Full
+
+open Initial
+
+def propertyNameReply (src : Source) (ctx : Context) (pos : Nat)
+    (computed privateName identifier : Reply Node) : Reply Node :=
+  match scan src pos .normal ctx.mode with
+  | .error d => .fail (.lexical d)
+  | .ok t =>
+    match propertyLiterals.find? (fun x => t.kind == x.token) with
+    | some x => x.hit ctx pos t
+    | none =>
+      choiceReply (markReply .property_name "computed" pos computed) <|
+      choiceReply (markReply .property_name "private" pos privateName) <|
+      markReply .property_name "name" pos identifier
+
+variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
+
+private theorem active_propertyLiterals (ctx : Context) :
+    ∀ x ∈ propertyLiterals, x.active ctx := by
+  simp only [propertyLiterals, List.mem_cons, List.not_mem_nil, or_false]
+  rintro x (rfl | rfl | rfl) <;> exact ⟨rfl, by decide⟩
+
+theorem eval_propertyName :
+    eval src call ctx pos propertyName =
+      propertyNameReply src ctx pos (call .computed_name ctx pos) (call .private_name ctx pos)
+        (call .property_identifier ctx pos) := by
+  unfold propertyName propertyNameReply
+  cases hs : scan src pos .normal ctx.mode with
+  | error =>
+    simp only [leafChoices, propertyLiterals, List.foldr_cons, eval, Leaf.form, Form.mapWithContext, hs]
+    rfl
+  | ok t =>
+    rw [eval_leafChoices _ (active_propertyLiterals ctx) hs]
+    cases propertyLiterals.find? (fun x => t.kind == x.token) with
+    | some => rfl
+    | none =>
+      simp only [eval_choice, eval_tag, eval_ref]
+      rfl
+
+theorem run_incremental_property_name (d : Nat) (he : extra .property_name = true) :
+    run (incremental extra) src (d + 1) .property_name ctx pos =
+      propertyNameReply src ctx pos (run (incremental extra) src d .computed_name ctx pos)
+        (run (incremental extra) src d .private_name ctx pos)
+        (run (incremental extra) src d .property_identifier ctx pos) := by
+  rw [run, incremental_step (body := propertyName) he rfl]
+  exact eval_propertyName (call := run (incremental extra) src d)
+
+theorem propertyNameReply_pending {t : Token} (hs : scan src pos .normal ctx.mode = .ok t)
+    (hn : propertyLiterals.find? (fun x => t.kind == x.token) = none)
+    (r : Rule) (privateName identifier : Reply Node) :
+    propertyNameReply src ctx pos (.fail (.pending r)) privateName identifier =
+      .fail (.pending r) := by
+  simp [propertyNameReply, hs, hn, choiceReply, markReply]
+
+end Spec.TypeScript.Full
