@@ -1,3 +1,4 @@
+mod array;
 mod array_binding;
 mod binary;
 mod binding_element;
@@ -56,6 +57,8 @@ enum Frame {
     BinaryFirst(binary::Head),
     BinaryRight(binary::Prefix),
     ArrayBinding(list::Head),
+    SpreadOperand(array::Spread),
+    AfterSpread(Request),
     ObjectBinding(list::Head),
     BindingRest(Request, usize),
     BindingName(Request, usize, Option<Parsed>),
@@ -275,6 +278,9 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::LogicalAnd) => binary::start(state, inner, Level::LogicalAnd),
         Rule::Node(NodeRule::LogicalOr) => binary::start(state, inner, Level::LogicalOr),
         Rule::Node(NodeRule::Expression) => binary::start(state, inner, Level::Expression),
+        Rule::Node(NodeRule::SpreadElement) => array::spread(src, state, inner),
+        Rule::Node(NodeRule::Argument) => array::argument(inner),
+        Rule::Node(NodeRule::ArrayElement) => array::element(src, state, inner),
         Rule::Node(NodeRule::ArrayBindingPattern) => array_binding::start(src, state, inner),
         Rule::Node(NodeRule::ObjectBindingPattern) => object_binding::start(src, state, inner),
         Rule::Node(NodeRule::BindingElement) => binding_element::start(src, state, inner),
@@ -350,6 +356,15 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::BinaryFirst(head) => binary::first(src, state, head, reply),
         Frame::BinaryRight(prefix) => binary::right(src, state, prefix, reply),
         Frame::ArrayBinding(head) => array_binding::after_element(src, state, head, reply),
+        Frame::SpreadOperand(head) => array::after_spread(state, head, reply),
+        Frame::AfterSpread(inner) => match reply {
+            Err(StageError::Parse(ParseError::Miss)) => Step::Call(
+                Rule::Node(NodeRule::AssignmentExpression),
+                inner,
+                Frame::Forward,
+            ),
+            other => Step::Done(other),
+        },
         Frame::ObjectBinding(head) => object_binding::after_property(src, state, head, reply),
         Frame::BindingRest(q, saved) => binding_element::after_rest(q, saved, reply),
         Frame::BindingName(q, saved, dots) => {
