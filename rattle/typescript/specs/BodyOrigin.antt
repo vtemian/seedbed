@@ -70,13 +70,13 @@ dispatch file a b (node d needs) =
 abbrev pub Evaluated : List ℕ → ℕ → ℕ → ℕ → ℕ → View → Type 0
 Evaluated s i k start stop kids =
     (a b : Parser) × a.source.now ≡ s × a.end ≡ i × a.token.start ≡ start × b.end ≡ stop ×
-    Run (expression a b (Ok tt)) × Grows [] a.nodes × Builds a b k kids
+    Run (expression a b (Ok tt)) × (Live a → Valid (point a)) × Grows [] a.nodes × Builds a b k kids
 
 pub evaluated : (a b : Parser) (k : ℕ) (kids : View) →
-    Run (required a b (Ok tt)) → Grows [] a.nodes → Builds a b k kids →
+    Run (required a b (Ok tt)) → (Live a → Valid (point a)) → Grows [] a.nodes → Builds a b k kids →
     Simple k → Evaluated a.source.now a.end k a.token.start b.end kids
-evaluated a b _ _ (node (restricted-body _ _ _ _) child) rows built _ =
-    (enter a, enter b, refl, refl, refl, refl, child (expression (enter a) (enter b) (Ok tt)) refl, rows, built)
-evaluated a b k kids (node (body _ _) child) rows built h =
+evaluated a b _ _ (node (restricted-body _ _ _ _) child) cur rows built _ =
+    (enter a, enter b, refl, refl, refl, refl, child (expression (enter a) (enter b) (Ok tt)) refl, cur, rows, built)
+evaluated a b k kids (node (body _ _) child) cur rows built h =
     let d = child (statement false a b (Ok tt)) refl in
-    (enter a, enter b, refl, refl, refl, refl, dispatch false a b d (rw (kind a b k kids built) h), rows, built)
+    (enter a, enter b, refl, refl, refl, refl, dispatch false a b d (rw (kind a b k kids built) h), cur, rows, built)

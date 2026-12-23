@@ -54,7 +54,7 @@ required-body a b d cur rows =
     let h = value.1 in
     let built : Builds a b h.0 h.1 = rw (← h.3) value.2 in
     (value.0, (h.0, h.1, h.2, h.3, roles a b h.0 h.1 d cur rows built,
-        derive a b h.0 h.1 d cur rows built, evaluated a b h.0 h.1 d rows built), value.2)
+        derive a b h.0 h.1 d cur rows built, evaluated a b h.0 h.1 d cur rows built), value.2)
 
 abbrev pub Test : View → Type 0
 Test v = (start stop : ℕ) × Item Expression start stop v

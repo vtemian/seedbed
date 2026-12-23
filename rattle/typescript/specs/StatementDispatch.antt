@@ -134,7 +134,7 @@ resolve file a b k kids actual cur output =
         loops.derive (enter a) (enter b) k kids d.1 cur output,
      λ h.
         let d = origin.dispatch file a b actual (grind only (same, h)) in
-        simple-fields.resolve {i = a.end} (enter a, enter b, refl, refl, refl, refl, d, cur.1, output),
+        simple-fields.resolve {i = a.end} (enter a, enter b, refl, refl, refl, refl, d, (λ _. cur.0), cur.1, output),
      λ h.
         let v = switches.derive (enter a) (enter b) (calls.2 (grind only (same, h))) cur in
         let eq = agree a b {x = add nil k a.token.start b.end kids}

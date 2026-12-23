@@ -296,6 +296,13 @@ parser's tree. The field detail varies by kind. For instance, an empty
 statement has an observed semicolon and no children, while a loop's
 layout identifies its body and leaves the header to the loop rules.
 
+[ExpressionStart](specs/ExpressionStart.antt) excludes EOF at the
+start of any successful expression, including a committed arrow.
+[SimpleFields](specs/SimpleFields.antt) uses that fact to recover the
+recursive comma and assignment trees inside expression statements, even
+in an unbraced body. It proves equality with the child in the public tree
+by uniqueness of the forest encoding.
+
 Paths through function and class expressions and other field roles
 remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
