@@ -140,7 +140,7 @@ example : (match generatorAt .template_expression "`${yield}\\8`" 5,
 
 example : (match generatorAt .template_literal_type "`${number}`" 12,
     generatorAt .template_type_span "T}`" 12 with
-    | .hit n 11 tr, .fail (.pending .type_query) =>
+    | .hit n 11 tr, .fail (.pending .import_type) =>
       n.kind == .templateLiteralType &&
       tr.tokens.map Token.kind == [.templateHead, .kwNumber, .templateTail]
     | _, _ => false) = true := by decide +kernel
@@ -305,7 +305,7 @@ example : (match generatorAt .arrow_function "(x)" 4, generatorAt .arrow_functio
 
 example : (match generatorAt .arrow_function "<T,>(x)=>x" 28,
     generatorAt .generic_arrow_head "<T = U>" 16 with
-    | .hit n 10 tr, .fail (.pending .type_query) =>
+    | .hit n 10 tr, .fail (.pending .import_type) =>
       n.kind == .arrowFunction &&
         tr.marks.contains ⟨.generic_arrow_head, "parameters", 0, 4⟩ &&
         tr.marks.contains ⟨.type_parameters, "list", 0, 4⟩ &&
