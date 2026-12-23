@@ -2068,6 +2068,11 @@ A separate index bounds the number of recursive `elif` calls covered
 by the input condition. The caller can supply any finite index.
 It does not consume the nesting index of the surrounding block.
 
+`linked/ForLoop.antt` follows plain and async `for` statements through the
+header, body and optional `else`. It carries the original position, target,
+iterator, body and keyword choice into `finish_for`. The tail proof also
+serves `if` and `while`. The header and block keep their input conditions.
+
 `linked/FlavorProbe.antt` compares the keyword probes for `for` and `with`.
 The direct keyword takes priority over an `async` prefix. A prefix
 without the requested keyword is a miss. `after_keyword` advances by

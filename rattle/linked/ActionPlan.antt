@@ -87,19 +87,19 @@ branch kind make tag p h v e =
                     (subst (λ k. Solid (rt.tree-NodeKind.Stmt k) (count p) (count e) old new r)
                         (tag h.test body other) done))))
 
-abbrev Operation : Type 0
-Operation = model.Parser → Count → model.Branch → Slice Word → Count → Run match_code
+abbrev pub Operation : Type 0 → Type 0
+Operation A = model.Parser → Count → A → Slice Word → Count → Run match_code
 
-abbrev pub Exact : Operation → Parser → Parser → ℕ → Branch → Nodes → ℕ → NativeStep → Type 0
-Exact f old new pos head rest end r = (s : model.Parser) (p : Count) (h : model.Branch) (v : Slice Word) (e : Count) →
-    old ≡ project.parser-Parser s → pos ≡ count p → head ≡ project.parser-compound-Branch h →
+abbrev pub Exact : {A X : Type 0} → (A → X) → Operation A → Parser → Parser → ℕ → X → Nodes → ℕ → NativeStep → Type 0
+Exact {A} view f old new pos head rest end r = (s : model.Parser) (p : Count) (h : A) (v : Slice Word) (e : Count) →
+    old ≡ project.parser-Parser s → pos ≡ count p → head ≡ view h →
     rest ≡ slice word_code project.tree-NodeId v → end ≡ count e → Agrees match_code hit (f s p h v e) r new
 
 abbrev pub If : Parser → Parser → ℕ → Branch → Nodes → ℕ → NativeStep → Type 0
-If = Exact finish_if
+If = Exact project.parser-compound-Branch finish_if
 
 abbrev pub While : Parser → Parser → ℕ → Branch → Nodes → ℕ → NativeStep → Type 0
-While = Exact finish_while
+While = Exact project.parser-compound-Branch finish_while
 
 pub finish_if_model : (old new : Parser) (pos : ℕ) (head : Branch) (rest : Nodes) (end : ℕ) (r : NativeStep) →
     Calls rt.tree-Stmt.If pos head rest end old new r → If old new pos head rest end r

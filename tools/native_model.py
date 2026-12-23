@@ -2291,8 +2291,9 @@ def compound_guards(target):
 
 def branch_ending(name, occurrence):
     suffix = f"-{occurrence}"
-    hit = "-2" if occurrence == 3 else ""
-    arm = "-in-Some" if occurrence == 3 else ""
+    hit = "-3" if name == "for" else "-2" if occurrence == 3 else ""
+    arm = "-in-Some" if name == "if" else ""
+    facts = "pos, parts" if name == "for" else "pos, same"
     call = f"""(known.borrow-parse_else_block.new, known.parse_else_block-found.result,
             known.parse_else_block-found.ensures.action level, """
     error = f"in_err-found{suffix}"
@@ -2300,13 +2301,36 @@ def branch_ending(name, occurrence):
         "-" + error: call + f"""inl (known.{error}.field-0, known.{error}.is, refl, known.end-state))""",
         "": call + f"""inr (elim known.match-found{suffix}.branch [
               | inl way ↦ inr (way.in-Some-found{hit}.field-0, grind default_tactic,
-                  grind only (pos, same, way.value-is, way.deref{arm}.ensures.value,
+                  grind only ({facts}, way.value-is, way.deref{arm}.ensures.value,
                       way.finish_{name}{arm}.ensures.model))
               | inr way ↦ inl (grind default_tactic,
-                  grind only (pos, same, way.value-is, way.new.ensures.value, way.deref-in-None.ensures.value,
+                  grind only ({facts}, way.value-is, way.new.ensures.value, way.deref-in-None.ensures.value,
                       way.finish_{name}-in-None.ensures.model))
             ]))""",
     }
+
+
+def for_loop(target):
+    file = target / "proofs/Lib.antt"
+    file.write_text("from Rattle.seedbed_python.specs.ForLoop use pack_for\n" + file.read_text())
+    tail = {k: f"(λ xs items. let parts = pack_for z xs flavor same items tag in {end})"
+            for k, end in branch_ending("for", 3).items()}
+    body = {}
+    for suffix, outcome in hit_outcomes(tail, repeat=True, hit="in-Some-found-2").items():
+        if suffix == "-else-found":
+            suffix = "-else-found-2"
+        body[suffix] = f"""(λ z same. (known.borrow-parse_block.new,
+            known.parse_block-found.result, known.parse_block-found.ensures.action level, {outcome}))"""
+    header = child_call("for_header", body, "known.for_header-found.ensures.action", hit="in-Some-found")
+    probe = "(λ p pos. (known.flavor_at-flavor.result, known.flavor_at-flavor.ensures.model, "
+    cases = {"-else-flavor_at": probe + "None, known.in-None.is, grind default_tactic))"}
+    for suffix, result in header.items():
+        cases[suffix] = probe + f"""Some known.in-Some.field-0, known.in-Some.is,
+            (known.after_keyword.result, known.after_keyword.ensures.model, λ flavor tag. {result})))"""
+    branches = native_choices.descending(cases)
+    paths(target, "parser/compound", "parse_for_stmt", pattern_signature("parse_for_stmt"),
+          "ForLoop", "Parse", "for_model", tuple(k for k in branches if k),
+          MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence=branches)
 
 
 def compound_flavor(target):
@@ -3410,10 +3434,10 @@ def star_pattern(target):
               tuple(key for key in evidence if key), args, evidence=evidence)
 
 
-def hit_outcomes(finish, repeat=False, *, hit="in-Some"):
+def hit_outcomes(finish, repeat=False, *, hit=None):
     err = "in_err-found-2" if repeat else "in_err-found"
-    if repeat:
-        hit = "in-Some-found"
+    if hit is None:
+        hit = "in-Some-found" if repeat else "in-Some"
     success = finish if isinstance(finish, dict) else {"": finish}
     return {
         f"-{err}": f"inl (known.{err}.field-0, grind default_tactic, grind default_tactic, grind default_tactic)",
@@ -3423,10 +3447,10 @@ def hit_outcomes(finish, repeat=False, *, hit="in-Some"):
     }
 
 
-def child_call(name, finish, proof=None):
+def child_call(name, finish, proof=None, *, hit=None):
     checked = proof or f"known.{name}-found.ensures.model"
     return {suffix: f"""(known.borrow-{name}.new, known.{name}-found.result,
-        {checked}, {outcome})""" for suffix, outcome in hit_outcomes(finish).items()}
+        {checked}, {outcome})""" for suffix, outcome in hit_outcomes(finish, hit=hit).items()}
 
 
 def signed_numbers(target):
@@ -5045,7 +5069,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "CompoundEntry", "Nesting",
+               "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -5179,6 +5203,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     conditional_statements(target)
     for_header(target)
     compound_flavor(target)
+    for_loop(target)
     compound_entry(target)
     name_actions(target)
     captures(target)

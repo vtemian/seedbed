@@ -1,7 +1,6 @@
 from Prim.Native.Nat use ℕ
 from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
-from ml.Aeneas.Std.SliceDef use Slice
 from ml.Base.Data use Bool, true, false
 from ml.Base.Explicit use Eqᵖ
 from ml.Base.Iter use Coded
@@ -10,7 +9,7 @@ from ml.SeedbedPython.FunsPart022 use finish_solid, finish_for, finish_try
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
-from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes, Goal, Plan, Solid, Store, write
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes, Goal, Plan, Exact, Solid, Store, write
 from Rattle.seedbed_python.specs.Actions use state_code, NativeStep, step_code, match_code, FinishSolid, follow
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.FileTail use hit, deref, values
@@ -69,9 +68,7 @@ abbrev LoopCalls : ForParts → ℕ → ℕ → Nodes → Goal
 LoopCalls a i j xs = Store a.body (λ b. Store xs (close_loop a i j b))
 
 abbrev pub For : Parser → Parser → ℕ → ForParts → Nodes → ℕ → NativeStep → Type 0
-For old new pos parts rest end r = (s : model.Parser) (p : Count) (h : model.ForParts) (v : Slice Word) (e : Count) →
-    old ≡ project.parser-Parser s → pos ≡ count p → parts ≡ project.parser-compound-ForParts h →
-    rest ≡ slice word_code project.tree-NodeId v → end ≡ count e → Agrees match_code hit (finish_for s p h v e) r new
+For = Exact project.parser-compound-ForParts finish_for
 
 pub finish_for_model : (old new : Parser) (pos : ℕ) (parts : ForParts) (rest : Nodes) (end : ℕ) (r : NativeStep) →
     LoopCalls parts pos end rest old new r → For old new pos parts rest end r

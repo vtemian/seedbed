@@ -1,6 +1,5 @@
 from Prim.Native.Nat use ℕ
 from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
-from ml.Aeneas.Std.SliceDef use Slice
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.LoopTryTotal use parse_while_stmt-eq_def
@@ -9,7 +8,7 @@ from ml.SeedbedPython.FunsPart024 use parse_else_block, parse_while_stmt
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
-from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes, Exact
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes, Exact, Operation
 from Rattle.seedbed_python.specs.Actions use NativeStep, match_code
 from Rattle.seedbed_python.specs.Arena use word_code
 use Rattle.seedbed_python.specs.Branch as header
@@ -19,7 +18,6 @@ from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values, empty, empty_eq, deref, hit
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, depth, prove
 use Rattle.seedbed_python.specs.ImportNames as body
-from Rattle.seedbed_python.specs.Results use Word
 from Rattle.seedbed_python.specs.Series use followed
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, attempt, chain
 from Rattle.seedbed_python.specs.Stopped use match_code as lists
@@ -43,10 +41,7 @@ test L k = (header.rule k, (header.plan L k).1,
 abbrev pub Node : Type 1
 Node = Plan word_code project.tree-NodeId
 
-abbrev Finish : Type 0
-Finish = model.Parser → Count → model.Branch → Slice Word → Count → Run match_code
-
-mod _ (L : Domain) (op : Finish) (p : Count) (h : model.Branch) where
+mod _ {A X : Type 0} (f : A → X) (L : Domain) (op : Operation A) (p : Count) (h : A) where
   abbrev resume : Count → body.Nodes → model.Parser → Run match_code
   resume q x s = elim x [
     | none ↦ op s p h (Vec-deref ⦃cT = word_code⦄ empty) q
@@ -57,8 +52,8 @@ mod _ (L : Domain) (op : Finish) (p : Count) (h : model.Branch) where
   tail src s q d = attempt lists match_code (resume q) (parse_else_block src s q d)
 
   abbrev After : Parser → Parser → ℕ → NativeStep → Option (rt.parser-Hit Nodes) → Type 0
-  After mid new i r None = Exact op mid new (count p) (project.parser-compound-Branch h) [] i r
-  After mid new i r (Some z) = Exact op mid new (count p) (project.parser-compound-Branch h) z.value z.end r
+  After mid new i r None = Exact f op mid new (count p) (f h) [] i r
+  After mid new i r (Some z) = Exact f op mid new (count p) (f h) z.value z.end r
 
   finish : (mid new : Parser) (q : Count) (r : NativeStep) (x : body.Nodes) (s : model.Parser) →
       mid ≡ project.parser-Parser s → After mid new (count q) r (body.view x) →
@@ -83,8 +78,11 @@ mod _ (L : Domain) (op : Finish) (p : Count) (h : model.Branch) where
       chain lists match_code (resume q) body.view hit a.0 new r post (parse_else_block src s q b)
           a.1 prior (passed a.0 new r post a.1 cases) (finish a.0 new q r)
 
-  abbrev pub ending : Node
-  ending = (tail, Else L, Calls, ending_model)
+  abbrev pub closing : Node
+  closing = (tail, Else L, Calls, ending_model)
+
+abbrev pub ending : Domain → Operation model.Branch → Count → model.Branch → Node
+ending = closing project.parser-compound-Branch
 
 abbrev plan : Domain → Node
 plan L = depth word_code project.tree-NodeId (start word_code project.tree-NodeId (λ p.

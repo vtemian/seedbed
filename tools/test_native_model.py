@@ -1982,6 +1982,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
+    def test_for_statement_threads_the_flavor_target_pair_body_and_else(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.for_loop(self.root)
+        proof = self.lib.read_text()
+        paths = ("-in_err-budget", "-else-flavor_at", "-in_err-found", "-else-found",
+                 "-in_err-found-2", "-else-found-2", "-in_err-found-3", "")
+        for i, path in enumerate(paths):
+            key = f"parse_for_stmt-returns{path}-clause-action known = λ level. for_model (layers.lines level)"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.flavor_at-flavor.ensures.model" in body, i >= 1)
+            self.assertEqual("known.after_keyword.ensures.model" in body, i >= 2)
+            self.assertEqual("known.for_header-found.ensures.action" in body, i >= 2)
+            self.assertEqual("known.parse_block-found.ensures.action level" in body, i >= 4)
+            self.assertEqual("known.parse_else_block-found.ensures.action level" in body, i >= 6)
+            self.assertEqual("way.finish_for.ensures.model" in body, i == 7)
+            self.assertEqual("way.finish_for-in-None.ensures.model" in body, i == 7)
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_compound_flavor_distinguishes_plain_async_and_missing_keywords(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
