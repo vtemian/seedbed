@@ -1,5 +1,5 @@
 use super::list::{self, Head};
-use super::{Frame, Reply, Step, failed, pending, publish, type_ahead, type_close};
+use super::{Frame, Reply, Step, TypeFrame, failed, pending, publish, type_ahead, type_close};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, Parser, Request};
@@ -84,7 +84,7 @@ fn tuple(src: &[u8], state: &mut Parser, mut head: Head) -> Step {
                 return Step::Call(
                     Rule::Node(NodeRule::TupleElement),
                     child,
-                    Frame::Cut(head.saved, pos),
+                    Frame::Types(TypeFrame::TupleItem(head)),
                 );
             }
             return close(
@@ -117,6 +117,38 @@ fn tuple(src: &[u8], state: &mut Parser, mut head: Head) -> Step {
             return failed(e);
         }
         head = list::append(head, parsed, stop, true);
+    }
+}
+
+pub(super) fn after_item(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+    let value = match reply {
+        Ok(Value::Node(n)) => n,
+        Err(StageError::Parse(ParseError::Miss)) => {
+            return close(
+                src,
+                state,
+                (Form::Tuple, head.context),
+                head.start,
+                head.items,
+            );
+        }
+        Err(StageError::Pending(target)) => return pending(state, head.saved, target),
+        other => return Step::Done(other),
+    };
+    let next = match list::comma(src, state, head, value) {
+        Ok(next) => next,
+        Err(e) => return failed(e),
+    };
+    if next.items.trailing_comma || next.context.type_probe {
+        tuple(src, state, next)
+    } else {
+        close(
+            src,
+            state,
+            (Form::Tuple, next.context),
+            next.start,
+            next.items,
+        )
     }
 }
 
@@ -273,25 +305,22 @@ mod tests {
 
     #[test]
     fn pending_children_restore_the_prior_prefix() {
-        for (src, rule) in [("x{ /*", LITERAL), ("x[T]", TUPLE), ("x[, T]", TUPLE)] {
+        for (src, rule) in [
+            ("x{ /*", LITERAL),
+            ("x[{}]", TUPLE),
+            ("x[, number, {}]", TUPLE),
+        ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Tsx);
             let name = Rule::Node(NodeRule::BindingIdentifier);
             assert!(probe_incremental(src, &mut state, request(1, false), name).is_ok());
-            let mut q = request(2, true);
+            let mut q = request(64, true);
             q.pos = 1;
             let result = probe_incremental(src, &mut state, q, rule);
-            if matches!(rule, Rule::Node(NodeRule::TypeLiteral)) {
-                assert!(matches!(
-                    result,
-                    Err(StageError::Pending(Rule::Items(ItemsRule::TypeMemberList)))
-                ));
-            } else {
-                assert!(matches!(
-                    result,
-                    Err(StageError::Pending(Rule::Node(NodeRule::TupleElement)))
-                ));
-            }
+            assert!(matches!(
+                result,
+                Err(StageError::Pending(Rule::Items(ItemsRule::TypeMemberList)))
+            ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());
         }

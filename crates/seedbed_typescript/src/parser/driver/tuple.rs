@@ -163,7 +163,7 @@ pub(super) fn optional(inner: Request) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule};
 
@@ -198,6 +198,45 @@ mod tests {
             let kind = &s.node(n.id).unwrap().kind;
             assert_eq!(matches!(kind, Kind::RestType(_)), rest);
             assert_eq!(matches!(kind, Kind::OptionalType(_)), !rest);
+        }
+    }
+
+    #[test]
+    fn operand_miss_is_cut_and_pending_rewinds_the_label() {
+        let src = b"p ...x?: number";
+        for miss in [false, true] {
+            let mut s = Parser::empty(Mode::Ts);
+            let mut q = request(5, false);
+            assert!(
+                probe_incremental(src, &mut s, q, Rule::Node(NodeRule::BindingIdentifier)).is_ok()
+            );
+            q.pos = 1;
+            let Step::Call(Rule::Node(NodeRule::TupleElementType), child, frame) =
+                enter(src, &mut s, q, Rule::Node(NodeRule::NamedTupleMember))
+            else {
+                panic!("expected an operand")
+            };
+            assert_eq!((child.pos, child.depth, s.log.checkpoint()), (8, 4, 5));
+            let e = if miss {
+                StageError::Parse(ParseError::Miss)
+            } else {
+                StageError::Pending(Rule::Node(NodeRule::Type))
+            };
+            let result = resume(src, &mut s, frame, Err(e));
+            if miss {
+                assert!(matches!(
+                    result,
+                    Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                        offset: 8
+                    })))
+                ));
+            } else {
+                assert!(matches!(
+                    result,
+                    Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::Type))))
+                ));
+                assert_eq!(s.log.checkpoint(), 1);
+            }
         }
     }
 }

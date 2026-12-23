@@ -48,6 +48,7 @@ mod returns;
 mod template;
 mod this_parameter;
 mod tuple;
+mod tuple_label;
 mod type_ahead;
 mod type_close;
 mod type_group;
@@ -117,6 +118,7 @@ enum Next {
 enum TypeFrame {
     TupleOptional,
     TupleOperand(tuple::Head),
+    TupleItem(list::Head),
     ImportPlain(Request),
     ImportOf(usize, usize, Context),
     ImportOperand(import_body::Lead),
@@ -467,6 +469,8 @@ fn enter_secondary(
         ),
         Rule::Node(NodeRule::OptionalType) => tuple::optional(inner),
         Rule::Node(NodeRule::RestType) => tuple::rest(src, state, inner),
+        Rule::Node(NodeRule::NamedTupleMember) => tuple_label::named(src, state, inner),
+        Rule::Node(NodeRule::TupleElement) => tuple_label::element(src, state, inner),
         Rule::Node(NodeRule::TemplateExpression) => {
             template::start(src, state, inner, Flavor::Ordinary)
         }
@@ -666,6 +670,7 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
     match frame {
         TypeFrame::TupleOptional => tuple::after_optional(src, state, reply),
         TypeFrame::TupleOperand(head) => tuple::after_operand(state, head, reply),
+        TypeFrame::TupleItem(head) => compound::after_item(src, state, head, reply),
         TypeFrame::ImportPlain(q) => import_type::after_plain(src, state, q, reply),
         TypeFrame::ImportOf(saved, start, context) => {
             import_type::after_of(state, saved, start, context, reply)
