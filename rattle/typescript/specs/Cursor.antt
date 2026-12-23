@@ -61,6 +61,18 @@ compose a b h =
     let out = b mid.0 in
     (out.0, grind only (mid.1, out.1), grind only (mid.2, out.2), grind only (mid.3, out.3))
 
+pub progress : {x y : Point} → Valid x → Moves x y → x.2 < y.2 → x.1 < y.1
+progress {x} {y} cur step lt =
+    let after = step cur in
+    let cases : (x.1 < y.1) ⊎ (x.1 ≡ y.1) = grind only (after.2) in
+    elim cases [
+      | inl h ↦ h
+      | inr eq ↦
+          let next = after.0.5.2 in
+          let same = agree {t = next.0} {line = next.1} cur.5.2 (rw (after.3, eq) next.2) in
+          absurd (grind only (lt, same.0, next.3))
+    ]
+
 following : {s : List ℕ} {p t : Token} {line : Bool} →
     Following s p t line → Observed s p.end t.start t.end t.kind
 following {t = t} {line} (scanned d _) = (t, line, d, refl, refl, refl)

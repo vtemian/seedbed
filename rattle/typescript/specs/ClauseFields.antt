@@ -23,14 +23,14 @@ pub series : {g c : Mark} {k : ℕ} {a b : Parser} {tree : View} →
     Run (clause g c k a b) → Preserves b.nodes (encode tree []) → Body g c k a b
 series {g} {a = a} {b} (node (clause-start {p = p} _ start header) calls) _ =
     (p, b, calls (cases g a p) (inl refl), start, header, (nil, grind only (vacant b.nodes), refl, empty))
-series {g} {c} {k} {a} {b} {tree} (node (clause-advance {p = p} _ more _ _ _) calls) keep =
+series {g} {c} {k} {a} {b} {tree} (node (clause-advance {p = p} _ more _ _ lt) calls) keep =
     let prior = clause g c k a p in
     let cur = cursor.cases (calls prior (inl refl)) more.0.1 in
     let d = calls (statement false p b (Ok tt)) (inr refl) in
     let left = trans {xs = p.nodes} {ys = b.nodes} {zs = encode tree []} (run d).0.0 keep in
     let pre = series {tree = tree} (calls prior (inl refl)) left in
     let rows = retained {xs = p.nodes} {v = tree} left in
-    (pre.0, pre.1, pre.2, pre.3, pre.4, push pre.1.end pre.1 p b pre.5 (cur, rows) d)
+    (pre.0, pre.1, pre.2, pre.3, pre.4, push pre.1.end pre.1 p b pre.5 (cur, rows) d lt)
 
 abbrev pub Result : Mark → Mark → ℕ → Parser → Parser → View → Type 0
 Result g c k a b tree = (d : Body g c k a b) ×

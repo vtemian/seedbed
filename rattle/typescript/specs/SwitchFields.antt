@@ -59,14 +59,14 @@ build (clause g c k a b) (clause-start {p = p} _ eq d) child = λ cur.
     let head = read p b k d (λ j h. (child j (inr h)).0) ready in
     (p, b, head.0, pre, eq, head.1, head.2, grind only (pre.8, head.4),
         (nil, grind only (vacant b.nodes), refl, empty))
-build (clause g c k a b) (clause-advance {p = p} _ _ _ _ _) child = λ cur.
+build (clause g c k a b) (clause-advance {p = p} _ _ _ _ lt) child = λ cur.
     let left = child (clause g c k a p) (inl refl) in
     let pre = left.1 cur in
     let move = run left.0 in
     let ready = advance a p cur (compose true move.4 (compose true move.5 move.6)) in
     let item = (child (statement false p b (Ok tt)) (inr refl)).0 in
     (pre.0, pre.1, pre.2, pre.3, pre.4, pre.5, pre.6, pre.7,
-        push pre.1.end pre.1 p b pre.8 ready item)
+        push pre.1.end pre.1 p b pre.8 ready item lt)
 build _ _ _ = tt
 
 decode : {g : Goal} → Run g → Decode g

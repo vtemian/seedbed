@@ -1,9 +1,9 @@
-from RattleGenerated.Prelude use List, ℕ, Bool, true, length, [], Ok, refl, ◌≡◌
+from RattleGenerated.Prelude use List, ℕ, Bool, true, length, [], Ok, refl, ◌<◌, ◌≤◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.ForestGrowth use identity
 from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
-from Rattle.seedbed_typescript.specs.Cursor use initial, Observed, ordinary, ending
+from Rattle.seedbed_typescript.specs.Cursor use initial, Observed, ordinary, ending, progress
 from Rattle.seedbed_typescript.specs.Slots use Starts, next
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
 from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning, resolve
@@ -22,13 +22,17 @@ Origin s i k first stop kids =
     Run cap (statement file a b (Ok tt)) × Ready a × Builds a b k kids
 
 abbrev pub Fields : List ℕ → ℕ → ℕ → ℕ → ℕ → View → Type 0
-Fields s i k first stop kids = Meaning s i k first stop kids × Origin s i k first stop kids
+Fields s i k first stop kids = Meaning s i k first stop kids × Origin s i k first stop kids ×
+    i ≤ first × i < stop × stop ≤ length s
 
 pub locate : (cap : ℕ) (file : Bool) (a b : Parser) (k : ℕ) (kids : View) →
     Run cap (statement file a b (Ok tt)) → Ready a → Builds a b k kids →
-    Fields a.source.now a.end k a.token.start b.end kids
-locate cap file a b k kids d cur rows =
-    (resolve cap file a b k kids d cur rows, (cap, file, a, b, refl, refl, refl, refl, d, cur, rows))
+    a.token.start < b.token.start → Fields a.source.now a.end k a.token.start b.end kids
+locate cap file a b k kids d cur rows lt =
+    let move = run {cap = cap} {g = statement file a b (Ok tt)} d in
+    let after = move.1 cur.0 in
+    (resolve cap file a b k kids d cur rows, (cap, file, a, b, refl, refl, refl, refl, d, cur, rows),
+        cur.0.0, progress cur.0 move.1 lt, grind only (after.1, after.0.0, after.0.1, after.0.2))
 
 pub data Body (s : List ℕ) (origin : ℕ) : View → ℕ → Type 0 where
     empty : Body s origin nil origin
@@ -44,13 +48,13 @@ Document s tree =
 pub series : {cap : ℕ} {a b : Parser} {v : View} → Series cap a b v → Ready a → a.end ≡ 0 →
     Ready b × a.source.now ≡ b.source.now × Body a.source.now 0 v b.end
 series start cur zero = (cur, refl, rw zero empty)
-series {cap} (step {a} {b} {kids = kids} {k} pre d _ kind _ rows) cur zero =
+series {cap} (step {a} {b} {kids = kids} {k} pre d lt kind _ rows) cur zero =
     let earlier = series pre cur zero in
     let move = run {cap = cap} {g = statement true a b (Ok tt)} d.1 in
     let current = advance a b earlier.0 move in
     (current, grind only (earlier.1, (move.1 earlier.0.0).3),
         append earlier.2 (rw earlier.1 (next a earlier.0.0)) kind
-            (rw earlier.1 (locate cap true a b k kids d.1 earlier.0 rows)))
+            (rw earlier.1 (locate cap true a b k kids d.1 earlier.0 rows lt)))
 
 pub document : {cap : ℕ} {s : List ℕ} {tsx : Bool} {v : View} → Program cap s tsx v → Document s v
 document {cap} {s} {tsx} (a, p, b, body, origin, steps, end, _, eq) =
