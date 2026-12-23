@@ -31,11 +31,11 @@ private theorem postfix_eq (q : full.Request) (ctx : Initial.Context)
 private theorem base_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
-    Delivers src (q.depth.val + 1) (nodePost src s (Full.typeOperatorBase ctx q.pos.val
+    Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s (Full.typeOperatorBase ctx q.pos.val
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)))
       (.Call (.Node .InferType) q (.Retry q .TypePostfix)) s := by
   rw [Full.typeOperatorBase]
-  apply Delivers.choice (ih s q (.Node .InferType) ctx rfl hm hc h)
+  apply Delivers.choice (ih.cursorNode (q := q) .InferType rfl hm hc h)
   intro t ext _
   have mode : (ctx.enter .conditionalArm).mode = specMode t.mode :=
     (Initial.Context.enter_mode _ _).trans (hm.trans (congrArg specMode ext.1.symm))
@@ -46,7 +46,7 @@ private theorem base_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
-    start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
+    start src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .type_operator ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_type_operator _ rfl, Full.typeOperatorReply, start]
@@ -83,8 +83,9 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done
         exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
+      have lower := (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds.1
       have ready : Prefix src s { s with log } q ctx x :=
-        ⟨hm, hc, h, h32, ih, full.Extends.append_log hv ht, ht, bounds⟩
+        ⟨hm, hc, h, h32, ih, full.Extends.append_log hv ht, ht, lower, bounds⟩
       exact ready.operand_spec op
 
 end seedbed_typescript.parser.driver.type_operator

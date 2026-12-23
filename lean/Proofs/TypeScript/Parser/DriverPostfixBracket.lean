@@ -90,7 +90,7 @@ theorem Ready.index_spec (h : p.Ready t) (recur : p.Recur) (x : token.Token)
   apply Delivers.call (Nat.lt_succ_self _)
     (p.children u child (.Node .«Type») p.ctx rfl mode p.context grow.2.1)
   intro r v post
-  change dispatch.StagePost (NodeValue p.source) u r v (p.read .type p.ctx x.span.stop.val) at post
+  change dispatch.StagePost (dispatch.CursorValue p.source x.span.stop.val) u r v (p.read .type p.ctx x.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have ext := grow.trans more
   simp only [resume, resume_type, Full.postfixApply, Full.postfixIndex,
@@ -100,7 +100,7 @@ theorem Ready.index_spec (h : p.Ready t) (recur : p.Recur) (x : token.Token)
     cases err with
     | Pending target =>
       simp only [after_index, p.saved]
-      apply pending_spec p.valid (h.ext.trans ext)
+      apply cursor_pending_spec p.valid (h.ext.trans ext)
       rw [reply.2]
       rfl
     | Parse e =>
@@ -112,11 +112,13 @@ theorem Ready.index_spec (h : p.Ready t) (recur : p.Recur) (x : token.Token)
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok value =>
-    obtain ⟨index, _, tr, hit, ⟨item, rfl, node⟩, seen⟩ := reply
+    obtain ⟨index, _, tr, hit, ok, seen⟩ := reply
     have bounds := Full.incremental_progress (r := .type) rfl progress.2 hit
-    rw [node.1] at bounds
-    rw [hit, node.1]
-    exact h.bracket_spec recur x item.span.stop (some item) (some index) tr ext
-      ⟨Nat.lt_trans progress.1 bounds.1, bounds.2⟩ node.2.2 (by simp [seen, tokens])
+    obtain ⟨item, unpacked, valid⟩ := driver.cursor.unpack_spec ok bounds.1.le
+    rw [valid.end_eq] at bounds
+    rw [hit, valid.end_eq]
+    simp only [after_index, unpacked, Std.bind_ok]
+    exact h.bracket_spec recur x item.stop (some item.node) (some index) tr ext
+      ⟨Nat.lt_trans progress.1 bounds.1, bounds.2⟩ valid.node_rel.2.2 (by simp [seen, tokens])
 
 end seedbed_typescript.parser.driver.type_postfix.Path

@@ -40,7 +40,9 @@ theorem Ready.append_spec (h : p.Ready t) (recur : p.Recur) (stop : Usize)
     simp [same, tokens, h.tokens, Initial.Derivation.append]
   have atStop : stop.val = item.span.stop.val := rel.1
   have next := recur out item _ (p.first.append tr) ((h.ext.trans grow).trans more)
-    ⟨rfl, rel.2⟩ log (by rw [← atStop]; exact remaining)
+    (driver.cursor.Read.Valid.node ⟨rfl, rel.2⟩
+      (h.parsed.lo.trans (h.parsed.gap.trans (progress.1.le.trans atStop.le))))
+    log (by rw [← atStop]; exact remaining)
   rw [← atStop] at next
   simp only [sends, output, finish, ite_eq_right (Nat.not_le.mpr progress.1),
     Full.prependReply_append]

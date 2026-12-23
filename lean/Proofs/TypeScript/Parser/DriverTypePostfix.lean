@@ -1,14 +1,33 @@
 import Proofs.TypeScript.Parser.DriverPostfixTail
+import Spec.TypeScript.Full.ParenthesizedTypeRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.type_postfix
 
 open Spec.TypeScript
 
+private theorem primary_bound {src : Source} {pos d stop : Nat} {ctx : Initial.Context}
+    {v : Full.Node} {tr : Initial.Derivation}
+    (hit : Initial.run (Full.incremental Full.driverRules) src d .primary_type ctx pos =
+      .hit v stop tr) : pos ≤ src.length := by
+  cases d with
+  | zero => cases hit
+  | succ d =>
+    rw [Full.run_incremental_primary_type _ rfl, Full.primaryTypeReply] at hit
+    cases d with
+    | zero => cases hit
+    | succ d =>
+      rw [Full.run_incremental_parenthesized_type _ rfl, Full.typeGroupReply] at hit
+      cases hs : Initial.scan src pos .normal ctx.mode with
+      | error => rw [hs] at hit; cases hit
+      | ok x =>
+        have limits := (Initial.scan_valid hs).1.1.bounds
+        exact limits.1.trans limits.2
+
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
-    start s q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
+    start s q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .postfix_type ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_postfix_type _ rfl]
@@ -16,7 +35,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   apply Delivers.call (Nat.lt_succ_self _)
     (ih s q (.Node .PrimaryType) ctx rfl hm hc h)
   intro r t post
-  change dispatch.StagePost (NodeValue (specSource src)) s r t
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) q.pos.val) s r t
     (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
       .primary_type ctx q.pos.val) at post
   obtain ⟨ext, reply⟩ := post
@@ -34,11 +53,14 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       case TooLarge => exact reply
       all_goals erw [Full.postfixReply, reply]; rfl
   | Ok value =>
-    obtain ⟨base, _, tr, hit, ⟨item, rfl, node⟩, seen⟩ := reply
-    rw [Full.postfixReply_hit hit, node.1]
+    obtain ⟨base, _, tr, hit, ok, seen⟩ := reply
+    have bounds := Full.incremental_progress (r := .primary_type) rfl (primary_bound hit) hit
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec ok bounds.1.le
+    rw [Full.postfixReply_hit hit, valid.end_eq]
+    simp only [after_head, unpacked, Std.bind_ok]
     let marked : Initial.Derivation :=
-      { tr with marks := ⟨.postfix_type, "primary", q.pos.val, item.span.stop.val⟩ :: tr.marks }
+      { tr with marks := ⟨.postfix_type, "primary", q.pos.val, item.stop.val⟩ :: tr.marks }
     exact tail_spec src s t ⟨q, s.log.live⟩ ctx item base marked h h32 ih hm hc rfl ext
-      ⟨rfl, node.2⟩ seen _ (Nat.lt_succ_self _)
+      ⟨rfl, valid.node_rel, valid.lo, valid.gap, valid.bound⟩ seen _ (Nat.lt_succ_self _)
 
 end seedbed_typescript.parser.driver.type_postfix

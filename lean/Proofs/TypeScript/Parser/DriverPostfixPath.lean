@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Parser.DriverPending
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Proofs.TypeScript.Parser.DriverTypeClose
 import Proofs.TypeScript.Parser.DriverPostfixRoute
 import Spec.TypeScript.Full.IncrementalGrowth
@@ -15,6 +15,7 @@ structure Path where
   head : Head
   ctx : Initial.Context
   left : full.Parsed
+  stop : Usize
   value : Full.Node
   first : Initial.Derivation
   fuel : Nat
@@ -24,28 +25,32 @@ structure Path where
   mode : ctx.mode = specMode s.mode
   context : head.inner.context = full.project ctx
   saved : head.saved = s.log.live
-  enough : (specSource src).length - left.span.stop.val < fuel + 1
+  enough : (specSource src).length - stop.val < fuel + 1
 
 namespace Path
 
 abbrev source (p : Path) := specSource p.src
 abbrev depth (p : Path) := p.head.inner.depth.val
-abbrev cursor (p : Path) := p.left.span.stop.val
+abbrev cursor (p : Path) := p.stop.val
+abbrev item (p : Path) : driver.cursor.Read := ⟨p.left, p.stop⟩
 abbrev input (p : Path) : Prefix := ⟨p.head, p.left⟩
 abbrev read (p : Path) := Initial.run (Full.incremental Full.driverRules) p.source p.depth
 
 structure Ready (p : Path) (t : full.Parser) : Prop where
   ext : full.Extends p.s t
-  rel : full.NodeRel p.source t p.left p.value p.cursor
+  parsed : p.item.Valid p.source p.head.inner.pos.val t p.value p.cursor
   tokens : t.log.tokens.map specToken = p.s.log.tokens.map specToken ++ p.first.tokens
 
 variable {p : Path} {t u : full.Parser}
+
+theorem Ready.rel (h : p.Ready t) : full.NodeRel p.source t p.left p.value p.left.span.stop.val :=
+  h.parsed.node_rel
 
 theorem Ready.bounds (h : p.Ready t) :
     p.left.span.start.val ≤ p.cursor ∧ p.cursor ≤ p.source.length := by
   have limits := h.rel.2.2.bounds
   rw [h.rel.2.1] at limits
-  exact limits
+  exact ⟨limits.1.trans h.parsed.gap, h.parsed.bound⟩
 
 theorem Ready.mode (h : p.Ready t) : p.ctx.mode = specMode t.mode :=
   p.mode.trans (congrArg specMode h.ext.1.symm)
@@ -62,19 +67,25 @@ abbrev output (p : Path) (answer : Initial.Reply Full.TypeSuffix) :=
   Initial.prependReply p.first (p.finish answer)
 
 abbrev sends (p : Path) (answer : Initial.Reply Full.TypeSuffix) (next : Step) (t : full.Parser) :=
-  Delivers p.src (p.depth + 1) (nodePost p.src p.s (p.output answer)) next t
+  Delivers p.src (p.depth + 1) (cursorPost p.src p.head.inner.pos.val p.s (p.output answer)) next t
 
-theorem Ready.close (h : p.Ready t) : p.sends (.fail .miss) (.Done (.Ok (.Node p.left))) t := by
+theorem Ready.close (h : p.Ready t) :
+    (do let next ← driver.cursor.done p.item; ok (next, t)) ⦃ next u =>
+      p.sends (.fail .miss) next u ⦄ := by
+  apply WP.spec_bind h.parsed.done_spec
+  rintro next ⟨x, rfl, rel⟩
+  rw [WP.spec_ok]
   apply Delivers.done
-  refine ⟨h.ext, p.value, p.cursor, p.first.append {}, rfl, ⟨p.left, rfl, h.rel⟩, ?_⟩
+  refine ⟨h.ext, p.value, p.cursor, p.first.append {}, rfl, rel, ?_⟩
   simp [Initial.Derivation.append, h.tokens]
 
 def Recur (p : Path) : Prop :=
   ∀ (u : full.Parser) (item : full.Parsed) (node : Full.Node) (tr : Initial.Derivation),
-    full.Extends p.s u → full.NodeRel p.source u item node item.span.stop.val →
+    full.Extends p.s u →
+    driver.cursor.Read.Valid p.source p.head.inner.pos.val u ⟨item, item.span.stop⟩ node item.span.stop.val →
     u.log.tokens.map specToken = p.s.log.tokens.map specToken ++ tr.tokens →
     p.source.length - item.span.stop.val < p.fuel →
-    tail p.src u p.head item ⦃ next out => Delivers p.src (p.depth + 1) (nodePost p.src p.s
+    tail p.src u p.head ⟨item, item.span.stop⟩ ⦃ next out => Delivers p.src (p.depth + 1) (cursorPost p.src p.head.inner.pos.val p.s
       (Initial.prependReply tr (Full.postfixRest p.source p.ctx p.read node
         item.span.stop.val p.fuel))) next out ⦄
 
@@ -83,7 +94,7 @@ def advance (p : Path)
     Result (Step × full.Parser) := do
   let (r, u) ← action
   match r with
-  | .Ok item => tail p.src u p.head item
+  | .Ok item => tail p.src u p.head ⟨item, item.span.stop⟩
   | .Err e =>
     let next ← failed e
     ok (next, u)

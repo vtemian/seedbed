@@ -8,10 +8,10 @@ open Spec.TypeScript
 variable {p : Path} {t : full.Parser}
 
 theorem Ready.tail_step (h : p.Ready t) (recur : p.Recur) :
-    tail p.src t p.head p.left ⦃ next u =>
+    tail p.src t p.head p.item ⦃ next u =>
       p.sends (Full.postfixStep p.source p.ctx p.read p.cursor) next u ⦄ := by
   rw [tail, tail_loop, Full.postfixStep]
-  apply WP.spec_bind (scanner.scan_correct p.src p.left.span.stop .Normal t.mode)
+  apply WP.spec_bind (scanner.scan_correct p.src p.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
@@ -33,7 +33,6 @@ theorem Ready.tail_step (h : p.Ready t) (recur : p.Recur) :
     | Ok maybe =>
       cases maybe with
       | none =>
-        erw [WP.spec_ok]
         exact h.close
       | some form =>
         have progress : p.cursor < x.span.stop.val ∧ x.span.stop.val ≤ p.source.length :=
@@ -73,25 +72,25 @@ namespace seedbed_typescript.parser.driver.type_postfix
 open Spec.TypeScript
 
 theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
-    (ctx : Initial.Context) (left : full.Parsed) (a : Full.Node) (first : Initial.Derivation)
+    (ctx : Initial.Context) (left : cursor.Read) (a : Full.Node) (first : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.inner.depth.val)
     (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
-    (rel : full.NodeRel (specSource src) t left a left.span.stop.val)
+    (rel : left.Valid (specSource src) head.inner.pos.val t a left.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (fuel : Nat) (enough : (specSource src).length - left.span.stop.val < fuel) :
-    tail src t head left ⦃ next u => Delivers src (head.inner.depth.val + 1) (nodePost src s
+    (fuel : Nat) (enough : (specSource src).length - left.stop.val < fuel) :
+    tail src t head left ⦃ next u => Delivers src (head.inner.depth.val + 1) (cursorPost src head.inner.pos.val s
       (Initial.prependReply first (Full.postfixRest (specSource src) ctx
         (Initial.run (Full.incremental Full.driverRules) (specSource src) head.inner.depth.val)
-        a left.span.stop.val fuel))) next u ⦄ := by
+        a left.stop.val fuel))) next u ⦄ := by
   induction fuel generalizing t left a first with
   | zero => exact False.elim (Nat.not_lt_zero _ enough)
   | succ fuel recur =>
-    let p : Path := ⟨src, s, head, ctx, left, a, first, fuel, h, h32, ih, hm, hc, saved, enough⟩
+    let p : Path := ⟨src, s, head, ctx, left.node, left.stop, a, first, fuel, h, h32, ih, hm, hc, saved, enough⟩
     have ready : p.Ready t := ⟨ext, rel, ht⟩
     have next : p.Recur := by
       intro out item v tr grow node tokens bound
-      exact recur out item v tr grow node tokens bound
+      exact recur out ⟨item, item.span.stop⟩ v tr grow node tokens bound
     rw [Full.postfixRest]
     exact ready.tail_step next
 
