@@ -30,11 +30,11 @@ private theorem eval_afterStart (a : enabled _ first ctx = true)
   | error => simp [TypeSeries.next, eval, tok, hs, markReply, choiceReply, afterStart]
   | ok t =>
     by_cases hk : t.kind = s.token
-    · rw [eval_next h hs hk, ite_eq_left hk]
+    · simp only [eval_next h hs hk, ite_eq_left hk]
       cases he : s.operand src ctx call t.span.stop with
       | hit => rfl
       | fail why => cases why <;> first | rfl | exact False.elim (operand_committed he)
-    · rw [eval_next_miss hs hk, ite_eq_right hk]
+    · simp only [eval_next_miss hs hk, ite_eq_right hk]
       cases s.read call ctx pos <;> rfl
 
 private theorem built (lead : Option Token) (head : Node) (xs : List Node) (stop : Nat) :

@@ -95,17 +95,20 @@ theorem eval_typeOperator :
   | ok t =>
     simp only [TypePrefixOp.token, typePrefixOp]
     by_cases keyof : t.kind = .kwKeyof
-    · simp only [ite_eq_left keyof]
+    · erw [ite_eq_left keyof, ite_eq_left keyof]
       exact callable_choice typePrefixReply_committed
-    simp only [ite_eq_right keyof, prefixMiss]
+    erw [ite_eq_right keyof, ite_eq_right keyof]
+    simp only [prefixMiss]
     by_cases unique : t.kind = .kwUnique
-    · simp only [ite_eq_left unique]
+    · erw [ite_eq_left unique, ite_eq_left unique]
       exact callable_choice typePrefixReply_committed
-    simp only [ite_eq_right unique, prefixMiss]
+    erw [ite_eq_right unique, ite_eq_right unique]
+    simp only [prefixMiss]
     by_cases readonly : t.kind = .kwReadonly
-    · simp only [ite_eq_left readonly]
+    · erw [ite_eq_left readonly, ite_eq_left readonly]
       exact callable_choice typePrefixReply_committed
-    simp only [ite_eq_right readonly, prefixMiss]
+    erw [ite_eq_right readonly, ite_eq_right readonly]
+    simp only [prefixMiss]
 
 theorem run_incremental_type_operator (d : Nat) (on : extra .type_operator = true) :
     run (incremental extra) src (d + 1) .type_operator ctx pos =

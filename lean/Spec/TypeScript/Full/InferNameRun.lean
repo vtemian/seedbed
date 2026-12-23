@@ -56,18 +56,19 @@ theorem eval_inferName_cut :
     simp only [inferNameToken, arrowName]
     by_cases valid : (ctx.flags.typeProbe || t.kind == .eof ||
         (NameRole.ordinary.accepts t.kind && ctx.permitsReference t.kind)) = true
-    case neg => simp only [ite_eq_right valid]; rfl
+    case neg => simp only [ite_eq_right valid]; erw [ite_eq_right valid]; rfl
     simp only [ite_eq_left valid, eval_choice, eval_ref, same, missingInferName_reply]
+    erw [ite_eq_left valid]
     cases d with
     | zero => rfl
     | succ d =>
       rw [run_identifier_reference, hs, nameReply]
-      cases ha : (NameRole.ordinary.accepts t.kind && ctx.permitsReference t.kind) with
-      | true => rfl
-      | false =>
-        cases hp : ctx.flags.typeProbe with
-        | false => rfl
-        | true =>
+      by_cases ha : (NameRole.ordinary.accepts t.kind && ctx.permitsReference t.kind) = true
+      · erw [ite_eq_left ha, ite_eq_left ha]; rfl
+      · erw [ite_eq_right ha, ite_eq_right ha]
+        by_cases hp : ctx.flags.typeProbe = true
+        case neg => erw [ite_eq_right hp, ite_eq_right hp]; rfl
+        · erw [ite_eq_left hp, ite_eq_left hp]
           rw [run_private_name, hs, Leaf.read]
           by_cases priv : t.kind = .privateIdentifier
           · rw [ite_eq_left (show t.kind = privateLeaf.token from priv), ite_eq_left priv]
@@ -100,7 +101,7 @@ theorem inferName_bounds {v : Node} {stop : Nat} {tr : Derivation}
       split at hit
       · split at hit
         · cases hit; exact bounds
-        · cases hit; exact ⟨Nat.le_refl _, bounds.1.trans bounds.2⟩
+        · cases hit; exact ⟨Nat.le_refl _, Nat.le_trans bounds.1 bounds.2⟩
       · contradiction
     · contradiction
 

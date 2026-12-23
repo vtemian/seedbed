@@ -90,13 +90,15 @@ private theorem inferKeep
   have same : eval src call ctx pos inferAttempt = eval src call ctx pos inferCandidate :=
     negative_continue src call ctx pos _ _ clear
   rw [eval_opt, inferConstraint, eval_tag, ite_eq_left (by rfl), eval, eval, same,
-    inferCandidate, eval, eval_typeKeyword .kwExtends (by decide), hs, inferBound, ite_eq_left hk]
+    inferCandidate, eval, eval_typeKeyword .kwExtends (by decide), hs, inferBound]
+  simp only [ite_eq_left hk]
   by_cases escaped : (!ctx.flags.typeProbe && (kw.flags.fixed || kw.flags.braced)) = true
   · simp only [ite_eq_left escaped]; rfl
   simp only [ite_eq_right escaped, inferBoundFinish, eval_cut, eval_inferOperand]
   cases inferOperand src ctx kw.span.stop call with
   | fail why => cases why <;> rfl
   | hit v stop tr =>
+    simp only [cutReply]
     cases hn : scan src stop .normal ctx.mode with
     | error => simp [eval, hn, markReply, optReply]
     | ok next =>
@@ -122,11 +124,10 @@ private theorem check_discarded
   cases inferOperand src (ctx.enter .typeProbe) kw.span.stop call with
   | fail why => cases why <;> rfl
   | hit v stop tr =>
-    rw [inferQuestion]
     cases hn : scan src stop .normal ctx.mode with
-    | error => simp [tok, eval, hn, negativeReply]
+    | error => simp [tok, eval, hn, negativeReply, inferQuestion]
     | ok next =>
-      by_cases q : next.kind = .question <;> simp [tok, eval, hn, q, negativeReply]
+      by_cases q : next.kind = .question <;> simp [tok, eval, hn, q, negativeReply, inferQuestion]
 
 private theorem review_constraint
     (hs : scan src pos .normal ctx.mode = .ok kw) (hk : kw.kind = .kwExtends)
@@ -136,16 +137,18 @@ private theorem review_constraint
       inferAfterReview src ctx pos kw call
         (inferOperand src (ctx.enter .typeProbe) kw.span.stop call) := by
   have look := check_discarded (call := call) hs hk check
-  rw [inferAfterReview]
+  unfold inferAfterReview
   cases trial : inferOperand src (ctx.enter .typeProbe) kw.span.stop call with
   | fail why =>
     rw [trial] at look
     cases why <;> first | exact inferKeep hs hk look | exact inferSkip look
   | hit v stop tr =>
     rw [trial] at look
-    cases found : inferQuestion src ctx stop
-    · rw [found] at look; exact inferKeep hs hk look
-    · rw [found] at look; exact inferSkip look
+    by_cases found : inferQuestion src ctx stop = true
+    · simp only [ite_eq_left found] at look ⊢
+      exact inferSkip look
+    · simp only [ite_eq_right found] at look ⊢
+      exact inferKeep hs hk look
 
 private theorem inferAbsent {why : Failure}
     (look : eval src call ctx pos (.look discardedConstraint) = .fail .miss)
@@ -169,12 +172,12 @@ theorem eval_inferConstraint :
   | ok kw =>
     by_cases hk : kw.kind = .kwExtends
     case neg =>
-      rw [ite_eq_right hk]
+      simp only [ite_eq_right hk]
       apply inferAbsent (why := .miss)
       · exact discardedConstraint_skip hs (.inr (.inr (.inr hk)))
       · rw [eval_typeKeyword .kwExtends (by decide), hs]
         simp only [ite_eq_right hk]
-    rw [ite_eq_left hk]
+    simp only [ite_eq_left hk]
     by_cases check : (!ctx.flags.typeProbe && ctx.flags.allowConditionalType &&
         kw.precedingLineBreak) = true
     · rw [ite_eq_left check]; exact review_constraint hs hk check

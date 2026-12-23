@@ -57,16 +57,18 @@ theorem eval_next (h : ∀ p, eval src call ctx p member = s.read call ctx p)
       | .fail why => .fail why
       | .hit n stop tr => .hit (t, n) stop { tr with tokens := t :: tr.tokens } := by
   have ht : t.kind = s.token ∧ t.kind ≠ .eof := ⟨hk, by rw [hk]; cases s <;> decide⟩
-  rw [TypeSeries.next, eval, tok, eval, hs, ite_eq_left ht]
-  simp only [eval_cut, eval_choice, ungroupedCallable_result]
+  rw [TypeSeries.next, eval, tok, eval, hs]
+  simp only [ite_eq_left ht, eval_cut, eval_choice, ungroupedCallable_result]
   have gap := eval_constituentReply (src := src) (call := call) (ctx := ctx)
     (pos := t.span.stop) s member
   rw [eval_choice, h] at gap
-  rw [gap]
-  change (match s.operand src ctx call t.span.stop with
-    | .fail why => .fail why
-    | .hit n stop tr => .hit (t, n) stop (Derivation.append {tokens := [t]} tr)) = _
-  cases s.operand src ctx call t.span.stop <;> rfl
+  rw [h, gap]
+  unfold operand checked
+  cases cutReply t.span.stop (choiceReply
+    (match choiceReply (call .function_type ctx t.span.stop) (call .constructor_type ctx t.span.stop) with
+    | .fail why => Reply.fail why
+    | .hit n q tr => if ctx.flags.typeProbe then Reply.hit n q tr else Reply.fail (.syntaxError t.span.stop))
+    (constituentReply src ctx t.span.stop s (s.read call ctx t.span.stop))) <;> rfl
 
 theorem eval_next_miss (hs : scan src pos .normal ctx.mode = .ok t) (hk : t.kind ≠ s.token) :
     eval src call ctx pos (s.next member) = .fail .miss := by
@@ -80,9 +82,9 @@ theorem eval_tail (more : Alternative s.owner) (enabledMore : enabled _ more ctx
   | error => simp [TypeSeries.next, eval, tok, hs, markReply]
   | ok x =>
     by_cases hk : x.kind = s.token
-    · rw [eval_next h hs hk, ite_eq_left hk]
+    · simp only [eval_next h hs hk, ite_eq_left hk]
       cases s.operand src ctx call x.span.stop <;> rfl
-    · rw [eval_next_miss hs hk, ite_eq_right hk]
+    · simp only [eval_next_miss hs hk, ite_eq_right hk]
       rfl
 
 end Spec.TypeScript.Full.TypeSeries

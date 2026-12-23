@@ -36,9 +36,11 @@ theorem eval_constituentReply {src : Source} {call : Call Value} {ctx : Context}
       by_cases boundary : (typeOperandBoundary t.kind || t.kind == .bar || t.kind == s.token) = true
       · simp only [missingConstituent, missingTypeAt, eval, probe, hs, constituentBoundary,
           ite_eq_left boundary, ↓reduceIte]
+        erw [ite_eq_left boundary]
         rfl
       · simp only [missingConstituent, missingTypeAt, eval, probe, hs, constituentBoundary,
           ite_eq_right boundary, ↓reduceIte]
+        erw [ite_eq_right boundary]
         rfl
 
 end Spec.TypeScript.Full
