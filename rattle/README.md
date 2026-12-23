@@ -1584,6 +1584,10 @@ through `Statements::Many`. With the same token conditions as
 above depth 34. Above depth 35 the compound alternatives miss at
 these starts, extending the result to `statement_batch` and
 `parse_statement`. Both readers include errors and misses.
+The `Ended` proof records the index of the actual newline in
+the returned parser and proves that a successful batch ends
+exactly one token later. The loop can therefore use a condition
+on the token after each newline, even for variable-length imports.
 
 `linked/CompoundGuard.antt` checks the opening token tests for
 function and class definitions and the `if`, `with`, `for`, `try` and

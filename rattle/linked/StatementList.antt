@@ -11,6 +11,7 @@ from ml.SeedbedPython.Types use closed-f8172500b99d as Matches, closed-bf4a85f97
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.BatchChoice as choice
 from Rattle.seedbed_python.specs.Actions use state_code, follow
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Choices use Model
@@ -117,14 +118,14 @@ SimpleKeywords xs old new i d r = batch.Allowed 34 old i d →
 pub simple_keywords_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) (v : batch.Out) →
     batch.Keywords xs old new i d v → Convert v r → SimpleKeywords xs old new i d r
 simple_keywords_model xs old new i d r v h conv allow =
-    compose simple_batch xs old new i d v r conv (h allow)
+    compose simple_batch xs old new i d v r conv (h allow).0
 
 abbrev pub StatementKeywords : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
 StatementKeywords xs old new i d r = batch.Allowed 35 old i d →
     Model vec_code values parse-statement xs old new i d r
 
 pub statement_keywords_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) (v : batch.Out) →
-    (batch.Allowed 35 old i d → batch.Exact statement_batch xs old new i d v) →
+    choice.Keywords xs old new i d v →
     Convert v r → StatementKeywords xs old new i d r
 statement_keywords_model xs old new i d r v h conv allow =
-    compose statement_batch xs old new i d v r conv (h allow)
+    compose statement_batch xs old new i d v r conv (h allow).0

@@ -14,7 +14,7 @@ from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.PassNode use Ready, Parse, next, pushed
 from Rattle.seedbed_python.specs.TokenChoice use choose, pick
 from Rattle.seedbed_python.specs.Wildcard use absent
-from RattleGenerated.Prelude use Ok, None, Some, List, length, inl, inr
+from RattleGenerated.Prelude use Ok, None, Some, Option, Result, List, length, inl, inr
 from native.List use get_elem?
 from std.Path use subst, sym, ◌∙◌, ◌≡◌
 
@@ -54,9 +54,21 @@ advanced old i = record { value = (next old i).value; end = i + 1 + 1 }
 abbrev pub Stored : Parser → Parser → ℕ → rt.token-Token → Type 0
 Stored old new i t = Writes (pushed old t) new i rt.parser-Memoized.SimpleStmt (recorded (Some (next old i)))
 
+abbrev pub Ended : {A : Type 0} → Parser → Result (Option (rt.parser-Hit A)) rt.error-ParseError → Type 0
+Ended {A} new r = (z : rt.parser-Hit A) → r ≡ Ok (Some z) →
+    (j : ℕ) × Has new.tokens j rt.Newline × (z.end ≡ j + 1)
+
+ended : (mid new : Parser) (r v : NativeStep) → Outcome (Finish new r) mid new r v → Ended new r
+ended mid new r v (inl a) z ok = absurd (grind only (a.2, ok))
+ended mid new r v (inr (inl a)) z ok = absurd (grind only (a.1.0, ok))
+ended mid new r v (inr (inr a)) z ok =
+    let seen : Has mid.tokens a.0.end rt.Newline = grind only (a.2.2, ok) in
+    (a.0.end, grind only (a.2.0, seen), grind only (a.2.1 seen, ok))
+
 abbrev pub Single : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
 Single xs old new i d r = (Ready old i d → Exact single xs old new i d r) ×
-    ((t : rt.token-Token) → Line old i t → 33 < d → (r ≡ Ok (Some (advanced old i))) × Stored old new i t)
+    ((t : rt.token-Token) → Line old i t → 33 < d → (r ≡ Ok (Some (advanced old i))) × Stored old new i t) ×
+    Ended new r
 
 pub single_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     ((mid : Parser) × (v : NativeStep) × Parse xs old mid i d v × Outcome (Finish new r) mid new r v) →
@@ -64,7 +76,7 @@ pub single_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeSte
 single_model xs old new i d r h =
     ((λ ready. apply_call parse-simple_stmt end_line (Finish new r) xs old new i d r
         (h.0, h.1, h.2.0 ready, h.3) (finish new r)),
-      λ t line deep.
+      (λ t line deep.
         let a = (h.2.1 t line.0 line.1 line.3 deep).0 line.4 in
         elim h.3 [
           | inl failure ↦ absurd (grind only (failure.1, a.0))
@@ -75,4 +87,4 @@ single_model xs old new i d r h =
                   let b = subst (Finish new r h.0) same found.2 in
                   (b.1 (grind only (a.1.0, line.2)), subst (λ u. Stored old u i t) (sym b.0) a.1)
             ]
-        ])
+        ]), ended h.0 new r h.1 h.3)

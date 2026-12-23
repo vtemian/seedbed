@@ -23,6 +23,7 @@ from Rattle.seedbed_python.specs.PassNode use Parse, ready
 from Rattle.seedbed_python.specs.Repeat use Repeat
 from Rattle.seedbed_python.specs.ChildNode use Hit
 from Rattle.seedbed_python.specs.Separated use Starts, Available
+from Rattle.seedbed_python.specs.SingleLine use Ended
 from Rattle.seedbed_python.specs.Singletons use First
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, Outcome, passed, attempt, chain, with_value
 from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
@@ -105,15 +106,29 @@ abbrev pub Ready : Parser → ℕ → ℕ → Type 0
 Ready old i d = Starts old.tokens i × Semis old.tokens × 33 < d
 
 abbrev pub Gather : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Gather xs old new i d r = Ready old i d →
-    Model (Vec-coded ⦃cα = word_code⦄) values simple_stmts_gathered xs old new i d r
+Gather xs old new i d r = (Ready old i d →
+    Model (Vec-coded ⦃cα = word_code⦄) values simple_stmts_gathered xs old new i d r) × Ended new r
+
+ended : (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Out) (v : NativeStep) →
+    Outcome mid new r (After xs mid new d r) v → Ended new r
+ended xs mid new d r v (inl a) z ok = absurd (grind only (a.2, ok))
+ended xs mid new d r v (inr (inl a)) z ok = absurd (grind only (a.1.0, ok))
+ended xs mid new d r v (inr (inr a)) z ok = elim a.2.5 [
+  | inl failure ↦ absurd (grind only (failure.2, ok))
+  | inr out ↦ elim out.2.2 [
+      | inl line ↦ (out.2.0, grind only (a.2.6, line.0), grind only (line.1, ok))
+      | inr miss ↦ absurd (grind only (miss.1.0, ok))
+    ]
+]
 
 pub gathered_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) (mid : Parser) (v : NativeStep) →
     Parse xs old mid i d v → mid.tokens ≡ old.tokens → Outcome mid new r (After xs mid new d r) v →
     Gather xs old new i d r
-gathered_model xs old new i d r mid v child tokens h allow src s p n bytes same pos depth =
-    let first = child.0 (ready old i d allow.0 allow.2) src s p n bytes same pos depth in
-    let post = After xs mid new d r in
-    chain match_code lists (resume src n) hit view mid new r post (parse-simple_stmt src s p n)
-        v first (passed mid new r post v h)
-        (next xs mid new d r (subst Semis (sym tokens) allow.1) allow.2 src n bytes depth)
+gathered_model xs old new i d r mid v child tokens h =
+    ((λ allow src s p n bytes same pos depth.
+        let first = child.0 (ready old i d allow.0 allow.2) src s p n bytes same pos depth in
+        let post = After xs mid new d r in
+        chain match_code lists (resume src n) hit view mid new r post (parse-simple_stmt src s p n)
+            v first (passed mid new r post v h)
+            (next xs mid new d r (subst Semis (sym tokens) allow.1) allow.2 src n bytes depth)),
+      ended xs mid new d r v h)

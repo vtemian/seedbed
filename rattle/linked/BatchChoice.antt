@@ -14,7 +14,7 @@ from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.KeywordRules use with_depth
 from Rattle.seedbed_python.specs.OneBatch use Out, Simple, Pass, view, emit, Allowed, Exact, Keywords as SimpleKeywords
 from Rattle.seedbed_python.specs.Separated use Starts
-from Rattle.seedbed_python.specs.SingleLine use Line
+from Rattle.seedbed_python.specs.SingleLine use Line, Ended
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
@@ -47,7 +47,7 @@ abbrev pub Batch : List ℕ → Parser → Parser → ℕ → ℕ → Out → Ty
 Batch = Pass statement_batch 35
 
 abbrev pub Keywords : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Keywords xs old new i d r = Allowed 35 old i d → Exact statement_batch xs old new i d r
+Keywords xs old new i d r = Allowed 35 old i d → Exact statement_batch xs old new i d r × Ended new r
 
 mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) where
   abbrev Call : Type 0
@@ -93,7 +93,7 @@ pub keyword_choice_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : O
 keyword_choice_model xs old new i d r h allow =
     let a = h allow.2 in
     let ok = on_keyword xs old i a.0 allow.0 in
-    let same = ((a.4 ok).1 (grind only (a.1, allow.2))).1 in
+    let failed = (a.4 ok).1 (grind only (a.1, allow.2)) in
     let permit : Allowed 34 old i a.0 = (allow.0, allow.1, grind only (a.1, allow.2)) in
-    compare xs old new i d r (a.0, a.1, a.2, a.3, a.4) ok allow.2
-        (λ miss. a.5 miss (subst (λ u. Allowed 34 u i a.0) (sym same) permit))
+    let child = a.5 failed.0 (subst (λ u. Allowed 34 u i a.0) (sym failed.1) permit) in
+    (compare xs old new i d r (a.0, a.1, a.2, a.3, a.4) ok allow.2 (λ _. child.0), child.1)
