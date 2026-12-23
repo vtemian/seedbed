@@ -69,7 +69,7 @@ pub fn scan_line_terminator_sequence(bytes: &[u8], pos: usize) -> Option<usize> 
 
 type FlaggedLexeme = Result<(TokenKind, usize, TokenFlags), LexError>;
 
-fn name_lead(byte: u8) -> bool {
+pub(crate) fn name_lead(byte: u8) -> bool {
     name_start(byte) || byte == b'#' || byte == b'\\' || byte >= 128
 }
 
@@ -109,7 +109,7 @@ fn name_lexeme(bytes: &[u8], pos: usize, first: &ByteStep, jsx: bool) -> Flagged
     Ok((kind, id.span.stop, flags))
 }
 
-fn string_lead(byte: u8) -> bool {
+pub(crate) fn string_lead(byte: u8) -> bool {
     byte == b'\'' || byte == b'"'
 }
 
@@ -124,7 +124,7 @@ fn string_lexeme(bytes: &[u8], pos: usize) -> FlaggedLexeme {
     Ok((TokenKind::StringLiteral, literal.span.stop, flags))
 }
 
-fn template_lead(byte: u8, goal: Goal) -> bool {
+pub(crate) fn template_lead(byte: u8, goal: Goal) -> bool {
     byte == b'`'
         || (byte == b'}'
             && matches!(

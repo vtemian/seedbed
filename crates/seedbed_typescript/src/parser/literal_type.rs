@@ -8,7 +8,7 @@ use crate::source::read_byte;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenFlags, TokenKind};
 
-fn number_ahead(src: &[u8], pos: usize) -> bool {
+pub(super) fn number_ahead(src: &[u8], pos: usize) -> bool {
     let Ok((_, start)) = scan_leading(src, pos) else {
         return false;
     };

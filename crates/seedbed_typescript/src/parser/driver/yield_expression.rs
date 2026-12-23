@@ -120,7 +120,7 @@ fn expression_lead(allow_in: bool, kind: TokenKind) -> bool {
     NameRole::Ordinary.accepts(kind) || binary_lead(allow_in, kind)
 }
 
-fn expression_start(src: &[u8], mode: Mode, allow_in: bool, next: &Token) -> bool {
+pub(super) fn expression_start(src: &[u8], mode: Mode, allow_in: bool, next: &Token) -> bool {
     if next.kind != TokenKind::KwImport {
         return expression_lead(allow_in, next.kind);
     }
