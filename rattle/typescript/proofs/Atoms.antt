@@ -612,3 +612,11 @@ parser-expression-optional_receiver-prove known =
     chain.expand {xs = known.args.nodes.now} {lo = known.args.lo}
         {parent = known.loop-pos.parent} {pos = known.loop-pos.pos}
         {n = known.element-nodes.value} known.element-nodes.is
+
+use Rattle.seedbed_typescript.specs.CallFields 256 as call-fields
+
+pub parser-expression-items-returns-clause-fields :
+    needs.parser-expression-items-returns-clause-fields-goal
+parser-expression-items-returns-clause-fields known = λ other ok.
+    let d = rw ok at (parser-expression-items-returns-clause-derivation known) in
+    call-fields.derive other d.0 (links.supply (links.ListCalls d.0) d.1)

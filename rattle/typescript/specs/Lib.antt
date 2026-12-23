@@ -558,6 +558,7 @@ pub mod AliasFields
 pub mod TypeBodyFields
 pub mod InterfaceFields
 pub mod TypeArgumentFields
+pub mod CallFields
 pub mod UnaryFields
 pub mod BinaryFields
 pub mod AssignmentFields
