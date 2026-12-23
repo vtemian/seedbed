@@ -4079,7 +4079,7 @@ private def driverEnumCases : IO (Array Json) := do
           Initial.run g src d .enum_declaration ctx pos
         let full := read grammar (ranks.fuel src)
         let reply := fun a => driverNodeReply src a none ctx.flags.typeProbe
-        let starts := match full with
+        let starts : List Nat := match full with
           | .hit _ _ tr => (tr.marks.filter (·.rule == .enum_member)).map (·.start)
           | .fail _ => if code == 1109 then ["enum E {".toUTF8.size] else []
         let mut members := #[]
