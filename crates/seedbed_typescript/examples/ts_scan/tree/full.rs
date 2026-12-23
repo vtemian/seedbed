@@ -1114,6 +1114,10 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
 }
 
 fn rule_context(scope: &str) -> io::Result<full::Context> {
+    let (scope, allow_arrow_return) = match scope.strip_suffix("NoArrowReturn") {
+        Some(base) => (base, false),
+        None => (scope, true),
+    };
     let (scope, allow_in) = match scope.strip_suffix("NoIn") {
         Some(base) => (base, false),
         None => (scope, true),
@@ -1153,6 +1157,7 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
         yield_context,
         await_context,
         parameter_outer_await,
+        allow_arrow_return,
         ambient,
         type_probe,
         jsx_entry,
@@ -1332,4 +1337,18 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
     };
     super::append_trace(&mut row, &state.log)?;
     Ok(row)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::rule_context;
+
+    #[test]
+    fn arrow_return_scope_preserves_independent_context_flags() -> std::io::Result<()> {
+        assert!(rule_context("ordinary")?.allow_arrow_return);
+        let ctx = rule_context("asyncGeneratorOuterAwaitNoInNoArrowReturn")?;
+        assert!(!ctx.allow_arrow_return && !ctx.allow_in);
+        assert!(ctx.yield_context && ctx.await_context && ctx.parameter_outer_await);
+        Ok(())
+    }
 }

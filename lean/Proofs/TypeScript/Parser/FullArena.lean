@@ -18,6 +18,7 @@ def project (ctx : Initial.Context) : Context :=
     yield_context := ctx.flags.yieldContext
     await_context := ctx.flags.awaitContext
     parameter_outer_await := ctx.flags.parameterOuterAwait
+    allow_arrow_return := ctx.flags.allowArrowReturn
     decorator := ctx.flags.decorator
     allow_conditional_type := ctx.flags.allowConditionalType
     in_with_statement := ctx.flags.inWithStatement
@@ -37,6 +38,19 @@ def fullFlags (c : Context) : Full.Flags :=
 
 theorem fullFlags_project (ctx : Initial.Context) :
     fullFlags (project ctx) = Full.Flags.ofContext ctx := rfl
+
+abbrev Request.freshAt (q : Request) (pos : Usize) : Request :=
+  { q with pos, context := { q.context with allow_arrow_return := true } }
+
+theorem Request.fresh_assignment_eq (q : Request) (pos : Usize) :
+    q.fresh_assignment pos = ok (q.freshAt pos) := by
+  rfl
+
+theorem Request.freshAt_project (q : Request) (pos : Usize) {ctx : Initial.Context}
+    (hc : q.context = project ctx) :
+    (q.freshAt pos).context = project (ctx.enter .freshAssignment) := by
+  simp only [freshAt, hc]
+  rfl
 
 @[step]
 theorem Context.root_spec : Context.root ⦃ c => ∀ mode, c = project (.root mode) ⦄ := by

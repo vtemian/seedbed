@@ -68,6 +68,7 @@ pub struct Context {
     pub yield_context: bool,
     pub await_context: bool,
     pub parameter_outer_await: bool,
+    pub allow_arrow_return: bool,
     pub decorator: bool,
     pub allow_conditional_type: bool,
     pub in_with_statement: bool,
@@ -86,6 +87,7 @@ impl Context {
             yield_context: false,
             await_context: false,
             parameter_outer_await: false,
+            allow_arrow_return: true,
             decorator: false,
             allow_conditional_type: true,
             in_with_statement: false,
@@ -102,6 +104,15 @@ pub struct Request {
     pub pos: usize,
     pub depth: usize,
     pub context: Context,
+}
+
+impl Request {
+    #[must_use]
+    pub(super) fn fresh_assignment(mut self, pos: usize) -> Self {
+        self.pos = pos;
+        self.context.allow_arrow_return = true;
+        self
+    }
 }
 
 #[derive(Clone, Copy)]
