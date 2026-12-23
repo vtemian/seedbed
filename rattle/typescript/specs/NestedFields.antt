@@ -1,7 +1,8 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, true, Ok, [], length, inl, inr, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.AwaitCursor use activate
-from Rattle.seedbed_typescript.specs.Goals use Goal, statement, block, clause, control, precedence, jsx-element, unary-in, operand-in, seq
+from Rattle.seedbed_typescript.specs.Goals use Goal, statement, block, clause, control, precedence, jsx-element, unary-in, operand-in, seq,
+    parameters, type-parameters, destructure, target, decoration
 from Rattle.seedbed_typescript.specs.Grammar use mark
 from Rattle.seedbed_typescript.specs.Derivations use Run
 from Rattle.seedbed_typescript.specs.Induction use Visit, here, down
@@ -26,6 +27,13 @@ use Rattle.seedbed_typescript.specs.UnaryAgreement as unary
 use Rattle.seedbed_typescript.specs.AssignmentFields as assignments
 use Rattle.seedbed_typescript.specs.SequenceFields as sequences
 use Rattle.seedbed_typescript.specs.OperandAgreement as operands
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, ParameterDeclaration, TypeParameterDeclaration
+use Rattle.seedbed_typescript.specs.SignatureRows as rows
+use Rattle.seedbed_typescript.specs.GenericAgreement as generic
+use Rattle.seedbed_typescript.specs.BindingAgreement as names
+use Rattle.seedbed_typescript.specs.BindingRows as binding
+use Rattle.seedbed_typescript.specs.BindingTree as patterns
+use Rattle.seedbed_typescript.specs.DecoratorAgreement as decorators
 
 pub subrun : {cap : ℕ} {g k : Goal} {d : Run cap g} → Visit cap g d k → Run cap k
 subrun {d = d} here = d
@@ -129,3 +137,47 @@ expressions {tree = tree} cap p mode a b (inl path) cur =
 expressions {tree = tree} cap p mode a b (inr path) cur =
     let d = sequences.derive cap (extract p.5 (seq mode a b (Ok tt)) path) cur in
     (d.0, operands.sequence cap d.1, retain tree a b d.0 d.2)
+
+abbrev pub Parameters : List ℕ → Bool → View → Type 0
+Parameters s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (bracket mode : Bool) (a b : Parser) →
+    Seen p.5 (parameters bracket mode a b (Ok tt)) → Ready a →
+    (d : rows.Rows cap 170 a b) × Many ParameterDeclaration d.0 × Retained tree a b d.0
+
+pub parameter-trees : {s : List ℕ} {tsx : Bool} {tree : View} → Parameters s tsx tree
+parameter-trees {tree = tree} cap p bracket mode a b path cur =
+    let d = rows.derive cap (extract p.5 (parameters bracket mode a b (Ok tt)) path) cur in
+    (d.0, d.1, retain tree a b d.0.0 d.0.2)
+
+abbrev pub Generics : List ℕ → Bool → View → Type 0
+Generics s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (mode : Bool) (a b : Parser) →
+    Seen p.5 (type-parameters mode a b (Ok tt)) → Ready a →
+    (d : rows.Rows cap 169 a b) × Many TypeParameterDeclaration d.0 × Retained tree a b d.0
+
+pub generic-trees : {s : List ℕ} {tsx : Bool} {tree : View} → Generics s tsx tree
+generic-trees {tree = tree} cap p mode a b path cur =
+    let d = generic.derive cap (extract p.5 (type-parameters mode a b (Ok tt)) path) cur in
+    (d.0, d.1, retain tree a b d.0.0 d.0.2)
+
+abbrev pub Bindings : List ℕ → Bool → View → Type 0
+Bindings s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (a b : Parser) →
+    Seen p.5 (destructure target a b (Ok tt)) → Ready a →
+    (v : View) × names.Name cap v × binding.Checked cap v × Retained tree a b v
+
+pub binding-trees : {s : List ℕ} {tsx : Bool} {tree : View} → Bindings s tsx tree
+binding-trees {tree = tree} cap p a b path cur =
+    let d = patterns.derive cap (extract p.5 (destructure target a b (Ok tt)) path) cur in
+    (d.0, d.1, d.2, retain tree a b d.0 d.3)
+
+abbrev pub Decorators : List ℕ → Bool → View → Type 0
+Decorators s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (a b : Parser) →
+    Seen p.5 (decoration a b (Ok tt)) →
+    (d : decorators.Meaning cap a b) × Retained tree a b (add nil 171 a.token.start b.end d.0)
+
+pub decorator-trees : {s : List ℕ} {tsx : Bool} {tree : View} → Decorators s tsx tree
+decorator-trees {tree = tree} cap p a b path =
+    let d = decorators.derive cap (extract p.5 (decoration a b (Ok tt)) path) in
+    (d, retain tree a b (add nil 171 a.token.start b.end d.0) d.4)
