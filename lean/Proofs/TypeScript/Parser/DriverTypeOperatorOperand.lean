@@ -107,7 +107,7 @@ theorem Prefix.operand_spec (a : Prefix src s t q ctx x) (op : full.TypeOperator
         (Full.constituentReply (specSource src) ctx x.span.stop.val .intersection
           (read src q ctx x)))) next out ⦄ := by
   have probe : (child q x).context.type_probe = ctx.flags.typeProbe := by
-    simp only [child, a.context]
+    simp only [a.context]
     rfl
   rw [operand, Full.constituentReply, probe]
   cases ctx.flags.typeProbe with

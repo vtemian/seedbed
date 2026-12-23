@@ -48,7 +48,7 @@ theorem Ready.launch (h : Ready src s t head ctx depth pos done) (k : rule.NodeR
         apply Delivers.done
         refine ⟨grow, ?_⟩
       case TooLarge => exact reply
-      all_goals rw [reply, error _ (by simp), h.failure]
+      all_goals rw [reply, error _ (by simp), h.failure]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, answer, ⟨item, rfl, rel⟩, seen⟩ := reply
     have progress := nodeProgress k strict h.bound answer

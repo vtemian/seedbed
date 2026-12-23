@@ -14,7 +14,7 @@ private theorem another_eq (s : full.Parser) (head : Head) (item : full.Parsed) 
       let xs ← list.append head.list item item.span.stop false
       separate s ⟨head.level, xs, some (leftOf head item)⟩ op) := by
   obtain ⟨level, xs, start⟩ := head
-  cases start <;> rfl
+  cases start <;> simp only [another, Std.bind_ok] <;> rfl
 
 theorem advance_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (depth start : Nat) (prior : List Full.Node) (item : full.Parsed) (v : Full.Node)

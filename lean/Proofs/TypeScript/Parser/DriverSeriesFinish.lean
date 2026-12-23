@@ -24,7 +24,7 @@ private theorem wrap_spec (src : Source) (s : full.Parser) (level : Level) (xs :
     cases level <;> simp only [node, kind, hc, valid.rel.2] <;> rfl
   have hs : value.span = specSpan node.span := by cases level <;> rfl
   have proof := publish_spec h wide hd hs
-  cases level <;> exact proof
+  cases level <;> simp only [wrap, Std.bind_ok] <;> exact proof
 
 theorem finish_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (depth start : Nat) (prior : List Full.Node) (item : full.Parsed) (v : Full.Node)

@@ -50,8 +50,12 @@ private theorem first_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     have step := advance_spec src s t head ctx q.depth.val q.pos.val [] item v marks
       ((specSource src).length - item.span.stop.val + 1) h wide ih hm hc rfl rfl ext valid
       (by intro a eq; cases eq) ⟨rfl, rel.2⟩ progress.1 seen (Nat.lt_succ_self _)
-    simp only [resume, accept, blank]
-    cases q.context.type_probe <;> exact step
+    have accepted : accept src t head .First item = advance src t head item := by
+      unfold accept
+      split <;> rfl
+    simp only [resume]
+    rw [accepted]
+    exact step
 
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (level : Level)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
