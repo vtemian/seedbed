@@ -212,6 +212,14 @@ statements between them are recovered, including an empty body. The
 closing brace also ends the member. Treating a type parameter as a
 class member broke the header proof.
 
+[NamespaceFields](specs/NamespaceFields.antt) relates each name to the
+source token, including quoted external module names. A dotted name has
+a nested module declaration after its name leaf. A braced declaration
+has a module block with its own opening brace, statement list and closing
+brace. [NamespacePath](specs/NamespacePath.antt) follows any number of
+these dotted children and recovers statement fields inside the module.
+The route excludes modifiers and names as possible module blocks.
+
 Paths through function and class expressions and other field roles
 remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate

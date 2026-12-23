@@ -546,6 +546,7 @@ pub mod ClassPath
 pub mod MemberPath
 pub mod ArrowFields
 pub mod NamespaceFields
+pub mod NamespacePath
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath

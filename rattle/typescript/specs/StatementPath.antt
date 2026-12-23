@@ -16,6 +16,7 @@ use Rattle.seedbed_typescript.specs.HandlerPath as handlers
 use Rattle.seedbed_typescript.specs.FunctionPath as functions
 use Rattle.seedbed_typescript.specs.ClassPath as classes
 use Rattle.seedbed_typescript.specs.MemberPath as members
+use Rattle.seedbed_typescript.specs.NamespacePath as modules
 from Rattle.seedbed_typescript.specs.BlockFields use Braces
 use Rattle.seedbed_typescript.specs.Fields as fields
 
@@ -87,6 +88,9 @@ pub data Reach (v : View) : ℕ → ℕ → ℕ → View → Type 0 where
     class-body : {a b k l r i j : ℕ} {fields member rows : View} →
         Reach v 264 a b fields → Direct (add nil k l r member) fields → 175 ≤ k × k ≤ 179 →
         Direct (add nil 242 i j rows) member → Reach v 242 i j rows
+    module-item : {a b i j k first stop : ℕ} {fields rows kids : View} →
+        Reach v 268 a b fields → modules.Route (add nil 269 i j rows) fields →
+        Select k first stop kids rows → Reach v k first stop kids
 
 abbrev pub Roles : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Roles s k first stop kids = (i cap : ℕ) × Statement k × Meaning s i k first stop kids ×
@@ -112,7 +116,7 @@ child {cap} {s} {k} {first} {stop} {kids} d =
 block-roles : (cap : ℕ) {s : List ℕ} {i j : ℕ} {rows : View} → Braces cap s i j rows → Roles s 242 i j rows
 block-roles cap body =
     (body.0, cap, grind, grind,
-        (λ _. (body.1, body.2, body.3, body.4, body.5), grind, grind, grind, grind, grind, grind, grind, grind, grind))
+        (λ _. (body.1, body.2, body.3, body.4, body.5), grind, grind, grind, grind, grind, grind, grind, grind, grind, grind))
 
 pub follow : {s : List ℕ} {i j : ℕ} {v : View} {k first stop : ℕ} {kids : View} →
     Body s i v j → Reach v k first stop kids → Roles s k first stop kids
@@ -148,6 +152,10 @@ follow rows (class-body parent member ok hit) =
     let d = follow rows parent in
     let shape = classes.locate d.1 (d.4.8 refl) (inr (inl ok)) member in
     block-roles d.1 (members.locate d.1 shape ok hit).0
+follow rows (module-item parent path item) =
+    let d = follow rows parent in
+    let body = modules.locate d.1 (d.4.10 refl) path in
+    project (lookup item body.0.4)
 
 abbrev pub ThroughControls : List ℕ → View → Type 0
 ThroughControls s tree =

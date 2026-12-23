@@ -27,6 +27,7 @@ use Rattle.seedbed_typescript.specs.HandlerFields cap as handlers
 use Rattle.seedbed_typescript.specs.JumpFields cap as jumps
 use Rattle.seedbed_typescript.specs.FunctionPath cap as functions
 use Rattle.seedbed_typescript.specs.ClassPath cap as classes
+use Rattle.seedbed_typescript.specs.NamespacePath as modules
 from Rattle.seedbed_typescript.specs.DeclarationKinds cap use classify
 from Rattle.seedbed_typescript.specs.JumpRules cap use JumpKind, jump as jump-kind
 
@@ -83,7 +84,8 @@ Fields s i k start stop kids =
     (jumps.JumpNode k → jumps.Shape s i start k kids) ×
     (k ≡ 263 → functions.Shape s stop kids) ×
     (k ≡ 264 → classes.Shape s stop kids) ×
-    (k ≡ 243 → Observed s i start stop 27 × kids ≡ nil)
+    (k ≡ 243 → Observed s i start stop 27 × kids ≡ nil) ×
+    (k ≡ 268 → modules.Shape cap s stop kids)
 
 pub resolve : (file : Bool) (a b : Parser) (k : ℕ) (kids : View) →
     Run (statement file a b (Ok tt)) → Ready a → Builds a b k kids →
@@ -140,4 +142,10 @@ resolve file a b k kids actual cur output =
         let x = calls.6 (grind only (same, h)) in
         let eq = agree a b {x = add nil k a.token.start b.end kids}
             {y = add nil 243 a.token.start a.token.end nil} output (leaf 243 (enter a) (enter b) x.1) in
-        grind only (eq, x.0, ordinary cur.0 (grind only (x.0))))
+        grind only (eq, x.0, ordinary cur.0 (grind only (x.0))),
+     λ h.
+        let d = classify (calls.5 (grind only (same, h))) refl in
+        let v = modules.derive cap (enter a) (enter b) (grind only (same, h, d)) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 268 a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1))
