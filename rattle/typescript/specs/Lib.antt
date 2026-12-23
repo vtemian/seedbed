@@ -4,6 +4,7 @@ pub mod CompilerKinds
 pub mod CompilerLists
 pub mod CompilerLookahead
 pub mod VariableLookahead
+pub mod DeclarationLookahead
 pub mod ListAgreement
 pub mod Operators
 pub mod Greater

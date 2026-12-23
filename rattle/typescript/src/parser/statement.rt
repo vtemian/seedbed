@@ -4,6 +4,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.VariableLookahead as binding_test };
+ghost { use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration_test };
 ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
@@ -223,6 +224,7 @@ fn declaration_step(p: &mut Parser) -> usize
 fn starts_declaration(p: &Parser) -> bool
     ensures prediction { predict.Declaration p.now result }
     ensures agreement { predictions.DeclarationAgreement p.now result }
+    ensures compiler { declaration_test.Exact p.now result }
 {
     let mut look = Parser {
         source: p.source,

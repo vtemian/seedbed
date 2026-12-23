@@ -72,6 +72,7 @@ from Rattle.seedbed_typescript.types use lexer-Token as Token, parser-Node as No
 from Rattle.seedbed_typescript.specs.Grammar use Frame, octal, scanned
 use Rattle.seedbed_typescript.specs.PredictionProof as predictions
 use Rattle.seedbed_typescript.specs.VariableLookahead as binding-test
+use Rattle.seedbed_typescript.specs.DeclarationLookahead as declaration-test
 use Rattle.seedbed_typescript.specs.Movement as movement
 from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-reset-returns-clause-restart-goal,
     parser-impl-Parser-a-bump-returns-then-code-eq1121-clause-selected-goal,
@@ -145,6 +146,7 @@ from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declarati
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-loop-action-preserved-goal
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction-goal
 from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement-goal
+from Rattle.seedbed_typescript.crate.needs use parser-statement-starts_declaration-returns-then-action-ne2-clause-compiler-goal
 use Rattle.seedbed_typescript.specs.Prediction as predict
 
 pub ruleset arena = (with_elements, get_or-append, get_or-take, get_or-set-ne)
@@ -608,6 +610,11 @@ pub parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement
     parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement-goal {𝓁}
 parser-statement-starts_declaration-returns-then-action-ne2-clause-agreement known =
     predictions.declaration-agrees (parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction known)
+
+pub parser-statement-starts_declaration-returns-then-action-ne2-clause-compiler {𝓁} :
+    parser-statement-starts_declaration-returns-then-action-ne2-clause-compiler-goal {𝓁}
+parser-statement-starts_declaration-returns-then-action-ne2-clause-compiler known =
+    declaration-test.result (parser-statement-starts_declaration-returns-then-action-ne2-clause-prediction known)
 
 pub lexer-space-loop-i-init {𝓁} : lexer-space-loop-i-init-goal {𝓁}
 lexer-space-loop-i-init known =
