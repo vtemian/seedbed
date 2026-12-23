@@ -108,6 +108,7 @@ enum Frame {
     AssignmentHead(usize, Request),
     AssignmentOperator(assignment::Head),
     Initializer(usize),
+    InitializerValue(usize, usize),
     YieldOperand(yield_expression::Head),
 }
 
@@ -178,6 +179,19 @@ fn elision(state: &mut Parser, inner: Request, item: Token) -> Step {
     }
 }
 
+fn missing_expression(src: &[u8], state: &Parser, pos: usize) -> Step {
+    let item = match scan(src, pos, Goal::Normal, state.mode) {
+        Ok(item) => item,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    let offset = if item.kind == TokenKind::Eof {
+        pos
+    } else {
+        item.span.start
+    };
+    failed(ParseError::SyntaxError { offset })
+}
+
 fn initializer_target(src: &[u8], state: &mut Parser, child: Request, saved: usize) -> Step {
     if child.context.type_probe {
         let next = match scan(src, child.pos, Goal::Normal, state.mode) {
@@ -208,7 +222,7 @@ fn initializer_target(src: &[u8], state: &mut Parser, child: Request, saved: usi
     Step::Call(
         Rule::Node(NodeRule::AssignmentExpression),
         child,
-        Frame::Initializer(saved),
+        Frame::InitializerValue(saved, child.pos),
     )
 }
 
@@ -525,6 +539,11 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         },
         Frame::AssignmentHead(saved, inner) => assignment::after_head(state, saved, inner, reply),
         Frame::AssignmentOperator(head) => assignment::after_operator(state, &head, reply),
+        Frame::InitializerValue(saved, pos) => match reply {
+            Err(StageError::Parse(ParseError::Miss)) => missing_expression(src, state, pos),
+            Err(StageError::Pending(target)) => pending(state, saved, target),
+            other => Step::Done(other),
+        },
         Frame::Initializer(saved) => {
             if matches!(reply, Err(StageError::Pending(_))) {
                 state.log.rewind(saved);
@@ -780,6 +799,39 @@ mod tests {
         assert!(matches!(
             resume(b"", &mut state, frame, Err(limit)),
             Step::Done(Err(StageError::Parse(ParseError::TooLarge)))
+        ));
+    }
+
+    fn miss_initializer(src: &[u8]) -> Step {
+        let mut state = Parser::empty(Mode::Tsx);
+        let init = Rule::Node(NodeRule::Initializer);
+        let Step::Call(Rule::Node(NodeRule::AssignmentExpression), child, frame) =
+            enter(src, &mut state, request(2), init)
+        else {
+            panic!("expected an initializer assignment")
+        };
+        assert_eq!(child.pos, 2);
+        let miss = Err(StageError::Parse(ParseError::Miss));
+        let result = resume(src, &mut state, frame, miss);
+        assert_eq!(state.log.checkpoint(), 1);
+        assert!(matches!(state.log.token(0).unwrap().kind, TokenKind::Equal));
+        result
+    }
+
+    #[test]
+    fn initializer_miss_skips_trivia_except_at_eof() {
+        for (text, expected) in [(" = /*π*/ ;", 10), (" =  ]", 4), (" = // tail", 2)] {
+            assert!(matches!(
+                miss_initializer(text.as_bytes()),
+                Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset })))
+                    if offset == expected
+            ));
+        }
+        assert!(matches!(
+            miss_initializer(b" = /*"),
+            Step::Done(Err(StageError::Parse(ParseError::Lexical(
+                LexError::UnterminatedComment { offset: 5 }
+            ))))
         ));
     }
 
