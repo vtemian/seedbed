@@ -39,30 +39,48 @@ private theorem loopList_complete {n : Full.Node}
   erw [Full.Node.completeNames_mk, Full.Node.completeNames_mk]
   rfl
 
-theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.Node} {v : Full.Node}
-    (h : Valid t table) (hd : decodeNode src table n = some v) :
+private theorem loopAwait_complete (flags : Full.Flags) (aw : Option text.Span) :
+    (loopAwait flags aw).toList.all Full.Node.completeNames = true := by
+  cases aw <;> simp [loopAwait]
+  erw [Full.Node.completeNames_mk]
+  rfl
+
+private inductive Family where
+  | signature
+  | statement
+  | other
+
+private def family : full.Kind → Family
+  | .ModifiedTypeMember .. | .SimpleArrow .. | .ParenArrow .. | .IndexSignature .. |
+    .CallSignature .. | .ConstructSignature .. | .GetAccessor .. | .SetAccessor .. |
+    .TypeAliasDeclaration .. | .InterfaceDeclaration .. | .FunctionType .. |
+    .ConstructorType .. | .Parameter .. | .ModifiedParameter .. | .TypeParameter .. |
+    .ThisParameter .. | .SingleParameter .. | .MethodSignature .. |
+    .PropertySignature .. => .signature
+  | .LoopDeclarations .. | .VariableStatement .. | .VariableDeclaration .. |
+    .BindingElement .. | .ForStatement .. | .ForOfStatement .. | .SwitchStatement .. |
+    .TryStatement .. | .CatchClause .. | .BinaryExpression .. | .ForInStatement .. |
+    .IfStatement .. | .BreakStatement .. | .ContinueStatement .. | .ReturnStatement .. |
+    .VariableDeclarationList .. | .CaseBlock .. | .DefaultClause .. | .NamedImports .. |
+    .NamedExports .. | .ArrayBindingPattern .. | .ObjectBindingPattern .. | .Block .. |
+    .ArrayLiteralExpression .. | .ObjectLiteralExpression .. | .TupleType .. |
+    .TypeLiteral .. | .IntersectionType .. | .UnionType .. | .ImportAttributes .. |
+    .HeritageClause .. | .CaseClause .. | .TemplateExpression .. |
+    .TemplateLiteralType .. | .ExpressionWithTypeArguments .. => .statement
+  | _ => .other
+
+private theorem inspect_signature {src : Source} {t : Table} {table : full.Table} {n : full.Node} {v : Full.Node}
+    (h : Valid t table) (hd : decodeNode src table n = some v)
+    (group : family n.kind = .signature) :
     inspect t n ⦃ s => Matches t.base.val s v ⦄ := by
   obtain ⟨span, ctx, kind⟩ := n
   unfold decodeNode at hd
   split at hd
   next =>
-    cases kind <;> simp only [inspect, declaration, parameters, statement, compound, arrow, callable, signature, named, name_eq, action_eq,
-      optional_eq, items_eq, optional_items_eq, child_eq, get_eq, join_eq, plain_eq, parameter_eq,
-      Std.bind_ok, WP.spec_ok]
-    case LoopDeclarations =>
-      obtain ⟨v, hi, rest⟩ := Option.bind_eq_some_iff.mp hd
-      obtain ⟨pair, hp, rfl⟩ := Option.map_eq_some_iff.mp rest
-      apply matches_plain rfl
-      erw [loopList_complete hp]
-      exact h.child hi
-    case Optional =>
-      obtain ⟨_, hl, rest⟩ := Option.bind_eq_some_iff.mp hd
-      split at rest
-      next =>
-        obtain ⟨_, hq, tail⟩ := Option.bind_eq_some_iff.mp rest
-        obtain ⟨_, ha, rfl⟩ := Option.map_eq_some_iff.mp tail
-        exact h.action hl hq ha
-      next => contradiction
+    cases kind <;> try contradiction
+    all_goals simp only [inspect, declaration, parameters, arrow, callable, signature, name_eq,
+      optional_eq, items_eq, optional_items_eq, child_eq, get_eq, join_eq, plain_eq,
+      parameter_eq, Std.bind_ok, WP.spec_ok]
     case ModifiedTypeMember =>
       obtain ⟨_, ⟨_, kind, fields, _⟩, hm, hi, bare, _, rfl⟩ := resolveModifiedMember_some hd
       cases kind <;> try contradiction
@@ -75,59 +93,6 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
           have names := (h.items hm).combine (h.child hi)
           erw [Full.Node.completeNames_mk] at names
           simpa [Full.Fields.children] using! names
-    case Identifier =>
-      cases hd
-      exact matches_identifier span.start span.stop _ _
-    case JsDocFunctionType =>
-      obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
-      obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
-      apply matches_plain rfl
-      erw [Full.Node.completeNames_mk]
-      simpa [Full.Fields.children] using! (h.items ha).combine (h.optional hb)
-    case MissingTypeReference | JsDocFunctionReference =>
-      cases hd
-      exact matches_missing span.start span.stop _ _
-    case KeywordType => exact matches_primitive hd
-    case Modifier => exact matches_modifier hd
-    case Operator => exact matches_operator hd
-    case PrefixUnaryExpression =>
-      obtain ⟨_, hi, hc⟩ := Option.bind_eq_some_iff.mp hd
-      unfold decodeUnary at hc
-      split at hc <;> cases hc
-      apply matches_plain rfl
-      erw [Full.Node.completeNames_mk]
-      simpa [Full.Fields.children] using! h.child hi
-    case PostfixUnaryExpression =>
-      obtain ⟨_, hi, hc⟩ := Option.bind_eq_some_iff.mp hd
-      unfold decodePostfix at hc
-      split at hc <;> cases hc
-      apply matches_plain rfl
-      erw [Full.Node.completeNames_mk]
-      simpa [Full.Fields.children] using! h.child hi
-    case MetaProperty =>
-      obtain ⟨_, hi, hc⟩ := Option.bind_eq_some_iff.mp hd
-      unfold decodeMeta at hc
-      split at hc
-      · cases hc
-        apply matches_plain rfl
-        erw [Full.Node.completeNames_mk]
-        simpa [Full.Fields.children] using! h.child hi
-      · split at hc <;> cases hc
-        apply matches_plain rfl
-        erw [Full.Node.completeNames_mk]
-        simpa [Full.Fields.children] using! h.child hi
-    case ConditionalType =>
-      obtain ⟨_, a, h₁⟩ := Option.bind_eq_some_iff.mp hd
-      obtain ⟨_, b, h₂⟩ := Option.bind_eq_some_iff.mp h₁
-      obtain ⟨_, c, h₃⟩ := Option.bind_eq_some_iff.mp h₂
-      obtain ⟨_, d, rfl⟩ := Option.map_eq_some_iff.mp h₃
-      apply matches_plain rfl
-      erw [Full.Node.completeNames_mk]
-      simpa [Full.Fields.children] using! (h.child a).combine
-        ((h.child b).combine ((h.child c).combine (h.child d)))
-    case ConditionalExpression =>
-      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
-      exact h.conditional hf
     case SimpleArrow =>
       obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
       exact h.simpleArrow hf
@@ -206,6 +171,48 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
         simpa [Full.Fields.children] using! h.child hi
       · rw [Full.Node.parameterBody]
         simpa [Full.Fields.children] using! h.child hi
+    case MethodSignature =>
+      obtain ⟨_, result, rfl⟩ := Option.map_eq_some_iff.mp hd
+      obtain ⟨_, hk, rest⟩ := Option.bind_eq_some_iff.mp result
+      obtain ⟨_, hq, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, ht, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hp, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hr, last⟩ := Option.bind_eq_some_iff.mp rest
+      cases last
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child hk).combine
+        ((h.optional hq).combine ((h.optionalItems ht).combine ((h.items hp).combine (h.optional hr))))
+    case PropertySignature =>
+      obtain ⟨_, result, rfl⟩ := Option.map_eq_some_iff.mp hd
+      obtain ⟨_, hk, rest⟩ := Option.bind_eq_some_iff.mp result
+      obtain ⟨_, hq, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hi, last⟩ := Option.bind_eq_some_iff.mp rest
+      cases last
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child hk).combine
+        ((h.optional hq).combine ((h.optional ha).combine (h.optional hi)))
+  next => contradiction
+
+private theorem inspect_statement {src : Source} {t : Table} {table : full.Table} {n : full.Node} {v : Full.Node}
+    (h : Valid t table) (hd : decodeNode src table n = some v)
+    (group : family n.kind = .statement) :
+    inspect t n ⦃ s => Matches t.base.val s v ⦄ := by
+  obtain ⟨span, ctx, kind⟩ := n
+  unfold decodeNode at hd
+  split at hd
+  next =>
+    cases kind <;> try contradiction
+    all_goals simp only [inspect, declaration, statement, compound, optional_eq, items_eq,
+      child_eq, join_eq, plain_eq, Std.bind_ok, WP.spec_ok]
+    case LoopDeclarations =>
+      obtain ⟨v, hi, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨pair, hp, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      erw [loopList_complete hp]
+      exact h.child hi
     case VariableStatement =>
       obtain ⟨_, hi, rfl⟩ := Option.map_eq_some_iff.mp hd
       apply matches_plain rfl
@@ -229,52 +236,6 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! (h.optional dots).combine
         ((h.optional prop).combine ((h.child id).combine (h.optional init)))
-    case ImportType =>
-      obtain ⟨_, a, h₁⟩ := Option.bind_eq_some_iff.mp hd
-      obtain ⟨_, b, h₂⟩ := Option.bind_eq_some_iff.mp h₁
-      obtain ⟨_, c, h₃⟩ := Option.bind_eq_some_iff.mp h₂
-      obtain ⟨_, d, rfl⟩ := Option.map_eq_some_iff.mp h₃
-      apply matches_plain rfl
-      erw [Full.Node.completeNames_mk]
-      simpa [Full.Fields.children] using! (h.child a).combine
-        ((h.optional b).combine ((h.optional c).combine (h.optionalItems d)))
-    case TypeOfImport =>
-      obtain ⟨_, hi, h₁⟩ := Option.bind_eq_some_iff.mp hd
-      obtain ⟨_, fields, rfl⟩ := Option.map_eq_some_iff.mp h₁
-      apply matches_plain rfl
-      erw [importOf_complete fields]
-      exact h.child hi
-    case NamedTupleMember =>
-      obtain ⟨_, dots, h₁⟩ := Option.bind_eq_some_iff.mp hd
-      obtain ⟨_, label, h₂⟩ := Option.bind_eq_some_iff.mp h₁
-      obtain ⟨_, question, h₃⟩ := Option.bind_eq_some_iff.mp h₂
-      obtain ⟨_, ty, rfl⟩ := Option.map_eq_some_iff.mp h₃
-      apply matches_plain rfl
-      erw [Full.Node.completeNames_mk]
-      simpa [Full.Fields.children] using! (h.optional dots).combine
-        ((h.child label).combine ((h.optional question).combine (h.child ty)))
-    case MappedType =>
-      obtain ⟨_, fields, rfl⟩ := Option.map_eq_some_iff.mp hd
-      unfold resolveMappedType at fields
-      obtain ⟨_, ro, h₁⟩ := Option.bind_eq_some_iff.mp fields
-      obtain ⟨_, param, h₂⟩ := Option.bind_eq_some_iff.mp h₁
-      obtain ⟨_, «name», h₃⟩ := Option.bind_eq_some_iff.mp h₂
-      obtain ⟨_, question, h₄⟩ := Option.bind_eq_some_iff.mp h₃
-      obtain ⟨_, ty, h₅⟩ := Option.bind_eq_some_iff.mp h₄
-      obtain ⟨_, members, rfl⟩ := Option.map_eq_some_iff.mp h₅
-      apply matches_plain rfl
-      erw [Full.Node.completeNames_mk]
-      simpa [Full.Fields.children] using! (h.optional ro).combine
-        ((h.child param).combine ((h.optional «name»).combine ((h.optional question).combine
-          ((h.optional ty).combine (h.items members)))))
-    case TypePredicate =>
-      obtain ⟨_, kw, h₁⟩ := Option.bind_eq_some_iff.mp hd
-      obtain ⟨_, subjectRel, h₂⟩ := Option.bind_eq_some_iff.mp h₁
-      obtain ⟨_, ty, rfl⟩ := Option.map_eq_some_iff.mp h₂
-      apply matches_plain rfl
-      erw [Full.Node.completeNames_mk]
-      simpa [Full.Fields.children] using! (h.optional kw).combine
-        ((h.child subjectRel).combine (h.optional ty))
     case ForStatement =>
       obtain ⟨_, a, h₁⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, b, h₂⟩ := Option.bind_eq_some_iff.mp h₁
@@ -284,13 +245,13 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! (h.optional a).combine
         ((h.optional b).combine ((h.optional c).combine (h.child d)))
-    case ForOfStatement aw _ _ _ =>
+    case ForOfStatement =>
       obtain ⟨_, a, h₁⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, b, h₂⟩ := Option.bind_eq_some_iff.mp h₁
       obtain ⟨_, c, rfl⟩ := Option.map_eq_some_iff.mp h₂
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
-      cases aw <;> simpa [loopAwait, Full.Fields.children, Full.Node.completeNames_mk] using!
+      simpa [Full.Fields.children, loopAwait_complete] using!
         (h.child a).combine ((h.child b).combine (h.child c))
     case SwitchStatement =>
       obtain ⟨_, test, h₁⟩ := Option.bind_eq_some_iff.mp hd
@@ -347,6 +308,126 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! (h.child ha).combine (h.items hb)
+  next => contradiction
+
+private theorem inspect_other {src : Source} {t : Table} {table : full.Table} {n : full.Node} {v : Full.Node}
+    (h : Valid t table) (hd : decodeNode src table n = some v)
+    (group : family n.kind = .other) :
+    inspect t n ⦃ s => Matches t.base.val s v ⦄ := by
+  obtain ⟨span, ctx, kind⟩ := n
+  unfold decodeNode at hd
+  split at hd
+  next =>
+    cases kind <;> try contradiction
+    all_goals simp only [inspect, compound, named, name_eq, action_eq, optional_eq, items_eq,
+      optional_items_eq, child_eq, join_eq, plain_eq, Std.bind_ok, WP.spec_ok]
+    case Optional =>
+      obtain ⟨_, hl, rest⟩ := Option.bind_eq_some_iff.mp hd
+      split at rest
+      next =>
+        obtain ⟨_, hq, tail⟩ := Option.bind_eq_some_iff.mp rest
+        obtain ⟨_, ha, rfl⟩ := Option.map_eq_some_iff.mp tail
+        exact h.action hl hq ha
+      next => contradiction
+    case Identifier =>
+      cases hd
+      exact matches_identifier span.start span.stop _ _
+    case JsDocFunctionType =>
+      obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.items ha).combine (h.optional hb)
+    case MissingTypeReference | JsDocFunctionReference =>
+      cases hd
+      exact matches_missing span.start span.stop _ _
+    case KeywordType => exact matches_primitive hd
+    case Modifier => exact matches_modifier hd
+    case Operator => exact matches_operator hd
+    case PrefixUnaryExpression =>
+      obtain ⟨_, hi, hc⟩ := Option.bind_eq_some_iff.mp hd
+      unfold decodeUnary at hc
+      split at hc <;> cases hc
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! h.child hi
+    case PostfixUnaryExpression =>
+      obtain ⟨_, hi, hc⟩ := Option.bind_eq_some_iff.mp hd
+      unfold decodePostfix at hc
+      split at hc <;> cases hc
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! h.child hi
+    case MetaProperty =>
+      obtain ⟨_, hi, hc⟩ := Option.bind_eq_some_iff.mp hd
+      unfold decodeMeta at hc
+      split at hc
+      · cases hc
+        apply matches_plain rfl
+        erw [Full.Node.completeNames_mk]
+        simpa [Full.Fields.children] using! h.child hi
+      · split at hc <;> cases hc
+        apply matches_plain rfl
+        erw [Full.Node.completeNames_mk]
+        simpa [Full.Fields.children] using! h.child hi
+    case ConditionalType =>
+      obtain ⟨_, a, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, b, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, c, h₃⟩ := Option.bind_eq_some_iff.mp h₂
+      obtain ⟨_, d, rfl⟩ := Option.map_eq_some_iff.mp h₃
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child a).combine
+        ((h.child b).combine ((h.child c).combine (h.child d)))
+    case ConditionalExpression =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.conditional hf
+    case ImportType =>
+      obtain ⟨_, a, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, b, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, c, h₃⟩ := Option.bind_eq_some_iff.mp h₂
+      obtain ⟨_, d, rfl⟩ := Option.map_eq_some_iff.mp h₃
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child a).combine
+        ((h.optional b).combine ((h.optional c).combine (h.optionalItems d)))
+    case TypeOfImport =>
+      obtain ⟨_, hi, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, fields, rfl⟩ := Option.map_eq_some_iff.mp h₁
+      apply matches_plain rfl
+      erw [importOf_complete fields]
+      exact h.child hi
+    case NamedTupleMember =>
+      obtain ⟨_, dots, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, label, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, question, h₃⟩ := Option.bind_eq_some_iff.mp h₂
+      obtain ⟨_, ty, rfl⟩ := Option.map_eq_some_iff.mp h₃
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.optional dots).combine
+        ((h.child label).combine ((h.optional question).combine (h.child ty)))
+    case MappedType =>
+      obtain ⟨_, fields, rfl⟩ := Option.map_eq_some_iff.mp hd
+      unfold resolveMappedType at fields
+      obtain ⟨_, ro, h₁⟩ := Option.bind_eq_some_iff.mp fields
+      obtain ⟨_, param, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, «name», h₃⟩ := Option.bind_eq_some_iff.mp h₂
+      obtain ⟨_, question, h₄⟩ := Option.bind_eq_some_iff.mp h₃
+      obtain ⟨_, ty, h₅⟩ := Option.bind_eq_some_iff.mp h₄
+      obtain ⟨_, members, rfl⟩ := Option.map_eq_some_iff.mp h₅
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.optional ro).combine
+        ((h.child param).combine ((h.optional «name»).combine ((h.optional question).combine
+          ((h.optional ty).combine (h.items members)))))
+    case TypePredicate =>
+      obtain ⟨_, kw, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, subjectRel, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, ty, rfl⟩ := Option.map_eq_some_iff.mp h₂
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.optional kw).combine
+        ((h.child subjectRel).combine (h.optional ty))
     case CallExpression =>
       obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
@@ -389,29 +470,6 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       simpa [Full.Fields.children, show (Full.Kind.newExpression != Full.Kind.identifier) = true by rfl,
         ← Bool.and_assoc, Full.Node.callTarget_complete] using!
         (h.child ha).combine (h.optionalItems hb)
-    case MethodSignature =>
-      obtain ⟨_, result, rfl⟩ := Option.map_eq_some_iff.mp hd
-      obtain ⟨_, hk, rest⟩ := Option.bind_eq_some_iff.mp result
-      obtain ⟨_, hq, rest⟩ := Option.bind_eq_some_iff.mp rest
-      obtain ⟨_, ht, rest⟩ := Option.bind_eq_some_iff.mp rest
-      obtain ⟨_, hp, rest⟩ := Option.bind_eq_some_iff.mp rest
-      obtain ⟨_, hr, last⟩ := Option.bind_eq_some_iff.mp rest
-      cases last
-      apply matches_plain rfl
-      erw [Full.Node.completeNames_mk]
-      simpa [Full.Fields.children] using! (h.child hk).combine
-        ((h.optional hq).combine ((h.optionalItems ht).combine ((h.items hp).combine (h.optional hr))))
-    case PropertySignature =>
-      obtain ⟨_, result, rfl⟩ := Option.map_eq_some_iff.mp hd
-      obtain ⟨_, hk, rest⟩ := Option.bind_eq_some_iff.mp result
-      obtain ⟨_, hq, rest⟩ := Option.bind_eq_some_iff.mp rest
-      obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp rest
-      obtain ⟨_, hi, last⟩ := Option.bind_eq_some_iff.mp rest
-      cases last
-      apply matches_plain rfl
-      erw [Full.Node.completeNames_mk]
-      simpa [Full.Fields.children] using! (h.child hk).combine
-        ((h.optional hq).combine ((h.optional ha).combine (h.optional hi)))
     case ImportClause | YieldExpression =>
       obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
@@ -436,5 +494,13 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
         erw [Full.Node.completeNames_mk]
         simpa [Full.Fields.children] using! (h.child ha).combine (h.child hb)
   next => contradiction
+
+theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.Node} {v : Full.Node}
+    (h : Valid t table) (hd : decodeNode src table n = some v) :
+    inspect t n ⦃ s => Matches t.base.val s v ⦄ := by
+  cases eq : family n.kind with
+  | signature => exact inspect_signature h hd eq
+  | statement => exact inspect_statement h hd eq
+  | other => exact inspect_other h hd eq
 
 end seedbed_typescript.parser.full.names
