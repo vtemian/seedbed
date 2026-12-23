@@ -1,0 +1,88 @@
+import Spec.TypeScript.Full.ConstituentRun
+
+namespace Spec.TypeScript.Full.TypeSeries
+
+open Initial
+
+def owner : TypeSeries → Rule
+  | .union => .union_type
+  | .intersection => .intersection_type
+
+def read (s : TypeSeries) (call : Call Value) (ctx : Context) (pos : Nat) : Reply Node :=
+  match s with
+  | .union => call .intersection_type ctx pos
+  | .intersection => call .type_operator ctx pos
+
+def checked (ctx : Context) (pos : Nat) (candidate : Reply Node) : Reply Node :=
+  match candidate with
+  | .fail why => .fail why
+  | .hit n stop tr => if ctx.flags.typeProbe then .hit n stop tr else .fail (.syntaxError pos)
+
+def operand (s : TypeSeries) (src : Source) (ctx : Context) (call : Call Value) (pos : Nat) :
+    Reply Node :=
+  cutReply pos (choiceReply
+    (checked ctx pos (choiceReply (call .function_type ctx pos) (call .constructor_type ctx pos)))
+    (constituentReply src ctx pos s (s.read call ctx pos)))
+
+def marked (s : TypeSeries) (label : String) (pos stop : Nat) (lead : Option Token)
+    (tr : Derivation) : Derivation :=
+  ⟨lead.toList ++ tr.tokens, ⟨s.owner, label, pos, stop⟩ :: tr.marks⟩
+
+def step (s : TypeSeries) (src : Source) (ctx : Context) (call : Call Value)
+    (pos : Nat) : Reply Node :=
+  match scan src pos .normal ctx.mode with
+  | .error e => .fail (.lexical e)
+  | .ok t =>
+    if t.kind = s.token then
+      match s.operand src ctx call t.span.stop with
+      | .fail why => .fail why
+      | .hit n stop tr => .hit n stop (s.marked "more" pos stop (some t) tr)
+    else .fail .miss
+
+variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {s : TypeSeries}
+  {member : Body s.owner Node} {t : Token}
+
+theorem operand_committed : s.operand src ctx call pos ≠ .fail .miss := by
+  have h : ∀ a : Reply Node, cutReply pos a ≠ .fail .miss := by
+    intro a
+    cases a with
+    | fail why => cases why <;> simp [cutReply]
+    | hit => simp [cutReply]
+  exact h _
+
+theorem eval_next (h : ∀ p, eval src call ctx p member = s.read call ctx p)
+    (hs : scan src pos .normal ctx.mode = .ok t) (hk : t.kind = s.token) :
+    eval src call ctx pos (s.next member) =
+      match s.operand src ctx call t.span.stop with
+      | .fail why => .fail why
+      | .hit n stop tr => .hit (t, n) stop { tr with tokens := t :: tr.tokens } := by
+  have ht : t.kind = s.token ∧ t.kind ≠ .eof := ⟨hk, by rw [hk]; cases s <;> decide⟩
+  rw [TypeSeries.next, eval, tok, eval, hs, ite_eq_left ht]
+  simp only [eval_cut, eval_choice, ungroupedCallable_result]
+  have gap := eval_constituentReply (src := src) (call := call) (ctx := ctx)
+    (pos := t.span.stop) s member
+  rw [eval_choice, h] at gap
+  rw [gap]
+  change (match s.operand src ctx call t.span.stop with
+    | .fail why => .fail why
+    | .hit n stop tr => .hit (t, n) stop (Derivation.append {tokens := [t]} tr)) = _
+  cases s.operand src ctx call t.span.stop <;> rfl
+
+theorem eval_next_miss (hs : scan src pos .normal ctx.mode = .ok t) (hk : t.kind ≠ s.token) :
+    eval src call ctx pos (s.next member) = .fail .miss := by
+  simp [TypeSeries.next, eval, tok, hs, hk]
+
+theorem eval_tail (more : Alternative s.owner) (enabledMore : enabled _ more ctx = true)
+    (label : more.val = "more") (h : ∀ p, eval src call ctx p member = s.read call ctx p) :
+    eval src call ctx pos (s.tail more member) = s.step src ctx call pos := by
+  rw [TypeSeries.tail, eval_tag, ite_eq_left enabledMore, label, eval, step]
+  cases hs : scan src pos .normal ctx.mode with
+  | error => simp [TypeSeries.next, eval, tok, hs, markReply]
+  | ok x =>
+    by_cases hk : x.kind = s.token
+    · rw [eval_next h hs hk, ite_eq_left hk]
+      cases s.operand src ctx call x.span.stop <;> rfl
+    · rw [eval_next_miss hs hk, ite_eq_right hk]
+      rfl
+
+end Spec.TypeScript.Full.TypeSeries
