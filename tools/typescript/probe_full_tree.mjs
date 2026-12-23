@@ -2449,6 +2449,10 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
       else mark(base.name, 'property_access.name', 'property_identifier.name')
       return
     }
+    if (base.kind === k.ImportKeyword && owner === 'left_hand_side') {
+      assert.ok(ts.isCallExpression(base.parent))
+      return mark(base, 'left_hand_side.import', 'import_head.arguments')
+    }
     if (base.kind === k.SuperKeyword && owner === 'left_hand_side') {
       const label = ts.isCallExpression(base.parent) ? 'call' : ts.isElementAccessExpression(base.parent) ? 'element' : 'property'
       return mark(base, 'left_hand_side.super', 'super_expression.' + label, 'super_keyword.token')
@@ -2473,6 +2477,23 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
     } else if (ts.isFunctionExpression(base) || ts.isClassExpression(base)) {
       mark(base, ts.isClassExpression(base) ? 'primary_expression.class' : 'primary_expression.function')
       callable(base)
+    } else if (ts.isArrayLiteralExpression(base)) {
+      mark(base, 'primary_expression.array', 'array_literal.brackets')
+      mark(base.elements, 'array_elements.list')
+      for (const item of base.elements) {
+        if (ts.isOmittedExpression(item)) {
+          const file = item.getSourceFile()
+          const comma = ts.getTokenAtPosition(file, ts.skipTrivia(file.text, item.pos))
+          assert.equal(comma.kind, k.CommaToken)
+          mark(comma, 'array_element.elision')
+        } else if (ts.isSpreadElement(item)) {
+          mark(item, 'array_element.spread', 'spread_element.dots')
+          assignment(item.expression)
+        } else {
+          mark(item, 'array_element.assignment')
+          assignment(item)
+        }
+      }
     } else if (ts.isObjectLiteralExpression(base)) {
       mark(base, 'primary_expression.object', 'object_literal.braces')
       mark(base.properties, 'property_list.list')
@@ -2502,7 +2523,7 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
     binary(n.right, power ? index : index + 1)
   }
   function assignment(n) {
-    if (ts.isArrowFunction(n)) return callable(n)
+    if (ts.isArrowFunction(n)) return callable ? callable(n) : driverSimpleArrowMarks(n.getSourceFile(), view, n, expected)
     if (ts.isYieldExpression(n)) {
       const label = n.asteriskToken ? 'delegate' : n.expression ? 'value' : 'bare'
       mark(n, 'assignment_expression.yield', 'yield_expression.' + label)
@@ -4082,19 +4103,86 @@ for (const [ext, seen] of modifierListCoverage) {
     'probe', 'decorator', ...extra]), ext)
 }
 
-function driverYield(file, node, rule, depth = 6) {
+function driverDelimitedHead(file, node) {
+  const scan = ts.createScanner(file.languageVersion, true, file.languageVariant, file.text, undefined, node.pos)
+  let open = scan.scan()
+  if (open === k.AsyncKeyword) {
+    open = scan.scan()
+    if (scan.hasPrecedingLineBreak()) return
+  }
+  if (open !== k.OpenParenToken && open !== k.LessThanToken) return
+  const name = kind => (kind === k.Identifier || (kind > k.LastReservedWord && kind <= k.LastKeyword)) &&
+    !(kind === k.YieldKeyword && (node.flags & YieldContext)) && !(kind === k.AwaitKeyword && (node.flags & AwaitContext))
+  const first = scan.scan()
+  if (open === k.LessThanToken) {
+    if (first !== k.ConstKeyword && !name(first)) return
+    if (file.scriptKind !== ts.ScriptKind.TSX) return 'generic_arrow_head'
+    if (first === k.ConstKeyword) {
+      const identifier = scan.scan()
+      if (identifier !== k.Identifier && (identifier < k.FirstKeyword || identifier > k.LastKeyword)) return
+    }
+    const next = scan.scan()
+    if (next === k.CommaToken || next === k.EqualsToken ||
+        (next === k.ExtendsKeyword && ![k.EqualsToken, k.GreaterThanToken, k.SlashToken].includes(scan.scan()))) {
+      return 'generic_arrow_head'
+    }
+    return
+  }
+  const head = 'parenthesized_head'
+  if ([k.OpenBracketToken, k.OpenBraceToken, k.DotDotDotToken].includes(first)) return head
+  const next = scan.scan()
+  if (first === k.CloseParenToken) {
+    return [k.EqualsGreaterThanToken, k.ColonToken, k.OpenBraceToken].includes(next) ? head : undefined
+  }
+  if (first !== k.AsyncKeyword && ts.isModifierKind(first) && name(next)) return next === k.AsKeyword ? undefined : head
+  if (first !== k.ThisKeyword && !name(first)) return
+  const tail = next === k.QuestionToken ? scan.scan() : next
+  if ([k.ColonToken, k.CommaToken, k.EqualsToken, k.CloseParenToken].includes(tail)) return head
+}
+
+function driverAssignmentFailure(file, node, depth = 64) {
+  if (depth < 2) return { error: 'exhausted' }
+  if (ts.isYieldExpression(node)) {
+    return node.expression ? driverAssignmentFailure(file, node.expression, depth - 2) : null
+  }
+  const pending = driverDelimitedHead(file, node)
+  if (pending) return { pending }
+  if (ts.isArrowFunction(node)) {
+    return ts.isBlock(node.body) ? { pending: 'block' } : driverAssignmentFailure(file, node.body, depth - 3)
+  }
+  if (ts.isConditionalExpression(node)) {
+    return unaryFailure(file, node.condition) ?? driverAssignmentFailure(file, node.whenTrue, depth - 2) ??
+      driverAssignmentFailure(file, node.whenFalse, depth - 2)
+  }
+  if (ts.isBinaryExpression(node) && ts.isAssignmentOperator(node.operatorToken.kind)) {
+    return unaryFailure(file, node.left) ?? driverAssignmentFailure(file, node.right, depth - 1)
+  }
+  return unaryFailure(file, node) ?? null
+}
+
+function driverSimpleArrowMarks(file, view, node, expected) {
+  assert.ok(ts.isArrowFunction(node) && !ts.isBlock(node.body) && !node.typeParameters, file.text)
+  const mark = (id, n) => expected.push([id, view.offset(n.pos), view.offset(n.end)])
+  mark('assignment_expression.arrow', node)
+  mark('arrow_function.' + (node.modifiers ? 'async_simple' : 'simple'), node)
+  if (node.modifiers) mark('async_arrow_head.async', node.modifiers[0])
+  assert.equal(node.parameters.length, 1, file.text)
+  const [parameter] = node.parameters
+  mark('single_parameter.identifier', parameter)
+  mark('identifier_reference.name', parameter.name)
+  mark('concise_body.expression', node.body)
+  parameterExpression(view, node.body, true, n => driverSimpleArrowMarks(file, view, n, expected), expected)
+}
+
+function driverYield(file, node, rule, depth = 64) {
+  const direct = rule === 'yield_expression'
+  if (direct && !ts.isYieldExpression(node)) return [null, []]
+  const failure = driverAssignmentFailure(file, node, depth + Number(direct))
+  if (failure) return [failure, []]
   const view = sourceView(file)
   const marks = []
-  for (let n = node; n; n = n.expression) {
-    const direct = rule === 'yield_expression' && n === node
-    depth -= direct ? 1 : 2
-    if (depth < 0) return [{ error: 'exhausted' }, []]
-    if (!ts.isYieldExpression(n)) return [direct ? null : { pending: 'arrow_function' }, []]
-    const span = [view.offset(n.pos), view.offset(n.end)]
-    if (!direct) marks.push(['assignment_expression.yield', ...span])
-    marks.push(['yield_expression.' + yieldLabel(n), ...span])
-  }
-  return [projectFull(file, layouts, node), marks]
+  parameterExpression(view, node, true, n => driverSimpleArrowMarks(file, view, n, marks), marks)
+  return [projectFull(file, layouts, node), direct ? marks.slice(1) : marks]
 }
 
 const driverYieldCoverage = new Map()
@@ -4107,9 +4195,11 @@ for (const { name, text, context, pos, rule, tree, trace, marks } of driverYield
   if (!driverYieldCoverage.has(key)) driverYieldCoverage.set(key, new Set())
   const seen = driverYieldCoverage.get(key)
   if (tree?.kind) {
-    seen.add(yieldLabel(node))
+    if (ts.isYieldExpression(node)) seen.add(yieldLabel(node))
+    else if (ts.isArrowFunction(node)) seen.add(node.modifiers ? 'async_simple' : 'simple')
+    else seen.add('fallback')
     compareTrace(file, trace, node)
-    assert.ok(trace.every(([goal]) => goal === 'normal'), text)
+    assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, node), text)
   } else {
     assert.deepEqual(trace, [], text)
     seen.add(tree?.pending ?? tree?.error ?? 'miss')
@@ -4118,10 +4208,15 @@ for (const { name, text, context, pos, rule, tree, trace, marks } of driverYield
 for (const ext of ['ts', 'tsx']) {
   for (const context of ['ordinary', 'generator']) {
     for (const rule of ['yield_expression', 'assignment_expression']) {
-      const expected = new Set(['arrow_function'])
+      const expected = new Set(['value'])
       if (rule === 'yield_expression') expected.add('miss')
+      else {
+        for (const label of ['fallback', 'simple', 'async_simple', 'parenthesized_head', 'generic_arrow_head', 'block']) {
+          expected.add(label)
+        }
+      }
       if (context === 'generator') {
-        for (const label of ['bare', 'value', 'delegate', 'exhausted']) expected.add(label)
+        for (const label of ['bare', 'delegate', 'exhausted', 'get_accessor']) expected.add(label)
       }
       const key = [ext, context, rule].join('/')
       assert.deepEqual(driverYieldCoverage.get(key), expected, key)
@@ -4129,14 +4224,13 @@ for (const ext of ['ts', 'tsx']) {
   }
 }
 
-function driverExpressionFailure(file, node, depth) {
+function driverExpressionFailure(file, node, depth = 64) {
   if (ts.isBinaryExpression(node) && node.operatorToken.kind === k.CommaToken) {
     const failure = driverExpressionFailure(file, node.left, depth)
     if (failure) return failure
     node = node.right
   }
-  const [value] = driverYield(file, node, 'assignment_expression', depth - 1)
-  return value.kind ? null : value
+  return driverAssignmentFailure(file, node, depth - 1)
 }
 
 const lowerLevels = ['multiplicative', 'additive', 'shift']
@@ -4162,7 +4256,7 @@ for (const { name, text, context, pos, full, driver, levels } of driverExpressio
   assert.deepEqual(full.marks, parameterExpression(view, node, 'expression'), text)
   compareTrace(file, full.trace, node)
   assert.ok(full.trace.every(([goal]) => goal === 'normal'), text)
-  const failure = driverExpressionFailure(file, node, 7)
+  const failure = driverExpressionFailure(file, node)
   const result = failure?.pending ?? failure?.error ?? 'hit'
   seen.add(result)
   if (ts.isBinaryExpression(node) && node.operatorToken.kind === k.CommaToken && ts.isYieldExpression(node.left)) {
@@ -4183,9 +4277,9 @@ for (const { name, text, context, pos, full, driver, levels } of driverExpressio
 }
 for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
-    const expected = new Set(['arrow_function', 'lexical', 'levels'])
+    const expected = new Set(['hit', 'type_argument', 'parenthesized_head', 'lexical', 'levels'])
     if (flags & YieldContext) {
-      for (const label of ['hit', 'delegate', 'exhausted', 'comma.hit', 'comma.arrow_function',
+      for (const label of ['delegate', 'exhausted', 'comma.hit', 'comma.parenthesized_head',
         'comma.exhausted', 'comma.lexical']) expected.add(label)
     }
     const key = [ext, context].join('/')
@@ -4227,7 +4321,7 @@ for (const row of driverTemplates) {
     const file = parse(name, text)
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks, spans], [[], [], []], text)
-    const failure = code === 1109 ? { pending: 'arrow_function' } : code === 1110 ? { pending: 'type' } : null
+    const failure = code === 1110 ? { pending: 'type' } : null
     compareDriverResult(file, row, rule, context, failure)
     seen.add(code)
     continue
@@ -4266,8 +4360,9 @@ for (const row of driverTemplates) {
       [spanRule + (last ? '.tail' : '.middle'), end, view.offset(span.end)]]
     const scope = [...typeGoals(file, child), tagged ? 'taggedTemplateContinuation' : 'templateContinuation']
     templateValue(file, part, span, labels, scope)
-    const issue = typed ? { pending: 'type' } : driverExpressionFailure(file, child, 7)
-    compareDriverResult(file, part, spanRule, context, issue)
+    const direct = typed ? { pending: 'type' } : driverExpressionFailure(file, child, 63)
+    compareDriverResult(file, part, spanRule, context, direct)
+    const issue = typed ? direct : driverExpressionFailure(file, child, 62)
     if (!failure && issue) {
       failure = issue
       seen.add((i ? 'later.' : '') + (issue.pending ?? issue.error))
@@ -4278,6 +4373,7 @@ for (const row of driverTemplates) {
   templateValue(file, row, node, marks, goals)
   compareDriverResult(file, row, rule, context, failure)
   if (!failure && children.length) {
+    seen.add('substituted')
     if (marks.some(([id]) => id === 'expression.comma')) seen.add('comma')
     if (marks.some(([id]) => id === 'yield_expression.delegate')) seen.add('delegate')
     if (children.some(s => s.literal.templateFlags & ts.TokenFlags.ContainsInvalidEscape)) seen.add('invalidEnd')
@@ -4292,9 +4388,10 @@ for (const ext of ['ts', 'tsx']) {
         for (const label of ['type', 1110, 1488]) expected.add(label)
       } else {
         const tagged = rule === 'tagged_template'
-        for (const label of ['literal', 'arrow_function', 1109, tagged ? 'invalidStart' : 1488]) expected.add(label)
+        for (const label of ['literal', 'substituted', 'parenthesized_head', 'later.parenthesized_head',
+          1109, tagged ? 'invalidStart' : 1488]) expected.add(label)
         if (flags & YieldContext) {
-          for (const label of ['comma', 'delegate', 'later.arrow_function', 'later.exhausted', 1005]) expected.add(label)
+          for (const label of ['comma', 'delegate', 'later.exhausted', 1005]) expected.add(label)
           if (tagged) expected.add('invalidEnd')
         }
       }
@@ -5032,6 +5129,7 @@ for (const row of driverUnaries) {
       assert.equal(sourceView(file).offset(node.pos), pos, text)
       unaryShape(file, node, rule, full)
       failure = unaryFailure(file, node)
+      if (!failure && input.includes('g(')) seen.add('call')
       seen.add(noIn ? 'noIn' : failure?.pending ?? 'hit')
     }
   }
@@ -5057,7 +5155,7 @@ for (const ext of ['ts', 'tsx']) {
         } else expected.add('type')
       } else {
         expected.add('hit')
-        expected.add('arrow_function')
+        expected.add('call')
       }
       if (rule === 'update_expression' && ext === 'tsx') {
         expected.add(2657)
@@ -5095,7 +5193,6 @@ for (const row of driverConditionals) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
     if (input === 'x ? yield') seen.add('missingColon')
-    else if (code !== 1010 || input === 'x ? y : /*') failure = { pending: 'arrow_function' }
     seen.add(code)
   } else {
     assert.deepEqual(file.parseDiagnostics, [], text)
@@ -5125,8 +5222,8 @@ for (const row of driverConditionals) {
           seen.add('noIn')
         }
         for (const arm of ['whenTrue', 'whenFalse']) {
-          const [value] = driverYield(file, node[arm], 'assignment_expression', 23)
-          if (value.kind) continue
+          const value = driverAssignmentFailure(file, node[arm], 63)
+          if (!value) continue
           failure = value
           seen.add(arm + '.' + (value.pending ?? value.error))
           break
@@ -5139,11 +5236,10 @@ for (const row of driverConditionals) {
 }
 for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
-    const expected = new Set(['miss', 'binary', 'test.arrow_function', 'whenTrue.arrow_function',
-      'noIn', 1005, 1010, 1109])
+    const expected = new Set(['miss', 'binary', 'ternary', 'test.parenthesized_head',
+      'whenTrue.parenthesized_head', 'whenFalse.parenthesized_head', 'noIn', 'noIn.hit', 1005, 1010, 1109])
     if (flags & YieldContext) {
-      for (const label of ['ternary', 'noIn.hit', 'whenFalse.arrow_function', 'missingColon',
-        'whenTrue.exhausted', 'whenFalse.exhausted']) expected.add(label)
+      for (const label of ['missingColon', 'whenTrue.exhausted', 'whenFalse.exhausted']) expected.add(label)
     }
     const key = [ext, context].join('/')
     assert.deepEqual(conditionalCoverage.get(key), expected, key)

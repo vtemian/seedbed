@@ -2859,11 +2859,13 @@ private def modifierListCases : IO (Array Json) := do
 
 private def driverYieldCases : IO (Array Json) := do
   let common := ["yield", "yield x", "yield* x", "yield yield", "yield\nx", "yield /*π\n*/ x",
-    "yield [x]", "yield +x", "yield /x/g", "yield import('m')", "x", "[,,a,...b,]", "(a,b)"]
+    "yield [x]", "yield +x", "yield /x/g", "yield import('m')", "x", "[,,a,...b,]", "(a,b)",
+    "x=>x", "async x=>x", "x=>{}", "<T,>(x:T)=>x"]
   let nested := ["yield * yield", "yield /*π*/ *\n yield", "yield yield\nx",
     "yield /*π*/ yield /*🍐*/ yield", "yield* yield yield", "yield yield* yield",
     "yield* yield* yield", "yield* yield x", "yield* [x]", "yield {a:1}",
-    "yield yield yield yield", "yield* yield yield* yield", "yield yield yield x"]
+    "yield yield yield yield", "yield* yield yield* yield", "yield yield yield x",
+    String.intercalate " " (List.replicate 33 "yield")]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
@@ -3073,11 +3075,12 @@ private def driverObjectCases : IO (Array Json) := do
   return cases
 
 private def driverExpressionCases : IO (Array Json) := do
+  let deep := String.intercalate " " (List.replicate 32 "yield")
   let common := ["x", "yield", "yield, yield", "yield x", "x, /*π*/ obj.value",
-    "x * y + z << t === u & v ^ w | a && b || c", "/*"]
+    "x * y + z << t === u & v ^ w | a && b || c", "(x)", "/*"]
   let nested := ["yield * yield, yield", "yield /*π*/, yield yield, /*🍐*/ yield*yield",
     "yield yield yield", "yield yield yield yield", "yield, yield yield yield yield",
-    "yield, obj.value", "yield, yield* x", "yield, /*"]
+    "yield, obj.value", "yield, yield* x", "yield, (x)", deep, "yield, " ++ deep, "yield, /*"]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
@@ -3115,12 +3118,14 @@ private def templateDriverInputs (typed tagged generator : Bool) : List (String 
     ("`🍐${ /*π*/ T /*🍐*/ }${U}`", 0), ("`\\8${T}`", 1488), ("`${}`", 1110)]
   else
     let invalid := if tagged then 0 else 1488
+    let deep := String.intercalate " " (List.replicate 32 "yield")
     let common := [("+x", 0), ("``", 0), ("`🍐\\u{1f350}\\n`", 0), ("`\\8`", invalid),
       ("`\\8${x}`", invalid), ("`a${x}b`", 0), ("`🍐${ /*π*/ x.y /*🍐*/ }${z}`", 0),
-      ("`${}`", 1109)]
+      ("`${(x)}`", 0), ("`${x}${(x)}`", 0), ("`${}`", 1109)]
     let nested := [("`${yield}`", 0), ("`${yield, /*π*/ yield}`", 0),
       ("`\\u{1f350}${ /*🍐*/ yield /*π*/ }b${yield* yield}${yield, yield}é`", 0),
       ("`${yield}a${obj.value}b${yield}`", 0), ("`${yield}${yield yield yield yield}`", 0),
+      ("`${yield}${" ++ deep ++ "}`", 0),
       ("`${yield}\\9${yield}🍐\\8`", invalid), ("`${yield}🍐\\8`", invalid),
       ("`${yield}🍐", 1160), ("`${yield", 1005)]
     base ++ common ++ (if generator then nested else [])
@@ -3518,10 +3523,11 @@ private def driverUnaryCases : IO (Array Json) := do
 private def driverConditionalCases : IO (Array Json) := do
   let common : List (String × Nat) := [
     ("", 0), ("x", 0), ("x + π * y || z", 0), ("g(x) ? a : b", 0),
+    ("g((x)) ? a : b", 0), ("x ? (y) : z", 0), ("x ? y : (z)", 0),
     ("x ? y : z", 0), ("x ? a in b : z", 0), ("x ? y ? a : b : z", 0), ("x ? y : z ? a : b", 0),
     ("x ?", 1109), ("x ? y", 1005), ("x ? y ? a : b", 1005),
     ("/*", 1010), ("x ? /*", 1010), ("x ? y : /*", 1010)]
-  let deep := String.intercalate " " (List.replicate 12 "yield")
+  let deep := String.intercalate " " (List.replicate 32 "yield")
   let nested : List (String × Nat) := [
     ("x ? yield : yield", 0), ("x || π ? yield : yield* yield", 0),
     ("obj.π /*a*/ ? yield* yield /*b*/ : yield yield", 0),
