@@ -536,7 +536,6 @@ theorem decodeNode_span {src : Source} {t : Table} {n : Node} {v : Full.Node}
         obtain ⟨_, _, tail⟩ := Option.bind_eq_some_iff.mp rest
         obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp tail
         rw [Full.Suffix.build_span, eq]
-        rfl
       next => contradiction
     all_goals first
       | cases hd; rfl

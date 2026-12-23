@@ -16,7 +16,7 @@ def Types.tagAnswer (x : Types p t u) : Initial.Reply Full.Access :=
 
 private theorem Types.tag_spec (x : Types p t u) (go : p.Handles x.tagAnswer post) :
     p.send post (.Call (.Node .TaggedTemplate) (p.child x.pos)
-      (.Optional p.work (.TypedTag t.log.live x.ids x.pos))) u := by
+      (.Optional p.work (.TypedTag ⟨t.log.live, x.ids, x.pos⟩))) u := by
   apply Delivers.call (Nat.lt_succ_self _)
     (p.ask (x.start.ext.trans x.more) (.Node .TaggedTemplate) x.pos)
   intro r v child

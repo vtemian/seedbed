@@ -45,7 +45,7 @@ theorem resolve (x : Types p t u) {v : full.Parser} (ext : full.Extends u v) :
 
 theorem call_spec (x : Types p t u) (go : p.Handles x.callAnswer post) :
     p.send post (.Call (.Delimited .Arguments) (p.child x.pos)
-      (.Optional p.work (.TypedCall t.log.live x.ids x.pos))) u := by
+      (.Optional p.work (.TypedCall ⟨t.log.live, x.ids, x.pos⟩))) u := by
   apply Delivers.call (Nat.lt_succ_self _)
     (p.ask (x.start.ext.trans x.more) (.Delimited .Arguments) x.pos)
   intro r v child
@@ -91,7 +91,7 @@ theorem call_spec (x : Types p t u) (go : p.Handles x.callAnswer post) :
 
 theorem required_spec (x : Types p t u) (site : p.site = .first)
     (go : p.Handles x.requiredAnswer post) :
-    required p.src u p.work t.log.live x.ids x.pos ⦃ next => p.send post next u ⦄ := by
+    required p.src u p.work ⟨t.log.live, x.ids, x.pos⟩ ⦃ next => p.send post next u ⦄ := by
   have ext := x.start.ext.trans x.more
   unfold required
   apply WP.spec_bind (scanner.scan_correct p.src x.pos .Normal u.mode)
