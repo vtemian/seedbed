@@ -2574,6 +2574,70 @@ def clause_blocks(target):
               domain="lines", evidence=branches)
 
 
+def gather_loops(target):
+    args = ("source.now", "state.old", "budget", "sequence")
+    initial = " ".join(f"now.args.{arg}" for arg in args)
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    invariants = target / "proofs/Invariants.antt"
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    use = ("use Rattle.seedbed_python.specs.GatherLoop as gather\n"
+           "use Rattle.seedbed_python.specs.HandlerChoice as handlers\n")
+    layers = "use Rattle.seedbed_python.specs.Nesting as layers\n"
+    inv = use + invariants.read_text()
+    if layers not in inv:
+        inv = layers + inv
+    text = lib.read_text()
+    text = link.replace_once(text, needs, use + ("" if layers in text else layers) + needs)
+    for rule, program, model, domain in (
+        ("except_block", "plain", "Ordinary", "handlers.Input"),
+        ("except_star_block", "star", "Starred", "handlers.StarInput"),
+    ):
+        name, child = "repeat_" + rule, "parse_" + rule
+        signature = f"""fn {name}(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: Sequence,
+) -> Result<Sequence, ParseError>"""
+        ensure_model(target, "parser/compound", signature, "GatherLoop", model, (*args, "state.new"),
+                     recursive=True, label="action", domain="lines")
+        prefix = f"parser-compound-{name}"
+        entry = f"gather.{program} ({domain} (layers.lines level))"
+        anchor = prefix + " = record {\n  loop-found = λ now. Preserves now.args.state.old now.state.old;"
+        inv = link.replace_once(inv, anchor, anchor[:-1] + f""" ×
+      ((level : ℕ) → gather.Invariant {entry}
+          {initial} now.state.old now.sequence);""")
+        call = f"""known.loop-found.state
+    (record {{ items = known.loop-found.sequence-items; end = known.loop-found.sequence-end }})
+    known.borrow-{child}.new known.{child}-found.result (known.loop-found.invariant.1 level)
+    (known.{child}-found.ensures.action level)"""
+        stop = f"λ level. gather.exit {entry} {inputs} known.args.state.new _\n    {call}"
+        proofs = {
+            "loop-found-init": f"(grind default_tactic, λ level. gather.begin {entry} {inputs})",
+            "loop-found-preserved": f"""(grind default_tactic, λ level. gather.keep {entry} {inputs}
+    {call} known.in-Some.field-0 known.singleton_seq.result known.seq_extend-items.result
+    (grind default_tactic) known.if-end-end.is known.singleton_seq.ensures.model
+    (grind only (known.seq_extend-items.ensures.model, known.deref.ensures.value)))""",
+            "returns-in_err-found-clause-action": f"""{stop}
+    (inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))""",
+            "returns-clause-action": f"""{stop}
+    (inr (elim known.after-match-found-2.branch [
+      | inl way ↦ inr (way.in-Some.field-0, grind default_tactic, inl (way.if-end-end.is, (refl, known.end-state)))
+      | inr way ↦ inl (grind default_tactic, (refl, known.end-state))
+    ]))""",
+        }
+        for suffix, proof in proofs.items():
+            goal = f"{prefix}-{suffix}"
+            text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+            text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    invariants.write_text(inv)
+    lib.write_text(text)
+
+
 def handler_choice(target):
     def attempt(child, tail):
         return choice_evidence(child, tail, f"known.{child}-found.ensures.action level")
@@ -5346,7 +5410,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName", "HandlerChoice",
+               "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName", "HandlerChoice", "GatherLoop",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -5485,6 +5549,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     handler_types(target)
     handler_name(target)
     handler_choice(target)
+    gather_loops(target)
     while_loop(target)
     conditional_statements(target)
     for_header(target)

@@ -2180,6 +2180,29 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/compound", original).split(),
                          port_runtime.erase("parser/compound", source.read_text()).split())
 
+    def test_handler_loops_extend_only_on_an_advancing_hit(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        inv = self.lib.with_name("Invariants.antt")
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.gather_loops(self.root)
+        proof = self.lib.read_text()
+        for rule, program, domain in (("except_block", "plain", "Input"), ("except_star_block", "star", "StarInput")):
+            prefix = "parser-compound-repeat_" + rule
+            entry = f"gather.{program} (handlers.{domain} (layers.lines level))"
+            self.assertIn(f"gather.Invariant {entry}", inv.read_text())
+            for suffix, op in (("loop-found-init", "begin"), ("loop-found-preserved", "keep"),
+                               ("returns-in_err-found-clause-action", "exit"), ("returns-clause-action", "exit")):
+                body = proof.split(f"{prefix}-{suffix} known = ", 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"gather.{op} {entry}", body)
+                self.assertEqual(f"known.parse_{rule}-found.ensures.action level" in body, op != "begin")
+                self.assertEqual("known.seq_extend-items.ensures.model" in body, op == "keep")
+                self.assertEqual("known.singleton_seq.ensures.model" in body, op == "keep")
+                self.assertEqual("known.after-match-found-2.branch" in body, suffix == "returns-clause-action")
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_handler_choice_stops_on_a_hit_or_error_and_only_plain_handlers_can_be_bare(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()

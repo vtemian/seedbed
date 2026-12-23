@@ -2097,6 +2097,14 @@ can fall back to a bare handler. Each miss passes its returned state
 to the next alternative at the original position. A hit or an error
 stops the search.
 
+`linked/GatherLoop.antt` compares `repeat_except_block` and
+`repeat_except_star_block` from any initial sequence. The loop
+invariant connects each later parser, list and cursor to that
+initial call. Only an advancing hit builds a singleton and extends
+the list. A miss or a nonadvancing hit returns the current sequence
+with the parser returned by the child. Errors propagate. The input
+condition applies at each cursor reached by advancing hits.
+
 `linked/TryTail.antt` compares `try_tail` after the handlers. It reads
 the optional `else` and `finally` blocks in order. A miss contributes
 an empty list and keeps that clause's starting cursor. The second
