@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close, enter, depth-limit, issue
 from Rattle.seedbed_typescript.specs.Prediction use Operand, Nth
 from Rattle.seedbed_typescript.specs.AtomStart use JsxStart
-from Rattle.seedbed_typescript.specs.UnaryRules cap use Choose, Start, Postfix, Power, Derive
+from Rattle.seedbed_typescript.specs.UnaryRules cap use Choose, Start, Postfix, Power, DeriveIn
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Needs, node, typed, chain, UnaryHeadCalls
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use Advance
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence, Call, Then, next, stop, bind, Token, token
@@ -92,7 +92,7 @@ end _ _ _ _ _ _ _ x y = grind only (x, y)
 abbrev Simple : Clause
 Simple mode u x r =
     (op.RequiredTag u → Evidence mode (links.jsx-element u x r)) ×
-    (¬ (op.RequiredTag u) → Evidence mode (links.unary-expression u x r))
+    (¬ (op.RequiredTag u) → Evidence mode (links.unary-in false u x r))
 
 simple : Agrees Simple
 simple u _ c _ s x y =
@@ -139,8 +139,8 @@ first : (mode : Bool) {a u : Parser} {k : ℕ} → (d : op.Head a k u) →
 first _ (op.operator h k step) _ = (h, inl (k, step, refl))
 first _ (op.assertion h left _ right) child = (h, inr (refl, next left (next (child _ refl) right)))
 
-plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Derive a b r) →
-    ((g : Goal) → Needs (links.unary-expression a b r) d g → Evidence mode g) → Plan mode a b r
+plan : (mode : Bool) {outer : Bool} {a b : Parser} {r : Step} → (d : DeriveIn outer a b r) →
+    ((g : Goal) → Needs (links.unary-in outer a b r) d g → Evidence mode g) → Plan mode a b r
 plan _ (op.jsx {n = n} h start look name _) child = inl (h, inl (start, (n, look, inl (name, child _ refl))))
 plan _ (op.invalid-tag {n = n} h start look bad e) _ =
     inl (h, inl (start, (n, look, inr (bad, e.0, grind only (e.1)))))
@@ -171,5 +171,5 @@ plan mode (op.prefix {k = k} d n _ _ absent eq) child =
     inr (inr (k, h.0, next h.1 (next (inr (n,
         (λ yes. child _ (inr (inl (yes, refl))), λ no. child _ (inr (inr (no, refl)))))) (inr (absent, eq, refl)))))
 
-pub unary-expression : (a b : Parser) (r : Step) → Advance (links.unary-expression a b r)
-unary-expression a b r d child _ c s (node y other) = agree a b c r s (plan true d child) (plan false y other)
+pub unary-expression : (outer : Bool) (a b : Parser) (r : Step) → Advance (links.unary-in outer a b r)
+unary-expression outer a b r d child _ c s (node y other) = agree a b c r s (plan true d child) (plan false y other)

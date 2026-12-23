@@ -12,7 +12,7 @@ from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, jsx-element
 from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
-from Rattle.seedbed_typescript.specs.ConstraintDriver cap use UnaryAnswer
+from Rattle.seedbed_typescript.specs.ConstraintDriver cap use UnaryAnswerIn
 from Rattle.seedbed_typescript.specs.DecoratorDriver cap use Chains, Side, left
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
 use Rattle.seedbed_typescript.specs.TerminalDriver as token
@@ -73,7 +73,7 @@ Element a = (b : Parser) × (r : Step) × Run (jsx-element a b r) × Done cap a 
 abbrev pub Elements : ℕ → Type 0
 Elements n = (a : Parser) → Ready cap 2 a → cost cap 0 a < n → Element a
 
-plain : (a : Parser) → Plain a → Ready cap 4 a → Side false a → UnaryAnswer a
+plain : {outer : Bool} (a : Parser) → Plain a → Ready cap 4 a → Side false a → UnaryAnswerIn outer a
 plain a start cur (b, Err e, bad, done, side) =
     (b, Err e, node (left-error start side) (λ _ h. rw h bad), done, λ ok. absurd (grind only (ok)))
 plain a start cur (x, Ok _, child, done, side) =
@@ -91,8 +91,8 @@ plain a start cur (x, Ok _, child, done, side) =
               λ _. (grind only (root.0, mid.0.2, row.2), row.1.0, inr (inr (grind only (row.1.1)))))
     ]
 
-pub base : (a : Parser) → Choose a 0 → Ready cap 4 a → Chains (cost cap 11 a) → Elements (cost cap 11 a) →
-    UnaryAnswer a
+pub base : {outer : Bool} (a : Parser) → Choose a 0 → Ready cap 4 a → Chains (cost cap 11 a) → Elements (cost cap 11 a) →
+    UnaryAnswerIn outer a
 base a first cur chains elements =
     let cases : JsxStart a ⊎ ¬ (JsxStart a) = grind only (cur.1) in
     elim cases [

@@ -31,7 +31,7 @@ pub data Goal : Type 0 where
     arrow : Mark → Bool → Bool → Parser → Parser → Step → Goal
     precedence : ℕ → Parser → Parser → Goal
     rejected-infix : ℕ → Parser → Parser → Diagnostic → Goal
-    unary-expression : Parser → Parser → Step → Goal
+    unary-in : Bool → Parser → Parser → Step → Goal
     chain : Bool → Bool → Bool → Parser → Parser → Step → Goal
     decoration : Parser → Parser → Step → Goal
     modifiers : Bool → Parser → Parser → Result Bool Diagnostic → Goal
@@ -67,6 +67,9 @@ pub data Goal : Type 0 where
     statement : Bool → Parser → Parser → Step → Goal
     prefix : Parser → Parser → Goal
     block : Parser → Parser → Step → Goal
+
+abbrev pub unary-expression : Parser → Parser → Step → Goal
+unary-expression = unary-in true
 
 abbrev pub operand : Parser → Parser → Step → Goal
 operand = operand-in true

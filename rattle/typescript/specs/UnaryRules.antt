@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.AtomStart use JsxStart
 from Rattle.seedbed_typescript.specs.ItemRules cap use Body
 from Rattle.seedbed_typescript.specs.Prediction use Operand, Nth, ClosingSlash
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
-from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, provided, empty, unary-expression, typed, jsx-element, chain
+from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, provided, empty, unary-in, typed, jsx-element, chain
 
 abbrev pub Update : ℕ → Type 0
 Update k = (k ≡ 46) ⊎ (k ≡ 47)
@@ -62,45 +62,48 @@ required u =
 abbrev pub ArgumentCalls : Parser → Parser → Step → Calls
 ArgumentCalls u b r =
     both (provided (RequiredTag u) (λ _. one (jsx-element u b r)))
-        (provided (¬ (RequiredTag u)) (λ _. one (unary-expression u b r)))
+        (provided (¬ (RequiredTag u)) (λ _. one (unary-in false u b r)))
 
-pub data Derive : Parser → Parser → Step → Type 0 where
-    jsx : {a b : Parser} {r : Step} {n : ℕ} → Choose a 0 → JsxStart a → Nth a 1 n → Tag n →
-        Body a b r → Derive a b r
-    invalid-tag : {a b : Parser} {e : Diagnostic} {n : ℕ} → Choose a 0 → JsxStart a → Nth a 1 n →
-        ¬ (Tag n) → Reject 1109 a b e → Derive a b (Err e)
-    left-error : {a b : Parser} {e : Diagnostic} → Plain a → LeftSide false a b (Err e) → Derive a b (Err e)
-    bare : {a b : Parser} → Base a b → ¬ (Postfix b) → Derive a b (Ok tt)
-    postfix : {a x y b : Parser} → Base a x → Postfix x → Skip x y →
-        b ≡ close (mark a) 226 y → Derive a b (Ok tt)
-    depth : {a b : Parser} {e : Diagnostic} {k : ℕ} → Choose a k → ¬ (k ≡ 0) →
-        cap ≤ a.depth → b ≡ a → e ≡ depth-limit a → Derive a b (Err e)
-    type-error : {a q b : Parser} {e : Diagnostic} → Start a 217 →
-        Expect 30 (Enter a) q (Ok tt) → Entry q b (Err e) → Derive a b (Err e)
-    greater-error : {a q x b : Parser} {e : Diagnostic} → Start a 217 →
-        Expect 30 (Enter a) q (Ok tt) → Entry q x (Ok tt) → Expect 32 x b (Err e) → Derive a b (Err e)
-    update-error : {a u b : Parser} {e : Diagnostic} {k : ℕ} →
-        Head a k u → Update a.token.kind → LeftSide false u b (Err e) → Derive a b (Err e)
-    update : {a u x b : Parser} {k : ℕ} →
+pub data DeriveIn : Bool → Parser → Parser → Step → Type 0 where
+    jsx : {a b : Parser} {r : Step} {n : ℕ} {outer : Bool} → Choose a 0 → JsxStart a → Nth a 1 n → Tag n →
+        Body a b r → DeriveIn outer a b r
+    invalid-tag : {a b : Parser} {e : Diagnostic} {n : ℕ} {outer : Bool} → Choose a 0 → JsxStart a → Nth a 1 n →
+        ¬ (Tag n) → Reject 1109 a b e → DeriveIn outer a b (Err e)
+    left-error : {a b : Parser} {e : Diagnostic} {outer : Bool} → Plain a → LeftSide false a b (Err e) → DeriveIn outer a b (Err e)
+    bare : {a b : Parser} {outer : Bool} → Base a b → ¬ (Postfix b) → DeriveIn outer a b (Ok tt)
+    postfix : {a x y b : Parser} {outer : Bool} → Base a x → Postfix x → Skip x y →
+        b ≡ close (mark a) 226 y → DeriveIn outer a b (Ok tt)
+    depth : {a b : Parser} {e : Diagnostic} {k : ℕ} {outer : Bool} → Choose a k → ¬ (k ≡ 0) →
+        cap ≤ a.depth → b ≡ a → e ≡ depth-limit a → DeriveIn outer a b (Err e)
+    type-error : {a q b : Parser} {e : Diagnostic} {outer : Bool} → Start a 217 →
+        Expect 30 (Enter a) q (Ok tt) → Entry q b (Err e) → DeriveIn outer a b (Err e)
+    greater-error : {a q x b : Parser} {e : Diagnostic} {outer : Bool} → Start a 217 →
+        Expect 30 (Enter a) q (Ok tt) → Entry q x (Ok tt) → Expect 32 x b (Err e) → DeriveIn outer a b (Err e)
+    update-error : {a u b : Parser} {e : Diagnostic} {k : ℕ} {outer : Bool} →
+        Head a k u → Update a.token.kind → LeftSide false u b (Err e) → DeriveIn outer a b (Err e)
+    update : {a u x b : Parser} {k : ℕ} {outer : Bool} →
         Head a k u → Update a.token.kind → LeftSide false u x (Ok tt) →
-        b ≡ record (close (mark a) k x) { depth = x.depth - 1 } → Derive a b (Ok tt)
-    operand-error : {a u b : Parser} {e : Diagnostic} {k : ℕ} →
+        b ≡ record (close (mark a) k x) { depth = x.depth - 1 } → DeriveIn outer a b (Ok tt)
+    operand-error : {a u b : Parser} {e : Diagnostic} {k : ℕ} {outer : Bool} →
         Head a k u → ¬ (Update a.token.kind) →
-        (RequiredTag u → Body u b (Err e)) → (¬ (RequiredTag u) → Derive u b (Err e)) → Derive a b (Err e)
-    exponent : {a u b : Parser} {e : Diagnostic} {k : ℕ} →
+        (RequiredTag u → Body u b (Err e)) → (¬ (RequiredTag u) → DeriveIn false u b (Err e)) → DeriveIn outer a b (Err e)
+    exponent : {a u b : Parser} {e : Diagnostic} {k : ℕ} {outer : Bool} →
         Head a k u →
-        (RequiredTag u → Body u b (Ok tt)) → (¬ (RequiredTag u) → Derive u b (Ok tt)) → Power a b →
-        e ≡ record { code = cond (eqb k 217) 17007 17006; offset = a.token.start } → Derive a b (Err e)
-    prefix : {a u x b : Parser} {k : ℕ} →
+        (RequiredTag u → Body u b (Ok tt)) → (¬ (RequiredTag u) → DeriveIn false u b (Ok tt)) → Power a b →
+        e ≡ record { code = cond (eqb k 217) 17007 17006; offset = a.token.start } → DeriveIn outer a b (Err e)
+    prefix : {a u x b : Parser} {k : ℕ} {outer : Bool} →
         Head a k u → ¬ (Update a.token.kind) →
-        (RequiredTag u → Body u x (Ok tt)) → (¬ (RequiredTag u) → Derive u x (Ok tt)) → ¬ (Power a x) →
-        b ≡ record (close (mark a) k x) { depth = x.depth - 1 } → Derive a b (Ok tt)
+        (RequiredTag u → Body u x (Ok tt)) → (¬ (RequiredTag u) → DeriveIn false u x (Ok tt)) → ¬ (Power a x) →
+        b ≡ record (close (mark a) k x) { depth = x.depth - 1 } → DeriveIn outer a b (Ok tt)
+
+abbrev pub Derive : Parser → Parser → Step → Type 0
+Derive = DeriveIn true
 
 abbrev pub UnaryHeadCalls : {a b : Parser} {k : ℕ} → Head a k b → Calls
 UnaryHeadCalls (operator _ _ _) = empty
 UnaryHeadCalls (assertion {q} {x} _ _ _ _) = one (typed true q x (Ok tt))
 
-abbrev pub UnaryCalls : {a b : Parser} {r : Step} → Derive a b r → Calls
+abbrev pub UnaryCalls : {outer : Bool} {a b : Parser} {r : Step} → DeriveIn outer a b r → Calls
 UnaryCalls (jsx {a} {b} {r} _ _ _ _ _) = one (jsx-element a b r)
 UnaryCalls (invalid-tag _ _ _ _ _) = empty
 UnaryCalls (left-error {a} {b} {e} _ _) = one (chain false false false a b (Err e))

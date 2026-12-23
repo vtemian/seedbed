@@ -395,7 +395,7 @@ fn parse_binary(p: &mut Parser, min: usize) -> Step
     p.enter()?;
     let m = p.mark();
     let jsx = p.tsx && p.at(LESS_THAN);
-    parse_unary(p)?;
+    parse_unary(p, true)?;
     if jsx && p.at(LESS_THAN) && !closing_slash(p) {
         return Err(Diagnostic { code: 2657, offset: m.start });
     }
@@ -437,7 +437,7 @@ pub(super) fn constraint_value(p: &mut Parser) -> Step
 {
     p.enter()?;
     let mark = p.mark();
-    parse_unary(p)?;
+    parse_unary(p, true)?;
     if p.at(ASTERISK_ASTERISK) {
         p.leaf();
         parse_binary(p, 11)?;
@@ -448,8 +448,8 @@ pub(super) fn constraint_value(p: &mut Parser) -> Step
 }
 
 #[total]
-fn parse_unary(p: &mut Parser) -> Step
-    ensures derivation { links.Unary p.old p.new result }
+fn parse_unary(p: &mut Parser, outer: bool) -> Step
+    ensures derivation { links.Unary outer p.old p.new result }
     ensures fields { result ≡ Ok tt → unary_fields.Meaning 256 p.old p.new }
     ensures compiler { result ≡ Ok tt → unary_schema.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Unary p.old p.new }
@@ -500,7 +500,7 @@ fn parse_unary(p: &mut Parser) -> Step
     if p.tsx && p.at(LESS_THAN) && !closing_slash(p) {
         parse_jsx(p)?;
     } else {
-        parse_unary(p)?;
+        parse_unary(p, false)?;
     }
     if p.at(ASTERISK_ASTERISK) {
         let code = if kind == TYPE_ASSERTION_EXPRESSION {

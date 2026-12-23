@@ -1,8 +1,8 @@
-from RattleGenerated.Prelude use ℕ, true, false, Ok, inl, inr, refl, ◌≡◌, ◌≤◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌≡◌, ◌≤◌, ◌⊎◌
 mod UnaryFields (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use enter, last, close, mark
-from Rattle.seedbed_typescript.specs.Goals use Goal, Need, typed, unary-expression, chain, jsx-element
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, typed, unary-in, chain, jsx-element
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.JsxGrowth true use success
@@ -60,7 +60,7 @@ wrap {a} {u} {x} {b} (rules.assertion {q} {x = t} _ l ty r) calls child eq =
         assertion {l = q.token.start} {r = t.end} {x = u.token.start} {kids = d.0} {v = child.0} d.1 (rw end child.1),
         grind only (eq, finish a x (close (mark a) 217 x) 217 out refl))
 
-pub derive : {a b : Parser} → Run (unary-expression a b (Ok tt)) → Meaning a b
+pub derive : {outer : Bool} {a b : Parser} → Run (unary-in outer a b (Ok tt)) → Meaning a b
 derive {a} {b} (node (rules.jsx _ _ _ _ _) calls) = tagged (calls (jsx-element a b (Ok tt)) refl)
 derive {a} {b} (node (rules.bare _ _) calls) =
     let v = member.derive (calls (chain false false false a b (Ok tt)) refl) in
@@ -80,6 +80,6 @@ derive {a} {b} (node (rules.update {u = u} {x} {k = k} (rules.operator start _ t
 derive (node (rules.prefix {u = u} {x} head _ _ _ _ eq) calls) =
     let child : Meaning u x = elim (required u) [
       | inl h ↦ tagged (calls (jsx-element u x (Ok tt)) (inr (inl (h, refl))))
-      | inr h ↦ derive (calls (unary-expression u x (Ok tt)) (inr (inr (h, refl))))
+      | inr h ↦ derive (calls (unary-in false u x (Ok tt)) (inr (inr (h, refl))))
     ] in
     wrap head (λ g n. calls g (inl n)) child eq

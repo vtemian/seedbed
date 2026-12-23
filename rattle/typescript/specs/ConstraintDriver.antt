@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.ConstraintRules cap use
     ConstraintValue, ConstraintValueCalls, unary-error, single-value, power-value, power-error
 from Rattle.seedbed_typescript.specs.BinaryRules cap use Begin
 from Rattle.seedbed_typescript.specs.ObligationsAt cap use binary
-from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, unary-expression
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, unary-expression, unary-in
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.MovementDriver use emit
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, descend, nested
@@ -15,12 +15,18 @@ from Rattle.seedbed_typescript.specs.FrameDriver use Done
 from Rattle.seedbed_typescript.specs.TerminalDriver use Answer
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
 
-abbrev pub UnaryAnswer : Parser → Type 0
-UnaryAnswer a = (b : Parser) × (r : Step) × Run (unary-expression a b r) × Done cap a b r ×
+abbrev pub UnaryAnswerIn : Bool → Parser → Type 0
+UnaryAnswerIn outer a = (b : Parser) × (r : Step) × Run (unary-in outer a b r) × Done cap a b r ×
     (r ≡ Ok tt → Builds Unary a b)
 
+abbrev pub UnaryAnswer : Parser → Type 0
+UnaryAnswer = UnaryAnswerIn true
+
+abbrev pub UnariesIn : Bool → ℕ → Type 0
+UnariesIn outer n = (a : Parser) → Ready cap 4 a → cost cap 11 a < n → UnaryAnswerIn outer a
+
 abbrev pub Unaries : ℕ → Type 0
-Unaries n = (a : Parser) → Ready cap 4 a → cost cap 11 a < n → UnaryAnswer a
+Unaries = UnariesIn true
 
 abbrev pub InfixAnswer : ℕ → Parser → Type 0
 InfixAnswer min a = (b : Parser) × (r : Step) × Run (binary min a b r) × Done cap a b r ×

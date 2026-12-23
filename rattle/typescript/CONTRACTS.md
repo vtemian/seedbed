@@ -63,7 +63,7 @@ the proof terms. The two sequence modes count as one constructor.
 | Trivial conclusion | 0 |
 | All | 54 |
 
-**Induction step** — `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `seq`, `arrow`, `precedence`, `rejected-infix`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand-in`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Induction step** — `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `seq`, `arrow`, `precedence`, `rejected-infix`, `unary-in`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand-in`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
 
 **Agreement still required** — None
 
@@ -100,7 +100,7 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `doc-value` | [DocReplay.value](specs/DocReplay.antt) |
 | `doc-parameter` | [DocReplay.parameter](specs/DocReplay.antt) |
 | `chain` | [ChainReplay.lift](specs/ChainReplay.antt) |
-| `unary-expression` | [UnaryReplay.lift](specs/UnaryReplay.antt) |
+| `unary-in` | [UnaryReplay.lift](specs/UnaryReplay.antt) |
 | `precedence` | [BinaryReplay.accepted](specs/BinaryReplay.antt) |
 | `rejected-infix` | [BinaryReplay.rejected](specs/BinaryReplay.antt) |
 | `decoration` | [ModifierReplay.decorate](specs/ModifierReplay.antt) |
@@ -183,7 +183,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 | `arrow-signature` | [ProbeGrowth.signature](specs/ProbeGrowth.antt) |
 | `arrow-probe` | [ProbeGrowth.arrow](specs/ProbeGrowth.antt) |
 | `chain` | [ChainGrowth.member](specs/ChainGrowth.antt) |
-| `unary-expression` | [UnaryGrowth.unary](specs/UnaryGrowth.antt) |
+| `unary-in` | [UnaryGrowth.unary](specs/UnaryGrowth.antt) |
 | `template` | [TemplateGrowth.value](specs/TemplateGrowth.antt) |
 | `import-statement` | [ModuleGrowth.load](specs/ModuleGrowth.antt) |
 | `export-statement` | [ModuleGrowth.publish](specs/ModuleGrowth.antt) |

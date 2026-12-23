@@ -73,7 +73,7 @@ pub from Rattle.seedbed_typescript.specs.ExpressionRules 256 use Children
 pub from Rattle.seedbed_typescript.specs.Goals use Goal,
     probe, doc-value, doc-parameter, arrow-signature, arrow-probe, type-parameters, type-arguments, parameter, parameters,
     annotation, typed, constraint-body, jsx-element, template, seq, arrow, precedence, rejected-infix,
-    unary-expression, chain, decoration, modifiers, summary, declaration, import-statement, export-statement, namespace-body,
+    unary-expression, unary-in, chain, decoration, modifiers, summary, declaration, import-statement, export-statement, namespace-body,
     class, decorated-class, destructure, binding-variable, variable-statement, variables, initialize, property-name, field,
     class-member, method, function, property, operand, operand-in, expression, condition, iteration, jump,
     selection, cases, clause, handler, control, required, statement, prefix, block
@@ -496,11 +496,11 @@ checked-arguments d calls = node d (supply (TypeArgumentCalls d) calls)
 abbrev pub UnaryHead : Parser → ℕ → Parser → Type 0
 UnaryHead a k b = (d : unary.Head a k b) × Satisfied (UnaryHeadCalls d)
 
-abbrev pub Unary : Parser → Parser → Step → Type 0
-Unary a b r = unary.Derive a b r × Run (unary-expression a b r)
+abbrev pub Unary : Bool → Parser → Parser → Step → Type 0
+Unary outer a b r = unary.DeriveIn outer a b r × Run (unary-in outer a b r)
 
-pub checked-unary : {a b : Parser} {r : Step} → (d : unary.Derive a b r) →
-    Satisfied (UnaryCalls d) → Unary a b r
+pub checked-unary : {outer : Bool} {a b : Parser} {r : Step} → (d : unary.DeriveIn outer a b r) →
+    Satisfied (UnaryCalls d) → Unary outer a b r
 checked-unary d calls = (d, node d (supply (UnaryCalls d) calls))
 
 abbrev pub Chain : Bool → Bool → Bool → Parser → Parser → Step → Type 0

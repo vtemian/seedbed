@@ -98,8 +98,8 @@ step (goals.arrow m async allow a b r) =
 step (goals.precedence limit a b) =
     grow-precedence {limit = limit} {a = a} {b = b}
 step (goals.rejected-infix _ _ _ _) = λ _ _. tt
-step (goals.unary-expression a b r) =
-    grow-unary-expression {a = a} {b = b} {r = r}
+step (goals.unary-in outer a b r) =
+    grow-unary-expression {outer = outer} {a = a} {b = b} {r = r}
 step (goals.chain ctor h deco a b r) =
     grow-chain {ctor = ctor} {h = h} {deco = deco} {a = a} {b = b} {r = r}
 step (goals.decoration a b r) =

@@ -37,7 +37,7 @@ narrow n m le d =
 pub methods : (n : ℕ) → Inputs n → Below n → method.Inputs n
 methods n inputs below =
     let jsx = elements n below inputs.1 in
-    let d = unaries n (inputs.1, inputs.2, jsx) in
+    let d = unaries n (inputs.1, inputs.2, jsx) true in
     ((below, inputs.1, inputs.2), (d, binaries n inputs.1 d))
 
 yields : (a : Parser) → (b : Bool) × Yields a b

@@ -189,8 +189,8 @@ parser-expression-parse_binary = record {
 abbrev pub parser-expression-constraint_value-size : MutValue Parser → ℕ
 parser-expression-constraint_value-size p = (256 - p.old.depth) * 14 + 0
 
-abbrev pub parser-expression-parse_unary-size : MutValue Parser → ℕ
-parser-expression-parse_unary-size p = (256 - p.old.depth) * 14 + 11
+abbrev pub parser-expression-parse_unary-size : MutValue Parser → Bool → ℕ
+parser-expression-parse_unary-size p _ = (256 - p.old.depth) * 14 + 11
 
 abbrev pub parser-expression-parse_left-size : MutValue Parser → Bool → ℕ
 parser-expression-parse_left-size p _ = (256 - p.old.depth) * 14 + 10

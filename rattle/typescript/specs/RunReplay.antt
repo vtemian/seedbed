@@ -95,8 +95,8 @@ step h (goals.precedence limit a b) =
     replay-precedence {limit = limit} {a = a} {b = b} h
 step h (goals.rejected-infix limit a b e) =
     replay-rejected-infix {limit = limit} {a = a} {b = b} {e = e} h
-step h (goals.unary-expression a b r) =
-    replay-unary-expression {a = a} {b = b} {r = r} h
+step h (goals.unary-in outer a b r) =
+    replay-unary-expression {outer = outer} {a = a} {b = b} {r = r} h
 step h (goals.chain ctor heritage deco a b r) =
     replay-chain {ctor = ctor} {heritage = heritage} {deco = deco} {a = a} {b = b} {r = r} h
 step h (goals.decoration a b r) =
