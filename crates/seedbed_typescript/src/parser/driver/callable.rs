@@ -419,7 +419,7 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Reply, Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{DelimitedRule, Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -442,13 +442,12 @@ mod tests {
         }
     }
 
-    fn result(src: &[u8], s: &mut Parser, q: Request) -> Reply {
+    fn check_result_context(q: Request) {
         assert!(q.context.allow_conditional_type);
         assert!(q.context.await_context && q.context.yield_context);
-        probe_incremental(src, s, q, KEYWORD)
     }
 
-    fn signature(src: &[u8], s: &mut Parser, q: Request) -> Reply {
+    fn signature(src: &[u8], s: &mut Parser, q: Request) -> Step {
         assert!(!q.context.type_probe && !q.context.allow_conditional_type);
         let target = Rule::Node(NodeRule::SignatureReturn);
         let Step::Call(Rule::Node(NodeRule::TypeOrPredicate), child, frame) =
@@ -457,20 +456,14 @@ mod tests {
             panic!("expected an arrow")
         };
         assert_eq!(child.depth + 1, q.depth);
-        let answer = result(src, s, child);
-        let Step::Done(reply) = resume(src, s, frame, answer) else {
-            panic!("expected a completed signature")
-        };
-        reply
+        check_result_context(child);
+        let answer = probe_incremental(src, s, child, KEYWORD);
+        resume(src, s, frame, answer)
     }
 
-    fn primitive(src: &[u8], s: &mut Parser, q: Request, rule: Rule) -> Reply {
+    fn primitive(src: &[u8], s: &mut Parser, q: Request, rule: Rule) -> Step {
         let mut step = enter(src, s, q, rule);
-        loop {
-            let (target, child, frame) = match step {
-                Step::Done(reply) => return reply,
-                Step::Call(target, child, frame) => (target, child, frame),
-            };
+        while let Step::Call(target, child, frame) = step {
             assert_eq!(child.depth + 1, q.depth);
             if matches!(target, Rule::Delimited(DelimitedRule::ParameterList)) {
                 assert!(child.context.parameter_outer_await);
@@ -481,12 +474,17 @@ mod tests {
                 signature(src, s, child)
             } else if matches!(target, Rule::Node(NodeRule::TypeOrPredicate)) {
                 assert!(child.context.type_probe);
-                result(src, s, child)
+                check_result_context(child);
+                Step::Done(probe_incremental(src, s, child, KEYWORD))
             } else {
-                probe_incremental(src, s, child, target)
+                Step::Done(probe_incremental(src, s, child, target))
             };
-            step = resume(src, s, frame, answer);
+            let Step::Done(reply) = answer else {
+                panic!("expected a completed signature")
+            };
+            step = resume(src, s, frame, reply);
         }
+        step
     }
 
     #[test]
@@ -498,7 +496,8 @@ mod tests {
             ("  <T,>(x,) => number", true, 10, true),
         ] {
             let mut s = Parser::empty(Mode::Tsx);
-            let Ok(Value::Node(n)) = primitive(text.as_bytes(), &mut s, request(false), FUNCTION)
+            let Step::Done(Ok(Value::Node(n))) =
+                primitive(text.as_bytes(), &mut s, request(false), FUNCTION)
             else {
                 panic!("expected a function type in {text}")
             };
@@ -534,7 +533,7 @@ mod tests {
             ("  abstract new <T>() => void", true, true),
         ] {
             let mut s = Parser::empty(Mode::Ts);
-            let Ok(Value::Node(n)) =
+            let Step::Done(Ok(Value::Node(n))) =
                 primitive(text.as_bytes(), &mut s, request(false), CONSTRUCTOR)
             else {
                 panic!("expected a constructor type in {text}")
@@ -610,7 +609,10 @@ mod tests {
         }
         let mut s = Parser::empty(Mode::Tsx);
         let text = br"\u0061bstract n\u0065w () number";
-        assert!(primitive(text, &mut s, request(true), CONSTRUCTOR).is_ok());
+        assert!(matches!(
+            primitive(text, &mut s, request(true), CONSTRUCTOR),
+            Step::Done(Ok(Value::Node(_)))
+        ));
     }
 
     #[test]
@@ -671,7 +673,9 @@ mod tests {
         let mut s = Parser::empty(Mode::Ts);
         assert!(matches!(
             primitive(b"new () => other", &mut s, request(true), CONSTRUCTOR),
-            Err(StageError::Parse(ParseError::SyntaxError { offset: 6 }))
+            Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                offset: 6
+            })))
         ));
         for (rule, text, probe) in [
             (FUNCTION, "p (public x)=>number", false),
