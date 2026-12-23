@@ -3474,6 +3474,52 @@ private def driverTypeParameterCases : IO (Array Json) := do
             ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverCallableCases : IO (Array Json) := do
+  let functions := ["() => number", "(...args) => void", "(this: T) => void", "(readonly x) => number",
+    "(public readonly x: T) => T", "(π?) => number", "([x,,y], {z})=>void", "<T,>(x,)=>T",
+    "<T>(x:T)=>T", "<const T, U extends T>(x)=>U"].map (·, 0, "type") ++
+    ["number", "(x)"].map (·, 0, "miss") ++ ["(public x)", "(/*", "(x) /*"].map (·, 0, "decline") ++
+    [("(x) => x is number", 0, "type_predicate"), ("()", 1005, ""), ("<T>", 1005, ""),
+     ("<T>(x)", 1005, ""), ("(x = )=>T", 1109, ""), ("/*", 1010, "")]
+  let functionProbes := ["([x])=>T", "({x})=>T", "(readonly x)=>T"].map (·, 0, "type") ++
+    ["([x=])=>T", "({x=})=>T", "([x, {y=}])=>T"].map (·, 0, "missingName") ++
+    ["(public ...x)=>T", "(public x)", "(x) /*"].map (·, 0, "decline") ++
+    ["()", "() =>", "<T>", "([x]) =>", "({x}) =>", "(readonly x) =>"].map (·, 0, "recover") ++
+    [("<T,>(x,)=>", 0, "split"), ("(x) => x is T", 0, "type_predicate")]
+  let constructors := ["new () => void", "abstract new<T>(x:T)=>T", "new (public ...xs) => T",
+    "new <T,>([x]) => T"].map (·, 0, "type") ++ ["abstract", "() => number"].map (·, 0, "miss") ++
+    ["abstract /*", "\\u0061bstract X", "public new"].map (·, 0, "decline") ++
+    ["n\\u0065w () => T", "abstract n\\u0065w() => T", "abstr\\u{61}ct new() => T"].map (·, 1260, "") ++
+    [("abstract\nnew (x) => x is string", 0, "type_predicate"), ("new (x)", 1005, ""),
+     ("new <T>", 1005, ""), ("new Foo", 1005, ""), ("new /*", 1010, ""), ("/*", 1010, "")]
+  let constructorProbes := ["new=>", "new () =>", "abstract new<T>()"].map (·, 0, "recover") ++
+    [("new <T>", 0, "split"), ("new (x)=>T", 0, "type"), ("new (x)=>x is T", 0, "type_predicate")]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (rule, ordinary, probes) in [(Rule.function_type, functions, functionProbes),
+        (.constructor_type, constructors, constructorProbes)] do
+      for (context, ctx, inputs) in [("ordinary", root, ordinary), ("typeProbe", root.enter .typeProbe, probes)] do
+        let before := "type F ="
+        let pos := before.toUTF8.size
+        for (input, code, target) in inputs do
+          let after := if input.endsWith "/*" then "" else if target == "recover" then " /*π*/ ,"
+            else if target == "split" then " /*π*/ >>=" else ";"
+          let text := before ++ " /*🍐*/ " ++ input ++ after
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            if rule == .function_type then driverNodeReply src (Initial.run g src d .function_type ctx pos)
+              (some .functionType) ctx.flags.typeProbe
+            else driverNodeReply src (Initial.run g src d .constructor_type ctx pos)
+              (some .constructorType) ctx.flags.typeProbe
+          cases := cases.push (Json.mkObj [("name", .str s!"driverCallable{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("rule", .str rule.name),
+            ("input", .str input), ("code", toJson code), ("target", .str target),
+            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+            ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverParameterListCases : IO (Array Json) := do
   let valid := ["x => x", "()", "( /*π*/ )", "(x,)", "(this, x?, ...args,)", "([x,,y] = a, {z: w})",
     "(@d[x]?, public readonly y, ...args)", "(static export @d readonly static, @d export @e readonly x)",
@@ -3909,6 +3955,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverSignatures", driverSignatureCases)],
   [("driverParameters", driverParameterCases)],
   [("driverTypeParameters", driverTypeParameterCases)],
+  [("driverCallables", driverCallableCases)],
   [("driverParameterLists", driverParameterListCases)],
   [("driverArrows", driverArrowCases)],
   [("driverExpressions", driverExpressionCases)],

@@ -47,6 +47,7 @@ const {
   driverSignatures,
   driverParameters,
   driverTypeParameters,
+  driverCallables,
   driverParameterLists,
   driverArrows,
   driverExpressions,
@@ -5452,6 +5453,111 @@ for (const ext of ['ts', 'tsx']) {
     for (const label of ['ordinary', 'asyncGenerator', 'typeProbe', 'miss', 'plain', 'const', 'in', 'out',
       'activeModifiers', 'expression', 'expressionAwait', 'constrained', 'default', 'type', 1010, 1260,
       ...special]) assert.ok(seen?.has(label), key + ' ' + label)
+  }
+}
+
+function recoveredCallable(file, row, seen) {
+  const { name, text, input, pos, target } = row
+  const view = sourceView(file)
+  const end = text.lastIndexOf(' /*π*/ ')
+  const prefix = text.slice(0, end)
+  assert.ok(prefix.endsWith(input), text)
+  const stop = view.offset(end)
+  const arrow = input.endsWith('=>')
+  const head = (arrow ? prefix.slice(0, -2) : prefix).trimEnd()
+  const implicit = !head.endsWith(')')
+  const fixed = parse(name, head + (implicit ? '()' : '') + ' => T;')
+  assert.deepEqual(fixed.parseDiagnostics, [], text)
+  const node = fixed.statements[0].type
+  const tree = projectFull(fixed, layouts, node)
+  tree.span[1] = stop
+  const { type, parameters } = Object.fromEntries(tree.fields)
+  if (implicit) {
+    const anchor = view.offset(head.length)
+    parameters.span = [anchor, anchor]
+    seen.add('implicit')
+  }
+  const identifier = Object.fromEntries(type.fields).typeName
+  identifier.span = [stop, stop]
+  identifier.fields = [['escapedText', ['', '']]]
+  type.span = [stop, stop]
+  const all = typeMarks(fixed, sourceView(fixed), node, undefined, false, true).slice(1)
+  const cut = all.findIndex(([id]) => id === (implicit ? 'parameter_list.parameters' : 'type_or_predicate.type'))
+  assert.ok(cut > 0, text)
+  const marks = all.slice(0, cut)
+  marks[0][2] = stop
+  const scan = scannerOracle(file, view)
+  const virtual = 1 + Number(!arrow) + 2 * Number(implicit)
+  const goals = typeGoals(fixed, node).slice(0, -virtual)
+  let cursor = pos
+  const trace = goals.map(goal => {
+    const token = scan(cursor, goal)
+    cursor = Number(token.split('\t')[2])
+    return [goal, token]
+  })
+  assert.equal(cursor, stop, text)
+  assert.equal(scan(stop, 'typeDelimiter').split('\t')[0], target === 'split' ? 'greater' : 'comma', text)
+  if (!arrow) seen.add('absentArrow')
+  return { tree, marks, trace }
+}
+
+const driverCallableCoverage = new Map()
+for (const row of driverCallables) {
+  const { name, text, context, rule, input, pos, code, target, full, shallow } = row
+  const key = name.split('.').at(-1) + '/' + rule
+  if (!driverCallableCoverage.has(key)) driverCallableCoverage.set(key, new Set())
+  const seen = driverCallableCoverage.get(key)
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const constructor = rule === 'constructor_type'
+  const immediate = constructor && (input === '/*' || code === 1260 || ['miss', 'decline'].includes(target))
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, immediate ? full : exhausted, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  const pending = target === 'type' || target === 'type_predicate'
+  compareDriverResult(file, row, rule, context, pending && { pending: target })
+  seen.add(context)
+  seen.add(code || target)
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+  } else if (pending) {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const node = file.statements[0].type
+    assert.ok(constructor ? ts.isConstructorTypeNode(node) : ts.isFunctionTypeNode(node), text)
+    const marks = typeMarks(file, view, node, undefined, false, context === 'typeProbe').slice(1)
+    templateValue(file, row, node, marks, typeGoals(file, node))
+    seen.add(marks[0][0])
+  } else if (target === 'recover' || target === 'split') {
+    assert.equal(context, 'typeProbe', text)
+    assert.deepEqual(full, recoveredCallable(file, row, seen), text)
+  } else {
+    assert.deepEqual(full, emptyAccess, text)
+    if (target === 'miss') assert.deepEqual(file.parseDiagnostics, [], text)
+    if (target === 'missingName') {
+      assert.equal(context, 'typeProbe', text)
+      assert.ok(file.parseDiagnostics.length, text)
+      const fixed = parse(name, text.replace(/=(?=[\]}])/u, '=v'))
+      assert.deepEqual(fixed.parseDiagnostics, [], text)
+      assert.ok(ts.isFunctionTypeNode(fixed.statements[0].type), text)
+      seen.add(input.startsWith('({') ? 'object' : 'array')
+    }
+    if (input.endsWith('/*')) {
+      const at = view.offset(text.length - 2)
+      const issue = scannerOracle(file, view)(at, 'normal')
+      assert.equal(issue, ['error', scannerDiagnostics[1010], view.offset(text.length)].join('\t'), text)
+    }
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const rule of ['function_type', 'constructor_type']) {
+    const key = ext + '/' + rule
+    const seen = driverCallableCoverage.get(key)
+    const special = rule === 'function_type'
+      ? ['function_type.parenthesized', 'function_type.generic', 'missingName', 'array', 'object', 1109]
+      : ['constructor_type.new', 'constructor_type.abstract', 1260]
+    for (const label of ['ordinary', 'typeProbe', 'type', 'type_predicate', 'miss', 'decline', 1005, 1010,
+      'recover', 'split', 'implicit', 'absentArrow', ...special]) assert.ok(seen?.has(label), key + ' ' + label)
   }
 }
 
