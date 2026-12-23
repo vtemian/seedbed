@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
 use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.TypeSignatureAgreement 256 as checked-signature
@@ -1338,3 +1339,18 @@ pub parser-types-parse_member-returns-clause-compiler :
 parser-types-parse_member-returns-clause-compiler known = λ ok.
     let d = links.member-result (parser-types-parse_member-returns-clause-derivation known) ok in
     typed-members.derive d.0 (links.supply (links.TypeMemberCalls d.0) d.1)
+
+pub parser-expression-parse_property-returns-then-eat-clause-compiler :
+    needs.parser-expression-parse_property-returns-then-eat-clause-compiler-goal
+parser-expression-parse_property-returns-then-eat-clause-compiler known = λ _.
+    checked-properties.derive (parser-expression-parse_property-returns-then-eat-clause-derivation known)
+
+pub parser-expression-parse_property-returns-then-method-ne175-clause-compiler :
+    needs.parser-expression-parse_property-returns-then-method-ne175-clause-compiler-goal
+parser-expression-parse_property-returns-then-method-ne175-clause-compiler known = λ _.
+    checked-properties.derive (parser-expression-parse_property-returns-then-method-ne175-clause-derivation known)
+
+pub parser-expression-parse_property-returns-clause-compiler :
+    needs.parser-expression-parse_property-returns-clause-compiler-goal
+parser-expression-parse_property-returns-clause-compiler known = λ _.
+    checked-properties.derive (parser-expression-parse_property-returns-clause-derivation known)

@@ -1,0 +1,83 @@
+from RattleGenerated.Prelude use ℕ, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod ObjectAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use mark, close
+from Rattle.seedbed_typescript.specs.Goals use property, method, property-name, operand, modifiers
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Transitions true use take
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, Output, before, after, finish, merge
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Layout
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.SignatureAgreement cap use tail
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.ObjectRules cap as obj
+use Rattle.seedbed_typescript.specs.ObjectFields cap as objects
+use Rattle.seedbed_typescript.specs.ObjectHeadAgreement cap as heads
+use Rattle.seedbed_typescript.specs.KeyAgreement cap as keys
+use Rattle.seedbed_typescript.specs.MemberAgreement cap as members
+use Rattle.seedbed_typescript.specs.MethodFields cap as methods
+use Rattle.seedbed_typescript.specs.AssignmentFields cap as values
+use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as roots
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (k : ℕ) × (v : View) × objects.Kind k × Layout k v × Builds a b k v
+
+value : (p x : Parser) → Run (operand p x (Ok tt)) → Ready p →
+    (v : View) × One ts.Expression v × Output p x v
+value p x d cur =
+    let v = values.derive d cur in
+    (v.0, (p.token.start, x.end, roots.assignment v.1), v.2)
+
+pub derive : {a b : Parser} → Run (property a b (Ok tt)) → Meaning a b
+unfolding join
+derive {a} {b} (node (obj.spread {p} {x} _ op _ eq) next) cur =
+    let v = value p x (next (operand p x (Ok tt)) refl) (pass a p cur op) in
+    (306, v.0, grind, schema.spread-assignment v.1, finish a x b 306 (after a p x op v.2) eq)
+derive {a} {b} (node (obj.accessor {p} {q} {x} {async = async} {k} d ne _ _ eq) next) cur =
+    let mods = heads.prefix (next (modifiers false a d.1 (Ok async)) (inl refl)) cur in
+    let op = d.3.3 ne in
+    let child = next (property-name p q (Ok tt)) (inr (inl refl)) in
+    let name = keys.derive child in
+    let out = merge a p q (before a d.1 p mods.2 op) name.2 in
+    let now = advance p q (pass d.1 p mods.3 op) (run child) in
+    let which = objects.access {k = k} {p = d.1} {q = p} d.3 ne in
+    let call = next (method (mark a) k false false true false q x (Ok tt)) (inr (inr refl)) in
+    let v = methods.derive call refl a (join mods.0 name.0) refl out now in
+    let layout = members.accessor which mods.1 (keys.one name.1) (tail v.1) in
+    (k, join (join mods.0 name.0) v.0, grind only (which), layout, grind only (eq, v.2))
+derive {a} (node (obj.method {p} {x} {async = async} {gen} {short} d _ _ eq) next) cur =
+    let pre = heads.derive {a = a} {x = p} {async = async} {gen = gen} {short = short} d (λ g n. next g (inl n)) cur in
+    let call = next (method (mark a) 175 async gen true false p x (Ok tt)) (inr refl) in
+    let v = methods.derive call refl a pre.0 refl pre.2 pre.3 in
+    (175, join pre.0 v.0, grind, heads.method pre.1 (tail v.1), grind only (eq, v.2))
+derive {a} (node (obj.value {p} {q} {x} {short = short} d token _ eq) next) cur =
+    let pre = heads.derive {a = a} {x = p} {async = d.0} {gen = false} {short = short} d.1 (λ g n. next g (inl n)) cur in
+    let start = record q { no_in = false } in
+    let v = value start x (next (operand start x (Ok tt)) (inr refl)) (pass p q pre.3 token.1) in
+    let out = merge a p x pre.2 (after p q x token.1 v.2) in
+    let built = finish a x (close (mark a) 304 x) 304 out refl in
+    (304, join pre.0 v.0, grind, heads.value pre.1 v.1, grind only (eq, built))
+derive {a} (node (obj.shorthand {p} {x} d _ init same eq) next) cur =
+    let pre = heads.derive {a = a} {x = p} {async = d.0} {gen = false} {short = true} d.1 (λ g n. next g (inl n)) cur in
+    let cases : (p.token.kind ≡ 64) ⊎ ¬ (p.token.kind ≡ 64) = grind in
+    elim cases [
+      | inl h ↦
+          let op = init h in
+          let start = record op.0 { no_in = false } in
+          let now = advance p op.0 pre.3 (take 64 p op.0 op.1) in
+          let v = value start x (next (operand start x (Ok tt)) (inr (h, refl))) now in
+          let equals = add nil 64 p.token.start p.token.end nil in
+          let out = merge a p x pre.2 (merge p op.0 x (leaf 64 p op.0 (op.1.0 h)) v.2) in
+          let built = finish a x (close (mark a) 305 x) 305 out refl in
+          let layout = heads.shorthand {eq = equals} pre.1 (inr (row refl)) (inr v.1) in
+          (305, join pre.0 (join equals v.0), grind, layout, grind only (eq, built))
+      | inr h ↦
+          let built = finish a x (close (mark a) 305 x) 305 {v = pre.0} (grind only ((same h).0, pre.2)) refl in
+          (305, pre.0, grind, heads.shorthand {eq = nil} {xs = nil} pre.1 (inl refl) (inl refl), grind only (eq, built))
+    ]
