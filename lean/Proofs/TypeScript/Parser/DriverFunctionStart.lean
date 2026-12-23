@@ -21,10 +21,12 @@ theorem declaration_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     cases e
     case Miss =>
       rw [post.2]
-      simp only [Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+      simp only [Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok]
+      erw [WP.spec_ok]
       exact Delivers.done ⟨ext, post.1, rfl⟩
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨ext, ?_⟩
     case TooLarge => exact post
@@ -51,7 +53,6 @@ theorem expression_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   rw [Full.run_incremental_function_expression _ rfl, Full.functionExpressionReply]
   have eq : Full.importWord (specSource src) (ctx.enter .expression) q.pos.val .kwFunction =
       Full.importWord (specSource src) ctx q.pos.val .kwFunction := rfl
-  dsimp only
   rw [eq]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]
   apply WP.spec_bind (import_token.take_spec src s q.pos .KwFunction (.Word q.context) ctx hm h hc)
@@ -62,10 +63,11 @@ theorem expression_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     cases e
     case Miss =>
       rw [post.2]
-      simp only [Bool.false_eq_true, ↓reduceIte]
+      simp only [↓reduceIte]
       exact asynchronous_spec src s t q ctx (hm.trans (congrArg specMode ext.1.symm)) hc h h32 ih ext post.1
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨ext, ?_⟩
     case TooLarge => exact post

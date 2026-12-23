@@ -34,7 +34,9 @@ theorem is_async_eq (l : Lead) : is_async l = ok l.isAsync := by
 theorem signature_eq (n : Name) (id : Option full.NodeId) (pos : Usize) :
     signature n id pos = types (n.key id pos) := by
   cases he : n.lead.expression <;>
-    simp only [signature, Name.key, he, is_async_eq, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
+    simp only [signature, Name.key, he, is_async_eq, Lead.isAsync, Std.bind_ok,
+      Bool.false_eq_true, ↓reduceIte] <;>
+    cases n.star <;> rfl
 
 theorem Name.owner_valid {src : Source} {t : full.Parser} {n : Name} {id : Option full.NodeId}
     {v : Option Full.Node} (ctx : Initial.Context) (pos : Usize)

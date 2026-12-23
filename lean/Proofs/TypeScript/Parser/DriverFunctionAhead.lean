@@ -60,7 +60,7 @@ theorem async_word_committed {src : Source} {ctx : Initial.Context} {pos p : Nat
     simp only [hs, ite_eq_left isAsync] at yes hit
     split at hit <;> cases hit
     unfold Full.importWord
-    cases he : Initial.scan src kw.span.stop .normal ctx.mode with
+    cases he : Initial.scan src t.span.stop .normal ctx.mode with
     | error => simp [he] at yes
     | ok word =>
       simp [he] at yes

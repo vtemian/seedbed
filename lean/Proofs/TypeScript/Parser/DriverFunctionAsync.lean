@@ -19,10 +19,10 @@ theorem asynchronous_spec (src : Slice U8) (s t : full.Parser) (q : full.Request
     Full.functionRoute, Full.functionAsyncStart]
   cases ahead : Full.functionAsyncAhead (specSource src) (ctx.enter .expression) q.pos.val with
   | false =>
-    simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+    simp only [Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨ext, same, rfl⟩
   | true =>
-    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, Initial.bindReply_assoc,
+    simp only [↓reduceIte, Initial.bindReply_assoc,
       Initial.bindReply_pure]
     apply WP.spec_bind (import_token.take_spec src t q.pos .KwAsync (.Word q.context) ctx
       hm ext.2.1 hc)
@@ -35,7 +35,8 @@ theorem asynchronous_spec (src : Slice U8) (s t : full.Parser) (q : full.Request
     simp only [a1]
     cases r with
     | Err e =>
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨grow, ?_⟩
       cases e
@@ -52,7 +53,8 @@ theorem asynchronous_spec (src : Slice U8) (s t : full.Parser) (q : full.Request
       simp only [import_token.Mode.read, show specTokenKind .KwFunction = .kwFunction by rfl] at post
       cases r with
       | Err e =>
-        simp only [failed, Std.bind_ok, WP.spec_ok]
+        simp only [failed, Std.bind_ok]
+        erw [WP.spec_ok]
         apply Delivers.done
         refine ⟨total, ?_⟩
         cases e

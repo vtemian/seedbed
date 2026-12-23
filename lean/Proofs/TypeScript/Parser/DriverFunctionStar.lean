@@ -22,7 +22,6 @@ theorem star_spec (h : Ready src s t l ctx pos first) :
     star src t l pos ⦃ next u => delivers src s l.q
       (Initial.prependReply first (starAt src l ctx pos)) next u ⦄ := by
   rw [star, starAt, Full.functionStarRead]
-  dsimp only
   rw [Full.importToken]
   have hm : (if l.expression then ctx.enter .expression else ctx).mode = specMode t.mode := by
     split <;> exact h.mode
@@ -45,12 +44,12 @@ theorem star_spec (h : Ready src s t l ctx pos first) :
       show specTokenKind .Star = .star by rfl]
     by_cases hit : specTokenKind x.kind = .star
     case neg =>
-      simp only [ite_eq_right hit, ↓reduceIte]
+      simp only [ite_eq_right hit]
       apply WP.spec_bind noneSpec
       intro k done
       rw [WP.spec_ok]
       exact done
-    simp only [ite_eq_left hit, ↓reduceIte, Full.prependReply_append]
+    simp only [ite_eq_left hit, Full.prependReply_append]
     step with trace.Trace.trace_push_spec t.log x h.ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, top⟩ | ⟨rfl, hv, _, seen⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]

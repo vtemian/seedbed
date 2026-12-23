@@ -70,7 +70,7 @@ theorem name_context_eq (n : Name) (ctx : Initial.Context)
   · simp only [name_context, Name.value, Full.FunctionLead.nameContext, he, hc,
       Bool.false_eq_true, ↓reduceIte]
   simp only [name_context, Name.value, Full.FunctionLead.nameContext, he, hc, ↓reduceIte,
-    is_async_eq, inner_eq, Std.bind_ok, or_ok, Full.functionKind_async, Full.functionKind_generator]
+    is_async_eq, inner_eq, Std.bind_ok, or_ok]
   cases hs : n.star <;>
     cases hy : ctx.flags.yieldContext <;> cases ha : ctx.flags.awaitContext <;>
     simp [full.project, Initial.Context.enter, Initial.ContextFlags.enter,
