@@ -61,11 +61,11 @@ private def argumentsOnly : Body .primary_type Unit :=
   .map (fun _ => ())
     (.seq (.guard (fun _ t => !t.precedingLineBreak) (.peek .normal)) (.ref .type_arguments))
 
-private def afterDot : Body .primary_type Unit :=
+private def recoveredDotBody : Body .primary_type Unit :=
   .choice (.map (fun _ => ()) (.ref .type_reference)) argumentsOnly
 
 private def dotPart : Body .primary_type Unit :=
-  .map (fun _ => ()) (.seq (tok .dot) (opt afterDot))
+  .map (fun _ => ()) (.seq (tok .dot) (opt recoveredDotBody))
 
 private def opening : Body .primary_type Node :=
   missingTypeAt (.guard (fun _ t => recoveryOpener t.kind) (.peek .typeDelimiter))
@@ -82,15 +82,16 @@ private theorem eval_argumentsOnly :
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
-    simp only [eval_ref]
-    cases t.precedingLineBreak <;> cases call .type_arguments ctx pos <;> rfl
+    by_cases hl : t.precedingLineBreak = true <;>
+      simp [hl, namedTypeAttach, eval_ref, discard, Derivation.append] <;>
+      cases call .type_arguments ctx pos <;> rfl
 
-private theorem eval_afterDot (start : Nat) :
-    recoveryAnswer ctx start (eval src call ctx pos afterDot) =
+private theorem eval_recoveredDotBody (start : Nat) :
+    recoveryAnswer ctx start (eval src call ctx pos recoveredDotBody) =
       choiceReply (recoveryAnswer ctx start (call .type_reference ctx pos))
         (recoveryAnswer ctx start (namedTypeArguments src ctx false pos
           (call .type_arguments ctx pos))) := by
-  rw [afterDot, eval_choice, eval, eval_ref, eval_argumentsOnly]
+  rw [recoveredDotBody, eval_choice, eval, eval_ref, eval_argumentsOnly]
   cases call .type_reference ctx pos with
   | hit => rfl
   | fail why =>
@@ -107,12 +108,14 @@ private theorem eval_recoveryAfter :
   | ok t =>
     by_cases dot : t.kind = .dot
     · have he : t.kind ≠ .eof := by rw [dot]; decide
-      simp only [ite_eq_left (And.intro dot he), ite_eq_left dot, eval_opt, ← eval_afterDot]
-      cases eval src call ctx t.span.stop afterDot with
+      simp only [ite_eq_left (And.intro dot he), ite_eq_left dot, eval_opt]
+      rw [← eval_recoveredDotBody]
+      cases eval src call ctx t.span.stop recoveredDotBody with
       | hit => rfl
       | fail why => cases why <;> rfl
-    · simp only [dot, false_and, ↓reduceIte, eval_argumentsOnly, namedTypeArguments, hs]
-      cases t.precedingLineBreak <;> cases call .type_arguments ctx pos <;> rfl
+    · by_cases hl : t.precedingLineBreak = true <;>
+        simp [dot, eval_argumentsOnly, namedTypeArguments, namedTypeAttach, hs, hl, choiceReply,
+          discard, recoveryAnswer] <;> cases call .type_arguments ctx pos <;> rfl
 
 theorem eval_primaryRecovery :
     eval src call ctx pos missingTypeName = primaryRecovery src ctx pos call := by
@@ -132,7 +135,7 @@ theorem eval_primaryRecovery :
             .hit (Node.missingType ctx pos) pos {} := by
           simp [opening, missingTypeAt, eval, probe, hs, hk, Node.missingType, Derivation.append]
         rw [head]
-        simp only [↓reduceIte]
+        simp only [hk, ↓reduceIte]
         rw [← eval_recoveryAfter]
         cases eval (owner := .primary_type) src call ctx pos (.choice dotPart argumentsOnly) <;> rfl
 
@@ -148,10 +151,11 @@ theorem eval_primaryOrdinary :
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
+    simp only [eval_cut, eval_ref]
     cases primaryValid t.kind with
     | false => rfl
     | true =>
-      simp only [↓reduceIte, eval_cut, eval_ref]
+      simp only [↓reduceIte]
       cases cutReply pos (call .type_reference ctx pos) <;> rfl
 
 end Spec.TypeScript.Full

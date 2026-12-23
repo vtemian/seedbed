@@ -66,13 +66,13 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {extra :
 private theorem bangChild :
     eval src call ctx pos bangOperand = constituentReply src ctx pos .intersection
       (docBangChild src ctx pos call) := by
-  rw [bangOperand, eval_constituentReply, docBangChild, eval_choice, eval, eval, eval, eval]
+  rw [bangOperand, eval_constituentReply, docBangChild, eval_choice]
+  simp only [eval]
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
-    simp only [eval_ref]
-    cases bangReferenceName t.kind <;> cases call .type_reference ctx pos <;>
-      simp [choiceReply, Derivation.append]
+    cases hk : bangReferenceName t.kind <;> cases ht : call .type_reference ctx pos <;>
+      simp [hk, ht, choiceReply, Derivation.append]
 
 theorem eval_docBang :
     eval src call ctx pos jsdocNonNullableType = docPrefixReply src ctx pos false call := by
@@ -129,17 +129,18 @@ theorem eval_docQuestion :
   | error => rfl
   | ok t =>
     by_cases hk : t.kind = .question
-    case neg => simp [hk, markReply, choiceReply, eval, hs]
+    case neg => simp [hk, markReply, choiceReply]
     have he : t.kind ≠ .eof := by rw [hk]; decide
     simp only [ite_eq_left (And.intro hk he), ite_eq_left hk, docQuestionAfter]
     rw [eval, eval]
     cases scan src t.span.stop .typeDelimiter ctx.mode with
     | error => rfl
     | ok next =>
+      simp only
       cases unknownBoundary next.kind with
       | true => rfl
       | false =>
-        simp only [Bool.false_eq_true, ↓reduceIte, markReply, choiceReply, docFinish]
+        simp only [↓reduceIte, markReply, choiceReply, docFinish]
         cases cutReply t.span.stop (docQuestionChild src ctx t.span.stop call) <;> rfl
 
 theorem run_incremental_jsdoc_question_type (d : Nat) (on : extra .jsdoc_question_type = true) :
