@@ -30,6 +30,25 @@ These counts exclude unimplemented language productions. See the [definitions](R
 | pending | 0 |
 | All | 123 |
 
+## TypeScript compiler inventory
+
+The [compiler map](compiler-rules.tsv) starts at TypeScript 5.9.3’s `parseSourceFileWorker`.
+It follows references to functions in the parser closure, including callbacks, and selects
+names starting with `parse`, `tryParse`, `reparse` or `tryReparse`. The nested comment parser
+and separate JSON entry point are outside this inventory.
+
+| Status | Functions | Meaning |
+| --- | ---: | --- |
+| Mapped | 212 | Corresponding Rattle production identified |
+| Partial | 15 | Known limitation listed alongside the production |
+| Support | 17 | Shared operation or repeated parsing pattern |
+| Pending | 1 | No matching production |
+| All | 245 | Reachable names in the selected families |
+
+The check enforces complete bookkeeping and validates production names. A mapping gives
+no guarantee of compiler equivalence. See [grammar obligations](README.md#grammar-obligations)
+for the AnTT statements and [known differences](README.md#known-differences) for counterexamples.
+
 ## Agreement of recursive calls
 
 These counts classify the contracts for [linked goals](specs/Goals.antt) in

@@ -2604,6 +2604,28 @@ verdicts cannot substitute for these missing specifications.
 
 ### Grammar obligations
 
+[compiler-rules.tsv](compiler-rules.tsv) starts from the pinned compiler
+and points to the local contracts. [compiler.mjs](compiler.mjs) parses
+the compiler's own parser closure and follows references resolved by its
+type checker, including callbacks passed to list parsers. It finds 245
+functions in the four parsing name families reachable from
+`parseSourceFileWorker`. The [report](CONTRACTS.md#typescript-compiler-inventory)
+separates mappings, known limitations, shared helpers and missing rules.
+Static references include speculative and recovery paths. The count excludes
+unnamed subrules and helpers with other names. It measures neither language
+coverage nor proof completion.
+
+The generator also reads the 41 token labels in the compiler's
+`parseStatement` switch. [KindAgreement](specs/KindAgreement.antt)
+proves both directions of the token classification, including the two
+recovery labels. For 14 direct cases it checks the successful root kinds
+against [the generated relation](specs/CompilerKinds.antt). This relation
+uses the parser call names, the two numeric jump arguments and the three
+alternatives for a `for` statement. The actual `parse_statement` has
+a postcondition for those cases. Changing the expected root for
+`continue` from 252 to 253 broke `KindAgreement.direct`. Declarations
+and lookahead still need their own equivalence arguments.
+
 [rules.tsv](rules.tsv) tracks the implementation one production at a time.
 Each row names the function, scope, checked clauses and an AnTT definition
 that constructs the local derivation or its enclosing rule. For example,

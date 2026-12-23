@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { agreement, budgets, entryPoints, growth, inventory, replay } from './rules.mjs'
+import { compilerRules } from './compiler.mjs'
+import { agreement, budgets, compilerInventory, entryPoints, growth, inventory, replay } from './rules.mjs'
 
 function files(dir, suffix) {
   return readdirSync(dir, { withFileTypes: true })
@@ -51,6 +52,8 @@ if (counts[1] || counts[2] || counts[3]) throw Error('Every library function nee
 entryPoints()
 const size = counts.reduce((a, b) => a + b, 0)
 const scopes = inventory()
+const upstream = compilerRules()
+const compiler = compilerInventory(upstream)
 const goals = agreement()
 const limits = budgets(Object.values(goals).flat())
 const { steps, pending } = replay(Object.values(goals).flat())
@@ -78,6 +81,20 @@ const report = [
   '| Scope | Functions |', '| --- | ---: |',
   ...Object.entries(scopes).map(([scope, n]) => '| ' + scope + ' | ' + n + ' |'),
   '| All | ' + Object.values(scopes).reduce((a, b) => a + b) + ' |', '',
+  '## TypeScript compiler inventory', '',
+  'The [compiler map](compiler-rules.tsv) starts at TypeScript 5.9.3’s `parseSourceFileWorker`.',
+  'It follows references to functions in the parser closure, including callbacks, and selects',
+  'names starting with `parse`, `tryParse`, `reparse` or `tryReparse`. The nested comment parser',
+  'and separate JSON entry point are outside this inventory.', '',
+  '| Status | Functions | Meaning |', '| --- | ---: | --- |',
+  '| Mapped | ' + compiler.mapped + ' | Corresponding Rattle production identified |',
+  '| Partial | ' + compiler.partial + ' | Known limitation listed alongside the production |',
+  '| Support | ' + compiler.support + ' | Shared operation or repeated parsing pattern |',
+  '| Pending | ' + compiler.pending + ' | No matching production |',
+  '| All | ' + upstream.length + ' | Reachable names in the selected families |', '',
+  'The check enforces complete bookkeeping and validates production names. A mapping gives',
+  'no guarantee of compiler equivalence. See [grammar obligations](README.md#grammar-obligations)',
+  'for the AnTT statements and [known differences](README.md#known-differences) for counterexamples.', '',
   '## Agreement of recursive calls', '',
   'These counts classify the contracts for [linked goals](specs/Goals.antt) in',
   '[the induction](specs/Induction.antt). An induction step can still depend on',
