@@ -1083,6 +1083,19 @@ the incremental list returns the pending arrow rule and rewinds its tokens.
 Keep the direct comparisons with the complete Lean tree and the Rust tests
 that supply a final miss to exercise closing brackets and trailing commas.
 
+The primary expression reader tries a meta property before a constructor
+on `new`. Constructor lookahead leaves the dot for `new.target`. A valid
+constructor lead calls the pending member expression at the end of `new`.
+Parentheses preserve their own tree node and enable `in` in the expression.
+
+Property lists and argument lists share one comma loop. A property list
+checks for `@` before every child, including the first. An argument list
+returns the outer parenthesis range and the inner item range separately.
+Spreads create `SpreadAssignment` in objects and `SpreadElement` in calls
+and arrays. In generators, `{...yield}` and `(yield, ...yield)` exercise
+successful lists. Empty and trailing lists still reach the getter or arrow
+rule at the closing delimiter. Keep pending results distinct from misses.
+
 For an object binding, try a shorthand name after the optional spread.
 If a colon follows, restore the token prefix and read the property key
 from the start of the name. The colon commits the binding target. A
