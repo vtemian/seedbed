@@ -256,8 +256,28 @@ Changing the comparison at that threshold failed verification. Casts and
 Prefix operators have a single operand. Prefix and postfix updates wrap
 a left-hand-side expression. An angle-bracket assertion has a type
 followed by a recursively interpreted operand. Reversing those children
-failed verification. The left-hand-side and JSX cases constrain root
-kinds and spans. They leave the interior to the corresponding rules.
+failed verification. The JSX case constrains its root kind
+and span.
+
+[ChainFields](specs/ChainFields.antt) follows the receiver recursively
+through ordinary and decorated left-hand-side expressions. Properties
+end with an identifier or private name. Indexing keeps one grouped
+expression, even for a comma sequence. Calls have a receiver, an
+optional `?.` leaf, type arguments and value arguments. Swapping the
+two lists broke the proof. Only arrays can have omitted elements
+among their values and spreads. Constructors and heritage clauses
+use separate rules. Primary expressions at the bottom of the chain
+still have a root and span constraint.
+
+For a tagged template the last child follows
+[TemplateFields](specs/TemplateFields.antt). The same proof applies to
+untagged value templates. A template with substitutions has one head
+and a sequence of spans. Each span groups its expression with a middle
+token or the final tail. [TemplateSpelling](specs/TemplateSpelling.antt)
+recovers the closing brace byte from the scanner at a valid cursor.
+Each substitution establishes this cursor from the preceding template
+token and the expression run. Starting the rescan at the end of the
+brace or giving a middle token the head kind broke verification.
 
 The left edge uses the stopping condition of the preceding right operand.
 Rescanning after closing a binary node preserves the next operator and
