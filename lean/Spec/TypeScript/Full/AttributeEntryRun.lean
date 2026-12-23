@@ -61,7 +61,7 @@ theorem attributeAfterName_committed (read : Nat → Reply Node) (key : Node) :
     attributeAfterName src ctx read key pos ≠ .fail .miss := by
   rw [attributeAfterName]
   cases h : typeCloseRequired src ctx pos .colon with
-  | fail why => cases why <;> first | simp [bindReply] | exact False.elim (import_required_noMiss h)
+  | fail why => cases why <;> first | exact False.elim (import_required_noMiss h) | simp [bindReply]
   | hit _ q =>
     rw [import_bind_hit, attributeValue]
     cases he : recoverExpression src (ctx.enter .freshAssignment) q (read q) with
@@ -91,9 +91,17 @@ private theorem eval_attributePair (label : Alternative .attribute_entry)
       attributePairReply src ctx pos (call .assignment_expression (ctx.enter .freshAssignment))
         label.val (eval src call ctx pos key) := by
   simp only [attributePair, eval_tag, ite_eq_left on, eval_importMap, eval_seq, eval_cut,
-    eval_importRequired (k := .colon) (by decide), eval_within, eval_recover,
-    attributePairReply, attributeAfterName, attributeValue, bindReply_assoc, bindReply_pure,
-    import_cut_bind, import_cut_required, import_cut_hit, cut_value]
+    eval_importRequired (k := .colon) (by decide), eval_within,
+    attributePairReply, bindReply_assoc, bindReply_pure,
+    import_cut_bind, import_cut_required, import_cut_hit]
+  congr 1
+  apply congrArg (bindReply _)
+  funext k q
+  rw [attributeAfterName]
+  apply congrArg (bindReply _)
+  funext _ p
+  erw [eval_recover, cut_value]
+  rfl
 
 theorem run_incremental_attribute_entry (d : Nat) (on : extra .attribute_entry = true) :
     run (incremental extra) src (d + 1) .attribute_entry ctx pos =

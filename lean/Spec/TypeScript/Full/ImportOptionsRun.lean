@@ -41,7 +41,9 @@ private theorem options_guard :
   rw [eval, eval, attributeOptionsGuard]
   cases scan src pos .normal ctx.mode with
   | error => rfl
-  | ok t => cases t.kind == .kwWith || t.kind == .kwAssert <;> rfl
+  | ok t =>
+    cases h : (t.kind == .kwWith || t.kind == .kwAssert) <;>
+      simp only [h, Bool.false_eq_true, ↓reduceIte]
 
 theorem eval_importOptions :
     eval src call ctx pos importTypeAttributes =
@@ -61,9 +63,8 @@ theorem eval_importOptions :
   cases scan src q .normal ctx.mode with
   | error => rfl
   | ok t =>
-    cases t.kind == .kwWith || t.kind == .kwAssert <;>
-      simp only [Bool.false_eq_true, ↓reduceIte, cutReply, bindReply_pure, importOptionsAfter,
-        importOptionsEnd] <;> rfl
+    cases h : (t.kind == .kwWith || t.kind == .kwAssert) <;>
+      simp only [h, Bool.false_eq_true, ↓reduceIte, cutReply, bindReply_pure, importOptionsAfter] <;> rfl
 
 theorem run_incremental_import_type_attributes (d : Nat)
     (on : extra .import_type_attributes = true) :
