@@ -1161,6 +1161,20 @@ type-only. Each miss restores the live token prefix. The import reader
 checks the local binding after choosing a form. An export can use a
 quoted target where an import would report a syntax error.
 
+Named imports and exports store a `full::Items` list of node IDs. The list
+starts just after the opening brace and stops before trivia on the closing
+brace. A trailing comma belongs to the list. The outer node includes both
+braces. Every entry uses the same depth budget. A `from` followed by a
+string ends the list before either token is consumed.
+
+The import clause stores an ordinary, type-only or deferred phase and
+separate optional children for the default name and named bindings.
+In `import type from 'm'` the default name is `type`. A second `from` in
+`import type from from 'm'` makes the first one a type-only default name.
+For import-equals cases the compiler exposes only the binding and phase.
+The direct probes compare those fields and use a matching `from`
+declaration to check the standalone clause tree and trace.
+
 `make ts-tree-probes` also compares the 17 file operations in both modes and
 the whole-file witnesses in `crates/seedbed_typescript/resources/full/`.
 Each row of `full/cases.tsv` names a committed alternative and its UTF-8 byte
