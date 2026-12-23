@@ -36,6 +36,16 @@ answer exactly when the parser returns a tree or a diagnostic other than 2321.
 Equality holds unconditionally if the sufficient budget fits in 256.
 In particular, diagnostic 2321 implies the sufficient budget exceeds 256.
 
+[Language](specs/Language.antt) defines tree acceptance by existence of
+a program derivation at some finite depth. Checked acceptance additionally
+requires the structural tree checks. Both public parsers have a
+`language` postcondition. On ordinary results the returned rows encode
+the unique accepted tree, or the reported diagnostic rules out every
+accepted tree. On depth exhaustion the theorem classifies the ordinary
+reference answer separately. That answer either encodes an accepted
+tree or gives a non-depth diagnostic with no accepted tree. The proof
+does not run a deeper parser in the executable.
+
 The [rule budget theorem](specs/ProductionBudget.antt) covers all 54
 constructors of the recursive grammar. For a complete call, it constructs
 an ordinary answer from the initial parser state and rule arguments.

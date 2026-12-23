@@ -11,6 +11,7 @@ use Rattle.seedbed_typescript.specs.InvalidFile as invalid
 use Rattle.seedbed_typescript.specs.FileProof as agreement
 use Rattle.seedbed_typescript.specs.FileBudget as limits
 use Rattle.seedbed_typescript.specs.FileResult as computed
+use Rattle.seedbed_typescript.specs.Language as language
 use Rattle.seedbed_typescript.specs.CheckedFile as checkedfile
 use Rattle.seedbed_typescript.specs.VerdictProof as verdict
 use Rattle.seedbed_typescript.specs.TokenizedFile as pipeline
@@ -398,3 +399,28 @@ pub check-parse_checked-returns-in_err-nodes-clause-verified :
     needs.check-parse_checked-returns-in_err-nodes-clause-verified-goal
 check-parse_checked-returns-in_err-nodes-clause-verified known =
     checkedfile.verify {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind) (grind with_elements)
+
+pub parser-parse-returns-in-Some-clause-language :
+    needs.parser-parse-returns-in-Some-clause-language-goal
+parser-parse-returns-in-Some-clause-language known =
+    language.parse {tsx = known.args.tsx} (parser-parse-returns-in-Some-clause-settled known)
+
+pub parser-parse-returns-in_err-result-clause-language :
+    needs.parser-parse-returns-in_err-result-clause-language-goal
+parser-parse-returns-in_err-result-clause-language known =
+    language.parse {tsx = known.args.tsx} (parser-parse-returns-in_err-result-clause-settled known)
+
+pub parser-parse-returns-clause-language :
+    needs.parser-parse-returns-clause-language-goal
+parser-parse-returns-clause-language known =
+    language.parse {tsx = known.args.tsx} (parser-parse-returns-clause-settled known)
+
+pub check-parse_checked-returns-clause-language :
+    needs.check-parse_checked-returns-clause-language-goal
+check-parse_checked-returns-clause-language known =
+    language.after-check {tsx = known.args.tsx} (check-parse_checked-returns-clause-settled known)
+
+pub check-parse_checked-returns-in_err-nodes-clause-language :
+    needs.check-parse_checked-returns-in_err-nodes-clause-language-goal
+check-parse_checked-returns-in_err-nodes-clause-language known =
+    language.after-check {tsx = known.args.tsx} (check-parse_checked-returns-in_err-nodes-clause-settled known)
