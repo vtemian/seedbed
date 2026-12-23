@@ -3110,6 +3110,63 @@ private def driverExpressionCases : IO (Array Json) := do
           ("levels", .arr levels)])
   return cases
 
+private def templateDriverInputs (typed tagged generator : Bool) : List (String × Nat) :=
+  let base := [("/*", 1010), ("`🍐", 1160)]
+  if typed then base ++ [("T", 0), ("`literal`", 0), ("`a${T}b`", 0),
+    ("`🍐${ /*π*/ T /*🍐*/ }${U}`", 0), ("`\\8${T}`", 1488), ("`${}`", 1110)]
+  else
+    let invalid := if tagged then 0 else 1488
+    let common := [("+x", 0), ("``", 0), ("`🍐\\u{1f350}\\n`", 0), ("`\\8`", invalid),
+      ("`\\8${x}`", invalid), ("`a${x}b`", 0), ("`🍐${ /*π*/ x.y /*🍐*/ }${z}`", 0),
+      ("`${}`", 1109)]
+    let nested := [("`${yield}`", 0), ("`${yield, /*π*/ yield}`", 0),
+      ("`\\u{1f350}${ /*🍐*/ yield /*π*/ }b${yield* yield}${yield, yield}é`", 0),
+      ("`${yield}a${obj.value}b${yield}`", 0), ("`${yield}${yield yield yield yield}`", 0),
+      ("`${yield}\\9${yield}🍐\\8`", invalid), ("`${yield}🍐\\8`", invalid),
+      ("`${yield}🍐", 1160), ("`${yield", 1005)]
+    base ++ common ++ (if generator then nested else [])
+
+private def driverTemplateCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for rule in [Rule.template_expression, .tagged_template, .template_literal_type] do
+      let typed := rule == .template_literal_type
+      let tagged := rule == .tagged_template
+      let spanRule := if typed then Rule.template_type_span
+        else if tagged then .tagged_template_span else .template_span
+      for (fn, context, head) in (if typed then functions.take 1 else functions) do
+        let root := Initial.Context.forFile kind false
+        let ctx := if typed then root else root.enter (.functionBody fn)
+        let before := if typed then "type A =" else head ++ " f(){return" ++ (if tagged then " tag" else "")
+        let pos := before.toUTF8.size
+        for (input, code) in templateDriverInputs typed tagged ctx.flags.yieldContext do
+          let after := if [1010, 1160, 1005].contains code then "" else if typed then ";" else ";}"
+          let text := before ++ " /*🍐*/ " ++ input ++ after
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) (p : Nat) (direct : Bool) =>
+            let run := Initial.run g src d
+            if direct then
+              if typed then run .template_type_span ctx p
+              else if tagged then run .tagged_template_span ctx p else run .template_span ctx p
+            else
+              if typed then run .template_literal_type ctx p
+              else if tagged then run .tagged_template ctx p else run .template_expression ctx p
+          let full : Initial.Reply Node := read grammar (ranks.fuel src) pos false
+          let mut spans := #[]
+          if let .hit _ _ tr := full then
+            for m in tr.marks do
+              if m.rule == spanRule && (m.label == "expression" || m.label == "type") then
+                spans := spans.push (Json.mkObj [("pos", toJson m.start),
+                  ("full", ← driverNodeReply src (read grammar (ranks.fuel src) m.start true)),
+                  ("driver", ← driverNodeReply src (read (incremental driverRules) 8 m.start true))])
+          cases := cases.push (Json.mkObj [("name", .str s!"driverTemplate{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("rule", .str rule.name),
+            ("pos", toJson pos), ("code", toJson code), ("spans", .arr spans),
+            ("full", ← driverNodeReply src full),
+            ("driver", ← driverNodeReply src (read (incremental driverRules) 9 pos false))])
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -3126,6 +3183,7 @@ private def probeGroups : List ProbeGroup := [
   [("modifierLists", modifierListCases)],
   [("driverYields", driverYieldCases)],
   [("driverExpressions", driverExpressionCases)],
+  [("driverTemplates", driverTemplateCases)],
   [("driverChoices", driverChoiceCases)],
   [("driverElements", driverElementCases)],
   [("driverArrays", driverArrayCases)],

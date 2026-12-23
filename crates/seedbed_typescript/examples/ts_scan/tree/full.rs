@@ -758,6 +758,12 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "bitwise_or" => (NodeRule::BitwiseOr, 7),
         "logical_and" => (NodeRule::LogicalAnd, 7),
         "logical_or" => (NodeRule::LogicalOr, 7),
+        "template_expression" => (NodeRule::TemplateExpression, 9),
+        "template_span" => (NodeRule::TemplateSpan, 8),
+        "tagged_template" => (NodeRule::TaggedTemplate, 9),
+        "tagged_template_span" => (NodeRule::TaggedTemplateSpan, 8),
+        "template_literal_type" => (NodeRule::TemplateLiteralType, 9),
+        "template_type_span" => (NodeRule::TemplateTypeSpan, 8),
         "import_head" => (NodeRule::ImportHead, 1),
         "super_expression" => (NodeRule::SuperExpression, 2),
         "identifier_or_keyword" => (NodeRule::IdentifierOrKeyword, 2),
@@ -828,6 +834,8 @@ fn pending_name(target: NodeRule) -> io::Result<&'static str> {
         Ok("exponentiation_expression")
     } else if matches!(target, NodeRule::Relational) {
         Ok("relational")
+    } else if matches!(target, NodeRule::Type) {
+        Ok("type")
     } else if matches!(target, NodeRule::Block) {
         Ok("block")
     } else {
@@ -870,6 +878,12 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
                 | NodeRule::BitwiseOr
                 | NodeRule::LogicalAnd
                 | NodeRule::LogicalOr
+                | NodeRule::TemplateExpression
+                | NodeRule::TemplateSpan
+                | NodeRule::TaggedTemplate
+                | NodeRule::TaggedTemplateSpan
+                | NodeRule::TemplateLiteralType
+                | NodeRule::TemplateTypeSpan
                 | NodeRule::BindingName
                 | NodeRule::BindingElement
                 | NodeRule::BindingProperty

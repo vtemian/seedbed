@@ -45,6 +45,7 @@ const {
   modifierLists,
   driverYields,
   driverExpressions,
+  driverTemplates,
   driverChoices,
   driverElements,
   driverArrays,
@@ -4159,6 +4160,117 @@ for (const ext of ['ts', 'tsx']) {
     }
     const key = [ext, context].join('/')
     assert.deepEqual(driverExpressionCoverage.get(key), expected, key)
+  }
+}
+
+const driverTemplateRules = new Map([
+  ['template_expression', 'template_span'],
+  ['tagged_template', 'tagged_template_span'],
+  ['template_literal_type', 'template_type_span'],
+])
+
+function templateResult(file, row, rule, context, failure) {
+  const expected = failure ? { tree: failure, trace: [], marks: [] } : row.full
+  assert.deepEqual(row.driver, expected, file.text)
+  rustRule(file, rule, row.pos, row.driver.tree, row.driver.trace, context)
+}
+
+function templateValue(file, row, node, marks, goals) {
+  const { tree, trace } = row.full
+  assert.equal(row.pos, sourceView(file).offset(node.pos), file.text)
+  assert.deepEqual(tree, projectFull(file, layouts, node), file.text)
+  assert.deepEqual(row.full.marks, marks, file.text)
+  compareTrace(file, trace, node)
+  assert.deepEqual(trace.map(([goal]) => goal), goals, file.text)
+}
+
+const driverTemplateCoverage = new Map()
+for (const row of driverTemplates) {
+  const { name, text, context, rule, pos, code, full, spans } = row
+  const key = [name.split('.').at(-1), context, rule].join('/')
+  if (!driverTemplateCoverage.has(key)) driverTemplateCoverage.set(key, new Set())
+  const seen = driverTemplateCoverage.get(key)
+  const spanRule = driverTemplateRules.get(rule)
+  const typed = rule === 'template_literal_type'
+  const tagged = rule === 'tagged_template'
+  if (code) {
+    const file = parse(name, text)
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks, spans], [[], [], []], text)
+    const failure = code === 1109 ? { pending: 'arrow_function' } : code === 1110 ? { pending: 'type' } : null
+    templateResult(file, row, rule, context, failure)
+    seen.add(code)
+    continue
+  }
+  const { file, node: expr } = typed ? { file: parse(name, text) } : returnOperand(name, text, context)
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const view = sourceView(file)
+  const node = typed ? file.statements[0].type : tagged ? expr.template : expr
+  const matches = typed ? ts.isTemplateLiteralTypeNode(node)
+    : node && (ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node))
+  if (!matches) {
+    assert.equal(pos, view.offset((tagged ? expr.operatorToken : node).pos), text)
+    assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
+    assert.deepEqual(spans, [], text)
+    templateResult(file, row, rule, context)
+    seen.add('miss')
+    continue
+  }
+  const children = node.templateSpans ?? []
+  assert.equal(spans.length, children.length, text)
+  const variant = children.length ? 'substituted' : 'literal'
+  const marks = [[rule + '.' + variant, pos, view.offset(node.end)]]
+  const goals = [tagged ? 'normal' : 'templateStart']
+  if (children.length > 1) seen.add('multi')
+  if (!children.length) seen.add('literal')
+  if ((node.head ?? node).templateFlags & ts.TokenFlags.ContainsInvalidEscape) seen.add('invalidStart')
+  let failure
+  for (const [i, span] of children.entries()) {
+    const child = typed ? span.type : span.expression
+    const part = spans[i]
+    const last = i === children.length - 1
+    assert.equal(span.literal.kind, last ? k.TemplateTail : k.TemplateMiddle, text)
+    const end = view.offset(child.end)
+    const inner = typed ? typeMarks(file, view, child) : parameterExpression(view, child, 'expression')
+    const labels = [[spanRule + (typed ? '.type' : '.expression'), part.pos, end], ...inner,
+      [spanRule + (last ? '.tail' : '.middle'), end, view.offset(span.end)]]
+    const scope = [...typeGoals(file, child), tagged ? 'taggedTemplateContinuation' : 'templateContinuation']
+    templateValue(file, part, span, labels, scope)
+    const issue = typed ? { pending: 'type' } : driverExpressionFailure(file, child, 7)
+    templateResult(file, part, spanRule, context, issue)
+    if (!failure && issue) {
+      failure = issue
+      seen.add((i ? 'later.' : '') + (issue.pending ?? issue.error))
+    }
+    marks.push(...labels)
+    goals.push(...scope)
+  }
+  templateValue(file, row, node, marks, goals)
+  templateResult(file, row, rule, context, failure)
+  if (!failure && children.length) {
+    if (marks.some(([id]) => id === 'expression.comma')) seen.add('comma')
+    if (marks.some(([id]) => id === 'yield_expression.delegate')) seen.add('delegate')
+    if (children.some(s => s.literal.templateFlags & ts.TokenFlags.ContainsInvalidEscape)) seen.add('invalidEnd')
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const [context, flags] of functions) {
+    for (const rule of driverTemplateRules.keys()) {
+      const expected = new Set(['miss', 'multi', 1010, 1160])
+      if (rule === 'template_literal_type') {
+        if (context !== 'ordinary') continue
+        for (const label of ['type', 1110, 1488]) expected.add(label)
+      } else {
+        const tagged = rule === 'tagged_template'
+        for (const label of ['literal', 'arrow_function', 1109, tagged ? 'invalidStart' : 1488]) expected.add(label)
+        if (flags & YieldContext) {
+          for (const label of ['comma', 'delegate', 'later.arrow_function', 'later.exhausted', 1005]) expected.add(label)
+          if (tagged) expected.add('invalidEnd')
+        }
+      }
+      const key = [ext, context, rule].join('/')
+      assert.deepEqual(driverTemplateCoverage.get(key), expected, key)
+    }
   }
 }
 
