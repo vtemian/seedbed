@@ -1738,6 +1738,119 @@ fn predicate_fields(
     Ok(("TypePredicate", fields))
 }
 
+fn iteration_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    if let full::Kind::WhileStatement(test, body) = node.kind {
+        let expr = node_by_id(src, state, test)?;
+        let stmt = node_by_id(src, state, body)?;
+        return Ok((
+            "WhileStatement",
+            format!(r#"["expression",{expr}],["statement",{stmt}]"#),
+        ));
+    }
+    if let full::Kind::DoStatement(body, test) = node.kind {
+        let expr = node_by_id(src, state, test)?;
+        let stmt = node_by_id(src, state, body)?;
+        return Ok((
+            "DoStatement",
+            format!(r#"["statement",{stmt}],["expression",{expr}]"#),
+        ));
+    }
+    if let full::Kind::ForStatement(init, test, step, body) = node.kind {
+        let first = optional_node(src, state, init)?;
+        let condition = optional_node(src, state, test)?;
+        let update = optional_node(src, state, step)?;
+        let stmt = node_by_id(src, state, body)?;
+        return Ok((
+            "ForStatement",
+            format!(
+                r#"["initializer",{first}],["condition",{condition}],["incrementor",{update}],["statement",{stmt}]"#
+            ),
+        ));
+    }
+    if let full::Kind::ForInStatement(init, rhs, body) = node.kind {
+        let first = node_by_id(src, state, init)?;
+        let expr = node_by_id(src, state, rhs)?;
+        let stmt = node_by_id(src, state, body)?;
+        return Ok((
+            "ForInStatement",
+            format!(r#"["initializer",{first}],["expression",{expr}],["statement",{stmt}]"#),
+        ));
+    }
+    if let full::Kind::ForOfStatement(modifier, init, rhs, body) = node.kind {
+        let aw = if let Some(Span { start, stop }) = modifier {
+            let info = flags(node.context, false, None);
+            format!(
+                r#"{{"kind":"AwaitKeyword","span":[{start},{stop}],"flags":{info},"fields":[]}}"#
+            )
+        } else {
+            "null".to_owned()
+        };
+        let first = node_by_id(src, state, init)?;
+        let expr = node_by_id(src, state, rhs)?;
+        let stmt = node_by_id(src, state, body)?;
+        return Ok((
+            "ForOfStatement",
+            format!(
+                r#"["awaitModifier",{aw}],["initializer",{first}],["expression",{expr}],["statement",{stmt}]"#
+            ),
+        ));
+    }
+    Err(io::ErrorKind::InvalidData.into())
+}
+
+fn control_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    if let full::Kind::SwitchStatement(test, body) = node.kind {
+        let test = node_by_id(src, state, test)?;
+        let body = node_by_id(src, state, body)?;
+        return Ok((
+            "SwitchStatement",
+            format!(r#"["expression",{test}],["caseBlock",{body}],["possiblyExhaustive",false]"#),
+        ));
+    }
+    if let full::Kind::CaseBlock(ref xs) = node.kind {
+        let clauses = items_json(src, state, xs)?;
+        return Ok(("CaseBlock", format!(r#"["clauses",{clauses}]"#)));
+    }
+    if let full::Kind::CaseClause(test, ref xs) = node.kind {
+        let test = node_by_id(src, state, test)?;
+        let statements = items_json(src, state, xs)?;
+        return Ok((
+            "CaseClause",
+            format!(r#"["expression",{test}],["statements",{statements}]"#),
+        ));
+    }
+    if let full::Kind::DefaultClause(ref xs) = node.kind {
+        let statements = items_json(src, state, xs)?;
+        return Ok(("DefaultClause", format!(r#"["statements",{statements}]"#)));
+    }
+    if let full::Kind::TryStatement(body, caught, last) = node.kind {
+        let body = node_by_id(src, state, body)?;
+        let caught = optional_node(src, state, caught)?;
+        let last = optional_node(src, state, last)?;
+        return Ok((
+            "TryStatement",
+            format!(r#"["tryBlock",{body}],["catchClause",{caught}],["finallyBlock",{last}]"#),
+        ));
+    }
+    if let full::Kind::CatchClause(decl, body) = node.kind {
+        let decl = optional_node(src, state, decl)?;
+        let body = node_by_id(src, state, body)?;
+        return Ok((
+            "CatchClause",
+            format!(r#"["variableDeclaration",{decl}],["block",{body}]"#),
+        ));
+    }
+    Err(io::ErrorKind::InvalidData.into())
+}
+
 fn node_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1779,69 +1892,15 @@ fn node_fields(
             let child = node_by_id(src, state, body)?;
             ("LabeledStatement", format!(r#"["label",{label}],["statement",{child}]"#))
         }
-        full::Kind::WhileStatement(test, body) => {
-            let expr = node_by_id(src, state, test)?;
-            let stmt = node_by_id(src, state, body)?;
-            ("WhileStatement", format!(r#"["expression",{expr}],["statement",{stmt}]"#))
+        full::Kind::WhileStatement(..) | full::Kind::DoStatement(..)
+        | full::Kind::ForStatement(..) | full::Kind::ForInStatement(..)
+        | full::Kind::ForOfStatement(..) => {
+            iteration_fields(src, state, node)?
         }
-        full::Kind::DoStatement(body, test) => {
-            let expr = node_by_id(src, state, test)?;
-            let stmt = node_by_id(src, state, body)?;
-            ("DoStatement", format!(r#"["statement",{stmt}],["expression",{expr}]"#))
-        }
-        full::Kind::ForStatement(init, test, step, body) => {
-            let first = optional_node(src, state, init)?;
-            let condition = optional_node(src, state, test)?;
-            let update = optional_node(src, state, step)?;
-            let stmt = node_by_id(src, state, body)?;
-            ("ForStatement", format!(r#"["initializer",{first}],["condition",{condition}],["incrementor",{update}],["statement",{stmt}]"#))
-        }
-        full::Kind::ForInStatement(init, rhs, body) => {
-            let first = node_by_id(src, state, init)?;
-            let expr = node_by_id(src, state, rhs)?;
-            let stmt = node_by_id(src, state, body)?;
-            ("ForInStatement", format!(r#"["initializer",{first}],["expression",{expr}],["statement",{stmt}]"#))
-        }
-        full::Kind::ForOfStatement(modifier, init, rhs, body) => {
-            let aw = if let Some(Span { start, stop }) = modifier {
-                let info = flags(node.context, false, None);
-                format!(r#"{{"kind":"AwaitKeyword","span":[{start},{stop}],"flags":{info},"fields":[]}}"#)
-            } else {
-                "null".to_owned()
-            };
-            let first = node_by_id(src, state, init)?;
-            let expr = node_by_id(src, state, rhs)?;
-            let stmt = node_by_id(src, state, body)?;
-            ("ForOfStatement", format!(r#"["awaitModifier",{aw}],["initializer",{first}],["expression",{expr}],["statement",{stmt}]"#))
-        }
-        full::Kind::SwitchStatement(test, body) => {
-            let test = node_by_id(src, state, test)?;
-            let body = node_by_id(src, state, body)?;
-            ("SwitchStatement", format!(r#"["expression",{test}],["caseBlock",{body}],["possiblyExhaustive",false]"#))
-        }
-        full::Kind::CaseBlock(ref xs) => {
-            let clauses = items_json(src, state, xs)?;
-            ("CaseBlock", format!(r#"["clauses",{clauses}]"#))
-        }
-        full::Kind::CaseClause(test, ref xs) => {
-            let test = node_by_id(src, state, test)?;
-            let statements = items_json(src, state, xs)?;
-            ("CaseClause", format!(r#"["expression",{test}],["statements",{statements}]"#))
-        }
-        full::Kind::DefaultClause(ref xs) => {
-            let statements = items_json(src, state, xs)?;
-            ("DefaultClause", format!(r#"["statements",{statements}]"#))
-        }
-        full::Kind::TryStatement(body, caught, last) => {
-            let body = node_by_id(src, state, body)?;
-            let caught = optional_node(src, state, caught)?;
-            let last = optional_node(src, state, last)?;
-            ("TryStatement", format!(r#"["tryBlock",{body}],["catchClause",{caught}],["finallyBlock",{last}]"#))
-        }
-        full::Kind::CatchClause(decl, body) => {
-            let decl = optional_node(src, state, decl)?;
-            let body = node_by_id(src, state, body)?;
-            ("CatchClause", format!(r#"["variableDeclaration",{decl}],["block",{body}]"#))
+        full::Kind::SwitchStatement(..) | full::Kind::CaseBlock(..)
+        | full::Kind::CaseClause(..) | full::Kind::DefaultClause(..)
+        | full::Kind::TryStatement(..) | full::Kind::CatchClause(..) => {
+            control_fields(src, state, node)?
         }
         full::Kind::BreakStatement(id) => ("BreakStatement", label_fields(src, state, id)?),
         full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
