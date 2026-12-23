@@ -557,6 +557,7 @@ pub mod EnumFields
 pub mod AliasFields
 pub mod TypeBodyFields
 pub mod InterfaceFields
+pub mod TemplateSpelling
 pub mod TypeArgumentFields
 pub mod CallFields
 pub mod GroupedFields

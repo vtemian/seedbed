@@ -27,6 +27,7 @@ ghost { use Rattle.seedbed_typescript.specs.Tree as tree };
 ghost { use Rattle.seedbed_typescript.specs.CopyProof as copies };
 ghost { use Rattle.seedbed_typescript.specs.CopyView as copied };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Movement as movement };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
@@ -534,6 +535,7 @@ impl<'a> Parser<'a> {
     #[total]
     fn rescan_template(&mut self)
         ensures trace { grammar.Rescan self.old self.new }
+        ensures kind { continuation.Result self.old self.new }
         ensures frame { grammar.Frame self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }
         ensures {

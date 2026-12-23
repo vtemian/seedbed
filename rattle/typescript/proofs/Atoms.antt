@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Atoms {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Grammar as gram
+use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation
 use Rattle.seedbed_typescript.specs.Atoms as rule
 use Rattle.seedbed_typescript.specs.OptionalChain as chain
 use Rattle.seedbed_typescript.specs.Links as links
@@ -620,3 +621,8 @@ pub parser-expression-items-returns-clause-fields :
 parser-expression-items-returns-clause-fields known = λ other ok.
     let d = rw ok at (parser-expression-items-returns-clause-derivation known) in
     call-fields.derive other d.0 (links.supply (links.ListCalls d.0) d.1)
+
+pub parser-impl-Parser-a-rescan_template-returns-clause-kind :
+    needs.parser-impl-Parser-a-rescan_template-returns-clause-kind-goal
+parser-impl-Parser-a-rescan_template-returns-clause-kind known =
+    continuation.derive {a = known.args.self.old} {b = known.args.self.new} (grind)
