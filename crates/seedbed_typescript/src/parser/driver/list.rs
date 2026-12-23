@@ -1,0 +1,36 @@
+use alloc::vec::Vec;
+
+use crate::parser::full::{Context, Items, Parsed, Request};
+use crate::text::Span;
+
+pub(super) struct Head {
+    pub(super) saved: usize,
+    pub(super) start: usize,
+    pub(super) depth: usize,
+    pub(super) context: Context,
+    pub(super) items: Items,
+}
+
+pub(super) fn begin(saved: usize, inner: Request, left: Span) -> Head {
+    Head {
+        saved,
+        start: left.start,
+        depth: inner.depth,
+        context: inner.context,
+        items: Items {
+            span: Span {
+                start: left.stop,
+                stop: left.stop,
+            },
+            values: Vec::new(),
+            trailing_comma: false,
+        },
+    }
+}
+
+pub(super) fn append(mut head: Head, item: Parsed, stop: usize, trailing: bool) -> Head {
+    head.items.values.push(item.id);
+    head.items.span.stop = stop;
+    head.items.trailing_comma = trailing;
+    head
+}

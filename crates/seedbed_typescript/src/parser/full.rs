@@ -149,6 +149,7 @@ pub enum Kind {
     YieldExpression(Option<NodeId>, Option<NodeId>),
     SemicolonClassElement,
     OmittedExpression,
+    ArrayBindingPattern(Items),
     BindingElement {
         dot_dot_dot_token: Option<NodeId>,
         property_name: Option<NodeId>,

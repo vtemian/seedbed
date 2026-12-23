@@ -1,4 +1,6 @@
+mod array_binding;
 mod binding_element;
+mod list;
 mod yield_expression;
 
 use alloc::vec::Vec;
@@ -42,6 +44,7 @@ enum Next {
 enum Frame {
     Forward,
     Retry(Request, Next),
+    ArrayBinding(list::Head),
     BindingRest(Request, usize),
     BindingName(Request, usize, Option<Parsed>),
     BindingInit(binding_element::Head),
@@ -219,6 +222,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         ..request
     };
     match rule {
+        Rule::Node(NodeRule::ArrayBindingPattern) => array_binding::start(src, state, inner),
         Rule::Node(NodeRule::BindingElement) => binding_element::start(src, state, inner),
         Rule::Node(NodeRule::BindingName) => Step::Call(
             Rule::Node(NodeRule::BindingIdentifier),
@@ -269,13 +273,14 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
     }
 }
 
-fn resume(state: &mut Parser, frame: Frame, reply: Reply) -> Step {
+fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Forward => Step::Done(reply),
         Frame::Retry(q, next) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => retry(q, next),
             other => Step::Done(other),
         },
+        Frame::ArrayBinding(head) => array_binding::after_element(src, state, head, reply),
         Frame::BindingRest(q, saved) => binding_element::after_rest(q, saved, reply),
         Frame::BindingName(q, saved, dots) => {
             binding_element::after_name(state, q, saved, dots, reply)
@@ -313,7 +318,7 @@ pub fn probe_incremental(src: &[u8], state: &mut Parser, request: Request, rule:
                 let Some(frame) = stack.pop() else {
                     return reply;
                 };
-                step = resume(state, frame, reply);
+                step = resume(src, state, frame, reply);
             }
         }
     }
@@ -388,9 +393,17 @@ mod tests {
     #[test]
     fn first_pending_choice_preserves_the_live_prefix() {
         for (src, owner, pending) in [
-            ("x []", NodeRule::BindingName, NodeRule::ArrayBindingPattern),
-            ("x {}", NodeRule::BindingName, NodeRule::ArrayBindingPattern),
-            ("x !", NodeRule::BindingName, NodeRule::ArrayBindingPattern),
+            (
+                "x []",
+                NodeRule::BindingName,
+                NodeRule::ObjectBindingPattern,
+            ),
+            (
+                "x {}",
+                NodeRule::BindingName,
+                NodeRule::ObjectBindingPattern,
+            ),
+            ("x !", NodeRule::BindingName, NodeRule::ObjectBindingPattern),
             ("x break", NodeRule::Statement, NodeRule::Block),
         ] {
             let mut state = Parser::empty(Mode::Tsx);
@@ -399,11 +412,11 @@ mod tests {
             assert!(probe_incremental(src, &mut state, request(1), first).is_ok());
             let q = Request {
                 pos: 1,
-                ..request(2)
+                ..request(5)
             };
             let result = probe_incremental(src, &mut state, q, Rule::Node(owner));
             let Err(StageError::Pending(Rule::Node(target))) = result else {
-                panic!("expected the second alternative to be pending")
+                panic!("expected the first pending alternative")
             };
             assert_eq!(discriminant(&target), discriminant(&pending));
             assert_eq!(state.log.checkpoint(), 1);
@@ -428,7 +441,8 @@ mod tests {
             assert_eq!(discriminant(&target), discriminant(expected));
             assert_eq!((child.pos, child.depth), (1, 3));
             assert!(child.context.ambient);
-            step = resume(&mut state, frame, Err(StageError::Parse(ParseError::Miss)));
+            let miss = StageError::Parse(ParseError::Miss);
+            step = resume(b" ", &mut state, frame, Err(miss));
         }
         assert!(matches!(
             step,
@@ -525,7 +539,7 @@ mod tests {
         let frame = Frame::Retry(request(2), Next::StatementBlock);
         let syntax = StageError::Parse(ParseError::SyntaxError { offset: 7 });
         assert!(matches!(
-            resume(&mut state, frame, Err(syntax)),
+            resume(b"", &mut state, frame, Err(syntax)),
             Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
                 offset: 7
             })))
@@ -533,7 +547,7 @@ mod tests {
         let frame = Frame::Retry(request(2), Next::StatementBlock);
         let limit = StageError::Parse(ParseError::TooLarge);
         assert!(matches!(
-            resume(&mut state, frame, Err(limit)),
+            resume(b"", &mut state, frame, Err(limit)),
             Step::Done(Err(StageError::Parse(ParseError::TooLarge)))
         ));
     }

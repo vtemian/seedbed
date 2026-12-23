@@ -531,6 +531,9 @@ fn node_fields(
         full::Kind::ImportSpecifier { .. } | full::Kind::ExportSpecifier { .. } => {
             specifier_fields(src, state, &node.kind)?
         }
+        full::Kind::ArrayBindingPattern(ref items) => {
+            elements_fields(src, state, "ArrayBindingPattern", items)?
+        }
         full::Kind::NamedImports(ref items) => elements_fields(src, state, "NamedImports", items)?,
         full::Kind::NamedExports(ref items) => elements_fields(src, state, "NamedExports", items)?,
         full::Kind::ImportClause { .. } => clause_fields(src, state, &node.kind)?,
