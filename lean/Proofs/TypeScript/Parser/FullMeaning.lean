@@ -255,6 +255,10 @@ def importOfFields : Full.Node → Option (Full.Fields Full.Node Full.Kind.impor
     some (.child arg (.optional attrs (.optional qualifier (.optionalMany args (.flag true .nil)))))
   | _ => none
 
+def loopList : Full.Node → Option (Full.Fields Full.Node Full.Kind.variableDeclarationList.layout × Full.Flags)
+  | .mk _ .variableDeclarationList fs flags => some (fs, flags)
+  | _ => none
+
 def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
   if n.span.start.val ≤ n.span.stop.val ∧ n.span.stop.val ≤ src.length then
     let span := specSpan n.span
@@ -412,6 +416,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .parenthesizedType (.child child .nil) flags
     | .VariableStatement id => (resolve t id).map fun group =>
       .mk span .variableStatement (.optionalMany none (.child group .nil)) flags
+    | .LoopDeclarations id =>
+      (resolve t id).bind fun child =>
+      (loopList child).map fun pair =>
+        .mk span .variableDeclarationList pair.1 {pair.2 with disallowIn := flags.disallowIn}
     | .VariableDeclarationList form xs missing => (resolveItems src t xs).map fun items =>
       .mk span .variableDeclarationList (.many items .nil)
         { flags with declarationKind := some form.spec, missingDeclarations := missing }

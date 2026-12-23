@@ -1024,7 +1024,16 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
     if start > stop || stop > src.len() {
         return Err(io::Error::other("invalid full node span"));
     }
-    let declaration = if let full::Kind::VariableDeclarationList(form, _, missing) = node.kind {
+    let node_kind = if let full::Kind::LoopDeclarations(id) = node.kind {
+        let child = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+        if !matches!(child.kind, full::Kind::VariableDeclarationList(..)) {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        &child.kind
+    } else {
+        &node.kind
+    };
+    let declaration = if let full::Kind::VariableDeclarationList(form, _, missing) = *node_kind {
         Some((form, missing))
     } else {
         None
@@ -1808,6 +1817,10 @@ fn node_fields(
         ArrayLiteralExpression(..) | ObjectLiteralExpression(..) => {
             collection_fields(src, state, node)?
         }
+        full::Kind::LoopDeclarations(id) => {
+            let child = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+            node_fields(src, state, child)?
+        }
         full::Kind::VariableDeclaration { .. } | full::Kind::VariableDeclarationList(..)
         | full::Kind::VariableStatement(_) => variable_fields(src, state, &node.kind)?,
         full::Kind::BindingElement { .. } => binding_fields(src, state, &node.kind)?,
@@ -1954,6 +1967,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "labelled_statement" => NodeRule::LabelledStatement,
         "while_statement" => NodeRule::WhileStatement,
         "do_statement" => NodeRule::DoStatement,
+        "for_binding" => NodeRule::ForBinding,
+        "for_init" => NodeRule::ForInit,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
@@ -2285,6 +2300,8 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::LabelledStatement
                 | NodeRule::WhileStatement
                 | NodeRule::DoStatement
+                | NodeRule::ForBinding
+                | NodeRule::ForInit
                 | NodeRule::InferType
                 | NodeRule::MappedType
                 | NodeRule::MappedTypeParameter

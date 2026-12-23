@@ -29,6 +29,16 @@ private theorem importOf_complete {n : Full.Node}
   erw [Full.Node.completeNames_mk, Full.Node.completeNames_mk]
   rfl
 
+private theorem loopList_complete {n : Full.Node}
+    {data : Full.Fields Full.Node Full.Kind.variableDeclarationList.layout × Full.Flags}
+    (el : loopList n = some data) (span : Span) (flags : Full.Flags) :
+    (Full.Node.mk span .variableDeclarationList data.1 flags).completeNames = n.completeNames := by
+  obtain ⟨_, k, _, _⟩ := n
+  cases k <;> try contradiction
+  cases el
+  erw [Full.Node.completeNames_mk, Full.Node.completeNames_mk]
+  rfl
+
 theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.Node} {v : Full.Node}
     (h : Valid t table) (hd : decodeNode src table n = some v) :
     inspect t n ⦃ s => Matches t.base.val s v ⦄ := by
@@ -39,6 +49,12 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
     cases kind <;> simp only [inspect, declaration, compound, arrow, callable, signature, named, name_eq, action_eq,
       optional_eq, items_eq, optional_items_eq, child_eq, get_eq, join_eq, plain_eq, parameter_eq,
       Std.bind_ok, WP.spec_ok]
+    case LoopDeclarations =>
+      obtain ⟨v, hi, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨pair, hp, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      erw [loopList_complete hp]
+      exact h.child hi
     case Optional =>
       obtain ⟨_, hl, rest⟩ := Option.bind_eq_some_iff.mp hd
       split at rest

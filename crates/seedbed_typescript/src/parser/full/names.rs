@@ -415,6 +415,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::DeleteExpression(i) | K::TypeOfExpression(i) | K::TypeOfImport(i)
         | K::ThrowStatement(i)
         | K::ExpressionStatement(i)
+        | K::LoopDeclarations(i)
         | K::VoidExpression(i) | K::SpreadElement(i) | K::SpreadAssignment(i)
         | K::ComputedPropertyName(i) | K::ParenthesizedExpression(i)
         | K::ParenthesizedType(i) | K::NonNullExpression(i) | K::ArrayType(i)
