@@ -590,6 +590,52 @@ export function invalidNames(parser) {
   return rows
 }
 
+export function inferGuard(parser) {
+  const body = name => parser.get(name).body.statements
+  const trial = body('tryParseConstraintOfInferType')
+  const outer = trial[0]
+  const condition = outer?.thenStatement?.statements?.[1]?.expression
+  const keyword = outer?.expression?.arguments?.[0]
+  const question = condition?.right?.right
+  if (!keyword || !question || !ts.isNumericLiteral(keyword) || !ts.isNumericLiteral(question) ||
+      Number(keyword.text) !== ts.SyntaxKind.ExtendsKeyword || Number(question.text) !== ts.SyntaxKind.QuestionToken) {
+    throw Error('Unexpected infer constraint tokens')
+  }
+  checkCompilerCode('infer constraint guard', trial, `
+    if (parseOptional(${keyword.text})) {
+      const constraint = disallowConditionalTypesAnd(parseType);
+      if (inDisallowConditionalTypesContext() || token() !== ${question.text}) {
+        return constraint;
+      }
+    }`)
+  const flag = ts.NodeFlags.DisallowConditionalTypesContext
+  checkCompilerCode('constraint context entry', body('disallowConditionalTypesAnd'),
+    `return doInsideOfContext(${flag}, func);`)
+  checkCompilerCode('constraint context test', body('inDisallowConditionalTypesContext'),
+    `return inContext(${flag});`)
+  checkCompilerCode('infer parameter', body('parseTypeParameterOfInferType'), `
+    const pos = getNodePos();
+    const name = parseIdentifier();
+    const constraint = tryParse(tryParseConstraintOfInferType);
+    const node = factory2.createTypeParameterDeclaration(void 0, name, constraint);
+    return finishNode(node, pos);`)
+  checkCompilerCode('constraint speculation', body('tryParse'), 'return speculationHelper(callback, 0);')
+  checkCompilerCode('constraint rollback', body('speculationHelper'), `
+    const saveToken = currentToken;
+    const saveParseDiagnosticsLength = parseDiagnostics.length;
+    const saveParseErrorBeforeNextFinishedNode = parseErrorBeforeNextFinishedNode;
+    const saveContextFlags = contextFlags;
+    const result = speculationKind !== 0 ? scanner2.lookAhead(callback) : scanner2.tryScan(callback);
+    Debug.assert(saveContextFlags === contextFlags);
+    if (!result || speculationKind !== 0) {
+      currentToken = saveToken;
+      if (speculationKind !== 2) { parseDiagnostics.length = saveParseDiagnosticsLength; }
+      parseErrorBeforeNextFinishedNode = saveParseErrorBeforeNextFinishedNode;
+    }
+    return result;`)
+  return { keyword: Number(keyword.text), question: Number(question.text) }
+}
+
 export function parameterGuard(parser) {
   const k = ts.SyntaxKind
   const body = name => parser.get(name).body.statements

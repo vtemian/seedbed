@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, checkLayouts, compilerRules, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, checkLayouts, compilerRules, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -509,6 +509,26 @@ test('invalid declaration names use the compiler diagnostic and blank-token tabl
   assert.throws(() => change(caller, 'case "module":', ''), /Incomplete invalid name switch/)
   assert.throws(() => change(caller, 'case "type":', 'case "interface":'), /Invalid declaration label/)
   assert.throws(() => change(caller, 'Interface_name_cannot_be_0', 'UnknownDiagnostic'), /Unknown name diagnostic/)
+})
+
+test('infer constraint lookahead preserves its enclosing conditional mode and rolls back on no result', () => {
+  const parser = parserFunctions()
+  assert.deepEqual(inferGuard(parser), { keyword: 96, question: 58 })
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    const file = ts.createSourceFile('change.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return inferGuard(new Map(parser).set(name, file.statements[0]))
+  }
+  const trial = 'tryParseConstraintOfInferType'
+  assert.throws(() => change(trial, '96', '95'), /infer constraint tokens/)
+  assert.throws(() => change(trial, '58', '59'), /infer constraint tokens/)
+  assert.throws(() => change(trial, '!==', '==='), /infer constraint guard/)
+  assert.throws(() => change(trial, '||', '&&'), /infer constraint guard/)
+  assert.throws(() => change(trial, 'disallowConditional', 'allowConditional'), /infer constraint guard/)
+  assert.throws(() => change('disallowConditionalTypesAnd', 'doInside', 'doOutside'), /constraint context entry/)
+  assert.throws(() => change('parseTypeParameterOfInferType', 'tryParse(', 'lookAhead('), /infer parameter/)
+  assert.throws(() => change('speculationHelper', '!result', 'result'), /constraint rollback/)
 })
 
 test('compiler checks speculative parameter names after rest and handles this separately', () => {
