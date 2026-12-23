@@ -3033,6 +3033,91 @@ private def driverTypeOperatorCases : IO (Array Json) := do
           ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverImportReply (src : Source) (answer : Initial.Reply Node) (probe : Bool)
+    (rule : Rule) : IO Json := do
+  if rule != .import_type_attributes then
+    let expected := match rule with
+      | .attribute_entry => Kind.importAttribute
+      | .import_attributes => .importAttributes
+      | _ => .importType
+    return ← driverNodeReply src answer (some expected) probe
+  match answer with
+  | .fail why => driverNodeReply src (.fail why)
+  | .hit value stop tr =>
+    unless value.kind == .importAttributes && decide (value.span.stop ≤ stop) do
+      throw (IO.userError "Invalid import options range")
+    let node ← treeJsonAt src (fun _ => false) false probe value
+    let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+    return Json.mkObj [("tree", Json.arr #[node, toJson stop]), ("trace", toJson trace),
+      ("marks", toJson (tr.marks.map markJson))]
+
+private def driverImportTypeCases : IO (Array Json) := do
+  let base := "type F ="
+  let arg := base ++ " import('m'"
+  let inner := arg ++ ", {"
+  let entry := inner ++ " with:{"
+  let ordinary : List (Rule × String × String × String × String × Nat) :=
+    [(.import_type, base, "import('m')", ";", "", 0),
+     (.import_type, base, "import('m')<>", ";", "", 0),
+     (.import_type, base, "typeof\nimport('m').ns.F<number,>", ";", "", 0),
+     (.import_type, base, "import('m').F<import('n').X>", ";", "", 0),
+     (.import_type, base, "typeof import('m',{with:{type:'json'}}).F", ";", "", 0),
+     (.import_type, base, "import('m', {assert:{'resolution-mode':'import',},})", ";", "", 0),
+     (.import_type, base, "typeof value", ";", "miss", 0),
+     (.import_type, base, "import()", ";", "jsdoc_question_type", 1110),
+     (.import_type, base, "type\\u006ff import('m')", ";", "", 1260),
+     (.import_type, base, "import('m', {with:{type: /*π*/ }})", ";", "", 1109),
+     (.import_type, base, "import('m', {with:{ /*🍐*/ 0:'json'}})", ";", "", 1478),
+     (.import_type_body, base, "import('m').ns.X. /*π*/ <number>", ";", "", 0),
+     (.import_type_body, base, "import('m', {with:{\nclass:true, #x:42}})", ";", "", 0),
+     (.import_type_body, base, "number", ";", "earlyMiss", 0),
+     (.import_type_body, base, "imp\\u006frt('m')", ";", "early", 1260),
+     (.import_type_body, base, "import('m'", ";", "", 1005),
+     (.import_type_body, base, "import /*", "", "early", 1010),
+     (.import_type_attributes, arg, ", {with:{type:'json',},}", ");", "", 0),
+     (.import_type_attributes, arg, ", {assert:{}}", ");", "", 0),
+     (.import_type_attributes, arg, "", ");", "earlyMiss", 0),
+     (.import_type_attributes, arg, ", {other:{}}", ");", "early", 1005),
+     (.import_attributes, inner, "with:{class:true, #x:42}", "});", "", 0),
+     (.import_attributes, inner, "assert:{\n}", "});", "", 0),
+     (.import_attributes, inner, "with {}", "});", "early", 1005),
+     (.import_attributes, inner, "w\\u0069th:{}", "});", "early", 1260),
+     (.attribute_entry, entry, "type:x = y", "}});", "", 0),
+     (.attribute_entry, entry, "'resolution-mode':'import'", "}});", "", 0),
+     (.attribute_entry, entry, "", "}});", "miss", 0),
+     (.attribute_entry, entry, "type 'json'", "}});", "", 1005),
+     (.attribute_entry, entry, "type: /*π*/", "}});", "", 1109),
+     (.attribute_entry, entry, "x:b=>{}", "}});", "block", 0)]
+  let probes : List (Rule × String × String × String × String × Nat) :=
+    [(.import_type, base, "typeof import('m').f<number>", ";", "", 0),
+     (.import_type_body, base, "import('m')", ";", "", 0),
+     (.import_type_attributes, arg, ", {with:{", "", "missing", 0),
+     (.import_attributes, inner, "with:{\n}", "});", "", 0),
+     (.attribute_entry, entry, "π:1", "}});", "", 0)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (context, ctx, inputs) in [("ordinary", root, ordinary), ("typeProbe", root.enter .typeProbe, probes)] do
+      for (rule, before, input, after, target, code) in inputs do
+        let text := before ++ " /*🍐*/ " ++ input ++ after
+        let pos := before.toUTF8.size
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          let reply := match rule with
+            | .import_type => Initial.run g src d .import_type ctx pos
+            | .import_type_body => Initial.run g src d .import_type_body ctx pos
+            | .import_type_attributes => Initial.run g src d .import_type_attributes ctx pos
+            | .import_attributes => Initial.run g src d .import_attributes ctx pos
+            | _ => Initial.run g src d .attribute_entry ctx pos
+          driverImportReply src reply ctx.flags.typeProbe rule
+        cases := cases.push (Json.mkObj [("name", .str s!"driverImportType{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str context), ("pos", toJson pos),
+          ("rule", .str rule.name), ("code", toJson code), ("target", .str target),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+          ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverTypePredicateCases : IO (Array Json) := do
   let simple := ["x is number", "π /*x*/ is string", "this is boolean", "asserts is false",
       "x is number | string", "x is typeof f"].map (·, "") ++ [("x is T", "jsdoc_question_type"), ("this", "miss"),
@@ -4288,6 +4373,7 @@ private def probeGroups : List ProbeGroup := [
   [("modifierFollows", modifierFollowCases)],
   [("modifierLists", modifierListCases)],
   [("driverYields", driverYieldCases)],
+  [("driverImportTypes", driverImportTypeCases)],
   [("driverTypePredicates", driverTypePredicateCases)],
   [("driverSignatures", driverSignatureCases)],
   [("driverParameters", driverParameterCases)],

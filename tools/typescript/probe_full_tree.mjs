@@ -44,6 +44,7 @@ const {
   modifierFollows,
   modifierLists,
   driverYields,
+  driverImportTypes,
   driverTypePredicates,
   driverSignatures,
   driverParameters,
@@ -4468,6 +4469,88 @@ function probePredicate(file, { name, text, pos, rule, target }) {
     cursor = next
   }
   return { tree, trace, marks }
+}
+
+function importFragment(file, row) {
+  const { rule, pos, full, text } = row
+  const view = sourceView(file)
+  const root = file.statements[0].type
+  assert.ok(ts.isImportTypeNode(root), text)
+  let node = root
+  if (rule === 'attribute_entry') node = root.attributes.elements[0]
+  if (rule === 'import_attributes' || rule === 'import_type_attributes') node = root.attributes
+  const options = rule === 'import_type_attributes'
+  const stop = options ? view.offset(root.getChildren(file).find(n => n.kind === k.CloseParenToken).pos)
+    : view.offset(node.end)
+  const tree = projectFull(file, layouts, node)
+  assert.deepEqual(full.tree, options ? [tree, stop] : tree, text)
+  const all = typeMarks(file, view, root, undefined, false, row.context === 'typeProbe')
+  const first = all.findIndex(([id, start]) => id.startsWith(rule + '.') && start === pos)
+  assert.ok(first >= 0, text)
+  assert.deepEqual(full.marks, all.slice(first).filter(([, start, end]) => start >= pos && end <= stop), text)
+  if (!options && rule !== 'import_attributes') {
+    compareTrace(file, full.trace, node)
+    assert.deepEqual(full.trace.map(([goal]) => goal), typeGoals(file, node), text)
+    return
+  }
+  const scan = scannerOracle(file, view)
+  let cursor = view.offset(root.pos)
+  const trace = []
+  for (const goal of typeGoals(file, root)) {
+    const token = scan(cursor, goal)
+    const end = Number(token.split('\t')[2])
+    assert.ok(end > cursor, text)
+    if (cursor >= pos && end <= stop) trace.push([goal, token])
+    cursor = end
+  }
+  assert.equal(cursor, view.offset(root.end), text)
+  assert.deepEqual(full.trace, trace, text)
+}
+
+for (const row of driverImportTypes) {
+  const { name, text, context, rule, pos, code, target, shallow, full } = row
+  const file = parse(name, text)
+  const early = target === 'earlyMiss' || target === 'early'
+  assert.deepEqual(shallow, early ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  const pending = target === 'block' || target === 'jsdoc_question_type'
+  compareDriverResult(file, row, rule, context, pending && { pending: target })
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.marks, full.trace], [[], []], text)
+  } else if (target === 'miss' || target === 'earlyMiss') {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
+  } else if (target === 'missing') {
+    const fixed = parse(name, text + '}});')
+    assert.deepEqual(fixed.parseDiagnostics, [], text)
+    const view = sourceView(file)
+    const scan = scannerOracle(file, view)
+    const stop = view.offset(text.length)
+    const tree = projectFull(fixed, layouts, fixed.statements[0].type.attributes)
+    tree.span[1] = stop
+    const trace = []
+    let cursor = pos
+    while (cursor < stop) {
+      const token = scan(cursor, 'normal')
+      const end = Number(token.split('\t')[2])
+      assert.ok(end > cursor && end <= stop, text)
+      trace.push(['normal', token])
+      cursor = end
+    }
+    const attrs = view.offset(text.indexOf('{') + 1)
+    const marks = [['import_type_attributes.options', pos, stop], ['import_attributes.with_colon', attrs, stop]]
+    assert.deepEqual(full, { tree: [tree, stop], marks, trace }, text)
+  } else if (target === 'block') {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const entry = file.statements[0].type.attributes.elements[0]
+    assert.deepEqual(full.tree, projectFull(file, layouts, entry), text)
+    compareTrace(file, full.trace, entry)
+    assert.ok(full.marks.some(([id]) => id === 'concise_body.block'), text)
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    importFragment(file, row)
+  }
 }
 
 for (const row of driverTypePredicates) {
