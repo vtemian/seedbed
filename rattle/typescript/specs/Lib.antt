@@ -1,5 +1,6 @@
 pub mod Ascii
 pub mod CompilerOperators
+pub mod CompilerKinds
 pub mod Operators
 pub mod Greater
 pub mod Forest
@@ -577,6 +578,7 @@ pub mod EntityFields
 pub mod ImportClauseFields
 pub mod ImportFields
 pub mod ModulePath
+pub mod KindAgreement
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath

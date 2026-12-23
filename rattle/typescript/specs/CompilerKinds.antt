@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌
+
+abbrev pub Statement : ℕ → Type 0
+Statement k =
+    (242 ≤ k × k ≤ 260) ⊎ (263 ≤ k × k ≤ 268) ⊎ (271 ≤ k × k ≤ 273) ⊎ (278 ≤ k × k ≤ 279) ⊎ (k ≡ 283)
+
+abbrev pub Expression : ℕ → Type 0
+Expression k =
+    (9 ≤ k × k ≤ 11) ⊎ (14 ≤ k × k ≤ 15) ⊎ (80 ≤ k × k ≤ 81) ⊎ (k ≡ 97) ⊎ (k ≡ 102) ⊎ (k ≡ 106) ⊎ (k ≡ 108) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎ (210 ≤ k × k ≤ 237) ⊎ (k ≡ 239) ⊎ (k ≡ 283) ⊎ (285 ≤ k × k ≤ 286) ⊎ (k ≡ 289)
+
+abbrev pub Left : ℕ → Type 0
+Left k =
+    (9 ≤ k × k ≤ 11) ⊎ (14 ≤ k × k ≤ 15) ⊎ (80 ≤ k × k ≤ 81) ⊎ (k ≡ 97) ⊎ (k ≡ 102) ⊎ (k ≡ 106) ⊎ (k ≡ 108) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎ (210 ≤ k × k ≤ 216) ⊎ (218 ≤ k × k ≤ 219) ⊎ (k ≡ 229) ⊎ (k ≡ 232) ⊎ (k ≡ 234) ⊎ (236 ≤ k × k ≤ 237) ⊎ (k ≡ 283) ⊎ (285 ≤ k × k ≤ 286) ⊎ (k ≡ 289)
+
+abbrev pub Unary : ℕ → Type 0
+Unary k =
+    (9 ≤ k × k ≤ 11) ⊎ (14 ≤ k × k ≤ 15) ⊎ (80 ≤ k × k ≤ 81) ⊎ (k ≡ 97) ⊎ (k ≡ 102) ⊎ (k ≡ 106) ⊎ (k ≡ 108) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎ (210 ≤ k × k ≤ 219) ⊎ (221 ≤ k × k ≤ 226) ⊎ (k ≡ 229) ⊎ (k ≡ 232) ⊎ (k ≡ 234) ⊎ (236 ≤ k × k ≤ 237) ⊎ (k ≡ 283) ⊎ (285 ≤ k × k ≤ 286) ⊎ (k ≡ 289)
+
+abbrev pub ClassElement : ℕ → Type 0
+ClassElement k =
+    (k ≡ 173) ⊎ (175 ≤ k × k ≤ 179) ⊎ (k ≡ 182) ⊎ (k ≡ 241)
+
+abbrev pub ObjectElement : ℕ → Type 0
+ObjectElement k =
+    (k ≡ 175) ⊎ (178 ≤ k × k ≤ 179) ⊎ (304 ≤ k × k ≤ 306)
+
+abbrev pub TypeElement : ℕ → Type 0
+TypeElement k =
+    (k ≡ 172) ⊎ (k ≡ 174) ⊎ (178 ≤ k × k ≤ 182)
+
+abbrev pub TypeNode : ℕ → Type 0
+TypeNode k =
+    (k ≡ 116) ⊎ (k ≡ 133) ⊎ (k ≡ 136) ⊎ (k ≡ 141) ⊎ (k ≡ 146) ⊎ (150 ≤ k × k ≤ 151) ⊎ (154 ≤ k × k ≤ 155) ⊎ (k ≡ 157) ⊎ (k ≡ 159) ⊎ (k ≡ 163) ⊎ (183 ≤ k × k ≤ 206) ⊎ (k ≡ 234) ⊎ (313 ≤ k × k ≤ 319)

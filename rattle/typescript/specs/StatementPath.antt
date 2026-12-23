@@ -3,6 +3,8 @@ from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
 from Rattle.seedbed_typescript.specs.FileFields use Body, append, Document, Origin
 from Rattle.seedbed_typescript.specs.Statements use Statement
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
 from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning, Loop
 from Rattle.seedbed_typescript.specs.Slots use Starts
 from Rattle.seedbed_typescript.specs.StatementDispatch use Fields, Layout, resolve, cover
@@ -159,7 +161,7 @@ follow rows (module-item parent path item) =
 
 abbrev pub Classified : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Classified s k first stop kids =
-    (d : Roles s k first stop kids) × Layout d.1 s d.0 first stop kids k
+    (d : Roles s k first stop kids) × Layout d.1 s d.0 first stop kids k × ts.Statement k
 
 abbrev pub ThroughControls : List ℕ → View → Type 0
 ThroughControls s tree =
@@ -167,7 +169,7 @@ ThroughControls s tree =
     (k first stop : ℕ) (kids : View) → Reach body k first stop kids → Classified s k first stop kids
 
 pub through : {s : List ℕ} {tree : View} → Document s tree → ThroughControls s tree
-through d start body eq _ _ _ _ path =
+through d start body eq k _ _ _ path =
     let same : body ≡ d.2 = grind only (eq, d.3) in
     let roles = follow d.5 (rw same at path) in
-    (roles, cover roles.1 roles.2 roles.4)
+    (roles, cover roles.1 roles.2 roles.4, (kinds.statement 256 k).1 (inl roles.2))

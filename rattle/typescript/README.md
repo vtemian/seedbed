@@ -246,6 +246,19 @@ by a braced list. [TypeBodyFields](specs/TypeBodyFields.antt) constrains
 the order, spans and root kinds of those members. Swapping the heritage
 and member lists failed verification.
 
+[CompilerKinds](specs/CompilerKinds.antt) tabulates eight TypeScript
+5.9.3 predicates from `Unknown` through `JSDocNamepathType`, the range
+used for the generated parser constants. [KindAgreement](specs/KindAgreement.antt)
+proves both directions of the category comparisons. Class, object and
+type member kinds agree exactly. The compiler also counts a recovery
+node (`MissingDeclaration`) as a statement and expression. It includes
+spreads and holes as expressions and JSX in its left-hand-side
+category. The type comparison uses tuple items and lists six extra kinds
+including `IntrinsicKeyword` and `NamedTupleMember`. The file proof
+requires compiler statement membership for every statement reached by
+the control paths. These comparisons cover categories of results. They
+leave the question of which source strings produce each result open.
+
 [CompilerOperators](specs/CompilerOperators.antt) records every binary
 rank, associativity and assignment operator reported by TypeScript 5.9.3
 over all 359 syntax kinds. Binary ranks start one above the conditional

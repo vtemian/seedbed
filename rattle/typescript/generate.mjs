@@ -65,6 +65,32 @@ output('specs/CompilerOperators.antt', [
   'Assign k = ' + alternatives(kindsInCompiler.filter(k => ts.isAssignmentOperator(k)))
 ])
 
+function kindPredicate(name, accepts) {
+  const values = kindsInCompiler.filter(kind =>
+    kind <= ts.SyntaxKind.JSDocNamepathType && accepts({ kind }))
+  const ranges = []
+  for (const kind of values) {
+    const last = ranges.at(-1)
+    if (last && last[1] + 1 === kind) last[1] = kind
+    else ranges.push([kind, kind])
+  }
+  const tests = ranges.map(([lo, hi]) =>
+    lo === hi ? `(k ≡ ${lo})` : `(${lo} ≤ k × k ≤ ${hi})`)
+  return ['', `abbrev pub ${name} : ℕ → Type 0`, `${name} k =`, '    ' + tests.join(' ⊎ ')]
+}
+
+output('specs/CompilerKinds.antt', [
+  'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
+  ...kindPredicate('Statement', ts.isStatement),
+  ...kindPredicate('Expression', ts.isExpression),
+  ...kindPredicate('Left', ts.isLeftHandSideExpression),
+  ...kindPredicate('Unary', ts.isUnaryExpression),
+  ...kindPredicate('ClassElement', ts.isClassElement),
+  ...kindPredicate('ObjectElement', ts.isObjectLiteralElementLike),
+  ...kindPredicate('TypeElement', ts.isTypeElement),
+  ...kindPredicate('TypeNode', ts.isTypeNode)
+])
+
 const keywords = Object.entries(ts.textToKeywordObj).sort((a, b) => a[1] - b[1])
 if (keywords.length !== 84 || keywords.some(([, kind], i) => kind !== 83 + i)) {
   throw Error('Expected the 84 keyword kinds of TypeScript 5.9.3')

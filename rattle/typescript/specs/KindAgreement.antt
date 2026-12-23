@@ -1,0 +1,36 @@
+from RattleGenerated.Prelude use ℕ, ◌≡◌, ◌⊎◌, ◌↔◌
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.StatementEntry as stmts
+use Rattle.seedbed_typescript.specs.TypeEntry as types
+use Rattle.seedbed_typescript.specs.Roots as roots
+use Rattle.seedbed_typescript.specs.MemberFields as members
+use Rattle.seedbed_typescript.specs.ObjectFields as objects
+use Rattle.seedbed_typescript.specs.TypeBodyFields as bodies
+
+pub statement : (cap k : ℕ) → ts.Statement k ↔ (stmts.Statement cap k ⊎ (k ≡ 283))
+statement cap k = grind
+
+pub expression : (k : ℕ) →
+    ts.Expression k ↔ (roots.Expression k ⊎ (k ≡ 231) ⊎ (k ≡ 233) ⊎ (k ≡ 283))
+expression k = grind
+
+pub left : (k : ℕ) → ts.Left k ↔ (roots.Left k ⊎ roots.Jsx k ⊎ (k ≡ 283))
+left k = grind
+
+pub unary : (k : ℕ) → ts.Unary k ↔ (roots.Unary k ⊎ (k ≡ 283))
+unary k = grind
+
+pub member : (cap k : ℕ) → ts.ClassElement k ↔ members.Kind cap k
+member cap k = grind
+
+pub property : (cap k : ℕ) → ts.ObjectElement k ↔ objects.Kind cap k
+property cap k = grind
+
+pub signature : (cap k : ℕ) → ts.TypeElement k ↔ bodies.Kind cap k
+signature cap k = grind
+
+abbrev pub ExtraType : ℕ → Type 0
+ExtraType k = (k ≡ 141) ⊎ (k ≡ 203) ⊎ (k ≡ 205) ⊎ (k ≡ 234) ⊎ (k ≡ 317) ⊎ (k ≡ 319)
+
+pub type-node : (cap k : ℕ) → ts.TypeNode k ↔ (types.TupleItem cap k ⊎ ExtraType k)
+type-node cap k = grind
