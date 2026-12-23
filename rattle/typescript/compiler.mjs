@@ -217,6 +217,32 @@ function typeRoots(token, action) {
   return [root]
 }
 
+export function updateCases(fn) {
+  if (fn.body.statements.length !== 1) throw Error('Expected update token switch')
+  const arms = tokenSwitch(fn.body.statements[0])
+  const excluded = []
+  let jsx
+  for (const [k, statements] of arms) {
+    if (statements.length !== 1) throw Error('Unexpected update branch length')
+    const branch = statements[0]
+    if (k === null) {
+      if (branch.getText() !== 'return true;') throw Error('Unexpected update fallback')
+    } else if (branch.getText() === 'return false;') {
+      excluded.push(k)
+    } else {
+      if (jsx !== undefined || !ts.isIfStatement(branch) || branch.elseStatement ||
+          branch.expression.getText() !== 'languageVariant !== 1' ||
+          !ts.isBlock(branch.thenStatement) || branch.thenStatement.statements.length !== 1 ||
+          branch.thenStatement.statements[0].getText() !== 'return false;') {
+        throw Error('Unexpected language variant guard')
+      }
+      jsx = k
+    }
+  }
+  if (jsx === undefined) throw Error('Missing language variant guard')
+  return { excluded, jsx }
+}
+
 export function nonArrayCases(fn) {
   if (fn.body.statements.length !== 1) throw Error('Expected non-array type switch')
   const arms = tokenSwitch(fn.body.statements[0])

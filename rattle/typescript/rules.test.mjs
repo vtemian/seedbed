@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, updateCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -240,6 +240,21 @@ test('public contracts are unconditional and refer to the promised relations and
   assert.throws(change('spans.source source.now result ≡ source.now', 'source.now ≡ source.now'), /tokenize rebuild/)
   assert.throws(change('    ensures verified', '    requires { tsx ≡ true }\n    ensures verified'), /Conditional/)
   assert.throws(change('#[total]\npub fn parse(', 'pub fn parse('), /Missing total/)
+})
+
+test('exponentiation starts with an update expression in the active dialect', () => {
+  const fn = parserFunctions().get('isUpdateExpression')
+  const k = ts.SyntaxKind
+  assert.deepEqual(updateCases(fn), {
+    excluded: [k.PlusToken, k.MinusToken, k.TildeToken, k.ExclamationToken, k.DeleteKeyword,
+      k.TypeOfKeyword, k.VoidKeyword, k.AwaitKeyword],
+    jsx: k.LessThanToken
+  })
+  const change = (a, b) => () => updateCases(ts.createSourceFile('update.js',
+    fn.getText().replace(a, b), ts.ScriptTarget.Latest, true).statements[0])
+  assert.throws(change('!==', '==='), /language variant guard/)
+  assert.throws(change('return true;', 'return false;'), /update fallback/)
+  assert.throws(change('return false;', 'return true;'), /language variant guard/)
 })
 
 test('non-array types follow token splits, predicates and primitive references', () => {

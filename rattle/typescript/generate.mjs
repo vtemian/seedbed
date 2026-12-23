@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
+import { awaitBarrier, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, updateCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -34,6 +34,8 @@ for (let i = ts.SyntaxKind.FirstKeyword; i <= ts.SyntaxKind.LastKeyword; i++) {
 kinds.push('        _ => IDENTIFIER,', '    }', '}')
 save('kind', kinds)
 
+const parser = parserFunctions()
+const update = updateCases(parser.get('isUpdateExpression'))
 const kindsInCompiler = Array.from({ length: ts.SyntaxKind.Count }, (_, k) => k)
 const levels = new Map()
 const right = []
@@ -57,14 +59,18 @@ function alternatives(kinds, variable = 'k') {
 const levelTests = [...levels].sort(([a], [b]) => b - a).map(([rank, kinds]) =>
   `    (cond (${kinds.map(k => `eqb k ${k}`).join(' || ')}) ${rank}`)
 output('specs/CompilerOperators.antt', [
-  'from RattleGenerated.Prelude use ℕ, cond, eqb, ◌||◌, ◌≡◌, ◌⊎◌, ◌<◌', '',
+  'from RattleGenerated.Prelude use ℕ, Bool, true, cond, eqb, ◌||◌, ◌≡◌, ◌⊎◌, ◌<◌', '',
   'abbrev pub rank : ℕ → ℕ', 'rank k =',
   ...levelTests, '    0' + ')'.repeat(levelTests.length), '',
   'abbrev pub Right : ℕ → Type 0', 'Right k = ' + alternatives(right), '',
   'abbrev pub Operand : ℕ → ℕ → ℕ → Type 0',
   'Operand k level other = (level < other) ⊎ (level ≡ other × Right k)', '',
   'abbrev pub Assign : ℕ → Type 0',
-  'Assign k = ' + alternatives(kindsInCompiler.filter(k => ts.isAssignmentOperator(k)))
+  'Assign k = ' + alternatives(kindsInCompiler.filter(k => ts.isAssignmentOperator(k))), '',
+  'abbrev pub UpdateHead : Bool → ℕ → Type 0',
+  'UpdateHead tsx k =',
+  '    ¬ (' + alternatives(update.excluded) + ') ×',
+  `    (k ≡ ${update.jsx} → tsx ≡ true)`
 ])
 
 function kindPredicate(name, accepts) {
@@ -90,7 +96,6 @@ function rootCases(name, cases) {
   return ['', `abbrev pub ${name} : ℕ → ℕ → Type 0`, `${name} k r =`, '    ' + pairs.join(' ⊎\n    ')]
 }
 
-const parser = parserFunctions()
 const statements = statementCases(parser.get('parseStatement'))
 const declarations = declarationCases(parser.get('parseDeclarationWorker'))
 const primary = primaryCases(parser.get('parsePrimaryExpression'))
