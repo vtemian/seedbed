@@ -1,0 +1,185 @@
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use seedbed_project::{Config, Module, ModuleRoots};
+
+    fn roots(layout: &str) -> ModuleRoots {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("resources")
+            .join(layout);
+        let config = Config::load(&folder).expect("the config is valid");
+        ModuleRoots::new(&folder, &config)
+    }
+
+    fn roots_of(layout: &str, body: &str) -> ModuleRoots {
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("resources")
+            .join(layout);
+        let config = Config::parse(&format!("[tool.seedbed]\n{body}")).expect("valid");
+        ModuleRoots::new(&folder, &config)
+    }
+
+    fn name(roots: &ModuleRoots, path: &str) -> Option<String> {
+        roots.module_of(path).map(|module| module.name)
+    }
+
+    fn module(name: &str, is_package: bool) -> Module {
+        Module {
+            name: name.to_owned(),
+            is_package,
+        }
+    }
+
+    #[test]
+    fn a_root_with_an_init_file_is_itself_a_package() {
+        let roots = roots("backend_layout");
+        assert_eq!(
+            roots.module_of("src/backend/features/jobs/routes.py"),
+            Some(module("backend.features.jobs.routes", false))
+        );
+        assert_eq!(
+            roots.module_of("src/backend/features/jobs/__init__.py"),
+            Some(module("backend.features.jobs", true))
+        );
+        assert_eq!(
+            roots.module_of("src/backend/__init__.py"),
+            Some(module("backend", true))
+        );
+        assert_eq!(
+            name(&roots, "tests/conftest.py").as_deref(),
+            Some("tests.conftest")
+        );
+        assert_eq!(name(&roots, "tools/scan.py").as_deref(), Some("tools.scan"));
+    }
+
+    #[test]
+    fn a_root_without_an_init_file_is_where_names_start() {
+        let backend = roots("backend_layout");
+        assert_eq!(
+            name(&backend, "scripts/release.py").as_deref(),
+            Some("release")
+        );
+        let apps = roots("apps_layout");
+        assert_eq!(
+            name(&apps, "assets/studio/tools/generators/mesh.py").as_deref(),
+            Some("generators.mesh")
+        );
+        assert_eq!(
+            name(&apps, "typings/environ.pyi").as_deref(),
+            Some("environ")
+        );
+        assert_eq!(
+            name(&apps, "typings/allauth/views.pyi").as_deref(),
+            Some("allauth.views")
+        );
+    }
+
+    #[test]
+    fn the_src_folder_and_the_project_folder_work_as_roots() {
+        let src = roots_of("backend_layout", "source = [\"src\"]\n");
+        assert_eq!(
+            name(&src, "src/backend/main.py").as_deref(),
+            Some("backend.main")
+        );
+        let flat = roots_of("apps_layout", "source = [\".\"]\n");
+        assert_eq!(
+            name(&flat, "apps/stories/models.py").as_deref(),
+            Some("apps.stories.models")
+        );
+        assert_eq!(name(&flat, "manage.py").as_deref(), Some("manage"));
+    }
+
+    #[test]
+    fn a_root_inside_a_package_keeps_the_full_name() {
+        let roots = roots_of(
+            "backend_layout",
+            "source = [\"src/backend/features/jobs\"]\n",
+        );
+        assert_eq!(
+            name(&roots, "src/backend/features/jobs/views.py").as_deref(),
+            Some("backend.features.jobs.views")
+        );
+    }
+
+    #[test]
+    fn a_folder_without_an_init_file_inside_a_root_is_a_package() {
+        let roots = roots("backend_layout");
+        assert_eq!(
+            name(&roots, "src/backend/kernel/data/db.py").as_deref(),
+            Some("backend.kernel.data.db")
+        );
+        assert_eq!(
+            name(&roots, "src/backend/kernel/data/db.pyi").as_deref(),
+            Some("backend.kernel.data.db")
+        );
+    }
+
+    #[test]
+    fn a_nested_root_does_not_change_a_name() {
+        let roots = roots("apps_layout");
+        assert_eq!(
+            name(&roots, "apps/stories/tests/test_models.py").as_deref(),
+            Some("apps.stories.tests.test_models")
+        );
+    }
+
+    #[test]
+    fn a_file_root_is_a_module() {
+        let roots = roots("apps_layout");
+        assert_eq!(name(&roots, "manage.py").as_deref(), Some("manage"));
+    }
+
+    #[test]
+    fn a_path_no_import_can_name_has_no_module() {
+        let roots = roots("apps_layout");
+        assert_eq!(roots.module_of("hub/unlisted.py"), None);
+        assert_eq!(roots.module_of("apps/stories/v1.2/models.py"), None);
+        assert_eq!(roots.module_of("apps/stories/models.old.py"), None);
+        assert_eq!(roots.module_of("typings/__init__.py"), None);
+        assert_eq!(roots.module_of("apps/README.md"), None);
+        assert_eq!(
+            name(&roots, "apps/stories/migrations/0001_initial.py").as_deref(),
+            Some("apps.stories.migrations.0001_initial")
+        );
+    }
+
+    #[test]
+    fn a_relative_import_resolves_from_the_package_of_the_file() {
+        let file = module("backend.features.jobs", false);
+        assert_eq!(
+            file.resolve(1, Some("auth")).as_deref(),
+            Some("backend.features.auth")
+        );
+        assert_eq!(file.resolve(1, None).as_deref(), Some("backend.features"));
+        assert_eq!(
+            file.resolve(2, Some("kernel.data")).as_deref(),
+            Some("backend.kernel.data")
+        );
+        let package = module("backend.features.jobs", true);
+        assert_eq!(
+            package.resolve(1, Some("views")).as_deref(),
+            Some("backend.features.jobs.views")
+        );
+        assert_eq!(
+            package.resolve(1, None).as_deref(),
+            Some("backend.features.jobs")
+        );
+        assert_eq!(package.resolve(3, None).as_deref(), Some("backend"));
+    }
+
+    #[test]
+    fn an_absolute_import_keeps_its_name() {
+        let file = module("backend.main", false);
+        assert_eq!(file.resolve(0, Some("os.path")).as_deref(), Some("os.path"));
+        assert_eq!(file.resolve(0, None), None);
+    }
+
+    #[test]
+    fn a_relative_import_past_the_top_package_resolves_to_nothing() {
+        assert_eq!(module("manage", false).resolve(1, Some("x")), None);
+        assert_eq!(module("backend.main", false).resolve(2, None), None);
+        assert_eq!(module("backend", true).resolve(2, Some("x")), None);
+        assert_eq!(module("backend", true).resolve(u32::MAX, None), None);
+    }
+}
