@@ -489,6 +489,30 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertNotIn("ensures.target_atom", term)
                 self.assertIn("known.in_ok-budget.field-0", term)
 
+    def test_annotated_name_stores_the_name_after_the_annotation_and_optional_value(self):
+        path = "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.annotated_name(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(suffix):
+            return proof.split(f"annotated_name-returns{suffix}-clause-assignment known =", 1)[1].split("\n\n", 1)[0]
+
+        self.assertNotIn("parse_expression", clause("-then-not-at"))
+        self.assertNotIn("annotation_value", clause("-else-found"))
+        self.assertNotIn("store_name", clause("-in_err-value"))
+        self.assertNotIn("known.finish", clause("-in_err-target"))
+        saved = clause("")
+        self.assertIn("known.parse_expression-found.ensures.expr f (ready starts).0", saved)
+        self.assertIn("known.annotation_value-value.ensures.annotation f", saved)
+        self.assertIn("known.annotation_value-value.ensures.frame.0", saved)
+        self.assertIn("known.store_name-target.ensures.model", saved)
+        self.assertIn("known.finish.ensures.model", saved)
+
     def test_annotation_reads_a_value_only_after_equals_and_reuses_the_single_target_group(self):
         path = "src/parser/statement.rt"
         original = (native_model.link.RATTLE / path).read_text()

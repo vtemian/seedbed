@@ -3395,6 +3395,32 @@ def target_name(action, order):
     return facts
 
 
+def annotation_tail(finish):
+    call = """(known.borrow-annotation_value.new, known.annotation_value-value.result,
+            known.annotation_value-value.ensures.annotation f, """
+    error = "inl (known.in_err-value.field-0, known.in_err-value.is, grind default_tactic, grind default_tactic))"
+    ok = "inr (known.in_ok-value.field-0, known.in_ok-value.is, "
+    return {"-in_err-value": f"(λ _. {call}{error})"} | {
+        k: f"(λ _. {call}{ok}{term})))" for k, term in finish.items()
+    }
+
+
+def annotated_name(target):
+    save = """(known.borrow-store_name.new, known.store_name-target.result,
+            grind only (known.at.ensures.bound, known.if-not-at.is, known.parse_expression-found.ensures.frame.0,
+              known.annotation_value-value.ensures.frame.0), known.store_name-target.ensures.model, {})"""
+    finish = {"-in_err-target": save.format("grind default_tactic"),
+              "": save.format("grind only (known.in_ok-target.is, known.finish.ensures.model)")}
+    cases = {"-then-not-at": "(λ f _. grind default_tactic)"}
+    child = "known.parse_expression-found.ensures.expr f (ready starts).0"
+    for path, proof in child_call("parse_expression", annotation_tail(finish), child).items():
+        cases[path] = f"(λ f ready. ((λ starts. {proof}), grind default_tactic))"
+    name = "annotated_name"
+    paths(target, "parser/statement", name, native_atoms.signature(name), "AnnotatedName", "Name",
+          "annotated_name_model", tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True,
+          label="assignment", evidence=cases)
+
+
 def annotation_parts(target):
     name = "parenthesized_single_target"
     facts = native_edges.closed_evidence(True, "parse_single_target", "single f ready", child_call)
@@ -4463,7 +4489,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
-               "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget", "Annotation",
+               "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget", "Annotation", "AnnotatedName",
                "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
@@ -4609,6 +4635,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     target_memo(target)
     single_targets(target)
     annotation_parts(target)
+    annotated_name(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)

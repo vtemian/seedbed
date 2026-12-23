@@ -80,7 +80,7 @@ Pair = Maybe Word × Count
 
 mod _ (f : Reader) (E : Domain) (xs : List ℕ) (old : Parser) (i d : ℕ) where
   mod _ (new : Parser) (r : NativeStep) (Q : Post) where
-    abbrev Call : Type 0
+    abbrev pub Call : Type 0
     Call = (mid : Parser) × (v : Output) × (E xs old i d → Exact f xs old mid i d v) ×
         (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
         ((x : Value) × (v ≡ Ok x) × Q mid x))

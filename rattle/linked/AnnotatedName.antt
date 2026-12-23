@@ -1,0 +1,98 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Scalar.Core use U32-of_nat
+from ml.Init.Prelude use Option as Maybe
+from ml.Proofs.Parser.AssignmentName use ann_name_tail, ann_name_tail-proof_1, annotated_name-eq
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish, store_name
+from ml.SeedbedPython.FunsPart022 use parse-expression
+from ml.SeedbedPython.FunsPart024 use annotated_name, annotation-value
+from ml.SeedbedPython.Types use TokenKind-name-con as name, TokenKind-colon-con as colon
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Annotation use Need
+from Rattle.seedbed_python.specs.Arena use Native, word_code
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Found, Act, Good, Post, Call
+from Rattle.seedbed_python.specs.ExpressionEntry use roll
+from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.NameActions use Store
+from Rattle.seedbed_python.specs.NamedExpr use paired
+from Rattle.seedbed_python.specs.OptionalMatch use Value, project_pair
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.PrimaryTail use NextAt, Later, child_at
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.SliceBounds use Call as Optional, read_bound
+from Rattle.seedbed_python.specs.SliceInput use Post as ValuePost
+from Rattle.seedbed_python.specs.Steps use Run, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Wildcard use Miss
+from RattleGenerated.Prelude use List, length, ⊤
+from std.Path use refl, ◌∙◌, ◌≡◌
+
+abbrev Pair : Type 0
+Pair = Maybe Word × Count
+
+abbrev kind : Word → Found → Pair → model.NodeKind
+kind id h x = model.NodeKind-Stmt-con (model.Stmt-ann_assign-con id h.value x.0 (U32-of_nat 1 ann_name_tail-proof_1))
+
+abbrev save : Count → Found → Pair → Word → model.Parser → Run match_code
+save p h x id s = finish s (kind id h x) p x.1
+
+abbrev node : rt.tree-NodeId → rt.tree-NodeId → Value → rt.tree-NodeKind
+node id ann x = rt.tree-NodeKind.Stmt (rt.tree-Stmt.AnnAssign id ann x.0 1)
+
+abbrev Body : Parser → ℕ → NativeStep → rt.tree-NodeId → ValuePost
+Body new i r ann mid x =
+    (after : Parser) × (v : Native) × (i < length mid.tokens) × Store mid after i v ×
+    Passed (λ id. Finish after new (node id ann x) i x.1 r) r new after v
+
+abbrev pub Expr : ℕ → Domain
+Expr n = NextAt parse-expression (roll n) (Need n)
+
+abbrev Start : Parser → ℕ → Type 0
+Start old i = Has old.tokens i rt.Name × Has old.tokens (i + 1) rt.token-TokenKind.Colon
+
+abbrev pub Input : ℕ → Domain
+Input n xs old i d = Start old i → Expr n xs old (i + 2) d
+
+abbrev After : ℕ → List ℕ → ℕ → Parser → ℕ → NativeStep → Post
+After n xs d new i r mid h = Optional annotation-value (Need n) xs mid h.end d new r (Body new i r h.value)
+
+abbrev Branch : ℕ → List ℕ → ℕ → Parser → ℕ → NativeStep → Post
+Branch n xs d new i r mid h = Need n xs mid h.end d × After n xs d new i r mid h
+
+abbrev act : Bytes → Count → Count → Act
+act src b p s h = ann_name_tail src p b h s
+
+valid : (n : ℕ) (xs : List ℕ) (d : ℕ) (src : Bytes) (b : Count) → xs ≡ source src → d ≡ count b →
+    (new : Parser) (i : ℕ) (r : NativeStep) (p : Count) → i ≡ count p →
+    Good (act src b p) (Branch n xs d new i r) new r
+unfolding Store Finish
+valid n xs d src b bytes budget new i r p pos mid s h same a =
+    let ann = project.tree-NodeId h.value in
+    read_bound annotation-value (Need n) xs mid (count h.end) d new r (Body new i r ann)
+        (λ _ _. ⊤) (a.0, λ _ _ _. tt) a.1 src s h.end b bytes same refl budget
+        (λ x t. attempt word_code match_code (save p h x) (store_name t p)) (λ last x t eq u _.
+          chain word_code match_code (save p h x) project.tree-NodeId hit u.0 new r
+              (λ id. Finish u.0 new (node id ann (project_pair x)) i (count x.1) r)
+              (store_name t p) u.1 (u.3 u.2 t p eq pos) u.4 (λ id w at ok.
+                ok w (kind id h x) p x.1 at refl pos refl))
+
+abbrev pub Name : Evidence
+Name xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId annotated_name (Input n) xs old new i d r
+
+pub annotated_name_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → Input n xs old i d →
+      (Start old i → Call parse-expression xs old new (i + 2) d r (Later (Need n) (After n xs d new i r) xs d)) ×
+      (¬ Start old i → Miss old new r)) → Name xs old new i d r
+annotated_name_model xs old new i d r h n ready src s p b bytes same pos budget =
+    let rule = paired name colon (Expr n) (act src b) (Branch n xs d) (valid n xs d src b bytes budget) in
+    let a = rule.3 xs old new i d r (λ ok.
+      ((λ start. child_at parse-expression (roll n) (Need n) (After n xs d new i r) xs old new (i + 2) d r
+          (ok start) (λ _. (h n ok).0 start)), (h n ok).1)) ready src s p b bytes same pos budget in
+    (a.0, (λ j. annotated_name-eq j src s p b) ∙ a.1, a.2)

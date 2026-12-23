@@ -1103,6 +1103,11 @@ assignment target. The optional value reads the right-hand side
 only after `=`. A miss keeps the position of the equals sign and
 the state left by the attempted parse. An error propagates.
 
+`linked/AnnotatedName.antt` requires a name followed by a colon
+before parsing the annotation. It reads the optional value at the
+annotation's end and only then stores the name. The final statement
+has `simple = 1` and ends at the position returned by that read.
+
 `linked/StarredTarget.antt` consumes one star and rejects a second
 before calling the child. A hit builds a store node spanning from
 the first star to the child end. A miss retries the unstarred rule
