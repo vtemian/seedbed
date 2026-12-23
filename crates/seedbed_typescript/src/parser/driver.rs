@@ -35,6 +35,8 @@ mod returns;
 mod template;
 mod this_parameter;
 mod type_ahead;
+mod type_close;
+mod type_group;
 mod type_parameter;
 mod type_parameter_modifiers;
 mod type_parameter_name;
@@ -126,6 +128,7 @@ enum Frame {
     BindingInit(binding_element::Head),
     Bracket(key::Head),
     Group(atom::Head),
+    TypeGroup(type_group::Head),
     PropertyRest(Request, usize),
     Shorthand(binding_property::Head, usize),
     PropertyKey(binding_property::Head),
@@ -509,6 +512,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::ComputedName) => key::bracket(src, state, inner, key::Form::Computed),
         Rule::Node(NodeRule::ElementAccess) => key::bracket(src, state, inner, key::Form::Element),
         Rule::Node(NodeRule::PrimaryExpression) => atom::start(src, state, inner),
+        Rule::Node(NodeRule::ParenthesizedType) => type_group::start(src, state, inner),
         Rule::Node(_)
         | Rule::Items(_)
         | Rule::Delimited(_)
@@ -643,6 +647,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         }
         Frame::Bracket(head) => key::finish(src, state, &head, reply),
         Frame::Group(head) => atom::finish(src, state, &head, reply),
+        Frame::TypeGroup(head) => type_group::finish(src, state, &head, reply),
         Frame::TemplateChild(flavor, context) => {
             template::after_child(src, state, flavor, context, reply)
         }
