@@ -131,8 +131,10 @@ pub(super) fn after_arguments(state: &mut Parser, head: Head, ctor: Parsed, repl
 
 #[cfg(test)]
 mod tests {
+    use core::mem::discriminant;
+
     use super::super::{Step, enter, probe_incremental};
-    use crate::full::{Context, Parser, Request, StageError, Value};
+    use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const NEW: Rule = Rule::Node(NodeRule::NewExpression);
@@ -216,6 +218,80 @@ mod tests {
                 Err(StageError::Parse(ParseError::SyntaxError { offset: 4 }))
             ));
             assert_eq!(state.log.checkpoint(), 0);
+        }
+    }
+
+    #[test]
+    fn constructor_cut_and_chain_veto_use_separate_boundaries() {
+        for (src, expected) in [
+            ("new   ", 3),
+            ("new a?.b()", 5),
+            ("new a /*x*/ ?.b()", 12),
+            ("new import.meta", 4),
+        ] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(src.as_bytes(), &mut state, request(8), NEW),
+                Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == expected
+            ));
+        }
+    }
+
+    #[test]
+    fn constructor_keeps_absent_arguments_and_consumes_only_one_list() {
+        for (src, end, present) in [(" new C.x ;", 8, false), (" new C.x( yield )(x)", 17, true)] {
+            let mut state = Parser::empty(Mode::Tsx);
+            let mut q = request(5);
+            q.context.yield_context = true;
+            q.context.allow_in = false;
+            q.context.decorator = true;
+            let Ok(Value::Node(p)) = probe_incremental(src.as_bytes(), &mut state, q, NEW) else {
+                panic!("expected a constructor")
+            };
+            let root = state.node(p.id).unwrap();
+            let Kind::NewExpression(ctor, ref args) = root.kind else {
+                panic!("expected a new expression")
+            };
+            assert_eq!((root.span.start, root.span.stop), (1, end));
+            assert!(root.context.decorator && !root.context.allow_in);
+            let callee = state.node(ctor).unwrap();
+            assert_eq!((callee.span.start, callee.span.stop), (5, 8));
+            assert!(matches!(callee.kind, Kind::PropertyAccessExpression { .. }));
+            assert_eq!(args.is_some(), present);
+            if let Some(items) = args {
+                assert_eq!((items.span.start, items.span.stop), (9, 15));
+                assert_eq!(items.values.len(), 1);
+                let child = state.node(items.values[0]).unwrap();
+                assert!(child.context.allow_in && !child.context.decorator);
+                assert_eq!(state.log.checkpoint(), 7);
+            } else {
+                assert_eq!(state.log.checkpoint(), 4);
+            }
+        }
+    }
+
+    #[test]
+    fn pending_members_and_arguments_rewind_the_keyword() {
+        for (text, expected) in [
+            ("p new class {}", NodeRule::ClassExpression),
+            ("p new C<T>", NodeRule::TypeArgument),
+            ("p new C.x(x)", NodeRule::ArrowFunction),
+            ("p new C()", NodeRule::ArrowFunction),
+        ] {
+            let src = text.as_bytes();
+            let mut state = Parser::empty(Mode::Ts);
+            let name = Rule::Node(NodeRule::IdentifierReference);
+            assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
+            let mut q = request(8);
+            q.pos = 1;
+            let Err(StageError::Pending(Rule::Node(target))) =
+                probe_incremental(src, &mut state, q, NEW)
+            else {
+                panic!("expected a pending constructor child")
+            };
+            assert_eq!(discriminant(&target), discriminant(&expected));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(state.log.token(1).is_none());
         }
     }
 }

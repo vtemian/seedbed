@@ -314,6 +314,8 @@ pub(super) fn after_chain(state: &mut Parser, prefix: Prefix, reply: Reply) -> S
 
 #[cfg(test)]
 mod tests {
+    use core::mem::discriminant;
+
     use super::super::{Step, enter, probe_incremental};
     use crate::full::{Context, JsxEntry, Kind, Node, Parser, Request, StageError, Value};
     use crate::{
@@ -452,6 +454,61 @@ mod tests {
     }
 
     #[test]
+    fn member_leaves_call_and_optional_suffixes_for_the_enclosing_rule() {
+        for text in ["f.x(yield)", "f.x?.y", "f.x\n!", "f.x /*\n*/ !"] {
+            let mut state = Parser::empty(Mode::Ts);
+            let root = read(text.as_bytes(), &mut state, MEMBER, 3);
+            assert_eq!(root.span.stop, 3);
+            assert!(matches!(root.kind, Kind::PropertyAccessExpression { .. }));
+            assert_eq!(state.log.checkpoint(), 3);
+        }
+        let mut state = Parser::empty(Mode::Ts);
+        let root = read(b"f!\n!", &mut state, LEFT, 3);
+        assert!(matches!(root.kind, Kind::NonNullExpression(_)));
+        assert_eq!(root.span.stop, 2);
+        assert_eq!(state.log.checkpoint(), 2);
+    }
+
+    #[test]
+    fn decorator_context_vetoes_only_the_bracket_suffix() {
+        for rule in [MEMBER, LEFT] {
+            let mut state = Parser::empty(Mode::Ts);
+            let mut q = request(5);
+            q.context.decorator = true;
+            let Ok(Value::Node(p)) = probe_incremental(b"f.x![yield]", &mut state, q, rule) else {
+                panic!("expected a property and non-null assertion")
+            };
+            assert_eq!(p.span.stop, 4);
+            let root = state.node(p.id).unwrap();
+            assert!(root.context.decorator);
+            assert!(matches!(root.kind, Kind::NonNullExpression(_)));
+            assert_eq!(state.log.checkpoint(), 4);
+        }
+    }
+
+    #[test]
+    fn required_properties_distinguish_lookahead_and_cut_boundaries() {
+        for (src, at) in [("f. /*π*/ +x", 10), ("f.   ", 2), ("f.\nx in y", 2)] {
+            let mut state = Parser::empty(Mode::Tsx);
+            assert!(matches!(
+                probe_incremental(src.as_bytes(), &mut state, request(4), LEFT),
+                Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == at
+            ));
+        }
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b"f./*", &mut state, request(3), MEMBER),
+            Err(StageError::Parse(ParseError::Lexical(
+                LexError::UnterminatedComment { offset: 4 }
+            )))
+        ));
+        let mut state = Parser::empty(Mode::Ts);
+        let root = read(b"f.\nx", &mut state, MEMBER, 3);
+        assert_eq!(root.span.stop, 4);
+        assert_eq!(state.log.checkpoint(), 3);
+    }
+
+    #[test]
     fn optional_chain_peeks_before_requesting_the_first_suffix() {
         let mut state = Parser::empty(Mode::Tsx);
         assert!(matches!(
@@ -492,5 +549,65 @@ mod tests {
             ));
         }
         assert_eq!(state.log.checkpoint(), 0);
+    }
+
+    #[test]
+    fn pending_suffixes_restore_the_preexisting_prefix() {
+        for (text, rule, expected) in [
+            ("p f.x[yield].y<T>", MEMBER, NodeRule::TypeArgument),
+            ("p f.x![x]", MEMBER, NodeRule::ArrowFunction),
+            ("p f.x`a${x}`", LEFT, NodeRule::ArrowFunction),
+            ("p f(yield).y()", LEFT, NodeRule::ArrowFunction),
+            ("p f(yield)<<T", LEFT, NodeRule::TypeArgument),
+        ] {
+            let src = text.as_bytes();
+            let mut state = Parser::empty(Mode::Ts);
+            let name = Rule::Node(NodeRule::IdentifierReference);
+            assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
+            let mut q = request(8);
+            q.pos = 1;
+            let Err(StageError::Pending(Rule::Node(target))) =
+                probe_incremental(src, &mut state, q, rule)
+            else {
+                panic!("expected an incomplete suffix")
+            };
+            assert_eq!(discriminant(&target), discriminant(&expected));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(state.log.token(1).is_none());
+        }
+        let src = b"p f.x(yield)!.y?.z";
+        let mut state = Parser::empty(Mode::Ts);
+        let name = Rule::Node(NodeRule::IdentifierReference);
+        assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
+        let mut q = request(6);
+        q.pos = 1;
+        assert!(matches!(
+            probe_incremental(src, &mut state, q, LEFT),
+            Err(StageError::Pending(Rule::Access(
+                AccessRule::OptionalSuffix
+            )))
+        ));
+        assert_eq!(state.log.checkpoint(), 1);
+        assert!(state.log.token(1).is_none());
+    }
+
+    #[test]
+    fn flat_suffixes_reuse_the_head_depth() {
+        let mut src = b"x".to_vec();
+        for _ in 0..256 {
+            src.extend_from_slice(b".y!");
+        }
+        for rule in [MEMBER, LEFT] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(&src, &mut state, request(2), rule),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+            let mut state = Parser::empty(Mode::Ts);
+            let root = read(&src, &mut state, rule, 3);
+            assert_eq!(root.span.stop, src.len());
+            assert!(matches!(root.kind, Kind::NonNullExpression(_)));
+            assert_eq!(state.log.checkpoint(), src.len());
+        }
     }
 }
