@@ -1211,6 +1211,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "type_or_predicate" => NodeRule::TypeOrPredicate,
         "mapped_type" => NodeRule::MappedType,
         "function_type" => NodeRule::FunctionType,
+        "type_operator" => NodeRule::TypeOperator,
         "constructor_type" => NodeRule::ConstructorType,
         "postfix_type" => NodeRule::PostfixType,
         "infer_type" => NodeRule::InferType,
@@ -1485,6 +1486,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::SignatureReturn
                 | NodeRule::TypeOrPredicate
                 | NodeRule::FunctionType
+                | NodeRule::TypeOperator
                 | NodeRule::ConstructorType
                 | NodeRule::PostfixType
                 | NodeRule::InferType

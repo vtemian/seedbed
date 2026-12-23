@@ -40,6 +40,7 @@ mod this_parameter;
 mod type_ahead;
 mod type_close;
 mod type_group;
+mod type_operator;
 mod type_parameter;
 mod type_parameter_modifiers;
 mod type_parameter_name;
@@ -69,6 +70,7 @@ enum Next {
     TypePrimary(type_primary::Alternative),
     UnaryAssertion(bool),
     UnaryFallback(bool),
+    TypePostfix,
     BindingArray,
     BindingObject,
     PropertyPrivate,
@@ -96,6 +98,7 @@ enum Next {
 }
 
 enum TypeFrame {
+    Operand(type_operator::Head),
     Infer(infer::Head, infer::Phase),
     Postfix(type_postfix::Head),
     Index(type_postfix::Prefix, usize),
@@ -313,6 +316,7 @@ fn retry(q: Request, next: Next) -> Step {
             Frame::Retry(q, Next::UnaryFallback(jsx)),
         ),
         Next::UnaryFallback(jsx) => return unary::fallback(q, jsx),
+        Next::TypePostfix => return type_operator::postfix(q),
         Next::BindingArray => (
             NodeRule::ArrayBindingPattern,
             Frame::Retry(q, Next::BindingObject),
@@ -436,6 +440,7 @@ fn enter_secondary(
         Rule::Node(NodeRule::Decorator) => decorator::start(src, state, inner),
         Rule::Node(NodeRule::ArrowFunction) => arrow::start(src, state, inner),
         Rule::Node(NodeRule::FunctionType) => callable::function(state, inner),
+        Rule::Node(NodeRule::TypeOperator) => type_operator::start(src, state, inner),
         Rule::Node(NodeRule::ConstructorType) => callable::construct(src, state, inner),
         Rule::Node(NodeRule::InferType) => infer::start(src, state, inner),
         Rule::Node(NodeRule::ConciseBody) => concise::start(src, state.mode, inner),
@@ -601,6 +606,7 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
         TypeFrame::Postfix(head) => type_postfix::after_head(src, state, head, reply),
+        TypeFrame::Operand(head) => type_operator::after_operand(state, head, reply),
         TypeFrame::Infer(head, phase) => infer::resume(src, state, head, phase, reply),
         TypeFrame::Index(prefix, pos) => type_postfix::after_index(src, state, prefix, pos, reply),
     }
