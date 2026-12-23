@@ -54,6 +54,7 @@ const {
   driverCallables,
   driverTypeEntries,
   driverTypeSeries,
+  driverJSDoc,
   driverInfers,
   driverTypeReferences,
   driverTypeQueries,
@@ -5756,6 +5757,55 @@ for (const row of driverPostfixTypes) {
   const start = marks.findIndex(([id]) => id === 'postfix_type.primary')
   assert.ok(start >= 0, text)
   templateValue(reference, row, node, marks.slice(start), typeGoals(reference, node))
+}
+
+const jsdocCoverage = new Map()
+for (const row of driverJSDoc) {
+  const { name, text, rule, pos, shallow, target, full, code } = row
+  const file = parse(name, text)
+  const ext = name.split('.').at(-1)
+  if (!jsdocCoverage.has(ext)) jsdocCoverage.set(ext, new Set())
+  const seen = jsdocCoverage.get(ext)
+  const first = ['miss', 'bare', 'escape', 'named'].includes(target)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, first ? full : exhausted, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace)
+  compareDriverResult(file, row, rule, 'ordinary', target === 'pending' && { pending: 'jsdoc_parameter_type' })
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  if (target === 'miss') {
+    assert.deepEqual(full, emptyAccess, text)
+    continue
+  }
+  const view = sourceView(file)
+  const type = file.statements[0].type
+  const marks = typeMarks(file, view, type)
+  const at = marks.findIndex(([id]) => id.startsWith(rule + '.'))
+  assert.ok(at >= 0, text)
+  for (const [id] of full.marks) seen.add(id)
+  if (rule === 'jsdoc_parameters') {
+    const [keyword, open, , close] = type.getChildren(file)
+    const items = Object.fromEntries(projectFull(file, layouts, type).fields).parameters
+    assert.deepEqual(full.tree, { span: [view.offset(open.getStart(file)), view.offset(close.end)], items }, text)
+    assert.equal(view.offset(keyword.end), pos, text)
+    assert.deepEqual(full.marks, marks.slice(at), text)
+    const trace = [['normal', scannerOracle(file, view)(view.offset(keyword.pos), 'normal')], ...full.trace]
+    compareTrace(file, trace, type)
+    assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, type), text)
+  } else {
+    const node = rule === 'jsdoc_parameter' ? type.parameters[0] : type
+    templateValue(file, row, node, marks.slice(at), typeGoals(file, node))
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  const seen = jsdocCoverage.get(ext)
+  for (const label of ['jsdoc_function_type.reference', 'jsdoc_function_type.signature', 'jsdoc_parameters.list',
+    'jsdoc_parameter.this', 'jsdoc_parameter.new', 'jsdoc_parameter.unnamed', 'jsdoc_parameter_type.variadic',
+    'jsdoc_parameter_type.optional', 'signature_return.colon']) assert.ok(seen?.has(label), ext + ' ' + label)
 }
 
 const driverInferCoverage = new Map()
