@@ -19,6 +19,7 @@ import Proofs.TypeScript.Parser.DriverDecorator
 import Proofs.TypeScript.Parser.DriverDecorators
 import Proofs.TypeScript.Parser.DriverAnnotation
 import Proofs.TypeScript.Parser.DriverThisParameter
+import Proofs.TypeScript.Parser.DriverGroupsStart
 import Proofs.TypeScript.Parser.DriverPredicate
 import Proofs.TypeScript.Parser.DriverReturns
 import Proofs.TypeScript.Parser.DriverPropertyName
@@ -143,6 +144,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     let next ← concise.start src s.mode q
     ok (next, s)
   | .annotation => annotation.start src s q
+  | .parameter => do
+    let next ← groups.start s q
+    ok (next, s)
   | .this_parameter => this_parameter.start src s q
   | .type_or_predicate => do
     let next ← predicate.start src s q
@@ -289,6 +293,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     rw [WP.spec_ok]
     exact result
   · exact annotation.start_spec src s q ctx hm hc h h32 ih
+  · exact groups.start_spec src s q ctx hm hc h h32 ih
   · exact this_parameter.start_spec src s q ctx hm hc h h32 ih
   · rw [beginRule]
     apply WP.spec_bind (predicate.start_spec src s q ctx hm hc h ih)
