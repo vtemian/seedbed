@@ -650,7 +650,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::InitializerValue(saved, pos) => initializer_value(src, state, saved, pos, reply),
         Frame::TypeBound(x) => type_parameter::finish(src, state, x, reply),
         Frame::ParameterType(head, phase, pos) => {
-            type_parameter::finish_type(src, state, head, (phase, pos), reply)
+            type_parameter::finish_type(src, state, head, &(phase, pos), reply)
         }
     }
 }

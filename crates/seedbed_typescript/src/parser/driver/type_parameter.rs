@@ -101,7 +101,7 @@ pub(super) fn finish_type(
     src: &[u8],
     state: &mut Parser,
     head: Head,
-    marker: (Phase, usize),
+    marker: &(Phase, usize),
     reply: Reply,
 ) -> Step {
     match reply {
