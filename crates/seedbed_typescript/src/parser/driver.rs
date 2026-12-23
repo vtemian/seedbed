@@ -42,6 +42,7 @@ mod type_group;
 mod type_parameter;
 mod type_parameter_modifiers;
 mod type_parameter_name;
+mod type_primary;
 mod unary;
 mod yield_expression;
 
@@ -63,6 +64,7 @@ type Reply = Result<Value, StageError>;
 #[derive(Clone, Copy)]
 enum Next {
     Primary(atom::Alternative),
+    TypePrimary(type_primary::Alternative),
     UnaryAssertion(bool),
     UnaryFallback(bool),
     BindingArray,
@@ -132,6 +134,7 @@ enum Frame {
     Bracket(key::Head),
     Group(atom::Head),
     TypeGroup(type_group::Head),
+    TypeKeyword(Request),
     PropertyRest(Request, usize),
     Shorthand(binding_property::Head, usize),
     PropertyKey(binding_property::Head),
@@ -295,6 +298,7 @@ fn initializer(src: &[u8], state: &mut Parser, inner: Request) -> Step {
 fn retry(q: Request, next: Next) -> Step {
     let (target, frame) = match next {
         Next::Primary(alt) => return atom::retry(q, alt),
+        Next::TypePrimary(alt) => return type_primary::retry(q, alt),
         Next::UnaryAssertion(jsx) => (
             NodeRule::TypeAssertion,
             Frame::Retry(q, Next::UnaryFallback(jsx)),
@@ -523,6 +527,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::ElementAccess) => key::bracket(src, state, inner, key::Form::Element),
         Rule::Node(NodeRule::PrimaryExpression) => atom::start(src, state, inner),
         Rule::Node(NodeRule::ParenthesizedType) => type_group::start(src, state, inner),
+        Rule::Node(NodeRule::PrimaryType) => type_primary::start(inner),
         Rule::Node(_)
         | Rule::Items(_)
         | Rule::Delimited(_)
@@ -661,6 +666,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::Bracket(head) => key::finish(src, state, &head, reply),
         Frame::Group(head) => atom::finish(src, state, &head, reply),
         Frame::TypeGroup(head) => type_group::finish(src, state, &head, reply),
+        Frame::TypeKeyword(q) => type_primary::after_keyword(src, state.mode, q, reply),
         Frame::TemplateChild(flavor, context) => {
             template::after_child(src, state, flavor, context, reply)
         }
