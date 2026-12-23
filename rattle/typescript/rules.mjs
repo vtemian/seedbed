@@ -320,3 +320,31 @@ export function compilerInventory(names, text = read('compiler-rules.tsv')) {
   if (unseen.size) throw Error('Missing compiler rules ' + [...unseen].join(', '))
   return counts
 }
+
+export function listInventory(sites, proofs = read('specs/ListAgreement.antt'), table = read('compiler-rules.tsv')) {
+  const links = new Map()
+  for (const [signature, name] of proofs.matchAll(/^pub ([\w-]+) : [^\n]+(?:\n +[^\n]+)*/gm)) {
+    const context = signature.match(/\bts\.Stop(\w+)\b/)?.[1]
+    if (!context) continue
+    if (links.has(context)) throw Error('Duplicate stop proof for ' + context)
+    links.set(context, name)
+  }
+  const callers = new Map(table.trimEnd().split('\n').slice(1).map(row => {
+    const [name, status, targets] = row.split('\t')
+    return [name, { status, targets: targets.split(',') }]
+  }))
+  const unused = new Set(links.keys())
+  const rows = sites.map(site => {
+    const proof = links.get(site.context)
+    if (!proof) throw Error('Missing stop proof for ' + site.context)
+    unused.delete(site.context)
+    const caller = callers.get(site.caller)
+    if (!caller || !['partial', 'mapped'].includes(caller.status)) throw Error('Unlinked list caller ' + site.caller)
+    const productions = site.context === 'JSDocParameters' ? ['parse_jsdoc_function']
+      : site.caller === 'parseParametersWorker' ? ['parse_parameters'] : caller.targets
+    if (!productions.every(p => caller.targets.includes(p))) throw Error('Missing parameter list ' + site.context)
+    return { ...site, productions, proof }
+  })
+  if (unused.size) throw Error('Unreferenced stop proofs for ' + [...unused].join(', '))
+  return rows
+}

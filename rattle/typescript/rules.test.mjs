@@ -4,7 +4,7 @@ import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
 import { awaitBarrier, compilerRules, declarationCases, expressionFields, listCases, listSites, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
-import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
+import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
 const file = table.split('\n').find(row => row.startsWith('file\t'))
@@ -399,6 +399,22 @@ test('parser list calls preserve context, item, brackets and test order', () => 
   assert.throws(() => listSites(change('parseTupleType', '21 /* TupleElementTypes */', '99')), /Unknown list context/)
   assert.throws(() => listSites(change('parseBracketedList', 'kind, parseElement);', 'kind, other);')),
     /forwarding call/)
+})
+
+test('all list call sites link to a mapped production and to their specific stop proof', () => {
+  const sites = listSites(parserFunctions())
+  const rows = listInventory(sites)
+  assert.equal(rows.length, 30)
+  assert.equal(rows.find(row => row.context === 'SwitchClauseStatements').proof, 'statements')
+  assert.deepEqual(rows.find(row => row.context === 'JSDocParameters').productions, ['parse_jsdoc_function'])
+  const proofs = readFileSync('specs/ListAgreement.antt', 'utf8')
+  assert.throws(() => listInventory(sites, proofs.replace('pub generics :', 'generics :')),
+    /Missing stop proof for TypeParameters/)
+  assert.throws(() => listInventory(sites.filter(site => site.context !== 'JsxAttributes')),
+    /Unreferenced stop proofs for JsxAttributes/)
+  assert.throws(() => listInventory([{ ...sites[0], caller: 'parseList' }]), /Unlinked list caller/)
+  assert.throws(() => listInventory(sites, proofs.replace('ts.StopTypeMembers', 'ts.StopClassMembers')),
+    /Duplicate stop proof for ClassMembers/)
 })
 
 test('statement dispatch follows compiler cases, arguments and fallthrough', () => {

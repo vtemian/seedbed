@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { compilerRules } from './compiler.mjs'
-import { agreement, budgets, compilerInventory, entryPoints, growth, inventory, replay } from './rules.mjs'
+import { compilerRules, listSites, parserFunctions } from './compiler.mjs'
+import { agreement, budgets, compilerInventory, entryPoints, growth, inventory, listInventory, replay } from './rules.mjs'
 
 function files(dir, suffix) {
   return readdirSync(dir, { withFileTypes: true })
@@ -54,6 +54,7 @@ const size = counts.reduce((a, b) => a + b, 0)
 const scopes = inventory()
 const upstream = compilerRules()
 const compiler = compilerInventory(upstream)
+const lists = listInventory(listSites(parserFunctions()))
 const goals = agreement()
 const limits = budgets(Object.values(goals).flat())
 const { steps, pending } = replay(Object.values(goals).flat())
@@ -95,6 +96,22 @@ const report = [
   'The check enforces complete bookkeeping and validates production names. A mapping gives',
   'no guarantee of compiler equivalence. See [grammar obligations](README.md#grammar-obligations)',
   'for the AnTT statements and [known differences](README.md#known-differences) for counterexamples.', '',
+  '## Compiler list calls', '',
+  'The [extractor](compiler.mjs) finds ' + lists.length + ' direct calls in ' +
+    new Set(lists.map(site => site.context)).size + ' contexts. It checks that ordinary',
+  'lists test the terminator first. Delimited lists test the item first and continue on a comma.',
+  'Bracketed lists forward to the delimited helper. Bracket numbers below are opening and',
+  'closing token kinds. The semicolon option affects recovery after a missing comma.', '',
+  '[CompilerLists](specs/CompilerLists.antt) specifies all 26 termination tests.',
+  'JSX children and JSDoc comments have dedicated loops. RestProperties has no direct call.',
+  'The final column names the [AnTT comparison](specs/ListAgreement.antt) of the stop',
+  'condition with the local grammar. Source and heritage use one-way implications.',
+  'Variable and generic lists require a failed start test. The type argument comparison',
+  'applies after an item. These results leave item parsing and recovery as separate obligations.', '',
+  '| Context | Caller | Helper and options | Item | Local productions | Stop proof |',
+  '| --- | --- | --- | --- | --- | --- |',
+  ...lists.map(site => '| ' + [site.context, site.caller, [site.helper, site.delimiters].filter(Boolean).join(' '),
+    quote(site.callback.replaceAll('|', '\\|')), site.productions.map(quote).join(', '), quote(site.proof)].join(' | ') + ' |'), '',
   '## Agreement of recursive calls', '',
   'These counts classify the contracts for [linked goals](specs/Goals.antt) in',
   '[the induction](specs/Induction.antt). An induction step can still depend on',

@@ -49,6 +49,53 @@ The check enforces complete bookkeeping and validates production names. A mappin
 no guarantee of compiler equivalence. See [grammar obligations](README.md#grammar-obligations)
 for the AnTT statements and [known differences](README.md#known-differences) for counterexamples.
 
+## Compiler list calls
+
+The [extractor](compiler.mjs) finds 30 direct calls in 23 contexts. It checks that ordinary
+lists test the terminator first. Delimited lists test the item first and continue on a comma.
+Bracketed lists forward to the delimited helper. Bracket numbers below are opening and
+closing token kinds. The semicolon option affects recovery after a missing comma.
+
+[CompilerLists](specs/CompilerLists.antt) specifies all 26 termination tests.
+JSX children and JSDoc comments have dedicated loops. RestProperties has no direct call.
+The final column names the [AnTT comparison](specs/ListAgreement.antt) of the stop
+condition with the local grammar. Source and heritage use one-way implications.
+Variable and generic lists require a failed start test. The type argument comparison
+applies after an item. These results leave item parsing and recovery as separate obligations.
+
+| Context | Caller | Helper and options | Item | Local productions | Stop proof |
+| --- | --- | --- | --- | --- | --- |
+| SourceElements | parseSourceFileWorker | parseList | `parseStatement` | `file`, `pass`, `preview`, `prepare`, `reparse` | `source` |
+| TypeArguments | parseTypeArgumentsOfTypeReference | parseBracketedList 30/32 | `parseType` | `parse_type_arguments` | `after-type` |
+| TypeParameters | parseTypeParameters | parseBracketedList 30/32 | `parseTypeParameter` | `parse_type_parameters` | `generics` |
+| JSDocParameters | parseParametersWorker | parseDelimitedList | `parseJSDocParameter` | `parse_jsdoc_function` | `documentation` |
+| Parameters | parseParametersWorker | parseDelimitedList | `() => allowAmbiguity ? parseParameter(savedAwaitContext) : parseParameterForSpeculation(savedAwaitContext)` | `parse_parameters` | `parameters` |
+| Parameters | parseIndexSignatureDeclaration | parseBracketedList 23/24 | `() => parseParameter(false)` | `parse_index_signature` | `parameters` |
+| TypeMembers | parseObjectTypeMembers | parseList | `parseTypeMember` | `parse_type_body`, `parse_members` | `members` |
+| TypeMembers | parseMappedType | parseList | `parseTypeMember` | `parse_mapped` | `members` |
+| TupleElementTypes | parseTupleType | parseBracketedList 23/24 | `parseTupleElementNameOrTupleElementType` | `parse_tuple` | `tuple` |
+| JsxAttributes | parseJsxAttributes | parseList | `parseJsxAttribute` | `attributes` | `attributes` |
+| ArgumentExpressions | parseArgumentList | parseDelimitedList | `parseArgumentExpression` | `items` | `arguments` |
+| TypeArguments | parseTypeArgumentsInExpression | parseDelimitedList | `parseType` | `type_args` | `after-type` |
+| ArrayLiteralMembers | parseArrayLiteralExpression | parseDelimitedList | `parseArgumentOrArrayLiteralElement` | `parse_primary`, `items` | `array` |
+| ObjectLiteralMembers | parseObjectLiteralExpression | parseDelimitedList semicolon recovery | `parseObjectLiteralElement` | `parse_primary`, `items` | `properties` |
+| BlockStatements | parseBlock | parseList | `parseStatement` | `parse_block` | `block` |
+| SwitchClauseStatements | parseCaseClause | parseList | `parseStatement` | `parse_switch` | `statements` |
+| SwitchClauseStatements | parseDefaultClause | parseList | `parseStatement` | `parse_switch` | `statements` |
+| SwitchClauses | parseCaseBlock | parseList | `parseCaseOrDefaultClause` | `parse_switch` | `clauses` |
+| ObjectBindingElements | parseObjectBindingPattern | parseDelimitedList | `parseObjectBindingElement` | `parse_binding` | `object-pattern` |
+| ArrayBindingElements | parseArrayBindingPattern | parseDelimitedList | `parseArrayBindingElement` | `parse_binding` | `array-pattern` |
+| VariableDeclarations | parseVariableDeclarationList | parseDelimitedList | `inForStatementInitializer ? parseVariableDeclaration : parseVariableDeclarationAllowExclamation` | `parse_variables` | `variables-end` |
+| HeritageClauses | parseHeritageClauses | parseList | `parseHeritageClause` | `heritage` | `heritage` |
+| HeritageClauseElement | parseHeritageClause | parseDelimitedList | `parseExpressionWithTypeArguments` | `heritage` | `bases` |
+| TypeArguments | tryParseTypeArguments | parseBracketedList 30/32 | `parseType` | `parse_type_arguments` | `after-type` |
+| ClassMembers | parseClassMembers | parseList | `parseClassElement` | `parse_class` | `class` |
+| EnumMembers | parseEnumDeclaration | parseDelimitedList | `parseEnumMember` | `enumeration` | `enumeration` |
+| BlockStatements | parseModuleBlock | parseList | `parseStatement` | `module` | `block` |
+| ImportAttributes | parseImportAttributes | parseDelimitedList semicolon recovery | `parseImportAttribute` | `parse_attribute_list` | `options` |
+| ImportOrExportSpecifiers | parseNamedImportsOrExports | parseBracketedList 19/20 | `parseImportSpecifier` | `parse_specifiers` | `specifiers` |
+| ImportOrExportSpecifiers | parseNamedImportsOrExports | parseBracketedList 19/20 | `parseExportSpecifier` | `parse_specifiers` | `specifiers` |
+
 ## Agreement of recursive calls
 
 These counts classify the contracts for [linked goals](specs/Goals.antt) in

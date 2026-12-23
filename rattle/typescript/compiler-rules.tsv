@@ -155,7 +155,7 @@ parseParameter	mapped	parse_parameter	-
 parseParameterForSpeculation	partial	function_type,parse_parameter	Shared parameter rules omit some ambiguity checks
 parseParameterWorker	partial	parse_parameter	No separate allowAmbiguity refusal after a rest token
 parseParameters	mapped	parse_parameters	-
-parseParametersWorker	mapped	parse_parameters	-
+parseParametersWorker	mapped	parse_parameters,parse_jsdoc_function	-
 parseParenthesizedArrowFunctionExpression	mapped	arrow_start,arrow_signature,try_arrow	-
 parseParenthesizedExpression	mapped	parse_primary,grouped	-
 parseParenthesizedType	mapped	parse_base	-
