@@ -514,6 +514,7 @@ pub mod ProductionBudget
 pub mod NestedCursor
 pub mod BlockFields
 pub mod ClauseFields
+pub mod ExpressionStart
 pub mod BodyOrigin
 pub mod BodyFields
 pub mod FlowFields

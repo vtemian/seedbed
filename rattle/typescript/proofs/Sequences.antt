@@ -112,3 +112,10 @@ pub parser-expression-parse_sequence-returns-clause-fields :
     needs.parser-expression-parse_sequence-returns-clause-fields-goal
 parser-expression-parse_sequence-returns-clause-fields known = λ _.
     fields.derive (parser-expression-parse_sequence-returns-clause-run known)
+
+use Rattle.seedbed_typescript.specs.ExpressionStart 256 as start
+
+pub parser-expression-parse_sequence-returns-clause-live :
+    needs.parser-expression-parse_sequence-returns-clause-live-goal
+parser-expression-parse_sequence-returns-clause-live known = λ _.
+    start.live (parser-expression-parse_sequence-returns-clause-run known)

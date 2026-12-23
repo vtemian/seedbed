@@ -26,6 +26,7 @@ pub(super) fn parse_sequence(p: &mut Parser) -> Step
     ensures agreement { sequence.Agreement p.old p.new result }
     ensures run { links.Run (links.seq true p.old p.new result) }
     ensures fields { result ≡ Ok tt → sequence_fields.Meaning 256 p.old p.new }
+    ensures live { result ≡ Ok tt → ¬ (p.old.token.kind ≡ 1) }
     ensures form { result ≡ Ok tt → expr.Builds expr.Expression p.old p.new × ¬ (p.new.token.kind ≡ 28) }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -47,6 +48,7 @@ pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
     ensures derivation { assign.Derive (assign.assignment-in allow_return_type) p.old p.new result }
     ensures run { links.Run (links.operand-in allow_return_type p.old p.new result) }
     ensures fields { result ≡ Ok tt → operand_fields.Meaning 256 p.old p.new }
+    ensures live { result ≡ Ok tt → ¬ (p.old.token.kind ≡ 1) }
     ensures form { result ≡ Ok tt → expr.Builds expr.Expression p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
