@@ -66,6 +66,8 @@ import Proofs.TypeScript.Parser.DriverPrimary
 import Proofs.TypeScript.Parser.DriverTypeGroup
 import Proofs.TypeScript.Parser.DriverTypePrimary
 import Proofs.TypeScript.Parser.DriverTypeQuery
+import Proofs.TypeScript.Parser.DriverEnumDeclaration
+import Proofs.TypeScript.Parser.DriverEnumMember
 import Proofs.TypeScript.Parser.DriverTypeReference
 import Proofs.TypeScript.Parser.DriverConstructor
 import Proofs.TypeScript.Parser.DriverMapped
@@ -173,6 +175,10 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .primary_type => do
     let next ← type_primary.start q
     ok (next, s)
+  | .enum_member => do
+    let next ← enumeration.named s q
+    ok (next, s)
+  | .enum_declaration => enumeration.start src s q
   | .type_reference => type_reference.start src s q
   | .type_query => type_query.start src s q
   | .property => array.spread src s q .Property
@@ -414,6 +420,10 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | jsdoc_parameter =>
     apply keep_parser (s := s) (entry := jsdoc.parameter src s.mode q)
     exact jsdoc.parameter_spec src s q ctx hm hc h ih
+  | enum_member =>
+    apply keep_parser (s := s) (entry := enumeration.named s q)
+    exact enumeration.named_spec src s q ctx hm hc h h32 ih
+  | enum_declaration => exact enumeration.start_spec src s q ctx hm hc h h32 ih
   | type_reference => exact type_reference.start_spec src s q ctx hm hc h h32 ih
   | type_query => exact type_query.start_spec src s q ctx hm hc h h32 ih
   | property => exact array.spread_spec src s q .Property ctx hm hc h h32 ih
