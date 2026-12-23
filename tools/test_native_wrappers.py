@@ -1,6 +1,7 @@
 import unittest
 
 import native_comparisons as comparisons
+import native_edges as edges
 import native_model
 import native_nodes as nodes
 import native_wrappers as wrappers
@@ -54,6 +55,30 @@ class WrapperCalls(unittest.TestCase):
         self.assertIn("known.borrow-parse_isnot_bitwise_or.new", evidence[""])
         self.assertIn("known.parse_is_bitwise_or.ensures.model", evidence[""])
         self.assertNotIn("known.parse_is_bitwise_or.", evidence["-in-Some-9"])
+
+    def test_expression_edges_only_parse_after_the_prefix_and_keep_the_child_on_success(self):
+        limits = wrappers.limits(wrappers.bodies(native_model.link.RATTLE))
+        for name, (_, _, child) in edges.PREFIX.items():
+            facts = edges.evidence(name, child, limits, native_model.child_call)
+            self.assertEqual("-in_err-budget" in facts, name.startswith("parse_"))
+            self.assertNotIn(f"known.{child}", facts["-then-not-at"])
+            self.assertIn(f"known.{child}.ensures.", facts[""])
+        for name, (_, _, child) in edges.SUFFIX.items():
+            facts = edges.evidence(name, child, limits, native_model.child_call)
+            self.assertEqual(set(facts), {"-in_err-found", "-else-found", "-then-at", ""})
+            self.assertIn(f"known.borrow-{child}.new", facts["-then-at"])
+            self.assertIn(f"known.{child}-found.ensures.", facts[""])
+        rules = {key: edges.PREFIX[key] for key in ("parse_star_annotation", "raise_cause")}
+        index = {"parameter.parse_star_annotation": ("F", "star_annotation", True),
+                 "expression.parse_star_expression": ("F", "star_expr", False),
+                 "statement.raise_cause": ("F", "cause", False),
+                 "statement.raise_cause.eq_def": ("P", "cause-eq", False),
+                 "expression.parse_expression": ("F", "expr", False)}
+        code = edges.render(rules, index, limits)
+        self.assertIn("prefix model.TokenKind-colon-con", code)
+        self.assertIn("source0.star_expr Star", code)
+        self.assertIn("source0.expr Expr", code)
+        self.assertIn("source1.cause-eq src s p d j", code)
 
     def test_node_builders_only_finish_after_a_successful_child(self):
         bounds = wrappers.limits(wrappers.bodies(native_model.link.RATTLE))

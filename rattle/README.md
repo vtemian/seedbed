@@ -887,6 +887,14 @@ Index zero covers depth exhaustion. Each successor follows another
 expression call, including an unknown cache entry, subject to the
 child rules' conditions. The index occurs only in proofs.
 
+`linked/Edges.antt` and the generated `EdgeRules` check ten rules
+that consume one token before trying their child. These include
+annotations, defaults, function returns, raise causes and assert
+messages. The child condition applies only after a matching prefix.
+Three other rules reject a following comma or walrus operator while
+retaining the child's state. The guard and single-slice proofs still
+require depth exhaustion when they enter their child.
+
 `linked/AtomGate.antt` selects the string parser for ordinary,
 formatted and template string tokens. A string start requires the
 existing cache or depth condition for `parse_strings`. Each of the
