@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Declarations {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.EnumAgreement 256 as enum-fields
 use Rattle.seedbed_typescript.specs.VariableAgreement 256 as var-fields
 use Rattle.seedbed_typescript.specs.Declarations as rule
@@ -703,3 +704,45 @@ pub parser-declaration-enumeration-returns-clause-compiler :
 parser-declaration-enumeration-returns-clause-compiler known =
     let d = parser-declaration-enumeration-returns-clause-derivation known in
     λ _. enum-fields.derive d.0 (links.supply (links.EnumCalls d.0) d.1)
+
+pub parser-declaration-class_member-returns-then-eat-clause-compiler :
+    needs.parser-declaration-class_member-returns-then-eat-clause-compiler-goal
+parser-declaration-class_member-returns-then-eat-clause-compiler known = λ ok.
+    checked-members.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-declaration-class_member-returns-then-eat-clause-fields known ok)
+
+pub parser-declaration-class_member-returns-then-nth-eq19-clause-compiler :
+    needs.parser-declaration-class_member-returns-then-nth-eq19-clause-compiler-goal
+parser-declaration-class_member-returns-then-nth-eq19-clause-compiler known = λ ok.
+    checked-members.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-declaration-class_member-returns-then-nth-eq19-clause-fields known ok)
+
+pub parser-declaration-class_member-returns-then-is_index_signature-clause-compiler :
+    needs.parser-declaration-class_member-returns-then-is_index_signature-clause-compiler-goal
+parser-declaration-class_member-returns-then-is_index_signature-clause-compiler known = λ ok.
+    checked-members.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-declaration-class_member-returns-then-is_index_signature-clause-fields known ok)
+
+pub parser-declaration-class_member-returns-then-method-ne175-clause-compiler :
+    needs.parser-declaration-class_member-returns-then-method-ne175-clause-compiler-goal
+parser-declaration-class_member-returns-then-method-ne175-clause-compiler known = λ ok.
+    checked-members.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-declaration-class_member-returns-then-method-ne175-clause-fields known ok)
+
+pub parser-declaration-class_member-returns-then-constructor_name-clause-compiler :
+    needs.parser-declaration-class_member-returns-then-constructor_name-clause-compiler-goal
+parser-declaration-class_member-returns-then-constructor_name-clause-compiler known = λ ok.
+    checked-members.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-declaration-class_member-returns-then-constructor_name-clause-fields known ok)
+
+pub parser-declaration-class_member-returns-then-at-clause-compiler :
+    needs.parser-declaration-class_member-returns-then-at-clause-compiler-goal
+parser-declaration-class_member-returns-then-at-clause-compiler known = λ ok.
+    checked-members.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-declaration-class_member-returns-then-at-clause-fields known ok)
+
+pub parser-declaration-class_member-returns-clause-compiler :
+    needs.parser-declaration-class_member-returns-clause-compiler-goal
+parser-declaration-class_member-returns-clause-compiler known = λ ok.
+    checked-members.certified {a = known.args.p.old} {b = known.args.p.new}
+        (parser-declaration-class_member-returns-clause-fields known ok)

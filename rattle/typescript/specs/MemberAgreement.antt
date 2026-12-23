@@ -1,0 +1,98 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, false, inl, inr, refl, ◌≡◌, ◌⊎◌
+mod MemberAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, left, Output
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, One, Layout, Optional
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc, modifiers
+from Rattle.seedbed_typescript.specs.SignatureAgreement cap use series, Tail, tail
+from Rattle.seedbed_typescript.specs.VariableAgreement cap use annotation, initializer
+from Rattle.seedbed_typescript.specs.EnumAgreement cap use key
+from Rattle.seedbed_typescript.specs.MemberHead cap use Marked, absent, present
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.MemberFields cap as members
+use Rattle.seedbed_typescript.specs.ClassFields cap as classes
+use Rattle.seedbed_typescript.specs.PropertyFields cap as props
+use Rattle.seedbed_typescript.specs.KeyAgreement cap as keys
+
+pub token : {p : ℕ → Type 0} {s : List ℕ} {k : ℕ} {flag : Bool} {v : View} →
+    p k → Marked s k flag v → Optional p v
+token _ absent = inl refl
+token h (present _) = inr (row h)
+
+missing : {s : List ℕ} {k : ℕ} {v : View} → Marked s k false v → v ≡ nil
+missing absent = refl
+
+pub index : {s : List ℕ} {mods xs : View} →
+    Many schema.ModifierLike mods → props.Indexed s xs → Layout 182 (join mods xs)
+index {mods = mods} {xs} pre d =
+    let eq : join mods xs ≡ join mods (join nil (join d.0 d.1)) = grind only (d.6, left (join d.0 d.1)) in
+    rw eq (schema.index-signature pre (series schema.ParameterDeclaration refl d.4) (annotation d.5) schema.empty)
+
+abbrev pub Indexed : Mark → Parser → Parser → Type 0
+Indexed m a b = (first : Parser) (mods : View) → m ≡ mark first → Many schema.ModifierLike mods →
+    Output first a mods → Ready a → (v : View) × Layout 182 v × Builds first b 182 v
+
+pub indexed : {m : Mark} {a b : Parser} → props.IndexField m a b → Indexed m a b
+indexed d first mods eq pre out cur =
+    let v = d first mods eq out cur in
+    (join mods v.0, index pre v.1, v.2)
+
+pub accessor : {mods name xs : View} {k : ℕ} → ((k ≡ 178) ⊎ (k ≡ 179)) →
+    Many schema.ModifierLike mods → One schema.PropertyName name → Tail xs →
+    Layout k (join (join mods name) xs)
+accessor {mods} {name} {xs} kind pre id t =
+    let eq : join (join mods name) xs ≡ join mods (join name (join t.0 (join t.1 (join t.2 t.3)))) =
+        grind only (assoc mods name xs, t.8) in
+    rw eq (elim kind [
+      | inl h ↦ rw h (schema.get-accessor t.7 pre id t.5 t.6 t.4)
+      | inr h ↦ rw h (schema.set-accessor t.7 pre id t.5 t.6 t.4)
+    ])
+
+call : {s : List ℕ} {k : ℕ} {pre xs : View} → members.Head s k pre → Tail xs → Layout k (join pre xs)
+call {xs = xs} (members.constructor {mods = mods} m) t =
+    let rest = join t.0 (join t.1 (join t.2 t.3)) in
+    let eq : join mods xs ≡ join mods (join nil rest) = grind only (t.8, left rest) in
+    rw eq (schema.constructor t.7 (modifiers m.2) (inl refl) t.5 t.6 t.4)
+call (members.accessor k m n) t = accessor k (modifiers m.2) (keys.one (key n.3)) t
+call {pre = pre} {xs} (members.method-name h) t =
+    let rest = join t.0 (join t.1 (join t.2 t.3)) in
+    let eq : join pre xs ≡ join h.0 (join h.1 (join h.2 (join h.3 (join nil rest)))) =
+        grind only (h.8, t.8, left rest, assoc (join (join h.0 h.1) h.2) h.3 xs,
+            assoc (join h.0 h.1) h.2 (join h.3 xs), assoc h.0 h.1 (join h.2 (join h.3 xs))) in
+    rw eq (schema.method-declaration (token refl h.5) t.7 (inl refl) (modifiers h.4.2)
+        (keys.one (key h.6.3)) t.5 (token refl h.7) t.6 t.4)
+
+pub layout : {s : List ℕ} {k stop : ℕ} {v : View} → members.Shape s stop k v → Layout k v
+unfolding join
+layout members.empty = schema.semicolon-class-element
+layout {stop = stop} (members.static {rows = xs} {start} m _) =
+    schema.class-static-block-declaration {slot-body = add nil 242 start stop xs} (row refl) (modifiers m.2)
+layout (members.index m d) = index (modifiers m.2) d
+layout (members.callable h d) = call h (tail d)
+layout (members.property {pre = pre} {tail = xs} h d) =
+    let eq : join pre xs ≡ join h.0 (join h.2 (join h.3 (join d.3 (join d.4 d.5)))) =
+        grind only (h.8, missing h.5, d.9, assoc (join h.0 h.2) h.3 xs, assoc h.0 h.2 (join h.3 xs)) in
+    rw eq (schema.property-declaration (token refl d.6) (initializer d.8.2) (modifiers h.4.2)
+        (keys.one (key h.6.3)) (token refl h.7) (annotation d.8.1))
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (k : ℕ) × (v : View) × members.Kind k × members.Shape a.source.now b.end k v ×
+    Layout k v × Builds a b k v
+
+pub certified : {a b : Parser} → members.Meaning a b → Meaning a b
+certified d cur =
+    let v = d cur in
+    (v.0, v.1, v.2, v.3, layout v.3, v.4)
+
+pub data Checked : View → Type 0 where
+    empty : Checked nil
+    snoc : {pre kids : View} {k start stop : ℕ} → Checked pre → members.Kind k → Layout k kids →
+        Checked (add pre k start stop kids)
+
+pub rows : {s : List ℕ} {i j : ℕ} {v : View} → classes.Members s i v j → Checked v
+rows classes.empty = empty
+rows (classes.snoc pre _ kind d) = snoc (rows pre) kind (layout d)

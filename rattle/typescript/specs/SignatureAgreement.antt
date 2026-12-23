@@ -157,7 +157,7 @@ result : {v : View} → signatures.ResultType v → Optional ts.TypeNode v
 result signatures.absent = inl refl
 result (signatures.typed {k} h) = inr (row ((kinds.type-node cap k).1 (inl (inl h))))
 
-abbrev Tail : View → Type 0
+abbrev pub Tail : View → Type 0
 Tail v = (ty args ret body : View) × Many schema.TypeParameterDeclaration ty ×
     Many schema.ParameterDeclaration args × Optional ts.TypeNode ret × Optional schema.FunctionBody body ×
     v ≡ join ty (join args (join ret body))
@@ -168,7 +168,7 @@ signature {body = b} h d =
      series schema.ParameterDeclaration refl h.3.1, result h.3.2, d,
      grind only (h.3.3, assoc (join h.0 h.1) h.2 b, assoc h.0 h.1 (join h.2 b)))
 
-tail : {s : List ℕ} {k stop : ℕ} {v : View} → methods.Layout s k stop v → Tail v
+pub tail : {s : List ℕ} {k stop : ℕ} {v : View} → methods.Layout s k stop v → Tail v
 unfolding join
 tail (methods.signature h _) = signature {body = nil} h (inl refl)
 tail {stop = stop} (methods.defined {rows = xs} {start} h _) =

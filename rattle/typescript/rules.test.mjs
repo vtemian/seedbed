@@ -127,6 +127,7 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',compiler=HeritageAgreement.Meaning', '')), /Unlisted grammar clause heritage compiler/)
   assert.throws(() => inventory(table.replace(',compiler=EnumAgreement.Meaning', '')), /Unlisted grammar clause enumeration compiler/)
   assert.throws(() => inventory(table.replace(',compiler=ExportFields.Group', '')), /Unlisted grammar clause export_bindings compiler/)
+  assert.throws(() => inventory(table.replace(',compiler=MemberAgreement.Meaning', '')), /Unlisted grammar clause class_member compiler/)
   assert.throws(() => inventory(table.replace(',compiler=UnaryAgreement.Meaning', '')), /Unlisted grammar clause parse_unary compiler/)
   assert.throws(() => inventory(table.replace(',compiler=BinaryAgreement.Meaning', '')), /Unlisted grammar clause parse_binary compiler/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)

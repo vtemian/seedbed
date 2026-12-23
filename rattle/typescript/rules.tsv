@@ -38,7 +38,7 @@ heritage	composition	derivation=Links.Heritage,compiler=HeritageAgreement.Meanin
 parse_class	composition	derivation=Links.Class,compiler=SignatureAgreement.ClassExpression	ClassDriver.total
 field_end	terminal	transition=Methods.FieldEnd	FieldDriver.ending
 parse_field	composition	derivation=Links.ClassField	FieldDriver.total
-class_member	composition	derivation=Links.Member	MemberDriver.total
+class_member	composition	derivation=Links.Member,compiler=MemberAgreement.Meaning	MemberDriver.total
 parse_sequence	composition	derivation=Expressions.Sequence,run=Links.Run,agreement=SequenceProof.Agreement,compiler=OperandAgreement.Meaning	SequenceDriver.total
 parse_expr	composition	derivation=Assignments.Derive,run=Links.Run,compiler=OperandAgreement.Meaning	ExpressionDriver.total
 arrow_start	composition	derivation=Links.ArrowProbe	ArrowProbeDriver.total
