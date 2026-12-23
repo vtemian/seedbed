@@ -1666,8 +1666,16 @@ returned by a miss. `parse_await_primary` checks depth first.
 The proof index counts available recursive entries. Index zero
 requires depth exhaustion. Each successor exposes the token test,
 recursive operand and remaining alternatives in order. A successful
-operand is wrapped at its original prefix position. The fallbacks
-to power and comparison currently require depth zero.
+operand is wrapped at its original prefix position. The logical
+negation fallback to comparison currently requires depth zero.
+
+`linked/Power.antt` connects `parse_factor` and `parse_power` in
+both directions. The base must meet the `parse_await_primary`
+condition. Only a hit followed by `**` needs the recursive factor
+condition, at the position after the operator and in the state
+returned by the base. A missing exponent returns the left hit
+with the state from the right operand attempt. Successful powers
+allocate a binary node through the end of the right operand.
 
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native

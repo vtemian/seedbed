@@ -1715,6 +1715,23 @@ def binary_operator(target):
           (), ("state.now", "pos", "level"), evidence=native_rules.branches(cases, "level"))
 
 
+def power(target):
+    file = "parser/expression"
+    signature = "fn power_operator(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+    tail = {"-then-not-at": "(grind default_tactic)"}
+    for ending, proof in hit_outcomes("known.finish.ensures.model", repeat=True).items():
+        if ending == "-else-found":
+            ending += "-2"
+        tail[ending] = f"""((λ _. (known.borrow-parse_factor.new, known.parse_factor-found.result,
+            known.parse_factor-found.ensures.prefix, {proof})), grind default_tactic)"""
+    facts = child_call("parse_await_primary", tail, "known.parse_await_primary-found.ensures.built")
+    paths(target, file, "power_operator", signature, "Power", "Operator", "power_operator_model",
+          tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="power")
+    paths(target, file, "parse_power", pattern_signature("parse_power"), "Power", "Power", "power_model",
+          ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="power",
+          evidence=depth_evidence("power_operator", "known.power_operator.ensures.power"))
+
+
 def unary(target):
     file = "parser/expression"
 
@@ -1735,7 +1752,8 @@ def unary(target):
             call = f"(known.unary-found{suffix}.ensures.prefix f model.Unary-{tag}-con refl)"
             return choice_evidence("unary", fallback, call, occurrence=n)
 
-        branches = native_choices.ordered([*tags, tail], arm, f"known.{tail}.ensures.ordered")
+        fallback = "(known.parse_power.ensures.power f)" if tail == "parse_power" else f"known.{tail}.ensures.ordered"
+        branches = native_choices.ordered([*tags, tail], arm, fallback)
         add(name, model, proof, {k: f"(λ f. {v})" for k, v in branches.items()})
 
     signature = pattern_signature("unary").removeprefix("pub(super) ").replace(
@@ -3259,7 +3277,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "BinaryOperator", "Comparison", "Guarded", "BuildNode", "Unary", "Augassign",
+               "LookaheadRules", "OptionalMatch", "BinaryOperator", "Comparison", "Guarded", "BuildNode", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
@@ -3351,6 +3369,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     lookahead_rules(target)
     binary_operator(target)
     unary(target)
+    power(target)
     comparisons(target)
     (_, _, tags), = native_cases.enums(types, rows)["Compare"]
     native_comparisons.attach(target, draft, tags, paths, pattern_signature, choice_evidence)

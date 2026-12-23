@@ -3,6 +3,7 @@ from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
 from ml.Proofs.Parser.Factor use unary-eq_def, factor-raw-eq_def, parse-factor-eq_def
 from ml.Proofs.Parser.Inversion use inversion-raw-eq_def, parse-inversion-eq_def
 from ml.SeedbedPython.FunsPart001 use unary_token, unary-operator, seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart022 use parse-await-primary
 from ml.SeedbedPython.FunsPart024 use unary, factor-raw, parse-factor, parse-power, inversion-raw, parse-inversion,
     parse-comparison
 from ml.SeedbedPython.Types use Unary, Unary-Not-con as neg, Unary-plus-con as plus, Unary-minus-con as minus,
@@ -13,15 +14,16 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep, Finish
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.Cases use Model-unary_token, Model-unary_operator
-from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Depth, descend, down, Call, wrap, apply_call, Act, Post, Good, Outcome
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit, Depth, descend, down, Call, wrap, apply_call, Act, Post, Good, Outcome
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, leaf, prove
+from Rattle.seedbed_python.specs.NodeCalls use parse_await_primary-plan
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
 from Rattle.seedbed_python.specs.Steps use with_value
 from Rattle.seedbed_python.specs.Storage use Count, count
-from RattleGenerated.Prelude use List, ◌⊎◌, inl, inr
+from RattleGenerated.Prelude use List, Some, Ok, ◌⊎◌, inl, inr
 from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
 
 abbrev Parser : Type 0
@@ -50,8 +52,16 @@ arm w P = alt word_code project.tree-NodeId (use_op w) (Need P (project.parser-e
 abbrev base : Domain
 base xs old i d = d ≤ 0
 
-abbrev signs : Stage
-signs P = arm plus P (arm minus P (arm inv P (leaf word_code project.tree-NodeId parse-power base)))
+abbrev pub Operands : Domain → Domain
+Operands P xs old i d = parse_await_primary-plan.1 xs old i d ×
+    ((mid : Parser) (left : Hit) → Exact parse-await-primary xs old mid i d (Ok (Some left)) →
+      Has mid.tokens left.end rt.token-TokenKind.DoubleStar → P xs mid (left.end + 1) d)
+
+abbrev pub PowerNeed : Domain → Domain
+PowerNeed P xs old i d = (n : ℕ) → n + 1 ≡ d → Operands P xs old i n
+
+abbrev pub signs : Stage
+signs P = arm plus P (arm minus P (arm inv P (leaf word_code project.tree-NodeId parse-power (PowerNeed P))))
 
 abbrev inversion : Stage
 inversion P = arm neg P (leaf word_code project.tree-NodeId parse-comparison base)

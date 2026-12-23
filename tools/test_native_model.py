@@ -569,6 +569,24 @@ class ImplementationLinks(unittest.TestCase):
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.finish.ensures.model" in body, not suffix)
 
+    def test_power_retries_factor_only_after_the_double_star(self):
+        source = self.root / "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()
+        source.write_text(original)
+        native_model.unary(self.root)
+        native_model.power(self.root)
+        self.assertEqual(port_runtime.erase("parser/expression", original).split(),
+                         port_runtime.erase("parser/expression", source.read_text()).split())
+        proof = self.lib.read_text()
+        self.assertIn("known.parse_power.ensures.power f", proof)
+        self.assertIn("known.power_operator.ensures.power", proof)
+        for end in ("-in_err-found", "-else-found", "-then-not-at", "-in_err-found-2", "-else-found-2", ""):
+            clause = f"power_operator-returns{end}-clause-power known = power_operator_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.parse_await_primary-found.ensures.built", body)
+            self.assertEqual("known.parse_factor-found.ensures.prefix" in body, not end or end.endswith("-2"))
+            self.assertEqual("known.finish.ensures.model" in body, not end)
+
     def test_cached_argument_reads_the_expression_entry_only_after_the_initial_guards(self):
         source = self.root / "src/parser/expression.rt"
         original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()
