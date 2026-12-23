@@ -42,6 +42,9 @@ def driverRules : Rule → Bool
   | .primary_expression => true
   | .parenthesized_type => true
   | .primary_type => true
+  | .jsdoc_function_type => true
+  | .jsdoc_parameters => true
+  | .jsdoc_parameter => true
   | .type_reference => true
   | .type_query => true
   | .property => true

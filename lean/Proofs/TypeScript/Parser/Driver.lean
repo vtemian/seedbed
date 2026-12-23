@@ -25,6 +25,9 @@ import Proofs.TypeScript.Parser.DriverTypeEntry
 import Proofs.TypeScript.Parser.DriverTypeSeries
 import Proofs.TypeScript.Parser.DriverInferStart
 import Proofs.TypeScript.Parser.DriverTypePostfix
+import Proofs.TypeScript.Parser.DriverJSDocFunction
+import Proofs.TypeScript.Parser.DriverJSDocList
+import Proofs.TypeScript.Parser.DriverJSDocParameter
 import Proofs.TypeScript.Parser.DriverGenericArrowHead
 import Proofs.TypeScript.Parser.DriverTypeParameterStart
 import Proofs.TypeScript.Parser.DriverParenthesizedHead
@@ -132,6 +135,11 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     let next ← array.elements s q
     ok (next, s)
   | .array_literal => array.literal src s q .Array
+  | .jsdoc_function_type => jsdoc.start src s q
+  | .jsdoc_parameters => jsdoc.parameters src s q
+  | .jsdoc_parameter => do
+    let next ← jsdoc.parameter src s.mode q
+    ok (next, s)
   | .tuple_type => compound.start src s q .Tuple
   | .type_literal => compound.start src s q .Literal
   | .object_literal => array.literal src s q .Object
@@ -339,6 +347,13 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   · exact atom.start_spec src s q ctx hm hc h h32 ih
   · exact type_group.start_spec src s q ctx hm hc h h32 ih
   · exact type_primary.start_spec src s q ctx hm hc h ih
+  · exact jsdoc.start_spec src s q ctx hm hc h h32 ih
+  · exact jsdoc.parameters_spec src s q ctx hm hc h ih
+  · rw [beginRule]
+    apply WP.spec_bind (jsdoc.parameter_spec src s q ctx hm hc h ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
   · exact type_reference.start_spec src s q ctx hm hc h h32 ih
   · exact type_query.start_spec src s q ctx hm hc h h32 ih
   · exact array.spread_spec src s q .Property ctx hm hc h h32 ih

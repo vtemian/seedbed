@@ -63,15 +63,15 @@ private theorem assoc (a b c : Reply Node) :
   | hit => rfl
   | fail why => cases why <;> rfl
 
-private theorem final_choice (off : extra .jsdoc_function_type = false) (rest : Reply Node) :
-    choiceReply (markReply .primary_type "jsdoc_function" pos
-      (run (incremental extra) src d .jsdoc_function_type ctx pos)) rest =
-      markReply .primary_type "jsdoc_function" pos
-        (run (incremental extra) src d .jsdoc_function_type ctx pos) := by
+private theorem final_choice (off : extra .jsdoc_non_nullable_type = false) (rest : Reply Node) :
+    choiceReply (markReply .primary_type "bang" pos
+      (run (incremental extra) src d .jsdoc_non_nullable_type ctx pos)) rest =
+      markReply .primary_type "bang" pos
+        (run (incremental extra) src d .jsdoc_non_nullable_type ctx pos) := by
   rw [run, incremental_pending rfl off]
   cases d <;> rfl
 
-theorem eval_primaryType (off : extra .jsdoc_function_type = false) :
+theorem eval_primaryType (off : extra .jsdoc_non_nullable_type = false) :
     eval src (run (incremental extra) src d) ctx pos primaryType =
       primaryTypeReply src (run (incremental extra) src d) ctx pos := by
   simp only [primaryType, eval_choice, eval_tag, active, ↓reduceIte, eval_ref,
@@ -80,7 +80,7 @@ theorem eval_primaryType (off : extra .jsdoc_function_type = false) :
   erw [eval_primaryTypeThis]
 
 theorem run_incremental_primary_type (d : Nat) (on : extra .primary_type = true)
-    (off : extra .jsdoc_function_type = false) :
+    (off : extra .jsdoc_non_nullable_type = false) :
     run (incremental extra) src (d + 1) .primary_type ctx pos =
       primaryTypeReply src (run (incremental extra) src d) ctx pos := by
   rw [run, incremental_step (body := primaryType) on rfl]
