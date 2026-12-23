@@ -6,6 +6,7 @@ pub mod CompilerLookahead
 pub mod CompilerStatements
 pub mod VariableLookahead
 pub mod DeclarationLookahead
+pub mod StatementLookahead
 pub mod ListAgreement
 pub mod Operators
 pub mod Greater
