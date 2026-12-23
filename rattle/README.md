@@ -909,6 +909,14 @@ slice even if the child succeeded. For each item of a tuple the
 slice alternative comes before the starred expression. The latter
 uses the expression rule after the star and allocates only on a hit.
 
+The `parse_slices` proof in `linked/Tuples.antt` tries a single
+slice before collecting a tuple. The second attempt starts at the
+original position with the state left by the first. Both slice and
+ordinary expression tuples use the separated loop, consume an
+optional trailing comma and store their elements before allocating
+the tuple. Only `expressions_tuple` requires progress after its
+first item. A single slice followed by a comma can form a tuple.
+
 `linked/NamedExpr.antt` checks the name and walrus tokens before
 parsing the right-hand expression. Only a successful child reaches
 the target allocation and named expression node. Generator elements

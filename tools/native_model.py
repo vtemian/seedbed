@@ -2067,6 +2067,48 @@ def slice_choices(target):
               evidence={key: f"(λ n. {term})" for key, term in facts.items()}, label="slice")
 
 
+def tuple_items(multi):
+    cases = {}
+    for branch in ("-in_err-sequence", "-then-end-after_first", "-in_err-elts", ""):
+        result, status = "Ok known.in_ok-sequence.field-0", "ok"
+        if branch == "-in_err-sequence":
+            result, status = "Err known.in_err-sequence.field-0", "err"
+            post = "(refl, known.end-state)"
+        elif branch == "-then-end-after_first":
+            if not multi:
+                continue
+            post = "inl (known.if-end-after_first.is, (grind default_tactic))"
+        else:
+            entered = "err" if branch else "ok"
+            ids = "Err known.in_err-elts.field-0" if branch else "Ok known.in_ok-elts.field-0"
+            finish = "(refl, known.end-state)" if branch else "known.finish.ensures.model"
+            post = f"""(known.optional-end.result, known.optional-end.ensures.model, (known.borrow-add_list.new, {ids},
+                grind only (known.deref.ensures.value, known.in_{entered}-elts.is, known.add_list-elts.ensures.model),
+                {finish}))"""
+            if multi:
+                post = f"inr (grind only known.if-end-after_first.is, {post})"
+        cases[branch] = f"""(known.first_item.result, known.borrow-repeat_separated.new, {result},
+            known.first_item.ensures.model,
+            grind only (known.in_{status}-sequence.is, known.repeat_separated-sequence.ensures.items), {post})"""
+    return cases
+
+
+def tuples(target):
+    indices = child_call("slice_or_starred", tuple_items(False), "known.slice_or_starred-found.ensures.slice n")
+    values = child_call("parse_expression", tuple_items(True), "known.parse_expression-found.ensures.expr n")
+    choice = choice_evidence("single_slice", "(known.slices_tuple.ensures.tuple n)",
+                             "known.single_slice-found.ensures.slice n")
+    for name, result, proof, facts in (
+        ("slices_tuple", "Tuples", "slices_tuple_model", indices),
+        ("expressions_tuple", "Expressions", "expressions_tuple_model", values),
+        ("parse_slices", "Slices", "all_slices_model", native_choices.descending(choice)),
+    ):
+        header = pattern_signature(name) if name.startswith("parse_") else native_atoms.signature(name)
+        paths(target, "parser/expression", name, header, "Tuples", result, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True,
+              evidence={key: f"(λ n. {term})" for key, term in facts.items()}, label="tuple")
+
+
 def binary_operator(target):
     levels = ("BitwiseOr", "BitwiseXor", "BitwiseAnd", "ShiftExpr", "Sum", "Term")
     cases = [f"(_, way.in-{level}.is, grind only way)" for level in levels]
@@ -3736,7 +3778,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "SliceBounds", "SliceChoice", "BinaryOperator", "BinaryStep", "BinaryStart",
+               "LookaheadRules", "OptionalMatch", "SliceBounds", "SliceChoice", "Tuples", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
@@ -3905,6 +3947,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     optional_matches(target)
     slice_bounds(target)
     slice_choices(target)
+    tuples(target)
     lambda_slash(target)
     rule_values(target)
     native_rules.attach(target, paths)

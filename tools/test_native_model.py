@@ -278,6 +278,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.slice_range-found.ensures.bound n"), 3)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_tuple_construction_checks_progress_only_for_ordinary_expressions(self):
+        path = "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.tuples(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertIn("expressions_tuple-returns-then-end-after_first", proof)
+        self.assertNotIn("slices_tuple-returns-then-end-after_first", proof)
+        self.assertEqual(proof.count("known.repeat_separated-sequence.ensures.items"), 7)
+        self.assertEqual(proof.count("known.optional-end.ensures.model"), 4)
+        self.assertEqual(proof.count("known.add_list-elts.ensures.model"), 4)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 2)
+        self.assertEqual(proof.count("known.slices_tuple.ensures.tuple n"), 1)
+
     def test_assignment_builds_the_target_only_after_the_right_hand_side(self):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()
