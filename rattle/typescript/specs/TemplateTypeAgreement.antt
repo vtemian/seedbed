@@ -1,0 +1,84 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, cond, inl, inr, refl, ◌≡◌
+mod TemplateTypeAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, TemplateSpan, TemplatePrefix, Template,
+    template-head, template-more, template-simple, template-tail
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, typed
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry, enter
+from Rattle.seedbed_typescript.specs.TypeAgreement cap use child
+from Rattle.seedbed_typescript.specs.AtomicRules cap use TypeSpanCalls, TypeTemplateCalls
+from Rattle.seedbed_typescript.specs.TemplateSpelling use derive as classify
+from Rattle.seedbed_typescript.specs.TemplateFields cap use token
+from Rattle.seedbed_typescript.specs.NestedCursor cap use Live
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, finish
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, TemplateLiteralTypeSpan, Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+
+pub data Spans : Bool → View → Type 0 where
+    empty : Spans false nil
+    span : {tail : Bool} {pre ty : View} {i j begin : ℕ} →
+        Spans false pre → Layout 205 (join ty (add nil (cond tail 18 17) begin j nil)) →
+        Spans tail (add pre 205 i j (join ty (add nil (cond tail 18 17) begin j nil)))
+
+many : {tail : Bool} {v : View} → Spans tail v → Many TemplateLiteralTypeSpan v
+many empty = schema.empty
+many (span d _) = schema.append (many d) refl
+
+live : {a b : Parser} → Entry a b (Ok tt) → Live a
+live (enter body _) eof =
+    let bad = body.3 (grind only (body.0.0)) (inl eof) in
+    grind only (bad)
+
+abbrev Parts : Bool → Parser → Parser → Type 0
+Parts tail a b = (i : ℕ) × (rows : View) × Spans tail rows ×
+    Output a b (join (add nil 16 a.token.start i nil) rows) × (Live b → Valid (point b))
+
+extend : (tail : Bool) (a p x b : Parser) → Parts false a p → Entry p x (Ok tt) →
+    TemplateSpan 205 false p x tail b → Run (typed true p x (Ok tt)) → Parts tail a b
+unfolding join
+extend tail a p x b pre d h sub =
+    let cur = ((run sub).1 (pre.4 (live d))).0 in
+    let ty = child p x d sub in
+    let y = h.0 in
+    let z = h.1 in
+    let out : Output p y ty.0 = grind only (h.3.1, ty.2) in
+    let t = token false y z h.5 in
+    let k = cond tail 18 17 in
+    let kind : y.token.kind ≡ k = grind only (classify {a = x} {b = y} h.3 cur h.2, h.4) in
+    let lit = add nil k y.token.start b.end nil in
+    let kids = join ty.0 lit in
+    let rows : Output p z kids = grind only (kind, t.1, h.6, merge p y z out t.0) in
+    let item = add nil 205 p.token.start b.end kids in
+    let layout : Layout 205 kids = schema.template-literal-type-span {slot-literal = lit}
+        {slot-type = ty.0} (row (grind)) ty.1 in
+    (pre.0, add pre.1 205 p.token.start b.end kids, span {ty = ty.0} {begin = y.token.start} pre.2 layout,
+        merge a p b {y = item} pre.3 (finish p z b 205 rows h.6), rw h.6 t.2)
+
+prefix : {a b : Parser} → (d : TemplatePrefix Entry 205 false a b) →
+    ((g : Goal) → Need (TypeSpanCalls d) g → Run g) → Parts false a b
+unfolding join
+prefix {a} {b} (template-head kind d) _ =
+    let t = token false a b d in
+    (b.end, nil, empty, grind only (kind, t.0, t.1), t.2)
+prefix {a} {b} (template-more {p} {x} pre d h _) next =
+    extend false a p x b (prefix pre (λ g n. next g (inl n))) d h
+        (next (typed true p x (Ok tt)) (inr refl))
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (i : ℕ) × (rows : View) × Spans true rows × Layout 204 (join (add nil 16 a.token.start i nil) rows) ×
+    Builds a b 204 (join (add nil 16 a.token.start i nil) rows)
+
+pub derive : {m : Mark} {a b : Parser} → (d : Template Entry 205 false 204 m a b (Ok tt)) →
+    ((g : Goal) → Need (TypeTemplateCalls d) g → Run g) → m ≡ mark a → Meaning a b
+derive (template-simple eq _ _) _ _ = absurd (grind only (eq))
+derive {a = a} {b} (template-tail {p} {x} {y} pre d h end) next start =
+    let v = extend true a p x y (prefix pre (λ g n. next g (inl n))) d h
+        (next (typed true p x (Ok tt)) (inr refl)) in
+    (v.0, v.1, v.2, schema.template-literal-type {slot-head = add nil 16 a.token.start v.0 nil}
+        (row refl) (many v.2), finish a y b 204 v.3 (grind only (start, end)))

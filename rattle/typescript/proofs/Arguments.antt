@@ -3,6 +3,7 @@ mod Arguments {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Types as rule
 use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
+use Rattle.seedbed_typescript.specs.TemplateTypeAgreement 256 as templates
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.DocAnchor as anchors
 use Rattle.seedbed_typescript.specs.Links as links
@@ -596,6 +597,12 @@ parser-types-parse_template_type-returns-then-last-clause-derivation known =
         known.loop-p.invariant.2.0 (grind)
         (known.borrow-rescan_template.new, known.borrow-leaf-2.new, grind, grind, grind, grind, grind) (grind),
         (known.loop-p.invariant.2.1, grind))
+
+pub parser-types-parse_template_type-returns-then-last-clause-compiler :
+    needs.parser-types-parse_template_type-returns-then-last-clause-compiler-goal
+parser-types-parse_template_type-returns-then-last-clause-compiler known = λ start _.
+    let d = parser-types-parse_template_type-returns-then-last-clause-derivation known in
+    templates.derive d.0 (links.supply (links.TypeTemplateCalls d.0) d.1) start
 
 pub parser-types-parse_template_type-returns-in_err-progress-clause-derivation :
     needs.parser-types-parse_template_type-returns-in_err-progress-clause-derivation-goal

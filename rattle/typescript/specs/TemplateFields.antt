@@ -45,7 +45,7 @@ emit a b d =
     (leaf a.token.kind a b d, grind only (d.1),
         λ h. rw d.1 (restart {a = a} {b = c} (d.0, refl) h))
 
-token : (tagged : Bool) (a b : Parser) → TemplateToken tagged a b → Token a b
+pub token : (tagged : Bool) (a b : Parser) → TemplateToken tagged a b → Token a b
 token tagged a b d =
     let retry = tagged ≡ true × ¬ (a.token.code ≡ 0) in
     let cases : retry ⊎ ¬ retry = grind in
