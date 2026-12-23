@@ -78,24 +78,31 @@ private def resultRel (src : Source) : (kind : Initial.ResultKind) →
   | .delimited => DelimitedValue src
   | _ => ValueRel src
 
+def AtValue (src : Source) (out : full.Parser) (x : Value) (v : Full.Node) (stop : Nat) : Prop :=
+  ∃ p k, x = .At p k ∧ full.AtRel src out (p, k) v stop
+
+theorem AtValue.value {src : Source} {out : full.Parser} {x : Value}
+    {v : Full.Node} {stop : Nat} (h : AtValue src out x v stop) :
+    ValueRel src out x v stop := by
+  obtain ⟨p, k, rfl, rel⟩ := h
+  exact ⟨v, HEq.rfl, rel⟩
+
 def ElementValue (src : Source) (out : full.Parser) (x : Value) (v : Full.Node) (stop : Nat) : Prop :=
-  if v.kind = .omittedExpression then
-    ∃ p k, x = .At p k ∧ full.AtRel src out (p, k) v stop
-  else NodeValue src out x v stop
+  if v.kind = .omittedExpression then AtValue src out x v stop else NodeValue src out x v stop
 
 theorem ElementValue.value {src : Source} {out : full.Parser} {x : Value}
     {v : Full.Node} {stop : Nat} (h : ElementValue src out x v stop) :
     ValueRel src out x v stop := by
   unfold ElementValue at h
   split at h
-  · obtain ⟨p, k, rfl, rel⟩ := h
-    exact ⟨v, HEq.rfl, rel⟩
+  · exact AtValue.value h
   · obtain ⟨p, rfl, rel⟩ := h
     exact ⟨v, HEq.rfl, rel⟩
 
 def EntryRel (src : Source) :
     (owner : Rule) → full.Parser → Value → Full.Value owner → Nat → Prop
   | .readonly_modifier | .optional_modifier | .entity_name => ValueRel src
+  | .element_access => AtValue src
   | .binding_element | .array_element => ElementValue src
   | owner => resultRel src (Initial.resultKind owner)
 
@@ -116,7 +123,7 @@ theorem EntryRel.value {src : Source} {owner : Rule} {out : full.Parser} {x : Va
     ValueRel src out x v stop := by
   unfold EntryRel at h
   split at h
-  all_goals first | exact h | exact ElementValue.value h | exact result_value h
+  all_goals first | exact h | exact AtValue.value h | exact ElementValue.value h | exact result_value h
 
 theorem StagePost.value {src : Source} {owner : Rule} {s out : full.Parser} {reply}
     {a : Initial.Reply (Full.Value owner)} (post : StagePost (EntryRel src owner) s reply out a) :

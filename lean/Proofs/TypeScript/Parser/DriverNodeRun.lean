@@ -20,7 +20,8 @@ variable {src : Source} {d pos : Nat} {ctx : Initial.Context}
   {s t : full.Parser} {v : Reply}
 
 def plainNode : rule.NodeRule → Bool
-  | .ReadonlyModifier | .OptionalModifier | .EntityName | .BindingElement | .ArrayElement => false
+  | .ReadonlyModifier | .OptionalModifier | .EntityName | .BindingElement | .ArrayElement
+  | .ElementAccess => false
   | _ => true
 
 theorem post_node (k : rule.NodeRule) (plain : plainNode k = true) :
