@@ -24,8 +24,8 @@ private theorem postfix_eq (q : full.Request) (ctx : Initial.Context)
     (hc : q.context = full.project ctx) :
     retry q .TypePostfix = ok (.Call (.Node .PostfixType)
       { q with context := full.project (ctx.enter .conditionalArm) } .Forward) := by
-  change postfix q = _
-  simp only [postfix, hc]
+  change «postfix» q = _
+  simp only [«postfix», hc]
   rfl
 
 private theorem base_spec (src : Slice U8) (s : full.Parser) (q : full.Request)

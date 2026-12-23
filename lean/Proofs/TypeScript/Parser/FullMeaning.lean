@@ -313,10 +313,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .IndexedAccessType i j =>
       (resolve t i).bind fun base => (resolve t j).map fun index =>
         .mk span .indexedAccessType (.child base (.child index .nil)) flags
-    | .JsDocNullableType i postfix => (resolve t i).map fun value =>
-      .mk span .jSDocNullableType (.child value (.flag postfix .nil)) flags
-    | .JsDocNonNullableType i postfix => (resolve t i).map fun value =>
-      .mk span .jSDocNonNullableType (.child value (.flag postfix .nil)) flags
+    | .JsDocNullableType i isPostfix => (resolve t i).map fun value =>
+      .mk span .jSDocNullableType (.child value (.flag isPostfix .nil)) flags
+    | .JsDocNonNullableType i isPostfix => (resolve t i).map fun value =>
+      .mk span .jSDocNonNullableType (.child value (.flag isPostfix .nil)) flags
     | .CallExpression e xs =>
       (resolve t e).bind fun left => (resolveItems src t xs).map fun args =>
         .mk span .callExpression
