@@ -1712,6 +1712,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", linked).split())
 
+    def test_delete_stmt_requires_a_separator_before_writing_the_target_list(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.delete_stmt(self.root)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known = delete_model "), 7)
+        self.assertEqual(proof.count("known.parse_del_targets-found.ensures.gather"), 5)
+        self.assertEqual(proof.count("known.not-then-not-at.branch"), 2)
+        self.assertEqual(proof.count("known.add_list-targets_list.ensures.model"), 4)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 2)
+        miss = proof.split("parse_del_stmt-returns-then-not-at-2-clause-action known =", 1)[1].split("\n\n", 1)[0]
+        self.assertNotIn("add_list", miss)
+
     def test_keyword_statement_uses_the_same_guard_for_early_misses_and_dispatch(self):
         source = self.root / "src/parser/statement.rt"
         original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()

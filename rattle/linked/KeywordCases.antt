@@ -7,6 +7,7 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ChildNode use Exact
+from Rattle.seedbed_python.specs.DeleteStmt use Delete, deletePlan
 from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, alt, leaf, prove
 from Rattle.seedbed_python.specs.Guards use holds-statement-starts_keyword_statement as starts
 from Rattle.seedbed_python.specs.KeywordStatement use Supported, Selected, child, dispatch, apply, route
@@ -27,6 +28,7 @@ Which = rt.parser-statement-KeywordStatement
 abbrev Need : model.KeywordStatement → Domain
 Need model.KeywordStatement-return-con xs old i d = (n : ℕ) × (back n).1 xs old i d
 Need model.KeywordStatement-raise-con xs old i d = retry.1 xs old i d
+Need model.KeywordStatement-del-con xs old i d = deletePlan.1 xs old i d
 Need model.KeywordStatement-yield-con xs old i d = (n : ℕ) × (line n).1 xs old i d
 Need model.KeywordStatement-assert-con xs old i d = checked.1 xs old i d
 Need w xs old i d = Supported w
@@ -34,6 +36,7 @@ Need w xs old i d = Supported w
 abbrev Branch : Which → Evidence
 Branch rt.parser-statement-KeywordStatement.Return = Return
 Branch rt.parser-statement-KeywordStatement.Raise = Raise
+Branch rt.parser-statement-KeywordStatement.Del = Delete
 Branch rt.parser-statement-KeywordStatement.Yield = Statement
 Branch rt.parser-statement-KeywordStatement.Assert = Assert
 Branch k = Selected k
@@ -47,8 +50,7 @@ chosen model.KeywordStatement-import-con xs old new i d r ready h =
 chosen model.KeywordStatement-raise-con xs old new i d r ready h = h ready
 chosen model.KeywordStatement-pass-con xs old new i d r ready h =
     apply model.KeywordStatement-pass-con xs old new i d r ready h
-chosen model.KeywordStatement-del-con xs old new i d r ready h =
-    apply model.KeywordStatement-del-con xs old new i d r ready h
+chosen model.KeywordStatement-del-con xs old new i d r ready h = h ready
 chosen model.KeywordStatement-yield-con xs old new i d r ready h = h ready.0 ready.1
 chosen model.KeywordStatement-assert-con xs old new i d r ready h = h ready
 chosen model.KeywordStatement-break-con xs old new i d r ready h =

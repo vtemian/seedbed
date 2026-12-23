@@ -976,8 +976,12 @@ child propagates. Only a miss can retry the bare `raise` alternative.
 order. It extends the existing keyword proof to `return`, `raise`,
 `yield` and `assert` under the corresponding expression conditions.
 Only a matching keyword requires the child proof. A miss restores
-the position while keeping the new parser state. A matching `del`
-still lies outside this contract.
+the position while keeping the new parser state.
+
+`linked/DeleteStmt.antt` connects `del` to the same dispatch.
+It checks for a semicolon or newline after the targets before
+storing the list and building the deletion node. Each target
+call requires an exhausted budget or an existing memo result.
 
 `linked/CommaLoop.antt` proves that testing for a comma before
 calling an item parser has the same effect as repeating a rule

@@ -1947,6 +1947,31 @@ def keyword_rules(target):
               branches, ("state.old", "state.new", "pos", "budget"), evidence=evidence)
 
 
+def delete_stmt(target):
+    tail = {"-then-not-at-2": "inr (grind default_tactic, inr (grind default_tactic))"}
+    for suffix, tag, status, finish in (
+        ("-in_err-targets_list", "Err", "in_err", "(refl, known.end-state)"),
+        ("", "Ok", "in_ok", "known.finish.ensures.model"),
+    ):
+        branch = f"known.{status}-targets_list"
+        store = f"""(known.borrow-add_list.new, {tag} {branch}.field-0,
+              grind only (known.deref.ensures.value, {branch}.is, known.add_list-targets_list.ensures.model),
+              {finish})"""
+        tail[suffix] = f"""elim known.not-then-not-at.branch [
+              | inl way ↦ inl (grind only (known.at-2.ensures.value, way.if-not-at-2.is), {store})
+              | inr way ↦ inr (grind only (known.at-2.ensures.value, way.if-not-at-2.is),
+                  inl (grind only (way.at-then-not-at.ensures.value, way.if-not-at-then-not-at.is), {store}))
+            ]"""
+    child = "known.parse_del_targets-found.ensures.gather (ready (grind default_tactic))"
+    facts = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
+    for key, call in child_call("parse_del_targets", tail, child).items():
+        facts[key] = f"(λ ready. inl (grind default_tactic, {call}))"
+    cases = native_choices.descending(facts)
+    paths(target, "parser/statement", "parse_del_stmt", pattern_signature("parse_del_stmt"),
+          "DeleteStmt", "Delete", "delete_model", tuple(k for k in cases if k), MEMO_ARGS[:-1],
+          recursive=True, label="action", evidence=cases)
+
+
 def keyword_statement(target):
     source = target / "src/parser/statement.rt"
     guard = "    ensures model { guards.Model-statement-starts_keyword_statement state.now pos which result }"
@@ -4049,7 +4074,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
-               "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "KeywordCases", "ExpressionStart", "CachedArgument",
+               "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "KeywordCases", "DeleteStmt", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "SliceInput", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
@@ -4136,6 +4161,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     if not keyword_table:
         keyword_lookup(target)
     keyword_rules(target)
+    delete_stmt(target)
     keyword_statement(target)
     native_choices.keywords(target, paths, pattern_signature, choice_evidence)
     simple_raw(target)
