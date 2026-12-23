@@ -64,6 +64,7 @@ const {
   driverTypeQueries,
   driverTupleElements,
   driverMappedParts,
+  driverTypeMembers,
   driverPrimaryTypes,
   driverParameterLists,
   driverArrows,
@@ -6505,6 +6506,61 @@ for (const row of driverMappedParts) {
   } else templateValue(file, row, part, marks, typeGoals(file, part))
 }
 
+const typeMemberCoverage = new Map()
+for (const row of driverTypeMembers) {
+  const { name, text, rule, input, context, code, pos, full, shallow } = row
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const list = rule === 'type_member_list'
+  const empty = list && (!input || input === '/*')
+  const suspended = input.includes('=>')
+  const key = name.slice(name.indexOf('.')) + '/' + rule
+  if (!typeMemberCoverage.has(key)) typeMemberCoverage.set(key, new Set())
+  const seen = typeMemberCoverage.get(key)
+  compareDriverResult(file, row, rule, context, suspended && { pending: 'block' })
+  assert.deepEqual(shallow, empty ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    seen.add(code)
+    continue
+  }
+  if (input === '/*') {
+    assert.equal(scannerOracle(file, view)(pos, 'normal'),
+      ['error', scannerDiagnostics[1010], view.offset(text.length)].join('\t'), text)
+    assert.deepEqual(full, { tree: { span: [pos, pos], values: [], trailingComma: false },
+      trace: [], marks: [['type_member_list.list', pos, pos]] }, text)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  if (!list && !input) {
+    assert.deepEqual(full, emptyAccess, text)
+    continue
+  }
+  const literal = file.statements[0].type
+  const node = list ? literal.getChildren(file)[1] : literal.members[0]
+  assert.equal(pos, view.offset(node.pos), text)
+  const projected = list ? Object.fromEntries(projectFull(file, layouts, literal).fields).members
+    : projectFull(file, layouts, node)
+  assert.deepEqual(full.tree, projected, text)
+  compareTrace(file, full.trace, node)
+  assert.deepEqual(full.trace.map(([goal]) => goal), typeGoals(file, node), text)
+  if (suspended) {
+    assert.ok(full.marks.some(([id]) => id.startsWith('block.')), text)
+    continue
+  }
+  const marks = typeMarks(file, view, literal, undefined, false, context.endsWith('Probe'))
+  const index = marks.findIndex(([id]) => id === 'type_member_list.list')
+  assert.ok(index >= 0, text)
+  assert.deepEqual(full.marks, marks.slice(index + (list ? 0 : 1)), text)
+  for (const [id] of full.marks) seen.add(id)
+}
+for (const [key, seen] of typeMemberCoverage) {
+  for (const id of ['type_member.modifiers', 'type_member.named', 'type_member.index',
+    'type_member.accessor', 'type_member.signature', 1005, 1110]) assert.ok(seen.has(id), key + ' ' + id)
+}
+
 const primaryTypeCoverage = new Map()
 for (const row of driverPrimaryTypes) {
   const { name, text, context, rule, input, pos, code, target, full, shallow } = row
@@ -6517,7 +6573,7 @@ for (const row of driverPrimaryTypes) {
   const child = rule === 'primary_type' || (rule === 'parenthesized_type' ? input.startsWith('(')
       : rule === 'tuple_type' ? !miss && (!!target || input.includes(',,') ||
         full.marks.some(([id]) => id.startsWith('tuple_element.')))
-      : rule === 'mapped_type' ? !miss : !!target && !miss)
+      : rule === 'mapped_type' ? !miss : input.startsWith('{'))
   const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
   assert.deepEqual(shallow, child ? exhausted : full, text)
   rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
@@ -6560,14 +6616,14 @@ for (const ext of ['ts', 'tsx']) {
   for (const [rule, labels] of [
     ['parenthesized_type', ['miss', 'parenthesized_type.group', 'type_reference.entity', 1005]],
     ['tuple_type', ['miss', ...tuple]],
-    ['mapped_type', ['miss', 'look', 'mapped_type.braces', 'mapped_type_parameter.in', 'remap.as', 'type_member_list', 1005, 1110]],
-    ['type_literal', ['miss', 'type_literal.braces', 'type_member_list', 1110]],
+    ['mapped_type', ['miss', 'look', 'mapped_type.braces', 'mapped_type_parameter.in', 'remap.as', 'type_member_list.list', 1005, 1110]],
+    ['type_literal', ['miss', 'type_literal.braces', 'type_member_list.list', 'type_member.named', 'type_member.index', 1110]],
     ['primary_type', [...tuple, 'primary_type.query', 'type_query.name', 'type_query.arguments',
       'type_reference.entity', 'type_reference.arguments', 'primary_type.import', 'primary_type.jsdoc_function',
       'import_type.plain', 'import_type.typeof', 'jsdoc_all_type.star',
       'primary_type.bang', 'primary_type.question', 'primary_type.all', 'type_predicate.this', 'asserts_predicate.name',
       'mapped_type_parameter.in', 'remap.as',
-      'type_member_list', 'escaped', 1260, ...typeKeywords.map(label => 'keyword_type.' + label),
+      'type_member_list.list', 'escaped', 1260, ...typeKeywords.map(label => 'keyword_type.' + label),
       ...[...typeLiterals.values(), 'negative_number', 'negative_bigint'].map(label => 'literal_type.' + label),
       ...['group', 'tuple', 'mapped', 'object', 'template', 'this_predicate', 'reference'].map(label => 'primary_type.' + label)]],
   ]) {

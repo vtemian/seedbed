@@ -4088,6 +4088,37 @@ private def driverMappedPartCases : IO (Array Json) := do
             ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverTypeMemberCases : IO (Array Json) := do
+  let mut cases := #[]
+  let singles := ["x?: T;", "readonly x: number", "readonly [k: string]: U;", "get π(): string,",
+    "set π(v: string);", "m?<T>(x:T,):T;", "(): T;", "new(): T;", "x: T = y;", "[k]: T",
+    "readonly [x=>{}]: T;"]
+  let lists := ["", "/*", "x: T /*π\n*/ m():U", "x; readonly y: number, get z(): T; set z(v:T)"]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for rule in [Rule.type_member, .type_member_list] do
+      let list := rule == .type_member_list
+      let ordinary := (singles ++ if list then lists else [""]).map (·, 0) ++
+        [("x:T y:U", 1005), ("x:", 1110)]
+      let context := if ext == "d.ts" then "ambient" else "ordinary"
+      let probe := if ext == "d.ts" then "ambientProbe" else "typeProbe"
+      for (scope, ctx, inputs) in [(context, root, ordinary),
+          (probe, root.enter .typeProbe, [("x?: T;", 0), ("readonly [k: string]: number", 0)])] do
+        for (input, code) in inputs do
+          let before := "type F = {"
+          let pos := before.toUTF8.size
+          let text := before ++ " /*🍐*/ " ++ input ++ (if input == "/*" then "" else " /*π*/ };")
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            if list then driverItemsReply src pos (Initial.run g src d .type_member_list ctx pos)
+            else driverNodeReply src (Initial.run g src d .type_member ctx pos)
+          cases := cases.push (Json.mkObj [("name", .str s!"driverTypeMember{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str scope), ("pos", toJson pos), ("rule", .str rule.name),
+            ("input", .str input), ("code", toJson code), ("full", ← read grammar (ranks.fuel src)),
+            ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverPrimaryTypeCases : IO (Array Json) := do
   let groups := ["(T)", "((T))", "(A | B)", "( /*π*/ () => T )"].map (·, 0, "") ++
     [("(T", 1005, ""), ("(/*", 1010, ""), ("(number)", 0, "")]
@@ -4098,11 +4129,11 @@ private def driverPrimaryTypeCases : IO (Array Json) := do
   let tupleProbes := ["[ , ]", "[ , /*π*/ , ]", "[ , ,", "[ , T]", "[ , number]"].map (·, 0, "")
   let mapped := ["{ [K in T] }", "{ readonly [K in keyof T]?: T[K] }",
     "{ +readonly [π in T]-?: U }", "{ - /*π*/ readonly [K in T as K]+?: V }"].map
-      (·, 0, "type_member_list") ++
+      (·, 0, "") ++
     [("{ +readonly /*π*/ ]", 1005, ""), ("{ -readonly /*", 1010, ""),
      ("{ [K in ]:T }", 1110, ""), ("{ [K in T as ]:T }", 1110, "")]
   let objects := ["{}", "{ /*π*/ }", "{ x:T; y?: U }", "{ readonly [k: string]: T }"].map
-      (·, 0, "type_member_list") ++ [("{x:}", 1110, "type_member_list"), ("{ /*", 1010, "type_member_list")]
+      (·, 0, "") ++ [("{x:}", 1110, ""), ("{ /*", 1010, "")]
   let atoms := ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined",
     "never", "object", "void", "true", "false", "null", "0x1f", "12n", "- /*π*/ 1", "-2n",
     "'🍐'", "`π`"].map (·, 0, "") ++
@@ -4119,8 +4150,8 @@ private def driverPrimaryTypeCases : IO (Array Json) := do
     (Rule.parenthesized_type, groups ++ lexical ++ [("[]", 0, "miss")], [("(T)", 0, "")]),
     (.tuple_type, tuples ++ lexical ++ [("{}", 0, "miss")], tupleProbes),
     (.mapped_type, mapped ++ look ++ [("{}", 0, "miss"), ("{ readonly [k: string]: T }", 0, "miss")],
-      [("{ +readonly [π in T]-?: U }", 0, "type_member_list")]),
-    (.type_literal, objects ++ lexical ++ [("[]", 0, "miss")], [("{}", 0, "type_member_list")]),
+      [("{ +readonly [π in T]-?: U }", 0, "")]),
+    (.type_literal, objects ++ lexical ++ [("[]", 0, "miss")], [("{}", 0, "")]),
     (.primary_type, atoms ++ groups ++ tuples ++ mapped ++ objects ++ lexical,
       tupleProbes ++ [("n\\u0075mber", 0, ""), ("number.member", 0, "")])]
   let mut cases := #[]
@@ -4773,6 +4804,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverTypeQueries", driverTypeQueryCases)],
   [("driverTupleElements", driverTupleElementCases)],
   [("driverMappedParts", driverMappedPartCases)],
+  [("driverTypeMembers", driverTypeMemberCases)],
   [("driverPrimaryTypes", driverPrimaryTypeCases)],
   [("driverParameterLists", driverParameterListCases)],
   [("driverArrows", driverArrowCases)],
