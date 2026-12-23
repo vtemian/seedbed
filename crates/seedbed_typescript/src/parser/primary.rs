@@ -83,7 +83,7 @@ pub(super) fn fixed_leaf(
     src: &[u8],
     state: &mut Parser,
     request: Request,
-    token: TokenKind,
+    expected: TokenKind,
     kind: Kind,
 ) -> Result<Parsed, ParseError> {
     if request.depth == 0 {
@@ -93,7 +93,7 @@ pub(super) fn fixed_leaf(
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
     };
-    if item.kind == token {
+    if item.kind == expected {
         record(state, request.context, item, kind)
     } else {
         Err(ParseError::Miss)
