@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Result, Bool, true, false, Ok, Err, None, Some, ◌||◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Result, Option, eqb, cond, Bool, true, false, Ok, Err, None, Some, refl, ◌||◌, ◌≡◌, ◌⊎◌
 mod ArrowChoice (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use mark, Step
@@ -9,9 +9,29 @@ from Rattle.seedbed_typescript.specs.Replay use Clear
 abbrev pub ResultOfChoice : Type 0
 ResultOfChoice = Result Bool Diagnostic
 
-abbrev pub keep : Step → ResultOfChoice
-keep (Ok _) = Ok true
-keep (Err e) = Err e
+abbrev pub missing : ℕ → Diagnostic
+missing i = record { code = 1005; offset = i }
+
+abbrev pub first : Option ℕ → Diagnostic → Diagnostic
+first None e = e
+first (Some i) _ = missing i
+
+abbrev pub keep : Step → Option ℕ → ResultOfChoice
+keep (Ok _) None = Ok true
+keep (Ok _) (Some i) = Err (missing i)
+keep (Err e) pos = Err (cond (eqb e.code 2321) e (first pos e))
+
+pub no-miss : (pos : Option ℕ) → ¬ (keep (Ok tt) pos ≡ Ok false)
+no-miss None = grind
+no-miss (Some _) = grind
+
+pub present : (pos : Option ℕ) → keep (Ok tt) pos ≡ Ok true → pos ≡ None
+present None = grind
+present (Some _) = grind
+
+pub pending : {r : Step} {pos : Option ℕ} {i : ℕ} → Clear r → pos ≡ Some i → Err (missing i) ≡ keep r pos
+pending {r = Ok _} _ eq = rw eq refl
+pending {r = Err e} clear eq = rw eq (grind only (clear))
 
 abbrev pub Restore : Bool → ArrowHead → Parser → Step → Type 0
 Restore allow h x r =
@@ -19,7 +39,7 @@ Restore allow h x r =
 
 abbrev pub Outcome : Bool → ArrowHead → Parser → Parser → Step → Parser → ResultOfChoice → Type 0
 Outcome allow h a x r b s =
-    (Restore allow h x r × b ≡ a × s ≡ Ok false) ⊎ (¬ (Restore allow h x r) × b ≡ x × s ≡ keep r)
+    (Restore allow h x r × b ≡ a × s ≡ Ok false) ⊎ (¬ (Restore allow h x r) × b ≡ x × s ≡ keep r h.3)
 
 pub data Choice (allow : Bool) (a : Parser) : Parser → ResultOfChoice → Type 0 where
     miss : Probe a a (Ok None) → Choice allow a a (Ok false)

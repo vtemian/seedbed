@@ -3,13 +3,13 @@ mod ArrowChoiceGrowth (enabled : Bool) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark
 from Rattle.seedbed_typescript.specs.Goals use arrow, arrow-probe
-from Rattle.seedbed_typescript.specs.ArrowChoice use Choice, Required, miss, attempt
+from Rattle.seedbed_typescript.specs.ArrowChoice use Choice, Required, miss, attempt, no-miss
 from Rattle.seedbed_typescript.specs.GrowthAt enabled use All, Grows, identity
 from Rattle.seedbed_typescript.specs.Tracking use track
 
 pub restored : {cap : ℕ} {allow : Bool} {a b : Parser} → Choice cap allow a b (Ok false) → b ≡ a
 restored (miss _) = refl
-restored (attempt {r = Ok _} _ out) = grind only (out)
+restored {cap} (attempt {h = h} {r = Ok _} _ out) = grind only (out, no-miss cap h.3)
 restored (attempt {r = Err _} _ out) = grind only (out)
 
 pub committed : {cap : ℕ} {allow : Bool} {a b : Parser} → (d : Choice cap allow a b (Ok true)) →

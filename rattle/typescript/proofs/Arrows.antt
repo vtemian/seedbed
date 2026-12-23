@@ -93,7 +93,7 @@ pub parser-expression-try_arrow-returns-then-code-eq2321-clause-derivation :
     needs.parser-expression-try_arrow-returns-then-code-eq2321-clause-derivation-goal
 parser-expression-try_arrow-returns-then-code-eq2321-clause-derivation known =
     (trial.attempt {q = known.borrow-arrow_start.new} {x = known.borrow-parse_arrow.new}
-        {h = known.in-Some.field-0} {r = Err known.in-Err.field-0} (grind) (inr (grind, grind, refl)), (grind, grind))
+        {h = known.in-Some.field-0} {r = Err known.in-Err.field-0} (grind) (inr (grind, grind, grind)), (grind, grind))
 
 pub parser-expression-try_arrow-returns-then-not-at-clause-rollback :
     needs.parser-expression-try_arrow-returns-then-not-at-clause-rollback-goal
@@ -117,17 +117,26 @@ parser-expression-try_arrow-returns-then-not-at-clause-derivation known =
             elim known.after-match-result.branch [ | inl bad ↦ rw bad.in-Err.is bad.if-code-eq2321.is | inr ok ↦ rw ok.in-Ok.is tt ]),
             parser-expression-try_arrow-returns-then-not-at-clause-rollback known refl, refl)), (grind, grind))
 
-pub parser-expression-try_arrow-returns-in_err-result-clause-derivation :
-    needs.parser-expression-try_arrow-returns-in_err-result-clause-derivation-goal
-parser-expression-try_arrow-returns-in_err-result-clause-derivation known =
-    (trial.attempt {q = known.borrow-arrow_start.new} {x = known.borrow-parse_arrow.new}
-        {h = known.in-Some.field-0} {r = Err known.in_err-result.field-0} (grind) (inr (grind, grind, refl)), (grind, grind))
-
 pub parser-expression-try_arrow-returns-in-Some-clause-derivation :
     needs.parser-expression-try_arrow-returns-in-Some-clause-derivation-goal
 parser-expression-try_arrow-returns-in-Some-clause-derivation known =
     (trial.attempt {q = known.borrow-arrow_start.new} {x = known.borrow-parse_arrow.new}
-        {h = known.in-Some.field-0} {r = Ok tt} (grind) (inr (grind, grind, refl)), (grind, grind))
+        {h = known.in-Some.field-0} {r = known.parse_arrow-result.result} (grind)
+        (inr (grind, grind, trial.pending {r = known.parse_arrow-result.result} {pos = known.in-Some.field-0.3}
+            (elim known.after-match-result.branch [ | inl bad ↦ rw bad.in-Err.is bad.if-code-eq2321.is | inr ok ↦ rw ok.in-Ok.is tt ])
+            known.in-Some-head.is)), (grind, grind))
+
+pub parser-expression-try_arrow-returns-in_err-result-clause-derivation :
+    needs.parser-expression-try_arrow-returns-in_err-result-clause-derivation-goal
+parser-expression-try_arrow-returns-in_err-result-clause-derivation known =
+    (trial.attempt {q = known.borrow-arrow_start.new} {x = known.borrow-parse_arrow.new}
+        {h = known.in-Some.field-0} {r = Err known.in_err-result.field-0} (grind) (inr (grind, grind, rw known.in-None-head.is (grind))), (grind, grind))
+
+pub parser-expression-try_arrow-returns-in-Some-2-clause-derivation :
+    needs.parser-expression-try_arrow-returns-in-Some-2-clause-derivation-goal
+parser-expression-try_arrow-returns-in-Some-2-clause-derivation known =
+    (trial.attempt {q = known.borrow-arrow_start.new} {x = known.borrow-parse_arrow.new}
+        {h = known.in-Some.field-0} {r = Ok tt} (grind) (inr (grind, grind, rw known.in-None-head.is (grind))), (grind, grind))
 
 pub parser-expression-try_arrow-returns-clause-derivation :
     needs.parser-expression-try_arrow-returns-clause-derivation-goal

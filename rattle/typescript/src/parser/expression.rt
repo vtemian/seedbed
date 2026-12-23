@@ -178,14 +178,17 @@ fn try_arrow(p: &mut Parser, allow_return_type: bool) -> Result<bool, Diagnostic
     let m = p.mark();
     if let Some(head) = arrow_start(p)? {
         let result = parse_arrow(p, m, head.0, allow_return_type || head.1);
-        if !allow_return_type && !head.1 && head.2 && !p.at(COLON) {
-            if let Err(error) = result {
-                if error.code == 2321 {
-                    return Err(error);
-                }
+        if let Err(error) = result {
+            if error.code == 2321 {
+                return Err(error);
             }
+        }
+        if !allow_return_type && !head.1 && head.2 && !p.at(COLON) {
             p.restore(point);
             return Ok(false);
+        }
+        if let Some(offset) = head.3 {
+            return Err(Diagnostic { code: 1005, offset });
         }
         result?;
         return Ok(true);

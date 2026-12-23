@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, None, Some, length, inl, inr, refl, ◌||◌, ◌<◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Option, Bool, true, false, Ok, Err, None, Some, length, inl, inr, refl, ◌||◌, ◌<◌, ◌≡◌, ◌⊎◌
 mod ArrowChoiceDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use mark, enter, Root, Step
@@ -19,9 +19,12 @@ abbrev pub Answer : Bool → Parser → Type 0
 Answer allow a = (b : Parser) × (r : ResultOfChoice) × Plan allow false a b r × Done cap a b (erase r) ×
     (r ≡ Ok false → b ≡ a) × (r ≡ Ok true → Root (mark a) 220 b × length a.nodes < length b.nodes)
 
-kept : (r : Step) → erase (keep r) ≡ r × ¬ (keep r ≡ Ok false) × (keep r ≡ Ok true → r ≡ Ok tt)
-kept (Ok _) = (refl, grind, λ _. refl)
-kept (Err _) = (refl, grind, grind)
+kept : (a b : Parser) (r : Step) (pos : Option ℕ) → Done cap a b r →
+    Done cap a b (erase (keep r pos)) × ¬ (keep r pos ≡ Ok false) × (keep r pos ≡ Ok true → r ≡ Ok tt)
+kept a b (Ok _) None d = (d, grind, λ _. refl)
+kept a b (Ok _) (Some _) d = ((d.0, d.1, grind, grind), grind, grind)
+kept a b (Err _) None d = ((d.0, d.1, grind only (d.2), grind), grind, grind)
+kept a b (Err _) (Some _) d = ((d.0, d.1, grind only (d.2), grind), grind, grind)
 
 finish : (allow : Bool) (a q : Parser) (h : ArrowHead) → State a →
     Run (arrow-probe a q (Ok (Some h))) → Done cap a q (Ok tt) →
@@ -35,10 +38,10 @@ finish allow a q h cur probe pre (x, r, child, done, root) =
               λ _ n. elim n [ | inl l ↦ rw l probe | inr t ↦ rw t child ]),
               unchanged cap a cur, λ _. refl, λ bad. absurd (grind only (bad)))
       | inr accept ↦
-          let eq = kept r in
-          (x, keep r, (attempt {x = x} {r = r} (project probe) (inr (accept, refl, refl)),
+          let eq = kept a x r h.3 (compose a q x pre done) in
+          (x, keep r h.3, (attempt {x = x} {r = r} (project probe) (inr (accept, refl, refl)),
               λ _ n. elim n [ | inl l ↦ rw l probe | inr t ↦ rw t child ]),
-              rw eq.0 (compose a q x pre done), λ bad. absurd (eq.1 bad),
+              eq.0, λ bad. absurd (eq.1 bad),
               λ ok. ((root (eq.2 ok)).0, grind only (pre.0.2, (root (eq.2 ok)).1)))
     ]
 
