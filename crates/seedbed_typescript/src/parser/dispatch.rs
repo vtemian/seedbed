@@ -3,6 +3,10 @@ use crate::parser::full::{Parsed, Parser, Request};
 use crate::parser::keyword_head::{
     parse_identifier_or_keyword, parse_import_head, parse_meta_property, parse_super_expression,
 };
+use crate::parser::named::{
+    parse_module_export_name, parse_namespace_segment, parse_property_access,
+    parse_single_parameter,
+};
 use crate::parser::primary::{
     parse_binding_identifier, parse_identifier_reference, parse_label_identifier, parse_literal,
     parse_private_name, parse_property_identifier, parse_super_keyword, parse_this_expression,
@@ -115,6 +119,18 @@ pub fn parse_rule(
         }
         Rule::Terminator(TerminatorRule::TypeMemberTerminator) => {
             terminator_result(parse_type_member_terminator(src, state, request))
+        }
+        Rule::Node(NodeRule::ModuleExportName) => {
+            node_result(parse_module_export_name(src, state, request))
+        }
+        Rule::Node(NodeRule::NamespaceSegment) => {
+            node_result(parse_namespace_segment(src, state, request))
+        }
+        Rule::Node(NodeRule::SingleParameter) => {
+            node_result(parse_single_parameter(src, state, request))
+        }
+        Rule::Node(NodeRule::PropertyAccess) => {
+            node_result(parse_property_access(src, state, request))
         }
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Access(_) | Rule::Chain(_) => {
             unavailable(rule, request.depth)

@@ -204,6 +204,10 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "super_expression" => (NodeRule::SuperExpression, 2),
         "identifier_or_keyword" => (NodeRule::IdentifierOrKeyword, 2),
         "meta_property" => (NodeRule::MetaProperty, 3),
+        "module_export_name" => (NodeRule::ModuleExportName, 3),
+        "namespace_segment" => (NodeRule::NamespaceSegment, 3),
+        "single_parameter" => (NodeRule::SingleParameter, 2),
+        "property_access" => (NodeRule::PropertyAccess, 2),
         _ => return Err(io::Error::other("unknown full rule")),
     })
 }

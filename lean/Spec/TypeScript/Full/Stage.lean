@@ -13,6 +13,7 @@ def available : Rule → Bool
   | .definite_assignment | .jsdoc_all_type | .assignment_operator => true
   | .automatic_semicolon | .for_separator | .terminator
   | .do_while_terminator | .type_member_terminator => true
+  | .module_export_name | .namespace_segment | .single_parameter | .property_access => true
   | _ => false
 
 def stage : Initial.Grammar Value := Initial.Graph.restrict grammar available
