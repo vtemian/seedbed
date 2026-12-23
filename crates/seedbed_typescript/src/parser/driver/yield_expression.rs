@@ -280,14 +280,15 @@ mod tests {
     }
 
     #[test]
-    fn a_pending_arrow_restores_the_prefix_through_nested_operands() {
+    fn a_pending_arrow_body_restores_the_prefix_through_nested_operands() {
         let mut state = Parser::empty(Mode::Tsx);
         assert!(assignment(b"yield\nx", &mut state, 2).is_ok());
         assert!(matches!(
-            assignment(b"yield* yield x", &mut state, 6),
-            Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+            assignment(b"yield* yield x=>{}", &mut state, 16),
+            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
+        assert!(state.log.token(1).is_none());
     }
 
     #[test]

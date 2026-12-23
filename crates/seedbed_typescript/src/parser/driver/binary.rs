@@ -219,7 +219,7 @@ pub(super) fn right(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply
 mod tests {
     use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{DelimitedRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const EXPRESSION: Rule = Rule::Node(NodeRule::Expression);
     const NAME: Rule = Rule::Node(NodeRule::IdentifierReference);
@@ -304,16 +304,47 @@ mod tests {
     }
 
     #[test]
+    fn comma_operands_can_return_from_assignment_fallback() {
+        let src = b"yield, x, yield* y";
+        let mut state = Parser::empty(Mode::Tsx);
+        let Ok(Value::Node(root)) = probe_incremental(src, &mut state, request(32), EXPRESSION)
+        else {
+            panic!("expected a comma expression")
+        };
+        assert_eq!(root.span.stop, src.len());
+        let Kind::BinaryExpression(pair, _, last) = state.node(root.id).unwrap().kind else {
+            panic!("expected an outer comma")
+        };
+        let Kind::BinaryExpression(_, _, name) = state.node(pair).unwrap().kind else {
+            panic!("expected an inner comma")
+        };
+        let Kind::YieldExpression(Some(_), Some(child)) = state.node(last).unwrap().kind else {
+            panic!("expected a delegated yield")
+        };
+        for id in [name, child] {
+            assert!(matches!(state.node(id).unwrap().kind, Kind::Identifier));
+        }
+        assert_eq!(state.log.checkpoint(), 7);
+    }
+
+    #[test]
     fn pending_operands_rewind_all_committed_commas() {
-        for src in ["p x", "p yield,x", "p yield, yield, *", "p yield, yield* x"] {
+        for src in [
+            "p (x)",
+            "p yield,(x)",
+            "p yield, yield, (x)",
+            "p yield, yield* (x)",
+        ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Tsx);
             assert!(probe_incremental(src, &mut state, request(1), NAME).is_ok());
-            let mut q = request(5);
+            let mut q = request(16);
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut state, q, EXPRESSION),
-                Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+                Err(StageError::Pending(Rule::Delimited(
+                    DelimitedRule::ParenthesizedHead
+                )))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert_eq!(state.log.token(0).unwrap().span.stop, 1);
@@ -325,6 +356,11 @@ mod tests {
     fn comma_uses_the_committed_cursor_for_a_missing_operand() {
         let mut state = Parser::empty(Mode::Tsx);
         let src = b"yield,  *";
+        assert!(matches!(
+            probe_incremental(src, &mut state, request(32), EXPRESSION),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 6 }))
+        ));
+        let mut state = Parser::empty(Mode::Tsx);
         let Step::Call(rule, child, frame) = enter(src, &mut state, request(3), EXPRESSION) else {
             panic!("expected a left operand")
         };

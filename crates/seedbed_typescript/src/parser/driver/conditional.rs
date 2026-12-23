@@ -207,6 +207,33 @@ mod tests {
     }
 
     #[test]
+    fn only_the_middle_arm_consumes_in_when_the_outer_scope_forbids_it() {
+        let src = b"x ? a in b : c in d";
+        let mut state = Parser::empty(Mode::Tsx);
+        let Ok(Value::Node(p)) = probe_incremental(src, &mut state, request(32), CONDITIONAL)
+        else {
+            panic!("expected a conditional")
+        };
+        assert_eq!(p.span.stop, 14);
+        let Kind::ConditionalExpression(_, _, yes, _, no) = state.node(p.id).unwrap().kind else {
+            panic!("expected both branches")
+        };
+        let middle = state.node(yes).unwrap();
+        let Kind::BinaryExpression(_, op, _) = middle.kind else {
+            panic!("expected an in expression")
+        };
+        assert!(middle.context.allow_in && !middle.context.decorator);
+        assert!(matches!(
+            state.node(op).unwrap().kind,
+            Kind::Operator(TokenKind::KwIn)
+        ));
+        let last = state.node(no).unwrap();
+        assert!(matches!(last.kind, Kind::Identifier));
+        assert!(!last.context.allow_in && last.context.decorator);
+        assert_eq!(state.log.checkpoint(), 7);
+    }
+
+    #[test]
     fn condition_without_a_question_is_returned_unchanged() {
         let mut state = Parser::empty(Mode::Ts);
         let src = b"x + y = z";
@@ -278,11 +305,18 @@ mod tests {
     fn children_share_depth_and_both_delimiters_cut_a_miss() {
         check_branch_miss(true);
         check_branch_miss(false);
+        for (text, expected) in [("x? : y", 2), ("x?y: ;", 4)] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(text.as_bytes(), &mut state, request(32), CONDITIONAL),
+                Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == expected
+            ));
+        }
     }
 
     #[test]
     fn pending_in_either_arm_rewinds_to_before_the_test() {
-        for src in ["p x?y:yield", "p x?yield:z"] {
+        for src in ["p x?y=>{}:yield", "p x?yield:z=>{}"] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
             assert!(probe_incremental(src, &mut state, request(1), NAME).is_ok());
@@ -290,7 +324,7 @@ mod tests {
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut state, q, CONDITIONAL),
-                Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(matches!(
