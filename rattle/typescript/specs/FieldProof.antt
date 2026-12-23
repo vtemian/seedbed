@@ -69,13 +69,17 @@ field m k start opt a b r d child _ c s (node y other) =
 abbrev Terminate : Mark → Clause
 Terminate m _ = MemberEnd m 182
 
+abbrev IndexAnnotation : Parser → Clause
+IndexAnnotation a mode q = Call (annotation true false) mode (sigs.index-return a q)
+
 abbrev pub Signature : Mark → Clause
-Signature m = Then (Call (parameters true true)) (Then (Call (annotation true false)) (Terminate m))
+Signature m mode a = Then (Call (parameters true true)) (Then (IndexAnnotation a) (Terminate m)) mode (sigs.index-start a)
 
 pub signature : (m : Mark) → Agrees (Signature m)
-signature m = bind {f = Call (parameters true true)} {g = Then (Call (annotation true false)) (Terminate m)}
+signature m a = bind {f = Call (parameters true true)} {g = Then (IndexAnnotation a) (Terminate m)}
     (λ _ _ j _ z h d. h j z d)
-    (bind {f = Call (annotation true false)} {g = Terminate m} (λ _ _ j _ z h d. h j z d) (terminal.member-end m 182))
+    (bind {f = IndexAnnotation a} {g = Terminate m} (λ _ _ j _ z h d. h j z d) (terminal.member-end m 182))
+    (sigs.index-start a)
 
 pub index : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : Index m a b r) →
     ((g : Goal) → Need (IndexSignatureCalls d) g → Evidence mode g) → Signature m mode a b r

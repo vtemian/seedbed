@@ -1286,7 +1286,10 @@ pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
+    let outer = p.decorator_await;
+    p.decorator_await = false;
     parse_parameters(p, true, true)?;
+    p.decorator_await = outer;
     parse_annotation(p, true)?;
     member_end(p, mark, INDEX_SIGNATURE)
 }

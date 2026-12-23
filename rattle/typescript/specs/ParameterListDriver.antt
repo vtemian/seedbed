@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as
 from Rattle.seedbed_typescript.specs.Grammar use Step, Root, issue, Expect
 from Rattle.seedbed_typescript.specs.ParameterLists cap use
     Prefix, left, item, ParameterPrefixCalls, left-error, unexpected, rejected, stalled, stop, final,
-    Index, IndexSignatureCalls, list-error, type-error, signature
+    index-start, index-return, Index, IndexSignatureCalls, list-error, type-error, signature
 from Rattle.seedbed_typescript.specs.ParameterRules cap use Start, Stop, Parameter
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, parameters
 from Rattle.seedbed_typescript.specs.ParameterDriver cap use Inputs, narrow
@@ -126,13 +126,13 @@ Indexed m a b r = (d : Index m a b r) × ((g : Goal) → Need (IndexSignatureCal
 pub index : (m : Mark) (a : Parser) → Ready cap 1 a → Inputs (cost cap 5 a) → Answer cap (Indexed m) a
 index m a cur inputs =
     let below = narrow (cost cap 5 a) (cost cap 4 a) (grind only (cur.1)) inputs in
-    bind a (ListRule true true) (total true true a cur below)
+    bind (index-start a) (ListRule true true) (total true true (index-start a) cur below)
         (λ b e bad done. (b, Err e, (list-error (project bad), λ _ h. rw h bad,
             λ ok. absurd (grind only (ok))), done))
         (λ q d pre.
             let ready : Ready cap 0 q = frame.after a q cur pre (grind only (cur.1)) in
             let types = (narrow (cost cap 5 a) (cost cap 2 q) (grind only ((pre.3 refl).0)) inputs).1 in
-            bind q (Annotated true false) (annotate true q ready types)
+            bind (index-return a q) (Annotated true false) (annotate true (index-return a q) ready types)
                 (λ b e bad done.
                     (b, Err e, (type-error (project d) (project bad.0),
                         λ _ h. elim h [ | inl l ↦ rw l d | inr r ↦ rw r bad.0 ],

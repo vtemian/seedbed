@@ -36,12 +36,18 @@ pub data ParametersIn (bracket conditional : Bool) (a : Parser) : Parser → Ste
 abbrev pub Parameters : Bool → Parser → Parser → Step → Type 0
 Parameters bracket = ParametersIn bracket true
 
+abbrev pub index-start : Parser → Parser
+index-start a = record a { decorator_await = false }
+
+abbrev pub index-return : Parser → Parser → Parser
+index-return a q = record q { decorator_await = a.decorator_await }
+
 pub data Index (m : Mark) (a : Parser) : Parser → Step → Type 0 where
-    list-error : {b : Parser} {e : Diagnostic} → Parameters true a b (Err e) → Index m a b (Err e)
-    type-error : {q b : Parser} {e : Diagnostic} → Parameters true a q (Ok tt) →
-        Annotation false q b (Err e) → Index m a b (Err e)
-    signature : {q x b : Parser} {r : Step} → Parameters true a q (Ok tt) →
-        Annotation false q x (Ok tt) → MemberEnd m 182 x b r → Index m a b r
+    list-error : {b : Parser} {e : Diagnostic} → Parameters true (index-start a) b (Err e) → Index m a b (Err e)
+    type-error : {q b : Parser} {e : Diagnostic} → Parameters true (index-start a) q (Ok tt) →
+        Annotation false (index-return a q) b (Err e) → Index m a b (Err e)
+    signature : {q x b : Parser} {r : Step} → Parameters true (index-start a) q (Ok tt) →
+        Annotation false (index-return a q) x (Ok tt) → MemberEnd m 182 x b r → Index m a b r
 
 abbrev pub ParameterPrefixCalls : {bracket mode : Bool} {a b : Parser} → Prefix bracket mode a b → Calls
 ParameterPrefixCalls (left _) = empty
@@ -61,8 +67,8 @@ ParametersCalls {mode} (final {p} {x} pre _ _ _) =
     both (ParameterPrefixCalls pre) (one (parameter mode p x (Ok tt)))
 
 abbrev pub IndexSignatureCalls : {m : Mark} {a b : Parser} {r : Step} → Index m a b r → Calls
-IndexSignatureCalls {a} (list-error {b} {e} _) = one (parameters true true a b (Err e))
+IndexSignatureCalls {a} (list-error {b} {e} _) = one (parameters true true (index-start a) b (Err e))
 IndexSignatureCalls {a} (type-error {q} {b} {e} _ _) =
-    both (one (parameters true true a q (Ok tt))) (one (annotation true false q b (Err e)))
+    both (one (parameters true true (index-start a) q (Ok tt))) (one (annotation true false (index-return a q) b (Err e)))
 IndexSignatureCalls {a} (signature {q} {x} _ _ _) =
-    both (one (parameters true true a q (Ok tt))) (one (annotation true false q x (Ok tt)))
+    both (one (parameters true true (index-start a) q (Ok tt))) (one (annotation true false (index-return a q) x (Ok tt)))

@@ -17,9 +17,9 @@ member-end m k x b (inr d) = λ xs start pre. finish m k x b start pre d.2
 
 pub index : {cap : ℕ} {m : Mark} {a b : Parser} → (d : p.Index cap m a b (Ok tt)) →
     All (p.IndexSignatureCalls cap d) → Across m a b
-index {m = m} {a} {b} (p.signature {q} {x} _ _ end) next = λ xs start pre.
-    let args = next (parameters true true a q (Ok tt)) (inl refl) in
-    let ret = next (annotation true false q x (Ok tt)) (inr refl) in
+index {cap} {m} {a} {b} (p.signature {q} {x} _ _ end) next = λ xs start pre.
+    let args = next (parameters true true (p.index-start cap a) q (Ok tt)) (inl refl) in
+    let ret = next (annotation true false (p.index-return cap a q) x (Ok tt)) (inr refl) in
     member-end m 182 x b end xs start (compose (compose pre args) ret)
 
 pub children : {cap : ℕ} {m : Mark} {k : ℕ} {async gen obj exported : Bool} {a b : Parser} →

@@ -17,7 +17,7 @@ from Rattle.seedbed_typescript.specs.Roots use Expression
 from Rattle.seedbed_typescript.specs.Transitions true use take
 from Rattle.seedbed_typescript.specs.SimpleFields cap use ends
 from Rattle.seedbed_typescript.specs.SignatureLists cap use params, Series
-from Rattle.seedbed_typescript.specs.ParameterLists cap use Index, signature, IndexSignatureCalls
+from Rattle.seedbed_typescript.specs.ParameterLists cap use index-start, index-return, Index, signature, IndexSignatureCalls
 from Rattle.seedbed_typescript.specs.ClassElements cap use FieldMark, FieldEnd, fieldContext, afterValue, field-result
 
 abbrev pub Pair : List ℕ → ℕ → ℕ → View → View → Type 0
@@ -96,10 +96,10 @@ pub index : {m : Mark} {a b : Parser} {r : Step} → (d : Index m a b r) →
     ((g : Goal) → Need (IndexSignatureCalls d) g → Run g) → r ≡ Ok tt → IndexField m a b
 index {r = Err _} _ _ ok _ _ _ _ _ = absurd (grind only (ok))
 index {m} {a} {b} {r = Ok _} (signature {q} {x} _ _ end) next _ first pre same prior cur =
-    let call = next (parameters true true a q (Ok tt)) (inl refl) in
+    let call = next (parameters true true (index-start a) q (Ok tt)) (inl refl) in
     let args = params call cur.1 in
     let moved = run call in
-    let ty = annotation-field (next (annotation true false q x (Ok tt)) (inr refl)) refl (advance a q cur moved) in
+    let ty = annotation-field (next (annotation true false (index-return a q) x (Ok tt)) (inr refl)) refl (advance a q cur moved) in
     let rows = merge first a x prior (merge a q x args.2 ty.2) in
     (join args.0 ty.0, (args.0, ty.0, q.end, x.end, args.1, grind only ((moved.1 cur.0).3, ty.1), refl),
         final first x b rows (grind only (same, end)))
