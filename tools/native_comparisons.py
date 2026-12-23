@@ -1,3 +1,4 @@
+import link_rattle as link
 import native_choices
 import native_wrappers
 import port_runtime
@@ -59,6 +60,9 @@ pub {child}_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r 
 abbrev sequence : Plan pair_code view
 sequence = depth pair_code view ({plan})
 
+abbrev pub PairNeed : Domain
+PairNeed = sequence.1
+
 abbrev pub CompareOp : List ℕ → rt.parser-Parser → rt.parser-Parser → ℕ → ℕ → Step → Type 0
 CompareOp = Claim pair_code view dispatch sequence.1
 
@@ -83,3 +87,58 @@ def attach(target, draft, tags, paths, signature, choice):
     facts = native_choices.evidence(list(children), choice)
     paths(target, FILE, RULE, pair(RULE), "ComparisonCalls", "CompareOp", "compare_op_model",
           tuple(k for k in facts if k), native_wrappers.ARGUMENTS, recursive=True, evidence=facts)
+
+
+def repeat_pairs(target, paths):
+    prefix = "parser-expression-repeat_compare_pair"
+    module = "Rattle.seedbed_python.specs.ComparisonLoop"
+    args = ("source.now", "state.old", "budget", "pairs")
+    initial = " ".join(f"now.args.{arg}" for arg in args)
+    inv = target / "proofs/Invariants.antt"
+    old = f"""{prefix} = record {{
+  loop-found = λ now. Preserves now.args.state.old now.state.old;"""
+    new = old[:-1] + f" ×\n      TrackPairs {initial} now.state.old now.pairs;"
+    inv.write_text(f"from {module} use Track as TrackPairs\n" + link.replace_once(inv.read_text(), old, new))
+    signature = """fn repeat_compare_pair(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    pairs: Comparisons,
+) -> Result<Comparisons, ParseError>"""
+    call = """known.loop-found.state
+    (record { ops = known.loop-found.pairs-ops; comparators = known.loop-found.pairs-comparators;
+        end = known.loop-found.pairs-end })
+    known.borrow-parse_compare_op_bitwise_or_pair.new known.parse_compare_op_bitwise_or_pair-found.result
+    known.loop-found.invariant.1 known.parse_compare_op_bitwise_or_pair-found.ensures.model"""
+    paths(target, FILE, "repeat_compare_pair", signature, "ComparisonLoop", "Repeat", "end_pairs",
+          ("-in_err-found",), (*args, "state.new"), recursive=True, evidence={
+              "-in_err-found": f"""{call}
+    (inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))""",
+              "": f"""{call}
+    (inr (elim known.after-match-found-2.branch [
+      | inl way ↦ inr (way.in-Some.field-0, grind default_tactic, inl (grind default_tactic))
+      | inr way ↦ inl (grind default_tactic)
+    ]))""",
+          })
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_pairs, keep_pairs\n{needs}")
+    inputs = " ".join(f"known.args.{x}" for x in args)
+    for ending, proof in (
+        ("init", f"begin_pairs {inputs}"),
+        ("preserved", f"""keep_pairs {inputs} {call}
+    known.in-Some.field-0 (record {{ ops = known.borrow-push.new; comparators = known.borrow-push-then-end-end.new;
+        end = known.in-Some.field-0.end }}) (grind default_tactic) known.if-end-end.is
+    (grind default_tactic, grind default_tactic, refl,
+        grind only (known.ranges-loop-found.pairs-ops-facts.0, known.wide_words.address_space),
+        grind only (known.ranges-loop-found.pairs-comparators-facts.0, known.wide_words.address_space))"""),
+    ):
+        goal = f"{prefix}-loop-found-{ending}"
+        frame = ("grind default_tactic" if ending == "init" else
+                 "grind only (known.loop-found.invariant.0, known.parse_compare_op_bitwise_or_pair-found.ensures.frame)")
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = ({frame}, {proof})
+"""
+    lib.write_text(text)

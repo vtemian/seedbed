@@ -1,0 +1,151 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-push
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, ite, Nat-Ltᵖ, Nat-dec_lt
+from ml.Proofs.Parser.CmpLoop use repeat-compare-pair-eq_def
+from ml.SeedbedPython.FunsPart024 use parse-compare-op-bitwise_or_pair as item, repeat-compare-pair as repeat,
+    repeat-compare-pair-loop as loop, repeat-compare-pair-loop-eq_def as unfold_loop
+from ml.SeedbedPython.Types use closed-9fd4d215e78e as Run, closed-a3726504f88f as run_code,
+    closed-e28b3af9212f as operators, Comparisons, Comparisons-coded as code, CmpOperator-coded as cmp
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code, append_room, vector_size, max64
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Comparison use Pair, pair_code, view, pairs, values, Step
+from Rattle.seedbed_python.specs.ComparisonCalls use CompareOp, PairNeed
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Projection use parser-expression-Comparisons as project_pairs
+from Rattle.seedbed_python.specs.Extend use code as vec_code
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Steps use Agrees, chain, Outcome, passed, Passed
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Result, Option, Some, None, Ok, length, [], ◌∷◌, ◌++◌, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Seq : Type 0
+Seq = rt.parser-expression-Comparisons
+
+abbrev Hit : Type 0
+Hit = rt.parser-Hit (rt.tree-CmpOperator × rt.tree-NodeId)
+
+abbrev Answer : Type 0
+Answer = Result Seq rt.error-ParseError
+
+abbrev Exact : List ℕ → Parser → Parser → ℕ → ℕ → Step → Type 0
+Exact = Model pair_code view item
+
+abbrev Tail : List ℕ → ℕ → ℕ → Parser → ℕ → Type 0
+Tail xs d zero old i = Unit {0}
+Tail xs d (suc n) old i = PairNeed xs old i d × ((mid : Parser) (z : Hit) →
+    Exact xs old mid i d (Ok (Some z)) → i < z.end → Tail xs d n mid z.end)
+
+abbrev pub Ready : List ℕ → ℕ → Parser → ℕ → Type 0
+Ready xs d old i = (n : ℕ) → Tail xs d n old i
+
+abbrev pub Live : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+Live xs old d initial new out = (src : Bytes) (s : model.Parser) (depth : Count) (q : Comparisons) →
+    xs ≡ source src → old ≡ project.parser-Parser s → d ≡ count depth → initial ≡ project_pairs q →
+    Agrees code project_pairs (repeat src s depth q) out new
+
+abbrev Kept : Seq → Parser → Parser → Answer → Type 0
+Kept q mid new out = (out ≡ Ok q) × (new ≡ mid)
+
+abbrev Added : Seq → Hit → Seq → Type 0
+Added q z next = (next.ops ≡ q.ops ++ [ z.value.0 ]) × (next.comparators ≡ q.comparators ++ [ z.value.1 ]) ×
+    (next.end ≡ z.end) × (length q.ops < 18446744073709551615) × (length q.comparators < 18446744073709551615)
+
+abbrev After : List ℕ → ℕ → Seq → Parser → Parser → Answer → Option Hit → Type 0
+After xs d q mid new out None = Kept q mid new out
+After xs d q mid new out (Some z) = ((z.end ≤ q.end) × Kept q mid new out) ⊎
+    ((next : Seq) × (q.end < z.end) × Added q z next × Live xs mid d next new out)
+
+abbrev Found : Type 0
+Found = model.seedbed_python-parser-Hit Pair
+
+mod _ (src : Bytes) (b : Count) (q : Comparisons) where
+  abbrev stop : model.Parser → Run
+  stop s = returned ⦃cα = run_code⦄ (success q, s)
+
+  abbrev append : model.Parser → Found → Run
+  append s h = bind ⦃cα = operators⦄ ⦃cβ = run_code⦄ (Vec-push ⦃cα = cmp⦄ q.ops h.value.0)
+      (λ ops. bind ⦃cα = vec_code⦄ ⦃cβ = run_code⦄ (Vec-push ⦃cα = word_code⦄ q.comparators h.value.1)
+          (λ ids. loop src s b record { ops = ops; comparators = ids; end = h.end }))
+
+  abbrev resume : Maybe Found → model.Parser → Run
+  resume x s = elim x [
+    | none ↦ stop s
+    | some z ↦ ite (Nat-Ltᵖ (count q.end) (count z.end)) ⦃h = Nat-dec_lt (count q.end) (count z.end)⦄
+        (append s z) (stop s)
+  ]
+
+  next : (xs : List ℕ) (mid new : Parser) (out : Answer) → xs ≡ source src →
+      (x : Maybe Found) (s : model.Parser) → mid ≡ project.parser-Parser s →
+      After xs (count b) (project_pairs q) mid new out (values x) → Agrees code project_pairs (resume x s) out new
+  next xs mid new out bytes none s same h = ((success q, s), refl, λ j. (h.0 j, (h.1 ∙ same) j))
+  next xs mid new out bytes (some z) s same (inl h) =
+      let i = count q.end in
+      let j = count z.end in
+      ((success q, s), ite-eq_right (Nat-Ltᵖ i j) (Nat-dec_lt i j)
+          (λ lt. absurd (grind only (h.0, from_lt i j lt))) Run (Aeneas-Std-Result-coded ⦃cα = run_code⦄)
+          _ (stop s), λ u. (h.1.0 u, (h.1.1 ∙ same) u))
+  next xs mid new out bytes (some z) s same (inr h) =
+      let a = append_room cmp project.tree-CmpOperator q.ops z.value.0
+          (grind only (h.2.3, max64, vector_size cmp project.tree-CmpOperator q.ops)) in
+      let c = append_room word_code project.tree-NodeId q.comparators z.value.1
+          (grind only (h.2.4, max64, vector_size word_code project.tree-NodeId q.comparators)) in
+      let pair : Comparisons = record { ops = a.0; comparators = c.0; end = z.end } in
+      let tail = h.3 src s b pair bytes same refl
+          (λ j. record { ops = (h.2.0 ∙ a.2) j; comparators = (h.2.1 ∙ c.2) j; end = h.2.2 j }) in
+      let i = count q.end in
+      let j = count z.end in
+      (tail.0, ite-eq_left (Nat-Ltᵖ i j) (Nat-dec_lt i j) (to_lt i j h.1)
+          Run (Aeneas-Std-Result-coded ⦃cα = run_code⦄) (append s z) (stop s) ∙
+          advance operators run_code _ a.0 _ a.1 ∙ advance vec_code run_code _ c.0 _ c.1 ∙
+          sym (repeat-compare-pair-eq_def src s b pair) ∙ tail.1, tail.2)
+
+pub iteration : (xs : List ℕ) (old : Parser) (d : ℕ) (initial : Seq) (mid : Parser) (v : Step)
+    (new : Parser) (out : Answer) → Exact xs old mid initial.end d v →
+    Passed (After xs d initial mid new out) out new mid v → Live xs old d initial new out
+iteration xs old d initial mid v new out call pass src s b q bytes st budget start =
+    let p = coe 0 1 (j. Passed (After xs (budget j) (start j) mid new out) out new mid v) pass in
+    let a = chain pairs code (resume src b q) values project_pairs mid new out
+        (After xs (count b) (project_pairs q) mid new out) (item src s q.end b) v
+        (call src s q.end b bytes st (λ j. (start j).end) budget) p (next src b q xs mid new out bytes) in
+    (a.0, repeat-compare-pair-eq_def src s b q ∙ unfold_loop src s b q ∙ a.1, a.2)
+
+abbrev pub Repeat : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+Repeat xs old d q new out = Ready xs d old q.end → Live xs old d q new out
+
+mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
+  abbrev pub Track : Parser → Seq → Type 0
+  Track mid q = (new : Parser) (out : Answer) → Repeat xs mid d q new out → Repeat xs old d seed new out
+
+  pub begin_pairs : Track old seed
+  begin_pairs new out tail = tail
+
+  pub keep_pairs : (mid : Parser) (q : Seq) (after : Parser) (v : Step) → Track mid q →
+      CompareOp xs mid after q.end d v → (h : Hit) (next : Seq) → v ≡ Ok (Some h) →
+      q.end < h.end → Added q h next → Track after next
+  keep_pairs mid q after v track child h next ok more added new out tail =
+      track new out (λ ready.
+        let call = child (ready 1).0 in
+        let hit = subst (Exact xs mid after q.end d) ok call in
+        let rest = λ (n : ℕ). (ready (suc n)).1 after h hit more in
+        iteration xs mid d q after v new out call
+          (subst (Passed (After xs d q after new out) out new after) (sym ok)
+            (inr (next, more, added, tail (subst (Ready xs d after) (sym added.2) rest)))))
+
+  pub end_pairs : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (v : Step) →
+      Track mid q → CompareOp xs mid after q.end d v → Outcome after new out (After xs d q after new out) v →
+      Repeat xs old d seed new out
+  end_pairs new out mid q after v track child exit = track new out (λ ready.
+      iteration xs mid d q after v new out (child (ready 1).0)
+        (passed after new out (After xs d q after new out) v exit))

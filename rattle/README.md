@@ -1677,6 +1677,12 @@ miss. A hit or error skips the rest. The proof checks the full
 sequence against the extracted `compare_op_body`, including the
 fallback from `is not` to `is`.
 
+`linked/ComparisonLoop.antt` follows `repeat_compare_pair` from any
+initial pair of operator and operand vectors. It checks both appends
+and the new end on every advancing hit. A miss or a nonadvancing
+hit returns both vectors unchanged with the last parser state.
+Only advancing hits require another pair at the next position.
+
 `linked/BuildNode.antt` compares a child call followed by a single
 node allocation. The child starts after the optional prefix, and
 the parent range starts at the original position. The generated

@@ -9,6 +9,7 @@ import native_bytes
 import native_check
 import native_choices
 import native_collect
+import native_comparisons
 import native_file
 import native_guards
 import native_keywords
@@ -570,6 +571,22 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual("parse_bitwise_or-found.ensures.lookup" in body, end in {"-in_err-found", "-else-found", ""})
             self.assertEqual("parse_bitwise_or-found.ensures.operand" in body, end in {"-in_err-found", "-else-found", ""})
             self.assertEqual("known.compare_operator.ensures.value" in body, not end)
+
+    def test_comparison_loop_advances_both_vectors_and_threads_the_last_parser_state(self):
+        for file in ("src/parser/expression.rt", "proofs/Invariants.antt"):
+            (self.root / file).write_text((native_model.link.RATTLE / file).read_text())
+        native_comparisons.repeat_pairs(self.root, native_model.paths)
+        original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()
+        linked = (self.root / "src/parser/expression.rt").read_text()
+        self.assertEqual(port_runtime.erase("parser/expression", original).split(),
+                         port_runtime.erase("parser/expression", linked).split())
+        inv = (self.root / "proofs/Invariants.antt").read_text()
+        self.assertIn("TrackPairs now.args.source.now now.args.state.old now.args.budget now.args.pairs", inv)
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_compare_op_bitwise_or_pair-found.ensures.model"), 3)
+        self.assertEqual(proof.count("known.loop-found.invariant.1"), 3)
+        self.assertIn("ops = known.borrow-push.new", proof)
+        self.assertIn("comparators = known.borrow-push-then-end-end.new", proof)
 
     def test_binary_levels_share_one_loop_without_spending_depth_on_each_operator(self):
         base = native_model.link.RATTLE
