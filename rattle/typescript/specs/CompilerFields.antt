@@ -227,6 +227,14 @@ abbrev pub VariableDeclaration : ℕ → Type 0
 VariableDeclaration k =
     (k ≡ 261)
 
+abbrev pub CaseOrDefaultClause : ℕ → Type 0
+CaseOrDefaultClause k =
+    (297 ≤ k × k ≤ 298)
+
+abbrev pub EndOfFileToken : ℕ → Type 0
+EndOfFileToken k =
+    (k ≡ 1)
+
 abbrev pub One : (ℕ → Type 0) → View → Type 0
 One p v = (start stop : ℕ) × Item p start stop v
 
@@ -691,3 +699,24 @@ pub data Layout : ℕ → View → Type 0 where
     variable-declaration-list : {slot-declarations : View} →
         Many VariableDeclaration slot-declarations →
         Layout 262 slot-declarations
+    module-block : {slot-statements : View} →
+        Many ts.Statement slot-statements →
+        Layout 269 slot-statements
+    case-block : {slot-clauses : View} →
+        Many CaseOrDefaultClause slot-clauses →
+        Layout 270 slot-clauses
+    case-clause : {slot-expression slot-statements : View} →
+        One ts.Expression slot-expression →
+        Many ts.Statement slot-statements →
+        Layout 297 (join slot-expression slot-statements)
+    default-clause : {slot-statements : View} →
+        Many ts.Statement slot-statements →
+        Layout 298 slot-statements
+    catch-clause : {slot-block slot-variableDeclaration : View} →
+        One Block slot-block →
+        Optional VariableDeclaration slot-variableDeclaration →
+        Layout 300 (join slot-variableDeclaration slot-block)
+    source-file : {slot-endOfFileToken slot-statements : View} →
+        One EndOfFileToken slot-endOfFileToken →
+        Many ts.Statement slot-statements →
+        Layout 308 (join slot-statements slot-endOfFileToken)
