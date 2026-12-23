@@ -70,6 +70,9 @@ def attach(target, paths):
           "fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
           "QuietTokens", "Check", "token_check_model",
           ("-in-Ok", "-in_err-check_conversions", "-in_err-check_escapes", "-in_err-check_mixed_bytes"))
+    paths(target, "check", "check_complex_parts",
+          "fn check_complex_parts(source: &[u8], arena: &Tree) -> Result<(), ParseError>",
+          "QuietParts", "Check", "parts_check_model", ("-then-not-has_pattern", "-then-root-len"), ("arena.now",))
     paths(target, "check", "check",
           "pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>",
           "CheckPass", "Check", "check_model", ("-in_err-check_tokens", "-in_err-check_future_imports"),

@@ -3237,6 +3237,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(answers.count("check_model known.args.tokens.now known.args.arena.now"), 3)
         self.assertIn("ensures model { quiettokens.Check tokens.now result }", linked)
         self.assertEqual(answers.count("token_check_model known.args.tokens.now"), 5)
+        self.assertIn("ensures model { quietparts.Check arena.now result }", linked)
+        self.assertEqual(answers.count("parts_check_model known.args.arena.now"), 3)
         self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", linked).split())
 
     def test_public_parse_links_both_failure_stages_and_the_final_root(self):

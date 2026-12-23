@@ -20,7 +20,7 @@ abbrev pub Clear : rt.check-StmtView → Type 0
 Clear (rt.check-StmtView.FromImport _ _ _) = ⊥
 Clear _ = Unit {0}
 
-abbrev Inert : rt.tree-NodeKind → Type 0
+abbrev pub Inert : rt.tree-NodeKind → Type 0
 Inert (rt.tree-NodeKind.Stmt s) = Direct s
 Inert (rt.tree-NodeKind.Pattern _) = ⊥
 Inert _ = Unit {0}

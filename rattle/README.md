@@ -2260,6 +2260,11 @@ The proof uses the token kind at each index to show that the extracted
 stream loop leaves all flags clear and reaches the end. Both token
 checks then return success without consulting the source bytes.
 
+`linked/QuietParts.antt` proves that the extracted pattern scan
+visits every node of such an arena and returns false. Both complex
+number checks succeed before allocating marks. The proof covers
+unreachable nodes and does not assume a valid module root.
+
 `linked/CheckEmpty.antt` links this success to the extracted `check`
 when filtering the token stream leaves exactly one end marker. The
 proof recovers the meaning of the empty module from its concrete arena,
