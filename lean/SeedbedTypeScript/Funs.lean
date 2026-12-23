@@ -9342,7 +9342,7 @@ def parser.primary.permits_reference
   ok (¬ b)
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::push]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 251:4-262:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 253:4-264:5
     Visibility: public -/
 def parser.full.Parser.push
   (self : parser.full.Parser) (node : parser.full.Node) :
@@ -16874,7 +16874,7 @@ def parser.driver.array.Spread.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::failed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 113:0-115:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 117:0-119:1 -/
 def parser.driver.failed
   (error : error.ParseError) : Result parser.driver.Step := do
   ok (parser.driver.Step.Done (core.result.Result.Err
@@ -16915,7 +16915,7 @@ def parser.driver.array.spread
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::publish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 117:0-122:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 121:0-126:1 -/
 def parser.driver.publish
   (state : parser.full.Parser) (node : parser.full.Node) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -16988,7 +16988,7 @@ def parser.driver.array.argument
     }
 
 /-- [seedbed_typescript::parser::driver::elision]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 124:0-141:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 128:0-145:1 -/
 def parser.driver.elision
   (state : parser.full.Parser) (inner : parser.full.Request)
   (item : token.Token) :
@@ -17077,8 +17077,68 @@ def parser.driver.array.elements
     parser.driver.list.begin i inner { start := inner.pos, stop := inner.pos }
   parser.driver.array.next h
 
-/-- [seedbed_typescript::parser::driver::array::{impl core::clone::Clone for seedbed_typescript::parser::driver::array::Literal}::clone]:
+/-- [seedbed_typescript::parser::driver::array::{impl core::clone::Clone for seedbed_typescript::parser::driver::array::Form}::clone]:
     Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 119:9-119:14
+    Visibility: public -/
+def parser.driver.array.Form.Insts.CoreCloneClone.clone
+  (self : parser.driver.array.Form) : Result parser.driver.array.Form := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::array::{impl core::clone::Clone for seedbed_typescript::parser::driver::array::Form}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 119:9-119:14 -/
+@[reducible]
+def parser.driver.array.Form.Insts.CoreCloneClone : core.clone.Clone
+  parser.driver.array.Form := {
+  clone := parser.driver.array.Form.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::array::{impl core::marker::Copy for seedbed_typescript::parser::driver::array::Form}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 119:16-119:20 -/
+@[reducible]
+def parser.driver.array.Form.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.driver.array.Form := {
+  cloneInst := parser.driver.array.Form.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::driver::array::opening]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 125:0-130:1 -/
+def parser.driver.array.opening
+  (form : parser.driver.array.Form) : Result token.TokenKind := do
+  match form with
+  | parser.driver.array.Form.Array => ok token.TokenKind.LeftBracket
+  | parser.driver.array.Form.Object => ok token.TokenKind.LeftBrace
+
+/-- [seedbed_typescript::parser::driver::array::closing]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 132:0-137:1 -/
+def parser.driver.array.closing
+  (form : parser.driver.array.Form) : Result token.TokenKind := do
+  match form with
+  | parser.driver.array.Form.Array => ok token.TokenKind.RightBracket
+  | parser.driver.array.Form.Object => ok token.TokenKind.RightBrace
+
+/-- [seedbed_typescript::parser::driver::array::items_rule]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 139:0-144:1 -/
+def parser.driver.array.items_rule
+  (form : parser.driver.array.Form) : Result parser.rule.ItemsRule := do
+  match form with
+  | parser.driver.array.Form.Array => ok parser.rule.ItemsRule.ArrayElements
+  | parser.driver.array.Form.Object => ok parser.rule.ItemsRule.PropertyList
+
+/-- [seedbed_typescript::parser::driver::array::literal_kind]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 146:0-151:1 -/
+def parser.driver.array.literal_kind
+  (form : parser.driver.array.Form) (items : parser.full.Items)
+  (multi_line : Bool) :
+  Result parser.full.Kind
+  := do
+  match form with
+  | parser.driver.array.Form.Array =>
+    ok (parser.full.Kind.ArrayLiteralExpression items multi_line)
+  | parser.driver.array.Form.Object =>
+    ok (parser.full.Kind.ObjectLiteralExpression items multi_line)
+
+/-- [seedbed_typescript::parser::driver::array::{impl core::clone::Clone for seedbed_typescript::parser::driver::array::Literal}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 153:9-153:14
     Visibility: public -/
 def parser.driver.array.Literal.Insts.CoreCloneClone.clone
   (self : parser.driver.array.Literal) :
@@ -17087,7 +17147,7 @@ def parser.driver.array.Literal.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::array::{impl core::clone::Clone for seedbed_typescript::parser::driver::array::Literal}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 119:9-119:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 153:9-153:14 -/
 @[reducible]
 def parser.driver.array.Literal.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.array.Literal := {
@@ -17095,7 +17155,7 @@ def parser.driver.array.Literal.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::array::{impl core::marker::Copy for seedbed_typescript::parser::driver::array::Literal}]
-    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 119:16-119:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 153:16-153:20 -/
 @[reducible]
 def parser.driver.array.Literal.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.array.Literal := {
@@ -17103,19 +17163,19 @@ def parser.driver.array.Literal.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::array::literal]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 127:0-156:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 162:0-192:1 -/
 def parser.driver.array.literal
   (src : Slice Std.U8) (state : parser.full.Parser)
-  (inner : parser.full.Request) :
+  (inner : parser.full.Request) (form : parser.driver.array.Form) :
   Result (parser.driver.Step × parser.full.Parser)
   := do
   let r ← scanner.scan src inner.pos token.Goal.Normal state.mode
   match r with
   | core.result.Result.Ok t =>
+    let tk ← parser.driver.array.opening form
     let b ←
       core.cmp.PartialEq.ne.trait_default
-        token.TokenKind.Insts.CoreCmpPartialEqTokenKind t.kind
-        token.TokenKind.LeftBracket
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind t.kind tk
     if b
     then let s ← parser.driver.failed error.ParseError.Miss
          ok (s, state)
@@ -17128,10 +17188,11 @@ def parser.driver.array.literal
         let (r2, t2) ← trace.Trace.push state.log t
         match r2 with
         | core.result.Result.Ok _ =>
-          ok (parser.driver.Step.Call (parser.rule.Rule.Items
-            parser.rule.ItemsRule.ArrayElements)
+          let ir ← parser.driver.array.items_rule form
+          ok (parser.driver.Step.Call (parser.rule.Rule.Items ir)
             { inner with pos := t.span.stop } (parser.driver.Frame.ArrayLiteral
             {
+              form,
               saved := i,
               left := t.span,
               context := inner.context,
@@ -17148,7 +17209,7 @@ def parser.driver.array.literal
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::array::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 158:0-182:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 194:0-218:1 -/
 def parser.driver.array.close
   (src : Slice Std.U8) (state : parser.full.Parser)
   (head : parser.driver.array.Literal) (items : parser.full.Items) :
@@ -17157,10 +17218,10 @@ def parser.driver.array.close
   let r ← scanner.scan src items.span.stop token.Goal.Normal state.mode
   match r with
   | core.result.Result.Ok t =>
+    let tk ← parser.driver.array.closing head.form
     let b ←
       core.cmp.PartialEq.ne.trait_default
-        token.TokenKind.Insts.CoreCmpPartialEqTokenKind t.kind
-        token.TokenKind.RightBracket
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind t.kind tk
     if b
     then
       let s ←
@@ -17170,12 +17231,13 @@ def parser.driver.array.close
       let (r1, t1) ← trace.Trace.push state.log t
       match r1 with
       | core.result.Result.Ok _ =>
+        let k ←
+          parser.driver.array.literal_kind head.form items head.multi_line
         parser.driver.publish { state with log := t1 }
           {
             span := { t.span with start := head.left.start },
             context := head.context,
-            kind :=
-              (parser.full.Kind.ArrayLiteralExpression items head.multi_line)
+            kind := k
           }
       | core.result.Result.Err e =>
         let s ← parser.driver.failed e
@@ -17185,7 +17247,7 @@ def parser.driver.array.close
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::array::after_elements]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 184:0-196:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 220:0-232:1 -/
 def parser.driver.array.after_elements
   (src : Slice Std.U8) (state : parser.full.Parser)
   (head : parser.driver.array.Literal)
@@ -17434,6 +17496,290 @@ def parser.driver.array_binding.after_element
         | parser.driver.array_binding.Owner.Elements =>
           ok (parser.driver.Step.Done (core.result.Result.Ok
             (parser.dispatch.Value.Items head.items)), state)
+      | error.ParseError.Lexical _ => ok (parser.driver.Step.Done reply, state)
+      | error.ParseError.SyntaxError _ =>
+        ok (parser.driver.Step.Done reply, state)
+      | error.ParseError.Exhausted => ok (parser.driver.Step.Done reply, state)
+      | error.ParseError.TooLarge => ok (parser.driver.Step.Done reply, state)
+    | parser.dispatch.StageError.Pending _ =>
+      let t ← trace.Trace.rewind state.log head.saved
+      ok (parser.driver.Step.Done reply, { state with log := t })
+
+/-- [seedbed_typescript::parser::driver::atom::{impl core::clone::Clone for seedbed_typescript::parser::driver::atom::Route}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 10:9-10:14
+    Visibility: public -/
+def parser.driver.atom.Route.Insts.CoreCloneClone.clone
+  (self : parser.driver.atom.Route) : Result parser.driver.atom.Route := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::atom::{impl core::clone::Clone for seedbed_typescript::parser::driver::atom::Route}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 10:9-10:14 -/
+@[reducible]
+def parser.driver.atom.Route.Insts.CoreCloneClone : core.clone.Clone
+  parser.driver.atom.Route := {
+  clone := parser.driver.atom.Route.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::atom::{impl core::marker::Copy for seedbed_typescript::parser::driver::atom::Route}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 10:16-10:20 -/
+@[reducible]
+def parser.driver.atom.Route.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.driver.atom.Route := {
+  cloneInst := parser.driver.atom.Route.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::driver::atom::{impl core::clone::Clone for seedbed_typescript::parser::driver::atom::Alternative}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 18:9-18:14
+    Visibility: public -/
+def parser.driver.atom.Alternative.Insts.CoreCloneClone.clone
+  (self : parser.driver.atom.Alternative) :
+  Result parser.driver.atom.Alternative
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::atom::{impl core::clone::Clone for seedbed_typescript::parser::driver::atom::Alternative}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 18:9-18:14 -/
+@[reducible]
+def parser.driver.atom.Alternative.Insts.CoreCloneClone : core.clone.Clone
+  parser.driver.atom.Alternative := {
+  clone := parser.driver.atom.Alternative.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::atom::{impl core::marker::Copy for seedbed_typescript::parser::driver::atom::Alternative}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 18:16-18:20 -/
+@[reducible]
+def parser.driver.atom.Alternative.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.driver.atom.Alternative := {
+  cloneInst := parser.driver.atom.Alternative.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::driver::atom::route]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 32:0-42:1 -/
+def parser.driver.atom.route
+  (kind : token.TokenKind) : Result parser.driver.atom.Route := do
+  let b ←
+    token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+      token.TokenKind.KwNew
+  if b
+  then ok parser.driver.atom.Route.NewTarget
+  else
+    let b1 ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+        token.TokenKind.KwClass
+    if b1
+    then ok parser.driver.atom.Route.ClassHead
+    else
+      let b2 ←
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+          token.TokenKind.At
+      if b2
+      then ok parser.driver.atom.Route.ClassHead
+      else
+        let b3 ←
+          token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+            token.TokenKind.KwFunction
+        if b3
+        then ok parser.driver.atom.Route.FunctionHead
+        else
+          let b4 ←
+            token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
+              token.TokenKind.KwAsync
+          if b4
+          then ok parser.driver.atom.Route.FunctionHead
+          else ok parser.driver.atom.Route.Atom
+
+/-- [seedbed_typescript::parser::driver::atom::candidate]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 44:0-46:1 -/
+def parser.driver.atom.candidate
+  (q : parser.full.Request) (target : parser.rule.NodeRule)
+  (next : parser.driver.atom.Alternative) :
+  Result parser.driver.Step
+  := do
+  ok (parser.driver.Step.Call (parser.rule.Rule.Node target) q
+    (parser.driver.Frame.Retry q (parser.driver.Next.Primary next)))
+
+/-- [seedbed_typescript::parser::driver::atom::choices]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 48:0-50:1 -/
+def parser.driver.atom.choices
+  (inner : parser.full.Request) (path : parser.driver.atom.Route) :
+  Result parser.driver.Step
+  := do
+  parser.driver.atom.candidate inner parser.rule.NodeRule.ArrayLiteral
+    (parser.driver.atom.Alternative.Object path)
+
+/-- [seedbed_typescript::parser::driver::atom::retry]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 52:0-82:1 -/
+def parser.driver.atom.retry
+  (q : parser.full.Request) (alt : parser.driver.atom.Alternative) :
+  Result parser.driver.Step
+  := do
+  match alt with
+  | parser.driver.atom.Alternative.Object path =>
+    parser.driver.atom.candidate q parser.rule.NodeRule.ObjectLiteral
+      (parser.driver.atom.Alternative.Template path)
+  | parser.driver.atom.Alternative.Template path =>
+    parser.driver.atom.candidate q parser.rule.NodeRule.TemplateExpression
+      (parser.driver.atom.Alternative.AfterTemplate path)
+  | parser.driver.atom.Alternative.AfterTemplate path =>
+    match path with
+    | parser.driver.atom.Route.NewTarget =>
+      parser.driver.atom.candidate q parser.rule.NodeRule.MetaProperty
+        parser.driver.atom.Alternative.New
+    | parser.driver.atom.Route.ClassHead =>
+      parser.driver.atom.candidate q parser.rule.NodeRule.NewExpression
+        (parser.driver.atom.Alternative.AfterNew
+        parser.driver.atom.Route.ClassHead)
+    | parser.driver.atom.Route.FunctionHead =>
+      parser.driver.atom.candidate q parser.rule.NodeRule.NewExpression
+        (parser.driver.atom.Alternative.AfterNew
+        parser.driver.atom.Route.FunctionHead)
+    | parser.driver.atom.Route.Atom =>
+      parser.driver.atom.candidate q parser.rule.NodeRule.NewExpression
+        (parser.driver.atom.Alternative.AfterNew parser.driver.atom.Route.Atom)
+  | parser.driver.atom.Alternative.New =>
+    parser.driver.atom.candidate q parser.rule.NodeRule.NewExpression
+      parser.driver.atom.Alternative.Literal
+  | parser.driver.atom.Alternative.AfterNew path =>
+    match path with
+    | parser.driver.atom.Route.NewTarget =>
+      parser.driver.atom.candidate q parser.rule.NodeRule.Literal
+        parser.driver.atom.Alternative.This
+    | parser.driver.atom.Route.ClassHead =>
+      parser.driver.atom.candidate q parser.rule.NodeRule.ClassExpression
+        parser.driver.atom.Alternative.Literal
+    | parser.driver.atom.Route.FunctionHead =>
+      parser.driver.atom.candidate q parser.rule.NodeRule.FunctionExpression
+        parser.driver.atom.Alternative.Literal
+    | parser.driver.atom.Route.Atom =>
+      parser.driver.atom.candidate q parser.rule.NodeRule.Literal
+        parser.driver.atom.Alternative.This
+  | parser.driver.atom.Alternative.Literal =>
+    parser.driver.atom.candidate q parser.rule.NodeRule.Literal
+      parser.driver.atom.Alternative.This
+  | parser.driver.atom.Alternative.This =>
+    parser.driver.atom.candidate q parser.rule.NodeRule.ThisExpression
+      parser.driver.atom.Alternative.Super
+  | parser.driver.atom.Alternative.Super =>
+    parser.driver.atom.candidate q parser.rule.NodeRule.SuperKeyword
+      parser.driver.atom.Alternative.Private
+  | parser.driver.atom.Alternative.Private =>
+    parser.driver.atom.candidate q parser.rule.NodeRule.PrivateName
+      parser.driver.atom.Alternative.Name
+  | parser.driver.atom.Alternative.Name =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.IdentifierReference) q parser.driver.Frame.Forward)
+
+/-- [seedbed_typescript::parser::driver::atom::group]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 90:0-108:1 -/
+def parser.driver.atom.group
+  (state : parser.full.Parser) (inner : parser.full.Request)
+  (left : token.Token) :
+  Result (parser.driver.Step × parser.full.Parser)
+  := do
+  let i ← trace.Trace.checkpoint state.log
+  let (r, t) ← trace.Trace.push state.log left
+  match r with
+  | core.result.Result.Ok _ =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.Expression)
+      {
+        inner
+          with
+          pos := left.span.stop,
+          context := { inner.context with allow_in := true }
+      } (parser.driver.Frame.Group
+      { saved := i, context := inner.context, left := left.span }),
+      { state with log := t })
+  | core.result.Result.Err e =>
+    let s ← parser.driver.failed e
+    ok (s, { state with log := t })
+
+/-- [seedbed_typescript::parser::driver::atom::start]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 110:0-120:1 -/
+def parser.driver.atom.start
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (inner : parser.full.Request) :
+  Result (parser.driver.Step × parser.full.Parser)
+  := do
+  let r ← scanner.scan src inner.pos token.Goal.Normal state.mode
+  match r with
+  | core.result.Result.Ok t =>
+    let b ←
+      token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq t.kind
+        token.TokenKind.LeftParen
+    if b
+    then parser.driver.atom.group state inner t
+    else
+      let r1 ← parser.driver.atom.route t.kind
+      let s ← parser.driver.atom.choices inner r1
+      ok (s, state)
+  | core.result.Result.Err e =>
+    let s ← parser.driver.failed (error.ParseError.Lexical e)
+    ok (s, state)
+
+/-- [seedbed_typescript::parser::driver::atom::close]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 122:0-146:1 -/
+def parser.driver.atom.close
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (head : parser.driver.atom.Head) (child : parser.full.Parsed) :
+  Result (parser.driver.Step × parser.full.Parser)
+  := do
+  let r ← scanner.scan src child.span.stop token.Goal.Normal state.mode
+  match r with
+  | core.result.Result.Ok t =>
+    let b ←
+      core.cmp.PartialEq.ne.trait_default
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind t.kind
+        token.TokenKind.RightParen
+    if b
+    then
+      let s ←
+        parser.driver.failed (error.ParseError.SyntaxError child.span.stop)
+      ok (s, state)
+    else
+      let (r1, t1) ← trace.Trace.push state.log t
+      match r1 with
+      | core.result.Result.Ok _ =>
+        parser.driver.publish { state with log := t1 }
+          {
+            span := { t.span with start := head.left.start },
+            context := head.context,
+            kind := (parser.full.Kind.ParenthesizedExpression child.id)
+          }
+      | core.result.Result.Err e =>
+        let s ← parser.driver.failed e
+        ok (s, { state with log := t1 })
+  | core.result.Result.Err e =>
+    let s ← parser.driver.failed (error.ParseError.Lexical e)
+    ok (s, state)
+
+/-- [seedbed_typescript::parser::driver::atom::finish]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 148:0-160:1 -/
+def parser.driver.atom.finish
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (head : parser.driver.atom.Head)
+  (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+  :
+  Result (parser.driver.Step × parser.full.Parser)
+  := do
+  match reply with
+  | core.result.Result.Ok v =>
+    match v with
+    | parser.dispatch.Value.Node child =>
+      parser.driver.atom.close src state head child
+    | parser.dispatch.Value.Items _ =>
+      ok (parser.driver.Step.Done reply, state)
+    | parser.dispatch.Value.At _ _ => ok (parser.driver.Step.Done reply, state)
+    | parser.dispatch.Value.Terminator _ =>
+      ok (parser.driver.Step.Done reply, state)
+  | core.result.Result.Err se =>
+    match se with
+    | parser.dispatch.StageError.Parse pe =>
+      match pe with
+      | error.ParseError.Miss =>
+        let s ←
+          parser.driver.failed (error.ParseError.SyntaxError head.left.stop)
+        ok (s, state)
       | error.ParseError.Lexical _ => ok (parser.driver.Step.Done reply, state)
       | error.ParseError.SyntaxError _ =>
         ok (parser.driver.Step.Done reply, state)
@@ -18143,6 +18489,1051 @@ def parser.driver.binding_property.target
       let t ← trace.Trace.rewind state.log head.saved
       ok (parser.driver.Step.Done reply, { state with log := t })
 
+/-- [seedbed_typescript::parser::driver::constructor::lead]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/constructor.rs', lines 10:0-35:1 -/
+def parser.driver.constructor.lead
+  (context : parser.full.Context) (kind : token.TokenKind) : Result Bool := do
+  match kind with
+  | token.TokenKind.Identifier =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Identifier
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Identifier
+    else ok false
+  | token.TokenKind.PrivateIdentifier => ok true
+  | token.TokenKind.NumericLiteral => ok true
+  | token.TokenKind.BigIntLiteral => ok true
+  | token.TokenKind.StringLiteral => ok true
+  | token.TokenKind.Regex =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Regex
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Regex
+    else ok false
+  | token.TokenKind.KwBreak =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwBreak
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwBreak
+    else ok false
+  | token.TokenKind.KwCase =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwCase
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwCase
+    else ok false
+  | token.TokenKind.KwCatch =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwCatch
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwCatch
+    else ok false
+  | token.TokenKind.KwClass => ok true
+  | token.TokenKind.KwConst =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwConst
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwConst
+    else ok false
+  | token.TokenKind.KwContinue =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwContinue
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwContinue
+    else ok false
+  | token.TokenKind.KwDebugger =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwDebugger
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwDebugger
+    else ok false
+  | token.TokenKind.KwDefault =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwDefault
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwDefault
+    else ok false
+  | token.TokenKind.KwDelete =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwDelete
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwDelete
+    else ok false
+  | token.TokenKind.KwDo =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwDo
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwDo
+    else ok false
+  | token.TokenKind.KwElse =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwElse
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwElse
+    else ok false
+  | token.TokenKind.KwEnum =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwEnum
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwEnum
+    else ok false
+  | token.TokenKind.KwExport =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwExport
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwExport
+    else ok false
+  | token.TokenKind.KwExtends =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwExtends
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwExtends
+    else ok false
+  | token.TokenKind.KwFalse => ok true
+  | token.TokenKind.KwFinally =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwFinally
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwFinally
+    else ok false
+  | token.TokenKind.KwFor =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwFor
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwFor
+    else ok false
+  | token.TokenKind.KwFunction => ok true
+  | token.TokenKind.KwIf =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwIf
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwIf
+    else ok false
+  | token.TokenKind.KwImport =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwImport
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwImport
+    else ok false
+  | token.TokenKind.KwIn =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwIn
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwIn
+    else ok false
+  | token.TokenKind.KwInstanceof =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwInstanceof
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwInstanceof
+    else ok false
+  | token.TokenKind.KwNew => ok true
+  | token.TokenKind.KwNull => ok true
+  | token.TokenKind.KwReturn =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwReturn
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwReturn
+    else ok false
+  | token.TokenKind.KwSuper => ok true
+  | token.TokenKind.KwSwitch =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwSwitch
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwSwitch
+    else ok false
+  | token.TokenKind.KwThis => ok true
+  | token.TokenKind.KwThrow =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwThrow
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwThrow
+    else ok false
+  | token.TokenKind.KwTrue => ok true
+  | token.TokenKind.KwTry =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwTry
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwTry
+    else ok false
+  | token.TokenKind.KwTypeof =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwTypeof
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwTypeof
+    else ok false
+  | token.TokenKind.KwVar =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwVar
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwVar
+    else ok false
+  | token.TokenKind.KwVoid =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwVoid
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwVoid
+    else ok false
+  | token.TokenKind.KwWhile =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwWhile
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwWhile
+    else ok false
+  | token.TokenKind.KwWith =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwWith
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwWith
+    else ok false
+  | token.TokenKind.KwImplements =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwImplements
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwImplements
+    else ok false
+  | token.TokenKind.KwInterface =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwInterface
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwInterface
+    else ok false
+  | token.TokenKind.KwLet =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwLet
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwLet
+    else ok false
+  | token.TokenKind.KwPackage =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwPackage
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwPackage
+    else ok false
+  | token.TokenKind.KwPrivate =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwPrivate
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwPrivate
+    else ok false
+  | token.TokenKind.KwProtected =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwProtected
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwProtected
+    else ok false
+  | token.TokenKind.KwPublic =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwPublic
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwPublic
+    else ok false
+  | token.TokenKind.KwStatic =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwStatic
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwStatic
+    else ok false
+  | token.TokenKind.KwYield =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwYield
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwYield
+    else ok false
+  | token.TokenKind.KwAbstract =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwAbstract
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwAbstract
+    else ok false
+  | token.TokenKind.KwAccessor =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwAccessor
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwAccessor
+    else ok false
+  | token.TokenKind.KwAs =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwAs
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwAs
+    else ok false
+  | token.TokenKind.KwAsserts =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwAsserts
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwAsserts
+    else ok false
+  | token.TokenKind.KwAssert =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwAssert
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwAssert
+    else ok false
+  | token.TokenKind.KwAny =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwAny
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwAny
+    else ok false
+  | token.TokenKind.KwAsync =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwAsync
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwAsync
+    else ok false
+  | token.TokenKind.KwAwait =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwAwait
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwAwait
+    else ok false
+  | token.TokenKind.KwBoolean =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwBoolean
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwBoolean
+    else ok false
+  | token.TokenKind.KwConstructor =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwConstructor
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwConstructor
+    else ok false
+  | token.TokenKind.KwDeclare =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwDeclare
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwDeclare
+    else ok false
+  | token.TokenKind.KwGet =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwGet
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwGet
+    else ok false
+  | token.TokenKind.KwInfer =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwInfer
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwInfer
+    else ok false
+  | token.TokenKind.KwIntrinsic =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwIntrinsic
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwIntrinsic
+    else ok false
+  | token.TokenKind.KwIs =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwIs
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwIs
+    else ok false
+  | token.TokenKind.KwKeyof =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwKeyof
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwKeyof
+    else ok false
+  | token.TokenKind.KwModule =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwModule
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwModule
+    else ok false
+  | token.TokenKind.KwNamespace =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwNamespace
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwNamespace
+    else ok false
+  | token.TokenKind.KwNever =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwNever
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwNever
+    else ok false
+  | token.TokenKind.KwOut =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwOut
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwOut
+    else ok false
+  | token.TokenKind.KwReadonly =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwReadonly
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwReadonly
+    else ok false
+  | token.TokenKind.KwRequire =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwRequire
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwRequire
+    else ok false
+  | token.TokenKind.KwNumber =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwNumber
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwNumber
+    else ok false
+  | token.TokenKind.KwObject =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwObject
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwObject
+    else ok false
+  | token.TokenKind.KwSatisfies =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwSatisfies
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwSatisfies
+    else ok false
+  | token.TokenKind.KwSet =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwSet
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwSet
+    else ok false
+  | token.TokenKind.KwString =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwString
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwString
+    else ok false
+  | token.TokenKind.KwSymbol =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwSymbol
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwSymbol
+    else ok false
+  | token.TokenKind.KwType =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwType
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwType
+    else ok false
+  | token.TokenKind.KwUndefined =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwUndefined
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwUndefined
+    else ok false
+  | token.TokenKind.KwUnique =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwUnique
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwUnique
+    else ok false
+  | token.TokenKind.KwUnknown =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwUnknown
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwUnknown
+    else ok false
+  | token.TokenKind.KwUsing =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwUsing
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwUsing
+    else ok false
+  | token.TokenKind.KwFrom =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwFrom
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwFrom
+    else ok false
+  | token.TokenKind.KwGlobal =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwGlobal
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwGlobal
+    else ok false
+  | token.TokenKind.KwBigint =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwBigint
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwBigint
+    else ok false
+  | token.TokenKind.KwOverride =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwOverride
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwOverride
+    else ok false
+  | token.TokenKind.KwOf =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwOf
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwOf
+    else ok false
+  | token.TokenKind.KwDefer =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.KwDefer
+    if b
+    then parser.primary.permits_reference context token.TokenKind.KwDefer
+    else ok false
+  | token.TokenKind.LeftParen => ok true
+  | token.TokenKind.RightParen =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.RightParen
+    if b
+    then parser.primary.permits_reference context token.TokenKind.RightParen
+    else ok false
+  | token.TokenKind.LeftBrace => ok true
+  | token.TokenKind.RightBrace =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.RightBrace
+    if b
+    then parser.primary.permits_reference context token.TokenKind.RightBrace
+    else ok false
+  | token.TokenKind.LeftBracket => ok true
+  | token.TokenKind.RightBracket =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.RightBracket
+    if b
+    then parser.primary.permits_reference context token.TokenKind.RightBracket
+    else ok false
+  | token.TokenKind.Comma =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Comma
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Comma
+    else ok false
+  | token.TokenKind.Colon =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Colon
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Colon
+    else ok false
+  | token.TokenKind.Semicolon =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Semicolon
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Semicolon
+    else ok false
+  | token.TokenKind.Dot =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Dot
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Dot
+    else ok false
+  | token.TokenKind.Ellipsis =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Ellipsis
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Ellipsis
+    else ok false
+  | token.TokenKind.Question =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Question
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Question
+    else ok false
+  | token.TokenKind.QuestionDot =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.QuestionDot
+    if b
+    then parser.primary.permits_reference context token.TokenKind.QuestionDot
+    else ok false
+  | token.TokenKind.At => ok true
+  | token.TokenKind.Backtick =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Backtick
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Backtick
+    else ok false
+  | token.TokenKind.Hash =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Hash
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Hash
+    else ok false
+  | token.TokenKind.Less =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Less
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Less
+    else ok false
+  | token.TokenKind.LessSlash =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.LessSlash
+    if b
+    then parser.primary.permits_reference context token.TokenKind.LessSlash
+    else ok false
+  | token.TokenKind.Greater =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Greater
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Greater
+    else ok false
+  | token.TokenKind.LessEqual =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.LessEqual
+    if b
+    then parser.primary.permits_reference context token.TokenKind.LessEqual
+    else ok false
+  | token.TokenKind.GreaterEqual =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.GreaterEqual
+    if b
+    then parser.primary.permits_reference context token.TokenKind.GreaterEqual
+    else ok false
+  | token.TokenKind.EqualEqual =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.EqualEqual
+    if b
+    then parser.primary.permits_reference context token.TokenKind.EqualEqual
+    else ok false
+  | token.TokenKind.NotEqual =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.NotEqual
+    if b
+    then parser.primary.permits_reference context token.TokenKind.NotEqual
+    else ok false
+  | token.TokenKind.StrictEqual =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.StrictEqual
+    if b
+    then parser.primary.permits_reference context token.TokenKind.StrictEqual
+    else ok false
+  | token.TokenKind.StrictNotEqual =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.StrictNotEqual
+    if b
+    then
+      parser.primary.permits_reference context token.TokenKind.StrictNotEqual
+    else ok false
+  | token.TokenKind.Arrow =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Arrow
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Arrow
+    else ok false
+  | token.TokenKind.Plus =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Plus
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Plus
+    else ok false
+  | token.TokenKind.Minus =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Minus
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Minus
+    else ok false
+  | token.TokenKind.Star =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Star
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Star
+    else ok false
+  | token.TokenKind.Power =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Power
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Power
+    else ok false
+  | token.TokenKind.Slash => ok true
+  | token.TokenKind.Percent =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Percent
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Percent
+    else ok false
+  | token.TokenKind.Increment =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Increment
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Increment
+    else ok false
+  | token.TokenKind.Decrement =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Decrement
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Decrement
+    else ok false
+  | token.TokenKind.LeftShift =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.LeftShift
+    if b
+    then parser.primary.permits_reference context token.TokenKind.LeftShift
+    else ok false
+  | token.TokenKind.RightShift =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.RightShift
+    if b
+    then parser.primary.permits_reference context token.TokenKind.RightShift
+    else ok false
+  | token.TokenKind.UnsignedRightShift =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.UnsignedRightShift
+    if b
+    then
+      parser.primary.permits_reference context
+        token.TokenKind.UnsignedRightShift
+    else ok false
+  | token.TokenKind.Ampersand =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Ampersand
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Ampersand
+    else ok false
+  | token.TokenKind.Bar =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Bar
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Bar
+    else ok false
+  | token.TokenKind.Caret =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Caret
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Caret
+    else ok false
+  | token.TokenKind.Bang =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Bang
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Bang
+    else ok false
+  | token.TokenKind.Tilde =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Tilde
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Tilde
+    else ok false
+  | token.TokenKind.LogicalAnd =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.LogicalAnd
+    if b
+    then parser.primary.permits_reference context token.TokenKind.LogicalAnd
+    else ok false
+  | token.TokenKind.LogicalOr =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.LogicalOr
+    if b
+    then parser.primary.permits_reference context token.TokenKind.LogicalOr
+    else ok false
+  | token.TokenKind.Nullish =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Nullish
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Nullish
+    else ok false
+  | token.TokenKind.Equal =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.Equal
+    if b
+    then parser.primary.permits_reference context token.TokenKind.Equal
+    else ok false
+  | token.TokenKind.PlusAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.PlusAssign
+    if b
+    then parser.primary.permits_reference context token.TokenKind.PlusAssign
+    else ok false
+  | token.TokenKind.MinusAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.MinusAssign
+    if b
+    then parser.primary.permits_reference context token.TokenKind.MinusAssign
+    else ok false
+  | token.TokenKind.StarAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.StarAssign
+    if b
+    then parser.primary.permits_reference context token.TokenKind.StarAssign
+    else ok false
+  | token.TokenKind.PowerAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.PowerAssign
+    if b
+    then parser.primary.permits_reference context token.TokenKind.PowerAssign
+    else ok false
+  | token.TokenKind.SlashAssign => ok true
+  | token.TokenKind.PercentAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.PercentAssign
+    if b
+    then parser.primary.permits_reference context token.TokenKind.PercentAssign
+    else ok false
+  | token.TokenKind.LeftShiftAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.LeftShiftAssign
+    if b
+    then
+      parser.primary.permits_reference context token.TokenKind.LeftShiftAssign
+    else ok false
+  | token.TokenKind.RightShiftAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.RightShiftAssign
+    if b
+    then
+      parser.primary.permits_reference context token.TokenKind.RightShiftAssign
+    else ok false
+  | token.TokenKind.UnsignedRightShiftAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.UnsignedRightShiftAssign
+    if b
+    then
+      parser.primary.permits_reference context
+        token.TokenKind.UnsignedRightShiftAssign
+    else ok false
+  | token.TokenKind.AmpersandAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.AmpersandAssign
+    if b
+    then
+      parser.primary.permits_reference context token.TokenKind.AmpersandAssign
+    else ok false
+  | token.TokenKind.BarAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.BarAssign
+    if b
+    then parser.primary.permits_reference context token.TokenKind.BarAssign
+    else ok false
+  | token.TokenKind.CaretAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.CaretAssign
+    if b
+    then parser.primary.permits_reference context token.TokenKind.CaretAssign
+    else ok false
+  | token.TokenKind.LogicalAndAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.LogicalAndAssign
+    if b
+    then
+      parser.primary.permits_reference context token.TokenKind.LogicalAndAssign
+    else ok false
+  | token.TokenKind.LogicalOrAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.LogicalOrAssign
+    if b
+    then
+      parser.primary.permits_reference context token.TokenKind.LogicalOrAssign
+    else ok false
+  | token.TokenKind.NullishAssign =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.NullishAssign
+    if b
+    then parser.primary.permits_reference context token.TokenKind.NullishAssign
+    else ok false
+  | token.TokenKind.NoSubstitutionTemplateLiteral => ok true
+  | token.TokenKind.TemplateHead => ok true
+  | token.TokenKind.TemplateMiddle =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.TemplateMiddle
+    if b
+    then
+      parser.primary.permits_reference context token.TokenKind.TemplateMiddle
+    else ok false
+  | token.TokenKind.TemplateTail =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.TemplateTail
+    if b
+    then parser.primary.permits_reference context token.TokenKind.TemplateTail
+    else ok false
+  | token.TokenKind.JsxText =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.JsxText
+    if b
+    then parser.primary.permits_reference context token.TokenKind.JsxText
+    else ok false
+  | token.TokenKind.JsxTextAllWhiteSpaces =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.JsxTextAllWhiteSpaces
+    if b
+    then
+      parser.primary.permits_reference context
+        token.TokenKind.JsxTextAllWhiteSpaces
+    else ok false
+  | token.TokenKind.JsdocNamepath =>
+    let b ←
+      name_role.NameRole.accepts name_role.NameRole.Ordinary
+        token.TokenKind.JsdocNamepath
+    if b
+    then parser.primary.permits_reference context token.TokenKind.JsdocNamepath
+    else ok false
+  | token.TokenKind.Eof => ok true
+
+/-- [seedbed_typescript::parser::driver::constructor::start]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/constructor.rs', lines 37:0-63:1 -/
+def parser.driver.constructor.start
+  (src : Slice Std.U8) (state : parser.full.Parser)
+  (inner : parser.full.Request) :
+  Result parser.driver.Step
+  := do
+  let r ← scanner.scan src inner.pos token.Goal.Normal state.mode
+  match r with
+  | core.result.Result.Ok t =>
+    let b ←
+      core.cmp.PartialEq.ne.trait_default
+        token.TokenKind.Insts.CoreCmpPartialEqTokenKind t.kind
+        token.TokenKind.KwNew
+    if b
+    then parser.driver.failed error.ParseError.Miss
+    else
+      let r1 ← scanner.scan src t.span.stop token.Goal.Normal state.mode
+      match r1 with
+      | core.result.Result.Ok t1 =>
+        let b1 ←
+          token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq t1.kind
+            token.TokenKind.Dot
+        if b1
+        then parser.driver.failed error.ParseError.Miss
+        else
+          let b2 ← parser.driver.constructor.lead inner.context t1.kind
+          if b2
+          then
+            ok (parser.driver.Step.Call (parser.rule.Rule.Node
+              parser.rule.NodeRule.MemberExpression)
+              { inner with pos := t.span.stop } parser.driver.Frame.Forward)
+          else
+            parser.driver.failed (error.ParseError.SyntaxError t1.span.start)
+      | core.result.Result.Err e =>
+        parser.driver.failed (error.ParseError.Lexical e)
+  | core.result.Result.Err e =>
+    parser.driver.failed (error.ParseError.Lexical e)
+
 /-- [seedbed_typescript::parser::driver::key::property_literal]:
     Source: 'crates/seedbed_typescript/src/parser/driver/key.rs', lines 17:0-29:1 -/
 def parser.driver.key.property_literal
@@ -18723,7 +20114,7 @@ def parser.driver.template.after_child
   | core.result.Result.Err _ => ok (parser.driver.Step.Done reply, state)
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 265:4-271:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 267:4-273:5
     Visibility: public -/
 def parser.full.Parser.node
   (self : parser.full.Parser) (id : parser.full.NodeId) :
@@ -18804,9 +20195,11 @@ def parser.driver.template.is_tail
         | parser.full.Kind.OmittedExpression => ok false
         | parser.full.Kind.SpreadElement _ => ok false
         | parser.full.Kind.ArrayLiteralExpression _ _ => ok false
+        | parser.full.Kind.ObjectLiteralExpression _ _ => ok false
         | parser.full.Kind.ArrayBindingPattern _ => ok false
         | parser.full.Kind.ObjectBindingPattern _ => ok false
         | parser.full.Kind.ComputedPropertyName _ => ok false
+        | parser.full.Kind.ParenthesizedExpression _ => ok false
         | parser.full.Kind.BindingElement _ _ _ _ => ok false
         | parser.full.Kind.DotDotDotToken => ok false
         | parser.full.Kind.ExclamationToken => ok false
@@ -18876,9 +20269,11 @@ def parser.driver.template.is_tail
         | parser.full.Kind.OmittedExpression => ok false
         | parser.full.Kind.SpreadElement _ => ok false
         | parser.full.Kind.ArrayLiteralExpression _ _ => ok false
+        | parser.full.Kind.ObjectLiteralExpression _ _ => ok false
         | parser.full.Kind.ArrayBindingPattern _ => ok false
         | parser.full.Kind.ObjectBindingPattern _ => ok false
         | parser.full.Kind.ComputedPropertyName _ => ok false
+        | parser.full.Kind.ParenthesizedExpression _ => ok false
         | parser.full.Kind.BindingElement _ _ _ _ => ok false
         | parser.full.Kind.DotDotDotToken => ok false
         | parser.full.Kind.ExclamationToken => ok false
@@ -18922,9 +20317,11 @@ def parser.driver.template.is_tail
     | parser.full.Kind.OmittedExpression => ok false
     | parser.full.Kind.SpreadElement _ => ok false
     | parser.full.Kind.ArrayLiteralExpression _ _ => ok false
+    | parser.full.Kind.ObjectLiteralExpression _ _ => ok false
     | parser.full.Kind.ArrayBindingPattern _ => ok false
     | parser.full.Kind.ObjectBindingPattern _ => ok false
     | parser.full.Kind.ComputedPropertyName _ => ok false
+    | parser.full.Kind.ParenthesizedExpression _ => ok false
     | parser.full.Kind.BindingElement _ _ _ _ => ok false
     | parser.full.Kind.DotDotDotToken => ok false
     | parser.full.Kind.ExclamationToken => ok false
@@ -20035,14 +21432,14 @@ def parser.driver.yield_expression.finish
       ok (parser.driver.Step.Done reply, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::{impl core::clone::Clone for seedbed_typescript::parser::driver::Next}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 27:9-27:14
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 29:9-29:14
     Visibility: public -/
 def parser.driver.Next.Insts.CoreCloneClone.clone
   (self : parser.driver.Next) : Result parser.driver.Next := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::{impl core::clone::Clone for seedbed_typescript::parser::driver::Next}]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 27:9-27:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 29:9-29:14 -/
 @[reducible]
 def parser.driver.Next.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.Next := {
@@ -20050,7 +21447,7 @@ def parser.driver.Next.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::{impl core::marker::Copy for seedbed_typescript::parser::driver::Next}]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 27:16-27:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 29:16-29:20 -/
 @[reducible]
 def parser.driver.Next.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.Next := {
@@ -20058,7 +21455,7 @@ def parser.driver.Next.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::{seedbed_typescript::parser::driver::Stack}::push]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 87:4-94:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 91:4-98:5 -/
 def parser.driver.Stack.push
   (self : parser.driver.Stack) (frame : parser.driver.Frame) :
   Result parser.driver.Stack
@@ -20077,7 +21474,7 @@ def parser.driver.Stack.push
   ok { slots := v, live := i1 }
 
 /-- [seedbed_typescript::parser::driver::{seedbed_typescript::parser::driver::Stack}::pop]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 96:4-105:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 100:4-109:5 -/
 def parser.driver.Stack.pop
   (self : parser.driver.Stack) :
   Result ((Option parser.driver.Frame) × parser.driver.Stack)
@@ -20094,7 +21491,7 @@ def parser.driver.Stack.pop
     ok (some f1, { slots := v, live := i })
 
 /-- [seedbed_typescript::parser::driver::initializer_target]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 143:0-175:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 147:0-179:1 -/
 def parser.driver.initializer_target
   (src : Slice Std.U8) (state : parser.full.Parser)
   (child : parser.full.Request) (saved : Std.Usize) :
@@ -20295,7 +21692,7 @@ def parser.driver.initializer_target
       (parser.driver.Frame.Initializer saved), state)
 
 /-- [seedbed_typescript::parser::driver::initializer]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 177:0-194:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 181:0-198:1 -/
 def parser.driver.initializer
   (src : Slice Std.U8) (state : parser.full.Parser)
   (inner : parser.full.Request) :
@@ -20326,12 +21723,13 @@ def parser.driver.initializer
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::retry]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 196:0-263:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 200:0-268:1 -/
 def parser.driver.retry
   (q : parser.full.Request) (next : parser.driver.Next) :
   Result parser.driver.Step
   := do
   match next with
+  | parser.driver.Next.Primary alt => parser.driver.atom.retry q alt
   | parser.driver.Next.BindingArray =>
     ok (parser.driver.Step.Call (parser.rule.Rule.Node
       parser.rule.NodeRule.ArrayBindingPattern) q (parser.driver.Frame.Retry q
@@ -20424,7 +21822,7 @@ def parser.driver.retry
       parser.rule.NodeRule.OptionalType) q parser.driver.Frame.Forward)
 
 /-- [seedbed_typescript::parser::driver::enter]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 265:0-352:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 270:0-362:1 -/
 def parser.driver.enter
   (src : Slice Std.U8) (state : parser.full.Parser)
   (request : parser.full.Request) (rule : parser.rule.Rule) :
@@ -20461,6 +21859,7 @@ def parser.driver.enter
         parser.driver.array.element src state { request with depth := i }
       | parser.rule.NodeRule.ArrayLiteral =>
         parser.driver.array.literal src state { request with depth := i }
+          parser.driver.array.Form.Array
       | parser.rule.NodeRule.ArrowFunction =>
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
@@ -20916,14 +22315,15 @@ def parser.driver.enter
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
       | parser.rule.NodeRule.NewExpression =>
-        let (r, state1) ← parser.dispatch.parse_rule src state request rule
-        ok (parser.driver.Step.Done r, state1)
+        let s ←
+          parser.driver.constructor.start src state { request with depth := i }
+        ok (s, state)
       | parser.rule.NodeRule.ObjectBindingPattern =>
         parser.driver.object_binding.start src state
           { request with depth := i }
       | parser.rule.NodeRule.ObjectLiteral =>
-        let (r, state1) ← parser.dispatch.parse_rule src state request rule
-        ok (parser.driver.Step.Done r, state1)
+        parser.driver.array.literal src state { request with depth := i }
+          parser.driver.array.Form.Object
       | parser.rule.NodeRule.OptionalModifier =>
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
@@ -20940,8 +22340,7 @@ def parser.driver.enter
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
       | parser.rule.NodeRule.PrimaryExpression =>
-        let (r, state1) ← parser.dispatch.parse_rule src state request rule
-        ok (parser.driver.Step.Done r, state1)
+        parser.driver.atom.start src state { request with depth := i }
       | parser.rule.NodeRule.PrimaryType =>
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
@@ -21185,7 +22584,7 @@ def parser.driver.enter
       ok (parser.driver.Step.Done r, state1)
 
 /-- [seedbed_typescript::parser::driver::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 354:0-412:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 364:0-423:1 -/
 def parser.driver.resume
   (src : Slice Std.U8) (state : parser.full.Parser)
   (frame : parser.driver.Frame)
@@ -21261,6 +22660,8 @@ def parser.driver.resume
     parser.driver.binding_element.finish state head reply
   | parser.driver.Frame.ComputedName head =>
     parser.driver.key.finish src state head reply
+  | parser.driver.Frame.Group head =>
+    parser.driver.atom.finish src state head reply
   | parser.driver.Frame.PropertyRest q saved =>
     let s ← parser.driver.binding_property.after_rest state q saved reply
     ok (s, state)
@@ -21315,7 +22716,7 @@ def parser.driver.resume
     parser.driver.yield_expression.finish state head reply
 
 /-- [seedbed_typescript::parser::driver::probe_incremental]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 421:8-431:13
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 432:8-442:13
     Visibility: public -/
 @[rust_loop]
 def parser.driver.probe_incremental_loop
@@ -21339,7 +22740,7 @@ def parser.driver.probe_incremental_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::driver::probe_incremental]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 414:0-434:1
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 425:0-445:1
     Visibility: public -/
 def parser.driver.probe_incremental
   (src : Slice Std.U8) (state : parser.full.Parser)
@@ -21486,14 +22887,14 @@ def parser.full.ImportPhase.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 229:9-229:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 231:9-231:14
     Visibility: public -/
 def parser.full.Parsed.Insts.CoreCloneClone.clone
   (self : parser.full.Parsed) : Result parser.full.Parsed := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 229:9-229:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 231:9-231:14 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Parsed := {
@@ -21501,7 +22902,7 @@ def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 229:16-229:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 231:16-231:20 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Parsed := {
@@ -21509,7 +22910,7 @@ def parser.full.Parsed.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 243:4-249:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 245:4-251:5
     Visibility: public -/
 def parser.full.Parser.empty
   (mode : token.Mode) : Result parser.full.Parser := do
