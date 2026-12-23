@@ -11,7 +11,7 @@ parseArrayLiteralExpression	mapped	parse_primary,items	-
 parseArrowFunctionExpressionBody	mapped	parse_arrow	-
 parseAssertsTypePredicate	mapped	parse_assertion	-
 parseAssignmentExpressionOrHigher	mapped	parse_expr	-
-parseAwaitExpression	partial	parse_unary,reparse	Ambiguous operands may prevent completion of the script pass
+parseAwaitExpression	partial	parse_unary,probe,reparse	The probe handles selected ambiguous operands without general script recovery
 parseBinaryExpressionOrHigher	mapped	parse_binary	-
 parseBinaryExpressionRest	mapped	parse_binary	-
 parseBindingIdentifier	mapped	context_identifier,parse_binding	-
@@ -178,7 +178,7 @@ parseSemicolonAfterPropertyName	mapped	field_end	-
 parseSignatureMember	mapped	parse_signature	-
 parseSimpleArrowFunctionExpression	mapped	arrow_start,parse_arrow	-
 parseSimpleUnaryExpression	mapped	parse_unary	-
-parseSourceFileWorker	partial	file,pass,preview,reparse	Declaration files use one pass and ordinary files require an initial tree to select module context
+parseSourceFileWorker	partial	file,pass,preview,prepare,reparse	A clean first or trial tree is required to select the ordinary module context
 parseSpreadElement	mapped	items,parse_expr	-
 parseStatement	mapped	parse_statement	-
 parseSuperExpression	mapped	parse_primary	-
@@ -231,7 +231,7 @@ parseVoidExpression	mapped	parse_unary	-
 parseWhileStatement	mapped	parse_control	-
 parseWithStatement	mapped	parse_control	-
 parseYieldExpression	mapped	parse_expr	-
-reparseTopLevelAwait	partial	preview,reparse	Replays marked runs in external modules but lacks first-pass error recovery
+reparseTopLevelAwait	partial	preview,probe,prepare,reparse	Recovered statement boundaries can differ when a reparse crosses several original statements
 tryParse	support	-	Parser.restore after speculative parsing
 tryParseAsyncSimpleArrowFunctionExpression	mapped	arrow_start,parse_arrow	-
 tryParseConstraintOfInferType	partial	infer_bound	Speculative failure and recovery can differ

@@ -160,7 +160,7 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
-    if (recovery === 'module-await') {
+    if (!recovery || recovery === 'module-await') {
       const scripts = [
         '', 'import a = b.c;', 'export as namespace X;', 'import("x");', 'type T = import("x");',
         'namespace N { export const x = 1; }', 'import.foo;', 'new.meta;', 'const o = {export: 1};',
@@ -201,6 +201,38 @@ function generatedFixtures(test, recovery = false) {
             example(`await-context-${status}-${i}`, `${row}\nexport {};`, status, ext)
           }
         }
+      }
+      const ambiguous = [
+        ['await /=x/; export {};', 0],
+        ['await /a/.test(s); export {};', 0],
+        ['await ++x; export {};', 0],
+        ['await --x; export {};', 0],
+        ['await ~x; export {};', 0],
+        ['await []; export {};', 0],
+        ['const y=await /x/; export {};', 0],
+        ['if(p) await!x; export {};', 0],
+        ['function f(){await /x/;} export {};', 1],
+        ['const await=1; await /x/; export {};', 0],
+        ['await /x/; import await from "m";', 0],
+        ['await /x/; export {}; await();', 1],
+        ['await!x; /* export {}; */', 1],
+        ['await /x/; namespace N { export const x = 1; }', 1],
+        ['await /=/; export {};', 1],
+        ['await /x/; import.meta;', 0],
+        ['await /x/;', 1],
+        ['await!x;', 1]
+      ]
+      for (const [i, [source, status]] of ambiguous.entries()) {
+        for (const ext of ['.ts', '.tsx']) example('await-operand-' + i, source, status, ext)
+      }
+      example('await-assertion', 'await <T>x; export {};', 0)
+      example('await-jsx', 'await <A/>; export {};', 0, '.tsx')
+      if (recovery) return
+    }
+    if (recovery === 'await-recovery') {
+      for (const ext of ['.ts', '.tsx']) {
+        example('await-duplicate', 'await {}; export {};', 0, ext)
+        example('await-crossing', 'await!x; import await from "m";', 1, ext)
       }
       return
     }
@@ -2401,7 +2433,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['doc-leading', 'file-modes', 'module-await', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['doc-leading', 'file-modes', 'module-await', 'await-recovery', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
