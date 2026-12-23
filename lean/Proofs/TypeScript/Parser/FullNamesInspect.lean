@@ -104,6 +104,27 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! (h.optional dots).combine
         ((h.optional prop).combine ((h.child id).combine (h.optional init)))
+    case ImportType =>
+      obtain ⟨_, a, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, b, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, c, h₃⟩ := Option.bind_eq_some_iff.mp h₂
+      obtain ⟨_, d, rfl⟩ := Option.map_eq_some_iff.mp h₃
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child a).combine
+        ((h.optional b).combine ((h.optional c).combine (h.optionalItems d)))
+    case TypeOfImport =>
+      obtain ⟨_, hi, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, fields, rfl⟩ := Option.map_eq_some_iff.mp h₁
+      unfold importOfFields at fields
+      split at fields
+      · cases fields
+        apply matches_plain rfl
+        erw [Full.Node.completeNames_mk]
+        have present := h.child hi
+        erw [Full.Node.completeNames_mk] at present
+        simpa [Full.Fields.children] using! present
+      · contradiction
     case TypePredicate =>
       obtain ⟨_, kw, h₁⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, subjectRel, h₂⟩ := Option.bind_eq_some_iff.mp h₁
@@ -126,7 +147,7 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       simpa [Full.Fields.children] using! h.optional hi
     case NamedImports | NamedExports | ArrayBindingPattern | ObjectBindingPattern |
         ArrayLiteralExpression | ObjectLiteralExpression | TupleType | TypeLiteral |
-        IntersectionType | UnionType =>
+        IntersectionType | UnionType | ImportAttributes =>
       obtain ⟨_, hi, rfl⟩ := Option.map_eq_some_iff.mp hd
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]

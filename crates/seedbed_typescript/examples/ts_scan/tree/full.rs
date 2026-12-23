@@ -840,6 +840,33 @@ fn optional_node(src: &[u8], state: &full::Parser, id: Option<full::NodeId>) -> 
     }
 }
 
+fn import_type_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+    is_type_of: bool,
+) -> io::Result<String> {
+    let full::Kind::ImportType {
+        argument,
+        attributes,
+        qualifier,
+        arguments,
+    } = kind
+    else {
+        return Err(io::Error::other("expected an import type body"));
+    };
+    let arg = node_by_id(src, state, *argument)?;
+    let attrs = optional_node(src, state, *attributes)?;
+    let name = optional_node(src, state, *qualifier)?;
+    let args = match arguments {
+        Some(xs) => items_json(src, state, xs)?,
+        None => String::from("null"),
+    };
+    Ok(format!(
+        r#"["argument",{arg}],["attributes",{attrs}],["qualifier",{name}],["typeArguments",{args}],["isTypeOf",{is_type_of}]"#
+    ))
+}
+
 fn expression_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1146,6 +1173,24 @@ fn node_fields(
         full::Kind::MissingTypeReference => ("TypeReference", missing_type(node)?),
         full::Kind::TypeReference(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), false)?,
         full::Kind::TypeQuery(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), true)?,
+        full::Kind::ImportAttribute(key, value) => {
+            let key = node_by_id(src, state, key)?;
+            let value = node_by_id(src, state, value)?;
+            ("ImportAttribute", format!(r#"["name",{key}],["value",{value}]"#))
+        }
+        full::Kind::ImportAttributes(assertion, ref xs, multiline) => {
+            let token = crate::name(if assertion { TokenKind::KwAssert } else { TokenKind::KwWith });
+            let elements = items_json(src, state, xs)?;
+            let fields = format!(r#"["token","{token}"],["elements",{elements}],["multiLine",{multiline}]"#);
+            ("ImportAttributes", fields)
+        }
+        full::Kind::ImportType { .. } => {
+            ("ImportType", import_type_fields(src, state, &node.kind, false)?)
+        }
+        full::Kind::TypeOfImport(id) => {
+            let body = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+            ("ImportType", import_type_fields(src, state, &body.kind, true)?)
+        }
         full::Kind::TypePredicate { modifier, subject, ty } => {
             let kw = optional_node(src, state, modifier)?;
             let name = node_by_id(src, state, subject)?;
@@ -1283,6 +1328,11 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "return_annotation" => NodeRule::ReturnAnnotation,
         "signature_return" => NodeRule::SignatureReturn,
         "type_or_predicate" => NodeRule::TypeOrPredicate,
+        "attribute_entry" => NodeRule::AttributeEntry,
+        "import_attributes" => NodeRule::ImportAttributes,
+        "import_type_attributes" => NodeRule::ImportTypeAttributes,
+        "import_type_body" => NodeRule::ImportTypeBody,
+        "import_type" => NodeRule::ImportType,
         "type_predicate" => NodeRule::TypePredicate,
         "asserts_predicate" => NodeRule::AssertsPredicate,
         "mapped_type" => NodeRule::MappedType,
@@ -1571,6 +1621,11 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::ReturnAnnotation
                 | NodeRule::SignatureReturn
                 | NodeRule::TypeOrPredicate
+                | NodeRule::AttributeEntry
+                | NodeRule::ImportAttributes
+                | NodeRule::ImportTypeAttributes
+                | NodeRule::ImportTypeBody
+                | NodeRule::ImportType
                 | NodeRule::TypePredicate
                 | NodeRule::AssertsPredicate
                 | NodeRule::FunctionType

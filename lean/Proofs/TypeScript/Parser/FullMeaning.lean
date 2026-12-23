@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.FullArena
+import Spec.TypeScript.Full.AttributeWord
 import Spec.TypeScript.Full.ModifierEval
 import Spec.TypeScript.Full.Operator
 import Spec.TypeScript.Full.Rules.Arrow
@@ -155,6 +156,12 @@ def decodePhase : ImportPhase → Full.ImportPhase
 theorem decode_projectPhase (p : Full.ImportPhase) : decodePhase (projectPhase p) = p := by
   cases p <;> rfl
 
+def importOfFields : Full.Node → Option (Full.Fields Full.Node Full.Kind.importType.layout)
+  | .mk _ .importType (.child arg (.optional attrs (.optional qualifier
+      (.optionalMany args (.flag _ .nil))))) _ =>
+    some (.child arg (.optional attrs (.optional qualifier (.optionalMany args (.flag true .nil)))))
+  | _ => none
+
 def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
   if n.span.start.val ≤ n.span.stop.val ∧ n.span.stop.val ≤ src.length then
     let span := specSpan n.span
@@ -175,6 +182,21 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .SuperKeyword => some (.mk span .superKeyword .nil flags)
     | .ImportKeyword => some (.mk span .importKeyword .nil flags)
     | .AssertsKeyword => some (.mk span .assertsKeyword .nil flags)
+    | .ImportAttribute i j =>
+      (resolve t i).bind fun key => (resolve t j).map fun value =>
+        .mk span .importAttribute (.child key (.child value .nil)) flags
+    | .ImportAttributes assertion xs multiline =>
+      (resolveItems src t xs).map fun items =>
+        .mk span .importAttributes (.token (Full.attributeWord assertion)
+          (Full.attributeWord_mem assertion) (.many items (.flag multiline .nil))) flags
+    | .ImportType i a n xs =>
+      (resolve t i).bind fun arg => (resolveOptional t a).bind fun attrs =>
+        (resolveOptional t n).bind fun qualifier => (resolveOptionalItems src t xs).map fun args =>
+          .mk span .importType (.child arg (.optional attrs (.optional qualifier
+            (.optionalMany args (.flag false .nil))))) flags
+    | .TypeOfImport i =>
+      (resolve t i).bind fun value => (importOfFields value).map fun fields =>
+        .mk span .importType fields flags
     | .TypePredicate modifier subject ty =>
       (resolveOptional t modifier).bind fun kw => (resolve t subject).bind fun subjectNode =>
         (resolveOptional t ty).map fun target =>

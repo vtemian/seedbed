@@ -146,6 +146,15 @@ pub enum Kind {
     ThisKeyword,
     ThisType,
     AssertsKeyword,
+    ImportAttribute(NodeId, NodeId),
+    ImportAttributes(bool, Items, bool),
+    ImportType {
+        argument: NodeId,
+        attributes: Option<NodeId>,
+        qualifier: Option<NodeId>,
+        arguments: Option<Items>,
+    },
+    TypeOfImport(NodeId),
     TypePredicate {
         modifier: Option<NodeId>,
         subject: NodeId,

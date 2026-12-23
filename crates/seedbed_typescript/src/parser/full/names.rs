@@ -315,6 +315,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::AwaitExpression(i)
         | K::DeleteExpression(i)
         | K::TypeOfExpression(i)
+        | K::TypeOfImport(i)
         | K::VoidExpression(i)
         | K::SpreadElement(i)
         | K::SpreadAssignment(i)
@@ -342,9 +343,11 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::SatisfiesExpression(a, b)
         | K::ElementAccessExpression(a, b)
         | K::IndexedAccessType(a, b)
+        | K::ImportAttribute(a, b)
         | K::TaggedTemplateExpression(a, b)
         | K::QualifiedName { left: a, right: b } => join(t.child(*a), t.child(*b)),
         K::ArrayBindingPattern(xs)
+        | K::ImportAttributes(_, xs, _)
         | K::ObjectBindingPattern(xs)
         | K::NamedImports(xs)
         | K::NamedExports(xs)
@@ -363,6 +366,18 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::NewExpression(i, xs) | K::TypeReference(i, xs) | K::TypeQuery(i, xs) => {
             join(t.child(*i), t.optional_items(xs))
         }
+        K::ImportType {
+            argument,
+            attributes,
+            qualifier,
+            arguments,
+        } => join(
+            t.child(*argument),
+            join(
+                t.optional(*attributes),
+                join(t.optional(*qualifier), t.optional_items(arguments)),
+            ),
+        ),
         K::TypePredicate {
             modifier,
             subject,
