@@ -633,6 +633,7 @@ pub mod SignatureAgreement
 pub mod TypeAgreement
 pub mod TypeOperandAgreement
 pub mod DocView
+pub mod DocValueAgreement
 pub mod UnionAgreement
 pub mod TypeResult
 pub mod TemplateTypeAgreement

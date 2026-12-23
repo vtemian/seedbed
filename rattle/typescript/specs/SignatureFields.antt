@@ -67,7 +67,7 @@ Shape xs = (types args result : View) × Layout xs types args result ×
 abbrev pub Meaning : Parser → Parser → Type 0
 Meaning a b = Grows [] a.nodes → (xs : View) × Shape xs × Output a b xs
 
-root : {q b : Parser} → Return q b (Ok tt) → Span (mark q) b × Syntax (last b).kind
+pub root : {q b : Parser} → Return q b (Ok tt) → Span (mark q) b × Syntax (last b).kind
 root (ordinary _ (enter d end)) = rw end ((d.2 refl).0.3, (d.2 refl).0.4)
 root {q} {b} (predicate {y = y} _ _ _ _ end) =
     let hit = closed q y b 183 end in

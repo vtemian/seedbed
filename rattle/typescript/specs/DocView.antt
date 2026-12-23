@@ -12,6 +12,11 @@ pub shift : ℕ → ℕ → View → View
 shift _ _ nil = nil
 shift a b (add pre k i j kids) = add (shift a b pre) k (start a b k i) j (shift a b kids)
 
+pub tree : (a b k i j : ℕ) (kids : View) →
+    shift a b (add nil k i j kids) ≡ add nil k (start a b k i) j (shift a b kids)
+unfolding shift
+tree _ _ _ _ _ _ = refl
+
 identity : (a : ℕ) (v : View) → shift a a v ≡ v
 unfolding shift
 identity _ nil = refl
