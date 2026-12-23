@@ -289,7 +289,16 @@ example : (match generatorAt .arrow_function "x=>" 24, generatorAt .arrow_functi
 
 example : (match generatorAt .arrow_function "(x)" 4, generatorAt .arrow_function "<T,>(x)=>x" 4,
     generatorAt .arrow_function "<T>(x)=>x" 4 with
-    | .fail (.pending .parenthesized_head), .fail (.pending .generic_arrow_head), .fail .miss => true
+    | .fail .exhausted, .fail (.pending .generic_arrow_head), .fail .miss => true
     | _, _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .arrow_function "(x)" 12,
+    generatorAt .arrow_function "(x)=>x" 28 with
+    | .fail .miss, .hit n 6 tr =>
+      n.kind == .arrowFunction &&
+        tr.tokens.map Token.kind == [.leftParen, .identifier, .rightParen, .arrow, .identifier] &&
+        tr.marks.contains ⟨.parenthesized_head, "parameters", 0, 3⟩ &&
+        tr.marks.contains ⟨.arrow_function, "parenthesized", 0, 6⟩
+    | _, _ => false) = true := by decide +kernel
 
 end Spec.TypeScript.Full.DriverExamples
