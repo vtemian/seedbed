@@ -38,10 +38,10 @@ type (constructor _) = row (grind)
 type (branch _ _ _ _ _) = row (grind)
 
 pub nullable : {v kids : View} {i j : ℕ} → Shape v → v ≡ add nil 315 i j kids → One ts.TypeNode kids
-nullable {kids = kids} (simple (unions.bare (unions.bare (atoms.atom {kids = v} _ _ h)))) eq =
+nullable {kids = kids} (simple (unions.bare (unions.bare (atoms.atom {kids = v} _ _ h _)))) eq =
     let same : kids ≡ v = grind only (eq) in
     rw same (h (grind only (eq)))
-nullable {kids = kids} (simple (unions.bare (unions.bare (atoms.doc {kids = v} d _)))) eq =
+nullable {kids = kids} (simple (unions.bare (unions.bare (atoms.doc {kids = v} d _ _)))) eq =
     let same : kids ≡ v = grind only (eq) in
     rw same (atoms.type d)
 nullable (simple (unions.bare (unions.bare (atoms.parameter _)))) eq = absurd (grind only (eq))
