@@ -575,6 +575,36 @@ fn elements_fields(
     Ok((name, format!(r#"["elements",{elements}]"#)))
 }
 
+fn literal_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    Ok(match node.kind {
+        full::Kind::NumericLiteral => ("NumericLiteral", numeric_fields(src, node.span)?),
+        full::Kind::BigIntLiteral => ("BigIntLiteral", bigint_fields(src, node.span)?),
+        full::Kind::StringLiteral {
+            extended_unicode_escape,
+        } => (
+            "StringLiteral",
+            string_fields(src, node.span, extended_unicode_escape)?,
+        ),
+        full::Kind::PrefixUnaryExpression { operator, operand } => (
+            "PrefixUnaryExpression",
+            prefix_fields(src, state, operator, operand)?,
+        ),
+        full::Kind::LiteralType(id) => (
+            "LiteralType",
+            literal_type_fields(src, state, id, node.span)?,
+        ),
+        full::Kind::RegularExpressionLiteral => {
+            let raw = spelling(src, node.span)?;
+            ("RegularExpressionLiteral", format!(r#"["text",{raw}]"#))
+        }
+        _ => template_fields(src, state, node)?,
+    })
+}
+
 fn node_fields(
     src: &[u8],
     state: &full::Parser,
@@ -616,34 +646,20 @@ fn node_fields(
         full::Kind::PlusToken => ("PlusToken", String::new()),
         full::Kind::MinusToken => ("MinusToken", String::new()),
         full::Kind::Operator(k) => (operator_kind(k)?, String::new()),
-        full::Kind::NumericLiteral => ("NumericLiteral", numeric_fields(src, node.span)?),
-        full::Kind::BigIntLiteral => ("BigIntLiteral", bigint_fields(src, node.span)?),
-        full::Kind::StringLiteral {
-            extended_unicode_escape,
-        } => (
-            "StringLiteral",
-            string_fields(src, node.span, extended_unicode_escape)?,
-        ),
-        full::Kind::NoSubstitutionTemplateLiteral
+        full::Kind::NumericLiteral
+        | full::Kind::BigIntLiteral
+        | full::Kind::StringLiteral { .. }
+        | full::Kind::NoSubstitutionTemplateLiteral
         | full::Kind::TemplateHead
         | full::Kind::TemplateMiddle
         | full::Kind::TemplateTail
         | full::Kind::TemplateExpression(..)
         | full::Kind::TemplateSpan(..)
         | full::Kind::TemplateLiteralType(..)
-        | full::Kind::TemplateLiteralTypeSpan(..) => template_fields(src, state, node)?,
-        full::Kind::PrefixUnaryExpression { operator, operand } => (
-            "PrefixUnaryExpression",
-            prefix_fields(src, state, operator, operand)?,
-        ),
-        full::Kind::LiteralType(id) => (
-            "LiteralType",
-            literal_type_fields(src, state, id, node.span)?,
-        ),
-        full::Kind::RegularExpressionLiteral => {
-            let raw = spelling(src, node.span)?;
-            ("RegularExpressionLiteral", format!(r#"["text",{raw}]"#))
-        }
+        | full::Kind::TemplateLiteralTypeSpan(..)
+        | full::Kind::PrefixUnaryExpression { .. }
+        | full::Kind::LiteralType(_)
+        | full::Kind::RegularExpressionLiteral => literal_fields(src, state, node)?,
         full::Kind::NamespaceExportDeclaration(id) => namespace_declaration(src, state, id)?,
         full::Kind::ImportSpecifier { .. } | full::Kind::ExportSpecifier { .. } => {
             specifier_fields(src, state, &node.kind)?
