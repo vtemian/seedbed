@@ -22,7 +22,7 @@ def parenArrowFinish (src : Source) (ctx : Context) (pos : Nat) (isAsync definit
   | .fail why => .fail why
   | .hit value stop last =>
     if parenNeedsColon ctx definite head && !parenColon src ctx stop then .fail .miss
-    else arrowFinish ctx pos (parenArrowLabel isAsync) head first (.hit value stop last)
+    else arrowFinish ctx pos (parenArrowLabel isAsync head.types.isSome) head first (.hit value stop last)
 
 def parenAfterHead (src : Source) (ctx : Context) (pos : Nat) (call : Call Value)
     (isAsync definite : Bool) (read : Reply ArrowHead) : Reply Node :=
@@ -61,17 +61,32 @@ private theorem eval_parenColon :
     · simp [key]
     · simp [key, Failure.speculate]
 
-private theorem possible_paren (isAsync : Bool) :
-    parenArrowSelected src ctx pos call isAsync false =
+private theorem delimited_types {isAsync generic : Bool} {head : ArrowHead}
+    {stop : Nat} {tr : Derivation}
+    (hit : eval src call ctx pos (delimitedArrowHead isAsync generic) = .hit head stop tr) :
+    head.types.isSome = generic := by
+  simp only [delimitedArrowHead] at hit
+  obtain ⟨⟨_, _, types, _, _, _⟩, read, rfl⟩ := eval_map_hit.mp hit
+  obtain ⟨_, _, _, _, tail, _⟩ := eval_seq_hit.mp read
+  obtain ⟨_, _, _, _, rest, _⟩ := eval_seq_hit.mp tail
+  obtain ⟨_, _, _, selected, _, _⟩ := eval_seq_hit.mp rest
+  cases generic <;> simp only [Bool.false_eq_true, ↓reduceIte] at selected
+  all_goals
+    obtain ⟨_, _, rfl⟩ := eval_map_hit.mp selected
+    rfl
+
+private theorem possible_paren (isAsync generic : Bool) :
+    parenArrowSelected src ctx pos call isAsync generic false =
       parenAfterHead src ctx pos call isAsync false
-        (eval src call ctx pos (delimitedArrowHead isAsync false)) := by
+        (eval src call ctx pos (delimitedArrowHead isAsync generic)) := by
   simp only [parenArrowSelected, parenArrowBranch, parenAfterHead, parenBodyScope,
     Bool.false_eq_true, ↓reduceIte]
   rw [possibleArrow, eval_mapWithContext, eval, eval, eval, eval_attempt]
-  cases attemptReply (eval src call ctx pos (delimitedArrowHead isAsync false)) with
+  cases read : eval src call ctx pos (delimitedArrowHead isAsync generic) with
   | fail => rfl
   | hit head stop first =>
-    dsimp only
+    have types := delimited_types read
+    dsimp only [attemptReply]
     rw [eval_arrowBody]
     cases recoverExpression src (ctx.enter (.conciseArrow isAsync)) stop
         (call .concise_body (ctx.enter (.conciseArrow isAsync)) stop) with
@@ -80,33 +95,34 @@ private theorem possible_paren (isAsync : Bool) :
       cases free : ctx.flags.allowArrowReturn <;> cases typed : head.result.isSome <;>
         cases colon : parenColon src ctx last <;>
         simp [arrowNeedsColon, parenArrowFinish, parenNeedsColon, eval_parenColon,
-          free, typed, colon, markReply, arrowFinish, Derivation.append]
+          free, typed, colon, types, markReply, arrowFinish, Derivation.append]
 
-private theorem definite_paren (isAsync : Bool) :
-    parenArrowSelected src ctx pos call isAsync true =
+private theorem definite_paren (isAsync generic : Bool) :
+    parenArrowSelected src ctx pos call isAsync generic true =
       parenAfterHead src ctx pos call isAsync true
-        (eval src call ctx pos (delimitedArrowHead isAsync false)) := by
+        (eval src call ctx pos (delimitedArrowHead isAsync generic)) := by
   simp only [parenArrowSelected, parenArrowBranch, parenAfterHead, parenBodyScope, ↓reduceIte]
   rw [eval_mapWithContext, eval_cut, eval]
-  cases eval src call ctx pos (delimitedArrowHead isAsync false) with
+  cases read : eval src call ctx pos (delimitedArrowHead isAsync generic) with
   | fail why => cases why <;> rfl
   | hit head stop first =>
+    have types := delimited_types read
     dsimp only [cutReply]
     rw [eval_within, eval_arrowBody]
     cases h : recoverExpression src ((ctx.enter .freshAssignment).enter (.conciseArrow isAsync)) stop
         (call .concise_body ((ctx.enter .freshAssignment).enter (.conciseArrow isAsync)) stop) with
-    | hit => rfl
+    | hit => simp only [parenArrowFinish, types] <;> rfl
     | fail why =>
       cases why <;> try rfl
       exact False.elim (recoverExpression_committed h)
 
-theorem parenArrowSelected_eq (d : Nat) (isAsync definite : Bool) :
-    parenArrowSelected src ctx pos (run (incremental extra) src d) isAsync definite =
+theorem parenArrowSelected_eq (d : Nat) (isAsync generic definite : Bool) :
+    parenArrowSelected src ctx pos (run (incremental extra) src d) isAsync generic definite =
       parenAfterHead src ctx pos (run (incremental extra) src d) isAsync definite
-        (parenArrowRead src ctx pos d isAsync (run (incremental extra) src d)) := by
+        (parenArrowRead src ctx pos d isAsync generic (run (incremental extra) src d)) := by
   rw [← eval_parenArrowRead]
   cases definite
-  · exact possible_paren isAsync
-  · exact definite_paren isAsync
+  · exact possible_paren isAsync generic
+  · exact definite_paren isAsync generic
 
 end Spec.TypeScript.Full
