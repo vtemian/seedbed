@@ -5,6 +5,7 @@ pub use crate::parser::clause::{parse_export_clause, parse_import_clause, parse_
 pub use crate::parser::dispatch::{
     StageError, Value, parse_choice, parse_negative, parse_optional, parse_rule,
 };
+pub use crate::parser::driver::probe_incremental;
 pub use crate::parser::entity::parse_entity_name;
 pub use crate::parser::export_namespace::parse_namespace_export_declaration;
 pub use crate::parser::jsdoc_path::parse_jsdoc_namepath_type;

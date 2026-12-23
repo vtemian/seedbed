@@ -2,6 +2,7 @@ pub(crate) mod atom;
 pub(crate) mod binary;
 mod clause;
 mod dispatch;
+mod driver;
 mod entity;
 mod export_namespace;
 pub(crate) mod expression;
