@@ -4139,7 +4139,7 @@ function driverExpressionFailure(file, node, depth) {
 }
 
 const lowerLevels = ['multiplicative', 'additive', 'shift']
-const upperLevels = ['equality', 'bitwise_and', 'bitwise_xor', 'bitwise_or', 'logical_and', 'logical_or']
+const upperLevels = ['relational', 'equality', 'bitwise_and', 'bitwise_xor', 'bitwise_or', 'logical_and', 'logical_or']
 const driverExpressionCoverage = new Map()
 for (const { name, text, context, pos, full, driver, levels } of driverExpressions) {
   const key = [name.split('.').at(-1), context].join('/')
@@ -4173,7 +4173,8 @@ for (const { name, text, context, pos, full, driver, levels } of driverExpressio
   if (levels.length) {
     assert.deepEqual(levels.map(([rule]) => rule), upperLevels, text)
     for (const [rule, reply] of levels) {
-      assert.deepEqual(reply, { tree: { pending: 'relational' }, trace: [], marks: [] }, text)
+      const marks = parameterExpression(view, node, rule)
+      assert.deepEqual(reply, { tree: full.tree, trace: full.trace, marks }, text)
       rustRule(file, rule, pos, reply.tree, reply.trace, context)
     }
     seen.add('levels')
@@ -4953,8 +4954,13 @@ function unaryFailure(file, node) {
   if (ts.isBinaryExpression(node)) {
     const left = unaryFailure(file, node.left)
     if (left) return left
-    if (node.operatorToken.kind === k.LessThanLessThanToken) return { pending: 'type_argument' }
+    if ([k.LessThanToken, k.LessThanLessThanToken].includes(node.operatorToken.kind)) {
+      return { pending: 'type_argument' }
+    }
     return unaryFailure(file, node.right)
+  }
+  if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) {
+    return unaryFailure(file, node.expression) ?? { pending: 'type' }
   }
   if (ts.isTypeAssertionExpression(node)) return { pending: 'type' }
   if (jsxRoot(node)) return { pending: 'jsx_fragment' }
@@ -4968,6 +4974,10 @@ function unaryShape(file, node, rule, full) {
   const view = sourceView(file)
   assert.deepEqual(full.tree, projectFull(file, layouts, node), file.text)
   compareTrace(file, full.trace, node)
+  if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) {
+    compareExpressionShape(file, node, full.trace, full.marks)
+    return
+  }
   if (ts.isTypeAssertionExpression(node) || (ts.isBinaryExpression(node) && ts.isTypeAssertionExpression(node.right))) {
     const marks = [...full.marks]
     if (rule === 'type_assertion') {
@@ -4980,7 +4990,8 @@ function unaryShape(file, node, rule, full) {
   const expected = []
   const range = (id, from, to) => expected.push([id, view.offset(from), view.offset(to)])
   const jsx = n => jsxMarks(file, n, range, assert.fail, assert.fail)
-  const root = lowerLevels.includes(rule) || rule === 'exponentiation_expression' ? rule : false
+  const root = lowerLevels.includes(rule) || upperLevels.includes(rule) ||
+    rule === 'exponentiation_expression' ? rule : false
   parameterExpression(view, node, root, jsx, expected)
   if (rule === 'update_expression' || rule === 'await_expression') expected.shift()
   assert.deepEqual(full.marks, expected, file.text)
@@ -4989,7 +5000,7 @@ function unaryShape(file, node, rule, full) {
 
 const unaryCoverage = new Map()
 for (const row of driverUnaries) {
-  const { name, text, context, pos, rule, input, code, full, shallow } = row
+  const { name, text, context, pos, rule, input, code, full, shallow, noIn } = row
   const key = [name.split('.').at(-1), context, rule].join('/')
   if (!unaryCoverage.has(key)) unaryCoverage.set(key, new Set())
   const seen = unaryCoverage.get(key)
@@ -5004,12 +5015,14 @@ for (const row of driverUnaries) {
   } else if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
-    if (code === 17007 || input === '<T>') failure = { pending: 'type' }
+    if (code === 17007 || code === 1110 || input === '<T>') failure = { pending: 'type' }
     if (code === 2657) failure = { pending: 'jsx_fragment' }
     seen.add(code)
   } else {
     assert.deepEqual(file.parseDiagnostics, [], text)
-    const node = file.statements[0].body.statements[0].expression
+    const statement = file.statements[0].body.statements[0]
+    if (noIn) assert.ok(ts.isForInStatement(statement), text)
+    const node = noIn ? statement.initializer : statement.expression
     if (!node || (rule === 'await_expression' && !ts.isAwaitExpression(node)) ||
         (rule === 'type_assertion' && !ts.isTypeAssertionExpression(node))) {
       assert.deepEqual(full, emptyAccess, text)
@@ -5018,10 +5031,10 @@ for (const row of driverUnaries) {
       assert.equal(sourceView(file).offset(node.pos), pos, text)
       unaryShape(file, node, rule, full)
       failure = unaryFailure(file, node)
-      seen.add(failure?.pending ?? 'hit')
+      seen.add(noIn ? 'noIn' : failure?.pending ?? 'hit')
     }
   }
-  compareDriverResult(file, row, rule, context, failure)
+  compareDriverResult(file, row, rule, noIn ? context + 'NoIn' : context, failure)
   if (shallow) {
     const expected = disabled ? emptyAccess : { tree: { error: 'exhausted' }, trace: [], marks: [] }
     assert.deepEqual(shallow, expected, text)
@@ -5032,7 +5045,7 @@ for (const row of driverUnaries) {
 for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
     for (const rule of ['update_expression', 'await_expression', 'unary_expression', 'type_assertion',
-      'exponentiation_expression', ...lowerLevels]) {
+      'exponentiation_expression', ...lowerLevels, ...upperLevels]) {
       const expected = new Set([1010, 'miss', 'exhausted'])
       if (rule !== 'await_expression' || flags & AwaitContext) expected.add(1109)
       if (rule === 'type_assertion') {
@@ -5057,6 +5070,9 @@ for (const ext of ['ts', 'tsx']) {
         if (ext === 'ts') expected.add(17007)
       }
       if (rule === 'shift') expected.add('type_argument')
+      if (rule === 'relational') {
+        for (const label of ['noIn', 'type_argument', 'type', 1110, 1260]) expected.add(label)
+      }
       const key = [ext, context, rule].join('/')
       assert.deepEqual(unaryCoverage.get(key), expected, key)
     }

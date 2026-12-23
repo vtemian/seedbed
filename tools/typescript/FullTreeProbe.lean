@@ -3092,7 +3092,9 @@ private def driverExpressionCases : IO (Array Json) := do
         let full := Initial.run grammar src (ranks.fuel src) .expression ctx pos
         let mut levels := #[]
         if input == "x" then
+          let read := Initial.run (incremental driverRules) src 24
           let replies : List (Rule × Initial.Reply Node) := [
+            (.relational, read .relational ctx pos),
             (.equality, read .equality ctx pos),
             (.bitwise_and, read .bitwise_and ctx pos),
             (.bitwise_xor, read .bitwise_xor ctx pos),
@@ -3452,7 +3454,21 @@ private def driverUnaryInputs (ctx : Initial.Context) (rule : Rule) : List (Stri
         (if tsx then [] else [("<T>x ** y", 17007)]))
     | .multiplicative => (["x ** y * z / π % n", "x * g(y)"], [("x *", 1109)])
     | .additive => (["x + y * z - π ** 2", "x - g(y)"], [("x +", 1109)])
-    | _ => (["x >> y >>> z", "x + y << z", "x >> g(y)"], [("x >>", 1109)])
+    | .shift => (["x >> y >>> z", "x + y << z", "x >> g(y)"], [("x >>", 1109)])
+    | .relational =>
+      (["a > b >= c <= π", "x < y", "x in obj", "x in xs", "obj.x instanceof C",
+        "x >> y >= z + 1", "x > g(y)", "x as T", "x satisfies T", "x\nas(T)",
+        "x /*🍐\n*/satisfies(T)"],
+       [("x >=", 1109), ("x instanceof", 1109), ("x as", 1110), ("x satisfies", 1110),
+        ("x \\u0069n y", 1260), ("x inst\\u{61}nceof y", 1260),
+        ("x a\\u0073 T", 1260), ("x sat\\u{69}sfies T", 1260)])
+    | .equality => (["x > y == z !== obj.π", "x != y === z", "x == g(y)"], [("x ===", 1109)])
+    | .bitwise_and => (["x & y == z & w", "x & g(y)"], [("x &", 1109)])
+    | .bitwise_xor => (["x ^ y & z ^ w", "x ^ g(y)"], [("x ^", 1109)])
+    | .bitwise_or => (["x | y ^ z | w", "x | g(y)"], [("x |", 1109)])
+    | .logical_and => (["x && y | z && w", "x && g(y)"], [("x &&", 1109)])
+    | _ => (["x || y && z || w", "x ?? y ?? z", "x || g(y)",
+        "x * y + z >> t >= u === v & w ^ a | b && c || d"], [("x ||", 1109), ("x ??", 1109)])
   examples.1.map (·, 0) ++ examples.2 ++ [("", 0), ("/*", 1010)]
 
 private def driverUnaryCases : IO (Array Json) := do
@@ -3461,13 +3477,17 @@ private def driverUnaryCases : IO (Array Json) := do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     for (fn, context, head) in functions do
       let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
-      let before := head ++ " f(){return"
-      let pos := before.toUTF8.size
       for rule in [Rule.update_expression, .await_expression, .type_assertion, .unary_expression,
-          .exponentiation_expression, .multiplicative, .additive, .shift] do
+          .exponentiation_expression, .multiplicative, .additive, .shift, .relational, .equality,
+          .bitwise_and, .bitwise_xor, .bitwise_or, .logical_and, .logical_or] do
         let mut first := true
         for (input, code) in driverUnaryInputs ctx rule do
-          let text := before ++ " /*🍐*/ " ++ input ++ (if code == 1010 then "" else ";}")
+          let noIn := rule == .relational && input == "x in xs"
+          let ctx := if noIn then ctx.enter .disallowIn else ctx
+          let before := head ++ (if noIn then " f(){for (" else " f(){return")
+          let pos := before.toUTF8.size
+          let ending := if noIn then ");}" else if code == 1010 then "" else ";}"
+          let text := before ++ " /*🍐*/ " ++ input ++ ending
           let src := Spec.Lexical.utf8_text text
           let read := fun (g : Initial.Grammar Value) (d : Nat) =>
             let run := Initial.run g src d
@@ -3479,13 +3499,21 @@ private def driverUnaryCases : IO (Array Json) := do
               | .exponentiation_expression => run .exponentiation_expression ctx pos
               | .multiplicative => run .multiplicative ctx pos
               | .additive => run .additive ctx pos
-              | _ => run .shift ctx pos)
+              | .shift => run .shift ctx pos
+              | .relational => run .relational ctx pos
+              | .equality => run .equality ctx pos
+              | .bitwise_and => run .bitwise_and ctx pos
+              | .bitwise_xor => run .bitwise_xor ctx pos
+              | .bitwise_or => run .bitwise_or ctx pos
+              | .logical_and => run .logical_and ctx pos
+              | _ => run .logical_or ctx pos)
           let shallow ← if first then read (incremental driverRules) 1 else pure Json.null
           first := false
           cases := cases.push (Json.mkObj [("name", .str s!"driverUnary{cases.size}.{ext}"),
             ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
             ("input", .str input), ("rule", .str rule.name), ("shallow", shallow),
-            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 16)])
+            ("noIn", toJson noIn),
+            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 24)])
   return cases
 
 private def driverPrimaryCases : IO (Array Json) := do

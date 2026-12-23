@@ -843,7 +843,7 @@ fn terminator_json(value: full::Terminator) -> String {
 fn operator_rule(name: &str) -> io::Result<(NodeRule, usize)> {
     let (name, depth) = match name.strip_suffix("_shallow") {
         Some(base) => (base, 1),
-        None => (name, 16),
+        None => (name, 24),
     };
     let rule = match name {
         "update_expression" => NodeRule::UpdateExpression,
@@ -854,6 +854,13 @@ fn operator_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "multiplicative" => NodeRule::Multiplicative,
         "additive" => NodeRule::Additive,
         "shift" => NodeRule::Shift,
+        "relational" => NodeRule::Relational,
+        "equality" => NodeRule::Equality,
+        "bitwise_and" => NodeRule::BitwiseAnd,
+        "bitwise_xor" => NodeRule::BitwiseXor,
+        "bitwise_or" => NodeRule::BitwiseOr,
+        "logical_and" => NodeRule::LogicalAnd,
+        "logical_or" => NodeRule::LogicalOr,
         _ => return Err(io::Error::other("unknown full rule")),
     };
     Ok((rule, depth))
@@ -919,12 +926,6 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "assignment_expression" => (NodeRule::AssignmentExpression, 6),
         "yield_expression" => (NodeRule::YieldExpression, 6),
         "expression" => (NodeRule::Expression, 7),
-        "equality" => (NodeRule::Equality, 7),
-        "bitwise_and" => (NodeRule::BitwiseAnd, 7),
-        "bitwise_xor" => (NodeRule::BitwiseXor, 7),
-        "bitwise_or" => (NodeRule::BitwiseOr, 7),
-        "logical_and" => (NodeRule::LogicalAnd, 7),
-        "logical_or" => (NodeRule::LogicalOr, 7),
         "template_expression" => (NodeRule::TemplateExpression, 9),
         "template_span" => (NodeRule::TemplateSpan, 8),
         "tagged_template" => (NodeRule::TaggedTemplate, 9),
@@ -1004,8 +1005,6 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("arrow_function")
     } else if matches!(target, Rule::Node(NodeRule::JsxFragment)) {
         Ok("jsx_fragment")
-    } else if matches!(target, Rule::Node(NodeRule::Relational)) {
-        Ok("relational")
     } else if matches!(target, Rule::Node(NodeRule::Type)) {
         Ok("type")
     } else if matches!(target, Rule::Node(NodeRule::Block)) {
@@ -1064,6 +1063,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::Multiplicative
                 | NodeRule::Additive
                 | NodeRule::Shift
+                | NodeRule::Relational
                 | NodeRule::Equality
                 | NodeRule::BitwiseAnd
                 | NodeRule::BitwiseXor
