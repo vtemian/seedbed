@@ -85,7 +85,9 @@ the returned view. Following an earlier sibling or entering a block
 recovers a statement's source position and loop, block or control fields.
 [StatementDispatch](specs/StatementDispatch.antt) derives these fields
 from the returned kind. The block case supplies both observed braces
-and the intervening list. The extended path
+and the intervening list. Each empty statement is a leaf whose start
+and end match the semicolon token observed from the previous cursor.
+The extended path
 `Reach` can alternate between blocks and the statement children of
 `if`, `while`, `with` and `do` at arbitrary depth. [ArmPath](specs/ArmPath.antt)
 rules out selecting the condition as a body by separating expression
