@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { compilerRules, declarationCases, parserFunctions, statementCases, statementFields } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, parserFunctions, statementCases, statementFields } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -18,6 +18,40 @@ test('in-memory compiler examples use byte offsets for tokens, trees and diagnos
       status: 0, rows: ['80 5 7 0', '9 10 11 1', '202 10 11 1', '266 0 12 0', '1 12 12 4', '308 0 12 0']
     })
     assert.deepEqual(reference(path, 'tree', 'π;}'), { status: 1, rows: ['error 1128 3'] })
+  }
+})
+
+test('await exclusions reflect the compiler child aggregation for every syntax kind', () => {
+  const excluded = Array.from({ length: ts.SyntaxKind.Count }, (_, kind) => kind)
+    .filter(kind => awaitBarrier({ kind }))
+  assert.deepEqual(excluded, [
+    116, 133, 136, 146, 150, 151, 154, 155, 163, 169, 172, 174, 177,
+    ...Array.from({ length: 27 }, (_, i) => 180 + i), 219, 220, 263, 265, 266, 268
+  ])
+  assert.throws(() => awaitBarrier({ kind: ts.SyntaxKind.Count }), /syntax kind/)
+})
+
+test('the statement and source file await flags can differ', () => {
+  const flag = ts.TransformFlags.ContainsPossibleTopLevelAwait
+  for (const [source, marked, propagated] of [
+    ['function f(@await() x:T) {}', true, false],
+    ['function f(){await(p)}', false, false],
+    ['class C { [await(p)](){} }', true, true],
+    ['class C { f(){await(p)} }', false, false],
+    ['const await = 1;', false, false],
+    ['if(p) await(q);', true, true],
+    ['obj.await;', false, false],
+    ['await: x;', true, true],
+    ['enum T { P=await(p) }', false, false],
+    ['namespace N { await(p); }', false, false]
+  ]) {
+    const file = ts.createSourceFile('script.ts', source, ts.ScriptTarget.Latest, true)
+    assert.deepEqual(file.parseDiagnostics, [], source)
+    assert.equal(file.statements.length, 1, source)
+    const stmt = file.statements[0]
+    assert.equal(Boolean(stmt.transformFlags & flag), marked, source)
+    assert.equal(Boolean(file.transformFlags & flag), propagated, source)
+    assert.equal(propagated, marked && !awaitBarrier(stmt), source)
   }
 })
 

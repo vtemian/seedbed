@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { declarationCases, parserFunctions, statementCases, statementFields } from './compiler.mjs'
+import { awaitBarrier, declarationCases, parserFunctions, statementCases, statementFields } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -103,6 +103,7 @@ output('specs/CompilerKinds.antt', [
   ...kindPredicate('ObjectElement', ts.isObjectLiteralElementLike),
   ...kindPredicate('TypeElement', ts.isTypeElement),
   ...kindPredicate('TypeNode', ts.isTypeNode),
+  ...kindPredicate('AwaitBarrier', awaitBarrier),
   ...kindPredicate('Explicit', ({ kind }) => statements.has(kind)),
   ...rootCases('Direct', statements),
   ...kindPredicate('DeclarationToken', ({ kind }) => declarations.has(kind)),

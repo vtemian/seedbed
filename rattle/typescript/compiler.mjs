@@ -2,6 +2,15 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import ts from 'typescript'
 
+export function awaitBarrier({ kind }) {
+  const flag = ts.TransformFlags.ContainsPossibleTopLevelAwait
+  if (!flag || !Number.isInteger(kind) || kind < 0 || kind >= ts.SyntaxKind.Count) {
+    throw Error('Expected a TypeScript syntax kind and top-level await flag')
+  }
+  const children = ts.factory.createNodeArray([{ kind, transformFlags: flag }])
+  return (children.transformFlags & flag) === 0
+}
+
 export function parserFunctions() {
   if (ts.version !== '5.9.3') throw Error('Expected TypeScript 5.9.3')
   const bundle = readFileSync(createRequire(import.meta.url).resolve('typescript'), 'utf8')
