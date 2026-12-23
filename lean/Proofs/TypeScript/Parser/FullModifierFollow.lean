@@ -43,7 +43,7 @@ private theorem same_line_eq (src : Slice U8) (pos : Usize) (mode : token.Mode)
   obtain ⟨item, hi, hs⟩ := normal_scan src pos mode
   rw [same_line, hi, Full.sameLineAhead, ← hs]
   cases item with
-  | Err => rfl
+  | Err => simp only [Std.bind_ok, specScan]
   | Ok x =>
     simp only [specScan, line_break_eq, Std.bind_ok, kind_eq, kind_bool,
       show (specToken x).kind = specTokenKind x.kind by rfl]
@@ -58,7 +58,7 @@ private theorem default_follows_eq (src : Slice U8) (pos : Usize) (mode : token.
   obtain ⟨item, hi, hs⟩ := normal_scan src pos mode
   rw [default_follows, hi, Full.defaultAhead, ← hs]
   cases item with
-  | Err => rfl
+  | Err => simp only [Std.bind_ok, specScan]
   | Ok x =>
     simp only [specScan, kind_eq, Std.bind_ok, decide_eq_true_eq, same_line_eq, is_default_target_eq,
       show (specToken x).kind = specTokenKind x.kind by rfl,
@@ -76,7 +76,7 @@ private theorem export_follows_eq (src : Slice U8) (pos : Usize) (mode : token.M
   obtain ⟨item, hi, hs⟩ := normal_scan src pos mode
   rw [export_follows, hi, Full.exportAhead, ← hs]
   cases item with
-  | Err => rfl
+  | Err => simp only [Std.bind_ok, specScan]
   | Ok x =>
     simp only [specScan, kind_eq, Std.bind_ok, decide_eq_true_eq, default_follows_eq,
       show (specToken x).kind = specTokenKind x.kind by rfl,
@@ -91,8 +91,8 @@ private theorem export_follows_eq (src : Slice U8) (pos : Usize) (mode : token.M
       simp only [ite_eq_left ht]
       rw [hr, ← hn]
       cases second with
-      | Err => rfl
-      | Ok y => exact can_follow_export_eq y
+      | Err => simp only [Std.bind_ok, specScan]
+      | Ok y => simp only [Std.bind_ok, specScan, can_follow_export_eq]
     · simp only [ite_eq_right ht]
       exact can_follow_export_eq x
 
@@ -113,7 +113,7 @@ theorem modifier_follows_eq (src : Slice U8) (pos : Usize) (mode : token.Mode)
   obtain ⟨item, hi, hs⟩ := normal_scan src pos mode
   rw [hi, ← hs]
   cases item with
-  | Err => rfl
+  | Err => simp only [Std.bind_ok, specScan]
   | Ok x =>
     simp only [specScan, line_break_eq, can_follow_static, can_follow_modifier_eq, kind_eq, kind_bool, Std.bind_ok,
       show (specToken x).kind = specTokenKind x.kind by rfl,
@@ -127,7 +127,7 @@ theorem modifier_follows_eq (src : Slice U8) (pos : Usize) (mode : token.Mode)
     simp only [ite_eq_right hc]
     by_cases ht : specTokenKind k = .kwStatic
     · simp only [ite_eq_left ht]
-      cases Full.canFollowModifier (specToken x) <;> cases ctx.flags.stopAtStaticBlock <;> rfl
+      cases Full.canFollowModifier (specToken x) <;> cases ctx.flags.stopAtStaticBlock <;> simp
     · simp only [ite_eq_right ht]
       cases (specToken x).precedingLineBreak <;> rfl
 

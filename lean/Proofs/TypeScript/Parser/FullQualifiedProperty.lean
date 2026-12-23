@@ -25,7 +25,7 @@ theorem checked_property_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
   | Ok p =>
     obtain ⟨v, stop, tr, hit, rel, tokens⟩ := post
     have probe : q.context.type_probe = ctx.flags.typeProbe := by rw [hc]; rfl
-    simp only [error.cut, Std.bind_ok, Bool.false_eq_true, ↓reduceIte,
+    simp only [error.cut, Std.bind_ok,
       core.result.Result.Insts.CoreOpsTry.branch, probe, kind_eq,
       show specTokenKind .PrivateIdentifier = .privateIdentifier by rfl,
       Full.checkedPropertyReply, hit, Initial.cutReply]
