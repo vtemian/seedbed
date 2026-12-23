@@ -25,7 +25,7 @@ theorem read_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
     obtain ⟨modifier, param⟩ := value
     obtain ⟨seen, input, before, tokens, answer⟩ := hp
     rw [answer]
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+    simp [core.result.Result.Insts.CoreOpsTry.branch]
     split
     next =>
       have hd : q.depth.val < 2 := by scalar_tac
@@ -47,12 +47,12 @@ theorem read_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
         Full.arrowMarker, hs]
       cases item with
       | Err e =>
-        simp [peekResult, core.result.Result.Insts.CoreOpsTry.branch,
+        simp [peekResult,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual, specScan]
         rfl
       | Ok marker =>
         simp only [specScan] at hs
-        simp only [peekResult, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, kind_ne,
+        simp only [peekResult, Std.bind_ok, kind_ne,
           yield_expression.preceding_line_break_eq, specScan,
           show specTokenKind .Arrow = .arrow by rfl,
           show (specToken marker).kind = specTokenKind marker.kind by rfl]

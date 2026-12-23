@@ -39,7 +39,6 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
         exact ⟨.refl h, by rw [Full.arrowResult, again]; rfl⟩
       rw [Full.arrowResult, again]
       step with delimited_spec src s.mode q ctx hm hc as ⟨e, he⟩
-      rw [WP.spec_ok]
       exact he.done h
 
 end seedbed_typescript.parser.driver.arrow
