@@ -5,7 +5,8 @@ from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, statement, node
 from Rattle.seedbed_typescript.specs.DispatchAt cap use Dispute, dispute
-from Rattle.seedbed_typescript.specs.FileRules cap use File, Prefix, empty, snoc, End, Error, Completed, Parse, Initial, Output, Checked
+from Rattle.seedbed_typescript.specs.FileRules cap use File, Prefix, empty, snoc, End, Error, Completed, Parse, Initial, Output, Checked, Selected, Preview
+from Rattle.seedbed_typescript.specs.FileChoice use seed, unique as schedule-unique
 from Rattle.seedbed_typescript.specs.Maximal use Path, done, more
 use Rattle.seedbed_typescript.specs.Movement as movement
 use Rattle.seedbed_typescript.specs.Induction cap as induction
@@ -151,6 +152,22 @@ Pass a b r = (c : Parser) (s : Step) → ((b ≡ c × r ≡ s) ↔ File a c s)
 
 pub pass : {a b : Parser} {r : Step} → File a b r → Pass a b r
 pass d c s = (λ eq. rw (← eq.0, ← eq.1) d, same-file d)
+
+passes : {a b p q : Parser} {r t : Step} →
+    a ≡ b → File a p r → File b q t → p ≡ q × r ≡ t
+passes eq left right = same-file left (rw eq right)
+
+preview : {s : List ℕ} {a b : Parser} → seed a ≡ seed b → Preview s a → Preview s b →
+    a.schedule.now ≡ b.schedule.now
+preview {s} {a} {b} eq (p, r, left, x, _, _) (q, t, right, y, _, _) =
+    let same = passes eq left right in
+    schedule-unique {s = s} {xs = p.nodes} {r = r} x (rw (same.0, same.1) y)
+
+pub selected : {s : List ℕ} {tsx : Bool} {a b : Parser} → Selected s tsx a → Selected s tsx b → a ≡ b
+selected {s} {a = a} {b} x y =
+    let same : seed a ≡ seed b = grind only (x, y, look.unique x.3 y.3) in
+    let entries = preview {s = s} {a = a} {b = b} same x.12 y.12 in
+    grind only (same, entries, x.12.4, y.12.4, x.12.5, y.12.5)
 
 pub initial : {s : List ℕ} {tsx : Bool} {a b : Parser} → Initial s tsx a → Initial s tsx b → a ≡ b
 initial x y = grind only (x, y, look.unique x.3 y.3)

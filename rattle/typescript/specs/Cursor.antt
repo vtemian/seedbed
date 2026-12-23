@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use List, ℕ, Bool, length, refl, inl, inr, ◌<�
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Next, Reset, Skip, Emit, advance, Split, Following, scanned, octal
 from Rattle.seedbed_typescript.specs.Lexeme use Look
-from Rattle.seedbed_typescript.specs.FileRules use Initial
+from Rattle.seedbed_typescript.specs.FileRules use Start
 from Rattle.seedbed_typescript.specs.Tokens use Significant
 from Rattle.seedbed_typescript.specs.LookProof use significant, unique
 from Rattle.seedbed_typescript.specs.BinaryRules use Scan
@@ -84,7 +84,8 @@ pub bounded : {s : List ℕ} {i : ℕ} {t : Token} →
 bounded {t = t} d room seen = (d.0, d.1, d.2 room, λ k. grind only (d.1, d.2 room, d.5 k),
     λ k. grind only (d.1, d.4.0, k), (t.end, t.kind, seen, inl (refl, refl)))
 
-pub initial : {cap : ℕ} {s : List ℕ} {tsx : Bool} {p : Parser} → Initial cap s tsx p → Valid (point p)
+pub initial : {cap : ℕ} {s : List ℕ} {tsx : Bool} {p : Parser} {state : Type 0} →
+    Start cap s tsx p state → Valid (point p)
 initial {s = s} {p = p} h =
     rw (h.0, h.4) (bounded {s = s} {t = p.token} h.2 (grind) (p.token, p.line, h.3, refl, refl, refl))
 

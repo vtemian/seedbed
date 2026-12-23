@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use List, ℕ, Bool, true, length, None, Ok, Err, [], refl, ◌+◌, ◌↔◌, ◌≡◌, ◌≤◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node
-from Rattle.seedbed_typescript.specs.FileRules use Initial, End, Parse
+from Rattle.seedbed_typescript.specs.FileRules use Start, Initial, End, File, Parse
+from Rattle.seedbed_typescript.specs.FileChoice use Origin
 from Rattle.seedbed_typescript.specs.Forest use View
 from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
 from Rattle.seedbed_typescript.specs.TreeEncoding use encode, injective, file
@@ -20,8 +21,8 @@ pub raise : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {v : View} →
 raise h (a, p, b, body, origin, steps, end, clean, eq) =
     (a, p, b, body, origin, lift h steps, end, clean, eq)
 
-close : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a p b : Parser} {v : View} →
-    Initial cap s tsx a → Series cap a p v → End cap a p b →
+close : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a p b : Parser} {v : View} {state : Type 0} →
+    Start cap s tsx a state → Series cap a p v → End cap a p b →
     b.nodes ≡ encode (FileView a.token.start (length s) v) []
 close {cap} {s} {tsx} {a} {p} {b} {v} origin steps end =
     let start = cursor.initial {cap = cap} {s = s} {tsx = tsx} {p = a} origin in
@@ -29,6 +30,13 @@ close {cap} {s} {tsx} {a} {p} {b} {v} origin steps end =
     let size = cursor.ending {p = p} at-stop.0 end.0 in
     let body : p.nodes ≡ encode v [] = grind only (origin.6, write steps) in
     grind only (end.2, origin.6, origin.0, size, at-stop.1, body, file v a.token.start (length s), with_elements)
+
+pub origin : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a b : Parser} {state : Type 0} →
+    Start cap s tsx a state → File cap a b (Ok tt) → Origin b.nodes
+origin {cap} {s} {tsx} {a} {b} start (p, pre, end) =
+    let body = read pre in
+    (body.0, a.token.start, length s,
+        close {cap = cap} {s = s} {tsx = tsx} {a = a} {p = p} {b = b} start body.1 end)
 
 pub tree : {cap : ℕ} {s : List ℕ} {tsx : Bool} {xs : List Node} →
     Parse cap s tsx (Ok xs) → (v : View) × Program cap s tsx v × xs ≡ encode v []
