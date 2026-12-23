@@ -646,6 +646,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/expression", original).split(),
                          port_runtime.erase("parser/expression", source.read_text()).split())
         proof = self.lib.read_text()
+        self.assertIn("known.parse_comparison.ensures.chain", proof)
+        self.assertNotIn("known.parse_comparison.ensures.ordered", proof)
         for child in ("parse_factor", "parse_inversion"):
             self.assertIn(f"way.{child}-found.ensures.prefix", proof)
         for tag in ("Not", "plus", "minus", "invert"):

@@ -1710,8 +1710,11 @@ returned by a miss. `parse_await_primary` checks depth first.
 The proof index counts available recursive entries. Index zero
 requires depth exhaustion. Each successor exposes the token test,
 recursive operand and remaining alternatives in order. A successful
-operand is wrapped at its original prefix position. The logical
-negation fallback to comparison currently requires depth zero.
+operand is wrapped at its original prefix position. If the negation
+arm misses, the comparison runs under its operand and pair conditions
+in the state left by that attempt. `linked/UnaryPlans.antt` defines
+the arithmetic recursion separately so comparisons can use the same
+factor and power contracts.
 
 `linked/Power.antt` connects `parse_factor` and `parse_power` in
 both directions. The base must meet the `parse_await_primary`

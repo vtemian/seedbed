@@ -26,7 +26,8 @@ use Rattle.seedbed_python.specs.Steps as steps
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.TokenChoice use choose, pick
-from Rattle.seedbed_python.specs.Unary use Factor, Operands, PowerNeed, signs, roll
+from Rattle.seedbed_python.specs.Unary use Factor
+from Rattle.seedbed_python.specs.UnaryPlans use Operands, PowerNeed, signs, roll
 from RattleGenerated.Prelude use List, Option, Some, None, Ok, inl, inr
 from std.Path use refl, subst, ◌∙◌, ◌≡◌
 

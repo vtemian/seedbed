@@ -1798,7 +1798,7 @@ def unary(target, *, select_sign=False):
             call = f"(known.unary-found{suffix}.ensures.prefix f model.Unary-{tag}-con refl)"
             return choice_evidence("unary", fallback, call, occurrence=n)
 
-        fallback = "(known.parse_power.ensures.power f)" if tail == "parse_power" else f"known.{tail}.ensures.ordered"
+        fallback = "(known.parse_power.ensures.power f)" if tail == "parse_power" else "known.parse_comparison.ensures.chain"
         branches = native_choices.ordered([*tags, tail], arm, fallback)
         add(name, model, proof, {k: f"(λ f. {v})" for k, v in branches.items()})
 
@@ -3351,7 +3351,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry",
-               "Guarded", "BuildNode", "Unary", "Power", "Augassign",
+               "Guarded", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",

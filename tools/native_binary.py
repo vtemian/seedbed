@@ -30,7 +30,7 @@ from Rattle.seedbed_python.specs.BinaryStep use Continue
 from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, depth, prove
 from Rattle.seedbed_python.specs.Ordered use Evidence
-from Rattle.seedbed_python.specs.Unary use roll, signs
+from Rattle.seedbed_python.specs.UnaryPlans use roll, signs
 from Rattle.seedbed_python.specs.Wildcard use Miss
 from RattleGenerated.Prelude use Ok, Option, Some, None, List, inl, inr, ◌⊎◌
 from std.Path use subst, sym, refl, ◌≡◌
