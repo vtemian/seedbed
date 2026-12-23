@@ -35,6 +35,7 @@ def driverRules : Rule → Bool
   | .object_literal => true
   | .new_expression => true
   | .primary_expression => true
+  | .property => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}

@@ -76,7 +76,7 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .template_type_span => do
     let next ← template.span q .«Type»
     ok (next, s)
-  | .spread_element => array.spread src s q
+  | .spread_element => array.spread src s q .Element
   | .array_element => array.element src s q
   | .argument => do
     let next ← array.argument q
@@ -90,6 +90,7 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     let next ← constructor.start src s q
     ok (next, s)
   | .primary_expression => atom.start src s q
+  | .property => array.spread src s q .Property
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -170,7 +171,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   · exact template.span_spec src s q .Ordinary ctx hm hc h h32 ih rfl
   · exact template.span_spec src s q .Tagged ctx hm hc h h32 ih rfl
   · exact template.span_spec src s q .«Type» ctx hm hc h h32 ih rfl
-  · exact array.spread_spec src s q ctx hm hc h h32 ih
+  · exact array.spread_spec src s q .Element ctx hm hc h h32 ih
   · exact array.element_spec src s q ctx hm hc h h32 ih
   · rw [beginRule]
     apply WP.spec_bind (array.argument_spec src s q ctx hm hc h ih)
@@ -186,6 +187,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     rw [WP.spec_ok]
     exact result
   · exact atom.start_spec src s q ctx hm hc h h32 ih
+  · exact array.spread_spec src s q .Property ctx hm hc h h32 ih
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by

@@ -175,4 +175,10 @@ example : (match generatorAt .primary_expression "new C" 3, generatorAt .primary
     | .fail (.pending .member_expression), .fail (.pending .property_list) => true
     | _, _ => false) = true := by decide +kernel
 
+example : (match generatorAt .property "...yield" 3, generatorAt .property "x" 2 with
+    | .hit n 8 tr, .fail (.pending .get_accessor) =>
+      n.kind == .spreadAssignment && tr.marks.map Initial.Mark.rule ==
+        [.property, .assignment_expression, .yield_expression]
+    | _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.DriverExamples
