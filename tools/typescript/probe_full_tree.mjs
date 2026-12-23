@@ -44,6 +44,7 @@ const {
   literalTypes, probedLiteralTypes, literalTypeMisses,
   thisParameters, parameters, parameterLists, terminals, terminalMisses,
   nameParts, namePartMisses,
+  qualified,
   namespaceWords, namespaceWordMisses,
 } = JSON.parse(raw)
 const layouts = new Map(schema)
@@ -3418,6 +3419,71 @@ for (const { name, text, scope, pos, tree, trace, marks } of modifierFollows) {
   rustRule(file, 'modifier', pos, tree, trace, scope)
 }
 assert.equal(missingModifierPairs.size, 0, `Missing modifier comparisons for ${[...missingModifierPairs].join(', ')}`)
+
+const qualifiedCoverage = new Map(['ts', 'tsx', 'd.ts'].map(ext => [ext, new Set()]))
+for (const { name, text, pos, probe, tree, trace, marks, start, error } of qualified) {
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const seen = qualifiedCoverage.get(name.slice(name.indexOf('.') + 1))
+  const token = ts.getTokenAtPosition(file, ts.skipTrivia(text, view.utf16(pos)))
+  assert.equal(view.offset(token.pos), pos, text)
+  if (error) {
+    assert.ok(!probe && token.kind === k.DotToken, text)
+    const code = text.endsWith('/*') ? 1010 : 1003
+    checkFirstError(file, code, start, error)
+    seen.add(code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const scope = probe ? (file.isDeclarationFile ? 'ambientProbe' : 'typeProbe') : undefined
+  const mode = probe ? 'probe' : 'strict'
+  const [stmt] = file.statements
+  if (tree === null) {
+    const ref = stmt.type
+    assert.ok(ts.isTypeReferenceNode(ref), text)
+    assert.equal(view.offset(ref.typeName.end), pos, text)
+    if (token.kind === k.DotToken) {
+      assert.equal(token.parent, ref, text)
+      const next = ts.getTokenAtPosition(file, ts.skipTrivia(text, token.end))
+      assert.ok(ref.typeArguments && next.kind === k.LessThanToken, text)
+      assert.equal(next.pos, token.end, text)
+      seen.add(mode + '.typeDot')
+    } else {
+      assert.ok(token.kind === k.LessThanToken || token.kind === k.SemicolonToken, text)
+      seen.add(mode + '.noDot')
+    }
+    assert.deepEqual([trace, marks], [[], []], text)
+  } else {
+    assert.equal(token.kind, k.DotToken, text)
+    const owner = token.parent
+    const privateName = ts.isExpressionStatement(stmt)
+    if (privateName) {
+      assert.ok(probe && ts.isPropertyAccessExpression(owner) && ts.isPrivateIdentifier(owner.name), text)
+      seen.add('private')
+    } else {
+      assert.ok(ts.isQualifiedName(owner) && ts.isIdentifier(owner.right), text)
+      seen.add(mode + '.name')
+    }
+    const node = privateName ? owner.name : owner.right
+    const left = privateName ? owner.expression : owner.left
+    assert.deepEqual([left.end, node.pos, node.end], [token.pos, token.end, owner.end], text)
+    compareTrace(file, trace.slice(0, 1), token)
+    compareLeaf(file, node, tree, trace.slice(1))
+    assert.deepEqual(trace.map(([goal]) => goal), ['normal', 'normal'], text)
+    const first = view.offset(node.pos)
+    const end = view.offset(node.end)
+    assert.deepEqual(marks, [
+      ['qualified_name.dot', pos, end],
+      [privateName ? 'property_access.private' : 'property_access.name', first, end],
+      [privateName ? 'private_name.hash' : 'property_identifier.name', first, end],
+    ], text)
+  }
+  rustRule(file, 'qualified_name', pos, tree, trace, scope)
+}
+for (const [ext, seen] of qualifiedCoverage) {
+  assert.deepEqual(seen, new Set(['strict.name', 'strict.typeDot', 'strict.noDot',
+    'probe.name', 'probe.typeDot', 'probe.noDot', 'private', 1003, 1010]), ext)
+}
 
 const atomKinds = new Map([
   ['primary_expression.name', [k.Identifier]], ['primary_expression.private', [k.PrivateIdentifier]],

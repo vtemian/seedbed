@@ -386,6 +386,7 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "namespace_export" => (NodeRule::NamespaceExport, 4),
         "single_parameter" => (NodeRule::SingleParameter, 2),
         "property_access" => (NodeRule::PropertyAccess, 2),
+        "qualified_name" => (NodeRule::QualifiedName, 3),
         _ => return Err(io::Error::other("unknown full rule")),
     })
 }

@@ -2447,6 +2447,41 @@ private def modifierFollowCases : IO (Array Json) := do
           ("text", .str text), ("scope", .str scope), ("pos", toJson pos)] ++ fields))
   return cases
 
+private def qualifiedCases : IO (Array Json) := do
+  let refs := [("A", ".B;"), ("A", ".B.C;"), ("A.B", ".C<T>;"),
+    ("π.𐐀", ". /*π*/ 𐐀;"), ("A", ".class;"), ("number", ".default;"),
+    ("A", ".\\u0069f;"), ("A", ".\\u{61};"), ("A", ".\nB.C;"),
+    ("A", ". /*π\n*/ __x;"), ("A", ".<T>;"), ("A.B", ". /*π*/ <C.D,>;"),
+    ("A", "\n.<T>;"), ("A", "<T>;"), ("A.B", ";")]
+  let errors := [("A", ".#x;"), ("A", ". /*π*/ ;"), ("A", ". /*π*/ "),
+    ("A", ".\ntype Q = B;"), ("A", ". /*")]
+  let privateNames := [("obj", ".#x;"), ("obj", ". /*π*/ #\\u{61};")]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("qualified." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (probe, head, samples) in [(false, "type T = ", refs ++ errors),
+        (true, "type T = ", refs), (true, "", privateNames)] do
+      let ctx := if probe then root.enter .typeProbe else root
+      for (stem, tail) in samples do
+        let before := head ++ stem
+        let pos := before.toUTF8.size
+        let text := before ++ " /*🍐*/ " ++ tail
+        let src := Spec.Lexical.utf8_text text
+        let fields ← match Initial.run grammar src (ranks.fuel src) .qualified_name ctx pos with
+          | .hit n stop tr => do
+            unless stop == n.span.stop && tr.tokens.length == 2 do throw (IO.userError text)
+            let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+            pure [("tree", ← treeJson src n), ("trace", toJson trace),
+              ("marks", toJson (tr.marks.map markJson))]
+          | .fail .miss => pure [("tree", Json.null), ("trace", .arr #[]), ("marks", .arr #[])]
+          | .fail (.syntaxError p) => pure [("start", toJson p), ("error", .str "syntaxError")]
+          | .fail (.lexical d) => pure [("start", toJson d.offset), ("error", .str d.kind.name)]
+          | _ => throw (IO.userError s!"Unexpected qualified name failure in {text}")
+        cases := cases.push (Json.mkObj ([("name", .str s!"qualified{cases.size}.{ext}"),
+          ("text", .str text), ("probe", .bool probe), ("pos", toJson pos)] ++ fields))
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2468,6 +2503,7 @@ private def probeGroups : List ProbeGroup := [
    ("typeWordMisses", typeWordMisses)],
   [("terminals", terminalCases), ("terminalMisses", terminalMisses)],
   [("nameParts", nodeCases "namePart" namePartSites), ("namePartMisses", namePartMisses)],
+  [("qualified", qualifiedCases)],
   [("namespaceWords", nodeCases "namespaceWord" namespaceWordSites),
    ("namespaceWordMisses", namespaceWordMisses)],
   [("assignments", binaryPairs true), ("operators", operatorCases)],
