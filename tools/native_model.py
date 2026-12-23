@@ -666,6 +666,33 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
+def class_definition(target):
+    lib = target / "proofs/Lib.antt"
+    lib.write_text("use Rattle.seedbed_python.specs.Definitions as definitions\n" + lib.read_text())
+    raw = native_choices.descending({"": """known.class_with_decorators.ensures.action level definitions.empty_slice
+        (grind only (known.new.ensures.value, known.deref.ensures.value, definitions.blank))"""})
+    head = """(known.borrow-parse_decorators.new, known.parse_decorators-found.result,
+        known.parse_decorators-found.ensures.action, """
+    calls = {
+        "-in_err-found": head + "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))",
+        "-else-found": head + """inr (inl (grind only (known.in_ok-found.is, known.in-None.is),
+            known.parse_class_def_raw.ensures.action level)))""",
+    }
+    child = """known.class_with_decorators.ensures.action level (definitions.borrow x)
+        (grind only (known.deref.ensures.value, eq, definitions.borrowed x))"""
+    for path, tail in native_choices.descending({"": child}).items():
+        term = tail.replace("known.in_ok-budget.", "known.in_ok-budget-2.")
+        calls[path + "-2" if path else ""] = head + f"""inr (inr (known.in-Some.field-0,
+            grind only (known.in_ok-found.is, known.in-Some.is), λ x eq. {term})))"""
+    for fn, model, proof, cases in (
+        ("parse_class_def_raw", "RawClass", "class_raw_model", raw),
+        ("parse_class_def", "Class", "class_def_model", native_choices.descending(calls)),
+    ):
+        paths(target, "parser/definition", fn, pattern_signature(fn), "Definitions", model, proof,
+              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True,
+              label="action", domain="lines", evidence=cases)
+
+
 def class_header(target):
     header = pattern_signature("class_with_decorators").removeprefix("pub(super) ").replace(
         ") ->", "    decorators: &[NodeId],\n) ->")
@@ -2854,15 +2881,20 @@ def conditional_statements(target):
 
 
 def compound_entry(target):
-    supported = {"compound_if": "IfTest", "compound_with": "WithTest",
+    supported = {"compound_if": "IfTest", "compound_class_def": "ClassTest", "compound_with": "WithTest",
                  "compound_for": "ForTest", "compound_try": "TryTest", "compound_while": "LoopTest"}
     for fn, model in supported.items():
         name = fn.removeprefix("compound_")
-        header = f"fn {fn}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+        if name.endswith("_def"):
+            header = pattern_signature(fn).removeprefix("pub(super) ")
+            child = name
+        else:
+            header = f"fn {fn}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+            child = name + "_stmt"
         paths(target, "parser/statement", fn, header, "CompoundEntry", model, f"enter_{name}",
               ("-then-not-at",), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence={
                   "-then-not-at": "(grind default_tactic)",
-                  "": f"((λ _. known.parse_{name}_stmt.ensures.action level), grind default_tactic)",
+                  "": f"((λ _. known.parse_{child}.ensures.action level), grind default_tactic)",
               })
 
     def arm(name, tail):
@@ -5820,7 +5852,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
-               "DefinitionName", "ClassHeader",
+               "DefinitionName", "ClassHeader", "Definitions",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -5953,6 +5985,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     call_arguments(target)
     class_arguments(target)
     class_header(target)
+    class_definition(target)
     augassign(target)
     single_node(target)
     constants(target)

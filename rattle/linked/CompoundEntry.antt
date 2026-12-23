@@ -1,8 +1,8 @@
 from Prim.Native.Nat use ℕ, ◌<◌
 from ml.Proofs.Parser.AltChain use guard_p_fn
-from ml.Proofs.Parser.CompoundAlt use guard1, guard2, compound_if_eq, compound_try_eq, compound_while_eq, compound_for_eq, compound_with_eq
+from ml.Proofs.Parser.CompoundAlt use guard1, guard2, compound_if_eq, compound_try_eq, compound_while_eq, compound_for_eq, compound_with_eq, compound_class_def_eq
 from ml.Proofs.Parser.LoopTryTotal use parse_compound_stmt-eq_def
-from ml.SeedbedPython.FunsPart023 use compound_function_def, parse_for_stmt, compound_try, parse-match_stmt
+from ml.SeedbedPython.FunsPart023 use compound_function_def, parse_class_def, parse_for_stmt, compound_try, parse-match_stmt
 from ml.SeedbedPython.FunsPart024 use compound_class_def, compound_for, compound_if, compound_while, compound_with,
     parse_compound_stmt, parse_if_stmt, parse_try_stmt, parse_while_stmt, parse_with_stmt
 use ml.SeedbedPython.Types as model
@@ -14,6 +14,7 @@ from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ChildNode use Rule
 use Rattle.seedbed_python.specs.CompoundGuard as guard
 from Rattle.seedbed_python.specs.Conditions use either
+from Rattle.seedbed_python.specs.Definitions use ClassInput
 from Rattle.seedbed_python.specs.ForLoop use Input as Iteration
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim, alt, leaf, depth, prove
 from Rattle.seedbed_python.specs.IfChain use Input as Condition
@@ -73,6 +74,20 @@ pub enter_if : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : 
     (Has old.tokens i rt.KwIf → Claim word_code project.tree-NodeId parse_if_stmt (Condition L) xs old new i d r) ×
     (¬ Has old.tokens i rt.KwIf → Miss old new r) → IfTest L xs old new i d r
 enter_if L = guarded (one model.TokenKind-kw_if-con) (Condition L) parse_if_stmt compound_if compound_if_eq
+
+abbrev class_start : Guard
+class_start = two model.TokenKind-kw_class-con model.TokenKind-at-con
+
+abbrev Class : Domain → Domain
+Class L = Need class_start (ClassInput L)
+
+abbrev pub ClassTest : Domain → Evidence
+ClassTest L = Claim word_code project.tree-NodeId compound_class_def (Class L)
+
+pub enter_class_def : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (class_start.1 old i → Claim word_code project.tree-NodeId parse_class_def (ClassInput L) xs old new i d r) ×
+    (¬ class_start.1 old i → Miss old new r) → ClassTest L xs old new i d r
+enter_class_def L = guarded class_start (ClassInput L) parse_class_def compound_class_def compound_class_def_eq
 
 abbrev with_start : Guard
 with_start = two model.TokenKind-kw_with-con model.TokenKind-kw_async-con
@@ -135,7 +150,7 @@ plan L =
     let handlers = next compound_try (Try L) loops in
     let iter = next compound_for (For L) handlers in
     let context = next compound_with (With L) iter in
-    let classes = next compound_class_def (skip guard.start_class_def.1) context in
+    let classes = next compound_class_def (Class L) context in
     let branches = next compound_if (If L) classes in
     depth word_code project.tree-NodeId (next compound_function_def (skip guard.start_function_def.1) branches)
 

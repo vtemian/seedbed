@@ -398,6 +398,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_class_definition_retries_raw_only_when_the_decorators_miss(self):
+        source = self.root / "src/parser/definition.rt"
+        original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()
+        source.write_text(original)
+        native_model.class_definition(self.root)
+        proof = self.lib.read_text()
+        for path in ("-in_err-budget", "-in_err-found", "-else-found", "-in_err-budget-2", ""):
+            key = f"parse_class_def-returns{path}-clause-action known = λ level. class_def_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_decorators-found.ensures.action" in body, path != "-in_err-budget")
+            self.assertEqual("known.parse_class_def_raw.ensures.action level" in body, path == "-else-found")
+            self.assertEqual("known.class_with_decorators.ensures.action level" in body, not path)
+            self.assertEqual("definitions.borrowed x" in body, not path)
+        self.assertIn("definitions.blank", proof)
+        self.assertEqual(port_runtime.erase("parser/definition", original).split(),
+                         port_runtime.erase("parser/definition", source.read_text()).split())
+
     def test_class_header_preserves_the_name_and_decorators_through_both_optional_parses(self):
         source = self.root / "src/parser/definition.rt"
         original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()
@@ -2172,9 +2189,10 @@ class ImplementationLinks(unittest.TestCase):
         native_model.compound_order(self.root)
         native_model.compound_entry(self.root)
         proof = self.lib.read_text()
-        enabled = {2: "if", 4: "with", 5: "for", 6: "try", 7: "while"}
+        enabled = {2: "if", 3: "class_def", 4: "with", 5: "for", 6: "try", 7: "while"}
         for child in enabled.values():
-            self.assertIn(f"known.parse_{child}_stmt.ensures.action level", proof)
+            rule = child if child.endswith("_def") else child + "_stmt"
+            self.assertIn(f"known.parse_{rule}.ensures.action level", proof)
         paths = {"-in_err-budget": 0, "": 7}
         for index in range(1, 8):
             suffix = f"-{index}" if index > 1 else ""

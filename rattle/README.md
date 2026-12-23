@@ -1041,6 +1041,12 @@ its optional base list, colon, block and `finish_class`. The class
 span starts at the keyword. Decorators are passed through separately.
 The argument parser and nested block retain their input conditions.
 
+`linked/Definitions.antt` compares `parse_class_def` and
+`parse_class_def_raw`. The raw rule supplies an empty decorator
+slice. A decorator hit starts the class header at its end, with
+one further depth unit consumed. A miss retries the raw rule at
+the original position in the parser returned by `parse_decorators`.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the
@@ -2257,11 +2263,10 @@ parser left by the `else` attempt. The proof requires the header and
 `else` conditions only on the paths that reach them.
 
 `linked/CompoundEntry.antt` follows the same statement order with
-`if`, `with`, `for`, `try` and `while` enabled. Their guards call the
-corresponding parser at the current position only on a matching
-keyword. Each miss passes the updated parser to the next alternative.
-The function and class guards must miss if reached. A miss on `while`
-reaches the `match` test.
+`if`, `class`, `with`, `for`, `try` and `while` enabled. Each miss passes
+the updated parser to the next alternative. The class guard accepts
+`class` or `@`, although the earlier function guard still excludes
+`@` in the full sequence. A miss on `while` reaches the `match` test.
 The `with` and `for` guards both accept `async`. In the full sequence,
 the earlier function guard still excludes `async`.
 The nested block conditions come from `Nesting.lines`.
@@ -2976,7 +2981,7 @@ state on a miss or error, under the same token conditions.
 
 `linked/Nesting.antt` indexes the compound statement condition.
 At zero, `CompoundOrder.Ready` covers the depth limit and missed
-guards. At a successor, `CompoundEntry.Input` can accept `if`,
+guards. At a successor, `CompoundEntry.Input` can accept `if`, `class`,
 `with`, `for`, `try` and `while` with every body at the preceding index.
 Each sibling gets the same index. The index is a proof parameter independent of
 the parser's depth budget. The file and its diagnostic retry can use
