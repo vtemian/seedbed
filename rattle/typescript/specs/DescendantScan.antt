@@ -1,0 +1,84 @@
+from RattleGenerated.Prelude use ℕ, List, length, Bool, true, false, inl, inr, refl, ◌⊎◌, ◌↔◌, ◌≡◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use suc
+from native.List use get_elem?
+from std.Option use some
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc
+
+abbrev pub Predicate : Type 1
+Predicate = ℕ → ℕ → ℕ → View → Type 0
+
+unfoldable pub Has : Predicate → View → Type 0
+Has _ nil = ⊥
+Has test (add pre k i j kids) = test k i j kids ⊎ Has test pre ⊎ Has test kids
+
+abbrev pub Decidable : Predicate → Type 0
+Decidable test = (k i j : ℕ) (kids : View) → test k i j kids ⊎ ¬ (test k i j kids)
+
+pub decide : (test : Predicate) → Decidable test → (v : View) → Has test v ⊎ ¬ (Has test v)
+unfolding Has
+decide _ _ nil = inr (λ bad. bad)
+decide test check (add pre k i j kids) =
+    let root = check k i j kids in
+    let before = decide test check pre in
+    let inside = decide test check kids in
+    grind only (root, before, inside)
+
+abbrev pub Row : Predicate → List Node → ℕ → Node → Bool → Type 0
+Row test xs i n flag = (kids : View) → Means xs n.first i kids →
+    ((flag ≡ true) ↔ test n.kind n.start n.end kids)
+
+abbrev pub Answer : Predicate → List Node → ℕ → Bool → Type 0
+Answer test xs hi flag = (v : View) → Means xs 0 hi v → ((flag ≡ true) ↔ Has test v)
+
+abbrev pub Clear : Predicate → List Node → ℕ → Type 0
+Clear test xs pos = (i : ℕ) (n : Node) → i < pos → get_elem? xs i ≡ some n → Row test xs i n false
+
+abbrev pub Progress : Predicate → List Node → ℕ → ℕ → Type 0
+Progress test xs hi pos = pos ≤ hi × Clear test xs pos
+
+absent : {test : Predicate} {xs : List Node} {pos lo hi : ℕ} {v : View} →
+    Clear test xs pos → hi ≤ pos → Means xs lo hi v → ¬ (Has test v)
+unfolding Has
+absent _ _ empty = λ bad. bad
+absent cur bound (snoc {i = i} {n} {children = kids} hit _ _ left pre inside) =
+    let root = cur i n (grind only (bound)) hit kids inside in
+    let earlier = absent cur (grind only (bound, left)) pre in
+    let nested = absent cur (grind only (bound)) inside in
+    grind only (root, earlier, nested)
+
+present : {test : Predicate} {xs : List Node} {i : ℕ} {n : Node} {lo hi : ℕ} {v : View} →
+    get_elem? xs i ≡ some n → Row test xs i n true → lo ≤ i → i < hi → Means xs lo hi v → Has test v
+unfolding Has
+present _ _ l h empty = absurd (grind only (l, h))
+present {i = i} {n} hit row l h (snoc {i = j} {n = m} {children = kids} read _ _ _ pre inside) =
+    let cases : (i ≡ j) ⊎ (i < j × i < m.first) ⊎ (i < j × m.first ≤ i) = grind only (h) in
+    elim cases [
+      | inl last ↦
+          let eq : n ≡ m = grind only (hit, read, last) in
+          let here = rw eq at (rw last at row) in
+          inl ((here kids inside).0 refl)
+      | inr (inl early) ↦ inr (inl (present hit row l early.1 pre))
+      | inr (inr late) ↦ inr (inr (present hit row late.1 late.0 inside))
+    ]
+
+pub skip : {test : Predicate} {xs : List Node} {pos hi : ℕ} {n : Node} →
+    Progress test xs hi pos → pos < hi → get_elem? xs pos ≡ some n →
+    Row test xs pos n false → Progress test xs hi (suc pos)
+skip {pos = pos} {n = n} cur room hit row =
+    (grind only (room), λ i m lt read.
+        let cases : (i < pos) ⊎ (i ≡ pos) = grind only (lt) in
+        elim cases [
+          | inl earlier ↦ cur.1 i m earlier read
+          | inr here ↦
+              let eq : m ≡ n = grind only (here, read, hit) in
+              rw eq (rw here row)
+        ])
+
+pub found : {test : Predicate} {xs : List Node} {pos hi : ℕ} {n : Node} →
+    pos < hi → get_elem? xs pos ≡ some n → Row test xs pos n true → Answer test xs hi true
+found lt hit row v d = (λ _. present hit row (grind) lt d, λ _. refl)
+
+pub end : {test : Predicate} {xs : List Node} {pos hi : ℕ} →
+    Progress test xs hi pos → hi ≤ pos → Answer test xs hi false
+end cur done v d = (λ bad. absurd (grind only (bad)), λ bad. absurd (absent cur.1 done d bad))
