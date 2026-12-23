@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverMissing
 import Proofs.TypeScript.Parser.DriverTarget
 open Aeneas Aeneas.Std Result
 
@@ -6,34 +7,37 @@ namespace seedbed_typescript.parser.driver
 open Spec.TypeScript
 
 private theorem resume_initializer {src : Slice U8} {s t u : full.Parser} {depth pos : Nat}
-    {equal : token.Token} {a : Initial.Reply Full.Node} {r : Reply}
+    {ctx : Initial.Context} {equal : token.Token} {a : Initial.Reply Full.Node} {r : Reply}
     (h : s.log.Valid) (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens ++ [equal])
-    (committed : a ≠ .fail .miss)
+    (hm : ctx.mode = specMode t.mode)
     (hp : dispatch.StagePost (NodeValue (specSource src)) t r u a) :
-    resume src u (.Initializer s.log.live) r ⦃ next v => Delivers src depth (fun reply out =>
-      dispatch.StagePost (NodeValue (specSource src)) s reply out
-        (Full.initializerFinish pos (specToken equal) a)) next v ⦄ := by
+    resume src u (.InitializerValue s.log.live equal.span.stop) r ⦃ next v =>
+      Delivers src depth (nodePost src s (Full.initializerFinish pos (specToken equal)
+        (Full.recoverExpression (specSource src) ctx equal.span.stop.val a))) next v ⦄ := by
   obtain ⟨more, post⟩ := hp
   have grow := ext.trans more
-  unfold resume
   cases r with
   | Err err =>
     cases err with
     | Pending d =>
-      simp
-      step with trace.Trace.rollback h grow.2.1 grow.2.2.2 as ⟨log, valid, _, tokens⟩
-      apply Delivers.done
-      exact ⟨⟨grow.1, valid, grow.2.2.1, by simp [tokens]⟩, tokens, by rw [post.2]; rfl⟩
+      simp only [resume]
+      exact pending_spec h grow (by rw [post.2]; rfl)
     | Parse e =>
-      simp
-      apply Delivers.done
-      refine ⟨grow, ?_⟩
-      cases e
-      case Miss => exact False.elim (committed post.2)
+      cases e <;> simp only [resume, WP.spec_ok]
+      case Miss =>
+        rw [post.2, Full.recoverExpression_miss, Full.initializerFinish_missing]
+        apply WP.spec_bind (missing_expression_spec src s u ctx equal.span.stop
+          (by rw [more.1, hm]) grow (depth := depth))
+        intro next done
+        rw [WP.spec_ok]
+        exact done
+      all_goals
+        apply Delivers.done
+        refine ⟨grow, ?_⟩
       case TooLarge => exact post
       all_goals rw [post]; rfl
   | Ok p =>
-    simp
+    simp only [resume, WP.spec_ok]
     apply Delivers.done
     obtain ⟨v, stop, tr, rfl, rel, tokens⟩ := post
     exact ⟨grow, v, stop, ⟨specToken equal :: tr.tokens,
@@ -46,7 +50,7 @@ theorem initializer_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       dispatch.StagePost (NodeValue (specSource src)) s r out
         (Initial.run (Full.incremental Full.driverRules) (specSource src)
           (q.depth.val + 1) .initializer ctx q.pos.val)) next t ⦄ := by
-  rw [Full.run_incremental_initializer _ rfl rfl rfl, Full.initializerReply]
+  rw [Full.run_incremental_initializer_recover _ rfl, Full.initializerReply]
   unfold initializer
   step as ⟨item, hi⟩
   simp only [specGoal, ← hm] at hi
@@ -82,13 +86,13 @@ theorem initializer_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (Initial.Context.enter_mode _ _).trans hm
     have context : child.context = full.project (ctx.enter .freshAssignment) := hc
     refine initializer_target_spec src s t child (ctx.enter .freshAssignment) q.pos.val equal
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
-        .assignment_expression (ctx.enter .freshAssignment) equal.span.stop.val)
+      (Full.recoverExpression (specSource src) (ctx.enter .freshAssignment) equal.span.stop.val
+        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+          .assignment_expression (ctx.enter .freshAssignment) equal.span.stop.val))
       mode context h32 ext ht bounds.2 ?_
     apply Delivers.call (Nat.lt_succ_self _)
       (ih t child (.Node .AssignmentExpression) _ rfl mode context hv)
     intro v u post
-    exact resume_initializer h ext ht
-      (Full.incremental_assignment_committed (extra := Full.driverRules) rfl rfl) post
+    exact resume_initializer h ext ht mode post
 
 end seedbed_typescript.parser.driver

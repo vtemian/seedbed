@@ -26,7 +26,7 @@ theorem initializer_target_spec (src : Slice U8) (s t : full.Parser) (child : fu
     (takeChild : Delivers src (child.depth.val + 1)
       (fun r out => dispatch.StagePost (NodeValue (specSource src)) s r out
         (Full.initializerFinish pos (specToken equal) a))
-      (.Call (.Node .AssignmentExpression) child (.Initializer s.log.live)) t) :
+      (.Call (.Node .AssignmentExpression) child (.InitializerValue s.log.live child.pos)) t) :
     initializer_target src t child s.log.live ⦃ next u => Delivers src (child.depth.val + 1)
       (fun r out => dispatch.StagePost (NodeValue (specSource src)) s r out
         (Full.initializerFinish pos (specToken equal)
