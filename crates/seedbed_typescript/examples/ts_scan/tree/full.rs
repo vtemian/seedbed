@@ -241,6 +241,20 @@ fn jsx_name_fields(
     Ok(format!(r#"["namespace",{ns}],["name",{key}]"#))
 }
 
+fn property_fields(
+    src: &[u8],
+    state: &full::Parser,
+    expression: full::NodeId,
+    name: full::NodeId,
+) -> io::Result<String> {
+    let head = state.node(expression).ok_or(io::ErrorKind::InvalidData)?;
+    let left = node_json(src, state, head)?;
+    let right = identifier_json(src, state, name)?;
+    Ok(format!(
+        r#"["expression",{left}],["questionDotToken",null],["name",{right}]"#
+    ))
+}
+
 fn label_fields(src: &[u8], state: &full::Parser, id: Option<full::NodeId>) -> io::Result<String> {
     let label = match id {
         None => String::from("null"),
@@ -336,6 +350,10 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
             "JsxNamespacedName",
             jsx_name_fields(src, state, namespace, name)?,
         ),
+        full::Kind::PropertyAccessExpression { expression, name } => (
+            "PropertyAccessExpression",
+            property_fields(src, state, expression, name)?,
+        ),
         full::Kind::SingleParameter(id) => ("Parameter", parameter_fields(src, state, id)?),
         full::Kind::MetaProperty { keyword, name } => {
             ("MetaProperty", meta_fields(src, state, keyword, name)?)
@@ -390,6 +408,8 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "jsx_closing_fragment" => (NodeRule::JsxClosingFragment, 1),
         "jsx_namespaced_name" => (NodeRule::JsxNamespacedName, 1),
         "jsx_attribute_name" => (NodeRule::JsxAttributeName, 2),
+        "jsx_member_name" => (NodeRule::JsxMemberName, 3),
+        "jsx_tag_name" => (NodeRule::JsxTagName, 4),
         "break_statement" => (NodeRule::BreakStatement, 3),
         "continue_statement" => (NodeRule::ContinueStatement, 3),
         "debugger_statement" => (NodeRule::DebuggerStatement, 3),

@@ -145,6 +145,10 @@ pub enum Kind {
         namespace: NodeId,
         name: NodeId,
     },
+    PropertyAccessExpression {
+        expression: NodeId,
+        name: NodeId,
+    },
     NamespaceImport(NodeId),
     NamespaceExport(NodeId),
     NamespaceExportDeclaration(NodeId),
