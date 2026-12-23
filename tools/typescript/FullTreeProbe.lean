@@ -3825,14 +3825,60 @@ private def driverTypeQueryCases : IO (Array Json) := do
           ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def tupleNameTarget := "jsdoc_question_type"
+
+private def driverTupleElementCases : IO (Array Json) := do
+  let common := ["number?", "number | string?", "(number | string)?", "[true?, false]"].map
+      (·, 0, "") ++ [("T?", 0, tupleNameTarget)]
+  let rest := [("...string[]", 0, ""), ("... /*π*/ T[]", 0, tupleNameTarget)]
+  let labels := ["π /*a*/ ? : number", "name: string?", "...rest: boolean[]",
+      "label: ...number[]", "\\u{70}: string"].map (·, 0, "") ++
+    [("...rest: T[]", 0, tupleNameTarget)]
+  let labelHoles := [("x?:", 0, "hole"), ("...args:", 0, "hole")]
+  let dots := [("...", 0, "hole")]
+  let entries := [
+    (Rule.tuple_element, common ++ rest ++ labels, labelHoles ++ dots),
+    (.tuple_element_type, common ++ rest, dots),
+    (.optional_type, common, [("number?", 0, "")]),
+    (.rest_type, rest ++ [("number", 0, "miss")], dots),
+    (.named_tuple_member, labels ++ [("number?", 0, "miss"), ("...x? /*", 1010, "")], labelHoles)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    let before := "type F = ["
+    let pos := before.toUTF8.size
+    for (rule, ordinary, probes) in entries do
+      for (context, ctx, inputs) in [("ordinary", root, ordinary ++ [("/*", 1010, "")]),
+          ("typeProbe", root.enter .typeProbe, probes)] do
+        for (input, code, target) in inputs do
+          let text := before ++ " /*🍐*/ " ++ input ++ (if input.endsWith "/*" then "" else "];")
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            let answer : Initial.Reply Node := match rule with
+              | .tuple_element => Initial.run g src d .tuple_element ctx pos
+              | .tuple_element_type => Initial.run g src d .tuple_element_type ctx pos
+              | .optional_type => Initial.run g src d .optional_type ctx pos
+              | .rest_type => Initial.run g src d .rest_type ctx pos
+              | _ => Initial.run g src d .named_tuple_member ctx pos
+            driverNodeReply src answer none ctx.flags.typeProbe
+          cases := cases.push (Json.mkObj [("name", .str s!"driverTupleElement{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("rule", .str rule.name),
+            ("input", .str input), ("code", toJson code), ("target", .str target),
+            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+            ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverPrimaryTypeCases : IO (Array Json) := do
   let groups := ["(T)", "((T))", "(A | B)", "( /*π*/ () => T )"].map (·, 0, "jsdoc_question_type") ++
     [("(T", 1005, "jsdoc_question_type"), ("(/*", 1010, ""), ("(number)", 0, "")]
-  let tuples := ["[]", "[ /*π*/ ]"].map (·, 0, "") ++
-    ["[T]", "[-1n]", "[(T)]", "[x?: T, ...rest: U[],]"].map (·, 0, "tuple_element") ++
-    [("[ /*π*/ ,T]", 1110, ""), ("[T,,U]", 1110, "tuple_element"), ("[/*", 1010, "")]
+  let tuples := ["[]", "[ /*π*/ ]", "[-1n]", "[number, boolean?, ...string[]]",
+      "[π?: number, ...rest: string[],]"].map (·, 0, "") ++
+    ["[T]", "[(T)]", "[x?: T, ...rest: U[],]"].map (·, 0, tupleNameTarget) ++
+    [("[ /*π*/ ,T]", 1110, ""), ("[T,,U]", 1110, tupleNameTarget),
+     ("[number,,string]", 1110, ""), ("[/*", 1010, "")]
   let tupleProbes := ["[ , ]", "[ , /*π*/ , ]", "[ , ,"].map (·, 0, "") ++
-    [("[ , T]", 0, "tuple_element")]
+    [("[ , T]", 0, tupleNameTarget), ("[ , number]", 0, "")]
   let mapped := ["{ [K in T] }", "{ readonly [K in keyof T]?: T[K] }",
     "{ +readonly [π in T]-?: U }", "{ - /*π*/ readonly [K in T as K]+?: V }"].map
       (·, 0, "mapped_type_parameter") ++
@@ -3899,7 +3945,8 @@ private def driverTypeSeriesCases : IO (Array Json) := do
       let ordinary := (["number", op ++ " number", head ++ " string",
           op ++ " true " ++ op ++ " /*π*/ false " ++ op ++ " void"] ++ mixed).map (·, 0, "") ++
         [(head ++ " T", 0, "jsdoc_question_type"), (head ++ " (T)", 0, "jsdoc_question_type"),
-         (head ++ " [T]", 0, "tuple_element"), (head ++ " /*π*/ () => string", fnCode, ""),
+         (head ++ " [T]", 0, tupleNameTarget), (head ++ " [number?]", 0, ""),
+         (head ++ " /*π*/ () => string", fnCode, ""),
          (op ++ " new () => boolean", fnCode + 1, ""), ("/*", 1010, ""),
          (head ++ " /*", 1010, ""), (op ++ " /*", 1010, "")]
       let probes := [(op ++ " number", 0, ""), (op, 0, "hole"),
@@ -4386,6 +4433,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverInfers", driverInferCases)],
   [("driverTypeReferences", driverTypeReferenceCases)],
   [("driverTypeQueries", driverTypeQueryCases)],
+  [("driverTupleElements", driverTupleElementCases)],
   [("driverPrimaryTypes", driverPrimaryTypeCases)],
   [("driverParameterLists", driverParameterListCases)],
   [("driverArrows", driverArrowCases)],

@@ -57,6 +57,7 @@ const {
   driverInfers,
   driverTypeReferences,
   driverTypeQueries,
+  driverTupleElements,
   driverPrimaryTypes,
   driverParameterLists,
   driverArrows,
@@ -5991,6 +5992,66 @@ for (const ext of ['ts', 'tsx']) {
   }
 }
 
+function tupleElementMarks(file, rule, probe) {
+  const marks = typeMarks(file, sourceView(file), file.statements[0].type, undefined, false, probe)
+  const start = marks.findIndex(([id]) => id.startsWith(rule + '.'))
+  assert.ok(start >= 0, file.text)
+  return marks.slice(start)
+}
+
+function tupleOperandHole(file, { name, text, rule, pos }) {
+  const fixed = parse(name, text.replace('];', 'T];'))
+  assert.deepEqual(fixed.parseDiagnostics, [], text)
+  const node = fixed.statements[0].type.elements[0]
+  const stop = sourceView(file).offset(text.indexOf(']'))
+  const tree = projectFull(fixed, layouts, node)
+  tree.span[1] = stop
+  const hole = Object.fromEntries(tree.fields).type
+  hole.span = [stop, stop]
+  const id = Object.fromEntries(hole.fields).typeName
+  id.span = [stop, stop]
+  id.fields = [['escapedText', ['', '']]]
+  const marks = tupleElementMarks(fixed, rule, true).filter(([, start]) => start < stop)
+  for (const mark of marks) mark[2] = Math.min(mark[2], stop)
+  const scan = scannerOracle(file, sourceView(file))
+  const trace = []
+  for (let cursor = pos; cursor < stop;) {
+    const token = scan(cursor, 'normal')
+    const end = Number(token.split('\t')[2])
+    assert.ok(end > cursor && end <= stop, text)
+    trace.push(['normal', token])
+    cursor = end
+  }
+  assert.equal(scan(stop, 'normal').split('\t')[0], 'rightBracket', text)
+  return { tree, trace, marks }
+}
+
+for (const row of driverTupleElements) {
+  const { name, text, context, rule, input, pos, code, target, shallow, full } = row
+  const file = parse(name, text)
+  const leaf = rule === 'rest_type' && (input === '/*' || target === 'miss' || target === 'hole') ||
+    rule === 'named_tuple_member' && input === '/*'
+  assert.deepEqual(shallow, leaf ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  compareDriverResult(file, row, rule, context, target && !['miss', 'hole'].includes(target) && { pending: target })
+  if (code) {
+    const end = sourceView(file).offset(text.length)
+    const at = sourceView(file).offset(text.length - 2)
+    assert.equal(scannerOracle(file, sourceView(file))(at, 'normal'),
+      ['error', scannerDiagnostics[code], end].join('\t'), text)
+    assert.deepEqual(full, { tree: { error: scannerDiagnostics[code], offset: end }, trace: [], marks: [] }, text)
+  } else if (target === 'hole') {
+    assert.equal(context, 'typeProbe', text)
+    assert.deepEqual(full, tupleOperandHole(file, row), text)
+  } else if (target === 'miss') {
+    assert.deepEqual(full, emptyAccess, text)
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const node = file.statements[0].type.elements[0]
+    templateValue(file, row, node, tupleElementMarks(file, rule, context === 'typeProbe'), typeGoals(file, node))
+  }
+}
+
 function primaryTypeMarks(file, node, rule) {
   const marks = typeMarks(file, sourceView(file), node)
   const first = marks.findIndex(([id]) => id.startsWith('primary_type.'))
@@ -6016,7 +6077,7 @@ function probeTupleHoles(file, row, seen) {
       assert.equal(source[gap], ' ', text)
       source = source.slice(0, gap) + 'T' + source.slice(gap + 1)
       missing.add(cursor)
-    } else if (!['leftBracket', 'rightBracket', 'identifier'].includes(kind)) break
+    } else if (!['leftBracket', 'rightBracket', 'identifier', 'kwNumber'].includes(kind)) break
     assert.ok(Number(end) > cursor, text)
     trace.push(['normal', token])
     cursor = Number(end)
@@ -6173,6 +6234,8 @@ for (const row of driverPrimaryTypes) {
   const view = sourceView(file)
   const miss = target === 'miss' || target === 'look'
   const child = rule === 'primary_type' || (rule === 'parenthesized_type' ? input.startsWith('(')
+      : rule === 'tuple_type' ? !miss && (!!target || input.includes(',,') ||
+        full.marks.some(([id]) => id.startsWith('tuple_element.')))
       : rule === 'mapped_type' ? !miss : !!target && !miss)
   const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
   assert.deepEqual(shallow, child ? exhausted : full, text)
@@ -6211,7 +6274,8 @@ for (const row of driverPrimaryTypes) {
   }
 }
 for (const ext of ['ts', 'tsx']) {
-  const tuple = ['tuple_element', 'tuple_type.brackets', 'holes', 'missingClose', 'afterHole', 1110]
+  const tuple = ['tuple_element.named', 'tuple_element.unnamed', 'optional_type.question',
+    'rest_type.dots', 'tuple_type.brackets', 'holes', 'missingClose', 'afterHole', 1110]
   for (const [rule, labels] of [
     ['parenthesized_type', ['miss', 'parenthesized_type.group', 'jsdoc_question_type', 1005]],
     ['tuple_type', ['miss', ...tuple]],
@@ -6316,7 +6380,7 @@ for (const ext of ['ts', 'tsx']) {
     const key = ext + '/' + rule
     const seen = driverSeriesCoverage.get(key)
     const special = rule === 'union_type' ? ['mixed', 1385, 1386] : ['bar', 1387, 1388]
-    for (const label of ['ordinary', 'typeProbe', 'jsdoc_question_type', 'tuple_element', 1010,
+    for (const label of ['ordinary', 'typeProbe', 'jsdoc_question_type', 'tuple_type.brackets', 1010,
       'hole', 'split', 'FunctionType', 'ConstructorType', rule + '.first', rule + '.leading', rule + '.more',
       ...special]) assert.ok(seen?.has(label), key + ' ' + label)
   }
