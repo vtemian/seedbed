@@ -18,7 +18,7 @@ use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
-use crate::token::{Goal, TokenKind};
+use crate::token::{Goal, Token, TokenKind};
 
 type Reply = Result<Value, StageError>;
 
@@ -111,6 +111,25 @@ fn failed(error: ParseError) -> Step {
 fn publish(state: &mut Parser, node: Node) -> Step {
     match state.push(node) {
         Ok(value) => Step::Done(Ok(Value::Node(value))),
+        Err(e) => failed(e),
+    }
+}
+
+fn elision(state: &mut Parser, inner: Request, item: Token) -> Step {
+    let stop = item.span.stop;
+    if let Err(e) = state.log.push(item) {
+        return failed(e);
+    }
+    let node = Node {
+        span: Span {
+            start: inner.pos,
+            stop: inner.pos,
+        },
+        context: inner.context,
+        kind: Kind::OmittedExpression,
+    };
+    match state.push(node) {
+        Ok(omitted) => Step::Done(Ok(Value::At(omitted, stop))),
         Err(e) => failed(e),
     }
 }

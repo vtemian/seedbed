@@ -1,4 +1,4 @@
-use super::{Frame, Reply, Step, failed, publish};
+use super::{Frame, Reply, Step, elision, failed, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
@@ -28,22 +28,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
             Frame::BindingRest(inner, state.log.checkpoint()),
         );
     }
-    let stop = item.span.stop;
-    if let Err(e) = state.log.push(item) {
-        return failed(e);
-    }
-    let node = Node {
-        span: Span {
-            start: inner.pos,
-            stop: inner.pos,
-        },
-        context: inner.context,
-        kind: Kind::OmittedExpression,
-    };
-    match state.push(node) {
-        Ok(omitted) => Step::Done(Ok(Value::At(omitted, stop))),
-        Err(e) => failed(e),
-    }
+    elision(state, inner, item)
 }
 
 pub(super) fn after_rest(q: Request, saved: usize, reply: Reply) -> Step {
