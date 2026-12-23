@@ -161,8 +161,6 @@ equality.strict_not_equal
 exponentiation_expression.power
 exponentiation_expression.unary
 export_assignment.equals
-export_clause.named
-export_clause.namespace
 export_declaration.named
 export_declaration.namespace
 export_declaration.star
@@ -264,9 +262,6 @@ import_argument.spread
 import_argument.type
 import_attributes.assert_colon
 import_attributes.with_colon
-import_clause.defer
-import_clause.ordinary
-import_clause.type
 import_clause_check.declare
 import_clause_check.defer_default
 import_clause_check.defer_named
@@ -437,8 +432,6 @@ module_specifier.expression
 module_specifier.string
 multiplicative.multiply
 multiplicative.remainder
-named_bindings.named
-named_bindings.namespace
 named_signature.method
 named_signature.name
 named_signature.optional

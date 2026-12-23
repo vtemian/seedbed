@@ -1,4 +1,5 @@
 use crate::error::ParseError;
+use crate::parser::clause::{parse_export_clause, parse_import_clause, parse_named_bindings};
 use crate::parser::entity::parse_entity_name;
 use crate::parser::export_namespace::parse_namespace_export_declaration;
 use crate::parser::full::{Parsed, Parser, Request};
@@ -239,6 +240,11 @@ fn module_rule(
     match rule {
         Rule::Node(NodeRule::NamedImports) => node_result(parse_named_imports(src, state, request)),
         Rule::Node(NodeRule::NamedExports) => node_result(parse_named_exports(src, state, request)),
+        Rule::Node(NodeRule::NamedBindings) => {
+            node_result(parse_named_bindings(src, state, request))
+        }
+        Rule::Node(NodeRule::ExportClause) => node_result(parse_export_clause(src, state, request)),
+        Rule::Node(NodeRule::ImportClause) => node_result(parse_import_clause(src, state, request)),
         Rule::Node(NodeRule::ModuleExportName) => {
             node_result(parse_module_export_name(src, state, request))
         }
