@@ -42,6 +42,7 @@ const {
   jsxParts,
   jsxMembers,
   modifierFollows,
+  modifierLists,
   jumps,
   exportNamespaces,
   literalTypes, probedLiteralTypes, literalTypeMisses,
@@ -3966,6 +3967,81 @@ for (const [ext, seen] of clauseCoverage) {
     'ordinary.from', 'type.from', 'defer.from', 'escaped.type', 'escaped.defer',
     'equals.type', 'equals.from', 'equals.defer', 'import_clause.error', 'named_bindings.error', 'export_clause.error',
     1003, 1005, 1010, 1260, 1359]), ext)
+}
+
+const modifierListCoverage = new Map(['ts', 'tsx', 'd.ts'].map(ext => [ext, new Set()]))
+for (const { name, text, scope, pos, code, error, start, tree, trace, marks } of modifierLists) {
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const seen = modifierListCoverage.get(name.slice(name.indexOf('.') + 1))
+  if (error) {
+    checkFirstError(file, code, start, error)
+    rustRule(file, 'modifier_list', pos, { error, offset: start }, [], scope)
+    seen.add(code)
+    continue
+  }
+  rustRule(file, 'modifier_list', pos, tree, trace, scope)
+  const first = ts.getTokenAtPosition(file, ts.skipTrivia(text, view.utf16(pos)))
+  assert.equal(view.offset(first.pos), pos, text)
+  const owner = first.parent
+  const mods = owner.modifiers
+  if (!mods?.includes(first)) {
+    assert.deepEqual([code, file.parseDiagnostics, tree, trace, marks], [0, [], null, [], []], text)
+    seen.add('miss.' + scope)
+    continue
+  }
+  const begin = mods.indexOf(first)
+  let end = begin
+  while (end < mods.length && ts.isModifierKind(mods[end].kind)) end++
+  const group = mods.slice(begin, end)
+  assert.ok(group.length > 0, text)
+  const span = [pos, view.offset(group.at(-1).end)]
+  if (begin === 0 && end === mods.length) {
+    assert.deepEqual([view.offset(mods.pos), view.offset(mods.end)], span, text)
+  } else {
+    assert.ok(ts.isDecorator(mods[begin ? begin - 1 : end]), text)
+    seen.add('decorator')
+  }
+  assert.equal(mods.hasTrailingComma, false, text)
+  assert.ok(group.filter(m => m.kind === k.StaticKeyword).length <= 1, text)
+  if (group.some(m => m.kind === k.StaticKeyword) && owner.name?.text === 'static') seen.add('secondStatic')
+  if (ts.isClassStaticBlockDeclaration(owner)) seen.add('staticBlock')
+  if (group.length === modifierKinds.length) {
+    assert.deepEqual(new Set(group.map(m => m.kind)), new Set(modifierKinds), text)
+    seen.add('all')
+  }
+  const expected = [['modifier_list.keywords', ...span]]
+  const scan = scannerOracle(file, view)
+  let plain = file
+  let projected = group
+  if (code) {
+    assert.equal(scope, file.isDeclarationFile ? 'ambientProbe' : 'typeProbe', text)
+    assert.equal(code, 1260, text)
+    const escaped = group.find(m => view.raw(m).includes('\\'))
+    assert.deepEqual(file.parseDiagnostics.map(d => [d.code, view.diagnostic(d)]), [[code, view.span(escaped)]], text)
+    plain = parse(name, text.replace(view.raw(escaped), ts.tokenToString(escaped.kind)))
+    projected = plain.statements[0].parameters[0].modifiers
+    assert.deepEqual(projected.map(m => m.kind), group.map(m => m.kind), text)
+    seen.add('probe')
+  }
+  assert.deepEqual(plain.parseDiagnostics, [], text)
+  const values = group.map((m, i) => {
+    assert.equal(m.pos, i ? group[i - 1].end : view.utf16(pos), text)
+    expected.push(['modifier.' + ts.tokenToString(m.kind), view.offset(m.pos), view.offset(m.end)])
+    const node = projectFull(plain, layouts, projected[i])
+    return code ? { ...node, span: view.span(m) } : node
+  })
+  assert.deepEqual(tree, { span, values, trailingComma: false }, text)
+  assert.deepEqual(trace, group.map(m => ['normal', scan(view.offset(m.pos), 'normal')]), text)
+  assert.deepEqual(marks, expected, text)
+  if (!code) seen.add('hit.' + scope)
+}
+for (const [ext, seen] of modifierListCoverage) {
+  const ordinary = ext === 'd.ts' ? 'ambient' : 'root'
+  const extra = ext === 'd.ts' ? [] : ['hit.permitConst', 'miss.permitConst', 'hit.stopStatic',
+    'miss.stopStatic', 'hit.asyncGenerator', 'secondStatic', 'staticBlock', 'all']
+  assert.deepEqual(seen, new Set(['hit.' + ordinary, 'miss.' + ordinary, 1010, 1260,
+    'probe', 'decorator', ...extra]), ext)
 }
 
 const atomKinds = new Map([

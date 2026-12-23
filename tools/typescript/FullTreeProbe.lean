@@ -2799,6 +2799,63 @@ private def clauseCases : IO (Array Json) := do
           ("text", .str text), ("rule", .str rule), ("pos", toJson pos), ("code", toJson code)] ++ fields))
   return cases
 
+private def modifierListCases : IO (Array Json) := do
+  let allWords := "const in out static readonly async declare public private protected " ++
+    "accessor abstract override export default interface extends U = V"
+  let params := [("x:T", 0), ("public readonly x:T", 0), ("public ...xs: T[]", 0),
+    ("static\n{x}: T", 0), ("public r\\u0065adonly x:T", 1260), ("/*", 1010)]
+  let heads := ["export const enum E { A }", "export const /*π\n*/ enum E { A }", "export const x = 1;",
+    "export default abstract class C {}", "export default async function f() {}",
+    "export default\ninterface I {}", "export @d class C {}", "export type T = number;",
+    "export default x;", "export type {x};", "export * from 'm';"]
+  let types := [allWords, "out", "static", "out out T", "const const T", "in /*π*/ out T",
+    "out export default\ninterface", "static static", "static st\\u0061tic extends T",
+    "out static readonly static extends T", "static /*π\n*/ T", "out\nextends U"]
+  let members := ["static {}", "static /*π\n*/ {}", "public static {}", "static\nx;",
+    "static static() {}", "public static readonly x;", "public static async *f() {}",
+    "readonly /*π\n*/ x;", "const x;", "accessor #x;", "private 'x';", "public 1;"]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("list." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    let ambient := ext == "d.ts"
+    let scope := if ambient then "ambient" else "root"
+    let probe := if ambient then "ambientProbe" else "typeProbe"
+    let outer := (root.enter (.functionBody .asyncGenerator)).enter (.parameters .generator)
+    let ordinary := [
+      (scope, root, "", "", heads.map (·, 0)),
+      (scope, root, "function f(", ") {}", params),
+      (probe, root.enter .typeProbe, "function f(", ") {}", [("public r\\u0065adonly x:T", 1260)])]
+    let special := [
+      ("permitConst", root.enter .typeParameterModifiers, "type A<", "> = T;",
+        types.map (·, 0) ++ [("o\\u0075t T", 1260), ("out st\\u0061tic T", 1260),
+          ("out static r\\u0065adonly T", 1260)]),
+      ("stopStatic", root.enter .classModifiers, "class C {", " }", members.map (·, 0)),
+      ("stopStatic", root.enter .classModifiers, "class C { @d", " }", [("public static x;", 0)]),
+      ("asyncGenerator", outer.enter .parameterModifiers, "async function* f(){function* g(",
+        ") {}}", [("public readonly x:T", 0)])]
+    for (scope, ctx, before, after, samples) in ordinary ++ (if ambient then [] else special) do
+      let pos := before.toUTF8.size
+      for (sample, code) in samples do
+        let text := before ++ " /*🍐*/ " ++ sample ++ after
+        let src := Spec.Lexical.utf8_text text
+        let read := fun d => Initial.run grammar src d .modifier_list ctx pos
+        let .fail .exhausted := read 1 | throw (IO.userError s!"Bad modifier list depth in {text}")
+        let fields ← match read 2 with
+          | .hit xs stop tr => do
+            unless xs.span == ⟨pos, stop⟩ && !xs.values.isEmpty && !xs.trailingComma do
+              throw (IO.userError s!"Bad modifier list in {text}")
+            let items ← itemsJson xs fun n _ => treeJson src n
+            let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+            pure [("tree", items), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
+          | .fail .miss => pure [("tree", Json.null), ("trace", .arr #[]), ("marks", .arr #[])]
+          | .fail (.syntaxError p) => pure [("start", toJson p), ("error", .str "syntaxError")]
+          | .fail (.lexical d) => pure [("start", toJson d.offset), ("error", .str d.kind.name)]
+          | _ => throw (IO.userError s!"Unexpected modifier list failure in {text}")
+        cases := cases.push (Json.mkObj ([("name", .str s!"modifierList{cases.size}.{ext}"),
+          ("text", .str text), ("scope", .str scope), ("pos", toJson pos), ("code", toJson code)] ++ fields))
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2812,6 +2869,7 @@ private def probeGroups : List ProbeGroup := [
   [("jsxParts", jsxPartCases)],
   [("jsxMembers", jsxMemberCases)],
   [("modifierFollows", modifierFollowCases)],
+  [("modifierLists", modifierListCases)],
   [("jumps", jumpCases)],
   [("exportNamespaces", exportNamespaceCases)],
   [("literalTypes", nodeCases "literalType" literalTypeSites),
