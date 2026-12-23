@@ -456,6 +456,16 @@ fn yield_fields(
     Ok(("YieldExpression", fields))
 }
 
+fn elements_fields(
+    src: &[u8],
+    state: &full::Parser,
+    name: &'static str,
+    items: &full::Items,
+) -> io::Result<(&'static str, String)> {
+    let elements = items_json(src, state, items)?;
+    Ok((name, format!(r#"["elements",{elements}]"#)))
+}
+
 fn node_fields(
     src: &[u8],
     state: &full::Parser,
@@ -521,14 +531,8 @@ fn node_fields(
         full::Kind::ImportSpecifier { .. } | full::Kind::ExportSpecifier { .. } => {
             specifier_fields(src, state, &node.kind)?
         }
-        full::Kind::NamedImports(ref items) => {
-            let elements = items_json(src, state, items)?;
-            ("NamedImports", format!(r#"["elements",{elements}]"#))
-        }
-        full::Kind::NamedExports(ref items) => {
-            let elements = items_json(src, state, items)?;
-            ("NamedExports", format!(r#"["elements",{elements}]"#))
-        }
+        full::Kind::NamedImports(ref items) => elements_fields(src, state, "NamedImports", items)?,
+        full::Kind::NamedExports(ref items) => elements_fields(src, state, "NamedExports", items)?,
         full::Kind::ImportClause { .. } => clause_fields(src, state, &node.kind)?,
         full::Kind::NamespaceImport(id) | full::Kind::NamespaceExport(id) => {
             let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
