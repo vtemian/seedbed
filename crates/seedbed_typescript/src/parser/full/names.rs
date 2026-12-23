@@ -423,6 +423,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::TaggedTemplateExpression(a, b)
         | K::QualifiedName { left: a, right: b } => join(t.child(*a), t.child(*b)),
         K::ArrayBindingPattern(xs)
+        | K::HeritageClause(_, xs)
         | K::ImportAttributes(_, xs, _)
         | K::ObjectBindingPattern(xs)
         | K::NamedImports(xs)

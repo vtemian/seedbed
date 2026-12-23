@@ -1605,6 +1605,15 @@ fn node_fields(
         full::Kind::TypeAliasDeclaration(id, ref types, body) => {
             alias_fields(src, state, id, types.as_ref(), body)?
         }
+        full::Kind::HeritageClause(is_extends, ref items) => {
+            let token = crate::name(if is_extends {
+                TokenKind::KwExtends
+            } else {
+                TokenKind::KwImplements
+            });
+            let types = items_json(src, state, items)?;
+            ("HeritageClause", format!(r#"["token","{token}"],["types",{types}]"#))
+        }
         FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind)?,
         SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind)?,
         full::Kind::ParenthesizedType(_)
@@ -1747,6 +1756,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "union_type" => NodeRule::UnionType,
         "postfix_type" => NodeRule::PostfixType,
         "heritage_element" => NodeRule::HeritageElement,
+        "heritage_clause" => NodeRule::HeritageClause,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
@@ -2069,6 +2079,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::UnionType
                 | NodeRule::PostfixType
                 | NodeRule::HeritageElement
+                | NodeRule::HeritageClause
                 | NodeRule::InferType
                 | NodeRule::TemplateExpression
                 | NodeRule::TemplateSpan

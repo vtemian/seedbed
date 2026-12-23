@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Parser.FullArena
 import Spec.TypeScript.Full.AttributeWord
 import Spec.TypeScript.Full.CallEval
+import Spec.TypeScript.Full.HeritageWord
 import Spec.TypeScript.Full.ModifierEval
 import Spec.TypeScript.Full.Operator
 import Spec.TypeScript.Full.Rules.Arrow
@@ -483,6 +484,9 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .jSDocNullableType (.child value (.flag isPostfix .nil)) flags
     | .JsDocNonNullableType i isPostfix => (resolve t i).map fun value =>
       .mk span .jSDocNonNullableType (.child value (.flag isPostfix .nil)) flags
+    | .HeritageClause isExtends xs => (resolveItems src t xs).map fun types =>
+      .mk span .heritageClause (.token (Full.heritageWord isExtends)
+        (Full.heritageWord_mem isExtends) (.many types .nil)) flags
     | .HeritageBase e => (resolve t e).map fun left =>
       .mk span .expressionWithTypeArguments (.child left (.optionalMany none .nil)) flags
     | .ExpressionWithTypeArguments e xs =>
