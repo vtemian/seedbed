@@ -509,6 +509,14 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
         let target := tag.callTarget none
         .mk span .taggedTemplateExpression
           (.child target.1 (.optional none (.optionalMany target.2 (.child body .nil)))) flags
+    | .EnumDeclaration i xs =>
+      (resolve t i).bind fun ident =>
+        (resolveItems src t xs).map fun members =>
+          .mk span .enumDeclaration (.optionalMany none (.child ident (.many members .nil))) flags
+    | .EnumMember i x =>
+      (resolve t i).bind fun key =>
+        (resolveOptional t x).map fun init =>
+          .mk span .enumMember (.child key (.optional init .nil)) flags
     | .TypeReference i xs =>
       (resolve t i).bind fun subject => (resolveOptionalItems src t xs).map fun args =>
         .mk span .typeReference (.child subject (.optionalMany args .nil)) flags

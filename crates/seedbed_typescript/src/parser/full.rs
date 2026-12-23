@@ -193,6 +193,8 @@ pub enum Kind {
     MissingTypeReference,
     JsDocFunctionReference,
     JsDocFunctionType(Items, Option<NodeId>),
+    EnumDeclaration(NodeId, Items),
+    EnumMember(NodeId, Option<NodeId>),
     TypeReference(NodeId, Option<Items>),
     TypeQuery(NodeId, Option<Items>),
     AsyncKeyword,

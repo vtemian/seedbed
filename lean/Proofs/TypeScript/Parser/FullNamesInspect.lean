@@ -286,6 +286,18 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       simpa [Full.Fields.children, show (Full.Kind.taggedTemplateExpression != Full.Kind.identifier) = true by rfl,
         ← Bool.and_assoc, Full.Node.callTarget_complete] using!
         (h.child ha).combine (h.child hb)
+    case EnumDeclaration =>
+      obtain ⟨_, hi, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hm, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child hi).combine (h.items hm)
+    case EnumMember =>
+      obtain ⟨_, hi, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hv, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.child hi).combine (h.optional hv)
     case TypeReference | TypeQuery =>
       obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest

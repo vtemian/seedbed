@@ -1574,6 +1574,29 @@ macro_rules! project_node {
     };
 }
 
+fn enum_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    if let full::Kind::EnumDeclaration(id, ref members) = *kind {
+        let name = node_by_id(src, state, id)?;
+        let members = items_json(src, state, members)?;
+        let fields = format!(r#"["modifiers",null],["name",{name}],["members",{members}]"#);
+        Ok(("EnumDeclaration", fields))
+    } else {
+        let full::Kind::EnumMember(id, init) = *kind else {
+            return Err(io::Error::other("expected enum member"));
+        };
+        let name = node_by_id(src, state, id)?;
+        let init = optional_node(src, state, init)?;
+        Ok((
+            "EnumMember",
+            format!(r#"["name",{name}],["initializer",{init}]"#),
+        ))
+    }
+}
+
 fn predicate_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1600,6 +1623,7 @@ fn node_fields(
         full::Kind::JsDocFunctionReference | full::Kind::JsDocFunctionType(..) => {
             jsdoc_fields(src, state, node)?
         }
+        full::Kind::EnumDeclaration(..) | full::Kind::EnumMember(..) => enum_fields(src, state, &node.kind)?,
         full::Kind::TypeReference(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), false)?,
         full::Kind::TypeQuery(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), true)?,
         full::Kind::ImportAttribute(..)
@@ -1783,6 +1807,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "heritage_element" => NodeRule::HeritageElement,
         "heritage_clause" => NodeRule::HeritageClause,
         "interface_declaration" => NodeRule::InterfaceDeclaration,
+        "enum_declaration" => NodeRule::EnumDeclaration,
+        "enum_member" => NodeRule::EnumMember,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
@@ -2107,6 +2133,8 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::HeritageElement
                 | NodeRule::HeritageClause
                 | NodeRule::InterfaceDeclaration
+                | NodeRule::EnumDeclaration
+                | NodeRule::EnumMember
                 | NodeRule::InferType
                 | NodeRule::TemplateExpression
                 | NodeRule::TemplateSpan

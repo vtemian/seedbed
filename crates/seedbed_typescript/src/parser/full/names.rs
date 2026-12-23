@@ -448,6 +448,8 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::TemplateLiteralType(i, xs)
         | K::ExpressionWithTypeArguments(i, xs)
         | K::CallExpression(i, xs) => join(t.child(*i), t.items(xs)),
+        K::EnumDeclaration(id, xs) => join(t.child(*id), t.items(xs)),
+        K::EnumMember(id, value) => join(t.child(*id), t.optional(*value)),
         K::NewExpression(i, xs) | K::TypeReference(i, xs) | K::TypeQuery(i, xs) => {
             join(t.child(*i), t.optional_items(xs))
         }
