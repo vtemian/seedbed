@@ -10,7 +10,9 @@ open Spec.TypeScript
 private theorem ordinary_eq (ctx : Initial.Context) (k : token.TokenKind) :
     ordinary (full.project ctx) k = ok (Full.heritageOrdinary ctx (specTokenKind k)) := by
   simp only [ordinary, constructor.lead_eq, kind_eq, Std.bind_ok, decide_eq_true_eq]
-  cases k <;> first | rfl | simp [Full.heritageOrdinary, specTokenKind]
+  cases k <;> simp only [Std.bind_ok] <;> try rfl
+  have eof : Initial.NameRole.ordinary.accepts .eof = false := by decide +kernel
+  simp [specTokenKind, Full.heritageOrdinary, Full.primaryLead, eof]
 
 private theorem object_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode mode) :
@@ -19,7 +21,7 @@ private theorem object_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Co
   simp only [specGoal, ← hm] at hs
   rw [object, eq, Full.heritageObject, ← hs]
   cases first with
-  | Err => rfl
+  | Err => rw [Std.bind_ok]; rfl
   | Ok right =>
     simp only [specScan, kind_ne, Std.bind_ok,
       show (specToken right).kind = specTokenKind right.kind by rfl,
@@ -44,9 +46,10 @@ private theorem name_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Cont
   simp only [specGoal, ← hm] at hs
   rw [«name», eq, Full.heritageName, ← hs]
   cases next with
-  | Err => rfl
+  | Err => rw [Std.bind_ok]; rfl
   | Ok x =>
     simp only [specScan, Std.bind_ok, yield_expression.expression_start_eq src mode ctx x hm]
+    cases Full.startsExpressionAt (specSource src) ctx (specToken x) <;> rfl
 
 def Answer (pos : Nat) : core.result.Result Bool error.ParseError → Initial.Reply Unit
   | .Ok true => .hit () pos {}
