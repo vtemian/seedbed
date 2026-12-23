@@ -6,27 +6,28 @@ from std.Option use some
 from Rattle.seedbed_typescript.types use parser-Node as Node
 from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, zero
 from Rattle.seedbed_typescript.specs.AwaitRows use Last
+from Rattle.seedbed_typescript.specs.AwaitTree use Context
 from Rattle.seedbed_typescript.specs.AwaitScan use Flag
 from Rattle.seedbed_typescript.specs.AwaitPlan use Entry, Schedule
 use Rattle.seedbed_typescript.specs.AwaitPlan as plan
 use Rattle.seedbed_typescript.specs.ExternalFile as file
 use Rattle.seedbed_typescript.specs.AwaitScan as marks
 
-abbrev pub Answer : List ℕ → List Node → ℕ → List Entry → Type 0
+abbrev pub Answer : Context → List Node → ℕ → List Entry → Type 0
 Answer s xs hi out = (v : View) → Means xs 0 hi v → Schedule s v out
 
-abbrev Rest : List ℕ → List Node → View → ℕ → List Entry → Type 0
+abbrev Rest : Context → List Node → View → ℕ → List Entry → Type 0
 Rest s xs v pos out =
     (w : View) × Means xs 0 pos w ×
     ((tail : List Entry) → Schedule s w tail → Schedule s v (out ++ tail))
 
-abbrev pub Remaining : List ℕ → List Node → ℕ → ℕ → List Entry → Type 0
+abbrev pub Remaining : Context → List Node → ℕ → ℕ → List Entry → Type 0
 Remaining s xs hi pos out = pos ≤ hi × ((v : View) → Means xs 0 hi v → Rest s xs v pos out)
 
-pub begin : (s : List ℕ) (xs : List Node) (hi : ℕ) → Remaining s xs hi hi []
+pub begin : (s : Context) (xs : List Node) (hi : ℕ) → Remaining s xs hi hi []
 begin _ _ _ = (grind, λ v d. (v, d, λ _ h. h))
 
-pub end : {s : List ℕ} {xs : List Node} {hi pos : ℕ} {out : List Entry} →
+pub end : {s : Context} {xs : List Node} {hi pos : ℕ} {out : List Entry} →
     Remaining s xs hi pos out → pos ≤ 0 → Answer s xs hi out
 end {pos = pos} {out} cur done v d =
     let w = cur.1 v d in
@@ -38,14 +39,14 @@ bound : {xs : List Node} {i : ℕ} {n : Node} {w : View} →
     get_elem? xs i ≡ some n → Means xs 0 (suc i) w → n.first ≤ i
 bound hit (snoc read _ _ right _ _) = grind only (hit, read, right)
 
-pub reject : {s : List ℕ} {xs : List Node} {hi pos i : ℕ} {out : List Entry} {n : Node} →
+pub reject : {s : Context} {xs : List Node} {hi pos i : ℕ} {out : List Entry} {n : Node} →
     Remaining s xs hi pos out → pos ≡ suc i → get_elem? xs i ≡ some n →
     pos ≤ n.first → Answer s xs hi out
 reject cur eq hit bad v d =
     let w = cur.1 v d in
     absurd (grind only (bad, eq, bound hit (rw eq at w.1)))
 
-consume : {s : List ℕ} {xs : List Node} {i k j : ℕ} {n : Node} {b : Bool} {v w : View} {out : List Entry} →
+consume : {s : Context} {xs : List Node} {i k j : ℕ} {n : Node} {b : Bool} {v w : View} {out : List Entry} →
     get_elem? xs i ≡ some n → Flag s xs i n b → Last xs 0 n.first k j →
     ((tail : List Entry) → Schedule s w tail → Schedule s v (out ++ tail)) →
     Means xs 0 (suc i) w → Rest s xs v n.first (out ++ [ (j, b) ])
@@ -57,7 +58,7 @@ consume {j = j} {n} {b} {out = out} hit flag last more (snoc {n = m} {siblings} 
         let step = plan.snoc prior (rw eq at own) in
         rw (append_assoc out [ (j, b) ] tail) (more ((j, b) ∷ tail) (rw before.1 step)))
 
-pub step : {s : List ℕ} {xs : List Node} {hi pos i k j : ℕ} {out : List Entry} {n : Node} {b : Bool} →
+pub step : {s : Context} {xs : List Node} {hi pos i k j : ℕ} {out : List Entry} {n : Node} {b : Bool} →
     Remaining s xs hi pos out → pos ≡ suc i → get_elem? xs i ≡ some n → n.first < pos →
     Flag s xs i n b → Last xs 0 n.first k j →
     Remaining s xs hi n.first (out ++ [ (j, b) ])
@@ -75,13 +76,13 @@ local-file check off v start size d =
     plan.script (λ h. absurd (grind only (off, (check v start size d).1 h.0)))
 
 pub unmarked : {s : List ℕ} {xs : List Node} {flag : Bool} →
-    marks.Answer s xs 0 (length xs - 2) 308 flag → flag ≡ false → plan.Answer s xs []
+    marks.Answer (s, false) xs 0 (length xs - 2) 308 flag → flag ≡ false → plan.Answer s xs []
 unmarked check off v _ _ d =
     plan.script (λ h. absurd (grind only (off, (check v (file.body-view d).1).1 h.1)))
 
 pub select : {s : List ℕ} {xs : List Node} {head flag : Bool} {out : List Entry} →
-    file.Answer s xs head → head ≡ true → marks.Answer s xs 0 (length xs - 2) 308 flag →
-    flag ≡ true → Answer s xs (length xs - 2) out → plan.Answer s xs out
+    file.Answer s xs head → head ≡ true → marks.Answer (s, false) xs 0 (length xs - 2) 308 flag →
+    flag ≡ true → Answer (s, false) xs (length xs - 2) out → plan.Answer s xs out
 select check on seen hit scan v start size d =
     let body = (file.body-view d).1 in
     plan.reparse ((check v start size d).0 on, (seen v body).0 hit) (scan v body)

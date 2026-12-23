@@ -92,19 +92,19 @@ parser-awaits-next_plain = record {
 
 abbrev pub parser-awaits-schedule {𝓁} : parser-awaits-schedule-given {𝓁, _}
 parser-awaits-schedule = record {
-  loop-pos = λ now. entries.Remaining now.s.now now.nodes.now now.hi now.pos now.out;
+  loop-pos = λ now. entries.Remaining (now.s.now, now.probe) now.nodes.now now.hi now.pos now.out;
   loop-pos-measure = λ now. now.pos;
 }
 
 abbrev pub parser-awaits-await_flags {𝓁} : parser-awaits-await_flags-given {𝓁, _}
 parser-awaits-await_flags = record {
-  loop-i = λ now. now.i ≤ now.hi × length now.flags ≡ now.i × marks.Table now.s.now now.nodes.now now.flags;
+  loop-i = λ now. now.i ≤ now.hi × length now.flags ≡ now.i × marks.Table (now.s.now, now.probe) now.nodes.now now.flags;
   loop-i-measure = λ now. now.hi - now.i;
 }
 
 abbrev pub parser-awaits-marked_child {𝓁} : parser-awaits-marked_child-given {𝓁, _}
 parser-awaits-marked_child = record {
-  loop-pos = λ now. marks.Remaining now.s.now now.nodes.now now.lo now.hi now.parent now.pos;
+  loop-pos = λ now. marks.Remaining (now.s.now, now.probe) now.nodes.now now.lo now.hi now.parent now.pos;
   loop-pos-measure = λ now. now.pos;
 }
 

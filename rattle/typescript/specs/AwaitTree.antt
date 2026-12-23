@@ -27,23 +27,26 @@ abbrev pub Gate : ℕ → View → Type 0
 Gate k kids = (Passes k ⊎ (k ≡ 263)) × (Callable k → last-kind kids ≡ 242) ×
     (Ambient k → ¬ (direct.Has Declare kids))
 
-abbrev pub Edge : List ℕ → ℕ → Bool → View → ℕ → Type 0
+abbrev pub Context : Type 0
+Context = List ℕ × Bool
+
+abbrev pub Edge : Context → ℕ → Bool → View → ℕ → Type 0
 Edge s parent last pre k =
-    ¬ (k ≡ 263) × Allowed s parent k last (last-kind pre) (last-end pre)
+    ¬ (k ≡ 263) × Allowed s.0 parent k last (last-kind pre) (last-end pre)
 
-abbrev pub Source : List ℕ → ℕ → ℕ → ℕ → View → Type 0 → Type 0
-Source s k i j kids below = Gate k kids × (Origin s k i j ⊎ below)
+abbrev pub Source : Context → ℕ → ℕ → ℕ → View → Type 0 → Type 0
+Source s k i j kids below = Gate k kids × (Origin s.0 k i j ⊎ (s.1 ≡ true × k ≡ 224) ⊎ below)
 
-unfoldable pub Marked : List ℕ → ℕ → Bool → View → Type 0
+unfoldable pub Marked : Context → ℕ → Bool → View → Type 0
 Marked _ _ _ nil = ⊥
 Marked s parent last (add pre k i j kids) =
     (Edge s parent last pre k × Source s k i j kids (Marked s k true kids)) ⊎
     Marked s parent false pre
 
-abbrev pub Own : List ℕ → ℕ → ℕ → ℕ → View → Type 0
+abbrev pub Own : Context → ℕ → ℕ → ℕ → View → Type 0
 Own s k i j kids = Source s k i j kids (Marked s k true kids)
 
-abbrev pub Possible : List ℕ → View → Type 0
+abbrev pub Possible : Context → View → Type 0
 Possible s = Marked s 308 true
 
 abbrev pub Choice : Type 0 → Type 0
@@ -71,29 +74,30 @@ gate k kids =
     let ambient : Choice (Ambient k → ¬ (direct.Has Declare kids)) = grind only (declared) in
     triple track body ambient
 
-pub edge : (s : List ℕ) (parent : ℕ) (last : Bool) (pre : View) (k : ℕ) → Choice (Edge s parent last pre k)
-edge s parent last pre k = both (grind) (role.decide s parent k last (last-kind pre) (last-end pre))
+pub edge : (s : Context) (parent : ℕ) (last : Bool) (pre : View) (k : ℕ) → Choice (Edge s parent last pre k)
+edge s parent last pre k = both (grind) (role.decide s.0 parent k last (last-kind pre) (last-end pre))
 
-pub marked : (s : List ℕ) (parent : ℕ) (last : Bool) (v : View) → Choice (Marked s parent last v)
+pub marked : (s : Context) (parent : ℕ) (last : Bool) (v : View) → Choice (Marked s parent last v)
 unfolding Marked
 marked _ _ _ nil = inr (λ bad. bad)
 marked s parent last (add pre k i j kids) =
-    let own = both (gate k kids) (either (origin s k i j) (marked s k true kids)) in
+    let own = both (gate k kids) (either (origin s.0 k i j) (either (grind) (marked s k true kids))) in
     either (both (edge s parent last pre k) own) (marked s parent false pre)
 
-pub own : (s : List ℕ) (k i j : ℕ) (kids : View) → Choice (Own s k i j kids)
-own s k i j kids = both (gate k kids) (either (origin s k i j) (marked s k true kids))
+pub own : (s : Context) (k i j : ℕ) (kids : View) → Choice (Own s k i j kids)
+own s k i j kids = both (gate k kids) (either (origin s.0 k i j) (either (grind) (marked s k true kids)))
 
-pub method : {s : List ℕ} {l r i j : ℕ} {body : View} →
+pub method : {s : Context} {l r i j : ℕ} {body : View} →
     ¬ (Own s 175 l r (add nil 242 i j body))
 unfolding Marked
 method h = elim h.1 [
   | inl bad ↦ absurd (grind only (bad.0))
-  | inr (inl block) ↦ block.0.1.1 (grind) (grind)
-  | inr (inr bad) ↦ bad
+  | inr (inl probe) ↦ absurd (grind only (probe))
+  | inr (inr (inl block)) ↦ block.0.1.1 (grind) (grind)
+  | inr (inr (inr bad)) ↦ bad
 ]
 
-pub top-function : {s : List ℕ} {i j : ℕ} {kids : View} →
+pub top-function : {s : Context} {i j : ℕ} {kids : View} →
     ¬ (Possible s (add nil 263 i j kids))
 unfolding Marked
 top-function (inl yes-node) = yes-node.0.0 (grind)

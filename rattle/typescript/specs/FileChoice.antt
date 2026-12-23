@@ -31,7 +31,7 @@ choose s xs (Ok _) success =
     elim (enabled s v) [
       | inr off ↦ ([], (v, body.1, body.2, body.3, script off))
       | inl on ↦
-          let rows = schedule s v in
+          let rows = schedule (s, false) v in
           (rows.0, (v, body.1, body.2, body.3, reparse on rows.1))
     ]
 

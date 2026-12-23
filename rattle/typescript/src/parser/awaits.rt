@@ -96,9 +96,9 @@ fn active(nodes: &[Node], lo: usize, hi: usize, kind: usize) -> bool
 }
 
 #[total]
-fn marked_child(s: &[u8], nodes: &[Node], flags: &[bool], lo: usize, hi: usize, parent: usize) -> bool
-    requires { lo ≤ hi × hi ≤ length nodes.now × hi ≤ length flags.now × marks.Table s.now nodes.now flags.now }
-    ensures children { marks.Answer s.now nodes.now lo hi parent result }
+fn marked_child(s: &[u8], probe: bool, nodes: &[Node], flags: &[bool], lo: usize, hi: usize, parent: usize) -> bool
+    requires { lo ≤ hi × hi ≤ length nodes.now × hi ≤ length flags.now × marks.Table (s.now, probe) nodes.now flags.now }
+    ensures children { marks.Answer (s.now, probe) nodes.now lo hi parent result }
 {
     let mut pos = hi;
     while pos > lo {
@@ -117,25 +117,26 @@ fn marked_child(s: &[u8], nodes: &[Node], flags: &[bool], lo: usize, hi: usize, 
 }
 
 #[total]
-fn node_flag(s: &[u8], nodes: &[Node], flags: &[bool], i: usize, n: Node) -> bool
-    requires { i ≤ length nodes.now × i ≤ length flags.now × marks.Table s.now nodes.now flags.now }
-    ensures own { marks.Flag s.now nodes.now i n result }
+fn node_flag(s: &[u8], probe: bool, nodes: &[Node], flags: &[bool], i: usize, n: Node) -> bool
+    requires { i ≤ length nodes.now × i ≤ length flags.now × marks.Table (s.now, probe) nodes.now flags.now }
+    ensures own { marks.Flag (s.now, probe) nodes.now i n result }
 {
     if n.first > i || !active(nodes, n.first, i, n.kind) {
         return false;
     }
-    await_name(s, n) || marked_child(s, nodes, flags, n.first, i, n.kind)
+    await_name(s, n) || (probe && n.kind == AWAIT_EXPRESSION)
+        || marked_child(s, probe, nodes, flags, n.first, i, n.kind)
 }
 
 #[total]
-fn await_flags(s: &[u8], nodes: &[Node], hi: usize) -> Vec<bool>
+fn await_flags(s: &[u8], probe: bool, nodes: &[Node], hi: usize) -> Vec<bool>
     requires { hi ≤ length nodes.now }
-    ensures table { length result ≡ hi × marks.Table s.now nodes.now result }
+    ensures table { length result ≡ hi × marks.Table (s.now, probe) nodes.now result }
 {
     let mut flags = Vec::new();
     let mut i = 0;
     while i < hi {
-        let b = node_flag(s, nodes, &flags, i, nodes[i]);
+        let b = node_flag(s, probe, nodes, &flags, i, nodes[i]);
         flags.push(b);
         i += 1;
     }
@@ -143,9 +144,9 @@ fn await_flags(s: &[u8], nodes: &[Node], hi: usize) -> Vec<bool>
 }
 
 #[total]
-fn schedule(s: &[u8], nodes: &[Node], flags: &[bool], hi: usize) -> Vec<(usize, bool)>
-    requires { hi ≤ length nodes.now × hi ≤ length flags.now × marks.Table s.now nodes.now flags.now }
-    ensures starts { entries.Answer s.now nodes.now hi result }
+fn schedule(s: &[u8], probe: bool, nodes: &[Node], flags: &[bool], hi: usize) -> Vec<(usize, bool)>
+    requires { hi ≤ length nodes.now × hi ≤ length flags.now × marks.Table (s.now, probe) nodes.now flags.now }
+    ensures starts { entries.Answer (s.now, probe) nodes.now hi result }
 {
     let mut out = Vec::new();
     let mut pos = hi;
@@ -172,11 +173,11 @@ pub(super) fn plan(s: &[u8], nodes: &[Node]) -> Vec<(usize, bool)>
         return Vec::new();
     }
     let hi = nodes.len() - 2;
-    let flags = await_flags(s, nodes, hi);
-    if !marked_child(s, nodes, &flags, 0, hi, SOURCE_FILE) {
+    let flags = await_flags(s, false, nodes, hi);
+    if !marked_child(s, false, nodes, &flags, 0, hi, SOURCE_FILE) {
         return Vec::new();
     }
-    schedule(s, nodes, &flags, hi)
+    schedule(s, false, nodes, &flags, hi)
 }
 
 #[total]
@@ -314,19 +315,37 @@ mod tests {
     }
 
     #[test]
+    fn only_a_probe_marks_recovered_await_expressions() {
+        let source = b"await /x/; function f(){await(p);} export {};";
+        let (p, status) = pass(source, false, &[], true);
+        assert!(status.is_ok());
+        let hi = p.nodes.len() - 2;
+        let script = await_flags(source, false, &p.nodes, hi);
+        let probe = await_flags(source, true, &p.nodes, hi);
+        let ordinary = schedule(source, false, &p.nodes, &script, hi);
+        let retry = schedule(source, true, &p.nodes, &probe, hi);
+        assert_eq!(ordinary.len(), 3);
+        assert_eq!(retry.len(), 3);
+        assert_eq!(ordinary[2], (0, false));
+        assert_eq!(retry[2], (0, true));
+        assert_eq!(retry[1], (10, false));
+        assert!(!retry[0].1);
+    }
+
+    #[test]
     fn schedules_use_full_starts_in_reverse_statement_order() {
         let source = b" /* a */ x; /* b */ await(p);\n y;";
         let (p, status) = pass(source, false, &[], false);
         assert!(status.is_ok());
         let nodes = p.nodes;
         let hi = nodes.len() - 2;
-        let table = await_flags(source, &nodes, hi);
-        let entries = schedule(source, &nodes, &table, hi);
+        let table = await_flags(source, false, &nodes, hi);
+        let entries = schedule(source, false, &nodes, &table, hi);
         assert_eq!(entries.len(), 3);
         assert_eq!(entries[0], (29, false));
         assert_eq!(entries[1], (11, true));
         assert_eq!(entries[2], (0, false));
-        assert!(schedule(source, &nodes, &table, 0).is_empty());
+        assert!(schedule(source, false, &nodes, &table, 0).is_empty());
     }
 
     fn flags(source: &[u8], own: bool, file: bool) {
@@ -334,10 +353,10 @@ mod tests {
         assert!(status.is_ok());
         let nodes = p.nodes;
         let hi = nodes.len() - 2;
-        let table = await_flags(source, &nodes, hi);
+        let table = await_flags(source, false, &nodes, hi);
         assert_eq!(table.len(), hi);
         assert_eq!(table[hi - 1], own);
-        assert_eq!(marked_child(source, &nodes, &table, 0, hi, 308), file);
+        assert_eq!(marked_child(source, false, &nodes, &table, 0, hi, 308), file);
     }
 
     #[test]
@@ -362,16 +381,16 @@ mod tests {
         xs.push(Node { kind: 80, start: 0, end: 5, first: 0 });
         xs.push(Node { kind: 80, start: 6, end: 11, first: 1 });
         xs.push(Node { kind: 212, start: 0, end: 11, first: 0 });
-        let both = await_flags(b"await.await", &xs, 3);
-        let right = await_flags(b"other.await", &xs, 3);
+        let both = await_flags(b"await.await", false, &xs, 3);
+        let right = await_flags(b"other.await", false, &xs, 3);
         assert!(both[0] && both[1] && both[2]);
         assert!(!right[0] && right[1] && !right[2]);
-        assert!(node_flag(b"await.await", &xs, &both, 2, xs[2]));
-        assert!(!node_flag(b"other.await", &xs, &right, 2, xs[2]));
-        assert!(!marked_child(b"other.await", &xs, &right, 0, 3, 245));
-        assert!(marked_child(b"await.await", &xs, &both, 0, 3, 245));
-        assert!(!marked_child(b"await.await", &xs, &both, 1, 3, 245));
-        assert!(!node_flag(b"", &xs, &[], 0, xs[1]));
+        assert!(node_flag(b"await.await", false, &xs, &both, 2, xs[2]));
+        assert!(!node_flag(b"other.await", false, &xs, &right, 2, xs[2]));
+        assert!(!marked_child(b"other.await", false, &xs, &right, 0, 3, 245));
+        assert!(marked_child(b"await.await", false, &xs, &both, 0, 3, 245));
+        assert!(!marked_child(b"await.await", false, &xs, &both, 1, 3, 245));
+        assert!(!node_flag(b"", false, &xs, &[], 0, xs[1]));
     }
 
     fn gate(source: &[u8], expected: bool) {

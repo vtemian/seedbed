@@ -1,24 +1,24 @@
 from RattleGenerated.Prelude use ℕ, List, length, [], ◌∷◌, Bool, true, false, inl, inr, refl, ◌⊎◌, ◌↔◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Node as Node
 from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add
-from Rattle.seedbed_typescript.specs.AwaitTree use Marked, Own, own, Possible, marked, last-end
+from Rattle.seedbed_typescript.specs.AwaitTree use Context, Marked, Own, own, Possible, marked, last-end
 from Rattle.seedbed_typescript.specs.ExternalFile use File, Module, decide
 
 abbrev pub Entry : Type 0
 Entry = ℕ × Bool
 
-pub data Schedule (s : List ℕ) : View → List Entry → Type 0 where
+pub data Schedule (s : Context) : View → List Entry → Type 0 where
     empty : Schedule s nil []
     snoc : {pre kids : View} {k i j : ℕ} {b : Bool} {older : List Entry} →
         Schedule s pre older → ((b ≡ true) ↔ Own s k i j kids) →
         Schedule s (add pre k i j kids) ((last-end pre, b) ∷ older)
 
-pub unique : {s : List ℕ} {v : View} {a b : List Entry} →
+pub unique : {s : Context} {v : View} {a b : List Entry} →
     Schedule s v a → Schedule s v b → a ≡ b
 unique empty empty = refl
 unique (snoc a left) (snoc b right) = grind only (unique a b, left, right)
 
-pub schedule : (s : List ℕ) (v : View) → (entries : List Entry) × Schedule s v entries
+pub schedule : (s : Context) (v : View) → (entries : List Entry) × Schedule s v entries
 schedule _ nil = ([], empty)
 schedule s (add pre k i j kids) =
     let older = schedule s pre in
@@ -29,14 +29,14 @@ schedule s (add pre k i j kids) =
     ]
 
 abbrev pub Enabled : List ℕ → View → Type 0
-Enabled s v = Module s v × Possible s v
+Enabled s v = Module s v × Possible (s, false) v
 
 pub enabled : (s : List ℕ) (v : View) → Enabled s v ⊎ ¬ (Enabled s v)
-enabled s v = grind only (decide s v, marked s 308 true v)
+enabled s v = grind only (decide s v, marked (s, false) 308 true v)
 
 pub data Plan (s : List ℕ) (v : View) : List Entry → Type 0 where
     script : ¬ (Enabled s v) → Plan s v []
-    reparse : {entries : List Entry} → Enabled s v → Schedule s v entries → Plan s v entries
+    reparse : {entries : List Entry} → Enabled s v → Schedule (s, false) v entries → Plan s v entries
 
 pub same : {s : List ℕ} {v : View} {a b : List Entry} → Plan s v a → Plan s v b → a ≡ b
 same (script _) (script _) = refl
@@ -46,7 +46,7 @@ same (reparse _ x) (reparse _ y) = unique x y
 
 pub choose : (s : List ℕ) (v : View) → (entries : List Entry) × Plan s v entries
 choose s v = elim (enabled s v) [
-  | inl ok ↦ let r = schedule s v in (r.0, reparse ok r.1)
+  | inl ok ↦ let r = schedule (s, false) v in (r.0, reparse ok r.1)
   | inr bad ↦ ([], script bad)
 ]
 
