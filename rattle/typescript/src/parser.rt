@@ -707,6 +707,28 @@ fn reparse<'a>(
 }
 
 #[total]
+fn report(p: Parser, status: Step) -> Result<Vec<Node>, Diagnostic>
+    ensures output { program.Report p status result }
+{
+    let pending = if let Err(d) = status {
+        if d.code == 2321 {
+            None
+        } else if let Some(first) = p.error {
+            if d.code == 1490 && first.offset != 0 { None } else { Some(first) }
+        } else {
+            None
+        }
+    } else {
+        p.error
+    };
+    if let Some(error) = pending {
+        return Err(error);
+    }
+    status?;
+    Ok(p.nodes)
+}
+
+#[total]
 pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures run { program.Parse source.now tsx result }
     ensures exhaustion { budget.Limit source.now result }
@@ -728,22 +750,7 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
 {
     let (first, status, entries) = preview(source, tsx);
     let (p, result) = reparse(source, tsx, first, status, &entries);
-    let pending = if let Err(d) = result {
-        if d.code == 2321 {
-            None
-        } else if let Some(first) = p.error {
-            if d.code == 1490 && first.offset != 0 { None } else { Some(first) }
-        } else {
-            None
-        }
-    } else {
-        p.error
-    };
-    if let Some(error) = pending {
-        return Err(error);
-    }
-    result?;
-    Ok(p.nodes)
+    report(p, result)
 }
 
 #[cfg(test)]
