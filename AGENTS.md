@@ -39,7 +39,8 @@ make tools    # download the pinned Aeneas release (Aeneas, Charon, Lean library
 make ts-tools   # install the TypeScript compiler used by the comparison tools
 make ts-oracle  # exercise the compiler's parser and later diagnostic stages
 make translate  # Rust to LLBC with Charon, LLBC to lean/SeedbedPython with Aeneas
-make generate   # rewrite lexer/xid.rs (tools/gen_xid.py), tree.rs and examples/tree/fields.rs (tools/gen_tree.py),
+make generate   # rewrite lexer/xid.rs (tools/gen_xid.py), tree.rs, examples/tree/fields.rs and
+                # seedbed_python_ast/src/children.rs (tools/gen_tree.py),
                 # lean/Spec/Grammar.lean (tools/gen_lean_grammar.py)
 make ast        # compare seedbed's trees with python3.14's ast.parse on the fixtures
 make ast ONLY=<group>/<rule>  # only that group, that rule's <rule>__<n>.py files, or the one file <rule>__<n>
@@ -50,15 +51,16 @@ make bench      # time that release and ast.parse over the same accepted python3
 make bench-baseline  # same benchmark with Cargo's ordinary release profile
 make bench-compare BASELINE=/path/to/bench  # compare with a saved release on this host
 make rules         # rule fixtures and coverage; prints a placeholder until Batch 08 of the rules plan
-make rules-corpus  # rules against their oracles on real projects (not part of make check); placeholder too
+make rules-corpus  # no tree node is reached twice on the python3.14 standard library, or on SEEDBED_STDLIB=<folder>
+                   # (not part of make check); rules against their oracles from Batch 08 on
 make bench-rules   # time seedbed check on those projects (not part of make check); placeholder too
 ```
 
 `make check` runs the pinned toolchain check, `make ts-oracle`, `cargo fmt --check`, clippy
 with warnings denied, Rust tests and the release driver unit tests, `tools/check_core.py`,
 `make grammar`, `make generated`, which runs
-`make generate` and fails if `lexer/xid.rs`, `tree.rs`, `examples/tree/fields.rs` or
-`lean/Spec/Grammar.lean` then differs
+`make generate` and fails if `lexer/xid.rs`, `tree.rs`, `examples/tree/fields.rs`,
+`crates/seedbed_python_ast/src/children.rs` or `lean/Spec/Grammar.lean` then differs
 from the file in the index or is not tracked, `make tokens`, which compares our tokens with CPython's `tokenize` on the files in
 `crates/seedbed_python/resources/tokens/` and checks
 that both seedbed and CPython (`tokenize` or `compile`) refuse every file in

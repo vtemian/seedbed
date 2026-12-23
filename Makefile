@@ -42,8 +42,8 @@ generate:
 	$(PYTHON) tools/gen_lean_grammar.py
 
 generated: generate
-	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs lean/Spec/Grammar.lean
-	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs lean/Spec/Grammar.lean
+	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs crates/seedbed_python_ast/src/children.rs lean/Spec/Grammar.lean
+	git ls-files --error-unmatch -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs crates/seedbed_python_ast/src/children.rs lean/Spec/Grammar.lean
 
 tokens:
 	cargo build --quiet --locked --package seedbed_python --example tokens
@@ -65,7 +65,7 @@ rules:
 	@echo "rules: nothing to run before Batch 08 of Phase 0"
 
 rules-corpus:
-	@echo "rules-corpus: nothing to run before Batch 08 of Phase 0"
+	cargo test --quiet --locked --package seedbed_python_ast --test reachable -- --ignored
 
 release: toolchain
 	$(PYTHON) tools/pgo/build.py

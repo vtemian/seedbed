@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "crates" / "seedbed_python" / "grammar" / "Python.asdl"
 TARGET = ROOT / "crates" / "seedbed_python" / "src" / "tree.rs"
 FIELDS = ROOT / "crates" / "seedbed_python" / "examples" / "tree" / "fields.rs"
+CHILDREN = ROOT / "crates" / "seedbed_python_ast" / "src" / "children.rs"
 
 TYPE_NAMES = {
     "mod": "Mod",
@@ -60,6 +61,57 @@ VALUES = {
     ("enum", ""): "Enum",
     ("enum", "*"): "Enums",
 }
+
+CHILD_METHODS = {"": "one", "?": "optional", "*": "list", "?*": "optional_list"}
+
+COLLECTOR = """
+#[derive(Clone, Copy)]
+pub(crate) struct Child {
+    pub(crate) field: Field,
+    pub(crate) id: NodeId,
+}
+
+pub(crate) struct Children<'tree> {
+    tree: &'tree Tree,
+    found: Vec<Child>,
+}
+
+impl<'tree> Children<'tree> {
+    pub(crate) fn new(tree: &'tree Tree) -> Self {
+        Self { tree, found: Vec::new() }
+    }
+
+    pub(crate) fn of(&mut self, kind: &NodeKind) -> &[Child] {
+        self.found.clear();
+        self.node(kind);
+        &self.found
+    }
+
+    fn one(&mut self, field: Field, id: NodeId) {
+        self.found.push(Child { field, id });
+    }
+
+    fn optional(&mut self, field: Field, id: Option<NodeId>) {
+        self.found.extend(id.map(|id| Child { field, id }));
+    }
+
+    fn list(&mut self, field: Field, list: NodeList) {
+        let ids = &self.tree.lists[span(list.start, list.len)];
+        self.found.extend(ids.iter().map(|id| Child { field, id: *id }));
+    }
+
+    fn optional_list(&mut self, field: Field, list: OptionalNodeList) {
+        let ids = &self.tree.optional_lists[span(list.start, list.len)];
+        self.found.extend(ids.iter().flatten().map(|id| Child { field, id: *id }));
+    }
+""".strip()
+
+SPAN = """
+fn span(start: u32, len: u32) -> Range<usize> {
+    let start = position(start);
+    start..start + position(len)
+}
+""".strip()
 
 LONG_FUNCTION = 100
 
@@ -437,6 +489,90 @@ class FieldsRenderer:
         return "\n\n".join(marked) + "\n"
 
 
+def camel(name: str) -> str:
+    return "".join(word.capitalize() for word in name.split("_"))
+
+
+class ChildrenRenderer:
+    def __init__(self, definitions: list[Definition]) -> None:
+        simple = {item.name for item in definitions if is_simple(item)}
+        self.definitions = [item for item in definitions if item.name not in simple]
+        self.leaves = simple | set(BUILTINS)
+
+    def nodes(self, fields: list[Field]) -> list[Field]:
+        return [field for field in fields if field.kind not in self.leaves]
+
+    def field_names(self) -> list[str]:
+        groups = [
+            fields
+            for item in self.definitions
+            for fields in [item.product or [], *(entry.fields for entry in item.constructors)]
+        ]
+        return list(dict.fromkeys(field.name for fields in groups for field in self.nodes(fields)))
+
+    def field_enum(self) -> str:
+        names = self.field_names()
+        lines = ["#[derive(Clone, Copy, Debug, PartialEq, Eq)]", "pub enum Field {"]
+        lines += [f"    {camel(name)}," for name in names]
+        lines += ["}", "", "impl Field {", "    #[must_use]"]
+        lines += ["    pub fn name(self) -> &'static str {", "        match self {"]
+        lines += [f'            Field::{camel(name)} => "{name}",' for name in names]
+        lines += ["        }", "    }", "}"]
+        return "\n".join(lines)
+
+    def calls(self, fields: list[Field], prefix: str) -> list[str]:
+        return [
+            f"self.{CHILD_METHODS[field.quantifier]}(Field::{camel(field.name)}, {prefix}{field_name(field)});"
+            for field in self.nodes(fields)
+        ]
+
+    def arm(self, name: str, item: Constructor) -> str:
+        bound = [field_name(field) for field in self.nodes(item.fields)]
+        if len(bound) < len(item.fields):
+            bound.append("..")
+        pattern = f"{name}::{item.name}" + (f" {{ {', '.join(bound)} }}" if item.fields else "")
+        return f"{pattern} => {{ {' '.join(self.calls(item.fields, '*'))} }}"
+
+    def method(self, definition: Definition) -> str:
+        name = type_name(definition.name)
+        if definition.product is not None:
+            body = self.calls(definition.product, "node.")
+            return "\n".join([f"fn {snake(name)}_children(&mut self, node: &{name}) {{", *body, "}"])
+        arms = [self.arm(name, item) for item in definition.constructors]
+        return "\n".join([f"fn {snake(name)}_children(&mut self, node: &{name}) {{", "match node {", *arms, "}", "}"])
+
+    def has_children(self, definition: Definition) -> bool:
+        groups = [definition.product or [], *(item.fields for item in definition.constructors)]
+        return any(self.nodes(fields) for fields in groups)
+
+    def node_method(self) -> str:
+        lines = ["fn node(&mut self, kind: &NodeKind) {", "match kind {"]
+        for definition in self.definitions:
+            name = type_name(definition.name)
+            if self.has_children(definition):
+                lines.append(f"NodeKind::{name}(node) => self.{snake(name)}_children(node),")
+            else:
+                lines.append(f"NodeKind::{name}(_) => {{}}")
+        return "\n".join([*lines, "}", "}"])
+
+    def render(self, long: set[str]) -> str:
+        walked = [item for item in self.definitions if self.has_children(item)]
+        names = [type_name(item.name) for item in walked]
+        imported = sorted([*names, "NodeId", "NodeKind", "NodeList", "OptionalNodeList", "Tree"])
+        header = "\n".join(
+            [
+                "use std::ops::Range;",
+                "",
+                f"use seedbed_python::{{{', '.join(imported)}}};",
+                "",
+                "use crate::index::position;",
+            ]
+        )
+        methods = [self.node_method(), *(mark_long(self.method(item), long) for item in walked)]
+        collector = "\n\n".join([COLLECTOR, *methods]) + "\n}"
+        return "\n\n".join([header, self.field_enum(), collector, SPAN]) + "\n"
+
+
 def mark_long(part: str, long: set[str]) -> str:
     match = re.search(r"fn (\w+)\(", part)
     if match is None or match.group(1) not in long:
@@ -449,17 +585,16 @@ def long_functions(text: str) -> set[str]:
     found: set[str] = set()
     lines = text.splitlines()
     for index, line in enumerate(lines):
-        match = re.match(r"(?:pub\(crate\) )?fn (\w+)\(", line)
+        match = re.match(r"( *)(?:pub\(crate\) )?fn (\w+)\(", line)
         if match is None:
             continue
-        end = next(row for row in range(index, len(lines)) if lines[row] == "}")
+        end = next(row for row in range(index, len(lines)) if lines[row] == f"{match.group(1)}}}")
         if end - index + 1 > LONG_FUNCTION:
-            found.add(match.group(1))
+            found.add(match.group(2))
     return found
 
 
-def render_fields(definitions: list[Definition]) -> str:
-    renderer = FieldsRenderer(definitions)
+def render_marked(renderer: FieldsRenderer | ChildrenRenderer) -> str:
     first = format_rust(renderer.render(set()))
     return format_rust(renderer.render(long_functions(first)))
 
@@ -482,7 +617,8 @@ def main() -> int:
     definitions = read_module(SOURCE.read_text())
     TARGET.write_text(format_rust(Renderer(definitions).render()))
     FIELDS.parent.mkdir(parents=True, exist_ok=True)
-    FIELDS.write_text(render_fields(definitions))
+    FIELDS.write_text(render_marked(FieldsRenderer(definitions)))
+    CHILDREN.write_text(render_marked(ChildrenRenderer(definitions)))
     return 0
 
 

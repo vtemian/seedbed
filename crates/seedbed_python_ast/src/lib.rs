@@ -1,1 +1,204 @@
+mod children;
+mod index;
+mod text;
 
+use std::borrow::Cow;
+use std::string::FromUtf8Error;
+
+use seedbed_python::{
+    Expr, LexError, NodeId, NodeKind, ParseError, Stmt, TextRange, Token, Tree, parse_checked,
+    tokenize,
+};
+
+pub use children::Field;
+pub use text::{LineIndex, Position};
+
+use index::{Entry, Index, position};
+
+pub enum SyntaxError {
+    Lex(LexError),
+    Parse(ParseError),
+}
+
+impl SyntaxError {
+    #[must_use]
+    pub fn offset(&self) -> usize {
+        match self {
+            SyntaxError::Lex(error) => lex_offset(*error),
+            SyntaxError::Parse(
+                ParseError::InvalidSyntax { offset } | ParseError::TooDeep { offset },
+            ) => *offset,
+            SyntaxError::Parse(ParseError::TooLarge) => 0,
+        }
+    }
+}
+
+fn lex_offset(error: LexError) -> usize {
+    match error {
+        LexError::UnexpectedByte { offset }
+        | LexError::NullByte { offset }
+        | LexError::UnsupportedEncoding { offset }
+        | LexError::InconsistentTabs { offset }
+        | LexError::TooManyIndentLevels { offset }
+        | LexError::IndentTooWide { offset }
+        | LexError::InconsistentDedent { offset }
+        | LexError::UnmatchedBracket { offset }
+        | LexError::UnclosedBracket { offset }
+        | LexError::TooManyNestedBrackets { offset }
+        | LexError::TooManyNestedStrings { offset }
+        | LexError::TooManyNestedFields { offset } => offset,
+    }
+}
+
+pub struct SyntaxFailure {
+    pub source: Vec<u8>,
+    pub error: SyntaxError,
+}
+
+pub struct Ast {
+    source: String,
+    tokens: Vec<Token>,
+    tree: Tree,
+    index: Index,
+}
+
+impl Ast {
+    pub fn read(source: Vec<u8>) -> Result<Self, SyntaxFailure> {
+        let (tokens, tree) = match analyse(&source) {
+            Ok(found) => found,
+            Err(error) => return Err(SyntaxFailure { source, error }),
+        };
+        let source = String::from_utf8(source).map_err(not_utf_8)?;
+        Ok(Self {
+            index: Index::new(&tree),
+            source,
+            tokens,
+            tree,
+        })
+    }
+
+    #[must_use]
+    pub fn source(&self) -> &str {
+        &self.source
+    }
+
+    #[must_use]
+    pub fn tokens(&self) -> &[Token] {
+        &self.tokens
+    }
+
+    #[must_use]
+    pub fn tree(&self) -> &Tree {
+        &self.tree
+    }
+
+    #[must_use]
+    pub fn root(&self) -> NodeId {
+        self.tree.root
+    }
+
+    #[must_use]
+    pub fn kind(&self, id: NodeId) -> &NodeKind {
+        &self.tree.nodes[position(id.0)].kind
+    }
+
+    #[must_use]
+    pub fn range(&self, id: NodeId) -> TextRange {
+        self.tree.nodes[position(id.0)].range
+    }
+
+    #[must_use]
+    pub fn text(&self, range: TextRange) -> &str {
+        self.source.get(range.start..range.end).unwrap_or_default()
+    }
+
+    #[must_use]
+    pub fn identifier(&self, range: TextRange) -> Cow<'_, str> {
+        text::identifier(self.text(range))
+    }
+
+    pub fn nodes(&self) -> impl Iterator<Item = NodeId> + '_ {
+        self.index.nodes()
+    }
+
+    pub fn children(&self, parent: NodeId) -> impl Iterator<Item = NodeId> + '_ {
+        self.index.children(parent)
+    }
+
+    #[must_use]
+    pub fn contains(&self, id: NodeId) -> bool {
+        self.index.entry(id).is_some()
+    }
+
+    #[must_use]
+    pub fn parent(&self, id: NodeId) -> Option<NodeId> {
+        self.index.entry(id).and_then(Entry::parent)
+    }
+
+    #[must_use]
+    pub fn field(&self, id: NodeId) -> Option<Field> {
+        self.index.entry(id).and_then(Entry::field)
+    }
+
+    #[must_use]
+    pub fn enclosing_statement(&self, id: NodeId) -> Option<NodeId> {
+        self.index.entry(id)?.statement
+    }
+
+    #[must_use]
+    pub fn enclosing_function(&self, id: NodeId) -> Option<NodeId> {
+        self.index.entry(id)?.function
+    }
+
+    #[must_use]
+    pub fn enclosing_class(&self, id: NodeId) -> Option<NodeId> {
+        self.index.entry(id)?.class
+    }
+
+    pub fn functions(&self) -> impl Iterator<Item = NodeId> + '_ {
+        self.nodes().filter(|id| index::is_function(self.kind(*id)))
+    }
+
+    #[must_use]
+    pub fn function_name(&self, function: NodeId) -> Option<&str> {
+        if let NodeKind::Stmt(
+            Stmt::FunctionDef { name, .. } | Stmt::AsyncFunctionDef { name, .. },
+        ) = self.kind(function)
+        {
+            return Some(self.text(*name));
+        }
+        None
+    }
+
+    #[must_use]
+    pub fn opens_scope(&self, id: NodeId) -> bool {
+        let kind = self.kind(id);
+        index::is_function(kind)
+            || index::is_class(kind)
+            || matches!(kind, NodeKind::Expr(Expr::Lambda { .. }))
+    }
+
+    #[must_use]
+    pub fn is_sole_orelse_if(&self, parent: NodeId, child: NodeId) -> bool {
+        let NodeKind::Stmt(Stmt::If { orelse, .. }) = self.kind(parent) else {
+            return false;
+        };
+        orelse.len == 1
+            && self.tree.lists[position(orelse.start)].0 == child.0
+            && matches!(self.kind(child), NodeKind::Stmt(Stmt::If { .. }))
+    }
+}
+
+fn analyse(source: &[u8]) -> Result<(Vec<Token>, Tree), SyntaxError> {
+    let tokens = tokenize(source).map_err(SyntaxError::Lex)?;
+    let tree = parse_checked(source, &tokens).map_err(SyntaxError::Parse)?;
+    Ok((tokens, tree))
+}
+
+fn not_utf_8(error: FromUtf8Error) -> SyntaxFailure {
+    let offset = error.utf8_error().valid_up_to();
+    SyntaxFailure {
+        source: error.into_bytes(),
+        error: SyntaxError::Lex(LexError::UnexpectedByte { offset }),
+    }
+}
