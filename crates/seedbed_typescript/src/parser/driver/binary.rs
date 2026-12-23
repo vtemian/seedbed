@@ -1,4 +1,4 @@
-use super::{Frame, Reply, Step, failed};
+use super::{Frame, Reply, Step, failed, missing_expression, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
@@ -119,17 +119,34 @@ fn escaped(level: Level, item: &Token) -> bool {
         && (item.flags.fixed || item.flags.braced)
 }
 
-fn assertion(kind: TokenKind) -> bool {
-    kind == TokenKind::KwAs || kind == TokenKind::KwSatisfies
+pub(super) enum Assertion {
+    As,
+    Satisfies,
 }
 
-fn fallback(head: &Head, left: Parsed, item: &Token) -> Step {
-    if !matches!(head.level, Level::Relational)
-        || !assertion(item.kind)
-        || item.preceding_line_break()
-    {
-        return Step::Done(Ok(Value::Node(left)));
+pub(super) struct Cast {
+    head: Head,
+    left: Parsed,
+    kind: Assertion,
+    pos: usize,
+}
+
+fn assertion(level: Level, item: &Token) -> Option<Assertion> {
+    if !matches!(level, Level::Relational) || item.preceding_line_break() {
+        return None;
     }
+    match item.kind {
+        TokenKind::KwAs => Some(Assertion::As),
+        TokenKind::KwSatisfies => Some(Assertion::Satisfies),
+        _ => None,
+    }
+}
+
+fn fallback(state: &mut Parser, head: Head, left: Parsed, item: Token) -> Step {
+    let kind = match assertion(head.level, &item) {
+        Some(kind) => kind,
+        None => return Step::Done(Ok(Value::Node(left))),
+    };
     if item.flags.fixed || item.flags.braced {
         return failed(ParseError::SyntaxError {
             offset: item.span.start,
@@ -140,10 +157,18 @@ fn fallback(head: &Head, left: Parsed, item: &Token) -> Step {
         depth: head.depth,
         context: head.context,
     };
+    if let Err(e) = state.log.push(item) {
+        return failed(e);
+    }
     Step::Call(
         Rule::Node(NodeRule::Type),
         child,
-        Frame::Initializer(head.saved),
+        Frame::Assertion(Cast {
+            head,
+            left,
+            kind,
+            pos: child.pos,
+        }),
     )
 }
 
@@ -154,7 +179,7 @@ fn tail(src: &[u8], state: &mut Parser, head: Head, left: Parsed) -> Step {
     };
     let kind = item.kind;
     if !accepts(head.level, kind, head.context.allow_in) {
-        return fallback(&head, left, &item);
+        return fallback(state, head, left, item);
     }
     if escaped(head.level, &item) {
         return failed(ParseError::SyntaxError {
@@ -181,6 +206,76 @@ fn tail(src: &[u8], state: &mut Parser, head: Head, left: Parsed) -> Step {
     )
 }
 
+fn after_operand(kind: TokenKind) -> Option<NodeRule> {
+    match kind {
+        TokenKind::Power | TokenKind::Star | TokenKind::Slash | TokenKind::Percent => {
+            Some(NodeRule::ExponentiationExpression)
+        }
+        TokenKind::Plus | TokenKind::Minus => Some(NodeRule::Multiplicative),
+        TokenKind::LeftShift | TokenKind::RightShift | TokenKind::UnsignedRightShift => {
+            Some(NodeRule::Additive)
+        }
+        _ => None,
+    }
+}
+
+fn after_type(src: &[u8], state: &mut Parser, head: Head, left: Parsed) -> Step {
+    let item = match scan(src, left.span.stop, Goal::Normal, state.mode) {
+        Ok(item) => item,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    let kind = item.kind;
+    let child = match after_operand(kind) {
+        Some(child) => child,
+        None => return tail(src, state, head, left),
+    };
+    let operator = match record(state, head.context, item, Kind::Operator(kind)) {
+        Ok(op) => op,
+        Err(e) => return failed(e),
+    };
+    let q = Request {
+        pos: operator.span.stop,
+        depth: head.depth,
+        context: head.context,
+    };
+    Step::Call(
+        Rule::Node(child),
+        q,
+        Frame::AfterType(Prefix {
+            head,
+            left,
+            operator,
+        }),
+    )
+}
+
+pub(super) fn cast(src: &[u8], state: &mut Parser, cast: Cast, reply: Reply) -> Step {
+    let value = match reply {
+        Ok(Value::Node(value)) => value,
+        Err(StageError::Parse(ParseError::Miss)) => {
+            return failed(ParseError::SyntaxError { offset: cast.pos });
+        }
+        Err(StageError::Pending(target)) => return pending(state, cast.head.saved, target),
+        other => return Step::Done(other),
+    };
+    let kind = match cast.kind {
+        Assertion::As => Kind::AsExpression(cast.left.id, value.id),
+        Assertion::Satisfies => Kind::SatisfiesExpression(cast.left.id, value.id),
+    };
+    let node = Node {
+        span: Span {
+            start: cast.left.span.start,
+            stop: value.span.stop,
+        },
+        context: cast.head.context,
+        kind,
+    };
+    match state.push(node) {
+        Ok(left) => after_type(src, state, cast.head, left),
+        Err(e) => failed(e),
+    }
+}
+
 pub(super) fn first(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(left)) => tail(src, state, head, left),
@@ -188,10 +283,19 @@ pub(super) fn first(src: &[u8], state: &mut Parser, head: Head, reply: Reply) ->
     }
 }
 
-pub(super) fn right(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+pub(super) fn right(
+    src: &[u8],
+    state: &mut Parser,
+    prefix: Prefix,
+    reply: Reply,
+    after: bool,
+) -> Step {
     let value = match reply {
         Ok(Value::Node(value)) => value,
         Err(StageError::Parse(ParseError::Miss)) => {
+            if after {
+                return missing_expression(src, state, prefix.operator.span.stop);
+            }
             return failed(ParseError::SyntaxError {
                 offset: prefix.operator.span.stop,
             });
@@ -211,7 +315,13 @@ pub(super) fn right(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply
         kind: Kind::BinaryExpression(prefix.left.id, prefix.operator.id, value.id),
     };
     match state.push(node) {
-        Ok(left) => tail(src, state, prefix.head, left),
+        Ok(left) => {
+            if after {
+                after_type(src, state, prefix.head, left)
+            } else {
+                tail(src, state, prefix.head, left)
+            }
+        }
         Err(e) => failed(e),
     }
 }
@@ -476,6 +586,107 @@ mod tests {
             ));
             assert_eq!(state.log.checkpoint(), 1);
         }
+    }
+
+    fn keyword_assertions(src: &[u8], s: &mut Parser, pos: usize) -> Step {
+        let q = Request { pos, ..request(24) };
+        let mut step = enter(src, s, q, RELATIONAL);
+        while let Step::Call(Rule::Node(target), child, frame) = step {
+            assert_eq!(child.depth, q.depth - 1);
+            assert!(child.context.decorator && !child.context.allow_in);
+            let rule = match target {
+                NodeRule::Type => NodeRule::KeywordType,
+                other => other,
+            };
+            let reply = probe_incremental(src, s, child, Rule::Node(rule));
+            step = resume(src, s, frame, reply);
+        }
+        step
+    }
+
+    #[test]
+    fn assertions_keep_their_tighter_suffixes_before_resuming_comparisons() {
+        let src = b"x as number + y * z << 2 < w satisfies boolean";
+        let mut s = Parser::empty(Mode::Tsx);
+        let Step::Done(Ok(Value::Node(n))) = keyword_assertions(src, &mut s, 0) else {
+            panic!("expected both assertions")
+        };
+        assert_eq!((n.span.start, n.span.stop), (0, src.len()));
+        let Kind::SatisfiesExpression(cmp, ty) = s.node(n.id).unwrap().kind else {
+            panic!("expected satisfies")
+        };
+        assert!(matches!(
+            s.node(ty).unwrap().kind,
+            Kind::KeywordType(TokenKind::KwBoolean)
+        ));
+        let Kind::BinaryExpression(shift, lt, _) = s.node(cmp).unwrap().kind else {
+            panic!("expected comparison")
+        };
+        assert!(matches!(
+            s.node(lt).unwrap().kind,
+            Kind::Operator(TokenKind::Less)
+        ));
+        let Kind::BinaryExpression(sum, op, _) = s.node(shift).unwrap().kind else {
+            panic!("expected shift")
+        };
+        assert!(matches!(
+            s.node(op).unwrap().kind,
+            Kind::Operator(TokenKind::LeftShift)
+        ));
+        let Kind::BinaryExpression(cast, plus, product) = s.node(sum).unwrap().kind else {
+            panic!("expected sum")
+        };
+        assert!(matches!(
+            s.node(plus).unwrap().kind,
+            Kind::Operator(TokenKind::Plus)
+        ));
+        assert!(matches!(s.node(cast).unwrap().kind, Kind::AsExpression(..)));
+        assert!(matches!(
+            s.node(product).unwrap().kind,
+            Kind::BinaryExpression(..)
+        ));
+        assert_eq!(s.log.checkpoint(), 13);
+        assert!(s.log.token(1).unwrap().kind == TokenKind::KwAs);
+        assert!(s.log.token(11).unwrap().kind == TokenKind::KwSatisfies);
+    }
+
+    #[test]
+    fn post_assertion_operators_distinguish_missing_types_and_missing_expressions() {
+        for op in ["**", "*", "/", "%", "+", "-", "<<", ">>", ">>>"] {
+            let text = alloc::format!("x satisfies number {op} y");
+            let mut s = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                keyword_assertions(text.as_bytes(), &mut s, 0),
+                Step::Done(Ok(Value::Node(n))) if n.span.stop == text.len()
+            ));
+            assert_eq!(s.log.checkpoint(), 5);
+        }
+        for (text, at) in [
+            ("x as  ;", 4),
+            ("x as number +   ;", 16),
+            ("x satisfies number ** // e", 21),
+        ] {
+            let mut s = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                keyword_assertions(text.as_bytes(), &mut s, 0),
+                Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset }))) if at == offset
+            ));
+        }
+    }
+
+    #[test]
+    fn pending_expression_after_a_type_rewinds_the_whole_relational_suffix() {
+        let src = b"p x as number + class C {}";
+        let mut s = Parser::empty(Mode::Ts);
+        assert!(probe_incremental(src, &mut s, request(1), NAME).is_ok());
+        assert!(matches!(
+            keyword_assertions(src, &mut s, 1),
+            Step::Done(Err(StageError::Pending(Rule::Node(
+                NodeRule::ClassExpression
+            ))))
+        ));
+        assert_eq!(s.log.checkpoint(), 1);
+        assert!(s.log.token(1).is_none());
     }
 
     #[test]

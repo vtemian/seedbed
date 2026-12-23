@@ -92,6 +92,8 @@ enum Frame {
     Retry(Request, Next),
     BinaryFirst(binary::Head),
     BinaryRight(binary::Prefix),
+    Assertion(binary::Cast),
+    AfterType(binary::Prefix),
     ConditionalTest(usize, Request),
     ConditionalTrue(conditional::Middle),
     ConditionalFalse(conditional::Right),
@@ -148,7 +150,6 @@ enum Frame {
     AssignmentOperator(assignment::Head),
     TypeBound(type_parameter::Operand),
     ParameterType(type_parameter::Head, type_parameter::Phase, usize),
-    Initializer(usize),
     InitializerValue(usize, usize),
     YieldOperand(yield_expression::Head),
 }
@@ -576,7 +577,9 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             other => Step::Done(other),
         },
         Frame::BinaryFirst(head) => binary::first(src, state, head, reply),
-        Frame::BinaryRight(prefix) => binary::right(src, state, prefix, reply),
+        Frame::BinaryRight(prefix) => binary::right(src, state, prefix, reply, false),
+        Frame::Assertion(cast) => binary::cast(src, state, cast, reply),
+        Frame::AfterType(prefix) => binary::right(src, state, prefix, reply, true),
         Frame::ConditionalTest(saved, inner) => {
             conditional::after_test(src, state, saved, inner, reply)
         }
@@ -648,12 +651,6 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::TypeBound(x) => type_parameter::finish(src, state, x, reply),
         Frame::ParameterType(head, phase, pos) => {
             type_parameter::finish_type(src, state, head, (phase, pos), reply)
-        }
-        Frame::Initializer(saved) => {
-            if matches!(reply, Err(StageError::Pending(_))) {
-                state.log.rewind(saved);
-            }
-            Step::Done(reply)
         }
     }
 }
@@ -1052,14 +1049,14 @@ mod tests {
             slots: Vec::new(),
             live: 0,
         };
-        stack.push(Frame::Initializer(5));
+        stack.push(Frame::InitializerValue(5, 0));
         stack.push(Frame::AfterYield(request(2)));
         assert!(matches!(stack.pop(), Some(Frame::AfterYield(_))));
         assert!(matches!(stack.slots.get(1), Some(Frame::Forward)));
         stack.push(Frame::Forward);
         assert_eq!(stack.slots.len(), 2);
         assert!(matches!(stack.pop(), Some(Frame::Forward)));
-        assert!(matches!(stack.pop(), Some(Frame::Initializer(5))));
+        assert!(matches!(stack.pop(), Some(Frame::InitializerValue(5, 0))));
         assert!(stack.pop().is_none());
     }
 }
