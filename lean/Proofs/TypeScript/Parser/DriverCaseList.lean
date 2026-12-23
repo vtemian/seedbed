@@ -89,7 +89,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [import_token.Mode.read, show specTokenKind .LeftBrace = .leftBrace by rfl] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
@@ -100,8 +101,9 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     obtain ⟨left, _, tr, hit, ⟨hs, rfl, low, _, high⟩, seen⟩ := post
     have initial := Head.Valid.initial (specSource src) t s.log.live span.start q.depth
       q.context span.stop low high
-    simp only [list.begin_eq, request_eq, Std.bind_ok, WP.spec_ok, hit,
+    simp only [list.begin_eq, request_eq, Std.bind_ok, hit,
       Full.import_bind_hit, show left.span.start = span.start.val from congrArg Span.start hs]
+    erw [WP.spec_ok]
     apply Delivers.tagged
     exact rest_spec _ ⟨hc, rfl, rfl, rfl, ext, initial, seen⟩ h ih hm h32 (Nat.lt_succ_self _)
 

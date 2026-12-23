@@ -20,17 +20,18 @@ private theorem finish_spec (h : Ready src s t lead ctx first) (x : Opt src t id
     finish src t lead id ids ⦃ next u => control.Goal src s lead first
       (Initial.bindReply (Full.controlCheck (specSource src) ctx ids.span.stop.val Full.clauseEnd)
         fun _ p => .hit (Full.clauseNode ctx lead.start.val test items) p {}) next u ⦄ := by
-  rw [finish]
+  unfold finish
   apply WP.spec_bind (check_spec src t ids.span.stop .End ctx h.mode)
   intro r eq
+  rw [show Gate.allow .End = Full.clauseEnd from rfl] at eq
   cases r with
   | Err e =>
-    cases e <;> simp only [Checked, Gate.allow] at eq <;> try contradiction
+    cases e <;> simp only [Checked] at eq
     all_goals
       simp only [eq, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨h.ext, rfl⟩
   | Ok =>
-    simp only [Checked, Gate.allow] at eq
+    simp only [Checked] at eq
     simp only [eq, Initial.bindReply_pure, advance_eq, Std.bind_ok]
     let ready : Ready src s t (lead.moved ids.span.stop) ctx first :=
       ⟨h.mode, h.context, h.log, h.width, h.children, h.saved, h.ext, h.tokens,
@@ -39,6 +40,7 @@ private theorem finish_spec (h : Ready src s t lead ctx first) (x : Opt src t id
     | none =>
       change some none = some test at x
       cases x
+      simp only [Std.bind_ok]
       apply ready.emit_spec
       rw [full.decodeNode, ite_eq_left ⟨ready.lo, ready.hi⟩]
       simp only [ready.context, rel.2, Full.clauseNode, rel.span]
@@ -46,6 +48,7 @@ private theorem finish_spec (h : Ready src s t lead ctx first) (x : Opt src t id
     | some i =>
       unfold Opt full.resolveOptional at x
       obtain ⟨a, resolved, rfl⟩ := Option.map_eq_some_iff.mp x
+      simp only [Std.bind_ok]
       apply ready.emit_spec
       rw [full.decodeNode, ite_eq_left ⟨ready.lo, ready.hi⟩]
       simp only [ready.context, resolved, rel.2, Full.clauseNode, rel.span]
@@ -62,7 +65,7 @@ private theorem list_spec (h : Ready src s t lead ctx first) (x : Opt src t id t
   change dispatch.StagePost (dispatch.ItemsValue (specSource src)) t r u
     (read src lead .statement_list ctx lead.q.pos.val) at post
   obtain ⟨more, result⟩ := post
-  simp only [driver.resume, resume_statement, after_list, control.Goal]
+  simp only [driver.resume, resume_statement, after_list]
   cases r with
   | Err err =>
     cases err with

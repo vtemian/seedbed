@@ -64,7 +64,7 @@ theorem State.step (h : State src s t head ctx d start inside pos values first)
   rw [h.depth, ← h.cursor] at post
   obtain ⟨ext, result⟩ := post
   have grow := h.ext.trans ext
-  simp only [resume, resume_statement, Goal]
+  simp only [resume, resume_statement]
   cases r with
   | Err err =>
     cases err with
