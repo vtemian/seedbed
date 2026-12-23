@@ -74,7 +74,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
           exact dispatch.StagePost.prepend (first := first) grow (by rw [reply.1]; exact ht)
             Full.arrayBindingFinish_committed finish_settled result
         all_goals
-          simp only [resume, after_element, Std.bind_ok, WP.spec_ok]
+          simp only [resume, after_element, WP.spec_ok]
           apply Delivers.done
           refine ⟨grow, ?_⟩
         case TooLarge => exact reply

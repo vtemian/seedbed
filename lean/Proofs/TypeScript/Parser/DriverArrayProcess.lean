@@ -11,7 +11,7 @@ def Processed (src : Source) (s : full.Parser) (head : Head) (items : Initial.It
     (answer : Initial.Reply Full.ArrayPart) (step : Step) (out : full.Parser) : Prop :=
   full.Extends s out ∧
   ((∃ e, step = .Done (.Err (.Parse e)) ∧ e ≠ .Miss ∧ full.FailurePost s out e answer) ∨
-    ∃ (next : Head) value flag stop tr, answer = .hit (value, flag) stop tr ∧
+    ∃ next : Head, ∃ value flag stop tr, answer = .hit (value, flag) stop tr ∧
       step = .Call (.Node .BindingElement) (child next) (.ArrayBinding next) ∧
       next.saved = head.saved ∧ next.start = head.start ∧ next.depth = head.depth ∧
       next.context = head.context ∧
@@ -51,7 +51,7 @@ private theorem separator_spec
   cases item with
   | Err e =>
     simp only [failed, Std.bind_ok, WP.spec_ok]
-    exact ⟨ext, Or.inl ⟨.Lexical e, rfl, by intro bad; cases bad, rfl⟩⟩
+    exact ⟨ext, Or.inl ⟨.Lexical e, rfl, (fun bad => nomatch bad), rfl⟩⟩
   | Ok x =>
     simp only [specScan, kind_eq, Std.bind_ok, decide_eq_true_eq,
       show (specToken x).kind = specTokenKind x.kind by rfl,
@@ -67,7 +67,7 @@ private theorem separator_spec
         rw [WP.spec_ok]
         exact done
       · simp only [ite_eq_right hr, failed, Std.bind_ok, WP.spec_ok]
-        exact ⟨ext, Or.inl ⟨.SyntaxError p.span.stop, rfl, by intro bad; cases bad, rfl⟩⟩
+        exact ⟨ext, Or.inl ⟨.SyntaxError p.span.stop, rfl, (fun bad => nomatch bad), rfl⟩⟩
     simp only [ite_eq_left hc]
     have scan : Initial.scan (specSource src) p.span.stop.val .normal mode = .ok (specToken x) :=
       hs.symm
@@ -78,7 +78,7 @@ private theorem separator_spec
     step with trace.Trace.trace_push_spec t.log x ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
-      refine ⟨ext, Or.inl ⟨.TooLarge, rfl, by intro bad; cases bad, Or.inr ?_⟩⟩
+      refine ⟨ext, Or.inl ⟨.TooLarge, rfl, (fun bad => nomatch bad), Or.inr ?_⟩⟩
       exact hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1)
     have grow := full.Extends.append_log (s := t) hv ht
     have order' : head.items.span.stop.val < x.span.stop.val := Nat.lt_trans lt order.1
