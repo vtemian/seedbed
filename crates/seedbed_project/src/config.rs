@@ -5,7 +5,7 @@ use std::path::Path;
 
 use toml::de::DeTable;
 
-use crate::discover::excludes_something;
+use crate::discover::{excludes, excludes_something};
 use crate::error::ProjectError;
 
 mod table;
@@ -71,6 +71,11 @@ impl Config {
                 reason: error.to_string(),
             }),
         }
+    }
+
+    #[must_use]
+    pub fn excludes(&self, path: &str, is_folder: bool) -> bool {
+        excludes(&self.exclude, path, is_folder)
     }
 
     pub fn parse(text: &str) -> Result<Self, ProjectError> {

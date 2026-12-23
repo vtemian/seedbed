@@ -1,3 +1,4 @@
+use std::cmp::Ordering;
 use std::fs;
 use std::iter::Enumerate;
 use std::mem::take;
@@ -8,8 +9,9 @@ use std::slice::Iter;
 use std::sync::{Mutex, PoisonError};
 use std::thread::{self, ScopedJoinHandle, available_parallelism};
 
-use seedbed_project::{Config, ProjectError, Role, SourceFile};
-use seedbed_python_ast::{Ast, LineIndex, SyntaxError, SyntaxFailure};
+use seedbed_project::{AllowEntry, Allowances, Config, ProjectError, Role, SourceFile};
+use seedbed_python::TextRange;
+use seedbed_python_ast::{Ast, LineIndex, Position, SyntaxError, SyntaxFailure};
 
 use crate::diagnostic::{Diagnostic, Diagnostics, PathId};
 use crate::rule::{Check, Rule};
@@ -41,6 +43,14 @@ pub struct ProjectContext<'run> {
 pub struct Report {
     pub files: Vec<SourceFile>,
     pub diagnostics: Vec<Diagnostic>,
+    pub refused: Vec<PathId>,
+    unlisted: Vec<String>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Scope {
+    Whole,
+    Part,
 }
 
 impl<'run> Place<'run> {
@@ -57,7 +67,46 @@ impl<'run> Place<'run> {
 impl Report {
     #[must_use]
     pub fn path(&self, id: PathId) -> &str {
-        &self.files[id.0].path
+        match self.files.get(id.0) {
+            Some(file) => &file.path,
+            None => &self.unlisted[id.0 - self.files.len()],
+        }
+    }
+
+    fn id_of(&mut self, path: &str) -> PathId {
+        let found = self
+            .files
+            .binary_search_by(|file| file.path.as_str().cmp(path));
+        if let Ok(at) = found {
+            return PathId(at);
+        }
+        let at = self
+            .unlisted
+            .iter()
+            .position(|unlisted| unlisted == path)
+            .unwrap_or_else(|| {
+                self.unlisted.push(path.to_owned());
+                self.unlisted.len() - 1
+            });
+        PathId(self.files.len() + at)
+    }
+
+    fn was_refused(&self, path: &str) -> bool {
+        self.refused.iter().any(|id| self.path(*id) == path)
+    }
+
+    fn sort(&mut self) {
+        let mut diagnostics = take(&mut self.diagnostics);
+        diagnostics.sort_by(|left, right| self.order(left, right));
+        self.diagnostics = diagnostics;
+    }
+
+    fn order(&self, left: &Diagnostic, right: &Diagnostic) -> Ordering {
+        let key = |found: &Diagnostic| (found.position.line, found.range.start, found.rule);
+        self.path(left.path)
+            .cmp(self.path(right.path))
+            .then_with(|| key(left).cmp(&key(right)))
+            .then_with(|| left.message.cmp(&right.message))
     }
 }
 
@@ -75,16 +124,89 @@ struct Analysed {
 }
 
 impl Runner<'_> {
-    pub fn run(&self, mut files: Vec<SourceFile>) -> Result<Report, ProjectError> {
+    pub fn run(&self, files: Vec<SourceFile>) -> Result<Report, ProjectError> {
+        self.report(files, Scope::Whole)
+    }
+
+    pub fn run_part(&self, files: Vec<SourceFile>) -> Result<Report, ProjectError> {
+        self.report(files, Scope::Part)
+    }
+
+    fn report(&self, mut files: Vec<SourceFile>, scope: Scope) -> Result<Report, ProjectError> {
+        let names: Vec<&str> = self.rules.iter().map(|rule| rule.name).collect();
+        let allowances = Allowances::new(self.config, &names)?;
         files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
         let mut analysed = self.analyse_all(&files)?;
         let mut diagnostics: Vec<Diagnostic> = analysed
             .iter_mut()
             .flat_map(|file| take(&mut file.diagnostics))
             .collect();
-        diagnostics.extend(self.check_project(&files, &analysed));
-        diagnostics.sort_by(|left, right| order(left).cmp(&order(right)));
-        Ok(Report { files, diagnostics })
+        if scope == Scope::Whole {
+            diagnostics.extend(self.check_project(&files, &analysed));
+        }
+        let refused = analysed.iter().enumerate();
+        let refused = refused
+            .filter(|(_, file)| file.parsed.is_err())
+            .map(|(at, _)| PathId(at))
+            .collect();
+        let mut report = Report {
+            files,
+            diagnostics,
+            refused,
+            unlisted: Vec::new(),
+        };
+        self.apply(allowances, scope, &mut report);
+        report.sort();
+        Ok(report)
+    }
+
+    fn apply(&self, mut allowances: Allowances<'_>, scope: Scope, report: &mut Report) {
+        let mut diagnostics = take(&mut report.diagnostics);
+        diagnostics.retain(|found| {
+            found.subject.as_deref().is_none_or(|subject| {
+                !allowances.excuses(found.rule, report.path(found.path), subject)
+            })
+        });
+        report.diagnostics = diagnostics;
+        for entry in allowances.without_reason() {
+            if scope == Scope::Whole || report.files.iter().any(|file| file.path == entry.path) {
+                self.fault(report, entry, "has no reason");
+            }
+        }
+        if scope == Scope::Part {
+            return;
+        }
+        for entry in allowances.unused() {
+            if self.could_match(report, entry) {
+                self.fault(report, entry, "matches no finding; delete it");
+            }
+        }
+    }
+
+    fn could_match(&self, report: &Report, entry: AllowEntry<'_>) -> bool {
+        let needs_every_file = self
+            .rules
+            .iter()
+            .any(|rule| rule.name == entry.rule && matches!(rule.check, Check::Project(_)));
+        if needs_every_file {
+            return report.refused.is_empty();
+        }
+        !report.was_refused(entry.path)
+    }
+
+    fn fault(&self, report: &mut Report, entry: AllowEntry<'_>, fault: &str) {
+        let Some(rule) = self.rules.iter().find(|rule| rule.name == entry.rule) else {
+            return;
+        };
+        let path = report.id_of(entry.path);
+        report.diagnostics.push(Diagnostic {
+            rule: rule.name,
+            path,
+            range: TextRange { start: 0, end: 0 },
+            position: Position { line: 0, column: 0 },
+            message: format!("allow entry `{}` {fault}", entry.key),
+            subject: None,
+        });
     }
 
     fn analyse_all(&self, files: &[SourceFile]) -> Result<Vec<Analysed>, ProjectError> {
@@ -192,8 +314,4 @@ fn next<'run>(queue: &Queue<'run>) -> Option<(usize, &'run SourceFile)> {
 
 fn finished<T>(worker: ScopedJoinHandle<'_, T>) -> T {
     worker.join().unwrap_or_else(|panic| resume_unwind(panic))
-}
-
-fn order(found: &Diagnostic) -> (PathId, usize, &str, &str) {
-    (found.path, found.range.start, found.rule, &found.message)
 }

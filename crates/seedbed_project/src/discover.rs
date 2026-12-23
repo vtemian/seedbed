@@ -150,6 +150,15 @@ fn matcher(patterns: &[String]) -> Result<Gitignore, ignore::Error> {
     builder.build()
 }
 
+pub(crate) fn excludes(patterns: &[String], path: &str, is_folder: bool) -> bool {
+    !path.is_empty()
+        && matcher(patterns).is_ok_and(|matcher| {
+            matcher
+                .matched_path_or_any_parents(path, is_folder)
+                .is_ignore()
+        })
+}
+
 pub(crate) fn excludes_something(pattern: &str) -> bool {
     matcher(&[pattern.to_owned()]).is_ok_and(|matcher| matcher.num_ignores() == 1)
 }
