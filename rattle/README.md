@@ -2000,6 +2000,13 @@ a miss and retains the child's state. For a fresh `pass` with room
 for one node and a following newline, the memo entry ends just after
 the keyword and the returned match ends one token later.
 
+`linked/StatementItems.antt` follows a first simple statement and the
+semicolon loop with the same entry condition as `StatementEntry`.
+Each advancing hit moves the condition to the new end and parser state.
+A miss or a nonadvancing hit stops the loop. The grouped statement
+then consumes an optional semicolon and requires a newline. A parser
+error skips both steps.
+
 `linked/Gathered.antt` compares `simple_stmts_gathered` at depth
 greater than 33 when the first token and the tokens after every
 semicolon start one of the seven supported keyword statements.

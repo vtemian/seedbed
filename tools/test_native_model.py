@@ -1309,7 +1309,10 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.separator.ensures.value", miss)
         self.assertNotIn("known.next", miss)
         hit = proof.split("separated_item-returns-clause-model known =", 1)[1].split("\n\n", 1)[0]
-        indexed = proof.split("separated_item-returns-clause-items known =", 1)[1]
+        indexed = proof.split("separated_item-returns-clause-items known =", 1)[1].split("\n\n", 1)[0]
+        lines = proof.split("separated_item-returns-clause-lines known =", 1)[1]
+        self.assertIn("way.in-SemiSimpleStmt.is, way.value-is, way.parse_simple_stmt.ensures.action", lines)
+        self.assertEqual(lines.count("way.value-is"), 12)
         self.assertIn("way.slice_or_starred.ensures.slice", indexed)
         self.assertIn("way.parse_expression.ensures.expr", indexed)
         self.assertIn("way.parse_star_expression.ensures.star", indexed)
@@ -1356,6 +1359,9 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("begin_repeat known.args.source.now", proof)
         self.assertIn("begin_items known.args.source.now", proof)
         self.assertIn("TrackIndexedItems now.args.source.now", loop)
+        self.assertIn("TrackStatementItems now.args.source.now", loop)
+        self.assertIn("begin_lines known.args.source.now", proof)
+        self.assertEqual(proof.count("known.loop-found.invariant.3 known.separated_item-found.ensures.lines"), 3)
         self.assertEqual(proof.count("known.loop-found.invariant.2 known.separated_item-found.ensures.items"), 3)
         for path, key in (("loop-found-preserved", "known.borrow-push.new"),
                           ("returns-in_err-found-clause-model", "known.in_err-found.is"),
@@ -1910,6 +1916,11 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_simple_stmt-found.ensures.model known.parse_simple_stmt-found.ensures.frame.0", body)
             for name in ("first_item", "repeat_separated-sequence"):
                 self.assertEqual(f"known.{name}.ensures.model" in body, suffix not in ("-in_err-found", "-else-found"))
+            key = f"simple_stmts_gathered-returns{suffix}-clause-action known = statement_group"
+            group = self.lib.read_text().split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.parse_simple_stmt-found.ensures.action", group)
+            self.assertEqual("known.repeat_separated-sequence.ensures.lines" in group,
+                             suffix not in ("-in_err-found", "-else-found"))
 
     def test_simple_batch_checks_the_single_result_on_every_return_after_descending(self):
         source = self.root / "src/parser/statement.rt"

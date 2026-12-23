@@ -1185,14 +1185,16 @@ def separated_item(target):
                "CommaSliceOrStarred": "way.slice_or_starred.ensures.slice",
                "CommaStarExpression": "way.parse_star_expression.ensures.star",
                "CommaTypeParam": "way.parse_type_param.ensures.parameter"}
-    if len(arms) != 12 or not (children.keys() | indexed.keys()) <= set(arms):
+    lines = {"SemiSimpleStmt": "way.parse_simple_stmt.ensures.action"}
+    if len(arms) != 12 or not (children.keys() | indexed.keys() | lines.keys()) <= set(arms):
         raise ValueError("unexpected separated item dispatch")
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     use = "from Rattle.seedbed_python.specs.PassNode use ready as simple_ready\n"
     lib.write_text(link.replace_once(lib.read_text(), needs, use + needs))
     for module, proof, label, calls in (("Separated", "item_model", "model", children),
-                                        ("IndexedItems", "indexed_item", "items", indexed)):
+                                        ("IndexedItems", "indexed_item", "items", indexed),
+                                        ("StatementItems", "statement_item", "lines", lines)):
         cases = []
         for arm in arms:
             call = calls.get(arm, "tt")
@@ -1308,6 +1310,7 @@ def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=Fal
     tracks = [(specs, suffix, "model", ".1")]
     if separated:
         tracks.append(("IndexedItems", "items", "items", ".2"))
+        tracks.append(("StatementItems", "lines", "lines", ".3"))
     imports = ""
     new = old[:-1]
     for module, _, _, _ in tracks:
@@ -2332,20 +2335,26 @@ def simple_single(target):
 
 def simple_gathered(target):
     loop = """(known.first_item.result, known.repeat_separated-sequence.result, known.borrow-repeat_separated.new,
-         known.first_item.ensures.model, known.repeat_separated-sequence.ensures.model, {}, known.end-state)"""
+         known.first_item.ensures.model, known.repeat_separated-sequence.ensures.{}, {}, known.end-state)"""
     failure = "inl (known.in_err-sequence.field-0, grind default_tactic, grind default_tactic)"
-    finish = {"-in_err-sequence": loop.format(failure)}
+    finish = {"-in_err-sequence": failure}
     seen = "grind only (known.at.ensures.value, known.if-not-at.is)"
     for suffix, case in (("-then-not-at", f"inr ({seen}, (known.no_match-then-not-at.ensures.value, refl))"),
                          ("", f"inl ({seen}, known.matched.ensures.value)")):
-        finish[suffix] = loop.format(f"""inr (known.in_ok-sequence.field-0, grind default_tactic,
-            (known.optional-end.result, known.optional-end.ensures.model, {case}))""")
+        finish[suffix] = f"""inr (known.in_ok-sequence.field-0, grind default_tactic,
+            (known.optional-end.result, known.optional-end.ensures.model, {case}))"""
     signature = pattern_signature("simple_stmts_gathered").removeprefix("pub(super) ").replace("NodeId", "Vec<NodeId>")
-    evidence = {key: f"({value})" for key, value in hit_outcomes(finish).items()}
-    paths(target, "parser/statement", "simple_stmts_gathered", signature, "Gathered", "Gather", "gathered_model",
-          tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence,
-          witnesses=("borrow-parse_simple_stmt.new", "parse_simple_stmt-found.result",
-                     "parse_simple_stmt-found.ensures.model", "parse_simple_stmt-found.ensures.frame.0"))
+    first = ("borrow-parse_simple_stmt.new", "parse_simple_stmt-found.result")
+    for module, model, proof, label, track, facts in (
+        ("Gathered", "Gather", "gathered_model", "model", "model", ("model", "frame.0")),
+        ("StatementItems", "Group", "statement_group", "action", "lines", ("action",)),
+    ):
+        tails = {k: loop.format(track, term) for k, term in finish.items()}
+        evidence = {key: f"({value})" for key, value in hit_outcomes(tails).items()}
+        witnesses = first + tuple("parse_simple_stmt-found.ensures." + fact for fact in facts)
+        paths(target, "parser/statement", "simple_stmts_gathered", signature, module, model, proof,
+              tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence,
+              witnesses=witnesses, label=label)
 
 
 def simple_batch(target):
@@ -4804,7 +4813,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
-               "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "Gathered", "OneBatch", "BatchChoice", "StatementList",
+               "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
