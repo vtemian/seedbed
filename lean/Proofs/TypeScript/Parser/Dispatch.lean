@@ -19,6 +19,9 @@ import Proofs.TypeScript.Parser.FullNamespaceWord
 import Proofs.TypeScript.Parser.FullSigned
 import Proofs.TypeScript.Parser.FullJsdocPath
 import Proofs.TypeScript.Parser.FullUnsignedType
+import Proofs.TypeScript.Parser.FullJsxDelimiter
+import Proofs.TypeScript.Parser.FullJsxWord
+import Proofs.TypeScript.Parser.FullJsxAttributeName
 import Spec.TypeScript.Full.Stage
 open Aeneas Aeneas.Std Result
 
@@ -154,6 +157,10 @@ private def route (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rul
   | .optional_modifier => liftAt (signed.parse_optional_modifier src s q)
   | .jsdoc_namepath_type => liftNode (jsdoc_path.parse_jsdoc_namepath_type src s q)
   | .literal_type => liftNode (literal_type.parse_literal_type src s q)
+  | .jsx_opening_fragment => liftNode (jsx_delimiter.parse_jsx_opening_fragment src s q)
+  | .jsx_closing_fragment => liftNode (jsx_delimiter.parse_jsx_closing_fragment src s q)
+  | .jsx_namespaced_name => liftNode (jsx_word.parse_jsx_namespaced_name src s q)
+  | .jsx_attribute_name => liftNode (jsx_word.parse_jsx_attribute_name src s q)
   | _ => deferred s q d
 
 private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
@@ -205,6 +212,10 @@ private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · exact liftAt_spec (signed.parse_optional_modifier_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (jsdoc_path.parse_jsdoc_namepath_type_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (literal_type.parse_literal_type_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jsx_delimiter.parse_jsx_opening_fragment_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jsx_delimiter.parse_jsx_closing_fragment_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jsx_word.parse_jsx_namespaced_name_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jsx_word.parse_jsx_attribute_name_spec src s q ctx hm hc h h32)
   · contradiction
 
 theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
