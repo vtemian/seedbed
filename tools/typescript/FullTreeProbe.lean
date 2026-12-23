@@ -2616,6 +2616,45 @@ private def jsxMemberCases : IO (Array Json) := do
         ("rule", .str site.rule.name), ("pos", toJson pos), ("code", toJson code)] ++ fields))
   return cases
 
+private def entityCases : IO (Array Json) := do
+  let chain := String.intercalate "." (List.replicate 65 "x")
+  let refs := ["A", "__x;", "A.B.C;", "A.B<C.D>;", "A<T>;", "A.<T>;",
+    "A\n.<T>;", "A.B /*π*/ . /*🍐*/ <C.D,>;", "π /*🍐*/ .\n 𐐀 . __x<T>;",
+    "number.class.default;", "A.\\u0069f.\\u{61};", "\\u{10400}.π;",
+    "A. /*π\n*/ B.C;", chain ++ ".<T>;"]
+  let queries := ["if;", "class.default;", "this.import.new;", "await.yield;",
+    "#x;", "#\\u{61}.name;", "π.𐐀.<X<Y>>;"]
+  let misses := ["0;", "'s';", "(A);", "[];", "{ x: A };"]
+  let failures := [("A.", 1003), ("A.B. /*π*/ ", 1003), ("A. /*π*/ ;", 1003),
+    ("A.B.#x;", 1003), ("A.\ntype Q = B;", 1003), ("A.<<T>(x:T)=>T>;", 1003),
+    ("/*", 1010), ("A. /*", 1010), ("A.B.C /*", 1010)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("entity." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (probe, before, samples) in [
+        (false, "type Ω =", (refs ++ misses).map (·, 0) ++ failures),
+        (false, "type Ω = typeof", queries.map (·, 0)),
+        (true, "type Ω =", [("A.class;", 0), ("A.B /*π*/ .<T>;", 0), ("0;", 0)])] do
+      let ctx := if probe then root.enter .typeProbe else root
+      let pos := before.toUTF8.size
+      for (sample, code) in samples do
+        let text := before ++ " /*🍐*/ " ++ sample
+        let src := Spec.Lexical.utf8_text text
+        let fields ← match Initial.run grammar src (ranks.fuel src) .entity_name ctx pos with
+          | .hit n stop tr => do
+            unless code == 0 && n.span.stop ≤ stop && stop ≤ src.length do throw (IO.userError text)
+            let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+            pure [("tree", ← treeJson src n), ("stop", toJson stop), ("trace", toJson trace),
+              ("marks", toJson (tr.marks.map markJson))]
+          | .fail .miss => pure [("tree", Json.null), ("trace", .arr #[]), ("marks", .arr #[])]
+          | .fail (.syntaxError p) => pure [("start", toJson p), ("error", .str "syntaxError")]
+          | .fail (.lexical d) => pure [("start", toJson d.offset), ("error", .str d.kind.name)]
+          | _ => throw (IO.userError s!"Unexpected entity name failure in {text}")
+        cases := cases.push (Json.mkObj ([("name", .str s!"entity{cases.size}.{ext}"),
+          ("text", .str text), ("probe", .bool probe), ("pos", toJson pos), ("code", toJson code)] ++ fields))
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2641,6 +2680,7 @@ private def probeGroups : List ProbeGroup := [
   [("terminals", terminalCases), ("terminalMisses", terminalMisses)],
   [("nameParts", nodeCases "namePart" namePartSites), ("namePartMisses", namePartMisses)],
   [("qualified", qualifiedCases)],
+  [("entities", entityCases)],
   [("namespaceWords", nodeCases "namespaceWord" namespaceWordSites),
    ("namespaceWordMisses", namespaceWordMisses)],
   [("assignments", binaryPairs true), ("operators", operatorCases)],

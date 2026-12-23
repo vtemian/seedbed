@@ -48,6 +48,7 @@ const {
   thisParameters, parameters, parameterLists, terminals, terminalMisses,
   nameParts, namePartMisses,
   qualified,
+  entities,
   namespaceWords, namespaceWordMisses,
 } = JSON.parse(raw)
 const layouts = new Map(schema)
@@ -3703,6 +3704,73 @@ assert.deepEqual(jsxMemberCoverage, new Set([
   'jsx_member_name.1010', 'jsx_tag_name.1010', 'jsx_closing_element.1005',
   'jsx_closing_element.1381', 'jsx_closing_element.1382',
 ]))
+
+const entityCoverage = new Map(['ts', 'tsx', 'd.ts'].map(ext => [ext, new Set()]))
+const entityMark = /^(entity_name|identifier_or_keyword|property_identifier|qualified_name|property_access)\./
+for (const { name, text, probe, pos, code, error, start, tree, stop, trace, marks } of entities) {
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const seen = entityCoverage.get(name.slice(name.indexOf('.') + 1))
+  const scope = probe ? (file.isDeclarationFile ? 'ambientProbe' : 'typeProbe') : undefined
+  if (code) {
+    checkFirstError(file, code, start, error)
+    rustRule(file, 'entity_name', pos, { error, offset: start }, [], scope)
+    seen.add(code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const { type } = file.statements[0]
+  const query = ts.isTypeQueryNode(type)
+  const owner = query ? type.exprName : type.typeName
+  if (tree === null) {
+    assert.ok(!query && !ts.isTypeReferenceNode(type), text)
+    assert.equal(view.offset(type.pos), pos, text)
+    assert.deepEqual([trace, marks], [[], []], text)
+    rustRule(file, 'entity_name', pos, null, [], scope)
+    seen.add(probe ? 'probe.miss' : 'miss')
+    continue
+  }
+  assert.ok(query || ts.isTypeReferenceNode(type), text)
+  assert.equal(view.offset(owner.pos), pos, text)
+  assert.deepEqual(projectFull(file, layouts, owner), tree, text)
+  const dot = type.getChildren(file).find(n => n.kind === k.DotToken)
+  const end = view.offset(owner.end)
+  assert.equal(tree.span[1], end, text)
+  compareTrace(file, dot ? trace.slice(0, -1) : trace, owner)
+  if (dot) {
+    assert.equal(dot.pos, owner.end, text)
+    assert.ok(type.typeArguments && text[ts.skipTrivia(text, dot.end)] === '<', text)
+    assert.equal(stop, view.offset(dot.end), text)
+    assert.ok(stop > end, text)
+    compareTrace(file, trace.slice(-1), dot)
+    seen.add(probe ? 'probe.typeDot' : 'typeDot')
+  } else {
+    assert.equal(stop, end, text)
+    seen.add(probe ? 'probe.name' : 'name')
+    if (type.typeArguments) seen.add('plainArgs')
+  }
+  let head = owner
+  let parts = 0
+  while (ts.isQualifiedName(head)) {
+    assert.ok(ts.isIdentifier(head.right), text)
+    head = head.left
+    parts++
+  }
+  assert.ok(ts.isIdentifier(head), text)
+  if (parts >= 64) seen.add('long')
+  if (query && head.text === 'if') seen.add('reserved')
+  if (head.text.startsWith('#')) seen.add('hash')
+  const count = 1 + 2 * parts + (dot ? 1 : 0)
+  assert.deepEqual(trace.map(([goal]) => goal), Array(count).fill('normal'), text)
+  const expected = typeMarks(file, view, type).filter(([id, from, to]) =>
+    from >= pos && to <= stop && entityMark.test(id))
+  assert.deepEqual(marks, expected, text)
+  rustRule(file, 'entity_name', pos, [tree, stop], trace, scope)
+}
+for (const [ext, seen] of entityCoverage) {
+  assert.deepEqual(seen, new Set(['name', 'miss', 'plainArgs', 'typeDot', 'long', 'reserved', 'hash',
+    'probe.name', 'probe.miss', 'probe.typeDot', 1003, 1010]), ext)
+}
 
 const atomKinds = new Map([
   ['primary_expression.name', [k.Identifier]], ['primary_expression.private', [k.PrivateIdentifier]],
