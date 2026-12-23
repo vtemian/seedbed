@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use mark, Step
 from Rattle.seedbed_typescript.specs.Goals use method, type-parameters, parameters, annotation, block
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.MethodRules cap use complete
-from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore, method-params, method-result
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.GrowthAt true use compose
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
@@ -36,10 +36,10 @@ derive {r = Err _} _ ok _ _ _ _ _ = absurd (grind only (ok))
 derive {m} {k} {async} {gen} {obj} {exported} {a} {b} {r = Ok _}
     (node (complete {x} {y} d _ end eq) next) _ first pre same prior cur =
     let types = next (type-parameters true a d.0 (Ok tt)) (inl (inl refl)) in
-    let args = next (parameters false true (context async gen d.0) d.1 (Ok tt)) (inl (inr (inl refl))) in
-    let ret = next (annotation true true (context (a.in_async || exported) a.generator d.1) x (Ok tt)) (inl (inr (inr refl))) in
+    let args = next (parameters false true (method-params async gen exported a d.0) d.1 (Ok tt)) (inl (inr (inl refl))) in
+    let ret = next (annotation true true (method-result exported a d.1) x (Ok tt)) (inl (inr (inr refl))) in
     let head = header async gen (a.in_async || exported) a.generator
-        d.0.decorator_await d.1.decorator_await a d.0 d.1 x types args ret cur.1 in
+        (a.in_async || exported) a.decorator_await a d.0 d.1 x types args ret cur.1 in
     let moved = compose (compose (run types) (run args)) (run ret) in
     let now = advance a x cur moved in
     let cases : (x.token.kind ≡ 19) ⊎ ¬ (x.token.kind ≡ 19) = grind in

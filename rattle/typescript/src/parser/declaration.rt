@@ -684,13 +684,15 @@ pub(super) fn parse_method(p: &mut Parser, mark: Mark, kind: usize, asynchronous
     ensures root { result ≡ Ok tt → forms.Root mark kind p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    let outer = (p.in_async, p.generator);
+    let outer = (p.in_async, p.generator, p.decorator_await);
     parse_type_parameters(p, true)?;
     p.in_async = asynchronous;
     p.generator = generator;
+    p.decorator_await = outer.0 || exported;
     parse_parameters(p, false, true)?;
     p.in_async = outer.0 || exported;
     p.generator = outer.1;
+    p.decorator_await = outer.2;
     parse_return_annotation(p)?;
     if p.at(OPEN_BRACE) {
         p.in_async = asynchronous;
