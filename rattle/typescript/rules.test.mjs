@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
-import { compilerRules, parserFunctions, statementCases } from './compiler.mjs'
+import { compilerRules, declarationCases, parserFunctions, statementCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -186,6 +186,29 @@ test('statement dispatch follows compiler cases, arguments and fallthrough', () 
   const truncated = fn.getText().replace(/case 85 [^:]+:/, '')
   const changed = ts.createSourceFile('truncated.js', truncated, ts.ScriptTarget.Latest, true)
   assert.throws(() => statementCases(changed.statements[0]), /Incomplete statement switch/)
+})
+
+test('the compiler declaration switch resolves fallthrough, imports and nested exports', () => {
+  const fn = parserFunctions().get('parseDeclarationWorker')
+  const cases = declarationCases(fn)
+  const k = ts.SyntaxKind
+  assert.equal(cases.size, 15)
+  assert.equal([...cases.values()].flat().length, 18)
+  for (const token of [k.VarKeyword, k.LetKeyword, k.ConstKeyword, k.UsingKeyword, k.AwaitKeyword]) {
+    assert.deepEqual(cases.get(token), [k.VariableStatement])
+  }
+  assert.deepEqual(cases.get(k.ImportKeyword), [k.ImportDeclaration, k.ImportEqualsDeclaration])
+  assert.deepEqual(cases.get(k.ExportKeyword), [k.ExportAssignment, k.NamespaceExportDeclaration, k.ExportDeclaration])
+  const mutate = (before, after) => () => {
+    const source = fn.getText().replace(before, after)
+    const changed = ts.createSourceFile('worker.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(changed.parseDiagnostics.length, 0)
+    return declarationCases(changed.statements[0])
+  }
+  assert.throws(mutate(/case 115 [^:]+:/, ''), /Incomplete declaration dispatch/)
+  assert.throws(mutate('case 115 ', 'case 121 '), /Duplicate or invalid/)
+  assert.throws(mutate('parseExportAssignment', 'parseExportDeclaration'), /Unexpected export dispatch/)
+  assert.throws(mutate('283 ', '284 '), /Expected missing declaration/)
 })
 
 test('the compiler inventory follows callbacks and source file reparsing', () => {

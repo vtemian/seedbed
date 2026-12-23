@@ -72,6 +72,89 @@ export function statementCases(fn) {
   return cases
 }
 
+function tokenSwitch(node) {
+  if (!ts.isSwitchStatement(node) || node.expression.getText() !== 'token()') {
+    throw Error('Expected declaration token switch')
+  }
+  const arms = new Map()
+  const pending = []
+  for (const clause of node.caseBlock.clauses) {
+    if (ts.isDefaultClause(clause)) {
+      if (pending.length || arms.has(null)) throw Error('Unexpected declaration default')
+      arms.set(null, clause.statements)
+      continue
+    }
+    const token = clause.expression
+    if (!ts.isNumericLiteral(token) || arms.has(null)) throw Error('Expected declaration token number')
+    pending.push(Number(token.text))
+    if (!clause.statements.length) continue
+    for (const k of pending) {
+      if (k > ts.SyntaxKind.LastToken || arms.has(k)) throw Error('Duplicate or invalid declaration token')
+      arms.set(k, clause.statements)
+    }
+    pending.length = 0
+  }
+  if (pending.length || !arms.has(null)) throw Error('Incomplete declaration switch')
+  return arms
+}
+
+function declarationRoots(body) {
+  const [action] = body
+  if (body.length !== 1 || !ts.isReturnStatement(action) || !ts.isCallExpression(action.expression)) {
+    throw Error('Expected declaration parser call')
+  }
+  const call = action.expression
+  if (!ts.isIdentifier(call.expression) || !call.expression.text.startsWith('parse') ||
+      call.arguments.map(a => a.getText()).join(',') !== 'pos,hasJSDoc,modifiersIn') {
+    throw Error('Unexpected declaration parser signature')
+  }
+  return call.expression.text.slice(5).split('Or').map(name => {
+    const kind = ts.SyntaxKind[name]
+    if (!Number.isInteger(kind) || !ts.isStatement({ kind })) throw Error('Unexpected declaration root ' + name)
+    return kind
+  })
+}
+
+function exportRoots(body) {
+  if (body.length !== 2 || !ts.isExpressionStatement(body[0]) || body[0].expression.getText() !== 'nextToken()') {
+    throw Error('Expected export keyword consumption')
+  }
+  const arms = tokenSwitch(body[1])
+  const k = ts.SyntaxKind
+  const expected = new Map([[k.DefaultKeyword, k.ExportAssignment], [k.EqualsToken, k.ExportAssignment],
+    [k.AsKeyword, k.NamespaceExportDeclaration], [null, k.ExportDeclaration]])
+  const roots = new Set()
+  for (const [token, branch] of arms) {
+    const result = declarationRoots(branch)
+    if (result.length !== 1 || result[0] !== expected.get(token)) throw Error('Unexpected export dispatch')
+    expected.delete(token)
+    roots.add(result[0])
+  }
+  if (expected.size) throw Error('Incomplete export switch')
+  return [...roots]
+}
+
+export function declarationCases(fn) {
+  if (fn.body.statements.length !== 1) throw Error('Expected declaration worker')
+  const arms = tokenSwitch(fn.body.statements[0])
+  const [guard, fallback] = arms.get(null)
+  if (arms.size !== 16 || arms.get(null).length !== 2 || !ts.isIfStatement(guard) ||
+      guard.expression.getText() !== 'modifiersIn' || fallback.getText() !== 'return void 0;') {
+    throw Error('Incomplete declaration dispatch')
+  }
+  const missing = guard.thenStatement.statements[0].declarationList.declarations[0].initializer
+  if (!ts.isCallExpression(missing) || missing.expression.getText() !== 'createMissingNode' ||
+      Number(missing.arguments[0].getText()) !== ts.SyntaxKind.MissingDeclaration) {
+    throw Error('Expected missing declaration recovery')
+  }
+  arms.delete(null)
+  const cases = new Map()
+  for (const [token, body] of arms) {
+    cases.set(token, token === ts.SyntaxKind.ExportKeyword ? exportRoots(body) : declarationRoots(body))
+  }
+  return cases
+}
+
 export function compilerRules() {
   const functions = parserFunctions()
   const root = functions.get('parseSourceFileWorker')
