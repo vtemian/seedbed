@@ -365,6 +365,40 @@ fn type_operator_fields(
     ))
 }
 
+fn tuple_type_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    if let full::Kind::NamedTupleMember {
+        dots,
+        name,
+        question,
+        ty,
+    } = *kind
+    {
+        let dots = optional_node(src, state, dots)?;
+        let name = node_by_id(src, state, name)?;
+        let question = optional_node(src, state, question)?;
+        let ty = node_by_id(src, state, ty)?;
+        let fields = format!(
+            r#"["dotDotDotToken",{dots}],["name",{name}],["questionToken",{question}],["type",{ty}]"#
+        );
+        return Ok(("NamedTupleMember", fields));
+    }
+    let (label, id) = if let full::Kind::OptionalType(id) = *kind {
+        ("OptionalType", id)
+    } else if let full::Kind::RestType(id) = *kind {
+        ("RestType", id)
+    } else if let full::Kind::ParenthesizedType(id) = *kind {
+        ("ParenthesizedType", id)
+    } else {
+        return Err(io::Error::other("expected a tuple element or group"));
+    };
+    let value = node_by_id(src, state, id)?;
+    Ok((label, format!(r#"["type",{value}]"#)))
+}
+
 fn postfix_type_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1250,10 +1284,10 @@ fn node_fields(
         }
         FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind)?,
         SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind)?,
-        full::Kind::ParenthesizedType(id) => {
-            let value = node_by_id(src, state, id)?;
-            ("ParenthesizedType", format!(r#"["type",{value}]"#))
-        }
+        full::Kind::ParenthesizedType(_)
+        | full::Kind::OptionalType(_)
+        | full::Kind::RestType(_)
+        | full::Kind::NamedTupleMember { .. } => tuple_type_fields(src, state, &node.kind)?,
         full::Kind::PrefixUnaryExpression { .. } | full::Kind::PostfixUnaryExpression { .. } => {
             unary_fields(src, state, node)?
         }

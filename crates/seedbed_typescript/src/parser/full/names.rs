@@ -325,6 +325,8 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::NonNullExpression(i)
         | K::ArrayType(i)
         | K::JsDocNullableType(i, _)
+        | K::OptionalType(i)
+        | K::RestType(i)
         | K::JsDocNonNullableType(i, _)
         | K::JsxClosingElement(i)
         | K::NamespaceImport(i)
@@ -377,6 +379,15 @@ fn inspect(t: &Table, n: &Node) -> Summary {
                 t.optional(*attributes),
                 join(t.optional(*qualifier), t.optional_items(arguments)),
             ),
+        ),
+        K::NamedTupleMember {
+            dots,
+            name,
+            question,
+            ty,
+        } => join(
+            t.optional(*dots),
+            join(t.child(*name), join(t.optional(*question), t.child(*ty))),
         ),
         K::TypePredicate {
             modifier,

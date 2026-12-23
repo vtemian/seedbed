@@ -140,6 +140,15 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       apply matches_plain rfl
       erw [importOf_complete fields]
       exact h.child hi
+    case NamedTupleMember =>
+      obtain ⟨_, dots, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, label, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, question, h₃⟩ := Option.bind_eq_some_iff.mp h₂
+      obtain ⟨_, ty, rfl⟩ := Option.map_eq_some_iff.mp h₃
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.optional dots).combine
+        ((h.child label).combine ((h.optional question).combine (h.child ty)))
     case TypePredicate =>
       obtain ⟨_, kw, h₁⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, subjectRel, h₂⟩ := Option.bind_eq_some_iff.mp h₁

@@ -344,6 +344,14 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .IndexedAccessType i j =>
       (resolve t i).bind fun base => (resolve t j).map fun index =>
         .mk span .indexedAccessType (.child base (.child index .nil)) flags
+    | .RestType i => (resolve t i).map fun child =>
+      .mk span .restType (.child child .nil) flags
+    | .OptionalType i => (resolve t i).map fun child =>
+      .mk span .optionalType (.child child .nil) flags
+    | .NamedTupleMember dots label question ty =>
+      (resolveOptional t dots).bind fun d => (resolve t label).bind fun id =>
+        (resolveOptional t question).bind fun q => (resolve t ty).map fun child =>
+          .mk span .namedTupleMember (.optional d (.child id (.optional q (.child child .nil)))) flags
     | .JsDocNullableType i isPostfix => (resolve t i).map fun value =>
       .mk span .jSDocNullableType (.child value (.flag isPostfix .nil)) flags
     | .JsDocNonNullableType i isPostfix => (resolve t i).map fun value =>
