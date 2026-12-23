@@ -8,9 +8,6 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def tuplePending (d : Nat) : Failure :=
-  if d = 0 then .exhausted else .pending .tuple_element
-
 inductive TupleSlot where
   | lexical (e : Diagnostic)
   | strict (offset : Nat)
@@ -28,11 +25,6 @@ def tupleSlot (src : Source) (ctx : Context) (pos : Nat) : TupleSlot :=
 
 variable {src : Source} {call : Call Value} {ctx : Context} {pos d : Nat} {t : Token}
   {extra : Rule → Bool}
-
-theorem tuplePending_run (off : extra .tuple_element = false) :
-    run (incremental extra) src d .tuple_element ctx pos = .fail (tuplePending d) := by
-  rw [run, incremental_pending rfl off]
-  cases d <;> rfl
 
 theorem tupleSlot_hole (hit : tupleSlot src ctx pos = .hole t) :
     scan src pos .normal ctx.mode = .ok t ∧ t.kind = .comma := by
@@ -70,50 +62,84 @@ private theorem tupleStart_other (hs : scan src pos .normal ctx.mode = .ok t)
     simp [eval, hs, hk]
   simp only [tupleStart, typeStart, eval_choice, eval_map, same]
 
-private theorem tupleAdjacent_miss (hs : scan src pos .normal ctx.mode = .ok t)
-    (hk : t.kind = .comma) (probe : ctx.flags.typeProbe = true) :
-    eval src call ctx pos tupleAdjacent = .fail .miss := by
-  have lead : typeArgumentLead ctx .comma = false := by
-    simp [typeArgumentLead, show NameRole.ordinary.accepts .comma = false by decide +kernel]
-  simp [tupleAdjacent, tupleActual, tupleStart, typeStart, groupedTypeStart, signedTypeStart,
-    eval, tok, hs, hk, probe, lead, Failure.speculate]
+def tupleOne (src : Source) (ctx : Context) (child : Nat → Reply Node) (pos : Nat) : Reply Node :=
+  match tupleSlot src ctx pos with
+  | .lexical e => .fail (.lexical e)
+  | .strict offset => .fail (.syntaxError offset)
+  | .element => child pos
+  | .hole _ | .done => .fail .miss
 
-theorem eval_tupleItem (blocked : ∀ q, call .tuple_element ctx q = .fail (tuplePending d)) :
-    eval src call ctx pos tupleItem =
-      match tupleSlot src ctx pos with
-      | .lexical e => .fail (.lexical e)
-      | .strict offset => .fail (.syntaxError offset)
-      | .element => .fail (tuplePending d)
-      | .done => .fail .miss
-      | .hole _ => .hit [Node.missingType ctx pos] pos {} := by
+def tupleNext (src : Source) (ctx : Context) (child : Nat → Reply Node) (pos : Nat) : Reply Node :=
+  if ctx.flags.typeProbe then tupleOne src ctx child pos else .fail .miss
+
+def tupleChunk (src : Source) (ctx : Context) (child : Nat → Reply Node) (pos : Nat) :
+    Reply (List Node) :=
+  match tupleSlot src ctx pos with
+  | .hole _ => .hit [Node.missingType ctx pos] pos {}
+  | _ =>
+    match tupleOne src ctx child pos with
+    | .fail why => .fail why
+    | .hit value q first =>
+      match gather (tupleNext src ctx child) q (src.length - q + 1) with
+      | .fail why => .fail why
+      | .hit vs stop rest => .hit (value :: vs) stop (first.append rest)
+
+private theorem eval_tupleActual :
+    eval src call ctx pos tupleActual = tupleOne src ctx (call .tuple_element ctx) pos := by
+  rw [tupleActual, eval, eval, tupleOne, tupleSlot]
+  cases hs : scan src pos .normal ctx.mode with
+  | error =>
+    simp [tupleStart, typeStart, groupedTypeStart, tok, eval, hs, Failure.speculate]
+  | ok t =>
+    by_cases hk : t.kind = .comma
+    · have lead : typeArgumentLead ctx .comma = false := by
+        simp [typeArgumentLead, show NameRole.ordinary.accepts .comma = false by decide +kernel]
+      cases hp : ctx.flags.typeProbe <;>
+        simp [tupleStart, typeStart, groupedTypeStart, signedTypeStart, eval, tok, hs,
+          hk, hp, lead, Failure.speculate]
+    · rw [tupleStart_other hs hk]
+      cases h : typeAheadAt src ctx t <;> cases hc : call .tuple_element ctx pos <;>
+        simp [eval_ref, hk, h, hc, Derivation.append]
+
+private theorem eval_tupleAdjacent :
+    eval src call ctx pos tupleAdjacent = tupleNext src ctx (call .tuple_element ctx) pos := by
+  rw [tupleAdjacent, eval, eval, eval, eval, tupleNext]
+  cases ctx.flags.typeProbe with
+  | false => rfl
+  | true =>
+    simp only [↓reduceIte, eval_tupleActual]
+    cases tupleOne src ctx (call .tuple_element ctx) pos <;> rfl
+
+theorem eval_tupleItem :
+    eval src call ctx pos tupleItem = tupleChunk src ctx (call .tuple_element ctx) pos := by
   change eval src call ctx pos (.map (fun (n, ns) => n :: ns)
     (.seq (.choice missingTypeArgument tupleActual) (.many tupleAdjacent))) = _
-  rw [eval, eval, eval_choice, missingTypeArgument_result, tupleSlot]
+  rw [eval, eval, eval_choice, missingTypeArgument_result, eval_tupleActual]
+  have next : (fun p => eval src call ctx p tupleAdjacent) =
+      tupleNext src ctx (call .tuple_element ctx) := by
+    funext p
+    exact eval_tupleAdjacent
+  simp only [eval_many, next, tupleChunk]
   cases hs : scan src pos .normal ctx.mode with
-  | error e =>
-    cases ctx.flags.typeProbe <;>
-      simp [choiceReply, tupleActual, tupleStart, typeStart, groupedTypeStart, tok, eval,
-        hs, Failure.speculate]
+  | error =>
+    cases hp : ctx.flags.typeProbe <;> simp [hp, tupleSlot, tupleOne, hs, choiceReply]
   | ok t =>
     by_cases hk : t.kind = .comma
     · cases hp : ctx.flags.typeProbe with
-      | false =>
-        simp [hk, choiceReply, tupleActual, tupleStart, typeStart, groupedTypeStart, tok, eval,
-          hs, hp, Failure.speculate]
+      | false => simp [hp, hs, hk, tupleSlot, tupleOne, choiceReply]
       | true =>
-        simp only [ite_eq_left hk, ↓reduceIte, choiceReply]
-        rw [eval_many, gather]
-        simp only [tupleAdjacent_miss hs hk hp]
+        have miss : tupleNext src ctx (call .tuple_element ctx) pos = .fail .miss := by
+          simp [tupleNext, tupleOne, hp, tupleSlot, hs, hk]
+        simp only [hp, hk, ↓reduceIte, choiceReply, tupleSlot, hs, gather, miss]
         rfl
-    · have act : eval src call ctx pos tupleActual =
-          if typeAheadAt src ctx t then .fail (tuplePending d) else .fail .miss := by
-        rw [tupleActual, eval, eval, tupleStart_other hs hk]
-        cases typeAheadAt src ctx t with
-        | false => rfl
-        | true =>
-          simp only [↓reduceIte, eval_ref, blocked]
-      rw [act]
-      cases ctx.flags.typeProbe <;> cases ha : typeAheadAt src ctx t <;>
-        simp [hk, ha, choiceReply]
+    · cases ha : typeAheadAt src ctx t with
+      | false =>
+        cases hp : ctx.flags.typeProbe <;> simp [hp, hs, hk, ha, tupleSlot, tupleOne, choiceReply]
+      | true =>
+        simp only [tupleSlot, tupleOne, hs, ha, ite_eq_right hk, ↓reduceIte, ite_self, choiceReply]
+        cases call .tuple_element ctx pos with
+        | fail => rfl
+        | hit n q tr =>
+          cases gather (tupleNext src ctx (call .tuple_element ctx)) q (src.length - q + 1) <;> rfl
 
 end Spec.TypeScript.Full
