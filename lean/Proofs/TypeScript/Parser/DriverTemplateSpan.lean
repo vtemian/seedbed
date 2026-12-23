@@ -8,7 +8,8 @@ open Spec.TypeScript
 theorem after_child_spec (src : Slice U8) (s t : full.Parser) (f : Flavor) (ctx : Initial.Context)
     (pos depth : Nat) (r : Reply) (answer : Initial.Reply Full.Node)
     (hm : ctx.mode = specMode s.mode) (h32 : U32.max < Usize.max)
-    (post : dispatch.StagePost (NodeValue (specSource src)) s r t answer) :
+    (advance : ∀ {v stop tr}, answer = .hit v stop tr → pos ≤ stop)
+    (post : dispatch.StagePost (dispatch.CursorValue (specSource src) pos) s r t answer) :
     after_child src t f (full.project ctx) r ⦃ next u => Delivers src depth (nodePost src s
       (Full.templateSpanReply (specSource src) ctx pos (rule.decode (.Node f.spanRule)) f.target
         (specGoal f.continuationGoal) answer)) next u ⦄ := by
@@ -26,12 +27,14 @@ theorem after_child_spec (src : Slice U8) (s t : full.Parser) (f : Flavor) (ctx 
       case TooLarge => exact result
       all_goals rw [result]; rfl
   | Ok x =>
-    obtain ⟨value, stop, tr, rfl, ⟨p, rfl, rel⟩, tokens⟩ := result
-    obtain ⟨rfl, spanEq, means⟩ := rel
+    obtain ⟨value, stop, tr, hit, rel, tokens⟩ := result
+    obtain ⟨p, unpacked, valid⟩ := cursor.unpack_spec rel (advance hit)
+    rw [hit, valid.end_eq]
+    simp only [after_child, unpacked, Std.bind_ok]
     let first := { tr with marks :=
-      ⟨rule.decode (.Node f.spanRule), f.target.childLabel, pos, p.span.stop.val⟩ :: tr.marks }
+      ⟨rule.decode (.Node f.spanRule), f.target.childLabel, pos, p.stop.val⟩ :: tr.marks }
     exact continuation_spec src s t f ctx p value first depth
-      (hm.trans (congrArg specMode ext.1.symm)) h32 ext ⟨rfl, spanEq, means⟩ tokens
+      (hm.trans (congrArg specMode ext.1.symm)) h32 ext valid.node_rel valid.gap tokens
 
 theorem span_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : Flavor)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -50,11 +53,11 @@ theorem span_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : Fla
     (fun _ _ result => (post_span f).mpr result)
   rw [run_span f q.depth.val on]
   apply Delivers.call (Nat.lt_succ_self _)
-    (ih s child (.Node f.childRule) (f.childContext ctx) rfl mode rfl h)
-  intro r t answer
-  have post := (post_child (src := specSource src) (d := q.depth.val) (pos := q.pos.val)
-    (ctx := f.childContext ctx) f).mp answer
+    (ih.cursorNode (q := child) (ctx := f.childContext ctx) f.childRule (by cases f <;> rfl) mode rfl h)
+  intro r t post
   rw [resume, hc]
-  exact after_child_spec src s t f ctx q.pos.val (q.depth.val + 1) r _ hm h32 post
+  refine after_child_spec src s t f ctx q.pos.val (q.depth.val + 1) r _ hm h32 ?_ post
+  intro v stop tr hit
+  exact nodeRun_le hit
 
 end seedbed_typescript.parser.driver.template
