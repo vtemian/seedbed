@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.FileFields use Body, append, Document, Orig
 from Rattle.seedbed_typescript.specs.Statements use Statement
 from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning, Loop
 from Rattle.seedbed_typescript.specs.Slots use Starts
-from Rattle.seedbed_typescript.specs.StatementDispatch use Fields, resolve
+from Rattle.seedbed_typescript.specs.StatementDispatch use Fields, Layout, resolve, cover
 from Rattle.seedbed_typescript.specs.StatementDispatch 256 use Conditional
 from Rattle.seedbed_typescript.specs.ArmPath use Direct, body as choose
 from Rattle.seedbed_typescript.specs.FlowFields use Arm
@@ -157,12 +157,17 @@ follow rows (module-item parent path item) =
     let body = modules.locate d.1 (d.4.10 refl) path in
     project (lookup item body.0.4)
 
+abbrev pub Classified : List ℕ → ℕ → ℕ → ℕ → View → Type 0
+Classified s k first stop kids =
+    (d : Roles s k first stop kids) × Layout d.1 s d.0 first stop kids k
+
 abbrev pub ThroughControls : List ℕ → View → Type 0
 ThroughControls s tree =
     (start : ℕ) (body : View) → tree ≡ FileView start (length s) body →
-    (k first stop : ℕ) (kids : View) → Reach body k first stop kids → Roles s k first stop kids
+    (k first stop : ℕ) (kids : View) → Reach body k first stop kids → Classified s k first stop kids
 
 pub through : {s : List ℕ} {tree : View} → Document s tree → ThroughControls s tree
 through d start body eq _ _ _ _ path =
     let same : body ≡ d.2 = grind only (eq, d.3) in
-    follow d.5 (rw same at path)
+    let roles = follow d.5 (rw same at path) in
+    (roles, cover roles.1 roles.2 roles.4)

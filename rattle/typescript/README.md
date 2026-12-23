@@ -286,6 +286,16 @@ an optional clause from aliases with a qualified name or an external
 module reference. [ExportFields](specs/ExportFields.antt) distinguishes
 namespace names, assignment operands, local lists and re-exports.
 
+[StatementDispatch.cover](specs/StatementDispatch.antt) constructs
+one of 17 field layouts for every kind in the grammar's statement set.
+The 30 kinds are 242 through 260, 263 through 268, 271 through 273,
+278 and 279. Extending the coverage premise to 269 without adding a
+layout failed at that kind. [StatementPath.through](specs/StatementPath.antt)
+returns this classification for each supported path in either public
+parser's tree. The field detail varies by kind. For instance, an empty
+statement has an observed semicolon and no children, while a loop's
+layout identifies its body and leaves the header to the loop rules.
+
 Paths through function and class expressions and other field roles
 remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate

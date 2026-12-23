@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
 from Rattle.seedbed_typescript.specs.Goals use Goal, block, control, statement, expression, selection, handler, jump, declaration, variable-statement, import-statement
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.ChoiceRules cap use Branch, Call
-from Rattle.seedbed_typescript.specs.StatementEntry cap use Lead, Import, Export
+from Rattle.seedbed_typescript.specs.StatementEntry cap use Statement, Lead, Import, Export
 from Rattle.seedbed_typescript.specs.BodyOrigin cap use simple
 from Rattle.seedbed_typescript.specs.Fields use closed, agree, kind
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
@@ -209,3 +209,80 @@ resolve file a b k kids actual cur output =
         let eq = agree a b {x = add nil k a.token.start b.end kids}
             {y = add nil v.0 a.token.start b.end v.1} output v.3 in
         grind only (eq, v.2))
+
+pub data Layout (s : List ℕ) (i start stop : ℕ) (kids : View) : ℕ → Type 0 where
+    braced : ((first end : ℕ) × Observed s i start first 19 × Body s first kids end × Token s end 20 stop) → Layout s i start stop kids 242
+    flow : {k : ℕ} → Conditional k → flows.Shape s k kids → Layout s i start stop kids k
+    iteration-layout : {k : ℕ} → Loop k → loops.Last s kids → Layout s i start stop kids k
+    simple-layout : {k : ℕ} → origin.Simple k → simple-fields.Shape s start stop k kids → Layout s i start stop kids k
+    selection-layout : switches.Shape s stop kids → Layout s i start stop kids 256
+    protected-layout : handlers.Shape s kids → Layout s i start stop kids 259
+    jump-layout : {k : ℕ} → jumps.JumpNode k → jumps.Shape s i start k kids → Layout s i start stop kids k
+    routine : functions.Shape s stop kids → Layout s i start stop kids 263
+    object : classes.Shape s stop kids → Layout s i start stop kids 264
+    empty : (Observed s i start stop 27 × kids ≡ nil) → Layout s i start stop kids 243
+    module-layout : modules.Shape cap s stop kids → Layout s i start stop kids 268
+    binding : variables.Shape s stop kids → Layout s i start stop kids 244
+    enumeration : enums.Shape s stop kids → Layout s i start stop kids 267
+    alias : aliases.Shape s stop kids → Layout s i start stop kids 266
+    interface : interfaces.Shape s stop kids → Layout s i start stop kids 265
+    load : {k : ℕ} → Import k → imports.Shape s k stop kids → Layout s i start stop kids k
+    publish : {k : ℕ} → Export k → exports.Shape s k stop kids → Layout s i start stop kids k
+
+pub cover : {s : List ℕ} {i k start stop : ℕ} {kids : View} →
+    Statement k → Fields s i k start stop kids → Layout s i start stop kids k
+cover {k = k} hit d =
+    let cases : (((((k ≡ 242) ⊎ Conditional k) ⊎ (Loop k ⊎ origin.Simple k)) ⊎
+        (((k ≡ 256) ⊎ (k ≡ 259)) ⊎ (jumps.JumpNode k ⊎ (k ≡ 263)))) ⊎
+        ((((k ≡ 264) ⊎ (k ≡ 243)) ⊎ ((k ≡ 268) ⊎ (k ≡ 244))) ⊎
+        (((k ≡ 267) ⊎ (k ≡ 266)) ⊎ ((k ≡ 265) ⊎ (Import k ⊎ Export k))))) =
+        grind only (hit) in
+    elim cases [
+      | inl left ↦ elim left [
+          | inl left ↦ elim left [
+              | inl left ↦ elim left [
+                  | inl h ↦ rw h (braced (d.0 h))
+                  | inr h ↦ flow h (d.1 h)
+                ]
+              | inr right ↦ elim right [
+                  | inl h ↦ iteration-layout h (d.2 h)
+                  | inr h ↦ simple-layout h (d.3 h)
+                ]
+            ]
+          | inr right ↦ elim right [
+              | inl left ↦ elim left [
+                  | inl h ↦ rw h (selection-layout (d.4 h))
+                  | inr h ↦ rw h (protected-layout (d.5 h))
+                ]
+              | inr right ↦ elim right [
+                  | inl h ↦ jump-layout h (d.6 h)
+                  | inr h ↦ rw h (routine (d.7 h))
+                ]
+            ]
+        ]
+      | inr right ↦ elim right [
+          | inl left ↦ elim left [
+              | inl left ↦ elim left [
+                  | inl h ↦ rw h (object (d.8 h))
+                  | inr h ↦ rw h (empty (d.9 h))
+                ]
+              | inr right ↦ elim right [
+                  | inl h ↦ rw h (module-layout (d.10 h))
+                  | inr h ↦ rw h (binding (d.11 h))
+                ]
+            ]
+          | inr right ↦ elim right [
+              | inl left ↦ elim left [
+                  | inl h ↦ rw h (enumeration (d.12 h))
+                  | inr h ↦ rw h (alias (d.13 h))
+                ]
+              | inr right ↦ elim right [
+                  | inl h ↦ rw h (interface (d.14 h))
+                  | inr right ↦ elim right [
+                      | inl h ↦ load h (d.15 h)
+                      | inr h ↦ publish h (d.16 h)
+                    ]
+                ]
+            ]
+        ]
+    ]
