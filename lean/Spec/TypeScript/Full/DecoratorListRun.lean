@@ -37,7 +37,7 @@ theorem incremental_decorator_progress
         obtain ⟨_, _, _, ha, _, _⟩ := eval_seq_hit.mp hp
         obtain ⟨hs, _, _, _⟩ := normalToken_hit ha
         have bounds := (scan_valid hs).1.1.bounds
-        exact bounds.1.trans bounds.2
+        exact Nat.le_trans bounds.1 bounds.2
   exact incremental_progress (r := .decorator) rfl valid hit
 
 theorem decoratorRest_succ (read : Nat → Reply Node) (start pos : Nat) (values : List Node)

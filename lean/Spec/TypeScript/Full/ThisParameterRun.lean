@@ -23,7 +23,7 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {extra :
 
 theorem eval_thisParameter :
     eval src call ctx pos thisParameter = thisParameterReply src ctx pos (call .annotation ctx) := by
-  rw [thisParameter, eval_tag, ite_eq_left (by rfl), eval, eval, tok, eval, thisParameterReply]
+  rw [thisParameter, eval_tag, ite_eq_left (by rfl), eval_mapWithContext, eval, tok, eval, thisParameterReply]
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
