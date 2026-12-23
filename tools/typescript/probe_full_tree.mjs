@@ -1311,7 +1311,7 @@ function typeGoals(file, root, mark = () => {}) {
   return goals
 }
 
-function typeMarks(file, view, node, cover = () => {}, returnType = false) {
+function typeMarks(file, view, node, cover = () => {}, returnType = false, typeProbe = false) {
   const { text } = file
   const expected = []
   function range(id, start, end) {
@@ -1567,7 +1567,8 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false) {
       assert.deepEqual([delimiter.kind, delimiter.pos, delimiter.end],
         [colon ? k.ColonToken : k.EqualsGreaterThanToken, close.end, n.type.pos], text)
       if (isArrow) range('return_annotation.colon', delimiter.pos, n.type.end)
-      range(colon ? 'signature_return.colon' : 'signature_return.arrow', delimiter.pos, n.type.end)
+      if (colon) range('signature_return.colon', delimiter.pos, n.type.end)
+      else if (!typeProbe) range('signature_return.arrow', delimiter.pos, n.type.end)
       typeOrPredicate(n.type)
     }
     if (isArrow) return assert.equal((n.type ?? close).end, n.equalsGreaterThanToken.pos, text)
@@ -4810,7 +4811,8 @@ for (const { name, text, context, rule, input, pos, full, driver, shallow } of d
   compareDelimited(file, view, owner, pos, { args: full.tree, stop, trace: full.trace })
   const expected = [[rule + '.list', pos, stop]]
   for (const arg of owner.typeArguments) {
-    expected.push(['type_argument.type', view.offset(arg.pos), view.offset(arg.end)], ...typeMarks(file, view, arg))
+    expected.push(['type_argument.type', view.offset(arg.pos), view.offset(arg.end)],
+      ...typeMarks(file, view, arg, undefined, false, probe))
   }
   if (expr) expected.push([rule + '.call', stop, stop])
   assert.deepEqual(full.marks, expected, text)
