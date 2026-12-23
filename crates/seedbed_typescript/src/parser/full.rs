@@ -140,6 +140,26 @@ pub enum TypeOperator {
     Readonly,
 }
 
+pub enum Access {
+    Call(Option<Items>, Items),
+    Tagged(Option<Items>, NodeId),
+    Property(NodeId),
+    Element(NodeId),
+    NonNull,
+}
+
+pub struct Suffix {
+    pub action: Access,
+    pub stop: usize,
+}
+
+pub struct Chain {
+    pub question: NodeId,
+    pub first: Suffix,
+    pub rest: Vec<Suffix>,
+    pub stop: usize,
+}
+
 pub enum Kind {
     Identifier,
     PrivateIdentifier,
@@ -303,6 +323,8 @@ pub enum Kind {
         name: NodeId,
     },
     ElementAccessExpression(NodeId, NodeId),
+    QuestionDotToken,
+    Optional(NodeId, Option<NodeId>, Access),
     NonNullExpression(NodeId),
     ExpressionWithTypeArguments(NodeId, Items),
     CallExpression(NodeId, Items),

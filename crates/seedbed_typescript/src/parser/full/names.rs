@@ -1,4 +1,4 @@
-use super::{Items, Kind as K, Node, NodeId, Parser};
+use super::{Access, Items, Kind as K, Node, NodeId, Parser};
 use alloc::vec::Vec;
 
 #[derive(Clone, Copy)]
@@ -89,6 +89,16 @@ impl Table {
             None => Status::Present,
         }
     }
+}
+
+fn action(t: &Table, question: Option<NodeId>, part: &Access) -> Status {
+    let tail = match part {
+        Access::Call(types, args) => join(t.optional_items(types), t.items(args)),
+        Access::Tagged(types, tag) => join(t.optional_items(types), t.child(*tag)),
+        Access::Property(i) | Access::Element(i) => t.child(*i),
+        Access::NonNull => return Status::Present,
+    };
+    join(t.optional(question), tail)
 }
 
 fn named(t: &Table, kind: &K) -> Status {
@@ -330,6 +340,7 @@ macro_rules! name_free_leaf {
             | K::DotDotDotToken
             | K::ExclamationToken
             | K::QuestionToken
+            | K::QuestionDotToken
             | K::ColonToken
             | K::ReadonlyKeyword
             | K::PlusToken
@@ -348,6 +359,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
     let all = match &n.kind {
         K::Identifier | K::MissingTypeReference => name(n.span.start, n.span.stop),
         name_free_leaf!() => Status::Present,
+        K::Optional(left, q, part) => join(t.child(*left), action(t, *q, part)),
         K::LiteralType(i)
         | K::InferType(i)
         | K::AwaitExpression(i)

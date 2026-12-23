@@ -2,7 +2,7 @@ use crate::error::ParseError;
 use crate::parser::clause::{parse_export_clause, parse_import_clause, parse_named_bindings};
 use crate::parser::entity::parse_entity_name;
 use crate::parser::export_namespace::parse_namespace_export_declaration;
-use crate::parser::full::{Items, Parsed, Parser, Request};
+use crate::parser::full::{Chain, Items, Parsed, Parser, Request, Suffix};
 use crate::parser::jsdoc_path::parse_jsdoc_namepath_type;
 use crate::parser::jsx_delimiter::{parse_jsx_closing_fragment, parse_jsx_opening_fragment};
 use crate::parser::jsx_member::{
@@ -53,6 +53,8 @@ pub enum Value {
     Items(Items),
     Delimited(Span, Items),
     At(Parsed, usize),
+    Access(Suffix),
+    Chain(Chain),
     Terminator(Terminator),
 }
 

@@ -39,6 +39,7 @@ fn left_hand_side(state: &Parser, id: NodeId) -> bool {
             | Kind::ExpressionWithTypeArguments(..)
             | Kind::NewExpression(..)
             | Kind::NonNullExpression(_)
+            | Kind::Optional(..)
             | Kind::NoSubstitutionTemplateLiteral
             | Kind::TemplateExpression(..)
             | Kind::TaggedTemplateExpression(..)

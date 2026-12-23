@@ -16,9 +16,9 @@ use seedbed_typescript::{
 
 use super::{identifier_value, numeric_flags, spelling, string_units};
 
-fn flags(ctx: full::Context) -> String {
+fn flags(ctx: full::Context, optional: bool) -> String {
     format!(
-        "{{\"ambient\":{},\"optionalChain\":false,\"disallowIn\":{},\
+        "{{\"ambient\":{},\"optionalChain\":{optional},\"disallowIn\":{},\
          \"yieldContext\":{},\"decorator\":{},\"awaitContext\":{},\
          \"disallowConditionalTypes\":{},\"inWithStatement\":{},\
          \"possiblyContainsDynamicImport\":false,\"possiblyContainsImportMeta\":false,\
@@ -695,6 +695,7 @@ fn property_fields(
     state: &full::Parser,
     expression: full::NodeId,
     name: full::NodeId,
+    question: &str,
 ) -> io::Result<String> {
     let left = node_by_id(src, state, expression)?;
     let child = state.node(name).ok_or(io::ErrorKind::InvalidData)?;
@@ -706,7 +707,7 @@ fn property_fields(
     }
     let right = node_json(src, state, child)?;
     Ok(format!(
-        r#"["expression",{left}],["questionDotToken",null],["name",{right}]"#
+        r#"["expression",{left}],["questionDotToken",{question}],["name",{right}]"#
     ))
 }
 
@@ -714,8 +715,16 @@ fn call_target(
     src: &[u8],
     state: &full::Parser,
     head: full::NodeId,
+    question: Option<full::NodeId>,
+    types: Option<&full::Items>,
 ) -> io::Result<(String, String)> {
     let node = state.node(head).ok_or(io::ErrorKind::InvalidData)?;
+    if let Some(types) = types {
+        return Ok((node_json(src, state, node)?, items_json(src, state, types)?));
+    }
+    if question.is_some() {
+        return Ok((node_json(src, state, node)?, String::from("null")));
+    }
     if let full::Kind::ExpressionWithTypeArguments(base, ref types) = node.kind {
         return Ok((
             node_by_id(src, state, base)?,
@@ -725,13 +734,83 @@ fn call_target(
     Ok((node_json(src, state, node)?, String::from("null")))
 }
 
+fn optional_fields(
+    src: &[u8],
+    state: &full::Parser,
+    head: full::NodeId,
+    question: Option<full::NodeId>,
+    access: &full::Access,
+) -> io::Result<(&'static str, String)> {
+    let q = optional_node(src, state, question)?;
+    match access {
+        full::Access::Call(types, values) => {
+            let (left, types) = call_target(src, state, head, question, types.as_ref())?;
+            let args = items_json(src, state, values)?;
+            let fields = format!(
+                r#"["expression",{left}],["questionDotToken",{q}],["typeArguments",{types}],["arguments",{args}]"#
+            );
+            Ok(("CallExpression", fields))
+        }
+        full::Access::Tagged(types, template) => {
+            let (tag, types) = call_target(src, state, head, question, types.as_ref())?;
+            let body = node_by_id(src, state, *template)?;
+            let fields = format!(
+                r#"["tag",{tag}],["questionDotToken",{q}],["typeArguments",{types}],["template",{body}]"#
+            );
+            Ok(("TaggedTemplateExpression", fields))
+        }
+        full::Access::Property(name) => {
+            let fields = property_fields(src, state, head, *name, &q)?;
+            Ok(("PropertyAccessExpression", fields))
+        }
+        full::Access::Element(index) => {
+            let left = node_by_id(src, state, head)?;
+            let right = node_by_id(src, state, *index)?;
+            let fields = format!(
+                r#"["expression",{left}],["questionDotToken",{q}],["argumentExpression",{right}]"#
+            );
+            Ok(("ElementAccessExpression", fields))
+        }
+        full::Access::NonNull => expression_fields(src, state, "NonNullExpression", head),
+    }
+}
+
+fn suffix_json(src: &[u8], state: &full::Parser, item: &full::Suffix) -> io::Result<String> {
+    let stop = item.stop;
+    let (kind, types, payload) = match &item.action {
+        full::Access::Call(types, args) => ("call", types.as_ref(), items_json(src, state, args)?),
+        full::Access::Tagged(types, id) => ("tagged", types.as_ref(), node_by_id(src, state, *id)?),
+        full::Access::Property(id) => ("property", None, node_by_id(src, state, *id)?),
+        full::Access::Element(id) => ("element", None, node_by_id(src, state, *id)?),
+        full::Access::NonNull => ("nonNull", None, String::from("null")),
+    };
+    let types = match types {
+        Some(xs) => items_json(src, state, xs)?,
+        None => String::from("null"),
+    };
+    Ok(format!(r#"["{kind}",{types},{payload},{stop}]"#))
+}
+
+fn chain_json(src: &[u8], state: &full::Parser, chain: &full::Chain) -> io::Result<String> {
+    let question = node_by_id(src, state, chain.question)?;
+    let mut steps = suffix_json(src, state, &chain.first)?;
+    for item in &chain.rest {
+        steps.push(',');
+        steps.push_str(&suffix_json(src, state, item)?);
+    }
+    let stop = chain.stop;
+    Ok(format!(
+        r#"{{"question":{question},"steps":[{steps}],"stop":{stop}}}"#
+    ))
+}
+
 fn access_fields(
     src: &[u8],
     state: &full::Parser,
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
     if let full::Kind::PropertyAccessExpression { expression, name } = node.kind {
-        let fields = property_fields(src, state, expression, name)?;
+        let fields = property_fields(src, state, expression, name, "null")?;
         return Ok(("PropertyAccessExpression", fields));
     }
     if let full::Kind::ElementAccessExpression(head, index) = node.kind {
@@ -754,7 +833,7 @@ fn access_fields(
         ));
     }
     if let full::Kind::TaggedTemplateExpression(head, template) = node.kind {
-        let (tag, types) = call_target(src, state, head)?;
+        let (tag, types) = call_target(src, state, head, None, None)?;
         let body = node_by_id(src, state, template)?;
         let fields = format!(
             r#"["tag",{tag}],["questionDotToken",null],["typeArguments",{types}],["template",{body}]"#
@@ -762,7 +841,7 @@ fn access_fields(
         return Ok(("TaggedTemplateExpression", fields));
     }
     if let full::Kind::CallExpression(head, ref args) = node.kind {
-        let (left, types) = call_target(src, state, head)?;
+        let (left, types) = call_target(src, state, head, None, None)?;
         let values = items_json(src, state, args)?;
         let fields = format!(
             r#"["expression",{left}],["questionDotToken",null],["typeArguments",{types}],["arguments",{values}]"#
@@ -770,7 +849,7 @@ fn access_fields(
         return Ok(("CallExpression", fields));
     }
     if let full::Kind::NewExpression(head, ref args) = node.kind {
-        let (left, types) = call_target(src, state, head)?;
+        let (left, types) = call_target(src, state, head, None, None)?;
         let values = match args {
             Some(xs) => items_json(src, state, xs)?,
             None => String::from("null"),
@@ -801,7 +880,7 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
     if start > stop || stop > src.len() {
         return Err(io::Error::other("invalid full node span"));
     }
-    let flags = flags(node.context);
+    let flags = flags(node.context, matches!(node.kind, full::Kind::Optional(..)));
     let (kind, fields) = node_fields(src, state, node)?;
     Ok(format!(
         r#"{{"kind":"{kind}","span":[{start},{stop}],"flags":{flags},"fields":[{fields}]}}"#
@@ -809,7 +888,7 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
 }
 
 fn empty_identifier(pos: usize, context: full::Context) -> String {
-    let flags = flags(context);
+    let flags = flags(context, false);
     format!(
         r#"{{"kind":"Identifier","span":[{pos},{pos}],"flags":{flags},"fields":[["escapedText",["",""]]]}}"#
     )
@@ -1230,7 +1309,7 @@ macro_rules! project_node {
             NullKeyword, TrueKeyword, FalseKeyword, ImportKeyword,
             DebuggerStatement, EqualsGreaterThanToken, OmittedExpression, EmptyStatement,
             SemicolonClassElement, DotDotDotToken, ExclamationToken, ReadonlyKeyword,
-            QuestionToken, ColonToken, PlusToken, MinusToken,
+            QuestionToken, QuestionDotToken, ColonToken, PlusToken, MinusToken,
             JsxOpeningFragment, JsxClosingFragment,
         ], [
             Decorator, ComputedPropertyName, ParenthesizedExpression,
@@ -1329,6 +1408,9 @@ fn node_fields(
         NamespaceImport(id) | NamespaceExport(id) => namespace_fields(src, state, &node.kind, id)?,
         QualifiedName { left, right } => qualified_fields(src, state, left, right, node.span.stop)?,
         JsxNamespacedName { namespace, name } => jsx_name_fields(src, state, namespace, name)?,
+        full::Kind::Optional(head, question, ref action) => {
+            optional_fields(src, state, head, question, action)?
+        }
         full::Kind::PropertyAccessExpression { .. }
         | full::Kind::ElementAccessExpression(..)
         | full::Kind::NonNullExpression(_)
@@ -1602,8 +1684,6 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("mapped_type_parameter")
     } else if matches!(target, Rule::Items(ItemsRule::TypeMemberList)) {
         Ok("type_member_list")
-    } else if matches!(target, Rule::Access(AccessRule::OptionalSuffix)) {
-        Ok("optional_suffix")
     } else if matches!(target, Rule::Node(NodeRule::ClassExpression)) {
         Ok("class_expression")
     } else if matches!(target, Rule::Node(NodeRule::FunctionExpression)) {
@@ -1631,6 +1711,8 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "parenthesized_head_shallow" => (Rule::Delimited(ParenthesizedHead), 1),
         "generic_arrow_head" => (Rule::Delimited(GenericArrowHead), 64),
         "generic_arrow_head_shallow" => (Rule::Delimited(GenericArrowHead), 1),
+        "optional_suffix" => (Rule::Access(AccessRule::OptionalSuffix), 64),
+        "optional_suffix_shallow" => (Rule::Access(AccessRule::OptionalSuffix), 1),
         "optional_chain" => (Rule::Chain(ChainRule::OptionalChain), 64),
         "optional_chain_shallow" => (Rule::Chain(ChainRule::OptionalChain), 1),
         "type_arguments" => (Rule::Delimited(TypeArguments), 64),
@@ -1738,7 +1820,8 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::Statement
         ) | Rule::Items(
             ItemsRule::ArrayElements | ItemsRule::PropertyList | ItemsRule::DecoratorList
-        ) | Rule::Chain(ChainRule::OptionalChain)
+        ) | Rule::Access(AccessRule::OptionalSuffix)
+            | Rule::Chain(ChainRule::OptionalChain)
             | Rule::Delimited(
                 Arguments
                     | ParameterList
@@ -1777,6 +1860,8 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
             let value = parsed_json(src, &state, &parsed)?;
             format!("[{value},{stop}]")
         }
+        Ok(full::Value::Access(item)) => suffix_json(src, &state, &item)?,
+        Ok(full::Value::Chain(chain)) => chain_json(src, &state, &chain)?,
         Ok(full::Value::Terminator(value)) => terminator_json(value),
         Err(full::StageError::Parse(ParseError::Miss)) => String::from("null"),
         Err(full::StageError::Pending(target)) if incremental => {
