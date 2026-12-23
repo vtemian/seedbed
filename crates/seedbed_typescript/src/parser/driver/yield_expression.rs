@@ -185,10 +185,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     };
     Step::Call(
         Rule::Node(NodeRule::AssignmentExpression),
-        Request {
-            pos: operand.pos(),
-            ..inner
-        },
+        inner.fresh_assignment(operand.pos()),
         Frame::YieldOperand(head),
     )
 }
@@ -247,6 +244,7 @@ mod tests {
             depth,
             context: Context {
                 yield_context: true,
+                allow_arrow_return: false,
                 ..Context::root()
             },
         };
@@ -265,6 +263,9 @@ mod tests {
         let Kind::YieldExpression(Some(op), Some(child)) = state.node(item.id).unwrap().kind else {
             panic!("expected a star and operand")
         };
+        assert!(!state.node(item.id).unwrap().context.allow_arrow_return);
+        assert!(!state.node(op).unwrap().context.allow_arrow_return);
+        assert!(state.node(child).unwrap().context.allow_arrow_return);
         assert!(matches!(
             state.node(op).unwrap().kind,
             Kind::Operator(TokenKind::Star)

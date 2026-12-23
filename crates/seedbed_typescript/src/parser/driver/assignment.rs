@@ -133,8 +133,9 @@ mod tests {
     fn the_right_operand_prefers_an_arrow_with_an_assignment_body() {
         let mut state = Parser::empty(Mode::Ts);
         let src = b"x = y => z += w";
-        let Ok(Value::Node(root)) = probe_incremental(src, &mut state, request(0), ASSIGNMENT)
-        else {
+        let mut q = request(0);
+        q.context.allow_arrow_return = false;
+        let Ok(Value::Node(root)) = probe_incremental(src, &mut state, q, ASSIGNMENT) else {
             panic!("expected an assignment")
         };
         assert_eq!(root.span.stop, src.len());
@@ -143,6 +144,9 @@ mod tests {
             panic!("expected an arrow on the right")
         };
         let (left, last) = binary(&state, body, TokenKind::PlusAssign);
+        for id in [root.id, right, body, left, last] {
+            assert!(!state.node(id).unwrap().context.allow_arrow_return);
+        }
         assert_eq!(state.node(left).unwrap().span.start, 9);
         assert_eq!(state.node(last).unwrap().span.stop, src.len());
         assert_eq!(state.log.checkpoint(), 7);

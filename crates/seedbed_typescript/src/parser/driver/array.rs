@@ -57,10 +57,7 @@ pub(super) fn spread(src: &[u8], state: &mut Parser, inner: Request, form: Sprea
     }
     Step::Call(
         Rule::Node(NodeRule::AssignmentExpression),
-        Request {
-            pos: head.dots.stop,
-            ..inner
-        },
+        inner.fresh_assignment(head.dots.stop),
         Frame::SpreadOperand(head),
     )
 }
@@ -93,7 +90,7 @@ fn choice(inner: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::SpreadElement),
         inner,
-        Frame::AfterSpread(inner),
+        Frame::AfterSpread(inner.fresh_assignment(inner.pos)),
     )
 }
 
@@ -101,6 +98,7 @@ pub(super) fn argument(inner: Request) -> Step {
     choice(Request {
         context: Context {
             allow_in: true,
+            allow_arrow_return: true,
             decorator: false,
             ..inner.context
         },
@@ -278,6 +276,7 @@ mod tests {
             context: Context {
                 yield_context: true,
                 allow_in: false,
+                allow_arrow_return: false,
                 decorator: true,
                 ..Context::root()
             },
@@ -308,6 +307,8 @@ mod tests {
             let child = state.node(id).unwrap();
             assert!(matches!(child.kind, Kind::YieldExpression(None, None)));
             assert_eq!((child.span.start, child.span.stop), (5, 10));
+            assert_eq!(node.context.allow_arrow_return, allow_in);
+            assert!(child.context.allow_arrow_return);
             for item in [node, child] {
                 assert_eq!(item.context.allow_in, allow_in);
                 assert_ne!(item.context.decorator, allow_in);
@@ -329,6 +330,7 @@ mod tests {
             assert!(matches!(node.kind, Kind::YieldExpression(None, None)));
             assert_eq!(node.context.allow_in, allow_in);
             assert_ne!(node.context.decorator, allow_in);
+            assert!(node.context.allow_arrow_return);
             assert_eq!(state.log.checkpoint(), 1);
         }
     }
@@ -345,6 +347,7 @@ mod tests {
             panic!("expected the assignment child")
         };
         let child = state.node(id).unwrap();
+        assert!(!node.context.allow_arrow_return && child.context.allow_arrow_return);
         assert!(matches!(child.kind, Kind::YieldExpression(None, None)));
         assert_eq!((node.span.start, node.span.stop), (1, 10));
         for item in [node, child] {

@@ -89,6 +89,7 @@ fn accepts(level: Level, kind: TokenKind, allow_in: bool) -> bool {
 fn scope(level: Level, ctx: Context) -> Context {
     if matches!(level, Level::Expression) {
         Context {
+            allow_arrow_return: true,
             decorator: false,
             ..ctx
         }
@@ -232,6 +233,7 @@ mod tests {
             context: Context {
                 decorator: true,
                 allow_in: false,
+                allow_arrow_return: false,
                 yield_context: true,
                 ..Context::root()
             },
@@ -272,6 +274,7 @@ mod tests {
         for id in [root.id, pair, x, first, y, second, z] {
             let ctx = state.node(id).unwrap().context;
             assert!(ctx.yield_context && !ctx.decorator && !ctx.allow_in);
+            assert!(ctx.allow_arrow_return);
         }
         assert_eq!(state.log.checkpoint(), 5);
         assert!(state.log.token(5).is_none());

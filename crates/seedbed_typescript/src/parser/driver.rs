@@ -266,14 +266,11 @@ fn initializer(src: &[u8], state: &mut Parser, inner: Request) -> Step {
         return failed(ParseError::Miss);
     }
     let saved = state.log.checkpoint();
-    let child = Request {
-        pos: equal.span.stop,
-        ..inner
-    };
+    let pos = equal.span.stop;
     if let Err(e) = state.log.push(equal) {
         return failed(e);
     }
-    initializer_target(src, state, child, saved)
+    initializer_target(src, state, inner.fresh_assignment(pos), saved)
 }
 
 fn retry(q: Request, next: Next) -> Step {
@@ -915,9 +912,12 @@ mod tests {
         let src = b" = y = z";
         let mut state = Parser::empty(Mode::Tsx);
         let init = Rule::Node(NodeRule::Initializer);
-        let Ok(Value::Node(value)) = probe_incremental(src, &mut state, request(64), init) else {
+        let mut q = request(64);
+        q.context.allow_arrow_return = false;
+        let Ok(Value::Node(value)) = probe_incremental(src, &mut state, q, init) else {
             panic!("expected an initializer")
         };
+        assert!(state.node(value.id).unwrap().context.allow_arrow_return);
         assert_eq!((value.span.start, value.span.stop), (3, src.len()));
         assert!(matches!(
             state.node(value.id).unwrap().kind,
@@ -1008,10 +1008,12 @@ mod tests {
         let init = Rule::Node(NodeRule::Initializer);
         let mut q = request(1);
         q.context.type_probe = true;
+        q.context.allow_arrow_return = false;
         let Ok(Value::Node(name)) = probe_incremental(b" =  ]", &mut state, q, init) else {
             panic!("expected a missing identifier in the type probe")
         };
         assert_eq!((name.span.start, name.span.stop), (2, 2));
+        assert!(state.node(name.id).unwrap().context.allow_arrow_return);
         assert_eq!(state.log.checkpoint(), 1);
         assert!(matches!(
             probe_incremental(b"= /*", &mut state, q, init),

@@ -59,6 +59,7 @@ pub(super) fn after_test(
         depth: inner.depth,
         context: Context {
             allow_in: true,
+            allow_arrow_return: false,
             decorator: false,
             ..inner.context
         },
@@ -195,8 +196,10 @@ mod tests {
             assert!(arm.context.yield_context);
         }
         assert!(yes.context.allow_in && !yes.context.decorator);
+        assert!(!yes.context.allow_arrow_return);
         for outer in [node, question, colon, no] {
             assert!(!outer.context.allow_in && outer.context.decorator);
+            assert!(outer.context.allow_arrow_return);
         }
         assert_eq!(state.log.checkpoint(), 7);
         assert!(matches!(

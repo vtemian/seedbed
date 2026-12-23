@@ -19,6 +19,7 @@ pub(super) fn start(src: &[u8], mode: Mode, inner: Request) -> Step {
     }
     let context = Context {
         yield_context: false,
+        allow_arrow_return: true,
         decorator: false,
         ..inner.context
     };
@@ -46,6 +47,7 @@ mod tests {
                 yield_context: true,
                 decorator: true,
                 allow_in: false,
+                allow_arrow_return: false,
                 ..Context::root()
             },
         }
@@ -65,6 +67,7 @@ mod tests {
             assert_eq!((child.pos, child.depth), (1, 4));
             assert_eq!(child.context.await_context, active);
             assert!(!child.context.yield_context && !child.context.decorator);
+            assert!(child.context.allow_arrow_return);
             assert!(!child.context.allow_in);
             assert_eq!(state.log.checkpoint(), 0);
         }
@@ -82,6 +85,7 @@ mod tests {
         assert!(matches!(node.kind, Kind::YieldExpression(None, None)));
         assert!(node.context.yield_context && node.context.await_context);
         assert!(node.context.decorator && !node.context.allow_in);
+        assert!(!node.context.allow_arrow_return);
         assert_eq!((body.span.start, body.span.stop), (7, src.len()));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(matches!(
