@@ -318,6 +318,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::NamespaceExportDeclaration(i)
         | K::SingleParameter(i)
         | K::Decorator(i)
+        | K::TypeOperator(_, i)
         | K::PrefixUnaryExpression { operand: i, .. }
         | K::PostfixUnaryExpression { operand: i, .. }
         | K::MetaProperty { name: i, .. } => t.child(*i),
@@ -336,6 +337,8 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::NamedExports(xs)
         | K::TypeLiteral(xs)
         | K::TupleType(xs)
+        | K::IntersectionType(xs)
+        | K::UnionType(xs)
         | K::ArrayLiteralExpression(xs, _)
         | K::ObjectLiteralExpression(xs, _) => t.items(xs),
         K::BreakStatement(i) | K::ContinueStatement(i) => t.optional(*i),

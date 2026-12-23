@@ -133,6 +133,13 @@ pub enum ImportPhase {
     Deferred,
 }
 
+#[derive(Clone, Copy)]
+pub enum TypeOperator {
+    Keyof,
+    Unique,
+    Readonly,
+}
+
 pub enum Kind {
     Identifier,
     PrivateIdentifier,
@@ -141,6 +148,7 @@ pub enum Kind {
     MissingTypeReference,
     AsyncKeyword,
     KeywordType(TokenKind),
+    TypeOperator(TypeOperator, NodeId),
     Modifier(TokenKind),
     SuperKeyword,
     NullKeyword,
@@ -225,6 +233,8 @@ pub enum Kind {
     ArrayLiteralExpression(Items, bool),
     ObjectLiteralExpression(Items, bool),
     TupleType(Items),
+    IntersectionType(Items),
+    UnionType(Items),
     TypeLiteral(Items),
     ArrayBindingPattern(Items),
     ObjectBindingPattern(Items),

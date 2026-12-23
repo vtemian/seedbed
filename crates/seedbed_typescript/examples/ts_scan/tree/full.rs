@@ -1078,6 +1078,15 @@ fn node_fields(
         full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
         full::Kind::MissingTypeReference => ("TypeReference", missing_type(node)?),
         full::Kind::KeywordType(k) => (keyword_kind(k)?, String::new()),
+        full::Kind::TypeOperator(op, id) => {
+            let key = crate::name(match op {
+                full::TypeOperator::Keyof => TokenKind::KwKeyof,
+                full::TypeOperator::Unique => TokenKind::KwUnique,
+                full::TypeOperator::Readonly => TokenKind::KwReadonly,
+            });
+            let ty = node_by_id(src, state, id)?;
+            ("TypeOperator", format!(r#"["operator","{key}"],["type",{ty}]"#))
+        }
         full::Kind::Modifier(k) => (modifier_kind(k)?, String::new()),
         full::Kind::BreakStatement(id) => ("BreakStatement", label_fields(src, state, id)?),
         full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
@@ -1127,6 +1136,14 @@ fn node_fields(
         full::Kind::TypeLiteral(ref xs) => {
             let members = items_json(src, state, xs)?;
             ("TypeLiteral", format!(r#"["members",{members}]"#))
+        }
+        full::Kind::IntersectionType(ref xs) => {
+            let types = items_json(src, state, xs)?;
+            ("IntersectionType", format!(r#"["types",{types}]"#))
+        }
+        full::Kind::UnionType(ref xs) => {
+            let types = items_json(src, state, xs)?;
+            ("UnionType", format!(r#"["types",{types}]"#))
         }
         full::Kind::ImportClause { .. } => clause_fields(src, state, &node.kind)?,
         NamespaceImport(id) | NamespaceExport(id) => namespace_fields(src, state, &node.kind, id)?,

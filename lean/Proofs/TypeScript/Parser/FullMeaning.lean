@@ -4,6 +4,7 @@ import Spec.TypeScript.Full.Operator
 import Spec.TypeScript.Full.Rules.Arrow
 import Spec.TypeScript.Full.Rules.ImportClause
 import Spec.TypeScript.Full.TypeKeywordEval
+import Spec.TypeScript.Full.TypePrefixOp
 open Aeneas Aeneas.Std
 
 namespace seedbed_typescript.parser.full
@@ -136,6 +137,11 @@ def decodePostfix (key : token.TokenKind) (child : Full.Node) (span : Span) (fla
     some (.mk span .postfixUnaryExpression (.token (specTokenKind key) h (.child child .nil)) flags)
   else none
 
+def TypeOperator.decode : TypeOperator → Full.TypePrefixOp
+  | .Keyof => .keyof
+  | .Unique => .unique
+  | .Readonly => .readonly
+
 def projectPhase : Full.ImportPhase → ImportPhase
   | .ordinary => .Ordinary
   | .typeOnly => .TypeOnly
@@ -162,6 +168,8 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       some (.mk span .typeReference (.child child (.optionalMany none .nil)) flags)
     | .AsyncKeyword => some (.mk span .asyncKeyword .nil flags)
     | .KeywordType k => Full.keywordNode (Full.primitiveSelect (specTokenKind k)) span flags
+    | .TypeOperator op i => (resolve t i).map fun child =>
+      .mk span .typeOperator (.token op.decode.token op.decode.valid (.child child .nil)) flags
     | .Modifier k => Full.keywordNode (Full.modifierSelect (specTokenKind k)) span flags
     | .ThisKeyword => some (.mk span .thisKeyword .nil flags)
     | .SuperKeyword => some (.mk span .superKeyword .nil flags)
@@ -219,6 +227,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .arrayLiteralExpression (.many items (.flag multiLine .nil)) flags
     | .ObjectLiteralExpression xs multiLine => (resolveItems src t xs).map fun items =>
       .mk span .objectLiteralExpression (.many items (.flag multiLine .nil)) flags
+    | .IntersectionType xs => (resolveItems src t xs).map fun items =>
+      .mk span .intersectionType (.many items .nil) flags
+    | .UnionType xs => (resolveItems src t xs).map fun items =>
+      .mk span .unionType (.many items .nil) flags
     | .TupleType xs => (resolveItems src t xs).map fun items =>
       .mk span .tupleType (.many items .nil) flags
     | .TypeLiteral xs => (resolveItems src t xs).map fun items =>
