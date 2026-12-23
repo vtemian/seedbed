@@ -1524,8 +1524,8 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
 fn pending_name(target: Rule) -> io::Result<&'static str> {
     if matches!(target, Rule::Node(NodeRule::JsxFragment)) {
         Ok("jsx_fragment")
-    } else if matches!(target, Rule::Node(NodeRule::ImportType)) {
-        Ok("import_type")
+    } else if matches!(target, Rule::Node(NodeRule::JsdocQuestionType)) {
+        Ok("jsdoc_question_type")
     } else if matches!(target, Rule::Node(NodeRule::Block)) {
         Ok("block")
     } else if matches!(target, Rule::Node(NodeRule::MappedTypeParameter)) {

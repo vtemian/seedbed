@@ -114,7 +114,7 @@ mod tests {
         ));
         assert!(matches!(
             probe_incremental(b"(T)", &mut s, request(16), PRIMARY),
-            Err(StageError::Pending(Rule::Node(NodeRule::ImportType)))
+            Err(StageError::Pending(Rule::Node(NodeRule::JsdocQuestionType)))
         ));
         assert_eq!(s.log.checkpoint(), 0);
     }
@@ -174,12 +174,32 @@ mod tests {
             Kind::TypeQuery(_, Some(_))
         ));
         assert_eq!((n.span.stop, s.log.checkpoint()), (16, 5));
+        for text in ["import('m').X", "typeof import('m').X", "*"] {
+            let mut s = Parser::empty(mode);
+            let Ok(Value::Node(n)) =
+                probe_incremental(text.as_bytes(), &mut s, request(64), PRIMARY)
+            else {
+                panic!("expected {text}")
+            };
+            let node = s.node(n.id).unwrap();
+            assert_eq!(n.span.stop, text.len());
+            match text {
+                "*" => assert!(matches!(node.kind, Kind::JsDocAllType)),
+                "import('m').X" => assert!(matches!(node.kind, Kind::ImportType { .. })),
+                _ => assert!(matches!(node.kind, Kind::TypeOfImport(_))),
+            }
+        }
         for text in ["number.member", "T"] {
             let mut s = Parser::empty(mode);
-            let Err(StageError::Pending(Rule::Node(NodeRule::ImportType))) =
-                probe_incremental(text.as_bytes(), &mut s, request(2), PRIMARY)
+            assert!(matches!(
+                probe_incremental(text.as_bytes(), &mut s, request(2), PRIMARY),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+            let mut s = Parser::empty(mode);
+            let Err(StageError::Pending(Rule::Node(NodeRule::JsdocQuestionType))) =
+                probe_incremental(text.as_bytes(), &mut s, request(3), PRIMARY)
             else {
-                panic!("expected the import alternative")
+                panic!("expected the JSDoc question alternative")
             };
             assert_eq!(s.log.checkpoint(), 0);
         }
