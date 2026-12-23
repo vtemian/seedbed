@@ -24,7 +24,7 @@ theorem Ready.call_spec (h : p.Ready t) (recur : p.Recur) :
   | Err err =>
     cases err with
     | Pending d =>
-      simp only [after_call, input, p.saved]
+      simp only [after_call, p.saved]
       apply pending_spec p.valid grow
       rw [reply.2]
       rfl

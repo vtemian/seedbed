@@ -27,7 +27,7 @@ private theorem Ready.chain_spec (h : p.Ready t) :
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [resume, after_chain, input, p.saved]
+      simp only [resume, after_chain, p.saved]
       exact pending_spec p.valid (h.ext.trans more) (by rw [result.2]; rfl)
     | Parse e =>
       cases e <;> simp only [resume, after_chain, WP.spec_ok]
@@ -67,7 +67,7 @@ private theorem Ready.angles_spec (h : p.Ready t) :
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [resume, after_angle, input, p.saved]
+      simp only [resume, after_angle, p.saved]
       exact pending_spec p.valid (h.ext.trans more) (by rw [result.2]; rfl)
     | Parse e =>
       cases e
@@ -115,7 +115,7 @@ theorem Ready.non_null_spec (h : p.Ready t) (recur : p.Recur) :
       simp only [ite_eq_left bang, ite_eq_right no, Bool.false_eq_true, ↓reduceIte,
         request, Std.bind_ok, WP.spec_ok]
       exact h.angles_spec
-    simp only [ite_eq_left bang, ite_eq_left (And.intro bang (Eq.refl false)),
+    simp only [bang,
       Bool.false_eq_true, ↓reduceIte]
     have ne : (specToken x).kind ≠ .eof := by
       change specTokenKind x.kind ≠ .eof

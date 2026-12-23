@@ -33,7 +33,9 @@ theorem Ready.append_spec (h : p.Ready t) (recur : p.Recur) (stop : Usize)
   unfold append
   apply WP.spec_bind (push_spec (n := p.parent stop kind) grow.2.1 p.wide decode span)
   rintro ⟨r, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨item, rfl, rel⟩)⟩
-  · simp only [failed, Std.bind_ok, WP.spec_ok]
+  · change (do let s ← failed .TooLarge; ok (s, out)) ⦃ next final =>
+      p.sends (.hit (.inl ⟨action, stop.val⟩) stop.val tr) next final ⦄
+    simp only [failed, Std.bind_ok, WP.spec_ok]
     apply Delivers.done
     exact ⟨(h.ext.trans grow).trans more, Or.inl size⟩
   have log : out.log.tokens.map specToken =

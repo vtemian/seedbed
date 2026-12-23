@@ -21,7 +21,7 @@ theorem Ready.tag_spec (h : p.Ready t) (recur : p.Recur) :
   | Err err =>
     cases err with
     | Pending d =>
-      simp only [after_tag, input, p.saved]
+      simp only [after_tag, p.saved]
       apply pending_spec p.valid grow
       rw [reply.2]
       rfl
@@ -62,7 +62,7 @@ theorem Ready.element_spec (h : p.Ready t) (recur : p.Recur) :
   | Err err =>
     cases err with
     | Pending d =>
-      simp only [after_element, input, p.saved]
+      simp only [after_element, p.saved]
       apply pending_spec p.valid grow
       rw [reply.2]
       rfl

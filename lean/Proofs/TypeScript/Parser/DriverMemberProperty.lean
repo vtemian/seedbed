@@ -46,7 +46,7 @@ private theorem Ready.after_dot (h : p.Ready t) (recur : p.Recur)
     | Err err =>
       cases err with
       | Pending d =>
-        simp only [after_property, input, p.saved]
+        simp only [after_property, p.saved]
         apply pending_spec p.valid (h.ext.trans grow)
         rw [reply.2]
         rfl
@@ -88,8 +88,8 @@ theorem Ready.common_spec (h : p.Ready t) (recur : p.Recur) :
       show specTokenKind .Dot = .dot by rfl]
     by_cases hd : specTokenKind dot.kind = .dot
     case neg =>
-      have ctx : p.input.head.inner.context.decorator = p.ctx.flags.decorator := by
-        simp only [input, p.context]
+      have ctx : p.head.inner.context.decorator = p.ctx.flags.decorator := by
+        rw [p.context]
         rfl
       simp only [ite_eq_right hd, Full.accessElement, ctx, tag, request, Std.bind_ok]
       by_cases dec : p.ctx.flags.decorator = true
