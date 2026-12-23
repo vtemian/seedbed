@@ -184,7 +184,7 @@ theorem resolveModifiedMember_some {src : Source} {t : Table} {span : Span} {fla
   obtain ⟨ms, ok, rest⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨n, hi, last⟩ := Option.bind_eq_some_iff.mp rest
   split at last
-  next h => cases last; exact ⟨ms, n, ok, hi, h.1, h.2.2, rfl⟩
+  next valid => cases last; exact ⟨ms, n, ok, hi, valid.1, valid.2.2, rfl⟩
   next => contradiction
 
 def resolveModifiedParameter (src : Source) (t : Table) (modifiers : Items) (value : NodeId) :
@@ -194,10 +194,10 @@ def resolveModifiedParameter (src : Source) (t : Table) (modifiers : Items) (val
   addModifiers mods child
 
 def resolveMappedType (src : Source) (t : Table) (ro : Option NodeId) (param : NodeId)
-    (name marker ty : Option NodeId) (ms : Items) :
+    («name» marker ty : Option NodeId) (ms : Items) :
     Option (Full.Fields Full.Node Full.Kind.mappedType.layout) :=
   (resolveOptional t ro).bind fun readonly => (resolve t param).bind fun p =>
-    (resolveOptional t name).bind fun n => (resolveOptional t marker).bind fun q =>
+    (resolveOptional t «name»).bind fun n => (resolveOptional t marker).bind fun q =>
       (resolveOptional t ty).bind fun v => (resolveItems src t ms).map fun members =>
         .optional readonly (.child p (.optional n (.optional q (.optional v (.many members .nil)))))
 
@@ -293,8 +293,8 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .TypeOfImport i =>
       (resolve t i).bind fun value => (importOfFields value).map fun fields =>
         .mk span .importType fields flags
-    | .MappedType ro param name marker ty ms =>
-      (resolveMappedType src t ro param name marker ty ms).map fun fields =>
+    | .MappedType ro param «name» marker ty ms =>
+      (resolveMappedType src t ro param «name» marker ty ms).map fun fields =>
         .mk span .mappedType fields flags
     | .TypePredicate modifier subject ty =>
       (resolveOptional t modifier).bind fun kw => (resolve t subject).bind fun subjectNode =>
