@@ -246,6 +246,15 @@ by a braced list. [TypeBodyFields](specs/TypeBodyFields.antt) constrains
 the order, spans and root kinds of those members. Swapping the heritage
 and member lists failed verification.
 
+[CompilerOperators](specs/CompilerOperators.antt) records every binary
+rank, associativity and assignment operator reported by TypeScript 5.9.3
+over all 359 syntax kinds. Binary ranks start one above the conditional
+operator after subtracting its precedence. Zero denotes a nonoperator.
+Rattle checks `precedence` and `next_min` against those tables. Lowering
+the rank of exponentiation broke the first contract. The recursive tree
+proof uses the generated ranks and right operand rule on both sides
+of a binary node. Assignment nodes require a compiler assignment operator.
+
 [BinaryFields](specs/BinaryFields.antt) gives `parse_binary` a recursive
 tree postcondition on every success. Each infix node has the left operand,
 the operator leaf and the right operand, in that order. The right operand
