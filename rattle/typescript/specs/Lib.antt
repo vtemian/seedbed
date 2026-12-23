@@ -12,6 +12,7 @@ pub mod MetaProperty
 pub mod ExternalFile
 pub mod AwaitSource
 pub mod AwaitRole
+pub mod AwaitTree
 pub mod Tree
 pub mod Tables
 pub mod Identifier
