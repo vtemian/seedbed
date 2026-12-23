@@ -34,7 +34,7 @@ fn next(q: Request, saved: usize, chain: Chain) -> Step {
     })
 }
 
-pub(super) fn reject(state: &mut Parser, work: Work, reply: Reply) -> Step {
+pub(super) fn reject(state: &mut Parser, work: &Work, reply: Reply) -> Step {
     match reply {
         Err(StageError::Pending(target)) => pending(state, work.saved, target),
         other => Step::Done(other),
