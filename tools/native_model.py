@@ -651,8 +651,21 @@ def separated_item(target):
 ) -> Step<NodeId>"""
     block = (target / "src/parser.rt").read_text().split(signature, 1)[1].split("\n}", 1)[0]
     arms = re.findall(r"Separated::(\w+) =>", block)
-    children = {"CommaImportFromAsName": "parse_import_from_as_name", "CommaDottedAsName": "parse_dotted_as_name"}
-    if len(arms) != 12 or not children.keys() | {"SemiSimpleStmt"} <= set(arms):
+    children = {
+        "CommaImportFromAsName": "way.parse_import_from_as_name.ensures.model",
+        "CommaDottedAsName": "way.parse_dotted_as_name.ensures.model",
+        "AndInversion": "(λ ready. way.parse_inversion.ensures.prefix ready.0 ready.1)",
+        "CommaExpression": "way.parse_expression.ensures.lookup",
+        "CommaStarExpression": """(λ ready. elim ready [
+                | inl cached ↦ way.parse_star_expression.ensures.lookup cached
+                | inr fresh ↦ way.parse_star_expression.ensures.operand fresh.0 fresh.1
+              ])""",
+        "VbarClosedPattern": "way.parse_closed_pattern.ensures.lookup",
+        "SemiSimpleStmt": """((λ seen deep. way.parse_simple_stmt.ensures.model.0
+                (simple_ready known.args.state.old known.next.result known.args.budget seen deep)),
+                way.parse_simple_stmt.ensures.model.2)""",
+    }
+    if len(arms) != 12 or not children.keys() <= set(arms):
         raise ValueError("unexpected separated item dispatch")
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
@@ -660,11 +673,7 @@ def separated_item(target):
     lib.write_text(link.replace_once(lib.read_text(), needs, use + needs))
     cases = []
     for arm in arms:
-        call = f"way.{children[arm]}.ensures.model" if arm in children else "tt"
-        if arm == "SemiSimpleStmt":
-            call = """((λ seen deep. way.parse_simple_stmt.ensures.model.0
-                (simple_ready known.args.state.old known.next.result known.args.budget seen deep)),
-                way.parse_simple_stmt.ensures.model.2)"""
+        call = children.get(arm, "tt")
         cases.append(f"(_, _, way.in-{arm}.is, way.value-is, {call})")
     branches = native_rules.branches(cases, "which")
     paths(target, "parser", "separated_item", signature, "Separated", "Item", "item_model",
@@ -3365,7 +3374,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
-               "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
+               "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "FieldPositions", "Continuation", "DottedAlias", "ImportStatement", "ListToken",

@@ -14,9 +14,9 @@ from ml.SeedbedPython.Types use closed-ea0ad2b3bc56 as Run, closed-3033850baee7 
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
-from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, Match, Step, follow
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, Match, Step, step, follow
 from Rattle.seedbed_python.specs.Arena use word_code, vector, vector_size, append_room
-from Rattle.seedbed_python.specs.ChildNode use Rule, Found
+from Rattle.seedbed_python.specs.ChildNode use Rule, Found, Hit
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Early use flow
 from Rattle.seedbed_python.specs.Results use Word
@@ -24,9 +24,15 @@ from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
 from Rattle.seedbed_python.specs.Steps use attempt
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
-from RattleGenerated.Prelude use length
+from RattleGenerated.Prelude use length, Ok, Some
 from std.List use List, [], ◌∷◌, ◌++◌
 from std.Path use refl, ◌∙◌, ◌≡◌
+
+pub recover : (r : Step) (h : Hit) → Ok (Some h) ≡ step r →
+    (z : Found) × (r ≡ success (Option-some-con z)) × (h ≡ project.parser-Hit project.tree-NodeId z)
+recover (failure _) h eq = absurd (grind only eq)
+recover (success Option-none-con) h eq = absurd (grind only eq)
+recover (success (Option-some-con z)) h eq = (z, refl, grind only eq)
 
 abbrev ids : Vec Word → List rt.tree-NodeId
 ids = vector word_code project.tree-NodeId

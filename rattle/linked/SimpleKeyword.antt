@@ -13,7 +13,6 @@ from Rattle.seedbed_python.specs.Computation use advance
 use Rattle.seedbed_python.specs.ExpressionStart as gate
 use Rattle.seedbed_python.specs.KeywordOrder as order
 from Rattle.seedbed_python.specs.ParserInput use Has
-from Rattle.seedbed_python.specs.Separated use Starts as KeywordStarts
 from Rattle.seedbed_python.specs.Steps use Run
 from RattleGenerated.Prelude use List, ◌⊎◌, inl, inr
 from std.Path use ◌∙◌, ◌≡◌
@@ -28,7 +27,8 @@ pub on_pass : (old : Parser) (i d : ℕ) → Has old.tokens i rt.KwPass → 32 <
 on_pass old i d pass deep = grind only (pass, deep)
 
 abbrev pub Starts : List rt.token-Token → ℕ → Type 0
-Starts = KeywordStarts
+Starts ts i = Has ts i rt.KwPass ⊎ (Has ts i rt.KwImport ⊎ Has ts i rt.KwFrom) ⊎
+    (Has ts i rt.KwBreak ⊎ Has ts i rt.KwContinue) ⊎ (Has ts i rt.KwGlobal ⊎ Has ts i rt.KwNonlocal)
 
 pub on_keyword : (old : Parser) (i d : ℕ) → Starts old.tokens i → 32 < d → Covered old i d
 on_keyword old i d (inl pass) deep = on_pass old i d pass deep

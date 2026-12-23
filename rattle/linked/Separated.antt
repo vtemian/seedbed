@@ -14,9 +14,11 @@ from Rattle.seedbed_python.specs.Cases use Model-separator
 from Rattle.seedbed_python.specs.ChildNode use Exact
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.ImportAlias use ImportName
+from Rattle.seedbed_python.specs.OperandCursor use RuleKind, Input, negated, starred, expression, pattern
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Quiet use Flat
 from Rattle.seedbed_python.specs.Trace use unique
+from Rattle.seedbed_python.specs.SimpleKeyword use Starts as KeywordStarts
 from Rattle.seedbed_python.specs.SingleNode use Cases, scan
 from Rattle.seedbed_python.specs.Steps use Run, Agrees
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -35,8 +37,7 @@ pub data Supported : model.Separated → Type 0 where
   dotted : Supported model.Separated-comma_dotted_as_name-con
 
 abbrev pub Starts : List rt.token-Token → ℕ → Type 0
-Starts ts i = Has ts i rt.KwPass ⊎ (Has ts i rt.KwImport ⊎ Has ts i rt.KwFrom) ⊎
-    (Has ts i rt.KwBreak ⊎ Has ts i rt.KwContinue) ⊎ (Has ts i rt.KwGlobal ⊎ Has ts i rt.KwNonlocal)
+Starts = KeywordStarts
 
 abbrev pub Bare : List rt.token-Token → ℕ → Type 0
 Bare ts i = Has ts i rt.KwPass ⊎ Has ts i rt.KwBreak ⊎ Has ts i rt.KwContinue
@@ -75,6 +76,14 @@ Chosen rt.parser-Separated.CommaDottedAsName xs = Exact parse-dotted_as_name xs
 Chosen rt.parser-Separated.SemiSimpleStmt xs = λ old new i d r.
     (Starts old.tokens i → 33 < d → Exact parse-simple_stmt xs old new i d r) ×
     (Bare old.tokens i → 33 < d → Flat old.arena → Flat new.arena)
+Chosen rt.parser-Separated.AndInversion xs = λ old new i d r.
+    Input _ negated xs old i d → Exact parse-inversion xs old new i d r
+Chosen rt.parser-Separated.CommaStarExpression xs = λ old new i d r.
+    Input _ starred xs old i d → Exact parse-star-expression xs old new i d r
+Chosen rt.parser-Separated.CommaExpression xs = λ old new i d r.
+    Input _ expression xs old i d → Exact parse-expression xs old new i d r
+Chosen rt.parser-Separated.VbarClosedPattern xs = λ old new i d r.
+    Input _ pattern xs old i d → Exact parse_closed_pattern xs old new i d r
 Chosen _ _ = λ _ _ _ _ _. Unit {0}
 
 pub child : (k : model.Separated) → Supported k → (xs : List ℕ) (src : Bytes) (s : model.Parser) (p depth : Count)
@@ -88,17 +97,30 @@ child _ dotted xs src s p depth w old new i d r kind bytes same pos budget h =
     let a = subst (λ u. Chosen u xs old new i d r) kind h in
     a src s p depth bytes same pos budget
 
+extended : (k : model.Separated) (u : RuleKind k) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Chosen (project.parser-Separated k) xs old new i d r → Input k u xs old i d →
+    Exact (λ src s p depth. next k src s depth p) xs old new i d r
+extended _ negated xs old new i d r h = h
+extended _ starred xs old new i d r h = h
+extended _ expression xs old new i d r h = h
+extended _ pattern xs old new i d r h = h
+
+abbrev Accept : model.Separated → List ℕ → Parser → ℕ → ℕ → Type 0
+Accept k xs old i d = Permit k old.tokens i d ⊎ ((u : RuleKind k) × Input k u xs old i d)
+
 allowed : (k : model.Separated) (xs : List ℕ) (src : Bytes) (s : model.Parser) (p depth : Count)
     (w : Kind) (old new : Parser) (i d : ℕ) (r : NativeStep) → w ≡ project.parser-Separated k →
     xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → d ≡ count depth → Chosen w xs old new i d r →
-    Permit k old.tokens i d → Agrees match_code hit (next k src s depth p) r new
-allowed k xs src s p depth w old new i d r kind bytes same pos budget h (inl ok) =
+    Accept k xs old i d → Agrees match_code hit (next k src s depth p) r new
+allowed k xs src s p depth w old new i d r kind bytes same pos budget h (inl (inl ok)) =
     child k ok xs src s p depth w old new i d r kind bytes same pos budget h
-allowed k xs src s p depth w old new i d r kind bytes same pos budget h (inr ok) =
+allowed k xs src s p depth w old new i d r kind bytes same pos budget h (inl (inr ok)) =
     let tag = kind ∙ ap project.parser-Separated ok.0 in
     let a = subst (λ u. Chosen u xs old new i d r) tag h in
     subst (λ u. Agrees match_code hit (next u src s depth p) r new) (sym ok.0)
         (a.0 ok.1 ok.2 src s p depth bytes same pos budget)
+allowed k xs src s p depth w old new i d r kind bytes same pos budget h (inr ok) =
+    extended k ok.0 xs old new i d r (subst (λ u. Chosen u xs old new i d r) kind h) ok.1 src s p depth bytes same pos budget
 
 abbrev Selection : Kind → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → rt.token-TokenKind → Type 0
 Selection w xs old new i d r t = Has old.tokens i t × (j : ℕ) × (j ≡ i + 1) ×
@@ -106,7 +128,7 @@ Selection w xs old new i d r t = Has old.tokens i t × (j : ℕ) × (j ≡ i + 1
 
 abbrev pub Item : List ℕ → Parser → Parser → ℕ → ℕ → Kind → NativeStep → Type 0
 Item xs old new i d w r = ((k : model.Separated) → w ≡ project.parser-Separated k →
-    ((t : rt.token-TokenKind) → Model-separator w t → Has old.tokens i t → Permit k old.tokens (i + 1) d) →
+    ((t : rt.token-TokenKind) → Model-separator w t → Has old.tokens i t → Accept k xs old (i + 1) d) →
     Exact (λ src s p depth. separated_item src s p depth k) xs old new i d r) × Kept w old new d
 
 preserve : (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Kind) (r : NativeStep)

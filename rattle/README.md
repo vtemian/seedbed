@@ -1879,6 +1879,14 @@ tokens on every iteration. For `SemiSimpleStmt`, depth above 33
 and a supported keyword after each semicolon suffice. With no
 separator, the loop needs no child proof for any of the twelve tags.
 
+`linked/OperandCursor.antt` follows the changing parser state for
+operands separated by `and`, expressions separated by commas and
+closed patterns separated by `|`. Each step needs the child condition
+only if the separator is present. The next step uses the returned
+state and end only after an advancing hit. Star expressions can run
+on a fresh memo entry or use a cached one. Ordinary expressions and
+closed patterns still require a known entry at positive depth.
+
 `linked/ImportNames.antt` proves `parse_import_from_as_names` and
 `parse_dotted_as_names` for arbitrary input. The first item and each
 item after a comma use the same child rule. The proof compares the

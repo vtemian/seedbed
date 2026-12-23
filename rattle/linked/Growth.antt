@@ -19,7 +19,7 @@ from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.GrowthStep use Selected, First, stopped, failed, missed, stalled, improved
 from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoWrite use Put
-from Rattle.seedbed_python.specs.Repeat use recover
+from Rattle.seedbed_python.specs.RepeatStep use recover
 from Rattle.seedbed_python.specs.Results use memo_found as found_model
 from Rattle.seedbed_python.specs.Steps use Agrees
 from Rattle.seedbed_python.specs.StopGrowth use Stop

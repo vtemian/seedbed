@@ -348,9 +348,16 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.parse_simple_stmt.ensures.model.0", hit)
         self.assertIn("way.parse_simple_stmt.ensures.model.2", hit)
         self.assertIn("simple_ready known.args.state.old known.next.result known.args.budget seen deep", hit)
-        source.write_text(original.replace("Separated::SemiSimpleStmt =>", "Separated::Other =>"))
-        with self.assertRaisesRegex(ValueError, "unexpected separated item"):
-            native_model.separated_item(self.root)
+        self.assertIn("way.parse_star_expression.ensures.operand", hit)
+        for arm, proof in (("SemiSimpleStmt", "parse_simple_stmt.ensures.model"),
+                           ("AndInversion", "parse_inversion.ensures.prefix"),
+                           ("CommaExpression", "parse_expression.ensures.lookup"),
+                           ("CommaStarExpression", "parse_star_expression.ensures.lookup"),
+                           ("VbarClosedPattern", "parse_closed_pattern.ensures.lookup")):
+            self.assertIn(f"way.{proof}", hit)
+            source.write_text(original.replace(f"Separated::{arm} =>", "Separated::Other =>"))
+            with self.assertRaisesRegex(ValueError, "unexpected separated item"):
+                native_model.separated_item(self.root)
         for arm, fn in (("CommaImportFromAsName", "parse_import_from_as_name"),
                         ("CommaDottedAsName", "parse_dotted_as_name")):
             self.assertIn(f"way.in-{arm}.is, way.value-is, way.{fn}.ensures.model", hit)
