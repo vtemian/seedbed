@@ -134,106 +134,67 @@ fn initializer(src: &[u8], state: &mut Parser, inner: Request) -> Step {
 }
 
 fn retry(q: Request, next: Next) -> Step {
-    match next {
-        Next::BindingArray => Step::Call(
-            Rule::Node(NodeRule::ArrayBindingPattern),
-            q,
+    let (target, frame) = match next {
+        Next::BindingArray => (
+            NodeRule::ArrayBindingPattern,
             Frame::Retry(q, Next::BindingObject),
         ),
-        Next::BindingObject => Step::Call(
-            Rule::Node(NodeRule::ObjectBindingPattern),
-            q,
-            Frame::Forward,
-        ),
-        Next::StatementBlock => Step::Call(
-            Rule::Node(NodeRule::Block),
-            q,
-            Frame::Retry(q, Next::StatementVariable),
-        ),
-        Next::StatementVariable => Step::Call(
-            Rule::Node(NodeRule::VariableStatement),
-            q,
+        Next::BindingObject => (NodeRule::ObjectBindingPattern, Frame::Forward),
+        Next::StatementBlock => (NodeRule::Block, Frame::Retry(q, Next::StatementVariable)),
+        Next::StatementVariable => (
+            NodeRule::VariableStatement,
             Frame::Retry(q, Next::StatementDeclaration),
         ),
-        Next::StatementDeclaration => Step::Call(
-            Rule::Node(NodeRule::Declaration),
-            q,
-            Frame::Retry(q, Next::StatementIf),
-        ),
-        Next::StatementIf => Step::Call(
-            Rule::Node(NodeRule::IfStatement),
-            q,
-            Frame::Retry(q, Next::StatementLabel),
-        ),
-        Next::StatementLabel => Step::Call(
-            Rule::Node(NodeRule::LabelledStatement),
-            q,
+        Next::StatementDeclaration => (NodeRule::Declaration, Frame::Retry(q, Next::StatementIf)),
+        Next::StatementIf => (NodeRule::IfStatement, Frame::Retry(q, Next::StatementLabel)),
+        Next::StatementLabel => (
+            NodeRule::LabelledStatement,
             Frame::Retry(q, Next::StatementBreak),
         ),
-        Next::StatementBreak => Step::Call(
-            Rule::Node(NodeRule::BreakStatement),
-            q,
+        Next::StatementBreak => (
+            NodeRule::BreakStatement,
             Frame::Retry(q, Next::StatementContinue),
         ),
-        Next::StatementContinue => Step::Call(
-            Rule::Node(NodeRule::ContinueStatement),
-            q,
+        Next::StatementContinue => (
+            NodeRule::ContinueStatement,
             Frame::Retry(q, Next::StatementReturn),
         ),
-        Next::StatementReturn => Step::Call(
-            Rule::Node(NodeRule::ReturnStatement),
-            q,
+        Next::StatementReturn => (
+            NodeRule::ReturnStatement,
             Frame::Retry(q, Next::StatementThrow),
         ),
-        Next::StatementThrow => Step::Call(
-            Rule::Node(NodeRule::ThrowStatement),
-            q,
+        Next::StatementThrow => (
+            NodeRule::ThrowStatement,
             Frame::Retry(q, Next::StatementWith),
         ),
-        Next::StatementWith => Step::Call(
-            Rule::Node(NodeRule::WithStatement),
-            q,
+        Next::StatementWith => (
+            NodeRule::WithStatement,
             Frame::Retry(q, Next::StatementDebugger),
         ),
-        Next::StatementDebugger => Step::Call(
-            Rule::Node(NodeRule::DebuggerStatement),
-            q,
+        Next::StatementDebugger => (
+            NodeRule::DebuggerStatement,
             Frame::Retry(q, Next::StatementIteration),
         ),
-        Next::StatementIteration => Step::Call(
-            Rule::Node(NodeRule::IterationStatement),
-            q,
+        Next::StatementIteration => (
+            NodeRule::IterationStatement,
             Frame::Retry(q, Next::StatementSwitch),
         ),
-        Next::StatementSwitch => Step::Call(
-            Rule::Node(NodeRule::SwitchStatement),
-            q,
+        Next::StatementSwitch => (
+            NodeRule::SwitchStatement,
             Frame::Retry(q, Next::StatementTry),
         ),
-        Next::StatementTry => Step::Call(
-            Rule::Node(NodeRule::TryStatement),
-            q,
+        Next::StatementTry => (
+            NodeRule::TryStatement,
             Frame::Retry(q, Next::StatementExpression),
         ),
-        Next::StatementExpression => {
-            Step::Call(Rule::Node(NodeRule::ExpressionStatement), q, Frame::Forward)
-        }
-        Next::IterationDo => Step::Call(
-            Rule::Node(NodeRule::DoStatement),
-            q,
-            Frame::Retry(q, Next::IterationFor),
-        ),
-        Next::IterationFor => Step::Call(Rule::Node(NodeRule::ForStatement), q, Frame::Forward),
-        Next::ModuleAmbient => Step::Call(
-            Rule::Node(NodeRule::AmbientModule),
-            q,
-            Frame::Retry(q, Next::ModuleGlobal),
-        ),
-        Next::ModuleGlobal => {
-            Step::Call(Rule::Node(NodeRule::GlobalAugmentation), q, Frame::Forward)
-        }
-        Next::TupleElement => Step::Call(Rule::Node(NodeRule::OptionalType), q, Frame::Forward),
-    }
+        Next::StatementExpression => (NodeRule::ExpressionStatement, Frame::Forward),
+        Next::IterationDo => (NodeRule::DoStatement, Frame::Retry(q, Next::IterationFor)),
+        Next::IterationFor => (NodeRule::ForStatement, Frame::Forward),
+        Next::ModuleAmbient => (NodeRule::AmbientModule, Frame::Retry(q, Next::ModuleGlobal)),
+        Next::ModuleGlobal => (NodeRule::GlobalAugmentation, Frame::Forward),
+        Next::TupleElement => (NodeRule::OptionalType, Frame::Forward),
+    };
+    Step::Call(Rule::Node(target), q, frame)
 }
 
 fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
