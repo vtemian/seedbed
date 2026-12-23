@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverMemberChain
 import Proofs.TypeScript.Parser.DriverMemberFollowing
 open Aeneas Aeneas.Std Result
 
@@ -7,22 +8,20 @@ open Spec.TypeScript
 
 variable {p : Path} {t : full.Parser}
 
-private theorem Ready.chain_spec (h : p.Ready t) :
+private theorem Ready.chain_spec (h : p.Ready t) (recur : p.Recur) :
     p.sends (Full.accessOptional p.ctx .left p.read p.cursor)
       (.Call (.Chain .OptionalChain) p.child (.MemberChain p.input)) t := by
   rw [Full.accessOptional]
   apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Chain .OptionalChain))
   intro r u post
-  change dispatch.StagePost (EntryRel p.source .optional_chain) t r u
+  change dispatch.StagePost (dispatch.ChainValue p.source) t r u
     (p.read .optional_chain p.ctx p.cursor) at post
   obtain ⟨more, result⟩ := post
   cases r with
   | Ok =>
-    obtain ⟨_, _, _, hit, _⟩ := result
-    obtain ⟨_, miss⟩ : ∃ why, p.read .optional_chain p.ctx p.cursor = .fail why :=
-      Full.incremental_optional_chain_fail p.depth (extra := Full.driverRules) rfl rfl
-    rw [miss] at hit
-    contradiction
+    obtain ⟨c, stop, tr, hit, ⟨parts, rfl, rel⟩, tokens⟩ := result
+    rw [hit, resume]
+    exact h.after_chain_spec recur more hit rel tokens
   | Err err =>
     cases err with
     | Pending target =>
@@ -39,14 +38,14 @@ private theorem Ready.chain_spec (h : p.Ready t) :
       case TooLarge => exact result
       all_goals rw [result]; rfl
 
-theorem Ready.suffix_spec (h : p.Ready t) :
+theorem Ready.suffix_spec (h : p.Ready t) (recur : p.Recur) :
     suffix p.input ⦃ next => p.sends (Full.accessOptional p.ctx p.site p.read p.cursor) next t ⦄ := by
   cases owner : p.head.owner <;>
     simp only [suffix, input, site, owner, Owner.site, request, Std.bind_ok, WP.spec_ok]
   · exact h.close
-  · exact h.chain_spec
+  · exact h.chain_spec recur
 
-private theorem Ready.restore {u : full.Parser} (h : p.Ready t) (grow : full.Extends t u) :
+private theorem Ready.restore {u : full.Parser} (h : p.Ready t) (recur : p.Recur) (grow : full.Extends t u) :
     (do let log ← u.log.rewind t.log.live
         let k ← suffix p.input
         ok (k, { u with log })) ⦃ next out =>
@@ -54,12 +53,12 @@ private theorem Ready.restore {u : full.Parser} (h : p.Ready t) (grow : full.Ext
   apply WP.spec_bind (trace.Trace.rollback h.ext.2.1 grow.2.1 grow.2.2.2)
   rintro log ⟨ok, _, same⟩
   have more : full.Extends t { u with log } := ⟨grow.1, ok, grow.2.2.1, by simp [same]⟩
-  apply WP.spec_bind (h.move more same).suffix_spec
+  apply WP.spec_bind ((h.move more same).suffix_spec recur)
   intro k done
   rw [WP.spec_ok]
   exact done
 
-theorem Ready.strict_spec (h : p.Ready t) (saved : Usize) (eq : saved = t.log.live) :
+theorem Ready.strict_spec (h : p.Ready t) (recur : p.Recur) (saved : Usize) (eq : saved = t.log.live) :
     p.sends (Full.accessStrict p.ctx p.site p.read p.cursor)
       (.Call (.Delimited .TypeArguments) p.child (.Types (.MemberStrict p.input saved))) t := by
   rw [Full.accessStrict, eq]
@@ -73,7 +72,7 @@ theorem Ready.strict_spec (h : p.Ready t) (saved : Usize) (eq : saved = t.log.li
   | Ok x =>
     obtain ⟨_, _, _, hit, ⟨_, _, rfl, _⟩, _⟩ := result
     rw [hit]
-    exact h.restore more
+    exact h.restore recur more
   | Err err =>
     cases err with
     | Pending target =>
@@ -83,7 +82,7 @@ theorem Ready.strict_spec (h : p.Ready t) (saved : Usize) (eq : saved = t.log.li
       cases e
       case Miss =>
         rw [result.2]
-        exact h.restore more
+        exact h.restore recur more
       all_goals
         simp only [after_strict, WP.spec_ok]
         apply Delivers.done
@@ -94,12 +93,12 @@ theorem Ready.strict_spec (h : p.Ready t) (saved : Usize) (eq : saved = t.log.li
 private abbrev probeChild (p : Path) : full.Request :=
   { p.child with context := { p.head.inner.context with type_probe := true } }
 
-theorem Ready.preview_spec (h : p.Ready t) :
+theorem Ready.preview_spec (h : p.Ready t) (recur : p.Recur) :
     preview t p.input ⦃ k => p.sends (Full.accessPreview p.ctx p.site p.read p.cursor) k t ⦄ := by
   have probe : p.head.inner.context.type_probe = p.ctx.flags.typeProbe := by rw [p.context]; rfl
   simp only [preview, Full.accessPreview, input, probe]
   cases p.ctx.flags.typeProbe with
-  | true => exact h.suffix_spec
+  | true => exact h.suffix_spec recur
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, request, trace.Trace.checkpoint, Std.bind_ok,
       WP.spec_ok]
@@ -122,7 +121,7 @@ theorem Ready.preview_spec (h : p.Ready t) :
       rintro log ⟨ok, live, same⟩
       have grow : full.Extends t { u with log } := ⟨more.1, ok, more.2.2.1, by simp [same]⟩
       simp only [request, Std.bind_ok, WP.spec_ok]
-      exact (h.move grow same).strict_spec _ live.symm
+      exact (h.move grow same).strict_spec recur _ live.symm
     | Err err =>
       cases err with
       | Pending target =>
@@ -132,10 +131,10 @@ theorem Ready.preview_spec (h : p.Ready t) :
         cases e
         case Miss =>
           rw [result.2]
-          exact h.restore more
+          exact h.restore recur more
         case Lexical | SyntaxError =>
           rw [result]
-          exact h.restore more
+          exact h.restore recur more
         all_goals
           simp only [after_preview, WP.spec_ok]
           apply Delivers.done

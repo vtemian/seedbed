@@ -40,7 +40,7 @@ private theorem Ready.angles_spec (h : p.Ready t) (recur : p.Recur) :
       case Miss =>
         rw [reply.2]
         simp only [after_angle]
-        apply WP.spec_bind (h.move more reply.1).preview_spec
+        apply WP.spec_bind ((h.move more reply.1).preview_spec recur)
         intro k done
         rw [WP.spec_ok]
         exact done
