@@ -7,6 +7,27 @@ namespace seedbed_typescript.parser.full.names
 
 open Spec.TypeScript
 
+private theorem importOf_complete {n : Full.Node}
+    {fs : Full.Fields Full.Node Full.Kind.importType.layout} (el : importOfFields n = some fs)
+    (span : Span) (flags : Full.Flags) :
+    (Full.Node.mk span .importType fs flags).completeNames = n.completeNames := by
+  obtain ⟨_, k, fields, _⟩ := n
+  cases k <;> try contradiction
+  cases fields
+  rename_i a xs
+  cases xs
+  rename_i b ys
+  cases ys
+  rename_i c zs
+  cases zs
+  rename_i d ws
+  cases ws
+  rename_i e rem
+  cases rem
+  cases el
+  erw [Full.Node.completeNames_mk, Full.Node.completeNames_mk]
+  rfl
+
 theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.Node} {v : Full.Node}
     (h : Valid t table) (hd : decodeNode src table n = some v) :
     inspect t n ⦃ s => Matches t.base.val s v ⦄ := by
@@ -116,15 +137,9 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
     case TypeOfImport =>
       obtain ⟨_, hi, h₁⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, fields, rfl⟩ := Option.map_eq_some_iff.mp h₁
-      unfold importOfFields at fields
-      split at fields
-      · cases fields
-        apply matches_plain rfl
-        erw [Full.Node.completeNames_mk]
-        have present := h.child hi
-        erw [Full.Node.completeNames_mk] at present
-        simpa [Full.Fields.children] using! present
-      · contradiction
+      apply matches_plain rfl
+      erw [importOf_complete fields]
+      exact h.child hi
     case TypePredicate =>
       obtain ⟨_, kw, h₁⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, subjectRel, h₂⟩ := Option.bind_eq_some_iff.mp h₁
