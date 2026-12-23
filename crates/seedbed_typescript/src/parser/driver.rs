@@ -1,3 +1,4 @@
+mod angle;
 mod array;
 mod array_binding;
 mod atom;
@@ -300,6 +301,12 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Items(ItemsRule::ArrayElements) => array::elements(state, inner),
         Rule::Items(ItemsRule::PropertyList) => comma::properties(src, state, inner),
         Rule::Delimited(DelimitedRule::Arguments) => comma::arguments(src, state, inner),
+        Rule::Delimited(DelimitedRule::TypeArguments) => {
+            angle::start(src, state.mode, inner, angle::Site::Type)
+        }
+        Rule::Delimited(DelimitedRule::TypeArgumentsInExpression) => {
+            angle::start(src, state.mode, inner, angle::Site::Expression)
+        }
         Rule::Node(NodeRule::ArrayLiteral) => array::literal(src, state, inner, array::Form::Array),
         Rule::Node(NodeRule::ObjectLiteral) => {
             array::literal(src, state, inner, array::Form::Object)
