@@ -254,6 +254,13 @@ Changing the comparison at that threshold failed verification. Casts and
 `satisfies` carry a type as their second child. The unary case constrains
 the root kind and leaves its children to the unary rules.
 
+The left edge uses the stopping condition of the preceding right operand.
+Rescanning after closing a binary node preserves the next operator and
+its context. If that operator could belong to the previous right operand,
+the previous parse could not have stopped. This excludes a left-nested
+chain of exponentiations. Parentheses and type assertions can reset the
+left-edge constraint.
+
 Paths through function and class expressions and other field roles
 remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
