@@ -62,6 +62,7 @@ const {
   driverTypeReferences,
   driverTypeQueries,
   driverTupleElements,
+  driverMappedParts,
   driverPrimaryTypes,
   driverParameterLists,
   driverArrows,
@@ -6417,6 +6418,40 @@ for (const row of driverTypeQueries) {
   }
 }
 
+for (const row of driverMappedParts) {
+  const { name, text, context, rule, input, pos, code, shallow, full } = row
+  const file = parse(name, text)
+  const view = sourceView(file)
+  assert.deepEqual(shallow, input ? { tree: { error: 'exhausted' }, trace: [], marks: [] } : emptyAccess, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  compareDriverResult(file, row, rule, context)
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  if (!input) {
+    assert.deepEqual(full, emptyAccess, text)
+    continue
+  }
+  const mapped = file.statements[0].type
+  const part = rule === 'remap' ? mapped.nameType : mapped.typeParameter
+  const all = typeMarks(file, view, mapped, undefined, false, context === 'typeProbe')
+  const first = all.findIndex(([id]) => id.startsWith(rule + '.'))
+  assert.ok(first >= 0, text)
+  const end = all.findIndex(([, start], i) => i > first && start >= view.offset(part.end))
+  const marks = all.slice(first, end < 0 ? undefined : end)
+  assert.equal(marks[0][1], pos, text)
+  if (rule === 'remap') {
+    const token = scannerOracle(file, view)(pos, 'normal')
+    assert.deepEqual(full.trace[0], ['normal', token], text)
+    assert.equal(Number(token.split('\t')[2]), view.offset(part.pos), text)
+    templateValue(file, { pos: view.offset(part.pos), full: { ...full, trace: full.trace.slice(1) } },
+      part, marks, typeGoals(file, part))
+  } else templateValue(file, row, part, marks, typeGoals(file, part))
+}
+
 const primaryTypeCoverage = new Map()
 for (const row of driverPrimaryTypes) {
   const { name, text, context, rule, input, pos, code, target, full, shallow } = row
@@ -6472,12 +6507,13 @@ for (const ext of ['ts', 'tsx']) {
   for (const [rule, labels] of [
     ['parenthesized_type', ['miss', 'parenthesized_type.group', 'type_reference.entity', 1005]],
     ['tuple_type', ['miss', ...tuple]],
-    ['mapped_type', ['miss', 'look', 'mapped_type.braces', 'mapped_type_parameter', 1005, 1110]],
+    ['mapped_type', ['miss', 'look', 'mapped_type.braces', 'mapped_type_parameter.in', 'remap.as', 'type_member_list', 1005, 1110]],
     ['type_literal', ['miss', 'type_literal.braces', 'type_member_list', 1110]],
     ['primary_type', [...tuple, 'primary_type.query', 'type_query.name', 'type_query.arguments',
       'type_reference.entity', 'type_reference.arguments', 'primary_type.import', 'primary_type.jsdoc_function',
       'import_type.plain', 'import_type.typeof', 'jsdoc_all_type.star',
-      'primary_type.bang', 'primary_type.question', 'primary_type.all', 'type_predicate.this', 'asserts_predicate.name', 'mapped_type_parameter',
+      'primary_type.bang', 'primary_type.question', 'primary_type.all', 'type_predicate.this', 'asserts_predicate.name',
+      'mapped_type_parameter.in', 'remap.as',
       'type_member_list', 'escaped', 1260, ...typeKeywords.map(label => 'keyword_type.' + label),
       ...[...typeLiterals.values(), 'negative_number', 'negative_bigint'].map(label => 'literal_type.' + label),
       ...['group', 'tuple', 'mapped', 'object', 'template', 'this_predicate', 'reference'].map(label => 'primary_type.' + label)]],
@@ -6584,7 +6620,7 @@ for (const row of driverCursorWrappers) {
   const hole = view.offset(text.indexOf(' /*🍐*/'))
   const after = view.offset(text.indexOf('Y') + 1)
   const end = view.offset(text.indexOf(';'))
-  const closed = rule === 'parenthesized_type' || rule === 'tuple_type'
+  const closed = ['parenthesized_type', 'tuple_type', 'mapped_type_parameter'].includes(rule)
   const [node, stop] = closed ? [full.tree, full.tree.span[1]] : full.tree
   assert.equal(stop, end, text)
   assert.equal(node.span[1], closed ? end : hole, text)

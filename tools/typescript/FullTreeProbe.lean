@@ -4011,6 +4011,35 @@ private def driverTupleElementCases : IO (Array Json) := do
             ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverMappedPartCases : IO (Array Json) := do
+  let constraints := ["K in T", "π in keyof A.B", "K in T[number]", "K in T | U"].map (·, 0) ++
+    [("K in", 1110), ("K in /*", 1010)]
+  let names := ["as K", "as string", "as A.B<T>", "as `get${K}`", ""].map (·, 0) ++
+    [("as", 1110), ("as /*", 1010)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (rule, before, ordinary, probes) in [
+        (Rule.mapped_type_parameter, "type F = { [", constraints, [("K in string", 0)]),
+        (.remap, "type F = { [K in T", names, [("as K", 0), ("", 0)])] do
+      let pos := before.toUTF8.size
+      for (context, ctx, inputs) in [("ordinary", root, ordinary),
+          ("typeProbe", root.enter .typeProbe, probes)] do
+        for (input, code) in inputs do
+          let text := before ++ " /*🍐*/ " ++ input ++ (if input.endsWith "/*" then "" else "]: number }")
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            let answer : Initial.Reply Node := match rule with
+              | .mapped_type_parameter => Initial.run g src d .mapped_type_parameter ctx pos
+              | _ => Initial.run g src d .remap ctx pos
+            driverNodeReply src answer none ctx.flags.typeProbe
+          cases := cases.push (Json.mkObj [("name", .str s!"driverMappedPart{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("rule", .str rule.name),
+            ("input", .str input), ("code", toJson code), ("full", ← read grammar (ranks.fuel src)),
+            ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverPrimaryTypeCases : IO (Array Json) := do
   let groups := ["(T)", "((T))", "(A | B)", "( /*π*/ () => T )"].map (·, 0, "") ++
     [("(T", 1005, ""), ("(/*", 1010, ""), ("(number)", 0, "")]
@@ -4021,9 +4050,9 @@ private def driverPrimaryTypeCases : IO (Array Json) := do
   let tupleProbes := ["[ , ]", "[ , /*π*/ , ]", "[ , ,", "[ , T]", "[ , number]"].map (·, 0, "")
   let mapped := ["{ [K in T] }", "{ readonly [K in keyof T]?: T[K] }",
     "{ +readonly [π in T]-?: U }", "{ - /*π*/ readonly [K in T as K]+?: V }"].map
-      (·, 0, "mapped_type_parameter") ++
+      (·, 0, "type_member_list") ++
     [("{ +readonly /*π*/ ]", 1005, ""), ("{ -readonly /*", 1010, ""),
-     ("{ [K in ]:T }", 1110, "mapped_type_parameter")]
+     ("{ [K in ]:T }", 1110, ""), ("{ [K in T as ]:T }", 1110, "")]
   let objects := ["{}", "{ /*π*/ }", "{ x:T; y?: U }", "{ readonly [k: string]: T }"].map
       (·, 0, "type_member_list") ++ [("{x:}", 1110, "type_member_list"), ("{ /*", 1010, "type_member_list")]
   let atoms := ["any", "unknown", "string", "number", "bigint", "symbol", "boolean", "undefined",
@@ -4042,7 +4071,7 @@ private def driverPrimaryTypeCases : IO (Array Json) := do
     (Rule.parenthesized_type, groups ++ lexical ++ [("[]", 0, "miss")], [("(T)", 0, "")]),
     (.tuple_type, tuples ++ lexical ++ [("{}", 0, "miss")], tupleProbes),
     (.mapped_type, mapped ++ look ++ [("{}", 0, "miss"), ("{ readonly [k: string]: T }", 0, "miss")],
-      [("{ +readonly [π in T]-?: U }", 0, "mapped_type_parameter")]),
+      [("{ +readonly [π in T]-?: U }", 0, "type_member_list")]),
     (.type_literal, objects ++ lexical ++ [("[]", 0, "miss")], [("{}", 0, "type_member_list")]),
     (.primary_type, atoms ++ groups ++ tuples ++ mapped ++ objects ++ lexical,
       tupleProbes ++ [("n\\u0075mber", 0, ""), ("number.member", 0, "")])]
@@ -4109,6 +4138,7 @@ private def driverCursorWrapperCases : IO (Array Json) := do
     (.type_or_predicate, " x is", ""), (.type_predicate, " this is", ""),
     (.asserts_predicate, " asserts x is", ""), (.function_type, " () =>", ""),
     (.constructor_type, " abstract new () =>", ""), (.parenthesized_type, " (", ")"),
+    (.mapped_type_parameter, " K in", ""), (.remap, " as", ""),
     (.tuple_type, " [x:", ", number]"), (.tuple_type, " [...", " number]")]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
@@ -4135,8 +4165,11 @@ private def driverCursorWrapperCases : IO (Array Json) := do
           | .function_type => Initial.run g src d .function_type ctx pos
           | .constructor_type => Initial.run g src d .constructor_type ctx pos
           | .parenthesized_type => Initial.run g src d .parenthesized_type ctx pos
+          | .mapped_type_parameter => Initial.run g src d .mapped_type_parameter ctx pos
+          | .remap => Initial.run g src d .remap ctx pos
           | _ => Initial.run g src d .tuple_type ctx pos
-        if tail.isEmpty then driverRecoveredPrimary src answer else driverNodeReply src answer none true
+        if tail.isEmpty && rule != .mapped_type_parameter then driverRecoveredPrimary src answer
+        else driverNodeReply src answer none true
       cases := cases.push (Json.mkObj [("name", .str s!"driverCursorWrapper{cases.size}.{ext}"),
         ("text", .str text), ("pos", toJson pos), ("rule", .str rule.name),
         ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64)])
@@ -4690,6 +4723,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverTypeReferences", driverTypeReferenceCases)],
   [("driverTypeQueries", driverTypeQueryCases)],
   [("driverTupleElements", driverTupleElementCases)],
+  [("driverMappedParts", driverMappedPartCases)],
   [("driverPrimaryTypes", driverPrimaryTypeCases)],
   [("driverParameterLists", driverParameterListCases)],
   [("driverArrows", driverArrowCases)],
