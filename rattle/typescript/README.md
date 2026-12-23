@@ -233,6 +233,11 @@ recovers the modifier prefix, one declaration list and the end position
 with or without an explicit semicolon. Both the direct statement path
 and the declaration path carry this guarantee.
 
+[EnumFields](specs/EnumFields.antt) recovers the modifier prefix, keyword,
+name and braces of each enum declaration. The members follow in source
+order. Each has a literal or computed property key and an optional
+initializer introduced by an equals sign.
+
 Paths through function and class expressions and other field roles
 remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate

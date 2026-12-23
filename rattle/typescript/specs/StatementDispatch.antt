@@ -32,6 +32,8 @@ from Rattle.seedbed_typescript.specs.DeclarationKinds cap use Origin, classify
 use Rattle.seedbed_typescript.specs.VariableStatementFields cap as variables
 from Rattle.seedbed_typescript.specs.JumpRules cap use JumpKind, jump as jump-kind
 
+use Rattle.seedbed_typescript.specs.EnumFields cap as enums
+
 abbrev pub Conditional : ℕ → Type 0
 Conditional k = (246 ≤ k × k ≤ 248) ⊎ (k ≡ 255)
 
@@ -92,7 +94,8 @@ Fields s i k start stop kids =
     (k ≡ 264 → classes.Shape s stop kids) ×
     (k ≡ 243 → Observed s i start stop 27 × kids ≡ nil) ×
     (k ≡ 268 → modules.Shape cap s stop kids) ×
-    (k ≡ 244 → variables.Shape s stop kids)
+    (k ≡ 244 → variables.Shape s stop kids) ×
+    (k ≡ 267 → enums.Shape s stop kids)
 
 pub resolve : (file : Bool) (a b : Parser) (k : ℕ) (kids : View) →
     Run (statement file a b (Ok tt)) → Ready a → Builds a b k kids →
@@ -160,4 +163,10 @@ resolve file a b k kids actual cur output =
         let v = variables.derive (enter a) (enter b) (calls.7 (grind only (same, h))) cur in
         let eq = agree a b {x = add nil k a.token.start b.end kids}
             {y = add nil 244 a.token.start b.end v.0} output v.2 in
+        grind only (eq, v.1),
+     λ h.
+        let d = classify (calls.5 (grind only (same, h))) refl in
+        let v = enums.derive (enter a) (enter b) (grind only (same, h, d)) cur in
+        let eq = agree a b {x = add nil k a.token.start b.end kids}
+            {y = add nil 267 a.token.start b.end v.0} output v.2 in
         grind only (eq, v.1))
