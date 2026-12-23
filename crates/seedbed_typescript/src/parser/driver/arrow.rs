@@ -1,6 +1,5 @@
 use super::arrow_probe::{Decision, decide};
 use super::arrow_read::{Lead, read};
-use super::delimited_arrow::issue;
 use super::{Frame, Reply, Step, failed, missing_expression, paren_arrow, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
@@ -82,24 +81,43 @@ fn body(state: &mut Parser, q: Request, lead: Lead, is_async: bool) -> Step {
     )
 }
 
-fn candidate(src: &[u8], mode: Mode, q: Request, is_async: bool) -> Result<bool, StageError> {
-    match decide(src, mode, q, is_async, false) {
-        Ok(Decision::Possible) => Ok(false),
-        Ok(Decision::Definite) => Ok(true),
-        Ok(Decision::Declined) | Err(ParseError::Miss) => Err(issue(src, mode, q, is_async, true)),
-        Err(e) => Err(StageError::Parse(e)),
+struct Candidate {
+    generic: bool,
+    definite: bool,
+}
+
+fn pick(
+    src: &[u8],
+    mode: Mode,
+    q: Request,
+    is_async: bool,
+    generic: bool,
+) -> Result<Candidate, ParseError> {
+    let definite = match decide(src, mode, q, is_async, generic) {
+        Ok(Decision::Possible) => false,
+        Ok(Decision::Definite) => true,
+        Ok(Decision::Declined) => return Err(ParseError::Miss),
+        Err(e) => return Err(e),
+    };
+    Ok(Candidate { generic, definite })
+}
+
+fn candidate(src: &[u8], mode: Mode, q: Request, is_async: bool) -> Result<Candidate, ParseError> {
+    match pick(src, mode, q, is_async, false) {
+        Err(ParseError::Miss) => pick(src, mode, q, is_async, true),
+        other => other,
     }
 }
 
 fn delimited(src: &[u8], state: &mut Parser, q: Request) -> Step {
     match candidate(src, state.mode, q, false) {
-        Ok(definite) => return paren_arrow::start(src, state, q, false, definite),
-        Err(StageError::Parse(ParseError::Miss)) => {}
-        Err(e) => return Step::Done(Err(e)),
+        Ok(c) => return paren_arrow::start(src, state, q, false, c.generic, c.definite),
+        Err(ParseError::Miss) => {}
+        Err(e) => return failed(e),
     }
     match candidate(src, state.mode, q, true) {
-        Ok(definite) => paren_arrow::start(src, state, q, true, definite),
-        Err(e) => Step::Done(Err(e)),
+        Ok(c) => paren_arrow::start(src, state, q, true, c.generic, c.definite),
+        Err(e) => failed(e),
     }
 }
 
@@ -146,7 +164,7 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) 
 mod tests {
     use super::super::probe_incremental;
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{DelimitedRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const ARROW: Rule = Rule::Node(NodeRule::ArrowFunction);
 
@@ -259,8 +277,8 @@ mod tests {
             Rule::Node(NodeRule::TypePredicate)
         ));
         assert!(matches!(
-            read(b"p async <T,>(x)=>x"),
-            Rule::Delimited(DelimitedRule::GenericArrowHead)
+            read(b"p async <T,>(x:T)=>x"),
+            Rule::Node(NodeRule::Type)
         ));
         for src in ["p async x => y => {}", "p async (x = y => {}) => x"] {
             assert!(matches!(read(src.as_bytes()), Rule::Node(NodeRule::Block)));

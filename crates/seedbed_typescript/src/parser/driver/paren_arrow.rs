@@ -18,11 +18,11 @@ pub(super) struct Lead {
     definite: bool,
 }
 
-#[derive(Clone, Copy)]
 pub(super) struct Head {
     lead: Lead,
     start: usize,
     modifier: Option<NodeId>,
+    type_parameters: Option<Items>,
 }
 
 pub(super) struct Body {
@@ -34,6 +34,7 @@ pub(super) struct Body {
 }
 
 pub(super) enum Phase {
+    Types(Head),
     Parameters(Head),
     Annotation(Head, Items, usize),
     Body(Body),
@@ -80,11 +81,48 @@ fn parameters(head: Head, pos: usize) -> Step {
     )
 }
 
+fn before_types(head: Head, pos: usize, generic: bool) -> Step {
+    if generic {
+        let q = Request { pos, ..head.lead.q };
+        Step::Call(
+            Rule::Delimited(DelimitedRule::GenericArrowHead),
+            q,
+            Frame::ParenArrow(Phase::Types(head)),
+        )
+    } else {
+        parameters(head, pos)
+    }
+}
+
+fn after_types(src: &[u8], state: &mut Parser, head: Head, items: Items, pos: usize) -> Step {
+    let next = match scan(src, pos, Goal::Normal, state.mode) {
+        Ok(t) => t,
+        Err(e) => return reject(state, head.lead, &StageError::Parse(ParseError::Lexical(e))),
+    };
+    if next.kind != TokenKind::LeftParen {
+        return reject(
+            state,
+            head.lead,
+            &StageError::Parse(ParseError::SyntaxError {
+                offset: next.span.start,
+            }),
+        );
+    }
+    parameters(
+        Head {
+            type_parameters: Some(items),
+            ..head
+        },
+        pos,
+    )
+}
+
 pub(super) fn start(
     src: &[u8],
     state: &mut Parser,
     q: Request,
     is_async: bool,
+    generic: bool,
     definite: bool,
 ) -> Step {
     let lead = Lead {
@@ -95,25 +133,29 @@ pub(super) fn start(
     };
     if is_async {
         match parse_async_arrow_head(src, state, q) {
-            Ok(kw) => parameters(
+            Ok(kw) => before_types(
                 Head {
                     lead,
                     start: kw.span.start,
                     modifier: Some(kw.id),
+                    type_parameters: None,
                 },
                 kw.span.stop,
+                generic,
             ),
             Err(e) => reject(state, lead, &StageError::Parse(e)),
         }
     } else {
         match scan(src, q.pos, Goal::Normal, state.mode) {
-            Ok(t) => parameters(
+            Ok(t) => before_types(
                 Head {
                     lead,
                     start: t.span.start,
                     modifier: None,
+                    type_parameters: None,
                 },
                 q.pos,
+                generic,
             ),
             Err(e) => reject(state, lead, &StageError::Parse(ParseError::Lexical(e))),
         }
@@ -215,7 +257,7 @@ fn finish(src: &[u8], state: &mut Parser, input: Body, reply: Reply) -> Step {
                     kind: Kind::ParenArrow {
                         pos: lead.q.pos,
                         modifier: input.head.modifier,
-                        type_parameters: None,
+                        type_parameters: input.head.type_parameters,
                         parameters: input.parameters,
                         result: input.result,
                         marker: input.marker,
@@ -232,6 +274,11 @@ fn finish(src: &[u8], state: &mut Parser, input: Body, reply: Reply) -> Step {
 
 pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
+        Phase::Types(h) => match reply {
+            Ok(Value::Delimited(span, ts)) => after_types(src, state, h, ts, span.stop),
+            Err(e) => reject(state, h.lead, &e),
+            other => Step::Done(other),
+        },
         Phase::Parameters(h) => match reply {
             Ok(Value::Delimited(span, ps)) => annotation(h, ps, span.stop),
             Err(e) => reject(state, h.lead, &e),
@@ -435,6 +482,160 @@ mod tests {
         probe.context.type_probe = true;
         for text in [definite, possible] {
             assert!(read(text, probe).is_ok());
+        }
+    }
+}
+
+#[cfg(test)]
+mod generic_tests {
+    use super::super::probe_incremental;
+    use crate::full::{Context, Kind, Parser, Request, StageError, Value};
+    use crate::{DelimitedRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
+
+    const ARROW: Rule = Rule::Node(NodeRule::ArrowFunction);
+    const HEAD: Rule = Rule::Delimited(DelimitedRule::GenericArrowHead);
+
+    fn request(pos: usize) -> Request {
+        Request {
+            pos,
+            depth: 64,
+            context: Context {
+                yield_context: true,
+                allow_arrow_return: false,
+                ..Context::root()
+            },
+        }
+    }
+
+    fn check_modifier(s: &Parser, id: crate::full::NodeId, kind: TokenKind) {
+        let t = s.node(id).unwrap();
+        let Kind::TypeParameter {
+            modifiers: Some(ref mods),
+            ..
+        } = t.kind
+        else {
+            panic!("expected a modified type parameter")
+        };
+        assert!(t.context.yield_context && !t.context.await_context);
+        let modifier = s.node(mods.values[0]).unwrap();
+        assert!(matches!(modifier.kind, Kind::Modifier(k) if k == kind));
+    }
+
+    #[test]
+    fn generic_types_keep_the_outer_context_and_their_own_list_span() {
+        let text = "p async /*π*/ <const 𐐀, in U, out V,>(x,) => await x";
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut s = Parser::empty(mode);
+            let Ok(Value::Node(root)) =
+                probe_incremental(text.as_bytes(), &mut s, request(1), ARROW)
+            else {
+                panic!("expected an async generic arrow")
+            };
+            let Kind::ParenArrow {
+                modifier: Some(kw),
+                type_parameters: Some(ref types),
+                ref parameters,
+                body,
+                ..
+            } = s.node(root.id).unwrap().kind
+            else {
+                panic!("expected both the type and value parameters")
+            };
+            assert_eq!((root.span.start, root.span.stop), (2, text.len()));
+            assert!(matches!(s.node(kw).unwrap().kind, Kind::AsyncKeyword));
+            assert_eq!(
+                &text[types.span.start..types.span.stop],
+                "const 𐐀, in U, out V,"
+            );
+            assert_eq!(&text[parameters.span.start..parameters.span.stop], "x,");
+            assert!(types.trailing_comma && parameters.trailing_comma);
+            assert_eq!(types.values.len(), 3);
+            for (i, kind) in [TokenKind::KwConst, TokenKind::KwIn, TokenKind::KwOut]
+                .into_iter()
+                .enumerate()
+            {
+                check_modifier(&s, types.values[i], kind);
+            }
+            let body = s.node(body).unwrap();
+            assert!(matches!(body.kind, Kind::AwaitExpression(_)));
+            assert_eq!(body.context.allow_arrow_return, matches!(mode, Mode::Tsx));
+            for part in [s.node(parameters.values[0]).unwrap(), body] {
+                assert!(!part.context.yield_context && part.context.await_context);
+            }
+            assert_eq!(s.log.checkpoint(), 19);
+        }
+    }
+
+    #[test]
+    fn pending_types_restore_the_prefix_before_the_whole_arrow() {
+        for (text, rule) in [
+            ("p <T extends U>", HEAD),
+            ("p <const T, U = V>", HEAD),
+            ("p async <T extends U>(x)=>x", ARROW),
+            ("p <T,>(x): U => x", ARROW),
+            ("p <T,>(x)=>async <U = T>(y)=>y", ARROW),
+        ] {
+            for mode in [Mode::Ts, Mode::Tsx] {
+                let mut s = Parser::empty(mode);
+                let src = text.as_bytes();
+                let name = Rule::Node(NodeRule::IdentifierReference);
+                assert!(probe_incremental(src, &mut s, request(0), name).is_ok());
+                assert!(matches!(
+                    probe_incremental(src, &mut s, request(1), rule),
+                    Err(StageError::Pending(Rule::Node(NodeRule::Type)))
+                ));
+                assert_eq!(s.log.checkpoint(), 1);
+                assert_eq!(s.log.token(0).unwrap().span.stop, 1);
+                assert!(s.log.token(1).is_none());
+            }
+        }
+    }
+
+    #[test]
+    fn possible_heads_rewind_and_definite_heads_keep_the_error() {
+        for (text, expected) in [
+            ("p async <T,>(x)", Some(15)),
+            ("p <T,,U>()=>x", Some(5)),
+            (r"p a\u0073ync <T,>()=>0", Some(2)),
+            ("p async <T, /*", None),
+        ] {
+            let mut s = Parser::empty(Mode::Ts);
+            let src = text.as_bytes();
+            let name = Rule::Node(NodeRule::IdentifierReference);
+            assert!(probe_incremental(src, &mut s, request(0), name).is_ok());
+            assert!(matches!(
+                probe_incremental(src, &mut s, request(1), ARROW),
+                Err(StageError::Parse(ParseError::Miss))
+            ));
+            assert_eq!(s.log.checkpoint(), 1);
+            let mut s = Parser::empty(Mode::Tsx);
+            let result = probe_incremental(src, &mut s, request(1), ARROW);
+            if let Some(expected) = expected {
+                assert!(matches!(
+                    result,
+                    Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == expected
+                ));
+            } else {
+                assert!(matches!(
+                    result,
+                    Err(StageError::Parse(ParseError::Lexical(
+                        LexError::UnterminatedComment { offset }
+                    ))) if offset == src.len()
+                ));
+            }
+        }
+    }
+
+    #[test]
+    fn speculative_context_suppresses_the_escaped_async_diagnostic() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut s = Parser::empty(mode);
+            let mut q = request(0);
+            q.context.type_probe = true;
+            assert!(matches!(
+                probe_incremental(br"\u0061sync <T,>()=>0", &mut s, q, ARROW),
+                Ok(Value::Node(_))
+            ));
         }
     }
 }
