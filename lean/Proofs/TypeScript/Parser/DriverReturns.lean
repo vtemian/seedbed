@@ -54,7 +54,7 @@ theorem signature_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     have ext : full.Extends s t := full.Extends.append_log hv ht
     apply Delivers.tagged
     exact Delivers.cursor_cut (q := child) (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds.1
-      { tokens := [specToken x] } h ext (by simp [t, ht])
+      { tokens := [specToken x] } h ext (by simp [ht])
       (ih t child (.Node .TypeOrPredicate) (ctx.enter .signatureReturn) rfl mode project hv)
 
 theorem annotation_spec (src : Slice U8) (s : full.Parser) (q : full.Request)

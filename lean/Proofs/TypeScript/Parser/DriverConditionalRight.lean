@@ -91,15 +91,19 @@ theorem call_right (src : Slice U8) (s t : full.Parser) (q : full.Request)
     have lo := (testRel.start_le.trans advance.1.le).trans noRel.lo
     have root := (testRel.lo.trans testRel.gap).trans advance.1.le
     rw [hit, noRel.end_eq]
-    simp only [resume, after_false, unpacked, Std.bind_ok, hc, cursor.publish, publish,
+    simp only [resume, after_false, unpacked, Std.bind_ok, hc, cursor.publish, publish, Std.bind_assoc,
       Full.conditionalRight, Initial.cutReply, Initial.prependReply]
-    step with push_conditional_spec ctx grow.2.1 h32 (testRel.node_rel.grow more)
+    apply WP.spec_bind (push_conditional_spec ctx grow.2.1 h32 (testRel.node_rel.grow more)
       (questionRel.grow more.2.2.1) (yesRel.grow more.2.2.1) (colonRel.grow more).2.2
-      noRel.node_rel lo as ⟨added, out, bigger, same, built⟩
+      noRel.node_rel lo)
+    rintro ⟨added, out⟩ ⟨bigger, same, built⟩
     rcases built with ⟨rfl, size⟩ | ⟨node, rfl, valid⟩
-    · simp only [failed, cursor.carry, Std.bind_ok, WP.spec_ok]
+    · simp only [failed, Std.bind_ok]
+      erw [Std.bind_ok]
+      change (do let next ← cursor.carry (.Done (.Err (.Parse .TooLarge))) no.stop; ok (next, out)) ⦃ _ ⦄
+      simp only [cursor.carry, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨grow.trans bigger, Or.inl size⟩
-    simp only [Std.bind_ok, cursor.carry]
+    erw [Std.bind_ok]
     apply WP.spec_bind (noRel.normalized.replace root valid).done_spec
     rintro k ⟨item, rfl, related⟩
     rw [WP.spec_ok]

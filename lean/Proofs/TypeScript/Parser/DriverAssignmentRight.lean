@@ -55,14 +55,18 @@ theorem call_right (src : Slice U8) (s t : full.Parser) (q : full.Request)
     have lower := (rel.lo.trans rel.gap).trans advance.1.le
     have nodeLo := (rel.start_le.trans advance.1.le).trans rhs.lo
     rw [hit, rhs.end_eq, Full.assignmentRight_hit]
-    simp only [resume, power.right, unpacked, Std.bind_ok, hc, cursor.publish, publish,
+    simp only [resume, power.right, unpacked, Std.bind_ok, hc, cursor.publish, publish, Std.bind_assoc,
       Initial.prependReply]
-    step with binary.push_binary_spec ctx grow.2.1 h32 (rel.node_rel.grow more) (opRel.grow more)
-      rhs.node_rel nodeLo as ⟨added, out, bigger, same, built⟩
+    apply WP.spec_bind (binary.push_binary_spec ctx grow.2.1 h32 (rel.node_rel.grow more) (opRel.grow more)
+      rhs.node_rel nodeLo)
+    rintro ⟨added, out⟩ ⟨bigger, same, built⟩
     rcases built with ⟨rfl, size⟩ | ⟨node, rfl, valid⟩
-    · simp only [failed, cursor.carry, Std.bind_ok, WP.spec_ok]
+    · simp only [failed, Std.bind_ok]
+      erw [Std.bind_ok]
+      change (do let next ← cursor.carry (.Done (.Err (.Parse .TooLarge))) p.stop; ok (next, out)) ⦃ _ ⦄
+      simp only [cursor.carry, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨grow.trans bigger, Or.inl size⟩
-    simp only [Std.bind_ok, cursor.carry]
+    erw [Std.bind_ok]
     apply WP.spec_bind (rhs.normalized.replace lower valid).done_spec
     rintro k ⟨x, rfl, related⟩
     rw [WP.spec_ok]
