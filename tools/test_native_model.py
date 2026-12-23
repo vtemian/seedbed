@@ -702,6 +702,31 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("way.seq_insert_in_front.ensures.model", match)
             self.assertIn("way.singleton_seq.ensures.model", match)
 
+    def test_displays_check_the_close_before_allocating_and_require_elements_in_sets(self):
+        (self.root / "specs").mkdir()
+        names = ("parser/expression", "parser/target", "parser/pattern")
+        for name in names:
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.native_displays.attach(self.root, native_model.paths, native_model.pattern_signature)
+        for name in names:
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        rules = (self.root / "specs/DisplayRules.antt").read_text()
+        self.assertEqual(rules.count(" = prove word_code"), 8)
+        self.assertEqual(rules.count("false model.TokenKind-"), 1)
+        self.assertIn("model.TokenKind-rbrace-con false model.TokenKind-lbrace-con", rules)
+        proof = self.lib.read_text()
+        for module, name, *_ in native_model.native_displays.RULES:
+            prefix = f"parser-{module}-{name}-returns"
+            miss = proof.split(prefix + "-then-not-at-2-clause-display known =", 1)[1].split("\n\n", 1)[0]
+            self.assertNotIn("known.borrow-add_list", miss)
+            match = proof.split(prefix + "-clause-display known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.finish.ensures.model", match)
+            self.assertEqual("known.match-found" in match, name != "parse_set")
+
     def test_separated_item_preserves_the_next_position_and_checks_import_calls(self):
         source = self.root / "src/parser.rt"
         original = (native_model.link.RATTLE / "src/parser.rt").read_text()

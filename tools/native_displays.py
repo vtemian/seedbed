@@ -1,0 +1,119 @@
+import native_atoms
+import native_choices
+from native_wrappers import ARGUMENTS
+
+RULES = (
+    ("expression", "parse_tuple", "parse-tuple", "tuple_items", "late.tuple-items", "front.tuple", "par", "Tuple", "Load"),
+    ("expression", "parse_list", "parse-list", "parse_star_named_expressions", "early.parse-star-named-expressions",
+     "(plan named true)", "sqb", "List", "Load"),
+    ("expression", "parse_set", "parse-set", "parse_star_named_expressions", "early.parse-star-named-expressions",
+     "(plan named true)", "brace", "Set", ""),
+    ("pattern", "bracket_sequence", "bracket_sequence", "parse_maybe_sequence_pattern", "late.parse_maybe_sequence_pattern",
+     "(plan maybe true)", "sqb", "MatchSequence", ""),
+    ("pattern", "parenthesized_sequence", "parenthesized_sequence", "parse_open_sequence_pattern",
+     "early.parse-open_sequence_pattern", "front.pattern", "par", "MatchSequence", ""),
+    ("target", "del_tuple", "del_tuple", "parse_del_targets", "late.parse_del_targets", "(plan deleting true)", "par", "Tuple", "Del"),
+    ("target", "del_list", "del_list", "parse_del_targets", "late.parse_del_targets", "(plan deleting true)", "sqb", "List", "Del"),
+    ("target", "list_target", "list-target", "parse_star_targets_list_seq", "late.parse-star_targets_list-seq",
+     "(plan target true)", "sqb", "List", "Store"),
+)
+
+
+def kind(node, context):
+    if node == "MatchSequence":
+        return """(λ x. model.NodeKind-Pattern-con (model.Pattern-match_sequence-con x),
+     λ x. rt.tree-NodeKind.Pattern (rt.tree-Pattern.MatchSequence x), λ x. refl)"""
+    name = "tuple" if node == "Tuple" else node
+    ctx = f" model.ExprContext-{context.lower()}-con" if context else ""
+    view = f" rt.tree-ExprContext.{context}" if context else ""
+    return f"""(λ x. model.NodeKind-Expr-con (model.Expr-{name}-con x{ctx}),
+     λ x. rt.tree-NodeKind.Expr (rt.tree-Expr.{node} x{view}), λ x. refl)"""
+
+
+def render():
+    text = """from Prim.Native.Nat use ℕ
+from ml.Base.Data use true, false
+use ml.SeedbedPython.Types as model
+use ml.SeedbedPython.FunsPart022 as early
+use ml.SeedbedPython.FunsPart024 as late
+use ml.Proofs.Parser.TotalB as expr
+use ml.Proofs.Parser.LiteralPatternTotal as pattern
+use ml.Proofs.Parser.TargetTotal as deletion
+use ml.Proofs.Parser.StarTargetTotal as star
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.SequenceFront as front
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.CommaLists use plan
+from Rattle.seedbed_python.specs.CommaLoop use named, maybe, deleting, target
+from Rattle.seedbed_python.specs.Display use display
+from Rattle.seedbed_python.specs.Guarded use Plan, depth, Claim, prove
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from RattleGenerated.Prelude use List
+from std.Path use refl
+"""
+    for module, name, op, _, child, domain, delim, node, ctx in RULES:
+        eq = {"expression": "expr", "pattern": "pattern", "target": "star" if ctx == "Store" else "deletion"}[module]
+        call = f"""display
+    {kind(node, ctx)}
+    model.TokenKind-r{delim}-con {str(node != 'Set').lower()} model.TokenKind-l{delim}-con {child} {domain}.1"""
+        if module == "expression":
+            call = f"depth word_code project.tree-NodeId ({call})"
+        text += f"""
+abbrev pub {name}_plan : Plan word_code project.tree-NodeId
+{name}_plan = {call}
+
+abbrev pub {name} : Evidence
+{name} = Claim word_code project.tree-NodeId late.{op} {name}_plan.1
+
+pub display_{name} : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    {name}_plan.2 xs old new i d r → {name} xs old new i d r
+display_{name} = prove word_code project.tree-NodeId late.{op} {name}_plan
+    (λ j src s p d. {eq}.{op}-eq_def src s p d j)
+"""
+    return text
+
+
+def evidence(module, child, node):
+    field = "patterns" if module == "pattern" else "elts"
+    tails = {"-then-not-at-2": "inr (grind default_tactic)"}
+    for path, tag, status, finish in (
+        ("-in_err-" + field, "Err", "in_err", "(refl, known.end-state)"),
+        ("", "Ok", "in_ok", "known.finish.ensures.model"),
+    ):
+        branch = f"known.{status}-{field}"
+        tails[path] = f"""inl (grind default_tactic, (known.borrow-add_list.new, {tag} {branch}.field-0,
+              grind only (known.deref.ensures.value, {branch}.is, known.add_list-{field}.ensures.model), {finish}))"""
+    calls = {"-in_err-found": "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)"}
+    if node == "Set":
+        calls["-else-found"] = "inr (None, grind default_tactic, (grind default_tactic))"
+    for path, end in tails.items():
+        if node == "Set":
+            calls[path] = f"inr (Some known.in-Some.field-0, grind default_tactic, {end})"
+        else:
+            calls[path] = f"""inr (known.in_ok-found.field-0, known.in_ok-found.is,
+            (known.match-found.value-field-0, known.match-found.value-field-1,
+              elim known.match-found.branch [
+                | inl way ↦ grind default_tactic
+                | inr way ↦ grind default_tactic
+              ], elim known.match-found.branch [
+                | inl way ↦ grind default_tactic
+                | inr way ↦ grind default_tactic
+              ], {end}))"""
+    facts = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
+    for path, outcome in calls.items():
+        facts[path] = f"""(λ ready. inl (grind default_tactic, (known.borrow-{child}.new, known.{child}-found.result,
+          known.{child}-found.ensures.gather (ready (grind default_tactic)), {outcome})))"""
+    return native_choices.descending(facts) if module == "expression" else facts
+
+
+def attach(target, paths, signature):
+    (target / "specs/DisplayRules.antt").write_text(render())
+    for module, name, _, child, _, _, _, node, _ in RULES:
+        header = signature(name) if module == "expression" else native_atoms.signature(name)
+        if name == "parenthesized_sequence":
+            header = signature(name).removeprefix("pub(super) ")
+        facts = evidence(module, child, node)
+        paths(target, f"parser/{module}", name, header, "DisplayRules", name, "display_" + name,
+              tuple(k for k in facts if k), ARGUMENTS, recursive=True, evidence=facts, label="display")

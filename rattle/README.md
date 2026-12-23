@@ -1001,6 +1001,14 @@ singleton ending just after the comma. A matching tail keeps its
 end and receives the first node at the front. Errors from either
 child still propagate.
 
+`linked/Display.antt` checks both delimiters and the list write for
+tuple, list and set expressions, bracketed and parenthesized sequence
+patterns, deletion tuples and lists, and list assignment targets.
+An empty display starts the closing check just after its opener.
+The set rule requires an element. A missing closer never stores a
+list. On success the context and the end after the closing delimiter
+agree with the extracted action.
+
 `linked/AtomGate.antt` selects the string parser for ordinary,
 formatted and template string tokens. A string start requires the
 existing cache or depth condition for `parse_strings`. Each of the

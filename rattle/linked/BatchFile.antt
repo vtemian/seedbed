@@ -32,10 +32,10 @@ from native.List use get_elem?, get_elem?-eq-none
 from native.Decide use dec_lt
 from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
 
-abbrev pair : Coded (Vec Word × Count)
+abbrev pub pair : Coded (Vec Word × Count)
 pair = Prod-coded (Vec Word) ⦃cα = vec_code⦄ Count ⦃cβ = index_code⦄
 
-abbrev body : Count → Nodes → Computation (Vec Word × Count) ⦃cα = pair⦄
+abbrev pub body : Count → Nodes → Computation (Vec Word × Count) ⦃cα = pair⦄
 body p x = elim x [
   | none ↦ returned ⦃cα = pair⦄ (empty, p)
   | some z ↦ returned ⦃cα = pair⦄ (z.value, z.end)
@@ -50,7 +50,7 @@ resume p x s =
 abbrev Item : Type 0
 Item = rt.parser-Hit Ids
 
-abbrev found : ℕ → Option Item → Item
+abbrev pub found : ℕ → Option Item → Item
 found i None = record { value = []; end = i }
 found i (Some z) = z
 
@@ -77,10 +77,10 @@ abbrev Post : Parser → Parser → ℕ → NativeStep → Option Item → Type 
 Post mid new i r x = (items : Ids) × (j : ℕ) × (items ≡ (found i x).value) × (j ≡ (found i x).end) ×
     Cases mid new j rt.EndOfFile r (Calls mid new items i (j + 1) r) × Kept mid new r
 
-abbrev project_pair : Vec Word × Count → Ids × ℕ
+abbrev pub project_pair : Vec Word × Count → Ids × ℕ
 project_pair x = (values x.0, count x.1)
 
-pick : (i : ℕ) (p : Count) → i ≡ count p → (x : Nodes) (items : Ids) (j : ℕ) →
+pub pick : (i : ℕ) (p : Count) → i ≡ count p → (x : Nodes) (items : Ids) (j : ℕ) →
     items ≡ (found i (view x)).value → j ≡ (found i (view x)).end →
     Returns pair project_pair (body p x) (items, j)
 pick i p pos none items j xs at = ((empty, p), refl, λ u. ((xs ∙ empty_eq) u, (at ∙ pos) u))

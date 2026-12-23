@@ -18,6 +18,7 @@ import native_choices
 import native_collect
 import native_comparisons
 import native_deps
+import native_displays
 import native_edges
 import native_file
 import native_guards
@@ -4144,7 +4145,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
-               "PassStatements", "PassFile", "BatchFile", "PassTree", "PassParse", "BatchParse", "BatchChecked",
+               "PassStatements", "PassFile", "BatchFile", "Display", "PassTree", "PassParse", "BatchParse", "BatchChecked",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
@@ -4169,7 +4170,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     imports = "".join(f"pub mod {module}\n" for module in
                       ("Projection", "Kinds", "KeywordTable", "QuietTable", *modules, "Guards", "ExpressionTable", "Cases", "ListActions",
                        "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "ComparisonCalls",
-                       "NodeCalls", "EdgeRules", "OpenRules", "BinaryLevels", "RuleCalls"))
+                       "NodeCalls", "EdgeRules", "OpenRules", "DisplayRules", "BinaryLevels", "RuleCalls"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
@@ -4306,6 +4307,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_nodes.attach(target, draft, paths, pattern_signature, child_call, choice_evidence)
     native_edges.attach(target, draft, paths, pattern_signature, child_call)
     native_opening.attach(target, paths, pattern_signature)
+    native_displays.attach(target, paths, pattern_signature)
     lambda_param(target)
     lambda_follow(target)
     optional_matches(target)
