@@ -62,6 +62,7 @@ const {
   driverInfers,
   driverInterfaces,
   driverTypeReferences,
+  driverEnums,
   driverTypeQueries,
   driverTupleElements,
   driverMappedParts,
@@ -6513,6 +6514,49 @@ function probeMissingQuery(file, { name, pos, text, input }) {
   tree.fields.find(([key]) => key === 'exprName')[1] = hole
   tree.span[1] = stop
   return { tree, marks, trace: namedTypeTrace(file, pos, stop) }
+}
+
+for (const row of driverEnums) {
+  const { name, text, pos, code, probe, full, shallow, members } = row
+  const file = parse(name, text)
+  const inner = probe ? (file.isDeclarationFile ? 'ambientProbe' : 'typeProbe') : undefined
+  const context = pos ? 'asyncGenerator' : inner
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  compareDriverResult(file, row, 'enum_declaration', context)
+  assert.deepEqual(shallow, code === 1260 || code === 1003 ? full : exhausted, text)
+  rustRule(file, 'enum_declaration_shallow', pos, shallow.tree, shallow.trace, context)
+  for (const entry of members) {
+    compareDriverResult(file, entry, 'enum_member', inner)
+    assert.deepEqual(entry.shallow, exhausted, text)
+    rustRule(file, 'enum_member_shallow', entry.pos, entry.shallow.tree, entry.shallow.trace, inner)
+  }
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    if (code === 1109) assert.deepEqual(members[0].full.tree, full.tree, text)
+    continue
+  }
+  const view = sourceView(file)
+  const list = Object.fromEntries(full.tree.fields).members
+  assert.deepEqual(list.values, members.map(m => m.full.tree), text)
+  if (probe) {
+    const first = members[0].full.tree
+    const init = Object.fromEntries(first.fields).initializer
+    assert.equal(init.span[1], view.offset(text.indexOf(' .Y')), text)
+    assert.equal(first.span[1], view.offset(text.indexOf(',')), text)
+    assert.equal(list.values.length, 2, text)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const outer = file.statements[0]
+  const declaration = pos ? outer.body.statements[0] : outer
+  assert.ok(ts.isEnumDeclaration(declaration), text)
+  const marks = typeMarks(file, view, declaration).slice(1)
+  templateValue(file, row, declaration, marks, typeGoals(file, declaration))
+  const starts = marks.flatMap(([label], i) => label === 'enum_member.named' ? [i] : [])
+  assert.equal(starts.length, members.length, text)
+  for (const [i, child] of declaration.members.entries()) {
+    templateValue(file, members[i], child, marks.slice(starts[i], starts[i + 1]), typeGoals(file, child))
+  }
 }
 
 for (const row of driverTypeQueries) {

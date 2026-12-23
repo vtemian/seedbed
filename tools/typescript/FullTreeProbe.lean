@@ -4056,6 +4056,46 @@ private def driverTypeReferenceCases : IO (Array Json) := do
           ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverEnumCases : IO (Array Json) := do
+  let samples := ["enum E {}", "enum\nE { /*🍐*/ }", "enum E { A, B = 2, }",
+    "enum E { [k], 1, 2n, 'quoted', if, def\\u0061ult = f(x), }",
+    "enum E { [a + b] = x in y, X = 1 + 2 + 3 }", "enum E { A, /*🍐*/ #p }",
+    "enum E { A = -1, B = ns.f(A) }"].map (·, 0) ++
+    [("enum E { , }", 1132), ("enum E { A,, B }", 1132), ("enum {}", 1003),
+      ("enum E { A B }", 1357), ("enum E { A = /*🍐*/ }", 1109), ("en\\u0075m E {}", 1260)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    let groups := [("", "", root, samples), ("", "", root.enter .typeProbe, [("enum E{ A=x as .Y, B }", 0)])] ++
+      (if kind.ambient then [] else [("async function* f(){", "}", root.enter (.functionBody .asyncGenerator),
+        [("enum E { await = yield, yield = await, [await] = f(yield) }", 0)])])
+    for (before, after, ctx, inputs) in groups do
+      for (input, code) in inputs do
+        let text := before ++ input ++ after
+        let src := Spec.Lexical.utf8_text text
+        let pos := before.toUTF8.size
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          Initial.run g src d .enum_declaration ctx pos
+        let full := read grammar (ranks.fuel src)
+        let reply := fun a => driverNodeReply src a none ctx.flags.typeProbe
+        let starts := match full with
+          | .hit _ _ tr => (tr.marks.filter (·.rule == .enum_member)).map (·.start)
+          | .fail _ => if code == 1109 then ["enum E {".toUTF8.size] else []
+        let mut members := #[]
+        for p in starts do
+          let one := fun (g : Initial.Grammar Value) (d : Nat) =>
+            reply (Initial.run g src d .enum_member (ctx.enter .type) p)
+          members := members.push (Json.mkObj [("pos", toJson p),
+            ("full", ← one grammar (ranks.fuel src)), ("driver", ← one (incremental driverRules) 64),
+            ("shallow", ← one (incremental driverRules) 1)])
+        cases := cases.push (Json.mkObj [("name", .str s!"driverEnum{cases.size}.{ext}"),
+          ("text", .str text), ("code", toJson code), ("pos", toJson pos),
+          ("probe", toJson ctx.flags.typeProbe), ("members", .arr members),
+          ("full", ← reply full), ("driver", ← reply (read (incremental driverRules) 64)),
+          ("shallow", ← reply (read (incremental driverRules) 1))])
+  return cases
+
 private def driverTypeQueryCases : IO (Array Json) := do
   let ordinary := ["typeof f", "typeof f<>", "typeof A.B<string,>", "typeof A\n.<number>",
       "typeof this", "typeof if", "typeof #lead.class", "typeof t\\u0068is.\\u0069f",
@@ -4870,6 +4910,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverInfers", driverInferCases)],
   [("driverInterfaces", driverInterfaceCases)],
   [("driverTypeReferences", driverTypeReferenceCases)],
+  [("driverEnums", driverEnumCases)],
   [("driverTypeQueries", driverTypeQueryCases)],
   [("driverTupleElements", driverTupleElementCases)],
   [("driverMappedParts", driverMappedPartCases)],
