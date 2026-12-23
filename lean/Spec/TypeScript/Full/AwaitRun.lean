@@ -51,6 +51,7 @@ theorem eval_awaitReply :
     cases hn : scan src t.span.stop .normal ctx.mode with
     | error => simp [awaitHead, tok, eval, hs, hk, hn, markReply]
     | ok next =>
+      dsimp only
       cases hg : ctx.flags.awaitContext || sameLineOperand next with
       | false => rw [awaitHead_miss hs hk hn hg]; rfl
       | true =>
