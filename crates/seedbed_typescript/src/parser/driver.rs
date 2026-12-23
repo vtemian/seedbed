@@ -25,6 +25,7 @@ mod groups;
 mod groups_join;
 mod groups_static;
 mod import_attributes;
+mod import_options;
 #[cfg(test)]
 mod import_tests;
 mod import_token;
@@ -110,6 +111,7 @@ enum Next {
 }
 
 enum TypeFrame {
+    Options(usize, usize, bool),
     Attribute(attribute_entry::Head),
     Attached(type_reference::Head),
     Angle(angle::Site, list::Head),
@@ -488,6 +490,7 @@ fn enter_secondary(
         Rule::Node(NodeRule::TypeOrPredicate) => predicate::start(src, state, inner),
         Rule::Node(NodeRule::AttributeEntry) => attribute_entry::start(src, state, inner),
         Rule::Node(NodeRule::ImportAttributes) => import_attributes::start(src, state, inner),
+        Rule::Node(NodeRule::ImportTypeAttributes) => import_options::start(src, state, inner),
         Rule::Node(NodeRule::TypePredicate) => type_predicate::simple(src, state, inner),
         Rule::Node(NodeRule::AssertsPredicate) => type_predicate::assertion(src, state, inner),
         Rule::Node(NodeRule::AssignmentExpression) => Step::Call(
@@ -646,6 +649,9 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
+        TypeFrame::Options(saved, pos, probe) => {
+            import_options::finish(src, state, saved, pos, probe, reply)
+        }
         TypeFrame::Attribute(head) => attribute_entry::finish(src, state, head, reply),
         TypeFrame::Attached(head) => type_reference::after_arguments(state, head, reply),
         TypeFrame::Check(saved, q) => conditional_type::after_check(src, state, saved, q, reply),
