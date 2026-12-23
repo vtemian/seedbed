@@ -216,7 +216,7 @@ mod tests {
     #[test]
     fn function_expressions_take_assignment_suffixes_before_target_checks() {
         for (src, kind) in [
-            ("function(){} = x", TokenKind::Equal),
+            ("function(){} += x", TokenKind::PlusAssign),
             ("async function* f(){} ||= x", TokenKind::LogicalOrAssign),
         ] {
             let mut state = Parser::empty(Mode::Ts);
@@ -233,6 +233,15 @@ mod tests {
             ));
             assert!(matches!(state.node(right).unwrap().kind, Kind::Identifier));
         }
+    }
+
+    #[test]
+    fn a_plain_equal_after_the_closing_brace_is_a_block_error() {
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b"function(){} = x", &mut state, request(0), ASSIGNMENT),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 13 }))
+        ));
     }
 
     #[test]

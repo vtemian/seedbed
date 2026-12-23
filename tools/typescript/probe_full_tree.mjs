@@ -7737,7 +7737,7 @@ for (const ext of ['ts', 'tsx', 'd.ts']) {
       assert.ok(seen.has(rule + '.' + label), ext + ' ' + rule + ' ' + label)
     }
   }
-  for (const id of [1003, 1005, 1010, 1260, 'function_body.block', 'terminator.explicit',
+  for (const id of [1003, 1005, 1010, 1260, 2809, 'function_body.block', 'terminator.explicit',
     'automatic_semicolon.line_break', 'parameter_list.parameters', 'signature_return.colon']) {
     assert.ok(seen.has(id), ext + ' function ' + id)
   }
