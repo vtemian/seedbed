@@ -101,6 +101,7 @@ theorem modifierRest_committed : modifierRest src ctx pos d start values fuel �
     cases nonStaticModifierReply src ctx pos d with
     | fail reason => cases reason <;> simp
     | hit value next first =>
+      dsimp only
       cases h : modifierRest src ctx next d start (values ++ [value]) fuel with
       | hit => simp [prependReply]
       | fail reason =>
@@ -142,10 +143,8 @@ theorem modifierChunk_static
     obtain ⟨t, _, hs, _⟩ := modifier_match first
     have static := modifier_static_iff hs first
     simp only [List.any_cons, none, Bool.or_false, startsStatic, hs]
-    by_cases h : t.kind = .kwStatic
-    · simp [isStaticModifier, h, static.mpr h]
-    · have h' : head.kind ≠ .staticKeyword := fun hk => h (static.mp hk)
-      simp [isStaticModifier, h, h']
+    apply Bool.eq_iff_iff.mpr
+    simpa [isStaticModifier] using static
 
 theorem run_modifier_list (d : Nat) :
     run grammar src (d + 1) .modifier_list ctx pos = modifierListReply src ctx pos d := by
