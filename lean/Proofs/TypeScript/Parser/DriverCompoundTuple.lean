@@ -1,5 +1,5 @@
 import Proofs.TypeScript.Parser.DriverCompoundClose
-import Proofs.TypeScript.Parser.DriverCut
+import Proofs.TypeScript.Parser.DriverTupleItem
 import Proofs.TypeScript.Parser.DriverList
 import Proofs.TypeScript.Parser.DriverTypeAhead
 open Aeneas Aeneas.Std Result
@@ -7,25 +7,6 @@ open Aeneas Aeneas.Std Result
 namespace seedbed_typescript.parser.driver.compound
 
 open Spec.TypeScript
-
-private theorem element_spec (src : Slice U8) (s t : full.Parser) (head : list.Head)
-    (ctx : Initial.Context) (first : Initial.Derivation) (depth : Nat)
-    (h : s.log.Valid) (ih : Children src depth) (hm : ctx.mode = specMode t.mode)
-    (hc : head.context = full.project ctx) (hd : head.depth.val = depth)
-    (saved : head.saved = s.log.live) (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
-    Delivers src (depth + 1) (nodePost src s
-      (Initial.prependReply first (.fail (Full.tuplePending depth))))
-      (.Call (.Node .TupleElement) ⟨head.items.span.stop, head.depth, head.context⟩
-        (.Cut head.saved head.items.span.stop)) t := by
-  let q : full.Request := ⟨head.items.span.stop, head.depth, head.context⟩
-  have blocked : Initial.cutReply head.items.span.stop.val (Initial.run
-      (Full.incremental Full.driverRules) (specSource src) head.depth.val .tuple_element ctx
-        head.items.span.stop.val) = .fail (Full.tuplePending depth) := by
-    rw [Full.tuplePending_run rfl, hd]
-    cases depth <;> rfl
-  rw [← blocked, saved, ← hd]
-  exact Delivers.cut first h ext ht (ih t q (.Node .TupleElement) ctx hd hm hc ext.2.1)
 
 theorem tuple_spec (src : Slice U8) (s t : full.Parser) (head : list.Head) (ctx : Initial.Context)
     (items : Initial.Items Full.Node) (first : Initial.Derivation) (depth fuel : Nat)
@@ -36,15 +17,16 @@ theorem tuple_spec (src : Slice U8) (s t : full.Parser) (head : list.Head) (ctx 
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
     (bound : (specSource src).length - items.span.stop < fuel) :
     tuple src t head ⦃ next u => Delivers src (depth + 1) (nodePost src s
-      (Initial.prependReply first (Full.tupleTail (specSource src) ctx depth
-        head.start.val items fuel))) next u ⦄ := by
+      (Initial.prependReply first (Full.tupleTail (specSource src) ctx (tupleChild src ctx depth)
+        head.start.val items))) next u ⦄ := by
   induction fuel generalizing t head items first with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel recur =>
     have mode := hm.trans (congrArg specMode ext.1.symm)
     have cursor : items.span.stop = head.items.span.stop.val := congrArg Span.stop valid.rel.span
     rw [cursor] at bound
-    rw [tuple, tuple_loop, Full.tupleTail_succ, Full.tupleSlot, cursor]
+    have hi : items.span.stop ≤ (specSource src).length := by rw [cursor]; exact valid.rel.bounds.2
+    rw [tuple, tuple_loop, Full.tupleTail_succ Full.tupleElementProgress hi, Full.tupleSlot, cursor]
     apply WP.spec_bind (scanner.scan_correct src head.items.span.stop .Normal t.mode)
     intro item hs
     simp only [specGoal, ← mode] at hs
@@ -69,7 +51,8 @@ theorem tuple_spec (src : Slice U8) (s t : full.Parser) (head : list.Head) (ctx 
         cases Full.typeAheadAt (specSource src) ctx (specToken x) with
         | true =>
           simp only [↓reduceIte, WP.spec_ok]
-          exact element_spec src s t head ctx first depth h ih mode hc hd saved ext ht
+          exact element_spec src s t head ctx items first depth fuel h h32 ih mode hc hd saved
+            ext valid ht (by rw [cursor]; exact bound) recur
         | false =>
           simp only [Bool.false_eq_true, ↓reduceIte]
           apply WP.spec_mono (close_spec src t .Tuple head.context head.start head.items ctx mode hc

@@ -19,7 +19,8 @@ private def openToken : Form → token.TokenKind
 private def innerRun (f : Form) (src : Source) (d : Nat) (ctx : Initial.Context) :
     Nat → Initial.Reply (Initial.Items Full.Node) :=
   match f with
-  | .Tuple => fun p => Full.tupleList src ctx d (Full.emptyArrayItems p) (src.length - p + 1)
+  | .Tuple => fun p => Full.tupleList src ctx
+      (Initial.run (Full.incremental Full.driverRules) src d .tuple_element ctx) (Full.emptyArrayItems p)
   | .Literal => Initial.run (Full.incremental Full.driverRules) src d .type_member_list ctx
 
 private theorem opening_eq (f : Form) : opening f = ok (openToken f) := by
@@ -32,7 +33,7 @@ private theorem run_compound {src : Source} {pos : Nat} {ctx : Initial.Context} 
     nodeRun src (d + 1) f.rule ctx pos =
       Full.compoundReply f.target src ctx pos (innerRun f src d ctx) := by
   cases f with
-  | Tuple => exact Full.run_incremental_tuple_type (extra := Full.driverRules) (ctx := ctx) d rfl rfl
+  | Tuple => exact Full.run_incremental_tuple_type (extra := Full.driverRules) (ctx := ctx) d rfl
   | Literal => exact Full.run_incremental_type_literal (extra := Full.driverRules) (ctx := ctx) d rfl
 
 private theorem members_spec (src : Slice U8) (s t u : full.Parser) (q : full.Request)
