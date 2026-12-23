@@ -152,4 +152,29 @@ theorem run_meta_property (d : Nat) :
     · simp only [ite_eq_right h]
       rfl
 
+theorem requiredProperty_committed (answer : Reply Node) :
+    requiredPropertyReply src ctx pos answer ≠ .fail .miss := by
+  unfold requiredPropertyReply
+  cases scan src pos .normal ctx.mode with
+  | error => simp
+  | ok t =>
+    split
+    · cases answer with
+      | fail reason => cases reason <;> simp [cutReply]
+      | hit => simp [cutReply]
+    · simp
+
+theorem requiredProperty_hit {answer : Reply Node} {name : Node} {stop : Nat} {tr : Derivation}
+    (h : requiredPropertyReply src ctx pos answer = .hit name stop tr) :
+    answer = .hit name stop tr := by
+  unfold requiredPropertyReply at h
+  cases hs : scan src pos .normal ctx.mode <;> rw [hs] at h
+  case error => contradiction
+  case ok t =>
+    split at h
+    · cases answer with
+      | fail reason => cases reason <;> simp [cutReply] at h
+      | hit => exact h
+    · contradiction
+
 end Spec.TypeScript.Full
