@@ -6,13 +6,6 @@ namespace seedbed_typescript.parser.clause
 
 open Spec.TypeScript
 
-private theorem phase_test (phase : Full.ImportPhase) :
-    (match full.projectPhase phase with
-     | .Ordinary => ok true
-     | .TypeOnly => ok false
-     | .Deferred => ok false) = ok (decide (phase = .ordinary)) := by
-  cases phase <;> rfl
-
 theorem clause_body_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (first : token.Token) (phase : Full.ImportPhase) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -21,12 +14,18 @@ theorem clause_body_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     clause_body src s q first (full.projectPhase phase) ⦃ r out =>
       full.NodePost (specSource src) s r out
         (Full.importClauseBody (specSource src) ctx q.pos.val q.depth.val (specToken first) phase) ⦄ := by
-  simp only [clause_body, phase_test, Std.bind_ok, decide_eq_true_eq, Full.importClauseBody]
+  unfold clause_body Full.importClauseBody
+  conv =>
+    lhs
+    arg 1
+    equals ok (decide (phase = .ordinary)) => cases phase <;> rfl
+  simp only [Std.bind_ok, decide_eq_true_eq]
   by_cases ordinary : phase = .ordinary
   · simp only [ite_eq_left ordinary]
     exact clause_finish_spec src s q first.span.start phase ctx hm hc h h32
       (.inr ⟨_, hs, rfl⟩)
-  simp only [ite_eq_right ordinary]
+  simp only [ite_eq_right ordinary, show (specToken first).span.start = first.span.start.val by rfl,
+    show (specToken first).span.stop = first.span.stop.val by rfl]
   step as ⟨saved, eq⟩
   subst saved
   step with trace.Trace.trace_push_spec s.log first h as ⟨r, log, hp⟩
@@ -80,6 +79,7 @@ theorem parse_import_clause_spec (src : Slice U8) (s : full.Parser) (q : full.Re
       step as ⟨i, he⟩
       rw [show d = i.val by scalar_tac]
       apply full.Post.tagged
-      exact clause_body_spec src s { q with depth := i } first _ ctx hm hc h h32 hi.symm
+      exact clause_body_spec src s { q with depth := i, context := full.project ctx }
+        first _ ctx hm rfl h h32 hi.symm
 
 end seedbed_typescript.parser.clause

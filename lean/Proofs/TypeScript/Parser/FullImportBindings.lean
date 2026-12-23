@@ -33,7 +33,7 @@ theorem import_bindings_spec (src : Slice U8) (s : full.Parser) (q : full.Reques
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         refine ⟨ext.trans more, ?_⟩
         cases e
-        case Miss => exact ⟨result.1.trans post.1, by rw [result.2]; rfl⟩
+        case Miss => exact ⟨result.1.trans post.1, by rw [result.2]⟩
         case TooLarge => exact result
         all_goals rw [result]; rfl
       | Ok names =>
@@ -41,7 +41,7 @@ theorem import_bindings_spec (src : Slice U8) (s : full.Parser) (q : full.Reques
         simp [core.result.Result.Insts.CoreOpsTry.branch, hit]
         exact ⟨ext.trans more, (none, some v), stop, tr, rfl,
           ⟨rel.1, rfl, congrArg (Option.map some) rel.2.2⟩, by simpa [post.1] using tokens⟩
-    all_goals simp only [WP.spec_ok]
+    all_goals simp
     case TooLarge => exact ⟨ext, post⟩
     all_goals exact ⟨ext, by rw [post]; rfl⟩
   | Ok defaultName =>

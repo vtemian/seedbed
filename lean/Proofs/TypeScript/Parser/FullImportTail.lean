@@ -21,7 +21,7 @@ theorem default_tail_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   rintro ⟨r, t⟩ ⟨ext, post⟩
   cases r with
   | Err e =>
-    cases e <;> simp only [WP.spec_ok]
+    cases e <;> simp
     case Miss =>
       rw [post.2]
       exact ⟨ext, none, q.pos.val, {}, rfl, ⟨rfl, rfl⟩, by simp [post.1]⟩
