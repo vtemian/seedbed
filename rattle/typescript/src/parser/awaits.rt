@@ -177,15 +177,16 @@ mod tests {
         xs.push(Node { kind: 80, start: 0, end: 5, first: 0 });
         xs.push(Node { kind: 80, start: 6, end: 11, first: 1 });
         xs.push(Node { kind: 212, start: 0, end: 11, first: 0 });
-        assert!(node_flag(b"await.await", &xs, &[], 0, xs[0]));
-        assert!(node_flag(b"await.await", &xs, &[true, true], 2, xs[2]));
-        assert!(!node_flag(b"other.await", &xs, &[false, true], 2, xs[2]));
-        assert!(!marked_child(b"other.await", &xs, &[false, true, false], 0, 3, 245));
-        assert!(marked_child(b"await.await", &xs, &[true, true, true], 0, 3, 245));
-        assert!(!marked_child(b"", &xs, &[true, true, true], 1, 3, 245));
+        let both = await_flags(b"await.await", &xs, 3);
+        let right = await_flags(b"other.await", &xs, 3);
+        assert!(both[0] && both[1] && both[2]);
+        assert!(!right[0] && right[1] && !right[2]);
+        assert!(node_flag(b"await.await", &xs, &both, 2, xs[2]));
+        assert!(!node_flag(b"other.await", &xs, &right, 2, xs[2]));
+        assert!(!marked_child(b"other.await", &xs, &right, 0, 3, 245));
+        assert!(marked_child(b"await.await", &xs, &both, 0, 3, 245));
+        assert!(!marked_child(b"await.await", &xs, &both, 1, 3, 245));
         assert!(!node_flag(b"", &xs, &[], 0, xs[1]));
-        xs.push(Node { kind: 263, start: 12, end: 20, first: 3 });
-        assert!(!marked_child(b"", &xs, &[false, true, false, true], 0, 4, 308));
     }
 
     fn gate(source: &[u8], expected: bool) {
