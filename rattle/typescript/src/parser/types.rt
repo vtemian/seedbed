@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.DocFunctionAgreement as doc_functions };
 ghost { use Rattle.seedbed_typescript.specs.DocParameterAgreement as doc_params };
 ghost { use Rattle.seedbed_typescript.specs.DocValueAgreement as doc_values };
 ghost { use Rattle.seedbed_typescript.specs.TypeMemberAgreement as typed_members };
@@ -970,6 +971,7 @@ fn parse_doc_parameter(p: &mut Parser) -> Step
 fn parse_jsdoc_function(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 100 }
     ensures derivation { links.DocFunction mark p.old p.new result }
+    ensures compiler { result ≡ Ok tt → doc_functions.Meaning 256 mark p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark 318 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

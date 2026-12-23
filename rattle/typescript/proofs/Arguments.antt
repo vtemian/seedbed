@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Arguments {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.DocFunctionAgreement 256 as doc-functions
 use Rattle.seedbed_typescript.specs.DocParameterAgreement 256 as doc-params
 use Rattle.seedbed_typescript.specs.DocValueAgreement 256 as doc-values
 use Rattle.seedbed_typescript.specs.Types as rule
@@ -759,3 +760,9 @@ pub parser-types-parse_doc_parameter-returns-clause-compiler :
     needs.parser-types-parse_doc_parameter-returns-clause-compiler-goal
 parser-types-parse_doc_parameter-returns-clause-compiler known = λ _.
     doc-params.derive (parser-types-parse_doc_parameter-returns-clause-derivation known).1
+
+pub parser-types-parse_jsdoc_function-returns-clause-compiler :
+    needs.parser-types-parse_jsdoc_function-returns-clause-compiler-goal
+parser-types-parse_jsdoc_function-returns-clause-compiler known = λ _.
+    let d = parser-types-parse_jsdoc_function-returns-clause-derivation known in
+    doc-functions.derive d.0 (links.supply (links.DocFunctionCalls d.0) d.1)
