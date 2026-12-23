@@ -651,10 +651,33 @@ mod tests {
     }
 
     #[test]
+    fn computed_binding_names_and_defaults_finish_without_speculative_tokens() {
+        let rule = Rule::Node(NodeRule::BindingName);
+        for (text, tokens) in [
+            ("{[k]:v}", 7),
+            ("{k:v=a}", 7),
+            ("{x,[k]:v}", 9),
+            ("[x,,...{[k]:x}]", 13),
+            ("[x, {k:v=y}]", 11),
+            ("[x,,y=v]", 8),
+        ] {
+            let src = text.as_bytes();
+            let mut state = Parser::empty(Mode::Tsx);
+            let Ok(Value::Node(name)) = probe_incremental(src, &mut state, request(32), rule)
+            else {
+                panic!("expected a complete binding pattern")
+            };
+            assert_eq!((name.span.start, name.span.stop), (0, src.len()));
+            assert_eq!(state.log.checkpoint(), tokens);
+            assert_eq!(state.log.token(tokens - 1).unwrap().span.stop, src.len());
+        }
+    }
+
+    #[test]
     fn first_pending_choice_preserves_the_live_prefix() {
         for (src, owner, pending) in [
-            ("x {[k]:v}", NodeRule::BindingName, NodeRule::ArrowFunction),
-            ("x {k:v=a}", NodeRule::BindingName, NodeRule::ArrowFunction),
+            ("x {[k=>{}]:v}", NodeRule::BindingName, NodeRule::Block),
+            ("x {k:v={}}", NodeRule::BindingName, NodeRule::GetAccessor),
             ("x break", NodeRule::Statement, NodeRule::Block),
         ] {
             let mut state = Parser::empty(Mode::Tsx);
@@ -663,7 +686,7 @@ mod tests {
             assert!(probe_incremental(src, &mut state, request(1), first).is_ok());
             let q = Request {
                 pos: 1,
-                ..request(8)
+                ..request(32)
             };
             let result = probe_incremental(src, &mut state, q, Rule::Node(owner));
             let Err(StageError::Pending(Rule::Node(target))) = result else {
@@ -847,7 +870,7 @@ mod tests {
     #[test]
     fn pending_through_the_initializer_cut_restores_a_nonempty_prefix() {
         let mut state = Parser::empty(Mode::Ts);
-        let src = b"x = y";
+        let src = b"x = y=>{}";
         let leaf = Rule::Node(NodeRule::BindingIdentifier);
         assert!(matches!(
             probe_incremental(src, &mut state, request(1), leaf),
@@ -856,11 +879,11 @@ mod tests {
         let init = Rule::Node(NodeRule::Initializer);
         let q = Request {
             pos: 1,
-            ..request(3)
+            ..request(8)
         };
         assert!(matches!(
             probe_incremental(src, &mut state, q, init),
-            Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(matches!(

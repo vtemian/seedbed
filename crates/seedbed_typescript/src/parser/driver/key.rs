@@ -137,7 +137,7 @@ mod tests {
     use super::super::{probe_incremental, resume};
     use super::{Form, NodeRule, Rule, Step, bracket};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{LexError, Mode, ParseError, TokenKind};
+    use crate::{DelimitedRule, LexError, Mode, ParseError, TokenKind};
     use core::mem::discriminant;
 
     const PROPERTY: Rule = Rule::Node(NodeRule::PropertyName);
@@ -249,18 +249,20 @@ mod tests {
                     LexError::UnterminatedComment { offset: 3 }
                 )))
             ));
-            for src in ["p [x]", "p []"] {
+            for src in ["p [(x)]", "p [(x)=>x]"] {
                 let mut state = Parser::empty(Mode::Tsx);
                 let src = src.as_bytes();
                 let name = Rule::Node(NodeRule::IdentifierReference);
                 assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
                 let q = Request {
                     pos: 1,
-                    ..request(depth)
+                    ..request(16)
                 };
                 assert!(matches!(
                     probe_incremental(src, &mut state, q, rule),
-                    Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+                    Err(StageError::Pending(Rule::Delimited(
+                        DelimitedRule::ParenthesizedHead
+                    )))
                 ));
                 assert_eq!(state.log.checkpoint(), 1);
                 assert!(matches!(
@@ -269,6 +271,26 @@ mod tests {
                 ));
                 assert!(state.log.token(1).is_none());
             }
+        }
+    }
+
+    #[test]
+    fn bracketed_names_require_an_expression_even_in_element_access() {
+        for rule in [COMPUTED, PROPERTY, ELEMENT] {
+            let mut state = Parser::empty(Mode::Tsx);
+            assert!(matches!(
+                probe_incremental(b"[]", &mut state, request(32), rule),
+                Err(StageError::Parse(ParseError::SyntaxError { offset: 1 }))
+            ));
+            assert_eq!(state.log.checkpoint(), 1);
+            let mut state = Parser::empty(Mode::Ts);
+            let result = probe_incremental(b"[x]", &mut state, request(32), rule);
+            if matches!(rule, Rule::Node(NodeRule::ElementAccess)) {
+                assert!(matches!(result, Ok(Value::At(index, 3)) if index.span.stop == 2));
+            } else {
+                assert!(matches!(result, Ok(Value::Node(key)) if key.span.stop == 3));
+            }
+            assert_eq!(state.log.checkpoint(), 3);
         }
     }
 

@@ -155,18 +155,22 @@ mod tests {
 
     #[test]
     fn pending_inside_a_list_restores_the_live_prefix() {
-        for src in ["p [x,,...{[k]:x}]", "p [x, {k:v=y}]", "p [x,,y=v]"] {
+        for src in [
+            "p [x,,...{[k=>{}]:x}]",
+            "p [x, {k:v=y=>{}}]",
+            "p [x,,y=v=>{}]",
+        ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
             let name = Rule::Node(NodeRule::BindingIdentifier);
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
             let q = Request {
                 pos: 1,
-                ..request(10)
+                ..request(16)
             };
             assert!(matches!(
                 probe_incremental(src, &mut state, q, ARRAY),
-                Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(matches!(

@@ -221,18 +221,18 @@ mod tests {
 
     #[test]
     fn pending_name_or_initializer_restores_the_original_prefix() {
-        for src in ["p ...{[k]:x}", "p ...x=y"] {
+        for src in ["p ...{[k=>{}]:x}", "p ...x=y=>{}"] {
             let mut state = Parser::empty(Mode::Tsx);
             let name = Rule::Node(NodeRule::BindingIdentifier);
             let src = src.as_bytes();
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
             let q = Request {
                 pos: 1,
-                ..request(9)
+                ..request(16)
             };
             assert!(matches!(
                 probe_incremental(src, &mut state, q, ELEMENT),
-                Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());
