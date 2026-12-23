@@ -55,7 +55,7 @@ theorem qualifiedProperty_committed (t : Token) (answer : Reply Node) :
   · exact checkedProperty_committed _ _
   · simp
 
-private theorem propertyAccess_private {name : Node} {stop : Nat} {tr : Derivation}
+theorem propertyAccess_private {name : Node} {stop : Nat} {tr : Derivation}
     (hs : scan src pos .normal ctx.mode = .ok t)
     (hit : run grammar src d .property_access ctx pos = .hit name stop tr) :
     (name.kind == .privateIdentifier) = (t.kind == .privateIdentifier) := by
