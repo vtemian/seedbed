@@ -78,6 +78,9 @@ import Proofs.TypeScript.Parser.DriverForBinding
 import Proofs.TypeScript.Parser.DriverFor
 import Proofs.TypeScript.Parser.DriverCaseList
 import Proofs.TypeScript.Parser.DriverControl
+import Proofs.TypeScript.Parser.DriverBlock
+import Proofs.TypeScript.Parser.DriverDeclarationAhead
+import Proofs.TypeScript.Parser.DriverStatements
 import Proofs.TypeScript.Parser.DriverTypeReference
 import Proofs.TypeScript.Parser.DriverConstructor
 import Proofs.TypeScript.Parser.DriverMapped
@@ -227,6 +230,16 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .catch_clause => control.start src s q .Catch
   | .finally_clause => control.start src s q .Finally
   | .try_statement => control.start src s q .Try
+  | .block => block.start src s q
+  | .statement_list => do
+    let next ← statements.start s q
+    ok (next, s)
+  | .statement_list_item => do
+    let next ← declaration_ahead.item src s.mode q
+    ok (next, s)
+  | .declaration => do
+    let next ← declaration_ahead.declaration src s.mode q
+    ok (next, s)
   | .type_reference => type_reference.start src s q
   | .type_query => type_query.start src s q
   | .property => array.spread src s q .Property
@@ -507,6 +520,14 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | catch_clause => exact control.catch_clause_spec src s q ctx hm hc h h32 ih
   | finally_clause => exact control.finally_clause_spec src s q ctx hm hc h h32 ih
   | try_statement => exact control.try_statement_spec src s q ctx hm hc h h32 ih
+  | block => exact block.start_spec src s q ctx hm hc h h32 ih
+  | statement_list => exact statements.start_spec src s q ctx hm hc h ih
+  | statement_list_item =>
+    apply keep_parser (s := s) (entry := declaration_ahead.item src s.mode q)
+    exact declaration_ahead.item_spec src s q ctx hm hc h ih
+  | declaration =>
+    apply keep_parser (s := s) (entry := declaration_ahead.declaration src s.mode q)
+    exact declaration_ahead.declaration_spec src s q ctx hm hc h ih
   | type_reference => exact type_reference.start_spec src s q ctx hm hc h h32 ih
   | type_query => exact type_query.start_spec src s q ctx hm hc h h32 ih
   | property => exact array.spread_spec src s q .Property ctx hm hc h h32 ih
