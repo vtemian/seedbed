@@ -37,6 +37,8 @@ import Proofs.TypeScript.Parser.DriverTypeParameterStart
 import Proofs.TypeScript.Parser.DriverParenthesizedHead
 import Proofs.TypeScript.Parser.DriverProbeStart
 import Proofs.TypeScript.Parser.DriverDecorator
+import Proofs.TypeScript.Parser.DriverTypeMember
+import Proofs.TypeScript.Parser.DriverTypeMembers
 import Proofs.TypeScript.Parser.DriverDecorators
 import Proofs.TypeScript.Parser.DriverAnnotation
 import Proofs.TypeScript.Parser.DriverThisParameter
@@ -147,6 +149,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     let next ← jsdoc.parameter src s.mode q
     ok (next, s)
   | .tuple_type => compound.start src s q .Tuple
+  | .type_member => do
+    let k ← type_member.start q
+    ok (k, s)
   | .type_literal => compound.start src s q .Literal
   | .object_literal => array.literal src s q .Object
   | .new_expression => constructor.start src s q
@@ -226,6 +231,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .decorator => decorator.start src s q
   | .decorator_list => do
     let next ← decorators.start s q
+    ok (next, s)
+  | .type_member_list => do
+    let next ← type_members.start src s q
     ok (next, s)
   | .parameter_list => parameter_probe.start src s q
   | .parenthesized_head => do
@@ -376,6 +384,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | array_elements => exact array.elements_spec src s q ctx hm hc h ih
   | array_literal => exact array.literal_spec src s q .Array ctx hm hc h h32 ih
   | tuple_type => exact compound.start_spec src s q .Tuple ctx hm hc h h32 ih
+  | type_member => exact type_member.start_spec src s q ctx hm hc h h32 ih
   | type_literal => exact compound.start_spec src s q .Literal ctx hm hc h h32 ih
   | object_literal => exact array.literal_spec src s q .Object ctx hm hc h h32 ih
   | new_expression => exact constructor.start_spec src s q ctx hm hc h h32 ih
@@ -443,6 +452,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact decorator.expression_spec src s q ctx hm hc h ih
   | decorator => exact decorator.start_spec src s q ctx hm hc h h32 ih
   | decorator_list => exact decorators.start_spec src s q ctx hm hc h ih
+  | type_member_list => exact type_members.start_spec src s q ctx hm hc h ih
   | parameter_list => exact parameter_probe.start_spec src s q ctx hm hc h h32 ih
   | parenthesized_head =>
     apply keep_parser (s := s) (entry := comma.parenthesized q)

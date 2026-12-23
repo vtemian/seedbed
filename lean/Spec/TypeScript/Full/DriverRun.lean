@@ -35,6 +35,7 @@ def driverRules : Rule → Bool
   | .array_elements => true
   | .array_literal => true
   | .tuple_type => true
+  | .type_member => true
   | .type_literal => true
   | .object_literal => true
   | .new_expression => true
@@ -86,6 +87,7 @@ def driverRules : Rule → Bool
   | .decorator_expression => true
   | .decorator => true
   | .decorator_list => true
+  | .type_member_list => true
   | .parameter_list => true
   | .parenthesized_head => true
   | .type_parameter => true
