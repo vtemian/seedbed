@@ -133,7 +133,7 @@ mod tests {
             assert!(matches!(left.kind, TokenKind::Less));
             match entry {
                 JsxEntry::Expression | JsxEntry::Unary => {
-                    assert!(matches!(left.goal, Goal::Normal))
+                    assert!(matches!(left.goal, Goal::Normal));
                 }
                 JsxEntry::Attribute => assert!(matches!(left.goal, Goal::JsxAttribute)),
                 JsxEntry::Child => assert!(matches!(left.goal, Goal::JsxChild)),
