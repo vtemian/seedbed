@@ -196,6 +196,10 @@ fn decorator(p: &mut Parser) -> Step
     p.enter()?;
     let mark = p.mark();
     p.bump();
+    if p.in_async && p.at(AWAIT_KW) && p.token.code == 0 {
+        p.token.code = 1109;
+        p.token.offset = p.token.start;
+    }
     parse_left(p, true)?;
     p.finish(mark, DECORATOR);
     p.leave();

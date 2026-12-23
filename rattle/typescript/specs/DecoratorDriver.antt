@@ -3,7 +3,7 @@ mod DecoratorDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, Root, mark, close, enter
 from Rattle.seedbed_typescript.specs.Roots use Builds, Left
-from Rattle.seedbed_typescript.specs.ModifierRules cap use At, operand-error, decorated
+from Rattle.seedbed_typescript.specs.ModifierRules cap use At, decorator-operand, operand-error, decorated
 from Rattle.seedbed_typescript.specs.ChainRules cap use LeftSide
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, decoration, chain
 from Rattle.seedbed_typescript.specs.BlockDriver use project
@@ -32,7 +32,7 @@ abbrev pub Answer : Parser → Type 0
 Answer a = (b : Parser) × (r : Step) × Run (decoration a b r) × Done cap a b r ×
     (r ≡ Ok tt → Root (mark a) 171 b × length a.nodes < length b.nodes)
 
-finish : (a p : Parser) → At a p → Done cap (enter a) p (Ok tt) → Side true p → Answer a
+finish : (a p : Parser) → At a p → Done cap (enter a) p (Ok tt) → Side true (decorator-operand p) → Answer a
 finish a p at-sign pre (b, Err e, bad, done, side) =
     let whole = frame.compose (enter a) p b pre done in
     (b, Err e, node (operand-error at-sign side) (λ _ h. rw h bad),
@@ -59,5 +59,8 @@ total a at-sign cur evaluate =
     let lt : cost cap 10 p.0 < cost cap 0 a =
         smaller {cap = cap} {parent = 0} {child = 10} a p.0
             (grind only (room, depth)) (grind only (depth)) (grind) (grind only (depth)) in
+    let start = decorator-operand p.0 in
+    let current : Ready cap 3 start =
+        ((ready.0.0, (grind only (ready.0.1.0), ready.0.1.1)), ready.1) in
     finish a p.0 (at-sign, room, p.1) pre
-        (left true p.0 ready (λ ctor heritage deco q ok lower. evaluate ctor heritage deco q ok (grind only (lower, lt))))
+        (left true start current (λ ctor heritage deco q ok lower. evaluate ctor heritage deco q ok (grind only (lower, lt))))

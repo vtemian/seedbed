@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, enter, depth-
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
 from Rattle.seedbed_typescript.specs.JumpRules cap use child
 from Rattle.seedbed_typescript.specs.TailRules cap use Continue
-from Rattle.seedbed_typescript.specs.ModifierRules cap use Decorator, decorator-depth, operand-error, decorated
+from Rattle.seedbed_typescript.specs.ModifierRules cap use decorator-operand, Decorator, decorator-depth, operand-error, decorated
 from Rattle.seedbed_typescript.specs.ClassElements cap use
     Earlier, MissingClass, Decorated, modifiers-failed, absent-class, class-depth, expression-class
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Needs, node, chain, modifiers
@@ -24,7 +24,7 @@ at (decorated h _ _) = h.0
 abbrev Operand : Clause
 Operand mode a b r =
     (cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎
-    (a.depth < cap × (p x : Parser) × Skip (enter a) p × Evidence mode (chain false false true p x r) ×
+    (a.depth < cap × (p x : Parser) × Skip (enter a) p × Evidence mode (chain false false true (decorator-operand p) x r) ×
         Finish (mark a) 171 x (child b r) r)
 
 operand : Agrees Operand

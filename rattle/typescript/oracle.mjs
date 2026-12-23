@@ -126,9 +126,6 @@ function generatedFixtures(test, recovery = false) {
       example('doc-indented', 'type T = function(...\n  *string): void', 0)
       example('outer-async', 'async function f(@await() x:T) {}', 0)
       example('outer-export', 'export function f(@await() x:T) {}', 1)
-      for (const ext of ['.ts', '.tsx']) {
-        example('arrow-decorator-generic', 'async function f(){ const g=<T,>(@await() x:T)=>x; }', 1, ext)
-      }
       example('module-await', 'await(p); export {};', 0)
       example('nested-await', 'function f(){await(p);} export {};', 0)
       return
@@ -2059,6 +2056,29 @@ function generatedFixtures(test, recovery = false) {
       }
     }
     example('bigint-member', 'class A { readonly 1n:T }', 0)
+    const awaitArrows = [
+      'async function f(){ const g=<T,>(@await() x:T)=>x; }',
+      'async function f(){ const g=<T,>(@await.m() x:T)=>x; }',
+      'async function f(){ const g=<T,>(a,@await x)=>x; }',
+      'async function f(){ const g=<T,>(@await() x:T); }',
+      'async function f(){ const g=<T,>(@await())=>0; }',
+      'async function f(){ const g=<T,>(@await(x) y)=>x; }',
+      'async function f(){ const g=<T,>(@await(a + b) x)=>x; }',
+      'async function f(){ const g=<T,>(@await x)=>x; }',
+      'async function f(){ const g=<T,>(@await?.(x) y)=>y; }',
+      'async function f(){ const g=<T,>(@await?.foo y)=>y; }',
+      'async function f(){ const g=<T,>(@await() x:T)=>; }',
+      'async function f(){ const g=<T,>(@await() x:T) => x +; }',
+      'async function f(){ const g=<T,>(@await() x:T), z = 2; }',
+      'async function f(){ const g=<T,>(@await() x:T):Y=>x; }'
+    ]
+    for (const ext of ['.ts', '.tsx']) {
+      awaitArrows.forEach((source, i) => example('await-arrow-' + i, source, 1, ext))
+      example('await-arrow-script', 'const g=<T,>(@await() x:T)=>x;', 0, ext)
+    }
+    for (const [i, body] of ['(x)', '(x,y)', '(@d class C {})'].entries()) {
+      example('assertion-after-probe-' + i, 'async function f(){ const g=<T>' + body + '; }', 0)
+    }
     const ambiguousHeads = [
       ['const x = (@d x:T) => x;', 1],
       ['const x = async (@d x) => x;', 1],

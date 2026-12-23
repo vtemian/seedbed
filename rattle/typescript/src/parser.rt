@@ -791,6 +791,16 @@ mod tests {
     }
 
     #[test]
+    fn speculative_decorator_diagnostic() {
+        let arrow = b"async function f(){ const g=<T,>(@await() x:T)=>x; }";
+        assert!(matches!(parse(arrow, false), Err(e) if e.code == 1109 && e.offset == 34));
+        assert!(matches!(parse(arrow, true), Err(e) if e.code == 1109 && e.offset == 34));
+        let assertion = b"async function f(){ const g=<T,>(@await() x:T); }";
+        assert!(matches!(parse(assertion, false), Err(e) if e.code == 1005 && e.offset == 30));
+        assert!(parse(b"const g=<T,>(@await() x:T)=>x;", false).is_ok());
+    }
+
+    #[test]
     fn recursive_decorators_consume_depth() {
         let mut nested = Vec::new();
         let mut adjacent = Vec::new();

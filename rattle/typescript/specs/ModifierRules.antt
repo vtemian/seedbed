@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Result, cond, eqb, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Result, cond, eqb, ◌&&◌, Bool, true, false, Ok, Err, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod ModifierRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags
@@ -11,12 +11,18 @@ from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, guarded,
 abbrev pub At : Parser → Parser → Type 0
 At a p = a.token.kind ≡ 60 × a.depth < cap × Skip (enter a) p
 
+abbrev pub decorator-operand : Parser → Parser
+decorator-operand p =
+    let t = p.token in
+    let invalid = p.in_async && eqb t.kind 135 && eqb t.code 0 in
+    record p { token = record t { code = cond invalid 1109 t.code; offset = cond invalid t.start t.offset } }
+
 pub data Decorator (a : Parser) : Parser → Step → Type 0 where
     decorator-depth : {b : Parser} {e : Diagnostic} → a.token.kind ≡ 60 → cap ≤ a.depth →
         Exhausted a b e → Decorator a b (Err e)
     operand-error : {p b : Parser} {e : Diagnostic} → At a p →
-        LeftSide true p b (Err e) → Decorator a b (Err e)
-    decorated : {p x b : Parser} → At a p → LeftSide true p x (Ok tt) →
+        LeftSide true (decorator-operand p) b (Err e) → Decorator a b (Err e)
+    decorated : {p x b : Parser} → At a p → LeftSide true (decorator-operand p) x (Ok tt) →
         enter b ≡ close (mark a) 171 x → Decorator a b (Ok tt)
 
 abbrev pub ModifierWithConst : Parser → Bool → Type 0
@@ -97,8 +103,8 @@ Rest a p = (q : Parser) × ParameterHead a q × ¬ (q.token.kind ≡ 110) × Tak
 
 abbrev pub DecoratorCalls : {a b : Parser} {r : Step} → Decorator a b r → Calls
 DecoratorCalls (decorator-depth _ _ _) = empty
-DecoratorCalls (operand-error {p} {b} {e} _ _) = one (chain false false true p b (Err e))
-DecoratorCalls (decorated {p} {x} _ _ _) = one (chain false false true p x (Ok tt))
+DecoratorCalls (operand-error {p} {b} {e} _ _) = one (chain false false true (decorator-operand p) b (Err e))
+DecoratorCalls (decorated {p} {x} _ _ _) = one (chain false false true (decorator-operand p) x (Ok tt))
 
 abbrev pub DecoratorStep : Parser → Parser → Calls
 DecoratorStep a b = guarded a.token.kind 60 (λ _. one (decoration a b (Ok tt)))
