@@ -4,6 +4,7 @@ mod atom;
 mod binary;
 mod binding_element;
 mod binding_property;
+mod comma;
 mod constructor;
 mod key;
 mod list;
@@ -19,7 +20,7 @@ use self::template::Flavor;
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value, parse_rule};
 use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
-use crate::parser::rule::{ItemsRule, NodeRule, Rule};
+use crate::parser::rule::{DelimitedRule, ItemsRule, NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
@@ -63,6 +64,7 @@ enum Frame {
     ArrayBinding(list::Head),
     ArrayElements(list::Head),
     ArrayLiteral(array::Literal),
+    Comma(comma::Owner, list::Head),
     SpreadOperand(array::Spread),
     AfterSpread(Request),
     ObjectBinding(list::Head),
@@ -296,6 +298,8 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::Argument) => array::argument(inner),
         Rule::Node(NodeRule::ArrayElement) => array::element(src, state, inner),
         Rule::Items(ItemsRule::ArrayElements) => array::elements(state, inner),
+        Rule::Items(ItemsRule::PropertyList) => comma::properties(src, state, inner),
+        Rule::Delimited(DelimitedRule::Arguments) => comma::arguments(src, state, inner),
         Rule::Node(NodeRule::ArrayLiteral) => array::literal(src, state, inner, array::Form::Array),
         Rule::Node(NodeRule::ObjectLiteral) => {
             array::literal(src, state, inner, array::Form::Object)
@@ -382,6 +386,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             array_binding::after_element(src, state, head, reply, Owner::Elements)
         }
         Frame::ArrayLiteral(head) => array::after_elements(src, state, head, reply),
+        Frame::Comma(owner, head) => comma::after_item(src, state, owner, head, reply),
         Frame::SpreadOperand(head) => array::after_spread(state, head, reply),
         Frame::AfterSpread(inner) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => Step::Call(

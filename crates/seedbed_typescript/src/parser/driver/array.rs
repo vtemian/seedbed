@@ -521,11 +521,11 @@ mod tests {
         let mut state = Parser::empty(Mode::Tsx);
         let name = Rule::Node(NodeRule::IdentifierReference);
         assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
-        let mut q = request(2);
+        let mut q = request(4);
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, OBJECT),
-            Err(StageError::Pending(Rule::Items(ItemsRule::PropertyList)))
+            Err(StageError::Pending(Rule::Node(NodeRule::GetAccessor)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(state.log.token(1).is_none());

@@ -163,7 +163,7 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) 
 mod tests {
     use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{Goal, ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
     use core::mem::discriminant;
 
     const PRIMARY: Rule = Rule::Node(NodeRule::PrimaryExpression);
@@ -353,8 +353,8 @@ mod tests {
         }
         let mut state = Parser::empty(Mode::Ts);
         assert!(matches!(
-            probe_incremental(b"{}", &mut state, request(3), PRIMARY),
-            Err(StageError::Pending(Rule::Items(ItemsRule::PropertyList)))
+            probe_incremental(b"{}", &mut state, request(5), PRIMARY),
+            Err(StageError::Pending(Rule::Node(NodeRule::GetAccessor)))
         ));
         assert_eq!(state.log.checkpoint(), 0);
     }
