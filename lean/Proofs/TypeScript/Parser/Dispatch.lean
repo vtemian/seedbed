@@ -13,6 +13,9 @@ import Proofs.TypeScript.Parser.FullExportName
 import Proofs.TypeScript.Parser.FullSegment
 import Proofs.TypeScript.Parser.FullSingleParam
 import Proofs.TypeScript.Parser.FullAccessName
+import Proofs.TypeScript.Parser.FullTypeWord
+import Proofs.TypeScript.Parser.FullPrimitive
+import Proofs.TypeScript.Parser.FullNamespaceWord
 import Spec.TypeScript.Full.Stage
 open Aeneas Aeneas.Std Result
 
@@ -130,6 +133,11 @@ private def route (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rul
   | .namespace_segment => liftNode (named.parse_namespace_segment src s q)
   | .single_parameter => liftNode (named.parse_single_parameter src s q)
   | .property_access => liftNode (named.parse_property_access src s q)
+  | .this_type => liftNode (type_word.parse_this_type src s q)
+  | .async_arrow_head => liftNode (type_word.parse_async_arrow_head src s q)
+  | .keyword_type => liftNode (type_word.parse_keyword_type src s q)
+  | .namespace_import => liftNode (namespace_word.parse_namespace_import src s q)
+  | .namespace_export => liftNode (namespace_word.parse_namespace_export src s q)
   | _ => deferred s q d
 
 private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
@@ -172,6 +180,11 @@ private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · exact liftNode_spec (named.parse_namespace_segment_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (named.parse_single_parameter_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (named.parse_property_access_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (type_word.parse_this_type_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (type_word.parse_async_arrow_head_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (type_word.parse_keyword_type_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (namespace_word.parse_namespace_import_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (namespace_word.parse_namespace_export_spec src s q ctx hm hc h h32)
   · contradiction
 
 theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
