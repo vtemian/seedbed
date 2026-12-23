@@ -8,7 +8,7 @@ open Initial
 def driverRules : Rule → Bool
   | .initializer | .assignment_expression | .yield_expression => true
   | .binding_name | .statement | .function_body | .auto_accessor | .iteration_statement
-  | .module_declaration | .tuple_element_type => true
+  | .module_declaration | .tuple_element_type | .binding_element => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}

@@ -3,7 +3,8 @@ import Spec.TypeScript.Full.IncrementalGrowth
 
 namespace Spec.TypeScript.Full.DriverExamples
 
-private def beforeNames (r : Rule) : Bool := driverRules r && r != .binding_name
+private def beforeNames (r : Rule) : Bool :=
+  driverRules r && r != .binding_name && r != .binding_element
 private def names (r : Rule) : Bool := beforeNames r || r == .binding_name
 private def arrays (r : Rule) : Bool := names r || r == .array_binding_pattern
 private def patterns (r : Rule) : Bool :=
@@ -58,5 +59,20 @@ example : (match statementAt " ;" 2 with
     | .hit n 2 tr => n.kind == .emptyStatement && tr.tokens.map Token.kind == [.semicolon] &&
       tr.marks.map Initial.Mark.rule == [.statement, .empty_statement]
     | _ => false) = true := by decide +kernel
+
+private def elementAt (text : String) (d : Nat) : Initial.Reply Node :=
+  Initial.run (incremental driverRules) (Initial.ascii text) d .binding_element
+    ((Initial.Context.root .tsx).enter (.functionBody .generator)) 0
+
+example : (match elementAt " ," 1, elementAt " ..." 3 with
+    | .hit n 2 tr, .fail (.pending .array_binding_pattern) =>
+      n.kind == .omittedExpression && n.span == ⟨0, 0⟩ && tr.tokens.map Token.kind == [.comma]
+    | _, _ => false) = true := by decide +kernel
+
+example : (match elementAt " ...x=yield" 4, elementAt "x=y" 4 with
+    | .hit n 11 tr, .fail (.pending .arrow_function) =>
+      n.kind == .bindingElement && n.span == ⟨1, 11⟩ &&
+      tr.tokens.map Token.kind == [.ellipsis, .identifier, .equal, .kwYield]
+    | _, _ => false) = true := by decide +kernel
 
 end Spec.TypeScript.Full.DriverExamples
