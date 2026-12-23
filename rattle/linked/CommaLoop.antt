@@ -91,6 +91,9 @@ mod _ (f : Rule) (go : Loop) (src : Bytes) (s : model.Parser) (d : Count) (q : m
 abbrev pub Spec : Type 1
 Spec = (f : Rule) × Domain × (entry : Loop) × (go : Loop) × (entry ≡ go) × (go ≡ body f go)
 
+abbrev pub using : Spec → Domain → Spec
+using g F = (g.0, F, g.2, g.3, g.4, g.5)
+
 mod _ (g : Spec) where
   abbrev read_item : Plan word_code project.tree-NodeId
   read_item = item g.0 g.1

@@ -1223,6 +1223,15 @@ COMMA_LOOPS = (
 )
 
 
+def target_item(rule, *, repeat):
+    call = f"known.parse_{rule}-found"
+    old = "known.loop-state.state" if repeat else "known.args.state.old"
+    pos = "(known.loop-state.sequence-end + 1)" if repeat else "known.args.pos"
+    budget = "known.args.budget" if repeat else "known.in_ok-budget.field-0"
+    return (f"targets.{rule}_item known.args.source.now {old} known.borrow-parse_{rule}.new {pos} "
+            f"{budget} {call}.result {call}.ensures.lookup {call}.ensures.targets f")
+
+
 def comma_loops(target):
     args = ("source.now", "state.old", "budget", "sequence")
     initial = " ".join(f"now.args.{arg}" for arg in args)
@@ -1230,9 +1239,10 @@ def comma_loops(target):
     invariants = target / "proofs/Invariants.antt"
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
-    use = "use Rattle.seedbed_python.specs.CommaLoop as commas\n"
+    use = ("use Rattle.seedbed_python.specs.CommaLoop as commas\n"
+           "use Rattle.seedbed_python.specs.TargetLoop as targets\n")
     inv = use + invariants.read_text()
-    text = link.replace_once(lib.read_text(), needs, use + needs)
+    text = link.replace_once(lib.read_text(), needs, "from Prim.Native.Nat use ◌+◌\n" + use + needs)
     for module, rule, child, label, spec in COMMA_LOOPS:
         name = f"repeat_{rule}"
         prefix = f"parser-{module}-{name}"
@@ -1242,25 +1252,32 @@ def comma_loops(target):
     budget: usize,
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>"""
-        ensure_model(target, f"parser/{module}", signature, "CommaLoop", f"Repeat commaloop.{spec}",
+        indexed = module == "target"
+        model = "TargetLoop" if indexed else "CommaLoop"
+        alias = "targets" if indexed else "commas"
+        instance = f"(targets.{spec} f)" if indexed else f"commas.{spec}"
+        bind = "λ f. " if indexed else ""
+        track = "(known.loop-state.invariant.1 f)" if indexed else "known.loop-state.invariant.1"
+        item = target_item(rule, repeat=True) if indexed else f"known.{child}-found.ensures.{label}"
+        ensure_model(target, f"parser/{module}", signature, model, f"Repeat {model.lower()}.{spec}",
                      (*args, "state.new"), recursive=True, label="comma")
         old = f"""{prefix} = record {{
   loop-state = λ now. Preserves now.args.state.old now.state.old;"""
-        stronger = old[:-1] + f" ×\n      commas.Track commas.{spec} {initial} now.state.old now.sequence;"
+        stronger = old[:-1] + f" ×\n      {alias}.Track {alias}.{spec} {initial} now.state.old now.sequence;"
         inv = link.replace_once(inv, old, stronger)
         current = """known.loop-state.state
     (record { items = known.loop-state.sequence-items; end = known.loop-state.sequence-end })"""
-        call = f"""{current} known.borrow-{child}.new known.{child}-found.result known.loop-state.invariant.1
-    (inl (grind default_tactic, known.{child}-found.ensures.{label}))"""
-        end = f"commas.end_comma commas.{spec} {inputs} known.args.state.new _"
+        call = f"""{current} known.borrow-{child}.new known.{child}-found.result {track}
+    (inl (grind default_tactic, {item}))"""
+        end = f"{bind}commas.end_comma {instance} {inputs} known.args.state.new _"
         stop = f"{end}\n    {call} known.end-state"
         proofs = {
-            "loop-state-init": f"(grind default_tactic, commas.begin_comma commas.{spec} {inputs})",
-            "loop-state-preserved": f"""(grind default_tactic, commas.keep_comma commas.{spec} {inputs}
+            "loop-state-init": f"(grind default_tactic, {bind}commas.begin_comma {instance} {inputs})",
+            "loop-state-preserved": f"""(grind default_tactic, {bind}commas.keep_comma {instance} {inputs}
     {call} known.in-Some.field-0 known.borrow-push.new (grind default_tactic) known.if-end-end.is
     (grind default_tactic) (grind only (known.ranges-loop-state.sequence-items-facts.0, known.wide_words.address_space)))""",
             "returns-then-not-at-clause-comma": f"""{end}
-    {current} known.loop-state.state (Ok None) known.loop-state.invariant.1 (inr (grind default_tactic))
+    {current} known.loop-state.state (Ok None) {track} (inr (grind default_tactic))
     known.end-state (Ok None, refl, refl)""",
             "returns-in_err-found-clause-comma": f"{stop} (Err known.in_err-found.field-0, known.in_err-found.is, refl)",
             "returns-clause-comma": f"""{stop}
@@ -2173,7 +2190,7 @@ def delete_stmt(target):
               | inr way ↦ inr (grind only (known.at-2.ensures.value, way.if-not-at-2.is),
                   inl (grind only (way.at-then-not-at.ensures.value, way.if-not-at-then-not-at.is), {store}))
             ]"""
-    child = "known.parse_del_targets-found.ensures.gather (ready (grind default_tactic))"
+    child = "known.parse_del_targets-found.ensures.gather 0 (ready (grind default_tactic))"
     facts = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
     for key, call in child_call("parse_del_targets", tail, child).items():
         facts[key] = f"(λ ready. inl (grind default_tactic, {call}))"
@@ -3288,7 +3305,7 @@ def dotted_alias(target):
 def comma_lists(target):
     lists = ("del_targets", "star_targets_list_seq", "star_named_expressions", "maybe_sequence_pattern", "positional_patterns")
     for (module, rule, child, label, spec), name in zip(COMMA_LOOPS, lists, strict=True):
-        loop = f"known.repeat_{rule}-sequence"
+        loop = f"known.repeat_{rule}-sequence.ensures.comma" + (" f" if module == "target" else "")
         outcomes = {}
         for suffix, tag, branch in (("-in_err-sequence", "Err", "in_err-sequence"), ("", "Ok", "in_ok-sequence")):
             finish = "(grind default_tactic)"
@@ -3297,18 +3314,22 @@ def comma_lists(target):
             grind only (known.end-state, known.optional-end.ensures.model), grind default_tactic)"""
             state = "known.end-state, " if spec != "positional" else ""
             outcomes[suffix] = f"""(known.first_item.result, {tag} known.{branch}.field-0,
-          known.first_item.ensures.model, grind only ({state}known.{branch}.is, {loop}.ensures.comma),
+          known.first_item.ensures.model, grind only ({state}known.{branch}.is, {loop}),
           {finish})"""
-        call = child_call(child, outcomes, f"known.{child}-found.ensures.{label}")
-        evidence = native_choices.descending(call)
+        term = target_item(rule, repeat=False) if module == "target" else f"known.{child}-found.ensures.{label}"
+        evidence = native_choices.descending(child_call(child, outcomes, term))
+        model = "CommaLists"
+        if module == "target":
+            evidence = expression_depth(evidence)
+            model = "TargetLoop"
         fn = "parse_" + name
         signature = pattern_signature(fn).replace("Step<NodeId>", "Step<Vec<NodeId>>")
-        paths(target, f"parser/{module}", fn, signature, "CommaLists", name, name + "_model",
+        paths(target, f"parser/{module}", fn, signature, model, name, name + "_model",
               tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence, label="gather")
 
 
 def target_lists(target):
-    tail = tuple_items(False, "repeat_star_target", "comma")
+    tail = tuple_items(False, "repeat_star_target", "comma 0")
     calls = child_call("parse_star_target", tail, "known.parse_star_target-found.ensures.lookup")
     choice = choice_evidence("single_star_target", "known.star_targets_tuple.ensures.targets",
                              "known.single_star_target-found.ensures.edge")
@@ -3336,7 +3357,7 @@ def target_sequences(target):
             post = """inr (grind only known.if-end-end.is, (known.optional-end.result,
               grind only (known.end-state, known.optional-end.ensures.model), grind default_tactic))"""
         tail[branch] = f"""(known.first_item.result, {result}, known.first_item.ensures.model,
-            grind only (known.end-state, known.in_{status}-sequence.is, known.repeat_star_target-sequence.ensures.comma),
+            grind only (known.end-state, known.in_{status}-sequence.is, known.repeat_star_target-sequence.ensures.comma 0),
             {post})"""
     single = {
         "-then-not-at": "inr (grind default_tactic)",
@@ -4418,7 +4439,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
-               "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "SingleTarget",
+               "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget",
                "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",

@@ -104,10 +104,11 @@ def evidence(module, child, node):
                 | inl way ↦ grind default_tactic
                 | inr way ↦ grind default_tactic
               ], {end}))"""
+    index = " 0" if child in {"parse_del_targets", "parse_star_targets_list_seq"} else ""
     facts = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
     for path, outcome in calls.items():
         facts[path] = f"""(λ ready. inl (grind default_tactic, (known.borrow-{child}.new, known.{child}-found.result,
-          known.{child}-found.ensures.gather (ready (grind default_tactic)), {outcome})))"""
+          known.{child}-found.ensures.gather{index} (ready (grind default_tactic)), {outcome})))"""
     return native_choices.descending(facts) if module == "expression" else facts
 
 

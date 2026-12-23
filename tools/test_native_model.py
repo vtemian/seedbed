@@ -858,8 +858,13 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         proof = self.lib.read_text()
         for module, rule, child, label, spec in native_model.COMMA_LOOPS:
-            self.assertIn(f"commas.Track commas.{spec} ", inv.read_text())
-            self.assertEqual(proof.count(f"commas.end_comma commas.{spec} "), 3)
+            if module == "target":
+                self.assertIn(f"targets.Track targets.{spec} ", inv.read_text())
+                self.assertEqual(proof.count(f"λ f. commas.end_comma (targets.{spec} f) "), 3)
+                self.assertEqual(proof.count(f"known.{child}-found.ensures.targets f"), 3)
+            else:
+                self.assertIn(f"commas.Track commas.{spec} ", inv.read_text())
+                self.assertEqual(proof.count(f"commas.end_comma commas.{spec} "), 3)
             self.assertEqual(proof.count(f"known.{child}-found.ensures.{label}"), 3)
             name = f"parser-{module}-repeat_{rule}"
             absent = proof.split(name + "-returns-then-not-at-clause-comma known =", 1)[1].split("\n\n", 1)[0]
@@ -878,7 +883,10 @@ class ImplementationLinks(unittest.TestCase):
             linked = (self.root / path).read_text()
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         proof = self.lib.read_text()
-        for _, rule, child, label, _ in native_model.COMMA_LOOPS:
+        for module, rule, child, label, _ in native_model.COMMA_LOOPS:
+            if module == "target":
+                self.assertEqual(proof.count(f"known.{child}-found.ensures.targets f"), 4)
+                self.assertEqual(proof.count(f"known.repeat_{rule}-sequence.ensures.comma f"), 2)
             self.assertEqual(proof.count(f"known.{child}-found.ensures.{label}"), 4)
             self.assertEqual(proof.count(f"known.repeat_{rule}-sequence.ensures.comma"), 2)
         self.assertEqual(proof.count("known.optional-end.ensures.model"), 4)

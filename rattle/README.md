@@ -1016,6 +1016,12 @@ A miss returns no list and a hit seeds the sequence with one item.
 Four rules consume an optional trailing comma. Positional patterns
 leave it for the enclosing class pattern.
 
+`linked/TargetLoop.antt` carries the target nesting index through
+the first item and every iteration in deletion lists and starred
+list targets. Index zero recovers the cached case. A positive
+index also follows a fresh lookup. The number of commas is
+independent of this index.
+
 `linked/TargetList.antt` follows `parse_star_targets` through the
 single-target test and the tuple alternative. The tuple retries at
 the original position with the state from the single-target miss.
