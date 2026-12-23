@@ -145,6 +145,7 @@ enum Frame {
     AssignmentHead(usize, Request),
     AssignmentOperator(assignment::Head),
     TypeBound(type_parameter::Operand),
+    ParameterType(type_parameter::Head, type_parameter::Phase, usize),
     Initializer(usize),
     InitializerValue(usize, usize),
     YieldOperand(yield_expression::Head),
@@ -641,6 +642,9 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::AssignmentOperator(head) => assignment::after_operator(state, &head, reply),
         Frame::InitializerValue(saved, pos) => initializer_value(src, state, saved, pos, reply),
         Frame::TypeBound(x) => type_parameter::finish(src, state, x, reply),
+        Frame::ParameterType(head, phase, pos) => {
+            type_parameter::finish_type(src, state, head, (phase, pos), reply)
+        }
         Frame::Initializer(saved) => {
             if matches!(reply, Err(StageError::Pending(_))) {
                 state.log.rewind(saved);
