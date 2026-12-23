@@ -1025,6 +1025,12 @@ keeps the attribute in load context. A final attribute instead takes
 the caller's context. Both branches read the name range from the
 token vector after lookahead and stop on a lookup or lookahead error.
 
+`linked/TargetSubscript.antt` shares the opening bracket and slice
+proof with expression subscripts. Given a ready target lookup and
+the slice input condition at the opening bracket, it checks the
+closing bracket before lookahead. Another suffix keeps a load.
+Otherwise the final subscript gets the caller's context.
+
 `linked/SequenceFront.antt` follows a required first comma in tuple
 expressions and open sequence patterns. An absent tail gives a
 singleton ending just after the comma. A matching tail keeps its

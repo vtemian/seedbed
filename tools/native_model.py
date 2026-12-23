@@ -731,6 +731,17 @@ def target_lookahead(target):
           recursive=True, label="target_base", evidence=f"({child})")
 
 
+def target_member(target, positive, name, model, proof, module, label, tail):
+    body = child_call("parse_t_primary", tail, "known.parse_t_primary-found.ensures.lookup ready")
+    signature = pattern_signature(name).removeprefix("pub(super) ")
+    if not positive:
+        signature = signature.replace("\n)", "\n    ctx: ExprContext,\n)")
+    args = MEMO_ARGS[:-1] if positive else (*MEMO_ARGS[:-1], "ctx")
+    paths(target, "parser/target", name, signature, module, model, proof,
+          tuple(k for k in body if k), args, recursive=True, label=label,
+          evidence={k: f"(λ ready. {term})" for k, term in body.items()})
+
+
 def target_attributes(target):
     finish = """(known.element-value.value, grind only (known.element-value.is, known.deref.ensures.value),
                known.finish.ensures.model)"""
@@ -741,14 +752,18 @@ def target_attributes(target):
         tail = {"-then-not-at": "(grind default_tactic)"}
         for suffix, term in followed(positive, "known.borrow-followed_by_lookahead.new", finish).items():
             tail[suffix] = f"((λ _. {term}), grind default_tactic)"
-        body = child_call("parse_t_primary", tail, "known.parse_t_primary-found.ensures.lookup ready")
-        signature = pattern_signature(name).removeprefix("pub(super) ")
-        if not positive:
-            signature = signature.replace("\n)", "\n    ctx: ExprContext,\n)")
-        args = MEMO_ARGS[:-1] if positive else (*MEMO_ARGS[:-1], "ctx")
-        paths(target, "parser/target", name, signature, "TargetAttribute", model, proof,
-              tuple(k for k in body if k), args, recursive=True, label="target_attr",
-              evidence={k: f"(λ ready. {term})" for k, term in body.items()})
+        target_member(target, positive, name, model, proof, "TargetAttribute", "target_attr", tail)
+
+
+def target_subscripts(target):
+    for positive, name, model, proof in (
+        (True, "t_primary_subscript", "Primary", "primary_subscript"),
+        (False, "subscript_target", "Target", "target_subscript"),
+    ):
+        closed = {"-then-not-at-2": "inr (grind default_tactic)"}
+        for suffix, term in followed(positive, "known.borrow-followed_by_lookahead.new", "known.finish.ensures.model").items():
+            closed[suffix] = f"inl (grind default_tactic, {term})"
+        target_member(target, positive, name, model, proof, "TargetSubscript", "target_sub", slice_tail(closed))
 
 
 def dotted_names(target):
@@ -800,6 +815,15 @@ def attribute_tail():
     }
 
 
+def slice_tail(closed):
+    slices = hit_outcomes(closed, repeat=True)
+    slices["-else-found-2"] = slices.pop("-else-found")
+    index = {k: f"""inl (grind default_tactic, (known.borrow-parse_slices.new,
+        known.parse_slices-found.result, known.parse_slices-found.ensures.tuple, {v}))""" for k, v in slices.items()}
+    index["-then-not-at"] = "inr (grind default_tactic)"
+    return index
+
+
 def primary_tails(target):
     entered = "(λ away. absurd (away (grind only (known.at.ensures.value, known.if-not-at.is))))"
     inside = ("", "-in_err-found-2", "-then-not-at-2")
@@ -808,11 +832,7 @@ def primary_tails(target):
     invoke["-then-not-at"] = "(λ _. grind default_tactic)"
     closed = {"-then-not-at-2": "inr (grind default_tactic)",
               "": "inl (grind default_tactic, known.finish.ensures.model)"}
-    slices = hit_outcomes(closed, repeat=True)
-    slices["-else-found-2"] = slices.pop("-else-found")
-    index = {k: f"""inl (grind default_tactic, (known.borrow-parse_slices.new,
-        known.parse_slices-found.result, known.parse_slices-found.ensures.tuple, {v}))""" for k, v in slices.items()}
-    index["-then-not-at"] = "inr (grind default_tactic)"
+    index = slice_tail(closed)
     outcomes = hit_outcomes("(absurd (never known.in-Some-found.field-0 (grind default_tactic)))", repeat=True)
     outcomes["-else-found-2"] = outcomes.pop("-else-found")
     outcomes["-in_err-args"] = outcomes["-in_err-keywords"] = outcomes[""]
@@ -4229,7 +4249,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
-               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
+               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
+               "TargetSubscript", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
@@ -4366,6 +4387,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     target_atoms(target)
     target_lookahead(target)
     target_attributes(target)
+    target_subscripts(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)

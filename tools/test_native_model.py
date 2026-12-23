@@ -446,6 +446,24 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.element-value.value", term)
             self.assertIn("known.finish.ensures.model", term)
 
+    def test_target_subscripts_look_ahead_only_after_the_closing_bracket(self):
+        path = "src/parser/target.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.target_subscripts(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/target", original).split(),
+                         port_runtime.erase("parser/target", linked).split())
+        self.assertIn("targetsubscript.Target source.now state.old state.new pos budget ctx result", linked)
+        proof = self.lib.read_text()
+        for rule, accepted in (("t_primary_subscript", "true"), ("subscript_target", "false")):
+            def term(suffix):
+                return proof.split(f"{rule}-returns{suffix}-clause-target_sub known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.parse_slices-found.ensures.tuple", term("-then-not-at-2"))
+            self.assertNotIn("followed_by_lookahead", term("-then-not-at-2"))
+            self.assertIn(f"known.borrow-followed_by_lookahead.new, Ok {accepted}", term(""))
+            self.assertIn("known.finish.ensures.model", term(""))
+
     def test_target_primary_keeps_an_atom_only_on_positive_lookahead(self):
         names = ("parser", "parser/target")
         for name in names:
