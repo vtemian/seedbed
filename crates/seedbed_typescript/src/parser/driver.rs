@@ -120,6 +120,8 @@ enum Next {
 
 enum TypeFrame {
     DocList(list::Head),
+    DocSignature(jsdoc::Lead),
+    DocResult(jsdoc::Lead, crate::parser::full::Items, usize),
     TypeLiteral(usize, Span, Context),
     TypeBound(type_parameter::Operand),
     ParameterType(type_parameter::Head, type_parameter::Phase, usize),
@@ -612,6 +614,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::PrimaryExpression) => atom::start(src, state, inner),
         Rule::Node(NodeRule::ParenthesizedType) => type_group::start(src, state, inner),
         Rule::Node(NodeRule::PrimaryType) => type_primary::start(inner),
+        Rule::Node(NodeRule::JsdocFunctionType) => jsdoc::start(src, state, inner),
         Rule::Node(NodeRule::JsdocParameter) => jsdoc::parameter(src, state.mode, inner),
         Rule::Delimited(DelimitedRule::JsdocParameters) => jsdoc::parameters(src, state, inner),
         Rule::Node(NodeRule::TypeReference) => type_reference::start(src, state, inner),
@@ -676,6 +679,10 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
         TypeFrame::DocList(head) => jsdoc::after_item(src, state, head, reply),
+        TypeFrame::DocSignature(lead) => jsdoc::after_parameters(src, state, lead, reply),
+        TypeFrame::DocResult(lead, items, stop) => {
+            jsdoc::after_result(state, lead, items, stop, reply)
+        }
         TypeFrame::TypeLiteral(saved, left, context) => {
             compound::members(src, state, (saved, left), context, reply)
         }

@@ -1,10 +1,20 @@
-use super::{Frame, Reply, Step, TypeFrame, failed, list, pending, type_ahead, type_close};
+use super::{
+    Frame, Reply, Step, TypeFrame, failed, list, pending, publish, type_ahead, type_close,
+};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Context, Parser, Request};
-use crate::parser::rule::{NodeRule, Rule};
+use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parser, Request};
+use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
+use crate::parser::type_word::invalid_escape;
 use crate::scanner::scan;
+use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
+
+pub(super) struct Lead {
+    q: Request,
+    saved: usize,
+    keyword: Span,
+}
 
 fn named(kind: TokenKind) -> bool {
     kind == TokenKind::KwThis || kind == TokenKind::KwNew
@@ -105,12 +115,130 @@ pub(super) fn after_item(src: &[u8], state: &mut Parser, head: list::Head, reply
     }
 }
 
+fn parens(src: &[u8], mode: Mode, pos: usize) -> bool {
+    match scan(src, pos, Goal::Normal, mode) {
+        Ok(t) => t.kind == TokenKind::LeftParen,
+        Err(_) => false,
+    }
+}
+
+fn reference(state: &mut Parser, context: Context, item: Token) -> Step {
+    let span = item.span;
+    if let Err(e) = state.log.push(item) {
+        return failed(e);
+    }
+    publish(
+        state,
+        Node {
+            span,
+            context,
+            kind: Kind::JsDocFunctionReference,
+        },
+    )
+}
+
+pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+    let item = match scan(src, q.pos, Goal::Normal, state.mode) {
+        Ok(t) => t,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    if item.kind != TokenKind::KwFunction {
+        return failed(ParseError::Miss);
+    }
+    if !parens(src, state.mode, item.span.stop) {
+        return reference(state, q.context, item);
+    }
+    if invalid_escape(q.context, item.flags) {
+        return failed(ParseError::SyntaxError {
+            offset: item.span.start,
+        });
+    }
+    let lead = Lead {
+        q,
+        saved: state.log.checkpoint(),
+        keyword: item.span,
+    };
+    if let Err(e) = state.log.push(item) {
+        return failed(e);
+    }
+    Step::Call(
+        Rule::Delimited(DelimitedRule::JsdocParameters),
+        Request {
+            pos: lead.keyword.stop,
+            ..q
+        },
+        Frame::Types(TypeFrame::DocSignature(lead)),
+    )
+}
+
+fn finish(
+    state: &mut Parser,
+    lead: Lead,
+    items: Items,
+    stop: usize,
+    result: Option<NodeId>,
+) -> Step {
+    publish(
+        state,
+        Node {
+            span: Span {
+                start: lead.keyword.start,
+                stop,
+            },
+            context: lead.q.context,
+            kind: Kind::JsDocFunctionType(items, result),
+        },
+    )
+}
+
+pub(super) fn after_result(
+    state: &mut Parser,
+    lead: Lead,
+    items: Items,
+    stop: usize,
+    reply: Reply,
+) -> Step {
+    match reply {
+        Ok(Value::Node(n)) => finish(state, lead, items, n.span.stop, Some(n.id)),
+        Err(StageError::Parse(ParseError::Miss)) => finish(state, lead, items, stop, None),
+        Err(StageError::Pending(target)) => pending(state, lead.saved, target),
+        other => Step::Done(other),
+    }
+}
+
+fn result(src: &[u8], state: &mut Parser, lead: Lead, items: Items, pos: usize) -> Step {
+    let item = match scan(src, pos, Goal::Normal, state.mode) {
+        Ok(t) => t,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    if item.kind != TokenKind::Colon {
+        return finish(state, lead, items, pos, None);
+    }
+    Step::Call(
+        Rule::Node(NodeRule::SignatureReturn),
+        Request { pos, ..lead.q },
+        Frame::Types(TypeFrame::DocResult(lead, items, pos)),
+    )
+}
+
+pub(super) fn after_parameters(src: &[u8], state: &mut Parser, lead: Lead, reply: Reply) -> Step {
+    match reply {
+        Ok(Value::Delimited(span, items)) => result(src, state, lead, items, span.stop),
+        Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
+            offset: lead.keyword.stop,
+        }),
+        Err(StageError::Pending(target)) => pending(state, lead.saved, target),
+        other => Step::Done(other),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::probe_incremental;
-    use crate::full::{Context, Parser, Request, StageError, Value};
-    use crate::{DelimitedRule, LexError, Mode, NodeRule, ParseError, Rule};
+    use crate::full::{Context, Kind, Parser, Request, StageError, Value};
+    use crate::{DelimitedRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
+    const FUNCTION: Rule = Rule::Node(NodeRule::JsdocFunctionType);
     const PARAMETERS: Rule = Rule::Delimited(DelimitedRule::JsdocParameters);
     const PARAMETER: Rule = Rule::Node(NodeRule::JsdocParameter);
 
@@ -124,6 +252,68 @@ mod tests {
                 await_context: true,
                 ..Context::root()
             },
+        }
+    }
+
+    #[test]
+    fn only_a_following_open_parenthesis_makes_a_signature() {
+        for text in [" function", " function /*", r" fu\u006ection @"] {
+            let mut s = Parser::empty(Mode::Ts);
+            let Ok(Value::Node(p)) =
+                probe_incremental(text.as_bytes(), &mut s, request(1, false), FUNCTION)
+            else {
+                panic!("expected a function reference")
+            };
+            let n = s.node(p.id).unwrap();
+            assert!(matches!(n.kind, Kind::JsDocFunctionReference));
+            assert_eq!(p.span.start, 1);
+            assert_eq!(s.log.checkpoint(), 1);
+            assert_eq!(s.log.token(0).unwrap().span.stop, p.span.stop);
+        }
+    }
+
+    #[test]
+    fn signature_validates_the_escape_before_calling_the_list() {
+        let text = br" fu\u006ection ()";
+        let mut s = Parser::empty(Mode::Tsx);
+        assert!(matches!(
+            probe_incremental(text, &mut s, request(1, false), FUNCTION),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 1 }))
+        ));
+        assert_eq!(s.log.checkpoint(), 0);
+        assert!(matches!(
+            probe_incremental(text, &mut s, request(3, true), FUNCTION),
+            Ok(Value::Node(_))
+        ));
+    }
+
+    #[test]
+    fn empty_items_keep_the_inner_cursor_and_the_return_is_optional() {
+        for (mode, text) in [
+            (Mode::Ts, " function( )"),
+            (Mode::Tsx, " function( ):number"),
+        ] {
+            let mut s = Parser::empty(mode);
+            let value = probe_incremental(text.as_bytes(), &mut s, request(32, false), FUNCTION);
+            let Ok(Value::Node(n)) = value else {
+                panic!("expected a signature")
+            };
+            assert_eq!((n.span.start, n.span.stop), (1, text.len()));
+            let node = s.node(n.id).unwrap();
+            let Kind::JsDocFunctionType(items, result) = &node.kind else {
+                panic!("expected a JSDoc function")
+            };
+            assert!(node.context.yield_context && node.context.await_context);
+            assert!(items.values.is_empty() && !items.trailing_comma);
+            assert_eq!((items.span.start, items.span.stop), (10, 10));
+            if let Some(id) = result {
+                let child = s.node(*id).unwrap();
+                assert!(matches!(child.kind, Kind::KeywordType(TokenKind::KwNumber)));
+                assert!(!child.context.yield_context && !child.context.await_context);
+            } else {
+                assert!(!text.contains(':'));
+            }
+            assert_eq!(s.log.checkpoint(), if text.contains(':') { 5 } else { 3 });
         }
     }
 
@@ -170,6 +360,26 @@ mod tests {
                 probe_incremental(text.as_bytes(), &mut s, request(1, false), PARAMETER),
                 Err(StageError::Parse(ParseError::Exhausted))
             ));
+        }
+    }
+
+    #[test]
+    fn unavailable_parameters_rewind_the_whole_signature() {
+        for text in ["p function(new: T)", "p function(...number)"] {
+            let mut s = Parser::empty(Mode::Ts);
+            let mut q = request(32, false);
+            let name = Rule::Node(NodeRule::BindingIdentifier);
+            assert!(probe_incremental(text.as_bytes(), &mut s, q, name).is_ok());
+            q.pos = 1;
+            let result = probe_incremental(text.as_bytes(), &mut s, q, FUNCTION);
+            assert!(matches!(
+                result,
+                Err(StageError::Pending(Rule::Node(
+                    NodeRule::JsdocParameterType
+                )))
+            ));
+            assert_eq!(s.log.checkpoint(), 1);
+            assert!(s.log.token(1).is_none());
         }
     }
 }
