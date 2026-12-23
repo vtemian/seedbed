@@ -51,7 +51,7 @@ theorem append_spec (src : Slice U8) (s : full.Parser) (head : Head) (item : ful
   have size : xs.val.length ≤ stop.val := by
     rw [hx, List.length_append, List.length_singleton]
     exact room
-  refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, ids, size, h.lo⟩
+  refine ⟨?_, ids, size, h.lo⟩
   rw [h.rel.span]
   exact ids.toItems (items := items) (h.rel.bounds.1.trans lt.le) hi
 
