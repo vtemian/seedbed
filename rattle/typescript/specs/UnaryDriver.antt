@@ -84,8 +84,8 @@ operand a k u pre op (b, Err e, child, body, bad) =
     failure a b e pre.4 (node (operand-error pre.0 op bad.0 bad.1)
         (λ g h. elim h [ | inl l ↦ pre.1 g l | inr r ↦ child g r ]))
         (frame.compose (enter a) u b pre.2 body)
-operand a k u pre op (x, Ok _, child, body, d) =
-    let cases : Power a x ⊎ ¬ (Power a x) = grind only (op) in
+operand {outer} a k u pre op (x, Ok _, child, body, d) =
+    let cases : Power outer a x ⊎ ¬ (Power outer a x) = grind only (op) in
     elim cases [
       | inl power ↦
           let code = cond (eqb k 217) 17007 17006 in

@@ -39,8 +39,8 @@ pub data Head (a : Parser) : ℕ → Parser → Type 0 where
     assertion : {q x u : Parser} → Start a 217 → Expect 30 (Enter a) q (Ok tt) →
         Entry q x (Ok tt) → Expect 32 x u (Ok tt) → Head a 217 u
 
-abbrev pub Power : Parser → Parser → Type 0
-Power a x = x.token.kind ≡ 43 × ¬ (Update a.token.kind)
+abbrev pub Power : Bool → Parser → Parser → Type 0
+Power outer a x = (outer ≡ true × x.token.kind ≡ 43) × ¬ (Update a.token.kind)
 
 abbrev pub Tag : ℕ → Type 0
 Tag k = (k ≡ 32) ⊎ (80 ≤ k)
@@ -89,11 +89,11 @@ pub data DeriveIn : Bool → Parser → Parser → Step → Type 0 where
         (RequiredTag u → Body u b (Err e)) → (¬ (RequiredTag u) → DeriveIn false u b (Err e)) → DeriveIn outer a b (Err e)
     exponent : {a u b : Parser} {e : Diagnostic} {k : ℕ} {outer : Bool} →
         Head a k u →
-        (RequiredTag u → Body u b (Ok tt)) → (¬ (RequiredTag u) → DeriveIn false u b (Ok tt)) → Power a b →
+        (RequiredTag u → Body u b (Ok tt)) → (¬ (RequiredTag u) → DeriveIn false u b (Ok tt)) → Power outer a b →
         e ≡ record { code = cond (eqb k 217) 17007 17006; offset = a.token.start } → DeriveIn outer a b (Err e)
     prefix : {a u x b : Parser} {k : ℕ} {outer : Bool} →
         Head a k u → ¬ (Update a.token.kind) →
-        (RequiredTag u → Body u x (Ok tt)) → (¬ (RequiredTag u) → DeriveIn false u x (Ok tt)) → ¬ (Power a x) →
+        (RequiredTag u → Body u x (Ok tt)) → (¬ (RequiredTag u) → DeriveIn false u x (Ok tt)) → ¬ (Power outer a x) →
         b ≡ record (close (mark a) k x) { depth = x.depth - 1 } → DeriveIn outer a b (Ok tt)
 
 abbrev pub Derive : Parser → Parser → Step → Type 0

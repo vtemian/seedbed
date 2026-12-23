@@ -1584,6 +1584,21 @@ function generatedFixtures(test, recovery = false) {
         example('update-' + i + '-' + j, 'x = ' + op + ' ' + value + ';', Number(j >= operands.length))
       }
     }
+    const unaryPowers = [
+      ['(!!x) ** y;', '(-!x) ** y;', '++x ** !!y;', 'x++ ** y;', 'type T<A extends ++x ** y> = A;'],
+      ['!!x ** y;', '-~x ** y;', 'typeof !x ** y;', 'delete void x ** y;', 'x = ++x ** !y ** z;',
+        '-(!!x ** y);', '!f(-x ** y);', 'type T<A extends ~-x ** y> = A;']
+    ]
+    for (const ext of ['.ts', '.tsx']) {
+      for (const [status, rows] of unaryPowers.entries()) {
+        for (const [i, source] of rows.entries()) example('outer-power-' + status + '-' + i, source, status, ext)
+      }
+    }
+    example('power-assertion-outer', '<T>-x ** y;', 1)
+    example('power-assertion-inner', '-<T>x ** y;', 1)
+    example('power-assertion-grouped', '(<T>-x) ** y;', 0)
+    example('power-tsx-prefix', '-<X/> ** y;', 1, '.tsx')
+    example('power-tsx-update', '<X/> ** y;', 0, '.tsx')
     const constructorTargets = [
       'super', 'super()', 'super.x', 'super["x"]()', 'super!', 'super<T>', 'super<T>()',
       'new super', 'new super()', '(import("z"))', '(import.meta)', 'new.target', 'new.target.x', 'foo<T>()'

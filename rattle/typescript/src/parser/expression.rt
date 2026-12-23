@@ -502,7 +502,7 @@ fn parse_unary(p: &mut Parser, outer: bool) -> Step
     } else {
         parse_unary(p, false)?;
     }
-    if p.at(ASTERISK_ASTERISK) {
+    if p.at(ASTERISK_ASTERISK) && outer {
         let code = if kind == TYPE_ASSERTION_EXPRESSION {
             17007
         } else {
@@ -1237,6 +1237,23 @@ mod tests {
         choice(b"async b\n=> d", true, false);
         choice(b"async b /*\n*/ => d", true, false);
         choice(b"async b /*x*/ => d", true, true);
+    }
+
+    #[test]
+    fn outer_unary_power() {
+        let Err(error) = parse(b"-(!!x ** y);", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 17006);
+        assert_eq!(error.offset, 2);
+        let Err(error) = parse(b"<T>-x ** y;", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 17007);
+        assert_eq!(error.offset, 0);
+        assert!(parse(b"(-!x) ** y;", false).is_ok());
     }
 
     #[test]
