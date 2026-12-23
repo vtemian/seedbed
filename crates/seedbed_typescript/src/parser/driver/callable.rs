@@ -91,7 +91,7 @@ fn probe_operand(src: &[u8], state: &mut Parser, tail: Tail, pos: usize, anchor:
     if annotation::boundary(next.kind) {
         return match annotation::missing(state, child) {
             Step::Done(Ok(Value::Node(n))) => publish_result(state, tail, n),
-            other => other,
+            other @ (Step::Call(..) | Step::Done(_)) => other,
         };
     }
     Step::Call(
@@ -472,17 +472,17 @@ mod tests {
                 Step::Call(target, child, frame) => (target, child, frame),
             };
             assert_eq!(child.depth + 1, q.depth);
+            if matches!(target, Rule::Delimited(DelimitedRule::ParameterList)) {
+                assert!(child.context.parameter_outer_await);
+                assert!(child.context.allow_arrow_return);
+                assert!(!child.context.yield_context && !child.context.await_context);
+            }
             let answer = if matches!(target, Rule::Node(NodeRule::SignatureReturn)) {
                 signature(src, s, child)
             } else if matches!(target, Rule::Node(NodeRule::TypeOrPredicate)) {
                 assert!(child.context.type_probe);
                 result(src, s, child)
             } else {
-                if matches!(target, Rule::Delimited(DelimitedRule::ParameterList)) {
-                    assert!(child.context.parameter_outer_await);
-                    assert!(child.context.allow_arrow_return);
-                    assert!(!child.context.yield_context && !child.context.await_context);
-                }
                 probe_incremental(src, s, child, target)
             };
             step = resume(src, s, frame, answer);
@@ -564,7 +564,7 @@ mod tests {
                 assert!(matches!(s.log.token(1).unwrap().kind, TokenKind::KwNew));
             }
             if generic {
-                let angle = s.log.token(if is_abstract { 4 } else { 3 }).unwrap();
+                let angle = s.log.token(3 + usize::from(is_abstract)).unwrap();
                 assert!(matches!(angle.goal, Goal::TypeDelimiter));
             }
         }
