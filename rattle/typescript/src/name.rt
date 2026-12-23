@@ -177,10 +177,10 @@ pub(crate) fn constructor_text(s: &[u8], start: usize, end: usize) -> bool
 }
 
 #[total]
-fn word(s: &[u8], start: usize, end: usize) -> usize
+pub(crate) fn word(s: &[u8], start: usize, end: usize) -> (usize, bool)
     requires { start ≤ end × end ≤ length s.now }
-    ensures spelling { spelling.Exact s.now start end result }
-    ensures { 80 ≤ result × result ≤ 166 }
+    ensures spelling { spelling.Exact s.now start end result.0 × ((result.1 ≡ true) ↔ spelling.Meta s.now start end) }
+    ensures { 80 ≤ result.0 × result.0 ≤ 166 }
 {
     let mut i = start;
     let mut run = start;
@@ -192,12 +192,12 @@ fn word(s: &[u8], start: usize, end: usize) -> usize
         }
         let (c, width, _) = escaped(s, i);
         if width == 0 || i + width > end {
-            return IDENTIFIER;
+            return (IDENTIFIER, false);
         }
-        let Ok(b) = u8::try_from(c) else { return IDENTIFIER; };
+        let Ok(b) = u8::try_from(c) else { return (IDENTIFIER, false); };
         let from = if run != start && byte_at(s, i + 2) == b'{' { i } else { run };
         if bytes.len() + (i - from) >= 12 {
-            return IDENTIFIER;
+            return (IDENTIFIER, false);
         }
         bytes.extend_from_slice(&s[from..i]);
         bytes.push(b);
@@ -205,10 +205,12 @@ fn word(s: &[u8], start: usize, end: usize) -> usize
         run = i;
     }
     if bytes.len() + (end - run) > 12 {
-        return IDENTIFIER;
+        return (IDENTIFIER, false);
     }
     bytes.extend_from_slice(&s[run..end]);
-    keyword(&bytes)
+    let meta = bytes.len() == 4 && byte_at(&bytes, 0) == b'm' && byte_at(&bytes, 1) == b'e'
+        && byte_at(&bytes, 2) == b't' && byte_at(&bytes, 3) == b'a';
+    (keyword(&bytes), meta)
 }
 
 #[total]
@@ -257,7 +259,7 @@ pub(crate) fn name(s: &[u8], start: usize) -> Token
     } else if code != 0 {
         IDENTIFIER
     } else if escape {
-        word(s, first, i)
+        word(s, first, i).0
     } else {
         keyword(&s[start..i])
     };
@@ -266,7 +268,20 @@ pub(crate) fn name(s: &[u8], start: usize) -> Token
 
 #[cfg(test)]
 mod tests {
-    use super::{constructor_letter, constructor_text, decode};
+    use super::{constructor_letter, constructor_text, decode, word};
+
+    #[test]
+    fn bounded_meta_spelling() {
+        assert_eq!(word(b".meta.", 1, 5), (80, true));
+        assert_eq!(word(b"m\\u0065ta", 0, 9), (80, true));
+        assert_eq!(word(b"\\u006dX\\u{65}ta", 0, 15), (80, true));
+        assert_eq!(word(b"\\u006det\\u{61}", 0, 14), (80, false));
+        assert_eq!(word(b"\\u006det\\u0061", 0, 14), (80, true));
+        assert_eq!(word(b"m\\u0065ta", 0, 6), (80, false));
+        assert_eq!(word(b"meta\\u{100}", 0, 11), (80, false));
+        assert_eq!(word(b"metaaaaaaaaaa", 0, 13), (80, false));
+        assert_eq!(word(b"\\u0061wait", 0, 10), (135, false));
+    }
 
     #[test]
     fn exact_constructor_spelling() {

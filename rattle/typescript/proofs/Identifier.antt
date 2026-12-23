@@ -7,11 +7,12 @@ use Rattle.seedbed_typescript.specs.NameProof as names
 use Rattle.seedbed_typescript.specs.Utf8 as utf8
 use Rattle.seedbed_typescript.specs.Escapes as escapes
 use Rattle.seedbed_typescript.specs.Spelling as spelling
+from Rattle.seedbed_typescript.specs.Spelling use text
 use Rattle.seedbed_typescript.specs.Quoted as quoted
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from Rattle.core.specs.Lemmas.Traits.Clone use equal_appends
 
-from RattleGenerated.Prelude use Bool, List, true, cond, inl, inr, [], ◌∷◌, ◌&&◌
+from RattleGenerated.Prelude use Bool, List, true, ◌↔◌, cond, inl, inr, [], ◌∷◌, ◌&&◌
 from Rattle.seedbed_typescript.specs.Tables use starts as unicode-START, parts as unicode-PART
 from Prim.Native.Nat use ℕ, zero, suc, ◌≤◌
 from native.Bool use leb
@@ -184,6 +185,11 @@ name-name-returns-clause-trace known =
     names.exact (grind, inr (known.after-loop-i.escape, grind with_elements, grind with_elements,
         grind with_elements, grind with_elements))
 
+marked : {s : List ℕ} {start stop k : ℕ} {b : Bool} → (w : rule.Word s start stop k) →
+    ((b ≡ true) ↔ spelling.IsMeta (text w)) →
+    spelling.Exact s start stop k × ((b ≡ true) ↔ spelling.Meta s start stop)
+marked w hit = (spelling.exact w, (λ h. (spelling.meta w).0 (hit.0 h), λ h. hit.1 ((spelling.meta w).1 h)))
+
 pub name-word-loop-i-init :
     needs.name-word-loop-i-init-goal
 name-word-loop-i-init known =
@@ -191,21 +197,24 @@ name-word-loop-i-init known =
 
 pub name-word-returns-then-add-end-clause-spelling :
     needs.name-word-returns-then-add-end-clause-spelling-goal
+unfolding text
 name-word-returns-then-add-end-clause-spelling known =
-    spelling.exact (rule.blocked known.loop-i.invariant.2 (grind) (grind with_elements)
-        known.escaped-c.ensures.trace.0 (grind))
+    marked (rule.blocked known.loop-i.invariant.2 (grind) (grind with_elements)
+        known.escaped-c.ensures.trace.0 (grind)) (grind)
 
 pub name-word-returns-else-try_from-clause-spelling :
     needs.name-word-returns-else-try_from-clause-spelling-goal
+unfolding text
 name-word-returns-else-try_from-clause-spelling known =
-    spelling.exact (rule.blocked known.loop-i.invariant.2 (grind) (grind with_elements)
-        known.escaped-c.ensures.trace.0 (grind))
+    marked (rule.blocked known.loop-i.invariant.2 (grind) (grind with_elements)
+        known.escaped-c.ensures.trace.0 (grind)) (grind)
 
 pub name-word-returns-then-add-ge12-clause-spelling :
     needs.name-word-returns-then-add-ge12-clause-spelling-goal
+unfolding text
 name-word-returns-then-add-ge12-clause-spelling known =
-    spelling.exact (rule.blocked known.loop-i.invariant.2 (grind) (grind with_elements)
-        known.escaped-c.ensures.trace.0 (grind))
+    marked (rule.blocked known.loop-i.invariant.2 (grind) (grind with_elements)
+        known.escaped-c.ensures.trace.0 (grind)) (grind)
 
 pub name-word-loop-i-preserved-2 :
     needs.name-word-loop-i-preserved-2-goal
@@ -217,14 +226,17 @@ name-word-loop-i-preserved-2 known =
 
 pub name-word-returns-then-add-gt12-clause-spelling :
     needs.name-word-returns-then-add-gt12-clause-spelling-goal
+unfolding text
 name-word-returns-then-add-gt12-clause-spelling known =
-    spelling.exact (rule.long {run = known.loop-i.run} {bytes = known.loop-i.bytes} (grind) (grind))
+    marked (rule.long {run = known.loop-i.run} {bytes = known.loop-i.bytes} (grind) (grind)) (grind)
 
 pub name-word-returns-clause-spelling :
     needs.name-word-returns-clause-spelling-goal
+unfolding text
 name-word-returns-clause-spelling known =
     let appended = equal_appends known.extend_from_slice-2.ensures.value in
-    spelling.exact (rule.cooked {run = known.loop-i.run} {bytes = known.loop-i.bytes} (grind) (grind) (grind with_elements))
+    marked (rule.cooked {run = known.loop-i.run} {bytes = known.loop-i.bytes} (grind) (grind) (grind with_elements))
+        (grind with_elements)
 
 pub name-name-returns-then-first-i-clause-trace :
     needs.name-name-returns-then-first-i-clause-trace-goal
