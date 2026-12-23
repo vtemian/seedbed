@@ -80,6 +80,13 @@ fn failed(error: ParseError) -> Step {
     Step::Done(Err(StageError::Parse(error)))
 }
 
+fn publish(state: &mut Parser, node: Node) -> Step {
+    match state.push(node) {
+        Ok(value) => Step::Done(Ok(Value::Node(value))),
+        Err(e) => failed(e),
+    }
+}
+
 fn initializer_target(src: &[u8], state: &mut Parser, child: Request, saved: usize) -> Step {
     if child.context.type_probe {
         let next = match scan(src, child.pos, Goal::Normal, state.mode) {
