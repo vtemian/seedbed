@@ -31,7 +31,7 @@ fn malformed_lead(src: &[u8], first: &ByteStep, problem: LexError, grouped: bool
         || number_lead(src, first)
 }
 
-fn malformed(src: &[u8], pos: usize, problem: LexError, grouped: bool) -> bool {
+pub(super) fn malformed(src: &[u8], pos: usize, problem: LexError, grouped: bool) -> bool {
     let Ok((_, start)) = scan_leading(src, pos) else {
         return false;
     };

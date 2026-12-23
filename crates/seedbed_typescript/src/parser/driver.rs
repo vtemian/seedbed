@@ -42,6 +42,7 @@ mod type_group;
 mod type_parameter;
 mod type_parameter_modifiers;
 mod type_parameter_name;
+mod type_postfix;
 mod type_primary;
 mod unary;
 mod yield_expression;
@@ -93,7 +94,13 @@ enum Next {
     TupleElement,
 }
 
+enum TypeFrame {
+    Postfix(type_postfix::Head),
+    Index(type_postfix::Prefix, usize),
+}
+
 enum Frame {
+    Types(TypeFrame),
     Forward,
     Cut(usize, usize),
     Retry(Request, Next),
@@ -478,6 +485,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::AwaitExpression) => unary::await_start(src, state, inner),
         Rule::Node(NodeRule::UpdateExpression) => unary::update(src, state, inner),
         Rule::Node(NodeRule::NewExpression) => constructor::start(src, state, inner),
+        Rule::Node(NodeRule::PostfixType) => type_postfix::start(state, inner),
         Rule::Node(NodeRule::MappedType) => mapped::start(src, state, inner),
         Rule::Node(NodeRule::MemberExpression) => {
             member::start(state, inner, member::Owner::Member)
@@ -587,8 +595,16 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
     }
 }
 
+fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
+    match frame {
+        TypeFrame::Postfix(head) => type_postfix::after_head(src, state, head, reply),
+        TypeFrame::Index(prefix, pos) => type_postfix::after_index(src, state, prefix, pos, reply),
+    }
+}
+
 fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
+        Frame::Types(kind) => resume_type(src, state, kind, reply),
         Frame::Forward => Step::Done(reply),
         Frame::Cut(saved, pos) => resume_cut(state, saved, pos, reply),
         Frame::ArrowBody(head) => arrow::finish(src, state, &head, reply),
