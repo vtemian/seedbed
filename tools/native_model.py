@@ -1865,6 +1865,27 @@ def comparisons(target):
           tuple(k for k in evidence if k), (*MEMO_ARGS[:-1], "which"), recursive=True, evidence=evidence)
 
 
+def comparison_entry(target):
+    file = "parser/expression"
+    header = "fn compare(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+    skip = "grind only (known.can_skip_comparison.ensures.model, known.if-can_skip_comparison.is)"
+    outcomes = hit_outcomes({
+        "-then-can_skip_comparison": f"inl ({skip}, refl, known.end-state)",
+        "": f"inr ({skip}, known.compare_tail.ensures.model)",
+    })
+    left = """(λ available. elim available [
+          | inl cached ↦ known.parse_bitwise_or-found.ensures.lookup cached
+          | inr fresh ↦ known.parse_bitwise_or-found.ensures.operand fresh.0 fresh.1
+        ])"""
+    cases = {k: f"""(known.borrow-parse_bitwise_or.new, known.parse_bitwise_or-found.result,
+        {left}, {v})""" for k, v in outcomes.items()}
+    paths(target, file, "compare", header, "ComparisonEntry", "Compare", "compare_entry",
+          tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases, label="chain")
+    paths(target, file, "parse_comparison", pattern_signature("parse_comparison"), "ComparisonEntry", "Comparison",
+          "comparison_model", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="chain",
+          evidence=depth_evidence("compare", "known.compare.ensures.chain"))
+
+
 def augassign(target):
     signature = """pub(super) fn parse_augassign(
     _source: &[u8],
@@ -3329,7 +3350,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
-               "Comparison", "ComparisonLoop", "ComparisonTail", "Guarded", "BuildNode", "Unary", "Power", "Augassign",
+               "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry",
+               "Guarded", "BuildNode", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
@@ -3431,6 +3453,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_comparisons.attach(target, draft, tags, paths, pattern_signature, choice_evidence)
     native_comparisons.repeat_pairs(target, paths)
     native_comparisons.compare_tail(target, paths)
+    comparison_entry(target)
     augassign(target)
     single_node(target)
     constants(target)

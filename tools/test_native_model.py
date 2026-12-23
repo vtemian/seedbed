@@ -572,6 +572,20 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual("parse_bitwise_or-found.ensures.operand" in body, end in {"-in_err-found", "-else-found", ""})
             self.assertEqual("known.compare_operator.ensures.value" in body, not end)
 
+    def test_comparison_entry_uses_the_tail_only_when_the_guard_fails(self):
+        path = self.root / "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()
+        path.write_text(original)
+        native_model.comparison_entry(self.root)
+        self.assertEqual(port_runtime.erase("parser/expression", original).split(),
+                         port_runtime.erase("parser/expression", path.read_text()).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_bitwise_or-found.ensures.lookup"), 4)
+        self.assertEqual(proof.count("known.parse_bitwise_or-found.ensures.operand"), 4)
+        self.assertEqual(proof.count("known.can_skip_comparison.ensures.model"), 2)
+        self.assertEqual(proof.count("known.compare_tail.ensures.model"), 1)
+        self.assertIn("known.compare.ensures.chain", proof)
+
     def test_comparison_tail_links_every_exit_including_the_single_pair_shortcut(self):
         path = self.root / "src/parser/expression.rt"
         original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()

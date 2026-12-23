@@ -1689,6 +1689,12 @@ shortcut in `compare_tail`. Both the shortcut and the general loop
 feed the same `finish_compare` contract with the exact operator and
 operand lists and the original start position.
 
+`linked/ComparisonEntry.antt` follows `parse_comparison` through the
+depth check and the first bitwise OR. On a hit, the native skip test
+decides whether to keep that operand or to parse comparison pairs.
+Only the second path requires the pair conditions, starting at the
+operand's end in the state returned by the operand.
+
 `linked/BuildNode.antt` compares a child call followed by a single
 node allocation. The child starts after the optional prefix, and
 the parent range starts at the original position. The generated
