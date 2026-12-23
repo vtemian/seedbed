@@ -316,7 +316,48 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
         return Err(io::Error::other("invalid full node span"));
     }
     let flags = flags(node.context);
-    let (kind, fields) = match node.kind {
+    let (kind, fields) = node_fields(src, state, node)?;
+    Ok(format!(
+        r#"{{"kind":"{kind}","span":[{start},{stop}],"flags":{flags},"fields":[{fields}]}}"#
+    ))
+}
+
+fn literal_type_fields(
+    src: &[u8],
+    state: &full::Parser,
+    id: full::NodeId,
+    span: Span,
+) -> io::Result<String> {
+    let literal = parsed_json(src, state, &full::Parsed { id, span })?;
+    Ok(format!(r#"["literal",{literal}]"#))
+}
+
+fn bigint_fields(src: &[u8], span: Span) -> io::Result<String> {
+    if !matches!(scan_bigint(src, span.start), Ok(Some(n)) if n.stop == span.stop) {
+        return Err(io::Error::other("invalid BigInt literal span"));
+    }
+    let raw = spelling(src, span)?;
+    Ok(format!(r#"["text",{raw}]"#))
+}
+
+fn namespace_declaration(
+    src: &[u8],
+    state: &full::Parser,
+    id: full::NodeId,
+) -> io::Result<(&'static str, String)> {
+    let value = identifier_json(src, state, id)?;
+    Ok((
+        "NamespaceExportDeclaration",
+        format!(r#"["modifiers",null],["name",{value}]"#),
+    ))
+}
+
+fn node_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    Ok(match node.kind {
         full::Kind::Identifier => ("Identifier", escaped_text(src, node.span)?),
         full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
         full::Kind::ThisKeyword => ("ThisKeyword", String::new()),
@@ -344,13 +385,7 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
         full::Kind::MinusToken => ("MinusToken", String::new()),
         full::Kind::Operator(k) => (operator_kind(k)?, String::new()),
         full::Kind::NumericLiteral => ("NumericLiteral", numeric_fields(src, node.span)?),
-        full::Kind::BigIntLiteral => {
-            if !matches!(scan_bigint(src, start), Ok(Some(n)) if n.stop == stop) {
-                return Err(io::Error::other("invalid BigInt literal span"));
-            }
-            let raw = spelling(src, node.span)?;
-            ("BigIntLiteral", format!(r#"["text",{raw}]"#))
-        }
+        full::Kind::BigIntLiteral => ("BigIntLiteral", bigint_fields(src, node.span)?),
         full::Kind::StringLiteral {
             extended_unicode_escape,
         } => (
@@ -365,28 +400,15 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
             "PrefixUnaryExpression",
             prefix_fields(src, state, operator, operand)?,
         ),
-        full::Kind::LiteralType(id) => {
-            let value = parsed_json(
-                src,
-                state,
-                &full::Parsed {
-                    id,
-                    span: node.span,
-                },
-            )?;
-            ("LiteralType", format!(r#"["literal",{value}]"#))
-        }
+        full::Kind::LiteralType(id) => (
+            "LiteralType",
+            literal_type_fields(src, state, id, node.span)?,
+        ),
         full::Kind::RegularExpressionLiteral => {
             let raw = spelling(src, node.span)?;
             ("RegularExpressionLiteral", format!(r#"["text",{raw}]"#))
         }
-        full::Kind::NamespaceExportDeclaration(id) => {
-            let value = identifier_json(src, state, id)?;
-            (
-                "NamespaceExportDeclaration",
-                format!(r#"["modifiers",null],["name",{value}]"#),
-            )
-        }
+        full::Kind::NamespaceExportDeclaration(id) => namespace_declaration(src, state, id)?,
         full::Kind::ImportSpecifier {
             is_type_only,
             property_name,
@@ -425,10 +447,7 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
         full::Kind::MetaProperty { keyword, name } => {
             ("MetaProperty", meta_fields(src, state, keyword, name)?)
         }
-    };
-    Ok(format!(
-        r#"{{"kind":"{kind}","span":[{start},{stop}],"flags":{flags},"fields":[{fields}]}}"#
-    ))
+    })
 }
 
 fn parsed_json(src: &[u8], state: &full::Parser, parsed: &full::Parsed) -> io::Result<String> {
