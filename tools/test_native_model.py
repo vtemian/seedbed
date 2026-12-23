@@ -725,6 +725,11 @@ class ImplementationLinks(unittest.TestCase):
             for term in ("borrow-simple_stmts_single.new", "simple_stmts_single-found.result",
                          "simple_stmts_single-found.ensures.model"):
                 self.assertEqual(f"known.{term}" in body, suffix != "-in_err-budget")
+            label = f"simple_batch-returns{suffix}-clause-keywords known = keyword_batch_model"
+            body = self.lib.read_text().split(label, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.simple_stmts_single-found.ensures.frame.0" in body, suffix != "-in_err-budget")
+            self.assertEqual("known.simple_stmts_gathered-found.ensures.model" in body,
+                             suffix in ("-in_err-found-2", "-else-found", ""))
 
     def test_match_statement_checks_the_literal_guard_after_spending_depth(self):
         source = self.root / "src/parser/pattern.rt"
@@ -793,6 +798,8 @@ class ImplementationLinks(unittest.TestCase):
         for fn, batch in (("parse_statement", "statement_batch"), ("parse_simple_stmts", "simple_batch")):
             body = proof.split(f"{fn}-returns-clause-line known = ", 1)[1].split("\n\n", 1)[0]
             self.assertIn(f"known.{batch}.result known.{batch}.ensures.model known.statement_list.ensures.model", body)
+            body = proof.split(f"{fn}-returns-clause-keywords known = ", 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"known.{batch}.result known.{batch}.ensures.keywords known.statement_list.ensures.model", body)
 
     def test_statement_batch_calls_the_simple_parser_only_on_a_compound_miss(self):
         source = self.root / "src/parser/statement.rt"
@@ -807,6 +814,9 @@ class ImplementationLinks(unittest.TestCase):
             body = self.lib.read_text().split(marker, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.parse_compound_stmt-found.ensures.model" in body, suffix != "-in_err-budget")
             self.assertEqual("known.simple_batch.ensures.model" in body, not suffix)
+            marker = f"statement_batch-returns{suffix}-clause-keywords known = keyword_choice_model"
+            body = self.lib.read_text().split(marker, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.simple_batch.ensures.keywords" in body, not suffix)
 
     def test_ordered_calls_reject_a_swapped_alternative_or_shifted_fallback(self):
         file, name, children = native_choices.RULES[0]

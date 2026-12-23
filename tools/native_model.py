@@ -1574,6 +1574,21 @@ def simple_batch(target):
     signature = "fn simple_batch(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Statements>"
     paths(target, "parser/statement", "simple_batch", signature, "OneBatch", "Simple", "simple_batch_model",
           tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+    first = """(λ _. (known.in_ok-budget.field-0, grind default_tactic,
+        known.borrow-simple_stmts_single.new, known.simple_stmts_single-found.result,
+        known.simple_stmts_single-found.ensures.model, known.simple_stmts_single-found.ensures.frame.0, {}))"""
+    later = """inr (inl (grind only (known.in_ok-found.is, known.in-None.is),
+        (known.simple_stmts_gathered-found.result, known.simple_stmts_gathered-found.ensures.model, {})))"""
+    branches = {
+        "-in_err-budget": "(λ deep. absurd (grind default_tactic))",
+        "-in_err-found": first.format("inl (known.in_err-found.field-0, grind default_tactic, refl, known.end-state)"),
+        "-in-Some": first.format("inr (inr (known.in-Some.field-0, grind default_tactic, "
+                                 "(known.end-state, known.matched.ensures.value)))"),
+    }
+    for suffix, term in hit_outcomes("known.matched-2.ensures.value", repeat=True).items():
+        branches[suffix] = first.format(later.format(term))
+    paths(target, "parser/statement", "simple_batch", signature, "OneBatch", "Keywords", "keyword_batch_model",
+          tuple(key for key in branches if key), MEMO_ARGS[:-1], recursive=True, evidence=branches, label="keywords")
 
 
 def statement_lists(target):
@@ -1588,21 +1603,27 @@ def statement_lists(target):
         paths(target, "parser/statement", fn, signature, "StatementList", model, proof, (), MEMO_ARGS[:-1],
               recursive=True, witnesses=(child + ".result", child + ".ensures.model"),
               evidence="known.statement_list.ensures.model", label="line")
+        paths(target, "parser/statement", fn, signature, "StatementList", model + "Keywords",
+              model.lower() + "_keywords_model", (), MEMO_ARGS[:-1], recursive=True,
+              witnesses=(child + ".result", child + ".ensures.keywords"),
+              evidence="known.statement_list.ensures.model", label="keywords")
 
 
 def statement_batch(target):
-    child = """(λ t line deep. (known.in_ok-budget.field-0, grind default_tactic,
+    child = """(λ {args}. (known.in_ok-budget.field-0, grind default_tactic,
         known.borrow-parse_compound_stmt.new, known.parse_compound_stmt-found.result,
-        known.parse_compound_stmt-found.ensures.model, {}))"""
-    evidence = {
-        "-in_err-budget": "(λ _ _ deep. absurd (grind default_tactic))",
-        "-in_err-found": child.format("λ miss. absurd (grind only (miss, known.in_err-found.is))"),
-        "-in-Some": child.format("λ miss. absurd (grind only (miss, known.in_ok-found.is, known.in-Some.is))"),
-        "": child.format("λ _. known.simple_batch.ensures.model"),
-    }
+        known.parse_compound_stmt-found.ensures.model, {term}))"""
     signature = pattern_signature("statement_batch").removeprefix("pub(super) ").replace("NodeId", "Statements")
-    paths(target, "parser/statement", "statement_batch", signature, "BatchChoice", "Batch", "statement_batch_model",
-          tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+    for args, label, model, proof in (("t line deep", "model", "Batch", "statement_batch_model"),
+                                      ("deep", "keywords", "Keywords", "keyword_choice_model")):
+        evidence = {
+            "-in_err-budget": f"(λ {args}. absurd (grind default_tactic))",
+            "-in_err-found": child.format(args=args, term="λ miss. absurd (grind only (miss, known.in_err-found.is))"),
+            "-in-Some": child.format(args=args, term="λ miss. absurd (grind only (miss, known.in_ok-found.is, known.in-Some.is))"),
+            "": child.format(args=args, term=f"λ _. known.simple_batch.ensures.{label}"),
+        }
+        paths(target, "parser/statement", "statement_batch", signature, "BatchChoice", model, proof,
+              tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence, label=label)
 
 
 def lookahead_rules(target):

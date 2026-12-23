@@ -11,18 +11,22 @@ use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use state_code, match_code, Match, NativeStep
+from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Hit
 from Rattle.seedbed_python.specs.Choices use Model
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.FileTail use hit
+from Rattle.seedbed_python.specs.Gathered use Gather, Ready, Semis
+use Rattle.seedbed_python.specs.ImportNames as nodes
 from Rattle.seedbed_python.specs.ImportNames use Nodes
 from Rattle.seedbed_python.specs.KeywordRules use with_depth
 from Rattle.seedbed_python.specs.PassNode use ready
 from Rattle.seedbed_python.specs.SingleLine use Single, Line, advanced, Stored
-from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Separated use Starts
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, Outcome, passed, attempt, chain
 from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
 from Rattle.seedbed_python.specs.Storage use Count, count
-from RattleGenerated.Prelude use Ok, Option, Some, List, Result, inl
+from RattleGenerated.Prelude use Ok, Option, Some, None, List, Result, inl
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
 abbrev Parser : Type 0
@@ -108,3 +112,60 @@ simple_batch_model xs old new i d r h t line deep =
                   (single src s p n) a.3 child step (λ x u st eq.
                     next src p n new r z result.1 x u (result.0 ∙ st) eq))),
       result.1, stored)
+
+abbrev pub Allowed : ℕ → Parser → ℕ → ℕ → Type 0
+Allowed limit old i d = Starts old.tokens i × Semis old.tokens × limit < d
+
+abbrev pub Keywords : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Keywords xs old new i d r = Allowed 34 old i d → Exact simple_batch xs old new i d r
+
+abbrev Many : Out → Option (rt.parser-Hit (List rt.tree-NodeId)) → Type 0
+Many r None = r ≡ Ok None
+Many r (Some z) = r ≡ Ok (Some record { value = rt.parser-statement-Statements.Many z.value; end = z.end })
+
+returned_batch : (v : Matches) (s : model.Parser) (new : Parser) (r : Out) → r ≡ Ok (view v) →
+    new ≡ project.parser-Parser s → Agrees matches view (emit v s) r new
+returned_batch v s new r ok same =
+    let c = state_code (code matches) in
+    ((success v, s), bind_tc_ok Step (code matches) (Step × model.Parser) c (success v)
+        (λ x. returned ⦃cα = c⦄ (x, s)), λ j. (ok j, same j))
+
+many : (new : Parser) (r : Out) (x : Nodes) (s : model.Parser) → new ≡ project.parser-Parser s →
+    Many r (nodes.view x) → Agrees matches view (gather x s) r new
+many new r none s same ok = returned_batch none s new r ok same
+many new r (some z) s same ok =
+    returned_batch (some record { value = model.Statements-many-con z.value; end = z.end }) s new r ok same
+
+mod _ (xs : List ℕ) (mid new : Parser) (i d : ℕ) (r : Out) where
+  abbrev After : Option Hit → Type 0
+  After None = (w : nodes.Out) × Gather xs mid new i d w × Outcome new new r (Many r) w
+  After (Some z) = (new ≡ mid) × (r ≡ Ok (Some (one z)))
+
+  fallback : Ready mid i d → (src : Bytes) (p n : Count) → xs ≡ source src → i ≡ count p → d ≡ count n →
+      (x : Match) (s : model.Parser) → mid ≡ project.parser-Parser s → After (hit x) →
+      Agrees matches view (resume src p n x s) r new
+  fallback ok src p n bytes pos depth none s same h =
+      let child = h.1 ok src s p n bytes same pos depth in
+      chain lists matches gather nodes.view view new new r (Many r) (simple_stmts_gathered src s p n)
+          h.0 child (passed new new r (Many r) h.0 h.2) (many new r)
+  fallback ok src p n bytes pos depth (some z) s same h =
+      returned_batch (some record { value = model.Statements-One-con z.value; end = z.end }) s new r h.1 (h.0 ∙ same)
+
+pub keyword_batch_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    (34 < d → (n : ℕ) × (n + 1 ≡ d) × (mid : Parser) × (v : NativeStep) ×
+      Single xs old mid i n v × (mid.tokens ≡ old.tokens) × Outcome mid new r (After xs mid new i n r) v) →
+    Keywords xs old new i d r
+keyword_batch_model xs old new i d r h allow src s p depth bytes same pos budget =
+    let a = h allow.2 in
+    let deep : 33 < a.0 = grind only (allow.2, a.1) in
+    let call = a.4.0 (ready old i a.0 allow.0 deep) in
+    let ok : Ready a.2 i a.0 = subst (λ ts. Starts ts i × Semis ts × 33 < a.0) (sym a.5)
+        (allow.0, allow.1, deep) in
+    with_depth matches view s p depth (body src s p) r new
+        (λ stop. absurd (grind only (allow.2, budget, stop)))
+        (λ n left.
+          let size : a.0 ≡ count n = grind only (left, budget, a.1) in
+          let post = After xs a.2 new i a.0 r in
+          chain match_code matches (resume src p n) hit view a.2 new r post (single src s p n)
+              a.3 (call src s p n bytes same pos size) (passed a.2 new r post a.3 a.6)
+              (fallback xs a.2 new i a.0 r ok src p n bytes pos size))

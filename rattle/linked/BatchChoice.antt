@@ -9,10 +9,11 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use match_code, Match, NativeStep
 from Rattle.seedbed_python.specs.ChildNode use Hit
-from Rattle.seedbed_python.specs.CompoundOrder use Checked, on_pass
+from Rattle.seedbed_python.specs.CompoundOrder use Checked, Ready, on_pass
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.KeywordRules use with_depth
-from Rattle.seedbed_python.specs.OneBatch use Out, Simple, Pass, view, emit
+from Rattle.seedbed_python.specs.OneBatch use Out, Simple, Pass, view, emit, Allowed, Exact, Keywords as SimpleKeywords
+from Rattle.seedbed_python.specs.Separated use Starts
 from Rattle.seedbed_python.specs.SingleLine use Line
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -45,6 +46,31 @@ next src p n old new r run (some _) s st bad = absurd (grind only bad)
 abbrev pub Batch : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
 Batch = Pass statement_batch 35
 
+abbrev pub Keywords : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Keywords xs old new i d r = Allowed 35 old i d → Exact statement_batch xs old new i d r
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) where
+  abbrev Call : Type 0
+  Call = (n : ℕ) × (n + 1 ≡ d) × (mid : Parser) × (v : NativeStep) × Checked xs old mid i n v
+
+  compare : (a : Call) → Ready xs old i a.0 → 35 < d →
+      (a.3 ≡ Ok None → Exact simple_batch xs a.2 new i a.0 r) → Exact statement_batch xs old new i d r
+  compare a ok deep fallback =
+      let check = a.4 ok in
+      let failed = check.1 (grind only (a.1, deep)) in
+      let b = fallback failed.0 in
+      λ src s p depth bytes same pos budget.
+          let z = with_depth matches view s p depth (body src s p) r new
+              (λ stop. absurd (grind only (deep, budget, stop)))
+              (λ n left.
+                let size : a.0 ≡ count n = grind only (a.1, budget, left) in
+                let child = check.0 src s p n bytes same pos size in
+                let step = subst (Passed missed r new a.2) (sym failed.0) refl in
+                chain match_code matches (resume src p n) hit view a.2 new r missed
+                    (parse_compound_stmt src s p n) a.3 child step
+                    (next src p n a.2 new r (λ u st. b src u p n bytes st pos size))) in
+          (z.0, statement_batch-eq_def src s p depth ∙ z.1, z.2)
+
 pub statement_batch_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
     ((t : rt.token-Token) → Line old i t → 35 < d →
       (n : ℕ) × (n + 1 ≡ d) × (mid : Parser) × (v : NativeStep) × Checked xs old mid i n v ×
@@ -55,14 +81,19 @@ statement_batch_model xs old new i d r h t line deep =
     let failed = check.1 (grind only (a.1, deep)) in
     let fallback = subst (λ u. Simple xs u new i a.0 r) failed.1 (a.5 failed.0) in
     let b = fallback t line (grind only (a.1, deep)) in
-    ((λ src s p depth bytes same pos budget.
-        let z = with_depth matches view s p depth (body src s p) r new
-            (λ stop. absurd (grind only (deep, budget, stop)))
-            (λ n left.
-              let size : a.0 ≡ count n = grind only (a.1, budget, left) in
-              let child = check.0 src s p n bytes same pos size in
-              let step = subst (Passed missed r new a.2) (sym failed.0) refl in
-              chain match_code matches (resume src p n) hit view a.2 new r missed
-                  (parse_compound_stmt src s p n) a.3 child step
-                  (next src p n a.2 new r (λ u st. b.0 src u p n bytes (sym failed.1 ∙ st) pos size))) in
-        (z.0, statement_batch-eq_def src s p depth ∙ z.1, z.2)), b.1, b.2)
+    (compare xs old new i d r (a.0, a.1, a.2, a.3, a.4) (on_pass xs old i a.0 (grind only (line.0, line.1))) deep
+        (λ _. subst (λ u. Exact simple_batch xs u new i a.0 r) (sym failed.1) b.0), b.1, b.2)
+
+on_keyword : (xs : List ℕ) (old : Parser) (i d : ℕ) → Starts old.tokens i → Ready xs old i d
+on_keyword xs old i d seen = grind only seen
+
+pub keyword_choice_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    (35 < d → (n : ℕ) × (n + 1 ≡ d) × (mid : Parser) × (v : NativeStep) × Checked xs old mid i n v ×
+        (v ≡ Ok None → SimpleKeywords xs mid new i n r)) → Keywords xs old new i d r
+keyword_choice_model xs old new i d r h allow =
+    let a = h allow.2 in
+    let ok = on_keyword xs old i a.0 allow.0 in
+    let same = ((a.4 ok).1 (grind only (a.1, allow.2))).1 in
+    let permit : Allowed 34 old i a.0 = (allow.0, allow.1, grind only (a.1, allow.2)) in
+    compare xs old new i d r (a.0, a.1, a.2, a.3, a.4) ok allow.2
+        (λ miss. a.5 miss (subst (λ u. Allowed 34 u i a.0) (sym same) permit))

@@ -1576,6 +1576,15 @@ The result is `Statements::One` with the same node ID and end as
 child's entire state and cannot reach the multi-statement fallback
 under these conditions.
 
+The `keywords` result for `simple_batch` also handles a missed
+single statement. It restarts at the original position in the
+parser returned by that attempt and carries every gathered node
+through `Statements::Many`. With the same token conditions as
+`Gathered`, this proves exact agreement for `parse_simple_stmts`
+above depth 34. Above depth 35 the compound alternatives miss at
+these starts, extending the result to `statement_batch` and
+`parse_statement`. Both readers include errors and misses.
+
 `linked/CompoundGuard.antt` checks the opening token tests for
 function and class definitions and the `if`, `with`, `for`, `try` and
 `while` alternatives. The tests include decorator and `async`

@@ -109,3 +109,22 @@ pub statement_nodes_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : 
     batch.Pass statement_batch 35 xs old new i d v → Convert v r → Statement xs old new i d r
 statement_nodes_model xs old new i d r v h conv t line deep =
     compose statement_batch xs old new i d v r conv (h t line deep).0
+
+abbrev pub SimpleKeywords : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+SimpleKeywords xs old new i d r = batch.Allowed 34 old i d →
+    Model vec_code values parse-simple_stmts xs old new i d r
+
+pub simple_keywords_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) (v : batch.Out) →
+    batch.Keywords xs old new i d v → Convert v r → SimpleKeywords xs old new i d r
+simple_keywords_model xs old new i d r v h conv allow =
+    compose simple_batch xs old new i d v r conv (h allow)
+
+abbrev pub StatementKeywords : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+StatementKeywords xs old new i d r = batch.Allowed 35 old i d →
+    Model vec_code values parse-statement xs old new i d r
+
+pub statement_keywords_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) (v : batch.Out) →
+    (batch.Allowed 35 old i d → batch.Exact statement_batch xs old new i d v) →
+    Convert v r → StatementKeywords xs old new i d r
+statement_keywords_model xs old new i d r v h conv allow =
+    compose statement_batch xs old new i d v r conv (h allow)
