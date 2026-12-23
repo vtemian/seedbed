@@ -138,9 +138,63 @@ pub fn parse_jsx_tag_name(
     }
 }
 
+fn finish_closing(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    start: usize,
+    name: Parsed,
+) -> Result<Parsed, ParseError> {
+    let right = match scan(src, name.span.stop, Goal::JsxTag, state.mode) {
+        Ok(item) => item,
+        Err(e) => return Err(ParseError::Lexical(e)),
+    };
+    if right.kind != TokenKind::Greater {
+        return Err(ParseError::SyntaxError {
+            offset: right.span.start,
+        });
+    }
+    let stop = right.span.stop;
+    state.log.push(right)?;
+    state.push(Node {
+        span: Span { start, stop },
+        context: request.context,
+        kind: Kind::JsxClosingElement(name.id),
+    })
+}
+
+pub fn parse_jsx_closing_element(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    if request.depth == 0 {
+        return Err(ParseError::Exhausted);
+    }
+    if matches!(state.mode, Mode::Ts) {
+        return Err(ParseError::Miss);
+    }
+    let left = match scan(src, request.pos, Goal::JsxChild, state.mode) {
+        Ok(item) => item,
+        Err(e) => return Err(ParseError::Lexical(e)),
+    };
+    if left.kind != TokenKind::LessSlash {
+        return Err(ParseError::Miss);
+    }
+    let start = left.span.start;
+    let inner = Request {
+        pos: left.span.stop,
+        depth: request.depth - 1,
+        ..request
+    };
+    state.log.push(left)?;
+    let name = cut(parse_jsx_tag_name(src, state, inner), inner.pos)?;
+    finish_closing(src, state, request, start, name)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{parse_jsx_member_name, parse_jsx_tag_name};
+    use super::{parse_jsx_closing_element, parse_jsx_member_name, parse_jsx_tag_name};
     use crate::full::{Context, Kind, Parser, Request};
     use crate::{Goal, LexError, Mode, ParseError};
 
@@ -259,9 +313,43 @@ mod tests {
     }
 
     #[test]
+    fn closing_tags_read_the_child_delimiter_and_a_single_right_angle() {
+        let mut state = Parser::empty(Mode::Tsx);
+        let src = b"</this.A>>";
+        let Ok(item) = parse_jsx_closing_element(src, &mut state, request(5)) else {
+            panic!("expected a closing tag")
+        };
+        let Kind::JsxClosingElement(id) = state.node(item.id).unwrap().kind else {
+            panic!("expected a closing element")
+        };
+        let name = state.node(id).unwrap();
+        assert_eq!((item.span.start, item.span.stop), (0, 9));
+        assert_eq!((name.span.start, name.span.stop), (2, 8));
+        assert_eq!(state.log.checkpoint(), 5);
+        assert!(matches!(state.log.token(0).unwrap().goal, Goal::JsxChild));
+        assert!(matches!(state.log.token(4).unwrap().goal, Goal::JsxTag));
+        assert!(matches!(
+            parse_jsx_closing_element(src, &mut state, request(4)),
+            Err(ParseError::Exhausted)
+        ));
+        assert!(matches!(
+            parse_jsx_closing_element(b"</  >", &mut state, request(3)),
+            Err(ParseError::SyntaxError { offset: 2 })
+        ));
+        assert!(matches!(
+            parse_jsx_closing_element(b"</A  x>", &mut state, request(3)),
+            Err(ParseError::SyntaxError { offset: 5 })
+        ));
+    }
+
+    #[test]
     fn plain_typescript_declines_before_scanning_but_after_depth() {
         let mut state = Parser::empty(Mode::Ts);
-        for parse in [parse_jsx_member_name, parse_jsx_tag_name] {
+        for parse in [
+            parse_jsx_member_name,
+            parse_jsx_tag_name,
+            parse_jsx_closing_element,
+        ] {
             assert!(matches!(
                 parse(b"/*", &mut state, request(0)),
                 Err(ParseError::Exhausted)

@@ -149,6 +149,7 @@ pub enum Kind {
         expression: NodeId,
         name: NodeId,
     },
+    JsxClosingElement(NodeId),
     NamespaceImport(NodeId),
     NamespaceExport(NodeId),
     NamespaceExportDeclaration(NodeId),

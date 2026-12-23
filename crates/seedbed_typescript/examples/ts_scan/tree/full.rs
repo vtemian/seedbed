@@ -255,6 +255,12 @@ fn property_fields(
     ))
 }
 
+fn closing_fields(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Result<String> {
+    let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+    let tag = node_json(src, state, name)?;
+    Ok(format!(r#"["tagName",{tag}]"#))
+}
+
 fn label_fields(src: &[u8], state: &full::Parser, id: Option<full::NodeId>) -> io::Result<String> {
     let label = match id {
         None => String::from("null"),
@@ -354,6 +360,7 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
             "PropertyAccessExpression",
             property_fields(src, state, expression, name)?,
         ),
+        full::Kind::JsxClosingElement(id) => ("JsxClosingElement", closing_fields(src, state, id)?),
         full::Kind::SingleParameter(id) => ("Parameter", parameter_fields(src, state, id)?),
         full::Kind::MetaProperty { keyword, name } => {
             ("MetaProperty", meta_fields(src, state, keyword, name)?)
@@ -410,6 +417,7 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "jsx_attribute_name" => (NodeRule::JsxAttributeName, 2),
         "jsx_member_name" => (NodeRule::JsxMemberName, 3),
         "jsx_tag_name" => (NodeRule::JsxTagName, 4),
+        "jsx_closing_element" => (NodeRule::JsxClosingElement, 5),
         "break_statement" => (NodeRule::BreakStatement, 3),
         "continue_statement" => (NodeRule::ContinueStatement, 3),
         "debugger_statement" => (NodeRule::DebuggerStatement, 3),
