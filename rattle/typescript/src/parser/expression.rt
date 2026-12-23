@@ -8,6 +8,7 @@ ghost { use Rattle.seedbed_typescript.specs.SequenceProof as sequence };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.OptionalChain as chain };
 ghost { use Rattle.seedbed_typescript.specs.Arrows as arrow };
+ghost { use Rattle.seedbed_typescript.specs.ArrowFields as arrow_fields };
 ghost { use Rattle.seedbed_typescript.specs.SignatureFields as signature };
 ghost { use Rattle.seedbed_typescript.specs.Assignments as assign };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
@@ -166,6 +167,7 @@ fn arrow_annotation(p: &Parser, count: usize) -> bool
 #[total]
 fn arrow_start(p: &mut Parser) -> Result<Option<(bool, bool, bool)>, Diagnostic>
     ensures derivation { links.ArrowProbe p.old p.new result }
+    ensures fields { arrow_fields.Meaning 256 p.old p.new result }
     ensures rollback { result ≡ Ok None → p.new ≡ p.old }
     ensures form { result ≡ Ok None → grammar.mark p.new ≡ grammar.mark p.old }
     ensures frame { grammar.Frame p.old p.new }

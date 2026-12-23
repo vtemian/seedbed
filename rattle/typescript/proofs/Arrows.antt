@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Arrows {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Arrows as rule
+use Rattle.seedbed_typescript.specs.ArrowFields 256 as fields
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.SignatureFields 256 as signature
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -55,6 +56,11 @@ parser-expression-arrow_start-returns-then-take-clause-derivation known =
     let eq : known.arrow_annotation-annotated.result ≡ rule.annotated (length known.args.p.old.nodes) known.if-definite.p =
         grind in
     rw eq (links.checked-arrow-probe (rule.commit d.0 (grind) (grind)) d.1)
+
+pub parser-expression-arrow_start-returns-then-take-clause-fields :
+    needs.parser-expression-arrow_start-returns-then-take-clause-fields-goal
+parser-expression-arrow_start-returns-then-take-clause-fields known =
+    fields.derive (parser-expression-arrow_start-returns-then-take-clause-derivation known).1
 
 pub parser-expression-arrow_start-returns-then-at-2-clause-derivation :
     needs.parser-expression-arrow_start-returns-then-at-2-clause-derivation-goal

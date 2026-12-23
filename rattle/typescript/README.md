@@ -136,6 +136,14 @@ The [parser](src/parser/expression.rt) carries this postcondition even
 for a signature parsed speculatively. Swapping the two lists in the
 specification broke both uniqueness and construction.
 
+[ArrowFields](specs/ArrowFields.antt) connects the probe result to
+the emitted children. The async flag selects the optional modifier.
+The return annotation flag is true exactly when the result type slot
+is occupied. An empty parameter list cannot borrow the last row of
+the surrounding expression. A single bare parameter has no result
+type. Substituting the definite signature flag for the annotation flag
+failed verification.
+
 [MethodFields](specs/MethodFields.antt) connects the signature and
 optional block to the rows built by `parse_method`. It keeps the original
 declaration mark and any children emitted before the signature. A body
