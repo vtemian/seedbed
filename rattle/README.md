@@ -952,6 +952,13 @@ the target allocation and named expression node. Generator elements
 and named expressions both retry the ordinary expression rule on a
 miss. Pattern guards and starred named expressions use this choice.
 
+`linked/YieldExpr.antt` uses the same two-token test as assignment
+expressions. Only `yield from` starts the required expression two
+tokens later. A miss retries the optional yield value at the
+original position. Yield statements wrap the result, while groups
+and annotated assignments retry their respective alternatives when
+the yield expression misses.
+
 `linked/AtomGate.antt` selects the string parser for ordinary,
 formatted and template string tokens. A string start requires the
 existing cache or depth condition for `parse_strings`. Each of the

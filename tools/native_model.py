@@ -2195,6 +2195,29 @@ def optional_nodes(target):
               evidence=expression_depth(facts))
 
 
+def yield_expressions(target):
+    source = {"-then-not-at": "(λ _. grind default_tactic)"}
+    child = "(known.parse_expression-found.ensures.expr f (ready starts))"
+    for path, proof in child_call("parse_expression", "known.finish.ensures.model", child).items():
+        source[path] = f"(λ ready. ((λ starts. {proof}), grind default_tactic))"
+    expr = choice_evidence("yield_from", "(known.yield_value.ensures.value_node f)",
+                           "known.yield_from-found.ensures.emission f")
+    stmt = native_nodes.evidence("parse_yield_stmt", {}, child_call, choice_evidence, proof="emission f")
+    first = "known.parse_yield_expr-found.ensures.emission f"
+    rhs = choice_evidence("parse_yield_expr", "(known.parse_star_expressions.ensures.stars f)", first)
+    group = choice_evidence("parse_yield_expr", "known.parse_named_expression.ensures.named", first)
+    for module, name, result, proof, facts in (
+        ("expression", "yield_from", "From", "yield_from_model", source),
+        ("expression", "parse_yield_expr", "Expression", "yield_expr_model", native_choices.descending(expr)),
+        ("statement", "parse_yield_stmt", "Statement", "yield_stmt_model", stmt),
+        ("statement", "parse_annotated_rhs", "Annotated", "annotated_rhs_model", native_choices.descending(rhs)),
+        ("expression", "group_inner", "Inner", "group_inner_model", group),
+    ):
+        header = pattern_signature(name) if name.startswith("parse_") else native_atoms.signature(name)
+        paths(target, f"parser/{module}", name, header, "YieldExpr", result, proof, tuple(k for k in facts if k),
+              MEMO_ARGS[:-1], recursive=True, label="emission", evidence=expression_depth(facts))
+
+
 def expression_lists(target):
     tail = {"-then-not-at": "inr (grind default_tactic)"}
     for path, variant, ids, finish in (
@@ -3887,7 +3910,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "SliceInput", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
+               "LookaheadRules", "OptionalMatch", "SliceInput", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
@@ -4061,6 +4084,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     expression_lists(target)
     star_lists(target)
     optional_nodes(target)
+    yield_expressions(target)
     lambda_slash(target)
     rule_values(target)
     native_rules.attach(target, paths)

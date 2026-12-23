@@ -346,6 +346,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("parse_return_stmt-returns-in_err-budget-clause-value_node", proof)
         self.assertIn("expression_statement-returns-else-found-clause-value_node", proof)
 
+    def test_yield_from_and_fallbacks_reuse_the_post_call_state(self):
+        for name in ("parser/expression", "parser/statement"):
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.yield_expressions(self.root)
+        for name in ("parser/expression", "parser/statement"):
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_expression-found.ensures.expr f (ready starts)"), 3)
+        self.assertEqual(proof.count("known.yield_from-found.ensures.emission f"), 3)
+        self.assertEqual(proof.count("known.yield_value.ensures.value_node f"), 1)
+        self.assertEqual(proof.count("known.parse_yield_expr-found.ensures.emission f"), 9)
+        self.assertIn("known.parse_star_expressions.ensures.stars f", proof)
+        self.assertIn("known.parse_named_expression.ensures.named", proof)
+
     def test_expression_lists_retry_after_tuple_misses_before_bare_expression(self):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()

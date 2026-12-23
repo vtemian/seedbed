@@ -40,9 +40,6 @@ Parser = rt.parser-Parser
 abbrev pub Expr : Domain
 Expr xs old i d = (f : ℕ) × roll f xs old i d
 
-abbrev start : Parser → ℕ → Type 0
-start s i = Has s.tokens i rt.Name × Has s.tokens (i + 1) rt.token-TokenKind.ColonEqual
-
 abbrev assign : Count → Found → Word → model.Parser → Run match_code
 assign p h id s = finish s (model.NodeKind-Expr-con (model.Expr-named_expr-con id h.value)) p h.end
 
@@ -54,7 +51,7 @@ Body new i r mid h =
     (after : Parser) × (v : Native) × (i < length mid.tokens) × Store mid after i v ×
     Passed (λ id. Finish after new (rt.tree-NodeKind.Expr (rt.tree-Expr.NamedExpr id h.value)) i h.end r) r new after v
 
-stored : (new : Parser) (i : ℕ) (r : NativeStep) (p : Count) → i ≡ count p → Good (save p) (Body new i r) new r
+pub stored : (new : Parser) (i : ℕ) (r : NativeStep) (p : Count) → i ≡ count p → Good (save p) (Body new i r) new r
 unfolding Store Finish
 stored new i r p pos mid s h same a =
     let k = λ (id : rt.tree-NodeId). rt.tree-NodeKind.Expr (rt.tree-Expr.NamedExpr id (project.tree-NodeId h.value)) in
@@ -63,53 +60,60 @@ stored new i r p pos mid s h same a =
         (a.3 a.2 s p same pos) a.4 (λ id t at next.
           next t (model.NodeKind-Expr-con (model.Expr-named_expr-con id h.value)) p h.end at refl pos refl)
 
-abbrev raw : Rule
-raw src s p d =
-    let c = state_code step_code in
-    let read = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two)
-        (λ j. wrap parse-expression (save p) src s j d) in
-    choose c s p model.TokenKind-name-con
-        (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
-            (λ j. choose c s j model.TokenKind-colon_equal-con read (miss s))) (miss s)
-
-abbrev Need : Domain
-Need xs old i d = start old i → Expr xs old (i + 2) d
-
-abbrev Cases : Evidence
-Cases xs old new i d r = Need xs old i d →
-    (start old i → Call parse-expression xs old new (i + 2) d r (Body new i r)) × (¬ start old i → Miss old new r)
-
-pub raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    Cases xs old new i d r → Claim word_code project.tree-NodeId raw Need xs old new i d r
-raw_model xs old new i d r h ready src s p b bytes same pos budget =
-    let c = state_code step_code in
-    let child = λ (e : Count). wrap parse-expression (save p) src s e b in
-    let read = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two) child in
-    let walrus = model.TokenKind-colon_equal-con in
-    let test = λ (q : Count). choose c s q walrus read (miss s) in
-    let name = model.TokenKind-name-con in
-    let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) test in
-    let facts = h ready in
-    let no = λ (bad : ¬ start old i). let a = facts.1 bad in absent s new r (a.0, a.1 ∙ same) in
-    pick c s p name yes (miss s) (update step) (r, new)
-        (λ id.
-          let j = consume s p name id in
-          let a = pick c s j.0 walrus read (miss s) (update step) (r, new)
-              (λ colon.
-                let e = offset s p two (grind only (j.2, get_elem?-eq-none, colon)) in
-                let call = facts.0 (grind only (same, pos, id, j.2, colon)) in
-                let result = apply_call parse-expression (save p) (Body new i r) xs old new (i + 2) d r call
-                    (stored new i r p pos) src s e.0 b bytes same (ap (λ n. n + 2) pos ∙ e.2) budget in
-                (result.0, follow index_code c _ e.0 child _ e.1 result.1, result.2))
-              (λ bad. no (λ ok. bad (grind only (ok.1, j.2, same, pos)))) in
-          (a.0, follow index_code c _ j.0 test _ j.1 a.1, a.2))
-        (λ bad. no (λ ok. bad (grind only (ok.0, same, pos))))
-
 abbrev Node : Type 1
 Node = Plan word_code project.tree-NodeId
 
+mod _ (t u : model.TokenKind) (P : Domain) (act : Count → Act) (tail : Parser → ℕ → NativeStep → Post)
+    (valid : (new : Parser) (i : ℕ) (r : NativeStep) (p : Count) → i ≡ count p → Good (act p) (tail new i r) new r) where
+  abbrev start : Parser → ℕ → Type 0
+  start s i = Has s.tokens i (project.token-TokenKind t) × Has s.tokens (i + 1) (project.token-TokenKind u)
+
+  abbrev raw : Rule
+  raw src s p d =
+      let c = state_code step_code in
+      let read = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two)
+          (λ j. wrap parse-expression (act p) src s j d) in
+      choose c s p t
+          (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+              (λ j. choose c s j u read (miss s))) (miss s)
+
+  abbrev Need : Domain
+  Need xs old i d = start old i → P xs old (i + 2) d
+
+  abbrev Cases : Evidence
+  Cases xs old new i d r = Need xs old i d →
+      (start old i → Call parse-expression xs old new (i + 2) d r (tail new i r)) × (¬ start old i → Miss old new r)
+
+  pub raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Cases xs old new i d r → Claim word_code project.tree-NodeId raw Need xs old new i d r
+  raw_model xs old new i d r h ready src s p b bytes same pos budget =
+      let c = state_code step_code in
+      let child = λ (e : Count). wrap parse-expression (act p) src s e b in
+      let read = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two) child in
+      let test = λ (q : Count). choose c s q u read (miss s) in
+      let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) test in
+      let facts = h ready in
+      let no = λ (bad : ¬ start old i). let a = facts.1 bad in absent s new r (a.0, a.1 ∙ same) in
+      pick c s p t yes (miss s) (update step) (r, new)
+          (λ id.
+            let j = consume s p t id in
+            let a = pick c s j.0 u read (miss s) (update step) (r, new)
+                (λ second.
+                  let e = offset s p two (grind only (j.2, get_elem?-eq-none, second)) in
+                  let call = facts.0 (grind only (same, pos, id, j.2, second)) in
+                  let result = apply_call parse-expression (act p) (tail new i r) xs old new (i + 2) d r call
+                      (valid new i r p pos) src s e.0 b bytes same (ap (λ n. n + 2) pos ∙ e.2) budget in
+                  (result.0, follow index_code c _ e.0 child _ e.1 result.1, result.2))
+                (λ bad. no (λ ok. bad (grind only (ok.1, j.2, same, pos)))) in
+            (a.0, follow index_code c _ j.0 test _ j.1 a.1, a.2))
+          (λ bad. no (λ ok. bad (grind only (ok.0, same, pos))))
+
+  abbrev pub paired : Node
+  paired = (raw, Need, Cases, raw_model)
+
 abbrev assignment : Node
-assignment = depth word_code project.tree-NodeId (raw, Need, Cases, raw_model)
+assignment = depth word_code project.tree-NodeId
+    (paired model.TokenKind-name-con model.TokenKind-colon_equal-con Expr save Body stored)
 
 abbrev element : Node
 element = alt word_code project.tree-NodeId parse-assignment-expression assignment.1

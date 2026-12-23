@@ -34,13 +34,13 @@ abbrev pub statement : Kind
 statement = (λ x. model.NodeKind-Stmt-con (model.Stmt-Expr-con x),
     λ x. rt.tree-NodeKind.Stmt (rt.tree-Stmt.Expr x), λ x. refl)
 
-abbrev act : Kind → Count → Act
+abbrev pub act : Kind → Count → Act
 act k p s z = finish s (k.0 z.value) p z.end
 
-abbrev built : Kind → ℕ → Parser → NativeStep → Post
+abbrev pub built : Kind → ℕ → Parser → NativeStep → Post
 built k i new r mid z = Finish mid new (k.1 z.value) i z.end r
 
-good : (k : Kind) (p : Count) (i : ℕ) (new : Parser) (r : NativeStep) → i ≡ count p →
+pub good : (k : Kind) (p : Count) (i : ℕ) (new : Parser) (r : NativeStep) → i ≡ count p →
     Good (act k p) (built k i new r) new r
 unfolding Finish
 good k p i new r pos mid s z same h = h s (k.0 z.value) p z.end same (k.2 z.value) pos refl
