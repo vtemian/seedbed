@@ -13,7 +13,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     start src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
       (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
         .arrow_function ctx q.pos.val)) next u ⦄ := by
-  rw [Full.run_incremental_arrow_function _ rfl rfl rfl]
+  rw [Full.run_incremental_arrow_choices _ rfl rfl]
   unfold start
   apply WP.spec_bind (arrow_read.read_spec src s.mode q ctx false hm hc)
   intro first read
@@ -38,7 +38,6 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
         apply Delivers.done
         exact ⟨.refl h, by rw [Full.arrowResult, again]; rfl⟩
       rw [Full.arrowResult, again]
-      step with delimited_spec src s.mode q ctx hm hc as ⟨e, he⟩
-      exact he.done h
+      exact delimited_spec src s q ctx hm hc h h32 ih
 
 end seedbed_typescript.parser.driver.arrow
