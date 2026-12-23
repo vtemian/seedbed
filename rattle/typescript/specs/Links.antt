@@ -1256,6 +1256,13 @@ reference-children (modules.reference-args (_, src, _) _ d) = (source-children s
 reference-children (modules.reference-end (_, src, _) (inl _) _) = source-children src
 reference-children (modules.reference-end (_, src, _) (inr tail) _) = (source-children src, tail.1.1)
 
+pub reference-run : {m : Mark} {a b : Parser} {r : Step} →
+    modules.Reference NamedType m a b r →
+    (d : modules.Reference modules.NamedSyntax m a b r) ×
+    ((g : Goal) → Need (ReferenceCalls d) g → Run g)
+reference-run d =
+    (reference-syntax d, supply (ReferenceCalls (reference-syntax d)) (reference-children d))
+
 named-children : {m : Mark} {a b : Parser} {r : Step} →
     (d : modules.NamedBase NamedType m a b r) → Satisfied (NamedCalls (named-syntax d))
 unfolding named-syntax

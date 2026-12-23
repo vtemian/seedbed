@@ -6,6 +6,7 @@ use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TypeOperandAgreement 256 as operands
 use Rattle.seedbed_typescript.specs.ImportClauseFields as clauses
 use Rattle.seedbed_typescript.specs.EntityFields as entities
+use Rattle.seedbed_typescript.specs.ReferenceAgreement 256 as references
 use Rattle.seedbed_typescript.specs.SpecifierFields as specifiers
 use Rattle.seedbed_typescript.specs.SourceFields 256 as sources
 use Rattle.seedbed_typescript.specs.ExportFields 256 as outgoing
@@ -177,6 +178,12 @@ pub parser-types-parse_reference-returns-clause-derivation :
     needs.parser-types-parse_reference-returns-clause-derivation-goal
 parser-types-parse_reference-returns-clause-derivation known =
     m.reference-end {x = known.after-if-not-line.p} known.prove-3 (grind with_elements) (grind)
+
+pub parser-types-parse_reference-returns-clause-compiler :
+    needs.parser-types-parse_reference-returns-clause-compiler-goal
+parser-types-parse_reference-returns-clause-compiler known = λ _.
+    let d = links.reference-run (parser-types-parse_reference-returns-clause-derivation known) in
+    references.derive d.0 d.1
 
 pub parser-types-parse_reference-prove-2 :
     needs.parser-types-parse_reference-prove-2-goal
