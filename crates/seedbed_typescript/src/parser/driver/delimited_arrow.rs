@@ -70,47 +70,44 @@ mod tests {
     #[test]
     fn lexical_and_declined_decisions_precede_the_child_depth_check() {
         fn read(s: &str) -> StageError {
-            issue(s.as_bytes(), Mode::Ts, request(0), false, false)
+            issue(s.as_bytes(), Mode::Ts, request(0), false, true)
         }
         assert!(matches!(
-            read("(x)"),
+            read("<T>"),
             StageError::Parse(ParseError::Exhausted)
         ));
         assert!(matches!(
-            read("(x?/*"),
+            read("< /*"),
             StageError::Parse(ParseError::Lexical(_))
         ));
-        assert!(matches!(
-            read("(x ? y"),
-            StageError::Parse(ParseError::Miss)
-        ));
+        assert!(matches!(read("<!x"), StageError::Parse(ParseError::Miss)));
     }
 
     #[test]
     fn async_escape_validation_depends_on_commitment_and_type_probe() {
-        fn read(s: &str, q: Request) -> StageError {
-            issue(s.as_bytes(), Mode::Tsx, q, true, false)
+        fn read(s: &str, q: Request, mode: Mode) -> StageError {
+            issue(s.as_bytes(), mode, q, true, true)
         }
-        let definite = r"  \u0061sync (x:T)";
-        let possible = r"a\u{73}ync (x)";
+        let definite = r"  \u0061sync <T,>";
+        let possible = r"a\u{73}ync <T>";
         assert!(matches!(
-            read(definite, request(0)),
+            read(definite, request(0), Mode::Tsx),
             StageError::Parse(ParseError::Exhausted)
         ));
         assert!(matches!(
-            read(definite, request(1)),
+            read(definite, request(1), Mode::Tsx),
             StageError::Parse(ParseError::SyntaxError { offset: 2 })
         ));
         assert!(matches!(
-            read(possible, request(1)),
+            read(possible, request(1), Mode::Ts),
             StageError::Parse(ParseError::Miss)
         ));
         let mut q = request(1);
         q.context.type_probe = true;
-        for src in [definite, possible] {
+        for (src, mode) in [(definite, Mode::Tsx), (possible, Mode::Ts)] {
             assert!(matches!(
-                read(src, q),
-                StageError::Pending(Rule::Delimited(DelimitedRule::ParenthesizedHead))
+                read(src, q, mode),
+                StageError::Pending(Rule::Delimited(DelimitedRule::GenericArrowHead))
             ));
         }
     }

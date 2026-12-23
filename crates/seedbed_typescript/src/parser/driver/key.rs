@@ -137,7 +137,7 @@ mod tests {
     use super::super::{probe_incremental, resume};
     use super::{Form, NodeRule, Rule, Step, bracket};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{DelimitedRule, LexError, Mode, ParseError, TokenKind};
+    use crate::{LexError, Mode, ParseError, TokenKind};
     use core::mem::discriminant;
 
     const PROPERTY: Rule = Rule::Node(NodeRule::PropertyName);
@@ -249,7 +249,7 @@ mod tests {
                     LexError::UnterminatedComment { offset: 3 }
                 )))
             ));
-            for src in ["p [(x)]", "p [(x)=>x]"] {
+            for src in ["p [(x:T)=>x]", "p [(x): T => x]"] {
                 let mut state = Parser::empty(Mode::Tsx);
                 let src = src.as_bytes();
                 let name = Rule::Node(NodeRule::IdentifierReference);
@@ -260,9 +260,7 @@ mod tests {
                 };
                 assert!(matches!(
                     probe_incremental(src, &mut state, q, rule),
-                    Err(StageError::Pending(Rule::Delimited(
-                        DelimitedRule::ParenthesizedHead
-                    )))
+                    Err(StageError::Pending(Rule::Node(NodeRule::Type)))
                 ));
                 assert_eq!(state.log.checkpoint(), 1);
                 assert!(matches!(

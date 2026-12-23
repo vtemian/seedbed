@@ -250,9 +250,10 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
 #[cfg(test)]
 mod tests {
     use super::super::probe_incremental;
-    use crate::full::{Context, Parser, Request, StageError, Value};
-    use crate::{DelimitedRule, Mode, ParseError, Rule};
+    use crate::full::{Context, Kind, Parser, Request, StageError, Value};
+    use crate::{DelimitedRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
+    const ARROW: Rule = Rule::Node(NodeRule::ArrowFunction);
     const HEAD: Rule = Rule::Delimited(DelimitedRule::ParenthesizedHead);
 
     fn request(depth: usize) -> Request {
@@ -289,5 +290,150 @@ mod tests {
         assert!(list.trailing_comma);
         assert_eq!(list.values.len(), 2);
         assert_eq!(s.log.checkpoint(), 6);
+    }
+
+    #[test]
+    fn async_arrow_keeps_the_outer_scope_on_the_modifier_and_marker() {
+        let src = b"p async /*a*/ ( x, y, ) => await x, tail";
+        let mut s = Parser::empty(Mode::Tsx);
+        let mut q = request(64);
+        q.pos = 1;
+        let Ok(Value::Node(root)) = probe_incremental(src, &mut s, q, ARROW) else {
+            panic!("expected an async arrow")
+        };
+        let node = s.node(root.id).unwrap();
+        let Kind::ParenArrow {
+            pos,
+            modifier: Some(kw),
+            ref parameters,
+            result: None,
+            marker,
+            body,
+        } = node.kind
+        else {
+            panic!("expected a parenthesized head")
+        };
+        assert_eq!((pos, root.span.start, root.span.stop), (1, 2, 34));
+        assert_eq!((parameters.span.start, parameters.span.stop), (15, 21));
+        assert!(parameters.trailing_comma);
+        let kw = s.node(kw).unwrap();
+        let marker = s.node(marker).unwrap();
+        assert!(matches!(kw.kind, Kind::AsyncKeyword));
+        assert!(matches!(marker.kind, Kind::EqualsGreaterThanToken));
+        assert_eq!((marker.span.start, marker.span.stop), (24, 26));
+        for part in [node, kw, marker] {
+            assert!(part.context.yield_context && !part.context.await_context);
+        }
+        let body = s.node(body).unwrap();
+        assert!(matches!(body.kind, Kind::AwaitExpression(_)));
+        assert!(!body.context.allow_arrow_return);
+        for part in [s.node(parameters.values[0]).unwrap(), body] {
+            assert!(part.context.await_context && !part.context.yield_context);
+            assert!(!part.context.allow_in);
+        }
+        assert_eq!(s.log.checkpoint(), 10);
+        assert!(matches!(s.log.token(7).unwrap().kind, TokenKind::Arrow));
+    }
+
+    #[test]
+    fn only_a_definite_head_resets_arrow_return_for_the_body() {
+        for (src, definite) in [("(x)=>x", false), ("(x?)=>x", true)] {
+            let mut s = Parser::empty(Mode::Ts);
+            let mut q = request(64);
+            q.context.await_context = true;
+            let Ok(Value::Node(root)) = probe_incremental(src.as_bytes(), &mut s, q, ARROW) else {
+                panic!("expected {src}")
+            };
+            let Kind::ParenArrow {
+                ref parameters,
+                body,
+                ..
+            } = s.node(root.id).unwrap().kind
+            else {
+                panic!("expected an ordinary arrow")
+            };
+            let parameter = s.node(parameters.values[0]).unwrap().context;
+            assert!(parameter.allow_arrow_return && parameter.parameter_outer_await);
+            assert!(!parameter.await_context && !parameter.yield_context);
+            let inner = s.node(body).unwrap().context;
+            assert_eq!(inner.allow_arrow_return, definite);
+            assert!(!inner.await_context && !inner.yield_context);
+        }
+    }
+
+    #[test]
+    fn failed_attempts_preserve_the_live_prefix_and_allow_grouping() {
+        for text in [
+            "p (x)",
+            "p (x, y)",
+            "p (x, ,)",
+            "p async(x)",
+            "p async (x) /*",
+        ] {
+            let src = text.as_bytes();
+            let mut s = Parser::empty(Mode::Tsx);
+            let name = Rule::Node(NodeRule::IdentifierReference);
+            assert!(probe_incremental(src, &mut s, request(1), name).is_ok());
+            let mut q = request(64);
+            q.pos = 1;
+            assert!(matches!(
+                probe_incremental(src, &mut s, q, ARROW),
+                Err(StageError::Parse(ParseError::Miss))
+            ));
+            assert_eq!(s.log.checkpoint(), 1);
+            assert_eq!(s.log.token(0).unwrap().span.stop, 1);
+            assert!(s.log.token(1).is_none());
+        }
+        let mut s = Parser::empty(Mode::Ts);
+        let assign = Rule::Node(NodeRule::AssignmentExpression);
+        let Ok(Value::Node(group)) = probe_incremental(b"(x)", &mut s, request(64), assign) else {
+            panic!("expected a group")
+        };
+        assert!(matches!(
+            s.node(group.id).unwrap().kind,
+            Kind::ParenthesizedExpression(_)
+        ));
+        assert_eq!(s.log.checkpoint(), 3);
+    }
+
+    #[test]
+    fn head_and_body_errors_follow_commitment() {
+        fn read(src: &str, q: Request) -> Result<Value, StageError> {
+            probe_incremental(src.as_bytes(), &mut Parser::empty(Mode::Tsx), q, ARROW)
+        }
+        let q = request(64);
+        assert!(matches!(
+            read("(x)=>x", request(3)),
+            Err(StageError::Parse(ParseError::Exhausted))
+        ));
+        assert!(matches!(
+            read("(x?)", q),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 4 }))
+        ));
+        assert!(matches!(
+            read("(x)=> ;", q),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 6 }))
+        ));
+        assert!(matches!(
+            read("(x)=> /*", q),
+            Err(StageError::Parse(ParseError::Lexical(
+                LexError::UnterminatedComment { offset: 8 }
+            )))
+        ));
+        let definite = r"  \u0061sync (x?)=>x";
+        let possible = r"a\u{73}ync (x)=>x";
+        assert!(matches!(
+            read(definite, q),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 2 }))
+        ));
+        assert!(matches!(
+            read(possible, q),
+            Err(StageError::Parse(ParseError::Miss))
+        ));
+        let mut probe = q;
+        probe.context.type_probe = true;
+        for text in [definite, possible] {
+            assert!(read(text, probe).is_ok());
+        }
     }
 }

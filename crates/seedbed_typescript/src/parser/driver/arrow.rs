@@ -1,6 +1,7 @@
+use super::arrow_probe::{Decision, decide};
 use super::arrow_read::{Lead, read};
 use super::delimited_arrow::issue;
-use super::{Frame, Reply, Step, failed, missing_expression, pending, publish};
+use super::{Frame, Reply, Step, failed, missing_expression, paren_arrow, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, NodeId, Parser, Request};
@@ -81,20 +82,25 @@ fn body(state: &mut Parser, q: Request, lead: Lead, is_async: bool) -> Step {
     )
 }
 
-fn delimited(src: &[u8], mode: Mode, q: Request) -> StageError {
-    let plain = issue(src, mode, q, false, false);
-    if !matches!(plain, StageError::Parse(ParseError::Miss)) {
-        return plain;
+fn candidate(src: &[u8], mode: Mode, q: Request, is_async: bool) -> Result<bool, StageError> {
+    match decide(src, mode, q, is_async, false) {
+        Ok(Decision::Possible) => Ok(false),
+        Ok(Decision::Definite) => Ok(true),
+        Ok(Decision::Declined) | Err(ParseError::Miss) => Err(issue(src, mode, q, is_async, true)),
+        Err(e) => Err(StageError::Parse(e)),
     }
-    let generic = issue(src, mode, q, false, true);
-    if !matches!(generic, StageError::Parse(ParseError::Miss)) {
-        return generic;
+}
+
+fn delimited(src: &[u8], state: &mut Parser, q: Request) -> Step {
+    match candidate(src, state.mode, q, false) {
+        Ok(definite) => return paren_arrow::start(src, state, q, false, definite),
+        Err(StageError::Parse(ParseError::Miss)) => {}
+        Err(e) => return Step::Done(Err(e)),
     }
-    let parens = issue(src, mode, q, true, false);
-    if !matches!(parens, StageError::Parse(ParseError::Miss)) {
-        return parens;
+    match candidate(src, state.mode, q, true) {
+        Ok(definite) => paren_arrow::start(src, state, q, true, definite),
+        Err(e) => Step::Done(Err(e)),
     }
-    issue(src, mode, q, true, true)
 }
 
 pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
@@ -105,7 +111,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
     match read(src, state.mode, q, true) {
         Ok(lead) => body(state, q, lead, true),
-        Err(ParseError::Miss) => Step::Done(Err(delimited(src, state.mode, q))),
+        Err(ParseError::Miss) => delimited(src, state, q),
         Err(e) => failed(e),
     }
 }
@@ -245,20 +251,20 @@ mod tests {
             assert!(state.log.token(1).is_none());
             target
         }
-        for src in ["p (x)=>x", "p x=> (y)"] {
-            assert!(matches!(
-                read(src.as_bytes()),
-                Rule::Delimited(DelimitedRule::ParenthesizedHead)
-            ));
+        for src in ["p (x:T)=>x", "p x=> (y): T => y", "p async (x): T => x"] {
+            assert!(matches!(read(src.as_bytes()), Rule::Node(NodeRule::Type)));
         }
+        assert!(matches!(
+            read(b"p (x): x is T => x"),
+            Rule::Node(NodeRule::TypePredicate)
+        ));
         assert!(matches!(
             read(b"p async <T,>(x)=>x"),
             Rule::Delimited(DelimitedRule::GenericArrowHead)
         ));
-        assert!(matches!(
-            read(b"p async x => y => {}"),
-            Rule::Node(NodeRule::Block)
-        ));
+        for src in ["p async x => y => {}", "p async (x = y => {}) => x"] {
+            assert!(matches!(read(src.as_bytes()), Rule::Node(NodeRule::Block)));
+        }
     }
 
     #[test]

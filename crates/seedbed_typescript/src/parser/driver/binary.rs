@@ -220,7 +220,7 @@ pub(super) fn right(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply
 mod tests {
     use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{DelimitedRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const EXPRESSION: Rule = Rule::Node(NodeRule::Expression);
     const NAME: Rule = Rule::Node(NodeRule::IdentifierReference);
@@ -333,10 +333,10 @@ mod tests {
     #[test]
     fn pending_operands_rewind_all_committed_commas() {
         for src in [
-            "p (x)",
-            "p yield,(x)",
-            "p yield, yield, (x)",
-            "p yield, yield* (x)",
+            "p (x)=>{}",
+            "p yield,(x)=>{}",
+            "p yield, yield, (x)=>{}",
+            "p yield, yield* (x)=>{}",
         ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Tsx);
@@ -345,9 +345,7 @@ mod tests {
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut state, q, EXPRESSION),
-                Err(StageError::Pending(Rule::Delimited(
-                    DelimitedRule::ParenthesizedHead
-                )))
+                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert_eq!(state.log.token(0).unwrap().span.stop, 1);
