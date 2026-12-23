@@ -552,6 +552,7 @@ pub mod VariableFields
 pub mod VariableListFields
 pub mod VariableStatementFields
 pub mod EnumFields
+pub mod AliasFields
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath
