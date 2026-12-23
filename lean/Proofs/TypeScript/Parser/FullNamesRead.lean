@@ -81,9 +81,22 @@ theorem Valid.optionalItems (h : Valid t table) {xs : Option Items} {nodes : Opt
   rw [optional_items_eq, WP.spec_ok] at good
   exact good
 
+def readAction (t : Table) (q : Option NodeId) : Access → Status
+  | .Call types args => combined (readOptional t q)
+    (combined (readOptionalItems t types) (readItems t args))
+  | .Tagged types tag => combined (readOptional t q)
+    (combined (readOptionalItems t types) (lookup t tag).all)
+  | .Property i | .Element i => combined (readOptional t q) (lookup t i).all
+  | .NonNull => .Present
+
+theorem action_eq (t : Table) (q : Option NodeId) (a : Access) :
+    action t q a = ok (readAction t q a) := by
+  cases a <;> simp only [action, readAction, optional_eq, items_eq, optional_items_eq,
+    child_eq, join_eq, Std.bind_ok]
+
 theorem inspect_total (t : Table) (n : full.Node) : inspect t n ⦃ _ => True ⦄ := by
   obtain ⟨span, ctx, kind⟩ := n
-  cases kind <;> simp only [inspect, declaration, compound, arrow, callable, named, name_eq,
+  cases kind <;> simp only [inspect, declaration, compound, arrow, callable, named, name_eq, action_eq,
     optional_eq, items_eq, optional_items_eq, child_eq, get_eq, join_eq, plain_eq, parameter_eq,
     Std.bind_ok, WP.spec_ok]
 

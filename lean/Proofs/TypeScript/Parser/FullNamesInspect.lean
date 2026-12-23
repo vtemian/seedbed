@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.FullNamesAction
 import Proofs.TypeScript.Parser.FullNamesLeaves
 import Proofs.TypeScript.Parser.FullNamesFunction
 import Proofs.TypeScript.Parser.FullCallTarget
@@ -35,9 +36,17 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
   unfold decodeNode at hd
   split at hd
   next =>
-    cases kind <;> simp only [inspect, declaration, compound, arrow, callable, named, name_eq,
+    cases kind <;> simp only [inspect, declaration, compound, arrow, callable, named, name_eq, action_eq,
       optional_eq, items_eq, optional_items_eq, child_eq, get_eq, join_eq, plain_eq, parameter_eq,
       Std.bind_ok, WP.spec_ok]
+    case Optional =>
+      obtain ⟨_, hl, rest⟩ := Option.bind_eq_some_iff.mp hd
+      split at rest
+      next =>
+        obtain ⟨_, hq, tail⟩ := Option.bind_eq_some_iff.mp rest
+        obtain ⟨_, ha, rfl⟩ := Option.map_eq_some_iff.mp tail
+        exact h.action hl hq ha
+      next => contradiction
     case Identifier =>
       cases hd
       exact matches_identifier span.start span.stop _ _
