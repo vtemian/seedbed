@@ -344,6 +344,7 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .PlusToken => some (.mk span .plusToken .nil flags)
     | .MinusToken => some (.mk span .minusToken .nil flags)
     | .JsDocAllType => some (.mk span .jSDocAllType .nil flags)
+    | .JsDocUnknownType => some (.mk span .jSDocUnknownType .nil flags)
     | .JsDocNamepathType => some (.mk span .jSDocNamepathType (.derived .nil) flags)
     | .Operator key =>
       (Full.BinaryOp.all.find? (fun op => specTokenKind key == op.token)).map fun op =>

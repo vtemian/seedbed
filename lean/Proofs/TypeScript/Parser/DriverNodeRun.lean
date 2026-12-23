@@ -26,6 +26,12 @@ def nodeLike : rule.NodeRule → Bool
   | _ => true
 
 def plainNode : rule.NodeRule → Bool
+  | .TupleElement | .TupleElementType | .NamedTupleMember | .RestType | .OptionalType
+  | .TypePredicate | .AssertsPredicate | .TypeOrPredicate | .SignatureReturn
+  | .ReturnAnnotation | .Annotation | .FunctionType | .ConstructorType => false
+  | .PostfixType | .TypeOperator | .IntersectionType | .UnionType
+  | .ConditionalType | .«Type» | .TypeArgument => false
+  | .PrimaryType | .JsdocQuestionType | .JsdocNonNullableType => false
   | .Multiplicative | .Additive | .Shift | .Relational | .Equality | .BitwiseAnd
   | .BitwiseXor | .BitwiseOr | .LogicalAnd | .LogicalOr | .Expression => false
   | .ArrowFunction | .ConciseBody => false

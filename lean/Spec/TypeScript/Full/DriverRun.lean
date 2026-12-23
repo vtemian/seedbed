@@ -90,6 +90,8 @@ def driverRules : Rule → Bool
   | .generic_arrow_head => true
   | .function_type => true
   | .type_operator => true
+  | .jsdoc_question_type => true
+  | .jsdoc_non_nullable_type => true
   | .constructor_type => true
   | .conditional_type => true
   | .type => true

@@ -11,7 +11,7 @@ open Spec.TypeScript
 theorem argument_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
-    argument src s.mode q ⦃ k => Delivers src (q.depth.val + 1) (nodePost src s
+    argument src s.mode q ⦃ k => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .type_argument ctx q.pos.val)) k s ⦄ := by
   rw [Full.run_incremental_type_argument q.depth.val rfl, Full.typeArgumentReply]
@@ -43,7 +43,7 @@ theorem argument_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     | true =>
       simp only [↓reduceIte, WP.spec_ok]
-      exact Delivers.forward (ih.node (q := q) .«Type» rfl hm hc h)
+      exact Delivers.forward (ih.cursorNode (q := q) .«Type» rfl hm hc h)
 
 private theorem excludes_eq (k : token.TokenKind) :
     excludes k = ok (Full.excludesTypeArguments (specTokenKind k)) := by

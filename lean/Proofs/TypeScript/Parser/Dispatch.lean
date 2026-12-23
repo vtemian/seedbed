@@ -143,6 +143,12 @@ def EntryRel (src : Source) (pos : Nat) :
   | .arrow_function | .concise_body => CursorValue src pos
   | .multiplicative | .additive | .shift | .relational | .equality | .bitwise_and
   | .bitwise_xor | .bitwise_or | .logical_and | .logical_or | .expression => CursorValue src pos
+  | .postfix_type | .type_operator | .intersection_type | .union_type
+  | .conditional_type | .type | .type_argument => CursorValue src pos
+  | .tuple_element | .tuple_element_type | .named_tuple_member | .rest_type | .optional_type
+  | .type_predicate | .asserts_predicate | .type_or_predicate | .signature_return
+  | .return_annotation | .annotation | .function_type | .constructor_type => CursorValue src pos
+  | .primary_type | .jsdoc_question_type | .jsdoc_non_nullable_type => CursorValue src pos
   | .readonly_modifier | .optional_modifier | .entity_name => ValueRel src
   | .element_access | .import_type_attributes => AtValue src
   | .optional_suffix => AccessValue src
