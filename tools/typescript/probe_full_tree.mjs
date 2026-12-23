@@ -92,6 +92,7 @@ const {
   driverMembers,
   driverUnaries,
   driverConditionals,
+  driverFunctions,
   driverPrimaries,
   driverObjects,
   driverKeys,
@@ -2286,6 +2287,7 @@ function typeMarks(file, view, node, cover = () => {}, returnType = false, typeP
     visit(node)
   }
   if (returnType === 'assignment') expression(node, true)
+  else if (returnType === 'function') callable(node)
   else if (returnType === 'statement') statement(node)
   else if (returnType === 'variable') {
     if (ts.isVariableStatement(node)) variable(node)
@@ -7619,7 +7621,6 @@ function primaryFailure(file, node, branch) {
   if (branch === 'new') return memberFailure(file, node.expression, 63) ??
     (node.arguments && commaFailure(file, node.arguments, true))
   if (branch === 'class') return { pending: 'class_expression' }
-  if (branch === 'function' || (branch === 'name' && node.text === 'async')) return { pending: 'function_expression' }
   if (branch === 'group') return driverExpressionFailure(file, node.expression, 63)
   if (branch === 'array') {
     for (const item of node.elements) {
@@ -7662,8 +7663,71 @@ function primaryMarks(file, view, node, branch, marks) {
       [listId, view.offset(list.pos), view.offset(list.end)]], file.text)
   } else if (ts.isNoSubstitutionTemplateLiteral(node)) {
     assert.deepEqual(marks, [outer, ['template_expression.literal', pos, end]], file.text)
-  } else if (branch !== 'class' && branch !== 'function') {
+  } else if (branch === 'function') {
+    assert.deepEqual(marks.slice(1), typeMarks(file, view, node, undefined, 'function'), file.text)
+  } else if (branch !== 'class') {
     assert.deepEqual(marks, parameterExpression(view, node, 'lhs').slice(1), file.text)
+  }
+}
+
+const directFunctionCoverage = new Map()
+for (const row of driverFunctions) {
+  const { name, text, pos, rule, context, full, shallow, outcome, code } = row
+  const file = parse(name, text)
+  const ext = name.slice(name.indexOf('.') + 1)
+  if (!directFunctionCoverage.has(ext)) directFunctionCoverage.set(ext, new Set())
+  const seen = directFunctionCoverage.get(ext)
+  const failure = outcome === 'pending' ? { pending: 'exported_declaration' } : undefined
+  compareDriverResult(file, row, rule, context, failure)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, ['miss', 'early'].includes(outcome) ? full : exhausted, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  if (outcome === 'miss') {
+    assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
+    seen.add(rule + '.miss')
+    continue
+  }
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    seen.add(code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [stmt] = file.statements
+  const expr = rule === 'function_expression'
+  const node = expr ? stmt.declarationList.declarations[0].initializer : stmt
+  assert.ok(expr ? ts.isFunctionExpression(node) : ts.isFunctionDeclaration(node), text)
+  const view = sourceView(file)
+  const expected = typeMarks(file, view, node, undefined, 'function')
+  assert.deepEqual(full.marks, expected, text)
+  for (const [label] of expected) seen.add(label)
+  const tree = projectFull(file, layouts, node)
+  const pre = []
+  if (!expr && node.modifiers) {
+    const [, keyword] = node.getChildren(file)
+    assert.equal(keyword.kind, k.FunctionKeyword, text)
+    assert.equal(view.offset(keyword.pos), pos, text)
+    tree.span[0] = view.offset(keyword.getStart(file))
+    assert.equal(tree.fields[0][0], 'modifiers')
+    tree.fields[0][1] = null
+    const read = scannerOracle(file, view)
+    for (const item of node.modifiers) pre.push(['normal', read(view.offset(item.pos), 'normal')])
+  } else assert.equal(view.offset(node.pos), pos, text)
+  assert.deepEqual(full.tree, tree, text)
+  compareTrace(file, pre.concat(full.trace), node)
+  assert.deepEqual(full.trace.map(([goal]) => goal), typeGoals(file, node).slice(pre.length), text)
+}
+for (const ext of ['ts', 'tsx', 'd.ts']) {
+  const seen = directFunctionCoverage.get(ext)
+  for (const rule of ['function_expression', 'function_declaration']) {
+    for (const label of ['ordinary', 'generator', 'async', 'async_generator', 'miss']) {
+      assert.ok(seen.has(rule + '.' + label), ext + ' ' + rule + ' ' + label)
+    }
+  }
+  for (const id of [1003, 1005, 1010, 1260, 'function_body.block', 'terminator.explicit',
+    'automatic_semicolon.line_break', 'parameter_list.parameters', 'signature_return.colon']) {
+    assert.ok(seen.has(id), ext + ' function ' + id)
   }
 }
 
@@ -7730,7 +7794,7 @@ for (const ext of ['ts', 'tsx']) {
       'new.done', 'new.nested', 'new.get_accessor',
       'new.class_expression', 'new_expression.hit', 'object.get_accessor',
       'object.nested', 'object.done', 'object_literal.hit',
-      'class.class_expression', 'function.function_expression', 'name.function_expression',
+      'class.class_expression', 'function.done',
       'shallow.lexical', 'shallow.exhausted'])
     for (const rule of ['new_expression', 'object_literal']) {
       for (const label of ['miss', 'pending', 'error']) expected.add(rule + '.' + label)

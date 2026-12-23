@@ -5034,6 +5034,51 @@ private def driverConditionalCases : IO (Array Json) := do
           ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64)])
   return cases
 
+private def driverFunctionCases : IO (Array Json) := do
+  let common := ["function f(){}", "function* f(){yield 1}",
+    "function f<T,>(arg:T):T{return arg}", "function f(x=1, ...xs: T[]){}"]
+  let expr := common ++ ["function(){}", "async function(x=1){}", "async function* f(){}",
+    "async function* f<T>(x:T){yield x}", "function<T>(){}"]
+  let decl := common ++ ["function f()\nx", "function f()\n{}", "function f():T;", "function* f();"]
+  let groups : List (Bool × String × Option Bool × Bool × List (String × String × Nat)) :=
+    [(true, "const fn =", none, false, expr.map (·, "tree", 0) ++
+      [("async", "miss", 0), ("async\nfunction f(){}", "miss", 0), ("async /*", "miss", 0),
+       ("function f();", "late", 1005), ("function /*", "late", 1010),
+       ("as\\u0079nc function(){}", "early", 1260), ("async funct\\u0069on(){}", "early", 1260),
+       ("function(){class C{}}", "pending", 0)]),
+     (false, "", none, false, decl.map (·, "tree", 0) ++
+      [("async function f(){}", "miss", 0), ("function(){}", "early", 1003),
+       ("function /*", "early", 1010), ("function f(){class C{}}", "pending", 0)]),
+     (false, "async", none, true, [("function f(){}", "tree", 0), ("function* f(){}", "tree", 0)]),
+     (false, "export", some false, false, [("function f<T>(x:T):T;", "tree", 0)]),
+     (false, "export default", some true, false, [("function(){}", "tree", 0)]),
+     (false, "export default async", some true, true, [("function*(){}", "tree", 0)])]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (expression, pre, exported, isAsync, samples) in groups do
+      let pos := pre.toUTF8.size
+      let ctx := root.enter (.declarationHead exported isAsync)
+      let rule := if expression then Rule.function_expression else .function_declaration
+      let context := (if ext == "d.ts" then "ambient" else "ordinary") ++
+        (match exported with | none => "" | some true => "DeclDefault" | some false => "DeclExport") ++
+        (if isAsync then "DeclAsync" else "")
+      for (input, outcome, code) in samples do
+        let text := pre ++ " /*🍐*/ " ++ input
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          if expression then driverNodeReply src (Initial.run g src d .function_expression ctx pos)
+            (some .functionExpression)
+          else driverNodeReply src (Initial.run g src d .function_declaration ctx pos)
+            (some .functionDeclaration)
+        cases := cases.push (Json.mkObj [("name", .str s!"driverFunction{cases.size}.{ext}"),
+          ("text", .str text), ("pos", toJson pos), ("rule", .str rule.name),
+          ("context", .str context), ("outcome", .str outcome), ("code", toJson code),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+          ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverPrimaryCases : IO (Array Json) := do
   let common := ["x", "π", "as", "this", "super.x", "#k in obj", "null", "true", "false",
     "0x1_F", "12n", "'\\u{1f350}'", "/=x/g", "+x", "yield", "async", "function(){}",
@@ -5145,6 +5190,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverMembers", driverMemberCases)],
   [("driverUnaries", driverUnaryCases)],
   [("driverConditionals", driverConditionalCases)],
+  [("driverFunctions", driverFunctionCases)],
   [("driverPrimaries", driverPrimaryCases)],
   [("driverObjects", driverObjectCases)],
   [("driverKeys", driverKeyCases)],
