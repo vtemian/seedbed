@@ -309,7 +309,10 @@ export function statementFields(visit = ts.forEachChild) {
 export function operatorFields(visit = ts.forEachChild) {
   const kinds = new Set([
     ts.SyntaxKind.BinaryExpression, ts.SyntaxKind.AsExpression, ts.SyntaxKind.SatisfiesExpression,
-    ts.SyntaxKind.ConditionalExpression, ts.SyntaxKind.YieldExpression, ts.SyntaxKind.ArrowFunction
+    ts.SyntaxKind.ConditionalExpression, ts.SyntaxKind.YieldExpression, ts.SyntaxKind.ArrowFunction,
+    ts.SyntaxKind.PrefixUnaryExpression, ts.SyntaxKind.PostfixUnaryExpression, ts.SyntaxKind.DeleteExpression,
+    ts.SyntaxKind.TypeOfExpression, ts.SyntaxKind.VoidExpression, ts.SyntaxKind.AwaitExpression,
+    ts.SyntaxKind.TypeAssertionExpression
   ])
   return nodeFields(kind => kinds.has(kind), visit)
 }
@@ -325,7 +328,8 @@ function nodeFields(include, visit) {
   const layouts = new Map()
   for (const declaration of scope.body.statements) {
     if (!ts.isInterfaceDeclaration(declaration)) continue
-    const name = declaration.name.text
+    const typeName = declaration.name.text
+    const name = typeName === 'TypeAssertion' ? 'TypeAssertionExpression' : typeName
     const kind = ts.SyntaxKind[name]
     if (!Number.isInteger(kind) || kind > ts.SyntaxKind.JSDocNamepathType ||
         !include(kind)) continue

@@ -257,6 +257,10 @@ pub data Layout : ℕ → View → Type 0 where
         Many ModifierLike slot-modifiers →
         Optional ts.Expression slot-moduleSpecifier →
         Layout 279 (join slot-modifiers (join slot-exportClause (join slot-moduleSpecifier slot-attributes)))
+    type-assertion-expression : {slot-expression slot-type : View} →
+        One ts.Unary slot-expression →
+        One ts.TypeNode slot-type →
+        Layout 217 (join slot-type slot-expression)
     arrow-function : {slot-body slot-equalsGreaterThanToken slot-modifiers slot-parameters slot-type slot-typeParameters : View} →
         One ConciseBody slot-body →
         One EqualsGreaterThanToken slot-equalsGreaterThanToken →
@@ -265,6 +269,24 @@ pub data Layout : ℕ → View → Type 0 where
         Optional ts.TypeNode slot-type →
         Many TypeParameterDeclaration slot-typeParameters →
         Layout 220 (join slot-modifiers (join slot-typeParameters (join slot-parameters (join slot-type (join slot-equalsGreaterThanToken slot-body)))))
+    delete-expression : {slot-expression : View} →
+        One ts.Unary slot-expression →
+        Layout 221 slot-expression
+    type-of-expression : {slot-expression : View} →
+        One ts.Unary slot-expression →
+        Layout 222 slot-expression
+    void-expression : {slot-expression : View} →
+        One ts.Unary slot-expression →
+        Layout 223 slot-expression
+    await-expression : {slot-expression : View} →
+        One ts.Unary slot-expression →
+        Layout 224 slot-expression
+    prefix-unary-expression : {slot-operand : View} →
+        One ts.Unary slot-operand →
+        Layout 225 slot-operand
+    postfix-unary-expression : {slot-operand : View} →
+        One ts.Left slot-operand →
+        Layout 226 slot-operand
     binary-expression : {slot-left slot-operatorToken slot-right : View} →
         One ts.Expression slot-left →
         One BinaryOperatorToken slot-operatorToken →

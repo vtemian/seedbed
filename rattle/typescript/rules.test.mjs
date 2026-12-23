@@ -347,9 +347,15 @@ test('statement children follow compiler visits and inherited declaration types'
 
 test('operator children retain compiler order, type and optionality', () => {
   const layouts = operatorFields()
-  assert.equal(layouts.size, 6)
+  assert.equal(layouts.size, 13)
   const fields = name => layouts.get(ts.SyntaxKind[name]).fields
     .map(({ key, type, optional, array }) => key + (optional ? '?' : '') + ':' + type + (array ? '[]' : ''))
+  for (const kind of ['DeleteExpression', 'TypeOfExpression', 'VoidExpression', 'AwaitExpression']) {
+    assert.deepEqual(fields(kind), ['expression:UnaryExpression'])
+  }
+  assert.deepEqual(fields('PrefixUnaryExpression'), ['operand:UnaryExpression'])
+  assert.deepEqual(fields('PostfixUnaryExpression'), ['operand:LeftHandSideExpression'])
+  assert.deepEqual(fields('TypeAssertionExpression'), ['type:TypeNode', 'expression:UnaryExpression'])
   assert.deepEqual(fields('ArrowFunction'), [
     'modifiers?:Modifier[]', 'typeParameters?:TypeParameterDeclaration[]', 'parameters:ParameterDeclaration[]',
     'type?:TypeNode', 'equalsGreaterThanToken:EqualsGreaterThanToken', 'body:ConciseBody'
