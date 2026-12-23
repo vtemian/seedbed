@@ -92,10 +92,10 @@ private theorem choice_err {B C : Type} {src : Source} {s out : full.Parser} {e 
       | fail reason => cases reason <;> exact ⟨ext, hr⟩
     all_goals rw [hr]; exact ⟨ext, rfl⟩
 
-theorem StagePost.retry {B : Type} {src : Source} {s t out : full.Parser} {r}
-    {answer : Initial.Reply B} (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens)
-    (h : StagePost (ValueRel src) t r out answer) :
-    StagePost (ValueRel src) s r out answer := by
+theorem StagePost.retry {A B : Type} {rel : full.Parser → A → B → Nat → Prop}
+    {s t out : full.Parser} {r} {answer : Initial.Reply B} (ext : full.Extends s t)
+    (ht : t.log.tokens = s.log.tokens) (h : StagePost rel t r out answer) :
+    StagePost rel s r out answer := by
   obtain ⟨ext', hr⟩ := h
   refine ⟨ext.trans ext', ?_⟩
   cases r with

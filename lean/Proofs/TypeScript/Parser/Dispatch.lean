@@ -58,6 +58,62 @@ def ValueRel {B : Type} (src : Source) (out : full.Parser) (v : Value) (x : B) (
   | .At p cursor => ∃ n : Full.Node, HEq x n ∧ full.AtRel src out (p, cursor) n stop
   | .Terminator p => ∃ t : Initial.Terminator, HEq x t ∧ terminator.TermRel out p t stop
 
+def NodeValue (src : Source) (out : full.Parser) (x : Value) (v : Full.Node) (stop : Nat) : Prop :=
+  ∃ p, x = .Node p ∧ full.NodeRel src out p v stop
+
+private def resultRel (src : Source) : (kind : Initial.ResultKind) →
+    full.Parser → Value → Initial.ResultKind.interpret Full.Node Full.Delimited kind → Nat → Prop
+  | .node => NodeValue src
+  | _ => ValueRel src
+
+def ElementValue (src : Source) (out : full.Parser) (x : Value) (v : Full.Node) (stop : Nat) : Prop :=
+  if v.kind = .omittedExpression then
+    ∃ p k, x = .At p k ∧ full.AtRel src out (p, k) v stop
+  else NodeValue src out x v stop
+
+theorem ElementValue.value {src : Source} {out : full.Parser} {x : Value}
+    {v : Full.Node} {stop : Nat} (h : ElementValue src out x v stop) :
+    ValueRel src out x v stop := by
+  unfold ElementValue at h
+  split at h
+  · obtain ⟨p, k, rfl, rel⟩ := h
+    exact ⟨v, HEq.rfl, rel⟩
+  · obtain ⟨p, rfl, rel⟩ := h
+    exact ⟨v, HEq.rfl, rel⟩
+
+def EntryRel (src : Source) :
+    (owner : Rule) → full.Parser → Value → Full.Value owner → Nat → Prop
+  | .readonly_modifier | .optional_modifier | .entity_name => ValueRel src
+  | .binding_element | .array_element => ElementValue src
+  | owner => resultRel src (Initial.resultKind owner)
+
+private theorem result_value {src : Source} {kind : Initial.ResultKind} {out : full.Parser} {x : Value}
+    {v : Initial.ResultKind.interpret Full.Node Full.Delimited kind} {stop : Nat}
+    (h : resultRel src kind out x v stop) : ValueRel src out x v stop := by
+  cases kind
+  case node =>
+    obtain ⟨p, rfl, rel⟩ := h
+    exact ⟨v, HEq.rfl, rel⟩
+  all_goals exact h
+
+theorem EntryRel.value {src : Source} {owner : Rule} {out : full.Parser} {x : Value}
+    {v : Full.Value owner} {stop : Nat} (h : EntryRel src owner out x v stop) :
+    ValueRel src out x v stop := by
+  unfold EntryRel at h
+  split at h
+  all_goals first | exact h | exact ElementValue.value h | exact result_value h
+
+theorem StagePost.value {src : Source} {owner : Rule} {s out : full.Parser} {reply}
+    {a : Initial.Reply (Full.Value owner)} (post : StagePost (EntryRel src owner) s reply out a) :
+    StagePost (ValueRel src) s reply out a := by
+  refine ⟨post.1, ?_⟩
+  have result := post.2
+  cases reply with
+  | Err err => cases err <;> exact result
+  | Ok x =>
+    obtain ⟨v, stop, tr, hit, rel, tokens⟩ := result
+    exact ⟨v, stop, tr, hit, rel.value, tokens⟩
+
 private abbrev ParsedResult (A : Type) := core.result.Result A error.ParseError
 private abbrev StageResult := Result (core.result.Result Value StageError × full.Parser)
 
@@ -68,15 +124,16 @@ private def liftResult {A : Type}
   let v ← wrap r
   ok (v, out)
 
-private theorem liftResult_spec {A B : Type} {src : Source} {s : full.Parser}
+private theorem liftResult_spec {A B : Type} {s : full.Parser}
+    {target : full.Parser → Value → B → Nat → Prop}
     {rel : full.Parser → A → B → Nat → Prop} {answer : Initial.Reply B}
     {wrap : ParsedResult A → Result (core.result.Result Value StageError)}
     {m : Result (ParsedResult A × full.Parser)}
     (tag : A → Value) (success : ∀ a, wrap (.Ok a) = ok (.Ok (tag a)))
     (failure : ∀ e, wrap (.Err e) = ok (.Err (.Parse e)))
-    (embed : ∀ t a b stop, rel t a b stop → ValueRel src t (tag a) b stop)
+    (embed : ∀ t a b stop, rel t a b stop → target t (tag a) b stop)
     (h : m ⦃ r out => full.Post rel s r out answer ⦄) :
-    liftResult wrap m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ := by
+    liftResult wrap m ⦃ r out => StagePost target s r out answer ⦄ := by
   unfold liftResult
   apply WP.spec_bind h
   rintro ⟨r, out⟩ ⟨ext, post⟩
@@ -97,29 +154,30 @@ private abbrev liftTerminator := liftResult terminator_result
 private theorem liftNode_spec {src : Source} {s : full.Parser}
     {m : Result (ParsedResult full.Parsed × full.Parser)}
     {answer : Initial.Reply Full.Node} (h : m ⦃ r out => full.NodePost src s r out answer ⦄) :
-    liftNode m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ :=
-  liftResult_spec .Node (fun _ => rfl) (fun _ => rfl)
-    (fun _ _ n _ rel => ⟨n, HEq.rfl, rel⟩) h
+    liftNode m ⦃ r out => StagePost (NodeValue src) s r out answer ⦄ :=
+  liftResult_spec (target := NodeValue src) .Node (fun _ => rfl) (fun _ => rfl)
+    (fun _ p _ _ rel => ⟨p, rfl, rel⟩) h
 
 private theorem liftItems_spec {src : Source} {s : full.Parser}
     {m : Result (ParsedResult full.Items × full.Parser)}
     {answer : Initial.Reply (Initial.Items Full.Node)} (h : m ⦃ r out => full.ItemsPost src s r out answer ⦄) :
     liftItems m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ :=
-  liftResult_spec .Items (fun _ => rfl) (fun _ => rfl)
+  liftResult_spec (target := ValueRel src) .Items (fun _ => rfl) (fun _ => rfl)
     (fun _ _ n _ rel => ⟨n, HEq.rfl, rel⟩) h
 
 private theorem liftAt_spec {src : Source} {s : full.Parser}
     {m : Result (ParsedResult (full.Parsed × Usize) × full.Parser)}
     {answer : Initial.Reply Full.Node} (h : m ⦃ r out => full.AtPost src s r out answer ⦄) :
     liftAt m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ :=
-  liftResult_spec (fun p => .At p.1 p.2) (fun p => by cases p; rfl) (fun _ => rfl)
+  liftResult_spec (target := ValueRel src) (fun p => .At p.1 p.2)
+    (fun p => by cases p; rfl) (fun _ => rfl)
     (fun _ _ n _ rel => ⟨n, HEq.rfl, rel⟩) h
 
 private theorem liftTerminator_spec {src : Source} {s : full.Parser}
     {m : Result (ParsedResult terminator.Terminator × full.Parser)}
     {answer : Initial.Reply Initial.Terminator} (h : m ⦃ r out => terminator.TermPost s r out answer ⦄) :
     liftTerminator m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ :=
-  liftResult_spec .Terminator (fun _ => rfl) (fun _ => rfl)
+  liftResult_spec (target := ValueRel src) .Terminator (fun _ => rfl) (fun _ => rfl)
     (fun _ _ t _ rel => ⟨t, HEq.rfl, rel⟩) h
 
 private def deferred (s : full.Parser) (q : full.Request) (d : rule.Rule) : StageResult := do
@@ -129,7 +187,7 @@ private def deferred (s : full.Parser) (q : full.Request) (d : rule.Rule) : Stag
 private theorem deferred_spec (src : Source) (s : full.Parser) (q : full.Request)
     (d : rule.Rule) (ctx : Initial.Context) (h : s.log.Valid)
     (off : Full.available (rule.decode d) ≠ true) :
-    deferred s q d ⦃ r out => StagePost (ValueRel src) s r out
+    deferred s q d ⦃ r out => StagePost (EntryRel src (rule.decode d)) s r out
       (Initial.run Full.stage src q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
   rw [Full.run_stage, ite_eq_right off]
   unfold deferred unavailable
@@ -212,7 +270,7 @@ private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Reque
 private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (r : Rule) (ha : Full.available r = true) :
-    route src s q d r ⦃ v out => StagePost (ValueRel (specSource src)) s v out
+    route src s q d r ⦃ v out => StagePost (EntryRel (specSource src) r) s v out
       (Initial.run Full.grammar (specSource src) q.depth.val r ctx q.pos.val) ⦄ := by
   unfold Full.available at ha
   split at ha
@@ -277,10 +335,10 @@ private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · exact liftItems_spec (modifier_list.parse_modifier_list_spec src s q ctx hm hc h h32)
   · contradiction
 
-theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
+theorem parse_rule_entry_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_rule src s q d ⦃ r out => StagePost (ValueRel (specSource src)) s r out
+    parse_rule src s q d ⦃ r out => StagePost (EntryRel (specSource src) (rule.decode d)) s r out
       (Initial.run Full.stage (specSource src) q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
   rw [parse_rule_eq]
   by_cases ha : Full.available (rule.decode d) = true
@@ -288,5 +346,14 @@ theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d
     exact route_spec src s q d ctx hm hc h h32 _ ha
   · rw [ite_eq_right ha]
     exact deferred_spec (specSource src) s q d ctx h ha
+
+theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    parse_rule src s q d ⦃ r out => StagePost (ValueRel (specSource src)) s r out
+      (Initial.run Full.stage (specSource src) q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
+  apply WP.spec_mono (parse_rule_entry_spec src s q d ctx hm hc h h32)
+  rintro ⟨r, out⟩ post
+  exact post.value
 
 end seedbed_typescript.parser.dispatch
