@@ -53,7 +53,7 @@ fn failed(error: ParseError) -> Step {
 fn initializer_target(src: &[u8], state: &mut Parser, child: Request, saved: usize) -> Step {
     if child.context.type_probe {
         let next = match scan(src, child.pos, Goal::Normal, state.mode) {
-            Ok(token) => token,
+            Ok(item) => item,
             Err(e) => return failed(ParseError::Lexical(e)),
         };
         if matches!(
@@ -86,7 +86,7 @@ fn initializer_target(src: &[u8], state: &mut Parser, child: Request, saved: usi
 
 fn initializer(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     let equal = match scan(src, inner.pos, Goal::Normal, state.mode) {
-        Ok(token) => token,
+        Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
     if equal.kind != TokenKind::Equal {
