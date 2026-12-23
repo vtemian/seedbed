@@ -54,7 +54,7 @@ theorem after_parameters_spec (h : Parameterizing src s t head ctx build types p
         build types ps (first.append tr) :=
       ⟨h.mode.trans (congrArg specMode more.1.symm), h.log, h.width, h.children, h.saved, grow,
         valid, by simp [seen, h.tokens, Initial.Derivation.append]⟩
-    rw [hit, rel.cursor, Initial.cutReply, prepend_bind, after_parameters_ok]
+    rw [hit, rel.cursor, Full.import_cut_hit, prepend_bind, after_parameters_ok]
     apply WP.spec_bind (result_spec ready)
     intro k ok
     rw [WP.spec_ok]
@@ -71,7 +71,7 @@ theorem parameters_spec (h : Parameterizing src s t head ctx build types pos fir
   rw [← hs]
   cases item with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, WP.spec_ok]
     exact Delivers.done ⟨h.ext, rfl⟩
   | Ok x =>
     simp only [specScan, kind_ne, Std.bind_ok,
@@ -79,7 +79,7 @@ theorem parameters_spec (h : Parameterizing src s t head ctx build types pos fir
       show specTokenKind .LeftParen = .leftParen by rfl]
     by_cases left : specTokenKind x.kind = .leftParen
     case neg =>
-      simp only [ite_eq_right left, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+      simp only [ite_eq_right left, ↓reduceIte, failed, WP.spec_ok]
       exact Delivers.done ⟨h.ext, rfl⟩
     simp only [ite_eq_left left, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
     let scope := ctx.enter (.parameters .ordinary)

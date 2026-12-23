@@ -40,7 +40,7 @@ theorem finish_spec (src : Slice U8) (s t : full.Parser) (tail : Tail) (ctx : In
   have grow := ext.trans more
   cases r with
   | Err e =>
-    cases e <;> simp only [failed, Std.bind_ok, WP.spec_ok] <;> apply Delivers.done
+    cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok] <;> apply Delivers.done
     case Miss => exact False.elim (Full.memberStopReply_committed post.2)
     case TooLarge => exact ⟨grow, post⟩
     all_goals
@@ -53,7 +53,7 @@ theorem finish_spec (src : Slice U8) (s t : full.Parser) (tail : Tail) (ctx : In
     have low := valid.lo.trans (lo.trans advance)
     have current := valid.grow more.2.2.1
     have decode := current.decode (arrow.optional_grow value more.2.2.1) low bound
-    rw [complete_eq]
+    simp only [complete_eq]
     apply WP.spec_mono (publish_spec grow.2.1 h32 decode (current.span v ending.val))
     rintro ⟨next, out⟩ ⟨bigger, log, (⟨rfl, size⟩ | ⟨item, rfl, rel⟩)⟩
     · exact Delivers.done ⟨grow.trans bigger, Or.inl size⟩

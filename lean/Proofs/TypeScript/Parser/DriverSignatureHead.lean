@@ -40,8 +40,9 @@ theorem Head.Valid.absent (hc : lead.q.context = full.project ctx)
     simp [Head.aligned, site, specSpan]
   case construct hs =>
     simp [Full.Node.signature, Full.Node.inContext, Full.Node.span, Head.aligned, site, hs]
-  case method _ hs _ =>
-    simp [Full.NamedTail.build, Full.Node.inContext, Full.Node.span, Head.aligned, site, hs]
+  case method hs _ _ =>
+    simp [Full.NamedTail.build, Full.Node.inContext, Full.Node.span, Head.aligned, site]
+    exact hs
 
 def Lead.generic (lead : Lead) (span : text.Span) (items : full.Items) : Head :=
   ⟨lead, some items, match lead.owner with
@@ -65,8 +66,9 @@ theorem Head.Valid.present {span : text.Span} {items : full.Items} {v : Full.Del
     simp [Head.aligned, Lead.generic, site, specSpan]
   case construct hs =>
     simp [Full.Node.signature, Full.Node.inContext, Full.Node.span, Head.aligned, Lead.generic, site, hs]
-  case method _ hs _ =>
-    simp [Full.NamedTail.build, Full.Node.inContext, Full.Node.span, Head.aligned, Lead.generic, site, hs]
+  case method hs _ _ =>
+    simp [Full.NamedTail.build, Full.Node.inContext, Full.Node.span, Head.aligned, Lead.generic, site]
+    exact hs
 
 theorem Head.Valid.parameters {span : text.Span} {items : full.Items} {ps : Full.Delimited}
     {stop : Nat} (h : head.Valid src s ctx build ts pos)
@@ -95,6 +97,6 @@ theorem after_types_ok (src : Slice U8) (s : full.Parser) (lead : Lead) (span : 
     after_types src s lead (.Ok (.Delimited span items)) =
       (do let next ← parameters src s (lead.generic span items) span.stop; ok (next, s)) := by
   cases lead with
-  | mk q owner start saved => cases owner <;> rfl
+  | mk q owner start saved => cases owner <;> simp [after_types, Lead.generic]
 
 end seedbed_typescript.parser.driver.signature

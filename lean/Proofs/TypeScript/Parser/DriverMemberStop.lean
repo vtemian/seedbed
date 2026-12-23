@@ -48,19 +48,19 @@ theorem stop_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : I
       have limits := (Initial.run_safe Full.grammar (specSource src) q.depth.val
         .type_member_terminator ctx q.pos.val bound _ _ _ hit).bounds
       rw [hit]
-      cases value <;> rw [WP.spec_ok] <;> exact ⟨ext, _, _, tr, rfl, ⟨rfl, rfl, limits⟩, seen⟩
+      cases value <;> erw [WP.spec_ok] <;> exact ⟨ext, _, _, tr, rfl, ⟨rfl, rfl, limits⟩, seen⟩
     | Err e =>
       cases e
       case Miss =>
         rw [post.2, Full.memberEnd, hc]
         have probe : (full.project ctx).type_probe = ctx.flags.typeProbe := rfl
         rw [probe]
-        cases ctx.flags.typeProbe <;> simp only [↓reduceIte, Bool.false_eq_true, WP.spec_ok]
+        cases ctx.flags.typeProbe <;> simp only [↓reduceIte, Bool.false_eq_true] <;> erw [WP.spec_ok]
         · exact ⟨ext, rfl⟩
         · exact ⟨ext, _, _, {}, rfl, ⟨rfl, rfl, Nat.le_refl _, bound⟩, by simp [post.1]⟩
-      case TooLarge => rw [WP.spec_ok]; exact ⟨ext, post⟩
+      case TooLarge => erw [WP.spec_ok]; exact ⟨ext, post⟩
       all_goals
-        rw [WP.spec_ok]
+        erw [WP.spec_ok]
         refine ⟨ext, ?_⟩
         rw [post]
         rfl

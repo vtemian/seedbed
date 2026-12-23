@@ -59,7 +59,7 @@ theorem Tail.Valid.grow (h : tail.Valid src s ctx build types ps)
 theorem complete_eq (state : full.Parser) (input : Tail) (ty : Option full.NodeId)
     (ending : Usize) : complete state input ty ending = publish state (input.node ty ending) := by
   cases h : input.head.lead.owner <;>
-    simp only [complete, Tail.node, Owner.kind, h, Std.bind_ok] <;> rfl
+    simp only [complete, Tail.node, Owner.kind, h, Std.bind_ok]
 
 theorem Tail.Valid.decode {ty : Option full.NodeId} {v : Option Full.Node} {ending : Usize}
     (h : tail.Valid src t ctx build types ps)
@@ -82,7 +82,7 @@ theorem Tail.Valid.decode {ty : Option full.NodeId} {v : Option Full.Node} {endi
     simp only [Tail.node, site, Owner.kind, full.resolveCallSignature, h.typesRel, h.params.2,
       value, h.context, Full.Node.signature]
     rfl
-  case method hn hs hq =>
+  case method hs hn hq =>
     unfold full.Means at hn
     simp only [Tail.node, site, Owner.kind, full.resolveMethodSignature, hn, hq, h.typesRel,
       h.params.2, value, h.context, Full.NamedTail.build]

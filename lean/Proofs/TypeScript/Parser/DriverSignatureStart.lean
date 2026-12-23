@@ -28,16 +28,16 @@ theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   cases item with
   | Err e =>
     simp only [failed, Std.bind_ok, WP.spec_ok]
-    exact Delivers.done ⟨.refl h, rfl⟩
+    exact Delivers.done ⟨.refl h, rfl, rfl⟩
   | Ok x =>
     simp only [specScan, ahead_eq, Std.bind_ok,
       show (specToken x).kind = specTokenKind x.kind by rfl]
     cases Full.signatureAhead (specTokenKind x.kind) with
     | false =>
-      simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+      simp only [Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     | true =>
-      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, hc, type_word.invalid_escape_eq,
+      simp only [↓reduceIte, hc, type_word.invalid_escape_eq,
         Std.bind_ok, trace.Trace.checkpoint]
       by_cases escaped : (!ctx.flags.typeProbe &&
           ((specToken kw).flags.fixed || (specToken kw).flags.braced)) = true
@@ -49,14 +49,16 @@ theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨.refl h,
           Or.inr (top ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
+      simp only
       let child := {q with pos := kw.span.stop}
       have ext : full.Extends s {s with log} := full.Extends.append_log hv seen
-      apply WP.spec_bind (tail_spec src s {s with log} child .Construct kw.span.start ctx
-        (Full.Node.signature ctx (some (specToken kw))) {tokens := [specToken kw]} hm hc h h32 ih
+      apply WP.spec_bind (tail_spec src s {s with log} {child with context := full.project ctx} .Construct kw.span.start ctx
+        (Full.Node.signature ctx (some (specToken kw))) {tokens := [specToken kw]} hm rfl h h32 ih
         ext (by simp [seen]) (.construct rfl) lo)
       intro next result
       rw [WP.spec_ok]
-      exact Delivers.tagged .call_signature "construct" q.pos.val result
+      apply Delivers.tagged
+      exact result
 
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

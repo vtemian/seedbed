@@ -78,15 +78,15 @@ theorem result_spec (h : Returning src s t tail ctx build types ps first) :
   rw [← hs]
   cases item with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, WP.spec_ok]
     exact Delivers.done ⟨h.ext, rfl⟩
   | Ok x =>
-    simp only [specScan, probe, kind_eq, Std.bind_ok, decide_eq_true_eq, beq_iff_eq,
+    simp only [specScan, probe, kind_eq, Std.bind_ok, decide_eq_true_eq,
       show (specToken x).kind = specTokenKind x.kind by rfl,
       show specTokenKind .Arrow = .arrow by rfl]
     cases ctx.flags.typeProbe <;> by_cases arrow : specTokenKind x.kind = .arrow <;>
       simp [arrow, failed]
-    all_goals first | exact Delivers.done ⟨h.ext, rfl⟩ | skip
+    all_goals try exact Delivers.done ⟨h.ext, rfl⟩
     all_goals
       let q := {tail.head.lead.q with pos := tail.pos}
       apply Delivers.call (Nat.lt_succ_self _)
