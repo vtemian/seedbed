@@ -1089,6 +1089,12 @@ name and default pairs. Each step uses the corresponding rule for
 required or optional values. The proof preserves pair order and
 the last parser state, including on an error or a stalled read.
 
+`linked/ParameterSlash.antt` compares positional-only parameters.
+The plain form requires a nonempty plain group. The defaulted
+form requires the second group to advance from the first group's
+end. Both retry the closing parenthesis form at the original
+position with the state left by the comma attempt.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

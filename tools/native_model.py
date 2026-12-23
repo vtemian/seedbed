@@ -666,6 +666,49 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
+def parameter_slash(target):
+    def group(form, label, paths, items, names):
+        field = f"repeat_param_{form}_default"
+        head = f"""(known.borrow-{field}.new, known.{field}-{label}.result,
+        grind only ({items}, known.{field}-{label}.ensures.model), """
+        fail = f"""inl (known.in_err-{label}.field-0, known.in_err-{label}.is,
+        grind default_tactic, grind default_tactic))"""
+        result = {f"-in_err-{label}": head + fail}
+        for path, tail in paths.items():
+            result[path] = head + f"""inr (known.in_ok-{label}.field-0, known.in_ok-{label}.is,
+        λ {names}. {tail}))"""
+        return result
+
+    for form, kind, output in (("no", "Plain", "Vec<NodeId>"), ("with", "Default", "SlashWithDefault")):
+        name = f"slash_{form}_default"
+        child = name + "_then"
+        header = pattern_signature(child).removeprefix("pub(super) ").replace("\n)", "\n    follow: Follow,\n)")
+        taken = "grind default_tactic"
+        if form == "with":
+            taken = """(λ _. (known.slash_with_default-value.result,
+            grind only (plain, pairs, known.slash_with_default-value.ensures.model),
+            λ z value. (grind default_tactic)))"""
+        group_eq = "plain" if form == "no" else "pairs"
+        test = f"(known.follows.result, grind only (tag, {group_eq}, known.follows.ensures.model), {{}}, grind default_tactic)"
+        tails = {"-then-not-at": "(grind default_tactic, λ diff. inr (grind default_tactic))"}
+        for path in ("-then-not-follows", ""):
+            seen = test.format("grind default_tactic" if path else taken)
+            tails[path] = f"(grind default_tactic, λ diff. inl (grind default_tactic, {seen}))"
+        if form == "with":
+            tails = group("with", "defaulted", tails, "plain, known.new-2.ensures.value", "j start y pairs")
+        calls = group("no", "plain", tails, "known.new.ensures.value", "p pos x plain")
+        paths(target, "parser/parameter", child, header.replace("NodeId", output), "ParameterSlash", kind + "Then",
+              kind.lower() + "_slash_then", tuple(k for k in calls if k), (*MEMO_ARGS[:-1], "follow"),
+              recursive=True, evidence={k: f"(λ w tag. {v})" for k, v in calls.items()})
+        comma = f"(known.{child}-found.ensures.model model.seedbed_python-parser-parameter-Follow-comma-con refl)"
+        rpar = f"(known.{child}.ensures.model model.Follow-rpar-con refl)"
+        arms = native_choices.descending(choice_evidence(child, rpar, comma))
+        rule = "parse_" + name
+        paths(target, "parser/parameter", rule, pattern_signature(rule).replace("NodeId", output),
+              "ParameterSlash", kind, kind.lower() + "_slash_model", tuple(k for k in arms if k),
+              MEMO_ARGS[:-1], recursive=True, evidence=arms)
+
+
 def default_runs(target):
     for form, kind in (("with", "Required"), ("maybe", "Optional")):
         name = f"param_{form}_default"
@@ -6037,7 +6080,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun",
+               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -6178,6 +6221,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     parameter_defaults(target)
     parameter_run(target)
     default_runs(target)
+    parameter_slash(target)
     augassign(target)
     single_node(target)
     constants(target)

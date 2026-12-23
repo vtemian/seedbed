@@ -398,6 +398,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_slash_uses_the_end_of_each_parameter_group(self):
+        source = self.root / "src/parser/parameter.rt"
+        original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
+        source.write_text(original)
+        native_model.parameter_slash(self.root)
+        proof = self.lib.read_text()
+        for form in ("no", "with"):
+            name = f"slash_{form}_default"
+            body = proof.split(f"parser-parameter-{name}_then-returns-clause-model known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.repeat_param_no_default-plain.ensures.model", body)
+            self.assertEqual("known.repeat_param_with_default-defaulted.ensures.model" in body, form == "with")
+            self.assertIn("known.follows.ensures.model", body)
+            retry = proof.split(f"parser-parameter-parse_{name}-returns-clause-model known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"known.{name}_then.ensures.model model.Follow-rpar-con", retry)
+        self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
+                         port_runtime.erase("parser/parameter", source.read_text()).split())
+
     def test_default_runs_distinguish_required_and_optional_values(self):
         source = self.root / "src/parser/parameter.rt"
         original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
