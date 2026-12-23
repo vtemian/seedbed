@@ -55,6 +55,7 @@ mod tuple;
 mod tuple_label;
 mod type_ahead;
 mod type_close;
+mod type_doc;
 mod type_group;
 mod type_operator;
 mod type_parameter;
@@ -143,6 +144,7 @@ enum TypeFrame {
     Check(usize, Request),
     Conditional(conditional_type::Head, conditional_type::Phase),
     Group(type_group::Head),
+    DocOperand(type_doc::Head, bool),
     Keyword(Request),
     Predicate(type_predicate::Head, usize),
     Series(type_series::Head, type_series::Phase),
@@ -497,6 +499,8 @@ fn enter_secondary(
         Rule::Node(NodeRule::ConditionalType) => conditional_type::start(state, inner),
         Rule::Node(NodeRule::Type) => conditional_type::entry(inner),
         Rule::Node(NodeRule::TypeOperator) => type_operator::start(src, state, inner),
+        Rule::Node(NodeRule::JsdocQuestionType) => type_doc::start(src, state, inner, true),
+        Rule::Node(NodeRule::JsdocNonNullableType) => type_doc::start(src, state, inner, false),
         Rule::Node(NodeRule::ConstructorType) => callable::construct(src, state, inner),
         Rule::Node(NodeRule::IntersectionType) => {
             type_series::start(src, state, inner, type_series::Level::Intersection)
@@ -721,6 +725,7 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
         TypeFrame::Angle(site, head) => angle::after_item(src, state, site, head, reply),
         TypeFrame::Group(head) => type_group::finish(src, state, &head, reply),
         TypeFrame::Keyword(q) => type_primary::after_keyword(src, state.mode, q, reply),
+        TypeFrame::DocOperand(head, retry) => type_doc::after_operand(state, head, retry, reply),
         TypeFrame::Predicate(head, pos) => type_predicate::after_type(state, head, pos, reply),
         TypeFrame::Postfix(head) => type_postfix::after_head(src, state, head, reply),
         TypeFrame::Series(head, phase) => type_series::resume(src, state, head, phase, reply),

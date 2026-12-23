@@ -1416,6 +1416,7 @@ fn node_fields(
         }
         full::Kind::BindingElement { .. } => binding_fields(src, state, &node.kind)?,
         full::Kind::JsDocAllType => ("JSDocAllType", String::new()),
+        full::Kind::JsDocUnknownType => ("JSDocUnknownType", String::new()),
         full::Kind::ArrayType(_)
         | full::Kind::IndexedAccessType(..)
         | full::Kind::JsDocNullableType(..)
@@ -1514,6 +1515,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "optional_type" => NodeRule::OptionalType,
         "rest_type" => NodeRule::RestType,
         "type_literal" => NodeRule::TypeLiteral,
+        "jsdoc_question_type" => NodeRule::JsdocQuestionType,
+        "jsdoc_non_nullable_type" => NodeRule::JsdocNonNullableType,
         "parameter" => NodeRule::Parameter,
         "this_parameter" => NodeRule::ThisParameter,
         "annotation" => NodeRule::Annotation,
@@ -1827,6 +1830,8 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::JsdocFunctionType
                 | NodeRule::JsdocParameter
                 | NodeRule::TypeLiteral
+                | NodeRule::JsdocQuestionType
+                | NodeRule::JsdocNonNullableType
                 | NodeRule::Parameter
                 | NodeRule::ThisParameter
                 | NodeRule::Annotation

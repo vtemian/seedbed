@@ -304,6 +304,7 @@ pub enum Kind {
     PlusToken,
     MinusToken,
     JsDocAllType,
+    JsDocUnknownType,
     JsDocNamepathType,
     Operator(TokenKind),
     ImportKeyword,

@@ -346,6 +346,7 @@ macro_rules! name_free_leaf {
             | K::PlusToken
             | K::MinusToken
             | K::JsDocAllType
+            | K::JsDocUnknownType
             | K::JsDocNamepathType
             | K::Operator(_)
             | K::ImportKeyword
