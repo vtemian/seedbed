@@ -131,6 +131,13 @@ pub enum Kind {
     TrueKeyword,
     FalseKeyword,
     NoSubstitutionTemplateLiteral,
+    TemplateHead,
+    TemplateMiddle,
+    TemplateTail,
+    TemplateExpression(NodeId, Items),
+    TemplateSpan(NodeId, NodeId),
+    TemplateLiteralType(NodeId, Items),
+    TemplateLiteralTypeSpan(NodeId, NodeId),
     LiteralType(NodeId),
     PrefixUnaryExpression {
         operator: TokenKind,

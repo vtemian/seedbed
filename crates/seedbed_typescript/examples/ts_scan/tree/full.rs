@@ -242,8 +242,35 @@ fn string_fields(src: &[u8], span: Span, expected: bool) -> io::Result<String> {
     ))
 }
 
-fn template_fields(src: &[u8], span: Span) -> io::Result<String> {
-    let Ok(Some(lit)) = crate::scan_no_substitution_template(src, span.start, true) else {
+fn template_fragment(
+    src: &[u8],
+    span: Span,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    let (name, result) = if matches!(kind, full::Kind::TemplateHead) {
+        (
+            "TemplateHead",
+            crate::scan_template_head(src, span.start, true),
+        )
+    } else if matches!(kind, full::Kind::TemplateMiddle) {
+        (
+            "TemplateMiddle",
+            crate::scan_template_middle(src, span.start, true),
+        )
+    } else if matches!(kind, full::Kind::TemplateTail) {
+        (
+            "TemplateTail",
+            crate::scan_template_tail(src, span.start, true),
+        )
+    } else if matches!(kind, full::Kind::NoSubstitutionTemplateLiteral) {
+        (
+            "NoSubstitutionTemplateLiteral",
+            crate::scan_no_substitution_template(src, span.start, true),
+        )
+    } else {
+        return Err(io::Error::other("expected a template fragment"));
+    };
+    let Ok(Some(lit)) = result else {
         return Err(io::Error::other("invalid template literal"));
     };
     if lit.span.start != span.start || lit.span.stop != span.stop {
@@ -251,11 +278,15 @@ fn template_fields(src: &[u8], span: Span) -> io::Result<String> {
     }
     let units = crate::template_value(src, &lit)?.join(",");
     let raw = spelling(src, span)?;
+    let delimiter = match lit.delimiter {
+        crate::TemplateDelimiter::Backtick => 1,
+        crate::TemplateDelimiter::Substitution => 2,
+    };
     let body = spelling(
         src,
         Span {
             start: span.start + 1,
-            stop: span.stop - 1,
+            stop: span.stop - delimiter,
         },
     )?;
     let e = lit.flags.escapes;
@@ -264,9 +295,48 @@ fn template_fields(src: &[u8], span: Span) -> io::Result<String> {
         + u16::from(lit.flags.issue.is_some()) * 2048
         + u16::from(e.hex) * 4096;
     let extended = if e.braced { "true" } else { "null" };
-    Ok(format!(
+    let fields = format!(
         r#"["text",[{raw},[{units}]]],["rawText",{body}],["templateFlags",{bits}],["hasExtendedUnicodeEscape",{extended}]"#
-    ))
+    );
+    Ok((name, fields))
+}
+
+fn template_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    if let full::Kind::TemplateExpression(id, ref spans)
+    | full::Kind::TemplateLiteralType(id, ref spans) = node.kind
+    {
+        let name = if matches!(node.kind, full::Kind::TemplateExpression(..)) {
+            "TemplateExpression"
+        } else {
+            "TemplateLiteralType"
+        };
+        let head = node_by_id(src, state, id)?;
+        let values = items_json(src, state, spans)?;
+        return Ok((
+            name,
+            format!(r#"["head",{head}],["templateSpans",{values}]"#),
+        ));
+    }
+    if let full::Kind::TemplateSpan(value, lit) | full::Kind::TemplateLiteralTypeSpan(value, lit) =
+        node.kind
+    {
+        let (name, field) = if matches!(node.kind, full::Kind::TemplateSpan(..)) {
+            ("TemplateSpan", "expression")
+        } else {
+            ("TemplateLiteralTypeSpan", "type")
+        };
+        let child = node_by_id(src, state, value)?;
+        let literal = node_by_id(src, state, lit)?;
+        return Ok((
+            name,
+            format!(r#"["{field}",{child}],["literal",{literal}]"#),
+        ));
+    }
+    template_fragment(src, node.span, &node.kind)
 }
 
 fn prefix_fields(
@@ -539,10 +609,14 @@ fn node_fields(
             "StringLiteral",
             string_fields(src, node.span, extended_unicode_escape)?,
         ),
-        full::Kind::NoSubstitutionTemplateLiteral => (
-            "NoSubstitutionTemplateLiteral",
-            template_fields(src, node.span)?,
-        ),
+        full::Kind::NoSubstitutionTemplateLiteral
+        | full::Kind::TemplateHead
+        | full::Kind::TemplateMiddle
+        | full::Kind::TemplateTail
+        | full::Kind::TemplateExpression(..)
+        | full::Kind::TemplateSpan(..)
+        | full::Kind::TemplateLiteralType(..)
+        | full::Kind::TemplateLiteralTypeSpan(..) => template_fields(src, state, node)?,
         full::Kind::PrefixUnaryExpression { operator, operand } => (
             "PrefixUnaryExpression",
             prefix_fields(src, state, operator, operand)?,
