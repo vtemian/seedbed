@@ -152,9 +152,7 @@ mod tests {
                 assert!(item.context.await_context);
                 assert!(item.span.start >= end);
                 end = item.span.stop;
-                if matches!(item.kind, Kind::Modifier(TokenKind::KwStatic)) {
-                    statics += 1;
-                }
+                statics += usize::from(matches!(item.kind, Kind::Modifier(TokenKind::KwStatic)));
             }
             assert_eq!(statics, 1);
             assert_eq!(end, mods.span.stop);

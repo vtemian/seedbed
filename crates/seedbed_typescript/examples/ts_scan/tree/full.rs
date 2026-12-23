@@ -443,35 +443,33 @@ fn parameter_fields(
     node: &full::Node,
     outer: Option<&full::Items>,
 ) -> io::Result<(&'static str, String)> {
-    let (modifiers, dots, name, question, ty, init) = match node.kind {
-        full::Kind::ModifiedParameter {
-            ref modifiers,
-            value,
-        } => {
-            let child = state.node(value).ok_or(io::ErrorKind::InvalidData)?;
-            return parameter_fields(src, state, child, outer.or(Some(modifiers)));
-        }
-        full::Kind::SingleParameter(id) => {
-            let name = identifier_json(src, state, id)?;
-            (None, None, name, None, None, None)
-        }
-        full::Kind::ThisParameter { name_stop, ty } => {
-            let name = this_name(src, state, node, name_stop, ty)?;
-            (None, None, name, None, ty, None)
-        }
-        full::Kind::Parameter {
-            ref modifiers,
-            dots,
-            name,
-            question,
-            ty,
-            init,
-        } => {
-            let start = dots.and_then(|id| state.node(id)).map(|d| d.span.stop);
-            let name = parameter_child(src, state, name, start)?;
-            (modifiers.as_ref(), dots, name, question, ty, init)
-        }
-        _ => return Err(io::Error::other("expected a parameter")),
+    let (modifiers, dots, name, question, ty, init) = if let full::Kind::ModifiedParameter {
+        ref modifiers,
+        value,
+    } = node.kind
+    {
+        let child = state.node(value).ok_or(io::ErrorKind::InvalidData)?;
+        return parameter_fields(src, state, child, outer.or(Some(modifiers)));
+    } else if let full::Kind::SingleParameter(id) = node.kind {
+        let name = identifier_json(src, state, id)?;
+        (None, None, name, None, None, None)
+    } else if let full::Kind::ThisParameter { name_stop, ty } = node.kind {
+        let name = this_name(src, state, node, name_stop, ty)?;
+        (None, None, name, None, ty, None)
+    } else if let full::Kind::Parameter {
+        ref modifiers,
+        dots,
+        name,
+        question,
+        ty,
+        init,
+    } = node.kind
+    {
+        let start = dots.and_then(|id| state.node(id)).map(|d| d.span.stop);
+        let name = parameter_child(src, state, name, start)?;
+        (modifiers.as_ref(), dots, name, question, ty, init)
+    } else {
+        return Err(io::Error::other("expected a parameter"));
     };
     let mods = match outer.or(modifiers) {
         Some(xs) => items_json(src, state, xs)?,

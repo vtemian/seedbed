@@ -383,17 +383,11 @@ mod tests {
             let mut q = request(target.is_none());
             q.pos = 1;
             let result = probe_incremental(src, &mut state, q, PARAMETER);
-            match target {
-                Some(expected) => {
-                    let Err(StageError::Pending(Rule::Node(actual))) = result else {
-                        panic!("expected a pending parameter child");
-                    };
-                    assert!(matches!(
-                        (expected, actual),
-                        (NodeRule::Type, NodeRule::Type) | (NodeRule::Block, NodeRule::Block)
-                    ));
-                }
-                None => assert!(matches!(result, Err(StageError::Parse(ParseError::Miss)))),
+            match (target, result) {
+                (Some(NodeRule::Type), Err(StageError::Pending(Rule::Node(NodeRule::Type))))
+                | (Some(NodeRule::Block), Err(StageError::Pending(Rule::Node(NodeRule::Block))))
+                | (None, Err(StageError::Parse(ParseError::Miss))) => {}
+                _ => panic!("unexpected parameter result"),
             }
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());
