@@ -1,0 +1,87 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart022 use class_arguments, class_arguments_of, parse-arguments
+from ml.SeedbedPython.Types use TokenKind-lpar-con as lpar, TokenKind-rpar-con as rpar,
+    seedbed_python-parser-definition-ClassArguments as Arguments, seedbed_python-parser-definition-ClassArguments-coded as args
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-definition-ClassArguments as bases
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code, update, follow
+from Rattle.seedbed_python.specs.ArgumentValues use Class
+from Rattle.seedbed_python.specs.CallArguments use Input as Items
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.FileTail use empty, empty_eq
+from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, leaf, prove
+from Rattle.seedbed_python.specs.KeywordGather use Pair, lists
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.OptionalChild use optional
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use result
+from Rattle.seedbed_python.specs.Series use matches, view, give, emit, prefix
+from Rattle.seedbed_python.specs.SlashArguments use both
+from Rattle.seedbed_python.specs.Steps use Run, with_value
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from RattleGenerated.Prelude use List, Result, Ok, Option, Some, None, [], ◌⊎◌, inl, inr
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev Output : Type 0
+Output = Result (Option (rt.parser-Hit rt.parser-definition-ClassArguments)) rt.error-ParseError
+
+abbrev op : Coded (Returned (Maybe (model.seedbed_python-parser-Hit Arguments)) model.ParseError × model.Parser)
+op = state_code (code (matches args))
+
+abbrev advance : model.Parser → Count → Arguments → Run (matches args)
+advance s p a = bind ⦃cα = index_code⦄ ⦃cβ = op⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+    (λ q. give args bases (some record { value = a; end = q }) s)
+
+abbrev close : Pair → Plan args bases
+close x =
+    (λ src s p d. choose op s p rpar (bind ⦃cα = args⦄ ⦃cβ = op⦄ (class_arguments_of x) (advance s p))
+        (give args bases none s),
+     (λ _ _ _ _. Unit {0}),
+     (λ xs old new i d r. (new ≡ old) ×
+         ((Has old.tokens i rt.Rpar × (a : rt.parser-definition-ClassArguments) × Class (lists x) a ×
+             (r ≡ Ok (Some record { value = a; end = i + 1 }))) ⊎
+          ((¬ Has old.tokens i rt.Rpar) × (r ≡ Ok None)))),
+     λ xs old new i d r h _ src s p b bytes same pos budget.
+        let yes = bind ⦃cα = args⦄ ⦃cβ = op⦄ (class_arguments_of x) (advance s p) in
+        pick op s p rpar yes (give args bases none s) (update (result (view bases) project.error-ParseError)) (r, new)
+            (λ seen. elim h.1 [
+              | inl ok ↦
+                  let q = consume s p rpar seen in
+                  with_value args bases (matches args) (view bases) _ (advance s p) ok.1 r new (ok.2 x refl)
+                      (λ a eq.
+                        let end = ap (λ j. j + 1) pos ∙ q.2 in
+                        let z = emit args bases (some record { value = a; end = q.0 }) s new r
+                            (ok.3 ∙ (λ j. Ok (Some record { value = eq j; end = end j }))) (h.0 ∙ same) in
+                        (z.0, follow index_code op _ q.0 _ _ q.1 z.1, z.2))
+              | inr bad ↦ absurd (bad.0 (grind only (same, pos, seen)))
+            ])
+            (λ away. elim h.1 [
+              | inl bad ↦ absurd (away (grind only (same, pos, bad.0)))
+              | inr miss ↦ emit args bases none s new r miss.1 (h.0 ∙ same)
+            ]))
+
+abbrev plan : ℕ → Plan args bases
+plan f = prefix args bases lpar (optional both lists both lists (empty, empty) ([], [])
+    (λ j. (empty_eq j, empty_eq j)) (λ x. x) (λ x. x) (λ x. refl)
+    args bases (leaf both lists parse-arguments (Items f)) close)
+
+abbrev pub Input : ℕ → Domain
+Input f = (plan f).1
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Output) where
+  abbrev pub Parse : Type 0
+  Parse = (f : ℕ) → Claim args bases class_arguments (Input f) xs old new i d r
+
+  pub class_arguments_model : ((f : ℕ) → (plan f).2 xs old new i d r) → Parse
+  class_arguments_model h f = prove args bases class_arguments (plan f) refl xs old new i d r (h f)

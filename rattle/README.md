@@ -1026,6 +1026,14 @@ the original position.
 resulting position. The caller still owns that delimiter. The proof
 retains the child parser on a missing delimiter and preserves errors.
 
+`linked/OptionalChild.antt` handles an optional child followed by
+another parser. A miss supplies the default value and original
+position but keeps the returned state. A hit supplies its value and
+end position. `linked/ClassArguments.antt` uses it for the bases
+and keywords in a class header. A miss on `parse_arguments` leaves
+both lists empty. The outer rule consumes the closing `)` and
+preserves a child error.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

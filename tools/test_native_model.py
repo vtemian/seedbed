@@ -398,6 +398,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_class_bases_use_the_optional_argument_result_before_consuming_rpar(self):
+        source = self.root / "src/parser/definition.rt"
+        original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()
+        source.write_text(original)
+        native_model.class_arguments(self.root)
+        proof = self.lib.read_text()
+        for i, path in enumerate(("-then-not-at", "-in_err-found", "-then-not-at-2", "")):
+            key = f"class_arguments-returns{path}-clause-model known = class_arguments_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_arguments-found.ensures.model f" in body, i >= 1)
+            self.assertEqual("known.match-found.branch" in body, i >= 2)
+            self.assertEqual("known.class_arguments_of.ensures.model" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/definition", original).split(),
+                         port_runtime.erase("parser/definition", source.read_text()).split())
+
     def test_call_arguments_skip_empty_lists_and_require_a_closing_parenthesis(self):
         source = self.root / "src/parser/expression.rt"
         original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()

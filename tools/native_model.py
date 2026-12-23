@@ -666,6 +666,30 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
+def class_arguments(target):
+    header = pattern_signature("class_arguments").removeprefix("pub(super) ").replace("NodeId", "ClassArguments")
+    first = """inl (grind default_tactic, (known.borrow-parse_arguments.new, known.parse_arguments-found.result,
+        known.parse_arguments-found.ensures.model f, """
+    cases = {
+        "-then-not-at": "inr (grind default_tactic)",
+        "-in_err-found": first + "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)))",
+    }
+    for path, tail in (
+        ("-then-not-at-2", "inr (grind default_tactic)"),
+        ("", """inl (grind default_tactic, known.class_arguments_of.result,
+                grind only (eq, known.class_arguments_of.ensures.model), grind default_tactic)"""),
+    ):
+        cases[path] = first + f"""inr (known.in_ok-found.field-0, known.in_ok-found.is,
+            (known.match-found.value-field-0, known.match-found.value-field-1,
+            elim known.match-found.branch [
+              | inl way ↦ grind only (way.in-Some.is, way.value-field-0-is, way.value-field-1-is)
+              | inr way ↦ grind default_tactic
+            ], λ x eq. (known.end-state, {tail})))))"""
+    paths(target, "parser/definition", "class_arguments", header, "ClassArguments", "Parse",
+          "class_arguments_model", tuple(k for k in cases if k), MEMO_ARGS[:-1],
+          recursive=True, evidence=expression_depth(cases))
+
+
 def call_arguments(target):
     tail = dict.fromkeys(("-then-not-at", ""), """(λ x eq. (known.optional-end.result,
         known.optional-end.ensures.model, known.end-state, grind default_tactic, grind default_tactic))""")
@@ -5757,7 +5781,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
                "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
-               "PositionalArguments", "CallArguments",
+               "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -5888,6 +5912,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     keyword_choice(target)
     positional_arguments(target)
     call_arguments(target)
+    class_arguments(target)
     augassign(target)
     single_node(target)
     constants(target)
