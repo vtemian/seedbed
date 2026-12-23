@@ -1,0 +1,124 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.LoopTryHelpers use handler_body-eq_def, type_clause-eq_def, except_type-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-expression
+from ml.SeedbedPython.FunsPart023 use parse-block
+from ml.SeedbedPython.FunsPart024 use handler_body, type_clause, except_type
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes, Goal, Plan, Solid, Store, solid
+from Rattle.seedbed_python.specs.Actions use NativeStep, FinishSolid
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Blocks use Input as Block
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.CompoundActions use vector
+from Rattle.seedbed_python.specs.Extend use code
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, prove
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.NamedExpr use Expr
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, prefix, followed
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.WhileLoop use Node
+from RattleGenerated.Prelude use List, Option
+from std.Path use subst, ◌≡◌
+
+abbrev Kind : Type 0
+Kind = Option rt.tree-NodeId
+
+abbrev Name : Type 0
+Name = Option rt.text-TextRange
+
+abbrev Parts : Type 0
+Parts = Kind × Name × ℕ
+
+abbrev finish : ℕ → Kind → Name → ℕ → rt.tree-NodeList → Goal
+finish i k n j body = Solid (rt.tree-NodeKind.ExceptHandler (rt.tree-ExceptHandler.ExceptHandler k n body)) i j
+
+abbrev Calls : ℕ → Kind → Name → Nodes → ℕ → Goal
+Calls i k n ids j = Store ids (finish i k n j)
+
+abbrev kind : Maybe Word → Kind
+kind = project.optional project.tree-NodeId
+
+abbrev name : Maybe model.TextRange → Name
+name = project.optional project.text-TextRange
+
+mod _ (p : Count) (k : Maybe Word) (n : Maybe model.TextRange) where
+  abbrev rule : Rule
+  rule src s q b = handler_body src s p b (k, (n, q))
+
+  mod _ (xs : Vec Word) where
+    abbrev make : (e : Count) → Plan (Calls (count p) (kind k) (name n) (values xs) (count e))
+    make e = vector xs (finish (count p) (kind k) (name n) (count e)) (λ body.
+        solid (model.NodeKind-ExceptHandler-con record { a = k; a' = n; a'' = body }) p e)
+
+    abbrev Save : Evidence
+    Save src old new i d r = (start : ℕ) × (ty : Kind) × (id : Name) × (ids : Nodes) ×
+        (start ≡ count p) × (ty ≡ kind k) × (id ≡ name n) × (ids ≡ values xs) × Calls start ty id ids i old new r
+
+    abbrev build : Node
+    build = ((λ _ s e _. (make e).0 s), (λ _ _ _ _. Unit {0}), Save,
+        λ src old new i d r h ready bytes s e b text same pos budget.
+            (make e).1 s old new r same (subst (λ P. P)
+                (λ t. Calls (h.4 t) (h.5 t) (h.6 t) (h.7 t) (pos t) old new r) h.8))
+
+  abbrev plan : Domain → Node
+  plan L = followed word_code project.tree-NodeId code values (leaf code values parse-block (Block L)) build
+
+abbrev pub Body : Domain → List ℕ → Parser → Parser → ℕ → ℕ → Parts → NativeStep → Type 0
+Body L xs old new i d h r = (p : Count) → i ≡ count p → (k : Maybe Word) (n : Maybe model.TextRange) →
+    h.0 ≡ kind k → h.1 ≡ name n → Claim word_code project.tree-NodeId (rule p k n) (Block L) xs old new h.2 d r
+
+pub handler_body_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (h : Parts) (r : NativeStep) →
+    ((p : Count) → i ≡ count p → (k : Maybe Word) (n : Maybe model.TextRange) → h.0 ≡ kind k → h.1 ≡ name n →
+        (plan p k n L).2 xs old new h.2 d r) → Body L xs old new i d h r
+unfolding Add FinishSolid
+handler_body_model L xs old new i d h r a p pos k n ty id ready =
+    prove word_code project.tree-NodeId (rule p k n) (plan p k n L)
+        (λ j src s q b. handler_body-eq_def src s p b (k, (n, q)) j) xs old new h.2 d r
+        (a p pos k n ty id) (ready, λ _ _ _ _ _. tt)
+
+abbrev pub enter : Domain → Count → Maybe Word → Maybe model.TextRange → Node
+enter L p k n = (rule p k n, Block L,
+    (λ xs old new i d r. (start : ℕ) × (ty : Kind) × (id : Name) ×
+        (start ≡ count p) × (ty ≡ kind k) × (id ≡ name n) × Body L xs old new start d (ty, id, i) r),
+    λ xs old new i d r h. h.6 p h.3 k n h.4 h.5)
+
+abbrev typed : Domain → Count → Node
+typed L p =
+    let f = project.tree-NodeId in
+    let expr = leaf word_code f parse-expression Expr in
+    followed word_code f word_code f expr (λ k.
+        prefix word_code f model.TokenKind-colon-con (enter L p (some k) none))
+
+abbrev pub clause : Domain → Count → Node
+clause L p = leaf word_code project.tree-NodeId (λ src s q b. type_clause src s p b q) (typed L p).1
+
+abbrev pub TypeClause : Domain → List ℕ → Parser → Parser → ℕ → ℕ → ℕ → NativeStep → Type 0
+TypeClause L xs old new i d j r = (p : Count) → i ≡ count p → (clause L p).2 xs old new j d r
+
+pub type_clause_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d j : ℕ) (r : NativeStep) →
+    ((p : Count) → i ≡ count p → (typed L p).2 xs old new j d r) → TypeClause L xs old new i d j r
+type_clause_model L xs old new i d j r h p pos =
+    prove word_code project.tree-NodeId (clause L p).0 (typed L p)
+        (λ t src s q b. type_clause-eq_def src s p b q t) xs old new j d r (h p pos)
+
+abbrev pub plain : (Count → Node) → Node
+plain g = capture word_code project.tree-NodeId (λ p.
+    prefix word_code project.tree-NodeId model.TokenKind-kw_except-con (g p))
+
+abbrev pub Input : Domain → Domain
+Input L = (plain (clause L)).1
+
+abbrev pub Typed : Domain → Evidence
+Typed L = Claim word_code project.tree-NodeId except_type (Input L)
+
+pub except_type_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (plain (clause L)).2 xs old new i d r → Typed L xs old new i d r
+except_type_model L = prove word_code project.tree-NodeId except_type (plain (clause L))
+    (λ t src s p b. except_type-eq_def src s p b t)

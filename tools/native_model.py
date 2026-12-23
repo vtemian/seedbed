@@ -2574,6 +2574,39 @@ def clause_blocks(target):
               domain="lines", evidence=branches)
 
 
+def handler_body(target):
+    stores = native_actions.allocations((("body_list", "body.value"),), initial="known.borrow-parse_block.new",
+                                        sources={"body": "known.in-Some.field-0"})
+    save = {k: f"""(λ ys items. (known.args.pos, known.args.parts.0, known.args.parts.1,
+        known.in-Some.field-0.value, pos, ty, id, items, {v}))""" for k, v in stores.items()}
+    block = child_call("parse_block", save, "known.parse_block-found.ensures.action level")
+    body = {k: f"(λ p pos kind name ty id. {v})" for k, v in block.items()}
+    clause = pattern_signature("type_clause").removeprefix("pub(super) ").replace(
+        "    budget: usize,", "    budget: usize,\n    start: usize,")
+    signature = clause.replace("fn type_clause(", "fn handler_body(").replace(
+        "    start: usize,", "    parts: (Option<NodeId>, Option<TextRange>, usize),")
+    paths(target, "parser/compound", "handler_body", signature, "HandlerBody", "Body", "handler_body_model",
+          tuple(k for k in body if k), (*MEMO_ARGS[:-1], "parts"), recursive=True, label="action",
+          domain="lines", evidence=body)
+    tail = {
+        "-then-not-at": "(λ k same. inr (grind default_tactic))",
+        "": """(λ k same. inl (grind default_tactic, (known.args.pos, Some known.in-Some.field-0.value, None,
+            pos, grind only same, refl, known.handler_body.ensures.action level)))""",
+    }
+    expr = "(λ ready. known.parse_expression-found.ensures.expr ready.0 ready.1)"
+    calls = child_call("parse_expression", tail, expr)
+    branches = {k: f"(λ p pos. {v})" for k, v in calls.items()}
+    paths(target, "parser/compound", "type_clause", clause, "HandlerBody", "TypeClause", "type_clause_model",
+          tuple(k for k in branches if k), (*MEMO_ARGS[:-1], "start"), recursive=True, label="action",
+          domain="lines", evidence=branches)
+    signature = "fn except_type(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+    paths(target, "parser/compound", "except_type", signature, "HandlerBody", "Typed", "except_type_model",
+          ("-then-not-at",), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence={
+              "-then-not-at": "(λ p pos. inr (grind default_tactic))",
+              "": "(λ p pos. inl (grind default_tactic, known.type_clause.ensures.action level p pos))",
+          })
+
+
 def try_tail(target):
     final = {
         "-in_err-found-2": "inl (known.in_err-found-2.field-0, known.in_err-found-2.is, refl)",
@@ -5234,7 +5267,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "TryTail", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
+               "ElseBlock", "TryTail", "HandlerBody", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
@@ -5366,6 +5399,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     branch_header(target)
     clause_blocks(target)
     try_tail(target)
+    handler_body(target)
     while_loop(target)
     conditional_statements(target)
     for_header(target)

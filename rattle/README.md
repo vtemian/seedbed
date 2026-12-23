@@ -2062,6 +2062,13 @@ the parser unchanged.
 After the keyword, `forced` either returns the exact syntax error or
 consumes the colon. Only the latter path needs the block condition.
 
+`linked/HandlerBody.antt` compares `handler_body` for any optional
+type and name. The block starts after the colon. The handler node
+starts at the original `except` and ends at the returned block end.
+Only a successful block allocates its body list. The `except_type`
+and `type_clause` proofs require the expression condition after the
+keyword and the block condition after a matched expression and colon.
+
 `linked/TryTail.antt` compares `try_tail` after the handlers. It reads
 the optional `else` and `finally` blocks in order. A miss contributes
 an empty list and keeps that clause's starting cursor. The second

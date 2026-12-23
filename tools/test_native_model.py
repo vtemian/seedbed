@@ -2180,6 +2180,30 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/compound", original).split(),
                          port_runtime.erase("parser/compound", source.read_text()).split())
 
+    def test_typed_handler_stores_the_body_only_after_the_colon_and_block(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.handler_body(self.root)
+        proof = self.lib.read_text()
+        for rule, child, finish, stop in (
+            ("handler_body", "parse_block", "finish_solid", "-in_err-body_list"),
+            ("type_clause", "parse_expression", "handler_body", "-then-not-at"),
+        ):
+            for path in ("-in_err-found", "-else-found", stop, ""):
+                key = f"{rule}-returns{path}-clause-action known = λ level. {rule}_model (layers.lines level)"
+                body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.{child}-found.ensures.", body)
+                self.assertEqual(f"known.{finish}.ensures." in body, not path)
+                self.assertEqual("known.add_list-body_list.ensures.model" in body,
+                                 rule == "handler_body" and path in (stop, ""))
+        for path in ("-then-not-at", ""):
+            key = f"except_type-returns{path}-clause-action known = λ level. except_type_model (layers.lines level)"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.type_clause.ensures.action level" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_try_tail_requires_a_colon_and_threads_both_optional_blocks(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
