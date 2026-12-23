@@ -24,6 +24,7 @@ use Rattle.seedbed_python.specs.QuietFuture as future
 use Rattle.seedbed_python.specs.QuietParts as parts
 from Rattle.seedbed_python.specs.Results use result
 from Rattle.seedbed_python.specs.Stopped use Bytes
+use Rattle.seedbed_python.specs.StreamFile as stream
 from RattleGenerated.Prelude use List, Result, Ok, Err
 from std.Path use refl, subst, ◌∙◌, ◌≡◌
 
@@ -82,6 +83,17 @@ finish xs out src ts same (success t) eq h allowed =
 allowed : (xs : Stream) (r : Native) → Formed xs r → Basic (filtered xs) → Simple (filtered xs) → Allowed xs r
 allowed xs (Err _) _ _ _ = tt
 allowed xs (Ok a) formed basic simple = (trivia xs simple, formed basic a refl)
+
+abbrev pub CheckedStream : List ℕ → Stream → Native → Type 0
+CheckedStream bytes xs out = stream.Input bytes xs → (src : Bytes) (ts : Tokens) →
+    bytes ≡ raw src → xs ≡ view (source ts) → (v : Returned Tree model.ParseError) ×
+    (parse src ts ≡ returned ⦃cα = code tree⦄ v) × Agrees xs out src ts v
+
+pub checked_stream : (bytes : List ℕ) (xs : Stream) (out r : Native) →
+    stream.Parse bytes xs r → After xs out r → CheckedStream bytes xs out
+checked_stream bytes xs out r parser call input src ts text same =
+    let p = parser input src ts text same in
+    (p.0, p.1, finish xs out src ts same p.0 p.1 (subst (After xs out) p.2 call))
 
 abbrev pub Checked : List ℕ → Stream → Native → Type 0
 Checked bytes xs out = Lines (filtered xs) 0 → (src : Bytes) (ts : Tokens) →

@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
 from ml.Aeneas.Std.Core.Result use Result-err-con as failure
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
 from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
@@ -17,7 +17,7 @@ from Rattle.seedbed_python.specs.EmptyParse use initial
 from Rattle.seedbed_python.specs.Guarded use Domain
 from Rattle.seedbed_python.specs.ImportNames use Out
 from Rattle.seedbed_python.specs.Inputs use view, source
-from Rattle.seedbed_python.specs.ParserInput use Started, begin
+from Rattle.seedbed_python.specs.ParserInput use Started, begin, filtered, Has
 from Rattle.seedbed_python.specs.Setup use Start
 from Rattle.seedbed_python.specs.Steps use Outcome
 from Rattle.seedbed_python.specs.Stopped use Bytes
@@ -54,7 +54,16 @@ Stream = List rt.token-Token
 
 abbrev pub Input : List ℕ → Stream → Type 0
 Input xs ts = (old : Parser) → Started ts old → Rest xs old 0 798 ×
-    ((mid : Parser) → Exact parse-file xs old mid 0 800 (Ok None) → Retry xs mid)
+    ((mid : Parser) → mid.tokens ≡ old.tokens → Exact parse-file xs old mid 0 800 (Ok None) → Retry xs mid)
+
+boundary : (xs : List ℕ) (old : Parser) (d : ℕ) → 65 ≤ d → Has old.tokens 0 rt.EndOfFile → Rest xs old 0 d
+boundary xs old d deep eof zero = tt
+boundary xs old d deep eof (suc n) = λ go. absurd (go (deep, inr eof))
+
+pub at_eof : (xs : List ℕ) (ts : Stream) → Has (filtered ts) 0 rt.EndOfFile → Input xs ts
+at_eof xs ts eof old start =
+    (boundary xs old 798 (grind) (subst (λ ys. Has ys 0 rt.EndOfFile) (sym start.1) eof),
+     λ mid same _. boundary xs mid 799 (grind) (subst (λ ys. Has ys 0 rt.EndOfFile) (sym (same ∙ start.1)) eof))
 
 abbrev pub Parse : List ℕ → Stream → Native → Type 0
 Parse xs ts out = Input xs ts → (src : Bytes) (input : Tokens) →
@@ -66,7 +75,7 @@ Error = rt.error-ParseError
 pub parse_stream : (xs : List ℕ) (ts : Stream) (out : Native) (r : Result Parser Error) → Start ts r →
     (((e : Error) × (r ≡ Err e) × (out ≡ Err e)) ⊎
         ((old : Parser) × (mid : Parser) × (v : NativeStep) × (r ≡ Ok old) × Started ts old ×
-          File xs old mid 0 800 v × Finish (Retry xs) xs mid v out)) → Parse xs ts out
+          File xs old mid 0 800 v × (mid.tokens ≡ old.tokens) × Finish (Retry xs) xs mid v out)) → Parse xs ts out
 unfolding Start max_depth
 parse_stream xs ts out r start (inl h) ready src input bytes same =
     let u = start input same in
@@ -80,6 +89,6 @@ parse_stream xs ts out r start (inr h) ready src input bytes same =
     let ok = ready h.0 h.4 in
     let run = h.5 (λ n left k next. subst (Rest xs h.0 0) (grind only (left, next)) ok.0) in
     let q = run src x.0 first max_depth bytes x.2 refl refl in
-    let retry = λ (miss : h.2 ≡ Ok None). ok.1 h.1 (subst (Exact parse-file xs h.0 h.1 0 800) miss run) in
-    let done = subst (λ z. (z.0 ≡ Ok None → Retry xs z.1) × Finish (Retry xs) xs z.1 z.0 out) q.2 (retry, h.6) in
+    let retry = λ (miss : h.2 ≡ Ok None). ok.1 h.1 h.6 (subst (Exact parse-file xs h.0 h.1 0 800) miss run) in
+    let done = subst (λ z. (z.0 ≡ Ok None → Retry xs z.1) × Finish (Retry xs) xs z.1 z.0 out) q.2 (retry, h.7) in
     complete src input x.0 q.0.1 out path xs bytes (Retry xs) q.0.0 q.1 done.0 done.1

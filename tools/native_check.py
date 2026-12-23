@@ -111,10 +111,12 @@ def checked_batches(target, paths):
     failed = """((λ e err. grind only (err, known.in_err-arena.is)),
     λ a ok. absurd (grind only (ok, known.in_err-arena.is)))"""
     signature = "pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>"
-    paths(target, "check", "parse_checked", signature, "BatchChecked", "Checked", "checked_batches",
-          ("-in_err-arena", "-in_err-check"), ("source.now", "tokens.now"), label="keywords",
-          witnesses=("parse-arena.result", "parse-arena.ensures.keywords"),
-          evidence={"-in_err-arena": failed, "-in_err-check": passed, "": passed})
+    for label, model, proof in (("keywords", "Checked", "checked_batches"),
+                                ("action", "CheckedStream", "checked_stream")):
+        paths(target, "check", "parse_checked", signature, "BatchChecked", model, proof,
+              ("-in_err-arena", "-in_err-check"), ("source.now", "tokens.now"), label=label,
+              witnesses=("parse-arena.result", "parse-arena.ensures." + label),
+              evidence={"-in_err-arena": failed, "-in_err-check": passed, "": passed})
     lib = target / "proofs/Lib.antt"
     anchor = "from Rattle.seedbed_python.specs.BatchChecked use plain_check"
     lib.write_text(link.replace_once(lib.read_text(), anchor, anchor + ", Check as BatchCheck"))

@@ -4535,6 +4535,7 @@ class ImplementationLinks(unittest.TestCase):
             action = proof.split(key, 1)[1].split("\n\n", 1)[0]
             self.assertIn("known.start_parser-state.ensures.model", action)
             self.assertEqual("known.parse_file-found.ensures.action" in action, path != "-in_err-state")
+            self.assertEqual("known.parse_file-found.ensures.frame.0" in action, path != "-in_err-state")
             self.assertEqual("refusal.ensures.action" in action, path in ("-in_err-refusal", ""))
         self.assertEqual(port_runtime.erase("parser", original).split(), port_runtime.erase("parser", linked).split())
 
@@ -4558,9 +4559,14 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertEqual(proof.count("known = plain_check "), 3)
         self.assertEqual(proof.count("known.parse-arena.ensures.keywords"), 3)
-        self.assertEqual(proof.count("known.check.ensures.plain"), 2)
+        self.assertIn("ensures action { batchchecked.CheckedStream source.now tokens.now result }", source.read_text())
+        self.assertEqual(proof.count("known.check.ensures.plain"), 4)
         for path in ("-in_err-arena", "-in_err-check", ""):
             self.assertIn(f"check-parse_checked-returns{path}-clause-keywords known = checked_batches", proof)
+            key = f"check-parse_checked-returns{path}-clause-action known = checked_stream"
+            action = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.parse-arena.ensures.action", action)
+            self.assertEqual("known.check.ensures.plain" in action, path != "-in_err-arena")
         self.assertEqual(port_runtime.erase("check", original).split(),
                          port_runtime.erase("check", source.read_text()).split())
 

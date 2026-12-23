@@ -243,10 +243,9 @@ def batch_parse(target, paths):
               witnesses=("borrow-parse_statements.new", "parse_statements-found.result",
                          "parse_statements-found.ensures." + label, "end-state"),
               recursive=True, evidence=results, label=retry_label)
-        frame = "known.parse_file-found.ensures.frame.0, " if label == "keywords" else ""
         run = f"""(inr (known.in_ok-state.field-0, known.borrow-parse_file.new, known.parse_file-found.result,
     known.in_ok-state.is, grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is),
-    known.parse_file-found.ensures.{label}, {frame}{{}}))"""
+    known.parse_file-found.ensures.{label}, known.parse_file-found.ensures.frame.0, {{}}))"""
         file_error = "grind only known.in_err-found.is"
         missing = "grind only (known.in_ok-found.is, known.in-None.is)"
         failure = f"""known.borrow-refusal.new, known.refusal.result, known.refusal.ensures.{retry_label},

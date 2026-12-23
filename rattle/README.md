@@ -2768,6 +2768,15 @@ For files whose supported starts are limited to `pass`, `break` and
 allocations leave the nodes unchanged. Finishing the file retains
 their entire prefix, appends the module and assigns its ID as root.
 
+`Whole.stream_file` connects the public tokenizer, parser and checked
+parser on the same bytes and token vector. It needs the source length
+bound, a successful specified tokenization and `StreamFile.Input`.
+The parser's frame proof preserves the token stream across any retry.
+`Whole.empty_stream` discharges both loop conditions at EOF.
+The raw result satisfies `FileAgrees`. A parser error transfers
+directly to `CheckedAgrees`. A successful parse still requires
+`Quiet` tokens and a `Flat` tree for this checker proof.
+
 `Whole.keyword_file` composes the public tokenizer and parser
 on the same bytes. It transfers the Rust `FileAgrees` theorem to
 the native result using the translated token-count bound, with

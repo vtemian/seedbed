@@ -17,6 +17,7 @@ from Rattle.seedbed_python.specs.Agreement use Vector, slice, Agrees, Complete, 
 from Rattle.seedbed_python.specs.BatchLoop use Lines, Start
 from Rattle.seedbed_python.specs.BatchParse use Parse
 use Rattle.seedbed_python.specs.BatchChecked as batch
+use Rattle.seedbed_python.specs.StreamFile as stream
 from Rattle.seedbed_python.specs.Arena use max64, size
 from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
 from Rattle.seedbed_python.specs.CheckEmpty use Marker
@@ -370,6 +371,49 @@ ParsedFile src v out = (t : Returned parser.Tree model.ParseError) ×
     (raw_parse src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ t) ×
     (out ≡ result project.tree-Tree project.error-ParseError t) × Syntax src v t
 
+abbrev Read : List ℕ → Native → Bytes → Stream → Type 0
+Read xs r src ts = (r ≡ Ok ts) × (expected xs ≡ Ok ts) ×
+    (v : Vector) × (tokenize src ≡ returned ⦃cα = tokens⦄ (success v)) × (ts ≡ view (values v))
+
+read : (xs : List ℕ) (r : Native) (h : Public xs r) (ts : Stream) →
+    2 * length xs + 4 ≤ Usize-max → expected xs ≡ Ok ts → Read xs r h.1 ts
+read xs r h ts room spec =
+    let lex = h.5 (grind only room) in
+    let ok = lex.1 ∙ spec in
+    let found = recover lex.0.0 ts (sym ok ∙ lex.0.2) in
+    (ok, spec, found.0, lex.0.1 ∙ ap (returned ⦃cα = tokens⦄) found.1, found.2)
+
+abbrev pub StreamFile : List ℕ → Native → Bytes → Stream → Type 0
+StreamFile xs r src ts = (r ≡ Ok ts) × (expected xs ≡ Ok ts) ×
+    (v : Vector) × (tokenize src ≡ returned ⦃cα = tokens⦄ (success v)) × (ts ≡ view (values v)) ×
+    ((out : parser.Native) → stream.Parse xs ts out → ParsedFile src v out) ×
+    ((out : parser.Native) → batch.CheckedStream xs ts out →
+        (t : Returned parser.Tree model.ParseError) ×
+        (raw_parse src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ t) × Syntax src v t ×
+        (batch.Allowed ts (result project.tree-Tree project.error-ParseError t) →
+            (out ≡ result project.tree-Tree project.error-ParseError t) ×
+            (parse_checked src (slice v) ≡ returned ⦃cα = parser.code parser.tree⦄ t) × Agrees src v t))
+
+pub stream_file : (xs : List ℕ) (r : Native) (h : Public xs r) (ts : Stream) →
+    2 * length xs + 4 ≤ Usize-max → expected xs ≡ Ok ts → stream.Input xs ts → StreamFile xs r h.1 ts
+stream_file xs r h ts room spec covered =
+    let a = read xs r h ts room spec in
+    let v = a.2 in
+    let path = Slice-from_val model.Token model.Token-coded (values v) (Vec-property model.Token model.Token-coded v) in
+    let same = a.4 ∙ ap view (sym path) in
+    let matches = syntax h.1 v (grind only (room, h.2)) a.3 in
+    let agrees = file h.1 v (grind only (room, h.2)) a.3 in
+    (a.0, spec, v, a.3, a.4, (λ out parser.
+        let p = parser covered h.1 (slice v) h.2 same in
+        (p.0, p.1, p.2, matches p.0 p.1)), λ out checked.
+        let p = checked covered h.1 (slice v) h.2 same in
+        (p.0, p.1, matches p.0 p.1, λ allowed.
+            let b = p.2 allowed in (b.0, b.1, agrees p.0 b.1)))
+
+pub empty_stream : (r : Native) (h : Public [] r) → StreamFile [] r h.1 (eof 0 ∷ [])
+unfolding filter_map
+empty_stream r h = stream_file [] r h (eof 0 ∷ []) (grind only max64) refl (stream.at_eof [] (eof 0 ∷ []) refl)
+
 abbrev pub KeywordFile : List ℕ → Native → Bytes → Stream → Type 0
 KeywordFile xs r src ts = (r ≡ Ok ts) × (expected xs ≡ Ok ts) ×
     (v : Vector) × (tokenize src ≡ returned ⦃cα = tokens⦄ (success v)) × (ts ≡ view (values v)) ×
@@ -379,15 +423,12 @@ pub keyword_file : (xs : List ℕ) (r : Native) (h : Public xs r) (ts : Stream) 
     2 * length xs + 4 ≤ Usize-max → expected xs ≡ Ok ts → Lines (filtered ts) 0 →
     KeywordFile xs r h.1 ts
 keyword_file xs r h ts room spec covered =
-    let lex = h.5 (grind only room) in
-    let ok = lex.1 ∙ spec in
-    let found = recover lex.0.0 ts (sym ok ∙ lex.0.2) in
-    let v = found.0 in
-    let run = lex.0.1 ∙ ap (returned ⦃cα = tokens⦄) found.1 in
-    let matches = syntax h.1 v (grind only (room, h.2)) run in
+    let a = read xs r h ts room spec in
+    let v = a.2 in
+    let matches = syntax h.1 v (grind only (room, h.2)) a.3 in
     let path = Slice-from_val model.Token model.Token-coded (values v) (Vec-property model.Token model.Token-coded v) in
-    (ok, spec, v, run, found.2, λ out checked.
-        let p = checked covered h.1 (slice v) h.2 (found.2 ∙ ap view (sym path)) in
+    (a.0, spec, v, a.3, a.4, λ out checked.
+        let p = checked covered h.1 (slice v) h.2 (a.4 ∙ ap view (sym path)) in
         (p.0, p.1, p.2, matches p.0 p.1))
 
 abbrev pub CheckedKeywords : List ℕ → Native → Bytes → Stream → Type 0
