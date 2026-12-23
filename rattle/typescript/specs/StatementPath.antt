@@ -116,7 +116,7 @@ child {cap} {s} {k} {first} {stop} {kids} d =
 block-roles : (cap : ℕ) {s : List ℕ} {i j : ℕ} {rows : View} → Braces cap s i j rows → Roles s 242 i j rows
 block-roles cap body =
     (body.0, cap, grind, grind,
-        (λ _. (body.1, body.2, body.3, body.4, body.5), grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind))
+        (λ _. (body.1, body.2, body.3, body.4, body.5), grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind))
 
 pub follow : {s : List ℕ} {i j : ℕ} {v : View} {k first stop : ℕ} {kids : View} →
     Body s i v j → Reach v k first stop kids → Roles s k first stop kids

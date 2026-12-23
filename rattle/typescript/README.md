@@ -238,6 +238,14 @@ name and braces of each enum declaration. The members follow in source
 order. Each has a literal or computed property key and an optional
 initializer introduced by an equals sign.
 
+[AliasFields](specs/AliasFields.antt) and [InterfaceFields](specs/InterfaceFields.antt)
+recover the name and type parameter list after the modifier prefix and
+keyword. Aliases require an equals sign, a type or an `intrinsic` leaf
+and a semicolon or implicit end. Interfaces have heritage clauses followed
+by a braced list. [TypeBodyFields](specs/TypeBodyFields.antt) constrains
+the order, spans and root kinds of those members. Swapping the heritage
+and member lists failed verification.
+
 Paths through function and class expressions and other field roles
 remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate
