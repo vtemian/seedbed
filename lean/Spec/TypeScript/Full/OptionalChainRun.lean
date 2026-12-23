@@ -1,4 +1,5 @@
 import Spec.TypeScript.Combinators
+import Spec.TypeScript.EvalScope
 import Spec.TypeScript.Full.Incremental
 
 namespace Spec.TypeScript.Full
@@ -26,7 +27,7 @@ theorem run_incremental_optional_chain (d : Nat) (on : extra .optional_chain = t
       .fail (chainEntry src ctx d pos) := by
   rw [run, incremental_step (body := optionalChain) on rfl]
   change eval src (run (incremental extra) src d) ctx pos optionalChain = _
-  rw [optionalChain, eval, eval, chainStart, eval_tag, ite_eq_left (by rfl), eval, eval,
+  rw [optionalChain, eval, eval, chainStart, eval_tag, ite_eq_left (by rfl), eval_mapWithContext, eval,
     tok, eval, chainEntry]
   cases scan src pos .normal ctx.mode with
   | error => rfl

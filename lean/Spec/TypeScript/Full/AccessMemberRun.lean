@@ -77,7 +77,7 @@ private theorem elem_choice (s : AccessSite) :
   cases ctx.flags.decorator with
   | true => rfl
   | false =>
-    simp only [eval_ref]
+    simp only [eval_ref, Bool.not_false, ↓reduceIte]
     cases call .element_access ctx pos <;> rfl
 
 private theorem tag_choice (s : AccessSite) :
@@ -98,7 +98,7 @@ private theorem bang_choice (s : AccessSite) :
     by_cases hk : t.kind = .bang
     · have he : t.kind ≠ .eof := by rw [hk]; decide
       simp only [ite_eq_left (And.intro hk he)]
-      cases hb : t.precedingLineBreak <;> simp [hk, hb, markReply, actionGroup, choiceReply,
+      cases t.precedingLineBreak <;> simp [hk, markReply, actionGroup, choiceReply,
         AccessSite.bangLabel]
     · simp [hk, markReply, actionGroup, choiceReply]
 
@@ -121,7 +121,8 @@ private theorem eval_actions (s : AccessSite)
     choiceReply (actionGroup (eval src (run (incremental extra) src d) ctx pos (accessActions s)))
       (accessOptional ctx s (run (incremental extra) src d) pos) =
       accessMember src ctx s (run (incremental extra) src d) pos := by
-  rw [accessActions, eval_choice, choose_action, angle_choice s _ angles off,
+  unfold accessActions
+  rw [eval_choice, choose_action, angle_choice s _ angles off,
     memberSuffix, eval_choice, choose_action, eval_choice, choose_action, eval_choice,
     choose_action, bang_choice, tag_choice, elem_choice, prop_choice]
 
