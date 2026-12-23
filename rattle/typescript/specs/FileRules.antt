@@ -116,15 +116,17 @@ Parse source tsx result =
     (a b : Parser) × (status : Step) ×
     Initial source tsx a × File a b status × Report b status result
 
-abbrev pub Checked : List ℕ → Bool → Output → Type 0
-Checked source tsx result =
-    (raw : Output) × Parse source tsx raw ×
+abbrev pub Check : List ℕ → Output → Output → Type 0
+Check source raw result =
     elim raw [
       | Err e ↦ result ≡ Err e
       | Ok nodes ↦
           (Valid nodes (length source) → result ≡ Ok nodes) ×
           (¬ (Valid nodes (length source)) → result ≡ Err record { code = 0; offset = length source })
     ]
+
+abbrev pub Checked : List ℕ → Bool → Output → Type 0
+Checked source tsx result = (raw : Output) × Parse source tsx raw × Check source raw result
 
 abbrev pub Complete : List ℕ → Bool → List Node → Type 0
 Complete source tsx nodes =

@@ -613,4 +613,5 @@ pub mod ActionResult
 pub mod FileFailure
 pub mod CopyView
 pub mod FileBudget
+pub mod DeclarationFile
 pub mod Induction

@@ -34,7 +34,7 @@ pub selected : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {a b : Parser} {r : Ste
 selected h clear d x =
     (x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11, preview h clear d x.12)
 
-ordinary : {b : Parser} {r : Step} {out : Output} → Report b r out → Clear out → Clear r
+pub ordinary : {b : Parser} {r : Step} {out : Output} → Report b r out → Clear out → Clear r
 ordinary {r = Ok _} _ _ = tt
 ordinary {r = Err e} answer clear = λ limit.
     refusal {e = e} clear (grind only (answer, limit)) limit

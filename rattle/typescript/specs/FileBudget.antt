@@ -39,7 +39,7 @@ Stable spec s tsx out =
     ((e : Diagnostic) → out ≡ Err e → e.code ≡ 2321 →
         (lo : ℕ) → lo ≤ 256 → (other : Output) → ¬ (Settled spec lo s tsx other))
 
-establish : {spec : Grammar} {s : List ℕ} {tsx : Bool} {out : Output} →
+pub establish : {spec : Grammar} {s : List ℕ} {tsx : Bool} {out : Output} →
     Replay spec s tsx → Unique spec s tsx → spec 256 s tsx out → Stable spec s tsx out
 establish {spec} move unique d =
     let answer = unique 256 _ d in

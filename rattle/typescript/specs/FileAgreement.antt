@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.AwaitCursor use activate
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, statement, node
 from Rattle.seedbed_typescript.specs.DispatchAt cap use Dispute, dispute
-from Rattle.seedbed_typescript.specs.FileRules cap use File, Prefix, empty, snoc, End, Error, Completed, Parse, Initial, Output, Checked, Selected, Preview
+from Rattle.seedbed_typescript.specs.FileRules cap use File, Prefix, empty, snoc, End, Error, Completed, Parse, Initial, Output, Checked, Check, Selected, Preview
 from Rattle.seedbed_typescript.specs.FileChoice use seed, unique as schedule-unique
 from Rattle.seedbed_typescript.specs.Maximal use Path, done, more
 use Rattle.seedbed_typescript.specs.Movement as movement
@@ -295,18 +295,21 @@ determined (a, b, r, origin, (x, pre, stop), report) ready _ (p, c, t, input, (y
     let equal = agree-path {a = a} {c = c} {y = y} {s = t} l ready (rw same u) in
     grind only (equal, report, right)
 
-pub checked-determined : {s : List ℕ} {tsx : Bool} {out : Output} → (d : Checked s tsx out) →
-    Ready d.1 → (other : Output) → Checked s tsx other → out ≡ other
-checked-determined (Err _, first, x) h _ (other, second, y) =
-    grind only (x, rw (← determined first h other second) at y)
-checked-determined {s} {out = actual} (Ok nodes, first, x) h out (other, second, y) =
-    let status = rw (← determined first h other second) at y in
+pub same-check : {s : List ℕ} {raw actual out : Output} →
+    Check s raw actual → Check s raw out → actual ≡ out
+same-check {raw = Err _} x y = grind only (x, y)
+same-check {s} {raw = Ok nodes} {actual} {out} x status =
     elim (same-output actual out) [
       | inl ok ↦ ok
       | inr neq ↦
           let invalid : ¬ (tree.File nodes (length s)) = λ good. neq (grind only (x.0 good, status.0 good)) in
           grind only (x.1 invalid, status.1 invalid)
     ]
+
+pub checked-determined : {s : List ℕ} {tsx : Bool} {out : Output} → (d : Checked s tsx out) →
+    Ready d.1 → (other : Output) → Checked s tsx other → out ≡ other
+checked-determined {s} (raw, first, x) h _ (other, second, y) =
+    same-check {s = s} {raw = raw} x (rw (determined first h other second) y)
 
 end-ready : {a b p : Parser} {r : Step} → (h : Halt a b r p) →
     EndReady {a = a} {b = b} {p = p} {r = r} h

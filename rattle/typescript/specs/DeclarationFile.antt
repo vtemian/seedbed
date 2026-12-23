@@ -1,0 +1,54 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, Ok, Err, ◌≡◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.LookProof use unique
+from Rattle.seedbed_typescript.specs.FileRules use Seed, File, Check
+from Rattle.seedbed_typescript.specs.File use Report, Output
+from Rattle.seedbed_typescript.specs.FileProof use Exact
+from Rattle.seedbed_typescript.specs.FileAgreement use same-file, same-check
+from Rattle.seedbed_typescript.specs.FileReplay use file, ordinary
+from Rattle.seedbed_typescript.specs.FileBudget use Grammar, Stable, establish
+from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
+
+abbrev pub Parse : Grammar
+Parse cap s tsx out =
+    (a b : Parser) × (r : Step) × Seed cap s tsx a × File cap a b r × Report b r out
+
+abbrev pub Checked : Grammar
+Checked cap s tsx out = (raw : Output) × Parse cap s tsx raw × Check cap s raw out
+
+determined : {cap : ℕ} {s : List ℕ} {tsx : Bool} {x y : Output} →
+    Parse cap s tsx x → Parse cap s tsx y → x ≡ y
+determined {cap} (a, b, r, o, run, answer) (p, q, t, i, other, output) =
+    let same : a ≡ p = grind only (o, i, unique o.3 i.3) in
+    let final = same-file cap {a = a} {b = b} {c = q} {r = r} {s = t} run (rw same other) in
+    grind only (final, answer, output)
+
+checked : {cap : ℕ} {s : List ℕ} {tsx : Bool} {x y : Output} →
+    Checked cap s tsx x → Checked cap s tsx y → x ≡ y
+checked {cap} {s} (raw, first, x) (other, second, y) =
+    same-check cap {s = s} {raw = raw} x (rw (determined first second) y)
+
+pub exact : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    Parse cap s tsx out → Exact (Parse cap) s tsx out
+exact d _ = (λ eq. rw (← eq) d, determined d)
+
+pub checked-exact : {cap : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    Checked cap s tsx out → Exact (Checked cap) s tsx out
+checked-exact d _ = (λ eq. rw (← eq) d, checked d)
+
+raise : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    lo ≤ hi → Clear out → Parse lo s tsx out → Parse hi s tsx out
+raise h clear (a, b, r, o, run, answer) =
+    (a, b, r, o, file h (ordinary {b = b} {r = r} answer clear) run, answer)
+
+raise-checked : {lo hi : ℕ} {s : List ℕ} {tsx : Bool} {out : Output} →
+    lo ≤ hi → Clear out → Checked lo s tsx out → Checked hi s tsx out
+raise-checked h clear (Err e, d, x) = (Err e, raise h (refusal {e = e} clear x) d, x)
+raise-checked h _ (Ok nodes, d, x) = (Ok nodes, raise h tt d, x)
+
+pub stable : {s : List ℕ} {tsx : Bool} {out : Output} → Parse 256 s tsx out → Stable Parse s tsx out
+stable d = establish {spec = Parse} (λ _ _ _ h ok x. raise h ok x) (λ _ _. exact) d
+
+pub checked-stable : {s : List ℕ} {tsx : Bool} {out : Output} → Checked 256 s tsx out → Stable Checked s tsx out
+checked-stable d = establish {spec = Checked} (λ _ _ _ h ok x. raise-checked h ok x) (λ _ _. checked-exact) d
