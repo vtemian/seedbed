@@ -189,11 +189,11 @@ mod tests {
         };
         assert_eq!(loop_node.span.stop, stop);
         assert_eq!(s.log.checkpoint(), tokens);
-        let (first, last) = match s.node(loop_node.id).unwrap().kind {
-            Kind::DoStatement(body, test) if post => (body, test),
-            Kind::WhileStatement(test, body) if !post => (test, body),
-            _ => panic!("unexpected iteration in {src}"),
+        let kind = &s.node(loop_node.id).unwrap().kind;
+        let (Kind::DoStatement(first, last) | Kind::WhileStatement(first, last)) = *kind else {
+            panic!("unexpected iteration in {src}")
         };
+        assert_eq!(matches!(kind, Kind::DoStatement(..)), post);
         assert!(s.node(first).unwrap().span.stop <= s.node(last).unwrap().span.start);
     }
 

@@ -25,10 +25,10 @@ fn for_uses_missing_let_list_and_distinguishes_the_of_binding() {
             panic!("expected for loop in {src}")
         };
         assert_eq!(p.span.stop, src.len());
-        let id = match s.node(p.id).unwrap().kind {
-            Kind::ForOfStatement(None, id, ..) => id,
-            Kind::ForStatement(Some(id), None, None, _) => id,
-            _ => panic!("unexpected shape"),
+        let (Kind::ForOfStatement(None, id, ..) | Kind::ForStatement(Some(id), None, None, _)) =
+            s.node(p.id).unwrap().kind
+        else {
+            panic!("unexpected shape")
         };
         let initial = s.node(id).unwrap();
         let Some((using, missing)) = expected else {
@@ -69,16 +69,16 @@ fn header_allows_in_again_after_the_first_separator() {
                 panic!("expected for loop in {src}")
             };
             assert_eq!(p.span.stop, src.len());
-            match s.node(p.id).unwrap().kind {
-                Kind::ForOfStatement(aw, _, value, _) => {
-                    assert_eq!(aw.is_some(), src.starts_with("for await"));
-                    assert!(s.node(value).unwrap().context.allow_in);
-                }
-                Kind::ForInStatement(_, id, _) | Kind::ForStatement(_, Some(id), _, _) => {
-                    assert!(s.node(id).unwrap().context.allow_in);
-                }
-                Kind::ForStatement(_, None, _, _) => {}
-                _ => panic!("unexpected loop"),
+            let kind = &s.node(p.id).unwrap().kind;
+            if let Kind::ForOfStatement(aw, _, value, _) = *kind {
+                assert_eq!(aw.is_some(), src.starts_with("for await"));
+                assert!(s.node(value).unwrap().context.allow_in);
+            } else if let Kind::ForInStatement(_, id, _) | Kind::ForStatement(_, Some(id), _, _) =
+                *kind
+            {
+                assert!(s.node(id).unwrap().context.allow_in);
+            } else {
+                assert!(matches!(kind, Kind::ForStatement(_, None, _, _)));
             }
         }
     }
