@@ -408,8 +408,9 @@ statement has an observed semicolon and no children, while a loop's
 layout identifies its body and leaves the header to the loop rules.
 
 [CompilerFields](specs/CompilerFields.antt) gives an independent child
-layout for all 30 ordinary statement kinds and 27 expression-related
-kinds, including template spans. [The generator](generate.mjs)
+layout for all 30 ordinary statement kinds, 27 expression-related
+kinds including template spans, and the 24 dedicated type-node kinds.
+[The generator](generate.mjs)
 calls TypeScript 5.9.3's `forEachChild` on a probe for each kind and reads
 the visited members from `typescript.d.ts` with the compiler's type checker.
 This recovers order, single versus array, optionality and inherited
@@ -478,6 +479,50 @@ the same type. The grammar's tree actions and source positions carry
 the additional constraints. The theorem covers successful outputs
 and the stated paths. It does not characterize all compiler recovery
 trees or imply that the two parsers accept the same files.
+
+### Type-node field proofs
+
+The pinned compiler places 24 kinds between `FirstTypeNode` (183) and
+`LastTypeNode` (206). Each has a field derivation on a successful path
+of [the Rattle type parser](src/parser/types.rt). The table identifies
+where to find that derivation. A row counts a layout once even when
+several productions can build it.
+
+| Kinds | Rattle entry points | Proven fields |
+| --- | --- | --- |
+| 183, 197, 198 | `parse_return_type`, `parse_assertion`, `parse_base` | [Predicate name, optional asserts and type, grouped type and childless this](specs/TypeAgreement.antt) |
+| 184, 187, 206 | `parse_reference` | [Entity names, ordered type arguments and import argument, optional attributes and qualifier](specs/ReferenceAgreement.antt) |
+| 185, 186, 195 | `parse_type`, `type_expression` | [Function and constructor signatures and all four conditional branches](specs/TypeResult.antt) |
+| 188 | `parse_type_body`, `parse_base` | [Member sequence on the ordinary object branch](specs/SignatureAgreement.antt) |
+| 189, 196, 199, 200 | `parse_index_type`, `parse_infer`, `parse_operand` | [Array element, inferred parameter, operand of a type operator, object and index](specs/TypeOperandAgreement.antt) |
+| 190, 191, 192, 203 | `parse_tuple`, `parse_tuple_type`, `parse_tuple_member` | [Ordered members, optional and rest types, spread, label, question and value](specs/TupleAgreement.antt) |
+| 193, 194 | `parse_union`, `parse_intersection` | [Nonempty type lists with or without a leading separator](specs/UnionAgreement.antt) |
+| 201 | `mapped_parameter`, `parse_mapped` | [Readonly modifier, parameter, remapped name, question modifier, value and trailing members](specs/MappedAgreement.antt) |
+| 202 | `parse_base` | [Literal, including a negative number's unary expression](specs/LiteralAgreement.antt) |
+| 204, 205 | `parse_template_type` | [Head, typed spans and resumed middle or final tail token](specs/TemplateTypeAgreement.antt) |
+
+For a function type the compiler visits a modifier slot missing from
+its declaration. The schema requires that slot to be empty. Constructor
+types may carry `abstract`. For a tuple element written `T?`, the proof
+uses the single child of the nullable result to establish the optional
+type layout. It proves that changing the last row's kind preserves the
+earlier rows, child index and span. Assigning the rest kind in that
+Rattle update failed verification. Swapping the label and question
+mark in the proposed child order also failed.
+
+These proofs apply at different boundaries. When a rule finishes a node
+from a saved mark, its span proof uses the mark at the start of the
+production. An index suffix needs a preceding type. The type and tuple
+results use `Grows [] a.nodes`, which says the existing rows encode a
+forest. Object bodies and mapped types also use a valid source cursor
+([Ready](specs/LoopSlots.antt)). The recursive type result retains
+conditional branches, union and intersection structure, operands and
+reference layouts. Some other atoms retain only their kind there. Their
+detailed field proofs apply at their own rules. A theorem about every
+nested type in a final file remains open. The 24-kind range excludes
+keyword types, expression-with-type-arguments and JSDoc nodes also
+recognized by `isTypeNode`. This count measures field proofs and gives
+no completeness guarantee for accepted source strings.
 
 [ExpressionStart](specs/ExpressionStart.antt) excludes EOF at the
 start of any successful expression, including a committed arrow.
