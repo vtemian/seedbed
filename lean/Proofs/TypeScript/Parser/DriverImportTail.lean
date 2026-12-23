@@ -36,10 +36,10 @@ theorem Ready.advance (h : Ready src s t head ctx arg attrs first) (u : full.Par
 
 theorem Ready.start_spec (h : Ready src s t head ctx arg attrs first) :
     start src t head ⦃ next out => Delivers src (head.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.importTailReply (specSource src) ctx
+      (nodePost src s (Initial.prependReply first (Full.importTypeTailReply (specSource src) ctx
         (Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val)
         head.start.val arg attrs head.q.pos.val))) next out ⦄ := by
-  unfold start Full.importTailReply Full.importQualifierReply
+  unfold start Full.importTypeTailReply Full.importQualifierReply
   apply WP.spec_bind (import_token.take_spec src t head.q.pos .Dot .Token ctx h.mode
     h.ext.2.1 True.intro)
   rintro ⟨r, u⟩ ⟨more, post⟩

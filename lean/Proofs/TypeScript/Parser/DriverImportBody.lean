@@ -11,7 +11,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .import_type_body ctx q.pos.val)) k u ⦄ := by
-  rw [Full.run_incremental_import_type_body _ rfl, Full.importBodyReply, Full.importHeadReply]
+  rw [Full.run_incremental_import_type_body _ rfl, Full.importBodyReply, Full.importTypeHeadReply]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]
   apply WP.spec_bind (import_token.take_spec src s q.pos .KwImport (.Word q.context) ctx hm h hc)
   rintro ⟨r, t⟩ ⟨ext, post⟩

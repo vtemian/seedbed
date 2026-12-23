@@ -15,7 +15,7 @@ abbrev deliver (src : Slice U8) (ctx : Initial.Context) (depth origin : Nat)
     (first : Initial.Derivation) (a : Initial.Reply (Token × Full.Node × Option Full.Node)) :=
   Initial.bindReply (Initial.markReply .import_type_body "parentheses" origin
     (Initial.prependReply first a)) fun (kw, arg, attrs) q =>
-      Full.importTailReply (specSource src) ctx
+      Full.importTypeTailReply (specSource src) ctx
         (Initial.run (Full.incremental Full.driverRules) (specSource src) depth)
         kw.span.start arg attrs q
 

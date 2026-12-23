@@ -6,7 +6,7 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def importHeadReply (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) :
+def importTypeHeadReply (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) :
     Reply (Token × Node × Option Node) :=
   markReply .import_type_body "parentheses" pos
     (bindReply (importWord src ctx pos .kwImport) fun kw p =>
@@ -27,7 +27,7 @@ def importArguments (ctx : Context) (start : Nat) (arg : Node) (attrs name : Opt
   bindReply (optReply pos (markReply .import_type_body "arguments" pos child)) fun args stop =>
     .hit (Node.imported ctx ⟨start, stop⟩ arg attrs name args) stop {}
 
-def importTailReply (src : Source) (ctx : Context) (call : Call Value) (start : Nat)
+def importTypeTailReply (src : Source) (ctx : Context) (call : Call Value) (start : Nat)
     (arg : Node) (attrs : Option Node) (pos : Nat) : Reply Node :=
   bindReply (optReply pos (importQualifierReply src ctx pos call)) fun name q =>
     importArguments ctx start arg attrs name q
@@ -35,8 +35,8 @@ def importTailReply (src : Source) (ctx : Context) (call : Call Value) (start : 
 
 def importBodyReply (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) :
     Reply Node :=
-  bindReply (importHeadReply src ctx pos call) fun (kw, arg, attrs) q =>
-    importTailReply src ctx call kw.span.start arg attrs q
+  bindReply (importTypeHeadReply src ctx pos call) fun (kw, arg, attrs) q =>
+    importTypeTailReply src ctx call kw.span.start arg attrs q
 
 variable {src : Source} {call : Call Value} {ctx : Context} {pos d : Nat}
   {extra : Rule → Bool} {v : Node} {stop : Nat} {tr : Derivation}
@@ -67,21 +67,21 @@ private theorem import_mark_map {α β : Type} (f : α → β) (a : Reply α) (r
 
 theorem eval_importHead :
     eval src call ctx pos (.map importHeadValue importTypeHead) =
-      importHeadReply src ctx pos call := by
+      importTypeHeadReply src ctx pos call := by
   simp only [eval_map, importTypeHead, eval_tag, ite_eq_left (show enabled .import_type_body
       ⟨"parentheses", by decide⟩ ctx = true by rfl), import_mark_map, eval_seq, eval_cut,
     eval_importWord (k := .kwImport) (by decide), Form.delimited, eval_opt, eval_ref,
     eval_importRequired (k := .leftParen) (by decide),
     eval_typeCloseReply (kind := .rightParen) (by decide), bindReply_assoc, bindReply_pure,
     import_cut_bind, import_cut_hit, import_cut_required, import_cut_close, import_cut_opt,
-    import_cut_twice, importHeadValue, importHeadReply]
+    import_cut_twice, importHeadValue, importTypeHeadReply]
 
 theorem eval_importBody :
     eval src call ctx pos importTypeBody = importBodyReply src ctx pos call := by
   rw [importBodyReply, ← eval_importHead]
   simp only [importTypeBody, eval_importMap, eval_map, eval_seq, eval_opt, eval_importQualifier,
     eval_attachedTypeArguments (r := .import_type_body) ⟨"arguments", by decide⟩ (by rfl),
-    eval_here, bindReply_assoc, bindReply_pure, importHeadValue, importTailReply, importArguments]
+    eval_here, bindReply_assoc, bindReply_pure, importHeadValue, importTypeTailReply, importArguments]
 
 theorem run_incremental_import_type_body (d : Nat) (on : extra .import_type_body = true) :
     run (incremental extra) src (d + 1) .import_type_body ctx pos =
