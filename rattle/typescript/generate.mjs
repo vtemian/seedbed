@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, checkLayouts, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, checkLayouts, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, invalidNames, jsxFields, listCases, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -168,8 +168,22 @@ function parameterPredicates({ identifier, reserved, patterns, receiver, rest, o
   ]
 }
 
+function namePredicates(rows) {
+  const cases = rows.map(({ head, blank, invalid, missing }) =>
+    `    (k ≡ ${head} × (((next ≡ ${blank}) × code ≡ ${missing}) ⊎ (¬ (next ≡ ${blank}) × code ≡ ${invalid})))`)
+  return [
+    '',
+    'abbrev pub DeclarationHead : ℕ → Type 0',
+    'DeclarationHead k = ' + alternatives(rows.map(row => row.head)), '',
+    'abbrev pub InvalidName : ℕ → ℕ → ℕ → Type 0',
+    'InvalidName k next code =',
+    cases.join(' ⊎\n')
+  ]
+}
+
 output('specs/CompilerLookahead.antt', [
-  ...declarationPredicates(declarationLookahead(parser)), ...parameterPredicates(parameterGuard(parser))
+  ...declarationPredicates(declarationLookahead(parser)), ...parameterPredicates(parameterGuard(parser)),
+  ...namePredicates(invalidNames(parser))
 ])
 
 const levelTests = [...levels].sort(([a], [b]) => b - a).map(([rank, kinds]) =>

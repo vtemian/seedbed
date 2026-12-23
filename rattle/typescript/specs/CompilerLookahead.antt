@@ -79,3 +79,13 @@ restToken = 26
 
 abbrev pub optionalToken : ℕ
 optionalToken = 58
+
+abbrev pub DeclarationHead : ℕ → Type 0
+DeclarationHead k = (k ≡ 120) ⊎ (k ≡ 144) ⊎ (k ≡ 145) ⊎ (k ≡ 156)
+
+abbrev pub InvalidName : ℕ → ℕ → ℕ → Type 0
+InvalidName k next code =
+    (k ≡ 120 × (((next ≡ 19) × code ≡ 1438) ⊎ (¬ (next ≡ 19) × code ≡ 2427))) ⊎
+    (k ≡ 144 × (((next ≡ 19) × code ≡ 1437) ⊎ (¬ (next ≡ 19) × code ≡ 2819))) ⊎
+    (k ≡ 145 × (((next ≡ 19) × code ≡ 1437) ⊎ (¬ (next ≡ 19) × code ≡ 2819))) ⊎
+    (k ≡ 156 × (((next ≡ 64) × code ≡ 1439) ⊎ (¬ (next ≡ 64) × code ≡ 2457)))
