@@ -174,7 +174,7 @@ mod tests {
 
     #[test]
     fn a_pending_type_restores_the_live_prefix() {
-        let src = b"p (T)";
+        let src = b"p ({[K in T]: U})";
         let mut s = Parser::empty(Mode::Ts);
         let name = Rule::Node(NodeRule::IdentifierReference);
         let Ok(Value::Node(p)) = probe_incremental(src, &mut s, request(1, false), name) else {
@@ -184,7 +184,9 @@ mod tests {
         q.pos = p.span.stop;
         assert!(matches!(
             probe_incremental(src, &mut s, q, GROUP),
-            Err(StageError::Pending(Rule::Node(NodeRule::JsdocQuestionType)))
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::MappedTypeParameter
+            )))
         ));
         assert_eq!(s.log.checkpoint(), 1);
         q.depth = 1;

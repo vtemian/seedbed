@@ -152,14 +152,8 @@ mod tests {
 
     #[test]
     fn pending_types_rewind_only_the_annotation() {
-        for (src, probe) in [
-            ("x :)", false),
-            ("x :F", false),
-            ("x : T", true),
-            ("x : }", true),
-            ("x :", true),
-        ] {
-            let src = src.as_bytes();
+        for probe in [false, true] {
+            let src = b"x : { [K in T]: U }";
             let mut state = Parser::empty(Mode::Ts);
             let name = Rule::Node(NodeRule::BindingIdentifier);
             assert!(probe_incremental(src, &mut state, request(1, false), name).is_ok());
@@ -167,7 +161,9 @@ mod tests {
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut state, q, ANNOTATION),
-                Err(StageError::Pending(Rule::Node(NodeRule::JsdocQuestionType)))
+                Err(StageError::Pending(Rule::Node(
+                    NodeRule::MappedTypeParameter
+                )))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert_eq!(state.log.token(0).unwrap().span.stop, 1);

@@ -427,7 +427,7 @@ mod tests {
         if text.ends_with("=> {})") {
             assert!(matches!(target, Rule::Node(NodeRule::Block)));
         } else {
-            assert!(matches!(target, Rule::Node(NodeRule::JsdocQuestionType)));
+            assert!(matches!(target, Rule::Node(NodeRule::MappedTypeParameter)));
         }
         assert_eq!(s.log.checkpoint(), 1);
         assert_eq!(s.log.token(0).unwrap().span.stop, 1);
@@ -437,10 +437,10 @@ mod tests {
     #[test]
     fn pending_constraints_and_defaults_restore_the_previous_prefix() {
         for text in [
-            "p const T = X",
-            "p in T extends F<U>",
-            "p T extends -1 = X",
-            "p out T extends +x = Y",
+            "p const T = {[K in X]: T}",
+            "p in T extends {[K in U]: T}",
+            "p T extends -1 = {[K in X]: T}",
+            "p out T extends +x = {[K in Y]: T}",
             "p T extends +x(z => {})",
         ] {
             check_pending(text, Mode::Ts);

@@ -378,7 +378,10 @@ mod tests {
     #[test]
     fn pending_or_missing_binding_rewinds_every_group_and_preserves_earlier_tokens() {
         for (text, target) in [
-            ("p @a ...x?: T", Some(NodeRule::JsdocQuestionType)),
+            (
+                "p @a ...x?: {[K in T]: U}",
+                Some(NodeRule::MappedTypeParameter),
+            ),
             ("p @a ...x? = y=>{}", Some(NodeRule::Block)),
             ("p @a )", None),
         ] {
@@ -391,8 +394,8 @@ mod tests {
             let result = probe_incremental(src, &mut state, q, PARAMETER);
             match (target, result) {
                 (
-                    Some(NodeRule::JsdocQuestionType),
-                    Err(StageError::Pending(Rule::Node(NodeRule::JsdocQuestionType))),
+                    Some(NodeRule::MappedTypeParameter),
+                    Err(StageError::Pending(Rule::Node(NodeRule::MappedTypeParameter))),
                 )
                 | (Some(NodeRule::Block), Err(StageError::Pending(Rule::Node(NodeRule::Block))))
                 | (None, Err(StageError::Parse(ParseError::Miss))) => {}
