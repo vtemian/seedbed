@@ -1,0 +1,71 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, Ok, Err, inl, inr, refl, ◌≡◌
+mod SignatureRows (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal, parameters, parameter
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, merge, before, join
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, Layout, ParameterDeclaration
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.ParameterLists cap as lists
+use Rattle.seedbed_typescript.specs.ParameterAgreement cap as fields
+
+pub data Checked (k : ℕ) : View → Type 0 where
+    empty : Checked k nil
+    snoc : {pre kids : View} {i j : ℕ} → Checked k pre → Layout k kids → Checked k (add pre k i j kids)
+
+pub many : {k : ℕ} {v : View} (p : ℕ → Type 0) → p k → Checked k v → Many p v
+many _ _ empty = schema.empty
+many p h (snoc pre _) = schema.append (many p h pre) h
+
+abbrev pub Rows : ℕ → Parser → Parser → Type 0
+Rows k a b = (v : View) × Checked k v × Output a b v × Ready b
+
+abbrev pub Children : Calls → Type 0
+Children calls = (g : Goal) → Need calls g → Run g
+
+pub start : (k : ℕ) (a : Parser) → Ready a → Rows k a a
+start _ a cur = (nil, empty, rw (vacant a.nodes) refl, cur)
+
+pub skip : (k : ℕ) (a x b : Parser) → Rows k a x → Skip x b → Rows k a b
+skip k a x b pre step = (pre.0, pre.1, before a x b pre.2 step, pass x b pre.3 step)
+
+pub push : (k : ℕ) (a p x : Parser) → Rows k a p → (v : View) → Layout k v → Builds p x k v → Ready x → Rows k a x
+unfolding join
+push k a p x pre v layout built cur =
+    (add pre.0 k p.token.start x.end v, snoc pre.1 layout,
+        merge a p x {y = add nil k p.token.start x.end v} pre.2 built, cur)
+
+item : (a p x : Parser) {mode : Bool} → Rows 170 a p → Run (parameter mode p x (Ok tt)) → Rows 170 a x
+item a p x pre call =
+    let d = fields.derive call pre.3 in
+    push 170 a p x pre d.0 d.1 d.2 (advance p x pre.3 (run call))
+
+prefix : {bracket mode : Bool} {a b : Parser} → (d : lists.Prefix bracket mode a b) →
+    Children (lists.ParameterPrefixCalls d) → Ready a → Rows 170 a b
+prefix {a = a} {b} (lists.left token) _ cur = skip 170 a a b (start 170 a cur) token.1
+prefix {mode = mode} {a} {b} (lists.item {p} {x} pre _ sep _) next cur =
+    let lead = prefix pre (λ g h. next g (inl h)) cur in
+    skip 170 a x b (item a p x lead (next (parameter mode p x (Ok tt)) (inr refl))) sep.1
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (d : Rows 170 a b) × Many ParameterDeclaration d.0
+
+pub derive : {bracket mode : Bool} {a b : Parser} → Run (parameters bracket mode a b (Ok tt)) → Meaning a b
+derive {a = a} {b} (node (lists.stop {p} pre _ token) next) cur =
+    let d = skip 170 a p b (prefix pre next cur) token.1 in
+    (d, many ParameterDeclaration refl d.1)
+derive {mode = mode} {a} {b} (node (lists.final {p} {x} pre _ _ token) next) cur =
+    let lead = prefix pre (λ g h. next g (inl h)) cur in
+    let d = skip 170 a x b (item a p x lead (next (parameter mode p x (Ok tt)) (inr refl))) token.1 in
+    (d, many ParameterDeclaration refl d.1)
+
+pub success : {bracket mode : Bool} {a b : Parser} {r : Step} →
+    Run (parameters bracket mode a b r) → r ≡ Ok tt → Meaning a b
+success {r = Err _} _ ok = absurd (grind only (ok))
+success {r = Ok _} d _ = derive d
