@@ -81,6 +81,11 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .JsxNamespacedName ns i =>
       (resolve t ns).bind fun left => (resolve t i).map fun right =>
         .mk span .jsxNamespacedName (.child left (.child right .nil)) flags
+    | .PropertyAccessExpression e i =>
+      (resolve t e).bind fun left => (resolve t i).map fun right =>
+        .mk span .propertyAccessExpression (.child left (.optional none (.child right .nil))) flags
+    | .JsxClosingElement i =>
+      (resolve t i).map fun child => .mk span .jsxClosingElement (.child child .nil) flags
     | .NamespaceExportDeclaration i =>
       (resolve t i).map fun child =>
         .mk span .namespaceExportDeclaration (.optionalMany none (.child child .nil)) flags
