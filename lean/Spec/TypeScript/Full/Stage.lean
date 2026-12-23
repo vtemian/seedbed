@@ -18,6 +18,7 @@ def available : Rule → Bool
   | .readonly_modifier | .optional_modifier | .jsdoc_namepath_type => true
   | .literal_type => true
   | .jsx_opening_fragment | .jsx_closing_fragment | .jsx_namespaced_name | .jsx_attribute_name => true
+  | .modifier | .qualified_name => true
   | _ => false
 
 def stage : Initial.Grammar Value := Initial.Graph.restrict grammar available

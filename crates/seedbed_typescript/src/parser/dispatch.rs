@@ -7,6 +7,7 @@ use crate::parser::keyword_head::{
     parse_identifier_or_keyword, parse_import_head, parse_meta_property, parse_super_expression,
 };
 use crate::parser::literal_type::parse_literal_type;
+use crate::parser::modifier::parse_modifier;
 use crate::parser::named::{
     parse_module_export_name, parse_namespace_segment, parse_property_access,
     parse_single_parameter,
@@ -20,6 +21,7 @@ use crate::parser::punctuation::{
     parse_assignment_operator, parse_definite_assignment, parse_empty_statement,
     parse_jsdoc_all_type, parse_rest_binding, parse_rest_parameter, parse_semicolon_element,
 };
+use crate::parser::qualified::parse_qualified_name;
 use crate::parser::rule::{NodeRule, Rule, TerminatorRule};
 use crate::parser::signed::{parse_optional_modifier, parse_readonly_modifier};
 use crate::parser::terminator::{
@@ -202,6 +204,10 @@ fn secondary_rule(
         }
         Rule::Node(NodeRule::JsxAttributeName) => {
             node_result(parse_jsx_attribute_name(src, state, request))
+        }
+        Rule::Node(NodeRule::Modifier) => node_result(parse_modifier(src, state, request)),
+        Rule::Node(NodeRule::QualifiedName) => {
+            node_result(parse_qualified_name(src, state, request))
         }
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Access(_) | Rule::Chain(_) => {
             unavailable(rule, request.depth)
