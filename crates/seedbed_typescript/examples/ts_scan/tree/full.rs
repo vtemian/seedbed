@@ -172,6 +172,38 @@ fn specifier_fields(
     Ok((label, fields))
 }
 
+fn clause_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    let full::Kind::ImportClause {
+        phase,
+        name,
+        named_bindings,
+    } = *kind
+    else {
+        return Err(io::Error::other("expected an import clause"));
+    };
+    let (typed, word) = match phase {
+        full::ImportPhase::Ordinary => (false, "null"),
+        full::ImportPhase::TypeOnly => (true, r#""kwType""#),
+        full::ImportPhase::Deferred => (false, r#""kwDefer""#),
+    };
+    let name = match name {
+        Some(id) => identifier_json(src, state, id)?,
+        None => String::from("null"),
+    };
+    let group = match named_bindings {
+        Some(id) => node_by_id(src, state, id)?,
+        None => String::from("null"),
+    };
+    let fields = format!(
+        r#"["isTypeOnly",{typed}],["phaseModifier",{word}],["name",{name}],["namedBindings",{group}]"#
+    );
+    Ok(("ImportClause", fields))
+}
+
 fn namespace_fields(
     src: &[u8],
     state: &full::Parser,
@@ -454,6 +486,7 @@ fn node_fields(
             let elements = items_json(src, state, items)?;
             ("NamedExports", format!(r#"["elements",{elements}]"#))
         }
+        full::Kind::ImportClause { .. } => clause_fields(src, state, &node.kind)?,
         full::Kind::NamespaceImport(id) | full::Kind::NamespaceExport(id) => {
             let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
             namespace_fields(src, state, &node.kind, name)?

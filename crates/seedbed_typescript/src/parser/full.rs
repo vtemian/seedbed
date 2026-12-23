@@ -109,6 +109,13 @@ pub struct Items {
     pub trailing_comma: bool,
 }
 
+#[derive(Clone, Copy)]
+pub enum ImportPhase {
+    Ordinary,
+    TypeOnly,
+    Deferred,
+}
+
 pub enum Kind {
     Identifier,
     PrivateIdentifier,
@@ -179,6 +186,11 @@ pub enum Kind {
     },
     NamedImports(Items),
     NamedExports(Items),
+    ImportClause {
+        phase: ImportPhase,
+        name: Option<NodeId>,
+        named_bindings: Option<NodeId>,
+    },
     NamespaceImport(NodeId),
     NamespaceExport(NodeId),
     NamespaceExportDeclaration(NodeId),
