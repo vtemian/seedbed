@@ -34,7 +34,7 @@ Raw s tsx = Agreement (Stable s tsx)
 abbrev pub Checked : List ℕ → Bool → Output → Type 0
 Checked s tsx = Agreement (λ v. Stable s tsx v × Well (length s) v)
 
-equivalent : {accepts : View → Type 0} {out : Output} →
+pub equivalent : {accepts : View → Type 0} {out : Output} →
     ((xs : List Node) → (out ≡ Ok xs ↔ ((v : View) × accepts v × xs ≡ encode v []))) →
     Agreement accepts out
 equivalent d = (d, λ v.
@@ -46,8 +46,8 @@ raw {s} {tsx} d = equivalent {accepts = Stable s tsx} λ xs.
     (λ eq. let built = tree ((exact d (Ok xs)).0 eq) in (built.0, stable built.1, built.2),
      λ answer. (exact d (Ok xs)).1 (rw answer.2 (derive (answer.1.0 256 (grind)))))
 
-pub checks : {s : List ℕ} {tsx : Bool} {v : View} →
-    Program 256 s tsx v → Well (length s) v → File (encode v []) (length s)
+pub checks : {cap : ℕ} {s : List ℕ} {tsx : Bool} {v : View} →
+    Program cap s tsx v → Well (length s) v → File (encode v []) (length s)
 checks {v = v} (a, _, _, body, _, _, _, _, eq) ok = valid (a.token.start, body,
     rw (← eq) (interpret v []).1, rw (← eq) ok)
 

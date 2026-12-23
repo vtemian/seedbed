@@ -1,0 +1,55 @@
+from RattleGenerated.Prelude use List, ℕ, Bool, length, [], Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret
+from Rattle.seedbed_typescript.specs.TreeShape use Well, well
+from Rattle.seedbed_typescript.specs.FileRules use Parse, Checked
+from Rattle.seedbed_typescript.specs.FileAction use Program, tree, derive, unique
+from Rattle.seedbed_typescript.specs.FileFields use Document, document
+from Rattle.seedbed_typescript.specs.StatementPath use ThroughControls, through
+from Rattle.seedbed_typescript.specs.ActionResult use Agreement, equivalent, checks
+from Rattle.seedbed_typescript.specs.CheckDriver use check as decide
+from Rattle.seedbed_typescript.specs.Tree use File
+use Rattle.seedbed_typescript.specs.FileResult as reference
+
+abbrev pub Accept : List ℕ → Bool → View → Type 0
+Accept s tsx v = (cap : ℕ) × Program cap s tsx v
+
+abbrev pub Valid : List ℕ → Bool → View → Type 0
+Valid s tsx v = Accept s tsx v × Well (length s) v
+
+pub fields : {s : List ℕ} {tsx : Bool} {v : View} → Accept s tsx v →
+    Document s v × ThroughControls s v × ((w : View) → Accept s tsx w → w ≡ v)
+fields d = (document d.1, through (document d.1), λ w h. unique h.1 d.1)
+
+pub raw : (s : List ℕ) (tsx : Bool) → Agreement (Accept s tsx) (reference.parse s tsx).0
+raw s tsx = equivalent {accepts = Accept s tsx} λ xs.
+    let exact = (reference.parse s tsx).1.1 (Ok xs) in
+    (λ eq.
+        let d = exact.0 eq in
+        let v = tree d.1.1 in
+        (v.0, (d.0, v.1), v.2),
+     λ answer. exact.1 (answer.1.0, (tt, rw answer.2 (derive answer.1.1))))
+
+success : {cap : ℕ} {s : List ℕ} {tsx : Bool} {xs : List Node} →
+    Checked cap s tsx (Ok xs) → Parse cap s tsx (Ok xs) × File xs (length s)
+success (Err _, _, bad) = absurd (grind only (bad))
+success (Ok _, parsed, test) =
+    elim (decide parsed) [
+      | inl ok ↦ grind only (test.0 ok, parsed, ok)
+      | inr bad ↦ absurd (grind only (test.1 bad))
+    ]
+
+pub checked : (s : List ℕ) (tsx : Bool) → Agreement (Valid s tsx) (reference.check s tsx).0
+checked s tsx = equivalent {accepts = Valid s tsx} λ xs.
+    let exact = (reference.check s tsx).1.1 (Ok xs) in
+    (λ eq.
+        let d = exact.0 eq in
+        let good = success d.1.1 in
+        let v = tree good.0 in
+        let ok = well (rw v.2 at good.1) (interpret v.0 []).1 in
+        (v.0, ((d.0, v.1), ok), v.2),
+     λ answer.
+        let parsed = answer.1.0.1 in
+        let ok : File xs (length s) = rw answer.2 (checks parsed answer.1.1) in
+        exact.1 (answer.1.0.0, (tt, (Ok xs, rw answer.2 (derive parsed), (λ _. refl, λ bad. absurd (bad ok))))))
