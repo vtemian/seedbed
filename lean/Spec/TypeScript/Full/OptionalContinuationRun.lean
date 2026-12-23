@@ -1,0 +1,107 @@
+import Spec.TypeScript.Full.OptionalSuffixRun
+import Spec.TypeScript.Full.ChainContinuationEval
+
+namespace Spec.TypeScript.Full
+
+open Initial
+
+def optionalBang (src : Source) (ctx : Context) (pos : Nat) : Reply Suffix :=
+  match scan src pos .normal ctx.mode with
+  | .error e => .fail (.lexical e)
+  | .ok t =>
+    if t.kind = .bang ∧ t.precedingLineBreak = false then
+      .hit ⟨.nonNull, t.span.stop⟩ t.span.stop
+        ⟨[t], [⟨.optional_chain, "non_null", pos, t.span.stop⟩]⟩
+    else .fail .miss
+
+def optionalPush (bangs : List Suffix) : Reply Access → Reply (List Suffix)
+  | .fail why => .fail why
+  | .hit a stop tr => .hit (bangs ++ [⟨a, stop⟩]) stop tr
+
+def optionalBangs (src : Source) (ctx : Context) (call : Call Value) (pos : Nat) :
+    Reply (List Suffix) :=
+  bindReply (gather (optionalBang src ctx) pos (src.length - pos + 1)) fun bangs q =>
+    optionalPush bangs (optionalAction src ctx call q .member)
+
+def optionalContinuation (src : Source) (ctx : Context) (call : Call Value) (pos : Nat) :
+    Reply (List Suffix) :=
+  choiceReply (optionalPush [] (optionalAction src ctx call pos .tagged))
+    (optionalBangs src ctx call pos)
+
+variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat}
+
+private theorem mark_choice {α : Type} (label : String) (a b : Reply α) :
+    markReply .optional_chain label pos (choiceReply a b) =
+      choiceReply (markReply .optional_chain label pos a) (markReply .optional_chain label pos b) := by
+  cases a with
+  | hit => rfl
+  | fail why => cases why <;> rfl
+
+theorem eval_chainTagged :
+    eval src call ctx pos chainTagged = optionalAction src ctx call pos .tagged := by
+  rw [chainTagged, eval_tag, ite_eq_left (by rfl), eval_choice, mark_choice,
+    eval_optionalMap, eval_ref, eval_genericTag]
+  rfl
+
+private theorem eval_memberProperty :
+    eval (owner := .optional_chain) src call ctx pos (.tag ⟨"property", by decide⟩
+      (.map Prod.snd (.seq (tok .dot) (chainProperty false)))) =
+      optionalProperty src ctx call pos .member := by
+  rw [eval_tag, ite_eq_left (by rfl), eval, eval, tok, eval, optionalProperty]
+  cases scan src pos .normal ctx.mode with
+  | error => rfl
+  | ok t =>
+    by_cases hk : t.kind = .dot
+    · have he : t.kind ≠ .eof := by rw [hk]; decide
+      simp only [ite_eq_left (And.intro hk he), ite_eq_left hk, eval_optionalName]
+      cases optionalName src ctx call t.span.stop false <;> rfl
+    · simp [hk, markReply]
+
+theorem eval_chainMember :
+    eval src call ctx pos chainMember = optionalAction src ctx call pos .member := by
+  rw [chainMember, eval_choice, eval_tag, ite_eq_left (by rfl), eval_choice, mark_choice,
+    plainCall, eval_optionalMap, eval_ref, eval_genericCall, eval_choice, eval_memberProperty,
+    elementSuffix, eval_tag, ite_eq_left (by rfl), eval, eval, eval, eval]
+  dsimp only
+  unfold optionalAction optionalCall optionalChild optionalTyped optionalFallback optionalMemberEnd
+  cases ctx.flags.decorator with
+  | true => rfl
+  | false =>
+    simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, eval_ref]
+    cases call .element_access ctx pos <;> rfl
+
+theorem eval_chainBang :
+    eval src call ctx pos chainBang = optionalBang src ctx pos := by
+  rw [chainBang, takenSuffix, eval, eval, nonNullSuffix, eval_tag, ite_eq_left (by rfl),
+    eval, postfixToken, eval, tok, eval, optionalBang]
+  cases scan src pos .normal ctx.mode with
+  | error => rfl
+  | ok t =>
+    by_cases hk : t.kind = .bang
+    · have he : t.kind ≠ .eof := by rw [hk]; decide
+      simp only [ite_eq_left (And.intro hk he)]
+      cases t.precedingLineBreak <;> simp [hk, markReply, eval_here, Derivation.append]
+    · simp [hk, markReply]
+
+private theorem eval_takenChain (body : Body .optional_chain Access) :
+    eval src call ctx pos (takenSuffix body) =
+      match eval src call ctx pos body with
+      | .fail why => .fail why
+      | .hit a stop tr => .hit ⟨a, stop⟩ stop tr := by
+  rw [takenSuffix, eval, eval]
+  cases eval src call ctx pos body <;> simp [eval_here, Derivation.append]
+
+theorem eval_chainContinuation :
+    eval src call ctx pos chainContinuation = optionalContinuation src ctx call pos := by
+  rw [chainContinuation, eval_choice, eval, eval_takenChain, eval_chainTagged, eval,
+    eval, eval_many, optionalContinuation, optionalBangs]
+  simp only [eval_chainBang, eval_takenChain, eval_chainMember]
+  cases optionalAction src ctx call pos .tagged with
+  | hit => rfl
+  | fail why =>
+    cases why <;> try rfl
+    cases gather (optionalBang src ctx) pos (src.length - pos + 1) with
+    | fail => rfl
+    | hit bangs q => cases optionalAction src ctx call q .member <;> rfl
+
+end Spec.TypeScript.Full
