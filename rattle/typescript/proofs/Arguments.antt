@@ -277,6 +277,24 @@ parser-types-parse_tuple-returns-clause-derivation known =
       | inr empty ↦ links.tuple-end known.loop-p.invariant.2 (grind) (known.borrow-expect.new, grind, grind)
     ]
 
+pub parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-compiler :
+    needs.parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-compiler-goal
+parser-types-parse_tuple_member-returns-then-not-tuple_label-clause-compiler known = λ ok rows.
+    let v = known.parse_tuple_type.ensures.compiler ok rows in
+    (v.0, tuples.plain v.1, v.2)
+
+pub parser-types-parse_tuple_member-returns-clause-compiler :
+    needs.parser-types-parse_tuple_member-returns-clause-compiler-goal
+parser-types-parse_tuple_member-returns-clause-compiler known = λ _.
+    let d = parser-types-parse_tuple_member-returns-clause-derivation known in
+    tuples.member d.0 (links.supply (links.TupleMemberCalls d.0) d.1)
+
+pub parser-types-parse_tuple-returns-clause-compiler :
+    needs.parser-types-parse_tuple-returns-clause-compiler-goal
+parser-types-parse_tuple-returns-clause-compiler known = λ start _.
+    let d = parser-types-parse_tuple-returns-clause-derivation known in
+    tuples.derive d.0 (links.supply (links.TupleCalls d.0) d.1) start
+
 pub parser-types-type_suffix-returns-clause-prediction :
     needs.parser-types-type_suffix-returns-clause-prediction-goal
 parser-types-type_suffix-returns-clause-prediction known =

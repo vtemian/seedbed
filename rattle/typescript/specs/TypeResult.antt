@@ -60,7 +60,7 @@ Body a b = Grows [] a.nodes → (v : View) × Shape v × Output a b v
 abbrev pub Meaning : Parser → Parser → Type 0
 Meaning a b = Grows [] a.nodes → (v : View) × Shape v × One ts.TypeNode v × Output a b v
 
-extend : (a b : Parser) {v : View} → Grows [] a.nodes → Output a b v → Grows [] b.nodes
+pub extend : (a b : Parser) {v : View} → Grows [] a.nodes → Output a b v → Grows [] b.nodes
 extend a b {v} rows out =
     let parsed = interpret v a.nodes in
     rw out (compose {xs = []} {ys = a.nodes} {zs = encode v a.nodes} rows (parsed.0, (v, parsed.1)))

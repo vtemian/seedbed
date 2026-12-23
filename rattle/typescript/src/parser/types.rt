@@ -1140,6 +1140,7 @@ fn parse_template_type(p: &mut Parser, mark: Mark) -> Step
 fn parse_tuple(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 23 }
     ensures derivation { links.Tuple mark p.old p.new result }
+    ensures compiler { mark ≡ grammar.mark p.old → result ≡ Ok tt → tuple_fields.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark 190 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -1173,6 +1174,7 @@ fn tuple_label(p: &Parser) -> bool
 #[total]
 fn parse_tuple_member(p: &mut Parser) -> Step
     ensures derivation { links.TupleMember p.old p.new result }
+    ensures compiler { result ≡ Ok tt → tuple_fields.Item 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
