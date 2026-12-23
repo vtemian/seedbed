@@ -1693,9 +1693,9 @@ macro_rules! project_node {
     (@fields $src:ident, $state:ident, $node:ident, [$($leaf:ident),* $(,)?],
         [$($expr:ident),* $(,)?], [$($list:ident),* $(,)?], $($arms:tt)*) => {
         match $node.kind {
-            $(full::Kind::$leaf => (stringify!($leaf), String::new()),)*
-            $(full::Kind::$expr(id) => expression_fields($src, $state, stringify!($expr), id)?,)*
-            $(full::Kind::$list(ref xs) => elements_fields($src, $state, stringify!($list), xs)?,)*
+            $(full::Kind::$leaf => Ok((stringify!($leaf), String::new())),)*
+            $(full::Kind::$expr(id) => expression_fields($src, $state, stringify!($expr), id),)*
+            $(full::Kind::$list(ref xs) => elements_fields($src, $state, stringify!($list), xs),)*
             $($arms)*
         }
     };
@@ -1851,141 +1851,149 @@ fn control_fields(
     Err(io::ErrorKind::InvalidData.into())
 }
 
+fn statement_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    use full::Kind as K;
+    if let K::ReturnStatement(id) = node.kind {
+        let value = optional_node(src, state, id)?;
+        return Ok(("ReturnStatement", format!(r#"["expression",{value}]"#)));
+    }
+    if let K::ThrowStatement(id) = node.kind {
+        return Ok(("ThrowStatement", throw_fields(src, state, id)?));
+    }
+    if let K::ExpressionStatement(id) = node.kind {
+        return expression_fields(src, state, "ExpressionStatement", id);
+    }
+    if let K::IfStatement(test, yes, no) = node.kind {
+        return Ok(("IfStatement", if_fields(src, state, test, yes, no)?));
+    }
+    if let K::WithStatement(test, body) = node.kind {
+        let expression = node_by_id(src, state, test)?;
+        let child = node_by_id(src, state, body)?;
+        return Ok((
+            "WithStatement",
+            format!(r#"["expression",{expression}],["statement",{child}]"#),
+        ));
+    }
+    if let K::LabeledStatement(id, body) = node.kind {
+        let label = node_by_id(src, state, id)?;
+        let child = node_by_id(src, state, body)?;
+        return Ok((
+            "LabeledStatement",
+            format!(r#"["label",{label}],["statement",{child}]"#),
+        ));
+    }
+    if let K::BreakStatement(id) = node.kind {
+        return Ok(("BreakStatement", label_fields(src, state, id)?));
+    }
+    if let K::ContinueStatement(id) = node.kind {
+        return Ok(("ContinueStatement", label_fields(src, state, id)?));
+    }
+    if matches!(
+        node.kind,
+        K::WhileStatement(..)
+            | K::DoStatement(..)
+            | K::ForStatement(..)
+            | K::ForInStatement(..)
+            | K::ForOfStatement(..)
+    ) {
+        return iteration_fields(src, state, node);
+    }
+    control_fields(src, state, node)
+}
+
 fn node_fields(
     src: &[u8],
     state: &full::Parser,
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
-    Ok(project_node!(src, state, node,
-        full::Kind::Identifier => ("Identifier", escaped_text(src, node.span)?),
-        full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
-        full::Kind::MissingTypeReference => ("TypeReference", missing_type(node)?),
-        full::Kind::JsDocFunctionReference | full::Kind::JsDocFunctionType(..) => {
-            jsdoc_fields(src, state, node)?
-        }
-        full::Kind::TypeReference(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), false)?,
-        full::Kind::TypeQuery(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), true)?,
+    project_node!(src, state, node,
+        full::Kind::Identifier => Ok(("Identifier", escaped_text(src, node.span)?)),
+        full::Kind::PrivateIdentifier => Ok(("PrivateIdentifier", escaped_text(src, node.span)?)),
+        full::Kind::MissingTypeReference => Ok(("TypeReference", missing_type(node)?)),
+        full::Kind::JsDocFunctionReference | full::Kind::JsDocFunctionType(..) => jsdoc_fields(src, state, node),
+        full::Kind::TypeReference(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), false),
+        full::Kind::TypeQuery(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), true),
         full::Kind::ImportAttribute(..) | full::Kind::ImportAttributes(..)
         | full::Kind::ImportType { .. }
-        | full::Kind::TypeOfImport(_) => import_node_fields(src, state, node)?,
-        full::Kind::MappedType { .. } => mapped_fields(src, state, node)?,
-        full::Kind::TypePredicate { modifier, subject, ty } => {
-            predicate_fields(src, state, modifier, subject, ty)?
-        }
-        full::Kind::KeywordType(k) => (keyword_kind(k)?, String::new()),
-        full::Kind::TypeOperator(op, id) => type_operator_fields(src, state, op, id)?,
-        full::Kind::Modifier(k) => (modifier_kind(k)?, String::new()),
-        full::Kind::ReturnStatement(id) => {
-            let value = optional_node(src, state, id)?;
-            ("ReturnStatement", format!(r#"["expression",{value}]"#))
-        }
-        full::Kind::ThrowStatement(id) => ("ThrowStatement", throw_fields(src, state, id)?),
-        full::Kind::ExpressionStatement(id) => expression_fields(src, state, "ExpressionStatement", id)?,
-        full::Kind::IfStatement(test, yes, no) => ("IfStatement", if_fields(src, state, test, yes, no)?),
-        full::Kind::WithStatement(test, body) => {
-            let expression = node_by_id(src, state, test)?;
-            let child = node_by_id(src, state, body)?;
-            ("WithStatement", format!(r#"["expression",{expression}],["statement",{child}]"#))
-        }
-        full::Kind::LabeledStatement(id, body) => {
-            let label = node_by_id(src, state, id)?;
-            let child = node_by_id(src, state, body)?;
-            ("LabeledStatement", format!(r#"["label",{label}],["statement",{child}]"#))
-        }
-        full::Kind::WhileStatement(..) | full::Kind::DoStatement(..)
-        | full::Kind::ForStatement(..) | full::Kind::ForInStatement(..)
-        | full::Kind::ForOfStatement(..) => {
-            iteration_fields(src, state, node)?
-        }
-        full::Kind::SwitchStatement(..) | full::Kind::CaseBlock(..)
-        | full::Kind::CaseClause(..) | full::Kind::DefaultClause(..)
-        | full::Kind::TryStatement(..) | full::Kind::CatchClause(..) => {
-            control_fields(src, state, node)?
-        }
-        full::Kind::BreakStatement(id) => ("BreakStatement", label_fields(src, state, id)?),
-        full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
-        full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
-        BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right)?,
-        full::Kind::ConditionalExpression(..) | full::Kind::ConditionalType(..) => {
-            conditional_fields(src, state, &node.kind)?
-        }
+        | full::Kind::TypeOfImport(_) => import_node_fields(src, state, node),
+        full::Kind::MappedType { .. } => mapped_fields(src, state, node),
+        full::Kind::TypePredicate { modifier, subject, ty } => predicate_fields(src, state, modifier, subject, ty),
+        full::Kind::KeywordType(k) => Ok((keyword_kind(k)?, String::new())),
+        full::Kind::TypeOperator(op, id) => type_operator_fields(src, state, op, id),
+        full::Kind::Modifier(k) => Ok((modifier_kind(k)?, String::new())),
+        full::Kind::ReturnStatement(..) | full::Kind::ThrowStatement(..) | full::Kind::ExpressionStatement(..)
+        | full::Kind::IfStatement(..) | full::Kind::WithStatement(..) | full::Kind::LabeledStatement(..)
+        | full::Kind::WhileStatement(..) | full::Kind::DoStatement(..) | full::Kind::ForStatement(..)
+        | full::Kind::ForInStatement(..) | full::Kind::ForOfStatement(..) | full::Kind::SwitchStatement(..)
+        | full::Kind::CaseBlock(..) | full::Kind::CaseClause(..) | full::Kind::DefaultClause(..) | full::Kind::TryStatement(..)
+        | full::Kind::CatchClause(..) | full::Kind::BreakStatement(..) | full::Kind::ContinueStatement(..)
+            => statement_fields(src, state, node),
+        full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child),
+        BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right),
+        full::Kind::ConditionalExpression(..) | full::Kind::ConditionalType(..) => conditional_fields(src, state, &node.kind),
         full::Kind::ModifiedTypeMember(..) | full::Kind::IndexSignature(..)
         | full::Kind::MethodSignature(..) | full::Kind::PropertySignature(..)
-        | full::Kind::GetAccessor(..) | full::Kind::SetAccessor(..) => member_fields(src, state, &node.kind)?,
-        full::Kind::CallSignature(..) | full::Kind::ConstructSignature(..) => {
-            anonymous_signature_fields(src, state, &node.kind)?
-        }
+        | full::Kind::GetAccessor(..) | full::Kind::SetAccessor(..) => member_fields(src, state, &node.kind),
+        full::Kind::CallSignature(..) | full::Kind::ConstructSignature(..) => anonymous_signature_fields(src, state, &node.kind),
         full::Kind::TypeAliasDeclaration(..) | full::Kind::InterfaceDeclaration(..)
         | full::Kind::EnumDeclaration(..) | full::Kind::EnumMember(..)
-        | full::Kind::HeritageClause(..) => declaration_fields(src, state, &node.kind)?,
-        FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind)?,
-        SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind)?,
+        | full::Kind::HeritageClause(..) => declaration_fields(src, state, &node.kind),
+        FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind),
+        SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind),
         full::Kind::ParenthesizedType(_) | full::Kind::OptionalType(_)
-        | full::Kind::RestType(_)
-        | full::Kind::NamedTupleMember { .. } => tuple_type_fields(src, state, &node.kind)?,
-        full::Kind::PrefixUnaryExpression { .. } | full::Kind::PostfixUnaryExpression { .. } => {
-            unary_fields(src, state, node)?
-        }
+        | full::Kind::RestType(_) | full::Kind::NamedTupleMember { .. } => tuple_type_fields(src, state, &node.kind),
+        full::Kind::PrefixUnaryExpression { .. } | full::Kind::PostfixUnaryExpression { .. } => unary_fields(src, state, node),
         full::Kind::AsExpression(..)
         | full::Kind::SatisfiesExpression(..)
-        | full::Kind::TypeAssertionExpression(..) => assertion_fields(src, state, node)?,
-        full::Kind::Block(..) |
-        ArrayLiteralExpression(..) | ObjectLiteralExpression(..) => {
-            collection_fields(src, state, node)?
-        }
+        | full::Kind::TypeAssertionExpression(..) => assertion_fields(src, state, node),
+        full::Kind::Block(..)
+        | ArrayLiteralExpression(..) | ObjectLiteralExpression(..) => collection_fields(src, state, node),
         full::Kind::LoopDeclarations(id) => {
             let child = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
-            node_fields(src, state, child)?
+            node_fields(src, state, child)
         }
         full::Kind::VariableDeclaration { .. } | full::Kind::VariableDeclarationList(..)
-        | full::Kind::VariableStatement(_) => variable_fields(src, state, &node.kind)?,
-        full::Kind::BindingElement { .. } => binding_fields(src, state, &node.kind)?,
-        full::Kind::JsDocAllType => ("JSDocAllType", String::new()),
-        full::Kind::JsDocUnknownType => ("JSDocUnknownType", String::new()),
+        | full::Kind::VariableStatement(_) => variable_fields(src, state, &node.kind),
+        full::Kind::BindingElement { .. } => binding_fields(src, state, &node.kind),
+        full::Kind::JsDocAllType => Ok(("JSDocAllType", String::new())),
+        full::Kind::JsDocUnknownType => Ok(("JSDocUnknownType", String::new())),
         full::Kind::ArrayType(_)
-        | full::Kind::IndexedAccessType(..)
-        | full::Kind::JsDocNullableType(..)
-        | full::Kind::JsDocNonNullableType(..) => postfix_type_fields(src, state, &node.kind)?,
-        full::Kind::JsDocNamepathType => ("JSDocNamepathType", String::from(r#"["type",null]"#)),
-        full::Kind::Operator(k) => (operator_kind(k)?, String::new()),
+        | full::Kind::IndexedAccessType(..) | full::Kind::JsDocNullableType(..)
+        | full::Kind::JsDocNonNullableType(..) => postfix_type_fields(src, state, &node.kind),
+        full::Kind::JsDocNamepathType => Ok(("JSDocNamepathType", String::from(r#"["type",null]"#))),
+        full::Kind::Operator(k) => Ok((operator_kind(k)?, String::new())),
         full::Kind::NumericLiteral | full::Kind::BigIntLiteral | full::Kind::StringLiteral { .. }
         | full::Kind::NoSubstitutionTemplateLiteral | full::Kind::TemplateHead
         | full::Kind::TemplateMiddle | full::Kind::TemplateTail | full::Kind::TemplateExpression(..)
         | full::Kind::TemplateSpan(..) | full::Kind::TemplateLiteralType(..)
         | full::Kind::TemplateLiteralTypeSpan(..) | full::Kind::LiteralType(_)
-        | full::Kind::RegularExpressionLiteral => literal_fields(src, state, node)?,
-        full::Kind::NamespaceExportDeclaration(id) => namespace_declaration(src, state, id)?,
-        full::Kind::ImportSpecifier { .. } | full::Kind::ExportSpecifier { .. } => {
-            specifier_fields(src, state, &node.kind)?
-        }
+        | full::Kind::RegularExpressionLiteral => literal_fields(src, state, node),
+        full::Kind::NamespaceExportDeclaration(id) => namespace_declaration(src, state, id),
+        full::Kind::ImportSpecifier { .. } | full::Kind::ExportSpecifier { .. } => specifier_fields(src, state, &node.kind),
         full::Kind::TypeLiteral(_)
-        | full::Kind::IntersectionType(_)
-        | full::Kind::UnionType(_) => type_list_fields(src, state, &node.kind)?,
-        full::Kind::ImportClause { .. } => clause_fields(src, state, &node.kind)?,
-        NamespaceImport(id) | NamespaceExport(id) => namespace_fields(src, state, &node.kind, id)?,
-        QualifiedName { left, right } => qualified_fields(src, state, left, right, node.span.stop)?,
-        JsxNamespacedName { namespace, name } => jsx_name_fields(src, state, namespace, name)?,
-        full::Kind::Optional(head, question, ref action) => {
-            optional_fields(src, state, head, question, action)?
-        }
+        | full::Kind::IntersectionType(_) | full::Kind::UnionType(_) => type_list_fields(src, state, &node.kind),
+        full::Kind::ImportClause { .. } => clause_fields(src, state, &node.kind),
+        NamespaceImport(id) | NamespaceExport(id) => namespace_fields(src, state, &node.kind, id),
+        QualifiedName { left, right } => qualified_fields(src, state, left, right, node.span.stop),
+        JsxNamespacedName { namespace, name } => jsx_name_fields(src, state, namespace, name),
+        full::Kind::Optional(head, question, ref action) => optional_fields(src, state, head, question, action),
         full::Kind::PropertyAccessExpression { .. }
         | full::Kind::ElementAccessExpression(..)
         | full::Kind::NonNullExpression(_)
-        | full::Kind::HeritageBase(_)
-        | full::Kind::ExpressionWithTypeArguments(..)
+        | full::Kind::HeritageBase(_) | full::Kind::ExpressionWithTypeArguments(..)
         | full::Kind::TaggedTemplateExpression(..)
-        | full::Kind::CallExpression(..)
-        | full::Kind::NewExpression(..) => access_fields(src, state, node)?,
-        full::Kind::JsxClosingElement(id) => ("JsxClosingElement", closing_fields(src, state, id)?),
-        full::Kind::TypeParameter { .. } | full::Kind::InferType(_) => {
-            type_parameter_fields(src, state, node)?
-        }
+        | full::Kind::CallExpression(..) | full::Kind::NewExpression(..) => access_fields(src, state, node),
+        full::Kind::JsxClosingElement(id) => Ok(("JsxClosingElement", closing_fields(src, state, id)?)),
+        full::Kind::TypeParameter { .. } | full::Kind::InferType(_) => type_parameter_fields(src, state, node),
         full::Kind::SingleParameter(_)
-        | full::Kind::ThisParameter { .. }
-        | full::Kind::Parameter { .. }
-        | full::Kind::ModifiedParameter { .. } => parameter_fields(src, state, node, None)?,
-        MetaProperty { keyword, name } => meta_fields(src, state, keyword, name)?,
-    ))
+        | full::Kind::ThisParameter { .. } | full::Kind::Parameter { .. }
+        | full::Kind::ModifiedParameter { .. } => parameter_fields(src, state, node, None),
+        MetaProperty { keyword, name } => meta_fields(src, state, keyword, name),
+    )
 }
 
 fn parsed_json(src: &[u8], state: &full::Parser, parsed: &full::Parsed) -> io::Result<String> {
