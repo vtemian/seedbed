@@ -8,6 +8,12 @@ import port_runtime as runtime
 
 
 class SharedSource(unittest.TestCase):
+    def test_token_kind_comparisons_use_the_trait_with_an_equality_contract(self):
+        for path, body, _ in runtime.sources():
+            with self.subTest(path=path):
+                production = body.partition(runtime.TESTS)[0]
+                self.assertNotRegex(production, r"[!=]=\s*TokenKind::")
+
     def test_keep_executable_tokens_and_tests(self):
         body = """{
     let mut i = 0;

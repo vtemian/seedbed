@@ -5,6 +5,7 @@ use super::action::{
 };
 use super::statement::parse_annotated_rhs;
 use super::{Memoized, Parser, Sequence, Step, at, descend, matched, memoized, no_match, optional};
+use crate::PartialEq;
 use crate::error::ParseError;
 use crate::text::TextRange;
 use crate::token::TokenKind;
@@ -139,12 +140,12 @@ fn plain_is_empty(source: &[u8], range: TextRange) -> bool {
 
 #[total]
 fn is_string_start(kind: TokenKind) -> bool {
-    kind == TokenKind::FstringStart || kind == TokenKind::TstringStart
+    PartialEq::eq(&kind, &TokenKind::FstringStart) || PartialEq::eq(&kind, &TokenKind::TstringStart)
 }
 
 #[total]
 fn is_string_end(kind: TokenKind) -> bool {
-    kind == TokenKind::FstringEnd || kind == TokenKind::TstringEnd
+    PartialEq::eq(&kind, &TokenKind::FstringEnd) || PartialEq::eq(&kind, &TokenKind::TstringEnd)
 }
 
 #[total]

@@ -1,5 +1,6 @@
 #![dialect(Rust)]
 
+use crate::PartialEq;
 use crate::error::ParseError;
 use crate::lexer::{byte_at, is_digit, is_quote};
 use crate::parser::action::widen;
@@ -222,17 +223,22 @@ fn string_prefix(source: &[u8], start: usize, end: usize) -> Prefix {
 
 #[total]
 fn is_string_start(kind: TokenKind) -> bool {
-    kind == TokenKind::String || kind == TokenKind::FstringStart || kind == TokenKind::TstringStart
+    PartialEq::eq(&kind, &TokenKind::String)
+        || PartialEq::eq(&kind, &TokenKind::FstringStart)
+        || PartialEq::eq(&kind, &TokenKind::TstringStart)
 }
 
 #[total]
 fn is_string_end(kind: TokenKind) -> bool {
-    kind == TokenKind::String || kind == TokenKind::FstringEnd || kind == TokenKind::TstringEnd
+    PartialEq::eq(&kind, &TokenKind::String)
+        || PartialEq::eq(&kind, &TokenKind::FstringEnd)
+        || PartialEq::eq(&kind, &TokenKind::TstringEnd)
 }
 
 #[total]
 fn is_bytes_literal(source: &[u8], tok: Token) -> bool {
-    tok.kind == TokenKind::String && string_prefix(source, tok.range.start, tok.range.end).bytes
+    PartialEq::eq(&tok.kind, &TokenKind::String)
+        && string_prefix(source, tok.range.start, tok.range.end).bytes
 }
 
 #[total]
@@ -297,7 +303,9 @@ fn conversion_name_ok(source: &[u8], tok: Token) -> bool {
 
 #[total]
 fn conversion_follows(source: &[u8], tok: Token, bang: Bang) -> bool {
-    tok.kind == TokenKind::Name && tok.range.start == bang.stop && conversion_name_ok(source, tok)
+    PartialEq::eq(&tok.kind, &TokenKind::Name)
+        && tok.range.start == bang.stop
+        && conversion_name_ok(source, tok)
 }
 
 #[total]
@@ -314,7 +322,7 @@ fn conversion_step(source: &[u8], tok: Token, bang: Bang) -> Result<Bang, ParseE
             stop: 0,
         });
     }
-    if tok.kind == TokenKind::Exclamation {
+    if PartialEq::eq(&tok.kind, &TokenKind::Exclamation) {
         return Ok(Bang {
             waiting: true,
             stop: tok.range.end,
@@ -531,18 +539,24 @@ fn escape_token(source: &[u8], tok: Token, nest: &mut Nest) -> Result<(), ParseE
     ensures { nest.new.depth ≤ nest.old.depth + 1 }
 {
     let kind = tok.kind;
-    if kind == TokenKind::String {
+    if PartialEq::eq(&kind, &TokenKind::String) {
         return string_escapes(source, tok);
     }
-    if kind == TokenKind::FstringStart || kind == TokenKind::TstringStart {
+    if PartialEq::eq(&kind, &TokenKind::FstringStart)
+        || PartialEq::eq(&kind, &TokenKind::TstringStart)
+    {
         enter_string(source, tok, nest);
         return Ok(());
     }
-    if kind == TokenKind::FstringEnd || kind == TokenKind::TstringEnd {
+    if PartialEq::eq(&kind, &TokenKind::FstringEnd)
+        || PartialEq::eq(&kind, &TokenKind::TstringEnd)
+    {
         leave_string(nest);
         return Ok(());
     }
-    if kind == TokenKind::FstringMiddle || kind == TokenKind::TstringMiddle {
+    if PartialEq::eq(&kind, &TokenKind::FstringMiddle)
+        || PartialEq::eq(&kind, &TokenKind::TstringMiddle)
+    {
         return middle_escapes(source, tok, nest);
     }
     Ok(())

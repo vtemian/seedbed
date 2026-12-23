@@ -17,6 +17,7 @@ use super::{
     Memoized, Parser, Separated, Sequence, Step, at, at_soft_keyword, descend, first_item, matched,
     memoized, no_match, optional, repeat_separated,
 };
+use crate::PartialEq;
 use crate::error::ParseError;
 use crate::text::TextRange;
 use crate::token::TokenKind;
@@ -1027,7 +1028,7 @@ fn no_assignment_marker(state: &Parser, pos: usize, budget: usize) -> bool {
             return false;
         }
         let kind = state.tokens[i].kind;
-        if kind == TokenKind::Newline {
+        if PartialEq::eq(&kind, &TokenKind::Newline) {
             return true;
         }
         if assignment_marker(kind) {
