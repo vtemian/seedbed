@@ -2311,6 +2311,55 @@ def branch_ending(name, occurrence):
     }
 
 
+def with_clauses(target):
+    header = "fn with_clauses(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<WithClauses>"
+    start = """(λ p pos. (known.borrow-with_parenthesised_head.new, known.with_parenthesised_head-found.result,
+        known.with_parenthesised_head-found.ensures.action, """
+    body = """inr (inr (known.in-Some.field-0, grind default_tactic, λ xs same q end.
+        (known.borrow-parse_block.new, known.parse_block-found.result,
+         known.parse_block-found.ensures.action level, """
+    branches = {
+        "-in_err-found": start + "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)))",
+        "-in_err-found-2": start + body + """inl (known.in_err-found-2.field-0, known.in_err-found-2.is,
+            refl, known.end-state))))))""",
+        "-in-Some": start + body + """inr (inr (known.in-Some-found.field-0, grind default_tactic,
+            λ ys items. grind default_tactic)))))))""",
+    }
+    block = """inr (grind default_tactic, (known.args.state.new, known.parse_block-found-2.result,
+        known.parse_block-found-2.ensures.action level, """
+    ends = {
+        "-then-block_was_tried": "inl (grind default_tactic)",
+        "-in_err-found-4": block + "inl (known.in_err-found-4.field-0, known.in_err-found-4.is, refl, refl)))",
+        "-else-found-2": block + "inr (inl (grind default_tactic, grind default_tactic))))",
+        "": block + """inr (inr (known.in-Some-found-3.field-0, grind default_tactic,
+            λ ys items. grind default_tactic))))""",
+    }
+
+    def retry_paths(saved):
+        plain = """(known.borrow-with_plain_head.new, known.with_plain_head-found.result,
+            grind only (way.state-is, pos, known.with_plain_head-found.ensures.action), """
+        paths = {
+            "-in_err-found-3": plain + "inl (known.in_err-found-3.field-0, known.in_err-found-3.is, refl, known.end-state))",
+            "-else-found": plain + "inr (inl (grind default_tactic, grind default_tactic)))",
+        }
+        for path, end in ends.items():
+            paths[path] = plain + f"""inr (inr (known.in-Some-found-2.field-0, grind default_tactic,
+                λ zs values. (known.block_was_tried.result,
+                    grind only (way.block_tried-is{saved}, known.block_was_tried.ensures.model), {end}))))"""
+        return paths
+
+    second = retry_paths(", end")
+    for path, first in retry_paths("").items():
+        branches[path] = start + f"""inr (elim known.after-match-found.branch [
+            | inl way ↦ inr (way.in-Some.field-0, grind default_tactic, λ xs same q end.
+                (way.borrow-parse_block.new, way.parse_block-found.result,
+                 way.parse_block-found.ensures.action level, inr (inl (grind default_tactic, {second[path]}))))
+            | inr way ↦ inl (grind default_tactic, {first})
+        ])))"""
+    paths(target, "parser/compound", "with_clauses", header, "WithChoice", "Parse", "with_choice_model",
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence=branches)
+
+
 def with_retry(target):
     header = "fn block_was_tried(tried: Option<usize>, end: usize) -> bool"
     paths(target, "parser/compound", "block_was_tried", header,
@@ -5137,7 +5186,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
                "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
-               "WithItems", "WithParen", "WithRetry", "CompoundEntry", "Nesting",
+               "WithItems", "WithParen", "WithRetry", "WithChoice", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -5276,6 +5325,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     with_items(target)
     with_parentheses(target)
     with_retry(target)
+    with_clauses(target)
     compound_entry(target)
     name_actions(target)
     captures(target)

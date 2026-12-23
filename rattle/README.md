@@ -2068,6 +2068,12 @@ A separate index bounds the number of recursive `elif` calls covered
 by the input condition. The caller can supply any finite index.
 It does not consume the nesting index of the surrounding block.
 
+`linked/WithChoice.antt` follows both attempts in `with_clauses`.
+A parenthesized head and body take priority. A miss at either step
+restarts the plain head at the original position, keeping the parser
+state left by the attempt. Only a body miss records a position for
+the duplicate block test. Errors return immediately.
+
 `linked/WithRetry.antt` compares `block_was_tried` with equality
 between the saved token position and the plain header end. When
 they coincide, the retry returns a miss without calling the block

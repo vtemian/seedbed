@@ -1985,6 +1985,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
+    def test_with_clauses_retry_preserves_state_and_skips_a_repeat_at_the_same_end(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.with_clauses(self.root)
+        proof = self.lib.read_text()
+        exits = ("-in_err-found", "-in_err-found-2", "-in-Some", "-in_err-found-3", "-else-found",
+                 "-then-block_was_tried", "-in_err-found-4", "-else-found-2", "")
+        for i, path in enumerate(exits):
+            key = f"with_clauses-returns{path}-clause-action known = λ level. with_choice_model (layers.lines level)"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.with_parenthesised_head-found.ensures.action", body)
+            self.assertEqual("known.parse_block-found.ensures.action level" in body, i in (1, 2))
+            self.assertEqual("way.parse_block-found.ensures.action level" in body, i >= 3)
+            self.assertEqual(body.count("way.state-is, pos, known.with_plain_head-found.ensures.action"), 2 if i >= 3 else 0)
+            self.assertEqual("way.block_tried-is, end" in body, i >= 5)
+            self.assertEqual(body.count("known.parse_block-found-2.ensures.action level"), 2 if i >= 6 else 0)
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_with_retry_compares_the_optional_block_position(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()

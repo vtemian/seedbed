@@ -1,0 +1,104 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.Proofs.Parser.LoopTryHelpers use with_clauses-eq_def
+from ml.SeedbedPython.FunsPart022 use with_parenthesised_head
+from ml.SeedbedPython.FunsPart023 use with_clauses, parse-block
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Nodes as Ids
+from Rattle.seedbed_python.specs.Blocks use Input as Block
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Extend use code as vector
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, prove
+from Rattle.seedbed_python.specs.ImportNames use Out as ListOut, Nodes, view as ids
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use capture, matches, view
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, attempt, chain
+from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.WithParen use Input as Paren
+from Rattle.seedbed_python.specs.WithRetry use clause_code as a, clause as f, Clauses, Out, retry, pair
+from RattleGenerated.Prelude use List, Ok, Option, Some, None, inl, inr
+from std.Path use refl, subst, ◌≡◌
+
+abbrev Hit : Type 0
+Hit = rt.parser-Hit Ids
+
+mod _ (p : Count) (g : Plan vector values) (fallback : Clauses) (k : Vec Word → Clauses) where
+  abbrev resume : Bytes → Count → Nodes → model.Parser → Run (matches a)
+  resume src d x s = elim x [
+    | none ↦ fallback.0 src s p d
+    | some z ↦ (k z.value).0 src s z.end d
+  ]
+
+  abbrev rule : PairFnT model.WithClauses ⦃cT = a⦄
+  rule src s q d = attempt lists (matches a) (resume src d) (g.0 src s q d)
+
+  abbrev Need : Domain
+  Need xs old i d = g.1 xs old i d ×
+      ((mid : Parser) → Model vector values g.0 xs old mid i d (Ok None) → fallback.1 xs mid (count p) d) ×
+      ((mid : Parser) (h : Hit) → Model vector values g.0 xs old mid i d (Ok (Some h)) →
+          (v : Vec Word) → h.value ≡ values v → (k v).1 xs mid h.end d)
+
+  abbrev After : List ℕ → Parser → Parser → ℕ → Out → Option Hit → Type 0
+  After xs mid new d r None = fallback.2 xs mid new (count p) d r
+  After xs mid new d r (Some z) = (v : Vec Word) → z.value ≡ values v → (k v).2 xs mid new z.end d r
+
+  abbrev Calls : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+  Calls xs old new i d r = (mid : Parser) × (w : ListOut) × g.2 xs old mid i d w ×
+      Outcome mid new r (After xs mid new d r) w
+
+  abbrev Next : List ℕ → Parser → Parser → ℕ → Out → Option Hit → Type 0
+  Next xs mid new d r None = Model a f fallback.0 xs mid new (count p) d r
+  Next xs mid new d r (Some z) = (v : Vec Word) → z.value ≡ values v → Model a f (k v).0 xs mid new z.end d r
+
+  next : (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Out) (src : Bytes) (n : Count) →
+      xs ≡ source src → d ≡ count n → (x : Nodes) (s : model.Parser) → mid ≡ project.parser-Parser s →
+      Next xs mid new d r (ids x) → Agrees (matches a) (view f) (resume src n x s) r new
+  next xs mid new d r src n bytes budget none s same h = h src s p n bytes same refl budget
+  next xs mid new d r src n bytes budget (some z) s same h =
+      h z.value refl src s z.end n bytes same refl budget
+
+  pub choice_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      Calls xs old new i d r → Claim a f rule Need xs old new i d r
+  choice_model xs old new i d r c ready src s q n bytes same pos budget =
+      let first = g.3 xs old c.0 i d c.1 c.2 ready.0 in
+      let Q = Next xs c.0 new d r in
+      let paths : Outcome c.0 new r Q c.1 = elim c.3 [
+        | inl bad ↦ inl bad
+        | inr ok ↦ inr (elim ok [
+            | inl missed ↦ inl (missed.0, fallback.3 xs c.0 new (count p) d r missed.1
+                (ready.1 c.0 (subst (Model vector values g.0 xs old c.0 i d) missed.0 first)))
+            | inr hit ↦ inr (hit.0, hit.1, λ v eq.
+                let call = subst (Model vector values g.0 xs old c.0 i d) hit.1 first in
+                (k v).3 xs c.0 new hit.0.end d r (hit.2 v eq) (ready.2 c.0 hit.0 call v eq))
+          ])
+      ] in
+      chain lists (matches a) (resume src n) ids (view f) c.0 new r Q (g.0 src s q n)
+          c.1 (first src s q n bytes same pos budget) (passed c.0 new r Q c.1 paths)
+          (next xs c.0 new d r src n bytes budget)
+
+  abbrev choose : Clauses
+  choose = (rule, Need, Calls, choice_model)
+
+abbrev plan : Domain → Clauses
+plan L =
+    let parens = leaf vector values with_parenthesised_head Paren in
+    let body = leaf vector values parse-block (Block L) in
+    capture a f (λ p. choose p parens (retry L none) (λ xs.
+        capture a f (λ q. choose p body (retry L (some q)) (pair xs))))
+
+abbrev pub Input : Domain → Domain
+Input L = (plan L).1
+
+abbrev pub Parse : Domain → List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Parse L = Claim a f with_clauses (Input L)
+
+pub with_choice_model : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    (plan L).2 xs old new i d r → Parse L xs old new i d r
+with_choice_model L = prove a f with_clauses (plan L) (λ j src s p b. with_clauses-eq_def src s p b j)
