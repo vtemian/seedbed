@@ -5,6 +5,7 @@ pub use crate::parser::dispatch::{
     StageError, Value, parse_choice, parse_negative, parse_optional, parse_rule,
 };
 pub use crate::parser::jsdoc_path::parse_jsdoc_namepath_type;
+pub use crate::parser::jsx_delimiter::{parse_jsx_closing_fragment, parse_jsx_opening_fragment};
 pub use crate::parser::keyword_head::{
     parse_identifier_or_keyword, parse_import_head, parse_meta_property, parse_super_expression,
 };
