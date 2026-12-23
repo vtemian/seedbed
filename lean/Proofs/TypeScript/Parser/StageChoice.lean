@@ -92,7 +92,7 @@ private theorem choice_err {B C : Type} {src : Source} {s out : full.Parser} {e 
       | fail reason => cases reason <;> exact ⟨ext, hr⟩
     all_goals rw [hr]; exact ⟨ext, rfl⟩
 
-private theorem retry {B : Type} {src : Source} {s t out : full.Parser} {r}
+theorem StagePost.retry {B : Type} {src : Source} {s t out : full.Parser} {r}
     {answer : Initial.Reply B} (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens)
     (h : StagePost (ValueRel src) t r out answer) :
     StagePost (ValueRel src) s r out answer := by
@@ -131,6 +131,6 @@ theorem parse_choice_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       apply WP.spec_mono (parse_rule_spec src t q second ctx
         (by rw [ext.1, hm]) hc ext.2.1 h32)
       rintro ⟨r, out⟩ post
-      exact retry ext ht post
+      exact StagePost.retry ext ht post
 
 end seedbed_typescript.parser.dispatch
