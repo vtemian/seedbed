@@ -540,6 +540,23 @@ fn enter_secondary(
         Rule::Node(NodeRule::DecoratorExpression) => decorator::expression(inner),
         Rule::Node(NodeRule::Decorator) => decorator::start(src, state, inner),
         Rule::Node(NodeRule::ArrowFunction) => arrow::start(src, state, inner),
+        Rule::Node(_)
+        | Rule::Items(_)
+        | Rule::Delimited(_)
+        | Rule::Access(_)
+        | Rule::Chain(_)
+        | Rule::Terminator(_) => enter_types(src, state, request, inner, rule),
+    }
+}
+
+fn enter_types(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    inner: Request,
+    rule: Rule,
+) -> Step {
+    match rule {
         Rule::Node(NodeRule::FunctionType) => callable::function(state, inner),
         Rule::Node(NodeRule::ConditionalType) => conditional_type::start(state, inner),
         Rule::Node(NodeRule::Type) => conditional_type::entry(inner),
