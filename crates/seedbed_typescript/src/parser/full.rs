@@ -271,8 +271,11 @@ pub enum Kind {
         body: NodeId,
     },
     EqualsGreaterThanToken,
+    IndexSignature(Items, Option<NodeId>),
     CallSignature(Option<Items>, Items, Option<NodeId>),
     ConstructSignature(Option<Items>, Items, Option<NodeId>),
+    GetAccessor(NodeId, Option<Items>, Items, Option<NodeId>, Option<NodeId>),
+    SetAccessor(NodeId, Option<Items>, Items, Option<NodeId>, Option<NodeId>),
     FunctionType {
         type_parameters: Option<Items>,
         parameters: Items,

@@ -476,10 +476,20 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ConditionalExpression(..)
         | K::ConditionalType(..) => compound(t, &n.kind),
         K::SimpleArrow { .. } | K::ParenArrow { .. } => arrow(t, &n.kind),
+        K::IndexSignature(ps, result) => join(t.items(ps), t.optional(*result)),
         K::CallSignature(types, ps, result) | K::ConstructSignature(types, ps, result) => join(
             t.optional_items(types),
             join(t.items(ps), t.optional(*result)),
         ),
+        K::GetAccessor(key, types, ps, ty, body) | K::SetAccessor(key, types, ps, ty, body) => {
+            join(
+                t.child(*key),
+                join(
+                    t.optional_items(types),
+                    join(t.items(ps), join(t.optional(*ty), t.optional(*body))),
+                ),
+            )
+        }
         K::FunctionType { .. } | K::ConstructorType { .. } => callable(t, &n.kind),
         K::ThisParameter { .. }
         | K::Parameter { .. }

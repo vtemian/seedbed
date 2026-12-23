@@ -1162,6 +1162,39 @@ fn signature_fields(
     ))
 }
 
+fn accessor_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+    modifiers: Option<&full::Items>,
+) -> io::Result<(&'static str, String)> {
+    let (label, key, types, ps, ty, body) = if let full::Kind::GetAccessor(k, ts, ps, ty, b) = kind
+    {
+        ("GetAccessor", k, ts, ps, ty, b)
+    } else {
+        let full::Kind::SetAccessor(k, ts, ps, ty, b) = kind else {
+            return Err(io::Error::other("expected an accessor"));
+        };
+        ("SetAccessor", k, ts, ps, ty, b)
+    };
+    let mods = match modifiers {
+        Some(xs) => items_json(src, state, xs)?,
+        None => "null".to_owned(),
+    };
+    let name = node_by_id(src, state, *key)?;
+    let types = match types {
+        Some(xs) => items_json(src, state, xs)?,
+        None => "null".to_owned(),
+    };
+    let params = items_json(src, state, ps)?;
+    let result = optional_node(src, state, *ty)?;
+    let body = optional_node(src, state, *body)?;
+    let fields = format!(
+        r#"["modifiers",{mods}],["name",{name}],["typeParameters",{types}],["parameters",{params}],["type",{result}],["body",{body}],["typeArguments",null]"#
+    );
+    Ok((label, fields))
+}
+
 fn callable_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1456,6 +1489,14 @@ fn node_fields(
         full::Kind::ConditionalExpression(..) | full::Kind::ConditionalType(..) => {
             conditional_fields(src, state, &node.kind)?
         }
+        full::Kind::IndexSignature(ref ps, result) => {
+            let params = items_json(src, state, ps)?;
+            let ty = optional_node(src, state, result)?;
+            let fields = format!(
+                r#"["modifiers",null],["parameters",{params}],["type",{ty}],["typeArguments",null]"#
+            );
+            ("IndexSignature", fields)
+        }
         full::Kind::CallSignature(ref types, ref ps, result) => (
             "CallSignature",
             signature_fields(src, state, types.as_ref(), ps, result)?,
@@ -1464,6 +1505,9 @@ fn node_fields(
             "ConstructSignature",
             signature_fields(src, state, types.as_ref(), ps, result)?,
         ),
+        full::Kind::GetAccessor(..) | full::Kind::SetAccessor(..) => {
+            accessor_fields(src, state, &node.kind, None)?
+        }
         FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind)?,
         SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind)?,
         full::Kind::ParenthesizedType(_)
@@ -1604,7 +1648,9 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "remap" => NodeRule::Remap,
         "function_type" => NodeRule::FunctionType,
         "type_operator" => NodeRule::TypeOperator,
+        "index_signature" => NodeRule::IndexSignature,
         "call_signature" => NodeRule::CallSignature,
+        "accessor_signature" => NodeRule::AccessorSignature,
         "constructor_type" => NodeRule::ConstructorType,
         "intersection_type" => NodeRule::IntersectionType,
         "union_type" => NodeRule::UnionType,
@@ -1820,6 +1866,10 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "type_parameters_shallow" => (Rule::Delimited(TypeParameters), 1),
         "jsdoc_parameters" => (Rule::Delimited(JsdocParameters), 64),
         "jsdoc_parameters_shallow" => (Rule::Delimited(JsdocParameters), 1),
+        "index_parameters" => (
+            Rule::Delimited(seedbed_typescript::DelimitedRule::IndexParameters),
+            64,
+        ),
         "parameter_list" => (Rule::Delimited(ParameterList), 64),
         "parameter_list_shallow" => (Rule::Delimited(ParameterList), 1),
         "parenthesized_head" => (Rule::Delimited(ParenthesizedHead), 64),
@@ -1916,7 +1966,9 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::AssertsPredicate
                 | NodeRule::FunctionType
                 | NodeRule::TypeOperator
+                | NodeRule::IndexSignature
                 | NodeRule::CallSignature
+                | NodeRule::AccessorSignature
                 | NodeRule::ConstructorType
                 | NodeRule::IntersectionType
                 | NodeRule::UnionType
@@ -1959,6 +2011,7 @@ fn incremental_rule(rule: Rule) -> bool {
             | Rule::Delimited(
                 Arguments
                     | JsdocParameters
+                    | seedbed_typescript::DelimitedRule::IndexParameters
                     | ParameterList
                     | ParenthesizedHead
                     | GenericArrowHead
