@@ -377,6 +377,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::Multiplicative) => binary::start(state, inner, Level::Multiplicative),
         Rule::Node(NodeRule::Additive) => binary::start(state, inner, Level::Additive),
         Rule::Node(NodeRule::Shift) => binary::start(state, inner, Level::Shift),
+        Rule::Node(NodeRule::Relational) => binary::start(state, inner, Level::Relational),
         Rule::Node(NodeRule::Equality) => binary::start(state, inner, Level::Equality),
         Rule::Node(NodeRule::BitwiseAnd) => binary::start(state, inner, Level::BitwiseAnd),
         Rule::Node(NodeRule::BitwiseXor) => binary::start(state, inner, Level::BitwiseXor),

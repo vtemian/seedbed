@@ -6,13 +6,14 @@ use crate::parser::primary::record;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
-use crate::token::{Goal, TokenKind};
+use crate::token::{Goal, Token, TokenKind};
 
 #[derive(Clone, Copy)]
 pub(super) enum Level {
     Multiplicative,
     Additive,
     Shift,
+    Relational,
     Equality,
     BitwiseAnd,
     BitwiseXor,
@@ -40,6 +41,7 @@ fn operand(level: Level) -> NodeRule {
         Level::Multiplicative => NodeRule::ExponentiationExpression,
         Level::Additive => NodeRule::Multiplicative,
         Level::Shift => NodeRule::Additive,
+        Level::Relational => NodeRule::Shift,
         Level::Equality => NodeRule::Relational,
         Level::BitwiseAnd => NodeRule::Equality,
         Level::BitwiseXor => NodeRule::BitwiseAnd,
@@ -50,7 +52,7 @@ fn operand(level: Level) -> NodeRule {
     }
 }
 
-fn accepts(level: Level, kind: TokenKind) -> bool {
+fn accepts(level: Level, kind: TokenKind, allow_in: bool) -> bool {
     match level {
         Level::Multiplicative => {
             kind == TokenKind::Star || kind == TokenKind::Slash || kind == TokenKind::Percent
@@ -60,6 +62,14 @@ fn accepts(level: Level, kind: TokenKind) -> bool {
             kind == TokenKind::LeftShift
                 || kind == TokenKind::RightShift
                 || kind == TokenKind::UnsignedRightShift
+        }
+        Level::Relational => {
+            kind == TokenKind::Less
+                || kind == TokenKind::Greater
+                || kind == TokenKind::LessEqual
+                || kind == TokenKind::GreaterEqual
+                || kind == TokenKind::KwInstanceof
+                || (allow_in && kind == TokenKind::KwIn)
         }
         Level::Equality => {
             kind == TokenKind::EqualEqual
@@ -102,14 +112,53 @@ pub(super) fn start(state: &Parser, inner: Request, level: Level) -> Step {
     )
 }
 
+fn escaped(level: Level, item: &Token) -> bool {
+    matches!(level, Level::Relational)
+        && (item.kind == TokenKind::KwIn || item.kind == TokenKind::KwInstanceof)
+        && (item.flags.fixed || item.flags.braced)
+}
+
+fn assertion(kind: TokenKind) -> bool {
+    kind == TokenKind::KwAs || kind == TokenKind::KwSatisfies
+}
+
+fn fallback(head: &Head, left: Parsed, item: &Token) -> Step {
+    if !matches!(head.level, Level::Relational)
+        || !assertion(item.kind)
+        || item.preceding_line_break()
+    {
+        return Step::Done(Ok(Value::Node(left)));
+    }
+    if item.flags.fixed || item.flags.braced {
+        return failed(ParseError::SyntaxError {
+            offset: item.span.start,
+        });
+    }
+    let child = Request {
+        pos: item.span.stop,
+        depth: head.depth,
+        context: head.context,
+    };
+    Step::Call(
+        Rule::Node(NodeRule::Type),
+        child,
+        Frame::Initializer(head.saved),
+    )
+}
+
 fn tail(src: &[u8], state: &mut Parser, head: Head, left: Parsed) -> Step {
     let item = match scan(src, left.span.stop, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
     let kind = item.kind;
-    if !accepts(head.level, kind) {
-        return Step::Done(Ok(Value::Node(left)));
+    if !accepts(head.level, kind, head.context.allow_in) {
+        return fallback(&head, left, &item);
+    }
+    if escaped(head.level, &item) {
+        return failed(ParseError::SyntaxError {
+            offset: item.span.start,
+        });
     }
     let operator = match record(state, head.context, item, Kind::Operator(kind)) {
         Ok(op) => op,
@@ -171,10 +220,10 @@ mod tests {
     use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
-    use core::mem::discriminant;
 
     const EXPRESSION: Rule = Rule::Node(NodeRule::Expression);
     const NAME: Rule = Rule::Node(NodeRule::IdentifierReference);
+    const RELATIONAL: Rule = Rule::Node(NodeRule::Relational);
 
     fn request(depth: usize) -> Request {
         Request {
@@ -303,11 +352,18 @@ mod tests {
     }
 
     #[test]
-    fn arithmetic_levels_reach_the_power_lookahead_before_unary() {
+    fn binary_levels_reach_the_power_lookahead_before_unary() {
         for (owner, needed) in [
             (NodeRule::Multiplicative, 2),
             (NodeRule::Additive, 3),
             (NodeRule::Shift, 4),
+            (NodeRule::Relational, 5),
+            (NodeRule::Equality, 6),
+            (NodeRule::BitwiseAnd, 7),
+            (NodeRule::BitwiseXor, 8),
+            (NodeRule::BitwiseOr, 9),
+            (NodeRule::LogicalAnd, 10),
+            (NodeRule::LogicalOr, 11),
         ] {
             let mut state = Parser::empty(Mode::Ts);
             let rule = Rule::Node(owner);
@@ -326,28 +382,120 @@ mod tests {
     }
 
     #[test]
-    fn levels_descend_to_the_first_unavailable_operand_before_scanning() {
-        for (owner, needed, pending) in [
-            (NodeRule::Equality, 2, NodeRule::Relational),
-            (NodeRule::BitwiseAnd, 3, NodeRule::Relational),
-            (NodeRule::BitwiseXor, 4, NodeRule::Relational),
-            (NodeRule::BitwiseOr, 5, NodeRule::Relational),
-            (NodeRule::LogicalAnd, 6, NodeRule::Relational),
-            (NodeRule::LogicalOr, 7, NodeRule::Relational),
+    fn comparisons_obey_allow_in_without_blocking_instanceof() {
+        for (src, op) in [
+            ("x in y", TokenKind::KwIn),
+            ("x instanceof y", TokenKind::KwInstanceof),
         ] {
             let mut state = Parser::empty(Mode::Ts);
-            let rule = Rule::Node(owner);
-            assert!(matches!(
-                probe_incremental(b"/*", &mut state, request(needed - 1), rule),
-                Err(StageError::Parse(ParseError::Exhausted))
-            ));
-            let result = probe_incremental(b"/*", &mut state, request(needed), rule);
-            let Err(StageError::Pending(Rule::Node(target))) = result else {
-                panic!("expected an unavailable operand")
+            let mut q = request(16);
+            q.context.allow_in = op == TokenKind::KwIn;
+            let result = probe_incremental(src.as_bytes(), &mut state, q, RELATIONAL);
+            let Ok(Value::Node(root)) = result else {
+                panic!("expected a comparison")
             };
-            assert_eq!(discriminant(&target), discriminant(&pending));
-            assert_eq!(state.log.checkpoint(), 0);
+            assert_eq!(root.span.stop, src.len());
+            assert_eq!(state.log.checkpoint(), 3);
+            assert!(state.log.token(1).unwrap().kind == op);
+            if op == TokenKind::KwIn {
+                let mut blocked = Parser::empty(Mode::Ts);
+                assert!(matches!(
+                    probe_incremental(src.as_bytes(), &mut blocked, request(16), RELATIONAL),
+                    Ok(Value::Node(value)) if value.span.stop == 1
+                ));
+                assert_eq!(blocked.log.checkpoint(), 1);
+            }
         }
+    }
+
+    #[test]
+    fn escaped_keywords_fail_only_when_selected() {
+        for src in [
+            r"x \u0069n y",
+            r"x \u{69}n y",
+            r"x inst\u0061nceof y",
+            r"x \u0061s T",
+            r"x satisf\u{69}es T",
+        ] {
+            let mut state = Parser::empty(Mode::Tsx);
+            let mut q = request(16);
+            q.context.allow_in = true;
+            q.context.type_probe = true;
+            assert!(matches!(
+                probe_incremental(src.as_bytes(), &mut state, q, RELATIONAL),
+                Err(StageError::Parse(ParseError::SyntaxError { offset: 2 }))
+            ));
+        }
+        for src in [
+            r"x \u0069n y",
+            "x\nas T",
+            "x/*\r*/satisfies T",
+            "x\u{2028}\\u0061s T",
+        ] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(src.as_bytes(), &mut state, request(16), RELATIONAL),
+                Ok(Value::Node(value)) if value.span.stop == 1
+            ));
+            assert_eq!(state.log.checkpoint(), 1);
+        }
+    }
+
+    #[test]
+    fn assertions_request_the_type_without_spending_an_extra_depth() {
+        let src = b"x satisfies /*";
+        let mut state = Parser::empty(Mode::Tsx);
+        let Step::Call(Rule::Node(NodeRule::Shift), _, frame) =
+            enter(src, &mut state, request(1), RELATIONAL)
+        else {
+            panic!("expected a shift operand")
+        };
+        let left = probe_incremental(src, &mut state, request(1), NAME);
+        let Step::Call(Rule::Node(NodeRule::Type), child, frame) =
+            resume(src, &mut state, frame, left)
+        else {
+            panic!("expected a type")
+        };
+        assert_eq!((child.pos, child.depth), (11, 0));
+        assert!(child.context.decorator && !child.context.allow_in);
+        let reply = probe_incremental(src, &mut state, child, Rule::Node(NodeRule::Type));
+        assert!(matches!(
+            resume(src, &mut state, frame, reply),
+            Step::Done(Err(StageError::Parse(ParseError::Exhausted)))
+        ));
+    }
+
+    #[test]
+    fn pending_assertions_restore_the_prefix_across_binary_levels() {
+        for src in ["p x as", "p x>=y satisfies /*", "p a==b && x>y as T"] {
+            let src = src.as_bytes();
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(probe_incremental(src, &mut state, request(1), NAME).is_ok());
+            let mut q = request(24);
+            q.pos = 1;
+            let rule = Rule::Node(NodeRule::LogicalOr);
+            assert!(matches!(
+                probe_incremental(src, &mut state, q, rule),
+                Err(StageError::Pending(Rule::Node(NodeRule::Type)))
+            ));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(state.log.token(1).is_none());
+            assert_eq!(state.log.token(0).unwrap().span.stop, 1);
+        }
+    }
+
+    #[test]
+    fn only_a_consumed_comparison_cuts_the_missing_shift_operand() {
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b";", &mut state, request(16), RELATIONAL),
+            Err(StageError::Parse(ParseError::Miss))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
+        assert!(matches!(
+            probe_incremental(b"x >=  ;", &mut state, request(16), RELATIONAL),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 4 }))
+        ));
     }
 
     fn with_names(src: &[u8], state: &mut Parser, owner: NodeRule) -> Step {
@@ -392,6 +540,7 @@ mod tests {
             (NodeRule::Multiplicative, "a*b/c%d+e"),
             (NodeRule::Additive, "a+b-c~d"),
             (NodeRule::Shift, "a<<b>>c>>>d<e"),
+            (NodeRule::Relational, "a<b>c<=d>=e?f"),
             (NodeRule::Equality, "a==b!=c===d!==e&f"),
             (NodeRule::BitwiseAnd, "a&b^c"),
             (NodeRule::BitwiseXor, "a^b|c"),
