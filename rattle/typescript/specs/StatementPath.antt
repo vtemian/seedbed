@@ -6,6 +6,7 @@ from Rattle.seedbed_typescript.specs.Statements use Statement
 use Rattle.seedbed_typescript.specs.CompilerKinds as ts
 use Rattle.seedbed_typescript.specs.CompilerFields as compiler
 use Rattle.seedbed_typescript.specs.StatementAgreement as schema
+use Rattle.seedbed_typescript.specs.ContainerAgreement as containers
 use Rattle.seedbed_typescript.specs.KindAgreement as kinds
 from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning, Loop
 from Rattle.seedbed_typescript.specs.Slots use Starts, next
@@ -194,7 +195,8 @@ abbrev pub Classified : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Classified s k first stop kids =
     (d : Roles s k first stop kids) × Layout d.1 s d.0 first stop kids k × ts.Statement k ×
         compiler.Layout k kids × (k ≡ 245 → (end : ℕ) × operands.Shape d.1 s first end kids) × JumpOperand d ×
-        ((h : k ≡ 244) → let rows = (d.4.11 h).5 in variables.Checked d.1 rows × compiler.Layout 262 rows)
+        ((h : k ≡ 244) → let rows = (d.4.11 h).5 in variables.Checked d.1 rows × compiler.Layout 262 rows) ×
+        containers.Children d.1 k stop kids
 
 expression : (cap : ℕ) {s : List ℕ} {first stop : ℕ} {kids : View} →
     simple-fields.Shape cap s first stop 245 kids → (end : ℕ) × operands.Shape cap s first end kids
@@ -211,7 +213,7 @@ classify rows k _ _ _ path =
     (roles, layout, (kinds.statement 256 k).1 (inl roles.2), schema.prove roles.1 layout roles.3,
         λ ok. expression roles.1 (rw ok at (roles.4.3 (inl ok))),
         λ kind. payload roles.1 kind (roles.4.6 (grind only (kind))).7,
-        λ h. variables.list roles.1 (roles.4.11 h).7)
+        λ h. variables.list roles.1 (roles.4.11 h).7, containers.prove roles.1 roles.4)
 
 abbrev pub ThroughControls : List ℕ → View → Type 0
 ThroughControls s tree =

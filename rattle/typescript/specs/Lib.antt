@@ -657,6 +657,7 @@ pub mod GenericAgreement
 pub mod OperandAgreement
 pub mod ModuleAgreement
 pub mod StatementAgreement
+pub mod ContainerAgreement
 pub mod StatementPath
 pub mod SourceAgreement
 pub mod StatementOrder

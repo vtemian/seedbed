@@ -23,11 +23,11 @@ use Rattle.seedbed_typescript.specs.ModuleAgreement cap as modules
 use Rattle.seedbed_typescript.specs.LoopAgreement as loops
 use Rattle.seedbed_typescript.specs.StatementDispatch cap as dispatch
 
-rows : {s : List ℕ} {i j : ℕ} {v : View} → Body s i v j → Many ts.Statement v
+pub rows : {s : List ℕ} {i j : ℕ} {v : View} → Body s i v j → Many ts.Statement v
 rows empty = schema.empty
 rows (append {k = k} xs _ h _) = schema.append (rows xs) ((kinds.statement 256 k).1 (inl h))
 
-test : {v : View} → Test v → One ts.Expression v
+pub test : {v : View} → Test v → One ts.Expression v
 test d = (d.0, d.1, (d.2.0, d.2.1, (kinds.expression d.2.0).1 (inl d.2.2), d.2.3))
 
 arm : {s : List ℕ} {v : View} → flow.Arm s v → One ts.Statement v
