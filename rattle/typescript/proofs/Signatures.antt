@@ -4,6 +4,7 @@ use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Signatures as rule
 use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TypeResult 256 as type-result
+use Rattle.seedbed_typescript.specs.MappedAgreement 256 as mapped
 from Rattle.seedbed_typescript.specs.ModifierRules 256 use parameter-resume
 use Rattle.seedbed_typescript.specs.CopyProof as copies
 use Rattle.seedbed_typescript.specs.CopyDriver as driver
@@ -858,6 +859,12 @@ parser-types-parse_mapped-returns-clause-derivation known =
     let members = links.members-result known.parse_members.ensures.derivation known.in_ok-parse_members.is in
     (method.mapped-members {p = known.borrow-parse_annotation.new} {q = known.borrow-semi.new}
         known.prove-3.0 (grind) (grind) members.0 (grind), ((known.prove-3.1, grind), members.1))
+
+pub parser-types-parse_mapped-returns-clause-compiler :
+    needs.parser-types-parse_mapped-returns-clause-compiler-goal
+parser-types-parse_mapped-returns-clause-compiler known = λ start _.
+    let d = parser-types-parse_mapped-returns-clause-derivation known in
+    mapped.derive d.0 (links.supply (links.MappedCalls d.0) d.1) start
 
 pub parser-declaration-type_declaration-returns-then-at-clause-derivation :
     needs.parser-declaration-type_declaration-returns-then-at-clause-derivation-goal

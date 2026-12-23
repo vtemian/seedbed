@@ -1271,6 +1271,7 @@ fn mapped_parameter(p: &mut Parser) -> Step
 fn parse_mapped(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 19 }
     ensures derivation { links.Mapped mark p.old p.new result }
+    ensures compiler { mark ≡ grammar.mark p.old → result ≡ Ok tt → mapped_fields.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark 201 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

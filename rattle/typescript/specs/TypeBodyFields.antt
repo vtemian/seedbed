@@ -53,7 +53,7 @@ abbrev Parts : Parser → Parser → Type 0
 Parts a b = (xs : View) × Series a.source.now a.end b.end xs × Output a b xs ×
     Ready b × a.source.now ≡ b.source.now
 
-prefix : {a b : Parser} → (d : MemberPrefix a b) →
+pub prefix : {a b : Parser} → (d : MemberPrefix a b) →
     ((g : Goal) → Need (MemberPrefixCalls d) g → Run g) → Ready a → Parts a b
 unfolding join
 prefix {a} no-members _ cur = (nil, empty, rw (vacant a.nodes) refl, cur, refl)

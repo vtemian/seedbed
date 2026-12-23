@@ -49,7 +49,7 @@ alias {v = v} d =
     rw eq (schema.type-alias-declaration {slot-name = id} (modifiers d.9) (row refl)
         (value d.13) (series schema.TypeParameterDeclaration refl h.8))
 
-elements : {s : List ℕ} {i j : ℕ} {v : View} → types.Series s i j v → Many ts.TypeElement v
+pub elements : {s : List ℕ} {i j : ℕ} {v : View} → types.Series s i j v → Many ts.TypeElement v
 elements types.empty = schema.empty
 elements (types.snoc {k = k} xs _ h) = schema.append (elements xs) ((kinds.signature cap k).1 h)
 

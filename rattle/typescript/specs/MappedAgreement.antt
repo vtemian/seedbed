@@ -1,20 +1,29 @@
-from RattleGenerated.Prelude use ℕ, true, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+from RattleGenerated.Prelude use ℕ, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
 mod MappedAgreement (cap : ℕ) where
-from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use mark
-from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, Need, typed
+from Rattle.seedbed_typescript.specs.Goals use Calls, Goal, Need, typed, annotation
 from Rattle.seedbed_typescript.specs.Derivations cap use Run
 from Rattle.seedbed_typescript.specs.Types use MappedModifier
 from Rattle.seedbed_typescript.specs.TypeAgreement cap use child
 from Rattle.seedbed_typescript.specs.TupleRules cap use MappedParameter, MappedParameterCalls, constraint
-from Rattle.seedbed_typescript.specs.TypeDeclarations cap use MappedKey, MappedKeyCalls
+from Rattle.seedbed_typescript.specs.TypeDeclarations cap use MappedKey, MappedKeyCalls, Mapped, MappedCalls, mapped-members
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
+from Rattle.seedbed_typescript.specs.Transitions true use semi
+from Rattle.seedbed_typescript.specs.TypeMembers cap use Members, MembersCalls, close-members
+from Rattle.seedbed_typescript.specs.TypeBodyFields cap use prefix
+from Rattle.seedbed_typescript.specs.SignatureAgreement cap use elements
+use Rattle.seedbed_typescript.specs.InitialFields cap as initial
+use Rattle.seedbed_typescript.specs.TypeDeclarationGrowth true as growth
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.TreeAction use Builds
 from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, finish
 from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
 from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
-from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
-from Rattle.seedbed_typescript.specs.CompilerFields use One, Optional
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Optional, Many, Layout
 use Rattle.seedbed_typescript.specs.CompilerFields as schema
 use Rattle.seedbed_typescript.specs.CompilerKinds as ts
 
@@ -74,3 +83,46 @@ key a y d sub =
       | inr h ↦ (nil, inl refl, grind only (d.3 h, vacant d.0.nodes))
     ] in
     (m.0, arg, name.0, m.1, row refl, name.1, merge a w.1 y lead (merge w.1 d.0 y param name.2))
+
+members : {q x : Parser} → (d : Members q x (Ok tt)) → Checked (MembersCalls d) →
+    Ready q → (rows : View) × Many ts.TypeElement rows × Output q x rows
+members {q} {x} (close-members {p} pre _ stop) next cur =
+    let v = prefix pre next cur in
+    (v.0, elements v.1, before q p x v.2 stop.1)
+
+value : {z p : Parser} → Run (annotation true false z p (Ok tt)) → Ready z →
+    (ty : View) × Optional ts.TypeNode ty × Output z p ty
+value {p = p} sub cur =
+    let d = initial.annotation-field sub refl cur in
+    (d.0, elim d.1 [
+      | inl empty ↦ inl empty.2
+      | inr h ↦ inr (h.1, p.end, (h.4.0, h.4.1, (kinds.type-node cap h.4.0).1 (inl (inl h.4.2)), h.4.3))
+    ], d.2)
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (v : View) × Layout 201 v × Builds a b 201 v
+
+pub derive : {m : Mark} {a b : Parser} → (d : Mapped m a b (Ok tt)) → Checked (MappedCalls d) →
+    m ≡ mark a → Meaning a b
+derive {a = a} {b} (mapped-members {z} {p} {q} {x} d _ sep rest end) next start cur =
+    let y = d.0 in
+    let r = d.1 in
+    let k = key a y d.2 (λ g n. next g (inl (inl n))) in
+    let lead = growth.key cap a y d.2 (λ g n. run (next g (inl (inl n)))) in
+    let before-mod = pass y r (advance a y cur lead) d.3.1 in
+    let opt = modifier 58 schema.MappedQuestion (grind) (grind) (grind) r z d.4 in
+    let ready = advance r z before-mod (growth.modifier 58 r z d.4) in
+    let body = next (annotation true false z p (Ok tt)) (inl (inr refl)) in
+    let ty = value body ready in
+    let trailing = advance p q (advance z p ready (run body)) (semi p q sep) in
+    let xs = members rest (λ g n. next g (inr n)) trailing in
+    let out : Output p x xs.0 = elim sep [
+      | inl h ↦ after p q x h.1 xs.2
+      | inr h ↦ grind only (h.2, xs.2)
+    ] in
+    let tail = join opt.0 (join ty.0 xs.0) in
+    let suffix : Output y x tail = after y r x d.3.1 (merge r z x opt.2 (merge z p x ty.2 out)) in
+    let kids = join k.0 (join k.1 (join k.2 tail)) in
+    let rows : Output a x kids = grind only (merge a y x k.6 suffix,
+        assoc k.0 (join k.1 k.2) tail, assoc k.1 k.2 tail) in
+    (kids, schema.mapped-type xs.1 k.5 opt.1 k.3 ty.1 k.4, finish a x b 201 rows (grind only (start, end)))

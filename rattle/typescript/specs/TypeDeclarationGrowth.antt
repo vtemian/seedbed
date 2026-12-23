@@ -11,7 +11,7 @@ from Rattle.seedbed_typescript.specs.Types use MappedModifier
 use Rattle.seedbed_typescript.specs.TupleRules as tuple
 use Rattle.seedbed_typescript.specs.TypeDeclarations as t
 
-modifier : (k : ℕ) (a b : Parser) → MappedModifier k a b (Ok tt) → Grows a b
+pub modifier : (k : ℕ) (a b : Parser) → MappedModifier k a b (Ok tt) → Grows a b
 modifier k a b d =
     let sign = (a.token.kind ≡ 40) ⊎ (a.token.kind ≡ 41) in
     let cases : sign ⊎ ¬ sign = grind in
@@ -27,7 +27,7 @@ param {a = a} (tuple.constraint {p} {q} {x} id token _ end) next =
     let bound = next (typed true q x (Ok tt)) refl in
     root {a = a} {b = x} {k = 169} (compose (compose name (skip p q token.1)) bound) end
 
-key : (cap : ℕ) (a y : Parser) → (d : t.MappedKey cap a y) →
+pub key : (cap : ℕ) (a y : Parser) → (d : t.MappedKey cap a y) →
     All (t.MappedKeyCalls cap {a = a} {y = y} d) → Grows a y
 key _ a y d next =
     let w = d.1 in
