@@ -112,7 +112,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
       (outcome src s q ctx) := by
     refine ⟨hm, ?_, h, h32, ih, rfl, ?_, ?_, ?_, ?_⟩
     · intro p
-      simp only [Head.at, hc, child]
+      simp only [Head.at, hc, child, Std.bind_ok]
       rfl
     · intro t ext ht miss
       simp only [complete]

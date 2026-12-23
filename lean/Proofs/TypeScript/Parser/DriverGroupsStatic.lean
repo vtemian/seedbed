@@ -39,25 +39,44 @@ private theorem modifier_leaf (a : Bool) {k : TokenKind} {span : Span} {flags : 
   rw [key]
   exact leaves entry mem
 
-private theorem modifier_eq (a : Bool) {id : full.NodeId} {span : text.Span} {context : full.Context}
-    {k : token.TokenKind}
-    (h : full.Parser.node s id = ok (some ⟨span, context, .Modifier k⟩)) :
-    selected s id a = ok (findToken a (specTokenKind k)) := by
+private def wanted (a : Bool) : full.Kind → Bool
+  | .AsyncKeyword => a
+  | .Modifier k => findToken a (specTokenKind k)
+  | _ => false
+
+private def isAsync : full.Kind → Bool
+  | .AsyncKeyword => true
+  | _ => false
+
+private theorem after_async {a : Bool} {k : full.Kind} {m : Result (full.Kind × Bool)}
+    {f : full.Kind × Bool → Result Bool}
+    (seen : m = ok (k, isAsync k)) (result : f (k, isAsync k) = ok (wanted a k)) :
+    Std.bind m f = ok (wanted a k) := by
+  rw [seen, Std.bind_ok, result]
+
+private theorem selected_eq (a : Bool) {id : full.NodeId} {span : text.Span} {context : full.Context}
+    {k : full.Kind}
+    (h : full.Parser.node s id = ok (some ⟨span, context, k⟩)) :
+    selected s id a = ok (wanted a k) := by
   rw [selected, h, Std.bind_ok]
-  cases a <;> simp only [kind_eq, Std.bind_ok] <;> cases k <;> rfl
+  dsimp only
+  apply after_async
+  · cases k <;> rfl
+  cases k <;> try rfl
+  case Modifier key =>
+    cases a <;> simp only [kind_eq] <;> cases key <;> rfl
 
 private theorem selected_spec (a : Bool) {id : full.NodeId} {v : Full.Node} (h : full.Means src s id v) :
     selected s id a ⦃ r => r = findKeyword a v ⦄ := by
   obtain ⟨⟨span, context, kind⟩, found, hd⟩ := h.lookup
   obtain ⟨_, hx, rfl⟩ := file.result_of_spec (full.Parser.node_spec s id)
   rw [found] at hx
+  rw [selected_eq a hx, WP.spec_ok]
   unfold full.decodeNode at hd
   split at hd
   next =>
     cases kind
-    case Modifier =>
-      rw [modifier_leaf a hd, modifier_eq a hx, WP.spec_ok]
-    all_goals rw [selected, hx, Std.bind_ok, WP.spec_ok]
+    case Modifier => exact (modifier_leaf a hd).symm
     case AsyncKeyword => cases hd; cases a <;> rfl
     case KeywordType => exact (primitive_leaf a hd).symm
     case Operator =>
