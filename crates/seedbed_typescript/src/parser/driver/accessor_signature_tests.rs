@@ -130,13 +130,19 @@ fn committed_failures_retain_exact_offsets() {
 
 #[test]
 fn body_precedes_newline_termination_and_rolls_back_to_the_outer_checkpoint() {
-    for src in ["p get x()\n{}", "p set x(v):void {}", "p get [x=>{}]()"] {
+    for src in [
+        "p get x()\n{class C{}}",
+        "p set x(v):void {class C{}}",
+        "p get [x=>{class C{}}]()",
+    ] {
         let mut s = Parser::empty(Mode::Tsx);
         let prefix = Rule::Node(NodeRule::BindingIdentifier);
         assert!(probe_incremental(src.as_bytes(), &mut s, request(0, false), prefix).is_ok());
         assert!(matches!(
             probe_incremental(src.as_bytes(), &mut s, request(1, false), ACCESSOR),
-            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::ExportedDeclaration
+            )))
         ));
         assert_eq!(s.log.checkpoint(), 1);
         assert_eq!(s.log.token(0).unwrap().span.stop, 1);

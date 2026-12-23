@@ -309,9 +309,9 @@ mod tests {
     #[test]
     fn pending_children_restore_the_prior_prefix() {
         for (src, rule) in [
-            ("x{ get x(){} }", LITERAL),
-            ("x[{get x(){}}]", TUPLE),
-            ("x[, number, {get x(){}}]", TUPLE),
+            ("x{ get x(){class C{}} }", LITERAL),
+            ("x[{get x(){class C{}}}]", TUPLE),
+            ("x[, number, {get x(){class C{}}}]", TUPLE),
         ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Tsx);
@@ -322,7 +322,9 @@ mod tests {
             let result = probe_incremental(src, &mut state, q, rule);
             assert!(matches!(
                 result,
-                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+                Err(StageError::Pending(Rule::Node(
+                    NodeRule::ExportedDeclaration
+                )))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());

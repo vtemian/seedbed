@@ -388,7 +388,7 @@ mod tail_tests {
 
     #[test]
     fn pending_members_rewind_through_the_annotation_and_constraint() {
-        let src = b"p {+readonly [K in T as U]-?: V; x: string; get y(){}}";
+        let src = b"p {+readonly [K in T as U]-?: V; x: string; get y(){class C{}}}";
         let mut s = Parser::empty(Mode::Tsx);
         let mut q = request(false);
         let id = Rule::Node(NodeRule::IdentifierReference);
@@ -396,7 +396,9 @@ mod tail_tests {
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut s, q, MAPPED),
-            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::ExportedDeclaration
+            )))
         ));
         assert_eq!(s.log.checkpoint(), 1);
         assert!(s.log.token(1).is_none());

@@ -681,14 +681,26 @@ mod tests {
             })))
         ));
         for (rule, text, probe) in [
-            (FUNCTION, "p (public x)=>{[K in T]: U; get x(){}}", false),
-            (FUNCTION, "p <T>(x)=>{[K in T]: U; get x(){}}", true),
             (
-                CONSTRUCTOR,
-                "p abstract new <T>(x)=>{[K in T]: U; get x(){}}",
+                FUNCTION,
+                "p (public x)=>{[K in T]: U; get x(){class C{}}}",
                 false,
             ),
-            (CONSTRUCTOR, "p new ()=>{[K in T]: U; get x(){}}", true),
+            (
+                FUNCTION,
+                "p <T>(x)=>{[K in T]: U; get x(){class C{}}}",
+                true,
+            ),
+            (
+                CONSTRUCTOR,
+                "p abstract new <T>(x)=>{[K in T]: U; get x(){class C{}}}",
+                false,
+            ),
+            (
+                CONSTRUCTOR,
+                "p new ()=>{[K in T]: U; get x(){class C{}}}",
+                true,
+            ),
         ] {
             let src = text.as_bytes();
             let mut s = Parser::empty(Mode::Ts);
@@ -698,7 +710,9 @@ mod tests {
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut s, q, rule),
-                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+                Err(StageError::Pending(Rule::Node(
+                    NodeRule::ExportedDeclaration
+                )))
             ));
             assert_eq!(s.log.checkpoint(), 1);
             assert_eq!(s.log.token(0).unwrap().span.stop, 1);

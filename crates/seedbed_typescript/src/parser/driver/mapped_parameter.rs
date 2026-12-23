@@ -216,7 +216,10 @@ mod tests {
 
     #[test]
     fn pending_constraints_and_remaps_preserve_the_incoming_log() {
-        for (text, rule) in [("p K in {get x(){}}", BINDER), ("p as {get x(){}}", REMAP)] {
+        for (text, rule) in [
+            ("p K in {get x(){class C{}}}", BINDER),
+            ("p as {get x(){class C{}}}", REMAP),
+        ] {
             let src = text.as_bytes();
             let mut s = Parser::empty(Mode::Ts);
             let mut q = request(false);
@@ -225,7 +228,9 @@ mod tests {
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut s, q, rule),
-                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+                Err(StageError::Pending(Rule::Node(
+                    NodeRule::ExportedDeclaration
+                )))
             ));
             assert_eq!(s.log.checkpoint(), 1);
             assert!(s.log.token(1).is_none());

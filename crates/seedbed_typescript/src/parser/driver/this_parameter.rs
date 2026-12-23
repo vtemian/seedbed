@@ -136,14 +136,16 @@ mod tests {
     #[test]
     fn an_unavailable_type_restores_both_prefixes() {
         let mut state = Parser::empty(Mode::Ts);
-        let src = b"x this : {[K in T]: U; get x(){}}";
+        let src = b"x this : {[K in T]: U; get x(){class C{}}}";
         let mut q = request(64, false);
         let name = Rule::Node(NodeRule::BindingIdentifier);
         assert!(probe_incremental(src, &mut state, q, name).is_ok());
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, THIS),
-            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::ExportedDeclaration
+            )))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert_eq!(state.log.token(0).unwrap().span.stop, 1);
