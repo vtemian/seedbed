@@ -49,7 +49,7 @@ theorem remap_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     have ext := full.Extends.append_log (s := s) hv ht
     apply Delivers.tagged
     exact Delivers.cursor_cut (q := child) (Initial.scan_valid (t := specToken kw) hs.symm).1.1.bounds.1
-      {tokens := [specToken kw]} h ext (by simp [t, ht])
+      {tokens := [specToken kw]} h ext (by simp [ht])
       (ih t child (.Node .«Type») ctx rfl hm hc hv)
 
 end seedbed_typescript.parser.driver.mapped_parameter
