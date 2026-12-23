@@ -600,6 +600,7 @@ pub mod TypeArgumentFields
 pub mod ObjectFields
 pub mod CallFields
 pub mod GroupedFields
+pub mod JsxContainers
 pub mod TemplateFields
 pub mod FunctionExpression
 pub mod PrimaryFields

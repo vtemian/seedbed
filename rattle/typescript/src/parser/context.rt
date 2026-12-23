@@ -11,6 +11,7 @@ ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.TemplateFields as template_fields };
 ghost { use Rattle.seedbed_typescript.specs.TemplateAgreement as template_schema };
 ghost { use Rattle.seedbed_typescript.specs.Jsx as jsx };
+ghost { use Rattle.seedbed_typescript.specs.JsxContainers as jsx_containers };
 ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
@@ -289,6 +290,7 @@ fn jsx_error(p: &Parser, code: usize) -> Diagnostic
 #[total]
 fn jsx_expression(p: &mut Parser, attribute: bool, spread: bool) -> Step
     ensures derivation { links.Container attribute spread p.old p.new result }
+    ensures compiler { result ≡ Ok tt → jsx_containers.Meaning 256 spread p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

@@ -1,0 +1,70 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod JsxContainers (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use last
+from Rattle.seedbed_typescript.specs.JsxTokens use Opened
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, seq
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.GroupedFields cap use strict
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.ItemActions use sequence
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use action, Builds
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, after, finish, left
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.CompilerFields use Optional, One, Layout, DotDotDotToken
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.JsxRules cap as jsx
+
+pub row : {p : ℕ → Type 0} {k i j : ℕ} {kids : View} → p k → One p (add nil k i j kids)
+row {k = k} {i} {j} {kids} h = (i, j, (k, kids, h, refl))
+
+abbrev pub Meaning : Bool → Parser → Parser → Type 0
+Meaning spread a b =
+    let k = cond spread 294 295 in
+    (kids : View) × Layout k kids × Builds a b k kids
+
+abbrev Dots : Bool → Parser → Parser → Type 0
+Dots spread a x =
+    (v : View) × Optional DotDotDotToken v × (spread ≡ true → v ≡ nil) × Output a x v
+
+opened : (attr spread : Bool) (a x : Parser) → Opened attr spread a x → Dots spread a x
+opened _ true a x d =
+    (nil, inl refl, λ _. refl, grind only (d.1.1.1, (d.2 refl).1.1, vacant a.nodes))
+opened true false a x d =
+    (nil, inl refl, grind, grind only (d.1.1.1, (d.3 refl).1 refl, vacant a.nodes))
+opened false false a x d =
+    let p = d.0 in
+    let take = (d.3 refl).2 refl in
+    let split : (p.token.kind ≡ 26) ⊎ ¬ (p.token.kind ≡ 26) = grind in
+    elim split [
+      | inl h ↦ (add nil 26 p.token.start p.token.end nil, inr (row refl), grind,
+          after a p x d.1.1 (leaf 26 p x (take.0 h)))
+      | inr h ↦ (nil, inl refl, grind, grind only (d.1.1.1, take.1 h, vacant a.nodes))
+    ]
+
+layout : (spread : Bool) {dots expr : View} → Optional DotDotDotToken dots →
+    (spread ≡ true → dots ≡ nil) → One ts.Expression expr → Layout (cond spread 294 295) (join dots expr)
+layout true {expr = expr} _ empty d = rw (empty refl, left expr) (schema.jsx-spread-attribute d)
+layout false {dots} {expr} opt _ d =
+    schema.jsx-expression {slot-dotDotDotToken = dots} {slot-expression = expr} opt (inr d)
+
+pub derive : {attr spread : Bool} {a b : Parser} → (d : jsx.Container attr spread a b (Ok tt)) →
+    ((g : Goal) → Need (jsx.ContainerCalls d) g → Run g) → Meaning spread a b
+unfolding join
+derive {spread = spread} {a} {b} (jsx.vacant {p} {x} empty l r eq) _ =
+    let fields : Layout 295 nil =
+        schema.jsx-expression {slot-dotDotDotToken = nil} {slot-expression = nil} (inl refl) (inl refl) in
+    let out : Output a x nil = grind only (l.1.1, r.1.1, vacant a.nodes) in
+    (nil, rw empty fields, rw empty (finish a x b 295 out eq))
+derive {attr} {spread} {a} {b} (jsx.populated {x} {y} {z} first _ d end eq) next =
+    let pre = opened attr spread a x first in
+    let hit = sequence d in
+    let tree = action x y (run (next (seq true x y (Ok tt)) refl)).0 hit.0 (strict d) in
+    let v = add nil (last y).kind x.token.start y.end tree.0 in
+    let child : One ts.Expression v = row (grind only (hit.1)) in
+    let kids = join pre.0 v in
+    let out : Output a z kids = before a y z (merge a x y pre.3 tree.1) end.1 in
+    (kids, layout spread {dots = pre.0} {expr = v} pre.1 pre.2 child, finish a z b (cond spread 294 295) out eq)

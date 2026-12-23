@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Jsx {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Jsx as rule
+use Rattle.seedbed_typescript.specs.JsxContainers 256 as containers
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr
@@ -53,6 +54,18 @@ pub parser-context-jsx_expression-returns-clause-derivation :
 parser-context-jsx_expression-returns-clause-derivation known =
     (rule.populated {y = known.borrow-parse_sequence.new} {z = known.borrow-expect-2.new}
         known.prove (grind) (grind) (grind) (grind), grind)
+
+pub parser-context-jsx_expression-returns-then-at-clause-compiler :
+    needs.parser-context-jsx_expression-returns-then-at-clause-compiler-goal
+parser-context-jsx_expression-returns-then-at-clause-compiler known = λ _.
+    let d = parser-context-jsx_expression-returns-then-at-clause-derivation known in
+    containers.derive d.0 (links.supply (links.ContainerCalls d.0) d.1)
+
+pub parser-context-jsx_expression-returns-clause-compiler :
+    needs.parser-context-jsx_expression-returns-clause-compiler-goal
+parser-context-jsx_expression-returns-clause-compiler known = λ _.
+    let d = parser-context-jsx_expression-returns-clause-derivation known in
+    containers.derive d.0 (links.supply (links.ContainerCalls d.0) d.1)
 
 pub parser-context-jsx_ident-returns-then-kind-lt80-clause-derivation :
     needs.parser-context-jsx_ident-returns-then-kind-lt80-clause-derivation-goal
