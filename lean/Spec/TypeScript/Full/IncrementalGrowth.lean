@@ -107,6 +107,18 @@ theorem incremental_full (done : ∀ s, run (incremental small) src depth r ctx 
     run (incremental small) src depth r ctx pos = run grammar src depth r ctx pos :=
   ((incremental_unrestrict small).run_stable src depth r ctx pos).fixed done
 
+theorem incremental_progress {v : Value r} {stop : Nat} {tr : Derivation}
+    (strict : ranks.strict r = true) (le : pos ≤ src.length)
+    (hit : run (incremental small) src depth r ctx pos = .hit v stop tr) :
+    pos < stop ∧ stop ≤ src.length := by
+  have done : ∀ s, run (incremental small) src depth r ctx pos ≠ .fail (.pending s) := by
+    intro s
+    rw [hit]
+    intro eq
+    cases eq
+  rw [incremental_full done] at hit
+  exact Ranks.run_progress grammar_checked strict le hit
+
 theorem incremental_file_growth (sub : ∀ r, small r = true → large r = true)
     (done : ∀ s, runFile (incremental small) src ctx depth ≠ .fail (.pending s)) :
     runFile (incremental small) src ctx depth = runFile (incremental large) src ctx depth :=

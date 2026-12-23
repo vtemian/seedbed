@@ -6,19 +6,6 @@ namespace seedbed_typescript.parser.driver.yield_expression
 
 open Spec.TypeScript
 
-private theorem assignment_progress {src : Source} {depth pos stop : Nat} {ctx : Initial.Context}
-    {v : Full.Node} {tr : Initial.Derivation} (le : pos ≤ src.length)
-    (hit : Initial.run (Full.incremental Full.driverRules) src depth .assignment_expression ctx pos =
-      .hit v stop tr) : pos ≤ stop := by
-  have done : ∀ r, Initial.run (Full.incremental Full.driverRules) src depth
-      .assignment_expression ctx pos ≠ .fail (.pending r) := by
-    intro r
-    rw [hit]
-    intro eq
-    cases eq
-  rw [Full.incremental_full done] at hit
-  exact (Initial.Ranks.run_progress Full.grammar_checked (r := .assignment_expression) rfl le hit).1.le
-
 theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (keyword : token.Token) (star : Option token.Token)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -61,6 +48,7 @@ theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Request)
   · intro x eq
     exact primary.scanned_bounds (x := x) (hs x eq)
   · intro v stop tr hit
-    exact range.1.trans (assignment_progress range.2 hit)
+    exact range.1.trans
+      (Full.incremental_progress (r := .assignment_expression) rfl range.2 hit).1.le
 
 end seedbed_typescript.parser.driver.yield_expression
