@@ -14,6 +14,8 @@ import Proofs.TypeScript.Parser.DriverTemplateSpan
 import Proofs.TypeScript.Parser.DriverArrayElement
 import Proofs.TypeScript.Parser.DriverArrayElements
 import Proofs.TypeScript.Parser.DriverArrayLiteral
+import Proofs.TypeScript.Parser.DriverPrimary
+import Proofs.TypeScript.Parser.DriverConstructor
 import Spec.TypeScript.Full.IncrementalGrowth
 open Aeneas Aeneas.Std Result
 
@@ -82,7 +84,12 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .array_elements => do
     let next ← array.elements s q
     ok (next, s)
-  | .array_literal => array.literal src s q
+  | .array_literal => array.literal src s q .Array
+  | .object_literal => array.literal src s q .Object
+  | .new_expression => do
+    let next ← constructor.start src s q
+    ok (next, s)
+  | .primary_expression => atom.start src s q
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -171,7 +178,14 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     rw [WP.spec_ok]
     exact result
   · exact array.elements_spec src s q ctx hm hc h ih
-  · exact array.literal_spec src s q ctx hm hc h h32 ih
+  · exact array.literal_spec src s q .Array ctx hm hc h h32 ih
+  · exact array.literal_spec src s q .Object ctx hm hc h h32 ih
+  · rw [beginRule]
+    apply WP.spec_bind (constructor.start_spec src s q ctx hm hc h ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
+  · exact atom.start_spec src s q ctx hm hc h h32 ih
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by

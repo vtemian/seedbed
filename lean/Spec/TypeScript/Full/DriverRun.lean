@@ -32,6 +32,9 @@ def driverRules : Rule → Bool
   | .argument => true
   | .array_elements => true
   | .array_literal => true
+  | .object_literal => true
+  | .new_expression => true
+  | .primary_expression => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}

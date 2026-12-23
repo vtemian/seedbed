@@ -157,4 +157,22 @@ example : (match generatorAt .array_element "]" 3, generatorAt .array_elements "
       .fail (.pending .arrow_function), .fail (.pending .arrow_function) => true
     | _, _, _, _ => false) = true := by decide +kernel
 
+example : (match generatorAt .primary_expression "(yield)" 4 with
+    | .hit n 7 tr =>
+      n.kind == .parenthesizedExpression &&
+      tr.tokens.map Token.kind == [.leftParen, .kwYield, .rightParen] &&
+      tr.marks.map Initial.Mark.rule ==
+        [.primary_expression, .expression, .assignment_expression, .yield_expression]
+    | _ => false) = true := by decide +kernel
+
+example : (match generatorAt .new_expression "new.target" 2,
+    generatorAt .primary_expression "new.target" 4 with
+    | .fail .miss, .hit n 10 tr =>
+      n.kind == .metaProperty && tr.marks.contains ⟨.primary_expression, "new_target", 0, 10⟩
+    | _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .primary_expression "new C" 3, generatorAt .primary_expression "{}" 3 with
+    | .fail (.pending .member_expression), .fail (.pending .property_list) => true
+    | _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.DriverExamples
