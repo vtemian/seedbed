@@ -60,11 +60,11 @@ theorem eval_forHead :
   simp only [validate_head, eval_map, eval_seq, eval_opt, eval_importMap,
     eval_importRequired (k := .leftParen) (by decide), eval_importWord (k := .kwFor) (by decide),
     eval_importWord (k := .kwAwait) (by decide), eval_ref, bindReply_assoc, bindReply_pure,
-    peek_boundary, forHeadReply, forModifier, forOpening, forInitial]
+    peek_boundary, forHeadReply, forModifier]
+  rfl
 
 theorem forHeadReply_zero {extra : Rule → Bool} {h : ForHead} {q : Nat} {tr : Derivation}
     (hit : eval src (run (incremental extra) src 0) ctx pos forHead = .hit h q tr) : False := by
   obtain ⟨_, _, _, _, _, _, _, _, _, _, init⟩ := forHead_hit hit
-  cases init
 
 end Spec.TypeScript.Full

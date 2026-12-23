@@ -63,17 +63,18 @@ theorem doTerm_bounds {term : Terminator} {stop : Nat} {tr : Derivation} (le : p
     | hit v q first =>
       rw [h] at hit
       cases hit
-      apply checkedStopReply_bounds (d := d) (ctx := ctx) (v := q) (tr := first) le
+      apply checkedStopReply_bounds (d := d) (ctx := ctx) (v := stop) (tr := first) le
       cases d with
       | zero => cases h
       | succ d =>
         rw [run_terminator_step] at h
         rw [checkedStopReply]
         cases hs : scan src pos .normal ctx.mode <;> rw [hs] at h
-        · contradiction
-        simp only at h
-        rw [h]
-        rfl
+        case error => cases h
+        case ok =>
+          simp only at h ⊢
+          rw [h]
+          rfl
 
 theorem requiredWord_committed {k : TokenKind} :
     exportKeywordReply src ctx pos k true ≠ .fail .miss := by

@@ -33,7 +33,7 @@ private theorem forGuard (a : Body .for_statement (ForHead × ForTail × Node)) 
     eval src call ctx pos (.mapWithContext (fun c (h, tail, body) => h.build c tail body)
       (.guard (fun _ (h, tail, _) => forKind h.awaited.isSome h.boundary.kind == some tail.kind) a)) =
       bindReply (eval src call ctx pos a) (fun v q => forBuild ctx v.1 v.2.1 v.2.2 q) := by
-  rw [eval, eval]
+  rw [eval_mapWithContext, eval]
   cases eval src call ctx pos a with
   | fail => rfl
   | hit v q tr =>
@@ -55,7 +55,8 @@ private theorem part_build (label : String) (h : ForHead) (arg : Reply ForTail) 
     bindReply (forPartReply src ctx pos call label arg) (fun v q => forBuild ctx h v.1 v.2 q) =
       forBranch src ctx call h pos label arg := by
   rw [forPartReply, marked_build]
-  simp only [bindReply_assoc, bindReply_pure, forBranch, forClose]
+  simp only [bindReply_assoc, bindReply_pure, forBranch]
+  rfl
 
 private theorem next_build (h : ForHead) :
     bindReply (forDispatch src ctx pos call h.boundary.kind) (fun v q => forBuild ctx h v.1 v.2 q) =
@@ -80,6 +81,6 @@ theorem run_incremental_for_statement (d : Nat) (on : extra .for_statement = tru
     cases d with
     | zero => exact False.elim (forHeadReply_zero hit)
     | succ d =>
-      rw [eval_forDispatch (forHead_hit hit).2.2.2.1, next_build]
+      rw [import_bind_hit, import_bind_hit, eval_forDispatch (forHead_hit hit).2.2.2.1, next_build]
 
 end Spec.TypeScript.Full
