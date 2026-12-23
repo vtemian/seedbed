@@ -6,6 +6,7 @@ mod binary;
 mod binding_element;
 mod binding_property;
 mod comma;
+mod conditional;
 mod constructor;
 mod key;
 mod list;
@@ -67,6 +68,9 @@ enum Frame {
     Retry(Request, Next),
     BinaryFirst(binary::Head),
     BinaryRight(binary::Prefix),
+    ConditionalTest(usize, Request),
+    ConditionalTrue(conditional::Middle),
+    ConditionalFalse(conditional::Right),
     PowerBase(power::Base),
     PowerRight(power::Prefix),
     UnaryOperand(unary::Head),
@@ -384,6 +388,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::BitwiseOr) => binary::start(state, inner, Level::BitwiseOr),
         Rule::Node(NodeRule::LogicalAnd) => binary::start(state, inner, Level::LogicalAnd),
         Rule::Node(NodeRule::LogicalOr) => binary::start(state, inner, Level::LogicalOr),
+        Rule::Node(NodeRule::ConditionalExpression) => conditional::start(state, inner),
         Rule::Node(NodeRule::Expression) => binary::start(state, inner, Level::Expression),
         Rule::Node(NodeRule::ExponentiationExpression) => power::start(src, state, inner),
         Rule::Node(NodeRule::UnaryExpression) => unary::start(src, state, inner),
@@ -442,6 +447,11 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         },
         Frame::BinaryFirst(head) => binary::first(src, state, head, reply),
         Frame::BinaryRight(prefix) => binary::right(src, state, prefix, reply),
+        Frame::ConditionalTest(saved, inner) => {
+            conditional::after_test(src, state, saved, inner, reply)
+        }
+        Frame::ConditionalTrue(head) => conditional::after_true(src, state, &head, reply),
+        Frame::ConditionalFalse(head) => conditional::after_false(state, &head, reply),
         Frame::PowerBase(base) => power::after_base(src, state, &base, reply),
         Frame::PowerRight(head) => power::right(state, &head, reply),
         Frame::UnaryOperand(head) => unary::finish(state, &head, reply),
