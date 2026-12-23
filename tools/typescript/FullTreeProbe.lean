@@ -2968,11 +2968,12 @@ private def driverElementCases : IO (Array Json) := do
           ("tree", tree), ("trace", toJson trace), ("marks", toJson marks)])
   return cases
 
-private def patternProbeReply (src : Source) (kind : Full.Kind) (answer : Initial.Reply Node) : IO Json := do
+private def driverNodeReply (src : Source) (answer : Initial.Reply Node)
+    (expected : Option Full.Kind := none) : IO Json := do
   let (tree, trace, marks) ← match answer with
     | .hit n stop tr => do
-      unless n.kind == kind && n.span.stop == stop do
-        throw (IO.userError "Invalid binding pattern span or kind")
+      if expected.any (· != n.kind) || n.span.stop != stop then
+        throw (IO.userError "Invalid driver node span or kind")
       pure (← treeJson src n, tr.tokens.map fun t => (t.goal.name, t.row), tr.marks.map markJson)
     | .fail .miss => pure (Json.null, [], [])
     | .fail (.pending r) => pure (Json.mkObj [("pending", .str r.name)], [], [])
@@ -2981,8 +2982,29 @@ private def patternProbeReply (src : Source) (kind : Full.Kind) (answer : Initia
       pure (Json.mkObj [("error", .str "syntaxError"), ("offset", toJson p)], [], [])
     | .fail (.lexical d) =>
       pure (Json.mkObj [("error", .str d.kind.name), ("offset", toJson d.offset)], [], [])
-    | .fail .noProgress => throw (IO.userError "Binding pattern made no progress")
+    | .fail .noProgress => throw (IO.userError "Driver rule made no progress")
   return Json.mkObj [("tree", tree), ("trace", toJson trace), ("marks", toJson marks)]
+
+private def driverKeyCases : IO (Array Json) := do
+  let keys := ["", "π", "default", "\\u0069f", "#x", "#𐐀", "0x1_F", "0b1_1n",
+    "'\\u{1F350}'", "[k]", "[ /*π*/ a + b ]", "/*", "[ /*"]
+  let before := "class Δ {"
+  let pos := before.toUTF8.size
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := (Initial.Context.forFile kind false).enter (.classBody false)
+    for key in keys do
+      let text := before ++ " /*🍐*/ " ++ key ++ (if key.endsWith "/*" then "" else ";}")
+      let src := Spec.Lexical.utf8_text text
+      let read := Initial.run (incremental driverRules) src
+      let property := read 3 .property_name ctx pos
+      let computed := read 2 .computed_name ctx pos
+      let full := Initial.run grammar src (ranks.fuel src) .property_name ctx pos
+      cases := cases.push (Json.mkObj [("name", .str s!"driverKey{cases.size}.{ext}"),
+        ("text", .str text), ("pos", toJson pos), ("full", ← driverNodeReply src full),
+        ("property", ← driverNodeReply src property), ("computed", ← driverNodeReply src computed)])
+  return cases
 
 private def driverArrayCases : IO (Array Json) := do
   let common := ["x", "{}", "[]", "[ /*π*/ ]", "[,]", "[,,]", "[π,]", "[x,,...xs]",
@@ -3004,7 +3026,7 @@ private def driverArrayCases : IO (Array Json) := do
         let text := before ++ " /*🍐*/ " ++ input ++ (if code == 1010 then "" else " = src;}")
         let src := Spec.Lexical.utf8_text text
         let run := fun (g : Initial.Grammar Value) (depth : Nat) =>
-          patternProbeReply src .arrayBindingPattern (Initial.run g src depth .array_binding_pattern ctx pos)
+          driverNodeReply src (Initial.run g src depth .array_binding_pattern ctx pos) (some .arrayBindingPattern)
         cases := cases.push (Json.mkObj [("name", .str s!"driverArray{cases.size}.{ext}"),
           ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
           ("full", ← run grammar (ranks.fuel src)), ("driver", ← run (incremental driverRules) 8)])
@@ -3026,7 +3048,7 @@ private def driverObjectCases : IO (Array Json) := do
         let text := before ++ " /*🍐*/ " ++ input ++ (if code == 1010 then "" else " = src;}")
         let src := Spec.Lexical.utf8_text text
         let run := fun (g : Initial.Grammar Value) (depth : Nat) =>
-          patternProbeReply src .objectBindingPattern (Initial.run g src depth .object_binding_pattern ctx pos)
+          driverNodeReply src (Initial.run g src depth .object_binding_pattern ctx pos) (some .objectBindingPattern)
         cases := cases.push (Json.mkObj [("name", .str s!"driverObject{cases.size}.{ext}"),
           ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
           ("full", ← run grammar (ranks.fuel src)), ("driver", ← run (incremental driverRules) 8)])
@@ -3051,6 +3073,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverElements", driverElementCases)],
   [("driverArrays", driverArrayCases)],
   [("driverObjects", driverObjectCases)],
+  [("driverKeys", driverKeyCases)],
   [("jumps", jumpCases)],
   [("exportNamespaces", exportNamespaceCases)],
   [("literalTypes", nodeCases "literalType" literalTypeSites),

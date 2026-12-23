@@ -48,6 +48,7 @@ const {
   driverElements,
   driverArrays,
   driverObjects,
+  driverKeys,
   jumps,
   exportNamespaces,
   literalTypes, probedLiteralTypes, literalTypeMisses,
@@ -4144,6 +4145,65 @@ for (const ext of ['ts', 'tsx']) {
   }
 }
 
+const keyLabels = new Map([
+  [k.Identifier, ['property_name.name', 'property_identifier.name']],
+  [k.PrivateIdentifier, ['property_name.private', 'private_name.hash']],
+  [k.NumericLiteral, ['property_name.number']], [k.BigIntLiteral, ['property_name.bigint']],
+  [k.StringLiteral, ['property_name.string']],
+])
+const keyMiss = { tree: null, trace: [], marks: [] }
+const keyPending = { tree: { pending: 'expression' }, trace: [], marks: [] }
+const keyCoverage = new Map()
+for (const { name, text, pos, full, property, computed } of driverKeys) {
+  const file = parse(name, text)
+  const ext = name.slice(name.indexOf('.') + 1)
+  if (!keyCoverage.has(ext)) keyCoverage.set(ext, new Set())
+  const seen = keyCoverage.get(ext)
+  rustRule(file, 'property_name', pos, property.tree, property.trace)
+  rustRule(file, 'computed_name', pos, computed.tree, computed.trace)
+  const { tree, trace, marks } = full
+  if (text.endsWith('/*')) {
+    checkFirstError(file, 1010, tree.offset, tree.error)
+    assert.deepEqual([trace, marks], [[], []], text)
+    const opened = text.endsWith('[ /*')
+    assert.deepEqual(property, opened ? keyPending : full, text)
+    assert.deepEqual(computed, property, text)
+    seen.add(opened ? 'pendingBeforeLexical' : 'lexical')
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [member] = file.statements[0].members
+  const view = sourceView(file)
+  assert.equal(pos, view.offset(member.pos), text)
+  if (member.kind === k.SemicolonClassElement) {
+    for (const result of [full, property, computed]) assert.deepEqual(result, keyMiss, text)
+    seen.add('miss')
+    continue
+  }
+  assert.ok(ts.isPropertyDeclaration(member), text)
+  const node = member.name
+  const range = [pos, view.offset(node.end)]
+  assert.equal(pos, view.offset(node.pos), text)
+  if (ts.isComputedPropertyName(node)) {
+    assert.deepEqual(tree, projectFull(file, layouts, node), text)
+    compareTrace(file, trace, node)
+    assert.deepEqual(marks.slice(0, 2), [['property_name.computed', ...range],
+      ['computed_name.brackets', ...range]], text)
+    assert.deepEqual(property, keyPending, text)
+    assert.deepEqual(computed, keyPending, text)
+  } else {
+    compareLeaf(file, node, tree, trace)
+    assert.deepEqual(marks, keyLabels.get(node.kind).map(id => [id, ...range]), text)
+    assert.deepEqual(property, full, text)
+    assert.deepEqual(computed, keyMiss, text)
+  }
+  seen.add(node.kind)
+}
+for (const ext of ['ts', 'tsx', 'd.ts']) {
+  assert.deepEqual(keyCoverage.get(ext), new Set([...keyLabels.keys(), k.ComputedPropertyName,
+    'miss', 'lexical', 'pendingBeforeLexical']), ext)
+}
+
 const driverElementCoverage = new Map()
 for (const { name, text, context, pos, tree, trace, marks } of driverElements) {
   const file = parse(name, text)
@@ -4373,6 +4433,7 @@ for (const { name, text, rule, label, tree, trace, indicator } of atoms) {
     const obj = stmt.expression.expression
     assert.ok(ts.isObjectLiteralExpression(obj) && obj.properties.length === 1, text)
     node = obj.properties[0].name
+    rustRule(file, rule, sourceView(file).offset(node.pos), tree, trace)
   } else if (label === 'super') {
     assert.ok(ts.isNewExpression(stmt.expression), text)
     node = stmt.expression.expression

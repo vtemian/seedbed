@@ -606,6 +606,8 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "binding_element" => (NodeRule::BindingElement, 8),
         "array_binding_pattern" => (NodeRule::ArrayBindingPattern, 8),
         "object_binding_pattern" => (NodeRule::ObjectBindingPattern, 8),
+        "property_name" => (NodeRule::PropertyName, 3),
+        "computed_name" => (NodeRule::ComputedName, 2),
         "statement" => (NodeRule::Statement, 2),
         "property_identifier" => (NodeRule::PropertyIdentifier, 1),
         "identifier_reference" => (NodeRule::IdentifierReference, 1),
@@ -709,6 +711,8 @@ fn pending_name(target: NodeRule) -> io::Result<&'static str> {
         Ok("arrow_function")
     } else if matches!(target, NodeRule::BindingProperty) {
         Ok("binding_property")
+    } else if matches!(target, NodeRule::Expression) {
+        Ok("expression")
     } else if matches!(target, NodeRule::Block) {
         Ok("block")
     } else {
@@ -745,6 +749,8 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
                 | NodeRule::BindingElement
                 | NodeRule::ArrayBindingPattern
                 | NodeRule::ObjectBindingPattern
+                | NodeRule::PropertyName
+                | NodeRule::ComputedName
                 | NodeRule::Statement
         )
     );
