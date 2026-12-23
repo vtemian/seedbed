@@ -61,11 +61,12 @@ private theorem assignment_choice {src : Slice U8} {s : full.Parser} {q : full.R
     exact tail.mono fun _ _ result => dispatch.StagePost.retry ext tokens result
   have keep : resume src t frame r = ok (.Done r, t) := by
     rcases which with rfl | rfl <;> cases r with
-    | Ok => rfl
+    | Ok => simp [resume, after_yield, after_arrow]
     | Err err =>
       cases err with
-      | Pending => rfl
-      | Parse e => cases e <;> first | rfl | exact False.elim (miss rfl)
+      | Pending => simp [resume, after_yield, after_arrow]
+      | Parse e =>
+        cases e <;> first | exact False.elim (miss rfl) | simp [resume, after_yield, after_arrow]
   rw [keep, WP.spec_ok]
   exact Delivers.done ((dispatch.StagePost.tagged post .assignment_expression label q.pos.val).keep miss b)
 
