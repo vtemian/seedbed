@@ -325,25 +325,29 @@ mod tests {
     fn a_recovered_return_type_ends_the_signature_at_the_consumed_cursor() {
         for mode in [Mode::Ts, Mode::Tsx] {
             for text in [" function(): .name", " function( ): /*π*/ .𐐀"] {
-                let mut s = Parser::empty(mode);
-                let Ok(Value::Node(p)) =
-                    probe_incremental(text.as_bytes(), &mut s, request(64, true), FUNCTION)
-                else {
-                    panic!("expected a signature at the recovered cursor")
-                };
-                let Kind::JsDocFunctionType(_, Some(id)) = s.node(p.id).unwrap().kind else {
-                    panic!("expected a return type")
-                };
-                let child = s.node(id).unwrap();
-                let pos = text.find(':').unwrap() + 1;
-                assert_eq!((p.span.start, p.span.stop), (1, text.len()));
-                assert!(matches!(child.kind, Kind::MissingTypeReference));
-                assert_eq!((child.span.start, child.span.stop), (pos, pos));
-                assert!(!child.context.yield_context && !child.context.await_context);
-                assert_eq!(s.log.checkpoint(), 6);
-                assert_eq!(s.log.token(5).unwrap().span.stop, text.len());
+                check_recovered_return(mode, text);
             }
         }
+    }
+
+    fn check_recovered_return(mode: Mode, text: &str) {
+        let mut s = Parser::empty(mode);
+        let Ok(Value::Node(p)) =
+            probe_incremental(text.as_bytes(), &mut s, request(64, true), FUNCTION)
+        else {
+            panic!("expected a signature at the recovered cursor")
+        };
+        let Kind::JsDocFunctionType(_, Some(id)) = s.node(p.id).unwrap().kind else {
+            panic!("expected a return type")
+        };
+        let child = s.node(id).unwrap();
+        let pos = text.find(':').unwrap() + 1;
+        assert_eq!((p.span.start, p.span.stop), (1, text.len()));
+        assert!(matches!(child.kind, Kind::MissingTypeReference));
+        assert_eq!((child.span.start, child.span.stop), (pos, pos));
+        assert!(!child.context.yield_context && !child.context.await_context);
+        assert_eq!(s.log.checkpoint(), 6);
+        assert_eq!(s.log.token(5).unwrap().span.stop, text.len());
     }
 
     #[test]

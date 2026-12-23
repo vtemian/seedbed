@@ -49,14 +49,16 @@ fn wrappers_retain_the_recovered_tree_end_and_forward_the_cursor() {
             };
             let stop = text.len() - " .Y".len();
             assert_eq!((n.span.stop, cursor), (stop, text.len()), "{text}");
-            let id = match s.node(n.id).unwrap().kind {
-                Kind::RestType(ty)
-                | Kind::NamedTupleMember { ty, .. }
-                | Kind::TypePredicate { ty: Some(ty), .. }
-                | Kind::FunctionType { result: ty, .. }
-                | Kind::ConstructorType { result: ty, .. } => ty,
-                Kind::MissingTypeReference => n.id,
-                _ => panic!("unexpected tree for {text}"),
+            let kind = &s.node(n.id).unwrap().kind;
+            let id = if let Kind::RestType(ty)
+            | Kind::NamedTupleMember { ty, .. }
+            | Kind::TypePredicate { ty: Some(ty), .. }
+            | Kind::FunctionType { result: ty, .. }
+            | Kind::ConstructorType { result: ty, .. } = kind
+            {
+                *ty
+            } else {
+                n.id
             };
             let hole = s.node(id).unwrap();
             assert!(matches!(hole.kind, Kind::MissingTypeReference));

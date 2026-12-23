@@ -35,16 +35,17 @@ fn wrappers_keep_the_inner_span_and_forward_the_cursor() {
             };
             let end = src.find(" .y").unwrap();
             assert_eq!((root.span.stop, cursor), (end, src.len()));
-            let id = match s.node(root.id).unwrap().kind {
-                Kind::AsExpression(..) => root.id,
-                Kind::SpreadElement(id)
-                | Kind::SpreadAssignment(id)
-                | Kind::ImportAttribute(_, id)
-                | Kind::BindingElement {
-                    initializer: Some(id),
-                    ..
-                } => id,
-                _ => panic!("missing expression in {src}"),
+            let id = if let Kind::SpreadElement(id)
+            | Kind::SpreadAssignment(id)
+            | Kind::ImportAttribute(_, id)
+            | Kind::BindingElement {
+                initializer: Some(id),
+                ..
+            } = s.node(root.id).unwrap().kind
+            {
+                id
+            } else {
+                root.id
             };
             let child = s.node(id).unwrap();
             assert!(matches!(child.kind, Kind::AsExpression(..)));
@@ -110,12 +111,12 @@ fn separators_follow_the_cursor_and_only_elisions_consume_their_own_comma() {
             let Ok(Value::Node(n)) = read(src, &mut s, Rule::Node(rule)) else {
                 panic!("missing container for {src}")
             };
-            let items = match &s.node(n.id).unwrap().kind {
-                Kind::ArrayLiteralExpression(xs, _)
-                | Kind::ArrayBindingPattern(xs)
-                | Kind::ObjectBindingPattern(xs)
-                | Kind::ImportAttributes(_, xs, _) => xs,
-                _ => panic!("missing list in {src}"),
+            let (Kind::ArrayLiteralExpression(items, _)
+            | Kind::ArrayBindingPattern(items)
+            | Kind::ObjectBindingPattern(items)
+            | Kind::ImportAttributes(_, items, _)) = &s.node(n.id).unwrap().kind
+            else {
+                panic!("missing list in {src}")
             };
             assert_eq!(n.span.stop, src.len());
             assert_eq!(items.span.stop, src.len() - 1);
