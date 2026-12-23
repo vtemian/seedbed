@@ -11,6 +11,7 @@ ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.TemplateFields as template_fields };
 ghost { use Rattle.seedbed_typescript.specs.TemplateAgreement as template_schema };
 ghost { use Rattle.seedbed_typescript.specs.Jsx as jsx };
+ghost { use Rattle.seedbed_typescript.specs.JsxTree as jsx_tree };
 ghost { use Rattle.seedbed_typescript.specs.JsxNames as jsx_names };
 ghost { use Rattle.seedbed_typescript.specs.JsxContainers as jsx_containers };
 ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
@@ -326,6 +327,7 @@ fn jsx_expression(p: &mut Parser, attribute: bool, spread: bool) -> Step
 #[total]
 fn attributes(p: &mut Parser) -> Step
     ensures derivation { links.JsxAttributes p.old p.new result }
+    ensures compiler { result ≡ Ok tt → jsx_tree.Attributes p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
@@ -422,6 +424,7 @@ fn child_error(p: &Parser, missing: Diagnostic, error: Diagnostic) -> Diagnostic
 #[total]
 fn children(p: &mut Parser, name: usize, fragment: bool) -> Step
     ensures derivation { links.JsxChildren name fragment p.old p.new result }
+    ensures compiler { result ≡ Ok tt → jsx_tree.Children p.old p.new }
     ensures closing { result ≡ Ok tt → jsx.Closing p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -563,6 +566,7 @@ fn jsx_type_error(p: &Parser, name: usize, error: Diagnostic) -> Diagnostic
 #[total]
 pub(super) fn parse_jsx(p: &mut Parser) -> Step
     ensures derivation { links.JsxElement p.old p.new result }
+    ensures compiler { result ≡ Ok tt → jsx_tree.Meaning p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Jsx p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

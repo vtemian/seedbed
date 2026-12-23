@@ -2,11 +2,13 @@ from RattleGenerated.Prelude use ThisTarget
 mod Jsx {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Jsx as rule
+use Rattle.seedbed_typescript.specs.JsxAgreement 256 as elements
+use Rattle.seedbed_typescript.specs.JsxLists 256 as lists
 use Rattle.seedbed_typescript.specs.JsxNames as names
 use Rattle.seedbed_typescript.specs.JsxContainers 256 as containers
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
-from RattleGenerated.Prelude use inl, inr
+from RattleGenerated.Prelude use inl, inr, Ok
 
 pub parser-context-attribute_string-returns-then-start-end-clause-derivation :
     needs.parser-context-attribute_string-returns-then-start-end-clause-derivation-goal
@@ -486,3 +488,27 @@ parser-context-parse_jsx-returns-clause-derivation known =
         {y = known.borrow-children.new} known.prove-2 (grind) (grind)
         (links.kids-result known.children.ensures.derivation (grind) known.in_ok-children.is)
         (rule.closing {z = known.borrow-closing_name.new} {w = known.borrow-expect-3.new} (grind) (grind) (grind))
+
+pub parser-context-attributes-returns-clause-compiler :
+    needs.parser-context-attributes-returns-clause-compiler-goal
+parser-context-attributes-returns-clause-compiler known = λ _.
+    let d = parser-context-attributes-returns-clause-derivation known in
+    let next = links.supply (links.JsxListCalls d.0) d.1 in
+    lists.attributes d.0 next (λ x y h. elements.derive (next (links.jsx-element x y (Ok tt)) h))
+
+pub parser-context-children-returns-then-byte_at-eq47-clause-compiler :
+    needs.parser-context-children-returns-then-byte_at-eq47-clause-compiler-goal
+parser-context-children-returns-then-byte_at-eq47-clause-compiler known = λ _.
+    let d = parser-context-children-returns-then-byte_at-eq47-clause-derivation known in
+    let next = links.supply (links.ChildrenCalls d.0) d.1 in
+    lists.children d.0 next (λ x y h. elements.derive (next (links.jsx-element x y (Ok tt)) h))
+
+pub parser-context-parse_jsx-returns-then-eat-clause-compiler :
+    needs.parser-context-parse_jsx-returns-then-eat-clause-compiler-goal
+parser-context-parse_jsx-returns-then-eat-clause-compiler known = λ _.
+    elements.derive (parser-context-parse_jsx-returns-then-eat-clause-derivation known)
+
+pub parser-context-parse_jsx-returns-clause-compiler :
+    needs.parser-context-parse_jsx-returns-clause-compiler-goal
+parser-context-parse_jsx-returns-clause-compiler known = λ _.
+    elements.derive (parser-context-parse_jsx-returns-clause-derivation known)
