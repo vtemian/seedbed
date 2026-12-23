@@ -1,0 +1,126 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod ChainFields (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use mark, last
+from Rattle.seedbed_typescript.specs.Goals use Goal, Need, chain, probe, template
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.PrimaryGrowth true use primary
+from Rattle.seedbed_typescript.specs.AccessName use success
+from Rattle.seedbed_typescript.specs.Roots use Primary
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.TreeAction use action
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.TypeArgumentFields cap use ListOfTypes, applied, undo
+use Rattle.seedbed_typescript.specs.CallFields cap as arguments
+use Rattle.seedbed_typescript.specs.TemplateFields cap as literal
+use Rattle.seedbed_typescript.specs.GroupedFields cap as group
+use Rattle.seedbed_typescript.specs.TailRules cap as t
+use Rattle.seedbed_typescript.specs.ChainRules cap as s
+
+pub data Optional : Bool → View → Type 0 where
+    absent : Optional false nil
+    present : {i j : ℕ} → Optional true (add nil 29 i j nil)
+
+pub data Shape : ℕ → ℕ → View → Type 0 where
+    atom : {i j k : ℕ} {kids : View} → Primary k → Shape i j (add nil k i j kids)
+    property : {i x l j k : ℕ} {opt : Bool} {v m : View} → Shape i x v → Optional opt m →
+        ((k ≡ 80) ⊎ (k ≡ 81)) → Shape i j (add nil 212 i j (add (join v m) k l j nil))
+    index : {i x j : ℕ} {opt : Bool} {v m key : View} → Shape i x v → Optional opt m → group.Child key →
+        Shape i j (add nil 213 i j (join (join v m) key))
+    non-null : {i x j : ℕ} {v : View} → Shape i x v → Shape i j (add nil 236 i j v)
+    call : {i x j : ℕ} {opt : Bool} {v m types args : View} → Shape i x v → Optional opt m →
+        ListOfTypes types → arguments.Series 22 args → Shape i j (add nil 214 i j (join (join (join v m) types) args))
+    tagged : {i x l j : ℕ} {opt : Bool} {v m types body : View} → Shape i x v → Optional opt m →
+        ListOfTypes types → literal.Shape l j body → Shape i j (add nil 216 i j (join (join (join v m) types) body))
+    instantiate : {i x j : ℕ} {v types : View} → Shape i x v → ListOfTypes types →
+        Shape i j (add nil 234 i j (join v types))
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (v : View) × Shape a.token.start b.end v × Output a b v
+
+unchanged : (p q : Parser) → s.Ready false p false q → q ≡ p
+unchanged p q d = d.2.1 (λ h. absurd (grind only (d.1.1 h)))
+
+marker : (opt : Bool) (p q : Parser) → s.Ready false p opt q → (v : View) × Optional opt v × Output p q v
+marker false p q d = (nil, absent, grind only (vacant p.nodes, unchanged p q d))
+marker true p q d = (add nil 29 p.token.start p.token.end nil, present, leaf 29 p q (d.2.0 (d.1.0 refl)))
+
+tail : {deco opt : Bool} {a p q b : Parser} → Meaning a p → s.Ready false p opt q →
+    (d : t.Tail (mark a) false false opt deco q b (Ok true)) →
+    ((g : Goal) → Need (t.TailCalls d) g → Run g) → Meaning a b
+tail {opt = opt} {a} {p} {q} {b} v d (t.call {p = x} {args = bit} _ _ _ h) next =
+    let m = marker opt p q d in
+    let types = applied (next (probe false q x (Ok bit)) (inl refl)) in
+    let args = arguments.derive (grind) h.2 (λ g n. next g (inr n)) in
+    let pre = merge a q x (merge a p q v.2 m.2) types.2 in
+    let kids = join (join (join v.0 m.0) types.0) args.0 in
+    (add nil 214 a.token.start b.end kids, call v.1 m.1 types.1 args.1,
+        finish a h.1 b 214 (merge a x h.1 pre args.2) h.3)
+tail {opt = opt} {a} {p} {q} {b} v d (t.tagged {p = x} {args = bit} _ _ h) next =
+    let m = marker opt p q d in
+    let types = applied (next (probe false q x (Ok bit)) (inl refl)) in
+    let body = literal.derive (next (template true x h.1 (Ok tt)) (inr refl)) in
+    let pre = merge a q x (merge a p q v.2 m.2) types.2 in
+    let kids = join (join (join v.0 m.0) types.0) body.0 in
+    let end : b.end ≡ h.1.end = grind only (h.3) in
+    (add nil 216 a.token.start b.end kids, tagged {l = x.token.start} v.1 m.1 types.1 (rw end body.1),
+        finish a h.1 b 216 (merge a x h.1 pre body.2) h.3)
+tail {a = a} {p} {q} {b} v d (t.instantiate {p = x} _ _ _ opt _ _ eq) next =
+    let same = d.2.1 (λ h. absurd (grind only (d.1.1 h, opt))) in
+    let types = applied (next (probe false q x (Ok true)) refl) in
+    let out = merge a q x {x = v.0} (rw same v.2) types.2 in
+    (add nil 234 a.token.start b.end (join v.0 types.0), instantiate v.1 types.1, finish a x b 234 out eq)
+tail _ _ (t.new-index _ bad _ _ _) _ = absurd (grind only (bad))
+tail _ _ (t.constructor _ _ bad _ _ _ _ _) _ = absurd (grind only (bad))
+
+suffix : {deco : Bool} {a p b : Parser} → Meaning a p → (d : s.Suffix (mark a) false false deco p b (Ok tt)) →
+    ((g : Goal) → Need (s.SuffixCalls d) g → Run g) → Meaning a b
+unfolding join
+suffix {a = a} {p} {b} v (s.property {opt} {q} {x} {y} d _ l r read eq) _ =
+    let m = marker opt p q d in
+    let id = success {lo = (mark a).first} {opt = opt} {a = x} {b = y} read in
+    let k = cond (eqb x.token.kind 81) 81 80 in
+    let lead : Output a x (join v.0 m.0) = grind only (merge a p q v.2 m.2, l, r) in
+    let out = merge a x y lead (leaf k x y id.1) in
+    let kids = add (join v.0 m.0) k x.token.start b.end nil in
+    (add nil 212 a.token.start b.end kids, property v.1 m.1 (grind),
+        grind only (eq, id.1.1, finish a y b 212 out eq))
+suffix {a = a} {p} {b} v (s.index {opt} {q} {x} {y} d l _ body eq) next =
+    let m = marker opt p q d in
+    let key = group.derive body next in
+    let lead = before a q x (merge a p q v.2 m.2) l.2 in
+    let out = merge a x y lead key.2 in
+    (add nil 213 a.token.start b.end (join (join v.0 m.0) key.0), index v.1 m.1 key.1, finish a y b 213 out eq)
+suffix {a = a} {p} {b} v (s.non-null {q} {x} d _ token eq) _ =
+    let same = unchanged p q d in
+    let out = before a q x {v = v.0} (rw same v.2) token in
+    (add nil 236 a.token.start b.end v.0, non-null v.1, finish a x b 236 out eq)
+suffix {a = a} v (s.continued d u) next = tail {a = a} v d.0 u next
+
+stop : {m : Mark} {opt deco : Bool} {q x : Parser} → t.Tail m false false opt deco q x (Ok false) →
+    opt ≡ false × x ≡ q
+stop (t.tagged _ _ d) = absurd (grind only (d.0))
+stop (t.call _ _ _ d) = absurd (grind only (d.0))
+stop (t.constructor _ _ bad _ _ _ _ _) = absurd (grind only (bad))
+stop (t.stop {args = bit} types _ _ opt neg) =
+    let off : bit ≡ false = grind only (neg) in
+    (opt, undo (rw off at (types.1 (grind))))
+
+steps : {deco : Bool} {a : Parser} {full : Bool} {b : Parser} →
+    (d : s.Chain false false deco a full b (Ok tt)) → ((g : Goal) → Need (s.ChainCalls d) g → Run g) → Meaning a b
+steps {deco} {a} {b = b} (s.begin d _ built _ _) next =
+    let g = primary deco d (λ goal n. run (next goal n)) in
+    let tree = action a b g.0 built.1 built.0 in
+    (add nil (last b).kind a.token.start b.end tree.0, atom built.2, tree.1)
+steps {a = a} (s.more pre d _) next = suffix {a = a} (steps pre (λ g n. next g (inl n))) d (λ g n. next g (inr n))
+steps {b = b} (s.done {p} {q} {x} pre test d eq) next =
+    let end = stop d in
+    let same = test.0.2.1 (λ h. absurd (grind only (test.0.1.1 h, end.0))) in
+    let eqn : b ≡ p = grind only (eq, same, end.1) in
+    rw eqn (steps pre (λ g n. next g (inl n)))
+
+pub derive : {deco : Bool} {a b : Parser} → Run (chain false false deco a b (Ok tt)) → Meaning a b
+derive (node d next) = steps d next

@@ -6,6 +6,7 @@ use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation
 use Rattle.seedbed_typescript.specs.TemplateFields 256 as template-fields
 use Rattle.seedbed_typescript.specs.Atoms as rule
 use Rattle.seedbed_typescript.specs.OptionalChain as chain
+use Rattle.seedbed_typescript.specs.ChainFields 256 as chain-fields
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.HeritageFields 256 as bases
 use Rattle.seedbed_typescript.specs.Methods as method
@@ -637,3 +638,8 @@ pub parser-context-parse_template-returns-then-tail-clause-fields :
     needs.parser-context-parse_template-returns-then-tail-clause-fields-goal
 parser-context-parse_template-returns-then-tail-clause-fields known = λ _.
     template-fields.derive (parser-context-parse_template-returns-then-tail-clause-derivation known)
+
+pub parser-expression-parse_left-returns-clause-fields :
+    needs.parser-expression-parse_left-returns-clause-fields-goal
+parser-expression-parse_left-returns-clause-fields known = λ ok.
+    chain-fields.derive (rw ok at known.parse_chain.ensures.derivation.1)
