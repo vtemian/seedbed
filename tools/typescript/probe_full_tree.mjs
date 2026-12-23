@@ -52,6 +52,7 @@ const {
   driverDocPrefixes,
   driverPostfixTypes,
   driverTypeOperators,
+  driverAccessorEdges,
   driverCallables,
   driverTypeEntries,
   driverPrimaryRecovery,
@@ -6129,6 +6130,58 @@ for (const ext of ['ts', 'tsx']) {
 }
 
 const driverCallableCoverage = new Map()
+for (const [rows, rule] of [
+  [callSignatures, 'call_signature'], [indexSignatures, 'index_signature'],
+  [namedSignatures, 'named_signature'], [accessorSignatures, 'accessor_signature'],
+]) {
+  for (const row of rows) {
+    const { name, text, tree, trace, marks, code, error, start, pos, shallow, fullParams: params, driverParams } = row
+    const file = parse(name, text)
+    const full = code ? { tree: { error, offset: start }, trace: [], marks: [] } : { tree, trace, marks }
+    compareDriverResult(file, { ...row, full }, rule)
+    if (rule === 'named_signature') {
+      assert.deepEqual(shallow, { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+      rustRule(file, 'named_signature_shallow', pos, shallow.tree, shallow.trace)
+    }
+    if (rule !== 'index_signature') continue
+    compareDriverResult(file, { pos, full: params, driver: driverParams }, 'index_parameters')
+    if (!code) {
+      const [, from, stop] = marks.find(([label]) => label === 'index_parameters.brackets')
+      assert.equal(from, pos, text)
+      assert.deepEqual(params.tree, { span: [tree.span[0], stop], items: Object.fromEntries(tree.fields).parameters }, text)
+      assert.deepEqual(params.trace, trace.slice(0, params.trace.length), text)
+      assert.deepEqual(params.marks, marks.slice(1, 1 + params.marks.length), text)
+    }
+  }
+}
+
+for (const row of driverAccessorEdges) {
+  const { name, text, pos, full, route, shallow } = row
+  const file = parse(name, text)
+  const context = route === 'probe' ? 'typeProbe' : 'ordinary'
+  if (route === 'block') {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const n = file.statements[0].type.members[0]
+    assert.ok(ts.isAccessor(n) && n.body, text)
+    assert.deepEqual(full.tree, projectFull(file, layouts, n), text)
+    assert.deepEqual(full.marks, typeMarks(file, sourceView(file), n), text)
+    compareTrace(file, full.trace, n)
+  } else if (route === 'probe') {
+    const ty = Object.fromEntries(full.tree.fields).type
+    const start = sourceView(file).offset(text.indexOf(' .y'))
+    assert.equal(ty.kind, 'TypeReference', text)
+    assert.deepEqual(ty.span, [start, start], text)
+    assert.equal(full.tree.span[1], start + 4, text)
+  } else {
+    assert.deepEqual(full, { tree: null, marks: [], trace: [] }, text)
+  }
+  const pending = route === 'block' ? { pending: 'block' } : undefined
+  compareDriverResult(file, row, 'accessor_signature', context, pending)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, route === 'miss' ? full : exhausted, text)
+  rustRule(file, 'accessor_signature_shallow', pos, shallow.tree, shallow.trace, context)
+}
+
 for (const row of driverCallables) {
   const { name, text, context, rule, input, pos, code, target, full, shallow } = row
   const key = name.split('.').at(-1) + '/' + rule

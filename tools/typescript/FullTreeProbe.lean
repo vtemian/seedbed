@@ -3863,6 +3863,54 @@ private def driverTypeEntryCases : IO (Array Json) := do
             ("shallow", ← read (incremental driverRules) 1), ("seven", ← depth 7), ("eight", ← depth 8)])
   return cases
 
+private def driverMemberSignatures (rule : Rule) : IO (Array Json) := do
+  let mut cases := #[]
+  for row in ← signatureCases rule do
+    let .ok name := row.getObjValAs? String "name" | throw (IO.userError "signature name")
+    let .ok text := row.getObjValAs? String "text" | throw (IO.userError name)
+    let some kind := FileKind.ofName name | throw (IO.userError name)
+    let ctx := Initial.Context.forFile kind false
+    let pos := (if text.startsWith "interface" then "interface F {" else "type F = {").toUTF8.size
+    let src := Spec.Lexical.utf8_text text
+    let read := Initial.run (incremental driverRules) src 64
+    let answer : Initial.Reply Node := match rule with
+      | .accessor_signature => read .accessor_signature ctx pos
+      | .index_signature => read .index_signature ctx pos
+      | .named_signature => read .named_signature ctx pos
+      | _ => read .call_signature ctx pos
+    let driver ← driverNodeReply src answer
+    let result := (row.setObjVal! "pos" (toJson pos)).setObjVal! "driver" driver
+    if rule == .index_signature then
+      let ps ← driverDelimitedReply src (Initial.run grammar src (ranks.fuel src) .index_parameters ctx pos)
+      let actual ← driverDelimitedReply src (read .index_parameters ctx pos)
+      cases := cases.push ((result.setObjVal! "fullParams" ps).setObjVal! "driverParams" actual)
+    else if rule == .named_signature then
+      let shallow ← driverNodeReply src (Initial.run (incremental driverRules) src 1 .named_signature ctx pos)
+      cases := cases.push (result.setObjVal! "shallow" shallow)
+    else cases := cases.push result
+  return cases
+
+private def driverAccessorEdges : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (input, route) in [("get()", "miss"), ("set?:T", "miss"), ("get x()\n{}", "block"),
+        ("set x(v)\n{}", "block"), ("get /*", "miss"), ("g\\u0065t x(): .y;", "probe")] do
+      let before := "type F = {"
+      let text := before ++ input ++ " }"
+      let src := Spec.Lexical.utf8_text text
+      let pos := before.toUTF8.size
+      let root := Initial.Context.forFile kind false
+      let ctx := if route == "probe" then root.enter .typeProbe else root
+      let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+        driverNodeReply src (Initial.run g src d .accessor_signature ctx pos)
+          (typeProbe := ctx.flags.typeProbe)
+      cases := cases.push (Json.mkObj [("name", .str s!"accessorEdge{cases.size}.{ext}"),
+        ("text", .str text), ("route", .str route), ("pos", toJson pos),
+        ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+        ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverCallableCases : IO (Array Json) := do
   let functions := ["() => number", "(...args) => void", "(readonly x) => number",
     "(π?) => number", "([x,,y], {z})=>void"].map (·, 0, "hit") ++
@@ -4713,6 +4761,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverDocPrefixes", driverDocPrefixCases)],
   [("driverPostfixTypes", driverPostfixTypeCases)],
   [("driverTypeOperators", driverTypeOperatorCases)],
+  [("driverAccessorEdges", driverAccessorEdges)],
   [("driverCallables", driverCallableCases)],
   [("driverTypeEntries", driverTypeEntryCases)],
   [("driverPrimaryRecovery", driverPrimaryRecoveryCases)],
@@ -4773,10 +4822,10 @@ private def probeGroups : List ProbeGroup := [
    ("decorators", decoratorCases false), ("decoratorLists", decoratorCases true)],
   [("returns", returnCases), ("signatureReturns", signatureReturnCases),
    ("typeParameters", typeParameterCases)],
-  [("callSignatures", signatureCases .call_signature),
-   ("namedSignatures", signatureCases .named_signature),
-   ("indexSignatures", signatureCases .index_signature),
-   ("accessorSignatures", signatureCases .accessor_signature)],
+  [("callSignatures", driverMemberSignatures .call_signature),
+   ("namedSignatures", driverMemberSignatures .named_signature),
+   ("indexSignatures", driverMemberSignatures .index_signature),
+   ("accessorSignatures", driverMemberSignatures .accessor_signature)],
   [("typeStarts", typeStarts), ("inferRollbacks", inferRollbacks), ("jsdocChecks", jsdocCheckCases)],
   [("awaits", awaitCases), ("bindings", bindingCases),
    ("yields", yieldCases true), ("yieldChains", yieldCases false)],
