@@ -20,7 +20,7 @@ private theorem Ready.call_operand (h : Ready src s t head ctx check first tail 
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t request (.Node .«Type») c rfl hm rfl h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
     (calls src head .type c pos.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := h.ext.trans more
@@ -29,7 +29,7 @@ private theorem Ready.call_operand (h : Ready src s t head ctx check first tail 
     cases err with
     | Pending target =>
       simp only [driver.resume, resume_type, resume, h.saved]
-      exact pending_spec h.valid grow (by rw [reply.2]; rfl)
+      exact cursor_pending_spec h.valid grow (by rw [reply.2]; rfl)
     | Parse e =>
       cases e <;> simp only [driver.resume, resume_type, resume, failed, Std.bind_ok, WP.spec_ok]
       all_goals
@@ -39,11 +39,14 @@ private theorem Ready.call_operand (h : Ready src s t head ctx check first tail 
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok x =>
-    obtain ⟨v, _, tr, hit, ⟨p, rfl, rfl, span, means⟩, ht⟩ := reply
+    obtain ⟨v, _, tr, hit, ok, ht⟩ := reply
     have progress := Full.incremental_progress (r := .type) rfl h.hi hit
-    rw [hit, wrap_hit]
-    exact after u p v _ more (h.move p.span.stop tr more progress.1.le progress.2 ht)
-      ⟨rfl, span, means⟩
+    obtain ⟨p, unpacked, valid⟩ := cursor.unpack_spec ok progress.1.le
+    rw [valid.end_eq] at progress
+    rw [hit, valid.end_eq, wrap_hit]
+    simp only [driver.resume, resume_type, resume, unpacked, Std.bind_ok]
+    exact after u p v _ more (h.move p.stop tr more progress.1.le progress.2 ht)
+      ⟨rfl, valid.node_rel, h.base.trans valid.lo, valid.gap, valid.bound⟩
 
 private theorem Ready.hole_spec (h : Ready src s t head ctx check first tail pos)
     (phase : Phase) (k : Full.Node → Nat → Initial.Reply Full.Node)
@@ -59,7 +62,8 @@ private theorem Ready.hole_spec (h : Ready src s t head ctx check first tail pos
     exact Delivers.done ⟨h.ext.trans more, Or.inl size⟩
   have stop : pos.val = p.span.stop.val := rel.1
   have grown := h.move p.span.stop {} more stop.le (stop.ge.trans h.hi) (by simp [same])
-  have done := after u p (Full.Node.missingType ctx pos.val) _ more grown ⟨rfl, rel.2⟩
+  have done := after u ⟨p, p.span.stop⟩ (Full.Node.missingType ctx pos.val) _ more grown
+    (cursor.Read.Valid.node ⟨rfl, rel.2⟩ (h.base.trans stop.le))
   rw [← stop] at done
   simp only [goal, wrap_hit]
   exact done

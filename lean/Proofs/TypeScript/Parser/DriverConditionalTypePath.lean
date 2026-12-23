@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Parser.DriverPending
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Proofs.TypeScript.Parser.DriverAnnotation
 import Spec.TypeScript.Full.ConditionalTypeRun
 import Spec.TypeScript.Full.IncrementalGrowth
@@ -10,14 +10,14 @@ open Spec.TypeScript
 
 def wrap (head : Head) (first tail : Initial.Derivation) (a : Initial.Reply Full.Node) :=
   Initial.prependReply first (Initial.markReply .conditional_type "extends"
-    head.check.span.stop.val (Initial.prependReply tail (Initial.cutReply head.q.pos.val a)))
+    head.check.stop.val (Initial.prependReply tail (Initial.cutReply head.q.pos.val a)))
 
 abbrev calls (src : Slice U8) (head : Head) :=
   Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val
 
 abbrev goal (src : Slice U8) (s : full.Parser) (head : Head) (first tail : Initial.Derivation)
     (a : Initial.Reply Full.Node) :=
-  Delivers src (head.q.depth.val + 1) (nodePost src s (wrap head first tail a))
+  Delivers src (head.q.depth.val + 1) (cursorPost src head.q.pos.val s (wrap head first tail a))
 
 theorem wrap_hit {α : Type} (head : Head) (first tail : Initial.Derivation) (x : α)
     (p : Nat) (tr : Initial.Derivation) (k : α → Nat → Initial.Reply Full.Node) :
@@ -37,8 +37,9 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initia
   children : Children src head.q.depth.val
   saved : head.saved = s.log.live
   ext : full.Extends s t
-  rel : full.NodeRel (specSource src) t head.check check head.check.span.stop.val
-  lo : head.check.span.start.val ≤ pos.val
+  rel : full.NodeRel (specSource src) t head.check.node check head.check.node.span.stop.val
+  lo : head.check.node.span.start.val ≤ head.q.pos.val
+  base : head.q.pos.val ≤ pos.val
   hi : pos.val ≤ (specSource src).length
   tokens : t.log.tokens.map specToken =
     s.log.tokens.map specToken ++ first.tokens ++ tail.tokens
@@ -52,7 +53,7 @@ theorem Ready.move (h : Ready src s t head ctx check first tail pos)
     (ht : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
     Ready src s u head ctx check first (tail.append tr) p :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.width,
-    h.children, h.saved, h.ext.trans more, h.rel.grow more, h.lo.trans lo, hi,
+    h.children, h.saved, h.ext.trans more, h.rel.grow more, h.lo, h.base.trans lo, hi,
     by simp [ht, h.tokens, Initial.Derivation.append]⟩
 
 def scope : Phase → Initial.Scope
@@ -73,7 +74,7 @@ def accept (src : Slice U8) (head : Head) (phase : Phase)
     match r with
     | .Ok v =>
       match v with
-      | .Node p => resume src u head phase (.Ok (.Node p))
+      | .Node p => advance src u head phase ⟨p, p.span.stop⟩
       | .Items _ => ok (k, u)
       | .Delimited _ _ => ok (k, u)
       | .At _ _ => ok (k, u)
@@ -85,11 +86,11 @@ def accept (src : Slice U8) (head : Head) (phase : Phase)
 def NextProof (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (check : Full.Node) (first : Initial.Derivation) (phase : Phase)
     (k : Full.Node → Nat → Initial.Reply Full.Node) : Prop :=
-  ∀ (u : full.Parser) (p : full.Parsed) (v : Full.Node) (last : Initial.Derivation),
-    full.Extends t u → Ready src s u head ctx check first last p.span.stop →
-    full.NodeRel (specSource src) u p v p.span.stop.val →
-    resume src u head phase (.Ok (.Node p)) ⦃ next out =>
-      goal src s head first last (k v p.span.stop.val) next out ⦄
+  ∀ (u : full.Parser) (p : cursor.Read) (v : Full.Node) (last : Initial.Derivation),
+    full.Extends t u → Ready src s u head ctx check first last p.stop →
+    p.Valid (specSource src) head.q.pos.val u v p.stop.val →
+    advance src u head phase p ⦃ next out =>
+      goal src s head first last (k v p.stop.val) next out ⦄
 
 theorem NextProof.grow {phase : Phase} {k : Full.Node → Nat → Initial.Reply Full.Node}
     (h : NextProof src s t head ctx check first phase k) (more : full.Extends t u) :

@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Parser.DriverChoice
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Spec.TypeScript.Full.ConditionalTypeRun
 open Aeneas Aeneas.Std Result
 
@@ -10,7 +10,7 @@ theorem entry_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     (do let next ← entry q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (cursorPost src q.pos.val s (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .type ctx q.pos.val)) next t ⦄ := by
   let c := ctx.enter .type
   let target := { q with context := { q.context with yield_context := false, await_context := false } }
