@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.DriverNodeRun
 import Spec.TypeScript.Full.BinaryLevelsRun
+import Spec.TypeScript.Full.RelationalRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.binary
@@ -10,6 +11,7 @@ def Level.rule : Level → rule.NodeRule
   | .Multiplicative => .Multiplicative
   | .Additive => .Additive
   | .Shift => .Shift
+  | .Relational => .Relational
   | .Equality => .Equality
   | .BitwiseAnd => .BitwiseAnd
   | .BitwiseXor => .BitwiseXor
@@ -22,6 +24,7 @@ def Level.operand : Level → rule.NodeRule
   | .Multiplicative => .ExponentiationExpression
   | .Additive => .Multiplicative
   | .Shift => .Additive
+  | .Relational => .Shift
   | .Equality => .Relational
   | .BitwiseAnd => .Equality
   | .BitwiseXor => .BitwiseAnd
@@ -30,10 +33,12 @@ def Level.operand : Level → rule.NodeRule
   | .LogicalOr => .LogicalAnd
   | .Expression => .AssignmentExpression
 
-def Level.ops : (l : Level) → List (Full.Infix (rule.decode (.Node l.rule)))
+def Level.ops (l : Level) (ctx : Initial.Context) : List (Full.Infix (rule.decode (.Node l.rule))) :=
+  match l with
   | .Multiplicative => Full.multiplicativeOps
   | .Additive => Full.additiveOps
   | .Shift => Full.shiftOps
+  | .Relational => Full.relationalOps ctx.flags.allowIn
   | .Equality => Full.equalityOps
   | .BitwiseAnd => Full.bitwiseAndOps
   | .BitwiseXor => Full.bitwiseXorOps
@@ -78,13 +83,18 @@ private theorem accepts_cons {r : Rule} {op : Full.Infix r} {ops : List (Full.In
   rw [kind_eq, tokenEq, ih]
   by_cases h : specTokenKind k = op.op.token <;> simp [h]
 
-theorem accepts_eq (l : Level) (k : token.TokenKind) :
-    accepts l k = ok (l.ops.find? (fun x => specTokenKind k == x.op.token)).isSome := by
+theorem accepts_eq (l : Level) (k : token.TokenKind) (ctx : Initial.Context) :
+    accepts l k ctx.flags.allowIn = ok ((l.ops ctx).find? (fun x => specTokenKind k == x.op.token)).isSome := by
   cases l <;>
     simp only [accepts, Level.ops, Full.multiplicativeOps, Full.additiveOps, Full.shiftOps,
       Full.equalityOps, Full.bitwiseAndOps, Full.bitwiseXorOps, Full.bitwiseOrOps, Full.logicalAndOps,
       Full.logicalOrOps, Full.expressionOps] <;>
     repeat' first | exact accepts_single rfl | refine accepts_cons rfl ?_
+  cases ctx.flags.allowIn <;>
+    simp only [Full.relationalOps, Full.relationalOthers, Full.relationalKeywords,
+      Bool.false_eq_true, ↓reduceIte,
+      List.cons_append, List.nil_append] <;>
+    repeat' first | exact accepts_single rfl | refine accepts_cons rfl ?_ | rfl
 
 variable {src : Source} {d pos : Nat} {ctx : Initial.Context}
   {s t : full.Parser} {v : Reply}
@@ -106,8 +116,16 @@ theorem operand_progress (l : Level) : Full.ArrayProgress src (nodeRun src d l.o
 
 theorem run_level (l : Level) (d : Nat) (on : Full.driverRules (rule.decode (.Node l.rule)) = true) :
     nodeRun src (d + 1) l.rule ctx pos =
-      Full.binaryLevelReply src (l.scope ctx) pos l.label l.ops (nodeRun src d l.operand (l.scope ctx)) := by
+      Full.operatorReply src (l.scope ctx) pos d l.label (l.ops (l.scope ctx))
+        (nodeRun src d l.operand (l.scope ctx)) := by
+  by_cases rel : l = .Relational
+  · subst l
+    exact Full.run_incremental_relational (ctx := ctx) d on rfl
+  have other : rule.decode (.Node l.rule) ≠ .relational := by
+    cases l <;> first | contradiction | decide
+  rw [Full.operatorReply_plain other]
   cases l with
+  | Relational => contradiction
   | Multiplicative => exact Full.run_incremental_multiplicative (ctx := ctx) d on
   | Additive => exact Full.run_incremental_additive (ctx := ctx) d on
   | Shift => exact Full.run_incremental_shift (ctx := ctx) d on
