@@ -253,6 +253,18 @@ pub enum Kind {
         name_stop: usize,
         ty: Option<NodeId>,
     },
+    Parameter {
+        modifiers: Option<Items>,
+        dots: Option<NodeId>,
+        name: NodeId,
+        question: Option<NodeId>,
+        ty: Option<NodeId>,
+        init: Option<NodeId>,
+    },
+    ModifiedParameter {
+        modifiers: Items,
+        value: NodeId,
+    },
 }
 
 pub struct Node {

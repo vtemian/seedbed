@@ -60,6 +60,29 @@ def resolveOptionalItems (src : Source) (t : Table) :
   | none => some none
   | some xs => (resolveItems src t xs).map some
 
+def resolveParameter (src : Source) (t : Table) (modifiers : Option Items)
+    (dots : Option NodeId) (name : NodeId) (question ty init : Option NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.parameter.layout) := do
+  let mods ← resolveOptionalItems src t modifiers
+  let rest ← resolveOptional t dots
+  let binding ← resolve t name
+  let marker ← resolveOptional t question
+  let annotation ← resolveOptional t ty
+  let value ← resolveOptional t init
+  return .optionalMany mods (.optional rest (.optional (some binding)
+    (.optional marker (.optional annotation (.optional value .nil)))))
+
+def addModifiers (mods : Initial.Items Full.Node) :
+    Full.Node → Option (Full.Fields Full.Node Full.Kind.parameter.layout)
+  | .mk _ .parameter (.optionalMany _ fs) _ => some (.optionalMany (some mods) fs)
+  | _ => none
+
+def resolveModifiedParameter (src : Source) (t : Table) (modifiers : Items) (value : NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.parameter.layout) := do
+  let mods ← resolveItems src t modifiers
+  let child ← resolve t value
+  addModifiers mods child
+
 def decodeUnary (key : token.TokenKind) (child : Full.Node) (span : Span) (flags : Full.Flags) :
     Option Full.Node :=
   if h : specTokenKind key ∈ [TokenKind.increment, .decrement, .plus, .minus, .tilde, .bang] then
@@ -248,6 +271,12 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolve t i).map fun child => .mk span .namespaceExport (.child child .nil) flags
     | .Decorator i =>
       (resolve t i).map fun child => .mk span .decorator (.child child .nil) flags
+    | .Parameter modifiers dots name question ty init =>
+      (resolveParameter src t modifiers dots name question ty init).map fun fields =>
+        .mk span .parameter fields flags
+    | .ModifiedParameter modifiers value =>
+      (resolveModifiedParameter src t modifiers value).map fun fields =>
+        .mk span .parameter fields flags
     | .ThisParameter stop ty =>
       let child := Full.Node.mk ⟨span.start, stop.val⟩ .identifier (.derived .nil) flags
       (resolveOptional t ty).map fun target =>

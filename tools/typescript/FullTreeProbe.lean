@@ -144,13 +144,20 @@ private def fieldsJson (render : Derived → IO Json) :
   | .derived name value :: _, .derived rest, visit => do
     return (name, ← render value) :: (← fieldsJson render rest visit)
 
+private def emptyParameterChild (n : Node) (pos : Nat) : Bool :=
+  n.kind == .parameter && ((n.atRole "dotDotDotToken").any (fun dots =>
+    dots.kind == .dotDotDotToken && dots.span.stop == pos) ||
+    (n.atRole "initializer").any (fun value =>
+      value.kind == .identifier && value.span.start == pos && n.span.stop == pos))
+
 private def treeJsonAt (src : Source) (allowEmpty : Nat → Bool) (inAttribute typeProbe : Bool) : Node → IO Json
   | .mk span kind fields flags => do
     if (kind == .identifier || kind == .privateIdentifier) && span.start == span.stop &&
         !(kind == .identifier && allowEmpty span.start) then
       throw (IO.userError "Unexpected empty identifier")
     let childEmpty := fun pos => (kind == .throwStatement && decide (pos <= span.stop)) ||
-      (typeProbe && kind == .typeReference && span.start == span.stop && pos == span.stop)
+      (typeProbe && kind == .typeReference && span.start == span.stop && pos == span.stop) ||
+      (typeProbe && emptyParameterChild (.mk span kind fields flags) pos)
     let values ← fieldsJson (derivedJson src span inAttribute) fields fun child _ =>
       treeJsonAt src childEmpty (kind == .jsxAttribute) typeProbe child
     return .mkObj [("kind", .str kind.name), ("span", rangeJson span),

@@ -401,13 +401,7 @@ fn identifier_json(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Re
     node_json(src, state, child)
 }
 
-fn parameter_fields(value: &str, ty: &str) -> String {
-    format!(
-        r#"["modifiers",null],["dotDotDotToken",null],["name",{value}],["questionToken",null],["type",{ty}],["initializer",null]"#
-    )
-}
-
-fn this_fields(
+fn this_name(
     src: &[u8],
     state: &full::Parser,
     node: &full::Node,
@@ -423,9 +417,77 @@ fn this_fields(
         context: node.context,
         kind: full::Kind::Identifier,
     };
-    let value = node_json(src, state, &name)?;
+    node_json(src, state, &name)
+}
+
+fn parameter_child(
+    src: &[u8],
+    state: &full::Parser,
+    id: full::NodeId,
+    empty_at: Option<usize>,
+) -> io::Result<String> {
+    let node = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+    if node.span.start == node.span.stop
+        && node.context.type_probe
+        && matches!(node.kind, full::Kind::Identifier)
+        && empty_at == Some(node.span.start)
+    {
+        return Ok(empty_identifier(node.span.start, node.context));
+    }
+    node_json(src, state, node)
+}
+
+fn parameter_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+    outer: Option<&full::Items>,
+) -> io::Result<(&'static str, String)> {
+    let (modifiers, dots, name, question, ty, init) = match node.kind {
+        full::Kind::ModifiedParameter {
+            ref modifiers,
+            value,
+        } => {
+            let child = state.node(value).ok_or(io::ErrorKind::InvalidData)?;
+            return parameter_fields(src, state, child, outer.or(Some(modifiers)));
+        }
+        full::Kind::SingleParameter(id) => {
+            let name = identifier_json(src, state, id)?;
+            (None, None, name, None, None, None)
+        }
+        full::Kind::ThisParameter { name_stop, ty } => {
+            let name = this_name(src, state, node, name_stop, ty)?;
+            (None, None, name, None, ty, None)
+        }
+        full::Kind::Parameter {
+            ref modifiers,
+            dots,
+            name,
+            question,
+            ty,
+            init,
+        } => {
+            let start = dots.and_then(|id| state.node(id)).map(|d| d.span.stop);
+            let name = parameter_child(src, state, name, start)?;
+            (modifiers.as_ref(), dots, name, question, ty, init)
+        }
+        _ => return Err(io::Error::other("expected a parameter")),
+    };
+    let mods = match outer.or(modifiers) {
+        Some(xs) => items_json(src, state, xs)?,
+        None => "null".to_owned(),
+    };
+    let dots = optional_node(src, state, dots)?;
+    let question = optional_node(src, state, question)?;
     let ty = optional_node(src, state, ty)?;
-    Ok(parameter_fields(&value, &ty))
+    let init = match init {
+        Some(id) => parameter_child(src, state, id, Some(node.span.stop))?,
+        None => "null".to_owned(),
+    };
+    let fields = format!(
+        r#"["modifiers",{mods}],["dotDotDotToken",{dots}],["name",{name}],["questionToken",{question}],["type",{ty}],["initializer",{init}]"#
+    );
+    Ok(("Parameter", fields))
 }
 
 fn qualified_fields(
@@ -555,15 +617,19 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
     ))
 }
 
+fn empty_identifier(pos: usize, context: full::Context) -> String {
+    let flags = flags(context);
+    format!(
+        r#"{{"kind":"Identifier","span":[{pos},{pos}],"flags":{flags},"fields":[["escapedText",["",""]]]}}"#
+    )
+}
+
 fn missing_type(node: &full::Node) -> io::Result<String> {
     let pos = node.span.start;
     if node.span.stop != pos || !node.context.type_probe {
         return Err(io::Error::other("invalid missing type"));
     }
-    let flags = flags(node.context);
-    let name = format!(
-        r#"{{"kind":"Identifier","span":[{pos},{pos}],"flags":{flags},"fields":[["escapedText",["",""]]]}}"#
-    );
+    let name = empty_identifier(pos, node.context);
     Ok(format!(r#"["typeName",{name}],["typeArguments",null]"#))
 }
 
@@ -890,13 +956,10 @@ fn node_fields(
         | full::Kind::CallExpression(..)
         | full::Kind::NewExpression(..) => access_fields(src, state, node)?,
         full::Kind::JsxClosingElement(id) => ("JsxClosingElement", closing_fields(src, state, id)?),
-        full::Kind::SingleParameter(id) => {
-            let value = identifier_json(src, state, id)?;
-            ("Parameter", parameter_fields(&value, "null"))
-        }
-        full::Kind::ThisParameter { name_stop, ty } => {
-            ("Parameter", this_fields(src, state, node, name_stop, ty)?)
-        }
+        full::Kind::SingleParameter(_)
+        | full::Kind::ThisParameter { .. }
+        | full::Kind::Parameter { .. }
+        | full::Kind::ModifiedParameter { .. } => parameter_fields(src, state, node, None)?,
         MetaProperty { keyword, name } => meta_fields(src, state, keyword, name)?,
     })
 }
