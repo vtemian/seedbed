@@ -20,7 +20,8 @@ private theorem path_boundary_spec (src : Slice U8) (mode : token.Mode) (word st
     | Err e => simp [specScan]
     | Ok t =>
       simp only [specScan, specToken, alloc.vec.Vec.is_empty, alloc.vec.Vec.length, WP.spec_ok]
-      cases t.leading.val <;> rfl
+      apply Bool.eq_iff_iff.mpr
+      simp
   next =>
     simp only [ite_eq_right (show ¬word.val < stop.val by scalar_tac), WP.spec_ok]
 
@@ -64,7 +65,7 @@ theorem parse_jsdoc_namepath_type_spec (src : Slice U8) (s : full.Parser) (q : f
           exact ⟨.refl h, rfl⟩
         | Ok x =>
           have hb := primary.scanned_bounds (x := x) ht.symm
-          simp only [kind_eq, Std.bind_ok, decide_eq_true_eq, specScan,
+          simp only [specScan,
             show specTokenKind .JsdocNamepath = .jsdocNamepath by rfl,
             show specTokenKind x.kind = (specToken x).kind by rfl]
           by_cases hp : (specToken x).kind = .jsdocNamepath

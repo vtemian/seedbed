@@ -38,7 +38,7 @@ theorem record_at_spec {s : full.Parser} {src : Source} {x : token.Token}
   | Ok p =>
     obtain ⟨_, _, _, hit, rel, tokens⟩ := post
     cases hit
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
+    simp [core.result.Result.Insts.CoreOpsTry.branch]
     refine ⟨ext, _, _, _, rfl, ⟨rfl, rfl, rel.2⟩, tokens⟩
 
 theorem signed_tail_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)
@@ -66,7 +66,7 @@ theorem signed_tail_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.Conte
     case neg =>
       simp [hk]
       exact ⟨.refl h, rfl⟩
-    simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte, Std.bind_ok]
+    simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
     by_cases he : (!ctx.flags.typeProbe &&
       ((specToken next).flags.fixed || (specToken next).flags.braced)) = true
     · simp only [ite_eq_left he, WP.spec_ok]
@@ -82,7 +82,7 @@ theorem signed_tail_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.Conte
     | Ok p =>
       obtain ⟨_, _, _, hit, rel, tokens⟩ := post
       cases hit
-      simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+      simp only [core.result.Result.Insts.CoreOpsTry.branch]
       have hv := ext.2.1
       step with trace.Trace.trace_push_spec t.log next hv as ⟨r, log, hl⟩
       rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv', _, ht⟩
