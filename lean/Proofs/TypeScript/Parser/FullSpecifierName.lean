@@ -36,7 +36,7 @@ theorem specifier_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request
       rintro ⟨r, out⟩ ⟨ext, post⟩
       cases r with
       | Err e =>
-        cases e <;> simp [error.cut, core.result.Result.Insts.CoreOpsTry.branch,
+        cases e <;> simp [core.result.Result.Insts.CoreOpsTry.branch,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] <;> refine ⟨ext, ?_⟩
         case Miss =>
           rw [post.2]
@@ -45,7 +45,7 @@ theorem specifier_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request
         all_goals rw [post]; rfl
       | Ok p =>
         obtain ⟨v, stop, tr, hit, rel, tokens⟩ := post
-        simp [error.cut, core.result.Result.Insts.CoreOpsTry.branch, hit, Initial.cutReply]
+        simp [core.result.Result.Insts.CoreOpsTry.branch, hit, Initial.cutReply]
         exact ⟨ext, (specToken x, v), stop, tr, rfl, ⟨rfl, rel⟩, tokens⟩
 
 end seedbed_typescript.parser.specifier

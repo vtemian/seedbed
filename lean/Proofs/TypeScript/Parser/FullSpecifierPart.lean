@@ -26,7 +26,7 @@ theorem part_body_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     part_body src s q start (typed, aliased) ⦃ r out =>
       full.RawPost (PartRel (specSource src)) s r out
         (Full.partBodyReply (specSource src) ctx q.pos.val q.depth.val start.val typed aliased) ⦄ := by
-  unfold part_body Full.partBodyReply
+  dsimp only [part_body, Full.partBodyReply]
   cases aliased
   · simp only [Bool.false_eq_true, ↓reduceIte]
     apply WP.spec_bind (specifier_name_spec src s q false ctx hm hc h h32)
@@ -35,16 +35,17 @@ theorem part_body_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     | Err e =>
       cases e <;> simp [core.result.Result.Insts.CoreOpsTry.branch,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] <;> refine ⟨ext, ?_⟩
-      case Miss => rw [post.2]; rfl
+      case Miss => rw [post.2]
       case TooLarge => exact post
       all_goals rw [post]; rfl
     | Ok p =>
       obtain ⟨x, child⟩ := p
       obtain ⟨⟨word, node⟩, stop, tr, hit, rel, tokens⟩ := post
-      simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok, hit]
+      simp [core.result.Result.Insts.CoreOpsTry.branch, hit]
       exact ⟨ext, _, stop, tr, rfl, ⟨rfl, rfl, rfl, rel⟩, tokens⟩
   · simp only [↓reduceIte, Full.aliasChoiceReply]
-    step as ⟨item, hi⟩
+    apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+    intro item hi
     simp only [specGoal] at hi
     rw [hm, ← hi]
     cases item with
@@ -64,13 +65,15 @@ theorem part_body_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         cases e <;> simp [core.result.Result.Insts.CoreOpsTry.branch,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual] <;> refine ⟨ext, ?_⟩
         case TooLarge => exact post
+        case Miss => rw [post]
         all_goals rw [post]; rfl
       | Ok p =>
         obtain ⟨key, x, child⟩ := p
         obtain ⟨⟨value, word, node⟩, stop, tr, hit, rel, tokens⟩ := post
-        simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
+        simp [core.result.Result.Insts.CoreOpsTry.branch]
         rw [hit]
-        refine ⟨ext, _, stop, tr, rfl, ⟨rfl, rfl, ?_, rel.2⟩, tokens⟩
+        refine ⟨ext, ⟨start.val, typed, some value, word, node⟩, stop, tr, rfl,
+          ⟨rfl, rfl, ?_, rel.2⟩, tokens⟩
         exact congrArg (Option.map some) rel.1
 
 theorem part_spec (src : Slice U8) (s : full.Parser) (q : full.Request)

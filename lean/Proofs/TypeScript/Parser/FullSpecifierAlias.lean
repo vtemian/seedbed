@@ -25,13 +25,13 @@ theorem alias_names_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     refine ⟨ext, ?_⟩
     cases e
-    case Miss => rw [post.2]; rfl
+    case Miss => rw [post.2]
     case TooLarge => exact post
     all_goals rw [post]; rfl
   | Ok key =>
     obtain ⟨v, next, first, hit, ⟨rfl, _, child⟩, tokens⟩ := post
     have mode : ctx.mode = specMode t.mode := by rw [ext.1, hm]
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, hit]
+    simp only [core.result.Result.Insts.CoreOpsTry.branch, hit]
     step as ⟨item, hi⟩
     simp only [specGoal] at hi
     rw [mode, ← hi]
@@ -60,10 +60,9 @@ theorem alias_names_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (
       all_goals
         step with trace.Trace.trace_push_spec t.log marker ext.2.1 as ⟨u, log, hl⟩
         rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
-        · simp [core.result.Result.Insts.CoreOpsTry.branch,
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+        · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
           exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩
-        simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+        simp only [Std.bind_ok]
         have app := full.Extends.append_log (s := t) hv ht
         have targetSpec := specifier_name_spec src { t with log }
           ⟨marker.span.stop, q.depth, full.project ctx⟩ required ctx mode rfl hv h32
@@ -73,17 +72,16 @@ theorem alias_names_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (
         have grow := app.trans more
         cases r with
         | Err e =>
-          simp [core.result.Result.Insts.CoreOpsTry.branch,
-            core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+          simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
           refine ⟨ext.trans grow, ?_⟩
           cases e
-          case Miss => rw [post.2]; rfl
+          case Miss => rw [post.2]
           case TooLarge => exact post
           all_goals rw [post]; rfl
         | Ok pair =>
           obtain ⟨target, stop, last, hname, rel, trace⟩ := post
-          simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
-          rw [hname]
+          obtain ⟨x, p⟩ := pair
+          simp [hname]
           refine ⟨ext.trans grow, (v, target), stop, _, rfl,
             ⟨child.grow (b := out) grow.2.2.1, rel⟩, ?_⟩
           simpa [ht, tokens, Initial.Derivation.append] using trace
