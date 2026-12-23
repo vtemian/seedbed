@@ -47,6 +47,16 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
         obtain ⟨_, ha, rfl⟩ := Option.map_eq_some_iff.mp tail
         exact h.action hl hq ha
       next => contradiction
+    case ModifiedTypeMember =>
+      obtain ⟨_, _, hm, hi, bare, _, rfl⟩ := resolveModifiedMember_some hd
+      unfold Full.bareMember at bare
+      split at bare <;> try contradiction
+      all_goals
+        apply matches_plain rfl
+        erw [Full.Node.completeNames_mk]
+        have names := (h.items hm).combine (h.child hi)
+        erw [Full.Node.completeNames_mk] at names
+        simpa [Full.Fields.children] using! names
     case Identifier =>
       cases hd
       exact matches_identifier span.start span.stop _ _

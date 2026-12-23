@@ -42,6 +42,10 @@ theorem left_hand_side_spec {id : full.NodeId} (h : full.Means src s id v) :
   split at hd
   next =>
     cases kind <;> rw [WP.spec_ok]
+    case ModifiedTypeMember =>
+      obtain ⟨_, _, _, _, bare, _, rfl⟩ := full.resolveModifiedMember_some hd
+      unfold Full.bareMember at bare
+      split at bare <;> first | rfl | contradiction
     case Optional =>
       obtain ⟨_, _, rest⟩ := Option.bind_eq_some_iff.mp hd
       split at rest

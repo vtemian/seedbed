@@ -6,6 +6,7 @@ import Spec.TypeScript.Full.Operator
 import Spec.TypeScript.Full.Rules.Arrow
 import Spec.TypeScript.Full.Rules.ImportClause
 import Spec.TypeScript.Full.TypeKeywordEval
+import Spec.TypeScript.Full.TypeMemberRun
 import Spec.TypeScript.Full.TypePrefixOp
 open Aeneas Aeneas.Std
 
@@ -165,6 +166,26 @@ def addModifiers (mods : Initial.Items Full.Node) :
     Full.Node → Option (Full.Fields Full.Node Full.Kind.parameter.layout)
   | .mk _ .parameter (.optionalMany _ fs) _ => some (.optionalMany (some mods) fs)
   | _ => none
+
+def resolveModifiedMember (src : Source) (t : Table) (span : Span) (flags : Full.Flags)
+    (mods : Items) (i : NodeId) :
+    Option Full.Node := do
+  let ms ← resolveItems src t mods
+  let n ← resolve t i
+  if Full.bareMember n = true ∧ n.flags = flags ∧ (Full.applyMemberModifiers ms n).span = span then
+    some (Full.applyMemberModifiers ms n)
+  else none
+
+theorem resolveModifiedMember_some {src : Source} {t : Table} {span : Span} {flags : Full.Flags}
+    {mods : Items}
+    {i : NodeId} {v : Full.Node} (h : resolveModifiedMember src t span flags mods i = some v) :
+    ∃ ms n, resolveItems src t mods = some ms ∧ resolve t i = some n ∧ Full.bareMember n = true ∧
+      v.span = span ∧ v = Full.applyMemberModifiers ms n := by
+  obtain ⟨ms, ok, rest⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨n, hi, last⟩ := Option.bind_eq_some_iff.mp rest
+  split at last
+  next h => cases last; exact ⟨ms, n, ok, hi, h.1, h.2.2, rfl⟩
+  next => contradiction
 
 def resolveModifiedParameter (src : Source) (t : Table) (modifiers : Items) (value : NodeId) :
     Option (Full.Fields Full.Node Full.Kind.parameter.layout) := do
@@ -338,6 +359,7 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .unionType (.many items .nil) flags
     | .TupleType xs => (resolveItems src t xs).map fun items =>
       .mk span .tupleType (.many items .nil) flags
+    | .ModifiedTypeMember mods i => resolveModifiedMember src t span flags mods i
     | .TypeLiteral xs => (resolveItems src t xs).map fun items =>
       .mk span .typeLiteral (.many items .nil) flags
     | .MethodSignature key question types ps ty =>
@@ -609,6 +631,9 @@ theorem decodeNode_span {src : Source} {t : Table} {n : Node} {v : Full.Node}
   split at hd
   next =>
     cases hk : n.kind <;> simp only [hk] at hd
+    case ModifiedTypeMember =>
+      obtain ⟨_, _, _, _, _, span, _⟩ := resolveModifiedMember_some hd
+      exact span
     case Optional =>
       obtain ⟨left, _, rest⟩ := Option.bind_eq_some_iff.mp hd
       split at rest
