@@ -24,6 +24,7 @@ pub use crate::parser::named::{
     parse_module_export_name, parse_namespace_segment, parse_property_access,
     parse_single_parameter,
 };
+pub use crate::parser::named_list::{parse_named_exports, parse_named_imports};
 pub use crate::parser::namespace_word::{parse_namespace_export, parse_namespace_import};
 pub use crate::parser::primary::{
     parse_binding_identifier, parse_identifier_reference, parse_label_identifier, parse_literal,
