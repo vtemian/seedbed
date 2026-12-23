@@ -99,6 +99,12 @@ parser-types-parse_attributes-returns-clause-derivation known =
         {more = known.eat-2.result} known.prove-2 (grind with_elements)
         (grind only (known.eat-2.ensures.unnamed-4, known.eat-2.ensures.transition)) (grind)
 
+pub parser-types-parse_attributes-returns-clause-compiler :
+    needs.parser-types-parse_attributes-returns-clause-compiler-goal
+parser-types-parse_attributes-returns-clause-compiler known =
+    let d = parser-types-parse_attributes-returns-clause-derivation known in
+    sources.import-options d.0 (links.supply (links.OptionsCalls d.0) d.1)
+
 pub parser-types-entity_name-returns-in_err-entity_head-clause-derivation :
     needs.parser-types-entity_name-returns-in_err-entity_head-clause-derivation-goal
 parser-types-entity_name-returns-in_err-entity_head-clause-derivation known =

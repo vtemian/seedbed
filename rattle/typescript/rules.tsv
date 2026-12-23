@@ -113,7 +113,7 @@ entity_head	terminal	transition=Modules.EntityHead	EntityDriver.head
 entity_right	terminal	transition=Modules.EntityRight	EntityDriver.right
 entity_name	composition	derivation=Modules.Entity	EntityDriver.total
 parse_reference	composition	derivation=Modules.Reference	ReferenceDriver.total
-parse_attributes	composition	derivation=Links.Options	AttributeDriver.options
+parse_attributes	composition	derivation=Links.Options,compiler=SourceFields.OptionsMeaning	AttributeDriver.options
 parse_template_type	composition	derivation=Links.TypeTemplate,compiler=TemplateTypeAgreement.Meaning	TemplateDriver.literal
 parse_tuple	composition	derivation=Links.Tuple	TupleDriver.total
 parse_tuple_member	composition	derivation=Links.TupleMember	TupleDriver.member

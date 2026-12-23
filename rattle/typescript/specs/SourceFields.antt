@@ -11,10 +11,13 @@ from Rattle.seedbed_typescript.specs.Slots use Token, Starts, token, next
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
 from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
 from Rattle.seedbed_typescript.specs.SourceRules cap use Prefix, first, append, AttributeSteps, AttributeKey,
-    ModuleSpecifier, ModuleSource, SourceExpression, SourceCalls, standalone, attributed, closing
+    ModuleSpecifier, ModuleSource, SourceExpression, SourceCalls, standalone, attributed, closing, Options, OptionsCalls, options-close
 use Rattle.seedbed_typescript.specs.AssignmentFields cap as operands
 use Rattle.seedbed_typescript.specs.SequenceFields cap as expressions
 use Rattle.seedbed_typescript.specs.SourceGrowth true as growth
+from Rattle.seedbed_typescript.specs.TreeEncoding use interval, prefix as start-rows
+from Rattle.seedbed_typescript.specs.CompilerFields use One, ImportAttributes
+from native.List use take-length
 
 abbrev Key : ℕ → Type 0
 Key k = (k ≡ 11) ⊎ (k ≡ 80)
@@ -117,3 +120,27 @@ pub success : {a b : Parser} {r : Step} → (d : ModuleSource a b r) →
     ((g : Goal) → Need (SourceCalls d) g → Run g) → r ≡ Ok tt → Meaning a b
 success {r = Ok _} d sub _ = derive d sub
 success {r = Err _} _ _ ok = absurd (grind only (ok))
+
+abbrev pub OptionsMeaning : Parser → Parser → Type 0
+OptionsMeaning a b = (v : View) × One ImportAttributes v × Output a b v
+
+pub import-options : {a b : Parser} {r : Step} → (d : Options a b r) →
+    ((g : Goal) → Need (OptionsCalls d) g → Run g) → r ≡ Ok tt → OptionsMeaning a b
+import-options {r = Err _} _ _ ok = absurd (grind only (ok))
+import-options {a} {b} {r = Ok _} (options-close {x} {y} {z} head
+        (closing {p} {q} pre _ right end) comma tail) calls _ =
+    let rows = growth.prefix pre (λ g n. run (calls g n)) in
+    let kids = rows.0.1.0 in
+    let built : Output x p kids =
+        grind only (interval rows.0.1.1 (grind), start-rows rows.0.0, take-length p.nodes) in
+    let out = finish x q y 301 (before x p q built right.1) end in
+    let key : head.0.nodes ≡ head.1.0.nodes = elim head.1.2 [
+      | inl h ↦ grind only (h.1.1)
+      | inr h ↦ grind only (h.1.1.1)
+    ] in
+    let nodes : z.nodes ≡ y.nodes = elim comma [
+      | inl h ↦ grind only (h.2.1)
+      | inr h ↦ grind only (h.2)
+    ] in
+    (add nil 301 x.token.start y.end kids, (x.token.start, y.end, (301, kids, refl, refl)),
+        grind only (head.1.1.1.1, key, head.2.1.1, out, nodes, tail.1.1))
