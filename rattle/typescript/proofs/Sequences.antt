@@ -119,3 +119,11 @@ pub parser-expression-parse_sequence-returns-clause-live :
     needs.parser-expression-parse_sequence-returns-clause-live-goal
 parser-expression-parse_sequence-returns-clause-live known = λ _.
     start.live (parser-expression-parse_sequence-returns-clause-run known)
+
+use Rattle.seedbed_typescript.specs.GroupedFields 256 as group-fields
+
+pub parser-expression-grouped-returns-clause-fields :
+    needs.parser-expression-grouped-returns-clause-fields-goal
+parser-expression-grouped-returns-clause-fields known = λ ok.
+    let d = rw ok at (parser-expression-grouped-returns-clause-derivation known) in
+    group-fields.derive d.0 (links.supply (links.GroupCalls d.0) d.1)
