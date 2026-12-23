@@ -72,6 +72,21 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .FalseKeyword => some (.mk span .falseKeyword .nil flags)
     | .NoSubstitutionTemplateLiteral =>
       some (.mk span .noSubstitutionTemplateLiteral Full.templateFields flags)
+    | .TemplateHead => some (.mk span .templateHead Full.templateFields flags)
+    | .TemplateMiddle => some (.mk span .templateMiddle Full.templateFields flags)
+    | .TemplateTail => some (.mk span .templateTail Full.templateFields flags)
+    | .TemplateExpression head spans =>
+      (resolve t head).bind fun first => (resolveItems src t spans).map fun items =>
+        .mk span .templateExpression (.child first (.many items .nil)) flags
+    | .TemplateSpan value lit =>
+      (resolve t value).bind fun child => (resolve t lit).map fun literal =>
+        .mk span .templateSpan (.child child (.child literal .nil)) flags
+    | .TemplateLiteralType head spans =>
+      (resolve t head).bind fun first => (resolveItems src t spans).map fun items =>
+        .mk span .templateLiteralType (.child first (.many items .nil)) flags
+    | .TemplateLiteralTypeSpan value lit =>
+      (resolve t value).bind fun child => (resolve t lit).map fun literal =>
+        .mk span .templateLiteralTypeSpan (.child child (.child literal .nil)) flags
     | .LiteralType i => (resolve t i).map fun child => .mk span .literalType (.child child .nil) flags
     | .PrefixUnaryExpression k i => (resolve t i).bind fun child => decodeUnary k child span flags
     | .NumericLiteral => some (.mk span .numericLiteral (.derived (.derived .nil)) flags)
@@ -84,6 +99,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .ContinueStatement id => (resolveOptional t id).map fun child =>
       .mk span .continueStatement (.optional child .nil) flags
     | .OmittedExpression => some (.mk span .omittedExpression .nil flags)
+    | .SpreadElement i => (resolve t i).map fun child =>
+      .mk span .spreadElement (.child child .nil) flags
+    | .ArrayLiteralExpression xs multiLine => (resolveItems src t xs).map fun items =>
+      .mk span .arrayLiteralExpression (.many items (.flag multiLine .nil)) flags
     | .ArrayBindingPattern xs => (resolveItems src t xs).map fun items =>
       .mk span .arrayBindingPattern (.many items .nil) flags
     | .ObjectBindingPattern xs => (resolveItems src t xs).map fun items =>
