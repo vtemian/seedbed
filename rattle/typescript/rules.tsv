@@ -104,7 +104,7 @@ parse_index_type	composition	derivation=Links.Index	TypeSuffixDriver.index
 infer_bound	composition	derivation=Links.InferBound	InferDriver.bound
 parse_infer	composition	derivation=Links.Infer	InferDriver.total
 parse_operand	composition	derivation=Modules.OperandParse	OperandDriver.operands
-parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Links.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate,compiler=KindAgreement.NonArrayDispatch	BaseDriver.bases
+parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Links.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate,compiler=KindAgreement.NonArrayDispatch,choice=SignatureAgreement.ObjectType	BaseDriver.bases
 parse_doc_value	composition	derivation=Links.DocValue	DocValueDriver.value
 parse_doc_path	terminal	transition=Types.DocPath	DocValueDriver.path
 parse_doc_parameter	composition	derivation=Links.DocParameter	DocFunctionDriver.parameter
@@ -121,7 +121,7 @@ parse_tuple_type	composition	derivation=Links.TupleValue	TupleValueDriver.total
 mapped_modifier	terminal	transition=Types.MappedModifier	MappedHeadDriver.modifier
 mapped_parameter	composition	derivation=Links.MappedParameter	MappedHeadDriver.parameter
 parse_mapped	composition	derivation=Links.Mapped	MappedDriver.total
-parse_type_body	composition	derivation=Links.TypeBody	TypeBodyDriver.total
+parse_type_body	composition	derivation=Links.TypeBody,compiler=SignatureAgreement.Body	TypeBodyDriver.total
 parse_members	composition	derivation=Links.Members	TypeBodyDriver.members
 parse_index_signature	composition	derivation=Links.IndexSignature	ParameterListDriver.index
 parse_member	composition	derivation=Links.TypeMember	TypeMemberDriver.total

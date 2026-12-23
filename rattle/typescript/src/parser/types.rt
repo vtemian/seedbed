@@ -11,6 +11,7 @@ ghost { use Rattle.seedbed_typescript.specs.TypeArgumentFields as argument_field
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Signatures as sigs };
+ghost { use Rattle.seedbed_typescript.specs.SignatureAgreement as signatures };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.InitialFields as initial };
 ghost { use Rattle.seedbed_typescript.specs.PropertyFields as properties };
@@ -676,6 +677,10 @@ fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures compiler { kinds.NonArrayDispatch p.old p.new result }
     ensures derivation { modules.NamedBase links.NamedType mark p.old p.new result }
     ensures grammar { links.ObjectType mark p.old p.new result }
+    ensures choice {
+        p.old.token.kind ≡ 19 → mark ≡ grammar.mark p.old → result ≡ Ok tt →
+            signatures.ObjectType 256 p.old p.new
+    }
     ensures nested { p.old.token.kind ≡ 23 → links.Tuple mark p.old p.new result }
     ensures transition { links.Grouping mark p.old p.new result }
     ensures run { ty.Literals mark p.old p.new result }
@@ -1272,6 +1277,7 @@ fn parse_mapped(p: &mut Parser, mark: Mark) -> Step
 #[total]
 pub(super) fn parse_type_body(p: &mut Parser) -> Step
     ensures derivation { links.TypeBody p.old p.new result }
+    ensures compiler { result ≡ Ok tt → signatures.Body 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {

@@ -1,8 +1,15 @@
-from RattleGenerated.Prelude use ℕ, List, Bool, inl, inr, refl, ◌≡◌
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, inl, inr, refl, ◌≡◌, ◌⊎◌
 mod SignatureAgreement (cap : ℕ) where
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
-from Rattle.seedbed_typescript.specs.Fields use join
-from Rattle.seedbed_typescript.specs.Goals use ArrowHead
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Fields use join, Output, finish
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead, Goal, Need
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Root
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready
+from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.TypeMembers cap use TypeBody, TypeBodyCalls
+from Rattle.seedbed_typescript.specs.Prediction use Mapped
 use Rattle.seedbed_typescript.specs.ArrowFields cap as heads
 from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Optional, Layout
 from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc, modifiers
@@ -45,6 +52,27 @@ alias {v = v} d =
 elements : {s : List ℕ} {i j : ℕ} {v : View} → types.Series s i j v → Many ts.TypeElement v
 elements types.empty = schema.empty
 elements (types.snoc {k = k} xs _ h) = schema.append (elements xs) ((kinds.signature cap k).1 h)
+
+abbrev pub Body : Parser → Parser → Type 0
+Body a b = Ready a → (v : View) × types.Shape a.source.now a.end b.end v × Layout 188 v × Output a b v
+
+pub literal : {a b : Parser} → (d : TypeBody a b (Ok tt)) →
+    ((g : Goal) → Need (TypeBodyCalls d) g → Run g) → Body a b
+literal d calls cur =
+    let v = types.derive d calls cur in
+    (v.0, v.1, schema.type-literal (elements v.1.3), v.2)
+
+abbrev pub ObjectType : Parser → Parser → Type 0
+ObjectType a b =
+    (Mapped a true × Root (mark a) 201 b) ⊎
+    (Mapped a false × (Ready a → (v : View) × types.Shape a.source.now a.end b.end v ×
+        Layout 188 v × Builds a b 188 v))
+
+pub finish-literal : {a x b : Parser} → Mapped a false → Body a x → b ≡ close (mark a) 188 x → ObjectType a b
+finish-literal {a} {x} {b} ordinary body eq =
+    inr (ordinary, λ cur.
+        let v = body cur in
+        (v.0, grind only (eq, v.1), v.2, finish a x b 188 v.3 eq))
 
 pub interface : {s : List ℕ} {stop : ℕ} {v : View} → interfaces.Shape s stop v → Layout 265 v
 interface {v = v} d =

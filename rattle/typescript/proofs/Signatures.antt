@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Signatures as rule
+use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as schema
 from Rattle.seedbed_typescript.specs.ModifierRules 256 use parameter-resume
 use Rattle.seedbed_typescript.specs.CopyProof as copies
 use Rattle.seedbed_typescript.specs.CopyDriver as driver
@@ -765,6 +766,20 @@ pub parser-types-parse_type_body-returns-clause-derivation :
 parser-types-parse_type_body-returns-clause-derivation known =
     (method.opened {p = known.borrow-expect.new} (grind) known.parse_members.ensures.derivation.0,
         known.parse_members.ensures.derivation.1)
+
+pub parser-types-parse_type_body-returns-clause-compiler :
+    needs.parser-types-parse_type_body-returns-clause-compiler-goal
+parser-types-parse_type_body-returns-clause-compiler known = λ ok.
+    let d = links.type-body-result (parser-types-parse_type_body-returns-clause-derivation known) ok in
+    schema.literal d.0 (links.supply (links.TypeBodyCalls d.0) d.1)
+
+pub parser-types-parse_base-returns-in_19-clause-choice :
+    needs.parser-types-parse_base-returns-in_19-clause-choice-goal
+parser-types-parse_base-returns-in_19-clause-choice known = λ _ mark _.
+    schema.finish-literal {a = known.args.p.old} {x = known.borrow-parse_type_body.new} {b = known.args.p.new}
+        (grind only (known.mapped.ensures.prediction, known.if-mapped.is))
+        (known.parse_type_body.ensures.compiler (grind))
+        (grind only (known.finish-in_19.ensures.transition, mark))
 
 pub parser-types-parse_mapped-returns-in_err-mapped_modifier-clause-derivation :
     needs.parser-types-parse_mapped-returns-in_err-mapped_modifier-clause-derivation-goal
