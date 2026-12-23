@@ -12,6 +12,9 @@ def projectEntry : Initial.JsxEntry → JsxEntry
   | .attribute => .Attribute
   | .child _ => .Child
 
+def projectClass (x : Initial.ClassMemberFlags) : ClassMemberFlags :=
+  ⟨x.isAsync, x.declared, x.accessor⟩
+
 def project (ctx : Initial.Context) : Context :=
   { ambient := ctx.flags.ambient
     allow_in := ctx.flags.allowIn
@@ -27,7 +30,8 @@ def project (ctx : Initial.Context) : Context :=
     stop_at_static_block := ctx.flags.stopAtStaticBlock
     jsx_entry := projectEntry ctx.flags.jsxEntry
     declaration_export := ctx.flags.declarationExport
-    async_modifier := ctx.flags.asyncModifier }
+    async_modifier := ctx.flags.asyncModifier
+    class_member := ctx.flags.classMember.map projectClass }
 
 def fullFlags (c : Context) : Full.Flags :=
   { ambient := c.ambient

@@ -53,6 +53,13 @@ use crate::trace::Trace;
 pub(super) mod names;
 
 #[derive(Clone, Copy)]
+pub struct ClassMemberFlags {
+    pub is_async: bool,
+    pub declared: bool,
+    pub accessor: bool,
+}
+
+#[derive(Clone, Copy)]
 pub enum JsxEntry {
     Expression,
     Unary,
@@ -81,6 +88,7 @@ pub struct Context {
     pub jsx_entry: JsxEntry,
     pub declaration_export: Option<bool>,
     pub async_modifier: bool,
+    pub class_member: Option<ClassMemberFlags>,
 }
 
 impl Context {
@@ -102,6 +110,7 @@ impl Context {
             jsx_entry: JsxEntry::Expression,
             declaration_export: None,
             async_modifier: false,
+            class_member: None,
         }
     }
 }
