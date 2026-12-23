@@ -47,7 +47,10 @@ const {
   driverSignatures,
   driverParameters,
   driverTypeParameters,
+  driverPostfixTypes,
+  driverTypeOperators,
   driverCallables,
+  driverInfers,
   driverPrimaryTypes,
   driverParameterLists,
   driverArrows,
@@ -5500,6 +5503,120 @@ function recoveredCallable(file, row, seen) {
   assert.equal(scan(stop, 'typeDelimiter').split('\t')[0], target === 'split' ? 'greater' : 'comma', text)
   if (!arrow) seen.add('absentArrow')
   return { tree, marks, trace }
+}
+
+for (const row of driverPostfixTypes) {
+  const { name, text, context, input, pos, shallow, target } = row
+  const file = parse(name, text)
+  assert.deepEqual(shallow, { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+  rustRule(file, 'postfix_type_shallow', pos, shallow.tree, shallow.trace, context)
+  compareDriverResult(file, row, 'postfix_type', context, target === 'type' && { pending: target })
+  const reference = target === 'stop' ? parse(name, text.replace(input, 'number')) : file
+  assert.deepEqual(reference.parseDiagnostics, [], text)
+  const node = reference.statements[0].type
+  const marks = typeMarks(reference, sourceView(reference), node)
+  const start = marks.findIndex(([id]) => id === 'postfix_type.primary')
+  assert.ok(start >= 0, text)
+  templateValue(reference, row, node, marks.slice(start), typeGoals(reference, node))
+}
+
+const driverInferCoverage = new Map()
+for (const row of driverInfers) {
+  const { name, text, context, pos, target, full, shallow } = row
+  const ext = name.split('.').at(-1)
+  if (!driverInferCoverage.has(ext)) driverInferCoverage.set(ext, new Set())
+  const seen = driverInferCoverage.get(ext)
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, ['miss', 'lexical'].includes(target) ? full : exhausted, text)
+  rustRule(file, 'infer_type_shallow', pos, shallow.tree, shallow.trace, context)
+  const pending = ['constraint', 'rollback'].includes(target)
+  compareDriverResult(file, row, 'infer_type', context, pending && { pending: 'type' })
+  seen.add(context)
+  seen.add(target)
+  if (target === 'miss') {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    assert.deepEqual(full, emptyAccess, text)
+  } else if (target === 'lexical') {
+    checkFirstError(file, 1010, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+  } else if (target === 'missing') {
+    assert.equal(context, 'typeProbe', text)
+    const stop = view.offset(text.indexOf('infer') + 5)
+    const fixed = parse(name, text.slice(0, text.indexOf('infer') + 5) + ' T;')
+    assert.deepEqual(fixed.parseDiagnostics, [], text)
+    const tree = projectFull(fixed, layouts, fixed.statements[0].type)
+    const param = Object.fromEntries(tree.fields).typeParameter
+    const child = Object.fromEntries(param.fields).name
+    tree.span[1] = stop
+    param.span = [stop, stop]
+    child.span = [stop, stop]
+    child.fields = [['escapedText', ['', '']]]
+    const marks = [['infer_type.parameter', pos, stop]]
+    const trace = [['normal', scannerOracle(file, view)(pos, 'normal')]]
+    assert.deepEqual(full, { tree, marks, trace }, text)
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const type = file.statements[0].type
+    const node = target === 'rollback' ? type.checkType : type
+    assert.ok(ts.isInferTypeNode(node), text)
+    assert.equal(!!node.typeParameter.constraint, target === 'constraint', text)
+    const all = typeMarks(file, view, node, undefined, false, context === 'typeProbe')
+    const first = all.findIndex(([id]) => id === 'infer_type.parameter')
+    assert.ok(first > 0, text)
+    templateValue(file, row, node, all.slice(first), typeGoals(file, node))
+    for (const [id] of full.marks) seen.add(id)
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  const seen = driverInferCoverage.get(ext)
+  for (const label of ['ordinary', 'typeProbe', 'miss', 'lexical', 'rollback', 'missing',
+    'infer_type.parameter', 'infer_type.constraint']) assert.ok(seen?.has(label), ext + ' ' + label)
+}
+
+function recoveredTypeOperator(file, row) {
+  const { name, text, input, pos } = row
+  const view = sourceView(file)
+  const scan = scannerOracle(file, view)
+  const token = scan(pos, 'normal')
+  const stop = Number(token.split('\t')[2])
+  const label = input.split(' ')[0]
+  const boundary = scan(stop, 'typeDelimiter').split('\t')[0]
+  assert.ok(['greater', 'bar', 'ampersand', 'comma'].includes(boundary), text)
+  const fixed = parse(name, text.slice(0, view.utf16(stop)) + ' T;')
+  assert.deepEqual(fixed.parseDiagnostics, [], text)
+  const tree = projectFull(fixed, layouts, fixed.statements[0].type)
+  tree.span[1] = stop
+  const { type } = Object.fromEntries(tree.fields)
+  type.span = [stop, stop]
+  const id = Object.fromEntries(type.fields).typeName
+  id.span = [stop, stop]
+  id.fields = [['escapedText', ['', '']]]
+  return { tree, trace: [['normal', token]], marks: [['type_operator.' + label, pos, stop]] }
+}
+
+for (const row of driverTypeOperators) {
+  const { name, text, context, input, pos, code, full, shallow, target } = row
+  const file = parse(name, text)
+  const hole = target === 'recover'
+  const immediate = hole || input === '/*' || code === 1260
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, immediate ? full : exhausted, text)
+  rustRule(file, 'type_operator_shallow', pos, shallow.tree, shallow.trace, context)
+  compareDriverResult(file, row, 'type_operator', context, target && !hole && { pending: target })
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+  } else if (hole) {
+    assert.deepEqual(full, recoveredTypeOperator(file, row), text)
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const node = file.statements[0].type
+    const marks = typeMarks(file, sourceView(file), node)
+    const start = marks.findIndex(([id]) => id.startsWith('type_operator.'))
+    assert.ok(start >= 0, text)
+    templateValue(file, row, node, marks.slice(start), typeGoals(file, node))
+  }
 }
 
 const driverCallableCoverage = new Map()
