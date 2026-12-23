@@ -39,6 +39,7 @@ const {
   typeParameters, modifiers, decorators, decoratorLists,
   signed, signedMisses,
   typeWords, probedWords, typeWordMisses,
+  jsxParts,
   literalTypes, probedLiteralTypes, literalTypeMisses,
   thisParameters, parameters, parameterLists, terminals, terminalMisses,
   nameParts, namePartMisses,
@@ -3322,6 +3323,71 @@ for (const [ext, seen] of literalTypeCoverage) {
   assert.deepEqual(seen, new Set([...typeLiterals.values(), 'negative_number', 'negative_bigint',
     'probe.null', 'probe.true', 'probe.false', 'invalidEscape', 'miss', 'minusMiss']), ext)
 }
+
+const jsxPartCoverage = new Set()
+for (const { name, text, rule, scope, pos, tree, trace, marks } of jsxParts) {
+  const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const view = sourceView(file)
+  const root = file.statements[0].declarationList.declarations[0].initializer
+  let node
+  let goals
+  const ids = []
+  if (rule === 'jsx_namespaced_name' || rule === 'jsx_attribute_name') {
+    assert.ok(ts.isJsxSelfClosingElement(root), text)
+    const attr = rule === 'jsx_attribute_name'
+    const first = root.attributes.properties[0]
+    node = attr ? first.name ?? first : root.tagName
+    if (ts.isJsxNamespacedName(node)) {
+      if (attr) ids.push('jsx_attribute_name.namespace')
+      ids.push('jsx_namespaced_name.colon')
+      goals = ['jsxTag', 'normal', 'jsxTag']
+    } else if (attr && ts.isIdentifier(node)) {
+      ids.push('jsx_attribute_name.identifier')
+      goals = ['jsxTag']
+    } else assert.ok(attr ? ts.isJsxSpreadAttribute(node) : ts.isIdentifier(node), text)
+  } else {
+    const target = scope === 'jsxUnary' ? root.operand : scope === 'jsxChild' ? root.children[0]
+      : scope === 'jsxAttribute' ? root.attributes.properties[0].initializer : root
+    if (rule === 'jsx_opening_fragment') {
+      node = target.openingFragment ?? target
+      if (ts.isJsxOpeningFragment(node)) {
+        ids.push('jsx_opening_fragment.open')
+        goals = [scope === 'jsxChild' || scope === 'jsxAttribute' ? scope : 'normal', 'jsxTag']
+      } else assert.ok(ts.isJsxText(node) || ts.isJsxSelfClosingElement(node), text)
+    } else {
+      assert.equal(rule, 'jsx_closing_fragment')
+      const closing = target.closingFragment
+      node = view.offset(closing.pos) === pos ? closing : target.children[0]
+      if (ts.isJsxClosingFragment(node)) {
+        ids.push('jsx_closing_fragment.close')
+        goals = ['jsxChild', 'jsxTag']
+      } else assert.ok(ts.isJsxExpression(node) || ts.isJsxSelfClosingElement(node), text)
+    }
+  }
+  assert.equal(view.offset(node.pos), pos, text)
+  assert.deepEqual(marks, ids.map(id => [id, pos, view.offset(node.end)]), text)
+  if (ids.length) {
+    assert.deepEqual(projectFull(file, layouts, node), tree, text)
+    compareTrace(file, trace, node)
+    assert.deepEqual(trace.map(([goal]) => goal), goals, text)
+    jsxPartCoverage.add(ids[0] + '.' + scope)
+  } else {
+    assert.deepEqual([tree, trace], [null, []], text)
+    jsxPartCoverage.add(rule + '.miss')
+  }
+  rustRule(file, rule, pos, tree, trace, scope)
+  const plain = parse(name.slice(0, -1), text)
+  assert.ok(plain.parseDiagnostics.length, text)
+  rustRule(plain, rule, pos, null, [], scope)
+}
+assert.deepEqual(jsxPartCoverage, new Set([
+  ...['ordinary', 'jsxUnary', 'jsxChild', 'jsxAttribute'].flatMap(scope =>
+    ['jsx_opening_fragment.open.' + scope, 'jsx_closing_fragment.close.' + scope]),
+  'jsx_namespaced_name.colon.ordinary', 'jsx_attribute_name.namespace.ordinary',
+  'jsx_attribute_name.identifier.ordinary', 'jsx_opening_fragment.miss',
+  'jsx_closing_fragment.miss', 'jsx_namespaced_name.miss', 'jsx_attribute_name.miss',
+]))
 
 const atomKinds = new Map([
   ['primary_expression.name', [k.Identifier]], ['primary_expression.private', [k.PrivateIdentifier]],

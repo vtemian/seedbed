@@ -2355,6 +2355,58 @@ private def literalTypeMisses : IO (Array Json) :=
     (.literal_type, "const x =", "- /*π*/ false;"), (.literal_type, "const x =", "+1;"),
     (.literal_type, "const x =", "/x/g;")]
 
+private structure JsxPartSite where
+  rule : Rule
+  node : Value rule → Node
+  entry : Initial.JsxEntry
+  before : String
+  after : String
+  samples : List String
+
+private def jsxPartSites : List JsxPartSite :=
+  [⟨.jsx_opening_fragment, id, .expression, "const v =", "=</>;", [" /*🍐*/ <>", "< /*π*/ >"]⟩,
+   ⟨.jsx_opening_fragment, id, .unary, "const v = !", "x</>;", ["<>", " /*π*/ <>"]⟩,
+   ⟨.jsx_opening_fragment, id, .attribute, "const v = <A p=", "x</>/>;", ["<>", " <>"]⟩,
+   ⟨.jsx_opening_fragment, id, .child [], "const v = <A>", "x</></A>;", ["<>", " <>"]⟩,
+   ⟨.jsx_opening_fragment, id, .expression, "const v =", ";", [" <A/>"]⟩,
+   ⟨.jsx_closing_fragment, id, .expression, "const v = <>🍐", ";", ["</>", "</ /*π*/ >"]⟩,
+   ⟨.jsx_closing_fragment, id, .unary, "const v = !<>", ";", ["</>"]⟩,
+   ⟨.jsx_closing_fragment, id, .attribute, "const v = <A p=<>x", "/>;", ["</>"]⟩,
+   ⟨.jsx_closing_fragment, id, .child [], "const v = <A><>x", "</A>;", ["</>"]⟩,
+   ⟨.jsx_closing_fragment, id, .expression, "const v = <>", "</>;", ["<B/>", "{x}"]⟩,
+   ⟨.jsx_namespaced_name, id, .expression, "const v = <", "/>;",
+     ["svg:path", "this:default", "ns-a:π-𐐀", "a /*🍐*/ :\n data-x", "UI", "my-tag"]⟩,
+   ⟨.jsx_attribute_name, id, .expression, "const v = <A", "/>;",
+     [" this", " class", " __key", " /*🍐*/ data-id", " xml:lang", " this:this",
+      " π-𐐀 /*x*/ : id-1", " {...props}"]⟩]
+
+private def jsxPartCases : IO (Array Json) := do
+  let mut cases := #[]
+  for site in jsxPartSites do
+    let scope := match site.entry with
+      | .expression => "ordinary"
+      | .unary => "jsxUnary"
+      | .attribute => "jsxAttribute"
+      | .child _ => "jsxChild"
+    let pos := site.before.toUTF8.size
+    for part in site.samples do
+      let text := site.before ++ part ++ site.after
+      let src := Spec.Lexical.utf8_text text
+      let parse := fun mode => Initial.run grammar src (ranks.fuel src) site.rule
+        ((Initial.Context.root mode).enter (.jsx site.entry)) pos
+      let .fail .miss := parse .ts | throw (IO.userError s!"JSX rule enabled in TS for {text}")
+      let fields ← match parse .tsx with
+        | .hit value stop tr => do
+          unless stop == pos + part.toUTF8.size do throw (IO.userError s!"Wrong JSX end in {text}")
+          let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+          pure [("tree", ← treeJson src (site.node value)), ("trace", toJson trace),
+            ("marks", toJson (tr.marks.map markJson))]
+        | .fail .miss => pure [("tree", Json.null), ("trace", .arr #[]), ("marks", .arr #[])]
+        | _ => throw (IO.userError s!"Unexpected JSX failure in {text}")
+      cases := cases.push (Json.mkObj ([("name", .str s!"jsxPart{cases.size}.tsx"), ("text", .str text),
+        ("rule", .str site.rule.name), ("scope", .str scope), ("pos", toJson pos)] ++ fields))
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2365,6 +2417,7 @@ private def probeGroups : List ProbeGroup := [
   [("expressionTypes", expressionTypeCases)],
   [("sources", sourceCases)],
   [("names", nameCases)],
+  [("jsxParts", jsxPartCases)],
   [("literalTypes", nodeCases "literalType" literalTypeSites),
    ("probedLiteralTypes", nodeCases "probedLiteralType" probedLiteralTypeSites true),
    ("literalTypeMisses", literalTypeMisses)],
