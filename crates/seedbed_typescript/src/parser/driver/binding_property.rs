@@ -150,7 +150,8 @@ pub(super) fn target(
 mod tests {
     use super::super::probe_incremental;
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{Mode, NodeRule, ParseError, Rule};
+    use crate::{Mode, NodeRule, ParseError, Rule, TokenKind};
+    use core::mem::discriminant;
 
     const PROPERTY: Rule = Rule::Node(NodeRule::BindingProperty);
 
@@ -186,5 +187,120 @@ mod tests {
         assert_eq!((p.span.start, p.span.stop), (1, 6));
         assert!(state.node(name).unwrap().context.await_context);
         assert_eq!(state.log.checkpoint(), 1);
+    }
+
+    #[test]
+    fn renamed_keys_keep_one_token_after_the_rest_prefix() {
+        for (src, kind) in [
+            (" ...k /* */ :y=yield", TokenKind::Identifier),
+            (" ...class:y=yield", TokenKind::KwClass),
+        ] {
+            let src = src.as_bytes();
+            let mut state = Parser::empty(Mode::Tsx);
+            let mut q = request(4);
+            q.context.yield_context = true;
+            let Ok(Value::Node(p)) = probe_incremental(src, &mut state, q, PROPERTY) else {
+                panic!("expected a renamed binding")
+            };
+            let Kind::BindingElement {
+                dot_dot_dot_token: Some(dots),
+                property_name: Some(key),
+                name,
+                initializer: Some(init),
+            } = state.node(p.id).unwrap().kind
+            else {
+                panic!("expected all four children")
+            };
+            assert_eq!((p.span.start, p.span.stop), (1, src.len()));
+            assert!(matches!(
+                state.node(dots).unwrap().kind,
+                Kind::DotDotDotToken
+            ));
+            assert_eq!(state.node(key).unwrap().span.start, 4);
+            assert_eq!(state.node(name).unwrap().span.stop, src.len() - 6);
+            assert!(matches!(
+                state.node(init).unwrap().kind,
+                Kind::YieldExpression(None, None)
+            ));
+            assert_eq!(state.log.checkpoint(), 6);
+            assert!(state.log.token(1).unwrap().kind == kind);
+            assert!(matches!(state.log.token(2).unwrap().kind, TokenKind::Colon));
+        }
+    }
+
+    #[test]
+    fn rest_key_and_colon_commit_at_the_previous_token_end() {
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b" }", &mut state, request(3), PROPERTY),
+            Err(StageError::Parse(ParseError::Miss))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
+        for (src, expected) in [(" ...  }", 4), ("class ,", 5), ("x:  ,", 2), ("...x: }", 5)] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(src.as_bytes(), &mut state, request(3), PROPERTY),
+                Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == expected
+            ));
+        }
+    }
+
+    #[test]
+    fn nested_patterns_allow_in_without_changing_the_property() {
+        let src = b" k:{a:[x,,...r,],b,}";
+        let mut state = Parser::empty(Mode::Tsx);
+        let mut q = request(12);
+        q.context.allow_in = false;
+        let Ok(Value::Node(p)) = probe_incremental(src, &mut state, q, PROPERTY) else {
+            panic!("expected a nested binding")
+        };
+        let parent = state.node(p.id).unwrap();
+        assert_eq!((p.span.start, p.span.stop), (1, src.len()));
+        assert!(!parent.context.allow_in);
+        let Kind::BindingElement { name, .. } = parent.kind else {
+            panic!("expected a property")
+        };
+        let Kind::ObjectBindingPattern(fields) = &state.node(name).unwrap().kind else {
+            panic!("expected an object target")
+        };
+        assert_eq!(fields.values.len(), 2);
+        assert!(fields.trailing_comma);
+        let field = state.node(fields.values[0]).unwrap();
+        assert!(field.context.allow_in);
+        let Kind::BindingElement { name, .. } = field.kind else {
+            panic!("expected the first property")
+        };
+        let Kind::ArrayBindingPattern(items) = &state.node(name).unwrap().kind else {
+            panic!("expected an array target")
+        };
+        assert_eq!(items.values.len(), 3);
+        assert!(items.trailing_comma);
+        assert_eq!(state.log.checkpoint(), 17);
+    }
+
+    #[test]
+    fn pending_key_target_and_initializer_restore_the_prefix() {
+        for (src, expected) in [
+            ("p ...[x]:y", NodeRule::Expression),
+            ("p ...k:{[x]:y}", NodeRule::Expression),
+            ("p k:y=v", NodeRule::ArrowFunction),
+            ("p ...x=v", NodeRule::ArrowFunction),
+        ] {
+            let mut state = Parser::empty(Mode::Tsx);
+            let src = src.as_bytes();
+            let name = Rule::Node(NodeRule::BindingIdentifier);
+            assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
+            let mut q = request(8);
+            q.pos = 1;
+            let Err(StageError::Pending(Rule::Node(target))) =
+                probe_incremental(src, &mut state, q, PROPERTY)
+            else {
+                panic!("expected a pending child")
+            };
+            assert_eq!(discriminant(&target), discriminant(&expected));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert_eq!(state.log.token(0).unwrap().span.stop, 1);
+            assert!(state.log.token(1).is_none());
+        }
     }
 }
