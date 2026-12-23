@@ -232,15 +232,15 @@ fn finish(src: &[u8], state: &mut Parser, input: Body, reply: Reply) -> Step {
 
 pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
-        Phase::Parameters(head) => match reply {
-            Ok(Value::Delimited(span, params)) => annotation(head, params, span.stop),
-            Err(e) => reject(state, head.lead, e),
+        Phase::Parameters(h) => match reply {
+            Ok(Value::Delimited(span, ps)) => annotation(h, ps, span.stop),
+            Err(e) => reject(state, h.lead, e),
             other => Step::Done(other),
         },
-        Phase::Annotation(head, params, pos) => match reply {
-            Ok(Value::Node(ty)) => marker(src, state, head, params, Some(ty.id), ty.span.stop),
-            Err(StageError::Parse(ParseError::Miss)) => marker(src, state, head, params, None, pos),
-            Err(e) => reject(state, head.lead, e),
+        Phase::Annotation(h, ps, pos) => match reply {
+            Ok(Value::Node(t)) => marker(src, state, h, ps, Some(t.id), t.span.stop),
+            Err(StageError::Parse(ParseError::Miss)) => marker(src, state, h, ps, None, pos),
+            Err(e) => reject(state, h.lead, e),
             other => Step::Done(other),
         },
         Phase::Body(input) => finish(src, state, input, reply),
