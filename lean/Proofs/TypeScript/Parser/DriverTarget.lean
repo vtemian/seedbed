@@ -67,11 +67,11 @@ theorem initializer_target_spec (src : Slice U8) (s t : full.Parser) (child : fu
       rintro ⟨r, out⟩ ⟨grow, post⟩
       cases r with
       | Err e =>
-        simp only [failed, Std.bind_ok, WP.spec_ok]
+        simp [failed]
         apply Delivers.done
         exact ⟨grow, post⟩
       | Ok p =>
-        rw [WP.spec_ok]
+        simp
         apply Delivers.done
         obtain ⟨v, stop, tr, hit, rel, tokens⟩ := post
         exact ⟨grow, v, stop, tr, hit, ⟨v, HEq.rfl, rel⟩, tokens⟩

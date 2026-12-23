@@ -134,8 +134,8 @@ private theorem plain_target (hc : call .assignment_expression ctx pos ≠ .fail
     rw [initializerTarget, eval_choice, eval_choice, eval_ref, skip]
   rw [← reduce, initializerTargetReply]
   cases hp : ctx.flags.typeProbe with
-  | false => rw [initializerTarget_strict hp, skip] <;> rfl
-  | true => rw [initializerTarget_probe hp, skip] <;> rfl
+  | false => rw [initializerTarget_strict hp, skip]; rfl
+  | true => rw [initializerTarget_probe hp, skip]; rfl
 
 def initializerFinish (pos : Nat) (equal : Token) (body : Reply Node) : Reply Node :=
   markReply .initializer "equal" pos (prependReply { tokens := [equal] } body)
