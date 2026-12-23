@@ -127,6 +127,38 @@ def resolveAccessor (src : Source) (t : Table) (key : NodeId) (types : Option It
   return .optionalMany none (.child n (.optionalMany ts
     (.many ps (.optional value (.optional block (.derived .nil))))))
 
+def functionStar (ctx : Context) (star : Option text.Span) : Option Full.Node :=
+  star.map fun s => .mk (specSpan s) .asteriskToken .nil (fullFlags ctx)
+
+def functionModifiers (ctx : Context) (pos : Usize) (modifier : Option text.Span) :
+    Option (Initial.Items Full.Node) :=
+  modifier.map fun s =>
+    ⟨⟨pos.val, s.stop.val⟩, [.mk (specSpan s) .asyncKeyword .nil (fullFlags ctx)], false⟩
+
+def resolveFunctionDeclaration (src : Source) (t : Table) (ctx : Context)
+    (fields : FunctionFields) (body : Option NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.functionDeclaration.layout) := do
+  let ident ← resolveOptional t fields.name
+  let types ← resolveOptionalItems src t fields.types
+  let args ← resolveItems src t fields.parameters
+  let ty ← resolveOptional t fields.result
+  let block ← resolveOptional t body
+  return .optionalMany none (.optional (functionStar ctx fields.star) (.optional ident
+    (.optionalMany types (.many args (.optional ty (.optional block (.optionalMany none .nil)))))))
+
+def resolveFunctionExpression (src : Source) (t : Table) (ctx : Context) (pos : Usize)
+    (modifier : Option text.Span) (fields : FunctionFields) (body : NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.functionExpression.layout) := do
+  let inner := { ctx with decorator := false, allow_arrow_return := true }
+  let ident ← resolveOptional t fields.name
+  let types ← resolveOptionalItems src t fields.types
+  let args ← resolveItems src t fields.parameters
+  let ty ← resolveOptional t fields.result
+  let block ← resolve t body
+  return .optionalMany (functionModifiers inner pos modifier)
+    (.optional (functionStar inner fields.star) (.optional ident (.optionalMany types
+      (.many args (.optional ty (.child block (.derived .nil)))))))
+
 def resolveFunctionType (src : Source) (t : Table) (typeParameters : Option Items)
     (parameters : Items) (result : NodeId) :
     Option (Full.Fields Full.Node Full.Kind.functionType.layout) := do
@@ -521,6 +553,12 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
         (resolveOptionalItems src t params).bind fun types =>
           (resolve t body).map fun ty => .mk span .typeAliasDeclaration
             (.optionalMany none (.child key (.optionalMany types (.child ty .nil)))) flags
+    | .FunctionDeclaration fields body =>
+      (resolveFunctionDeclaration src t n.context fields body).map fun fs =>
+        .mk span .functionDeclaration fs flags
+    | .FunctionExpression pos modifier fields body =>
+      (resolveFunctionExpression src t n.context pos modifier fields body).map fun fs =>
+        .mk span .functionExpression fs flags
     | .FunctionType typeParameters parameters result =>
       (resolveFunctionType src t typeParameters parameters result).map fun fields =>
         .mk span .functionType fields flags

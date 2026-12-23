@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Parser.FullNamesAction
 import Proofs.TypeScript.Parser.FullNamesLeaves
 import Proofs.TypeScript.Parser.FullNamesFunction
+import Proofs.TypeScript.Parser.FullNamesFunctions
 import Proofs.TypeScript.Parser.FullCallTarget
 open Aeneas Aeneas.Std Result
 
@@ -54,6 +55,7 @@ private def family : full.Kind → Family
   | .ModifiedTypeMember .. | .SimpleArrow .. | .ParenArrow .. | .IndexSignature .. |
     .CallSignature .. | .ConstructSignature .. | .GetAccessor .. | .SetAccessor .. |
     .TypeAliasDeclaration .. | .InterfaceDeclaration .. | .FunctionType .. |
+    .FunctionDeclaration .. | .FunctionExpression .. |
     .ConstructorType .. | .Parameter .. | .ModifiedParameter .. | .TypeParameter .. |
     .ThisParameter .. | .SingleParameter .. | .MethodSignature .. |
     .PropertySignature .. => .signature
@@ -78,7 +80,8 @@ private theorem inspect_signature {src : Source} {t : Table} {table : full.Table
   split at hd
   next =>
     cases kind <;> try contradiction
-    all_goals simp only [inspect, declaration, parameters, arrow, callable, signature, name_eq,
+    all_goals simp only [inspect, declaration, parameters, arrow, callable, function_status,
+      signature, name_eq,
       optional_eq, items_eq, optional_items_eq, child_eq, get_eq, join_eq, plain_eq,
       parameter_eq, Std.bind_ok, WP.spec_ok]
     case ModifiedTypeMember =>
@@ -146,6 +149,12 @@ private theorem inspect_signature {src : Source} {t : Table} {table : full.Table
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! (h.child hi).combine
         ((h.optionalItems hp).combine ((h.optionalItems hc).combine (h.items hm)))
+    case FunctionDeclaration =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.functionDeclaration hf
+    case FunctionExpression =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.functionExpression hf
     case FunctionType =>
       obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
       exact h.functionType hf
