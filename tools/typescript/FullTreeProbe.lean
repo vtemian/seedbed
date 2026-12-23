@@ -158,6 +158,7 @@ private def treeJsonAt (src : Source) (allowEmpty : Nat → Bool) (inAttribute t
       throw (IO.userError "Unexpected empty identifier")
     let childEmpty := fun pos => (kind == .throwStatement && decide (pos <= span.stop)) ||
       (typeProbe && kind == .typeReference && span.start == span.stop && pos == span.stop) ||
+      (typeProbe && kind == .qualifiedName && pos == span.stop) ||
       (typeProbe && kind == .typeParameter && span.start == span.stop && pos == span.stop) ||
       (typeProbe && emptyParameterChild (.mk span kind fields flags) pos)
     let values ← fieldsJson (derivedJson src span inAttribute) fields fun child _ =>

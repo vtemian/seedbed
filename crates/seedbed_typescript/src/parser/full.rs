@@ -152,6 +152,8 @@ pub enum Kind {
         ty: Option<NodeId>,
     },
     MissingTypeReference,
+    TypeReference(NodeId, Option<Items>),
+    TypeQuery(NodeId, Option<Items>),
     AsyncKeyword,
     KeywordType(TokenKind),
     TypeOperator(TypeOperator, NodeId),

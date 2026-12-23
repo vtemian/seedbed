@@ -339,6 +339,12 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
         let target := tag.callTarget none
         .mk span .taggedTemplateExpression
           (.child target.1 (.optional none (.optionalMany target.2 (.child body .nil)))) flags
+    | .TypeReference i xs =>
+      (resolve t i).bind fun subject => (resolveOptionalItems src t xs).map fun args =>
+        .mk span .typeReference (.child subject (.optionalMany args .nil)) flags
+    | .TypeQuery i xs =>
+      (resolve t i).bind fun subject => (resolveOptionalItems src t xs).map fun args =>
+        .mk span .typeQuery (.child subject (.optionalMany args .nil)) flags
     | .NewExpression e xs =>
       (resolve t e).bind fun ctor => (resolveOptionalItems src t xs).map fun args =>
         let target := ctor.callTarget none

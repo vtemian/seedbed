@@ -490,7 +490,7 @@ fn this_name(
     node_json(src, state, &name)
 }
 
-fn parameter_child(
+fn probe_child(
     src: &[u8],
     state: &full::Parser,
     id: full::NodeId,
@@ -544,7 +544,7 @@ fn type_parameter_fields(
         ) {
             return Err(io::Error::other("expected an infer parameter name"));
         }
-        parameter_child(src, state, name, Some(node.span.start))?
+        probe_child(src, state, name, Some(node.span.start))?
     } else {
         identifier_json(src, state, name)?
     };
@@ -586,7 +586,7 @@ fn parameter_fields(
     } = node.kind
     {
         let start = dots.and_then(|id| state.node(id)).map(|d| d.span.stop);
-        let name = parameter_child(src, state, name, start)?;
+        let name = probe_child(src, state, name, start)?;
         (modifiers.as_ref(), dots, name, question, ty, init)
     } else {
         return Err(io::Error::other("expected a parameter"));
@@ -599,7 +599,7 @@ fn parameter_fields(
     let question = optional_node(src, state, question)?;
     let ty = optional_node(src, state, ty)?;
     let init = match init {
-        Some(id) => parameter_child(src, state, id, Some(node.span.stop))?,
+        Some(id) => probe_child(src, state, id, Some(node.span.stop))?,
         None => "null".to_owned(),
     };
     let fields = format!(
@@ -613,19 +613,35 @@ fn qualified_fields(
     state: &full::Parser,
     left: full::NodeId,
     right: full::NodeId,
+    stop: usize,
 ) -> io::Result<(&'static str, String)> {
-    let left = node_json(
-        src,
-        state,
-        state.node(left).ok_or(io::ErrorKind::InvalidData)?,
-    )?;
-    let right = node_json(
-        src,
-        state,
-        state.node(right).ok_or(io::ErrorKind::InvalidData)?,
-    )?;
+    let left = node_by_id(src, state, left)?;
+    let right = probe_child(src, state, right, Some(stop))?;
     let fields = format!(r#"["left",{left}],["right",{right}]"#);
     Ok(("QualifiedName", fields))
+}
+
+fn named_type_fields(
+    src: &[u8],
+    state: &full::Parser,
+    name: full::NodeId,
+    args: &Option<full::Items>,
+    query: bool,
+) -> io::Result<(&'static str, String)> {
+    let (kind, key) = if query {
+        ("TypeQuery", "exprName")
+    } else {
+        ("TypeReference", "typeName")
+    };
+    let name = node_by_id(src, state, name)?;
+    let args = match args {
+        Some(items) => items_json(src, state, items)?,
+        None => "null".to_owned(),
+    };
+    Ok((
+        kind,
+        format!(r#"["{key}",{name}],["typeArguments",{args}]"#),
+    ))
 }
 
 fn jsx_name_fields(
@@ -1128,6 +1144,8 @@ fn node_fields(
         full::Kind::Identifier => ("Identifier", escaped_text(src, node.span)?),
         full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
         full::Kind::MissingTypeReference => ("TypeReference", missing_type(node)?),
+        full::Kind::TypeReference(i, ref xs) => named_type_fields(src, state, i, xs, false)?,
+        full::Kind::TypeQuery(i, ref xs) => named_type_fields(src, state, i, xs, true)?,
         full::Kind::TypePredicate { modifier, subject, ty } => {
             let kw = optional_node(src, state, modifier)?;
             let name = node_by_id(src, state, subject)?;
@@ -1199,7 +1217,7 @@ fn node_fields(
         }
         full::Kind::ImportClause { .. } => clause_fields(src, state, &node.kind)?,
         NamespaceImport(id) | NamespaceExport(id) => namespace_fields(src, state, &node.kind, id)?,
-        QualifiedName { left, right } => qualified_fields(src, state, left, right)?,
+        QualifiedName { left, right } => qualified_fields(src, state, left, right, node.span.stop)?,
         JsxNamespacedName { namespace, name } => jsx_name_fields(src, state, namespace, name)?,
         full::Kind::PropertyAccessExpression { .. }
         | full::Kind::ElementAccessExpression(..)
