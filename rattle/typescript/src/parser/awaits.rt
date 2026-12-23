@@ -2,6 +2,7 @@ use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.AwaitSource as flag };
 ghost { use Rattle.seedbed_typescript.specs.AwaitRole as role };
+ghost { use Rattle.seedbed_typescript.specs.AwaitRows as rows };
 
 #[total]
 fn await_name(s: &[u8], node: Node) -> bool
@@ -59,9 +60,69 @@ fn child_role(s: &[u8], parent: usize, kind: usize, last: bool, prev: usize, end
     }
 }
 
+#[total]
+fn previous(nodes: &[Node], lo: usize, hi: usize) -> (usize, usize)
+    requires { lo ≤ hi × hi ≤ length nodes.now }
+    ensures sibling { rows.Last nodes.now lo hi result.0 result.1 }
+{
+    if hi == lo {
+        return (0, 0);
+    }
+    let n = nodes[hi - 1];
+    (n.kind, n.end)
+}
+
+#[total]
+fn active(nodes: &[Node], lo: usize, hi: usize, kind: usize) -> bool
+    requires { lo ≤ hi × hi ≤ length nodes.now }
+    ensures enabled { rows.Active nodes.now lo hi kind result }
+{
+    if kind != FUNCTION_DECLARATION && !passes(kind) {
+        return false;
+    }
+    if matches!(kind, METHOD_DECLARATION | GET_ACCESSOR | SET_ACCESSOR | FUNCTION_DECLARATION)
+        && previous(nodes, lo, hi).0 != BLOCK
+    {
+        return false;
+    }
+    if matches!(kind, FUNCTION_DECLARATION | CLASS_DECLARATION) {
+        return !external::marker_child(nodes, DECLARE_KW, false, lo, hi);
+    }
+    true
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Node, await_name, child_role, passes};
+    use super::{Node, active, await_name, child_role, parse, passes, previous};
+
+    fn gate(source: &[u8], expected: bool) {
+        let Ok(xs) = parse(source, false) else {
+            assert!(false);
+            return;
+        };
+        let i = xs.len() - 3;
+        assert_eq!(active(&xs, 0, i, xs[i].kind), expected);
+    }
+
+    #[test]
+    fn only_implemented_nonambient_signatures_can_forward_decorators() {
+        gate(b"function f(x: number) {}", true);
+        gate(b"function f(x: number): void;", false);
+        gate(b"declare function f(x: number): void;", false);
+        gate(b"class C {}", true);
+        gate(b"declare class C {}", false);
+        gate(b"enum E { A }", false);
+        gate(b"namespace N { export class C {} }", false);
+        let mut xs = Vec::new();
+        xs.push(Node { kind: 80, start: 0, end: 1, first: 0 });
+        xs.push(Node { kind: 242, start: 3, end: 5, first: 1 });
+        assert_eq!(previous(&xs, 1, 1), (0, 0));
+        assert_eq!(previous(&xs, 1, 2), (242, 5));
+        for k in [175, 178, 179] {
+            assert!(!active(&xs, 0, 1, k));
+            assert!(active(&xs, 0, 2, k));
+        }
+    }
 
     #[test]
     fn only_value_positions_propagate_await_names() {
