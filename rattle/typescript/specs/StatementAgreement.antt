@@ -17,6 +17,7 @@ use Rattle.seedbed_typescript.specs.SwitchFields cap as switches
 from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning
 from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
 use Rattle.seedbed_typescript.specs.DeclarationAgreement cap as declarations
+use Rattle.seedbed_typescript.specs.SignatureAgreement cap as signatures
 use Rattle.seedbed_typescript.specs.LoopAgreement as loops
 use Rattle.seedbed_typescript.specs.StatementDispatch cap as dispatch
 
@@ -91,7 +92,7 @@ handler (handlers.cleanup {body = v} (handlers.catches {body = x} {arm = y} d a)
     rw (assoc x y v) (schema.try-statement (inr (clause a)) (inr (block b)) (block d))
 
 abbrev pub Agrees : ℕ → View → Type 0
-Agrees k v = ((242 ≤ k × k ≤ 260) ⊎ (267 ≤ k × k ≤ 268)) → Layout k v
+Agrees k v = ((242 ≤ k × k ≤ 260) ⊎ (263 ≤ k × k ≤ 268)) → Layout k v
 
 pub prove : {s : List ℕ} {i start stop k : ℕ} {v : View} →
     dispatch.Layout s i start stop v k → Meaning s i k start stop v → Agrees k v
@@ -102,13 +103,13 @@ prove (dispatch.simple-layout _ d) _ _ = expression d
 prove (dispatch.selection-layout d) _ _ = selection d
 prove (dispatch.protected-layout d) _ _ = handler d
 prove (dispatch.jump-layout _ d) _ _ = jump d.7
-prove (dispatch.routine _) _ h = absurd (grind only (h))
-prove (dispatch.object _) _ h = absurd (grind only (h))
+prove (dispatch.routine d) _ _ = signatures.routine d
+prove (dispatch.object d) _ _ = signatures.object d
 prove (dispatch.empty d) _ _ = rw d.1 schema.empty-statement
 prove (dispatch.module-layout d) _ _ = declarations.module-layout d
 prove (dispatch.binding d) _ _ = declarations.binding d
 prove (dispatch.enumeration d) _ _ = declarations.enumeration d
-prove (dispatch.alias _) _ h = absurd (grind only (h))
-prove (dispatch.interface _) _ h = absurd (grind only (h))
+prove (dispatch.alias d) _ _ = signatures.alias d
+prove (dispatch.interface d) _ _ = signatures.interface d
 prove (dispatch.load k _) _ h = absurd (grind only (k, h))
 prove (dispatch.publish k _) _ h = absurd (grind only (k, h))
