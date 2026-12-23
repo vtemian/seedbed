@@ -709,6 +709,28 @@ class ImplementationLinks(unittest.TestCase):
         self.assertNotIn(item, clause("parse_type_params", "-then-not-at"))
         self.assertIn("known.parse_type_param_seq-found.ensures.parameters", clause("parse_type_params", "-then-not-at-2"))
 
+    def test_type_alias_only_allocates_after_parameters_equals_and_value(self):
+        path = "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.type_alias(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(suffix):
+            return proof.split(f"parse_type_alias-returns{suffix}-clause-alias known =", 1)[1].split("\n\n", 1)[0]
+
+        self.assertNotIn("parse_type_params", clause("-then-not-at"))
+        self.assertNotIn("parse_expression", clause("-then-not-at-2"))
+        self.assertNotIn("store_name", clause("-else-found"))
+        self.assertNotIn("add_list", clause("-in_err-name"))
+        self.assertNotIn("known.finish", clause("-in_err-type_params"))
+        self.assertIn("known.parse_type_params-found.ensures.parameters", clause(""))
+        self.assertIn("known.add_list-type_params.ensures.model", clause(""))
+        self.assertIn("known.finish.ensures.model", clause(""))
+
     def test_annotated_name_stores_the_name_after_the_annotation_and_optional_value(self):
         path = "src/parser/statement.rt"
         original = (native_model.link.RATTLE / path).read_text()

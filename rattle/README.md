@@ -1163,6 +1163,11 @@ trailing comma. The enclosing rule requires both brackets and at
 least one parameter. It keeps the state left by a missing sequence
 or closing bracket and propagates errors from either parsing step.
 
+`linked/TypeAlias.antt` checks the four bytes of `type` and the
+following name. It reads optional parameters, then requires `=` and
+an expression before storing the name, parameter list and alias node.
+The proof assumes the child entry conditions at the calls reached.
+
 `linked/StarredTarget.antt` consumes one star and rejects a second
 before calling the child. A hit builds a store node spanning from
 the first star to the child end. A miss retries the unstarred rule

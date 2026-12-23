@@ -3688,6 +3688,41 @@ from Rattle.seedbed_python.specs.IndexedItems use params as parameter_items
               tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, label="parameters", evidence=cases)
 
 
+TYPE_TEST = """(known.at_soft_keyword.result, known.at_soft_keyword.ensures.model,
+        grind default_tactic, grind default_tactic, known.at_soft_keyword.ensures.bound)"""
+
+
+def type_alias(target):
+    store = """(known.borrow-store_name.new, {} known.{}-name.field-0,
+        grind only (known.at.ensures.bound, known.if-not-at.is, known.parse_type_params-found.ensures.frame.0,
+                    known.parse_expression-found.ensures.frame.0),
+        grind only (known.{}-name.is, known.store_name-name.ensures.model), {})"""
+    finish = {"-in_err-name": store.format("Err", "in_err", "in_err", "(refl, known.end-state)")}
+    for path, tag, status, result in (("-in_err-type_params", "Err", "in_err", "(refl, known.end-state)"),
+                                      ("", "Ok", "in_ok", "known.finish.ensures.model")):
+        field = f"known.{status}-type_params"
+        finish[path] = store.format("Ok", "in_ok", "in_ok", f"""(known.borrow-add_list.new, {tag} {field}.field-0,
+          grind only (known.deref.ensures.value, {field}.is, known.add_list-type_params.ensures.model), {result})""")
+    tails = {"-then-not-at-2": "λ _. inr (grind default_tactic)"}
+    for path, outcome in hit_outcomes(finish, repeat=True).items():
+        tails[path] = f"""λ next. inl (grind default_tactic, (known.borrow-parse_expression.new, known.parse_expression-found.result,
+          known.parse_expression-found.ensures.expr (next (grind default_tactic)).0 (next (grind default_tactic)).1, {outcome}))"""
+    calls = {"-in_err-found": "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)"}
+    match = "elim known.match-found.branch [ | inl way ↦ grind default_tactic | inr way ↦ grind default_tactic ]"
+    for path, tail in tails.items():
+        calls[path] = f"""inr (known.in_ok-found.field-0, known.in_ok-found.is,
+            (known.match-found.value-field-0, known.match-found.value-field-1, {match}, {match}, {tail}))"""
+    cases = {"-then-not-at": f"({TYPE_TEST}, λ _. grind default_tactic)"}
+    for path, outcome in calls.items():
+        cases[path] = f"""({TYPE_TEST}, λ ready. ((λ starts. (known.borrow-parse_type_params.new,
+          known.parse_type_params-found.result, known.parse_type_params-found.ensures.parameters (ready starts).0,
+          {outcome})), grind default_tactic))"""
+    evidence = native_choices.descending(cases)
+    name = "parse_type_alias"
+    paths(target, "parser/statement", name, pattern_signature(name), "TypeAlias", "Alias", "alias_model",
+          tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, label="alias", evidence=evidence)
+
+
 def annotated_name(target):
     save = """(known.borrow-store_name.new, known.store_name-target.result,
             grind only (known.at.ensures.bound, known.if-not-at.is, known.parse_expression-found.ensures.frame.0,
@@ -4774,7 +4809,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
                "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget",
                "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented", "AssignmentScan",
-               "AssignedTargets", "ChainedAssignment", "Assignment", "StarredParameter", "TypeVariable", "TypeParameters",
+               "AssignedTargets", "ChainedAssignment", "Assignment", "StarredParameter", "TypeVariable", "TypeParameters", "TypeAlias",
                "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
@@ -4923,6 +4958,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     starred_parameters(target)
     type_parameter(target)
     type_parameters(target)
+    type_alias(target)
     annotated_name(target)
     annotated_target(target)
     augmented_assignment(target)
