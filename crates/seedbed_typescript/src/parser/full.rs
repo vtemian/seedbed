@@ -178,6 +178,8 @@ pub enum Kind {
     DebuggerStatement,
     YieldExpression(Option<NodeId>, Option<NodeId>),
     BinaryExpression(NodeId, NodeId, NodeId),
+    AsExpression(NodeId, NodeId),
+    SatisfiesExpression(NodeId, NodeId),
     ConditionalExpression(NodeId, NodeId, NodeId, NodeId, NodeId),
     SimpleArrow {
         pos: usize,

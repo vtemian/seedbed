@@ -348,17 +348,32 @@ fn template_fields(
     template_fragment(src, node.span, &node.kind)
 }
 
+fn assertion_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    let (name, id, ty) = match node.kind {
+        full::Kind::TypeAssertionExpression(ty, id) => ("TypeAssertionExpression", id, ty),
+        full::Kind::AsExpression(id, ty) => ("AsExpression", id, ty),
+        full::Kind::SatisfiesExpression(id, ty) => ("SatisfiesExpression", id, ty),
+        _ => return Err(io::Error::other("expected a type assertion")),
+    };
+    let value = node_by_id(src, state, id)?;
+    let annotation = node_by_id(src, state, ty)?;
+    let fields = if matches!(node.kind, full::Kind::TypeAssertionExpression(..)) {
+        format!(r#"["type",{annotation}],["expression",{value}]"#)
+    } else {
+        format!(r#"["expression",{value}],["type",{annotation}]"#)
+    };
+    Ok((name, fields))
+}
+
 fn unary_fields(
     src: &[u8],
     state: &full::Parser,
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
-    if let full::Kind::TypeAssertionExpression(ty, id) = node.kind {
-        let annotation = node_by_id(src, state, ty)?;
-        let value = node_by_id(src, state, id)?;
-        let fields = format!(r#"["type",{annotation}],["expression",{value}]"#);
-        return Ok(("TypeAssertionExpression", fields));
-    }
     let (name, operator, operand) =
         if let full::Kind::PrefixUnaryExpression { operator, operand } = node.kind {
             ("PrefixUnaryExpression", operator, operand)
@@ -971,9 +986,12 @@ fn node_fields(
         full::Kind::DeleteExpression(id) => expression_fields(src, state, "DeleteExpression", id)?,
         full::Kind::TypeOfExpression(id) => expression_fields(src, state, "TypeOfExpression", id)?,
         full::Kind::VoidExpression(id) => expression_fields(src, state, "VoidExpression", id)?,
-        full::Kind::PrefixUnaryExpression { .. }
-        | full::Kind::PostfixUnaryExpression { .. }
-        | full::Kind::TypeAssertionExpression(..) => unary_fields(src, state, node)?,
+        full::Kind::PrefixUnaryExpression { .. } | full::Kind::PostfixUnaryExpression { .. } => {
+            unary_fields(src, state, node)?
+        }
+        full::Kind::AsExpression(..)
+        | full::Kind::SatisfiesExpression(..)
+        | full::Kind::TypeAssertionExpression(..) => assertion_fields(src, state, node)?,
         ArrayLiteralExpression(..) | ObjectLiteralExpression(..) => {
             collection_fields(src, state, node)?
         }

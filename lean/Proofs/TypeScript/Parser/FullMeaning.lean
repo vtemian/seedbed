@@ -220,6 +220,12 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolve t lhs).bind fun left => (resolve t op).bind fun operator =>
         (resolve t rhs).map fun right =>
           .mk span .binaryExpression (.child left (.child operator (.child right .nil))) flags
+    | .AsExpression lhs rhs =>
+      (resolve t lhs).bind fun left => (resolve t rhs).map fun right =>
+        .mk span .asExpression (.child left (.child right .nil)) flags
+    | .SatisfiesExpression lhs rhs =>
+      (resolve t lhs).bind fun left => (resolve t rhs).map fun right =>
+        .mk span .satisfiesExpression (.child left (.child right .nil)) flags
     | .ConditionalExpression test question yes colon no =>
       (resolveConditional t test question yes colon no).map fun fields =>
         .mk span .conditionalExpression fields flags
