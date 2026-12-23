@@ -25,13 +25,13 @@ theorem commit_spec (src : Source) (s : full.Parser) (q : full.Request)
     rw [full.decodeNode, ite_eq_left (primary.scanned_bounds (x := lead.parameter) valid.2.1)]
     rfl
   apply WP.spec_bind (record_at (x := lead.parameter) ext.2.1 h32 ident rfl)
-  rintro ⟨r, u⟩ ⟨read, (⟨rfl, size⟩ | ⟨identifier, rfl, name, nt⟩)⟩
+  rintro ⟨r, u⟩ ⟨read, (⟨rfl, size⟩ | ⟨identifier, rfl, identRel, nt⟩)⟩
   · simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
       Std.bind_ok, WP.spec_ok]
     exact ⟨ext.trans read, Or.inl ⟨rfl, size⟩⟩
   simp only [Std.bind_ok]
   have grow := ext.trans read
-  apply WP.spec_bind (driver.push_spec grow.2.1 h32 (parameter_decode name) name.2.1)
+  apply WP.spec_bind (driver.push_spec grow.2.1 h32 (parameter_decode identRel) identRel.2.1)
   rintro ⟨r, v⟩ ⟨added, same, (⟨rfl, size⟩ | ⟨parameter, rfl, param⟩)⟩
   · simp only [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
       Std.bind_ok, WP.spec_ok]

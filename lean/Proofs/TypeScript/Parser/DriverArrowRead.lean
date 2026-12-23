@@ -38,10 +38,10 @@ theorem read_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
         show (specToken param).kind = specTokenKind param.kind by rfl]
       cases Full.arrowName ctx (specTokenKind param.kind)
       case false =>
-        simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+        simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
         rfl
       obtain ⟨item, eq, hs⟩ := peek_eq src mode param.span.stop ctx hm
-      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, eq, Std.bind_ok,
+      simp only [↓reduceIte, eq, Std.bind_ok,
         Full.singleParameterReply, bind_hit,
         show (specToken param).span.stop = param.span.stop.val by rfl,
         Full.arrowMarker, hs]

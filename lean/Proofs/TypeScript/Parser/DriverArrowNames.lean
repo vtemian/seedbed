@@ -23,9 +23,9 @@ theorem names_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
     simp only [peekResult, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
     cases isAsync
     case false =>
-      simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+      simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
       exact names_hit (before := {}) hs (by intro kw eq; cases eq) hs rfl rfl
-    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    simp only [↓reduceIte]
     split
     next =>
       rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac, Full.simpleArrowRead, hs]
@@ -38,11 +38,11 @@ theorem names_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
         type_word.invalid_escape_eq ctx first, Std.bind_ok]
       by_cases key : specTokenKind first.kind = .kwAsync
       case neg =>
-        simp only [ite_eq_right key, ↓reduceIte, Std.bind_ok, WP.spec_ok,
+        simp only [ite_eq_right key, ↓reduceIte, WP.spec_ok,
           Full.simpleArrowRead, hs, Full.arrowModifiersReply, Full.run_async_arrow_head,
           Full.asyncArrowHeadReply, start]
         rfl
-      simp only [ite_eq_left key, Bool.false_eq_true, ↓reduceIte, Std.bind_ok]
+      simp only [ite_eq_left key, Bool.false_eq_true, ↓reduceIte]
       cases bad : (!ctx.flags.typeProbe &&
         ((specToken first).flags.fixed || (specToken first).flags.braced))
       case true =>

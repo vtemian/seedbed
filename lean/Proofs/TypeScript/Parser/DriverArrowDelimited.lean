@@ -27,7 +27,9 @@ theorem delimited_spec (src : Slice U8) (mode : token.Mode) (q : full.Request)
     delimited_arrow.issue_spec src mode q ctx isAsync generic hm hc
   unfold delimited Full.delimitedResult
   apply ordered (one false false)
+  simp only [Std.bind_ok, ↓reduceIte]
   apply ordered (one false true)
+  simp only [Std.bind_ok, ↓reduceIte]
   apply ordered (one true false)
   exact one true true
   all_goals

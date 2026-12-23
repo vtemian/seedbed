@@ -27,12 +27,12 @@ theorem property_eq (k : token.TokenKind) :
   exact eq
 
 theorem name_eq (ctx : Initial.Context) (k : token.TokenKind) :
-    name (full.project ctx) k = ok (Full.arrowName ctx (specTokenKind k)) := by
+    «name» (full.project ctx) k = ok (Full.arrowName ctx (specTokenKind k)) := by
   have role : name_role.NameRole.Ordinary.accepts k =
       ok (Initial.NameRole.ordinary.accepts (specTokenKind k)) := by
     obtain ⟨_, eq, rfl⟩ := file.result_of_spec (name_role.NameRole.accepts_spec .Ordinary k)
     exact eq
-  simp only [name, role, primary.permits_reference_eq, Std.bind_ok, Full.arrowName]
+  simp only [«name», role, primary.permits_reference_eq, Std.bind_ok, Full.arrowName]
   cases Initial.NameRole.ordinary.accepts (specTokenKind k) <;> rfl
 
 private theorem is_modifier_eq (k : token.TokenKind) :
