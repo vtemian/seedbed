@@ -456,7 +456,7 @@ inductive token.Mode where
 | Tsx : token.Mode
 
 /-- [seedbed_typescript::parser::Parser]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 123:0-127:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 124:0-128:1
     Visibility: public -/
 structure parser.Parser where
   mode : token.Mode
@@ -464,7 +464,7 @@ structure parser.Parser where
   arena : tree.Arena
 
 /-- [seedbed_typescript::parser::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 88:0-91:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 89:0-92:1
     Visibility: public -/
 structure parser.Parsed where
   id : tree.NodeId
@@ -747,7 +747,7 @@ inductive scanner.jsdoc.PathName where
 | Escaped : scanner.jsdoc.PathName
 
 /-- [seedbed_typescript::parser::Terminal]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 48:0-51:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 49:0-52:1
     Visibility: public -/
 structure parser.Terminal where
   goal : token.Goal
@@ -763,7 +763,7 @@ inductive name_role.NameRole where
 | GenericType : name_role.NameRole
 
 /-- [seedbed_typescript::parser::Delimited]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 93:0-96:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 94:0-97:1
     Visibility: public -/
 structure parser.Delimited where
   span : text.Span
@@ -792,7 +792,7 @@ inductive parser.binary.Level where
 | Multiplicative : parser.binary.Level
 
 /-- [seedbed_typescript::parser::full::JsxEntry]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 51:0-56:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 52:0-57:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.JsxEntry where
@@ -802,7 +802,7 @@ inductive parser.full.JsxEntry where
 | Child : parser.full.JsxEntry
 
 /-- [seedbed_typescript::parser::full::Context]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 63:0-75:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 64:0-76:1
     Visibility: public -/
 structure parser.full.Context where
   ambient : Bool
@@ -818,7 +818,7 @@ structure parser.full.Context where
   jsx_entry : parser.full.JsxEntry
 
 /-- [seedbed_typescript::parser::full::ImportPhase]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 113:0-117:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 114:0-118:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.ImportPhase where
@@ -827,13 +827,13 @@ inductive parser.full.ImportPhase where
 | Deferred : parser.full.ImportPhase
 
 /-- [seedbed_typescript::parser::full::NodeId]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 104:0-104:25
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 105:0-105:25
     Visibility: public -/
 @[reducible]
 def parser.full.NodeId := Std.Usize
 
 /-- [seedbed_typescript::parser::full::Items]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 106:0-110:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 107:0-111:1
     Visibility: public -/
 structure parser.full.Items where
   span : text.Span
@@ -841,7 +841,7 @@ structure parser.full.Items where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::parser::full::Kind]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 119:0-198:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 120:0-199:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.Kind where
@@ -920,7 +920,7 @@ inductive parser.full.Kind where
 | SingleParameter : parser.full.NodeId → parser.full.Kind
 
 /-- [seedbed_typescript::parser::full::Node]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 200:0-204:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 201:0-205:1
     Visibility: public -/
 structure parser.full.Node where
   span : text.Span
@@ -928,7 +928,7 @@ structure parser.full.Node where
   kind : parser.full.Kind
 
 /-- [seedbed_typescript::parser::full::Parser]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 212:0-216:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 213:0-217:1
     Visibility: public -/
 structure parser.full.Parser where
   mode : token.Mode
@@ -936,14 +936,14 @@ structure parser.full.Parser where
   nodes : alloc.vec.Vec parser.full.Node
 
 /-- [seedbed_typescript::parser::full::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 207:0-210:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 208:0-211:1
     Visibility: public -/
 structure parser.full.Parsed where
   id : parser.full.NodeId
   span : text.Span
 
 /-- [seedbed_typescript::parser::full::Request]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 97:0-101:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 98:0-102:1
     Visibility: public -/
 structure parser.full.Request where
   pos : Std.Usize
@@ -1264,7 +1264,7 @@ inductive parser.rule.Rule where
 | Chain : parser.rule.ChainRule → parser.rule.Rule
 
 /-- [seedbed_typescript::parser::dispatch::StageError]
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 44:0-47:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 45:0-48:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.StageError where
@@ -1293,11 +1293,12 @@ inductive parser.terminator.Terminator where
   parser.terminator.Terminator
 
 /-- [seedbed_typescript::parser::dispatch::Value]
-    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 49:0-53:1
+    Source: 'crates/seedbed_typescript/src/parser/dispatch.rs', lines 50:0-55:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.dispatch.Value where
 | Node : parser.full.Parsed → parser.dispatch.Value
+| Items : parser.full.Items → parser.dispatch.Value
 | At : parser.full.Parsed → Std.Usize → parser.dispatch.Value
 | Terminator : parser.terminator.Terminator → parser.dispatch.Value
 
