@@ -91,9 +91,9 @@ theorem incremental_widen (sub : ∀ r, small r = true → large r = true) :
   unfold incremental
   apply Graph.fills_widen
   intro s hs
-  rcases Bool.or_eq_true.mp hs with ha | he
-  · exact Bool.or_eq_true.mpr (.inl ha)
-  · exact Bool.or_eq_true.mpr (.inr (sub s he))
+  rcases Bool.or_eq_true_iff.mp hs with ha | he
+  · exact Bool.or_eq_true_iff.mpr (.inl ha)
+  · exact Bool.or_eq_true_iff.mpr (.inr (sub s he))
 
 theorem incremental_unrestrict (small : Rule → Bool) : Fills (incremental small) grammar :=
   Graph.fills_restrict grammar (fun r => available r || small r)

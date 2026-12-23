@@ -74,7 +74,9 @@ private theorem eval_second (a : Body .initializer Token) (b : Body .initializer
   rw [eval, eval]
   cases eval src call ctx pos a with
   | fail => rfl
-  | hit _ q => cases eval src call ctx q b <;> rfl
+  | hit _ q =>
+    dsimp only [bindReply]
+    cases eval src call ctx q b <;> rfl
 
 private theorem committed_target {a b c : Reply Node} (hb : b ≠ .fail .miss) :
     cutReply pos (choiceReply a (choiceReply b c)) = choiceReply a b := by

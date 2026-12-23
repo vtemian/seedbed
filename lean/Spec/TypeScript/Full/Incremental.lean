@@ -31,7 +31,7 @@ theorem incremental_step (he : extra r = true) {body : Grammar.body Value r}
       eval src (runFrom (incremental extra) src depth (jsdocEntry entry r pos)) ctx pos
         (body.inJSDoc (jsdocEntry entry r pos)) := by
   have on : incremental extra r = some body := by simp [incremental, Graph.restrict, he, hb]
-  rw [runFrom, on]
+  simp only [runFrom, on]
 
 theorem incremental_induction (extra : Rule → Bool) (C : Nat → Rule → Prop)
     (base : ∀ r, C 0 r)

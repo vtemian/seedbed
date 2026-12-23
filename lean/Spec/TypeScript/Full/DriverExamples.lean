@@ -39,7 +39,7 @@ private theorem settled (r : Rule) : binding names " x" ≠ .fail (.pending r) :
 example : binding names " x" = binding arrays " x" := by
   unfold binding
   exact incremental_growth (small := names) (large := arrays) (r := .binding_name)
-    (fun _ h => Bool.or_eq_true.mpr (.inl h)) settled
+    (fun _ h => Bool.or_eq_true_iff.mpr (.inl h)) settled
 
 example : binding names " x" =
     Initial.run grammar (Initial.ascii " x") 6 .binding_name (.root .tsx) 0 :=
