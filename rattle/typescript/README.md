@@ -366,17 +366,17 @@ the instantiation, indexes it and then constructs the result. In
 the bracket instead starts a computed class key. Reversing the decorator
 guard broke two AnTT obligations.
 
-The last full verified run below is at `53bdd2c5`. All 31 Rattle unit tests passed
+The last full verified run below is at `ab10b4c1`. All 33 Rattle unit tests passed
 on a separate run with the Bazel test result cache disabled. The benchmark section
 records the hashes of the executables used for these comparisons.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 10,624 | 8,926 | 19,550/19,550 | 19,550/19,550 |
+| Fixtures and generated cases | 10,778 | 8,960 | 19,738/19,738 | 19,738/19,738 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 11,051 | 9,535 | 20,586/20,586 | 20,586/20,586 |
+| Total | 11,205 | 9,569 | 20,774/20,774 | 20,774/20,774 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -2399,14 +2399,14 @@ The termination proof gives no polynomial time bound.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `53bdd2c5` matched 10 of 18, outside the table above.
+The verified build at `ab10b4c1` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `53bdd2c5` matched 23 of 30, including all
+The verified build at `ab10b4c1` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -2416,7 +2416,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `53bdd2c5` matched 216 of 224 first diagnostics.
+The verified build at `ab10b4c1` matched 216 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -3346,19 +3346,19 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.261 | 18.620 | 1.175 | 19.646 | 38.766 | 291.544 |
-| 2 | 8.430 | 18.831 | 1.191 | 19.996 | 39.337 | 330.642 |
+| 1 | 8.290 | 18.599 | 1.152 | 19.756 | 38.779 | 279.770 |
+| 2 | 8.290 | 18.541 | 1.150 | 19.774 | 38.640 | 300.192 |
 
-For `53bdd2c5` the first run varied from 263.02 to 309.71 ms for
-TypeScript and 19.35 to 19.88 ms for Rattle checked parsing. The two
+For `ab10b4c1` the first run varied from 261.30 to 315.87 ms for
+TypeScript and 19.71 to 19.97 ms for Rattle checked parsing. The two
 runs used the same three optimized binaries. Their SHA-256 digests
 are listed below.
 
 | Binary | SHA-256 |
 | --- | --- |
 | tokens | `234ea1052ebf03e091ecf0a0329d6967ea275a3b2b0210217e6f62e8b355a81e` |
-| tree | `7d166f2c635af832845ae5f3adda7112c129fc9a0d3a25206f00b335e9fe0276` |
-| bench | `ceb3fdedbad1f94bd95ed70808b02839fb99a5edf49280d53a9af97121329c22` |
+| tree | `54eabaefcb5ab9f116512155652c0332c139c21dfbfdec2b99dae40134f625f1` |
+| bench | `4bc9558482f3161d66965167209b68ae97ff9ed6ebb69d553374c8cc6bc074e9` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
