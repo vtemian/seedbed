@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { diagnostics, parse, ts } from './oracle.mjs'
+import { compareRows } from './rules.mjs'
+import { scannerOracle } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 
 const cases = []
 const k = ts.SyntaxKind
+const rules = {
+  statement: 'terminator', automatic: 'automatic_semicolon', forHeader: 'for_separator',
+  doWhile: 'do_while_terminator', typeMember: 'type_member_terminator',
+}
 
 for (const mode of ['ts', 'tsx']) {
   function probe(head, tail = '', site = 'statement', missing = false) {
@@ -12,7 +18,6 @@ for (const mode of ['ts', 'tsx']) {
     const file = parse('terminator.' + mode, text)
     const view = sourceView(file)
     const pos = view.offset(head.length)
-    const input = [mode, site, pos, text].join('|')
     const errors = file.parseDiagnostics.map(d => [d.code, d.start, d.messageText])
     assert.deepEqual(errors, missing ? [[1005, ts.skipTrivia(text, head.length), "';' expected."]] : [], text)
     const first = file.statements[0]
@@ -42,13 +47,27 @@ for (const mode of ['ts', 'tsx']) {
       if (ts.isExpressionStatement(node)) assert.equal(node.expression.end, head.length, text)
     }
     if (missing) assert.ok(!token, text)
-    const expected = token ? 'written@' + view.span(token).join(':') : missing ? 'miss' : 'inserted@' + pos
-    cases.push({ input, expected })
+    const row = scannerOracle(file, view)(pos, 'normal')
+    const [kind, , , line] = row.split('\t')
+    assert.notEqual(kind, 'error', text)
+    const reason = kind === 'eof' ? 'eof' : kind === 'rightBrace' ? 'closeBrace' :
+      line === '1' ? 'lineBreak' : 'doWhile'
+    if (!token && !missing && reason === 'doWhile') assert.equal(site, 'doWhile', text)
+    const result = token ? ['written', ...view.span(token)] : missing ? null : ['inserted', pos, reason]
+    function add(location, tree) {
+      const label = [mode, location, pos, text].join('|')
+      const input = [mode, `full/${rules[location]}/ordinary`, pos, ...Buffer.from(text)].join(' ')
+      const trace = tree?.[0] === 'written' ? [['normal', row]] : []
+      cases.push({ label, input, tree, trace })
+    }
+    add(site, result)
+    if (site === 'statement') add('automatic', token ? null : result)
     return file
   }
 
-  for (const gap of ['', ' ', ' /*🍐*/ ', ' // trailing']) probe('π()', gap)
+  for (const gap of ['', ' ', ' /*🍐*/ ', ' // trailing', '\n']) probe('π()', gap)
   probe('{π()', ' /*🍐*/ }')
+  probe('{π()', ' /*🍐\n*/ }')
   probe('π()', ';')
   probe('π()', ' /*🍐*/ ; y()')
   for (const gap of [' ', ' /*🍐*/ ', '\u0085']) probe('π()', gap + 'y()', 'statement', true)
@@ -105,10 +124,13 @@ for (const mode of ['ts', 'tsx']) {
 
 const output = execFileSync('env', [
   '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
-  'lake', 'env', 'lean', '--run', '../tools/typescript/Terminators.lean', ...cases.map(c => c.input),
+  'lake', 'env', 'lean', '--run', '../tools/typescript/Terminators.lean', ...cases.map(c => c.label),
 ], { cwd: new URL('../../lean/', import.meta.url), encoding: 'utf8' })
 const lines = output.split(/\r?\n/)
 assert.equal(lines.pop(), '', 'Missing final newline')
 assert.equal(lines.length, cases.length, 'Terminator decision count')
-for (const [i, { input, expected }] of cases.entries()) assert.equal(lines[i], expected, JSON.stringify(input))
-console.log('Lean and TypeScript agree on ' + cases.length + ' terminator decisions')
+for (const [i, { label, tree, trace }] of cases.entries()) {
+  assert.deepEqual(JSON.parse(lines[i]), [tree, trace], label)
+}
+compareRows(cases)
+console.log('Rust, Lean and TypeScript agree on ' + cases.length + ' terminator decisions')

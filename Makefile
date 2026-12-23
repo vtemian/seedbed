@@ -175,7 +175,7 @@ ts-file-kinds: tools
 	node tools/typescript/compare_await.mjs
 
 ts-projection: tools
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Checked Spec.TypeScript.Full.TerminatorEval Spec.TypeScript.Lexical.Projection Spec.TypeScript.Lexical.Replay
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Checked Spec.TypeScript.Full.TerminatorStep Spec.TypeScript.Lexical.Projection Spec.TypeScript.Lexical.Replay
 
 ts-tree-probes: ts-projection ts-scan-driver
 	node tools/typescript/probe_tree.mjs

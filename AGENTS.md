@@ -2107,8 +2107,11 @@ the closing parenthesis and the next member owns the line break.
 `Full.typeMemberReply` records the token and the nested marks in each case.
 
 The comparison supplies the byte where the enclosing production finishes
-its operand. It checks the grammar's result against the compiler's statement
-or delimiter boundaries. `Full.termination_exact` proves that every non-exhausted
+its operand. It compares Rust and Lean with the compiler's statement and
+delimiter boundaries, including the reason for insertion and every committed
+token. `Full.TerminatorStep` gives the decision at each depth. A type member
+can take a comma at depth one, a semicolon at depth two and an inserted
+separator at depth three. `Full.termination_exact` proves that every non-exhausted
 call agrees with `Initial.termination` and the expected token and rule traces,
 including on a miss or scanner failure. `Full.implicit_termination` proves
 that insertion leaves the cursor unchanged and contributes no tokens.
