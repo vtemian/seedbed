@@ -235,6 +235,34 @@ abbrev pub EndOfFileToken : ℕ → Type 0
 EndOfFileToken k =
     (k ≡ 1)
 
+abbrev pub NamedImportBindings : ℕ → Type 0
+NamedImportBindings k =
+    (275 ≤ k × k ≤ 276)
+
+abbrev pub ImportSpecifier : ℕ → Type 0
+ImportSpecifier k =
+    (k ≡ 277)
+
+abbrev pub ModuleExportName : ℕ → Type 0
+ModuleExportName k =
+    (k ≡ 11) ⊎ (k ≡ 80)
+
+abbrev pub ExportSpecifier : ℕ → Type 0
+ExportSpecifier k =
+    (k ≡ 282)
+
+abbrev pub ExpressionWithTypeArguments : ℕ → Type 0
+ExpressionWithTypeArguments k =
+    (k ≡ 234)
+
+abbrev pub ImportAttribute : ℕ → Type 0
+ImportAttribute k =
+    (k ≡ 302)
+
+abbrev pub ImportAttributeName : ℕ → Type 0
+ImportAttributeName k =
+    (k ≡ 11) ⊎ (k ≡ 80)
+
 abbrev pub One : (ℕ → Type 0) → View → Type 0
 One p v = (start stop : ℕ) × Item p start stop v
 
@@ -720,3 +748,49 @@ pub data Layout : ℕ → View → Type 0 where
         One EndOfFileToken slot-endOfFileToken →
         Many ts.Statement slot-statements →
         Layout 308 (join slot-statements slot-endOfFileToken)
+    qualified-name : {slot-left slot-right : View} →
+        One EntityName slot-left →
+        One Identifier slot-right →
+        Layout 167 (join slot-left slot-right)
+    omitted-expression : Layout 233 nil
+    import-clause : {slot-name slot-namedBindings : View} →
+        Optional Identifier slot-name →
+        Optional NamedImportBindings slot-namedBindings →
+        Layout 274 (join slot-name slot-namedBindings)
+    namespace-import : {slot-name : View} →
+        One Identifier slot-name →
+        Layout 275 slot-name
+    named-imports : {slot-elements : View} →
+        Many ImportSpecifier slot-elements →
+        Layout 276 slot-elements
+    import-specifier : {slot-name slot-propertyName : View} →
+        One Identifier slot-name →
+        Optional ModuleExportName slot-propertyName →
+        Layout 277 (join slot-propertyName slot-name)
+    named-exports : {slot-elements : View} →
+        Many ExportSpecifier slot-elements →
+        Layout 280 slot-elements
+    namespace-export : {slot-name : View} →
+        One ModuleExportName slot-name →
+        Layout 281 slot-name
+    export-specifier : {slot-name slot-propertyName : View} →
+        One ModuleExportName slot-name →
+        Optional ModuleExportName slot-propertyName →
+        Layout 282 (join slot-propertyName slot-name)
+    external-module-reference : {slot-expression : View} →
+        One ts.Expression slot-expression →
+        Layout 284 slot-expression
+    heritage-clause : {slot-types : View} →
+        Many ExpressionWithTypeArguments slot-types →
+        Layout 299 slot-types
+    import-attributes : {slot-elements : View} →
+        Many ImportAttribute slot-elements →
+        Layout 301 slot-elements
+    import-attribute : {slot-name slot-value : View} →
+        One ImportAttributeName slot-name →
+        One ts.Expression slot-value →
+        Layout 302 (join slot-name slot-value)
+    enum-member : {slot-initializer slot-name : View} →
+        Optional ts.Expression slot-initializer →
+        One PropertyName slot-name →
+        Layout 307 (join slot-name slot-initializer)
