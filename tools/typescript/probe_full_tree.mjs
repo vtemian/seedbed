@@ -50,6 +50,7 @@ const {
   driverPostfixTypes,
   driverTypeOperators,
   driverCallables,
+  driverTypeSeries,
   driverInfers,
   driverPrimaryTypes,
   driverParameterLists,
@@ -5799,6 +5800,98 @@ for (const ext of ['ts', 'tsx']) {
     const key = ext + '/' + rule
     const seen = primaryTypeCoverage.get(key)
     for (const label of ['ordinary', 'typeProbe', 1010, ...labels]) assert.ok(seen?.has(label), key + ' ' + label)
+  }
+}
+
+function recoveredSeries(file, row, seen) {
+  const { text, name, input, pos, rule, target } = row
+  const view = sourceView(file)
+  const scan = scannerOracle(file, view)
+  const union = rule === 'union_type'
+  const op = union ? '|' : '&'
+  const count = target === 'split' ? 2 : 1
+  const fixed = parse(name, 'type F = ' + (op + ' T ').repeat(count) + ';')
+  assert.deepEqual(fixed.parseDiagnostics, [], text)
+  const tree = projectFull(fixed, layouts, fixed.statements[0].type)
+  const { types } = Object.fromEntries(tree.fields)
+  const trace = []
+  const marks = []
+  let cursor = pos
+  for (let i = 0; i < count; i++) {
+    const token = scan(cursor, 'normal')
+    trace.push(['normal', token])
+    const [kind, start, end] = token.split('\t')
+    assert.equal(kind, union ? 'bar' : 'ampersand', text)
+    if (!i) tree.span[0] = Number(start)
+    const from = cursor
+    cursor = Number(end)
+    if (target === 'call') {
+      const source = text.replace('=', ' ').replace(op, '=')
+      const child = recoveredCallable(parse(name, source),
+        { name, text: source, input: input.slice(2), pos: cursor, target: 'recover' }, seen)
+      types.values[i] = child.tree
+      cursor = child.tree.span[1]
+      trace.push(...child.trace)
+      marks.push([rule + '.leading', from, cursor], ...child.marks)
+      seen.add(child.tree.kind)
+    } else {
+      const ref = types.values[i]
+      ref.span = [cursor, cursor]
+      const id = Object.fromEntries(ref.fields).typeName
+      id.span = [cursor, cursor]
+      id.fields = [['escapedText', ['', '']]]
+      marks.push([rule + (i ? '.more' : '.leading'), from, cursor])
+    }
+  }
+  assert.ok(text.slice(0, view.utf16(cursor)).endsWith(input), text)
+  const boundary = target === 'split' ? 'greater' : target === 'bar' ? 'bar' : 'comma'
+  assert.equal(scan(cursor, 'typeDelimiter').split('\t')[0], boundary, text)
+  tree.span[1] = cursor
+  types.span = [pos, cursor]
+  return { tree, marks, trace }
+}
+
+const driverSeriesCoverage = new Map()
+for (const row of driverTypeSeries) {
+  const { name, text, context, rule, input, pos, code, target, full, shallow } = row
+  const key = name.split('.').at(-1) + '/' + rule
+  if (!driverSeriesCoverage.has(key)) driverSeriesCoverage.set(key, new Set())
+  const seen = driverSeriesCoverage.get(key)
+  const file = parse(name, text)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, input === '/*' ? full : exhausted, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  const recover = ['hole', 'split', 'bar', 'call'].includes(target)
+  compareDriverResult(file, row, rule, context, target && !recover && { pending: target })
+  seen.add(context)
+  if (target) seen.add(target)
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    seen.add(code)
+  } else if (recover) {
+    assert.equal(context, 'typeProbe', text)
+    assert.deepEqual(full, recoveredSeries(file, row, seen), text)
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const node = file.statements[0].type
+    const all = typeMarks(file, sourceView(file), node)
+    const start = all.findIndex(([id]) => id.startsWith(rule + '.'))
+    assert.ok(start >= 0, text)
+    const marks = all.slice(start)
+    templateValue(file, row, node, marks, typeGoals(file, node))
+    for (const [id] of marks) seen.add(id)
+    if (ts.isUnionTypeNode(node) && node.types.some(ts.isIntersectionTypeNode)) seen.add('mixed')
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const rule of ['intersection_type', 'union_type']) {
+    const key = ext + '/' + rule
+    const seen = driverSeriesCoverage.get(key)
+    const special = rule === 'union_type' ? ['mixed', 1385, 1386] : ['bar', 1387, 1388]
+    for (const label of ['ordinary', 'typeProbe', 'asserts_predicate', 'type', 'tuple_element', 1010,
+      'hole', 'split', 'FunctionType', 'ConstructorType', rule + '.first', rule + '.leading', rule + '.more',
+      ...special]) assert.ok(seen?.has(label), key + ' ' + label)
   }
 }
 

@@ -3653,6 +3653,46 @@ private def driverPrimaryTypeCases : IO (Array Json) := do
             ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverTypeSeriesCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (rule, op, fnCode) in [(Rule.intersection_type, "&", 1387), (.union_type, "|", 1385)] do
+      let head := "number " ++ op
+      let mixed := if rule == .union_type then
+          ["number[] | string & boolean", "| & number | string", "number & true | null & void"]
+        else ["& []", "keyof number & readonly string[]"]
+      let ordinary := (["number", op ++ " number", head ++ " string",
+          op ++ " true " ++ op ++ " /*π*/ false " ++ op ++ " void"] ++ mixed).map (·, 0, "") ++
+        [(head ++ " T", 0, "asserts_predicate"), (head ++ " (T)", 0, "type"),
+         (head ++ " [T]", 0, "tuple_element"), (head ++ " /*π*/ () => string", fnCode, "type"),
+         (op ++ " new () => boolean", fnCode + 1, "type"), ("/*", 1010, ""),
+         (head ++ " /*", 1010, ""), (op ++ " /*", 1010, "")]
+      let probes := [(op ++ " number", 0, ""), (op, 0, "hole"),
+        (op ++ " /*π*/ " ++ op, 0, "split"), (op ++ " () =>", 0, "call"),
+        (op ++ " new () =>", 0, "call")] ++
+        (if rule == .intersection_type then [(op, 0, "bar")] else [("| & number", 0, "")])
+      for (context, ctx, inputs) in [("ordinary", root, ordinary), ("typeProbe", root.enter .typeProbe, probes)] do
+        let before := "type F ="
+        let pos := before.toUTF8.size
+        for (input, code, target) in inputs do
+          let after := if input.endsWith "/*" then "" else if target == "bar" then " /*π*/ |"
+            else if target == "split" then " /*π*/ >>="
+            else if target == "hole" || target == "call" then " /*π*/ ," else ";"
+          let text := before ++ " /*🍐*/ " ++ input ++ after
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            if rule == .union_type then driverNodeReply src (Initial.run g src d .union_type ctx pos)
+              none ctx.flags.typeProbe
+            else driverNodeReply src (Initial.run g src d .intersection_type ctx pos) none ctx.flags.typeProbe
+          cases := cases.push (Json.mkObj [("name", .str s!"driverTypeSeries{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("rule", .str rule.name),
+            ("input", .str input), ("code", toJson code), ("target", .str target),
+            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+            ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverParameterListCases : IO (Array Json) := do
   let valid := ["x => x", "()", "( /*π*/ )", "(x,)", "(this, x?, ...args,)", "([x,,y] = a, {z: w})",
     "(@d[x]?, public readonly y, ...args)", "(static export @d readonly static, @d export @e readonly x)",
@@ -4091,6 +4131,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverPostfixTypes", driverPostfixTypeCases)],
   [("driverTypeOperators", driverTypeOperatorCases)],
   [("driverCallables", driverCallableCases)],
+  [("driverTypeSeries", driverTypeSeriesCases)],
   [("driverInfers", driverInferCases)],
   [("driverPrimaryTypes", driverPrimaryTypeCases)],
   [("driverParameterLists", driverParameterListCases)],
