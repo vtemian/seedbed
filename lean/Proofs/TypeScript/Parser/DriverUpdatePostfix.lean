@@ -37,7 +37,7 @@ private theorem publish_postfix (src : Slice U8) (s u : full.Parser) (ctx : Init
     rw [full.decodeNode, ite_eq_left bounds]
     simp only [node, means]
     change full.decodePostfix x.kind v (specSpan node.span) (full.fullFlags (full.project ctx)) = _
-    rw [full.decodePostfix, key, dif_pos op.postfixKind, Full.UpdateOp.postNode, rel.2.1]
+    rw [full.decodePostfix, key, dite_eq_left op.postfixKind, Full.UpdateOp.postNode, rel.2.1]
     rfl
   have span : (op.postNode ctx (specToken x) v).span = specSpan node.span := by
     rw [Full.UpdateOp.postNode, rel.2.1]

@@ -76,7 +76,7 @@ theorem symbol {op : TokenKind}
   rw [full.decodeNode, ite_eq_left bounds]
   simp only [shape, means]
   change full.decodeUnary key value (specSpan span) (full.fullFlags (full.project ctx)) = _
-  rw [full.decodeUnary, hk, dif_pos valid]
+  rw [full.decodeUnary, hk, dite_eq_left valid]
   rfl
 
 end PrefixProjects

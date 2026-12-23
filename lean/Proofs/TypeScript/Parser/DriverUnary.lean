@@ -21,15 +21,6 @@ private def unaryOp (k : TokenKind) : Bool :=
 private theorem unary_op_eq (k : token.TokenKind) : unary_op k = ok (unaryOp (specTokenKind k)) := by
   cases k <;> rfl
 
-private theorem entry_eq (entry : full.JsxEntry) :
-    (match entry with
-      | .Expression => ok (full.JsxEntry.Expression, false)
-      | .Unary => ok (full.JsxEntry.Unary, true)
-      | .Attribute => ok (full.JsxEntry.Attribute, false)
-      | .Child => ok (full.JsxEntry.Child, false)) =
-      ok (entry, match entry with | .Unary => true | _ => false) := by
-  cases entry <;> rfl
-
 private theorem start_eq (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (t : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (eq : scanner.scan src q.pos .Normal s.mode = ok (.Ok t)) :
@@ -37,15 +28,22 @@ private theorem start_eq (src : Slice U8) (s : full.Parser) (q : full.Request)
       if unaryOp (specTokenKind t.kind) then operand s q t
       else ok (.Call (.Node .AwaitExpression) q
         (.Retry q (.UnaryAssertion (Full.unaryIsJsx ctx (specToken t)))), s) := by
-  have entry : (match q.context.jsx_entry with | .Unary => true | _ => false) =
-      (ctx.flags.jsxEntry == .unary) := by
-    rw [hc, full.project]
-    cases ctx.flags.jsxEntry <;> rfl
-  simp only [start, eq, unary_op_eq, Std.bind_ok, mode_eq, entry_eq, kind_eq,
-    decide_eq_true_eq, ← hm, entry, Full.unaryIsJsx,
-    show (specToken t).kind = specTokenKind t.kind by rfl, show specTokenKind .Less = .less by rfl]
-  by_cases a : ctx.mode = .tsx <;> by_cases b : ctx.flags.jsxEntry = .unary <;>
-    by_cases c : specTokenKind t.kind = .less <;> simp [a, b, c]
+  simp only [start, eq, unary_op_eq, Std.bind_ok, Full.unaryIsJsx,
+    show (specToken t).kind = specTokenKind t.kind by rfl]
+  have beq : (specTokenKind t.kind == TokenKind.less) =
+      decide (specTokenKind t.kind = TokenKind.less) := by
+    apply Bool.eq_iff_iff.mpr
+    simp
+  cases s with
+  | mk m log nodes =>
+    cases q with
+    | mk pos depth context =>
+      dsimp only at hm hc
+      subst context
+      cases m <;> cases entry : ctx.flags.jsxEntry <;>
+        by_cases c : specTokenKind t.kind = .less <;>
+          simp [Std.bind_ok, hm, specMode, full.project, entry, full.projectEntry, kind_eq, beq, c,
+            show specTokenKind .Less = .less by rfl] <;> rfl
 
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

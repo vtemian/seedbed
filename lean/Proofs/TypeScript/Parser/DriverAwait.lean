@@ -10,7 +10,8 @@ open Spec.TypeScript
 theorem operand_eq (s : full.Parser) (q : full.Request) (t : token.Token)
     {ctx : Initial.Context} (hc : q.context = full.project ctx) :
     operand s q t = begin_prefix s q t .UnaryExpression (full.project (ctx.enter (.jsx .unary))) := by
-  simp only [operand, hc] <;> rfl
+  simp only [operand, hc]
+  rfl
 
 private theorem if_accept {α : Type} (a b : Bool) (x y : α) :
     (if a then x else if b then x else y) = (if a || b then x else y) := by

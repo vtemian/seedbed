@@ -42,13 +42,6 @@ private theorem jsx_ahead_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial
       | Err => rfl
       | Ok t => exact greater_eq t.kind
 
-theorem mode_eq (mode : token.Mode) :
-    (match mode with
-      | .Ts => ok (token.Mode.Ts, false)
-      | .Tsx => ok (token.Mode.Tsx, true)) =
-      ok (mode, decide (specMode mode = .tsx)) := by
-  cases mode <;> rfl
-
 private theorem update_eq (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (t : token.Token) (hm : ctx.mode = specMode s.mode)
     (eq : scanner.scan src q.pos .Normal s.mode = ok (.Ok t)) :
@@ -64,11 +57,12 @@ private theorem update_eq (src : Slice U8) (s : full.Parser) (q : full.Request)
   cases Full.updateOp (specTokenKind t.kind) with
   | some => rfl
   | none =>
-    simp only [Option.isSome_none, Bool.false_eq_true, ↓reduceIte, mode_eq, kind_eq, Std.bind_ok,
-      decide_eq_true_eq, show specTokenKind .Less = .less by rfl,
-      jsx_ahead_eq src s.mode ctx t.span.stop hm, ← hm]
-    by_cases jsx : ctx.mode = .tsx <;> by_cases less : specTokenKind t.kind = .less <;>
-      simp [jsx, less]
+    have look := jsx_ahead_eq src s.mode ctx t.span.stop hm
+    cases s with
+    | mk m log nodes =>
+      dsimp only at hm look
+      cases m <;> by_cases less : specTokenKind t.kind = .less <;>
+        simp [Std.bind_ok, kind_eq, look, hm, specMode, less, show specTokenKind .Less = .less by rfl]
 
 private theorem jsx_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
