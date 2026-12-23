@@ -1235,9 +1235,7 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
 }
 
 fn pending_name(target: Rule) -> io::Result<&'static str> {
-    if matches!(target, Rule::Delimited(GenericArrowHead)) {
-        Ok("generic_arrow_head")
-    } else if matches!(target, Rule::Node(NodeRule::JsxFragment)) {
+    if matches!(target, Rule::Node(NodeRule::JsxFragment)) {
         Ok("jsx_fragment")
     } else if matches!(target, Rule::Node(NodeRule::Type)) {
         Ok("type")
@@ -1274,6 +1272,8 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "parameter_list_shallow" => (Rule::Delimited(ParameterList), 1),
         "parenthesized_head" => (Rule::Delimited(ParenthesizedHead), 64),
         "parenthesized_head_shallow" => (Rule::Delimited(ParenthesizedHead), 1),
+        "generic_arrow_head" => (Rule::Delimited(GenericArrowHead), 64),
+        "generic_arrow_head_shallow" => (Rule::Delimited(GenericArrowHead), 1),
         "optional_chain" => (Rule::Chain(ChainRule::OptionalChain), 64),
         "optional_chain_shallow" => (Rule::Chain(ChainRule::OptionalChain), 1),
         "type_arguments" => (Rule::Delimited(TypeArguments), 2),
@@ -1357,6 +1357,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 Arguments
                     | ParameterList
                     | ParenthesizedHead
+                    | GenericArrowHead
                     | TypeArguments
                     | TypeArgumentsInExpression
                     | TypeParameters

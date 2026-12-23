@@ -4112,28 +4112,21 @@ for (const [ext, seen] of modifierListCoverage) {
     'probe', 'decorator', ...extra]), ext)
 }
 
-function driverGenericHead(file, node) {
-  const scan = ts.createScanner(file.languageVersion, true, file.languageVariant, file.text, undefined, node.pos)
-  let open = scan.scan()
-  if (open === k.AsyncKeyword) {
-    open = scan.scan()
-    if (scan.hasPrecedingLineBreak()) return
-  }
-  if (open !== k.LessThanToken) return
+function driverGenericHead(file, pos, flags) {
+  const scan = ts.createScanner(file.languageVersion, true, file.languageVariant, file.text, undefined, pos)
+  if (scan.scan() !== k.LessThanToken) return false
   const name = kind => (kind === k.Identifier || (kind > k.LastReservedWord && kind <= k.LastKeyword)) &&
-    !(kind === k.YieldKeyword && (node.flags & YieldContext)) && !(kind === k.AwaitKeyword && (node.flags & AwaitContext))
+    !(kind === k.YieldKeyword && (flags & YieldContext)) && !(kind === k.AwaitKeyword && (flags & AwaitContext))
   const first = scan.scan()
-  if (first !== k.ConstKeyword && !name(first)) return
-  if (file.scriptKind !== ts.ScriptKind.TSX) return 'generic_arrow_head'
+  if (first !== k.ConstKeyword && !name(first)) return false
+  if (file.scriptKind !== ts.ScriptKind.TSX) return true
   if (first === k.ConstKeyword) {
     const identifier = scan.scan()
-    if (identifier !== k.Identifier && (identifier < k.FirstKeyword || identifier > k.LastKeyword)) return
+    if (identifier !== k.Identifier && (identifier < k.FirstKeyword || identifier > k.LastKeyword)) return false
   }
   const next = scan.scan()
-  if (next === k.CommaToken || next === k.EqualsToken ||
-      (next === k.ExtendsKeyword && ![k.EqualsToken, k.GreaterThanToken, k.SlashToken].includes(scan.scan()))) {
-    return 'generic_arrow_head'
-  }
+  return next === k.CommaToken || next === k.EqualsToken ||
+    (next === k.ExtendsKeyword && ![k.EqualsToken, k.GreaterThanToken, k.SlashToken].includes(scan.scan()))
 }
 
 function driverAssignmentFailure(file, node, depth = 64) {
@@ -4141,9 +4134,15 @@ function driverAssignmentFailure(file, node, depth = 64) {
   if (ts.isYieldExpression(node)) {
     return node.expression ? driverAssignmentFailure(file, node.expression, depth - 2) : null
   }
-  const pending = driverGenericHead(file, node)
-  if (pending) return { pending }
   if (ts.isArrowFunction(node)) {
+    for (const p of node.typeParameters ?? []) {
+      if (p.constraint) return { pending: 'type' }
+      if (p.expression) {
+        const failure = unaryFailure(file, p.expression)
+        if (failure) return failure
+      }
+      if (p.default) return { pending: 'type' }
+    }
     for (const p of node.parameters) {
       if (p.type) return { pending: 'type' }
       if (p.initializer) {
@@ -4198,7 +4197,7 @@ for (const { name, text, context, pos, rule, tree, trace, marks } of driverYield
       if (ts.isConditionalExpression(rhs)) seen.add('rhs.conditional')
       if (ts.isArrowFunction(rhs) && ts.isArrowFunction(rhs.body)) seen.add('rhs.nestedArrow')
       if (ts.isArrowFunction(rhs) && marks.some(([id]) => id === 'parenthesized_head.parameters')) {
-        seen.add('rhs.parenthesized')
+        seen.add(rhs.typeParameters ? 'rhs.generic' : 'rhs.parenthesized')
       }
     } else seen.add('rhs.' + tree?.pending)
   }
@@ -4221,7 +4220,7 @@ for (const ext of ['ts', 'tsx']) {
       if (rule === 'yield_expression') expected.add('miss')
       else {
         for (const label of ['fallback', 'group', 'simple', 'async_simple', 'parenthesized', 'async_parenthesized',
-          'generic_arrow_head', 'type', 'optional_suffix', 'block']) {
+          'generic', 'async_generic', 'type', 'optional_suffix', 'block']) {
           expected.add(label)
         }
       }
@@ -4230,8 +4229,8 @@ for (const ext of ['ts', 'tsx']) {
       }
       if (rule === 'assignment_expression') {
         for (const op of assignmentOps) expected.add('assign.' + op)
-        for (const label of ['assignment', 'conditional', 'nestedArrow', 'block', 'parenthesized', 'type',
-          'generic_arrow_head']) expected.add('rhs.' + label)
+        for (const label of ['assignment', 'conditional', 'nestedArrow', 'block', 'parenthesized',
+          'type', 'generic']) expected.add('rhs.' + label)
       }
       const key = [ext, context, rule].join('/')
       assert.deepEqual(driverYieldCoverage.get(key), expected, key)
@@ -5396,6 +5395,19 @@ for (const row of driverTypeParameters) {
   assert.deepEqual(shallow, input === '/*' || (!single && !input) ? full : exhausted, text)
   rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
   compareDriverResult(file, row, rule, context, target && { pending: target })
+  if (!single) {
+    const { driver, head, headShallow } = row
+    const selected = driverGenericHead(file, view.utf16(pos), functions.get(context) ?? 0)
+    if (input === '<T>' || input === '<const T>') assert.equal(selected, file.scriptKind === ts.ScriptKind.TS, text)
+    const tagged = driver.tree?.span ? { ...driver, marks: [
+      ['generic_arrow_head.parameters', pos, driver.tree.span[1]], ...driver.marks,
+    ] } : driver
+    assert.deepEqual(head, selected ? tagged : emptyAccess, text)
+    assert.deepEqual(headShallow, selected ? exhausted : emptyAccess, text)
+    rustRule(file, 'generic_arrow_head', pos, head.tree, head.trace, context)
+    rustRule(file, 'generic_arrow_head_shallow', pos, headShallow.tree, headShallow.trace, context)
+    seen.add('generic.' + (!selected ? 'declined' : target || (code ? 'error' : 'accepted')))
+  }
   if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
@@ -5435,7 +5447,8 @@ for (const ext of ['ts', 'tsx']) {
     const seen = driverTypeParameterCoverage.get(key)
     const special = rule === 'type_parameter'
       ? ['staticName', 'escapedName', 'modifiedExpression', 'expressionRegex', 1003, 1109, 17006, 18016]
-      : ['empty', 'trailing', 'multiple', 'nested', 1005, 1110, 1139, 1359]
+      : ['empty', 'trailing', 'multiple', 'nested', 'generic.declined', 'generic.accepted', 'generic.type',
+        'generic.error', 1005, 1110, 1139, 1359]
     for (const label of ['ordinary', 'asyncGenerator', 'typeProbe', 'miss', 'plain', 'const', 'in', 'out',
       'activeModifiers', 'expression', 'expressionAwait', 'constrained', 'default', 'type', 1010, 1260,
       ...special]) assert.ok(seen?.has(label), key + ' ' + label)
@@ -5536,6 +5549,8 @@ for (const row of driverArrows) {
       if (failure) seen.add((node.parameters.some(p => p.initializer) ? 'initializer.' : '') + failure.pending)
       else {
         seen.add(context + '.' + marks[0][0])
+        if (node.typeParameters?.some(p => p.expression)) seen.add('expressionConstraint')
+        if (node.typeParameters?.some(p => p.modifiers?.some(m => m.kind === k.InKeyword))) seen.add('variance')
         if (ts.isArrowFunction(node.body)) seen.add('nested')
         if (node.parameters.hasTrailingComma) seen.add('trailing')
         if (!node.parameters.length) seen.add('empty')
@@ -5549,10 +5564,12 @@ for (const row of driverArrows) {
 }
 for (const ext of ['ts', 'tsx']) {
   const expected = new Set([1005, 1010, 1109, 'rollback', 'asyncRollback', 'empty', 'nested', 'trailing',
-    'generic_arrow_head', 'type', 'type_predicate', 'block', 'initializer.block'])
+    'expressionConstraint', 'variance', 'type', 'type_predicate', 'block', 'initializer.block'])
   for (const context of functions.keys()) {
     expected.add(context + '.arrow_function.parenthesized')
     expected.add(context + '.arrow_function.async_parenthesized')
+    expected.add(context + '.arrow_function.generic')
+    expected.add(context + '.arrow_function.async_generic')
   }
   assert.deepEqual(driverArrowCoverage.get(ext), expected, ext)
 }

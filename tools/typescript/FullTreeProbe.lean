@@ -2870,7 +2870,8 @@ private def driverYieldCases : IO (Array Json) := do
   let operators ← assignmentOps.mapM operatorText
   let common := ["yield", "yield x", "yield* x", "yield yield", "yield\nx", "yield /*π\n*/ x",
     "yield [x]", "yield +x", "yield /x/g", "yield import('m')", "x", "[,,a,...b,]", "(a,b)",
-    "x=>x", "async x=>x", "x=>{}", "<T,>(x:T)=>x", "((x))", "((x)=>x)",
+    "x=>x", "async x=>x", "x=>{}", "<T,>(x:T)=>x", "<T,>(x)=>x", "async <T,>(x)=>x",
+    "f = <const T,>(x)=>x", "((x))", "((x)=>x)",
     "(x, y,) => x + y", "async (x) => await x", "(x): T => x", "(x)=>{}", "(x)=>x?.y",
     "obj.π /*🍐*/ = x += y **= z", "x = y + z * q ** t > u && v ? w : q = r",
     "f = x => async y => await y", "f = x => {}", "f = (x) => x", "f = async <T,>(x:T)=>x",
@@ -3430,6 +3431,7 @@ private def driverTypeParameterCases : IO (Array Json) := do
     typed.map (·, 0, "type")
   let lists := ["", "<>", "< /*🍐*/ >", "<T>", "<T,>", "<T,U,V>", "<await, yield>",
     "<in T, out U, in out V, const W>", "<out, in out, out out, out out T>", "<const const T>",
+    "<const T,>", "<T, in U, out V,>", "<T extends +1>", "<out T>", "<const T>",
     "< /*π*/ 𐐀, \\u0055, n\\u0075mber /*🍐*/ , /*π*/ >", "<T extends +1, U extends ~x,>"]
   let issues := [("<,>", 1139), ("<T,,U>", 1139), ("<in>", 1359), ("<const\nT>", 1359),
     ("<T U>", 1005), ("<static static T>", 1005), ("<\\u0069n T>", 1260), ("<T, /*", 1010)]
@@ -3462,9 +3464,12 @@ private def driverTypeParameterCases : IO (Array Json) := do
             if single then driverNodeReply src (Initial.run g src d .type_parameter ctx pos)
               (some .typeParameter) ctx.flags.typeProbe
             else driverDelimitedReply src (Initial.run g src d .type_parameters ctx pos) ctx.flags.typeProbe
+          let headAt := fun d => if single then pure Json.null else driverDelimitedReply src
+            (Initial.run (incremental driverRules) src d .generic_arrow_head ctx pos) ctx.flags.typeProbe
           cases := cases.push (Json.mkObj [("name", .str s!"driverTypeParameter{cases.size}.{ext}"),
             ("text", .str text), ("context", .str context), ("pos", toJson pos), ("rule", .str rule.name),
             ("input", .str input), ("code", toJson code), ("target", .str target),
+            ("head", ← headAt 64), ("headShallow", ← headAt 1),
             ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
             ("shallow", ← read (incremental driverRules) 1)])
   return cases
@@ -3522,10 +3527,14 @@ private def driverArrowCases : IO (Array Json) := do
     "(x = y => y) => x", "([x,,y], {z: w}) => y", "(x)\n=> x", "async /*π*/ (x) => await x",
     "(x) => async (y) => await y", "async () => (x) => x", "(x) => ((x))",
     "(x: T) => x", "(x): T => x", "(x): x is T => x", "(x) => {}", "async (x) => {}",
-    "(x = y => {}) => x", "<T,>(x:T) => x", "async <T,>(x:T) => x"]
+    "(x = y => {}) => x", "<T,>(x:T) => x", "async <T,>(x:T) => x",
+    "<T, in U, out V,>(x, y) => y", "<T extends +1>(x) => x", "<T = U>() => 0",
+    "<T extends A<B>, U = T>(x) => x", "<T,>(x): U => x", "async <T,>() => {}",
+    "<T,>(x) => <U,>(y) => x"]
   let rollback := ["(x)", "(x = y)", "(x, y)", "((x))", "([x])", "(x ? y : z)",
-    "async(x)", "async /*π\n*/ (x)", "((x) => x)"]
-  let errors := [("(x) =>", 1109), ("(x: T)", 1005), ("async () => /*", 1010)]
+    "async(x)", "async /*π\n*/ (x)", "((x) => x)", "async<T>(x)"]
+  let errors := [("(x) =>", 1109), ("(x: T)", 1005), ("async () => /*", 1010),
+    ("<T,>(x) =>", 1109)]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
@@ -3533,8 +3542,10 @@ private def driverArrowCases : IO (Array Json) := do
       let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
       let before := head ++ " f(){return"
       let pos := before.toUTF8.size
-      let common := ["(x) => yield + x", "async (x) => await x"]
-      let inputs := if fn == .ordinary then common ++ valid ++ rollback else common
+      let common := ["(x) => yield + x", "async (x) => await x", "<T,>(x) => x",
+        "async /*π*/ <const 𐐀,>(x) => await x"]
+      let ts := if ext == "ts" then ["<T>(x) => x", "async <T>(x) => x", "<T>x"] else []
+      let inputs := if fn == .ordinary then common ++ valid ++ rollback ++ ts else common
       for (input, code) in inputs.map (·, 0) ++ (if fn == .ordinary then errors else []) do
         let text := before ++ " /*🍐*/ " ++ input ++ (if code == 1010 then "" else ";}")
         let src := Spec.Lexical.utf8_text text
