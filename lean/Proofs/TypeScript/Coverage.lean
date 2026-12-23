@@ -56,6 +56,9 @@ import Proofs.TypeScript.Parser.Expressions
 import Proofs.TypeScript.Parser.FullNames
 import Proofs.TypeScript.Parser.FullTypeWord
 import Proofs.TypeScript.Parser.FullPrimitive
+import Proofs.TypeScript.Parser.FullJsxMember
+import Proofs.TypeScript.Parser.FullJsxTag
+import Proofs.TypeScript.Parser.FullJsxClosing
 import Proofs.TypeScript.Parser.FullJump
 import Proofs.TypeScript.Parser.FullExportNamespace
 import Proofs.TypeScript.Parser.FullModifierWord
@@ -715,6 +718,33 @@ theorem coverage.parse_label_identifier : ∀ (src : Slice U8) (s : parser.full.
       parser.full.NodePost (specSource src) s r out
         (Initial.run Full.grammar (specSource src) q.depth.val .label_identifier ctx q.pos.val) ⦄ :=
   @parser.primary.parse_label_identifier_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_jsx_member_name : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.jsx_member.parse_jsx_member_name src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .jsx_member_name ctx q.pos.val) ⦄ :=
+  @parser.jsx_member.parse_jsx_member_name_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_jsx_tag_name : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.jsx_member.parse_jsx_tag_name src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .jsx_tag_name ctx q.pos.val) ⦄ :=
+  @parser.jsx_member.parse_jsx_tag_name_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_jsx_closing_element : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.jsx_member.parse_jsx_closing_element src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .jsx_closing_element ctx q.pos.val) ⦄ :=
+  @parser.jsx_member.parse_jsx_closing_element_spec
 
 open Spec.TypeScript in
 theorem coverage.parse_break_statement : ∀ (src : Slice U8) (s : parser.full.Parser)
