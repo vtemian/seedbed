@@ -68,6 +68,11 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(/^reparse\t.*\n/m, '')), /Unlisted rules reparse/)
   assert.throws(() => inventory(table.replace('run=File.File', 'missing=File.File')), /Stale clause/)
   assert.throws(() => inventory(table.replace('run=File.File', 'run=File.Report')), /Stale clause/)
+  for (const name of ['parse_sequence', 'parse_expr']) {
+    const changed = table.split('\n').map(line => line.startsWith(name + '\t')
+      ? line.replace(',compiler=OperandAgreement.Meaning', '') : line).join('\n')
+    assert.throws(() => inventory(changed), new RegExp('Unlisted grammar clause ' + name + ' compiler'))
+  }
   assert.throws(() => inventory(table.replace(',compiler=BinaryAgreement.Meaning', '')), /Unlisted grammar clause parse_binary compiler/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace(',compiler=KindAgreement.Dispatch', '')), /Unlisted grammar clause/)

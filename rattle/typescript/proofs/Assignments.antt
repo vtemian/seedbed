@@ -219,6 +219,14 @@ pub parser-expression-parse_expr-returns-clause-fields :
 parser-expression-parse_expr-returns-clause-fields known = λ _.
     fields.derive (parser-expression-parse_expr-returns-clause-run known)
 
+use Rattle.seedbed_typescript.specs.OperandAgreement 256 as schema
+
+pub parser-expression-parse_expr-returns-clause-compiler :
+    needs.parser-expression-parse_expr-returns-clause-compiler-goal
+parser-expression-parse_expr-returns-clause-compiler known = λ ok ready.
+    let d = parser-expression-parse_expr-returns-clause-fields known ok ready in
+    (d.0, schema.assignment d.1, d.2)
+
 use Rattle.seedbed_typescript.specs.ExpressionStart 256 as start
 
 pub parser-expression-parse_expr-returns-clause-live :
