@@ -3191,11 +3191,13 @@ private def driverEntryReply (src : Source) (pos : Nat) (answer : Initial.Reply 
         ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
   driverNodeReply src answer
 
+private def deepOperand := String.intercalate " " (List.replicate 33 "yield")
+
 private def driverEntryCases : IO (Array Json) := do
-  let common := ["x", "obj.value", "... /*π*/ xs", "yield", "...yield", ",", " /*π*/ , ,x"]
+  let common := ["x", "(x)", "...(x)", "obj.value", "... /*π*/ xs", "yield", "...yield", ",", " /*π*/ , ,x"]
   let nested := ["yield yield", "yield* yield", "yield yield yield", "...yield* yield",
     "...yield yield yield", "yield* x", "...yield x", "yield yield yield yield",
-    "...yield yield yield yield"]
+    "...yield yield yield yield", deepOperand, "..." ++ deepOperand]
   let errors := [("/*", 1010), ("... /*", 1010), ("...", 1109)]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
@@ -3231,10 +3233,10 @@ private def driverItemsReply (src : Source) (pos : Nat) (answer : Initial.Reply 
     return Json.mkObj [("tree", items), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
 
 private def driverLiteralCases : IO (Array Json) := do
-  let common := ["x", "[]", "[\n]", "[ /*π*/ ]", "[ /*\n*/ , ,]", "[x]", "[π,]",
+  let common := ["x", "[]", "[\n]", "[ /*π*/ ]", "[ /*\n*/ , ,]", "[x]", "[(x)]", "[π,]",
     "[x, ...obj.value]", "[...x, ...y,]", "[,,x,,]"]
   let nested := ["[yield]", "[yield /*π*/, ...yield,]", "[,,yield, yield* yield,...yield yield]",
-    "[yield, obj.x]", "[yield, yield yield yield yield]", "[yield, ...yield yield yield yield]"]
+    "[yield, obj.x]", "[yield, yield yield yield yield]", "[yield, ...yield yield yield yield]", "[" ++ deepOperand ++ "]"]
   let errors := [("/*", 1010), ("[ /*", 1010), ("[, /*", 1010), ("[... /*", 1010), ("[...]", 1109)]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
@@ -3281,13 +3283,13 @@ private def driverDelimitedReply (src : Source) (answer : Initial.Reply Delimite
     return Json.mkObj [("tree", tree), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
 
 private def commaInputs (call generator : Bool) : List (String × Nat) :=
-  let plain := if call then ["()", "( /*π*/ )", "(x)", "(π,...xs,)", "(...yield)", "(yield, obj.x)"]
+  let plain := if call then ["()", "( /*π*/ )", "(x)", "((x))", "(π,...xs,)", "(...yield)", "(yield, obj.x)"]
     else ["{}", "{ /*π*/ }", "{x}", "{x = y}", "{[key]: v}", "{get x(){}}", "{set x(v){}}",
-      "{m(){}}", "{...xs}", "{...yield}", "{\n π: obj.x, ...xs,}"]
+      "{m(){}}", "{...xs}", "{...(x)}", "{...yield}", "{\n π: obj.x, ...xs,}"]
   let nested := if call then ["(yield)", "(yield,)", "(yield, ...yield /*π*/ )", "(...yield* yield, yield yield)",
-      "(yield, yield yield yield yield)", "(yield, ...yield x)"]
+      "(yield, yield yield yield yield)", "(yield, ...yield x)", "(" ++ deepOperand ++ ")"]
     else ["{...yield,}", "{\n ...yield /*π*/ , ...yield* yield /*🍐*/ }", "{...yield yield}",
-      "{...yield, x}", "{...yield, ...obj.x}", "{...yield yield yield yield}"]
+      "{...yield, x}", "{...yield, ...obj.x}", "{...yield yield yield yield}", "{..." ++ deepOperand ++ "}"]
   let errors := if call then [("( /*", 1010), ("(... /*", 1010), ("(...)", 1109)]
     else [("{ /*", 1010), ("{... /*", 1010), ("{...}", 1109), ("{ /*π*/ @d m(){}}", 1136)]
   let late := if call then [("(yield, /*", 1010), ("(yield", 1005)]
@@ -3340,9 +3342,9 @@ private def driverAccessReply (src : Source) (answer : Initial.Reply Node) : IO 
       ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
 
 private def driverAccessCases : IO (Array Json) := do
-  let common := [".x", "[x]", "[ /*π*/ obj.value ]", "[π in xs]", "[x,y]", "[yield]"]
+  let common := [".x", "[x]", "[(x)]", "[ /*π*/ obj.value ]", "[π in xs]", "[x,y]", "[yield]"]
   let nested := ["[yield /*🍐*/ ]", "[yield, /*π*/ yield* yield]", "[yield, obj.x]",
-    "[yield yield yield yield]"]
+    "[yield yield yield yield]", "[" ++ deepOperand ++ "]"]
   let errors := [("/*", 1010), ("[ /*", 1010), ("[", 1109), ("[]", 1011), ("[ /*π*/ ]", 1011)]
   let late := [("[yield, /*", 1010), ("[yield /*π*/ )", 1005), ("[yield /*π*/ ", 1005)]
   let mut cases := #[]
@@ -3396,10 +3398,10 @@ private def driverAngleCases : IO (Array Json) := do
   return cases
 
 private def driverMemberCases : IO (Array Json) := do
-  let common := ["+x", "π", "g . /*π*/ name!.x", "g.#x", "g\n!x", "super.x", "g[x]",
+  let common := ["+x", "π", "g . /*π*/ name!.x", "g.#x", "g\n!x", "super.x", "g[x]", "g[(x)]",
     "g[yield]", "g`bad\\8`", "g`x${x}`", "g<T>", "g < x", "g <= x", "g()", "g?.x", "new C"]
   let nested := ["g[yield, yield].x!", "g[yield yield yield yield]", "g`a${yield}${yield,yield}`.name",
-    "new C(yield)"]
+    "new C(yield)", "g[" ++ deepOperand ++ "]"]
   let calls := ["g().x", "g<T>(x)", "g?.[x]", "g?.(x)", "g?.<T>(x)", "g?.`s`",
     "g?.a!.b(x)[i]", "super(x)", "import('m')", "import.meta"]
   let args := ["g(yield).x![yield](...yield)", "g(yield,)", "g(yield, x)", "g(yield)?.x"]
@@ -3571,13 +3573,13 @@ private def driverPrimaryCases : IO (Array Json) := do
     "0x1_F", "12n", "'\\u{1f350}'", "/=x/g", "+x", "yield", "async", "function(){}",
     "async function* f(){}", "class {}", "@d class C {}", "(x)", "( /*π*/ obj.value )",
     "`plain`", "`a${x}`", "[]", "[,,]", "{}", "{\n x: 1, ...xs,}", "{[key]: v}",
-    "{...xs}",
+    "{...xs}", "((x))", "[(x)]", "`${(x)}`", "{...(x)}", "new C((x))",
     "new.target", "new /*π*/ . target", "new C", "new C()", "new obj.C(x,...xs)",
     "new C<T>()", "new f().x", "new (C)", "new super", "new this", "new /r/", "new class {}", "new [x]", "new {}"]
   let nested := ["(yield)", "( /*π*/ yield, yield* yield )", "(yield, obj.x)",
     "new C(yield)", "new obj.C(yield, ...yield* yield)", "new obj[yield](yield)", "new (yield)",
     "{...yield}", "{...yield, ...yield* yield}",
-    "(yield yield yield yield yield)", "`${yield}${yield,yield}`", "`${yield}${x}`", "[yield]"]
+    "(yield yield yield yield yield)", "(" ++ deepOperand ++ ")", "`${yield}${yield,yield}`", "`${yield}${x}`", "[yield]"]
   let errors := [("/*", 1010), ("( /*", 1010), ("()", 1109), ("{ /*", 1010), ("{a:}", 1109),
     ("new /*", 1010), ("new /*π*/ ;", 1109), ("new import.meta", 1109), ("new", 1109),
     ("new.", 1003), ("new C?.x", 1209), ("new a /*π*/ ?.b()", 1209), ("`\\8`", 1488)]
