@@ -1,5 +1,8 @@
 use std::io;
 
+use seedbed_typescript::full::Kind::{
+    ArrayBindingPattern, NamedExports, NamedImports, ObjectBindingPattern,
+};
 use seedbed_typescript::{
     ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule, TokenKind, full, scan_bigint,
 };
@@ -471,8 +474,6 @@ fn node_fields(
     state: &full::Parser,
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
-    use full::Kind::{ArrayBindingPattern, NamedExports, NamedImports, ObjectBindingPattern};
-
     Ok(match node.kind {
         full::Kind::Identifier => ("Identifier", escaped_text(src, node.span)?),
         full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
