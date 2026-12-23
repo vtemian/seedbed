@@ -48,6 +48,7 @@ theorem arrowResult_choice {isAsync : Bool} {label : String} {head : ArrowHead} 
       arrowFinish ctx pos label head first (recoverExpression src (ctx.enter (.conciseArrow isAsync))
         stop (call .concise_body (ctx.enter (.conciseArrow isAsync)) stop)) := by
   rw [arrowResult, hit]
+  dsimp only
   have keep := recoverExpression_committed (src := src)
     (ctx := ctx.enter (.conciseArrow isAsync)) (pos := stop)
     (a := call .concise_body (ctx.enter (.conciseArrow isAsync)) stop)
@@ -74,6 +75,7 @@ theorem eval_simpleArrow (d : Nat) (label : Alternative .arrow_function) (isAsyn
   cases attemptReply (simpleArrowRead src ctx pos d isAsync) with
   | fail => rfl
   | hit head stop first =>
+    dsimp only
     rw [eval_arrowBody]
     cases recoverExpression src (ctx.enter (.conciseArrow isAsync)) stop
       (run (incremental extra) src d .concise_body (ctx.enter (.conciseArrow isAsync)) stop) <;> rfl
