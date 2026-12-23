@@ -17,7 +17,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (l : Le
     (on : Full.driverRules (rule.decode (.Node l.rule)) = true) :
     (do let next ← start s q l; ok (next, s)) ⦃ next t =>
       Delivers src (q.depth.val + 1) (fun v out =>
-        dispatch.StagePost (EntryRel (specSource src) (rule.decode (.Node l.rule))) s v out
+        dispatch.StagePost (EntryRel (specSource src) q.pos.val (rule.decode (.Node l.rule))) s v out
           (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
             (rule.decode (.Node l.rule)) ctx q.pos.val)) next t ⦄ := by
   let child : full.Request := { q with context := full.project (l.scope ctx) }

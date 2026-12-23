@@ -6,8 +6,8 @@ namespace seedbed_typescript.parser.driver
 
 open Spec.TypeScript
 
-private abbrev childPost (src : Slice U8) (k : rule.Rule) :=
-  relatedPost (EntryRel (specSource src) (rule.decode k))
+private abbrev childPost (src : Slice U8) (pos : Nat) (k : rule.Rule) :=
+  relatedPost (EntryRel (specSource src) pos (rule.decode k))
 
 private theorem select_ref {src : Slice U8} {s : full.Parser} {q : full.Request}
     {ctx : Initial.Context} {owner : Rule} {label : String} {k : rule.Rule} {next : Next}
@@ -15,8 +15,8 @@ private theorem select_ref {src : Slice U8} {s : full.Parser} {q : full.Request}
     (ih : Children src q.depth.val) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid)
     (rest : ∀ t : full.Parser, ctx.mode = specMode t.mode → t.log.Valid →
-      retry q next ⦃ step => Delivers src (q.depth.val + 1) (childPost src k t tail) step t ⦄) :
-    Delivers src (q.depth.val + 1) (childPost src k s
+      retry q next ⦃ step => Delivers src (q.depth.val + 1) (childPost src q.pos.val k t tail) step t ⦄) :
+    Delivers src (q.depth.val + 1) (childPost src q.pos.val k s
       (Initial.choiceReply (Initial.markReply owner label q.pos.val
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
           (rule.decode k) ctx q.pos.val)) tail)) (.Call k q (.Retry q next)) s := by

@@ -31,7 +31,7 @@ theorem after_operand_eq (k : token.TokenKind) :
 
 theorem post_after (level : Full.AfterLevel) {src : Source} {d pos : Nat}
     {ctx : Initial.Context} {s t : full.Parser} {v : Reply} :
-    dispatch.StagePost (EntryRel src (rule.decode (.Node (afterRule level)))) s v t
+    dispatch.StagePost (EntryRel src pos (rule.decode (.Node (afterRule level)))) s v t
       (Initial.run (Full.incremental Full.driverRules) src d
         (rule.decode (.Node (afterRule level))) ctx pos) ↔
     dispatch.StagePost (NodeValue src) s v t

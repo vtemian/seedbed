@@ -39,7 +39,7 @@ theorem span_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : Fla
     (on : Full.driverRules (rule.decode (.Node f.spanRule)) = true) :
     (do let next ← span q f; ok (next, s)) ⦃ next t =>
       Delivers src (q.depth.val + 1) (fun v out =>
-        dispatch.StagePost (EntryRel (specSource src) (rule.decode (.Node f.spanRule))) s v out
+        dispatch.StagePost (EntryRel (specSource src) q.pos.val (rule.decode (.Node f.spanRule))) s v out
           (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
             (rule.decode (.Node f.spanRule)) ctx q.pos.val)) next t ⦄ := by
   let child := { q with context := full.project (f.childContext ctx) }

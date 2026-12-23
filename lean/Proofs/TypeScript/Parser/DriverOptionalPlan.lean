@@ -89,7 +89,7 @@ theorem mode_at (p : Plan) (ext : full.Extends p.s t) : p.ctx.mode = specMode t.
 
 theorem ask (p : Plan) (ext : full.Extends p.s t) (k : rule.Rule) (pos : Usize) :
     enter p.src t (p.child pos) k ⦃ next u => Delivers p.src p.q.depth.val
-      (relatedPost (EntryRel p.source (rule.decode k)) t
+      (relatedPost (EntryRel p.source pos.val (rule.decode k)) t
         (p.read (rule.decode k) p.ctx pos.val)) next u ⦄ :=
   p.children t _ k p.ctx rfl (p.mode_at ext) p.context ext.2.1
 

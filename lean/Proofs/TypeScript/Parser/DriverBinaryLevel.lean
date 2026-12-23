@@ -98,13 +98,13 @@ variable {src : Source} {d pos : Nat} {ctx : Initial.Context}
   {s t : full.Parser} {v : Reply}
 
 theorem post_operand (l : Level) :
-    dispatch.StagePost (EntryRel src (rule.decode (.Node l.operand))) s v t
+    dispatch.StagePost (EntryRel src pos (rule.decode (.Node l.operand))) s v t
       (Initial.run (Full.incremental Full.driverRules) src d (rule.decode (.Node l.operand)) ctx pos) ↔
     dispatch.StagePost (NodeValue src) s v t (nodeRun src d l.operand ctx pos) :=
   post_node l.operand (by cases l <;> rfl)
 
 theorem post_level (l : Level) :
-    dispatch.StagePost (EntryRel src (rule.decode (.Node l.rule))) s v t
+    dispatch.StagePost (EntryRel src pos (rule.decode (.Node l.rule))) s v t
       (Initial.run (Full.incremental Full.driverRules) src d (rule.decode (.Node l.rule)) ctx pos) ↔
     dispatch.StagePost (NodeValue src) s v t (nodeRun src d l.rule ctx pos) :=
   post_node l.rule (by cases l <;> rfl)

@@ -81,7 +81,7 @@ theorem Ready.close (h : p.Ready t) : p.sends (.fail .miss) (.Done (.Ok (.Node p
 
 theorem Ready.runChild (h : p.Ready t) (k : rule.Rule) :
     enter p.src t p.child k ⦃ next u => Delivers p.src p.depth
-      (relatedPost (EntryRel p.source (rule.decode k)) t
+      (relatedPost (EntryRel p.source p.cursor (rule.decode k)) t
         (p.read (rule.decode k) p.ctx p.cursor)) next u ⦄ :=
   p.children t p.child k p.ctx rfl h.mode p.context h.ext.2.1
 

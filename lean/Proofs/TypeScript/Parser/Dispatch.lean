@@ -119,7 +119,7 @@ theorem ElementValue.value {src : Source} {out : full.Parser} {x : Value}
   · obtain ⟨p, rfl, rel⟩ := h
     exact ⟨v, HEq.rfl, rel⟩
 
-def EntryRel (src : Source) :
+def EntryRel (src : Source) (_pos : Nat) :
     (owner : Rule) → full.Parser → Value → Full.Value owner → Nat → Prop
   | .readonly_modifier | .optional_modifier | .entity_name => ValueRel src
   | .element_access | .import_type_attributes => AtValue src
@@ -140,8 +140,8 @@ private theorem result_value {src : Source} {kind : Initial.ResultKind} {out : f
     exact ⟨v, HEq.rfl, rel⟩
   all_goals exact h
 
-theorem EntryRel.value {src : Source} {owner : Rule} {out : full.Parser} {x : Value}
-    {v : Full.Value owner} {stop : Nat} (h : EntryRel src owner out x v stop) :
+theorem EntryRel.value {src : Source} {pos : Nat} {owner : Rule} {out : full.Parser} {x : Value}
+    {v : Full.Value owner} {stop : Nat} (h : EntryRel src pos owner out x v stop) :
     ValueRel src out x v stop := by
   unfold EntryRel at h
   split at h
@@ -153,8 +153,8 @@ theorem EntryRel.value {src : Source} {owner : Rule} {out : full.Parser} {x : Va
     | exact ElementValue.value h
     | exact result_value h
 
-theorem StagePost.value {src : Source} {owner : Rule} {s out : full.Parser} {reply}
-    {a : Initial.Reply (Full.Value owner)} (post : StagePost (EntryRel src owner) s reply out a) :
+theorem StagePost.value {src : Source} {pos : Nat} {owner : Rule} {s out : full.Parser} {reply}
+    {a : Initial.Reply (Full.Value owner)} (post : StagePost (EntryRel src pos owner) s reply out a) :
     StagePost (ValueRel src) s reply out a := by
   refine ⟨post.1, ?_⟩
   have result := post.2
@@ -237,7 +237,7 @@ private def deferred (s : full.Parser) (q : full.Request) (d : rule.Rule) : Stag
 private theorem deferred_spec (src : Source) (s : full.Parser) (q : full.Request)
     (d : rule.Rule) (ctx : Initial.Context) (h : s.log.Valid)
     (off : Full.available (rule.decode d) ≠ true) :
-    deferred s q d ⦃ r out => StagePost (EntryRel src (rule.decode d)) s r out
+    deferred s q d ⦃ r out => StagePost (EntryRel src q.pos.val (rule.decode d)) s r out
       (Initial.run Full.stage src q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
   rw [Full.run_stage, ite_eq_right off]
   unfold deferred unavailable
@@ -320,7 +320,7 @@ private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Reque
 private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (r : Rule) (ha : Full.available r = true) :
-    route src s q d r ⦃ v out => StagePost (EntryRel (specSource src) r) s v out
+    route src s q d r ⦃ v out => StagePost (EntryRel (specSource src) q.pos.val r) s v out
       (Initial.run Full.grammar (specSource src) q.depth.val r ctx q.pos.val) ⦄ := by
   unfold Full.available at ha
   split at ha
@@ -388,7 +388,7 @@ private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
 theorem parse_rule_entry_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_rule src s q d ⦃ r out => StagePost (EntryRel (specSource src) (rule.decode d)) s r out
+    parse_rule src s q d ⦃ r out => StagePost (EntryRel (specSource src) q.pos.val (rule.decode d)) s r out
       (Initial.run Full.stage (specSource src) q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
   rw [parse_rule_eq]
   by_cases ha : Full.available (rule.decode d) = true

@@ -25,7 +25,7 @@ def plainNode : rule.NodeRule → Bool
   | _ => true
 
 theorem post_node (k : rule.NodeRule) (plain : plainNode k = true) :
-    dispatch.StagePost (EntryRel src (rule.decode (.Node k))) s v t
+    dispatch.StagePost (EntryRel src pos (rule.decode (.Node k))) s v t
       (Initial.run (Full.incremental Full.driverRules) src d (rule.decode (.Node k)) ctx pos) ↔
     dispatch.StagePost (NodeValue src) s v t (nodeRun src d k ctx pos) := by
   cases k <;> first | rfl | contradiction

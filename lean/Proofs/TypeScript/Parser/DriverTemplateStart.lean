@@ -57,7 +57,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : Fl
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (on : Full.driverRules (rule.decode (.Node f.rule)) = true) :
     start src s q f ⦃ next t => Delivers src (q.depth.val + 1) (fun v out =>
-      dispatch.StagePost (EntryRel (specSource src) (rule.decode (.Node f.rule))) s v out
+      dispatch.StagePost (EntryRel (specSource src) q.pos.val (rule.decode (.Node f.rule))) s v out
         (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
           (rule.decode (.Node f.rule)) ctx q.pos.val)) next t ⦄ := by
   obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src q.pos f.goal s.mode)

@@ -37,7 +37,7 @@ private theorem items_rule_eq (f : Form) : items_rule f = ok (itemsRule f) := by
 variable {src : Source} {d pos : Nat} {ctx : Initial.Context} {s t : full.Parser} {v : Reply}
 
 private theorem post_items (f : Form) :
-    dispatch.StagePost (EntryRel src (rule.decode (.Items (itemsRule f)))) s v t
+    dispatch.StagePost (EntryRel src pos (rule.decode (.Items (itemsRule f)))) s v t
       (Initial.run (Full.incremental Full.driverRules) src d
         (rule.decode (.Items (itemsRule f))) ctx pos) ↔
     dispatch.StagePost (dispatch.ItemsValue src) s v t (itemsRun f src d ctx pos) := by

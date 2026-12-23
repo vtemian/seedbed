@@ -61,19 +61,19 @@ theorem span_eq (f : Flavor) (inner : full.Request) (ctx : Initial.Context)
 variable {src : Source} {d pos : Nat} {ctx : Initial.Context} {s t : full.Parser} {v : Reply}
 
 theorem post_child (f : Flavor) :
-    dispatch.StagePost (EntryRel src (rule.decode (.Node f.childRule))) s v t
+    dispatch.StagePost (EntryRel src pos (rule.decode (.Node f.childRule))) s v t
       (Initial.run (Full.incremental Full.driverRules) src d (rule.decode (.Node f.childRule)) ctx pos) ↔
     dispatch.StagePost (NodeValue src) s v t (nodeRun src d f.childRule ctx pos) :=
   post_node f.childRule (by cases f <;> rfl)
 
 theorem post_span (f : Flavor) :
-    dispatch.StagePost (EntryRel src (rule.decode (.Node f.spanRule))) s v t
+    dispatch.StagePost (EntryRel src pos (rule.decode (.Node f.spanRule))) s v t
       (Initial.run (Full.incremental Full.driverRules) src d (rule.decode (.Node f.spanRule)) ctx pos) ↔
     dispatch.StagePost (NodeValue src) s v t (nodeRun src d f.spanRule ctx pos) :=
   post_node f.spanRule (by cases f <;> rfl)
 
 theorem post_template (f : Flavor) :
-    dispatch.StagePost (EntryRel src (rule.decode (.Node f.rule))) s v t
+    dispatch.StagePost (EntryRel src pos (rule.decode (.Node f.rule))) s v t
       (Initial.run (Full.incremental Full.driverRules) src d (rule.decode (.Node f.rule)) ctx pos) ↔
     dispatch.StagePost (NodeValue src) s v t (nodeRun src d f.rule ctx pos) :=
   post_node f.rule (by cases f <;> rfl)

@@ -154,7 +154,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (owner 
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let next ← start s q owner; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)
-      (fun v out => dispatch.StagePost (EntryRel (specSource src) owner.site.rule) s v out
+      (fun v out => dispatch.StagePost (EntryRel (specSource src) q.pos.val owner.site.rule) s v out
         (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
           owner.site.rule ctx q.pos.val)) next t ⦄ := by
   apply pair_start

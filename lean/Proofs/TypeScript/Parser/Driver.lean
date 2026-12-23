@@ -287,7 +287,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (fallback : Result (Step × full.Parser)) (active : Full.driverRules r = true) :
     beginRule src s q fallback r ⦃ next t => Delivers src (q.depth.val + 1) (fun v out =>
-      dispatch.StagePost (EntryRel (specSource src) r) s v out
+      dispatch.StagePost (EntryRel (specSource src) q.pos.val r) s v out
         (Initial.run (Full.incremental Full.driverRules) (specSource src)
           (q.depth.val + 1) r ctx q.pos.val)) next t ⦄ := by
   cases r with
