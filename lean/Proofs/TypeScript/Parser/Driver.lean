@@ -72,6 +72,7 @@ import Proofs.TypeScript.Parser.DriverTypeReference
 import Proofs.TypeScript.Parser.DriverConstructor
 import Proofs.TypeScript.Parser.DriverMapped
 import Proofs.TypeScript.Parser.DriverMappedParameter
+import Proofs.TypeScript.Parser.DriverVariable
 import Proofs.TypeScript.Parser.DriverCommaStart
 import Spec.TypeScript.Full.IncrementalGrowth
 open Aeneas Aeneas.Std Result
@@ -110,6 +111,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .named_tuple_member => tuple_label.named src s q
   | .tuple_element => do
     let next ← tuple_label.element src s q
+    ok (next, s)
+  | .variable_declaration => do
+    let next ← variable.start s q
     ok (next, s)
   | .binding_element => binding_element.start src s q
   | .array_binding_pattern => array_binding.start src s q
@@ -370,6 +374,9 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | tuple_element =>
     apply keep_parser (s := s) (entry := tuple_label.element src s q)
     exact tuple_label.element_spec src s q ctx hm hc h ih
+  | variable_declaration =>
+    apply keep_parser (s := s) (entry := variable.start s q)
+    exact variable.start_spec src s q ctx hm hc h h32 ih
   | binding_element => exact binding_element.start_spec src s q ctx hm hc h h32 ih
   | array_binding_pattern => exact array_binding.start_spec src s q ctx hm hc h h32 ih
   | object_binding_pattern => exact object_binding.start_spec src s q ctx hm hc h h32 ih
