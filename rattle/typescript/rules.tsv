@@ -35,7 +35,7 @@ parse_parameters	composition	derivation=Links.Parameters	ParameterListDriver.tot
 parse_function	composition	derivation=Links.Function,compiler=SignatureAgreement.Expression	FunctionDriver.total
 parse_method	composition	derivation=Links.Method	MethodDriver.total
 heritage	composition	derivation=Links.Heritage	HeritageDriver.total
-parse_class	composition	derivation=Links.Class	ClassDriver.total
+parse_class	composition	derivation=Links.Class,compiler=SignatureAgreement.ClassExpression	ClassDriver.total
 field_end	terminal	transition=Methods.FieldEnd	FieldDriver.ending
 parse_field	composition	derivation=Links.ClassField	FieldDriver.total
 class_member	composition	derivation=Links.Member	MemberDriver.total
@@ -56,7 +56,7 @@ parse_chain	composition	derivation=Links.Chain,compiler=ChainAgreement.Target	Ch
 grouped	composition	derivation=Links.Group,compiler=PrimaryAgreement.Group	GroupDriver.group
 items	composition	derivation=Links.Items,compiler=ElementAgreement.Meaning	ItemsDriver.total
 parse_property	composition	derivation=Links.Property	ObjectDriver.total
-decorated_expression	composition	derivation=Links.Decorated	ClassExpressionDriver.total
+decorated_expression	composition	derivation=Links.Decorated,compiler=SignatureAgreement.Decorated	ClassExpressionDriver.total
 parse_primary	composition	derivation=Links.Primary,compiler=KindAgreement.PrimaryDispatch	PrimaryDriver.total
 parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected,compiler=KindAgreement.Dispatch	StatementInduction.statement
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	EvaluationDriver.statement

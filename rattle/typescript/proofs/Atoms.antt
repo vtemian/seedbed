@@ -8,6 +8,7 @@ use Rattle.seedbed_typescript.specs.Atoms as rule
 use Rattle.seedbed_typescript.specs.OptionalChain as chain
 use Rattle.seedbed_typescript.specs.ChainFields 256 as chain-fields
 use Rattle.seedbed_typescript.specs.Links as links
+use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as signatures
 use Rattle.seedbed_typescript.specs.HeritageFields 256 as bases
 use Rattle.seedbed_typescript.specs.Methods as method
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -433,6 +434,12 @@ pub parser-expression-decorated_expression-returns-clause-derivation :
 parser-expression-decorated_expression-returns-clause-derivation known =
     links.decorated (method.expression-class {p = known.borrow-parse_modifiers.new}
         (grind, (known.in-Ok.field-0, grind), grind) (grind) (grind with_elements) (grind)) (grind with_elements)
+
+pub parser-expression-decorated_expression-returns-clause-compiler :
+    needs.parser-expression-decorated_expression-returns-clause-compiler-goal
+parser-expression-decorated_expression-returns-clause-compiler known = λ ok.
+    signatures.decorated {a = known.args.p.old} {b = known.args.p.new}
+        (rw ok at (parser-expression-decorated_expression-returns-clause-derivation known))
 
 pub parser-expression-parse_primary-returns-in_60-clause-derivation :
     needs.parser-expression-parse_primary-returns-in_60-clause-derivation-goal

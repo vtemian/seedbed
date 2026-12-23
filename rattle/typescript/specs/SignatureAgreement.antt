@@ -1,16 +1,20 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, inl, inr, refl, ◌≡◌, ◌⊎◌
 mod SignatureAgreement (cap : ℕ) where
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.Fields use join, Output, finish
 from Rattle.seedbed_typescript.specs.Goals use ArrowHead, Goal, Need
-from Rattle.seedbed_typescript.specs.Grammar use mark, close, Root, Take
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Root, Take, enter
 from Rattle.seedbed_typescript.specs.TreeAction use Builds
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
 from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
 from Rattle.seedbed_typescript.specs.Transitions true use take
 from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
-from Rattle.seedbed_typescript.specs.Derivations cap use Run
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.ClassElements cap use expression-class
+use Rattle.seedbed_typescript.specs.Goals as goals
+use Rattle.seedbed_typescript.specs.ModifierFields cap as mods
 from Rattle.seedbed_typescript.specs.TypeMembers cap use TypeBody, TypeBodyCalls
 from Rattle.seedbed_typescript.specs.Prediction use Mapped
 use Rattle.seedbed_typescript.specs.ArrowFields cap as heads
@@ -102,6 +106,42 @@ object {v = v} d =
         grind only (c.7, h.10, assoc (join h.2 h.3) h.4 c.1, assoc h.2 h.3 (join h.4 c.1)) in
     rw eq (schema.class-declaration (clauses h.8) (members c.5) (modifiers d.3) (class-name h.6)
         (series schema.TypeParameterDeclaration refl h.7))
+
+pub object-expression : {s : List ℕ} {stop : ℕ} {v : View} → objects.Shape s stop v → Layout 232 v
+object-expression {v = v} d =
+    let c = d.4 in
+    let h = c.4 in
+    let eq : v ≡ join d.2 (join h.2 (join h.3 (join h.4 c.1))) =
+        grind only (c.7, h.10, assoc (join h.2 h.3) h.4 c.1, assoc h.2 h.3 (join h.4 c.1)) in
+    rw eq (schema.class-expression (clauses h.8) (members c.5) (modifiers d.3) (class-name h.6)
+        (series schema.TypeParameterDeclaration refl h.7))
+
+abbrev pub ClassExpression : Mark → Parser → Parser → Type 0
+ClassExpression m p b = (a : Parser) (f : Flags) (pre : View) → m ≡ mark a →
+    mods.Prefix f pre → Output a p pre → Ready p →
+    (kids : View) × objects.Shape p.source.now b.end kids × Layout 232 kids × Builds a b 232 kids
+
+pub class-result : {m : Mark} {p b : Parser} →
+    classes.Meaning m true p b → ClassExpression m p b
+class-result {p = p} {b} d a f pre same mods out cur =
+    let v = d a pre same out cur in
+    let shape : objects.Shape p.source.now b.end v.0 = (p.end, f, pre, mods, v.1) in
+    (v.0, shape, object-expression shape, v.2)
+
+abbrev pub Decorated : Parser → Parser → Type 0
+Decorated a b = Ready a →
+    (kids : View) × objects.Shape a.source.now b.end kids × Layout 232 kids × Builds a b 232 kids
+
+pub decorated : {a b : Parser} → Run (goals.decorated-class a b (Ok tt)) → Decorated a b
+decorated {a} {b} (node (expression-class {p} d _ _ _) next) cur =
+    let scan = next (goals.modifiers false a p (Ok d.1.0)) (inl refl) in
+    let m = mods.collect scan in
+    let pre = m.2 cur.1 in
+    let step = run scan in
+    let call = next (goals.class (mark a) true false (enter p) (enter b) (Ok tt)) (inr refl) in
+    let v = class-result {p = enter p} {b = enter b} (classes.derive call refl)
+        a m.0 pre.0 refl pre.1 pre.2 (advance a p cur step) in
+    (v.0, grind only (v.1, (step.1 cur.0).3), v.2, v.3)
 
 star : {s : List ℕ} {i j : ℕ} {gen : Bool} {v : View} →
     functions.Star s i j gen v → Optional schema.AsteriskToken v
