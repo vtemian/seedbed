@@ -1,0 +1,92 @@
+import Proofs.TypeScript.Parser.DriverInitializer
+import Proofs.TypeScript.Parser.DriverAssignment
+import Spec.TypeScript.Full.IncrementalGrowth
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver
+
+open Spec.TypeScript
+
+private def forward (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
+    Result (Step × full.Parser) := do
+  let (r, t) ← dispatch.parse_rule src s q k
+  ok (.Done r, t)
+
+private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (fallback : Result (Step × full.Parser)) :
+    Rule → Result (Step × full.Parser)
+  | .initializer => initializer src s q
+  | .assignment_expression => ok (.Call (.Node .YieldExpression) q (.AfterYield q), s)
+  | _ => fallback
+
+private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
+    enter src s q k = (do
+      if q.depth = 0#usize then
+        let v ← failed .Exhausted
+        ok (v, s)
+      else
+        let i ← q.depth - 1#usize
+        if Full.driverRules (rule.decode k) then
+          beginRule src s { q with depth := i } (forward src s q k) (rule.decode k)
+        else forward src s q k) := by
+  cases k <;> rename_i x <;> cases x <;> rfl
+
+private theorem forward_answer (src : Source) (ctx : Initial.Context) (r : Rule) (d p : Nat)
+    (off : Full.driverRules r ≠ true) :
+    Initial.run (Full.incremental Full.driverRules) src d r ctx p =
+      Initial.run Full.stage src d r ctx p := by
+  rw [Full.run_stage]
+  cases ha : Full.available r with
+  | false =>
+    exact Full.incremental_pending ha (Bool.eq_false_iff.mpr off)
+  | true =>
+    simp only [↓reduceIte, Initial.run, Full.incremental_available ha]
+
+private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (r : Rule)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
+    (fallback : Result (Step × full.Parser)) (active : Full.driverRules r = true) :
+    beginRule src s q fallback r ⦃ next t => Delivers src (q.depth.val + 1) (fun v out =>
+      dispatch.StagePost (dispatch.ValueRel (specSource src)) s v out
+        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+          (q.depth.val + 1) r ctx q.pos.val)) next t ⦄ := by
+  unfold Full.driverRules at active
+  split at active
+  · exact initializer_spec src s q ctx hm hc h h32 ih
+  · rw [beginRule, WP.spec_ok]
+    exact assignment_spec src s q ctx hm hc h ih
+  · contradiction
+
+theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
+  induction d with
+  | zero =>
+    intro s q k ctx hd _ _ h
+    have hz : q.depth = 0#usize := UScalar.eq_of_val_eq hd
+    rw [enter_eq, ite_eq_left hz, failed, Std.bind_ok, WP.spec_ok, hd]
+    apply Delivers.done
+    exact ⟨.refl h, rfl⟩
+  | succ d ih =>
+    intro s q k ctx hd hm hc h
+    have hn : q.depth ≠ 0#usize := by scalar_tac
+    rw [enter_eq, ite_eq_right hn]
+    step as ⟨i, hi⟩
+    by_cases active : Full.driverRules (rule.decode k) = true
+    · have eq : i.val = d := by scalar_tac
+      rw [ite_eq_left active, hd, ← eq]
+      exact beginRule_spec src s { q with depth := i } _ ctx hm hc h h32 (eq.symm ▸ ih) _ active
+    rw [ite_eq_right active, forward_answer _ _ _ _ _ active, forward]
+    apply WP.spec_bind (dispatch.parse_rule_spec src s q k ctx hm hc h h32)
+    rintro ⟨v, t⟩ result
+    rw [WP.spec_ok]
+    exact Delivers.done result
+
+theorem probe_incremental_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (k : rule.Rule) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
+    (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    probe_incremental src s q k ⦃ r out =>
+      dispatch.StagePost (dispatch.ValueRel (specSource src)) s r out
+        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+          q.depth.val (rule.decode k) ctx q.pos.val) ⦄ :=
+  Delivers.run (enter_spec src h32 q.depth.val s q k ctx rfl hm hc h)
+
+end seedbed_typescript.parser.driver
