@@ -2181,10 +2181,11 @@ parser left by the `else` attempt. The proof requires the header and
 `else` conditions only on the paths that reach them.
 
 `linked/CompoundEntry.antt` follows the same statement order with
-`if`, `with`, `for` and `while` enabled. Their guards call the corresponding parser
-at the current position only on a matching keyword. Each miss passes
-the updated parser to the next alternative. The other three guards
-must miss if reached. A miss on `while` reaches the `match` test.
+`if`, `with`, `for`, `try` and `while` enabled. Their guards call the
+corresponding parser at the current position only on a matching
+keyword. Each miss passes the updated parser to the next alternative.
+The function and class guards must miss if reached. A miss on `while`
+reaches the `match` test.
 The `with` and `for` guards both accept `async`. In the full sequence,
 the earlier function guard still excludes `async`.
 The nested block conditions come from `Nesting.lines`.
@@ -2900,8 +2901,8 @@ state on a miss or error, under the same token conditions.
 `linked/Nesting.antt` indexes the compound statement condition.
 At zero, `CompoundOrder.Ready` covers the depth limit and missed
 guards. At a successor, `CompoundEntry.Input` can accept `if`,
-`with`, `for` and `while` with every body at the preceding index. Each sibling
-gets the same index. The index is a proof parameter independent of
+`with`, `for`, `try` and `while` with every body at the preceding index.
+Each sibling gets the same index. The index is a proof parameter independent of
 the parser's depth budget. The file and its diagnostic retry can use
 different indices. Each still needs the header and simple statement
 conditions on the paths that call those parsers.

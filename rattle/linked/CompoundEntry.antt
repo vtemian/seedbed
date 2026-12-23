@@ -1,10 +1,10 @@
 from Prim.Native.Nat use ℕ, ◌<◌
 from ml.Proofs.Parser.AltChain use guard_p_fn
-from ml.Proofs.Parser.CompoundAlt use guard1, guard2, compound_if_eq, compound_while_eq, compound_for_eq, compound_with_eq
+from ml.Proofs.Parser.CompoundAlt use guard1, guard2, compound_if_eq, compound_try_eq, compound_while_eq, compound_for_eq, compound_with_eq
 from ml.Proofs.Parser.LoopTryTotal use parse_compound_stmt-eq_def
 from ml.SeedbedPython.FunsPart023 use compound_function_def, parse_for_stmt, compound_try, parse-match_stmt
 from ml.SeedbedPython.FunsPart024 use compound_class_def, compound_for, compound_if, compound_while, compound_with,
-    parse_compound_stmt, parse_if_stmt, parse_while_stmt, parse_with_stmt
+    parse_compound_stmt, parse_if_stmt, parse_try_stmt, parse_while_stmt, parse_with_stmt
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -25,6 +25,7 @@ from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
 from Rattle.seedbed_python.specs.TokenChoice use tested
+from Rattle.seedbed_python.specs.TryStatement use Input as Attempt
 from Rattle.seedbed_python.specs.WhileLoop use Node, Input as Loop
 from Rattle.seedbed_python.specs.Wildcard use Miss, absent
 from Rattle.seedbed_python.specs.WithStatement use Input as Context
@@ -101,6 +102,17 @@ pub enter_for : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r :
     (¬ loop_start.1 old i → Miss old new r) → ForTest L xs old new i d r
 enter_for L = guarded loop_start (Iteration L) parse_for_stmt compound_for compound_for_eq
 
+abbrev Try : Domain → Domain
+Try L = Need (one model.TokenKind-kw_try-con) (Attempt L)
+
+abbrev pub TryTest : Domain → Evidence
+TryTest L = Claim word_code project.tree-NodeId compound_try (Try L)
+
+pub enter_try : (L : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Has old.tokens i rt.KwTry → Claim word_code project.tree-NodeId parse_try_stmt (Attempt L) xs old new i d r) ×
+    (¬ Has old.tokens i rt.KwTry → Miss old new r) → TryTest L xs old new i d r
+enter_try L = guarded (one model.TokenKind-kw_try-con) (Attempt L) parse_try_stmt compound_try compound_try_eq
+
 abbrev While : Domain → Domain
 While L = Need (one model.TokenKind-kw_while-con) (Loop L)
 
@@ -120,7 +132,7 @@ plan L =
     let next = alt word_code project.tree-NodeId in
     let pattern = leaf word_code project.tree-NodeId parse-match_stmt (λ xs old i d. 0 < d → Missing xs old i) in
     let loops = next compound_while (While L) pattern in
-    let handlers = next compound_try (skip guard.start_try.1) loops in
+    let handlers = next compound_try (Try L) loops in
     let iter = next compound_for (For L) handlers in
     let context = next compound_with (With L) iter in
     let classes = next compound_class_def (skip guard.start_class_def.1) context in

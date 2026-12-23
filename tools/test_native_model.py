@@ -1970,19 +1970,19 @@ class ImplementationLinks(unittest.TestCase):
         native_model.compound_order(self.root)
         native_model.compound_entry(self.root)
         proof = self.lib.read_text()
-        for child in ("if", "with", "for", "while"):
+        enabled = {2: "if", 4: "with", 5: "for", 6: "try", 7: "while"}
+        for child in enabled.values():
             self.assertIn(f"known.parse_{child}_stmt.ensures.action level", proof)
-        before_if = ("-in_err-budget", "-in-Some")
-        before_with = (*before_if, "-in_err-found-2", "-in-Some-2", "-in-Some-3")
-        before_for = (*before_with, "-in_err-found-4", "-in-Some-4")
-        before_while = (*before_for, "-in_err-found-5", "-in-Some-5", "-in-Some-6")
-        for path in (*before_while, "-in_err-found-7", "-in-Some-7", ""):
+        paths = {"-in_err-budget": 0, "": 7}
+        for index in range(1, 8):
+            suffix = f"-{index}" if index > 1 else ""
+            for outcome in ("-in_err-found", "-in-Some"):
+                paths[outcome + suffix] = index
+        for path, last in paths.items():
             key = f"parse_compound_stmt-returns{path}-clause-action known = λ level. enter_compound (layers.lines level)"
             body = proof.split(key, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.compound_if-found.ensures.action level" in body, path not in before_if)
-            self.assertEqual("known.compound_with-found.ensures.action level" in body, path not in before_with)
-            self.assertEqual("known.compound_for-found.ensures.action level" in body, path not in before_for)
-            self.assertEqual("known.compound_while-found.ensures.action level" in body, path not in before_while)
+            for index, child in enabled.items():
+                self.assertEqual(f"known.compound_{child}-found.ensures.action level" in body, index <= last)
             self.assertEqual("known.parse_match_stmt.ensures.model" in body, not path)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
