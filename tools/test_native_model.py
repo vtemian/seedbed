@@ -638,6 +638,28 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.annotation_value-value.ensures.annotation f", saved)
         self.assertIn("known.finish.ensures.model", saved)
 
+    def test_starred_parameters_read_the_matching_default_before_finishing(self):
+        path = "src/parser/type_param.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.starred_parameters(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/type_param", original).split(),
+                         port_runtime.erase("parser/type_param", linked).split())
+        proof = self.lib.read_text()
+        for name, child in (("type_var_tuple", "parse_type_param_starred_default"),
+                            ("param_spec", "parse_type_param_default")):
+            def clause(suffix):
+                key = f"{name}-returns{suffix}-clause-parameter known ="
+                return proof.split(key, 1)[1].split("\n\n", 1)[0]
+
+            self.assertNotIn(child, clause("-then-not-at"))
+            self.assertIn(f"known.{child}-found.ensures.edge (ready starts)", clause("-in_err-found"))
+            self.assertNotIn("known.finish", clause("-in_err-found"))
+            self.assertIn("known.match-found.branch", clause(""))
+            self.assertIn("known.node_range.ensures.model", clause(""))
+            self.assertIn("known.finish.ensures.model", clause(""))
+
     def test_annotated_name_stores_the_name_after_the_annotation_and_optional_value(self):
         path = "src/parser/statement.rt"
         original = (native_model.link.RATTLE / path).read_text()

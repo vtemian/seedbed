@@ -1145,6 +1145,12 @@ augmented assignments in order. A miss passes the resulting state
 to the next alternative at the original position. The entry
 conditions apply only to alternatives reached along this path.
 
+`linked/StarredParameter.antt` follows `*Ts` and `**P` through the
+name test and the respective starred or ordinary default. A missing
+default leaves the end just after the name. The name spans one token
+and the parameter spans the prefix through the end of the default.
+The expression entry condition applies only after the equals sign.
+
 `linked/StarredTarget.antt` consumes one star and rejects a second
 before calling the child. A hit builds a store node spanning from
 the first star to the child end. A miss retries the unstarred rule

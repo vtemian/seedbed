@@ -3613,6 +3613,32 @@ def annotated_target(target):
           label="assignment", evidence=expression_depth(cases))
 
 
+def parameter_option(child, arg, entry, tail):
+    call = f"""known.borrow-{child}.new, known.{child}-{arg}.result,
+            known.{child}-{arg}.ensures.edge ({entry})"""
+    cases = {f"-in_err-{arg}": f"({call}, inl (known.in_err-{arg}.field-0, known.in_err-{arg}.is, refl, known.end-state))"}
+    for suffix, term in tail.items():
+        cases[suffix] = f"""({call}, inr (known.in_ok-{arg}.field-0, known.in_ok-{arg}.is,
+            ((known.match-{arg}.value-field-0, known.match-{arg}.value-field-1),
+             elim known.match-{arg}.branch [
+               | inl way ↦ grind only (way.in-Some.is, way.value-field-0-is, way.value-field-1-is)
+               | inr way ↦ grind only (way.in-None.is, way.value-field-0-is, way.value-field-1-is)
+             ], {term})))"""
+    return cases
+
+
+def starred_parameters(target):
+    finish = {"": "(known.node_range.result, known.node_range.ensures.model, known.finish.ensures.model)"}
+    for name, child, tag in (("type_var_tuple", "parse_type_param_starred_default", "Tuple"),
+                             ("param_spec", "parse_type_param_default", "Spec")):
+        cases = {"-then-not-at": "(λ _. grind default_tactic)"}
+        for path, proof in parameter_option(child, "found", "ready starts", finish).items():
+            cases[path] = f"(λ ready. ((λ starts. {proof}), grind default_tactic))"
+        paths(target, "parser/type_param", name, native_atoms.signature(name), "StarredParameter", tag,
+              tag.lower() + "_model", tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True,
+              label="parameter", evidence=cases)
+
+
 def annotated_name(target):
     save = """(known.borrow-store_name.new, known.store_name-target.result,
             grind only (known.at.ensures.bound, known.if-not-at.is, known.parse_expression-found.ensures.frame.0,
@@ -4699,7 +4725,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
                "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget",
                "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented", "AssignmentScan",
-               "AssignedTargets", "ChainedAssignment", "Assignment",
+               "AssignedTargets", "ChainedAssignment", "Assignment", "StarredParameter",
                "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
@@ -4845,6 +4871,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     target_memo(target)
     single_targets(target)
     annotation_parts(target)
+    starred_parameters(target)
     annotated_name(target)
     annotated_target(target)
     augmented_assignment(target)
