@@ -171,8 +171,8 @@ example : (match generatorAt .new_expression "new.target" 2,
       n.kind == .metaProperty && tr.marks.contains ⟨.primary_expression, "new_target", 0, 10⟩
     | _, _ => false) = true := by decide +kernel
 
-example : (match generatorAt .primary_expression "new C" 3, generatorAt .primary_expression "{}" 3 with
-    | .fail (.pending .member_expression), .fail (.pending .property_list) => true
+example : (match generatorAt .primary_expression "new C" 3, generatorAt .primary_expression "{}" 5 with
+    | .fail (.pending .member_expression), .fail (.pending .get_accessor) => true
     | _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .property "...yield" 3, generatorAt .property "x" 2 with
@@ -180,5 +180,18 @@ example : (match generatorAt .property "...yield" 3, generatorAt .property "x" 2
       n.kind == .spreadAssignment && tr.marks.map Initial.Mark.rule ==
         [.property, .assignment_expression, .yield_expression]
     | _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .arguments " (yield, ...yield )" 5 with
+    | .hit value 19 tr =>
+      value.span == ⟨1, 19⟩ && value.items.span == ⟨2, 17⟩ && !value.items.trailingComma &&
+      value.items.values.map Node.kind == [.yieldExpression, .spreadElement] &&
+      tr.tokens.map Token.kind == [.leftParen, .kwYield, .comma, .ellipsis, .kwYield, .rightParen]
+    | _ => false) = true := by decide +kernel
+
+example : (match generatorAt .object_literal "{...yield,...yield}" 5,
+    generatorAt .property_list "...yield, @x" 4, generatorAt .arguments "(yield,)" 5 with
+    | .hit n 19 tr, .fail (.syntaxError 10), .fail (.pending .arrow_function) =>
+      n.kind == .objectLiteralExpression && tr.marks.contains ⟨.property_list, "list", 1, 18⟩
+    | _, _, _ => false) = true := by decide +kernel
 
 end Spec.TypeScript.Full.DriverExamples

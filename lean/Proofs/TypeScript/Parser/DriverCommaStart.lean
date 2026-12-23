@@ -1,0 +1,115 @@
+import Proofs.TypeScript.Parser.DriverCommaTail
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.comma
+
+open Spec.TypeScript
+open list (Head)
+
+private theorem next_past_end (src : Slice U8) (s : full.Parser) (head : Head)
+    (depth : Nat) (h : s.log.Valid) (past : (specSource src).length < head.items.span.stop.val) :
+    comma.next src s.mode .Properties head ⦃ k => Delivers src depth
+      (relatedPost (dispatch.ItemsValue (specSource src)) s
+        (.fail (.lexical ⟨.invalidPosition, head.items.span.stop.val⟩))) k s ⦄ := by
+  simp only [comma.next, Std.bind_ok, ↓reduceIte]
+  apply WP.spec_bind (scanner.scan_correct src head.items.span.stop .Normal s.mode)
+  intro item hs
+  rw [Initial.scan, ite_eq_left past] at hs
+  cases item with
+  | Ok _ => simp [specScan] at hs
+  | Err e =>
+    simp only [specScan, ScanResult.error.injEq] at hs
+    simp only [failed, WP.spec_ok, ← hs]
+    apply Delivers.done
+    exact ⟨.refl h, rfl⟩
+
+private theorem empty_prefix {α : Type} (reply : Initial.Reply α) :
+    Initial.prependReply {} reply = reply := by
+  cases reply <;> rfl
+
+theorem properties_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (ih : Children src q.depth.val) :
+    (do let step ← properties src s q; ok (step, s)) ⦃ k t => Delivers src (q.depth.val + 1)
+      (relatedPost (dispatch.ItemsValue (specSource src)) s
+        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+          (q.depth.val + 1) .property_list ctx q.pos.val)) k t ⦄ := by
+  rw [Full.run_incremental_property_list (extra := Full.driverRules) q.depth.val rfl]
+  let head : Head := ⟨s.log.live, q.pos, q.depth, q.context,
+    ⟨⟨q.pos, q.pos⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
+  simp only [properties, trace.Trace.checkpoint, list.begin_eq, Std.bind_ok]
+  by_cases valid : q.pos.val ≤ (specSource src).length
+  · have ready := Head.Valid.initial (specSource src) s s.log.live q.pos q.depth
+      q.context q.pos (Nat.le_refl _) valid
+    have tail := tail_spec src s s .Properties head ctx (Full.emptyArrayItems q.pos.val) {}
+      q.depth.val ((specSource src).length - q.pos.val + 1) h ih hm hc rfl rfl (.refl h) ready
+      (by simp) (Nat.lt_succ_self _)
+    rw [empty_prefix] at tail
+    apply WP.spec_bind tail
+    intro k started
+    rw [WP.spec_ok]
+    exact started.mono fun _ _ result => dispatch.StagePost.tagged result
+      .property_list "list" q.pos.val
+  · have past := Nat.lt_of_not_ge valid
+    have bad : Initial.scan (specSource src) q.pos.val .normal ctx.mode =
+        .error ⟨.invalidPosition, q.pos.val⟩ := by
+      rw [Initial.scan, ite_eq_left past]
+    simp only [Full.commaCollect, Full.commaItemsTail, Full.emptyArrayItems, Full.propertyRead,
+      bad, Initial.bindReply, Initial.markReply]
+    apply WP.spec_bind (next_past_end src s head (q.depth.val + 1) h past)
+    intro k started
+    rw [WP.spec_ok]
+    exact started
+
+theorem arguments_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (ih : Children src q.depth.val) :
+    arguments src s q ⦃ k t => Delivers src (q.depth.val + 1)
+      (relatedPost (dispatch.DelimitedValue (specSource src)) s
+        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+          (q.depth.val + 1) .arguments ctx q.pos.val)) k t ⦄ := by
+  rw [Full.run_incremental_arguments (extra := Full.driverRules) q.depth.val rfl, Full.argumentsReply]
+  unfold arguments
+  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  intro item hs
+  simp only [specGoal, ← hm] at hs
+  rw [← hs]
+  cases item with
+  | Err e =>
+    simp only [failed, Std.bind_ok, WP.spec_ok]
+    apply Delivers.done
+    exact ⟨.refl h, rfl⟩
+  | Ok left =>
+    have bounds := primary.scanned_bounds (x := left) hs.symm
+    simp only [specScan, kind_ne, Std.bind_ok,
+      show (specToken left).kind = specTokenKind left.kind by rfl,
+      show specTokenKind .LeftParen = .leftParen by rfl]
+    by_cases hl : specTokenKind left.kind = .leftParen
+    case neg =>
+      simp only [ite_eq_right hl, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+      apply Delivers.done
+      exact ⟨.refl h, rfl, rfl⟩
+    simp only [ite_eq_left hl, Bool.false_eq_true, ↓reduceIte, trace.Trace.checkpoint,
+      list.begin_eq, Std.bind_ok]
+    step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩
+    rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
+    · simp only [failed, Std.bind_ok, WP.spec_ok]
+      apply Delivers.done
+      exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
+    have ext := full.Extends.append_log (s := s) hv ht
+    let t := { s with log }
+    let head : Head := ⟨s.log.live, left.span.start, q.depth, q.context,
+      ⟨⟨left.span.stop, left.span.stop⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
+    have valid := Head.Valid.initial (specSource src) t s.log.live left.span.start q.depth
+      q.context left.span.stop bounds.1 bounds.2
+    have tail := tail_spec src s t .Arguments head ctx (Full.emptyArrayItems left.span.stop.val)
+      {tokens := [specToken left]} q.depth.val
+      ((specSource src).length - left.span.stop.val + 1) h ih hm hc rfl rfl ext valid
+      (by simp [t, ht]) (Nat.lt_succ_self _)
+    apply WP.spec_bind tail
+    intro k started
+    rw [WP.spec_ok]
+    exact started.mono fun _ _ result => dispatch.StagePost.tagged result
+      .arguments "parentheses" q.pos.val
+
+end seedbed_typescript.parser.driver.comma

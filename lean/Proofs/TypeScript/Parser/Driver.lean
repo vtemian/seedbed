@@ -16,6 +16,7 @@ import Proofs.TypeScript.Parser.DriverArrayElements
 import Proofs.TypeScript.Parser.DriverArrayLiteral
 import Proofs.TypeScript.Parser.DriverPrimary
 import Proofs.TypeScript.Parser.DriverConstructor
+import Proofs.TypeScript.Parser.DriverCommaStart
 import Spec.TypeScript.Full.IncrementalGrowth
 open Aeneas Aeneas.Std Result
 
@@ -91,6 +92,10 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     ok (next, s)
   | .primary_expression => atom.start src s q
   | .property => array.spread src s q .Property
+  | .property_list => do
+    let step ← comma.properties src s q
+    ok (step, s)
+  | .arguments => comma.arguments src s q
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -188,6 +193,8 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact result
   · exact atom.start_spec src s q ctx hm hc h h32 ih
   · exact array.spread_spec src s q .Property ctx hm hc h h32 ih
+  · exact comma.properties_spec src s q ctx hm hc h ih
+  · exact comma.arguments_spec src s q ctx hm hc h ih
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
