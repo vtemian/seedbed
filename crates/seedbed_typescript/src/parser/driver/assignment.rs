@@ -98,10 +98,9 @@ pub(super) fn after_operator(state: &mut Parser, head: &Head, reply: Reply) -> S
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Reply, Stack, Step, enter, probe_incremental, resume};
+    use super::super::probe_incremental;
     use crate::full::{Context, Kind, NodeId, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
-    use alloc::vec::Vec;
 
     const ASSIGNMENT: Rule = Rule::Node(NodeRule::AssignmentExpression);
 
@@ -114,34 +113,6 @@ mod tests {
                 allow_in: false,
                 ..Context::root()
             },
-        }
-    }
-
-    fn with_arrow_miss(src: &[u8], state: &mut Parser, q: Request) -> Reply {
-        let mut stack = Stack {
-            slots: Vec::new(),
-            live: 0,
-        };
-        let mut step = enter(src, state, q, ASSIGNMENT);
-        loop {
-            let reply = match step {
-                Step::Call(Rule::Node(NodeRule::ArrowFunction), child, frame)
-                    if child.depth > 0 =>
-                {
-                    step = resume(src, state, frame, Err(StageError::Parse(ParseError::Miss)));
-                    continue;
-                }
-                Step::Call(rule, child, frame) => {
-                    stack.push(frame);
-                    step = enter(src, state, child, rule);
-                    continue;
-                }
-                Step::Done(reply) => reply,
-            };
-            let Some(next) = stack.pop() else {
-                return reply;
-            };
-            step = resume(src, state, next, reply);
         }
     }
 
@@ -159,13 +130,23 @@ mod tests {
     }
 
     #[test]
-    fn pending_arrow_precedes_the_fallback() {
+    fn the_right_operand_prefers_an_arrow_with_an_assignment_body() {
         let mut state = Parser::empty(Mode::Ts);
-        assert!(matches!(
-            probe_incremental(b"a=b", &mut state, request(0), ASSIGNMENT),
-            Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
-        ));
-        assert_eq!(state.log.checkpoint(), 0);
+        let src = b"x = y => z += w";
+        let Ok(Value::Node(root)) = probe_incremental(src, &mut state, request(0), ASSIGNMENT)
+        else {
+            panic!("expected an assignment")
+        };
+        assert_eq!(root.span.stop, src.len());
+        let (_, right) = binary(&state, root.id, TokenKind::Equal);
+        let Kind::SimpleArrow { body, .. } = state.node(right).unwrap().kind else {
+            panic!("expected an arrow on the right")
+        };
+        let (left, last) = binary(&state, body, TokenKind::PlusAssign);
+        assert_eq!(state.node(left).unwrap().span.start, 9);
+        assert_eq!(state.node(last).unwrap().span.stop, src.len());
+        assert_eq!(state.log.checkpoint(), 7);
+        assert!(matches!(state.log.token(3).unwrap().kind, TokenKind::Arrow));
     }
 
     #[test]
@@ -189,7 +170,8 @@ mod tests {
             ("a??=b", TokenKind::NullishAssign),
         ] {
             let mut state = Parser::empty(Mode::Tsx);
-            let Ok(Value::Node(root)) = with_arrow_miss(src.as_bytes(), &mut state, request(0))
+            let Ok(Value::Node(root)) =
+                probe_incremental(src.as_bytes(), &mut state, request(0), ASSIGNMENT)
             else {
                 panic!("expected {src} to assign")
             };
@@ -206,7 +188,8 @@ mod tests {
     fn assignments_associate_right_and_preserve_no_in() {
         let mut state = Parser::empty(Mode::Ts);
         let src = b" a.b = c += d in e";
-        let Ok(Value::Node(root)) = with_arrow_miss(src, &mut state, request(0)) else {
+        let Ok(Value::Node(root)) = probe_incremental(src, &mut state, request(0), ASSIGNMENT)
+        else {
             panic!("expected nested assignments")
         };
         assert_eq!((root.span.start, root.span.stop), (1, 13));
@@ -224,7 +207,8 @@ mod tests {
     fn only_a_left_hand_side_takes_the_assignment_suffix() {
         for (src, stop, count) in [("a + b = c", 5, 3), ("x++ ||= y", 3, 2), ("!x=y", 2, 2)] {
             let mut state = Parser::empty(Mode::Ts);
-            let Ok(Value::Node(root)) = with_arrow_miss(src.as_bytes(), &mut state, request(0))
+            let Ok(Value::Node(root)) =
+                probe_incremental(src.as_bytes(), &mut state, request(0), ASSIGNMENT)
             else {
                 panic!("expected a conditional head")
             };
@@ -237,11 +221,11 @@ mod tests {
     fn the_operator_commits_to_an_operand_and_preserves_lexical_errors() {
         let mut state = Parser::empty(Mode::Ts);
         assert!(matches!(
-            with_arrow_miss(b"a =   ;", &mut state, request(0)),
+            probe_incremental(b"a =   ;", &mut state, request(0), ASSIGNMENT),
             Err(StageError::Parse(ParseError::SyntaxError { offset: 3 }))
         ));
         assert!(matches!(
-            with_arrow_miss(b"a=/*", &mut state, request(0)),
+            probe_incremental(b"a=/*", &mut state, request(0), ASSIGNMENT),
             Err(StageError::Parse(ParseError::Lexical(
                 LexError::UnterminatedComment { offset: 4 }
             )))
@@ -255,7 +239,7 @@ mod tests {
         let name = Rule::Node(NodeRule::IdentifierReference);
         assert!(probe_incremental(src, &mut state, request(0), name).is_ok());
         assert!(matches!(
-            with_arrow_miss(src, &mut state, request(1)),
+            probe_incremental(src, &mut state, request(1), ASSIGNMENT),
             Err(StageError::Pending(Rule::Node(NodeRule::Type)))
         ));
         assert_eq!(state.log.checkpoint(), 1);

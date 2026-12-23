@@ -834,36 +834,47 @@ mod tests {
         ));
     }
 
-    fn miss_initializer(src: &[u8]) -> Step {
+    #[test]
+    fn initializer_forwards_the_assignment_value_without_the_leading_equal() {
+        let src = b" = y = z";
         let mut state = Parser::empty(Mode::Tsx);
         let init = Rule::Node(NodeRule::Initializer);
-        let Step::Call(Rule::Node(NodeRule::AssignmentExpression), child, frame) =
-            enter(src, &mut state, request(2), init)
-        else {
-            panic!("expected an initializer assignment")
+        let Ok(Value::Node(value)) = probe_incremental(src, &mut state, request(64), init) else {
+            panic!("expected an initializer")
         };
-        assert_eq!(child.pos, 2);
-        let miss = Err(StageError::Parse(ParseError::Miss));
-        let result = resume(src, &mut state, frame, miss);
+        assert_eq!((value.span.start, value.span.stop), (3, src.len()));
+        assert!(matches!(
+            state.node(value.id).unwrap().kind,
+            Kind::BinaryExpression(..)
+        ));
+        assert_eq!(state.log.checkpoint(), 4);
+        assert!(matches!(state.log.token(0).unwrap().kind, TokenKind::Equal));
+    }
+
+    fn failed_initializer(src: &[u8]) -> StageError {
+        let mut state = Parser::empty(Mode::Tsx);
+        let init = Rule::Node(NodeRule::Initializer);
+        let Err(issue) = probe_incremental(src, &mut state, request(64), init) else {
+            panic!("expected an initializer error")
+        };
         assert_eq!(state.log.checkpoint(), 1);
         assert!(matches!(state.log.token(0).unwrap().kind, TokenKind::Equal));
-        result
+        issue
     }
 
     #[test]
     fn initializer_miss_skips_trivia_except_at_eof() {
         for (text, expected) in [(" = /*π*/ ;", 10), (" =  ]", 4), (" = // tail", 2)] {
             assert!(matches!(
-                miss_initializer(text.as_bytes()),
-                Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset })))
-                    if offset == expected
+                failed_initializer(text.as_bytes()),
+                StageError::Parse(ParseError::SyntaxError { offset }) if offset == expected
             ));
         }
         assert!(matches!(
-            miss_initializer(b" = /*"),
-            Step::Done(Err(StageError::Parse(ParseError::Lexical(
-                LexError::UnterminatedComment { offset: 5 }
-            ))))
+            failed_initializer(b" = /*"),
+            StageError::Parse(ParseError::Lexical(LexError::UnterminatedComment {
+                offset: 5
+            }))
         ));
     }
 
