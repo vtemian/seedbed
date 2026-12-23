@@ -61,7 +61,7 @@ def CommaProgress (src : Source) (element : Nat → Reply Node) : Prop :=
 theorem ArrayProgress.comma (h : ArrayProgress src element) : CommaProgress src element := by
   intro p v q tr valid hit
   have step := h valid hit
-  exact ⟨step.1.le, step.2⟩
+  exact ⟨Nat.le_of_lt step.1, step.2⟩
 
 private theorem commaPair_progress {pair : Token × Node} (progress : CommaProgress src element)
     (hit : commaPair src ctx element pos = .hit pair stop tr) :

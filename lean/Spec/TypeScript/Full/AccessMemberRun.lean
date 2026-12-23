@@ -130,7 +130,7 @@ private theorem angle_choice (s : AccessSite) :
     cases instantiationCheck src ctx call s.optional q with
     | ok => rfl
     | error why =>
-      cases why <;> simp [rebaseCheck, optReply, markReply, actionGroup, choiceReply,
+      cases why <;> simp [rebaseCheck, optReply, markReply, actionGroup,
         Derivation.append, AccessSite.instLabel]
 
 private theorem eval_actions (s : AccessSite) :

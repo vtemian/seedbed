@@ -100,7 +100,7 @@ private theorem resolve_list_mark (site : AngleSite) (a : Reply Delimited) :
       simp only [AngleSite.resolve, markReply, typeProbeReply]
       cases scan src q .normal ctx.mode with
       | error => rfl
-      | ok t => cases typeFollowLabel src ctx t <;> rfl
+      | ok t => cases h : typeFollowLabel src ctx t <;> simp [h]
 
 private theorem eval_angleListReply (site : AngleSite) :
     site.resolve src ctx (markReply site.owner "list" pos (eval (owner := site.owner)
