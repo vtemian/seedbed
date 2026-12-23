@@ -128,6 +128,44 @@ fn named(t: &Table, kind: &K) -> Status {
 }
 
 fn compound(t: &Table, kind: &K) -> Status {
+    if let K::ImportType {
+        argument,
+        attributes,
+        qualifier,
+        arguments,
+    } = kind
+    {
+        return join(
+            t.child(*argument),
+            join(
+                t.optional(*attributes),
+                join(t.optional(*qualifier), t.optional_items(arguments)),
+            ),
+        );
+    }
+    if let K::NamedTupleMember {
+        dots,
+        name,
+        question,
+        ty,
+    } = kind
+    {
+        return join(
+            t.optional(*dots),
+            join(t.child(*name), join(t.optional(*question), t.child(*ty))),
+        );
+    }
+    if let K::TypePredicate {
+        modifier,
+        subject,
+        ty,
+    } = kind
+    {
+        return join(
+            t.optional(*modifier),
+            join(t.child(*subject), t.optional(*ty)),
+        );
+    }
     if let K::ConditionalType(check, bound, yes, no) = kind {
         return join(
             t.child(*check),
@@ -368,44 +406,18 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::NewExpression(i, xs) | K::TypeReference(i, xs) | K::TypeQuery(i, xs) => {
             join(t.child(*i), t.optional_items(xs))
         }
-        K::ImportType {
-            argument,
-            attributes,
-            qualifier,
-            arguments,
-        } => join(
-            t.child(*argument),
-            join(
-                t.optional(*attributes),
-                join(t.optional(*qualifier), t.optional_items(arguments)),
-            ),
-        ),
-        K::NamedTupleMember {
-            dots,
-            name,
-            question,
-            ty,
-        } => join(
-            t.optional(*dots),
-            join(t.child(*name), join(t.optional(*question), t.child(*ty))),
-        ),
-        K::TypePredicate {
-            modifier,
-            subject,
-            ty,
-        } => join(
-            t.optional(*modifier),
-            join(t.child(*subject), t.optional(*ty)),
-        ),
         K::BinaryExpression(lhs, op, rhs) => join(t.child(*lhs), join(t.child(*op), t.child(*rhs))),
         K::JsxNamespacedName { .. }
         | K::PropertyAccessExpression { .. }
         | K::ImportClause { .. }
         | K::ImportSpecifier { .. }
         | K::ExportSpecifier { .. } => named(t, &n.kind),
-        K::BindingElement { .. } | K::ConditionalExpression(..) | K::ConditionalType(..) => {
-            compound(t, &n.kind)
-        }
+        K::ImportType { .. }
+        | K::NamedTupleMember { .. }
+        | K::TypePredicate { .. }
+        | K::BindingElement { .. }
+        | K::ConditionalExpression(..)
+        | K::ConditionalType(..) => compound(t, &n.kind),
         K::SimpleArrow { .. } | K::ParenArrow { .. } => arrow(t, &n.kind),
         K::FunctionType { .. } | K::ConstructorType { .. } => callable(t, &n.kind),
         K::ThisParameter { .. }
