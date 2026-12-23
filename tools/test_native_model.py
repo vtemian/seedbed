@@ -660,6 +660,31 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.node_range.ensures.model", clause(""))
             self.assertIn("known.finish.ensures.model", clause(""))
 
+    def test_type_variable_reads_the_default_after_the_bound_and_retries_only_on_miss(self):
+        path = "src/parser/type_param.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.type_parameter(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/type_param", original).split(),
+                         port_runtime.erase("parser/type_param", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(name, suffix=""):
+            key = f"{name}-returns{suffix}-clause-parameter known ="
+            return proof.split(key, 1)[1].split("\n\n", 1)[0]
+
+        self.assertNotIn("parse_type_param_bound", clause("type_var", "-then-not-at"))
+        self.assertNotIn("parse_type_param_default", clause("type_var", "-in_err-found"))
+        self.assertNotIn("known.finish", clause("type_var", "-in_err-found-2"))
+        self.assertIn("known.match-found-2.branch", clause("type_var"))
+        self.assertIn("way.in-None-found.is", clause("type_var"))
+        self.assertIn("known.parse_type_param_default-found.ensures.edge (allowed)", clause("type_var"))
+        self.assertNotIn("type_var", clause("parse_type_param", "-in_err-budget"))
+        self.assertNotIn("type_var_tuple", clause("parse_type_param", "-in-Some"))
+        self.assertNotIn("param_spec", clause("parse_type_param", "-in_err-found-2"))
+        self.assertIn("known.param_spec.ensures.parameter", clause("parse_type_param"))
+
     def test_annotated_name_stores_the_name_after_the_annotation_and_optional_value(self):
         path = "src/parser/statement.rt"
         original = (native_model.link.RATTLE / path).read_text()

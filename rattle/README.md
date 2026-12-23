@@ -1151,6 +1151,12 @@ default leaves the end just after the name. The name spans one token
 and the parameter spans the prefix through the end of the default.
 The expression entry condition applies only after the equals sign.
 
+`linked/TypeVariable.antt` reads the optional bound and default in
+order. The default starts at the end of the bound on a hit and just
+after the name on a miss, in the state returned by the bound parser.
+`parse_type_param` tries a variable, a tuple and a parameter spec in
+order after the depth check. Only a miss calls the next alternative.
+
 `linked/StarredTarget.antt` consumes one star and rejects a second
 before calling the child. A hit builds a store node spanning from
 the first star to the child end. A miss retries the unstarred rule
