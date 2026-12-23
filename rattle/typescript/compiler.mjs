@@ -155,6 +155,55 @@ export function declarationCases(fn) {
   return cases
 }
 
+export function statementFields(visit = ts.forEachChild) {
+  if (ts.version !== '5.9.3') throw Error('Expected TypeScript 5.9.3')
+  const path = createRequire(import.meta.url).resolve('typescript/lib/typescript.d.ts')
+  const program = ts.createProgram([path], { noLib: true, noResolve: true })
+  const file = program.getSourceFile(path)
+  if (file.parseDiagnostics.length) throw Error('Invalid compiler declarations')
+  const checker = program.getTypeChecker()
+  const scope = file.statements.find(s => ts.isModuleDeclaration(s) && s.name.text === 'ts')
+  const layouts = new Map()
+  for (const declaration of scope.body.statements) {
+    if (!ts.isInterfaceDeclaration(declaration)) continue
+    const name = declaration.name.text
+    const kind = ts.SyntaxKind[name]
+    if (!Number.isInteger(kind) || kind > ts.SyntaxKind.JSDocNamepathType ||
+        !ts.isStatement({ kind }) || kind === ts.SyntaxKind.MissingDeclaration) continue
+    const type = checker.getTypeAtLocation(declaration)
+    const property = key => type.getProperty(key)?.valueDeclaration
+    if (layouts.has(kind) || property('kind')?.type.getText() !== 'SyntaxKind.' + name) {
+      throw Error('Unexpected statement interface ' + name)
+    }
+    const fields = []
+    function add(key, array) {
+      if (typeof key !== 'string' || fields.some(f => f.key === key)) throw Error('Invalid child visit')
+      const member = property(key)
+      if (!member && name === 'NamespaceExportDeclaration' && key === 'modifiers' && array) {
+        fields.push({ key, array, type: null, optional: null })
+        return
+      }
+      if (!member || !ts.isPropertySignature(member)) throw Error(`Unknown child ${name}.${key}`)
+      const text = member.type.getText().replace(/ \| undefined$/, '')
+      const list = /^NodeArray<(.+)>$/.exec(text)
+      if (array !== !!list) throw Error(`Unexpected cardinality of ${name}.${key}`)
+      fields.push({ key, array, type: list ? list[1] : text, optional: !!member.questionToken })
+    }
+    const node = new Proxy({ kind }, { get: (_, key) => key === 'kind' ? kind : key })
+    visit(node, key => add(key, false), key => add(key, true))
+    if (!fields.length && name !== 'EmptyStatement' && name !== 'DebuggerStatement') {
+      throw Error('Missing visits for ' + name)
+    }
+    layouts.set(kind, { name, fields })
+  }
+  for (let kind = 0; kind <= ts.SyntaxKind.JSDocNamepathType; kind++) {
+    if (ts.isStatement({ kind }) && kind !== ts.SyntaxKind.MissingDeclaration && !layouts.has(kind)) {
+      throw Error('Missing statement interface ' + kind)
+    }
+  }
+  return new Map([...layouts].sort(([a], [b]) => a - b))
+}
+
 export function compilerRules() {
   const functions = parserFunctions()
   const root = functions.get('parseSourceFileWorker')

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
-import { compilerRules, declarationCases, parserFunctions, statementCases } from './compiler.mjs'
+import { compilerRules, declarationCases, parserFunctions, statementCases, statementFields } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -210,6 +210,32 @@ test('the compiler declaration switch resolves fallthrough, imports and nested e
   assert.throws(mutate('case 115 ', 'case 121 '), /Duplicate or invalid/)
   assert.throws(mutate('parseExportAssignment', 'parseExportDeclaration'), /Unexpected export dispatch/)
   assert.throws(mutate('283 ', '284 '), /Expected missing declaration/)
+})
+
+test('statement children follow compiler visits and inherited declaration types', () => {
+  const layouts = statementFields()
+  assert.equal(layouts.size, 30)
+  const fields = kind => layouts.get(ts.SyntaxKind[kind]).fields
+  assert.deepEqual(fields('IfStatement'), [
+    { key: 'expression', array: false, type: 'Expression', optional: false },
+    { key: 'thenStatement', array: false, type: 'Statement', optional: false },
+    { key: 'elseStatement', array: false, type: 'Statement', optional: true }
+  ])
+  const body = { key: 'statement', array: false, type: 'Statement', optional: false }
+  assert.deepEqual(fields('DoStatement'), [body, fields('IfStatement')[0]])
+  assert.deepEqual(fields('WhileStatement'), [fields('IfStatement')[0], body])
+  assert.deepEqual(fields('Block'), [{ key: 'statements', array: true, type: 'Statement', optional: false }])
+  assert.deepEqual(fields('EmptyStatement'), [])
+  assert.deepEqual(fields('NamespaceExportDeclaration')[0],
+    { key: 'modifiers', array: true, type: null, optional: null })
+  assert.throws(() => statementFields((node, one) => ts.forEachChild(node, one, one)),
+    /Unexpected cardinality/)
+  assert.throws(() => statementFields(() => {}), /Missing visits/)
+  assert.throws(() => statementFields((node, one) => one('absent')), /Unknown child/)
+  assert.throws(() => statementFields((node, one, many) => {
+    ts.forEachChild(node, one, many)
+    ts.forEachChild(node, one, many)
+  }), /Invalid child visit/)
 })
 
 test('the compiler inventory follows callbacks and source file reparsing', () => {
