@@ -1032,7 +1032,9 @@ exhaustion.
 `linked/TargetSequence.antt` compares the parenthesized tuple target
 with its two alternatives. If the comma loop ends where the first
 target ended, the first alternative misses. The second requires a
-comma and builds a singleton. The enclosing tuple checks the closing
+comma and builds a singleton. Both attempts use the same target
+nesting index, including when a fresh lookup is needed after a
+miss. The enclosing tuple checks the closing
 parenthesis before storing any list.
 
 `linked/TargetAtom.antt` selects the name action first for assignment

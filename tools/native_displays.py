@@ -17,7 +17,7 @@ RULES = (
     ("target", "list_target", "list-target", "parse_star_targets_list_seq", "late.parse-star_targets_list-seq",
      "(plan target true)", "sqb", "List", "Store"),
     ("target", "tuple_target", "tuple-target", "parse_star_targets_tuple_seq", "late.parse-star_targets_tuple-seq",
-     "sequence", "par", "Tuple", "Store"),
+     "(tuple_sequence target)", "par", "Tuple", "Store"),
 )
 
 
@@ -47,8 +47,7 @@ use Rattle.seedbed_python.specs.Projection as project
 use Rattle.seedbed_python.specs.SequenceFront as front
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
-from Rattle.seedbed_python.specs.CommaLists use plan
-from Rattle.seedbed_python.specs.TargetSequence use sequence
+from Rattle.seedbed_python.specs.CommaLists use plan, tuple_sequence
 from Rattle.seedbed_python.specs.CommaLoop use named, maybe, deleting, target
 from Rattle.seedbed_python.specs.Display use display
 from Rattle.seedbed_python.specs.Guarded use Plan, depth, Claim, prove
@@ -104,7 +103,7 @@ def evidence(module, child, node):
                 | inl way ↦ grind default_tactic
                 | inr way ↦ grind default_tactic
               ], {end}))"""
-    index = " 0" if child in {"parse_del_targets", "parse_star_targets_list_seq"} else ""
+    index = " 0" if module == "target" else ""
     facts = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
     for path, outcome in calls.items():
         facts[path] = f"""(λ ready. inl (grind default_tactic, (known.borrow-{child}.new, known.{child}-found.result,

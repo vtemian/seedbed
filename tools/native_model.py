@@ -1223,11 +1223,11 @@ COMMA_LOOPS = (
 )
 
 
-def target_item(rule, *, repeat):
+def target_item(rule, *, repeat=False, descend=False):
     call = f"known.parse_{rule}-found"
     old = "known.loop-state.state" if repeat else "known.args.state.old"
     pos = "(known.loop-state.sequence-end + 1)" if repeat else "known.args.pos"
-    budget = "known.args.budget" if repeat else "known.in_ok-budget.field-0"
+    budget = "known.in_ok-budget.field-0" if descend else "known.args.budget"
     return (f"targets.{rule}_item known.args.source.now {old} known.borrow-parse_{rule}.new {pos} "
             f"{budget} {call}.result {call}.ensures.lookup {call}.ensures.targets f")
 
@@ -3316,7 +3316,7 @@ def comma_lists(target):
             outcomes[suffix] = f"""(known.first_item.result, {tag} known.{branch}.field-0,
           known.first_item.ensures.model, grind only ({state}known.{branch}.is, {loop}),
           {finish})"""
-        term = target_item(rule, repeat=False) if module == "target" else f"known.{child}-found.ensures.{label}"
+        term = target_item(rule, descend=True) if module == "target" else f"known.{child}-found.ensures.{label}"
         evidence = native_choices.descending(child_call(child, outcomes, term))
         model = "CommaLists"
         if module == "target":
@@ -3357,16 +3357,16 @@ def target_sequences(target):
             post = """inr (grind only known.if-end-end.is, (known.optional-end.result,
               grind only (known.end-state, known.optional-end.ensures.model), grind default_tactic))"""
         tail[branch] = f"""(known.first_item.result, {result}, known.first_item.ensures.model,
-            grind only (known.end-state, known.in_{status}-sequence.is, known.repeat_star_target-sequence.ensures.comma 0),
+            grind only (known.end-state, known.in_{status}-sequence.is, known.repeat_star_target-sequence.ensures.comma f),
             {post})"""
     single = {
         "-then-not-at": "inr (grind default_tactic)",
         "": """inl (grind default_tactic, (known.singleton_seq.result, known.singleton_seq.ensures.model,
             grind default_tactic, grind default_tactic))""",
     }
-    call = "known.parse_star_target-found.ensures.lookup"
-    choice = choice_evidence("star_targets_several", "known.star_targets_one_comma.ensures.gather",
-                             "known.star_targets_several-found.ensures.gather")
+    call = target_item("star_target")
+    choice = choice_evidence("star_targets_several", "known.star_targets_one_comma.ensures.gather f",
+                             "known.star_targets_several-found.ensures.gather f")
     for name, result, proof, facts in (
         ("star_targets_several", "Several", "several_targets", child_call("parse_star_target", tail, call)),
         ("star_targets_one_comma", "Single", "single_target_comma", child_call("parse_star_target", single, call)),
@@ -3376,7 +3376,8 @@ def target_sequences(target):
         if not name.startswith("parse_"):
             header = header.removeprefix("pub(super) ")
         paths(target, "parser/target", name, header, "TargetSequence", result, proof,
-              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="gather")
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True,
+              evidence=expression_depth(facts), label="gather")
 
 
 def target_name(action, order):

@@ -16,12 +16,12 @@ from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use state_code, Match, match_code, NativeStep, update
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ChildNode use Hit, Found
-from Rattle.seedbed_python.specs.CommaLists use raw
-from Rattle.seedbed_python.specs.CommaLoop use target
+from Rattle.seedbed_python.specs.CommaLists use raw, tuple_sequence
+from Rattle.seedbed_python.specs.TargetLoop use target
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values, hit
-from Rattle.seedbed_python.specs.Guarded use Plan, Claim, depth, alt, leaf, prove
+from Rattle.seedbed_python.specs.Guarded use Plan, Claim, prove
 from Rattle.seedbed_python.specs.ImportNames use Out, view, give, returned_list
 from Rattle.seedbed_python.specs.ListToken use Miss, Cases
 from Rattle.seedbed_python.specs.Lookahead use consume
@@ -35,15 +35,16 @@ from Rattle.seedbed_python.specs.TokenChoice use choose, pick
 from RattleGenerated.Prelude use List, Ok, Option, Some, None, inl, inr
 from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
 
-abbrev many : Plan vector values
-many = raw target true true
+abbrev many : ℕ → Plan vector values
+many n = raw (target n) true true
 
 abbrev pub Several : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Several = Claim vector values star_targets_several many.1
+Several xs old new i d r = (n : ℕ) → Claim vector values star_targets_several (many n).1 xs old new i d r
 
 pub several_targets : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    many.2 xs old new i d r → Several xs old new i d r
-several_targets = prove vector values star_targets_several many (λ j src s p d. star_targets_several-eq_def src s p d j)
+    ((n : ℕ) → (many n).2 xs old new i d r) → Several xs old new i d r
+several_targets xs old new i d r h n = prove vector values star_targets_several (many n)
+    (λ j src s p d. star_targets_several-eq_def src s p d j) xs old new i d r (h n)
 
 abbrev singleton : model.Parser → Found → Run lists
 singleton s h =
@@ -87,24 +88,25 @@ next mid new r (some h) s same a =
         ])
 
 abbrev pub Single : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Single = Claim vector values star_targets_one_comma target.1
+Single xs old new i d r = (n : ℕ) → Claim vector values star_targets_one_comma (target n).1 xs old new i d r
 
 pub single_target_comma : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    ((mid : Parser) × (v : NativeStep) × Claim word_code project.tree-NodeId target.0 target.1 xs old mid i d v ×
+    ((n : ℕ) → (mid : Parser) × (v : NativeStep) ×
+        Claim word_code project.tree-NodeId (target n).0 (target n).1 xs old mid i d v ×
         Outcome mid new r (After mid new r) v) → Single xs old new i d r
-single_target_comma xs old new i d r a ready src s p b bytes same pos budget =
-    let run = chain match_code lists resume hit view a.0 new r (After a.0 new r) (target.0 src s p b) a.1
+single_target_comma xs old new i d r h n ready src s p b bytes same pos budget =
+    let a = h n in
+    let run = chain match_code lists resume hit view a.0 new r (After a.0 new r) ((target n).0 src s p b) a.1
         (a.2 ready src s p b bytes same pos budget) (passed a.0 new r (After a.0 new r) a.1 a.3) (next a.0 new r) in
     (run.0, star_targets_one_comma-eq_def src s p b ∙ run.1, run.2)
 
-abbrev pub sequence : Plan vector values
-sequence = depth vector values (alt vector values star_targets_several many.1
-    (leaf vector values star_targets_one_comma target.1))
+abbrev pub sequence : ℕ → Plan vector values
+sequence n = tuple_sequence (target n)
 
 abbrev pub Tuple : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Tuple = Claim vector values parse-star_targets_tuple-seq sequence.1
+Tuple xs old new i d r = (n : ℕ) → Claim vector values parse-star_targets_tuple-seq (sequence n).1 xs old new i d r
 
 pub tuple_targets : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    sequence.2 xs old new i d r → Tuple xs old new i d r
-tuple_targets = prove vector values parse-star_targets_tuple-seq sequence
-    (λ j src s p b. parse-star_targets_tuple-seq-eq_def src s p b j)
+    ((n : ℕ) → (sequence n).2 xs old new i d r) → Tuple xs old new i d r
+tuple_targets xs old new i d r h n = prove vector values parse-star_targets_tuple-seq (sequence n)
+    (λ j src s p b. parse-star_targets_tuple-seq-eq_def src s p b j) xs old new i d r (h n)
