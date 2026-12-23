@@ -64,7 +64,7 @@ theorem delimited_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     delimited src s q ⦃ next u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.arrowChoices (specSource src) ctx q.pos.val
+      (cursorPost src q.pos.val s (Full.arrowChoices (specSource src) ctx q.pos.val
         (Full.parenArrowSelected (specSource src) ctx q.pos.val
           (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)))) next u ⦄ := by
   let selected := Full.parenArrowSelected (specSource src) ctx q.pos.val

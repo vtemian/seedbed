@@ -10,7 +10,7 @@ open Spec.TypeScript
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
-    start src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
+    start src s q ⦃ next u => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
         .arrow_function ctx q.pos.val)) next u ⦄ := by
   rw [Full.run_incremental_arrow_choices _ rfl]

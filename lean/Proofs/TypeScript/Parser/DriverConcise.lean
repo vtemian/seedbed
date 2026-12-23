@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverChoice
+import Proofs.TypeScript.Parser.DriverTypeCursor
 import Proofs.TypeScript.Parser.TokenEq
 import Spec.TypeScript.Full.ConciseRun
 open Aeneas Aeneas.Std Result
@@ -17,7 +18,7 @@ private theorem project_block (ctx : Initial.Context) :
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
-    start src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
+    start src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .concise_body ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_concise_body _ rfl, Full.conciseReply]
@@ -37,13 +38,13 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     by_cases brace : specTokenKind x.kind = .leftBrace
     case neg =>
       simp only [ite_eq_right brace, ↓reduceIte, WP.spec_ok]
-      exact Delivers.forward (ih s q (.Node .AssignmentExpression) ctx rfl hm hc h)
+      exact Delivers.forward (ih.cursorNode (q := q) .AssignmentExpression rfl hm hc h)
     simp only [ite_eq_left brace, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
     let child := { q with context :=
       { q.context with yield_context := false, allow_arrow_return := true, decorator := false } }
     have project : child.context = full.project (Full.conciseBlockContext ctx) := by
       simp only [child, hc]
       exact project_block ctx
-    exact Delivers.forward (ih s child (.Node .Block) (Full.conciseBlockContext ctx) rfl hm project h)
+    exact Delivers.forward (ih.cursorNode (q := child) (ctx := Full.conciseBlockContext ctx) .Block rfl hm project h)
 
 end seedbed_typescript.parser.driver.concise
