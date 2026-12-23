@@ -109,7 +109,7 @@ pub from Rattle.seedbed_typescript.specs.Goals use Goal,
     annotation, typed, constraint-body, jsx-element, template, seq, arrow, precedence, rejected-infix,
     unary-expression, chain, decoration, modifiers, summary, declaration, import-statement, export-statement, namespace-body,
     class, decorated-class, destructure, binding-variable, variable-statement, variables, initialize, property-name, field,
-    class-member, method, function, property, operand, expression, condition, iteration, jump,
+    class-member, method, function, property, operand, operand-in, expression, condition, iteration, jump,
     selection, cases, clause, handler, control, required, statement, prefix, block
 pub from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, both, provided, unless, guarded, Need
 
@@ -129,7 +129,7 @@ Local (typed mode a b r) = joins.Derive BaseSyntax (phases.entry mode) a b r
 Local (jsx-element a b r) = jsx.Element a b r
 Local (template tagged a b r) = Template Substituted 240 tagged 229 (mark a) a b r
 Local (seq done a b r) = expr.Sequence done a b r
-Local (arrow m async a b r) = assign.Derive (assignments.arrow m async) a b r
+Local (arrow m async allow a b r) = assign.Derive (assignments.arrow m async allow) a b r
 Local (precedence min a b) = binary.Chain true min a b
 Local (rejected-infix min a b e) = binary.Failure min a b e
 Local (unary-expression a b r) = unary.Derive a b r
@@ -154,7 +154,7 @@ Local (class-member a b r) = members.Member a b r
 Local (method m k async gen obj exported a b r) = routines.Method m k async gen obj exported a b r
 Local (function m expr async def exported a b r) = routines.Function m expr async def exported a b r
 Local (property a b r) = objects.Property a b r
-Local (operand a b r) = assign.Derive assignments.assignment a b r
+Local (operand-in allow a b r) = assign.Derive (assignments.assignment-in allow) a b r
 Local (expression a b r) = forms.Derive statements.expression a b r
 Local (condition a b r) = conditions.Condition a b r
 Local (iteration m a b r) = forms.Derive (statements.iteration m) a b r
@@ -210,8 +210,8 @@ Needs (class-member _ _ _) d g = Need (MemberCalls d) g
 Needs (method _ _ _ _ _ _ _ _ _) d g = Need (MethodCalls d) g
 Needs (function _ _ _ _ _ _ _ _) d g = Need (FunctionCalls d) g
 Needs (property _ _ _) d g = Need (PropertyCalls d) g
-Needs (operand _ _ _) d g = Need (Assignment d) g
-Needs (arrow _ _ _ _ _) d g = Body d g
+Needs (operand-in _ _ _ _) d g = Need (Assignment d) g
+Needs (arrow _ _ _ _ _ _) d g = Body d g
 Needs (expression _ _ _) d g = Evaluation d g
 Needs (condition _ _ _) d g = Need (TestCalls d) g
 Needs (iteration _ _ _ _) d g = Need (IterationCalls d) g

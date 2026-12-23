@@ -483,7 +483,7 @@ fn parse_for(p: &mut Parser, mark: Mark) -> Step
         return Err(p.fail(1005));
     }
     let kind = if p.eat(OF_KW) {
-        parse_expr(p)?;
+        parse_expr(p, true)?;
         FOR_OF_STATEMENT
     } else if p.eat(IN_KW) {
         parse_sequence(p)?;
@@ -808,7 +808,7 @@ pub(super) fn parse_attribute_list(p: &mut Parser, list: Mark) -> Step
         let item = p.mark();
         attribute_name(p)?;
         p.expect(COLON)?;
-        parse_expr(p)?;
+        parse_expr(p, true)?;
         p.finish(item, IMPORT_ATTRIBUTE);
         more = p.eat(COMMA);
         p.progress(before)?;
@@ -968,7 +968,7 @@ pub(super) fn parse_export(p: &mut Parser, mark: Mark) -> Step
         DEFAULT_KW | EQUALS => {
             p.bump();
             p.in_async = true;
-            parse_expr(p)?;
+            parse_expr(p, true)?;
             EXPORT_ASSIGNMENT
         }
         AS_KW => {

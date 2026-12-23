@@ -93,8 +93,8 @@ step (goals.template tagged a b r) =
     grow-template {tagged = tagged} {a = a} {b = b} {r = r}
 step (goals.seq full a b r) =
     grow-seq {full = full} {a = a} {b = b} {r = r}
-step (goals.arrow m async a b r) =
-    grow-arrow {m = m} {async = async} {a = a} {b = b} {r = r}
+step (goals.arrow m async allow a b r) =
+    grow-arrow {allow = allow} {m = m} {async = async} {a = a} {b = b} {r = r}
 step (goals.precedence limit a b) =
     grow-precedence {limit = limit} {a = a} {b = b}
 step (goals.rejected-infix _ _ _ _) = λ _ _. tt
@@ -142,8 +142,8 @@ step (goals.function m expr async def exported a b r) =
     grow-function {m = m} {expr = expr} {async = async} {def = def} {exported = exported} {a = a} {b = b} {r = r}
 step (goals.property a b r) =
     grow-property {a = a} {b = b} {r = r}
-step (goals.operand a b r) =
-    grow-operand {a = a} {b = b} {r = r}
+step (goals.operand-in allow a b r) =
+    grow-operand {allow = allow} {a = a} {b = b} {r = r}
 step (goals.expression a b r) =
     grow-expression {a = a} {b = b} {r = r}
 step (goals.condition a b r) =

@@ -89,8 +89,8 @@ step h (goals.template tagged a b r) =
     replay-template {tagged = tagged} {a = a} {b = b} {r = r} h
 step h (goals.seq full a b r) =
     replay-seq {full = full} {a = a} {b = b} {r = r} h
-step h (goals.arrow m async a b r) =
-    replay-arrow {m = m} {async = async} {a = a} {b = b} {r = r} h
+step h (goals.arrow m async allow a b r) =
+    replay-arrow {allow = allow} {m = m} {async = async} {a = a} {b = b} {r = r} h
 step h (goals.precedence limit a b) =
     replay-precedence {limit = limit} {a = a} {b = b} h
 step h (goals.rejected-infix limit a b e) =
@@ -139,8 +139,8 @@ step h (goals.function m expr async def exported a b r) =
     replay-function {m = m} {expr = expr} {async = async} {def = def} {exported = exported} {a = a} {b = b} {r = r} h
 step h (goals.property a b r) =
     replay-property {a = a} {b = b} {r = r} h
-step h (goals.operand a b r) =
-    replay-operand {a = a} {b = b} {r = r} h
+step h (goals.operand-in allow a b r) =
+    replay-operand {allow = allow} {a = a} {b = b} {r = r} h
 step h (goals.expression a b r) =
     replay-expression {a = a} {b = b} {r = r} h
 step h (goals.condition a b r) =

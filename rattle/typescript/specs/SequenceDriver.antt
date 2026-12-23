@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, true, false, length, Ok, Err, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, length, Ok, Err, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Prim.Native.Nat use zero, suc
 mod SequenceDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
@@ -6,19 +6,25 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, issue
 from Rattle.seedbed_typescript.specs.Roots use Builds, Expression
 from Rattle.seedbed_typescript.specs.ExpressionRules cap use
     Assignment, Comma, first, pair, done, missing, rejected, stalled
-from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, operand, seq
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, operand, operand-in, seq
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, diagnostic
 from Rattle.seedbed_typescript.specs.MovementDriver use emit
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
 
-abbrev pub Operand : Parser → Type 0
-Operand p = (b : Parser) × (r : Step) × Run (operand p b r) × Done cap p b r ×
+abbrev pub OperandAt : Bool → Parser → Type 0
+OperandAt allow p = (b : Parser) × (r : Step) × Run (operand-in allow p b r) × Done cap p b r ×
     (r ≡ Ok tt → Builds Expression p b)
 
+abbrev pub Operand : Parser → Type 0
+Operand = OperandAt true
+
+abbrev pub BelowAt : Bool → ℕ → Type 0
+BelowAt allow n = (p : Parser) → Ready cap 6 p → cost cap 0 p < n → OperandAt allow p
+
 abbrev pub Below : ℕ → Type 0
-Below n = (p : Parser) → Ready cap 6 p → cost cap 0 p < n → Operand p
+Below = BelowAt true
 
 abbrev pub Operands : Parser → Type 0
 Operands a = Below (cost cap 1 a)

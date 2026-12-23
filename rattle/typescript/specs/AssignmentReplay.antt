@@ -1,10 +1,10 @@
 from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.Goals use Need, operand, arrow
+from Rattle.seedbed_typescript.specs.Goals use Need, operand-in, arrow
 from Rattle.seedbed_typescript.specs.Replay use Lift, Keep, Clear
 from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same
-from Rattle.seedbed_typescript.specs.AssignmentForms use Form, assignment, arrow as lambda-form
+from Rattle.seedbed_typescript.specs.AssignmentForms use Form, assignment-in, arrow as lambda-form
 from Rattle.seedbed_typescript.specs.AssignmentRules use Yield, Ordinary, Infix, Head, Test, Derive, depth,
     bare-yield, yielded, probe-error, lambda, infix-error, plain, invalid, assign, true-error, missing-colon,
     conditional, forbidden, block, expression, Body, Assignment
@@ -50,8 +50,8 @@ derive _ _ (forbidden bad err) = forbidden bad err
 derive h clear (block token d end) = block token (statement h clear d) end
 derive h clear (expression allowed token d end) = expression allowed token (derive h clear d) end
 
-calls : {lo hi : ℕ} {a b : Parser} {r : Step} → (h : lo ≤ hi) → (clear : Clear r) →
-    (d : Derive lo assignment a b r) → Carries (Assignment lo d) (Assignment hi (derive h clear d))
+calls : {lo hi : ℕ} {allow : Bool} {a b : Parser} {r : Step} → (h : lo ≤ hi) → (clear : Clear r) →
+    (d : Derive lo (assignment-in allow) a b r) → Carries (Assignment lo d) (Assignment hi (derive h clear d))
 unfolding derive
 calls _ clear (depth _ err) = absurd (clear (grind only (err)))
 calls _ _ (bare-yield _ _ _) = none
@@ -67,22 +67,22 @@ calls _ _ (missing-colon _ _ _ _) = join (same tt) (join (same tt) (same tt))
 calls _ clear (conditional _ _ _ _ _ _) =
     join (same tt) (join (same tt) (join (same tt) (same clear)))
 
-pub value : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
-    Lift (operand a b r)
-        (λ (d : Derive lo assignment a b r). Need (Assignment lo d))
-        (λ (d : Derive hi assignment a b r). Need (Assignment hi d))
+pub value : {lo hi : ℕ} {allow : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (operand-in allow a b r)
+        (λ (d : Derive lo (assignment-in allow) a b r). Need (Assignment lo d))
+        (λ (d : Derive hi (assignment-in allow) a b r). Need (Assignment hi d))
 value h d clear = (derive h clear d, read (calls h clear d))
 
-children : {lo hi : ℕ} {m : Mark} {async : Bool} {a b : Parser} {r : Step} →
-    (h : lo ≤ hi) → (clear : Clear r) → (d : Derive lo (lambda-form m async) a b r) →
+children : {lo hi : ℕ} {allow : Bool} {m : Mark} {async : Bool} {a b : Parser} {r : Step} →
+    (h : lo ≤ hi) → (clear : Clear r) → (d : Derive lo (lambda-form m async allow) a b r) →
     Keep (Body lo d) (Body hi (derive h clear d))
 unfolding derive
 children _ _ (forbidden _ _) _ err = elim err [ ]
 children _ clear (block _ _ _) _ eq = (eq, rw eq clear)
 children _ clear (expression _ _ _ _) _ eq = (eq, rw eq clear)
 
-pub body : {lo hi : ℕ} {m : Mark} {async : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
-    Lift (arrow m async a b r)
-        (λ (d : Derive lo (lambda-form m async) a b r). Body lo d)
-        (λ (d : Derive hi (lambda-form m async) a b r). Body hi d)
+pub body : {lo hi : ℕ} {allow : Bool} {m : Mark} {async : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (arrow m async allow a b r)
+        (λ (d : Derive lo (lambda-form m async allow) a b r). Body lo d)
+        (λ (d : Derive hi (lambda-form m async allow) a b r). Body hi d)
 body h d clear = (derive h clear d, children h clear d)

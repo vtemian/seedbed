@@ -44,7 +44,7 @@ the proof terms. The two sequence modes count as one constructor.
 | Trivial conclusion | 0 |
 | All | 54 |
 
-**Induction step** — `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `seq`, `arrow`, `precedence`, `rejected-infix`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
+**Induction step** — `probe`, `doc-value`, `doc-parameter`, `arrow-signature`, `arrow-probe`, `type-parameters`, `type-arguments`, `parameter`, `parameters`, `annotation`, `typed`, `constraint-body`, `jsx-element`, `template`, `seq`, `arrow`, `precedence`, `rejected-infix`, `unary-expression`, `chain`, `decoration`, `modifiers`, `summary`, `declaration`, `import-statement`, `export-statement`, `namespace-body`, `class`, `decorated-class`, `destructure`, `binding-variable`, `variable-statement`, `variables`, `initialize`, `property-name`, `field`, `class-member`, `method`, `function`, `property`, `operand-in`, `expression`, `condition`, `iteration`, `jump`, `selection`, `cases`, `clause`, `handler`, `control`, `required`, `statement`, `prefix`, `block`
 
 **Agreement still required** — None
 
@@ -111,7 +111,7 @@ AnTT checks each proof. The counts do not establish replay of an entire file.
 | `cases` | [FlowReplay.labels](specs/FlowReplay.antt) |
 | `clause` | [FlowReplay.contents](specs/FlowReplay.antt) |
 | `selection` | [FlowReplay.select](specs/FlowReplay.antt) |
-| `operand` | [AssignmentReplay.value](specs/AssignmentReplay.antt) |
+| `operand-in` | [AssignmentReplay.value](specs/AssignmentReplay.antt) |
 | `arrow` | [AssignmentReplay.body](specs/AssignmentReplay.antt) |
 | `namespace-body` | [NamespaceReplay.lift](specs/NamespaceReplay.antt) |
 | `method` | [MethodReplay.lift](specs/MethodReplay.antt) |
@@ -143,7 +143,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 | `seq` | [SequenceGrowth.sequence](specs/SequenceGrowth.antt) |
 | `precedence` | [BinaryGrowth.binary](specs/BinaryGrowth.antt) |
 | `arrow` | [AssignmentGrowth.tail](specs/AssignmentGrowth.antt) |
-| `operand` | [AssignmentGrowth.assignment](specs/AssignmentGrowth.antt) |
+| `operand-in` | [AssignmentGrowth.assignment](specs/AssignmentGrowth.antt) |
 | `condition` | [StatementGrowth.test](specs/StatementGrowth.antt) |
 | `expression` | [StatementGrowth.evaluate](specs/StatementGrowth.antt) |
 | `required` | [StatementGrowth.nested](specs/StatementGrowth.antt) |

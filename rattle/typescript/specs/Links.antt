@@ -75,7 +75,7 @@ pub from Rattle.seedbed_typescript.specs.Goals use Goal,
     annotation, typed, constraint-body, jsx-element, template, seq, arrow, precedence, rejected-infix,
     unary-expression, chain, decoration, modifiers, summary, declaration, import-statement, export-statement, namespace-body,
     class, decorated-class, destructure, binding-variable, variable-statement, variables, initialize, property-name, field,
-    class-member, method, function, property, operand, expression, condition, iteration, jump,
+    class-member, method, function, property, operand, operand-in, expression, condition, iteration, jump,
     selection, cases, clause, handler, control, required, statement, prefix, block
 pub from Rattle.seedbed_typescript.specs.Goals use Calls, empty, one, both, provided, unless, guarded, Need
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags, parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
@@ -152,8 +152,8 @@ pub checked-arrow-probe : {a b : Parser} {r : arrows.ResultOfProbe} → (d : arr
     Satisfied (ArrowProbeCalls d) → ArrowProbe a b r
 checked-arrow-probe d calls = (d, node d (supply (ArrowProbeCalls d) calls))
 
-pub assigned : {a b : Parser} {r : Step} → (d : assign.Derive assign.assignment a b r) →
-    Satisfied (Assignment d) → Run (operand a b r)
+pub assigned : {allow : Bool} {a b : Parser} {r : Step} → (d : assign.Derive (assign.assignment-in allow) a b r) →
+    Satisfied (Assignment d) → Run (operand-in allow a b r)
 assigned d calls = node d (supply (Assignment d) calls)
 
 abbrev pub Substitution : Parser → Parser → Step → Type 0

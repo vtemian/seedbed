@@ -27,11 +27,11 @@ pub(super) fn parse_sequence(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let m = p.mark();
-    parse_expr(p)?;
+    parse_expr(p, true)?;
     while p.at(COMMA) {
         let before = p.token.start;
         p.leaf();
-        parse_expr(p)?;
+        parse_expr(p, true)?;
         p.finish(m, BINARY_EXPRESSION);
         p.progress(before)?;
     }
@@ -39,9 +39,9 @@ pub(super) fn parse_sequence(p: &mut Parser) -> Step
 }
 
 #[total]
-pub(super) fn parse_expr(p: &mut Parser) -> Step
-    ensures derivation { assign.Derive assign.assignment p.old p.new result }
-    ensures run { links.Run (links.operand p.old p.new result) }
+pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
+    ensures derivation { assign.Derive (assign.assignment-in allow_return_type) p.old p.new result }
+    ensures run { links.Run (links.operand-in allow_return_type p.old p.new result) }
     ensures form { result ≡ Ok tt → expr.Builds expr.Expression p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -58,23 +58,23 @@ pub(super) fn parse_expr(p: &mut Parser) -> Step
             )
         {
             p.take(ASTERISK);
-            parse_expr(p)?;
+            parse_expr(p, true)?;
         }
         p.finish(m, YIELD_EXPRESSION);
     } else if let Some(head) = arrow_start(p)? {
-        parse_arrow(p, m, head.0)?;
+        parse_arrow(p, m, head.0, allow_return_type || head.1)?;
     } else {
         parse_binary(p, 1)?;
         prove! { assign.Head args.p.old p.old };
         if p.take(QUESTION) {
             let outer = p.no_in;
             p.no_in = false;
-            parse_expr(p)?;
+            parse_expr(p, false)?;
             p.no_in = outer;
             if !p.take(COLON) {
                 return Err(p.fail(1005));
             }
-            parse_expr(p)?;
+            parse_expr(p, allow_return_type)?;
             p.finish(m, CONDITIONAL_EXPRESSION);
         } else if matches!(p.kind(), EQUALS..=CARET_EQUALS) {
             if let Some(lhs) = p.nodes.last() {
@@ -87,7 +87,7 @@ pub(super) fn parse_expr(p: &mut Parser) -> Step
                 }
             }
             p.leaf();
-            parse_expr(p)?;
+            parse_expr(p, allow_return_type)?;
             p.finish(m, BINARY_EXPRESSION);
         }
     }
@@ -245,9 +245,9 @@ fn arrow_signature(p: &mut Parser, asynchronous: bool) -> Step
 }
 
 #[total]
-fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool) -> Step
-    ensures derivation { assign.Derive (assign.arrow m asynchronous) p.old p.new result }
-    ensures run { links.Run (links.arrow m asynchronous p.old p.new result) }
+fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool, allow_return_type: bool) -> Step
+    ensures derivation { assign.Derive (assign.arrow m asynchronous allow_return_type) p.old p.new result }
+    ensures run { links.Run (links.arrow m asynchronous allow_return_type p.old p.new result) }
     ensures form { result ≡ Ok tt → forms.Root m 220 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -262,7 +262,7 @@ fn parse_arrow(p: &mut Parser, m: Mark, asynchronous: bool) -> Step
         p.no_in = false;
         parse_block(p)?;
     } else {
-        parse_expr(p)?;
+        parse_expr(p, allow_return_type)?;
     }
     p.in_async = outer.0;
     p.generator = outer.1;
@@ -803,10 +803,10 @@ fn items(p: &mut Parser, close: usize) -> Step
                 OMITTED_EXPRESSION,
             );
         } else if p.eat(DOT_DOT_DOT) {
-            parse_expr(p)?;
+            parse_expr(p, true)?;
             p.finish(m, SPREAD_ELEMENT);
         } else {
-            parse_expr(p)?;
+            parse_expr(p, true)?;
         }
         prove! { links.Added close args.p.old before p.old };
         if !p.eat(COMMA) {
@@ -826,7 +826,7 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     if p.eat(DOT_DOT_DOT) {
-        parse_expr(p)?;
+        parse_expr(p, true)?;
         p.finish(m, SPREAD_ASSIGNMENT);
         return Ok(());
     }
@@ -852,12 +852,12 @@ fn parse_property(p: &mut Parser, m: Mark) -> Step
         parse_method(p, m, method, asynchronous, generator, true, false)?;
     } else if shorthand && !p.at(COLON) {
         if p.take(EQUALS) {
-            parse_expr(p)?;
+            parse_expr(p, true)?;
         }
         p.finish(m, SHORTHAND_PROPERTY_ASSIGNMENT);
     } else {
         p.expect(COLON)?;
-        parse_expr(p)?;
+        parse_expr(p, true)?;
         p.finish(m, PROPERTY_ASSIGNMENT);
     }
     p.no_in = outer;

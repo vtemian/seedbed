@@ -453,7 +453,7 @@ pub(super) fn initializer(p: &mut Parser) -> Step
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     if p.eat(EQUALS) {
-        parse_expr(p)?;
+        parse_expr(p, true)?;
     }
     Ok(())
 }

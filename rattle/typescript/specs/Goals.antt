@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Result, Option, Bool, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Result, Option, Bool, true, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-declaration-ModifierFlags as Flags,
     parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Grammar use Step
@@ -28,7 +28,7 @@ pub data Goal : Type 0 where
     jsx-element : Parser → Parser → Step → Goal
     template : Bool → Parser → Parser → Step → Goal
     seq : Bool → Parser → Parser → Step → Goal
-    arrow : Mark → Bool → Parser → Parser → Step → Goal
+    arrow : Mark → Bool → Bool → Parser → Parser → Step → Goal
     precedence : ℕ → Parser → Parser → Goal
     rejected-infix : ℕ → Parser → Parser → Diagnostic → Goal
     unary-expression : Parser → Parser → Step → Goal
@@ -53,7 +53,7 @@ pub data Goal : Type 0 where
     method : Mark → ℕ → Bool → Bool → Bool → Bool → Parser → Parser → Step → Goal
     function : Mark → Bool → Bool → Bool → Bool → Parser → Parser → Step → Goal
     property : Parser → Parser → Step → Goal
-    operand : Parser → Parser → Step → Goal
+    operand-in : Bool → Parser → Parser → Step → Goal
     expression : Parser → Parser → Step → Goal
     condition : Parser → Parser → Step → Goal
     iteration : Mark → Parser → Parser → Step → Goal
@@ -67,6 +67,9 @@ pub data Goal : Type 0 where
     statement : Bool → Parser → Parser → Step → Goal
     prefix : Parser → Parser → Goal
     block : Parser → Parser → Step → Goal
+
+abbrev pub operand : Parser → Parser → Step → Goal
+operand = operand-in true
 
 pub data Calls : Type 1 where
     empty : Calls
