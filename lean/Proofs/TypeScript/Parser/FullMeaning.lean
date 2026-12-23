@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Parser.FullArena
 import Spec.TypeScript.Full.ModifierEval
 import Spec.TypeScript.Full.Operator
+import Spec.TypeScript.Full.Rules.Arrow
 import Spec.TypeScript.Full.Rules.ImportClause
 import Spec.TypeScript.Full.TypeKeywordEval
 open Aeneas Aeneas.Std
@@ -34,6 +35,17 @@ def decodeMeta (key : token.TokenKind) (child : Full.Node) (span : Span) (flags 
 def resolveOptional (t : Table) : Option NodeId → Option (Option Full.Node)
   | none => some none
   | some i => (resolve t i).map some
+
+def resolveSimpleArrow (t : Table) (pos : Usize) (modifier : Option NodeId)
+    (start : Usize) (parameter marker body : NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.arrowFunction.layout) := do
+  let mods ← resolveOptional t modifier
+  let param ← resolve t parameter
+  let arrow ← resolve t marker
+  let value ← resolve t body
+  return .optionalMany (mods.map (Full.arrowSingleton pos.val))
+    (.optionalMany none (.many (Full.arrowSingleton start.val param)
+      (.optional none (.child arrow (.child value (.derived .nil))))))
 
 abbrev resolveMany (t : Table) (ids : List NodeId) : Option (List Full.Node) :=
   ids.mapM (resolve t)
@@ -159,6 +171,10 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .ConditionalExpression test question yes colon no =>
       (resolveConditional t test question yes colon no).map fun fields =>
         .mk span .conditionalExpression fields flags
+    | .SimpleArrow pos modifier start parameter marker body =>
+      (resolveSimpleArrow t pos modifier start parameter marker body).map fun fields =>
+        .mk span .arrowFunction fields flags
+    | .EqualsGreaterThanToken => some (.mk span .equalsGreaterThanToken .nil flags)
     | .DebuggerStatement => some (.mk span .debuggerStatement .nil flags)
     | .EmptyStatement => some (.mk span .emptyStatement .nil flags)
     | .SemicolonClassElement => some (.mk span .semicolonClassElement .nil flags)
