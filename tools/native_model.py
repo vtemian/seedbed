@@ -1183,7 +1183,8 @@ def separated_item(target):
     }
     indexed = {"CommaExpression": "way.parse_expression.ensures.expr",
                "CommaSliceOrStarred": "way.slice_or_starred.ensures.slice",
-               "CommaStarExpression": "way.parse_star_expression.ensures.star"}
+               "CommaStarExpression": "way.parse_star_expression.ensures.star",
+               "CommaTypeParam": "way.parse_type_param.ensures.parameter"}
     if len(arms) != 12 or not (children.keys() | indexed.keys()) <= set(arms):
         raise ValueError("unexpected separated item dispatch")
     lib = target / "proofs/Lib.antt"
@@ -3663,6 +3664,30 @@ def type_parameter(target):
           label="parameter", evidence=cases)
 
 
+def type_parameters(target):
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    imports = """from ml.SeedbedPython.Types use Separated-comma_type_param-con as type_tag
+from Rattle.seedbed_python.specs.IndexedItems use params as parameter_items
+"""
+    lib.write_text(link.replace_once(lib.read_text(), needs, imports + needs))
+    loop = "known.repeat_separated-sequence.ensures.items type_tag refl parameter_items 0"
+    outcomes = {}
+    for suffix, tag, branch in (("-in_err-sequence", "Err", "in_err-sequence"), ("", "Ok", "in_ok-sequence")):
+        end = "(grind default_tactic)" if suffix else """(known.optional-end.result,
+            grind only (known.end-state, known.optional-end.ensures.model), grind default_tactic)"""
+        outcomes[suffix] = f"""(known.first_item-start.result, {tag} known.{branch}.field-0,
+          known.first_item-start.ensures.model, grind only (known.end-state, known.{branch}.is, {loop}), {end})"""
+    items = child_call("parse_type_param", outcomes, "known.parse_type_param-found.ensures.parameter")
+    group = native_edges.closed_evidence(True, "parse_type_param_seq", "parameters (ready (grind default_tactic))", child_call)
+    for name, result, evidence in (("type_param_seq", "Sequence", items), ("type_params", "Parameters", group)):
+        fn = "parse_" + name
+        signature = pattern_signature(fn).replace("Step<NodeId>", "Step<Vec<NodeId>>")
+        cases = native_choices.descending(evidence)
+        paths(target, "parser/type_param", fn, signature, "TypeParameters", result, name + "_model",
+              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, label="parameters", evidence=cases)
+
+
 def annotated_name(target):
     save = """(known.borrow-store_name.new, known.store_name-target.result,
             grind only (known.at.ensures.bound, known.if-not-at.is, known.parse_expression-found.ensures.frame.0,
@@ -4749,7 +4774,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
                "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget",
                "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented", "AssignmentScan",
-               "AssignedTargets", "ChainedAssignment", "Assignment", "StarredParameter", "TypeVariable",
+               "AssignedTargets", "ChainedAssignment", "Assignment", "StarredParameter", "TypeVariable", "TypeParameters",
                "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
@@ -4897,6 +4922,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     annotation_parts(target)
     starred_parameters(target)
     type_parameter(target)
+    type_parameters(target)
     annotated_name(target)
     annotated_target(target)
     augmented_assignment(target)

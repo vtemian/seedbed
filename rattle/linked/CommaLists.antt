@@ -18,13 +18,15 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use state_code, Match, match_code, NativeStep, follow
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ByteTests use source
-from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
-from Rattle.seedbed_python.specs.CommaLoop use Spec, Rest, Repeat, named, maybe, positional
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit
+from Rattle.seedbed_python.specs.CommaLoop use Spec, Rest, program, named, maybe, positional
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.FileTail use values, hit
 from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, depth, alt, leaf, prove
 from Rattle.seedbed_python.specs.ImportNames use Out, view, give, returned_list
 from Rattle.seedbed_python.specs.Lookahead use Optional
+from Rattle.seedbed_python.specs.Repeat use Compare
+from Rattle.seedbed_python.specs.RepeatStep use Program
 from Rattle.seedbed_python.specs.Singletons use First
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, Outcome, passed, attempt, chain, with_value
 from Rattle.seedbed_python.specs.Stopped use Bytes, match_code as lists
@@ -83,9 +85,9 @@ checked true trailing first new r q s same h =
               (Run lists) c (give none s) (finish trailing q s) ∙ b.1, b.2)
     ]
 
-mod _ (g : Spec) (trailing multi : Bool) where
+mod _ (g : Rule × Domain × Program × Domain) (trailing multi : Bool) where
   abbrev rest : Bytes → Count → Count → model.Parser → model.Sequence → Run lists
-  rest src d first s q = attempt model.Sequence-coded lists (result multi trailing first) (g.2 src s d q)
+  rest src d first s q = attempt model.Sequence-coded lists (result multi trailing first) (g.2.1 src s d q)
 
   abbrev resume : Bytes → Count → Match → model.Parser → Run lists
   resume src d v s = elim v [
@@ -99,27 +101,28 @@ mod _ (g : Spec) (trailing multi : Bool) where
 
   abbrev Need : Domain
   Need xs old i d = g.1 xs old i d × ((mid : Parser) (h : Hit) →
-      Exact g.0 xs old mid i d (Ok (Some h)) → Rest g xs mid h.end d)
+      Exact g.0 xs old mid i d (Ok (Some h)) → g.3 xs mid h.end d)
 
   mod _ (xs : List ℕ) (mid new : Parser) (d : ℕ) (r : Out) where
     abbrev After : Option Hit → Type 0
     After None = (r ≡ Ok None) × (new ≡ mid)
     After (Some h) = (q : rt.parser-Sequence) × (out : Result rt.parser-Sequence rt.error-ParseError) ×
-        First h.value h.end q × Repeat g xs mid d q new out × Passed (Check multi trailing h.end new r) r new new out
+        First h.value h.end q × (g.3 xs mid q.end d → Compare g.2 xs mid d q new out) ×
+        Passed (Check multi trailing h.end new r) r new new out
 
     abbrev Next : Option Hit → Type 0
     Next None = After None
-    Next (Some h) = After (Some h) × Rest g xs mid h.end d
+    Next (Some h) = After (Some h) × g.3 xs mid h.end d
 
     pub next : (src : Bytes) (n : Count) → xs ≡ source src → d ≡ count n → (v : Match) (s : model.Parser) →
         mid ≡ project.parser-Parser s → Next (hit v) → Agrees lists view (resume src n v s) r new
     next src n bytes budget none s same a = returned_list none s new r a.0 (a.1 ∙ same)
     next src n bytes budget (some h) s same a =
         let start = a.0.2.1 h.value h.end refl refl in
-        let ready = subst (λ j. Rest g xs mid j d) (λ j. (sym a.0.2.0 j).end) a.1 in
+        let ready = subst (λ j. g.3 xs mid j d) (λ j. (sym a.0.2.0 j).end) a.1 in
         let loop = a.0.3 ready src s n start.0 bytes same budget start.2 in
         let b = chain model.Sequence-coded lists (result multi trailing h.end) project.parser-Sequence view new new r
-            (Check multi trailing (count h.end) new r) (g.2 src s n start.0) a.0.1 loop a.0.4 (checked multi trailing h.end new r) in
+            (Check multi trailing (count h.end) new r) (g.2.1 src s n start.0) a.0.1 loop a.0.4 (checked multi trailing h.end new r) in
         (b.0, follow model.Sequence-coded (state_code (code lists)) _ start.0 (rest src n h.end s) _ start.1 b.1, b.2)
 
   abbrev Called : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
@@ -142,8 +145,11 @@ mod _ (g : Spec) (trailing multi : Bool) where
       chain match_code lists (resume src b) hit view h.0 new r Q (g.0 src s p b) h.1
           (fst src s p b bytes same pos budget) (passed h.0 new r Q h.1 more) (next xs h.0 new d r src b bytes budget)
 
-  abbrev pub raw : Plan (Vec-coded ⦃cα = word_code⦄) values
-  raw = (body, Need, Called, run)
+  abbrev pub series : Plan (Vec-coded ⦃cα = word_code⦄) values
+  series = (body, Need, Called, run)
+
+abbrev pub raw : Spec → Bool → Bool → Plan (Vec-coded ⦃cα = word_code⦄) values
+raw g = series (g.0, g.1, program g, Rest g)
 
 abbrev pub plan : Spec → Bool → Plan (Vec-coded ⦃cα = word_code⦄) values
 plan g trailing = depth (Vec-coded ⦃cα = word_code⦄) values (raw g trailing false)

@@ -1157,6 +1157,12 @@ after the name on a miss, in the state returned by the bound parser.
 `parse_type_param` tries a variable, a tuple and a parameter spec in
 order after the depth check. Only a miss calls the next alternative.
 
+`linked/TypeParameters.antt` follows the first parameter through the
+`CommaTypeParam` loop. A successful sequence includes an optional
+trailing comma. The enclosing rule requires both brackets and at
+least one parameter. It keeps the state left by a missing sequence
+or closing bracket and propagates errors from either parsing step.
+
 `linked/StarredTarget.antt` consumes one star and rejects a second
 before calling the child. A hit builds a store node spanning from
 the first star to the child end. A miss retries the unstarred rule
@@ -2278,8 +2284,8 @@ and a supported keyword after each semicolon suffice. With no
 separator, the loop needs no child proof for any of the twelve tags.
 
 `linked/IndexedItems.antt` adds a second invariant for comma-separated
-expressions and slices. It follows the recursive expression condition
-for every item, including cache misses. An advancing item transfers
+expressions, slices and type parameters. It follows the child
+condition for every item, including cache misses. An advancing item transfers
 the condition to the new end in the updated state. The original loop
 measure and the proofs for the other separators are unchanged.
 

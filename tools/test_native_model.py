@@ -685,6 +685,30 @@ class ImplementationLinks(unittest.TestCase):
         self.assertNotIn("param_spec", clause("parse_type_param", "-in_err-found-2"))
         self.assertIn("known.param_spec.ensures.parameter", clause("parse_type_param"))
 
+    def test_type_parameters_follow_the_separated_loop_and_require_the_closing_bracket(self):
+        path = "src/parser/type_param.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.type_parameters(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/type_param", original).split(),
+                         port_runtime.erase("parser/type_param", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(name, suffix=""):
+            key = f"{name}-returns{suffix}-clause-parameters known ="
+            return proof.split(key, 1)[1].split("\n\n", 1)[0]
+
+        item = "parse_type_param_seq"
+        self.assertNotIn("repeat_separated", clause(item, "-else-found"))
+        self.assertIn("known.parse_type_param-found.ensures.parameter", clause(item))
+        for suffix in ("-in_err-sequence", ""):
+            self.assertIn("ensures.items type_tag refl parameter_items 0", clause(item, suffix))
+        self.assertNotIn("optional-end", clause(item, "-in_err-sequence"))
+        self.assertIn("known.optional-end.ensures.model", clause(item))
+        self.assertNotIn(item, clause("parse_type_params", "-then-not-at"))
+        self.assertIn("known.parse_type_param_seq-found.ensures.parameters", clause("parse_type_params", "-then-not-at-2"))
+
     def test_annotated_name_stores_the_name_after_the_annotation_and_optional_value(self):
         path = "src/parser/statement.rt"
         original = (native_model.link.RATTLE / path).read_text()
@@ -1267,6 +1291,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.slice_or_starred.ensures.slice", indexed)
         self.assertIn("way.parse_expression.ensures.expr", indexed)
         self.assertIn("way.parse_star_expression.ensures.star", indexed)
+        self.assertIn("way.parse_type_param.ensures.parameter", indexed)
         self.assertEqual(indexed.count("way.value-is"), 12)
         self.assertIn("known.next.result, known.next.is", hit)
         self.assertIn("elim known.match-which.branch", hit)
