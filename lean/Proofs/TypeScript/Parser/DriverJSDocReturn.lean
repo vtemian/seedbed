@@ -105,9 +105,7 @@ private theorem call_return (h : Returning src s t lead ctx kw items ps body pos
     simp only [resume, resume_type, after_result]
     have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val) (some p.id) =
         some (some v) := by
-      unfold full.resolveOptional
-      rw [show full.resolve (full.decode (specSource src) u.nodes.val) p.id = some v from rel.2.2]
-      rfl
+      exact Option.map_eq_some_iff.mpr ⟨_, rel.2.2, rfl⟩
     exact finish_spec h u p.span.stop (some p.id) (some v) tr more resolved
       (rel.1 ▸ progress.1.le) (rel.1 ▸ progress.2) tokens
 

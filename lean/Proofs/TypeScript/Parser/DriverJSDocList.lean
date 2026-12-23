@@ -36,7 +36,8 @@ private theorem close_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
   have grow := ext.trans more
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow, ?_⟩
     cases e
@@ -46,7 +47,8 @@ private theorem close_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
   | Ok stop =>
     obtain ⟨right, p, last, hit, ⟨endEq, rfl, le, bound⟩, seen⟩ := post
     rw [hit]
-    simp only [endEq, WP.spec_ok]
+    simp only [endEq]
+    erw [WP.spec_ok]
     have ready := list.Head.Valid.initial (specSource src) u s.log.live left.span.start q.depth
       q.context left.span.stop bounds.1 bounds.2
     apply Delivers.done

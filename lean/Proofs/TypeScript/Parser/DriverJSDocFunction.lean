@@ -124,7 +124,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     intro yes hy
     rw [← hy]
     cases yes
-    · simp only [↓reduceIte, hc]
+    · simp only [Bool.false_eq_true, ↓reduceIte, hc]
       exact reference_spec src s q ctx kw h h32 hs.symm
     have invalid := type_word.invalid_escape_eq ctx kw
     rw [← hc] at invalid
@@ -133,7 +133,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     case true =>
       simp only [↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl⟩
-    simp only [↓reduceIte, trace.Trace.checkpoint, Std.bind_ok]
+    simp only [Bool.false_eq_true, ↓reduceIte, trace.Trace.checkpoint, Std.bind_ok]
     step with trace.Trace.trace_push_spec s.log kw h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]

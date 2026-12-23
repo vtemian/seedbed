@@ -23,15 +23,17 @@ private theorem starts_spec (src : Slice U8) (mode : token.Mode) (ctx : Initial.
     show specTokenKind .LeftParen = .leftParen by rfl,
     show specTokenKind .RightParen = .rightParen by rfl]
   by_cases hr : specTokenKind first.kind = .rightParen
-  · rw [hr]
+  · simp only [hr, ↓reduceIte]
     rw [WP.spec_ok]
-    rfl
+    simp [Full.parameterOrTypeLead, Full.typeArgumentLead,
+      show Initial.NameRole.ordinary.accepts .rightParen = false by decide +kernel]
   simp only [ite_eq_right hr]
   by_cases hl : specTokenKind first.kind = .leftParen
   · simp only [ite_eq_left hl]
     exact type_ahead.ahead_spec src mode ctx first hm hp
   simp [hl, type_ahead.starts_eq, WP.spec_ok, Full.typeLeadAt, Full.parenthesizedTypeLead,
-    show (specToken first).kind = specTokenKind first.kind by rfl, hr]
+    show (specToken first).kind = specTokenKind first.kind by rfl,
+    show (specTokenKind first.kind == .rightParen) = false from beq_eq_false_iff_ne.mpr hr]
 
 private theorem typed_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -85,7 +87,7 @@ theorem parameter_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     intro yes hy
     rw [← hy]
     cases yes
-    · simp only [↓reduceIte, failed, WP.spec_ok]
+    · simp only [Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     · simp only [↓reduceIte, typed, WP.spec_ok]
       exact typed_spec src s q ctx hm hc h ih
