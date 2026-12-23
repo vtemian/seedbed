@@ -40,6 +40,8 @@ mod import_tail;
 mod import_tests;
 mod import_token;
 mod import_type;
+#[cfg(test)]
+mod index_signature_tests;
 mod infer;
 mod jsdoc;
 mod key;
@@ -529,6 +531,9 @@ fn enter_secondary(
         Rule::Node(NodeRule::TypeOperator) => type_operator::start(src, state, inner),
         Rule::Node(NodeRule::JsdocQuestionType) => type_doc::start(src, state, inner, true),
         Rule::Node(NodeRule::JsdocNonNullableType) => type_doc::start(src, state, inner, false),
+        Rule::Delimited(DelimitedRule::IndexParameters) => {
+            comma::index_parameters(src, state, inner)
+        }
         Rule::Node(NodeRule::CallSignature) => signature::start(src, state, inner),
         Rule::Node(NodeRule::ConstructorType) => callable::construct(src, state, inner),
         Rule::Node(NodeRule::IntersectionType) => {

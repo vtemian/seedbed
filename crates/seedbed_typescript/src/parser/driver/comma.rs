@@ -17,6 +17,7 @@ pub(super) enum Enclosure {
 
 #[derive(Clone, Copy)]
 pub(super) enum Owner {
+    Index,
     Attributes(bool, bool),
     Properties,
     Enclosed(Enclosure),
@@ -24,6 +25,7 @@ pub(super) enum Owner {
 
 fn request(owner: Owner, head: Head) -> Step {
     let target = match owner {
+        Owner::Index => NodeRule::Parameter,
         Owner::Attributes(_, _) => NodeRule::AttributeEntry,
         Owner::Properties => NodeRule::Property,
         Owner::Enclosed(Enclosure::Arguments) => NodeRule::Argument,
@@ -139,8 +141,44 @@ fn close_enclosed(src: &[u8], state: &mut Parser, head: Head, form: Enclosure) -
     Step::Done(Ok(Value::Delimited(span, head.items)))
 }
 
+pub(super) fn index_parameters(src: &[u8], state: &mut Parser, q: Request) -> Step {
+    let left = match scan(src, q.pos, Goal::Normal, state.mode) {
+        Ok(t) => t,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    if left.kind != TokenKind::LeftBracket {
+        return failed(ParseError::Miss);
+    }
+    let mut inner = q;
+    inner.context.parameter_outer_await = false;
+    let head = list::begin(state.log.checkpoint(), inner, left.span);
+    if let Err(e) = state.log.push(left) {
+        return failed(e);
+    }
+    next(src, state.mode, Owner::Index, head)
+}
+
+fn index_close(src: &[u8], state: &mut Parser, head: Head) -> Step {
+    let end = match super::type_close::read(
+        src,
+        state,
+        head.items.span.stop,
+        TokenKind::RightBracket,
+        head.context.type_probe,
+    ) {
+        Ok(end) => end,
+        Err(e) => return failed(e),
+    };
+    let span = Span {
+        start: head.start,
+        stop: end,
+    };
+    Step::Done(Ok(Value::Delimited(span, head.items)))
+}
+
 fn finish(src: &[u8], state: &mut Parser, owner: Owner, head: Head) -> Step {
     match owner {
+        Owner::Index => index_close(src, state, head),
         Owner::Attributes(assertion, multiline) => {
             super::import_attributes::finish(src, state, head, assertion, multiline)
         }
