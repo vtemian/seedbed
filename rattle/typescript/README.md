@@ -408,7 +408,7 @@ statement has an observed semicolon and no children, while a loop's
 layout identifies its body and leaves the header to the loop rules.
 
 [CompilerFields](specs/CompilerFields.antt) gives an independent child
-layout for all 30 ordinary statement kinds, 27 expression-related
+layout for all 30 ordinary statement kinds, 29 expression-related
 kinds including template spans, and the 24 dedicated type-node kinds.
 [The generator](generate.mjs)
 calls TypeScript 5.9.3's `forEachChild` on a probe for each kind and reads
@@ -455,8 +455,19 @@ type and value argument slots of a call broke the proof.
 the single expression in each spread. [PrimaryAgreement](specs/PrimaryAgreement.antt)
 covers groups, collections and meta-properties. [TemplateAgreement](specs/TemplateAgreement.antt)
 checks each substitution and its following literal through the tail.
-The compiler layouts still leave function and class expressions and JSX
-at their root categories. They classify type arguments and the expressions
+[SignatureAgreement](specs/SignatureAgreement.antt) checks the full visitor
+order at the function and class expression entry points. Both require a
+valid cursor and an encoded forest. For a function the prefix is the
+optional `async` token. The result includes a mandatory block, even for
+anonymous generators. Changing the required body to an identifier broke
+the proof. For a class the caller supplies the modifier prefix. The
+`decorated_expression` proof recovers this prefix from the modifier run,
+including the decorators, and [ClassPath.locate](specs/ClassPath.antt)
+applies to each direct member. The separate chain proof keeps only the
+final block for function expressions and the root for class expressions.
+
+JSX still has only a root category in that proof. The layouts classify
+type arguments and the expressions
 inside groups, arguments and substitutions without recursively checking
 all their children.
 
@@ -747,17 +758,25 @@ inside a speculative decorator survives only when the parser commits to
 that path. Replacing the enclosing context with the inner one in the
 specification broke both success and failure proofs.
 
-The last full verified run below is at `e6d5f116`. All 78 Rattle unit tests passed
+The last full differential run below is at `0ea04cf3`. All 78 Rattle unit tests passed
 on a separate run with the Bazel test result cache disabled. The benchmark section
 records the hashes of the executables used for these comparisons.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 11,624 | 9,421 | 21,045/21,045 | 21,045/21,045 |
+| Fixtures and generated cases | 11,642 | 9,441 | 21,083/21,083 | 21,083/21,083 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 12,051 | 10,030 | 22,081/22,081 | 22,081/22,081 |
+| Total | 12,069 | 10,050 | 22,119/22,119 | 22,119/22,119 |
+
+The 38 object cases in `for` initializers test where an unparenthesized
+`in` is allowed. A property initializer resets this restriction. Method
+and accessor parameters inherit it. In `for (const x = { f(a = b in c) {} };;) {}`
+the compiler reports 1005 at byte 25. The smoke comparison went from
+20 to 38 matches when [parse_property](src/parser/expression.rt) stopped
+resetting the flag before parsing a method. Restoring that reset failed
+the [implementation proof](proofs/Signatures.antt).
 
 The 66 yield cases cover the operand decision in generators. In
 `function* f(){for (yield in obj) ;}` the `in` belongs to the loop.
@@ -2835,12 +2854,12 @@ TypeScript includes them. In `type T = /*c*/ *;` the star node starts
 at byte 15 here and at byte 9 in TypeScript.
 
 Run `node oracle.mjs tree contexts ../bazel-bin/typescript/tree`
-to compare six additional cases. At `e6d5f116` all six raw scans and
+to compare six additional cases. At `0ea04cf3` all six raw scans and
 all six trees or first diagnostics matched. This includes the await
 expression in `await(p); export {};`.
 
 Run `node oracle.mjs tree await-recovery ../bazel-bin/typescript/tree`
-for four additional cases outside the table. At `e6d5f116` all four raw
+for four additional cases outside the table. At `0ea04cf3` all four raw
 scans matched and all four tree or first diagnostic comparisons differed.
 For `await {}; export {};`, TypeScript returns the export twice with the
 same byte range 10..20. This parser emits one export. Duplicating the
@@ -2854,14 +2873,14 @@ The termination proof gives no polynomial time bound.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `e6d5f116` matched 10 of 18, outside the table above.
+The verified build at `0ea04cf3` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `e6d5f116` matched 23 of 30, including all
+The verified build at `0ea04cf3` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -2871,7 +2890,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `e6d5f116` matched 216 of 224 first diagnostics.
+The verified build at `0ea04cf3` matched 216 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -3857,19 +3876,22 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 9.474 | 24.280 | 1.416 | 23.886 | 42.078 | 388.600 |
-| 2 | 9.336 | 22.874 | 1.351 | 23.559 | 44.797 | 383.578 |
+| 1 | 9.116 | 22.534 | 1.285 | 23.245 | 40.500 | 334.774 |
+| 2 | 9.118 | 22.554 | 1.287 | 23.406 | 40.787 | 313.407 |
 
-For `e6d5f116` the first run varied from 362.737 to 430.466 ms for
-TypeScript and 23.694 to 33.019 ms for Rattle checked parsing. The two
-runs used the same three optimized binaries.
+For `0ea04cf3` the first run varied from 301.885 to 347.737 ms for
+TypeScript and 22.846 to 26.338 ms for Rattle checked parsing. These
+two runs were measured separately from verification. Two earlier runs
+in the build job gave 372.905 and 353.036 ms for TypeScript and 27.295
+and 24.299 ms for Rattle checked parsing. The host was shared. All
+four runs used the same three optimized binaries.
 The SHA-256 digests below identify the binaries.
 
 | Binary | SHA-256 |
 | --- | --- |
 | tokens | `73dfa52647d82f44b2e5b9d5d33bb00bd6eb65e67b6819d9296cd6f15d17b4fd` |
-| tree | `ff4b8193065851bcbc167bb98fb7088f48f9a0dadb2aa36860fa28108a9e1d80` |
-| bench | `0c1f047394ae0e196f818fbd44a5445fed170ca1546b21ea874a9c4530d5f018` |
+| tree | `d503f2aa46a7d390a290fb755b4448e0d56b00c2d85ce62d55ada38241e2b3d4` |
+| bench | `4771b075ac8db1cb8ff179bd8970b104ab1b95dddd676d29977f9d5d80b33166` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
