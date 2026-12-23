@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.DriverCommaNext
 import Proofs.TypeScript.Parser.DriverListComma
+import Proofs.TypeScript.Parser.DriverCursorRead
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.comma
@@ -38,9 +39,9 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (o : Owner) (head : Head)
       exact Delivers.done ⟨ext, rfl⟩
     have room : (child head).depth.val < depth + 1 := Nat.lt_succ_of_le hd.le
     have ih' : Children src (child head).depth.val := hd.symm ▸ ih
-    apply Delivers.call room (ih'.node (q := child head) o.item o.plain mode hc ext.2.1)
+    apply Delivers.call room (ih'.cursorNode (q := child head) o.item o.acceptsCursor mode hc ext.2.1)
     intro r u post
-    change dispatch.StagePost (NodeValue (specSource src)) t r u
+    change dispatch.StagePost (dispatch.CursorValue (specSource src) head.items.span.stop.val) t r u
       (nodeRun (specSource src) head.depth.val o.item ctx head.items.span.stop.val) at post
     rw [hd, ← called, ← cursor] at post
     obtain ⟨more, reply⟩ := post
@@ -69,14 +70,14 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (o : Owner) (head : Head)
         case TooLarge => exact reply
         all_goals rw [reply]; rfl
     | Ok x =>
-      obtain ⟨value, stop, tr, hit, ⟨item, rfl, rfl, span, means⟩, tokens⟩ := reply
+      obtain ⟨value, stop, tr, hit, hv, tokens⟩ := reply
       have step := progress hi hit
-      have rel : full.NodeRel (specSource src) u item value item.span.stop.val :=
-        ⟨rfl, span, means⟩
+      obtain ⟨item, unpack, validItem⟩ := cursor.unpack_spec hv step.1.le
+      rw [validItem.end_eq] at step hit
       rw [hit]
-      simp only [resume, after_item]
-      step with list.comma_spec src u head item ctx mode' grow.2.1
-        (valid.grow more) rel (cursor ▸ step.1) as ⟨result, out, answer⟩
+      simp only [resume, after_item, unpack, Std.bind_ok]
+      step with list.comma_at_spec src u head item.node item.stop ctx mode' grow.2.1
+        (valid.grow more) validItem.node_rel (cursor ▸ step.1) step.2 as ⟨result, out, answer⟩
       obtain ⟨advanced, post⟩ := answer
       have ext' := grow.trans advanced
       cases result with

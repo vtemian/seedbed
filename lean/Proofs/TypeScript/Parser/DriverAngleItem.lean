@@ -43,9 +43,9 @@ theorem request_spec (h : s.log.Valid) (ih : Children src depth)
   have ih' : Children src q.depth.val := ready.level.symm ▸ ih
   simp only [request, Std.bind_ok, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_of_le ready.level.le)
-    (ih'.node (q := q) .TypeArgument rfl ready.mode ready.context ready.ext.2.1)
+    (ih'.cursorNode (q := q) .TypeArgument rfl ready.mode ready.context ready.ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) head.items.span.stop.val) t r u
     (read src head.depth.val ctx head.items.span.stop.val) at post
   rw [ready.level, ← ready.cursor] at post
   obtain ⟨more, reply⟩ := post
@@ -80,14 +80,15 @@ theorem request_spec (h : s.log.Valid) (ih : Children src depth)
           apply Delivers.done <;> refine ⟨grow, ?_⟩
       all_goals first | exact reply | rw [reply]; rfl
   | Ok x =>
-    obtain ⟨value, stop, tr, hit, ⟨item, rfl, rfl, span, means⟩, tokens⟩ := reply
+    obtain ⟨value, stop, tr, hit, ok, tokens⟩ := reply
     have step := move ready.bound hit
-    have rel : full.NodeRel (specSource src) u item value item.span.stop.val := ⟨rfl, span, means⟩
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec ok step.1.le
+    rw [valid.end_eq] at hit step
     rw [hit]
-    simp only [resume, resume_type, after_item]
+    simp only [resume, resume_type, after_item, unpacked, Std.bind_ok]
     have mode := ready.mode.trans (congrArg specMode more.1.symm)
-    step with list.comma_spec src u head item ctx mode grow.2.1 (ready.valid.grow more) rel
-      (ready.cursor ▸ step.1) as ⟨result, out, answer⟩
+    step with list.comma_at_spec src u head item.node item.stop ctx mode grow.2.1
+      (ready.valid.grow more) valid.node_rel (ready.cursor ▸ step.1) valid.bound as ⟨result, out, answer⟩
     obtain ⟨advanced, post⟩ := answer
     have ext := grow.trans advanced
     cases result with

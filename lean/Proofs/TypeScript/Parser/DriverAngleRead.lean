@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Parser.DriverChain
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Proofs.TypeScript.Parser.DriverTypeAhead
 import Proofs.TypeScript.Parser.DriverYieldLex
 import Spec.TypeScript.Full.TypeArgumentListRun

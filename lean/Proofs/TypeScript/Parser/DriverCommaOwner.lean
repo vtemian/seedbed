@@ -37,7 +37,7 @@ def Owner.item : Owner → rule.NodeRule
   | .Enclosed .Parameters => .Parameter
   | .Enclosed .TypeParameters => .TypeParameter
 
-theorem Owner.plain (o : Owner) : plainNode o.item = true := by
+theorem Owner.acceptsCursor (o : Owner) : nodeLike o.item = true := by
   cases o with
   | Attributes _ _ => rfl
   | Properties => rfl

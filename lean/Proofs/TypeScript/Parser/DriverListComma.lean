@@ -13,16 +13,16 @@ def CommaRel (src : Source) (head : Head) (out : full.Parser) (next : Head)
   next.context = head.context ∧ next.items.trailing_comma = xs.trailingComma ∧
   xs.span.stop = stop ∧ next.Valid src out xs
 
-theorem comma_spec (src : Slice U8) (s : full.Parser) (head : Head) (item : full.Parsed)
-    (ctx : Initial.Context) {items : Initial.Items Full.Node} {v : Full.Node}
+theorem comma_at_spec (src : Slice U8) (s : full.Parser) (head : Head) (item : full.Parsed)
+    (cursor : Usize) (ctx : Initial.Context) {items : Initial.Items Full.Node} {v : Full.Node}
     (hm : ctx.mode = specMode s.mode) (h : s.log.Valid)
     (valid : head.Valid (specSource src) s items)
     (rel : full.NodeRel (specSource src) s item v item.span.stop.val)
-    (lt : head.items.span.stop.val < item.span.stop.val) :
-    comma src s head item ⦃ r out => full.Post (CommaRel (specSource src) head) s r out
-      (Full.commaAfterReply (specSource src) ctx items v item.span.stop.val) ⦄ := by
-  unfold comma Full.commaAfterReply
-  step with named_list.named_comma_spec src s item.span.stop ctx hm h as ⟨r, t, hp⟩
+    (lt : head.items.span.stop.val < cursor.val) (hi : cursor.val ≤ (specSource src).length) :
+    comma_at src s head item cursor ⦃ r out => full.Post (CommaRel (specSource src) head) s r out
+      (Full.commaAfterReply (specSource src) ctx items v cursor.val) ⦄ := by
+  unfold comma_at Full.commaAfterReply
+  step with named_list.named_comma_spec src s cursor ctx hm h as ⟨r, t, hp⟩
   obtain ⟨ext, post⟩ := hp
   have kept := valid.grow ext
   have means := (rel.grow ext).2.2
@@ -30,10 +30,8 @@ theorem comma_spec (src : Slice U8) (s : full.Parser) (head : Head) (item : full
   | Err e =>
     cases e
     case Miss =>
-      have hi := rel.2.2.bounds.2
-      rw [rel.2.1] at hi
       rw [post.2]
-      apply WP.spec_bind (append_spec src t head item item.span.stop false kept means lt hi)
+      apply WP.spec_bind (append_spec src t head item cursor false kept means lt hi)
       rintro next ⟨saved, start, depth, context, flag, ok⟩
       rw [WP.spec_ok]
       exact ⟨ext, _, _, _, rfl, ⟨saved, start, depth, context, flag, rfl, ok⟩, by simp [post.1]⟩
@@ -49,5 +47,17 @@ theorem comma_spec (src : Slice U8) (s : full.Parser) (head : Head) (item : full
     rintro next ⟨saved, start, depth, context, flag, ok⟩
     rw [WP.spec_ok]
     exact ⟨ext, _, _, _, rfl, ⟨saved, start, depth, context, flag, rfl, ok⟩, tokens⟩
+
+theorem comma_spec (src : Slice U8) (s : full.Parser) (head : Head) (item : full.Parsed)
+    (ctx : Initial.Context) {items : Initial.Items Full.Node} {v : Full.Node}
+    (hm : ctx.mode = specMode s.mode) (h : s.log.Valid)
+    (valid : head.Valid (specSource src) s items)
+    (rel : full.NodeRel (specSource src) s item v item.span.stop.val)
+    (lt : head.items.span.stop.val < item.span.stop.val) :
+    comma src s head item ⦃ r out => full.Post (CommaRel (specSource src) head) s r out
+      (Full.commaAfterReply (specSource src) ctx items v item.span.stop.val) ⦄ := by
+  have hi := rel.2.2.bounds.2
+  rw [rel.2.1] at hi
+  exact comma_at_spec src s head item item.span.stop ctx hm h valid rel lt hi
 
 end seedbed_typescript.parser.driver.list
