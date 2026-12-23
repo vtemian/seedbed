@@ -776,7 +776,7 @@ fn arrow_fields(
         Some(kw) => singleton(src, state, kw, pos),
         None => Ok("null".to_owned()),
     };
-    let (mods, params, result, marker, body) = if let full::Kind::SimpleArrow {
+    let (mods, types, params, result, marker, body) = if let full::Kind::SimpleArrow {
         pos,
         modifier,
         parameter_start,
@@ -787,6 +787,7 @@ fn arrow_fields(
     {
         (
             modifiers(pos, modifier)?,
+            None,
             singleton(src, state, parameter, parameter_start)?,
             None,
             marker,
@@ -796,6 +797,7 @@ fn arrow_fields(
         let full::Kind::ParenArrow {
             pos,
             modifier,
+            ref type_parameters,
             ref parameters,
             result,
             marker,
@@ -806,17 +808,22 @@ fn arrow_fields(
         };
         (
             modifiers(pos, modifier)?,
+            type_parameters.as_ref(),
             items_json(src, state, parameters)?,
             result,
             marker,
             body,
         )
     };
+    let types = match types {
+        Some(xs) => items_json(src, state, xs)?,
+        None => "null".to_owned(),
+    };
     let ty = optional_node(src, state, result)?;
     let arrow = node_by_id(src, state, marker)?;
     let body = node_by_id(src, state, body)?;
     let fields = format!(
-        r#"["modifiers",{mods}],["typeParameters",null],["parameters",{params}],["type",{ty}],["equalsGreaterThanToken",{arrow}],["body",{body}],["typeArguments",null]"#
+        r#"["modifiers",{mods}],["typeParameters",{types}],["parameters",{params}],["type",{ty}],["equalsGreaterThanToken",{arrow}],["body",{body}],["typeArguments",null]"#
     );
     Ok(("ArrowFunction", fields))
 }

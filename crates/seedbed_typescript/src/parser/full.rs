@@ -189,6 +189,7 @@ pub enum Kind {
     ParenArrow {
         pos: usize,
         modifier: Option<NodeId>,
+        type_parameters: Option<Items>,
         parameters: Items,
         result: Option<NodeId>,
         marker: NodeId,

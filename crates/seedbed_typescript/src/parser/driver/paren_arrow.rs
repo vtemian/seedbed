@@ -215,6 +215,7 @@ fn finish(src: &[u8], state: &mut Parser, input: Body, reply: Reply) -> Step {
                     kind: Kind::ParenArrow {
                         pos: lead.q.pos,
                         modifier: input.head.modifier,
+                        type_parameters: None,
                         parameters: input.parameters,
                         result: input.result,
                         marker: input.marker,
@@ -304,6 +305,7 @@ mod tests {
         let Kind::ParenArrow {
             pos,
             modifier: Some(kw),
+            type_parameters: None,
             ref parameters,
             result: None,
             marker,
