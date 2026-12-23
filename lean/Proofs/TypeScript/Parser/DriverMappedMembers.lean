@@ -9,13 +9,13 @@ open Spec.TypeScript
 
 variable {src : Slice U8} {s t u : full.Parser} {lead : mapped.Opening} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation} {ro : Option Full.Node}
-  {key : Key} {param : Full.Node} {name markerValue ty : Option Full.Node}
+  {key : Key} {param : Full.Node} {«name» markerValue ty : Option Full.Node}
   {body : Body} {tail : Tail}
 
 private theorem members_spec (a : Ready src s t tail.body.key.lead ctx pos first ro)
-    (f : Resolved src t tail param name markerValue ty) :
+    (f : Resolved src t tail param «name» markerValue ty) :
     Goal src s tail.body.key.lead first
-      ((input src tail.body.key.lead ctx).members (fields tail ro param name markerValue ty) pos.val)
+      ((input src tail.body.key.lead ctx).members (fields tail ro param «name» markerValue ty) pos.val)
       (.Call (.Items .TypeMemberList) {tail.body.key.lead.q with pos}
         (.Types (.MappedMembers tail))) t := by
   let q := {tail.body.key.lead.q with pos}
@@ -54,9 +54,9 @@ private theorem members_spec (a : Ready src s t tail.body.key.lead ctx pos first
     exact close_spec ready (f.grow more) ⟨rfl, rel.2⟩
 
 theorem ending_spec (a : Ready src s t tail.body.key.lead ctx pos first ro)
-    (f : Resolved src t tail param name markerValue ty) :
+    (f : Resolved src t tail param «name» markerValue ty) :
     ending src t tail pos ⦃ next u => Goal src s tail.body.key.lead first
-      ((input src tail.body.key.lead ctx).ending (fields tail ro param name markerValue ty) pos.val)
+      ((input src tail.body.key.lead ctx).ending (fields tail ro param «name» markerValue ty) pos.val)
       next u ⦄ := by
   simp only [ending, Full.MappedInput.ending, input]
   apply WP.spec_bind (jump.checked_stop_spec src t {tail.body.key.lead.q with pos} ctx

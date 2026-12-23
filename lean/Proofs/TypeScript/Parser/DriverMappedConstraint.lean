@@ -9,17 +9,17 @@ namespace seedbed_typescript.parser.driver.mapped_parameter
 open Spec.TypeScript
 
 theorem constraint_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
-    (ctx : Initial.Context) (p : full.Parsed) (name : Full.Node) (kw : token.Token)
+    (ctx : Initial.Context) (p : full.Parsed) («name» : Full.Node) (kw : token.Token)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
-    (rel : full.NodeRel (specSource src) t p name p.span.stop.val)
+    (rel : full.NodeRel (specSource src) t p «name» p.span.stop.val)
     (scan : Initial.scan (specSource src) p.span.stop.val .normal ctx.mode = .ok (specToken kw))
     (ht : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ first.tokens ++ [specToken kw]) :
     let child := {q with pos := kw.span.stop}
     Delivers src (q.depth.val + 1) (nodePost src s
-      (Full.mappedParameterFinish ctx q.pos.val name p.span.stop.val first (specToken kw)
+      (Full.mappedParameterFinish ctx q.pos.val «name» p.span.stop.val first (specToken kw)
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
           .type ctx kw.span.stop.val)))
       (.Call (.Node .«Type») child (.Types (.MappedConstraint ⟨s.log.live, child, p⟩))) t := by

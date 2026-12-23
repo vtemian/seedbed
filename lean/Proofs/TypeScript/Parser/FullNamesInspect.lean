@@ -212,14 +212,14 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       unfold resolveMappedType at fields
       obtain ⟨_, ro, h₁⟩ := Option.bind_eq_some_iff.mp fields
       obtain ⟨_, param, h₂⟩ := Option.bind_eq_some_iff.mp h₁
-      obtain ⟨_, name, h₃⟩ := Option.bind_eq_some_iff.mp h₂
+      obtain ⟨_, «name», h₃⟩ := Option.bind_eq_some_iff.mp h₂
       obtain ⟨_, question, h₄⟩ := Option.bind_eq_some_iff.mp h₃
       obtain ⟨_, ty, h₅⟩ := Option.bind_eq_some_iff.mp h₄
       obtain ⟨_, members, rfl⟩ := Option.map_eq_some_iff.mp h₅
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! (h.optional ro).combine
-        ((h.child param).combine ((h.optional name).combine ((h.optional question).combine
+        ((h.child param).combine ((h.optional «name»).combine ((h.optional question).combine
           ((h.optional ty).combine (h.items members)))))
     case TypePredicate =>
       obtain ⟨_, kw, h₁⟩ := Option.bind_eq_some_iff.mp hd

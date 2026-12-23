@@ -8,30 +8,30 @@ open Spec.TypeScript
 
 variable {src : Slice U8} {s t u : full.Parser} {lead : mapped.Opening} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation} {ro : Option Full.Node}
-  {key : Key} {param : Full.Node} {name markerValue ty : Option Full.Node}
+  {key : Key} {param : Full.Node} {«name» markerValue ty : Option Full.Node}
   {body : Body} {tail : Tail}
 
 abbrev fields (tail : Tail) (ro : Option Full.Node) (param : Full.Node)
-    (name markerValue ty : Option Full.Node) : Full.MappedFields :=
-  ⟨tail.body.key.lead.left.start.val, ro, param, name, markerValue, ty⟩
+    («name» markerValue ty : Option Full.Node) : Full.MappedFields :=
+  ⟨tail.body.key.lead.left.start.val, ro, param, «name», markerValue, ty⟩
 
 structure Resolved (src : Slice U8) (t : full.Parser) (tail : Tail) (param : Full.Node)
-    (name markerValue ty : Option Full.Node) : Prop where
+    («name» markerValue ty : Option Full.Node) : Prop where
   parameter : full.Means (specSource src) t tail.body.key.parameter param
-  remap : Slot src t tail.body.name name
+  remap : Slot src t tail.body.name «name»
   question : Slot src t tail.body.question markerValue
   result : Slot src t tail.ty ty
 
-theorem Resolved.grow (f : Resolved src t tail param name markerValue ty) (more : full.Extends t u) :
-    Resolved src u tail param name markerValue ty :=
+theorem Resolved.grow (f : Resolved src t tail param «name» markerValue ty) (more : full.Extends t u) :
+    Resolved src u tail param «name» markerValue ty :=
   ⟨f.parameter.grow more.2.2.1, f.remap.grow more, f.question.grow more, f.result.grow more⟩
 
 theorem close_spec {items : full.Items} {ms : Initial.Items Full.Node}
     (a : Ready src s t tail.body.key.lead ctx items.span.stop first ro)
-    (f : Resolved src t tail param name markerValue ty)
+    (f : Resolved src t tail param «name» markerValue ty)
     (rel : full.ItemsRel (specSource src) t items ms items.span.stop.val) :
     close src t tail items ⦃ next u => Goal src s tail.body.key.lead first
-      ((input src tail.body.key.lead ctx).close (fields tail ro param name markerValue ty)
+      ((input src tail.body.key.lead ctx).close (fields tail ro param «name» markerValue ty)
         ms items.span.stop.val) next u ⦄ := by
   have probe : tail.body.key.lead.q.context.type_probe = ctx.flags.typeProbe := by
     rw [a.context]
@@ -66,7 +66,7 @@ theorem close_spec {items : full.Items} {ms : Initial.Items Full.Node}
     let node : full.Node := ⟨⟨tail.body.key.lead.left.start, stop⟩, tail.body.key.lead.q.context,
       .MappedType tail.body.key.lead.readonly tail.body.key.parameter tail.body.name
         tail.body.question tail.ty items⟩
-    let v := Full.Node.mapped ctx (specSpan node.span) ro param name markerValue ty ms
+    let v := Full.Node.mapped ctx (specSpan node.span) ro param «name» markerValue ty ms
     have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
         node = some v := by
       have limits : node.span.start.val ≤ node.span.stop.val ∧

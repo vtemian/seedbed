@@ -8,15 +8,15 @@ open Spec.TypeScript
 
 variable {src : Slice U8} {s t u : full.Parser} {lead : mapped.Opening} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation} {ro : Option Full.Node}
-  {key : Key} {param : Full.Node} {name markerValue ty : Option Full.Node}
+  {key : Key} {param : Full.Node} {«name» markerValue ty : Option Full.Node}
   {body : Body} {tail : Tail}
 
 private theorem annotation_spec (a : Ready src s t body.key.lead ctx pos first ro)
     (paramRel : full.Means (specSource src) t body.key.parameter param)
-    (nm : Slot src t body.name name) (marker : Slot src t body.question markerValue) :
+    (nm : Slot src t body.name «name») (marker : Slot src t body.question markerValue) :
     (do let next ← annotation body pos; ok (next, t)) ⦃ next u =>
       Goal src s body.key.lead first
-        ((input src body.key.lead ctx).annotation body.key.lead.left.start.val ro param name
+        ((input src body.key.lead ctx).annotation body.key.lead.left.start.val ro param «name»
           markerValue pos.val) next u ⦄ := by
   simp only [annotation, Std.bind_ok, WP.spec_ok]
   let q := {body.key.lead.q with pos}
@@ -60,9 +60,9 @@ private theorem annotation_spec (a : Ready src s t body.key.lead ctx pos first r
 
 theorem marker_spec (a : Ready src s t key.lead ctx pos first ro)
     (paramRel : full.Means (specSource src) t key.parameter param) {id : Option full.NodeId}
-    (nm : Slot src t id name) :
+    (nm : Slot src t id «name») :
     marker src t ⟨key, id, none⟩ pos ⦃ next u => Goal src s key.lead first
-      ((input src key.lead ctx).marker key.lead.left.start.val ro param name pos.val) next u ⦄ := by
+      ((input src key.lead ctx).marker key.lead.left.start.val ro param «name» pos.val) next u ⦄ := by
   simp only [marker, Full.MappedInput.marker, input]
   apply WP.spec_bind (signed.parse_optional_modifier_spec src t {key.lead.q with pos}
     ctx a.mode a.context a.ext.2.1 a.wide)

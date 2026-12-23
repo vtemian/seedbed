@@ -7,15 +7,15 @@ namespace seedbed_typescript.parser.driver.mapped_parameter
 open Spec.TypeScript
 
 private theorem keyword_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
-    (ctx : Initial.Context) (p : full.Parsed) (name : Full.Node) (first : Initial.Derivation)
+    (ctx : Initial.Context) (p : full.Parsed) («name» : Full.Node) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (ext : full.Extends s t) (rel : full.NodeRel (specSource src) t p name p.span.stop.val)
+    (ext : full.Extends s t) (rel : full.NodeRel (specSource src) t p «name» p.span.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     keyword src t q s.log.live p ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (Full.mappedParameterReply (specSource src) ctx q.pos.val
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .type ctx)
-        (.hit name p.span.stop.val first))) next u ⦄ := by
+        (.hit «name» p.span.stop.val first))) next u ⦄ := by
   rw [keyword, Full.mappedParameterReply]
   apply WP.spec_bind (scanner.scan_correct src p.span.stop .Normal t.mode)
   intro item hs
@@ -48,7 +48,7 @@ private theorem keyword_spec (src : Slice U8) (s t : full.Parser) (q : full.Requ
       exact Delivers.done ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩
     rw [WP.spec_ok]
     have more := full.Extends.append_log (s := t) hv seen
-    exact constraint_spec src s {t with log} q ctx p name kw first hm hc h h32 ih
+    exact constraint_spec src s {t with log} q ctx p «name» kw first hm hc h h32 ih
       (ext.trans more) (rel.grow more) hs.symm (by simp [seen, ht])
 
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)

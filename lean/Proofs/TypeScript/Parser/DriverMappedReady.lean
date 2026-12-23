@@ -35,7 +35,7 @@ structure Ready (src : Slice U8) (s t : full.Parser) (lead : mapped.Opening) (ct
 
 variable {src : Slice U8} {s t u : full.Parser} {lead : mapped.Opening} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation} {ro : Option Full.Node}
-  {key : Key} {param : Full.Node} {name markerValue ty : Option Full.Node}
+  {key : Key} {param : Full.Node} {«name» markerValue ty : Option Full.Node}
   {body : Body} {tail : Tail}
 
 theorem Ready.advance (a : Ready src s t lead ctx pos first ro) (more : full.Extends t u)

@@ -7,14 +7,14 @@ open Spec.TypeScript
 
 variable {src : Slice U8} {s t u : full.Parser} {lead : mapped.Opening} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation} {ro : Option Full.Node}
-  {key : Key} {param : Full.Node} {name markerValue ty : Option Full.Node}
+  {key : Key} {param : Full.Node} {«name» markerValue ty : Option Full.Node}
   {body : Body} {tail : Tail}
 
 private theorem bracket_spec (a : Ready src s t key.lead ctx pos first ro)
     (paramRel : full.Means (specSource src) t key.parameter param) {id : Option full.NodeId}
-    (nm : Slot src t id name) :
+    (nm : Slot src t id «name») :
     bracket src t key id pos ⦃ next u => Goal src s key.lead first
-      ((input src key.lead ctx).bracket key.lead.left.start.val ro param name pos.val) next u ⦄ := by
+      ((input src key.lead ctx).bracket key.lead.left.start.val ro param «name» pos.val) next u ⦄ := by
   have probe : key.lead.q.context.type_probe = ctx.flags.typeProbe := by rw [a.context]; rfl
   simp only [bracket, Full.MappedInput.bracket, input, probe]
   apply WP.spec_bind (type_close.read_spec src t pos .RightBracket ctx a.mode a.ext.2.1 a.hi)
@@ -63,7 +63,7 @@ private theorem name_spec (a : Ready src s t key.lead ctx pos first ro)
       cases e
       case Miss =>
         rw [reply.2, goal_none]
-        exact bracket_spec (key := key) (id := none) (name := none) (a.missed more reply.1) p rfl
+        exact bracket_spec (key := key) (id := none) («name» := none) (a.missed more reply.1) p rfl
       all_goals
         simp only [after_name, WP.spec_ok]
         apply Delivers.done
