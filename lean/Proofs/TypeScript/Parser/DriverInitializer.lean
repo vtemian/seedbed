@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverMissing
+import Proofs.TypeScript.Parser.DriverCursorCut
 import Proofs.TypeScript.Parser.DriverTarget
 open Aeneas Aeneas.Std Result
 
@@ -10,9 +11,9 @@ private theorem resume_initializer {src : Slice U8} {s t u : full.Parser} {depth
     {ctx : Initial.Context} {equal : token.Token} {a : Initial.Reply Full.Node} {r : Reply}
     (h : s.log.Valid) (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens ++ [equal])
     (hm : ctx.mode = specMode t.mode)
-    (hp : dispatch.StagePost (NodeValue (specSource src)) t r u a) :
+    (hp : dispatch.StagePost (dispatch.CursorValue (specSource src) pos) t r u a) :
     resume src u (.InitializerValue s.log.live equal.span.stop) r ⦃ next v =>
-      Delivers src depth (nodePost src s (Full.initializerFinish pos (specToken equal)
+      Delivers src depth (cursorPost src pos s (Full.initializerFinish pos (specToken equal)
         (Full.recoverExpression (specSource src) ctx equal.span.stop.val a))) next v ⦄ := by
   obtain ⟨more, post⟩ := hp
   have grow := ext.trans more
@@ -21,7 +22,7 @@ private theorem resume_initializer {src : Slice U8} {s t u : full.Parser} {depth
     cases err with
     | Pending d =>
       simp only [resume, initializer_value]
-      exact pending_spec h grow (by rw [post.2]; rfl)
+      exact cursor_pending_spec h grow (by rw [post.2]; rfl)
     | Parse e =>
       cases e <;> simp only [resume, initializer_value, WP.spec_ok]
       case Miss =>
@@ -30,7 +31,7 @@ private theorem resume_initializer {src : Slice U8} {s t u : full.Parser} {depth
           (by rw [more.1, hm]) grow (depth := depth))
         intro next done
         rw [WP.spec_ok]
-        exact done
+        exact done.cursor _
       all_goals
         apply Delivers.done
         refine ⟨grow, ?_⟩
@@ -47,7 +48,7 @@ theorem initializer_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     initializer src s q ⦃ next t => Delivers src (q.depth.val + 1) (fun r out =>
-      dispatch.StagePost (NodeValue (specSource src)) s r out
+      dispatch.StagePost (dispatch.CursorValue (specSource src) q.pos.val) s r out
         (Initial.run (Full.incremental Full.driverRules) (specSource src)
           (q.depth.val + 1) .initializer ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_initializer_recover _ rfl, Full.initializerReply]
@@ -93,8 +94,9 @@ theorem initializer_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
           .assignment_expression (ctx.enter .freshAssignment) equal.span.stop.val))
       mode context h32 ext ht bounds.2 ?_
     apply Delivers.call (Nat.lt_succ_self _)
-      (ih t child (.Node .AssignmentExpression) _ rfl mode context hv)
+      (ih.cursorNode (q := child) .AssignmentExpression rfl mode context hv)
     intro v u post
-    exact resume_initializer h ext ht mode post
+    exact resume_initializer h ext ht mode (dispatch.StagePost.weaken_cursor
+      (Initial.scan_valid (t := specToken equal) hi.symm).1.1.bounds.1 post)
 
 end seedbed_typescript.parser.driver
