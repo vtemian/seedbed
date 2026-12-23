@@ -28,7 +28,8 @@ theorem last_spec (ready : Setup src s q ctx) (ext : full.Extends s t)
       rw [post.2] at eq
       exact finish_chunk ready grow (tr := tr) (by unfold recorded; rw [post.1]; exact ht) left eq
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨grow, ?_⟩
     case TooLarge => exact post

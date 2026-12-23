@@ -24,7 +24,7 @@ private theorem keywords_spec {front : Option full.Items} {vs : Option (List Ful
     keywords src t ⟨s.log.live, q⟩ pos front ⦃ next u =>
       Delivers src (q.depth.val + 1) (outcome src s q ctx) next u ⦄ := by
   simp only [keywords, ready.at_eq, Std.bind_ok]
-  rw [Full.groupKeywords] at eq
+  rw [Full.groupKeywords.eq_def] at eq
   apply WP.spec_bind (parse_words ready ext _)
   rintro ⟨r, u⟩ ⟨more, post⟩
   have grow := ext.trans more
@@ -44,7 +44,8 @@ private theorem keywords_spec {front : Option full.Items} {vs : Option (List Ful
         exact finish_chunk ready grow (tr := tr) (by unfold recorded; rw [post.1]; exact ht)
           (left.grow more) eq
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨grow, ?_⟩
     case TooLarge => exact post
@@ -55,7 +56,10 @@ private theorem keywords_spec {front : Option full.Items} {vs : Option (List Ful
     obtain ⟨chunk, room⟩ := keyword_bounds hit right
     have trace := recorded_append (rest := rest) ht tokens
     rw [hit, Full.prependReply_append] at eq
-    simp only [groups_static.contains_spec right, ready.at_eq, Std.bind_ok]
+    have seen : groups_static.contains u b ⦃ r => r = v.values.any Full.isStaticModifier ⦄ := by
+      rw [groups_static.contains_spec right, WP.spec_ok]
+    apply WP.spec_bind seen
+    rintro _ rfl
     cases lead with
     | absent =>
       rw [WP.spec_ok]

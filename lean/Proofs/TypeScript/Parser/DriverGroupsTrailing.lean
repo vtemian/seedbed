@@ -21,14 +21,14 @@ private theorem rest_spec (ready : Setup src s q ctx) (ext : full.Extends s t)
     (do
       let (r, u) ← modifier_list.modifier_rest src t (child q ctx a.span.stop) a
       match r with
-      | .Err e =>
-        let next ← failed e
-        ok (next, u)
       | .Ok items =>
         if seen then
           let next ← parameter.after_groups src u ⟨s.log.live, q⟩ (some items)
           ok (next, u)
-        else last src u ⟨s.log.live, q⟩ items)
+        else last src u ⟨s.log.live, q⟩ items
+      | .Err e =>
+        let next ← failed e
+        ok (next, u))
       ⦃ next u => Delivers src (q.depth.val + 1) (outcome src s q ctx) next u ⦄ := by
   have len : a.values.val.length ≤ a.span.stop.val := by
     rw [chunk.rel.length]
@@ -42,7 +42,8 @@ private theorem rest_spec (ready : Setup src s q ctx) (ext : full.Extends s t)
   have grow := ext.trans more
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow, ?_⟩
     cases e
