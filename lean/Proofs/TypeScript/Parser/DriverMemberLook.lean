@@ -20,9 +20,11 @@ theorem literal_eq (item : token.Token) :
 
 private theorem after_eq (item : token.Token) :
     after item = ok (Full.afterMemberName (specToken item)) := by
-  simp only [after, yield_expression.preceding_line_break_eq, Std.bind_ok, Full.afterMemberName,
+  have line (tk : token.TokenKind) :
+      (specToken { item with kind := tk }).precedingLineBreak = (specToken item).precedingLineBreak := rfl
+  simp only [after, yield_expression.preceding_line_break_eq, line, Full.afterMemberName,
     Initial.insertion, show (specToken item).kind = specTokenKind item.kind by rfl]
-  cases item.kind <;> cases (specToken item).precedingLineBreak <;> rfl
+  cases item.kind <;> simp only [Std.bind_ok] <;> cases (specToken item).precedingLineBreak <;> rfl
 
 private theorem last_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
     (seen : Bool) (x : token.Token) (hm : ctx.mode = specMode mode) :

@@ -31,7 +31,7 @@ private theorem mark_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Cont
     cases item with
     | Err => rfl
     | Ok value =>
-      simp only [specScan, delimiter_eq, kind_eq, Std.bind_ok,
+      simp only [specScan, kind_eq,
         show (specToken value).kind = specTokenKind value.kind by rfl,
         show specTokenKind .RightBracket = .rightBracket by rfl]
       cases Full.indexDelimiter (specTokenKind value.kind) <;>
