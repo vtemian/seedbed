@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 283 |
+| Total with postcondition | 284 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 283 |
+| All | 284 |
 
 ## Grammar obligations
 
@@ -273,7 +273,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser/types.rt](src/parser/types.rt)
 
-**Total with postcondition** — `parse_annotation`, `parse_return_annotation`, `peek_same_line`, `predicate_prefix`, `parse_return_type`, `parse_assertion`, `type_parameter_head`, `expression_bound`, `expression_constraint`, `type_parameter_tail`, `parse_type_parameters`, `parse_type_arguments`, `starts_argument`, `starts_signature`, `signature_modifiers`, `function_type`, `parameter_tail`, `alias_type`, `parse_type`, `type_expression`, `parse_union`, `parse_intersection`, `parse_constituent`, `type_start`, `type_suffix`, `parse_index_type`, `infer_bound`, `parse_infer`, `parse_operand`, `starts_type`, `parse_base`, `starts_doc_parameter`, `anchor_doc`, `parse_doc_value`, `doc_path_end`, `parse_doc_path`, `parse_doc_parameter`, `parse_jsdoc_function`, `entity_head`, `missing_after_dot`, `entity_right`, `entity_name`, `parse_reference`, `parse_attributes`, `parse_template_type`, `parse_tuple`, `tuple_label`, `parse_tuple_member`, `parse_tuple_type`, `mapped`, `mapped_key`, `mapped_modifier`, `mapped_parameter`, `parse_mapped`, `parse_type_body`, `parse_members`, `context_name`, `is_index_signature`, `parse_index_signature`, `type_follower`, `type_member_start`, `parse_member`, `parse_signature`, `member_end`
+**Total with postcondition** — `parse_annotation`, `parse_return_annotation`, `peek_same_line`, `predicate_prefix`, `parse_return_type`, `parse_assertion`, `type_parameter_head`, `expression_bound`, `expression_constraint`, `type_parameter_tail`, `parse_type_parameters`, `parse_type_arguments`, `starts_argument`, `starts_signature`, `signature_modifiers`, `function_type`, `parameter_tail`, `alias_type`, `parse_type`, `type_expression`, `parse_union`, `parse_intersection`, `parse_constituent`, `type_start`, `type_suffix`, `parse_index_type`, `infer_bound`, `parse_infer`, `parse_operand`, `starts_type`, `parse_base`, `starts_doc_parameter`, `doc_prefix`, `anchor_doc`, `parse_doc_value`, `doc_path_end`, `parse_doc_path`, `parse_doc_parameter`, `parse_jsdoc_function`, `entity_head`, `missing_after_dot`, `entity_right`, `entity_name`, `parse_reference`, `parse_attributes`, `parse_template_type`, `parse_tuple`, `tuple_label`, `parse_tuple_member`, `parse_tuple_type`, `mapped`, `mapped_key`, `mapped_modifier`, `mapped_parameter`, `parse_mapped`, `parse_type_body`, `parse_members`, `context_name`, `is_index_signature`, `parse_index_signature`, `type_follower`, `type_member_start`, `parse_member`, `parse_signature`, `member_end`
 
 ## [src/punctuation.rt](src/punctuation.rt)
 

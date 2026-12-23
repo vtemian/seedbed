@@ -23,6 +23,15 @@ abbrev pub DocRest : Parser → Bool → Parser → Type 0
 DocRest a variadic p =
     variadic ≡ eqb a.token.kind 26 × (variadic ≡ true → Skip a p) × (variadic ≡ false → p ≡ a)
 
+abbrev pub Leading : Bool → Parser → Type 0
+Leading variadic x = variadic ≡ true × x.line ≡ true × x.token.kind ≡ 42
+
+abbrev pub DocLead : Parser → Bool → Parser → ℕ → Type 0
+DocLead a v p display =
+    (x : Parser) × DocRest a v x × display ≡ x.token.start ×
+    (Leading v x → (q : Parser) × Skip x q × p ≡ record q { line = true }) ×
+    (¬ (Leading v x) → p ≡ x)
+
 abbrev pub DocOptional : Mark → Parser → Parser → Type 0
 DocOptional m x b =
     (x.token.kind ≡ 64 → (q : Parser) × Skip x q × b ≡ close m 317 q) ×

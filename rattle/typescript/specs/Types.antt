@@ -8,7 +8,7 @@ pub from Rattle.seedbed_typescript.specs.TupleRules 256 use Named, TupleHeading,
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use bad-colon, named, TupleEnd, TuplePrefix, tuple-open, tuple-more
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use TupleClose, Tuple, tuple-error, tuple-stalled, tuple-end
 pub from Rattle.seedbed_typescript.specs.TupleRules 256 use tuple-final
-pub from Rattle.seedbed_typescript.specs.DocRules 256 use Start, DocStart, DocRest, DocOptional, DocValue, missing-value
+pub from Rattle.seedbed_typescript.specs.DocRules 256 use Start, DocStart, DocRest, DocLead, DocOptional, DocValue, missing-value
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use parameter-value, EndPath, PathScan, Spaced, DocPath, path-empty
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use path-space, path-ok, Receiver, DocHead, DocChild, DocParameter
 pub from Rattle.seedbed_typescript.specs.DocRules 256 use doc-invalid, doc-colon, doc-item, DocEnd, DocPrefix, doc-open

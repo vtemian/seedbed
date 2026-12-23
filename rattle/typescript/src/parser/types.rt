@@ -806,6 +806,22 @@ fn starts_doc_parameter(p: &Parser) -> bool
 }
 
 #[total]
+fn doc_prefix(p: &mut Parser) -> (bool, usize)
+    ensures lead { ty.DocLead p.old result.0 p.new result.1 }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { p.new.depth ≡ p.old.depth }
+    ensures rows { p.new.nodes ≡ p.old.nodes }
+{
+    let variadic = p.eat(DOT_DOT_DOT);
+    let display = p.token.start;
+    if variadic && p.line && p.at(ASTERISK) {
+        p.bump();
+        p.line = true;
+    }
+    (variadic, display)
+}
+
+#[total]
 fn anchor_doc(out: &mut Vec<Node>, first: usize, physical: usize, display: usize)
     ensures positions { out.new ≡ anchors.adjusted out.old first physical display }
     ensures size { length out.new ≡ length out.old }
@@ -1442,7 +1458,30 @@ fn member_end(p: &mut Parser, mark: Mark, kind: usize) -> Step
 
 #[cfg(test)]
 mod tests {
-    use super::{Node, anchor_doc};
+    use super::{Node, Parser, anchor_doc, doc_prefix, significant};
+
+    #[test]
+    fn variadic_skips_one_standalone_leading_star() {
+        fn check(source: &[u8], spread: bool, display: usize, start: usize, line: bool) {
+            let (token, newline) = significant(source, 0);
+            let mut p = Parser {
+                source, token, end: 0, line: newline, nodes: Vec::new(), depth: 0, tsx: false,
+                error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
+            };
+            let (variadic, pos) = doc_prefix(&mut p);
+            assert_eq!(variadic, spread);
+            assert_eq!(pos, display);
+            assert_eq!(p.token.start, start);
+            assert_eq!(p.line, line);
+        }
+        check(b"...\n* T", true, 4, 6, true);
+        check(b"...\r\n * *", true, 6, 8, true);
+        check(b"... /*\n*/ * T", true, 10, 12, true);
+        check(b"... * T", true, 4, 4, false);
+        check(b"...\n** T", true, 4, 4, true);
+        check(b"...\n*= T", true, 4, 4, true);
+        check(b"\n* T", false, 1, 1, true);
+    }
 
     #[test]
     fn variadic_starts_keep_identifiers_and_earlier_rows() {
