@@ -52,6 +52,7 @@ private theorem Loop.afterParameter (l : Loop src s head ctx items post)
   have lt := (Full.incremental_progress (r := .parameter) rfl l.data.rel.bounds.2 hit).1
   have eq : read src head ctx = Initial.prependReply first
       (Full.probeParameterComma (specSource src) ctx (some v) item.span.stop.val) := by
+    unfold runAt at hit
     rw [read, Full.probeParameterRead, hit]
     rfl
   simp only [parameter_probe.resume]
@@ -84,6 +85,7 @@ theorem Loop.next_spec (l : Loop src s head ctx items post) :
   intro r t result
   change dispatch.StagePost (NodeValue (specSource src)) s r t
     (runAt src head .parameter ctx head.items.span.stop.val) at result
+  unfold runAt at result
   obtain ⟨ext, reply⟩ := result
   cases r with
   | Err err =>

@@ -82,7 +82,7 @@ theorem begin_spec (ready : Setup src s q ctx head post) :
     cases e with
     | Pending d =>
       simp only [resume, first]
-      exact ready.onPending ext (by rw [read, Full.modifierGroupsReply, reply.2]; rfl)
+      exact ready.onPending ext (by rw [read, Full.modifierGroupsReply, reply.2])
     | Parse e =>
       cases e <;> simp only [resume, first, WP.spec_ok]
       case Miss =>
