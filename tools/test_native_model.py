@@ -569,6 +569,28 @@ class ImplementationLinks(unittest.TestCase):
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.finish.ensures.model" in body, not suffix)
 
+    def test_sign_dispatch_calls_only_the_selected_operator_and_retains_the_fallback(self):
+        target = self.root / "fast"
+        native_keywords.prepare(target, select_sign=True)
+        path = "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        fast = (target / path).read_text()
+        self.assertIn("const KEYWORDS:", (target / "src/lexer/keywords.rt").read_text())
+        self.assertTrue(fast.startswith(original.split("    let found = unary(source, state, pos, budget, Unary::Plus)", 1)[0]))
+        self.assertTrue(fast.endswith(original.split("pub(super) fn parse_power(", 1)[1]))
+        body = fast.split("pub(super) fn factor_raw(", 1)[1].split("pub(super) fn parse_power(", 1)[0]
+        self.assertEqual(body.count("unary(source, state, pos, budget,"), 1)
+        self.assertEqual(body.count("parse_power(source, state, pos, budget)"), 2)
+        source = self.root / path
+        source.write_text(original)
+        native_model.unary(self.root, select_sign=True)
+        native_model.power(self.root)
+        native_keywords.install_sign(self.root)
+        self.assertEqual(port_runtime.erase("parser/expression", fast).split(),
+                         port_runtime.erase("parser/expression", source.read_text()).split())
+        self.assertEqual(source.read_text().count("ensures exhausted"), 2)
+        self.assertEqual(self.lib.read_text().count("clause-prefix known = sign_choice "), 4)
+
     def test_power_retries_factor_only_after_the_double_star(self):
         source = self.root / "src/parser/expression.rt"
         original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()

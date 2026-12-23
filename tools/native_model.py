@@ -1732,7 +1732,30 @@ def power(target):
           evidence=depth_evidence("power_operator", "known.power_operator.ensures.power"))
 
 
-def unary(target):
+def sign_choice(target, signature):
+    for name, anchor in (("parse_power", pattern_signature("parse_power")), ("unary", signature)):
+        ensure_model(target, "parser/expression", anchor, "SignChoice", "Exhausted", MEMO_ARGS[1:-1],
+                     recursive=True, label="exhausted")
+    call = choice_evidence("unary", "known.parse_power-2.ensures.power",
+                           "known.unary-found.ensures.prefix, known.unary-found.ensures.frame.0")
+    selected = """(elim known.if-at.branch [
+        | inl plus ↦ inl (plus.which-is, grind only (known.at.ensures.value, plus.if-at.is))
+        | inr rest ↦ inr (elim rest.if-at-else-at.branch [
+          | inl minus ↦ inl (grind only (rest.which-is, minus.which-is),
+              grind only (rest.at-else-at.ensures.value, minus.if-at-else-at.is))
+          | inr inv ↦ inr (grind only (rest.which-is, inv.which-is),
+              grind only (inv.at-else-at-2.ensures.value, inv.if-at-else-at-2.is))
+        ])
+    ])"""
+    facts = {k: f"""(grind default_tactic, inr (known.if-at.which, {selected},
+        {v[1:]})""" for k, v in call.items()}
+    facts["-else-at"] = """(known.parse_power.ensures.exhausted, inl (grind default_tactic,
+        grind default_tactic, grind default_tactic, known.parse_power.ensures.power))"""
+    paths(target, "parser/expression", "factor_raw", pattern_signature("factor_raw"), "SignChoice", "Signs",
+          "sign_choice", tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="prefix")
+
+
+def unary(target, *, select_sign=False):
     file = "parser/expression"
 
     def add(name, model, proof, facts):
@@ -1746,6 +1769,9 @@ def unary(target):
         ("factor_raw", ["plus", "minus", "invert"], "parse_power", "Signs", "signs_model"),
         ("inversion_raw", ["Not"], "parse_comparison", "Invert", "invert_model"),
     ):
+        if select_sign and name == "factor_raw":
+            continue
+
         def arm(tag, fallback):
             n = tags.index(tag) + 1
             suffix = f"-{n}" if n > 1 else ""
@@ -1758,6 +1784,8 @@ def unary(target):
 
     signature = pattern_signature("unary").removeprefix("pub(super) ").replace(
         ") -> Step<NodeId>", "    which: Unary,\n) -> Step<NodeId>")
+    if select_sign:
+        sign_choice(target, signature)
     token = "known.unary_token.result, known.unary_token.ensures.value"
 
     read = """(elim known.match-which.branch [
@@ -3247,7 +3275,8 @@ def lex_step(target):
           witnesses=("text_context.result", "text_context.ensures.model"), evidence=evidence)
 
 
-def prepare(folder, result, target, *, keyword_table=False):
+def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
+    keyword_table = keyword_table or select_sign
     validate(folder, result)
     for name in ("src", "tests", "examples", "specs", "proofs"):
         shutil.copytree(link.RATTLE / name, target / name)
@@ -3298,6 +3327,8 @@ def prepare(folder, result, target, *, keyword_table=False):
                "ImportStar", "ImportTargets",
                "ImportLevel", "SkipDots", "FromImport", "Ordered", "Attribute", "RangeSearch", "XidSelection",
                "NameWidth", "ScanName", "LexName", "TokenWrite", "PrefixScan", "AsciiName")
+    if select_sign:
+        modules += ("SignChoice",)
     for module in modules:
         file = f"{module}.antt"
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
@@ -3368,7 +3399,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     statement_lists(target)
     lookahead_rules(target)
     binary_operator(target)
-    unary(target)
+    unary(target, select_sign=select_sign)
     power(target)
     comparisons(target)
     (_, _, tags), = native_cases.enums(types, rows)["Compare"]
@@ -3496,6 +3527,8 @@ def prepare(folder, result, target, *, keyword_table=False):
     if keyword_table:
         native_keywords.install(target)
         keyword_lookup(target, table=True)
+    if select_sign:
+        native_keywords.install_sign(target)
 
 
 def quoted(build):
@@ -3506,14 +3539,15 @@ def quoted(build):
     return files
 
 
-def verify(folder, result, rattle, jobs, *, keyword_table=False):
+def verify(folder, result, rattle, jobs, *, keyword_table=False, select_sign=False):
+    keyword_table = keyword_table or select_sign
     with tempfile.TemporaryDirectory(prefix="model_", dir=link.RATTLE) as tmp:
         target = Path(tmp)
-        prepare(folder, result, target, keyword_table=keyword_table)
+        prepare(folder, result, target, keyword_table=keyword_table, select_sign=select_sign)
         baseline = Path()
         if keyword_table:
             baseline = Path(target.name) / "runtime"
-            native_keywords.prepare(link.RATTLE / baseline)
+            native_keywords.prepare(link.RATTLE / baseline, select_sign=select_sign)
         label = f"//{baseline}:bench" if keyword_table else ":bench"
         subprocess.run(
             ["bazel", "build", f"--override_module=rattle={rattle}/rattle", f"--jobs={jobs}",
@@ -3531,7 +3565,7 @@ def verify(folder, result, rattle, jobs, *, keyword_table=False):
             raise SystemExit("the implementation link changed the quoted MIR")
         if not filecmp.cmp(builds / baseline / "bench", peer / "bench", shallow=False):
             raise SystemExit("the implementation link changed the benchmark")
-        name = "keyword-table" if keyword_table else "implementation"
+        name = "sign-choice" if select_sign else "keyword-table" if keyword_table else "implementation"
         shutil.copyfile(verdict, result / f"{name}.verdict.axioms")
         print(f"Native implementation contracts checked with {len(original)} identical MIR files and identical O3 output")
 
@@ -3543,6 +3577,7 @@ if __name__ == "__main__":
     parser.add_argument("--rattle", type=Path, default=link.RATTLE.parent / ".tools/rattle")
     parser.add_argument("--jobs", type=int, default=1)
     parser.add_argument("--keyword-table", action="store_true", help="verify the generated keyword table package")
+    parser.add_argument("--select-sign", action="store_true", help="verify the keyword table and unary sign dispatch")
     args = parser.parse_args()
     verify(args.folder.resolve(), args.result.resolve(), args.rattle.resolve(), args.jobs,
-           keyword_table=args.keyword_table)
+           keyword_table=args.keyword_table, select_sign=args.select_sign)

@@ -1,0 +1,110 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌-◌
+from ml.SeedbedPython.Types use Unary-plus-con as plus, Unary-minus-con as minus, Unary-invert-con as inv
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Cases use expected-unary_token, link-unary_token
+from Rattle.seedbed_python.specs.ChildNode use Hit
+from Rattle.seedbed_python.specs.ParserInput use Has, begin
+from Rattle.seedbed_python.specs.Power use Power
+from Rattle.seedbed_python.specs.Unary use Prefix, Signs as Raw, signs_model, unary_model
+from RattleGenerated.Prelude use List, Ok, Err, None, Some, ◌⊎◌, inl, inr
+from std.Path use refl, subst, sym, ◌≡◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+abbrev Tag : Type 0
+Tag = rt.parser-expression-Unary
+
+abbrev pub Signs : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Signs = Raw
+
+abbrev pub Exhausted : Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Exhausted old new i d r = d ≡ 0 → (r ≡ Err (rt.error-ParseError.TooDeep (begin old.tokens i))) × (new ≡ old)
+
+abbrev Chosen : Parser → ℕ → Tag → Type 0
+Chosen old i t =
+    ((t ≡ rt.parser-expression-Unary.Plus) × Has old.tokens i rt.token-TokenKind.Plus) ⊎
+    ((t ≡ rt.parser-expression-Unary.Minus) × Has old.tokens i rt.token-TokenKind.Minus) ⊎
+    ((t ≡ rt.parser-expression-Unary.Invert) × Has old.tokens i rt.token-TokenKind.Tilde)
+
+abbrev Exit : Parser → Parser → NativeStep → NativeStep → Type 0 → Type 0
+Exit mid new v r P =
+    ((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+    ((z : Hit) × (v ≡ Ok (Some z)) × (r ≡ Ok (Some z)) × (new ≡ mid)) ⊎
+    ((v ≡ Ok None) × P)
+
+retry : (mid new : Parser) (v r : NativeStep) {P Q : Type 0} → Exit mid new v r P → (P → Q) → Exit mid new v r Q
+retry mid new v r h k = elim h [
+  | inl err ↦ inl err
+  | inr ok ↦ inr (elim ok [
+      | inl hit ↦ inl hit
+      | inr miss ↦ inr (miss.0, k miss.1)
+    ])
+]
+
+abbrev Attempt : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Attempt xs old new i d r =
+    (t : Tag) × Chosen old i t × (mid : Parser) × (v : NativeStep) × Prefix xs old mid i d t v ×
+    (mid.tokens ≡ old.tokens) × Exit mid new v r (Power xs mid new i d r)
+
+abbrev Calls : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+Calls xs old new i d r = Exhausted old new i d r ×
+    (((¬ Has old.tokens i rt.token-TokenKind.Plus) × (¬ Has old.tokens i rt.token-TokenKind.Minus) ×
+      (¬ Has old.tokens i rt.token-TokenKind.Tilde) × Power xs old new i d r) ⊎ Attempt xs old new i d r)
+
+different : (xs : List rt.token-Token) (i : ℕ) (k l : rt.token-TokenKind) →
+    Has xs i k → ¬ (k ≡ l) → ¬ Has xs i l
+unfolding Has
+different xs i k l seen ne other = grind only (seen, ne, other)
+
+skipped : (xs : List ℕ) (old : Parser) (i d : ℕ) (t : Tag) → 0 < d → ¬ Has old.tokens i (expected-unary_token t) →
+    Prefix xs old old i d t (Ok None)
+skipped xs old i d t room miss = unary_model xs old old i d t (Ok None)
+    (λ z. absurd (grind only (room, z)), λ _. (d - 1, grind only room,
+      (expected-unary_token t, link-unary_token t _ refl, inr (miss, refl, refl))))
+
+pub sign_choice : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Calls xs old new i d r → Signs xs old new i d r
+sign_choice xs old new i d r h = signs_model xs old new i d r (λ f.
+    let split : (d ≡ 0) ⊎ (0 < d) = grind in
+    elim split [
+      | inl z ↦
+          let first = unary_model xs old new i d rt.parser-expression-Unary.Plus r
+              (h.0, λ room. absurd (grind only (z, room))) in
+          (new, r, first f plus refl, inl (_, (h.0 z).0, (h.0 z).0, refl))
+      | inr room ↦
+          let skip_plus = λ (miss : ¬ Has old.tokens i rt.token-TokenKind.Plus). skipped xs old i d rt.parser-expression-Unary.Plus room miss f plus refl in
+          let skip_minus = λ (s : Parser) (miss : ¬ Has s.tokens i rt.token-TokenKind.Minus).
+              skipped xs s i d rt.parser-expression-Unary.Minus room miss f minus refl in
+          let skip_inv = λ (s : Parser) (miss : ¬ Has s.tokens i rt.token-TokenKind.Tilde).
+              skipped xs s i d rt.parser-expression-Unary.Invert room miss f inv refl in
+          elim h.1 [
+            | inl absent ↦ (old, Ok None, skip_plus absent.0, inr (inr (refl,
+                (old, Ok None, skip_minus old absent.1, inr (inr (refl,
+                  (old, Ok None, skip_inv old absent.2, inr (inr (refl, absent.3 f)))))))))
+            | inr a ↦
+                let other = different old.tokens i in
+                let after = λ (k l : rt.token-TokenKind) (seen : Has old.tokens i k). different a.2.tokens i k l
+                    (subst (λ ts. Has ts i k) (sym a.5) seen) in
+                let call = λ (t : Tag) (eq : a.0 ≡ t). subst (λ u. Prefix xs old a.2 i d u a.3) eq a.4 f in
+                elim a.1 [
+                  | inl p ↦ (a.2, a.3, call rt.parser-expression-Unary.Plus p.0 plus refl,
+                      retry a.2 new a.3 r a.6 (λ power.
+                        (a.2, Ok None, skip_minus a.2 (after rt.token-TokenKind.Plus _ p.1 (grind)), inr (inr (refl,
+                          (a.2, Ok None, skip_inv a.2 (after rt.token-TokenKind.Plus _ p.1 (grind)),
+                           inr (inr (refl, power f))))))))
+                  | inr rest ↦ elim rest [
+                      | inl m ↦ (old, Ok None, skip_plus (other rt.token-TokenKind.Minus _ m.1 (grind)),
+                          inr (inr (refl, (a.2, a.3, call rt.parser-expression-Unary.Minus m.0 minus refl,
+                            retry a.2 new a.3 r a.6 (λ power.
+                              (a.2, Ok None, skip_inv a.2 (after rt.token-TokenKind.Minus _ m.1 (grind)),
+                               inr (inr (refl, power f))))))))
+                      | inr t ↦ (old, Ok None, skip_plus (other rt.token-TokenKind.Tilde _ t.1 (grind)), inr (inr (refl,
+                          (old, Ok None, skip_minus old (other rt.token-TokenKind.Tilde _ t.1 (grind)), inr (inr (refl,
+                            (a.2, a.3, call rt.parser-expression-Unary.Invert t.0 inv refl,
+                              retry a.2 new a.3 r a.6 (λ power. power f))))))))
+                    ]
+                ]
+          ]
+    ])

@@ -124,7 +124,31 @@ def install(target):
                   "pub lexer-encoding-declared_name-loop-pos-preserved {", proofs)
 
 
-def prepare(target):
+def install_sign(target):
+    source = target / "src/parser/expression.rt"
+    original = "".join(f"""    let found = unary(source, state, pos, budget, Unary::{tag})?;
+    if let Some(hit) = found {{
+        return Ok(Some(hit));
+    }}
+""" for tag in ("Plus", "Minus", "Invert"))
+    selected = """    let which = if at(state, pos, TokenKind::Plus) {
+        Unary::Plus
+    } else if at(state, pos, TokenKind::Minus) {
+        Unary::Minus
+    } else if at(state, pos, TokenKind::Tilde) {
+        Unary::Invert
+    } else {
+        return parse_power(source, state, pos, budget);
+    };
+    let found = unary(source, state, pos, budget, which)?;
+    if let Some(hit) = found {
+        return Ok(Some(hit));
+    }
+"""
+    source.write_text(link.replace_once(source.read_text(), original, selected))
+
+
+def prepare(target, *, select_sign=False):
     target.mkdir()
     for folder in ("src", "tests", "examples", "specs", "proofs"):
         shutil.copytree(link.RATTLE / folder, target / folder)
@@ -135,9 +159,13 @@ def prepare(target):
     lib = specs / "Lib.antt"
     lib.write_text("pub mod KeywordSlots\npub mod KeywordTable\n" + lib.read_text())
     install(target)
+    if select_sign:
+        install_sign(target)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate the Rattle keyword table experiment in a new directory")
     parser.add_argument("target", type=Path)
-    prepare(parser.parse_args().target)
+    parser.add_argument("--select-sign", action="store_true", help="dispatch unary signs by their first token")
+    args = parser.parse_args()
+    prepare(args.target, select_sign=args.select_sign)

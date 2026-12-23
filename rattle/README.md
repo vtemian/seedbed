@@ -441,6 +441,11 @@ O3 executable of the two table builds with and without the extra
 contracts. The verdict's axioms go in `keyword-table.verdict.axioms`.
 The shared-source extraction remains the first-byte implementation.
 
+Use `--select-sign` with both `tools/native_keywords.py` and
+`tools/native_model.py` to include the keyword table and select
+a unary operator by its first token. The latter command writes
+`sign-choice.verdict.axioms`.
+
 The name scanner terminates and stays within the source when started
 on a byte. A successful `lex_name` consumes at least one byte. Its only
 error is `UnexpectedByte` at the starting offset. The contract checks
@@ -1676,6 +1681,13 @@ condition, at the position after the operator and in the state
 returned by the base. A missing exponent returns the left hit
 with the state from the right operand attempt. Successful powers
 allocate a binary node through the end of the right operand.
+
+For `--select-sign`, `linked/SignChoice.antt` recovers the same ordered
+alternatives from one unary call or a direct call to `parse_power`.
+At depth zero either call must return the depth error at the original
+token. At positive depth, skipped signs miss without changing the state.
+If the selected sign misses, the power parser receives the state left
+by that attempt. This preserves the same recursive operand conditions.
 
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
