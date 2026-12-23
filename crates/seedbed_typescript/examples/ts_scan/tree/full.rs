@@ -124,18 +124,34 @@ fn node_by_id(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Result<
 fn specifier_fields(
     src: &[u8],
     state: &full::Parser,
-    is_type_only: bool,
-    property_name: Option<full::NodeId>,
-    name: full::NodeId,
-) -> io::Result<String> {
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    let (full::Kind::ImportSpecifier {
+        is_type_only,
+        property_name,
+        name,
+    }
+    | full::Kind::ExportSpecifier {
+        is_type_only,
+        property_name,
+        name,
+    }) = *kind
+    else {
+        return Err(io::Error::other("expected a module specifier"));
+    };
+    let label = if matches!(kind, full::Kind::ImportSpecifier { .. }) {
+        "ImportSpecifier"
+    } else {
+        "ExportSpecifier"
+    };
     let key = match property_name {
         Some(id) => node_by_id(src, state, id)?,
         None => String::from("null"),
     };
     let value = node_by_id(src, state, name)?;
-    Ok(format!(
-        r#"["isTypeOnly",{is_type_only}],["propertyName",{key}],["name",{value}]"#
-    ))
+    let fields =
+        format!(r#"["isTypeOnly",{is_type_only}],["propertyName",{key}],["name",{value}]"#);
+    Ok((label, fields))
 }
 
 fn namespace_fields(
@@ -409,22 +425,9 @@ fn node_fields(
             ("RegularExpressionLiteral", format!(r#"["text",{raw}]"#))
         }
         full::Kind::NamespaceExportDeclaration(id) => namespace_declaration(src, state, id)?,
-        full::Kind::ImportSpecifier {
-            is_type_only,
-            property_name,
-            name,
-        } => (
-            "ImportSpecifier",
-            specifier_fields(src, state, is_type_only, property_name, name)?,
-        ),
-        full::Kind::ExportSpecifier {
-            is_type_only,
-            property_name,
-            name,
-        } => (
-            "ExportSpecifier",
-            specifier_fields(src, state, is_type_only, property_name, name)?,
-        ),
+        full::Kind::ImportSpecifier { .. } | full::Kind::ExportSpecifier { .. } => {
+            specifier_fields(src, state, &node.kind)?
+        }
         full::Kind::NamespaceImport(id) | full::Kind::NamespaceExport(id) => {
             let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
             namespace_fields(src, state, &node.kind, name)?
