@@ -10,12 +10,12 @@ abbrev Table := List (Option Full.Node)
 def resolve (t : Table) (i : NodeId) : Option Full.Node :=
   t[i.val]?.join
 
-def decodeMeta (key : token.TokenKind) (name : Full.Node) (span : Span) (flags : Full.Flags) :
+def decodeMeta (key : token.TokenKind) (child : Full.Node) (span : Span) (flags : Full.Flags) :
     Option Full.Node :=
   if specTokenKind key = .kwNew then
-    some (.mk span .metaProperty (.token .kwNew (by decide) (.child name .nil)) flags)
+    some (.mk span .metaProperty (.token .kwNew (by decide) (.child child .nil)) flags)
   else if specTokenKind key = .kwImport then
-    some (.mk span .metaProperty (.token .kwImport (by decide) (.child name .nil)) flags)
+    some (.mk span .metaProperty (.token .kwImport (by decide) (.child child .nil)) flags)
   else none
 
 def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
@@ -36,7 +36,7 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .StringLiteral braced =>
       some (.mk span .stringLiteral (.derived (.derived (.flag braced .nil))) flags)
     | .RegularExpressionLiteral => some (.mk span .regularExpressionLiteral (.derived .nil) flags)
-    | .MetaProperty k i => (resolve t i).bind fun name => decodeMeta k name span flags
+    | .MetaProperty k i => (resolve t i).bind fun child => decodeMeta k child span flags
   else none
 
 private def record (src : Source) (t : Table) (n : Node) : Table :=
