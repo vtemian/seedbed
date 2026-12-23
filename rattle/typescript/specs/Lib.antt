@@ -555,6 +555,7 @@ pub mod EnumFields
 pub mod AliasFields
 pub mod TypeBodyFields
 pub mod InterfaceFields
+pub mod BinaryFields
 pub mod StatementDispatch
 pub mod StatementPath
 pub mod ArmPath

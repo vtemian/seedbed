@@ -246,6 +246,14 @@ by a braced list. [TypeBodyFields](specs/TypeBodyFields.antt) constrains
 the order, spans and root kinds of those members. Swapping the heritage
 and member lists failed verification.
 
+[BinaryFields](specs/BinaryFields.antt) gives `parse_binary` a recursive
+tree postcondition on every success. Each infix node has the left operand,
+the operator leaf and the right operand, in that order. The right operand
+must start at a stricter precedence unless the operator is exponentiation.
+Changing the comparison at that threshold failed verification. Casts and
+`satisfies` carry a type as their second child. The unary case constrains
+the root kind and leaves its children to the unary rules.
+
 Paths through function and class expressions and other field roles
 remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate

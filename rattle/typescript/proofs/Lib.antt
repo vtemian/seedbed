@@ -93,7 +93,9 @@ from Rattle.seedbed_typescript.crate.needs use parser-types-parse_base-returns-c
 from Rattle.seedbed_typescript.crate.needs use
     parser-expression-parse_binary-loop-op-init-goal,
     parser-expression-parse_binary-loop-op-preserved-goal,
-    parser-expression-parse_binary-returns-clause-derivation-goal
+    parser-expression-parse_binary-returns-clause-derivation-goal,
+    parser-expression-parse_binary-returns-clause-fields-goal
+use Rattle.seedbed_typescript.specs.BinaryFields 256 as infix-fields
 use Rattle.seedbed_typescript.specs.Binary as binary
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.seedbed_typescript.specs.TypeStart use missing-result
@@ -337,6 +339,11 @@ parser-expression-parse_binary-returns-clause-derivation known = λ _.
     links.finished (binary.done known.loop-op.invariant.4.0
       (known.borrow-rescan_greater.new, known.rescan_greater.ensures.scan, grind, known.leave.ensures.transition))
       known.loop-op.invariant.4.1
+
+pub parser-expression-parse_binary-returns-clause-fields {𝓁} :
+    parser-expression-parse_binary-returns-clause-fields-goal {𝓁}
+parser-expression-parse_binary-returns-clause-fields known = λ ok.
+    infix-fields.derive (parser-expression-parse_binary-returns-clause-derivation known ok).1
 
 pub parser-types-parse_base-returns-clause-form {𝓁} : parser-types-parse_base-returns-clause-form-goal {𝓁}
 parser-types-parse_base-returns-clause-form known =

@@ -15,6 +15,7 @@ ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
 ghost { use Rattle.seedbed_typescript.specs.Unary as unary };
 ghost { use Rattle.seedbed_typescript.specs.Binary as binary };
+ghost { use Rattle.seedbed_typescript.specs.BinaryFields as infix_fields };
 ghost { use Rattle.seedbed_typescript.specs.Greater as greater_spec };
 
 #[total]
@@ -322,6 +323,7 @@ fn rescan_greater(p: &mut Parser)
 #[total]
 fn parse_binary(p: &mut Parser, min: usize) -> Step
     ensures derivation { result ≡ Ok tt → links.Binary min p.old p.new }
+    ensures fields { result ≡ Ok tt → infix_fields.Meaning 256 min p.old p.new }
     ensures failure { elim result [ | Ok _ ↦ ⊤ | Err e ↦ links.Failure min p.old p.new e ] }
     ensures form { result ≡ Ok tt → expr.Builds expr.Binary p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
