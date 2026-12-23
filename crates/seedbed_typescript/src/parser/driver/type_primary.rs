@@ -117,88 +117,94 @@ mod tests {
         assert_eq!(s.log.checkpoint(), 0);
     }
 
-    #[test]
-    fn keyword_and_literal_types_follow_the_compound_misses() {
-        for mode in [Mode::Ts, Mode::Tsx] {
-            for text in [" number", " boolean", " false", " -1"] {
-                let src = text.as_bytes();
-                let mut s = Parser::empty(mode);
-                let Ok(Value::Node(n)) = probe_incremental(src, &mut s, request(2), PRIMARY) else {
-                    panic!("expected a primary type")
-                };
-                assert_eq!((n.span.start, n.span.stop), (1, src.len()));
-                let node = s.node(n.id).unwrap();
-                assert!(node.context.type_probe && !node.context.allow_conditional_type);
-                match text {
-                    " number" => {
-                        assert!(matches!(node.kind, Kind::KeywordType(TokenKind::KwNumber)))
-                    }
-                    " boolean" => {
-                        assert!(matches!(node.kind, Kind::KeywordType(TokenKind::KwBoolean)))
-                    }
-                    _ => assert!(matches!(node.kind, Kind::LiteralType(_))),
+    fn check_primary_types(mode: Mode) {
+        for text in [" number", " boolean", " false", " -1"] {
+            let src = text.as_bytes();
+            let mut s = Parser::empty(mode);
+            let Ok(Value::Node(n)) = probe_incremental(src, &mut s, request(2), PRIMARY) else {
+                panic!("expected a primary type")
+            };
+            assert_eq!((n.span.start, n.span.stop), (1, src.len()));
+            let node = s.node(n.id).unwrap();
+            assert!(node.context.type_probe && !node.context.allow_conditional_type);
+            match text {
+                " number" => {
+                    assert!(matches!(node.kind, Kind::KeywordType(TokenKind::KwNumber)));
                 }
-                assert_eq!(s.log.checkpoint(), if text == " -1" { 2 } else { 1 });
+                " boolean" => {
+                    assert!(matches!(node.kind, Kind::KeywordType(TokenKind::KwBoolean)));
+                }
+                _ => assert!(matches!(node.kind, Kind::LiteralType(_))),
             }
-            for (text, expected) in [
-                ("this", NodeRule::TypePredicate),
-                ("number.member", NodeRule::AssertsPredicate),
-                ("T", NodeRule::AssertsPredicate),
-            ] {
-                let mut s = Parser::empty(mode);
-                let Err(StageError::Pending(Rule::Node(target))) =
-                    probe_incremental(text.as_bytes(), &mut s, request(2), PRIMARY)
-                else {
-                    panic!("expected a predicate choice")
-                };
-                assert_eq!(discriminant(&target), discriminant(&expected));
-                assert_eq!(s.log.checkpoint(), 0);
-            }
+            assert_eq!(s.log.checkpoint(), if text == " -1" { 2 } else { 1 });
+        }
+        for (text, expected) in [
+            ("this", NodeRule::TypePredicate),
+            ("number.member", NodeRule::AssertsPredicate),
+            ("T", NodeRule::AssertsPredicate),
+        ] {
+            let mut s = Parser::empty(mode);
+            let Err(StageError::Pending(Rule::Node(target))) =
+                probe_incremental(text.as_bytes(), &mut s, request(2), PRIMARY)
+            else {
+                panic!("expected a predicate choice")
+            };
+            assert_eq!(discriminant(&target), discriminant(&expected));
+            assert_eq!(s.log.checkpoint(), 0);
         }
     }
 
     #[test]
-    fn guarded_predicate_and_suffix_reuse_the_original_request() {
-        for (text, this) in [("p this is T", true), ("p T", false)] {
-            let mut s = Parser::empty(Mode::Ts);
-            let mut q = request(3);
-            q.pos = 1;
-            let src = text.as_bytes();
-            let mut next = enter(src, &mut s, q, PRIMARY);
-            for expected in [
-                NodeRule::ParenthesizedType,
-                NodeRule::TupleType,
-                NodeRule::MappedType,
-                NodeRule::TypeLiteral,
-                NodeRule::LiteralType,
-                NodeRule::TemplateLiteralType,
-                NodeRule::KeywordType,
-                NodeRule::TypePredicate,
-                NodeRule::AssertsPredicate,
-                NodeRule::ThisType,
-                NodeRule::TypeQuery,
-                NodeRule::ImportType,
-                NodeRule::JsdocAllType,
-                NodeRule::JsdocQuestionType,
-                NodeRule::JsdocNonNullableType,
-                NodeRule::JsdocFunctionType,
-            ] {
-                if !this && matches!(expected, NodeRule::TypePredicate) {
-                    continue;
-                }
-                let Step::Call(Rule::Node(k), child, frame) = next else {
-                    panic!("expected another primary type alternative")
-                };
-                assert_eq!(discriminant(&k), discriminant(&expected));
-                assert_eq!((child.pos, child.depth), (1, 2));
-                assert!(child.context.type_probe && !child.context.allow_conditional_type);
-                next = resume(src, &mut s, frame, Err(StageError::Parse(ParseError::Miss)));
+    fn keyword_and_literal_types_follow_the_compound_misses() {
+        check_primary_types(Mode::Ts);
+        check_primary_types(Mode::Tsx);
+    }
+
+    fn check_predicate_path(text: &str, this: bool) {
+        let mut s = Parser::empty(Mode::Ts);
+        let mut q = request(3);
+        q.pos = 1;
+        let src = text.as_bytes();
+        let mut next = enter(src, &mut s, q, PRIMARY);
+        for expected in [
+            NodeRule::ParenthesizedType,
+            NodeRule::TupleType,
+            NodeRule::MappedType,
+            NodeRule::TypeLiteral,
+            NodeRule::LiteralType,
+            NodeRule::TemplateLiteralType,
+            NodeRule::KeywordType,
+            NodeRule::TypePredicate,
+            NodeRule::AssertsPredicate,
+            NodeRule::ThisType,
+            NodeRule::TypeQuery,
+            NodeRule::ImportType,
+            NodeRule::JsdocAllType,
+            NodeRule::JsdocQuestionType,
+            NodeRule::JsdocNonNullableType,
+            NodeRule::JsdocFunctionType,
+        ] {
+            if !this && matches!(expected, NodeRule::TypePredicate) {
+                continue;
             }
-            assert!(matches!(
-                next,
-                Step::Done(Err(StageError::Parse(ParseError::Miss)))
-            ));
-            assert_eq!(s.log.checkpoint(), 0);
+            let Step::Call(Rule::Node(k), child, frame) = next else {
+                panic!("expected another primary type alternative")
+            };
+            assert_eq!(discriminant(&k), discriminant(&expected));
+            assert_eq!((child.pos, child.depth), (1, 2));
+            assert!(child.context.type_probe && !child.context.allow_conditional_type);
+            next = resume(src, &mut s, frame, Err(StageError::Parse(ParseError::Miss)));
         }
+        assert!(matches!(
+            next,
+            Step::Done(Err(StageError::Parse(ParseError::Miss)))
+        ));
+        assert_eq!(s.log.checkpoint(), 0);
+    }
+
+    #[test]
+    fn guarded_predicate_and_suffix_reuse_the_original_request() {
+        check_predicate_path("p this is T", true);
+        check_predicate_path("p T", false);
     }
 }

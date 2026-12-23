@@ -110,38 +110,40 @@ mod tests {
         resume(src, state, frame, ty)
     }
 
-    #[test]
-    fn group_records_only_real_parentheses() {
-        for mode in [Mode::Ts, Mode::Tsx] {
-            for (text, probe, stop, count) in [
-                (" (number )", false, 10, 3),
-                (" (number )", true, 10, 3),
-                (" (number ,", true, 8, 2),
-                (" (number", true, 8, 2),
-            ] {
-                let mut s = Parser::empty(mode);
-                let Step::Done(Ok(Value::Node(n))) = via_keyword(text.as_bytes(), &mut s, probe)
-                else {
-                    panic!("expected a grouped type")
-                };
-                assert_eq!((n.span.start, n.span.stop), (1, stop));
-                let node = s.node(n.id).unwrap();
-                assert_eq!(node.context.type_probe, probe);
-                let Kind::ParenthesizedType(child) = node.kind else {
-                    panic!("expected a grouped type node")
-                };
-                assert!(matches!(
-                    s.node(child).unwrap().kind,
-                    Kind::KeywordType(TokenKind::KwNumber)
-                ));
-                assert_eq!(s.log.checkpoint(), count);
-                if count == 3 {
-                    let close = s.log.token(2).unwrap();
-                    assert!(matches!(close.goal, Goal::Normal));
-                    assert!(close.kind == TokenKind::RightParen);
-                }
+    fn check_group_tokens(mode: Mode) {
+        for (text, probe, stop, count) in [
+            (" (number )", false, 10, 3),
+            (" (number )", true, 10, 3),
+            (" (number ,", true, 8, 2),
+            (" (number", true, 8, 2),
+        ] {
+            let mut s = Parser::empty(mode);
+            let Step::Done(Ok(Value::Node(n))) = via_keyword(text.as_bytes(), &mut s, probe) else {
+                panic!("expected a grouped type")
+            };
+            assert_eq!((n.span.start, n.span.stop), (1, stop));
+            let node = s.node(n.id).unwrap();
+            assert_eq!(node.context.type_probe, probe);
+            let Kind::ParenthesizedType(child) = node.kind else {
+                panic!("expected a grouped type node")
+            };
+            assert!(matches!(
+                s.node(child).unwrap().kind,
+                Kind::KeywordType(TokenKind::KwNumber)
+            ));
+            assert_eq!(s.log.checkpoint(), count);
+            if count == 3 {
+                let close = s.log.token(2).unwrap();
+                assert!(matches!(close.goal, Goal::Normal));
+                assert!(close.kind == TokenKind::RightParen);
             }
         }
+    }
+
+    #[test]
+    fn group_records_only_real_parentheses() {
+        check_group_tokens(Mode::Ts);
+        check_group_tokens(Mode::Tsx);
     }
 
     #[test]

@@ -143,42 +143,45 @@ mod tests {
         ));
     }
 
+    fn check_pending_parameter(mode: Mode) {
+        for (text, count) in [
+            ("p { [ K in T ]", 3),
+            ("p { readonly [π in T]", 4),
+            ("p { - /*π*/ readonly [ K", 5),
+            ("p {+readonly [", 5),
+        ] {
+            let src = text.as_bytes();
+            let mut s = Parser::empty(mode);
+            let name = Rule::Node(NodeRule::IdentifierReference);
+            assert!(probe_incremental(src, &mut s, request(1), name).is_ok());
+            let q = Request {
+                pos: 1,
+                ..request(2)
+            };
+            let Step::Call(target, child, frame) = enter(src, &mut s, q, MAPPED) else {
+                panic!("expected a mapped binder")
+            };
+            assert!(matches!(target, Rule::Node(NodeRule::MappedTypeParameter)));
+            assert_eq!(child.pos, text.find('[').unwrap() + 1);
+            assert_eq!(child.depth, 1);
+            assert!(child.context.await_context && child.context.yield_context);
+            assert!(!child.context.allow_in);
+            assert_eq!(s.log.checkpoint(), count);
+            let reply = probe_incremental(src, &mut s, child, target);
+            assert!(matches!(
+                resume(src, &mut s, frame, reply),
+                Step::Done(Err(StageError::Pending(Rule::Node(
+                    NodeRule::MappedTypeParameter
+                ))))
+            ));
+            assert_eq!(s.log.checkpoint(), 1);
+        }
+    }
+
     #[test]
     fn pending_parameter_rewinds_the_brace_modifier_and_bracket() {
-        for mode in [Mode::Ts, Mode::Tsx] {
-            for (text, count) in [
-                ("p { [ K in T ]", 3),
-                ("p { readonly [π in T]", 4),
-                ("p { - /*π*/ readonly [ K", 5),
-                ("p {+readonly [", 5),
-            ] {
-                let src = text.as_bytes();
-                let mut s = Parser::empty(mode);
-                let name = Rule::Node(NodeRule::IdentifierReference);
-                assert!(probe_incremental(src, &mut s, request(1), name).is_ok());
-                let q = Request {
-                    pos: 1,
-                    ..request(2)
-                };
-                let Step::Call(target, child, frame) = enter(src, &mut s, q, MAPPED) else {
-                    panic!("expected a mapped binder")
-                };
-                assert!(matches!(target, Rule::Node(NodeRule::MappedTypeParameter)));
-                assert_eq!(child.pos, text.find('[').unwrap() + 1);
-                assert_eq!(child.depth, 1);
-                assert!(child.context.await_context && child.context.yield_context);
-                assert!(!child.context.allow_in);
-                assert_eq!(s.log.checkpoint(), count);
-                let reply = probe_incremental(src, &mut s, child, target);
-                assert!(matches!(
-                    resume(src, &mut s, frame, reply),
-                    Step::Done(Err(StageError::Pending(Rule::Node(
-                        NodeRule::MappedTypeParameter
-                    ))))
-                ));
-                assert_eq!(s.log.checkpoint(), 1);
-            }
-        }
+        check_pending_parameter(Mode::Ts);
+        check_pending_parameter(Mode::Tsx);
     }
 
     #[test]
