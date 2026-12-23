@@ -67,6 +67,7 @@ mod jsdoc;
 mod jump_value;
 mod key;
 mod list;
+mod loops;
 mod mapped;
 mod mapped_body;
 mod mapped_parameter;
@@ -249,6 +250,7 @@ enum StatementFrame {
     Label(Request, usize),
     WithTest(branch::Lead),
     ScopedBody(branch::Lead, NodeId, bool),
+    Loop(branch::Lead, loops::Phase),
     VariableName(usize, Request),
     DeclaratorField(variable::Head, variable::Phase),
     VariableStatement(Request),
@@ -627,6 +629,8 @@ fn enter_statements(
         Rule::Node(NodeRule::IfStatement) => branch::start(src, state, inner),
         Rule::Node(NodeRule::LabelledStatement) => scoped::label(state, inner),
         Rule::Node(NodeRule::WithStatement) => scoped::with_start(src, state, inner),
+        Rule::Node(NodeRule::WhileStatement) => loops::start(src, state, inner, false),
+        Rule::Node(NodeRule::DoStatement) => loops::start(src, state, inner, true),
         Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
         Rule::Node(NodeRule::EnumMember) => enumeration::named(state, inner),
@@ -968,6 +972,7 @@ fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply
         StatementFrame::ScopedBody(lead, id, flag) => {
             scoped::finish(src, state, lead, (id, flag), reply)
         }
+        StatementFrame::Loop(lead, phase) => loops::resume(src, state, lead, phase, reply),
         StatementFrame::VariableName(saved, q) => variable::after_name(state, saved, q, reply),
         StatementFrame::VariableStatement(q) => variable_statement::finish(src, state, q, reply),
         StatementFrame::DeclaratorField(head, phase) => {
@@ -1298,7 +1303,6 @@ mod tests {
         for (owner, first) in [
             (NodeRule::FunctionBody, NodeRule::Block),
             (NodeRule::AutoAccessor, NodeRule::PropertyDeclaration),
-            (NodeRule::IterationStatement, NodeRule::WhileStatement),
             (NodeRule::ModuleDeclaration, NodeRule::NamespaceBody),
         ] {
             let rule = Rule::Node(owner);
