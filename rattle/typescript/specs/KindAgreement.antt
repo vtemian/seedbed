@@ -4,6 +4,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, last
 use Rattle.seedbed_typescript.specs.CompilerKinds as ts
 use Rattle.seedbed_typescript.specs.ChoiceRules as branches
 use Rattle.seedbed_typescript.specs.VariableRules as variables
+use Rattle.seedbed_typescript.specs.DispatchRules as dispatches
 use Rattle.seedbed_typescript.specs.StatementEntry as stmts
 use Rattle.seedbed_typescript.specs.TypeEntry as types
 use Rattle.seedbed_typescript.specs.Roots as roots
@@ -47,6 +48,22 @@ explicit cap p = grind
 
 pub direct : (cap k root : ℕ) → ts.Direct k root ↔ (branches.Fixed cap k × stmts.Lead cap k root)
 direct cap k root = grind
+
+pub missing : (cap : ℕ) (p : Parser) →
+    dispatches.NoDeclaration cap p ↔ ¬ (ts.DeclarationToken p.token.kind)
+missing cap p = grind
+
+abbrev pub Declares : ℕ → Parser → ℕ → Type 0
+Declares cap p root =
+    let k = p.token.kind in
+    (variables.Head cap p × root ≡ 244) ⊎ (k ≡ 100 × root ≡ 263) ⊎ (k ≡ 86 × root ≡ 264) ⊎
+    (k ≡ 120 × root ≡ 265) ⊎ (k ≡ 156 × root ≡ 266) ⊎ (k ≡ 94 × root ≡ 267) ⊎
+    ((dispatches.ModuleKeyword cap k ⊎ k ≡ 162) × root ≡ 268) ⊎
+    (k ≡ 102 × stmts.Import cap root) ⊎ (k ≡ 95 × stmts.Export cap root)
+
+pub declaration : (cap : ℕ) (p : Parser) (root : ℕ) →
+    ts.Declaration p.token.kind root ↔ Declares cap p root
+declaration cap p root = grind
 
 abbrev pub Dispatch : Parser → Parser → Step → Type 0
 Dispatch a b r =

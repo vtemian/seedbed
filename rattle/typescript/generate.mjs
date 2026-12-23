@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
-import { parserFunctions, statementCases } from './compiler.mjs'
+import { declarationCases, parserFunctions, statementCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -80,13 +80,18 @@ function kindPredicate(name, accepts) {
   return ['', `abbrev pub ${name} : ℕ → Type 0`, `${name} k =`, '    ' + tests.join(' ⊎ ')]
 }
 
-const statements = statementCases(parserFunctions().get('parseStatement'))
-const direct = [...statements].filter(([, roots]) => roots.length)
-  .map(([k, roots]) => {
-    const test = roots.length === 1 ? `r ≡ ${roots[0]}` : `(${alternatives(roots, 'r')})`
-    return `(k ≡ ${k} × ${test})`
-  })
+function rootCases(name, cases) {
+  const pairs = [...cases].filter(([, roots]) => roots.length)
+    .map(([k, roots]) => {
+      const test = roots.length === 1 ? `r ≡ ${roots[0]}` : `(${alternatives(roots, 'r')})`
+      return `(k ≡ ${k} × ${test})`
+    })
+  return ['', `abbrev pub ${name} : ℕ → ℕ → Type 0`, `${name} k r =`, '    ' + pairs.join(' ⊎\n    ')]
+}
 
+const parser = parserFunctions()
+const statements = statementCases(parser.get('parseStatement'))
+const declarations = declarationCases(parser.get('parseDeclarationWorker'))
 output('specs/CompilerKinds.antt', [
   'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
   ...kindPredicate('Statement', ts.isStatement),
@@ -97,9 +102,10 @@ output('specs/CompilerKinds.antt', [
   ...kindPredicate('ObjectElement', ts.isObjectLiteralElementLike),
   ...kindPredicate('TypeElement', ts.isTypeElement),
   ...kindPredicate('TypeNode', ts.isTypeNode),
-  ...kindPredicate('Explicit', ({ kind }) => statements.has(kind)), '',
-  'abbrev pub Direct : ℕ → ℕ → Type 0', 'Direct k r =',
-  '    ' + direct.join(' ⊎\n    ')
+  ...kindPredicate('Explicit', ({ kind }) => statements.has(kind)),
+  ...rootCases('Direct', statements),
+  ...kindPredicate('DeclarationToken', ({ kind }) => declarations.has(kind)),
+  ...rootCases('Declaration', declarations)
 ])
 
 const keywords = Object.entries(ts.textToKeywordObj).sort((a, b) => a[1] - b[1])
