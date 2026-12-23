@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, declarationCases, expressionFields, listCases, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, declarationCases, declarationLookahead, expressionFields, listCases, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -85,6 +85,45 @@ output('specs/CompilerLists.antt', [
   'from RattleGenerated.Prelude use ℕ, Bool, true, ◌≡◌, ◌⊎◌',
   ...[...listCases(parser)].flatMap(listPredicates)
 ])
+
+function declarationPredicates({ groups, tests }) {
+  const cases = [...groups].flatMap(([name, tokens]) => {
+    const guard = name[0].toUpperCase() + name.slice(1)
+    return ['', `abbrev pub ${guard} : ℕ → Type 0`, `${guard} k = ${alternatives(tokens)}`]
+  })
+  return [
+    'from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌',
+    ...cases, '',
+    'abbrev pub Other : ℕ → Type 0',
+    'Other k = ¬ (Direct k ⊎ Using k ⊎ AwaitUsing k ⊎ Typed k ⊎ Ambient k ⊎ Modifier k ⊎',
+    '    Globals k ⊎ Imports k ⊎ Exports k ⊎ Advance k)', '',
+    'abbrev pub Bindable : ℕ → Type 0',
+    `Bindable k = (k ≡ ${tests.identifier}) ⊎ (${tests.reserved} < k)`, '',
+    'abbrev pub Name : Bool → Bool → ℕ → Type 0',
+    `Name gen async k = (k ≡ ${tests.identifier}) ⊎`,
+    `    (¬ (k ≡ 127 × gen ≡ true) × ¬ (k ≡ 135 × async ≡ true) × ${tests.reserved} < k)`, '',
+    'abbrev pub LetBinding : ℕ → Type 0',
+    'LetBinding k = Bindable k ⊎ (k ≡ 19) ⊎ (k ≡ 23)', '',
+    'abbrev pub Resource : ℕ → Bool → Type 0',
+    'Resource k line = (Bindable k ⊎ (k ≡ 19)) × line ≡ false', '',
+    'abbrev pub AfterOf : ℕ → Type 0',
+    'AfterOf k = ' + alternatives(tests.of), '',
+    'abbrev pub NextName : ℕ → Bool → Bool → ℕ → Bool → Type 0',
+    'NextName first gen async k line = line ≡ false × (Name gen async k ⊎ (Ambient first × k ≡ 11))', '',
+    'abbrev pub DeclareType : ℕ → ℕ → Type 0',
+    `DeclareType first next = first ≡ ${tests.declare} × next ≡ ${tests.type}`, '',
+    'abbrev pub GlobalStart : ℕ → Type 0',
+    'GlobalStart k = ' + alternatives(tests.globals), '',
+    'abbrev pub ImportStart : ℕ → Type 0',
+    `ImportStart k = ${alternatives(tests.imports)} ⊎ (${tests.identifier} ≤ k)`, '',
+    'abbrev pub SkipType : ℕ → Type 0',
+    `SkipType k = k ≡ ${tests.skipType}`, '',
+    'abbrev pub ExportStart : ℕ → Type 0',
+    'ExportStart k = ' + alternatives(tests.exports)
+  ]
+}
+
+output('specs/CompilerLookahead.antt', declarationPredicates(declarationLookahead(parser)))
 
 const levelTests = [...levels].sort(([a], [b]) => b - a).map(([rank, kinds]) =>
   `    (cond (${kinds.map(k => `eqb k ${k}`).join(' || ')}) ${rank}`)

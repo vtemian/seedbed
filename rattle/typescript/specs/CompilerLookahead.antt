@@ -1,0 +1,69 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+
+abbrev pub Direct : ℕ → Type 0
+Direct k = (k ≡ 115) ⊎ (k ≡ 121) ⊎ (k ≡ 87) ⊎ (k ≡ 100) ⊎ (k ≡ 86) ⊎ (k ≡ 94)
+
+abbrev pub Using : ℕ → Type 0
+Using k = (k ≡ 160)
+
+abbrev pub AwaitUsing : ℕ → Type 0
+AwaitUsing k = (k ≡ 135)
+
+abbrev pub Typed : ℕ → Type 0
+Typed k = (k ≡ 120) ⊎ (k ≡ 156) ⊎ (k ≡ 166)
+
+abbrev pub Ambient : ℕ → Type 0
+Ambient k = (k ≡ 144) ⊎ (k ≡ 145)
+
+abbrev pub Modifier : ℕ → Type 0
+Modifier k = (k ≡ 128) ⊎ (k ≡ 129) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎ (k ≡ 123) ⊎ (k ≡ 124) ⊎ (k ≡ 125) ⊎ (k ≡ 148)
+
+abbrev pub Globals : ℕ → Type 0
+Globals k = (k ≡ 162)
+
+abbrev pub Imports : ℕ → Type 0
+Imports k = (k ≡ 102)
+
+abbrev pub Exports : ℕ → Type 0
+Exports k = (k ≡ 95)
+
+abbrev pub Advance : ℕ → Type 0
+Advance k = (k ≡ 126)
+
+abbrev pub Other : ℕ → Type 0
+Other k = ¬ (Direct k ⊎ Using k ⊎ AwaitUsing k ⊎ Typed k ⊎ Ambient k ⊎ Modifier k ⊎
+    Globals k ⊎ Imports k ⊎ Exports k ⊎ Advance k)
+
+abbrev pub Bindable : ℕ → Type 0
+Bindable k = (k ≡ 80) ⊎ (118 < k)
+
+abbrev pub Name : Bool → Bool → ℕ → Type 0
+Name gen async k = (k ≡ 80) ⊎
+    (¬ (k ≡ 127 × gen ≡ true) × ¬ (k ≡ 135 × async ≡ true) × 118 < k)
+
+abbrev pub LetBinding : ℕ → Type 0
+LetBinding k = Bindable k ⊎ (k ≡ 19) ⊎ (k ≡ 23)
+
+abbrev pub Resource : ℕ → Bool → Type 0
+Resource k line = (Bindable k ⊎ (k ≡ 19)) × line ≡ false
+
+abbrev pub AfterOf : ℕ → Type 0
+AfterOf k = (k ≡ 64) ⊎ (k ≡ 27) ⊎ (k ≡ 59)
+
+abbrev pub NextName : ℕ → Bool → Bool → ℕ → Bool → Type 0
+NextName first gen async k line = line ≡ false × (Name gen async k ⊎ (Ambient first × k ≡ 11))
+
+abbrev pub DeclareType : ℕ → ℕ → Type 0
+DeclareType first next = first ≡ 138 × next ≡ 156
+
+abbrev pub GlobalStart : ℕ → Type 0
+GlobalStart k = (k ≡ 19) ⊎ (k ≡ 80) ⊎ (k ≡ 95)
+
+abbrev pub ImportStart : ℕ → Type 0
+ImportStart k = (k ≡ 166) ⊎ (k ≡ 11) ⊎ (k ≡ 42) ⊎ (k ≡ 19) ⊎ (80 ≤ k)
+
+abbrev pub SkipType : ℕ → Type 0
+SkipType k = k ≡ 156
+
+abbrev pub ExportStart : ℕ → Type 0
+ExportStart k = (k ≡ 64) ⊎ (k ≡ 42) ⊎ (k ≡ 19) ⊎ (k ≡ 90) ⊎ (k ≡ 130) ⊎ (k ≡ 60)
