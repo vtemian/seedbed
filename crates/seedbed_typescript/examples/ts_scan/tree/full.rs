@@ -993,36 +993,44 @@ fn literal_fields(
     Ok(value)
 }
 
+macro_rules! project_node {
+    ($node:ident, $($arms:tt)*) => {
+        project_node!(@fields $node, [
+            ThisKeyword, ThisType, AsyncKeyword, SuperKeyword,
+            NullKeyword, TrueKeyword, FalseKeyword, ImportKeyword,
+            DebuggerStatement, EqualsGreaterThanToken, OmittedExpression, EmptyStatement,
+            SemicolonClassElement, DotDotDotToken, ExclamationToken, ReadonlyKeyword,
+            QuestionToken, ColonToken, PlusToken, MinusToken,
+            JsxOpeningFragment, JsxClosingFragment,
+        ], $($arms)*)
+    };
+    (@fields $node:ident, [$($leaf:ident),* $(,)?], $($arms:tt)*) => {
+        match $node.kind {
+            $(full::Kind::$leaf => (stringify!($leaf), String::new()),)*
+            $($arms)*
+        }
+    };
+}
+
 fn node_fields(
     src: &[u8],
     state: &full::Parser,
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
-    Ok(match node.kind {
+    Ok(project_node!(node,
         full::Kind::Identifier => ("Identifier", escaped_text(src, node.span)?),
         full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
-        full::Kind::ThisKeyword => ("ThisKeyword", String::new()),
-        full::Kind::ThisType => ("ThisType", String::new()),
         full::Kind::MissingTypeReference => ("TypeReference", missing_type(node)?),
-        full::Kind::AsyncKeyword => ("AsyncKeyword", String::new()),
         full::Kind::KeywordType(k) => (keyword_kind(k)?, String::new()),
         full::Kind::Modifier(k) => (modifier_kind(k)?, String::new()),
-        full::Kind::SuperKeyword => ("SuperKeyword", String::new()),
-        full::Kind::NullKeyword => ("NullKeyword", String::new()),
-        full::Kind::TrueKeyword => ("TrueKeyword", String::new()),
-        full::Kind::FalseKeyword => ("FalseKeyword", String::new()),
-        full::Kind::ImportKeyword => ("ImportKeyword", String::new()),
         full::Kind::BreakStatement(id) => ("BreakStatement", label_fields(src, state, id)?),
         full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
-        full::Kind::DebuggerStatement => ("DebuggerStatement", String::new()),
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
         BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right)?,
         full::Kind::ConditionalExpression(..) => conditional_fields(src, state, &node.kind)?,
         FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind)?,
         SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind)?,
         full::Kind::Decorator(id) => expression_fields(src, state, "Decorator", id)?,
-        full::Kind::EqualsGreaterThanToken => ("EqualsGreaterThanToken", String::new()),
-        full::Kind::OmittedExpression => ("OmittedExpression", String::new()),
         ComputedPropertyName(id) => expression_fields(src, state, "ComputedPropertyName", id)?,
         ParenthesizedExpression(id) => {
             expression_fields(src, state, "ParenthesizedExpression", id)?
@@ -1047,17 +1055,8 @@ fn node_fields(
             collection_fields(src, state, node)?
         }
         full::Kind::BindingElement { .. } => binding_fields(src, state, &node.kind)?,
-        full::Kind::EmptyStatement => ("EmptyStatement", String::new()),
-        full::Kind::SemicolonClassElement => ("SemicolonClassElement", String::new()),
-        full::Kind::DotDotDotToken => ("DotDotDotToken", String::new()),
-        full::Kind::ExclamationToken => ("ExclamationToken", String::new()),
         full::Kind::JsDocAllType => ("JSDocAllType", String::new()),
         full::Kind::JsDocNamepathType => ("JSDocNamepathType", String::from(r#"["type",null]"#)),
-        full::Kind::ReadonlyKeyword => ("ReadonlyKeyword", String::new()),
-        full::Kind::QuestionToken => ("QuestionToken", String::new()),
-        full::Kind::ColonToken => ("ColonToken", String::new()),
-        full::Kind::PlusToken => ("PlusToken", String::new()),
-        full::Kind::MinusToken => ("MinusToken", String::new()),
         full::Kind::Operator(k) => (operator_kind(k)?, String::new()),
         full::Kind::NumericLiteral
         | full::Kind::BigIntLiteral
@@ -1088,8 +1087,6 @@ fn node_fields(
         full::Kind::ImportClause { .. } => clause_fields(src, state, &node.kind)?,
         NamespaceImport(id) | NamespaceExport(id) => namespace_fields(src, state, &node.kind, id)?,
         QualifiedName { left, right } => qualified_fields(src, state, left, right)?,
-        full::Kind::JsxOpeningFragment => ("JsxOpeningFragment", String::new()),
-        full::Kind::JsxClosingFragment => ("JsxClosingFragment", String::new()),
         JsxNamespacedName { namespace, name } => jsx_name_fields(src, state, namespace, name)?,
         full::Kind::PropertyAccessExpression { .. }
         | full::Kind::ElementAccessExpression(..)
@@ -1104,7 +1101,7 @@ fn node_fields(
         | full::Kind::Parameter { .. }
         | full::Kind::ModifiedParameter { .. } => parameter_fields(src, state, node, None)?,
         MetaProperty { keyword, name } => meta_fields(src, state, keyword, name)?,
-    })
+    ))
 }
 
 fn parsed_json(src: &[u8], state: &full::Parser, parsed: &full::Parsed) -> io::Result<String> {
