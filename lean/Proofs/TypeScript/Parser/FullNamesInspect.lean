@@ -275,7 +275,24 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! (h.optional kw).combine
         ((h.child subjectRel).combine (h.optional ty))
-    case BinaryExpression =>
+    case ForStatement =>
+      obtain ⟨_, a, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, b, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, c, h₃⟩ := Option.bind_eq_some_iff.mp h₂
+      obtain ⟨_, d, rfl⟩ := Option.map_eq_some_iff.mp h₃
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.optional a).combine
+        ((h.optional b).combine ((h.optional c).combine (h.child d)))
+    case ForOfStatement aw _ _ _ =>
+      obtain ⟨_, a, h₁⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, b, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, c, rfl⟩ := Option.map_eq_some_iff.mp h₂
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      cases aw <;> simpa [loopAwait, Full.Fields.children, Full.Node.completeNames_mk] using!
+        (h.child a).combine ((h.child b).combine (h.child c))
+    case BinaryExpression | ForInStatement =>
       obtain ⟨_, lhs, h₁⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, op, h₂⟩ := Option.bind_eq_some_iff.mp h₁
       obtain ⟨_, rhs, rfl⟩ := Option.map_eq_some_iff.mp h₂

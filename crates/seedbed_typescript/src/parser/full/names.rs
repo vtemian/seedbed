@@ -464,6 +464,13 @@ fn inspect(t: &Table, n: &Node) -> Summary {
             join(t.child(*i), t.optional_items(xs))
         }
         K::ModifiedTypeMember(mods, i) => join(t.items(mods), t.child(*i)),
+        K::ForStatement(init, test, step, body) => join(
+            t.optional(*init),
+            join(t.optional(*test), join(t.optional(*step), t.child(*body))),
+        ),
+        K::ForInStatement(init, expr, body) | K::ForOfStatement(_, init, expr, body) => {
+            join(t.child(*init), join(t.child(*expr), t.child(*body)))
+        }
         K::BinaryExpression(lhs, op, rhs) => join(t.child(*lhs), join(t.child(*op), t.child(*rhs))),
         K::JsxNamespacedName { .. }
         | K::PropertyAccessExpression { .. }

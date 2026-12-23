@@ -1787,6 +1787,31 @@ fn node_fields(
             let stmt = node_by_id(src, state, body)?;
             ("DoStatement", format!(r#"["statement",{stmt}],["expression",{expr}]"#))
         }
+        full::Kind::ForStatement(init, test, step, body) => {
+            let first = optional_node(src, state, init)?;
+            let condition = optional_node(src, state, test)?;
+            let update = optional_node(src, state, step)?;
+            let stmt = node_by_id(src, state, body)?;
+            ("ForStatement", format!(r#"["initializer",{first}],["condition",{condition}],["incrementor",{update}],["statement",{stmt}]"#))
+        }
+        full::Kind::ForInStatement(init, rhs, body) => {
+            let first = node_by_id(src, state, init)?;
+            let expr = node_by_id(src, state, rhs)?;
+            let stmt = node_by_id(src, state, body)?;
+            ("ForInStatement", format!(r#"["initializer",{first}],["expression",{expr}],["statement",{stmt}]"#))
+        }
+        full::Kind::ForOfStatement(modifier, init, rhs, body) => {
+            let aw = if let Some(Span { start, stop }) = modifier {
+                let info = flags(node.context, false, None);
+                format!(r#"{{"kind":"AwaitKeyword","span":[{start},{stop}],"flags":{info},"fields":[]}}"#)
+            } else {
+                "null".to_owned()
+            };
+            let first = node_by_id(src, state, init)?;
+            let expr = node_by_id(src, state, rhs)?;
+            let stmt = node_by_id(src, state, body)?;
+            ("ForOfStatement", format!(r#"["awaitModifier",{aw}],["initializer",{first}],["expression",{expr}],["statement",{stmt}]"#))
+        }
         full::Kind::BreakStatement(id) => ("BreakStatement", label_fields(src, state, id)?),
         full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
@@ -1969,6 +1994,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "do_statement" => NodeRule::DoStatement,
         "for_binding" => NodeRule::ForBinding,
         "for_init" => NodeRule::ForInit,
+        "for_statement" => NodeRule::ForStatement,
+        "iteration_statement" => NodeRule::IterationStatement,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
@@ -2302,6 +2329,8 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::DoStatement
                 | NodeRule::ForBinding
                 | NodeRule::ForInit
+                | NodeRule::ForStatement
+                | NodeRule::IterationStatement
                 | NodeRule::InferType
                 | NodeRule::MappedType
                 | NodeRule::MappedTypeParameter

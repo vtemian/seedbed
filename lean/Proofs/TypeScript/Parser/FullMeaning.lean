@@ -259,6 +259,9 @@ def loopList : Full.Node → Option (Full.Fields Full.Node Full.Kind.variableDec
   | .mk _ .variableDeclarationList fs flags => some (fs, flags)
   | _ => none
 
+def loopAwait (flags : Full.Flags) (aw : Option text.Span) : Option Full.Node :=
+  aw.map (fun p => .mk (specSpan p) .awaitKeyword .nil flags)
+
 def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
   if n.span.start.val ≤ n.span.stop.val ∧ n.span.stop.val ≤ src.length then
     let span := specSpan n.span
@@ -376,6 +379,24 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolve t body).bind fun stmt =>
       (resolve t test).map fun e =>
         .mk span .doStatement (.child stmt (.child e .nil)) flags
+    | .ForStatement init test step body =>
+      (resolveOptional t init).bind fun first =>
+      (resolveOptional t test).bind fun condition =>
+      (resolveOptional t step).bind fun update =>
+      (resolve t body).map fun stmt =>
+        .mk span .forStatement
+          (.optional first (.optional condition (.optional update (.child stmt .nil)))) flags
+    | .ForInStatement init expr body =>
+      (resolve t init).bind fun first =>
+      (resolve t expr).bind fun rhs =>
+      (resolve t body).map fun stmt =>
+        .mk span .forInStatement (.child first (.child rhs (.child stmt .nil))) flags
+    | .ForOfStatement aw init expr body =>
+      (resolve t init).bind fun first =>
+      (resolve t expr).bind fun rhs =>
+      (resolve t body).map fun stmt =>
+        .mk span .forOfStatement
+          (.optional (loopAwait flags aw) (.child first (.child rhs (.child stmt .nil)))) flags
     | .BreakStatement id => (resolveOptional t id).map fun child =>
       .mk span .breakStatement (.optional child .nil) flags
     | .ContinueStatement id => (resolveOptional t id).map fun child =>
