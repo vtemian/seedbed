@@ -203,11 +203,9 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request, form: Form) 
 
 #[cfg(test)]
 mod tests {
-    use alloc::vec::Vec;
-
     use super::super::{Step, enter, probe_incremental, resume};
-    use crate::full::{Context, Items, Kind, Parser, Request, StageError, Value};
-    use crate::{ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, Span, TokenKind};
+    use crate::full::{Context, Kind, Parser, Request, StageError, Value};
+    use crate::{ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const TUPLE: Rule = Rule::Node(NodeRule::TupleType);
     const LITERAL: Rule = Rule::Node(NodeRule::TypeLiteral);
@@ -311,9 +309,9 @@ mod tests {
     #[test]
     fn pending_children_restore_the_prior_prefix() {
         for (src, rule) in [
-            ("x{ /*", LITERAL),
-            ("x[{}]", TUPLE),
-            ("x[, number, {}]", TUPLE),
+            ("x{ get x(){} }", LITERAL),
+            ("x[{get x(){}}]", TUPLE),
+            ("x[, number, {get x(){}}]", TUPLE),
         ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Tsx);
@@ -324,7 +322,7 @@ mod tests {
             let result = probe_incremental(src, &mut state, q, rule);
             assert!(matches!(
                 result,
-                Err(StageError::Pending(Rule::Items(ItemsRule::TypeMemberList)))
+                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());
@@ -372,14 +370,9 @@ mod tests {
             assert_eq!((child.pos, child.depth), (2, 2));
             assert_eq!(child.context.type_probe, probe);
             assert!(!child.context.allow_conditional_type);
-            let items = Items {
-                span: Span { start: 2, stop: 2 },
-                values: Vec::new(),
-                trailing_comma: false,
-            };
-            let Step::Done(Ok(Value::Node(p))) =
-                resume(src, &mut state, frame, Ok(Value::Items(items)))
-            else {
+            let list = Rule::Items(ItemsRule::TypeMemberList);
+            let reply = probe_incremental(src, &mut state, child, list);
+            let Step::Done(Ok(Value::Node(p))) = resume(src, &mut state, frame, reply) else {
                 panic!("expected a type literal")
             };
             assert_eq!((p.span.start, p.span.stop), (1, end));

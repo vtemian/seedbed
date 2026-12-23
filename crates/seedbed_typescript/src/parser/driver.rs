@@ -80,6 +80,7 @@ mod type_doc;
 mod type_fallback;
 mod type_group;
 mod type_member;
+mod type_members;
 mod type_operator;
 mod type_parameter;
 mod type_parameter_modifiers;
@@ -186,6 +187,7 @@ enum TypeFrame {
 }
 
 enum SignatureFrame {
+    TypeMembers(list::Head),
     MemberSignature(Request),
     MemberBody(Request, parameter::Front, type_member::Phase),
     Named(named_signature::Phase),
@@ -515,6 +517,7 @@ fn enter_secondary(
             Frame::Retry(inner, Next::ModuleAmbient),
         ),
         Rule::Items(ItemsRule::DecoratorList) => decorators::start(state, inner),
+        Rule::Items(ItemsRule::TypeMemberList) => type_members::start(src, state, inner),
         Rule::Node(NodeRule::TupleElementType) => Step::Call(
             Rule::Node(NodeRule::RestType),
             inner,
@@ -743,6 +746,7 @@ fn resume_signature(src: &[u8], state: &mut Parser, frame: SignatureFrame, reply
             index_signature::after_annotation(src, state, tail, reply)
         }
         SignatureFrame::Accessor(phase) => accessor_signature::resume(src, state, phase, reply),
+        SignatureFrame::TypeMembers(head) => type_members::after_item(src, state, head, reply),
         SignatureFrame::Signature(phase) => signature::resume(src, state, phase, reply),
         SignatureFrame::MemberSignature(q) => type_member::after_signature(src, state, q, reply),
         SignatureFrame::MemberBody(q, front, phase) => {
