@@ -1,6 +1,8 @@
 use std::io;
 
-use seedbed_typescript::DelimitedRule::{Arguments, TypeArguments, TypeArgumentsInExpression};
+use seedbed_typescript::DelimitedRule::{
+    Arguments, GenericArrowHead, ParenthesizedHead, TypeArguments, TypeArgumentsInExpression,
+};
 use seedbed_typescript::full::Kind::{
     ArrayBindingPattern, ArrayLiteralExpression, BinaryExpression, ComputedPropertyName,
     NamedExports, NamedImports, ObjectBindingPattern, ObjectLiteralExpression,
@@ -889,7 +891,7 @@ fn terminator_json(value: full::Terminator) -> String {
 fn operator_rule(name: &str) -> io::Result<(NodeRule, usize)> {
     let (name, depth) = match name.strip_suffix("_shallow") {
         Some(base) => (base, 1),
-        None => (name, 24),
+        None => (name, 64),
     };
     let rule = match name {
         "update_expression" => NodeRule::UpdateExpression,
@@ -917,25 +919,25 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
     Ok(match name {
         "binding_identifier" => (NodeRule::BindingIdentifier, 1),
         "binding_name" => (NodeRule::BindingName, 2),
-        "binding_element" => (NodeRule::BindingElement, 8),
-        "binding_property" => (NodeRule::BindingProperty, 7),
-        "array_binding_pattern" => (NodeRule::ArrayBindingPattern, 8),
-        "object_binding_pattern" => (NodeRule::ObjectBindingPattern, 8),
-        "property_name" => (NodeRule::PropertyName, 5),
-        "computed_name" => (NodeRule::ComputedName, 4),
-        "element_access" => (NodeRule::ElementAccess, 8),
+        "binding_element" => (NodeRule::BindingElement, 64),
+        "binding_property" => (NodeRule::BindingProperty, 64),
+        "array_binding_pattern" => (NodeRule::ArrayBindingPattern, 64),
+        "object_binding_pattern" => (NodeRule::ObjectBindingPattern, 64),
+        "property_name" => (NodeRule::PropertyName, 64),
+        "computed_name" => (NodeRule::ComputedName, 64),
+        "element_access" => (NodeRule::ElementAccess, 64),
         "element_access_shallow" => (NodeRule::ElementAccess, 1),
-        "member_expression" => (NodeRule::MemberExpression, 10),
-        "left_hand_side" => (NodeRule::LeftHandSide, 10),
-        "spread_element" => (NodeRule::SpreadElement, 7),
-        "array_element" => (NodeRule::ArrayElement, 8),
-        "argument" => (NodeRule::Argument, 8),
-        "array_literal" => (NodeRule::ArrayLiteral, 10),
-        "primary_expression" => (NodeRule::PrimaryExpression, 11),
+        "member_expression" => (NodeRule::MemberExpression, 64),
+        "left_hand_side" => (NodeRule::LeftHandSide, 64),
+        "spread_element" => (NodeRule::SpreadElement, 64),
+        "array_element" => (NodeRule::ArrayElement, 64),
+        "argument" => (NodeRule::Argument, 64),
+        "array_literal" => (NodeRule::ArrayLiteral, 64),
+        "primary_expression" => (NodeRule::PrimaryExpression, 64),
         "primary_expression_shallow" => (NodeRule::PrimaryExpression, 1),
-        "new_expression" => (NodeRule::NewExpression, 10),
-        "object_literal" => (NodeRule::ObjectLiteral, 10),
-        "property" => (NodeRule::Property, 8),
+        "new_expression" => (NodeRule::NewExpression, 64),
+        "object_literal" => (NodeRule::ObjectLiteral, 64),
+        "property" => (NodeRule::Property, 64),
         "property_shallow" => (NodeRule::Property, 1),
         "statement" => (NodeRule::Statement, 2),
         "property_identifier" => (NodeRule::PropertyIdentifier, 1),
@@ -970,15 +972,15 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "optional_modifier" => (NodeRule::OptionalModifier, 1),
         "definite_assignment" => (NodeRule::DefiniteAssignment, 1),
         "assignment_operator" => (NodeRule::AssignmentOperator, 1),
-        "assignment_expression" => (NodeRule::AssignmentExpression, 6),
-        "yield_expression" => (NodeRule::YieldExpression, 6),
-        "expression" => (NodeRule::Expression, 7),
-        "template_expression" => (NodeRule::TemplateExpression, 9),
-        "template_span" => (NodeRule::TemplateSpan, 8),
-        "tagged_template" => (NodeRule::TaggedTemplate, 9),
-        "tagged_template_span" => (NodeRule::TaggedTemplateSpan, 8),
-        "template_literal_type" => (NodeRule::TemplateLiteralType, 9),
-        "template_type_span" => (NodeRule::TemplateTypeSpan, 8),
+        "assignment_expression" => (NodeRule::AssignmentExpression, 64),
+        "yield_expression" => (NodeRule::YieldExpression, 64),
+        "expression" => (NodeRule::Expression, 64),
+        "template_expression" => (NodeRule::TemplateExpression, 64),
+        "template_span" => (NodeRule::TemplateSpan, 64),
+        "tagged_template" => (NodeRule::TaggedTemplate, 64),
+        "tagged_template_span" => (NodeRule::TaggedTemplateSpan, 64),
+        "template_literal_type" => (NodeRule::TemplateLiteralType, 64),
+        "template_type_span" => (NodeRule::TemplateTypeSpan, 64),
         "import_head" => (NodeRule::ImportHead, 1),
         "super_expression" => (NodeRule::SuperExpression, 2),
         "identifier_or_keyword" => (NodeRule::IdentifierOrKeyword, 2),
@@ -1048,8 +1050,10 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
 }
 
 fn pending_name(target: Rule) -> io::Result<&'static str> {
-    if matches!(target, Rule::Node(NodeRule::ArrowFunction)) {
-        Ok("arrow_function")
+    if matches!(target, Rule::Delimited(ParenthesizedHead)) {
+        Ok("parenthesized_head")
+    } else if matches!(target, Rule::Delimited(GenericArrowHead)) {
+        Ok("generic_arrow_head")
     } else if matches!(target, Rule::Node(NodeRule::JsxFragment)) {
         Ok("jsx_fragment")
     } else if matches!(target, Rule::Node(NodeRule::Type)) {
@@ -1074,10 +1078,10 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
 fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
     Ok(match name {
         "modifier_list" => (Rule::Items(ItemsRule::ModifierList), 2),
-        "array_elements" => (Rule::Items(ItemsRule::ArrayElements), 9),
-        "property_list" => (Rule::Items(ItemsRule::PropertyList), 9),
-        "arguments" => (Rule::Delimited(Arguments), 9),
-        "optional_chain" => (Rule::Chain(ChainRule::OptionalChain), 9),
+        "array_elements" => (Rule::Items(ItemsRule::ArrayElements), 64),
+        "property_list" => (Rule::Items(ItemsRule::PropertyList), 64),
+        "arguments" => (Rule::Delimited(Arguments), 64),
+        "optional_chain" => (Rule::Chain(ChainRule::OptionalChain), 64),
         "optional_chain_shallow" => (Rule::Chain(ChainRule::OptionalChain), 1),
         "type_arguments" => (Rule::Delimited(TypeArguments), 2),
         "type_arguments_shallow" => (Rule::Delimited(TypeArguments), 1),

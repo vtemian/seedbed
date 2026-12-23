@@ -2874,7 +2874,7 @@ private def driverYieldCases : IO (Array Json) := do
       for input in common ++ (if fn == .generator then nested else []) do
         let text := before ++ " /*🍐*/ " ++ input ++ ";}"
         let src := Spec.Lexical.utf8_text text
-        let read := Initial.run (incremental driverRules) src 6
+        let read := Initial.run (incremental driverRules) src 64
         for direct in [true, false] do
           let rule := if direct then Rule.yield_expression else .assignment_expression
           let parsed : Initial.Reply Node :=
@@ -2947,7 +2947,7 @@ private def driverElementCases : IO (Array Json) := do
         let text := before ++ " /*🍐*/ " ++ input ++ (if input.endsWith "/*" then "" else "] = src;}")
         let src := Spec.Lexical.utf8_text text
         let parsed : Initial.Reply Node :=
-          Initial.run (incremental driverRules) src 8 .binding_element ctx pos
+          Initial.run (incremental driverRules) src 64 .binding_element ctx pos
         let (tree, trace, marks) ← match parsed with
           | .hit n stop tr => do
             let value ← treeJson src n
@@ -2998,8 +2998,8 @@ private def driverKeyCases : IO (Array Json) := do
       let text := before ++ " /*🍐*/ " ++ key ++ (if key.endsWith "/*" then "" else ";}")
       let src := Spec.Lexical.utf8_text text
       let read := Initial.run (incremental driverRules) src
-      let property := read 5 .property_name ctx pos
-      let computed := read 4 .computed_name ctx pos
+      let property := read 64 .property_name ctx pos
+      let computed := read 64 .computed_name ctx pos
       let full := Initial.run grammar src (ranks.fuel src) .property_name ctx pos
       cases := cases.push (Json.mkObj [("name", .str s!"driverKey{cases.size}.{ext}"),
         ("text", .str text), ("pos", toJson pos), ("full", ← driverNodeReply src full),
@@ -3029,7 +3029,7 @@ private def driverArrayCases : IO (Array Json) := do
           driverNodeReply src (Initial.run g src depth .array_binding_pattern ctx pos) (some .arrayBindingPattern)
         cases := cases.push (Json.mkObj [("name", .str s!"driverArray{cases.size}.{ext}"),
           ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
-          ("full", ← run grammar (ranks.fuel src)), ("driver", ← run (incremental driverRules) 8)])
+          ("full", ← run grammar (ranks.fuel src)), ("driver", ← run (incremental driverRules) 64)])
   return cases
 
 private def driverObjectCases : IO (Array Json) := do
@@ -3064,11 +3064,11 @@ private def driverObjectCases : IO (Array Json) := do
             driverNodeReply src (Initial.run g src depth .binding_property (ctx.enter .allowIn) p)
               (some .bindingElement)
           pure (Json.mkObj [("pos", toJson p), ("full", ← read grammar (ranks.fuel src)),
-            ("driver", ← read (incremental driverRules) 7)])
+            ("driver", ← read (incremental driverRules) 64)])
         else pure Json.null
         cases := cases.push (Json.mkObj [("name", .str s!"driverObject{cases.size}.{ext}"),
           ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
-          ("full", ← run grammar (ranks.fuel src)), ("driver", ← run (incremental driverRules) 8),
+          ("full", ← run grammar (ranks.fuel src)), ("driver", ← run (incremental driverRules) 64),
           ("property", property)])
   return cases
 
@@ -3088,11 +3088,11 @@ private def driverExpressionCases : IO (Array Json) := do
       for input in common ++ (if ctx.flags.yieldContext then nested else []) do
         let text := before ++ " /*🍐*/ " ++ input ++ (if input.endsWith "/*" then "" else ";}")
         let src := Spec.Lexical.utf8_text text
-        let read := Initial.run (incremental driverRules) src 7
+        let read := Initial.run (incremental driverRules) src 64
         let full := Initial.run grammar src (ranks.fuel src) .expression ctx pos
         let mut levels := #[]
         if input == "x" then
-          let read := Initial.run (incremental driverRules) src 24
+          let read := Initial.run (incremental driverRules) src 64
           let replies : List (Rule × Initial.Reply Node) := [
             (.relational, read .relational ctx pos),
             (.equality, read .equality ctx pos),
@@ -3158,12 +3158,12 @@ private def driverTemplateCases : IO (Array Json) := do
               if m.rule == spanRule && (m.label == "expression" || m.label == "type") then
                 spans := spans.push (Json.mkObj [("pos", toJson m.start),
                   ("full", ← driverNodeReply src (read grammar (ranks.fuel src) m.start true)),
-                  ("driver", ← driverNodeReply src (read (incremental driverRules) 8 m.start true))])
+                  ("driver", ← driverNodeReply src (read (incremental driverRules) 64 m.start true))])
           cases := cases.push (Json.mkObj [("name", .str s!"driverTemplate{cases.size}.{ext}"),
             ("text", .str text), ("context", .str context), ("rule", .str rule.name),
             ("pos", toJson pos), ("code", toJson code), ("spans", .arr spans),
             ("full", ← driverNodeReply src full),
-            ("driver", ← driverNodeReply src (read (incremental driverRules) 9 pos false))])
+            ("driver", ← driverNodeReply src (read (incremental driverRules) 64 pos false))])
   return cases
 
 private def driverEntryReply (src : Source) (pos : Nat) (answer : Initial.Reply Node) : IO Json := do
@@ -3200,11 +3200,10 @@ private def driverEntryCases : IO (Array Json) := do
             let run := Initial.run g src d
             driverEntryReply src pos (if rule == .argument then run .argument ctx pos
               else if rule == .array_element then run .array_element ctx pos else run .spread_element ctx pos)
-          let depth := if rule == .spread_element then 7 else 8
           cases := cases.push (Json.mkObj [("name", .str s!"driverEntry{cases.size}.{ext}"),
             ("text", .str text), ("context", .str context), ("rule", .str rule.name),
             ("pos", toJson pos), ("code", toJson code), ("full", ← read grammar (ranks.fuel src)),
-            ("driver", ← read (incremental driverRules) depth)])
+            ("driver", ← read (incremental driverRules) 64)])
   return cases
 
 private def driverItemsReply (src : Source) (pos : Nat) (answer : Initial.Reply (Items Node)) : IO Json := do
@@ -3242,11 +3241,11 @@ private def driverLiteralCases : IO (Array Json) := do
           let list := fun (g : Initial.Grammar Value) (d : Nat) =>
             driverItemsReply src p (Initial.run g src d .array_elements ctx p)
           pure (Json.mkObj [("pos", toJson p), ("full", ← list grammar (ranks.fuel src)),
-            ("driver", ← list (incremental driverRules) 9)])
+            ("driver", ← list (incremental driverRules) 64)])
         else pure Json.null
         cases := cases.push (Json.mkObj [("name", .str s!"driverLiteral{cases.size}.{ext}"),
           ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
-          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 10),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
           ("items", items)])
   return cases
 
@@ -3302,18 +3301,18 @@ private def driverCommaCases : IO (Array Json) := do
             let list := fun (g : Initial.Grammar Value) (d : Nat) =>
               driverItemsReply src p (Initial.run g src d .property_list ctx p)
             pure (Json.mkObj [("pos", toJson p), ("full", ← list grammar (ranks.fuel src)),
-              ("driver", ← list (incremental driverRules) 9)])
+              ("driver", ← list (incremental driverRules) 64)])
           else pure Json.null
           let property ← if input.startsWith "{" && (code == 0 || code == 1109 || input == "{ /*") then do
             let one := fun (g : Initial.Grammar Value) (d : Nat) =>
               driverNodeReply src (Initial.run g src d .property ctx p)
             pure (Json.mkObj [("pos", toJson p), ("full", ← one grammar (ranks.fuel src)),
-              ("driver", ← one (incremental driverRules) 8), ("shallow", ← one (incremental driverRules) 1)])
+              ("driver", ← one (incremental driverRules) 64), ("shallow", ← one (incremental driverRules) 1)])
           else pure Json.null
           cases := cases.push (Json.mkObj [("name", .str s!"driverComma{cases.size}.{ext}"),
             ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
             ("call", .bool call), ("items", items), ("property", property), ("full", ← read grammar (ranks.fuel src)),
-            ("driver", ← read (incremental driverRules) (if call then 9 else 10))])
+            ("driver", ← read (incremental driverRules) 64)])
   return cases
 
 private def driverAccessReply (src : Source) (answer : Initial.Reply Node) : IO Json := do
@@ -3349,8 +3348,8 @@ private def driverAccessCases : IO (Array Json) := do
         cases := cases.push (Json.mkObj [("name", .str s!"driverAccess{cases.size}.{ext}"),
           ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
           ("input", .str input), ("full", ← read grammar (ranks.fuel src) ctx),
-          ("driver", ← read (incremental driverRules) 8 ctx),
-          ("noIn", ← read (incremental driverRules) 8 (ctx.enter .disallowIn)),
+          ("driver", ← read (incremental driverRules) 64 ctx),
+          ("noIn", ← read (incremental driverRules) 64 (ctx.enter .disallowIn)),
           ("shallow", ← read (incremental driverRules) 1 ctx)])
   return cases
 
@@ -3418,13 +3417,13 @@ private def driverMemberCases : IO (Array Json) := do
                 | .hit value stop tr => .hit (applyChain ctx base value) stop tr
                 | .fail why => .fail why)
             pure (Json.mkObj [("pos", toJson p), ("full", ← readChain grammar (ranks.fuel src)),
-              ("driver", ← readChain (incremental driverRules) 9),
+              ("driver", ← readChain (incremental driverRules) 64),
               ("shallow", ← readChain (incremental driverRules) 1)])
           else pure Json.null
           cases := cases.push (Json.mkObj [("name", .str s!"driverMember{cases.size}.{ext}"),
             ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
             ("input", .str input), ("rule", .str rule.name), ("chain", chain),
-            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 10)])
+            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64)])
   return cases
 
 private def driverUnaryInputs (ctx : Initial.Context) (rule : Rule) : List (String × Nat) :=
@@ -3513,7 +3512,7 @@ private def driverUnaryCases : IO (Array Json) := do
             ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
             ("input", .str input), ("rule", .str rule.name), ("shallow", shallow),
             ("noIn", toJson noIn),
-            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 24)])
+            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64)])
   return cases
 
 private def driverConditionalCases : IO (Array Json) := do
@@ -3548,7 +3547,7 @@ private def driverConditionalCases : IO (Array Json) := do
         cases := cases.push (Json.mkObj [("name", .str s!"driverConditional{cases.size}.{ext}"),
           ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
           ("input", .str input), ("noIn", toJson noIn), ("shallow", ← read (incremental driverRules) 1),
-          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 24)])
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64)])
   return cases
 
 private def driverPrimaryCases : IO (Array Json) := do
@@ -3588,7 +3587,7 @@ private def driverPrimaryCases : IO (Array Json) := do
         for (rule, start) in [(Rule.object_literal, "{"), (.new_expression, "new")] do
           if input.startsWith start || input == "x" || input == "/*" then
             direct := direct.push (Json.mkObj [("rule", .str rule.name), ("pos", toJson pos),
-              ("full", ← read grammar (ranks.fuel src) rule), ("driver", ← read (incremental driverRules) 10 rule)])
+              ("full", ← read grammar (ranks.fuel src) rule), ("driver", ← read (incremental driverRules) 64 rule)])
         let shallow ← if input == "x" || input == "/*" then
           read (incremental driverRules) 1 .primary_expression
         else pure Json.null
@@ -3596,7 +3595,7 @@ private def driverPrimaryCases : IO (Array Json) := do
           ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
           ("input", .str input), ("direct", .arr direct), ("shallow", shallow),
           ("full", ← read grammar (ranks.fuel src) .primary_expression),
-          ("driver", ← read (incremental driverRules) 11 .primary_expression)])
+          ("driver", ← read (incremental driverRules) 64 .primary_expression)])
   return cases
 
 private abbrev ProbeGroup := List (String × IO (Array Json))
