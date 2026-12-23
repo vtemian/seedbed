@@ -6,19 +6,19 @@ namespace seedbed_typescript.parser.driver.binary
 open Spec.TypeScript
 
 theorem after_type_spec (src : Slice U8) (s t : full.Parser) (head : Head)
-    (ctx : Initial.Context) (left : full.Parsed) (a : Full.Node) (first : Initial.Derivation)
-    (depth outer fuel : Nat) (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src depth)
+    (ctx : Initial.Context) (left : cursor.Read) (a : Full.Node) (first : Initial.Derivation)
+    (start depth outer fuel : Nat) (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src depth)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
-    (ext : full.Extends s t) (rel : full.NodeRel (specSource src) t left a left.span.stop.val)
+    (ext : full.Extends s t) (rel : left.Valid (specSource src) start t a left.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (bound : (specSource src).length - left.span.stop.val < fuel)
-    (main : (specSource src).length - left.span.stop.val < outer)
-    (nextTail : OuterTail src s head ctx depth outer) :
-    after_type src t head left ⦃ next u => Delivers src (depth + 1) (nodePost src s
+    (bound : (specSource src).length - left.stop.val < fuel)
+    (main : (specSource src).length - left.stop.val < outer)
+    (nextTail : OuterTail src s head ctx start depth outer) :
+    after_type src t head left ⦃ next u => Delivers src (depth + 1) (cursorPost src start s
       (Initial.prependReply first (Full.afterTypeRest (specSource src) ctx
         (Initial.run (Full.incremental Full.driverRules) (specSource src) depth)
-        a left.span.stop.val fuel (fun v q => Full.operatorRest (specSource src) ctx depth
+        a left.stop.val fuel (fun v q => Full.operatorRest (specSource src) ctx depth
           (head.level.ops ctx) (nodeRun (specSource src) depth head.level.operand ctx)
           v q outer)))) next u ⦄ := by
   induction fuel generalizing t left a first with
@@ -27,7 +27,7 @@ theorem after_type_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     have mode := hm.trans (congrArg specMode ext.1.symm)
     rw [Full.afterTypeRest_succ]
     unfold after_type
-    apply WP.spec_bind (scanner.scan_correct src left.span.stop .Normal t.mode)
+    apply WP.spec_bind (scanner.scan_correct src left.stop .Normal t.mode)
     intro item hs
     simp only [specGoal, ← mode] at hs
     rw [← hs]
@@ -36,7 +36,7 @@ theorem after_type_spec (src : Slice U8) (s t : full.Parser) (head : Head)
       simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨ext, rfl⟩
     | Ok x =>
-      have scan : Initial.scan (specSource src) left.span.stop.val .normal ctx.mode =
+      have scan : Initial.scan (specSource src) left.stop.val .normal ctx.mode =
           .ok (specToken x) := hs.symm
       simp only [specScan, after_operand_eq, Std.bind_ok,
         show specTokenKind x.kind = (specToken x).kind by rfl]
@@ -70,7 +70,7 @@ theorem after_type_spec (src : Slice U8) (s t : full.Parser) (head : Head)
             (ih u q (.Node (afterRule level)) ctx hd mode' rfl more.2.1)
           intro result out stage
           have child := (post_after level (src := specSource src) (ctx := ctx)
-            (d := head.depth.val) (pos := operator.span.stop.val)).mp stage
+            (d := head.depth.val) (pos := operator.span.stop.val)) stage
           rw [hd, ← opRel.1] at child
           simp only [show (specToken x).span.stop = x.span.stop.val by rfl]
           obtain ⟨advance, reply⟩ := child
@@ -96,7 +96,7 @@ theorem after_type_spec (src : Slice U8) (s t : full.Parser) (head : Head)
                 rw [← opRel.1] at done
                 unfold Full.missingExpressionReply at done ⊢
                 cases eq : Initial.scan (specSource src) x.span.stop.val .normal ctx.mode <;>
-                  rw [eq] at done <;> exact done
+                  rw [eq] at done <;> exact done.cursor _
               all_goals
                 simp only [resume, right, WP.spec_ok]
                 apply Delivers.done
@@ -104,32 +104,35 @@ theorem after_type_spec (src : Slice U8) (s t : full.Parser) (head : Head)
               case TooLarge => exact reply
               all_goals rw [reply]; rfl
           | Ok value =>
-            obtain ⟨v, _, tr, hit, ⟨p, rfl, rfl, span, means⟩, tokens⟩ := reply
+            obtain ⟨v, _, tr, hit, ok, tokens⟩ := reply
             have step := Full.afterType_progress scan selected hit
             have remaining := Full.afterType_remaining bound scan selected hit
             have nextMain := Nat.lt_trans
               (Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le step.1 step.2) step.1) main
-            have lo := rel.2.2.bounds.1
-            rw [rel.2.1] at lo
-            have rhs : full.NodeRel (specSource src) out p v p.span.stop.val := ⟨rfl, span, means⟩
-            rw [hit]
-            simp only [resume, right, ↓reduceIte, hc, Full.recoverExpression, Initial.choiceReply,
+            have scanLe := (Initial.scan_valid scan).1.1.bounds.1
+            obtain ⟨p, unpacked, rhs⟩ := cursor.unpack_spec ok (by
+              cases level with
+              | powers => exact Initial.run_hit_le (r := .exponentiation_expression) hit
+              | sums => exact Initial.run_hit_le (r := .multiplicative) hit
+              | shifts => exact Initial.run_hit_le (r := .additive) hit)
+            have lo := rel.start_le.trans (scanLe.trans rhs.lo)
+            have root := (rel.lo.trans rel.gap).trans scanLe
+            rw [hit, rhs.end_eq]
+            simp only [resume, right, unpacked, Std.bind_ok, ↓reduceIte, hc, Full.recoverExpression, Initial.choiceReply,
               Full.prependReply_append]
-            step with push_binary_spec ctx all.2.1 h32 (rel.grow (more.trans advance))
-              (opRel.grow advance) rhs (lo.trans step.1.le) as ⟨added, final, bigger, same, built⟩
+            step with push_binary_spec ctx all.2.1 h32 (rel.node_rel.grow (more.trans advance))
+              (opRel.grow advance) rhs.node_rel lo as ⟨added, final, bigger, same, built⟩
             rcases built with ⟨rfl, size⟩ | ⟨node, rfl, valid⟩
             · simp only [failed, Std.bind_ok, WP.spec_ok]
               exact Delivers.done ⟨all.trans bigger, Or.inl size⟩
             let last : Initial.Derivation :=
-              ⟨specToken x :: tr.tokens, ⟨.relational, op.label.val, left.span.stop.val,
-                p.span.stop.val⟩ :: tr.marks⟩
+              ⟨specToken x :: tr.tokens, ⟨.relational, op.label.val, left.stop.val,
+                p.stop.val⟩ :: tr.marks⟩
             have history : final.log.tokens.map specToken =
                 s.log.tokens.map specToken ++ (first.append last).tokens := by
               simp [same, tokens, recorded, ht, last, Initial.Derivation.append]
-            have next := recur final node _ (first.append last) (all.trans bigger)
-              ⟨rfl, valid.2⟩ history (by rw [← valid.1]; exact remaining)
-              (by rw [← valid.1]; exact nextMain)
-            rw [← valid.1] at next
-            exact next
+            rw [rhs.end_eq] at remaining nextMain
+            exact recur final ⟨node, p.stop⟩ _ (first.append last) (all.trans bigger)
+              (rhs.normalized.replace root valid) history remaining nextMain
 
 end seedbed_typescript.parser.driver.binary

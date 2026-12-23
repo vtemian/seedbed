@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverCursorCarry
 import Proofs.TypeScript.Parser.DriverNodeRun
 import Spec.TypeScript.Full.BinaryLevelsRun
 import Spec.TypeScript.Full.RelationalRun
@@ -99,15 +100,16 @@ variable {src : Source} {d pos : Nat} {ctx : Initial.Context}
 
 theorem post_operand (l : Level) :
     dispatch.StagePost (EntryRel src pos (rule.decode (.Node l.operand))) s v t
-      (Initial.run (Full.incremental Full.driverRules) src d (rule.decode (.Node l.operand)) ctx pos) ↔
-    dispatch.StagePost (NodeValue src) s v t (nodeRun src d l.operand ctx pos) :=
-  post_node l.operand (by cases l <;> rfl)
+      (Initial.run (Full.incremental Full.driverRules) src d (rule.decode (.Node l.operand)) ctx pos) →
+    dispatch.StagePost (dispatch.CursorValue src pos) s v t (nodeRun src d l.operand ctx pos) := by
+  intro result
+  cases l <;> first | exact result | exact dispatch.StagePost.cursor result pos
 
 theorem post_level (l : Level) :
     dispatch.StagePost (EntryRel src pos (rule.decode (.Node l.rule))) s v t
       (Initial.run (Full.incremental Full.driverRules) src d (rule.decode (.Node l.rule)) ctx pos) ↔
-    dispatch.StagePost (NodeValue src) s v t (nodeRun src d l.rule ctx pos) :=
-  post_node l.rule (by cases l <;> rfl)
+    dispatch.StagePost (dispatch.CursorValue src pos) s v t (nodeRun src d l.rule ctx pos) := by
+  cases l <;> rfl
 
 theorem operand_progress (l : Level) : Full.ArrayProgress src (nodeRun src d l.operand ctx) := by
   exact nodeProgress l.operand (by cases l <;> rfl)

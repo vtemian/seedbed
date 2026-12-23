@@ -8,15 +8,15 @@ namespace seedbed_typescript.parser.driver.binary
 open Spec.TypeScript
 
 def OuterTail (src : Slice U8) (s : full.Parser) (head : Head) (ctx : Initial.Context)
-    (depth fuel : Nat) : Prop :=
-  ∀ (t : full.Parser) (left : full.Parsed) (a : Full.Node) (first : Initial.Derivation),
+    (start depth fuel : Nat) : Prop :=
+  ∀ (t : full.Parser) (left : cursor.Read) (a : Full.Node) (first : Initial.Derivation),
     full.Extends s t →
-    full.NodeRel (specSource src) t left a left.span.stop.val →
+    left.Valid (specSource src) start t a left.stop.val →
     t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens →
-    (specSource src).length - left.span.stop.val < fuel →
-    tail src t head left ⦃ next u => Delivers src (depth + 1) (nodePost src s
+    (specSource src).length - left.stop.val < fuel →
+    tail src t head left ⦃ next u => Delivers src (depth + 1) (cursorPost src start s
       (Initial.prependReply first (Full.operatorRest (specSource src) ctx depth (head.level.ops ctx)
-        (nodeRun (specSource src) depth head.level.operand ctx) a left.span.stop.val fuel))) next u ⦄
+        (nodeRun (specSource src) depth head.level.operand ctx) a left.stop.val fuel))) next u ⦄
 
 def afterRule : Full.AfterLevel → rule.NodeRule
   | .powers => .ExponentiationExpression
@@ -33,9 +33,10 @@ theorem post_after (level : Full.AfterLevel) {src : Source} {d pos : Nat}
     {ctx : Initial.Context} {s t : full.Parser} {v : Reply} :
     dispatch.StagePost (EntryRel src pos (rule.decode (.Node (afterRule level)))) s v t
       (Initial.run (Full.incremental Full.driverRules) src d
-        (rule.decode (.Node (afterRule level))) ctx pos) ↔
-    dispatch.StagePost (NodeValue src) s v t
+        (rule.decode (.Node (afterRule level))) ctx pos) →
+    dispatch.StagePost (dispatch.CursorValue src pos) s v t
       (level.child (Initial.run (Full.incremental Full.driverRules) src d) ctx pos) := by
-  cases level <;> rfl
+  intro result
+  cases level <;> first | exact result | exact dispatch.StagePost.cursor result pos
 
 end seedbed_typescript.parser.driver.binary
