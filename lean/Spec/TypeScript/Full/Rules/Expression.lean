@@ -33,12 +33,14 @@ private def compound : List (Infix .assignment_operator) :=
    ⟨⟨"logical_or", by decide⟩, .logicalOrAssign⟩,
    ⟨⟨"nullish", by decide⟩, .nullishAssign⟩]
 
-def assignmentOps := (simple :: compound).map Infix.op
+def assignmentEntries := simple :: compound
+
+def assignmentOps := assignmentEntries.map Infix.op
 
 theorem assignmentOps_distinct : assignmentOps.length = 16 ∧
     (assignmentOps.map BinaryOp.token).Nodup := by decide +kernel
 
-private def assignmentToken (entry : Infix .assignment_operator) : Body .assignment_operator Node :=
+def assignmentToken (entry : Infix .assignment_operator) : Body .assignment_operator Node :=
   .tag entry.label (.mapWithContext (fun ctx t => entry.op.node ctx t.span) (tok entry.op.token))
 
 def assignmentOperator : Body .assignment_operator Node :=
