@@ -1,6 +1,8 @@
 use crate::error::ParseError;
 use crate::parser::full::{Parsed, Parser, Request};
 use crate::parser::jsdoc_path::parse_jsdoc_namepath_type;
+use crate::parser::jsx_delimiter::{parse_jsx_closing_fragment, parse_jsx_opening_fragment};
+use crate::parser::jsx_word::{parse_jsx_attribute_name, parse_jsx_namespaced_name};
 use crate::parser::keyword_head::{
     parse_identifier_or_keyword, parse_import_head, parse_meta_property, parse_super_expression,
 };
@@ -189,6 +191,18 @@ fn secondary_rule(
             node_result(parse_jsdoc_namepath_type(src, state, request))
         }
         Rule::Node(NodeRule::LiteralType) => node_result(parse_literal_type(src, state, request)),
+        Rule::Node(NodeRule::JsxOpeningFragment) => {
+            node_result(parse_jsx_opening_fragment(src, state, request))
+        }
+        Rule::Node(NodeRule::JsxClosingFragment) => {
+            node_result(parse_jsx_closing_fragment(src, state, request))
+        }
+        Rule::Node(NodeRule::JsxNamespacedName) => {
+            node_result(parse_jsx_namespaced_name(src, state, request))
+        }
+        Rule::Node(NodeRule::JsxAttributeName) => {
+            node_result(parse_jsx_attribute_name(src, state, request))
+        }
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Access(_) | Rule::Chain(_) => {
             unavailable(rule, request.depth)
         }
