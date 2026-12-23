@@ -2,6 +2,10 @@ import Spec.TypeScript.Eval
 
 namespace Spec.TypeScript.Initial
 
+def prependReply {α : Type} (first : Derivation) : Reply α → Reply α
+  | .fail reason => .fail reason
+  | .hit value stop rest => .hit value stop (first.append rest)
+
 def bindReply {α β : Type} (arg : Reply α) (next : α → Nat → Reply β) : Reply β :=
   match arg with
   | .fail reason => .fail reason

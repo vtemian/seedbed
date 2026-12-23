@@ -24,12 +24,8 @@ def jsxMemberProperty (src : Source) (ctx : Context) (pos d : Nat) : Reply Node 
         if t.kind == .privateIdentifier then .fail (.syntaxError name.span.stop)
         else .hit name stop tr
 
-def jsxMemberPrepend (first : Derivation) : Reply Node → Reply Node
-  | .fail reason => .fail reason
-  | .hit value stop rest => .hit value stop (first.append rest)
-
 def jsxMemberSuffix (src : Source) (ctx : Context) (d : Nat) (dot : Token) : Reply Node :=
-  jsxMemberPrepend { tokens := [dot] } (jsxMemberProperty src ctx dot.span.stop d)
+  prependReply { tokens := [dot] } (jsxMemberProperty src ctx dot.span.stop d)
 
 def jsxMemberPartReply (src : Source) (ctx : Context) (pos d : Nat) : Reply Node :=
   match jsxMemberDot (scan src pos .normal ctx.mode) with
@@ -51,7 +47,7 @@ def jsxMemberStart (src : Source) (ctx : Context) (pos d : Nat) (base : Token) :
   | .fail reason => .fail reason
   | .hit head next first =>
     markReply .jsx_member_name "dot" pos
-      (jsxMemberPrepend ⟨base :: first.tokens, first.marks⟩
+      (prependReply ⟨base :: first.tokens, first.marks⟩
         (jsxMemberRest src ctx next d head (src.length - next + 1)))
 
 def jsxMemberNameReply (src : Source) (ctx : Context) (pos d : Nat) : Reply Node :=
@@ -160,7 +156,7 @@ theorem jsxMemberRest_succ (fuel : Nat) :
       | .fail .miss => .hit head pos {}
       | .fail reason => .fail reason
       | .hit value next first =>
-        jsxMemberPrepend first (jsxMemberRest src ctx next d value fuel) := by
+        prependReply first (jsxMemberRest src ctx next d value fuel) := by
   rw [jsxMemberRest, gather]
   cases h : jsxMemberPartReply src ctx pos d with
   | fail reason => cases reason <;> rfl
@@ -179,9 +175,9 @@ theorem jsxMemberRest_committed : jsxMemberRest src ctx pos d head fuel ≠ .fai
     | hit value next first =>
       dsimp only
       cases h : jsxMemberRest src ctx next d value fuel with
-      | hit => simp [jsxMemberPrepend]
+      | hit => simp [prependReply]
       | fail reason =>
-        cases reason <;> simp [jsxMemberPrepend]
+        cases reason <;> simp [prependReply]
         exact ih (pos := next) (head := value) h
 
 theorem run_jsx_member_name (d : Nat) :

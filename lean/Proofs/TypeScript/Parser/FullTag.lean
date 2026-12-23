@@ -31,4 +31,23 @@ theorem full.Post.tagged {A B : Type} {rel : full.Parser → A → B → Nat →
   rintro ⟨_, _⟩ hp
   exact hp.mark owner label pos
 
+theorem full.Post.prepend {A B : Type} {rel : full.Parser → A → B → Nat → Prop}
+    {s t out : full.Parser} {r : core.result.Result A error.ParseError}
+    {first : Initial.Derivation} {answer : Initial.Reply B}
+    (ext : full.Extends s t)
+    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (committed : answer ≠ .fail .miss) (post : full.Post rel t r out answer) :
+    full.Post rel s r out (Initial.prependReply first answer) := by
+  obtain ⟨more, result⟩ := post
+  refine ⟨ext.trans more, ?_⟩
+  cases r with
+  | Err e =>
+    cases e
+    case Miss => exact False.elim (committed result.2)
+    case TooLarge => exact result
+    all_goals rw [result]; rfl
+  | Ok p =>
+    obtain ⟨v, stop, tr, rfl, hv, ht⟩ := result
+    exact ⟨v, stop, first.append tr, rfl, hv, by simp [ht, tokens, Initial.Derivation.append]⟩
+
 end seedbed_typescript.parser

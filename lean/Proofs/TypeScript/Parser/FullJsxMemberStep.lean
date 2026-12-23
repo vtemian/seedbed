@@ -110,7 +110,7 @@ theorem member_step_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     have span := Nat.le_trans start (Nat.le_trans left progress.1.le)
     have base := rel.2.2.grow (b := t) grow.2.2.1
     unfold full.Means at base child
-    simp only [Std.bind_ok, hc, hit, Full.jsxMemberPrepend, Full.jsxMemberStep,
+    simp only [Std.bind_ok, hc, hit, Initial.prependReply, Full.jsxMemberStep,
       Full.Node.jsxMember, rel.2.1, nameSpan]
     refine full.push_node_spec grow h32 ?_ rfl ?_
     · rw [full.decodeNode, ite_eq_left (And.intro span progress.2)]
