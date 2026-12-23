@@ -929,7 +929,7 @@ fn resume_signature(src: &[u8], state: &mut Parser, frame: SignatureFrame, reply
             index_signature::after_annotation(src, state, tail, reply)
         }
         SignatureFrame::Candidate(q, which) => {
-            object_entry::after_member(src, state, q, which, reply)
+            object_entry::after_member(src, state, q, &which, reply)
         }
         SignatureFrame::ObjectName(lead) => object_function::resume(src, state, lead, reply),
         SignatureFrame::FieldKey(lead, short) => {

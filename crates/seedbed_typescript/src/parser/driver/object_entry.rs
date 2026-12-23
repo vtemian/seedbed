@@ -28,7 +28,7 @@ pub(super) fn after_groups(
     src: &[u8],
     state: &mut Parser,
     inner: Request,
-    entry: Start,
+    entry: &Start,
     mods: Option<Items>,
 ) -> Step {
     let pos = match &mods {
@@ -55,7 +55,7 @@ fn begin(src: &[u8], state: &mut Parser, q: Request, origin: Origin) -> Step {
             target: Target::Object(entry),
         })
     } else {
-        after_groups(src, state, q, entry, None)
+        after_groups(src, state, q, &entry, None)
     }
 }
 
@@ -100,7 +100,7 @@ pub(super) fn after_member(
     src: &[u8],
     state: &mut Parser,
     q: Request,
-    candidate: Candidate,
+    candidate: &Candidate,
     reply: Reply,
 ) -> Step {
     if !matches!(reply, Err(StageError::Parse(ParseError::Miss))) {

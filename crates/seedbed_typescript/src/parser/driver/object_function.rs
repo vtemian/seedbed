@@ -41,6 +41,7 @@ fn keyword(getter: bool) -> TokenKind {
     }
 }
 
+#[expect(clippy::ref_option, reason = "Aeneas does not model Option::as_ref")]
 fn accessor_start(state: &Parser, mods: &Option<Items>, pos: usize) -> usize {
     match mods {
         Some(items) => parameter::start_byte(state, items),
@@ -87,6 +88,7 @@ pub(super) fn accessor(
     })
 }
 
+#[expect(clippy::ref_option, reason = "Aeneas does not model Option::as_ref")]
 fn is_async(state: &Parser, q: Request, mods: &Option<Items>) -> bool {
     if let Some(flags) = q.context.class_member {
         return flags.is_async;

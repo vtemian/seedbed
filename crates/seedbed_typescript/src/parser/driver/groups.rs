@@ -56,7 +56,7 @@ fn complete(src: &[u8], state: &mut Parser, head: Head, mods: Option<Items>) -> 
         Target::Probe(list) => parameter_probe::after_groups(src, state, list, mods),
         Target::Parameter => parameter::after_groups(src, state, &head, mods),
         Target::Object(entry) => {
-            super::object_entry::after_groups(src, state, head.inner, entry, mods)
+            super::object_entry::after_groups(src, state, head.inner, &entry, mods)
         }
     }
 }
