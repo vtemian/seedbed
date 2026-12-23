@@ -80,7 +80,7 @@ theorem call_target (src : Slice U8) (s t : full.Parser) (q : full.Request)
         apply Delivers.done
         exact ⟨grow, by rw [reply.2]; rfl⟩
       all_goals
-        simp only [resume, target, Std.bind_ok, WP.spec_ok]
+        simp only [resume, target, WP.spec_ok]
         apply Delivers.done
         refine ⟨grow, ?_⟩
       case TooLarge => exact reply

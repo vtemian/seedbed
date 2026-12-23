@@ -96,12 +96,14 @@ theorem call_key (src : Slice U8) (s t : full.Parser) (q : full.Request)
         obtain ⟨tokens, miss⟩ := reply
         rw [miss]
         cases savedDots <;> cases dots
-        · simp only [resume, key, failed, Std.bind_ok, WP.spec_ok]
+        · simp only [resume, key, failed, core.option.Option.is_some, Option.isSome,
+            Bool.false_eq_true, ↓reduceIte, Std.bind_ok, WP.spec_ok]
           apply Delivers.done
           exact ⟨grow, tokens.trans (plain rfl), rfl⟩
         · exact False.elim hd
         · exact False.elim hd
-        · simp only [resume, key, failed, Std.bind_ok, WP.spec_ok]
+        · simp only [resume, key, failed, core.option.Option.is_some, Option.isSome,
+            ↓reduceIte, Std.bind_ok, WP.spec_ok]
           apply Delivers.done
           exact ⟨grow, rfl⟩
       all_goals
