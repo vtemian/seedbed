@@ -50,8 +50,10 @@ example : binding names " x" =
 private def statementAt (text : String) (d : Nat) : Initial.Reply Node :=
   Initial.run (incremental driverRules) (Initial.ascii text) d .statement (.root .ts) 0
 
-example : statementAt ";" 1 = .fail .exhausted := by decide +kernel
-example : statementAt "break;" 2 = .fail (.pending .block) := by decide +kernel
+example : (match statementAt ";" 1, statementAt "break;" 2 with
+    | .fail .exhausted, .fail (.pending .block) => true
+    | _, _ => false) = true := by decide +kernel
+
 example : (match statementAt " ;" 2 with
     | .hit n 2 tr => n.kind == .emptyStatement && tr.tokens.map Token.kind == [.semicolon] &&
       tr.marks.map Initial.Mark.rule == [.statement, .empty_statement]
