@@ -323,7 +323,6 @@ iteration_statement.for
 iteration_statement.while
 jsdoc_function_type.reference
 jsdoc_function_type.signature
-jsdoc_namepath_type.module
 jsdoc_non_nullable_type.bang
 jsdoc_parameter.new
 jsdoc_parameter.this
@@ -533,9 +532,6 @@ optional_chain.non_null
 optional_chain.property
 optional_chain.start
 optional_chain.tagged
-optional_modifier.minus
-optional_modifier.plus
-optional_modifier.question
 optional_suffix.call
 optional_suffix.element
 optional_suffix.generic_call
@@ -637,9 +633,6 @@ property_name.number
 property_name.private
 property_name.string
 qualified_name.dot
-readonly_modifier.minus
-readonly_modifier.plus
-readonly_modifier.readonly
 receiver_check.accessor
 receiver_check.arrow
 receiver_check.constructor

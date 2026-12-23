@@ -16,6 +16,8 @@ import Proofs.TypeScript.Parser.FullAccessName
 import Proofs.TypeScript.Parser.FullTypeWord
 import Proofs.TypeScript.Parser.FullPrimitive
 import Proofs.TypeScript.Parser.FullNamespaceWord
+import Proofs.TypeScript.Parser.FullSigned
+import Proofs.TypeScript.Parser.FullJsdocPath
 import Spec.TypeScript.Full.Stage
 open Aeneas Aeneas.Std Result
 
@@ -147,6 +149,9 @@ private def route (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rul
   | .keyword_type => liftNode (type_word.parse_keyword_type src s q)
   | .namespace_import => liftNode (namespace_word.parse_namespace_import src s q)
   | .namespace_export => liftNode (namespace_word.parse_namespace_export src s q)
+  | .readonly_modifier => liftAt (signed.parse_readonly_modifier src s q)
+  | .optional_modifier => liftAt (signed.parse_optional_modifier src s q)
+  | .jsdoc_namepath_type => liftNode (jsdoc_path.parse_jsdoc_namepath_type src s q)
   | _ => deferred s q d
 
 private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
@@ -194,6 +199,9 @@ private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · exact liftNode_spec (type_word.parse_keyword_type_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (namespace_word.parse_namespace_import_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (namespace_word.parse_namespace_export_spec src s q ctx hm hc h h32)
+  · exact liftAt_spec (signed.parse_readonly_modifier_spec src s q ctx hm hc h h32)
+  · exact liftAt_spec (signed.parse_optional_modifier_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jsdoc_path.parse_jsdoc_namepath_type_spec src s q ctx hm hc h h32)
   · contradiction
 
 theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
