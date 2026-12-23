@@ -159,6 +159,15 @@ mod tests {
         step
     }
 
+    fn finish_empty_slot(src: &[u8], state: &mut Parser, step: Step, stop: usize) -> Step {
+        let Step::Call(Rule::Node(NodeRule::BindingProperty), child, frame) = step else {
+            panic!("expected a final property attempt")
+        };
+        assert_eq!(child.pos, stop);
+        let miss = StageError::Parse(ParseError::Miss);
+        resume(src, state, frame, Err(miss))
+    }
+
     #[test]
     fn only_a_comma_requests_another_property() {
         for (src, count, stop, trailing, tokens) in [
@@ -171,12 +180,7 @@ mod tests {
             let src = src.as_bytes();
             let mut step = with_shorthand(src, &mut state, count);
             if count == 0 || trailing {
-                let Step::Call(Rule::Node(NodeRule::BindingProperty), child, frame) = step else {
-                    panic!("expected a final property attempt")
-                };
-                assert_eq!(child.pos, stop);
-                let miss = StageError::Parse(ParseError::Miss);
-                step = resume(src, &mut state, frame, Err(miss));
+                step = finish_empty_slot(src, &mut state, step, stop);
             }
             let Step::Done(Ok(Value::Node(value))) = step else {
                 panic!("expected a completed object pattern")
