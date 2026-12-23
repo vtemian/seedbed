@@ -649,6 +649,7 @@ pub mod UnaryAgreement
 pub mod BinaryAgreement
 pub mod ConstraintAgreement
 pub mod GenericTailAgreement
+pub mod GenericAgreement
 pub mod OperandAgreement
 pub mod ModuleAgreement
 pub mod StatementAgreement

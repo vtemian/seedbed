@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.GenericAgreement 256 as generic-fields
 use Rattle.seedbed_typescript.specs.GenericTailAgreement 256 as tail-fields
 use Rattle.seedbed_typescript.specs.ConstraintAgreement 256 as constraint-fields
 use Rattle.seedbed_typescript.specs.SignatureRows 256 as param-rows
@@ -1248,3 +1249,18 @@ pub parser-types-type_parameter_tail-returns-then-expression_bound-clause-compil
 parser-types-type_parameter_tail-returns-then-expression_bound-clause-compiler known =
     let d = parser-types-type_parameter_tail-returns-then-expression_bound-clause-derivation known in
     tail-fields.success d.0 (links.supply (links.GenericTailCalls d.0) d.1)
+
+pub parser-types-type_parameter_head-returns-clause-compiler :
+    needs.parser-types-type_parameter_head-returns-clause-compiler-goal
+parser-types-type_parameter_head-returns-clause-compiler known =
+    generic-fields.checked-head (parser-types-type_parameter_head-returns-clause-derivation known)
+
+pub parser-types-parse_type_parameters-returns-then-not-eat-clause-compiler :
+    needs.parser-types-parse_type_parameters-returns-then-not-eat-clause-compiler-goal
+parser-types-parse_type_parameters-returns-then-not-eat-clause-compiler known =
+    generic-fields.success (parser-types-parse_type_parameters-returns-then-not-eat-clause-derivation known).1
+
+pub parser-types-parse_type_parameters-returns-clause-compiler :
+    needs.parser-types-parse_type_parameters-returns-clause-compiler-goal
+parser-types-parse_type_parameters-returns-clause-compiler known =
+    generic-fields.success (parser-types-parse_type_parameters-returns-clause-derivation known).1

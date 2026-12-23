@@ -1,0 +1,89 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, Ok, Err, inl, inr, refl, ◌⊎◌, ◌≡◌
+mod GenericAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Goals use type-parameters
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, finish
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Modifier, Identifier, TypeParameterDeclaration
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Rows, Children, many, start, skip, push
+from Rattle.seedbed_typescript.specs.ConstraintRules cap use GenericTailCalls
+from Rattle.seedbed_typescript.specs.GenericRules cap use GenericPrefix, start-generic, add-modifier,
+    TypeParameterHead, generic-name, TypeParameter, GenericListPrefix, GenericPrefixCalls,
+    open-list, next-parameter, no-angles, closed-list, last-parameter
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.GenericTailAgreement cap as tail
+use Rattle.seedbed_typescript.specs.GenericGrowth true as growth
+
+prefix : {a p : Parser} {seen : Bool} → GenericPrefix a p seen →
+    (v : View) × Many Modifier v × Output a p v
+unfolding join
+prefix {a} (start-generic _) = (nil, schema.empty, rw (vacant a.nodes) refl)
+prefix {a} {p} (add-modifier {p = x} pre d _ _) =
+    let lead = prefix pre in
+    let cases : (x.token.kind ≡ 87) ⊎ ¬ (x.token.kind ≡ 87) = grind in
+    let kind : Modifier x.token.kind = elim cases [
+      | inl h ↦ grind only (h)
+      | inr h ↦ grind only ((d.0.1 h).1)
+    ] in
+    (add lead.0 x.token.kind x.token.start x.token.end nil, schema.append lead.1 kind,
+        merge a x p {x = lead.0} {y = add nil x.token.kind x.token.start x.token.end nil}
+            lead.2 (leaf x.token.kind x p d.2))
+
+abbrev pub Head : Parser → Parser → Type 0
+Head a b = (mods name : View) × Many Modifier mods × One Identifier name × Output a b (join mods name)
+
+head : {a b : Parser} → TypeParameterHead a b (Ok tt) → Head a b
+head {a} {b} (generic-name {p} pre _ name) =
+    let mods = prefix pre in
+    (mods.0, add nil 80 p.token.start p.token.end nil, mods.1, row refl, merge a p b mods.2 (leaf 80 p b name.1))
+
+pub checked-head : {a b : Parser} {r : Step} → TypeParameterHead a b r → r ≡ Ok tt → Head a b
+checked-head {r = Err _} _ ok = absurd (grind only (ok))
+checked-head {r = Ok _} d _ = head d
+
+item : (a p x : Parser) (mode : Bool) → Rows 169 a p → (d : TypeParameter mode p x) →
+    Children (GenericTailCalls d.4) → Rows 169 a x
+item a p x mode pre d next =
+    let l = head d.3 in
+    let r = tail.derive d.4 next in
+    let end = join r.0 (join r.1 r.2) in
+    let layout = schema.type-parameter {slot-constraint = r.0} {slot-default = r.1} {slot-expression = r.2}
+        {slot-modifiers = l.0} {slot-name = l.1} r.3 r.4 r.5 l.2 l.3 in
+    let out = merge p d.0 d.1 l.4 r.7 in
+    let step = growth.item cap mode p x d (λ g n. run (next g n)) in
+    push 169 a p x pre (join (join l.0 l.1) end) (rw (assoc l.0 l.1 end) layout)
+        (finish p d.1 x 169 out d.5) (advance p x pre.3 step)
+
+series : {mode : Bool} {a b : Parser} → (d : GenericListPrefix mode a b) →
+    Children (GenericPrefixCalls d) → Ready a → Rows 169 a b
+series {a = a} {b} (open-list token) _ cur = skip 169 a a b (start 169 a cur) token.1
+series {mode} {a} {b} (next-parameter {p} {x} pre d sep _) next cur =
+    let lead = series pre (λ g h. next g (inl h)) cur in
+    skip 169 a x b (item a p x mode lead d (λ g h. next g (inr h))) sep.1
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = Ready a → (d : Rows 169 a b) × Many TypeParameterDeclaration d.0
+
+pub derive : {mode : Bool} {a b : Parser} → Run (type-parameters mode a b (Ok tt)) → Meaning a b
+derive {a = a} (node (no-angles _ eq) _) cur =
+    let rows = start 169 a cur in
+    rw eq (rows, many TypeParameterDeclaration refl rows.1)
+derive {a = a} {b} (node (closed-list {p} pre _ token) next) cur =
+    let d = skip 169 a p b (series pre next cur) token.1 in
+    (d, many TypeParameterDeclaration refl d.1)
+derive {mode} {a} {b} (node (last-parameter {p} {x} pre d _ token) next) cur =
+    let lead = series pre (λ g h. next g (inl h)) cur in
+    let rows = skip 169 a x b (item a p x mode lead d (λ g h. next g (inr h))) token.1 in
+    (rows, many TypeParameterDeclaration refl rows.1)
+
+pub success : {mode : Bool} {a b : Parser} {r : Step} →
+    Run (type-parameters mode a b r) → r ≡ Ok tt → Meaning a b
+success {r = Err _} _ ok = absurd (grind only (ok))
+success {r = Ok _} d _ = derive d
