@@ -4144,25 +4144,25 @@ function driverAssignmentFailure(file, node, depth = 64) {
   }
   if (ts.isArrowFunction(node)) {
     for (const p of node.typeParameters ?? []) {
-      if (p.constraint) return { pending: 'type_query' }
+      if (p.constraint) return { pending: 'import_type' }
       if (p.expression) {
         const failure = unaryFailure(file, p.expression)
         if (failure) return failure
       }
-      if (p.default) return { pending: 'type_query' }
+      if (p.default) return { pending: 'import_type' }
     }
     for (const p of node.parameters) {
-      if (p.type) return { pending: 'type_query' }
+      if (p.type) return { pending: 'import_type' }
       if (p.initializer) {
         const failure = driverAssignmentFailure(file, p.initializer, depth - 6)
         if (failure) return failure
       }
     }
-    if (node.type) return { pending: 'type_query' }
+    if (node.type) return { pending: 'import_type' }
     return ts.isBlock(node.body) ? { pending: 'block' } : driverAssignmentFailure(file, node.body, depth - 3)
   }
   if (ts.isParenthesizedExpression(node) && ts.isIdentifier(node.expression) &&
-      file.text[ts.skipTrivia(file.text, node.end)] === ':') return { pending: 'type_query' }
+      file.text[ts.skipTrivia(file.text, node.end)] === ':') return { pending: 'import_type' }
   if (ts.isConditionalExpression(node)) {
     return unaryFailure(file, node.condition) ?? driverAssignmentFailure(file, node.whenTrue, depth - 2) ??
       driverAssignmentFailure(file, node.whenFalse, depth - 2)
@@ -4228,7 +4228,7 @@ for (const ext of ['ts', 'tsx']) {
       if (rule === 'yield_expression') expected.add('miss')
       else {
         for (const label of ['fallback', 'group', 'simple', 'async_simple', 'parenthesized', 'async_parenthesized',
-          'generic', 'async_generic', 'type_query', 'optional_suffix', 'block']) {
+          'generic', 'async_generic', 'import_type', 'optional_suffix', 'block']) {
           expected.add(label)
         }
       }
@@ -4238,7 +4238,7 @@ for (const ext of ['ts', 'tsx']) {
       if (rule === 'assignment_expression') {
         for (const op of assignmentOps) expected.add('assign.' + op)
         for (const label of ['assignment', 'conditional', 'nestedArrow', 'block', 'parenthesized',
-          'type_query', 'generic']) expected.add('rhs.' + label)
+          'import_type', 'generic']) expected.add('rhs.' + label)
       }
       const key = [ext, context, rule].join('/')
       assert.deepEqual(driverYieldCoverage.get(key), expected, key)
@@ -4344,7 +4344,7 @@ for (const row of driverTemplates) {
     const file = parse(name, text)
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks, spans], [[], [], []], text)
-    const failure = code === 1110 ? { pending: 'type_query' } : null
+    const failure = code === 1110 ? { pending: 'import_type' } : null
     compareDriverResult(file, row, rule, context, failure)
     seen.add(code)
     continue
@@ -4383,7 +4383,7 @@ for (const row of driverTemplates) {
       [spanRule + (last ? '.tail' : '.middle'), end, view.offset(span.end)]]
     const scope = [...typeGoals(file, child), tagged ? 'taggedTemplateContinuation' : 'templateContinuation']
     templateValue(file, part, span, labels, scope)
-    const direct = typed ? (ts.isTypeReferenceNode(child) ? { pending: 'type_query' } : null)
+    const direct = typed ? (ts.isTypeReferenceNode(child) ? { pending: 'import_type' } : null)
       : driverExpressionFailure(file, child, 63)
     compareDriverResult(file, part, spanRule, context, direct)
     const issue = typed ? direct : driverExpressionFailure(file, child, 62)
@@ -4409,7 +4409,7 @@ for (const ext of ['ts', 'tsx']) {
       const expected = new Set(['miss', 'multi', 1010, 1160])
       if (rule === 'template_literal_type') {
         if (context !== 'ordinary') continue
-        for (const label of ['type_query', 'substituted', 1110, 1488]) expected.add(label)
+        for (const label of ['import_type', 'substituted', 1110, 1488]) expected.add(label)
       } else {
         const tagged = rule === 'tagged_template'
         for (const label of ['literal', 'substituted', 'group', 'later.group',
@@ -4475,7 +4475,7 @@ for (const row of driverTypePredicates) {
   const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
   assert.deepEqual(shallow, immediate ? full : exhausted, text)
   rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
-  compareDriverResult(file, row, rule, context, target === 'type_query' && { pending: target })
+  compareDriverResult(file, row, rule, context, target === 'import_type' && { pending: target })
   if (target === 'miss' || target === 'look') {
     assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
   } else if (target === 'lex') {
@@ -4509,7 +4509,7 @@ function signatureReply(file, { context, pos, rule }) {
     return { kind, row, end: Number(end), error: kind === 'error' && { error: start, offset: Number(end) } }
   }
   function target(p) {
-    return empty(read(p).error || { pending: 'type_query' })
+    return empty(read(p).error || { pending: 'import_type' })
   }
   if (rule === 'type_or_predicate') return target(pos)
   const first = read(pos)
@@ -4526,11 +4526,11 @@ function signatureReply(file, { context, pos, rule }) {
       marks: [['this_parameter.this', pos, first.end]] }
   }
   if (rule === 'signature_return' || rule === 'return_annotation') return target(colon.end)
-  if (context !== 'typeProbe') return empty(read(colon.end).error || { pending: 'type_query' })
+  if (context !== 'typeProbe') return empty(read(colon.end).error || { pending: 'import_type' })
   const boundary = read(colon.end, 'typeDelimiter')
   if (boundary.error) return empty(boundary.error)
   if (!['greater', 'comma', 'rightParen', 'rightBracket', 'colon', 'equal', 'arrow'].includes(boundary.kind)) {
-    return empty({ pending: 'type_query' })
+    return empty({ pending: 'import_type' })
   }
   const end = colon.end
   const fixed = parse(file.fileName, file.text.slice(0, view.utf16(end)) + ' T);')
@@ -4601,7 +4601,7 @@ for (const row of driverSignatures) {
 }
 for (const ext of ['ts', 'tsx']) {
   for (const rule of ['this_parameter', 'annotation', 'return_annotation', 'signature_return', 'type_or_predicate']) {
-    const expected = new Set(['type_query', scannerDiagnostics[1010]])
+    const expected = new Set(['import_type', scannerDiagnostics[1010]])
     if (rule !== 'type_or_predicate') expected.add('miss')
     if (rule === 'this_parameter') expected.add('Parameter')
     if (rule === 'annotation') expected.add('TypeReference')
@@ -5095,7 +5095,7 @@ for (const row of driverAngles) {
   const expr = rule === 'type_arguments_in_expression'
   const probe = context === 'typeProbe'
   const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
-  const waiting = { pending: 'type_query' }
+  const waiting = { pending: 'import_type' }
   if (rule === 'type_argument') {
     const early = ['>', ',', '/*'].includes(input)
     assert.deepEqual(shallow, early ? full : exhausted, text)
@@ -5233,7 +5233,7 @@ function memberFailure(file, node, depth = 64) {
   if (issue) return issue
   for (const n of parts) {
     if (n.questionDotToken) return { pending: 'optional_suffix' }
-    if (n.typeArguments?.some(ts.isTypeReferenceNode)) return { pending: 'type_query' }
+    if (n.typeArguments?.some(ts.isTypeReferenceNode)) return { pending: 'import_type' }
     let failure
     if (ts.isCallExpression(n)) failure = commaFailure(file, n.arguments, true)
     if (ts.isElementAccessExpression(n)) failure = driverExpressionFailure(file, n.argumentExpression, depth - 2)
@@ -5331,10 +5331,10 @@ for (const ext of ['ts', 'tsx']) {
   for (const context of functions.keys()) {
     for (const rule of ['decorator', 'decorator_expression', 'decorator_list']) {
       const expected = new Set([1010, 1109, 'miss', 'hit', 'group', 'argument',
-        'groupedArgument', 'optional_suffix', 'type_query'])
+        'groupedArgument', 'optional_suffix', 'import_type'])
       if (context === 'ordinary') expected.add('binding')
       if (rule === 'decorator_list') {
-        for (const label of ['stacked', 'later.optional_suffix', 'later.type_query']) expected.add(label)
+        for (const label of ['stacked', 'later.optional_suffix', 'later.import_type']) expected.add(label)
       }
       const key = [ext, context, rule].join('/')
       assert.deepEqual(driverDecoratorCoverage.get(key), expected, key)
@@ -5438,7 +5438,7 @@ for (const row of driverParameters) {
 for (const ext of ['ts', 'tsx']) {
   const seen = driverParameterCoverage.get(ext)
   for (const label of [...functions.keys(), ...Array.from(functions.keys(), s => s + 'OuterAwait'),
-    ...parameterIds, 'await', 'yield', 'staticName', 'secondKeywords', 'miss', 'type_query',
+    ...parameterIds, 'await', 'yield', 'staticName', 'secondKeywords', 'miss', 'import_type',
     'optional_suffix', 'arrow_function.parenthesized', 'block', 'probe ...', 'probe ...#p', 'probe ... /*π*/ ? : =',
     'probe public this', 1003, 1010, 1109, 1110, 1260, 1359, 1433, 18009]) {
     assert.ok(seen?.has(label), ext + ' parameter ' + label)
@@ -5582,10 +5582,10 @@ for (const ext of ['ts', 'tsx']) {
     const seen = driverTypeParameterCoverage.get(key)
     const special = rule === 'type_parameter'
       ? ['staticName', 'escapedName', 'modifiedExpression', 'expressionRegex', 1003, 1109, 17006, 18016]
-      : ['empty', 'trailing', 'multiple', 'nested', 'generic.declined', 'generic.accepted', 'generic.type_query',
+      : ['empty', 'trailing', 'multiple', 'nested', 'generic.declined', 'generic.accepted', 'generic.import_type',
         'generic.error', 1005, 1110, 1139, 1359]
     for (const label of ['ordinary', 'asyncGenerator', 'typeProbe', 'miss', 'plain', 'const', 'in', 'out',
-      'activeModifiers', 'expression', 'expressionAwait', 'constrained', 'default', 'type_query', 1010, 1260,
+      'activeModifiers', 'expression', 'expressionAwait', 'constrained', 'default', 'import_type', 1010, 1260,
       ...special]) assert.ok(seen?.has(label), key + ' ' + label)
   }
 }
@@ -5798,7 +5798,7 @@ for (const row of driverTypeEntries) {
     seen.add('exactDepth')
   }
   const dotted = input === 'number.member'
-  if (dotted) assert.equal(target, 'type_query', text)
+  if (dotted) assert.equal(target, 'import_type', text)
   compareDriverResult(file, row, rule, context, dotted && { pending: target })
   seen.add(context)
   seen.add(code || target)
@@ -5859,7 +5859,7 @@ for (const row of driverCallables) {
   const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
   assert.deepEqual(shallow, immediate ? full : exhausted, text)
   rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
-  const pending = target === 'type_query'
+  const pending = target === 'import_type'
   compareDriverResult(file, row, rule, context, pending && { pending: target })
   seen.add(context)
   seen.add(code || target)
@@ -5901,7 +5901,7 @@ for (const ext of ['ts', 'tsx']) {
     const special = rule === 'function_type'
       ? ['function_type.parenthesized', 'function_type.generic', 'missingName', 'array', 'object', 1109]
       : ['constructor_type.new', 'constructor_type.abstract', 1260]
-    for (const label of ['ordinary', 'typeProbe', 'type_query', 'hit', 'miss', 'decline', 1005, 1010,
+    for (const label of ['ordinary', 'typeProbe', 'import_type', 'hit', 'miss', 'decline', 1005, 1010,
       'recover', 'split', 'implicit', 'absentArrow', ...special]) assert.ok(seen?.has(label), key + ' ' + label)
   }
 }
@@ -6015,11 +6015,12 @@ for (const row of driverPrimaryTypes) {
 for (const ext of ['ts', 'tsx']) {
   const tuple = ['tuple_element', 'tuple_type.brackets', 'holes', 'missingClose', 'afterHole', 1110]
   for (const [rule, labels] of [
-    ['parenthesized_type', ['miss', 'parenthesized_type.group', 'type_query', 1005]],
+    ['parenthesized_type', ['miss', 'parenthesized_type.group', 'import_type', 1005]],
     ['tuple_type', ['miss', ...tuple]],
     ['mapped_type', ['miss', 'look', 'mapped_type.braces', 'mapped_type_parameter', 1005, 1110]],
     ['type_literal', ['miss', 'type_literal.braces', 'type_member_list', 1110]],
-    ['primary_type', [...tuple, 'type_query', 'type_predicate.this', 'asserts_predicate.name', 'mapped_type_parameter',
+    ['primary_type', [...tuple, 'import_type', 'primary_type.query', 'type_query.name', 'type_query.arguments',
+      'type_predicate.this', 'asserts_predicate.name', 'mapped_type_parameter',
       'type_member_list', 'escaped', 1260, ...typeKeywords.map(label => 'keyword_type.' + label),
       ...[...typeLiterals.values(), 'negative_number', 'negative_bigint'].map(label => 'literal_type.' + label),
       ...['group', 'tuple', 'mapped', 'object', 'template', 'this_predicate', 'reference'].map(label => 'primary_type.' + label)]],
@@ -6116,7 +6117,7 @@ for (const ext of ['ts', 'tsx']) {
     const key = ext + '/' + rule
     const seen = driverSeriesCoverage.get(key)
     const special = rule === 'union_type' ? ['mixed', 1385, 1386] : ['bar', 1387, 1388]
-    for (const label of ['ordinary', 'typeProbe', 'type_query', 'tuple_element', 1010,
+    for (const label of ['ordinary', 'typeProbe', 'import_type', 'tuple_element', 1010,
       'hole', 'split', 'FunctionType', 'ConstructorType', rule + '.first', rule + '.leading', rule + '.more',
       ...special]) assert.ok(seen?.has(label), key + ' ' + label)
   }
@@ -6180,7 +6181,7 @@ for (const ext of ['ts', 'tsx']) {
   const seen = driverListCoverage.get(ext)
   for (const label of [...functions.keys(), 'ordinaryOuterAwait', 'miss', 'empty', 'trailing',
     'secondKeywords', 'parameter.this', 'binding_name.array', 'binding_name.object', 'rest_parameter.dots',
-    'type_query', 'optional_suffix', 'block', 'probeChild', 'missingClose', 'missing.colon', 'missing.equal',
+    'import_type', 'optional_suffix', 'block', 'probeChild', 'missingClose', 'missing.colon', 'missing.equal',
     'missing.decorator', 'missing.keyword', 'kwConst', 'kwDefault', 'kwExport', 'kwIn', ...stalledParameters,
     1003, 1005, 1010, 1109, 1138, 1390, 1433, 18009]) assert.ok(seen?.has(label), ext + ' parameter list ' + label)
 }
@@ -6198,7 +6199,7 @@ for (const row of driverArrows) {
   if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
-    if (code === 1005) failure = { pending: 'type_query' }
+    if (code === 1005) failure = { pending: 'import_type' }
     seen.add(code)
   } else {
     assert.deepEqual(file.parseDiagnostics, [], text)
@@ -6231,7 +6232,7 @@ for (const row of driverArrows) {
 }
 for (const ext of ['ts', 'tsx']) {
   const expected = new Set([1005, 1010, 1109, 'rollback', 'asyncRollback', 'empty', 'nested', 'trailing',
-    'expressionConstraint', 'variance', 'type_query', 'block', 'initializer.block'])
+    'expressionConstraint', 'variance', 'import_type', 'block', 'initializer.block'])
   for (const context of functions.keys()) {
     expected.add(context + '.arrow_function.parenthesized')
     expected.add(context + '.arrow_function.async_parenthesized')
@@ -6274,7 +6275,7 @@ for (const row of driverMembers) {
       const label = member ? 'primary' : base.kind === k.SuperKeyword ? 'super' :
         base.kind === k.ImportKeyword ? 'import' : ts.isMetaProperty(base) ? 'import_meta' : 'primary'
       assert.deepEqual(full.marks[0], [rule + '.' + label, pos, view.offset(base.end)], text)
-      failure = input === 'g < x' ? { pending: 'type_query' } : memberFailure(file, node)
+      failure = input === 'g < x' ? { pending: 'import_type' } : memberFailure(file, node)
       if (!failure && full.marks.some(([id]) => id === rule + '.instantiation')) seen.add('instantiation')
       if (input === 'g<number>+x') {
         assert.equal(full.trace.length, 1, text)
@@ -6303,7 +6304,7 @@ for (const ext of ['ts', 'tsx']) {
     for (const rule of ['member_expression', 'left_hand_side']) {
       const key = [ext, context, rule].join('/')
       const expected = new Set([1003, 1010, 1011, 1110, 1477, 'miss', 'hit', 'group',
-        'type_query', 'instantiation', 'rollback'])
+        'import_type', 'instantiation', 'rollback'])
       if (rule === 'left_hand_side') {
         for (const id of [18030, 'optional_suffix', 'chain.miss', 'chain.pending', 'chain.lexical']) expected.add(id)
       }
@@ -6321,14 +6322,14 @@ function unaryFailure(file, node) {
     const left = unaryFailure(file, node.left)
     if (left) return left
     if (node.operatorToken.kind === k.LessThanToken && ts.isIdentifier(node.right)) {
-      return { pending: 'type_query' }
+      return { pending: 'import_type' }
     }
     return unaryFailure(file, node.right)
   }
   if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node)) {
-    return unaryFailure(file, node.expression) ?? { pending: 'type_query' }
+    return unaryFailure(file, node.expression) ?? { pending: 'import_type' }
   }
-  if (ts.isTypeAssertionExpression(node)) return { pending: 'type_query' }
+  if (ts.isTypeAssertionExpression(node)) return { pending: 'import_type' }
   if (jsxRoot(node)) return { pending: 'jsx_fragment' }
   if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) return unaryFailure(file, node.operand)
   if (ts.isAwaitExpression(node) || ts.isTypeOfExpression(node) ||
@@ -6381,7 +6382,7 @@ for (const row of driverUnaries) {
   } else if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
-    if (code === 17007 || code === 1110 || input === '<T>') failure = { pending: 'type_query' }
+    if (code === 17007 || code === 1110 || input === '<T>') failure = { pending: 'import_type' }
     if (code === 2657) failure = { pending: 'jsx_fragment' }
     seen.add(code)
   } else {
@@ -6420,7 +6421,7 @@ for (const ext of ['ts', 'tsx']) {
           expected.clear()
           expected.add('disabled')
           expected.add('shallow.miss')
-        } else expected.add('type_query')
+        } else expected.add('import_type')
       } else {
         expected.add('hit')
         expected.add('call')
@@ -6430,14 +6431,14 @@ for (const ext of ['ts', 'tsx']) {
         expected.add('jsx_fragment')
       }
       if (rule === 'unary_expression' || rule === 'exponentiation_expression') {
-        expected.add(ext === 'ts' ? 'type_query' : 'jsx_fragment')
+        expected.add(ext === 'ts' ? 'import_type' : 'jsx_fragment')
       }
       if (rule === 'exponentiation_expression') {
         expected.add(17006)
         if (ext === 'ts') expected.add(17007)
       }
       if (rule === 'relational') {
-        for (const label of ['noIn', 'type_query', 1110, 1260]) expected.add(label)
+        for (const label of ['noIn', 'import_type', 1110, 1260]) expected.add(label)
       }
       const key = [ext, context, rule].join('/')
       assert.deepEqual(unaryCoverage.get(key), expected, key)
@@ -6508,7 +6509,7 @@ for (const row of driverConditionals) {
 for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
     const expected = new Set(['miss', 'binary', 'ternary', 'test.group',
-      'whenTrue.type_query', 'whenFalse.group', 'noIn', 'noIn.hit', 1005, 1010, 1109])
+      'whenTrue.import_type', 'whenFalse.group', 'noIn', 'noIn.hit', 1005, 1010, 1109])
     if (flags & YieldContext) {
       for (const label of ['missingColon', 'whenTrue.exhausted', 'whenFalse.exhausted']) expected.add(label)
     }
@@ -6537,7 +6538,7 @@ function primaryBranch(node) {
 function primaryFailure(file, node, branch) {
   if (branch === 'object') return commaFailure(file, node.properties, false)
   if (branch === 'new') return memberFailure(file, node.expression, 63) ??
-    (node.typeArguments?.some(ts.isTypeReferenceNode) ? { pending: 'type_query' }
+    (node.typeArguments?.some(ts.isTypeReferenceNode) ? { pending: 'import_type' }
       : node.arguments && commaFailure(file, node.arguments, true))
   if (branch === 'class') return { pending: 'class_expression' }
   if (branch === 'function' || (branch === 'name' && node.text === 'async')) return { pending: 'function_expression' }
@@ -6649,7 +6650,7 @@ for (const ext of ['ts', 'tsx']) {
       'private.done', 'name.done', 'super.done', 'template.done', 'new_target.done', 'group.done',
       'array.done', 'group.nested', 'array.nested', 'template.nested',
       'new.done', 'new.nested', 'new.get_accessor',
-      'new.class_expression', 'new.type_query', 'new_expression.hit', 'object.get_accessor',
+      'new.class_expression', 'new.import_type', 'new_expression.hit', 'object.get_accessor',
       'object.nested', 'object.done', 'object_literal.hit',
       'class.class_expression', 'function.function_expression', 'name.function_expression',
       'shallow.lexical', 'shallow.exhausted'])
