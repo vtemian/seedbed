@@ -1210,8 +1210,8 @@ results on known examples. TSX coverage comes from fixtures.
 
 ## Proof scope
 
-[CompilerExamples](specs/CompilerExamples.antt) contains 39 closed
-examples generated from the pinned compiler. Thirty-three accepted inputs include
+[CompilerExamples](specs/CompilerExamples.antt) contains 47 closed
+examples generated from the pinned compiler. Forty-one accepted inputs include
 nested blocks, siblings, jumps and variable statements. For `var` and `var;`,
 [VariableExample](specs/VariableExample.antt) forces the variable branch of the
 compiler dispatch, constructs a derivation and uses determinism to identify
@@ -1224,6 +1224,9 @@ They check the binding pattern and declaration rows inside the list.
 the scanner's decimal, fraction, exponent and suffix decisions.
 [LiteralRun](specs/LiteralRun.antt) constructs the expression derivation
 through the primary, unary, precedence, assignment and sequence rules.
+[InfixExample](specs/InfixExample.antt) checks `0+1`, `7*2`, `false+1`
+and `0*true` with and without a semicolon. It verifies the operator and
+operand positions in the encoded tree, including their child indices.
 [WordExamples](specs/WordExamples.antt) checks keyword spans at successive
 byte offsets in inputs such as `break;continue;return`. Shortening the
 expected end of `return;` by one byte failed its proof. Six rejected inputs have unmatched delimiters

@@ -357,6 +357,9 @@ function singleTrace(spans, proof) {
   if (proof === 'variable.pattern' && last === 3) {
     return `(${head} {v = ${spans[1].token}} {w = ${spans[2].token}} a0 refl refl a1 a2 (grind) ${stop})`
   }
+  if (proof === 'arith.binary' && last === 3) {
+    return `(${head} {op = ${spans[1].token}} {v = ${spans[2].token}} a0 (grind) refl a1 (grind) a2 (grind) ${stop})`
+  }
   if (last !== 1) throw Error('Unexpected tokens for ' + proof)
   const kind = proof === 'atom.literal' ? '(grind)' : 'refl'
   return `(${head} a0 ${kind} refl ${stop})`
@@ -450,6 +453,7 @@ output('specs/CompilerExamples.antt', [
   'use Rattle.seedbed_typescript.specs.SingleExample as single',
   'use Rattle.seedbed_typescript.specs.VariableExample as variable',
   'use Rattle.seedbed_typescript.specs.LiteralExample as atom',
+  'use Rattle.seedbed_typescript.specs.InfixExample as arith',
   'use Rattle.seedbed_typescript.specs.StatementGrammar as statement',
   'use Rattle.seedbed_typescript.specs.InvalidFile as bad', '',
   'abbrev token : ℕ → ℕ → ℕ → Token',
@@ -478,6 +482,10 @@ output('specs/CompilerExamples.antt', [
   ...['true', 'false', 'this', 'null', '0', '7'].flatMap(text => [
     ...example('literal-' + text, text, 'atom.literal'),
     ...example('literal-' + text + '-semi', text + ';', 'atom.literal')
+  ]),
+  ...[['sum', '0+1'], ['product', '7*2'], ['left-word', 'false+1'], ['right-word', '0*true']].flatMap(([name, text]) => [
+    ...example(name, text, 'arith.binary'),
+    ...example(name + '-semi', text + ';', 'arith.binary')
   ]),
   ...example('closing-brace', '}'),
   ...example('closing-paren', ')'),
