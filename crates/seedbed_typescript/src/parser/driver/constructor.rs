@@ -16,7 +16,7 @@ pub(super) struct Head {
     keyword: Span,
 }
 
-fn lead(context: Context, kind: TokenKind) -> bool {
+pub(super) fn lead(context: Context, kind: TokenKind) -> bool {
     matches!(
         kind,
         TokenKind::Eof
