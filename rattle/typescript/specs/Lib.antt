@@ -138,6 +138,7 @@ pub mod AtomicRules
 pub mod Derivations
 pub mod Links
 pub mod AtomStart
+pub mod YieldAgreement
 pub mod ItemRules
 pub mod PrimaryRules
 pub mod TailRules

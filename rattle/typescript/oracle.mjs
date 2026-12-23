@@ -1584,6 +1584,24 @@ function generatedFixtures(test, recovery = false) {
         example('update-' + i + '-' + j, 'x = ' + op + ' ' + value + ';', Number(j >= operands.length))
       }
     }
+    const yieldBodies = [
+      ['for (yield in obj) ;', 'for (x = yield in y) ;', 'for (var x = yield in xs) ;',
+        'for (yield /* gap */ in obj) ;', 'for (yield\nin obj) ;', 'for (yield of in xs) ;',
+        'yield import("m");', 'yield import.meta;', 'yield @d class {};', 'yield of;',
+        'yield* [1];', 'yield ++x;', 'yield (x in xs);', 'yield\nreturn;', 'yield /r/;', 'yield await;'],
+      ['for (yield* in obj) ;', 'yield in obj;', 'yield ? x:y;', 'yield ...x;', 'yield import foo;',
+        'yield = 2;', 'yield ?;', 'yield >> x;', 'for(yield of xs);', 'yield ? a : b;', 'yield return;',
+        'yield\nin obj;', 'yield break;', 'yield satisfies x;', 'yield import;', 'yield => x;']
+    ]
+    for (const ext of ['.ts', '.tsx']) {
+      for (const [status, rows] of yieldBodies.entries()) {
+        for (const [i, body] of rows.entries()) {
+          example('yield-operand-' + status + '-' + i, 'function* f(){' + body + '}', status, ext)
+        }
+      }
+    }
+    example('yield-operand-assertion', 'function* f(){yield <number>x;}', 0)
+    example('yield-operand-jsx', 'function* f(){yield <number>x;}', 1, '.tsx')
     const awaitPowers = [
       ['(await) ** y;', '(await.x) ** y;', '++await ** y;', 'await.x **= y;', 'await++ + y;', 'x ** await;'],
       ['await ** y;', 'x = await ** 2;', 'await.x ** y;', 'await++ ** y;', 'await-- ** y;',

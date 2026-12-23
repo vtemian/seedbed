@@ -21,6 +21,7 @@ ghost { use Rattle.seedbed_typescript.specs.ArrowReturn as returned };
 ghost { use Rattle.seedbed_typescript.specs.ArrowFields as arrow_fields };
 ghost { use Rattle.seedbed_typescript.specs.SignatureFields as signature };
 ghost { use Rattle.seedbed_typescript.specs.Assignments as assign };
+ghost { use Rattle.seedbed_typescript.specs.YieldAgreement as yields };
 ghost { use Rattle.seedbed_typescript.specs.AssignmentFields as operand_fields };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
@@ -74,13 +75,9 @@ pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
     if p.at(YIELD_KW) && (p.generator || contextual_operand(p)) {
         p.bump();
         prove! { assign.Yield args.p.old p.old };
-        if !p.line
-            && !matches!(
-                p.kind(),
-                SEMICOLON | CLOSE_BRACE | CLOSE_PAREN | CLOSE_BRACKET | COMMA | COLON
-                    | EQUALS_GREATER_THAN | END_OF_FILE
-            )
-        {
+        let start = item_start(p, CLOSE_PAREN);
+        prove! { yields.Decision p.old start };
+        if !p.line && !p.at(DOT_DOT_DOT) && start {
             p.take(ASTERISK);
             parse_expr(p, true)?;
         }
@@ -1244,6 +1241,19 @@ mod tests {
         choice(b"async b\n=> d", true, false);
         choice(b"async b /*\n*/ => d", true, false);
         choice(b"async b /*x*/ => d", true, true);
+    }
+
+    #[test]
+    fn yield_operand() {
+        assert!(parse(b"function* f(){for (yield in obj) ;}", false).is_ok());
+        assert!(parse(b"function* f(){for (var x = yield in xs) ;}", true).is_ok());
+        assert!(parse(b"function* f(){yield import('m');}", false).is_ok());
+        let Err(error) = parse(b"function* f(){yield ? x:y;}", false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 1005);
+        assert_eq!(error.offset, 20);
     }
 
     #[test]

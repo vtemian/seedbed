@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Assignments {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Assignments as rule
+from Rattle.seedbed_typescript.specs.YieldAgreement use decide
 use Rattle.seedbed_typescript.specs.AssignmentFields 256 as fields
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -105,6 +106,11 @@ pub parser-expression-parse_expr-returns-in_err-try_arrow-clause-derivation :
     needs.parser-expression-parse_expr-returns-in_err-try_arrow-clause-derivation-goal
 parser-expression-parse_expr-returns-in_err-try_arrow-clause-derivation known =
     links.project (parser-expression-parse_expr-returns-in_err-try_arrow-clause-run known)
+
+pub parser-expression-parse_expr-prove-then-contextual_operand :
+    needs.parser-expression-parse_expr-prove-then-contextual_operand-goal
+parser-expression-parse_expr-prove-then-contextual_operand known =
+    decide known.borrow-bump.new known.item_start-start.result known.item_start-start.ensures.prediction
 
 pub parser-expression-parse_expr-prove-then-not-try_arrow : needs.parser-expression-parse_expr-prove-then-not-try_arrow-goal
 parser-expression-parse_expr-prove-then-not-try_arrow known =

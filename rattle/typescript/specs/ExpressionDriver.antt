@@ -9,6 +9,8 @@ from Rattle.seedbed_typescript.specs.Derivations cap use node
 from Rattle.seedbed_typescript.specs.BlockDriver use project
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, descend, nested
 from Rattle.seedbed_typescript.specs.PropertyDriver cap use advance
+from Rattle.seedbed_typescript.specs.ItemsDriver cap use start as item
+from Rattle.seedbed_typescript.specs.YieldAgreement use decide
 from Rattle.seedbed_typescript.specs.SequenceDriver cap use OperandAt, BelowAt, Below
 from Rattle.seedbed_typescript.specs.EvaluationDriver cap use Statements
 from Rattle.seedbed_typescript.specs.UnaryStartDriver cap use operand as contextual
@@ -55,10 +57,13 @@ yields a =
 
 yield-operand : (p : Parser) → More p ⊎ ¬ (More p)
 yield-operand p =
-    let arrow : (p.token.kind ≡ 39) ⊎ ¬ (p.token.kind ≡ 39) = grind in
-    elim arrow [
-      | inl h ↦ inr (λ d. absurd (grind only (h, d)))
-      | inr h ↦ grind only (h)
+    let d = item 22 p in
+    let h = decide p d.0 d.1 in
+    let cases : (p.line ≡ false × ¬ (p.token.kind ≡ 26) × d.0 ≡ true) ⊎
+        ¬ (p.line ≡ false × ¬ (p.token.kind ≡ 26) × d.0 ≡ true) = grind in
+    elim cases [
+      | inl ok ↦ inl (h.0 ok)
+      | inr stop ↦ inr (λ more. stop (h.1 more))
     ]
 
 generator : (allow : Bool) (a : Parser) → Ready cap 5 (enter a) → a.depth < cap → Yields a true → Below (cost cap 0 a) → OperandAt allow a
