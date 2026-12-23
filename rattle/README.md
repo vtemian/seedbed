@@ -973,6 +973,12 @@ the target allocation and named expression node. Generator elements
 and named expressions both retry the ordinary expression rule on a
 miss. Pattern guards and starred named expressions use this choice.
 
+`linked/ArgumentItem.antt` compares positional argument selection.
+The starred form has priority. On a miss, an assignment expression
+precedes a plain expression. The plain expression must not end just
+before `:=`. A following `=` leaves the argument for the keyword
+parser. Both retries use the original cursor in the returned state.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the
@@ -2459,7 +2465,7 @@ and a supported keyword after each semicolon suffice. With no
 separator, the loop needs no child proof for any of the twelve tags.
 
 `linked/IndexedItems.antt` adds a second invariant for comma-separated
-expressions, slices and type parameters. It follows the child
+expressions, slices, argument items and type parameters. It follows the child
 condition for every item, including cache misses. An advancing item transfers
 the condition to the new end in the updated state. The original loop
 measure and the proofs for the other separators are unchanged.

@@ -41,7 +41,7 @@ one n = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId s
 abbrev single : ℕ → Node
 single n = reject model.TokenKind-comma-con parse-slice (One (roll n))
 
-abbrev starred : ℕ → Node
+abbrev pub starred : ℕ → Node
 starred n = depth word_code project.tree-NodeId (prefix parse-expression (roll n) star model.TokenKind-star-con)
 
 abbrev alternative : ℕ → Node

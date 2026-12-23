@@ -398,6 +398,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_argument_items_only_apply_the_suffix_check_on_the_fallback(self):
+        source = self.root / "src/parser/argument.rt"
+        original = (native_model.link.RATTLE / "src/parser/argument.rt").read_text()
+        source.write_text(original)
+        native_model.argument_items(self.root)
+        proof = self.lib.read_text()
+        for rule, head, fallback in (
+            ("named_or_plain_expression", "parse_assignment_expression", "parse_expression"),
+            ("argument_item", "parse_starred_expression", "named_or_plain_expression"),
+        ):
+            for path in ("-in_err-found", "-in-Some", "-in_err-found-2", "-else-found", "-then-at", ""):
+                key = f"parser-argument-{rule}-returns{path}-clause-argument known = "
+                body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.{head}-found.ensures", body)
+                self.assertEqual(f"known.{fallback}-found.ensures" in body, path not in ("-in_err-found", "-in-Some"))
+                self.assertEqual("known.in-Some-found.field-0" in body, path in ("-then-at", ""))
+                self.assertEqual("λ n." in body, rule == "argument_item")
+        self.assertEqual(port_runtime.erase("parser/argument", original).split(),
+                         port_runtime.erase("parser/argument", source.read_text()).split())
+
     def test_assignment_builds_the_target_only_after_the_right_hand_side(self):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()
@@ -1318,6 +1338,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.parse_expression.ensures.expr", indexed)
         self.assertIn("way.parse_star_expression.ensures.star", indexed)
         self.assertIn("way.parse_type_param.ensures.parameter", indexed)
+        self.assertIn("way.in-CommaArgument.is, way.value-is, way.argument_item.ensures.argument", indexed)
         self.assertEqual(indexed.count("way.value-is"), 12)
         self.assertIn("known.next.result, known.next.is", hit)
         self.assertIn("elim known.match-which.branch", hit)

@@ -661,6 +661,30 @@ def expression_entry(target):
           }))
 
 
+def argument_items(target):
+    def fallback(first, fact, second, call):
+        head = f"known.{first}-found.ensures.{fact}"
+        cases = choice_evidence(first, "", head)
+        outcomes = hit_outcomes(dict.fromkeys(("-then-at", ""), "(grind default_tactic)"), repeat=True)
+        for path, end in outcomes.items():
+            tail = f"""(λ ready. (known.borrow-{second}.new, known.{second}-found.result,
+                (known.{second}-found.ensures.{call}), {end}))"""
+            cases[path] = choice_evidence(first, tail, head)[""]
+        return cases
+
+    plain = fallback("parse_assignment_expression", "named", "parse_expression", "expr ready.0 ready.1")
+    item = fallback("parse_starred_expression", "slice n", "named_or_plain_expression", "argument ready")
+    for name, result, proof, branches in (
+        ("named_or_plain_expression", "Plain", "plain_argument_model", plain),
+        ("argument_item", "Item", "argument_item_model", {k: f"(λ n. {v})" for k, v in item.items()}),
+    ):
+        header = pattern_signature(name)
+        if name == "named_or_plain_expression":
+            header = header.removeprefix("pub(super) ")
+        paths(target, "parser/argument", name, header, "ArgumentItem", result, proof,
+              tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="argument", evidence=branches)
+
+
 def named_expressions(target):
     save = """(known.borrow-store_name.new, known.store_name-target.result,
             grind only (known.at.ensures.bound, known.if-not-at.is, known.parse_expression-found.ensures.frame.0),
@@ -1194,6 +1218,7 @@ def separated_item(target):
                 way.parse_simple_stmt.ensures.model.2)""",
     }
     indexed = {"CommaExpression": "way.parse_expression.ensures.expr",
+               "CommaArgument": "way.argument_item.ensures.argument",
                "CommaSliceOrStarred": "way.slice_or_starred.ensures.slice",
                "CommaStarExpression": "way.parse_star_expression.ensures.star",
                "CommaTypeParam": "way.parse_type_param.ensures.parameter"}
@@ -5482,7 +5507,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
-               "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
+               "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
@@ -5609,6 +5634,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     primary_tails(target)
     primary_raw(target)
     named_expressions(target)
+    argument_items(target)
     augassign(target)
     single_node(target)
     constants(target)

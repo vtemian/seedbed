@@ -111,7 +111,7 @@ mod _ (t u : model.TokenKind) (P : Domain) (act : Count → Act) (tail : Parser 
   abbrev pub paired : Node
   paired = (raw, Need, Cases, raw_model)
 
-abbrev assignment : Node
+abbrev pub assignment : Node
 assignment = depth word_code project.tree-NodeId
     (paired model.TokenKind-name-con model.TokenKind-colon_equal-con Expr save Body stored)
 

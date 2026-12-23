@@ -1,0 +1,42 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.CachedArgument use argument_item-eq_def, named_or_plain-expression-eq_def
+from ml.SeedbedPython.FunsPart022 use parse-expression
+from ml.SeedbedPython.FunsPart024 use argument_item, named_or_plain-expression, parse-assignment-expression,
+    parse-starred-expression
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Edges use reject
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, prove
+from Rattle.seedbed_python.specs.NamedExpr use Expr, assignment
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.SliceChoice use starred, Indexed, Paths, via
+from RattleGenerated.Prelude use List
+
+abbrev plain : Plan word_code project.tree-NodeId
+plain = alt word_code project.tree-NodeId parse-assignment-expression assignment.1
+    (reject model.TokenKind-colon_equal-con parse-expression Expr)
+
+abbrev pub Plain : Evidence
+Plain = Claim word_code project.tree-NodeId named_or_plain-expression plain.1
+
+pub plain_argument_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    plain.2 xs old new i d r → Plain xs old new i d r
+plain_argument_model = prove word_code project.tree-NodeId named_or_plain-expression plain
+    (λ j src s p d. named_or_plain-expression-eq_def src s p d j)
+
+abbrev item : ℕ → Plan word_code project.tree-NodeId
+item n = alt word_code project.tree-NodeId parse-starred-expression (starred n).1
+    (reject model.TokenKind-equal-con named_or_plain-expression plain.1)
+
+abbrev pub Input : ℕ → Domain
+Input n = (item n).1
+
+abbrev pub Item : Evidence
+Item = Indexed argument_item item
+
+pub argument_item_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    Paths argument_item item xs old new i d r → Item xs old new i d r
+argument_item_model = via argument_item item (λ n j src s p d. argument_item-eq_def src s p d j)
