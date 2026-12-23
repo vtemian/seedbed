@@ -165,7 +165,7 @@ pub(super) fn optional(inner: Request) -> Step {
 mod tests {
     use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{Mode, NodeRule, ParseError, Rule};
+    use crate::{Mode, NodeRule, ParseError, Rule, TokenKind};
 
     fn request(depth: usize, probe: bool) -> Request {
         Request {
@@ -199,6 +199,169 @@ mod tests {
             assert_eq!(matches!(kind, Kind::RestType(_)), rest);
             assert_eq!(matches!(kind, Kind::OptionalType(_)), !rest);
         }
+    }
+
+    fn tuple<'a>(s: &'a mut Parser, src: &str, probe: bool) -> &'a crate::full::Items {
+        let rule = Rule::Node(NodeRule::TupleType);
+        let Ok(Value::Node(n)) = probe_incremental(src.as_bytes(), s, request(64, probe), rule)
+        else {
+            panic!("expected tuple in {src}")
+        };
+        assert_eq!(n.span.stop, src.len());
+        let Kind::TupleType(ref items) = s.node(n.id).unwrap().kind else {
+            panic!("expected a tuple")
+        };
+        items
+    }
+
+    #[test]
+    fn only_a_top_level_postfix_nullable_becomes_optional() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut s = Parser::empty(mode);
+            let text = "[number?, number | string?, (number | string)?, ...boolean[],]";
+            let items = tuple(&mut s, text, false);
+            assert!(items.trailing_comma);
+            let [one, two, three, four] = items.values[..] else {
+                panic!("expected four elements")
+            };
+            assert!(matches!(s.node(one).unwrap().kind, Kind::OptionalType(_)));
+            let Kind::UnionType(ref members) = s.node(two).unwrap().kind else {
+                panic!("expected a union")
+            };
+            assert!(matches!(
+                s.node(members.values[1]).unwrap().kind,
+                Kind::JsDocNullableType(_, true)
+            ));
+            let Kind::OptionalType(inner) = s.node(three).unwrap().kind else {
+                panic!("expected an optional type")
+            };
+            assert!(matches!(
+                s.node(inner).unwrap().kind,
+                Kind::ParenthesizedType(_)
+            ));
+            assert!(matches!(s.node(four).unwrap().kind, Kind::RestType(_)));
+        }
+    }
+
+    #[test]
+    fn named_members_preserve_each_marker_and_operand() {
+        let mut s = Parser::empty(Mode::Tsx);
+        let text = "[ π /*a*/ ? : number, ...rest: string[], label: ...boolean[] ]";
+        let [first, second, third] = tuple(&mut s, text, false).values[..] else {
+            panic!("expected three named members")
+        };
+        for (i, id) in [first, second, third].into_iter().enumerate() {
+            let node = s.node(id).unwrap();
+            let Kind::NamedTupleMember {
+                dots,
+                name,
+                question,
+                ty,
+            } = node.kind
+            else {
+                panic!("expected a named tuple member")
+            };
+            assert!(!node.context.allow_conditional_type);
+            let name = s.node(name).unwrap();
+            assert!(matches!(name.kind, Kind::Identifier));
+            assert_eq!(node.span.stop, s.node(ty).unwrap().span.stop);
+            if i == 0 {
+                assert_eq!((name.span.start, name.span.stop), (2, 4));
+                assert!(matches!(
+                    s.node(question.unwrap()).unwrap().kind,
+                    Kind::QuestionToken
+                ));
+            } else {
+                assert!(question.is_none());
+            }
+            if i == 1 {
+                assert!(matches!(
+                    s.node(dots.unwrap()).unwrap().kind,
+                    Kind::DotDotDotToken
+                ));
+            } else {
+                assert!(dots.is_none());
+            }
+            assert_eq!(
+                matches!(s.node(ty).unwrap().kind, Kind::RestType(_)),
+                i == 2
+            );
+        }
+    }
+
+    #[test]
+    fn probe_flattens_adjacent_items_and_synthesizes_missing_operands() {
+        let mut s = Parser::empty(Mode::Ts);
+        let [hole, number, string, label, rest] =
+            tuple(&mut s, "[ , number string, x: , ... ]", true).values[..]
+        else {
+            panic!("expected five items")
+        };
+        assert!(matches!(
+            s.node(hole).unwrap().kind,
+            Kind::MissingTypeReference
+        ));
+        assert!(matches!(
+            s.node(number).unwrap().kind,
+            Kind::KeywordType(TokenKind::KwNumber)
+        ));
+        assert!(matches!(
+            s.node(string).unwrap().kind,
+            Kind::KeywordType(TokenKind::KwString)
+        ));
+        let Kind::NamedTupleMember { ty, .. } = s.node(label).unwrap().kind else {
+            panic!("expected a named member")
+        };
+        let Kind::RestType(inner) = s.node(rest).unwrap().kind else {
+            panic!("expected an unnamed rest")
+        };
+        for id in [ty, inner] {
+            let n = s.node(id).unwrap();
+            assert!(matches!(n.kind, Kind::MissingTypeReference));
+            assert_eq!(n.span.start, n.span.stop);
+        }
+        let mut s = Parser::empty(Mode::Tsx);
+        assert!(matches!(
+            probe_incremental(
+                b"[number string]",
+                &mut s,
+                request(64, false),
+                Rule::Node(NodeRule::TupleType)
+            ),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 8 }))
+        ));
+    }
+
+    #[test]
+    fn lookahead_is_free_and_direct_named_read_spends_identifier_depth() {
+        for (text, rule, depth) in [
+            ("...]", NodeRule::RestType, 1),
+            ("...]", NodeRule::TupleElementType, 2),
+            ("...]", NodeRule::TupleElement, 3),
+            ("x?:]", NodeRule::NamedTupleMember, 2),
+            ("x?:]", NodeRule::TupleElement, 3),
+        ] {
+            let mut s = Parser::empty(Mode::Tsx);
+            let read = |s: &mut Parser, d| {
+                probe_incremental(text.as_bytes(), s, request(d, true), Rule::Node(rule))
+            };
+            assert!(matches!(
+                read(&mut s, depth - 1),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+            assert!(read(&mut s, depth).is_ok());
+        }
+        let mut s = Parser::empty(Mode::Ts);
+        let named = Rule::Node(NodeRule::NamedTupleMember);
+        assert!(matches!(
+            probe_incremental(b"...x?", &mut s, request(2, false), named),
+            Err(StageError::Parse(ParseError::Miss))
+        ));
+        assert_eq!(s.log.checkpoint(), 0);
+        assert!(matches!(
+            probe_incremental(b"...x? /*", &mut s, request(2, false), named),
+            Err(StageError::Parse(ParseError::Lexical(_)))
+        ));
     }
 
     #[test]
