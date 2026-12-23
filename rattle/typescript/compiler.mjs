@@ -213,6 +213,125 @@ function trueGuard(stmt) {
   return stmt.expression
 }
 
+function sameBody(stmts, expected) {
+  return stmts.map(stmt => stmt.getText().replace(/ \/\* [A-Za-z0-9]+ \*\//g, '')).join(' ').replace(/\s+/g, ' ') === expected
+}
+
+function lookaheadBody(parser, name, expected) {
+  const fn = parser.get(name)
+  if (!fn || !sameBody(fn.body.statements, expected)) throw Error('Unexpected declaration lookahead ' + name)
+}
+
+function declarationNames(parser) {
+  const [id, contextual, ...extra] = parser.get('isBindingIdentifier').body.statements
+  if (extra.length || !ts.isReturnStatement(contextual)) throw Error('Expected binding identifier predicate')
+  const identifier = testToken(trueGuard(id))
+  const reserved = testToken(contextual.expression, 'token()', ts.SyntaxKind.GreaterThanToken)
+  lookaheadBody(parser, 'isIdentifier2',
+    `if (token() === ${identifier}) { return true; } ` +
+    'if (token() === 127 && inYieldContext()) { return false; } ' +
+    'if (token() === 135 && inAwaitContext()) { return false; } ' +
+    `return token() > ${reserved};`)
+  const sameLine = '!scanner2.hasPrecedingLineBreak()'
+  lookaheadBody(parser, 'nextTokenIsIdentifierOnSameLine', `nextToken(); return ${sameLine} && isIdentifier2();`)
+  lookaheadBody(parser, 'nextTokenIsIdentifierOrStringLiteralOnSameLine',
+    `nextToken(); return ${sameLine} && (isIdentifier2() || token() === 11);`)
+  for (let k = 0; k <= ts.SyntaxKind.LastToken; k++) {
+    if (ts.tokenIsIdentifierOrKeyword(k) !== (k >= identifier)) throw Error('Unexpected import identifier threshold')
+  }
+  return { identifier, reserved }
+}
+
+function declarationBindings(parser) {
+  const binding = 'nextTokenIsBindingIdentifierOrStartOfDestructuring'
+  const using = binding + 'OnSameLine'
+  const awaited = 'nextTokenIsUsingKeywordThenBindingIdentifierOrStartOfObjectDestructuringOnSameLine'
+  lookaheadBody(parser, 'isLetDeclaration', `return lookAhead(${binding});`)
+  lookaheadBody(parser, 'isUsingDeclaration', `return lookAhead(${using});`)
+  lookaheadBody(parser, 'isAwaitUsingDeclaration', `return lookAhead(${awaited});`)
+  lookaheadBody(parser, awaited, `if (nextToken() === 160) { return ${using}(disallowOf); } return false;`)
+  lookaheadBody(parser, binding, 'nextToken(); return isBindingIdentifier() || token() === 19 || token() === 23;')
+  const [next, guard, result, ...extra] = parser.get(using).body.statements
+  if (extra.length || next.getText() !== 'nextToken();' ||
+      !sameBody([guard], 'if (disallowOf && token() === 165) { return lookAhead(nextTokenIsEqualsOrSemicolonOrColonToken); }') ||
+      !sameBody([result], 'return (isBindingIdentifier() || token() === 19) && !scanner2.hasPrecedingLineBreak();')) {
+    throw Error('Unexpected using binding lookahead')
+  }
+  const [step, ...rest] = parser.get('nextTokenIsEqualsOrSemicolonOrColonToken').body.statements
+  if (step.getText() !== 'nextToken();') throw Error('Expected lookahead after of')
+  return tokenAlternatives(singleReturn(rest))
+}
+
+function declarationAction(body, tests) {
+  const [first, second, third, fourth, last] = body
+  if (body.length === 1) {
+    const name = singleReturn(body).getText()
+    const actions = new Map([
+      ['true', 'direct'], ['isUsingDeclaration()', 'using'], ['isAwaitUsingDeclaration()', 'awaitUsing'],
+      ['nextTokenIsIdentifierOnSameLine()', 'typed'],
+      ['nextTokenIsIdentifierOrStringLiteralOnSameLine()', 'ambient']
+    ])
+    if (actions.has(name)) return actions.get(name)
+  }
+  if (body.length === 2 && first.getText() === 'nextToken();') {
+    if (second.getText() === 'continue;') return 'advance'
+    const expr = singleReturn([second])
+    if (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.BarBarToken &&
+        expr.right.getText() === 'tokenIsIdentifierOrKeyword(token())') {
+      tests.imports = tokenAlternatives(expr.left)
+      return 'imports'
+    }
+    tests.globals = tokenAlternatives(expr)
+    return 'globals'
+  }
+  if (body.length === 5 && first.getText() === 'const previousToken = token();' &&
+      second.getText() === 'nextToken();' && last.getText() === 'continue;' &&
+      sameBody([third], 'if (scanner2.hasPrecedingLineBreak()) { return false; }')) {
+    const test = trueGuard(fourth)
+    if (!ts.isBinaryExpression(test) || test.operatorToken.kind !== ts.SyntaxKind.AmpersandAmpersandToken) {
+      throw Error('Expected two-token modifier test')
+    }
+    tests.declare = testToken(test.left, 'previousToken')
+    tests.type = testToken(test.right)
+    return 'modifier'
+  }
+  if (body.length === 4 && first.getText() === 'let currentToken2 = nextToken();' &&
+      ts.isIfStatement(second) && !second.elseStatement &&
+      second.thenStatement.getText().trim().replace(/\s+/g, ' ') === '{ currentToken2 = lookAhead(nextToken); }' &&
+      fourth.getText() === 'continue;') {
+    tests.skipType = testToken(second.expression, 'currentToken2')
+    tests.exports = tokenAlternatives(trueGuard(third), 'currentToken2')
+    return 'exports'
+  }
+  throw Error('Unknown declaration lookahead action')
+}
+
+export function declarationLookahead(parser) {
+  lookaheadBody(parser, 'isStartOfDeclaration', 'return lookAhead(isDeclaration2);')
+  const [loop, ...rest] = parser.get('isDeclaration2').body.statements
+  if (rest.length || !ts.isWhileStatement(loop) || loop.expression.kind !== ts.SyntaxKind.TrueKeyword ||
+      !ts.isBlock(loop.statement) || loop.statement.statements.length !== 1) throw Error('Expected declaration loop')
+  const arms = tokenSwitch(loop.statement.statements[0])
+  if (arms.size !== 26 || singleReturn(arms.get(null)).kind !== ts.SyntaxKind.FalseKeyword) {
+    throw Error('Incomplete declaration lookahead')
+  }
+  arms.delete(null)
+  const tests = { ...declarationNames(parser), of: declarationBindings(parser) }
+  const groups = new Map()
+  const actions = new Map()
+  for (const [k, body] of arms) {
+    if (!actions.has(body)) {
+      const action = declarationAction(body, tests)
+      if (groups.has(action)) throw Error('Repeated declaration lookahead action')
+      actions.set(body, action)
+      groups.set(action, [])
+    }
+    groups.get(actions.get(body)).push(k)
+  }
+  if (groups.size !== 10) throw Error('Incomplete declaration lookahead actions')
+  return { groups, tests }
+}
+
 function variableStop(parser) {
   const [semi, keyword, arrow, fallback, ...extra] = parser.get('isVariableDeclaratorListTerminator').body.statements
   const [explicit, implicit, ...other] = parser.get('canParseSemicolon').body.statements

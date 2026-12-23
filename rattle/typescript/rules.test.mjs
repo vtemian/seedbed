@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, expressionFields, listCases, listSites, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, declarationLookahead, expressionFields, listCases, listSites, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -436,6 +436,31 @@ test('statement dispatch follows compiler cases, arguments and fallthrough', () 
   const truncated = fn.getText().replace(/case 85 [^:]+:/, '')
   const changed = ts.createSourceFile('truncated.js', truncated, ts.ScriptTarget.Latest, true)
   assert.throws(() => statementCases(changed.statements[0]), /Incomplete statement switch/)
+})
+
+test('declaration prediction follows the compiler loop, including continuations and line breaks', () => {
+  const parser = parserFunctions()
+  const { groups, tests } = declarationLookahead(parser)
+  assert.deepEqual(Object.fromEntries(groups), {
+    direct: [115, 121, 87, 100, 86, 94], using: [160], awaitUsing: [135], typed: [120, 156, 166],
+    ambient: [144, 145], modifier: [128, 129, 134, 138, 123, 124, 125, 148],
+    globals: [162], imports: [102], exports: [95], advance: [126]
+  })
+  assert.deepEqual(tests, {
+    identifier: 80, reserved: 118, of: [64, 27, 59], declare: 138, type: 156,
+    globals: [19, 80, 95], imports: [166, 11, 42, 19], skipType: 156, exports: [64, 42, 19, 90, 130, 60]
+  })
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    const file = ts.createSourceFile('change.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return declarationLookahead(new Map(parser).set(name, file.statements[0]))
+  }
+  assert.throws(() => change('isDeclaration2', 'continue;', 'return true;'), /Unknown declaration/)
+  assert.throws(() => change('isDeclaration2', 'hasPrecedingLineBreak', 'sawBreak'), /Unknown declaration/)
+  assert.throws(() => change('isUsingDeclaration', 'lookAhead', 'tryParse'), /Unexpected declaration/)
+  assert.throws(() => change('isIdentifier2', 'inAwaitContext', 'inYieldContext'), /Unexpected declaration/)
+  assert.equal(change('isDeclaration2', 'currentToken2 === 156', 'currentToken2 === 155').tests.skipType, 155)
 })
 
 test('the compiler declaration switch resolves fallthrough, imports and nested exports', () => {
