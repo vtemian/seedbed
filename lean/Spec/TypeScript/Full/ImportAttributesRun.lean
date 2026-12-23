@@ -1,16 +1,10 @@
+import Spec.TypeScript.Full.AttributeWord
 import Spec.TypeScript.Full.ImportTokenRun
 import Spec.TypeScript.Full.ImportAttributesEval
 
 namespace Spec.TypeScript.Full
 
 open Initial
-
-def attributeWord (assertion : Bool) : TokenKind :=
-  if assertion then .kwAssert else .kwWith
-
-theorem attributeWord_mem (assertion : Bool) :
-    attributeWord assertion ∈ [TokenKind.kwWith, .kwAssert] := by
-  cases assertion <;> decide
 
 def attributeLabel (assertion : Bool) : Alternative .import_attributes :=
   if assertion then ⟨"assert_colon", by decide⟩ else ⟨"with_colon", by decide⟩
