@@ -53,10 +53,10 @@ private theorem liftResult_spec {A B : Type} {src : Source} {s : full.Parser}
   rintro ⟨r, out⟩ ⟨ext, post⟩
   cases r with
   | Err e =>
-    simp only [failure, Std.bind_ok, WP.spec_ok]
+    simp [failure]
     exact ⟨ext, post⟩
   | Ok p =>
-    simp only [success, Std.bind_ok, WP.spec_ok]
+    simp [success]
     obtain ⟨n, stop, tr, hit, relation, tokens⟩ := post
     exact ⟨ext, n, stop, tr, hit, embed out p n stop relation, tokens⟩
 

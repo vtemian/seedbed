@@ -79,7 +79,7 @@ theorem parse_terminator_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
       rw [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok x =>
-      rw [← hd]
+      rw [← show q.depth.val = d + 1 from hd]
       exact terminator_spec s q.pos q.depth x h
 
 end seedbed_typescript.parser.terminator
