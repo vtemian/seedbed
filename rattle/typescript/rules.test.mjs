@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, expressionFields, listCases, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, expressionFields, listCases, listSites, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -368,6 +368,37 @@ test('compiler list stops include EOF, fallthrough, inverted tests and lookahead
   assert.throws(() => listCases(replace('isListTerminator', '!== 28', '=== 28')), /list token comparison/)
   assert.throws(() => listCases(replace('canParseSemicolon', 'hasPrecedingLineBreak', 'unknown')), /line break/)
   assert.throws(() => listCases(replace('isListElement2', 'case 26 /* Count */', 'case 27 /* Count */')), /Incomplete parsing contexts/)
+})
+
+test('parser list calls preserve context, item, brackets and test order', () => {
+  const parser = parserFunctions()
+  const sites = listSites(parser)
+  assert.equal(sites.length, 30)
+  assert.equal(new Set(sites.map(s => s.context)).size, 23)
+  assert.deepEqual(sites.filter(s => s.caller === 'parseTupleType'), [{
+    context: 'TupleElementTypes', caller: 'parseTupleType', helper: 'parseBracketedList',
+    callback: 'parseTupleElementNameOrTupleElementType', delimiters: '23/24'
+  }])
+  assert.deepEqual(sites.filter(s => s.delimiters === 'semicolon recovery').map(s => s.context),
+    ['ObjectLiteralMembers', 'ImportAttributes'])
+  assert.deepEqual(sites.filter(s => s.context === 'SwitchClauseStatements').map(s => s.caller),
+    ['parseCaseClause', 'parseDefaultClause'])
+  assert.deepEqual(sites.filter(s => s.context === 'ImportOrExportSpecifiers').map(s => s.callback),
+    ['parseImportSpecifier', 'parseExportSpecifier'])
+  const change = (key, before, after) => {
+    const source = parser.get(key).getText().replace(before, after)
+    assert.notEqual(source, parser.get(key).getText())
+    const fn = ts.createSourceFile('changed.js', source, ts.ScriptTarget.Latest, true).statements[0]
+    return new Map(parser).set(key, fn)
+  }
+  assert.throws(() => listSites(change('parseList', '!isListTerminator(kind)', 'true')), /stop before item/)
+  assert.throws(() => listSites(change('parseDelimitedList', 'while (true)', 'while (!isListTerminator(kind))')),
+    /item before stop/)
+  assert.throws(() => listSites(change('parseDelimitedList', 'parseOptional(28', 'parseOptional(27')),
+    /comma before stop/)
+  assert.throws(() => listSites(change('parseTupleType', '21 /* TupleElementTypes */', '99')), /Unknown list context/)
+  assert.throws(() => listSites(change('parseBracketedList', 'kind, parseElement);', 'kind, other);')),
+    /forwarding call/)
 })
 
 test('statement dispatch follows compiler cases, arguments and fallthrough', () => {

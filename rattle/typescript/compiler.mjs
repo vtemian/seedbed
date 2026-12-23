@@ -274,6 +274,81 @@ export function listCases(parser) {
   return cases
 }
 
+function listOrder(parser) {
+  function loopOf(name) {
+    const loops = parser.get(name).body.statements.filter(ts.isWhileStatement)
+    if (loops.length !== 1 || !ts.isBlock(loops[0].statement)) throw Error('Expected list loop in ' + name)
+    return loops[0]
+  }
+  function isItem(test) {
+    return ts.isCallExpression(test) && test.expression.getText() === 'isListElement2' &&
+      test.arguments.length === 2 && test.arguments[0].getText() === 'kind' &&
+      test.arguments[1].kind === ts.SyntaxKind.FalseKeyword
+  }
+  function exits(stmt) {
+    return ts.isIfStatement(stmt) && stmt.expression.getText() === 'isListTerminator(kind)' &&
+      ts.isBlock(stmt.thenStatement) && stmt.thenStatement.statements.length === 1 &&
+      ts.isBreakStatement(stmt.thenStatement.statements[0])
+  }
+  const ordinary = loopOf('parseList')
+  const [first] = ordinary.statement.statements
+  if (ordinary.expression.getText() !== '!isListTerminator(kind)' ||
+      !ts.isIfStatement(first) || !isItem(first.expression)) throw Error('Expected stop before item')
+  const delimited = loopOf('parseDelimitedList')
+  const [item, stop] = delimited.statement.statements
+  if (delimited.expression.kind !== ts.SyntaxKind.TrueKeyword ||
+      !ts.isIfStatement(item) || !isItem(item.expression) || !ts.isBlock(item.thenStatement) ||
+      !exits(stop)) throw Error('Expected item before stop')
+  const body = item.thenStatement.statements
+  const comma = body.findIndex(stmt => ts.isIfStatement(stmt) && ts.isCallExpression(stmt.expression) &&
+    stmt.expression.expression.getText() === 'parseOptional' &&
+    stmt.expression.arguments.length === 1 && Number(stmt.expression.arguments[0].text) === ts.SyntaxKind.CommaToken &&
+    ts.isBlock(stmt.thenStatement) && ts.isContinueStatement(stmt.thenStatement.statements[0]))
+  if (comma < 0 || body.findIndex(exits) <= comma) throw Error('Expected comma before stop')
+}
+
+export function listSites(parser) {
+  listOrder(parser)
+  const contexts = new Map([...listCases(parser)].map(([name, { id }]) => [id, name]))
+  const helpers = new Set(['parseList', 'parseDelimitedList', 'parseBracketedList'])
+  const printer = ts.createPrinter({ removeComments: true })
+  const sites = []
+  let forwarded = 0
+  for (const [caller, fn] of parser) {
+    function visit(node) {
+      if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && helpers.has(node.expression.text)) {
+        const helper = node.expression.text
+        const [kind, element, left, right] = node.arguments
+        if (caller === 'parseBracketedList') {
+          if (node.getText() !== 'parseDelimitedList(kind, parseElement)') throw Error('Unexpected forwarding call')
+          forwarded++
+        } else {
+          const context = ts.isNumericLiteral(kind) && contexts.get(Number(kind.text))
+          if (!context || !element) throw Error('Unknown list context in ' + caller)
+          const callback = printer.printNode(ts.EmitHint.Expression, element, fn.getSourceFile())
+            .replace(/\s+/g, ' ')
+          let delimiters = ''
+          if (helper === 'parseBracketedList') {
+            if (node.arguments.length !== 4 || !ts.isNumericLiteral(left) || !ts.isNumericLiteral(right)) {
+              throw Error('Expected list delimiters in ' + caller)
+            }
+            delimiters = left.text + '/' + right.text
+          } else if (node.arguments.length !== 2) {
+            if (helper !== 'parseDelimitedList' || node.arguments.length !== 3 ||
+                left.kind !== ts.SyntaxKind.TrueKeyword) throw Error('Unexpected list arguments in ' + caller)
+            delimiters = 'semicolon recovery'
+          }
+          sites.push({ context, caller, helper, callback, delimiters })
+        }
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(fn)
+  }
+  if (forwarded !== 1) throw Error('Missing bracketed list forwarding')
+  return sites
+}
+
 function typeRoots(token, action) {
   const k = ts.SyntaxKind
   if (ts.isBlock(action)) {
