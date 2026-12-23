@@ -101,20 +101,24 @@ pub simple_action : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
     simple.2 xs old new i d r → Simple xs old new i d r
 simple_action = prove model.Statements-coded project.parser-statement-Statements simple_batch simple refl
 
-abbrev statement : Choice
-statement = choose parse_compound_stmt Ready
+abbrev statement : Domain → Choice
+statement P = choose parse_compound_stmt P
     (leaf model.Statements-coded project.parser-statement-Statements simple_batch simple.1)
 
-abbrev pub Input : Domain
-Input = statement.1
+abbrev pub Input : Domain → Domain
+Input P = (statement P).1
 
-abbrev pub Statement : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
-Statement = Claim model.Statements-coded project.parser-statement-Statements statement_batch Input
+abbrev pub Under : Domain → List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Under P = Claim model.Statements-coded project.parser-statement-Statements statement_batch (Input P)
+
+pub statement_under : (P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+    (statement P).2 xs old new i d r → Under P xs old new i d r
+statement_under P = prove model.Statements-coded project.parser-statement-Statements statement_batch (statement P)
+    (λ j src s p b. statement_batch-eq_def src s p b j)
 
 pub statement_action : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    statement.2 xs old new i d r → Statement xs old new i d r
-statement_action = prove model.Statements-coded project.parser-statement-Statements statement_batch statement
-    (λ j src s p b. statement_batch-eq_def src s p b j)
+    (statement Ready).2 xs old new i d r → Under Ready xs old new i d r
+statement_action = statement_under Ready
 
 abbrev pub SimpleInput : Domain
 SimpleInput = simple.1
@@ -126,9 +130,19 @@ pub simple_nodes : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : nodes.Out
     Simple xs old new i d v → Convert v r → SimpleList xs old new i d r
 simple_nodes xs old new i d r v h conv ready = compose simple_batch xs old new i d v r conv (h ready)
 
+abbrev pub NodeListFor : Domain → List ℕ → Parser → Parser → ℕ → ℕ → nodes.Out → Type 0
+NodeListFor P = Claim vector values parse-statement (Input P)
+
+pub nodes_under : (P : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : nodes.Out) (v : Out) →
+    Under P xs old new i d v → Convert v r → NodeListFor P xs old new i d r
+nodes_under P xs old new i d r v h conv ready = compose statement_batch xs old new i d v r conv (h ready)
+
+abbrev pub Statement : List ℕ → Parser → Parser → ℕ → ℕ → Out → Type 0
+Statement = Under Ready
+
 abbrev pub StatementList : List ℕ → Parser → Parser → ℕ → ℕ → nodes.Out → Type 0
-StatementList = Claim vector values parse-statement Input
+StatementList = NodeListFor Ready
 
 pub statement_nodes : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : nodes.Out) (v : Out) →
     Statement xs old new i d v → Convert v r → StatementList xs old new i d r
-statement_nodes xs old new i d r v h conv ready = compose statement_batch xs old new i d v r conv (h ready)
+statement_nodes = nodes_under Ready
