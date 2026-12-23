@@ -2429,6 +2429,10 @@ for (const sample of expressionTypes) {
 assert.equal(missingFollows.size, 0, `Missing type argument decisions for ${[...missingFollows].join(', ')}`)
 
 function parameterExpression(view, root, assignmentRoot = false, callable, expected = []) {
+  function visitCallable(n) {
+    if (callable) return callable(n)
+    expected.push(...typeMarks(n.getSourceFile(), view, n, undefined, 'function'))
+  }
   function mark(n, ...ids) {
     for (const id of ids) expected.push([id, view.offset(n.pos), view.offset(n.end)])
   }
@@ -2436,7 +2440,7 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
     if (jsxRoot(n)) {
       if (operand) mark(n, 'unary_expression.jsx')
       else mark(n, 'unary_expression.update', 'update_expression.jsx')
-      return callable(n)
+      return visitCallable(n)
     }
     if (ts.isPrefixUnaryExpression(n) && prefixMarks.has(n.operator)) {
       mark(n, prefixMarks.get(n.operator))
@@ -2553,7 +2557,7 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
       }
     } else if (ts.isFunctionExpression(base) || ts.isClassExpression(base)) {
       mark(base, ts.isClassExpression(base) ? 'primary_expression.class' : 'primary_expression.function')
-      callable(base)
+      visitCallable(base)
     } else if (ts.isArrayLiteralExpression(base)) {
       mark(base, 'primary_expression.array', 'array_literal.brackets')
       mark(base.elements, 'array_elements.list')
@@ -2574,7 +2578,7 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
     } else if (ts.isObjectLiteralExpression(base)) {
       mark(base, 'primary_expression.object', 'object_literal.braces')
       mark(base.properties, 'property_list.list')
-      for (const property of base.properties) callable(property)
+      for (const property of base.properties) visitCallable(property)
     } else if (ts.isParenthesizedExpression(base)) {
       mark(base, 'primary_expression.group')
       expression(base.expression)
@@ -2600,10 +2604,7 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
     binary(n.right, power ? index : index + 1)
   }
   function assignment(n) {
-    if (ts.isArrowFunction(n)) {
-      if (callable) return callable(n)
-      return expected.push(...typeMarks(n.getSourceFile(), view, n, undefined, 'assignment'))
-    }
+    if (ts.isArrowFunction(n)) return visitCallable(n)
     if (ts.isYieldExpression(n)) {
       const label = n.asteriskToken ? 'delegate' : n.expression ? 'value' : 'bare'
       mark(n, 'assignment_expression.yield', 'yield_expression.' + label)
@@ -4246,8 +4247,7 @@ function driverYield(file, node, rule, depth = 64) {
   const failure = driverAssignmentFailure(file, node, depth + Number(direct))
   if (failure) return [failure, []]
   const view = sourceView(file)
-  const marks = ts.isYieldExpression(node) && node.expression && ts.isObjectLiteralExpression(node.expression)
-    ? typeMarks(file, view, node, undefined, 'assignment') : parameterExpression(view, node, true)
+  const marks = parameterExpression(view, node, true)
   return [projectFull(file, layouts, node), direct ? marks.slice(1) : marks]
 }
 
