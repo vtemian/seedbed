@@ -14,9 +14,9 @@ private theorem bound_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     bound src t head ⦃ next u => Delivers src (head.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.typeParamBound (specSource src)
-        ctx front head.lead.stop.val head.q.depth.val
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val
-          .unary_expression ctx)))) next u ⦄ := by
+        ctx front head.lead.stop.val
+        (Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val))))
+      next u ⦄ := by
   unfold bound Full.typeParamBound
   step as ⟨r, hs⟩
   simp only [specGoal, ← hm] at hs
@@ -33,8 +33,8 @@ private theorem bound_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     · simp only [ite_eq_left hk]
       exact constraint_spec src s t head ctx front first keyword hm hc h h32 ih ext saved valid ht hs.symm
     simp only [ite_eq_right hk]
-    exact complete_spec src s t head ctx front none none head.lead.stop keyword.kind first
-      h h32 ext saved hc valid rfl valid.bounds.1 valid.bounds.2 ht
+    exact complete_spec src s t head ctx front none none none head.lead.stop keyword first
+      hm hc h h32 ih ext saved valid rfl rfl valid.bounds.1 valid.bounds.2 ht hs.symm
 
 private theorem bind_front (x : Full.TypeParamLead) (p : Nat) (trace : Initial.Derivation)
     (next : Full.TypeParamLead → Nat → Initial.Reply Full.Node) :
@@ -66,7 +66,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     obtain ⟨front, stop, first, hit, valid, ht⟩ := post
     have stopEq := valid.cursor
     subst stop
-    rw [hit, bind_front, Full.typeParamTail_eq front rfl]
+    rw [hit, bind_front, Full.typeParamTail_eq front]
     exact bound_spec src s t ⟨s.log.live, q, lead⟩ ctx front first
       (hm.trans (congrArg specMode ext.1.symm)) hc h h32 ih ext rfl valid ht
 
