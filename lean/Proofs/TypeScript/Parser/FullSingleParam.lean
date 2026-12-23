@@ -14,6 +14,7 @@ private theorem parameter_decode {src : Source} {t : full.Parser} {p : full.Pars
   obtain ⟨_, hv, child⟩ := rel
   have hb := child.bounds
   rw [hv] at hb
+  change p.span.start.val ≤ p.span.stop.val ∧ p.span.stop.val ≤ src.length at hb
   unfold full.Means at child
   rw [full.decodeNode, ite_eq_left hb]
   simp [child, Full.Node.parameter, hv, Full.Node.inContext, full.fullFlags_project, specSpan]
@@ -49,7 +50,6 @@ theorem parse_single_parameter_spec (src : Slice U8) (s : full.Parser) (q : full
       simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
       rw [hit, Full.singleParameterReply, rel.1, hc]
       refine full.push_node_spec ext h32 (parameter_decode ctx rel) ?_ tokens
-      rw [rel.2.1]
-      rfl
+      exact rel.2.1
 
 end seedbed_typescript.parser.named

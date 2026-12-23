@@ -84,7 +84,7 @@ theorem parse_property_access_spec (src : Slice U8) (s : full.Parser) (q : full.
             exact ⟨.refl h, rfl⟩
           | Ok y =>
             simp only [specScan, bool_ok (token.Token.preceding_line_break_spec y),
-              property_word_eq, Std.bind_ok]
+              Std.bind_ok]
             cases (specToken y).precedingLineBreak <;> cases Full.propertyWord (specToken y) <;> simp
             all_goals first | exact hit | exact ⟨.refl h, rfl, rfl⟩
         · simp only [ite_eq_right hb']
