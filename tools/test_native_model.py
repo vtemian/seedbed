@@ -168,7 +168,7 @@ class ImplementationLinks(unittest.TestCase):
         for suffix in ("-in_err-found", ""):
             clause = f"parser-memoized-returns{suffix}-clause-fresh known = cold_model"
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
-            self.assertIn("known.memo_get.ensures.model known.memo_get.ensures.value", body)
+            self.assertIn("known.memo_get.ensures.model known.memo_get.ensures.value (grind default_tactic)", body)
             self.assertIn("memo_dispatch-found.ensures.fresh", body)
             self.assertEqual("way.remember.ensures" in body, suffix == "")
 

@@ -1554,6 +1554,10 @@ At a `KwPass` token with a fresh entry and depth greater than 33,
 the new node takes the token's range and the next free ID.
 The memo write follows the append. If the ID
 cannot fit, the parser returns `TooLarge` and leaves the state intact.
+For `pass`, `break` and `continue` at that depth, `parse_simple_stmt`
+preserves a flat arena for every initial cache entry. A cache hit or
+cached miss leaves the state unchanged. A fresh call can append only
+the selected statement, and recording the result preserves the arena.
 
 `linked/SingleLine.antt` compares `simple_stmts_single` whenever
 `PassNode.Ready` holds. The rule propagates a child error or miss.

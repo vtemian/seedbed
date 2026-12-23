@@ -36,7 +36,7 @@ on_keyword old i d (inr seen) deep = grind only (seen, deep)
 
 abbrev pub Raw : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
 Raw xs old new i d r = Covered old i d →
-    Exact simple_stmt_raw xs old new i d r × order.OnPass old new i d r
+    Exact simple_stmt_raw xs old new i d r × order.OneWord old new i d r
 
 pub simple_keyword_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) (b : Bool) →
     gate.Checked old i d b → (b ≡ true → order.Checked xs old new i d r) → Raw xs old new i d r

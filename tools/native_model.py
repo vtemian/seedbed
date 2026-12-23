@@ -346,7 +346,8 @@ def cold_calls(target):
         ])""",
     }
     paths(target, "parser", "memoized", memo_signature("memoized"), "ColdMemo", "Fresh", "cold_model",
-          ("-in_err-found",), MEMO_ARGS, recursive=True, label="fresh", evidence=evidence,
+          ("-in_err-found",), MEMO_ARGS, recursive=True, label="fresh",
+          evidence={branch: f"(grind default_tactic) {proof}" for branch, proof in evidence.items()},
           witnesses=("memo_get.result", "memo_get.ensures.model", "memo_get.ensures.value"))
 
 

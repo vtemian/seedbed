@@ -52,15 +52,17 @@ plan =
     let imports = alt (dispatch model.KeywordStatement-import-con) raise in
     alt (dispatch model.KeywordStatement-return-con) imports
 
-abbrev pub OnPass : Parser → Parser → ℕ → ℕ → NativeStep → Type 0
-OnPass old new i d r = Has old.tokens i rt.KwPass →
-    Keyword rt.KwPass (rt.tree-NodeKind.Stmt rt.tree-Stmt.Pass) old new i d r
+abbrev pub OneWord : Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+OneWord old new i d r =
+    (Has old.tokens i rt.KwPass → Keyword rt.KwPass (rt.tree-NodeKind.Stmt rt.tree-Stmt.Pass) old new i d r) ×
+    (Has old.tokens i rt.KwBreak → Keyword rt.KwBreak (rt.tree-NodeKind.Stmt rt.tree-Stmt.Break) old new i d r) ×
+    (Has old.tokens i rt.KwContinue → Keyword rt.KwContinue (rt.tree-NodeKind.Stmt rt.tree-Stmt.Continue) old new i d r)
 
 abbrev pub Checked : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
-Checked xs old new i d r = (Covered old.tokens i → Exact keyword-statements xs old new i d r) × OnPass old new i d r
+Checked xs old new i d r = (Covered old.tokens i → Exact keyword-statements xs old new i d r) × OneWord old new i d r
 
 pub keywords_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (Ready old i → plan.1 xs old new i d r) → OnPass old new i d r → Checked xs old new i d r
-keywords_model xs old new i d r proof pass =
+    (Ready old i → plan.1 xs old new i d r) → OneWord old new i d r → Checked xs old new i d r
+keywords_model xs old new i d r proof single =
     ((λ covered. prove keyword-statements plan (λ k src s p d. keyword-statements-eq_def src s p d k)
-        xs old new i d r (proof (ready old i covered))), pass)
+        xs old new i d r (proof (ready old i covered))), single)

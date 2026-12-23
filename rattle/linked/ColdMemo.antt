@@ -13,13 +13,13 @@ from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Rule
 from Rattle.seedbed_python.specs.Computation use advance
 from Rattle.seedbed_python.specs.Dotted use empty
 from Rattle.seedbed_python.specs.FileTail use hit
-from Rattle.seedbed_python.specs.KeywordOrder use OnPass
+from Rattle.seedbed_python.specs.KeywordOrder use OneWord
 from Rattle.seedbed_python.specs.Memo use Reads, Writes, recorded, Initial, initial_reads_unknown
 from Rattle.seedbed_python.specs.MemoRead use Get
 from Rattle.seedbed_python.specs.Remember use Remember
 from Rattle.seedbed_python.specs.SimpleKeyword use Raw, Covered
 from Rattle.seedbed_python.specs.Steps use Passed, attempt, chain
-from RattleGenerated.Prelude use Ok, Option, List
+from RattleGenerated.Prelude use Ok, Option, List, ◌⊎◌, inl, inr
 from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
 
 abbrev Parser : Type 0
@@ -42,7 +42,7 @@ dispatch src s p d = memo_dispatch src s p d simple
 
 abbrev pub Dispatch : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
 Dispatch xs old new i d name r = name ≡ rt.parser-Memoized.SimpleStmt → Covered old i d →
-    Exact dispatch xs old new i d r × OnPass old new i d r
+    Exact dispatch xs old new i d r × OneWord old new i d r
 
 pub cold_dispatch : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep) →
     (name ≡ rt.parser-Memoized.SimpleStmt → Raw xs old new i d r) → Dispatch xs old new i d name r
@@ -57,18 +57,22 @@ Saved mid new i name r v =
     Remember mid new i name v r × (r ≡ Ok v) × Writes mid new i name (recorded v)
 
 abbrev pub Effect : Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
-Effect old new i d name r = (mid : Parser) × (v : NativeStep) × OnPass old mid i d v ×
+Effect old new i d name r = (mid : Parser) × (v : NativeStep) × OneWord old mid i d v ×
     Passed (Saved mid new i name r) r new mid v
 
 abbrev pub Fresh : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
 Fresh xs old new i d name r = name ≡ rt.parser-Memoized.SimpleStmt → Covered old i d →
-    (Simple xs old new i d name r → Exact run xs old new i d r) × (Cold old i name → Effect old new i d name r)
+    (Simple xs old new i d name r → Exact run xs old new i d r) × (Cold old i name → Effect old new i d name r) ×
+    ((new ≡ old) ⊎ Effect old new i d name r)
 
 pub cold_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
     (e : rt.parser-Memo) → Get old i name e → Reads old.memo i name e →
+    ((e ≡ rt.Unknown) ⊎ (new ≡ old)) →
     (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
       Passed (Saved mid new i name r) r new mid v) → Fresh xs old new i d name r
-cold_model xs old new i d name r e read observed h tag covered =
+cold_model xs old new i d name r e read observed cached h tag covered =
+    let act : e ≡ rt.Unknown → Effect old new i d name r = λ fresh.
+        let a = h fresh in (a.0, a.1, (a.2 tag covered).1, a.3) in
     (resolve memoized simple xs old new i d name r e tag read (λ fresh src s p depth bytes same pos budget.
         let a = h fresh in
         let b = a.2 tag covered in
@@ -81,6 +85,7 @@ cold_model xs old new i d name r e read observed h tag covered =
         let done = chain match_code match_code (λ v t. remember t p simple v) hit hit a.0 new r
             (Saved a.0 new i name r) op a.1 child a.3 (λ v t state saved. saved.0 t p simple v state pos tag refl) in
         (done.0, start ∙ done.1, done.2)),
-     λ cold.
-        let a = h (cold e observed) in
-        (a.0, a.1, (a.2 tag covered).1, a.3))
+     (λ cold. act (cold e observed)), elim cached [
+       | inl fresh ↦ inr (act fresh)
+       | inr same ↦ inl same
+     ])
