@@ -36,6 +36,7 @@ theorem eval_propertyName :
     rfl
   | ok t =>
     rw [eval_leafChoices _ (active_propertyLiterals ctx) hs]
+    simp only
     cases propertyLiterals.find? (fun x => t.kind == x.token) with
     | some => rfl
     | none =>
