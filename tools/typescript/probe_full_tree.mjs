@@ -40,6 +40,7 @@ const {
   signed, signedMisses,
   typeWords, probedWords, typeWordMisses,
   jsxParts,
+  modifierFollows,
   literalTypes, probedLiteralTypes, literalTypeMisses,
   thisParameters, parameters, parameterLists, terminals, terminalMisses,
   nameParts, namePartMisses,
@@ -2518,6 +2519,7 @@ for (const { name, text, tree, trace, marks, code, start, error, miss } of modif
     assert.deepEqual([token.kind, token.pos], [k.ConstKeyword, outer.modifiers[0].end], text)
     const binding = outer.declarationList.declarations[0].name
     missingModifiers.delete((ts.isIdentifier(binding) ? 'variable/' : 'destructuring/') + ext)
+    if (!file.isDeclarationFile) rustRule(file, 'modifier', view.offset(token.pos), null, [], 'root')
     continue
   }
   const active = ts.isFunctionDeclaration(outer)
@@ -2546,6 +2548,9 @@ for (const { name, text, tree, trace, marks, code, start, error, miss } of modif
   compareTrace(file, trace, modifier)
   assert.deepEqual(trace.map(([goal]) => goal), ['normal'], text)
   assert.deepEqual(marks, [['modifier.' + word, view.offset(modifier.pos), view.offset(modifier.end)]], text)
+  if (!active && !file.isDeclarationFile) {
+    rustRule(file, 'modifier', view.offset(modifier.pos), tree, trace, isEnum ? 'root' : 'permitConst')
+  }
 }
 assert.equal(missingModifiers.size, 0, `Missing modifiers for ${[...missingModifiers].join(', ')}`)
 
@@ -3388,6 +3393,31 @@ assert.deepEqual(jsxPartCoverage, new Set([
   'jsx_attribute_name.identifier.ordinary', 'jsx_opening_fragment.miss',
   'jsx_closing_fragment.miss', 'jsx_namespaced_name.miss', 'jsx_attribute_name.miss',
 ]))
+
+const modifierPairs = ['root/export', 'root/default', 'permitConst/out',
+  'stopStatic/static', 'stopStatic/const', 'stopStatic/async', 'stopStatic/readonly']
+const missingModifierPairs = new Set(modifierPairs.flatMap(pair =>
+  ['ts', 'tsx'].flatMap(ext => ['hit', 'miss'].map(result => [pair, ext, result].join('/')))))
+for (const { name, text, scope, pos, tree, trace, marks } of modifierFollows) {
+  const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const view = sourceView(file)
+  const token = ts.getTokenAtPosition(file, ts.skipTrivia(text, view.utf16(pos)))
+  assert.equal(view.offset(token.pos), pos, text)
+  const word = ts.isIdentifier(token) ? token.text : ts.tokenToString(token.kind)
+  const hit = token.parent.modifiers?.includes(token)
+  if (hit) {
+    assert.ok(ts.isModifierKind(token.kind), text)
+    compareLeaf(file, token, tree, trace)
+    assert.deepEqual(marks, [['modifier.' + word, pos, view.offset(token.end)]], text)
+  } else {
+    assert.deepEqual([tree, trace, marks], [null, [], []], text)
+  }
+  const ext = file.scriptKind === ts.ScriptKind.TSX ? 'tsx' : 'ts'
+  missingModifierPairs.delete([scope, word, ext, hit ? 'hit' : 'miss'].join('/'))
+  rustRule(file, 'modifier', pos, tree, trace, scope)
+}
+assert.equal(missingModifierPairs.size, 0, `Missing modifier comparisons for ${[...missingModifierPairs].join(', ')}`)
 
 const atomKinds = new Map([
   ['primary_expression.name', [k.Identifier]], ['primary_expression.private', [k.PrivateIdentifier]],

@@ -2407,6 +2407,46 @@ private def jsxPartCases : IO (Array Json) := do
         ("rule", .str site.rule.name), ("scope", .str scope), ("pos", toJson pos)] ++ fields))
   return cases
 
+private def modifierFollowCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("modifier." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (scope, ctx, before, after, samples) in [
+        ("root", root, "", "", [
+          "export\ninterface I {}", "export @d class C {}", "export type T = number;",
+          "export default abstract class C {}", "export default async function f() {}",
+          "export default abstract\nclass C {}", "export default async /*π\n*/ function f() {}",
+          "export default x;", "export {x};", "export * from 'm';", "export as namespace X;",
+          "export type {x};", "export type * from 'm';"]),
+        ("root", root, "export", "", [
+          "default\nclass C {}", "default @d class C {}", "default abstract class C {}",
+          "default async function f() {}", "default abstract\nclass C {}",
+          "default async /*π\n*/ function f() {}", "default x;"]),
+        ("root", root, "function f(", ") {}", ["static\n{x}: T", "public ...xs: T[]"]),
+        ("permitConst", root.enter .typeParameterModifiers, "type A<", "> = T;", [
+          "const T", "out T", "out", "static", "readonly"]),
+        ("stopStatic", root.enter .classModifiers, "class C {", " }", [
+          "static {}", "static /*π\n*/ {}", "static\nx;", "static() {}",
+          "const x;", "const\nx;", "async *f() {}", "async\nf() {}",
+          "readonly [x]: T;", "readonly /*π\n*/ x: T;", "r\\u0065adonly() {}",
+          "accessor #x;", "private 'x';", "protected 1n;", "public 1;"])] do
+      let pos := before.toUTF8.size
+      for sample in samples do
+        let text := before ++ " /*🍐*/ " ++ sample ++ after
+        let src := Spec.Lexical.utf8_text text
+        let fields ← match Initial.run grammar src (ranks.fuel src) .modifier ctx pos with
+          | .hit n stop tr => do
+            unless stop == n.span.stop && tr.tokens.length == 1 do throw (IO.userError text)
+            let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+            pure [("tree", ← treeJson src n), ("trace", toJson trace),
+              ("marks", toJson (tr.marks.map markJson))]
+          | .fail .miss => pure [("tree", Json.null), ("trace", .arr #[]), ("marks", .arr #[])]
+          | _ => throw (IO.userError s!"Unexpected modifier failure in {text}")
+        cases := cases.push (Json.mkObj ([("name", .str s!"modifierFollow{cases.size}.{ext}"),
+          ("text", .str text), ("scope", .str scope), ("pos", toJson pos)] ++ fields))
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2418,6 +2458,7 @@ private def probeGroups : List ProbeGroup := [
   [("sources", sourceCases)],
   [("names", nameCases)],
   [("jsxParts", jsxPartCases)],
+  [("modifierFollows", modifierFollowCases)],
   [("literalTypes", nodeCases "literalType" literalTypeSites),
    ("probedLiteralTypes", nodeCases "probedLiteralType" probedLiteralTypeSites true),
    ("literalTypeMisses", literalTypeMisses)],
