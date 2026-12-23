@@ -34,9 +34,11 @@ theorem Node.parameterBody_replace {old fresh : Option (Initial.Items Node)}
     after.parameterBody = before.parameterBody ∧
       after.completeNames =
         ((fresh.toList.flatMap Initial.Items.values).all completeNames && before.parameterBody) := by
-  dsimp only [parameterBody]
-  rw [completeNames_mk, Fields.children, List.all_append]
-  exact ⟨rfl, rfl⟩
+  refine ⟨rfl, ?_⟩
+  rw [completeNames_eq]
+  change ((fresh.toList.flatMap Initial.Items.values ++ fs.children).all completeNames) = _
+  rw [List.all_append]
+  rfl
 
 theorem completeParameterName_eq (ctx : Initial.Context) (n : Node) :
     completeParameterName ctx n = (!ctx.flags.typeProbe || n.completeNames) := rfl
