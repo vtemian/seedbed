@@ -48,6 +48,7 @@ const {
   driverParameters,
   driverTypeParameters,
   driverCallables,
+  driverPrimaryTypes,
   driverParameterLists,
   driverArrows,
   driverExpressions,
@@ -5558,6 +5559,129 @@ for (const ext of ['ts', 'tsx']) {
       : ['constructor_type.new', 'constructor_type.abstract', 1260]
     for (const label of ['ordinary', 'typeProbe', 'type', 'type_predicate', 'miss', 'decline', 1005, 1010,
       'recover', 'split', 'implicit', 'absentArrow', ...special]) assert.ok(seen?.has(label), key + ' ' + label)
+  }
+}
+
+function primaryTypeMarks(file, node, rule) {
+  const marks = typeMarks(file, sourceView(file), node)
+  const first = marks.findIndex(([id]) => id.startsWith('primary_type.'))
+  assert.ok(first >= 0, file.text)
+  const direct = marks.slice(rule === 'primary_type' ? first : first + 1)
+  assert.ok(direct[0][0].startsWith(rule + '.'), file.text)
+  return direct
+}
+
+function probeTupleHoles(file, row, seen) {
+  const { name, text, input, pos, rule } = row
+  const view = sourceView(file)
+  const scan = scannerOracle(file, view)
+  const missing = new Set()
+  const trace = []
+  let source = text
+  let cursor = pos
+  while (true) {
+    const token = scan(cursor, 'normal')
+    const [kind, , end] = token.split('\t')
+    if (kind === 'comma') {
+      const gap = view.utf16(cursor)
+      assert.equal(source[gap], ' ', text)
+      source = source.slice(0, gap) + 'T' + source.slice(gap + 1)
+      missing.add(cursor)
+    } else if (!['leftBracket', 'rightBracket', 'identifier'].includes(kind)) break
+    assert.ok(Number(end) > cursor, text)
+    trace.push(['normal', token])
+    cursor = Number(end)
+    if (kind === 'rightBracket') break
+  }
+  assert.ok(text.slice(0, view.utf16(cursor)).endsWith(input), text)
+  if (!input.endsWith(']')) {
+    assert.equal(scan(cursor, 'typeDelimiter').split('\t')[0], 'greater', text)
+    source = source.slice(0, view.utf16(cursor)) + '];'
+    seen.add('missingClose')
+  }
+  const fixed = parse(name, source)
+  assert.deepEqual(fixed.parseDiagnostics, [], text)
+  const node = fixed.statements[0].type
+  const tree = projectFull(fixed, layouts, node)
+  const { elements } = Object.fromEntries(tree.fields)
+  tree.span[1] = cursor
+  let i = 0
+  for (const gap of missing) {
+    const ref = elements.values[i++]
+    assert.equal(ref.span[0], gap, text)
+    ref.span = [gap, gap]
+    const id = Object.fromEntries(ref.fields).typeName
+    id.span = [gap, gap]
+    id.fields = [['escapedText', ['', '']]]
+  }
+  if (missing.size > 1) seen.add('holes')
+  if (elements.values.length > missing.size) seen.add('afterHole')
+  const marks = primaryTypeMarks(fixed, node, rule).filter(([, start]) => !missing.has(start))
+  for (const mark of marks) if (mark[1] === pos) mark[2] = cursor
+  return { tree, trace, marks }
+}
+
+const primaryTypeCoverage = new Map()
+for (const row of driverPrimaryTypes) {
+  const { name, text, context, rule, input, pos, code, target, full, shallow } = row
+  const key = name.split('.').at(-1) + '/' + rule
+  if (!primaryTypeCoverage.has(key)) primaryTypeCoverage.set(key, new Set())
+  const seen = primaryTypeCoverage.get(key)
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const miss = target === 'miss' || target === 'look'
+  const child = rule === 'primary_type' || (rule === 'mapped_type' ? !miss : !!target && !miss)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, child ? exhausted : full, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  compareDriverResult(file, row, rule, context, target && !miss && { pending: target })
+  seen.add(context)
+  if (target) seen.add(target)
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    seen.add(code)
+  } else if (miss) {
+    assert.deepEqual(full, emptyAccess, text)
+    if (target === 'look') {
+      const at = view.offset(text.length - 2)
+      const issue = scannerOracle(file, view)(at, 'normal')
+      assert.equal(issue, ['error', scannerDiagnostics[1010], view.offset(text.length)].join('\t'), text)
+    } else assert.deepEqual(file.parseDiagnostics, [], text)
+  } else if (context === 'typeProbe' && input.startsWith('[ ,')) {
+    assert.deepEqual(full, probeTupleHoles(file, row, seen), text)
+  } else if (context === 'typeProbe' && input.includes('\\')) {
+    const node = file.statements[0].type
+    const span = view.span(node)
+    assert.deepEqual(file.parseDiagnostics.map(d => [d.code, view.diagnostic(d)]), [[1260, span]], text)
+    const fixed = parse(name, text.replace(input, 'number'))
+    const tree = { ...projectFull(fixed, layouts, fixed.statements[0].type), span }
+    const marks = ['primary_type.keyword', 'keyword_type.number'].map(id => [id, pos, span[1]])
+    assert.deepEqual(full, { tree, marks, trace: [['normal', scannerOracle(file, view)(pos, 'normal')]] }, text)
+    seen.add('escaped')
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const node = file.statements[0].type
+    const marks = primaryTypeMarks(file, node, rule)
+    templateValue(file, row, node, marks, typeGoals(file, node))
+    for (const [id] of marks) seen.add(id)
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  const tuple = ['tuple_element', 'tuple_type.brackets', 'holes', 'missingClose', 'afterHole', 1110]
+  for (const [rule, labels] of [
+    ['parenthesized_type', ['miss', 'parenthesized_type.group', 'type', 1005]],
+    ['tuple_type', ['miss', ...tuple]],
+    ['mapped_type', ['miss', 'look', 'mapped_type.braces', 'mapped_type_parameter', 1005, 1110]],
+    ['type_literal', ['miss', 'type_literal.braces', 'type_member_list', 1110]],
+    ['primary_type', [...tuple, 'type', 'type_predicate', 'asserts_predicate', 'mapped_type_parameter',
+      'type_member_list', 'escaped', 1260, ...typeKeywords.map(label => 'keyword_type.' + label),
+      ...[...typeLiterals.values(), 'negative_number', 'negative_bigint'].map(label => 'literal_type.' + label),
+      ...['group', 'tuple', 'mapped', 'object', 'template', 'this_predicate', 'reference'].map(label => 'primary_type.' + label)]],
+  ]) {
+    const key = ext + '/' + rule
+    const seen = primaryTypeCoverage.get(key)
+    for (const label of ['ordinary', 'typeProbe', 1010, ...labels]) assert.ok(seen?.has(label), key + ' ' + label)
   }
 }
 
