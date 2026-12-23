@@ -21,32 +21,38 @@ theorem Ready.bracket_spec (h : p.Ready t) (recur : p.Recur) (x : token.Token)
     p.advance (bracket p.src u p.input pos item) ⦃ next out =>
       p.sends (Full.postfixClose p.cursor (specToken x) node tr
         (Full.typeCloseReply p.source p.ctx pos.val .rightBracket)) next out ⦄ := by
-  have probe : p.input.head.inner.context.type_probe = p.ctx.flags.typeProbe := by
-    simp only [input, p.context]
+  have probe : p.head.inner.context.type_probe = p.ctx.flags.typeProbe := by
+    simp only [p.context]
     rfl
   have mode := h.mode.trans (congrArg specMode grow.1.symm)
   obtain ⟨⟨r, v⟩, eq, more, post⟩ := file.result_of_spec
     (type_close.read_spec p.src u pos .RightBracket p.ctx mode grow.2.1 progress.2)
-  change (match r with
-    | .Err e => full.FailurePost u v e (Full.typeCloseReply p.source p.ctx pos.val .rightBracket)
-    | .Ok stop => full.HitPost u v (type_close.Rel p.source pos.val v stop)
-        (Full.typeCloseReply p.source p.ctx pos.val .rightBracket)) at post
+  simp only [show specTokenKind .RightBracket = .rightBracket by rfl] at post
   have ext := grow.trans more
-  simp only [bracket, probe, eq, Std.bind_ok]
+  have reduce : bracket p.src u p.input pos item =
+      (match (generalizing := false) r with
+      | .Err e => ok (core.result.Result.Err e, v)
+      | .Ok stop =>
+        match (generalizing := false) item with
+        | none => append v p.input stop (.ArrayType p.left.id)
+        | some i => append v p.input stop (.IndexedAccessType p.left.id i.id)) := by
+    simp only [bracket, probe, eq, Std.bind_ok]
+    cases r <;> cases item <;>
+      simp [core.result.Result.Insts.CoreOpsTry.branch,
+        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
+  rw [reduce]
   cases r with
   | Err e =>
     cases e
     case Miss => exact False.elim (Full.typeCloseReply_committed post.2)
     all_goals
-      simp only [core.result.Result.Insts.CoreOpsTry.branch,
-        core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual,
-        advance, Std.bind_ok, failed, WP.spec_ok]
+      simp only [advance, Std.bind_ok, failed]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨h.ext.trans ext, ?_⟩
     case TooLarge => exact post
     all_goals rw [post]; rfl
   | Ok stop =>
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
     obtain ⟨right, _, last, hit, ⟨ending, rfl, lo, hi⟩, seen⟩ := post
     have progress' := And.intro (Nat.lt_of_lt_of_le progress.1 lo) hi
     let label := if node.isSome then "indexed" else "array"
@@ -93,7 +99,7 @@ theorem Ready.index_spec (h : p.Ready t) (recur : p.Recur) (x : token.Token)
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [after_index, input, p.saved]
+      simp only [after_index, p.saved]
       apply pending_spec p.valid (h.ext.trans ext)
       rw [reply.2]
       rfl

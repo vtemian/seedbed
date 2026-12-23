@@ -16,9 +16,9 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   apply Delivers.call (Nat.lt_succ_self _)
     (ih s q (.Node .PrimaryType) ctx rfl hm hc h)
   intro r t post
-  let call := Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
-  change dispatch.StagePost (NodeValue (specSource src)) s r t (call .primary_type ctx q.pos.val)
-    at post
+  change dispatch.StagePost (NodeValue (specSource src)) s r t
+    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+      .primary_type ctx q.pos.val) at post
   obtain ⟨ext, reply⟩ := post
   rw [resume, resume_type]
   cases r with
@@ -27,12 +27,12 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases err with
-    | Pending => exact ⟨reply.1, by rw [Full.postfixReply, reply.2]; rfl⟩
+    | Pending => exact ⟨reply.1, by erw [Full.postfixReply, reply.2]; rfl⟩
     | Parse e =>
       cases e
-      case Miss => exact ⟨reply.1, by rw [Full.postfixReply, reply.2]; rfl⟩
+      case Miss => exact ⟨reply.1, by erw [Full.postfixReply, reply.2]; rfl⟩
       case TooLarge => exact reply
-      all_goals rw [Full.postfixReply, reply]; rfl
+      all_goals erw [Full.postfixReply, reply]; rfl
   | Ok value =>
     obtain ⟨base, _, tr, hit, ⟨item, rfl, node⟩, seen⟩ := reply
     rw [Full.postfixReply_hit hit, node.1]

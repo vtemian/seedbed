@@ -63,7 +63,7 @@ theorem route_spec (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
     rw [← eq]
     cases test with
     | Err => rw [WP.spec_ok]; rfl
-    | Ok yes => cases yes <;> rw [WP.spec_ok] <;> rfl
+    | Ok yes => cases yes <;> erw [WP.spec_ok] <;> rfl
   simp only [ite_eq_right question]
   by_cases bracket : specTokenKind x.kind = .leftBracket
   case neg => simp only [ite_eq_right bracket, WP.spec_ok]; rfl
@@ -73,7 +73,7 @@ theorem route_spec (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
   rw [← eq]
   cases test with
   | Err => rw [WP.spec_ok]; rfl
-  | Ok yes => cases yes <;> rw [WP.spec_ok] <;> rfl
+  | Ok yes => cases yes <;> erw [WP.spec_ok] <;> rfl
 
 theorem route_progress {src : Source} {pos : Nat} {ctx : Initial.Context} {x : Token}
     {form : Full.PostfixForm} (hs : Initial.scan src pos .normal ctx.mode = .ok x)

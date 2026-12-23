@@ -47,7 +47,9 @@ theorem Ready.tail_step (h : p.Ready t) (recur : p.Recur) :
         cases form with
         | Index =>
           erw [WP.spec_ok]
-          exact h.index_spec recur x grow progress ht
+          have answer := h.index_spec recur x grow progress ht
+          simp only [p.context] at answer
+          exact answer
         | Array =>
           exact h.bracket_spec recur x x.span.stop none none {} grow progress True.intro
             (by simp [ht])
