@@ -755,6 +755,16 @@ pub parser-types-entity_name-returns-clause-fields :
 parser-types-entity_name-returns-clause-fields known = λ _.
     entities.derive (parser-types-entity_name-returns-clause-derivation known)
 
+pub parser-types-entity_name-returns-then-at-clause-compiler :
+    needs.parser-types-entity_name-returns-then-at-clause-compiler-goal
+parser-types-entity_name-returns-then-at-clause-compiler known = λ _.
+    entities.named (parser-types-entity_name-returns-then-at-clause-derivation known)
+
+pub parser-types-entity_name-returns-clause-compiler :
+    needs.parser-types-entity_name-returns-clause-compiler-goal
+parser-types-entity_name-returns-clause-compiler known = λ _.
+    entities.named (parser-types-entity_name-returns-clause-derivation known)
+
 pub parser-statement-import_bindings-returns-then-not-eat-clause-fields :
     needs.parser-statement-import_bindings-returns-then-not-eat-clause-fields-goal
 parser-statement-import_bindings-returns-then-not-eat-clause-fields known =

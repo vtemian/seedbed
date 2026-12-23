@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, [], inl, inr,
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Emit
 from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret
+from Rattle.seedbed_typescript.specs.CompilerFields use One, EntityName
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
@@ -66,3 +67,30 @@ derive {a = a} {b} (dot-angle {p} d t _) cur =
     let v = prefix d cur in
     let hit = token p 25 (grind) v.3.0 t.0 in
     (v.0, (p.end, v.1, inr (grind only (hit, t.1.1, v.4))), before a p b v.2 t.1)
+
+pub data Name : View → Type 0 where
+    identifier : {i j : ℕ} → Name (add nil 80 i j nil)
+    field : {i j x y : ℕ} {v : View} → Name v → Name (add nil 167 i j (add v 80 x y nil))
+
+pub one : {v : View} → Name v → One EntityName v
+one (identifier {i} {j}) = (i, j, (80, nil, inl refl, refl))
+one (field {i} {j} {x} {y} {v} _) = (i, j, (167, add v 80 x y nil, inr refl, refl))
+
+abbrev pub Named : Parser → Parser → Type 0
+Named a b = (xs : View) × Name xs × Output a b xs
+
+fields : {strict : Bool} {missing : ℕ} {a b : Parser} → EntityPrefix strict missing a b → Named a b
+unfolding join
+fields {strict} {missing} {a} {b} (simple d) =
+    (add nil 80 a.token.start a.token.end nil, identifier, leaf 80 a b (head strict missing a b d))
+fields {strict} {a = a} {b} (qualified {p} {q} {x} pre d end _) =
+    let v = fields pre in
+    let name = right strict q x d.2 in
+    let rows = merge a q x (before a p q v.2 d.0.1) (leaf 80 q x name) in
+    (add nil 167 a.token.start b.end (add v.0 80 q.token.start q.token.end nil),
+        field v.1, finish a x b 167 rows end)
+
+pub named : {strict : Bool} {missing : ℕ} {a b : Parser} → Entity strict missing a b (Ok tt) → Named a b
+named (entity-end d _) = fields d
+named {a = a} {b} (dot-angle {p} d t _) =
+    let v = fields d in (v.0, v.1, before a p b v.2 t.1)

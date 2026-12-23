@@ -1020,6 +1020,7 @@ pub(super) fn entity_right(p: &mut Parser, strict: bool) -> Step
 pub(super) fn entity_name(p: &mut Parser, strict: bool, missing: usize) -> Step
     ensures derivation { modules.Entity strict missing p.old p.new result }
     ensures fields { result ≡ Ok tt → entity_fields.Meaning p.old p.new }
+    ensures compiler { result ≡ Ok tt → entity_fields.Named p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
