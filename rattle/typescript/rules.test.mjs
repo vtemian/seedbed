@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
+import ts from 'typescript'
+import { parserFunctions, statementCases } from './compiler.mjs'
 import { agreement, budgets, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -16,6 +18,7 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace('run=File.File', 'missing=File.File')), /Stale clause/)
   assert.throws(() => inventory(table.replace('run=File.File', 'run=File.Report')), /Stale clause/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
+  assert.throws(() => inventory(table.replace(',compiler=KindAgreement.Dispatch', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace('run=File.File', '-')), /Bad scope/)
 })
 
@@ -165,4 +168,22 @@ test('public contracts are unconditional and refer to the promised relations and
   assert.throws(change('spans.source source.now result ≡ source.now', 'source.now ≡ source.now'), /tokenize rebuild/)
   assert.throws(change('    ensures verified', '    requires { tsx ≡ true }\n    ensures verified'), /Conditional/)
   assert.throws(change('#[total]\npub fn parse(', 'pub fn parse('), /Missing total/)
+})
+
+test('statement dispatch follows compiler cases, arguments and fallthrough', () => {
+  const fn = parserFunctions().get('parseStatement')
+  const cases = statementCases(fn)
+  const k = ts.SyntaxKind
+  assert.equal(cases.size, 41)
+  assert.deepEqual(cases.get(k.BreakKeyword), [k.BreakStatement])
+  assert.deepEqual(cases.get(k.ContinueKeyword), [k.ContinueStatement])
+  assert.deepEqual(cases.get(k.ForKeyword), [k.ForStatement, k.ForInStatement, k.ForOfStatement])
+  assert.deepEqual(cases.get(k.TryKeyword), [k.TryStatement])
+  for (const token of [k.CatchKeyword, k.FinallyKeyword, k.AsyncKeyword, k.ConstKeyword]) {
+    assert.deepEqual(cases.get(token), [])
+  }
+  assert.ok(!cases.has(k.Identifier))
+  const truncated = fn.getText().replace(/case 85 [^:]+:/, '')
+  const changed = ts.createSourceFile('truncated.js', truncated, ts.ScriptTarget.Latest, true)
+  assert.throws(() => statementCases(changed.statements[0]), /Incomplete statement switch/)
 })

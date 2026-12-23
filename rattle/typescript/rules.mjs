@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 
 const read = path => readFileSync(path, 'utf8')
-const tracked = new Set(['derivation', 'failure', 'nested', 'start', 'jumps', 'transition', 'grammar', 'run'])
+const tracked = new Set(['derivation', 'failure', 'nested', 'start', 'jumps', 'transition', 'grammar', 'run', 'compiler'])
 const sections = ['terminal', 'composition', 'success', 'dispatch', 'pending']
 
 function obligations() {

@@ -1,5 +1,9 @@
-from RattleGenerated.Prelude use ℕ, ◌≡◌, ◌⊎◌, ◌↔◌
+from RattleGenerated.Prelude use ℕ, Ok, ◌≡◌, ◌⊎◌, ◌↔◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, last
 use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.ChoiceRules as branches
+use Rattle.seedbed_typescript.specs.VariableRules as variables
 use Rattle.seedbed_typescript.specs.StatementEntry as stmts
 use Rattle.seedbed_typescript.specs.TypeEntry as types
 use Rattle.seedbed_typescript.specs.Roots as roots
@@ -34,3 +38,21 @@ ExtraType k = (k ≡ 141) ⊎ (k ≡ 203) ⊎ (k ≡ 205) ⊎ (k ≡ 234) ⊎ (k
 
 pub type-node : (cap k : ℕ) → ts.TypeNode k ↔ (types.TupleItem cap k ⊎ ExtraType k)
 type-node cap k = grind
+
+pub explicit : (cap : ℕ) (p : Parser) → ts.Explicit p.token.kind ↔
+    (branches.Fixed cap p.token.kind ⊎ branches.AlwaysDecl cap p.token.kind ⊎
+        branches.ContextualDecl cap p.token.kind ⊎ variables.Head cap p ⊎
+        (p.token.kind ≡ 102) ⊎ (p.token.kind ≡ 85) ⊎ (p.token.kind ≡ 98))
+explicit cap p = grind
+
+pub direct : (cap k root : ℕ) → ts.Direct k root ↔ (branches.Fixed cap k × stmts.Lead cap k root)
+direct cap k root = grind
+
+abbrev pub Dispatch : Parser → Parser → Step → Type 0
+Dispatch a b r =
+    r ≡ Ok tt → branches.Fixed 256 a.token.kind →
+    ts.Explicit a.token.kind × ts.Direct a.token.kind (last b).kind
+
+pub dispatch : (a b : Parser) (r : Step) → (r ≡ Ok tt → stmts.Produces 256 a b) → Dispatch a b r
+dispatch a b r produced ok fixed =
+    ((explicit 256 a).1 (grind only (fixed)), (direct 256 a.token.kind (last b).kind).1 (fixed, (produced ok).2))

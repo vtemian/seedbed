@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
+import { parserFunctions, statementCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -47,9 +48,9 @@ for (const k of kindsInCompiler) {
   else if (assoc !== ts.Associativity.Left) throw Error(`Missing associativity for ${ts.SyntaxKind[k]}`)
 }
 
-function alternatives(kinds) {
+function alternatives(kinds, variable = 'k') {
   if (!kinds.length) throw Error('Empty syntax kind predicate')
-  return kinds.map(k => `(k ≡ ${k})`).join(' ⊎ ')
+  return kinds.map(k => `(${variable} ≡ ${k})`).join(' ⊎ ')
 }
 
 const levelTests = [...levels].sort(([a], [b]) => b - a).map(([rank, kinds]) =>
@@ -79,6 +80,13 @@ function kindPredicate(name, accepts) {
   return ['', `abbrev pub ${name} : ℕ → Type 0`, `${name} k =`, '    ' + tests.join(' ⊎ ')]
 }
 
+const statements = statementCases(parserFunctions().get('parseStatement'))
+const direct = [...statements].filter(([, roots]) => roots.length)
+  .map(([k, roots]) => {
+    const test = roots.length === 1 ? `r ≡ ${roots[0]}` : `(${alternatives(roots, 'r')})`
+    return `(k ≡ ${k} × ${test})`
+  })
+
 output('specs/CompilerKinds.antt', [
   'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
   ...kindPredicate('Statement', ts.isStatement),
@@ -88,7 +96,10 @@ output('specs/CompilerKinds.antt', [
   ...kindPredicate('ClassElement', ts.isClassElement),
   ...kindPredicate('ObjectElement', ts.isObjectLiteralElementLike),
   ...kindPredicate('TypeElement', ts.isTypeElement),
-  ...kindPredicate('TypeNode', ts.isTypeNode)
+  ...kindPredicate('TypeNode', ts.isTypeNode),
+  ...kindPredicate('Explicit', ({ kind }) => statements.has(kind)), '',
+  'abbrev pub Direct : ℕ → ℕ → Type 0', 'Direct k r =',
+  '    ' + direct.join(' ⊎\n    ')
 ])
 
 const keywords = Object.entries(ts.textToKeywordObj).sort((a, b) => a[1] - b[1])
