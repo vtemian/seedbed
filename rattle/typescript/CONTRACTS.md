@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 309 |
+| Total with postcondition | 311 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 309 |
+| All | 311 |
 
 ## Grammar obligations
 
@@ -24,11 +24,11 @@ These counts exclude unimplemented language productions. See the [definitions](R
 | Scope | Functions |
 | --- | ---: |
 | terminal | 12 |
-| composition | 114 |
+| composition | 116 |
 | success | 0 |
 | dispatch | 0 |
 | pending | 0 |
-| All | 126 |
+| All | 128 |
 
 ## TypeScript compiler inventory
 
@@ -245,7 +245,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser.rt](src/parser.rt)
 
-**Total with postcondition** — `append_nodes`, `is_name`, `single_line`, `previous_character`, `significant`, `insert_semicolon`, `save`, `restore`, `mark`, `finish`, `kind`, `at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `missing_template_brace`, `rescan_template`, `progress`, `split_less`, `identifier_name`, `context_identifier`, `file`, `pass`, `preview`, `reparse`, `report`, `parse`, `parse_declaration_file`
+**Total with postcondition** — `append_nodes`, `is_name`, `single_line`, `previous_character`, `significant`, `insert_semicolon`, `save`, `restore`, `mark`, `finish`, `kind`, `at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `missing_template_brace`, `rescan_template`, `progress`, `split_less`, `identifier_name`, `context_identifier`, `file`, `pass`, `preview`, `probe`, `prepare`, `reparse`, `report`, `parse`, `parse_declaration_file`
 
 ## [src/parser/awaits.rt](src/parser/awaits.rt)
 

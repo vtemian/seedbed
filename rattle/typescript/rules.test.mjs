@@ -63,6 +63,8 @@ test('each grammar obligation occurs once', () => {
 
 test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',choice=FileChoice.Choice', '')), /Unlisted grammar clause preview choice/)
+  assert.throws(() => inventory(table.replace(',choice=FileChoice.Response', '')), /Unlisted grammar clause probe choice/)
+  assert.throws(() => inventory(table.replace(',choice=File.Route', '')), /Unlisted grammar clause prepare choice/)
   assert.throws(() => inventory(table.replace(/^reparse\t.*\n/m, '')), /Unlisted rules reparse/)
   assert.throws(() => inventory(table.replace('run=File.File', 'missing=File.File')), /Stale clause/)
   assert.throws(() => inventory(table.replace('run=File.File', 'run=File.Report')), /Stale clause/)

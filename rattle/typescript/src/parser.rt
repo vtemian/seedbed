@@ -693,6 +693,40 @@ fn preview(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>)
 }
 
 #[total]
+fn probe(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, bool)
+    ensures run { program.Attempt source.now tsx [] true result.0 result.1 }
+    ensures choice { selection.Response source.now result.0 result.1 result.2 result.3 }
+    ensures finished { program.Finished source.now result.0 result.1 }
+{
+    let (p, status) = pass(source, tsx, &[], true);
+    let entries = if status.is_ok() && p.error.is_none() {
+        awaits::plan(source, true, &p.nodes)
+    } else {
+        Vec::new()
+    };
+    let exhausted = if let Err(d) = status { d.code == 2321 } else { false };
+    (p, status, entries, exhausted)
+}
+
+#[total]
+fn prepare(source: &[u8], tsx: bool) -> (Parser<'_>, Step, Vec<(usize, bool)>, bool)
+    ensures run { program.Attempt source.now tsx [] result.3 result.0 result.1 }
+    ensures choice { program.Route source.now tsx result.2 result.3 }
+    ensures finished { program.Finished source.now result.0 result.1 }
+{
+    let (first, status, entries) = preview(source, tsx);
+    let retry = if let Err(d) = status { d.code != 2321 && d.code != 1161 } else { false };
+    if !retry {
+        return (first, status, entries, false);
+    }
+    let (q, u, selection, exhausted) = probe(source, tsx);
+    if exhausted {
+        return (q, u, selection, true);
+    }
+    (first, status, selection, false)
+}
+
+#[total]
 fn reparse<'a>(
     source: &'a [u8], tsx: bool, first: Parser<'a>, status: Step, entries: &'a [(usize, bool)],
 ) -> (Parser<'a>, Step)
@@ -774,8 +808,23 @@ pub fn parse_declaration_file(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
 mod tests {
     use super::{
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
-        FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass, preview, reparse,
+        FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass, prepare, preview, reparse,
     };
+
+    #[test]
+    fn retry_requires_a_clean_module() {
+        let (p, script, plan, exhausted) = prepare(b"await /x/; export {};", false);
+        assert!(script.is_err() && !p.reparsing && !exhausted);
+        assert_eq!(plan.len(), 2);
+        assert_eq!(plan[1], (0, true));
+        assert_eq!(plan[0], (10, false));
+        let (_, script, plan, exhausted) = prepare(b"await!x; /* export {}; */", true);
+        assert!(script.is_err() && plan.is_empty() && !exhausted);
+        let (_, script, plan, exhausted) = prepare(b"await!x; export {}; const x = ;", false);
+        assert!(script.is_err() && plan.is_empty() && !exhausted);
+        let (_, script, plan, exhausted) = prepare(b"await(p); export {};", true);
+        assert!(script.is_ok() && plan.len() == 2 && !exhausted);
+    }
 
     #[test]
     fn probe_can_reach_an_export_after_an_ambiguous_operand() {

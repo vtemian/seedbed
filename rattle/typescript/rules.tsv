@@ -4,6 +4,8 @@ context_identifier	terminal	grammar=Prediction.ContextIdentifier	TerminalDriver.
 file	composition	run=File.File,pass=FileProof.Pass	StatementInduction.settled
 pass	composition	run=File.Attempt	FileDriver.file
 preview	composition	run=File.Attempt,choice=FileChoice.Choice	FileDriver.preview
+probe	composition	run=File.Attempt,choice=FileChoice.Response	FileDriver.route
+prepare	composition	run=File.Attempt,choice=File.Route	FileDriver.route
 reparse	composition	run=File.Scheduled	FileDriver.scheduled
 attribute_string	composition	derivation=Jsx.AttributeString	JsxStringDriver.total
 parse_regex	composition	derivation=Atoms.Regex	RegexDriver.total

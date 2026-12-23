@@ -62,6 +62,13 @@ parser-preview-returns-clause-choice known =
     file.choose {cap = 256} {tsx = known.args.tsx} {b = known.pass-p.result.0} {r = known.pass-p.result.1}
         known.pass-p.ensures.run (λ ok. grind with_elements) (λ bad. grind with_elements)
 
+pub parser-probe-returns-clause-choice :
+    needs.parser-probe-returns-clause-choice-goal
+parser-probe-returns-clause-choice known =
+    file.response {cap = 256} {s = known.args.source.now} {tsx = known.args.tsx}
+        {q = known.pass-p.result.0} {u = known.pass-p.result.1}
+        known.pass-p.ensures.run (λ ok clean. grind with_elements) (λ bad. grind with_elements) (grind)
+
 pub parser-reparse-returns-clause-run :
     needs.parser-reparse-returns-clause-run-goal
 parser-reparse-returns-clause-run known =
