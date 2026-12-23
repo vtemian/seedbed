@@ -107,7 +107,7 @@ theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       intro r t post
       refine element_post ?_ post
       intro v stop tr hit
-      exact Full.spreadChoice_not_omitted (extra := Full.driverRules) rfl rfl hit
+      exact Full.spreadChoice_not_omitted (extra := Full.driverRules) hit
     simp only [ite_eq_left comma, Bool.false_eq_true, ↓reduceIte]
     exact binding_element.elision_spec src s q ctx .array_element token hc h h32
       (Nat.le_trans bounds.1 bounds.2)

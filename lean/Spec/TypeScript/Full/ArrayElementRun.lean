@@ -52,7 +52,6 @@ theorem run_incremental_argument (d : Nat) (on : extra .argument = true) :
   rfl
 
 theorem spreadChoice_not_omitted {r : Rule} {other : Context}
-    (on : extra .assignment_expression = true) (off : extra .arrow_function = false)
     (hit : spreadChoice r pos (run (incremental extra) src d .spread_element ctx pos)
       (run (incremental extra) src d .assignment_expression other pos) = .hit node stop tr) :
     node.kind ≠ .omittedExpression := by
@@ -69,10 +68,9 @@ theorem spreadChoice_not_omitted {r : Rule} {other : Context}
     | hit v q first =>
       rw [ha] at hit
       cases hit
-      exact incremental_assignment_not_omitted on off ha
+      exact incremental_assignment_not_omitted ha
 
 theorem arrayElement_omitted_iff (enabled : extra .array_element = true)
-    (on : extra .assignment_expression = true) (off : extra .arrow_function = false)
     (hit : run (incremental extra) src (d + 1) .array_element ctx pos = .hit node stop tr) :
     node.kind = .omittedExpression ↔
       ∃ t : Token, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .comma ∧
@@ -87,7 +85,7 @@ theorem arrayElement_omitted_iff (enabled : extra .array_element = true)
       cases hit
       exact ⟨fun _ => ⟨t, hs, hc, rfl, rfl, rfl⟩, fun _ => rfl⟩
     next hc =>
-      simp [spreadChoice_not_omitted on off hit, hs, hc]
+      simp [spreadChoice_not_omitted hit, hs, hc]
 
 theorem arrayElementsProgress :
     ArrayProgress src (run (incremental extra) src d .array_element ctx) := by

@@ -1,4 +1,5 @@
 import Spec.TypeScript.Full.ArrayItemsRun
+import Spec.TypeScript.Full.AssignmentOmission
 import Spec.TypeScript.Full.DriverRun
 
 namespace Spec.TypeScript.Full
@@ -156,51 +157,14 @@ theorem incremental_spread_not_omitted
   rw [incremental_spread_kind hit]
   decide
 
-private theorem yieldChoice_hit {a b : Body .yield_expression Node}
-    (hit : eval src call ctx pos (.choice a b) = .hit node stop tr) :
-    eval src call ctx pos a = .hit node stop tr ∨ eval src call ctx pos b = .hit node stop tr := by
-  rw [eval] at hit
-  split at hit
-  · exact .inr hit
-  · exact .inl hit
-
 theorem incremental_yield_kind
     (hit : run (incremental extra) src d .yield_expression ctx pos = .hit node stop tr) :
-    node.kind = .yieldExpression := by
-  have result := incremental_hit_full hit
-  cases d with
-  | zero => cases result
-  | succ d =>
-    change eval src (run grammar src d) ctx pos yieldExpression = _ at result
-    rw [yieldExpression] at result
-    rcases yieldChoice_hit result with delegate | rest
-    · obtain ⟨_, _, inner, _⟩ := eval_tag_hit.mp delegate
-      obtain ⟨⟨⟨_, _⟩, _, _⟩, _, rfl⟩ := eval_mapWithContext_hit.mp inner
-      rfl
-    rcases yieldChoice_hit rest with value | bare
-    · obtain ⟨_, _, inner, _⟩ := eval_tag_hit.mp value
-      obtain ⟨⟨⟨_, _⟩, _, _⟩, _, rfl⟩ := eval_mapWithContext_hit.mp inner
-      rfl
-    · obtain ⟨_, _, inner, _⟩ := eval_tag_hit.mp bare
-      obtain ⟨_, _, rfl⟩ := eval_mapWithContext_hit.mp inner
-      rfl
+    node.kind = .yieldExpression :=
+  Produces.runHit yieldExpression (by intros; rfl) yieldExpression_kind (incremental_hit_full hit)
 
-theorem incremental_assignment_not_omitted (on : extra .assignment_expression = true)
-    (off : extra .arrow_function = false)
+theorem incremental_assignment_not_omitted
     (hit : run (incremental extra) src d .assignment_expression ctx pos = .hit node stop tr) :
-    node.kind ≠ .omittedExpression := by
-  cases d with
-  | zero => cases hit
-  | succ d =>
-    rw [run, runFrom_incremental_assignment d on off, afterYieldReply] at hit
-    cases hy : runFrom (incremental extra) src d none .yield_expression ctx pos with
-    | fail why =>
-      rw [hy] at hit
-      cases why <;> cases d <;> simp [choiceReply, markReply] at hit
-    | hit v q first =>
-      rw [hy] at hit
-      cases hit
-      rw [incremental_yield_kind (extra := extra) (d := d) (ctx := ctx) hy]
-      decide
+    node.kind ≠ .omittedExpression :=
+  assignment_not_omitted (incremental_hit_full hit)
 
 end Spec.TypeScript.Full
