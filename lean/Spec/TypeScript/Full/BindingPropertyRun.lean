@@ -108,7 +108,7 @@ private theorem eval_renamedProduction :
         (call .binding_name ctx) (call .initializer ctx) := by
   dsimp only [renamedProduction]
   rw [eval_tag, ite_eq_left (by rfl), eval_mapWithContext]
-  simp only [eval_opt, eval_cut, eval_propertyColon, eval, renamedReply]
+  simp only [eval_opt, eval_propertyColon, eval, renamedReply]
   cases call .rest_binding ctx pos with
   | fail why =>
     cases why
@@ -117,12 +117,12 @@ private theorem eval_renamedProduction :
       | fail => rfl
       | hit k q first =>
         simp only [renamedKey]
-        cases cutReply q (propertyColon src ctx.mode q) with
-        | fail => rfl
+        cases propertyColon src ctx.mode q with
+        | fail why => cases why <;> rfl
         | hit _ p colon =>
-          simp only [renamedTarget]
-          cases cutReply p (call .binding_name ctx p) with
-          | fail => rfl
+          simp only [cutReply, renamedTarget]
+          cases call .binding_name ctx p with
+          | fail why => cases why <;> rfl
           | hit n last tr =>
             simp only [propertyFinish]
             cases optReply last (call .initializer ctx last) <;>
@@ -167,6 +167,7 @@ theorem eval_bindingProperty :
       cases call .binding_identifier ctx pos with
       | fail why => cases why <;> rfl
       | hit name q tr =>
+        dsimp only
         cases hasPropertyColon src ctx.mode q
         · simp only [Bool.false_eq_true, ↓reduceIte, propertyFinish]
           cases call .initializer ctx q with
@@ -179,6 +180,7 @@ theorem eval_bindingProperty :
     cases call .binding_identifier ctx p with
     | fail why => cases why <;> rfl
     | hit name q tr =>
+      dsimp only
       cases hasPropertyColon src ctx.mode q
       · simp only [Bool.false_eq_true, ↓reduceIte, propertyFinish]
         cases call .initializer ctx q with
