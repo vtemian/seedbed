@@ -1055,6 +1055,10 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
         Some(base) => (base, false),
         None => (scope, true),
     };
+    let (scope, parameter_outer_await) = match scope.strip_suffix("OuterAwait") {
+        Some(base) => (base, true),
+        None => (scope, false),
+    };
     let (scope, permit_const_modifier, stop_at_static_block) = match scope {
         "root" => ("ordinary", false, false),
         "permitConst" => ("ordinary", true, false),
@@ -1085,6 +1089,7 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
         allow_in,
         yield_context,
         await_context,
+        parameter_outer_await,
         ambient,
         type_probe,
         jsx_entry,

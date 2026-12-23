@@ -4100,7 +4100,7 @@ for (const { name, text, scope, pos, code, error, start, tree, trace, marks } of
 for (const [ext, seen] of modifierListCoverage) {
   const ordinary = ext === 'd.ts' ? 'ambient' : 'root'
   const extra = ext === 'd.ts' ? [] : ['hit.permitConst', 'miss.permitConst', 'hit.stopStatic',
-    'miss.stopStatic', 'hit.asyncGenerator', 'secondStatic', 'staticBlock', 'all']
+    'miss.stopStatic', 'hit.asyncGeneratorOuterAwait', 'secondStatic', 'staticBlock', 'all']
   assert.deepEqual(seen, new Set(['hit.' + ordinary, 'miss.' + ordinary, 1010, 1260,
     'probe', 'decorator', ...extra]), ext)
 }

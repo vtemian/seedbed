@@ -17,6 +17,7 @@ def project (ctx : Initial.Context) : Context :=
     allow_in := ctx.flags.allowIn
     yield_context := ctx.flags.yieldContext
     await_context := ctx.flags.awaitContext
+    parameter_outer_await := ctx.flags.parameterOuterAwait
     decorator := ctx.flags.decorator
     allow_conditional_type := ctx.flags.allowConditionalType
     in_with_statement := ctx.flags.inWithStatement

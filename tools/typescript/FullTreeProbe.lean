@@ -2834,7 +2834,7 @@ private def modifierListCases : IO (Array Json) := do
           ("out static r\\u0065adonly T", 1260)]),
       ("stopStatic", root.enter .classModifiers, "class C {", " }", members.map (·, 0)),
       ("stopStatic", root.enter .classModifiers, "class C { @d", " }", [("public static x;", 0)]),
-      ("asyncGenerator", outer.enter .parameterModifiers, "async function* f(){function* g(",
+      ("asyncGeneratorOuterAwait", outer.enter .parameterModifiers, "async function* f(){function* g(",
         ") {}}", [("public readonly x:T", 0)])]
     for (scope, ctx, before, after, samples) in ordinary ++ (if ambient then [] else special) do
       let pos := before.toUTF8.size
