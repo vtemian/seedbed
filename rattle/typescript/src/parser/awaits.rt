@@ -5,6 +5,7 @@ ghost { use Rattle.seedbed_typescript.specs.AwaitRole as role };
 ghost { use Rattle.seedbed_typescript.specs.AwaitRows as rows };
 ghost { use Rattle.seedbed_typescript.specs.AwaitScan as marks };
 ghost { use Rattle.seedbed_typescript.specs.ScheduleScan as entries };
+ghost { use Rattle.seedbed_typescript.specs.AwaitPlan as replay };
 
 #[total]
 fn await_name(s: &[u8], node: Node) -> bool
@@ -159,9 +160,64 @@ fn schedule(s: &[u8], nodes: &[Node], flags: &[bool], hi: usize) -> Vec<(usize, 
     out
 }
 
+#[total]
+pub(super) fn plan(s: &[u8], nodes: &[Node]) -> Vec<(usize, bool)>
+    ensures plan { replay.Answer s.now nodes.now result }
+{
+    if nodes.len() < 2 {
+        return Vec::new();
+    }
+    if !external::is_external(s, nodes) {
+        return Vec::new();
+    }
+    let hi = nodes.len() - 2;
+    let flags = await_flags(s, nodes, hi);
+    if !marked_child(s, nodes, &flags, 0, hi, SOURCE_FILE) {
+        return Vec::new();
+    }
+    schedule(s, nodes, &flags, hi)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Node, active, await_flags, await_name, child_role, marked_child, node_flag, parse, passes, previous, schedule};
+    use super::{Node, active, await_flags, await_name, child_role, marked_child, node_flag, parse, passes, plan, previous, schedule};
+
+    fn selection(source: &[u8], count: usize) {
+        let Ok(nodes) = parse(source, false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(plan(source, &nodes).len(), count);
+    }
+
+    #[test]
+    fn compiler_schedule_after_multibyte_trivia() {
+        let source = b"/*\xcf\x80*/export {};\n await(p); y;";
+        let Ok(nodes) = parse(source, false) else {
+            assert!(false);
+            return;
+        };
+        let entries = plan(source, &nodes);
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries[0], (27, false));
+        assert_eq!(entries[1], (16, true));
+        assert_eq!(entries[2], (0, false));
+    }
+
+    #[test]
+    fn reparse_requires_both_module_and_file_flag() {
+        assert!(plan(b"", &[]).is_empty());
+        selection(b"", 0);
+        selection(b"await(p);", 0);
+        selection(b"await(p); import a = b.c;", 0);
+        selection(b"await(p); import a = require('x');", 2);
+        selection(b"await(p); export {};", 2);
+        selection(b"export {}; obj.await;", 0);
+        selection(b"export {}; function f(@await() x:T) {}", 0);
+        selection(b"export {}; function f(@await() x:T) {} await(p);", 3);
+        selection(b"await(p); function f(){return import.meta;}", 2);
+        selection(b"await(p); function f(){return new.meta;}", 0);
+    }
 
     #[test]
     fn schedules_use_full_starts_in_reverse_statement_order() {

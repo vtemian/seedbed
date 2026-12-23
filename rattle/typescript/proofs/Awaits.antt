@@ -59,3 +59,26 @@ pub parser-awaits-schedule-returns-clause-starts :
     needs.parser-awaits-schedule-returns-clause-starts-goal
 parser-awaits-schedule-returns-clause-starts known =
     entries.end known.loop-pos.invariant known.loop-pos-test.is
+
+pub parser-awaits-plan-returns-then-len-lt2-clause-plan :
+    needs.parser-awaits-plan-returns-then-len-lt2-clause-plan-goal
+parser-awaits-plan-returns-then-len-lt2-clause-plan known =
+    rw known.new.ensures.value (entries.short (grind))
+
+pub parser-awaits-plan-returns-then-not-is_external-clause-plan :
+    needs.parser-awaits-plan-returns-then-not-is_external-clause-plan-goal
+parser-awaits-plan-returns-then-not-is_external-clause-plan known =
+    rw known.new-then-not-is_external.ensures.value
+        (entries.local-file known.is_external.ensures.module known.if-not-is_external.is)
+
+pub parser-awaits-plan-returns-then-not-marked_child-clause-plan :
+    needs.parser-awaits-plan-returns-then-not-marked_child-clause-plan-goal
+parser-awaits-plan-returns-then-not-marked_child-clause-plan known =
+    rw known.new-then-not-marked_child.ensures.value
+        (entries.unmarked (grind) known.if-not-marked_child.is)
+
+pub parser-awaits-plan-returns-clause-plan :
+    needs.parser-awaits-plan-returns-clause-plan-goal
+parser-awaits-plan-returns-clause-plan known =
+    entries.select known.is_external.ensures.module known.if-not-is_external.is
+        (grind) known.if-not-marked_child.is (grind)
