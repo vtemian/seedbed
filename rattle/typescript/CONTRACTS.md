@@ -39,8 +39,8 @@ and separate JSON entry point are outside this inventory.
 
 | Status | Functions | Meaning |
 | --- | ---: | --- |
-| Mapped | 212 | Corresponding Rattle production identified |
-| Partial | 16 | Known limitation listed alongside the production |
+| Mapped | 213 | Corresponding Rattle production identified |
+| Partial | 15 | Known limitation listed alongside the production |
 | Support | 17 | Shared operation or repeated parsing pattern |
 | Pending | 0 | No matching production |
 | All | 245 | Reachable names in the selected families |

@@ -3102,6 +3102,17 @@ depth limit from calls that follow the compiler’s choice. It does not
 assert equivalent recovery or prove the compiler’s implementation of
 the selected child.
 
+[InvalidNameAgreement](specs/InvalidNameAgreement.antt) covers the four
+declaration heads handled by `parseErrorForInvalidName`. The extractor
+checks each call in the compiler and records its missing-name token and
+two diagnostic codes. On the unterminated identifier branch of
+`expression_statement`, the reported error agrees in both directions
+with that table and the scanner priority rule. A scanner error wins a
+tie, and an unterminated block comment keeps its own diagnostic. Changing
+the generated code 2457 to 2456 broke both directions. The enclosing
+missing-semicolon recovery remains partial. Run `node oracle.mjs tree
+name-diagnostics ../bazel-bin/typescript/tree` for the 58 TS and TSX cases.
+
 [CompilerLists](specs/CompilerLists.antt) gives the stop conditions
 for all 26 contexts of `isListTerminator`. The [list inventory](CONTRACTS.md#compiler-list-calls)
 links the 30 ordinary, bracketed and delimited calls to 23 contexts.

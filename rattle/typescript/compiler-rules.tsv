@@ -53,7 +53,7 @@ parseErrorAt	support	-	The parser returns one code and byte offset
 parseErrorAtCurrentToken	support	-	Parser.fail uses the current token
 parseErrorAtPosition	support	-	Diagnostic carries a byte offset
 parseErrorAtRange	support	-	The diagnostic projection omits end offsets
-parseErrorForInvalidName	partial	expression_statement	Only selected invalid names have specialized diagnostics
+parseErrorForInvalidName	mapped	expression_statement	-
 parseErrorForMissingSemicolonAfter	partial	expression_statement,parse_jump	Tagged templates can report a different first error
 parseExpected	support	-	Parser.expect
 parseExpectedMatchingBrackets	support	-	Parser.expect without related diagnostic ranges
