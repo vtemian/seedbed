@@ -107,6 +107,7 @@ theorem paren_at_spec (src : Slice U8) (mode : token.Mode) (pos : Usize)
     case false =>
       simp only [Bool.false_eq_true, ↓reduceIte, other_eq, Std.bind_ok, WP.spec_ok,
         readDecision, decode_encode]
+      cases specTokenKind first.kind <;> rfl
     simp only [↓reduceIte]
     apply WP.spec_bind (following_spec src mode first.span.stop .Question ctx hm)
     intro pair h
