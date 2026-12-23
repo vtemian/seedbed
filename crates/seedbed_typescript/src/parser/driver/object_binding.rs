@@ -159,11 +159,11 @@ mod tests {
         step
     }
 
-    fn finish_empty_slot(src: &[u8], state: &mut Parser, step: Step, stop: usize) -> Step {
+    fn finish_empty_slot(src: &[u8], state: &mut Parser, step: Step, cursor: usize) -> Step {
         let Step::Call(Rule::Node(NodeRule::BindingProperty), child, frame) = step else {
             panic!("expected a final property attempt")
         };
-        assert_eq!(child.pos, stop);
+        assert_eq!(child.pos, cursor);
         let miss = StageError::Parse(ParseError::Miss);
         resume(src, state, frame, Err(miss))
     }
