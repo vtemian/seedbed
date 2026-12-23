@@ -9,6 +9,7 @@ from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Layout
 use Rattle.seedbed_typescript.specs.CompilerFields as schema
 use Rattle.seedbed_typescript.specs.CompilerKinds as ts
 use Rattle.seedbed_typescript.specs.KindAgreement as kinds
+use Rattle.seedbed_typescript.specs.ExpressionAgreement cap as expressions
 use Rattle.seedbed_typescript.specs.FlowFields cap as flow
 use Rattle.seedbed_typescript.specs.SimpleFields cap as simple
 use Rattle.seedbed_typescript.specs.JumpFields cap as jumps
@@ -43,17 +44,17 @@ condition (flow.repeat a d) = schema.do-statement (test d) (arm a)
 expression : {s : List ℕ} {start stop k : ℕ} {v : View} →
     simple.Shape s start stop k v → Layout k v
 unfolding join
-expression (simple.plain {k} h _) = schema.expression-statement (row ((kinds.expression k).1 (inl h)))
+expression (simple.plain _ d) = schema.expression-statement (expressions.expression d)
 expression {start = start} {stop} (simple.label {end} {i} {begin} {k} {name} {kids} d) =
     schema.labeled-statement {slot-label = add nil 80 start end name} {slot-statement = add nil k begin stop kids}
         (row refl) (arm (i, begin, stop, d))
 
 jump : {s : List ℕ} {k end : ℕ} {t : Token} {line : Bool} {v : View} →
     jumps.Child s k end t line v → Layout k v
-jump (jumps.expression {op} (inl h) e _) =
-    rw h.0 (schema.return-statement (inr (row ((kinds.expression op).1 (inl e)))))
-jump (jumps.expression {op} (inr h) e _) =
-    rw h.0 (schema.throw-statement (row ((kinds.expression op).1 (inl e))))
+jump (jumps.expression (inl h) _ d) =
+    rw h.0 (schema.return-statement (inr (expressions.expression d)))
+jump (jumps.expression (inr h) _ d) =
+    rw h.0 (schema.throw-statement (expressions.expression d))
 jump (jumps.label (inl h) _) = rw h (schema.continue-statement (inr (row refl)))
 jump (jumps.label (inr h) _) = rw h (schema.break-statement (inr (row refl)))
 jump (jumps.missing h _) = rw h (schema.throw-statement (row (grind)))
