@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Parser.DriverCut
+import Proofs.TypeScript.Parser.DriverCursorCut
 import Proofs.TypeScript.Parser.TokenEq
 import Spec.TypeScript.Full.SignatureReturnRun
 open Aeneas Aeneas.Std Result
@@ -16,7 +16,7 @@ private theorem delimiter_eq (k : token.TokenKind) :
 theorem signature_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
-    signature src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
+    signature src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .signature_return ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_signature_return _ rfl, Full.signatureReturnReply]
@@ -53,13 +53,14 @@ theorem signature_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (Initial.Context.enter_mode _ _).trans hm
     have ext : full.Extends s t := full.Extends.append_log hv ht
     apply Delivers.tagged
-    exact Delivers.cut { tokens := [specToken x] } h ext (by simp [t, ht])
+    exact Delivers.cursor_cut (q := child) (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds.1
+      { tokens := [specToken x] } h ext (by simp [t, ht])
       (ih t child (.Node .TypeOrPredicate) (ctx.enter .signatureReturn) rfl mode project hv)
 
 theorem annotation_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
-    annotation src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
+    annotation src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .return_annotation ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_return_annotation _ rfl, Full.returnAfterReply]

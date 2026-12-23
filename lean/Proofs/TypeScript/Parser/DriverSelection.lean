@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverChoice
+import Proofs.TypeScript.Parser.DriverTypeCursor
 import Spec.TypeScript.Full.SelectionRun
 open Aeneas Aeneas.Std Result
 
@@ -144,7 +145,7 @@ theorem module_declaration_spec (src : Slice U8) (s : full.Parser) (q : full.Req
 theorem tuple_element_type_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
-    Delivers src (q.depth.val + 1) (nodePost src s
+    Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
         .tuple_element_type ctx q.pos.val)) (.Call (.Node .RestType) q (.Retry q .TupleElement)) s := by
   rw [Full.run_incremental_tuple_element_type (extra := Full.driverRules) q.depth.val rfl]

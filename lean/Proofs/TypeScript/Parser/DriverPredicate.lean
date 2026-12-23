@@ -1,5 +1,5 @@
 import Proofs.TypeScript.Parser.DriverArrowKind
-import Proofs.TypeScript.Parser.DriverCut
+import Proofs.TypeScript.Parser.DriverCursorCut
 import Spec.TypeScript.Full.TypeOrPredicateRun
 open Aeneas Aeneas.Std Result
 
@@ -39,7 +39,7 @@ theorem ahead_eq (src : Slice U8) (mode : token.Mode) (q : full.Request)
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
-    start src s q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
+    start src s q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .type_or_predicate ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_type_or_predicate _ rfl, start, ahead_eq src s.mode q ctx hm hc,

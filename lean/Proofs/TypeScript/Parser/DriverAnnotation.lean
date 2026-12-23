@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Parser.DriverCut
+import Proofs.TypeScript.Parser.DriverCursorCut
 import Spec.TypeScript.Full.AnnotationRun
 open Aeneas Aeneas.Std Result
 
@@ -26,10 +26,10 @@ private theorem target_spec (src : Slice U8) (s t : full.Parser) (child : full.R
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ [colon]) (hi : child.pos.val ≤ (specSource src).length)
     (takeChild : Delivers src (child.depth.val + 1)
-      (nodePost src s (Full.annotationFinish pos (specToken colon) a))
+      (cursorPost src pos s (Full.annotationFinish pos (specToken colon) a))
       (.Call (.Node .«Type») child (.Cut s.log.live child.pos)) t) :
     target src t child s.log.live ⦃ next u => Delivers src (child.depth.val + 1)
-      (nodePost src s (Full.annotationFinish pos (specToken colon)
+      (cursorPost src pos s (Full.annotationFinish pos (specToken colon)
         (Full.typeOperandReply (specSource src) ctx child.pos.val a))) next u ⦄ := by
   have probe : child.context.type_probe = ctx.flags.typeProbe := by rw [hc]; rfl
   unfold target Full.typeOperandReply
@@ -61,13 +61,13 @@ private theorem target_spec (src : Slice U8) (s t : full.Parser) (child : full.R
         rintro ⟨next, u⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
         · exact Delivers.done ⟨ext.trans grow, Or.inl size⟩
         apply Delivers.done
-        refine ⟨ext.trans grow, _, _, _, rfl, ⟨p, rfl, built⟩, ?_⟩
+        refine ⟨ext.trans grow, _, _, _, rfl, Or.inl ⟨p, rfl, built⟩, ?_⟩
         simp [same, ht, Initial.Derivation.append]
 
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
-    start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
+    start src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .annotation ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_annotation _ rfl, Full.annotationReply]
@@ -103,7 +103,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     refine target_spec src s t child ctx q.pos.val colon _ hm hc h32 ext ht bounds.2 ?_
     rw [Full.annotationFinish]
     apply Delivers.tagged
-    exact Delivers.cut { tokens := [specToken colon] } h ext (by simp [t, ht])
+    exact Delivers.cursor_cut (q := child) (Initial.scan_valid (t := specToken colon) hi.symm).1.1.bounds.1
+      { tokens := [specToken colon] } h ext (by simp [t, ht])
       (ih t child (.Node .«Type») ctx rfl hm hc hv)
 
 end seedbed_typescript.parser.driver.annotation
