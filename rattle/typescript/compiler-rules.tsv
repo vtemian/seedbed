@@ -96,7 +96,7 @@ parseJSDocAllType	mapped	parse_base	-
 parseJSDocFunctionType	mapped	parse_base,parse_jsdoc_function	-
 parseJSDocNonNullableType	mapped	parse_base	-
 parseJSDocParameter	mapped	parse_doc_parameter	-
-parseJSDocType	partial	parse_doc_path,parse_doc_value	No scanner mode for line-leading stars
+parseJSDocType	partial	parse_doc_path,parse_doc_value	Line-leading stars are handled after spread only
 parseJSDocUnknownOrNullableType	mapped	parse_base	-
 parseJsxAttribute	mapped	attributes	-
 parseJsxAttributeName	mapped	attributes,tag_name	-
