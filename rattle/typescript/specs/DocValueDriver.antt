@@ -99,7 +99,7 @@ anchor a q n i d =
     let keep = precise q.nodes (length a.nodes) n i in
     let moved : Done cap a (record q { nodes = xs }) (Ok tt) =
         ((d.0.0, d.0.1, grind only (d.0.2, keep.0), d.0.3,
-            λ j t lt. grind only ((keep.1 j t (grind only (lt, d.0.2))).1 lt, d.0.4 j t lt)), d.1, tt, d.3) in
+            λ j t lt. grind only ((keep.1 j t (grind only (lt, d.0.2))).1 lt, d.0.4 j t lt), d.0.5, d.0.6, d.0.7), d.1, tt, d.3) in
     let cases : anchored (mark a) n i q ≡ q ⊎ anchored (mark a) n i q ≡ record q { nodes = xs } =
         grind only (keep.0) in
     elim cases [

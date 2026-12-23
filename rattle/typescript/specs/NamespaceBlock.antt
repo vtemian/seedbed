@@ -25,7 +25,7 @@ unclose p q d added =
     let row = frame.append cap (mark p) 242 q in
     ((d.0.0, d.0.1, le, d.0.3, λ i v lt.
         let eq = row.0.4 i v (grind only (lt, le)) in
-        grind only (eq, d.0.4 i v lt)), d.1, d.2, d.3)
+        grind only (eq, d.0.4 i v lt), d.0.5, d.0.6, d.0.7), d.1, d.2, d.3)
 
 convert : (m : Mark) (k : ℕ) (a p : Parser) → ModuleBody k a p → Done cap (enter a) p (Ok tt) →
     blocks.Answer cap p → Answer m k a

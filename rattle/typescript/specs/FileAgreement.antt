@@ -86,6 +86,9 @@ same-nat _ _ = grind
 same-bool : (x y : Bool) → Decision x y
 same-bool _ _ = grind
 
+same-entry : (x y : ℕ × Bool) → Decision x y
+same-entry _ _ = grind
+
 pub same-state : (u v : Parser) → Decision u v
 same-state u v =
     check (λ p. p.source.now) (items same-nat u.source.now v.source.now) λ source.
@@ -100,7 +103,10 @@ same-state u v =
     check (λ p. p.no_in) (same-bool u.no_in v.no_in) λ no-in.
     check (λ p. p.in_async) (same-bool u.in_async v.in_async) λ async.
     check (λ p. p.decorator_await) (same-bool u.decorator_await v.decorator_await) λ outer.
-    inl (grind only (source, nodes, token, issue, depth, pos, newline, tsx, gen, no-in, async, outer))
+    check (λ p. p.schedule.now) (items same-entry u.schedule.now v.schedule.now) λ schedule.
+    check (λ p. p.left) (same-nat u.left v.left) λ left.
+    check (λ p. p.reparsing) (same-bool u.reparsing v.reparsing) λ active.
+    inl (grind only (source, nodes, token, issue, depth, pos, newline, tsx, gen, no-in, async, outer, schedule, left, active))
 
 compare : {a b c x y : Parser} {r s : Step} {p : Parser} → Trace a b r x p → Trace a c s y p →
     Prefix a p → ¬ (b ≡ c × r ≡ s) → Conflict a

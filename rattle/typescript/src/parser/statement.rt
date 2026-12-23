@@ -236,6 +236,9 @@ fn starts_declaration(p: &Parser) -> bool
         generator: p.generator,
         in_async: p.in_async,
         decorator_await: p.decorator_await,
+        schedule: p.schedule,
+        left: p.left,
+        reparsing: p.reparsing,
     };
     loop {
         let action = declaration_step(&mut look);

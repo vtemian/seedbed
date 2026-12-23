@@ -19,18 +19,18 @@ Done cap a b r = Frame cap a b × Fresh b × Clear r ×
     (r ≡ Ok tt → b.depth ≡ a.depth × Moves (point a) (point b))
 
 pub same : (cap : ℕ) (p : Parser) → Frame cap p p
-same _ _ = (refl, refl, grind, (λ _. refl, grind, grind), λ _ _ _. refl)
+same _ _ = (refl, refl, grind, (λ _. refl, grind, grind), λ _ _ _. refl, refl, refl, refl)
 
 pub bump : (cap : ℕ) (p : Parser) (t : Token) (line : Bool) → Frame cap p (advance p t line)
 bump _ p _ _ =
-    (refl, refl, grind, (λ old. grind only (old), grind, grind), λ _ _ _. refl)
+    (refl, refl, grind, (λ old. grind only (old), grind, grind), λ _ _ _. refl, refl, refl, refl)
 
 pub append : (cap : ℕ) (m : Mark) (k : ℕ) (p : Parser) →
     Frame cap p (close m k p) × Root m k (close m k p) × length p.nodes < length (close m k p).nodes
 append cap m k p =
     ((refl, refl, grind with_elements, (λ _. refl, grind, grind),
         λ i d lt. get_or-append p.nodes
-            [ record { kind = k; first = m.first; start = m.start; end = p.end } ] d i lt),
+            [ record { kind = k; first = m.first; start = m.start; end = p.end } ] d i lt, refl, refl, refl),
         grind with_elements, grind with_elements)
 
 pub compose : {cap : ℕ} (a p b : Parser) {r : Step} →
@@ -76,11 +76,11 @@ pub nested : (cap : ℕ) (a b : Parser) (r : Step) →
     Done cap a (leave a b r) r × child cap (leave a b r) r ≡ b ×
         (¬ (r ≡ Ok tt) → a.depth < (leave a b r).depth)
 nested cap a b (Ok _) _ d =
-    (((d.0.0, d.0.1, d.0.2, (d.0.3.0, grind, grind), d.0.4), d.1, tt,
+    (((d.0.0, d.0.1, d.0.2, (d.0.3.0, grind, grind), d.0.4, d.0.5, d.0.6, d.0.7), d.1, tt,
         λ _. (refl, (d.3 refl).1)), grind only ((d.3 refl).0), λ bad. absurd (bad refl))
 nested cap a b (Err _) lt d =
     let bound = frame-bound {cap = cap} {a = enter a} {b = b} d.0 (grind only (lt)) in
-    (((d.0.0, d.0.1, d.0.2, (d.0.3.0, grind only (d.0.3.1), λ _. bound), d.0.4), d.1, d.2,
+    (((d.0.0, d.0.1, d.0.2, (d.0.3.0, grind only (d.0.3.1), λ _. bound), d.0.4, d.0.5, d.0.6, d.0.7), d.1, d.2,
         λ bad. absurd (grind only (bad))), refl, grind only (d.0.3.1))
 
 pub state : {cap : ℕ} (a b : Parser) → State a → Done cap a b (Ok tt) → State b

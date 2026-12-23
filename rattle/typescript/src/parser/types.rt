@@ -166,6 +166,9 @@ fn expression_constraint(p: &mut Parser, conditional: bool) -> Step
         generator: p.generator,
         in_async: p.in_async,
         decorator_await: p.decorator_await,
+        schedule: p.schedule,
+        left: p.left,
+        reparsing: p.reparsing,
     };
     let parsed = constraint_value(&mut value);
     p.token = value.token;
@@ -1490,6 +1493,7 @@ mod tests {
             let mut p = Parser {
                 source, token, end: 0, line: newline, nodes: Vec::new(), depth: 0, tsx: false,
                 error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
+                schedule: &[], left: 0, reparsing: false,
             };
             let (variadic, pos) = doc_prefix(&mut p);
             assert_eq!(variadic, spread);

@@ -17,11 +17,12 @@ from Rattle.seedbed_typescript.specs.File use Output
 abbrev pub start : List ℕ → Bool → Token → Bool → Parser
 start s tsx t line =
     record { source = record { now = s }; token = t; end = 0; line = line; error = None;
-        nodes = []; depth = 0; tsx = tsx; no_in = false; generator = false; in_async = false; decorator_await = false }
+        nodes = []; depth = 0; tsx = tsx; no_in = false; generator = false; in_async = false; decorator_await = false;
+        schedule = record { now = [] }; left = 0; reparsing = false }
 
 pub begin : (cap : ℕ) (s : List ℕ) (tsx : Bool) (t : Token) (line : Bool) →
     Look s 0 t line → Initial cap s tsx (start s tsx t line)
-begin _ _ _ _ _ look = (refl, refl, significant look, look, refl, refl, refl, refl, refl, refl, refl, refl)
+begin _ _ _ _ _ look = (refl, refl, significant look, look, refl, refl, refl, refl, refl, refl, refl, refl, (refl, refl, refl))
 
 abbrev pub eof : ℕ → Token
 eof n = record { kind = 1; start = n; end = n; code = 0; offset = 0 }
@@ -106,7 +107,7 @@ exhausted cap file p h =
     let blocked : ¬ (p.depth < cap) = grind only (h) in
     node (((λ _. (refl, refl), λ lt. absurd (blocked lt), λ lt. absurd (blocked lt),
                 λ lt. absurd (blocked lt)),
-            (refl, refl, grind, (λ _. refl, grind, λ lt. absurd (grind only (lt))), λ _ _ _. refl),
+            (refl, refl, grind, (λ _. refl, grind, λ lt. absurd (grind only (lt))), λ _ _ _. refl, refl, refl, refl),
             λ _ lt. absurd (blocked lt), λ _ lt. absurd (blocked lt), λ eq. absurd (grind only (eq))),
         (λ _ lt. absurd (blocked lt), λ _ lt. absurd (blocked lt), λ _ lt. absurd (blocked lt),
             λ _ lt. absurd (blocked lt), λ _ lt. absurd (blocked lt)),

@@ -8,4 +8,5 @@ Frame a b =
     a.source ≡ b.source × a.tsx ≡ b.tsx × length a.nodes ≤ length b.nodes ×
     ((¬ (a.error ≡ None) → b.error ≡ a.error) ×
         a.depth ≤ b.depth × (a.depth < b.depth → b.depth ≤ cap)) ×
-    ((i : ℕ) (d : Node) → i < length a.nodes → get_or b.nodes i d ≡ get_or a.nodes i d)
+    ((i : ℕ) (d : Node) → i < length a.nodes → get_or b.nodes i d ≡ get_or a.nodes i d) ×
+    a.schedule ≡ b.schedule × a.left ≡ b.left × a.reparsing ≡ b.reparsing

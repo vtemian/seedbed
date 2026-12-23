@@ -60,7 +60,7 @@ optional a x plain child d =
           let size = length-set x.nodes j row in
           let done : Done cap a b (Ok tt) =
               ((d.0.0, d.0.1, grind only (shape.0, size), d.0.3,
-                  λ i n lt. grind only (get_or-set-ne x.nodes j i row n (grind only (shape.0, lt)), d.0.4 i n lt)),
+                  λ i n lt. grind only (get_or-set-ne x.nodes j i row n (grind only (shape.0, lt)), d.0.4 i n lt), d.0.5, d.0.6, d.0.7),
                d.1, d.2, d.3) in
           let changed : last b ≡ row = grind only (size,
               get_or-set_same x.nodes j row record { kind = 0; start = 0; end = 0; first = 0 } (grind only (shape.0))) in

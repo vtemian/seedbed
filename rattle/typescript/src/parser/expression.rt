@@ -1110,6 +1110,9 @@ mod tests {
             no_in: false,
             in_async: false,
             decorator_await: true,
+            schedule: &[],
+            left: 0,
+            reparsing: false,
         }
     }
 

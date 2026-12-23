@@ -42,7 +42,7 @@ invalid cap file p cur bad =
         Invalid cap p.token.kind = grind only (bad.3) in
     let same = frame.same cap p in
     let d : Done cap p (enter p) (Err e) =
-        ((same.0, same.1, same.2, (same.3.0, grind, grind only (room)), same.4), cur.0.1,
+        ((same.0, same.1, same.2, (same.3.0, grind, grind only (room)), same.4, refl, refl, refl), cur.0.1,
             diagnostic {p = p} {n = ListError cap file p.token.kind} cur.0.1 (grind),
             λ ok. absurd (grind only (ok))) in
     let result : Run cap (statement file p (enter p) (Err e)) =

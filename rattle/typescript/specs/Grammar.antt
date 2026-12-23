@@ -22,7 +22,7 @@ Span m p =
 
 pub frame-extend : {lo hi : ℕ} {a b : Parser} → lo ≤ hi → Budget.Frame lo a b → Budget.Frame hi a b
 frame-extend larger h =
-    (h.0, h.1, h.2, (h.3.0, h.3.1, λ inc. grind only (larger, h.3.2 inc)), h.4)
+    (h.0, h.1, h.2, (h.3.0, h.3.1, λ inc. grind only (larger, h.3.2 inc)), h.4, h.5, h.6, h.7)
 
 pub frame-bound : {cap : ℕ} {a b : Parser} → Budget.Frame cap a b → a.depth ≤ cap → b.depth ≤ cap
 frame-bound h room = grind only (h.3.2, room)
@@ -32,7 +32,8 @@ frame-compose x y =
     (grind only (x.0, y.0), grind only (x.1, y.1), grind only (x.2, y.2),
         (λ old. grind only (old, x.3.0, y.3.0), grind only (x.3.1, y.3.1),
             λ inc. grind only (inc, x.3.1, y.3.1, x.3.2, y.3.2)),
-        λ i d lt. grind only (x.4 i d lt, y.4 i d (grind only (x.2, lt))))
+        λ i d lt. grind only (x.4 i d lt, y.4 i d (grind only (x.2, lt))),
+        grind only (x.5, y.5), grind only (x.6, y.6), grind only (x.7, y.7))
 
 abbrev pub Step : Type 0
 Step = Result ⊤ Diagnostic

@@ -176,6 +176,6 @@ parser-statement-parse_for-prove-2 known =
       | inl of-loop ↦ grind with_elements
       | inr rest ↦ elim rest.if-eat-else-eat.branch [
           | inl in-loop ↦ grind with_elements
-          | inr classic ↦ (grind, grind, grind with_elements, grind, λ i d lt. grind with_elements)
+          | inr classic ↦ (grind, grind, grind with_elements, grind, λ i d lt. grind with_elements, grind, grind, grind)
         ]
     ]

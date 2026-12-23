@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use List, ℕ, Bool, Ok, Err, length, false, [], No
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Node as Node, parser-Diagnostic as Diagnostic, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Tree use File as Valid
+from Rattle.seedbed_typescript.specs.FileRules 256 use Empty
 from Rattle.seedbed_typescript.specs.File use File, Initial, Report, Parse, Output
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.LookProof use Select, window, significant
@@ -12,14 +13,14 @@ abbrev pub Start : List ℕ → List Token → Bool → Parser → Type 0
 Start s ts tsx p =
     p.source.now ≡ s × p.tsx ≡ tsx × Select s ts false p.token p.line ×
     p.end ≡ 0 × p.depth ≡ 0 × p.nodes ≡ [] × p.error ≡ None ×
-    p.no_in ≡ false × p.generator ≡ false × p.in_async ≡ false × p.decorator_await ≡ false
+    p.no_in ≡ false × p.generator ≡ false × p.in_async ≡ false × p.decorator_await ≡ false × Empty p
 
 pub initial : {s : List ℕ} {ts : List Token} {tsx : Bool} {p : Parser} →
     Tokens s ts → Initial s tsx p → Start s ts tsx p
 initial {ts = ts} tokens origin =
     let first = (window {ts = ts} (tokens.0, forward tokens.1, tokens.2)).0 origin.3 in
     (origin.0, origin.1, first, origin.4, origin.5, origin.6, origin.7,
-        origin.8, origin.9, origin.10, origin.11)
+        origin.8, origin.9, origin.10, origin.11, origin.12)
 
 abbrev Bridge : List ℕ → List Token → Bool → Type 0
 Bridge s ts tsx = (p : Parser) → Start s ts tsx p → Initial s tsx p
@@ -27,7 +28,7 @@ Bridge s ts tsx = (p : Parser) → Start s ts tsx p → Initial s tsx p
 bridge : {s : List ℕ} {ts : List Token} {tsx : Bool} → Tokens s ts → Bridge s ts tsx
 bridge {s} {ts} tokens p d =
     let first : Look s 0 p.token p.line = (window {ts = ts} (tokens.0, forward tokens.1, tokens.2)).1 d.2 in
-    (d.0, d.1, significant first, first, d.3, d.4, d.5, d.6, d.7, d.8, d.9, d.10)
+    (d.0, d.1, significant first, first, d.3, d.4, d.5, d.6, d.7, d.8, d.9, d.10, d.11)
 
 abbrev pub Reading : List ℕ → List Token → Bool → Output → Type 0
 Reading s ts tsx out =

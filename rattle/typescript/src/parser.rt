@@ -94,6 +94,9 @@ struct Parser<'a> {
     generator: bool,
     in_async: bool,
     decorator_await: bool,
+    schedule: &'a [(usize, bool)],
+    left: usize,
+    reparsing: bool,
 }
 
 #[total]
@@ -216,7 +219,9 @@ impl<'a> Parser<'a> {
             self.new.nodes ≡ take saved.count self.old.nodes × self.new.no_in ≡ saved.no_in ×
             self.new.generator ≡ saved.generator × self.new.in_async ≡ saved.in_async ×
             self.new.decorator_await ≡ saved.decorator_await ×
-            self.new.source ≡ self.old.source × self.new.tsx ≡ self.old.tsx
+            self.new.source ≡ self.old.source × self.new.tsx ≡ self.old.tsx ×
+            self.new.schedule ≡ self.old.schedule × self.new.left ≡ self.old.left ×
+            self.new.reparsing ≡ self.old.reparsing
         }
     {
         self.token = saved.token;
@@ -674,6 +679,9 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
         no_in: false,
         in_async: false,
         decorator_await: false,
+        schedule: &[],
+        left: 0,
+        reparsing: false,
     };
     let result = file(&mut p);
     let pending = if let Err(d) = result {

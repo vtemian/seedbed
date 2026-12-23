@@ -50,7 +50,7 @@ Expression mode a b r = (d : ExpressionConstraint mode a b r) ×
     ((g : Goal) → Need (ExpressionConstraintCalls d) g → Run g)
 
 restore : (a x : Parser) (r : Step) → Done cap (record a { nodes = [] }) x r → Done cap a (resume a x) r
-restore a x r d = ((d.0.0, d.0.1, grind, d.0.3, λ _ _ _. refl), d.1, d.2, d.3)
+restore a x r d = ((d.0.0, d.0.1, grind, d.0.3, λ _ _ _. refl, d.0.5, d.0.6, d.0.7), d.1, d.2, d.3)
 
 pub total : (mode : Bool) (a : Parser) → Ready cap 6 a → Inputs (cost cap 2 a) →
     Answer cap (Expression mode) a
@@ -77,7 +77,7 @@ total mode a cur inputs =
                     let preserved = (out.1.0 refl).2 in
                     let full = frame.compose a q p pre done in
                     let added : Done cap p b (Ok tt) =
-                        ((refl, refl, preserved.0, (λ _. refl, grind, grind), preserved.1),
+                        ((refl, refl, preserved.0, (λ _. refl, grind, grind), preserved.1, refl, refl, refl),
                             done.1, tt, λ _. (refl, cursor.identity)) in
                     (b, Ok tt, (with-value {x = x} {p = p} {ok = true} value.0 tail.0 out.1 refl
                         (λ _. refl) (λ bad. absurd (grind only (bad))),
