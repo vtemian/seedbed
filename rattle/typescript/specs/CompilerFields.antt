@@ -83,6 +83,18 @@ abbrev pub NamedExportBindings : ℕ → Type 0
 NamedExportBindings k =
     (280 ≤ k × k ≤ 281)
 
+abbrev pub Modifier : ℕ → Type 0
+Modifier k =
+    (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) ⊎ (123 ≤ k × k ≤ 126) ⊎ (128 ≤ k × k ≤ 129) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎ (147 ≤ k × k ≤ 148) ⊎ (k ≡ 164)
+
+abbrev pub EqualsGreaterThanToken : ℕ → Type 0
+EqualsGreaterThanToken k =
+    (k ≡ 39)
+
+abbrev pub ConciseBody : ℕ → Type 0
+ConciseBody k =
+    (9 ≤ k × k ≤ 11) ⊎ (14 ≤ k × k ≤ 15) ⊎ (80 ≤ k × k ≤ 81) ⊎ (k ≡ 97) ⊎ (k ≡ 102) ⊎ (k ≡ 106) ⊎ (k ≡ 108) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎ (210 ≤ k × k ≤ 237) ⊎ (k ≡ 239) ⊎ (k ≡ 242) ⊎ (k ≡ 283) ⊎ (285 ≤ k × k ≤ 286) ⊎ (k ≡ 289)
+
 abbrev pub BinaryOperatorToken : ℕ → Type 0
 BinaryOperatorToken k =
     (k ≡ 28) ⊎ (k ≡ 30) ⊎ (32 ≤ k × k ≤ 38) ⊎ (40 ≤ k × k ≤ 45) ⊎ (48 ≤ k × k ≤ 53) ⊎ (56 ≤ k × k ≤ 57) ⊎ (k ≡ 61) ⊎ (64 ≤ k × k ≤ 79) ⊎ (103 ≤ k × k ≤ 104)
@@ -245,6 +257,14 @@ pub data Layout : ℕ → View → Type 0 where
         Many ModifierLike slot-modifiers →
         Optional ts.Expression slot-moduleSpecifier →
         Layout 279 (join slot-modifiers (join slot-exportClause (join slot-moduleSpecifier slot-attributes)))
+    arrow-function : {slot-body slot-equalsGreaterThanToken slot-modifiers slot-parameters slot-type slot-typeParameters : View} →
+        One ConciseBody slot-body →
+        One EqualsGreaterThanToken slot-equalsGreaterThanToken →
+        Many Modifier slot-modifiers →
+        Many ParameterDeclaration slot-parameters →
+        Optional ts.TypeNode slot-type →
+        Many TypeParameterDeclaration slot-typeParameters →
+        Layout 220 (join slot-modifiers (join slot-typeParameters (join slot-parameters (join slot-type (join slot-equalsGreaterThanToken slot-body)))))
     binary-expression : {slot-left slot-operatorToken slot-right : View} →
         One ts.Expression slot-left →
         One BinaryOperatorToken slot-operatorToken →

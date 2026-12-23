@@ -309,7 +309,7 @@ export function statementFields(visit = ts.forEachChild) {
 export function operatorFields(visit = ts.forEachChild) {
   const kinds = new Set([
     ts.SyntaxKind.BinaryExpression, ts.SyntaxKind.AsExpression, ts.SyntaxKind.SatisfiesExpression,
-    ts.SyntaxKind.ConditionalExpression, ts.SyntaxKind.YieldExpression
+    ts.SyntaxKind.ConditionalExpression, ts.SyntaxKind.YieldExpression, ts.SyntaxKind.ArrowFunction
   ])
   return nodeFields(kind => kinds.has(kind), visit)
 }

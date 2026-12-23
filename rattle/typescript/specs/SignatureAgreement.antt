@@ -2,6 +2,8 @@ from RattleGenerated.Prelude use ℕ, List, Bool, inl, inr, refl, ◌≡◌
 mod SignatureAgreement (cap : ℕ) where
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.Fields use join
+from Rattle.seedbed_typescript.specs.Goals use ArrowHead
+use Rattle.seedbed_typescript.specs.ArrowFields cap as heads
 from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Optional, Layout
 from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc, modifiers
 use Rattle.seedbed_typescript.specs.CompilerKinds as ts
@@ -108,3 +110,21 @@ routine {v = v} d =
     let eq : v ≡ join d.2 (join f.4 (join f.5 (join t.0 (join t.1 (join t.2 t.3))))) =
         grind only (f.11, t.8, assoc (join d.2 f.4) f.5 f.6, assoc d.2 f.4 (join f.5 f.6)) in
     rw eq (schema.function-declaration (star f.8) t.7 (modifiers d.3) (function-name f.9) t.5 t.6 t.4)
+
+async-mod : {async : Bool} {v : View} → heads.Modifier async v → Many schema.Modifier v
+async-mod heads.plain = schema.empty
+async-mod heads.keyword = schema.append schema.empty (grind)
+
+pub arrow : {h : ArrowHead} {v body : View} →
+    heads.Shape h v → One schema.ConciseBody body → Layout 220 (join v body)
+unfolding join
+arrow {v = v} {body} d b =
+    let a = d.4 in
+    let token = add nil 39 d.2 d.3 nil in
+    let tail = join token body in
+    let eq : join v body ≡ join a.0 (join a.2 (join a.3 (join a.4 tail))) =
+        grind only (d.5, a.8, a.6.3, assoc d.1 token body, assoc a.0 a.1 tail,
+            assoc (join a.2 a.3) a.4 tail, assoc a.2 a.3 (join a.4 tail)) in
+    rw eq (schema.arrow-function {slot-equalsGreaterThanToken = token}
+        b (row refl) (async-mod a.5) (series schema.ParameterDeclaration refl a.6.1)
+        (result a.6.2) (series schema.TypeParameterDeclaration refl a.6.0))
