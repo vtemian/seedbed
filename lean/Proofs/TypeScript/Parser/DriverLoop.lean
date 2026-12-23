@@ -64,41 +64,8 @@ theorem Delivers.run {q : full.Request} {k : rule.Rule}
   subst top
   simpa using result
 
-def NodeValue (src : Source) (out : full.Parser) (x : dispatch.Value) (v : Full.Node)
-    (stop : Nat) : Prop :=
-  ∃ p, x = .Node p ∧ full.NodeRel src out p v stop
-
-def EntryRel (src : Source) :
-    (owner : Rule) → full.Parser → dispatch.Value → Full.Value owner → Nat → Prop
-  | .initializer | .assignment_expression | .yield_expression => NodeValue src
-  | _ => dispatch.ValueRel src
-
-theorem EntryRel.forward {source : Source} {owner : Rule} (off : Full.driverRules owner ≠ true) :
-    EntryRel source owner = dispatch.ValueRel source := by
-  unfold Full.driverRules at off
-  split at off <;> try contradiction
-  unfold EntryRel
-  split <;> first | rfl | contradiction
-
-theorem EntryRel.value {source : Source} {owner : Rule} {out : full.Parser} {x : dispatch.Value}
-    {v : Full.Value owner} {stop : Nat} (h : EntryRel source owner out x v stop) :
-    dispatch.ValueRel source out x v stop := by
-  unfold EntryRel at h
-  split at h
-  all_goals first | exact h | (obtain ⟨p, rfl, rel⟩ := h; exact ⟨v, HEq.rfl, rel⟩)
-
-theorem change_relation {B : Type} {s out : full.Parser} {reply : Reply} {a : Initial.Reply B}
-    {left right : full.Parser → dispatch.Value → B → Nat → Prop}
-    (post : dispatch.StagePost left s reply out a)
-    (convert : ∀ x v stop tr, a = .hit v stop tr → left out x v stop → right out x v stop) :
-    dispatch.StagePost right s reply out a := by
-  refine ⟨post.1, ?_⟩
-  have result := post.2
-  cases reply with
-  | Err err => cases err <;> exact result
-  | Ok x =>
-    obtain ⟨v, stop, tr, hit, rel, tokens⟩ := result
-    exact ⟨v, stop, tr, hit, convert x v stop tr hit rel, tokens⟩
+abbrev NodeValue := dispatch.NodeValue
+abbrev EntryRel := dispatch.EntryRel
 
 def Children (src : Slice U8) (d : Nat) : Prop :=
   ∀ (s : full.Parser) (q : full.Request) (k : rule.Rule) (ctx : Initial.Context),

@@ -100,8 +100,8 @@ theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Chil
     · have eq : i.val = d := by scalar_tac
       rw [ite_eq_left active, hd, ← eq]
       exact beginRule_spec src s { q with depth := i } _ ctx hm hc h h32 (eq.symm ▸ ih) _ active
-    rw [ite_eq_right active, EntryRel.forward active, forward_answer _ _ _ _ _ active, forward]
-    apply WP.spec_bind (dispatch.parse_rule_spec src s q k ctx hm hc h h32)
+    rw [ite_eq_right active, forward_answer _ _ _ _ _ active, forward]
+    apply WP.spec_bind (dispatch.parse_rule_entry_spec src s q k ctx hm hc h h32)
     rintro ⟨v, t⟩ result
     simp
     exact Delivers.done result
@@ -115,7 +115,7 @@ theorem probe_incremental_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
           q.depth.val (rule.decode k) ctx q.pos.val) ⦄ := by
   apply WP.spec_mono (Delivers.run (enter_spec src h32 q.depth.val s q k ctx rfl hm hc h))
   rintro ⟨r, out⟩ post
-  exact change_relation post (fun _ _ _ _ _ => EntryRel.value)
+  exact dispatch.StagePost.value (owner := rule.decode k) post
 
 private theorem completed {α : Type} {src : Source} {s out : full.Parser} {r : Reply}
     {a b : Initial.Reply α} (grows : Initial.PendingStable a b)

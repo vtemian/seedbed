@@ -49,12 +49,18 @@ end dispatch
 
 namespace driver
 
-abbrev valuePost {B : Type} (src : Slice U8) (s : full.Parser) (a : Initial.Reply B) : Post :=
-  fun r out => dispatch.StagePost (dispatch.ValueRel (specSource src)) s r out a
+abbrev relatedPost {B : Type} (rel : full.Parser → dispatch.Value → B → Nat → Prop)
+    (s : full.Parser) (a : Initial.Reply B) : Post :=
+  fun r out => dispatch.StagePost rel s r out a
+
+abbrev valuePost {B : Type} (src : Slice U8) :=
+  relatedPost (B := B) (dispatch.ValueRel (specSource src))
+
+abbrev nodePost (src : Slice U8) := relatedPost (NodeValue (specSource src))
 
 variable {src : Slice U8} {s : full.Parser} {depth : Nat} {step : Step}
   {q : full.Request} {k : rule.Rule} {owner : Rule} {label : String}
-  {B : Type} {a b : Initial.Reply B}
+  {B : Type} {a b : Initial.Reply B} {rel : full.Parser → dispatch.Value → B → Nat → Prop}
 
 theorem Delivers.mono {Q R : Post} (h : Delivers src depth Q step s)
     (weaken : ∀ r out, Q r out → R r out) : Delivers src depth R step s := by
@@ -70,12 +76,12 @@ theorem Children.value (ih : Children src depth) (s : full.Parser) (q : full.Req
         (rule.decode k) ctx q.pos.val)) next t ⦄ := by
   apply WP.spec_mono (ih s q k ctx hd hm hc h)
   rintro ⟨next, t⟩ start
-  exact start.mono fun _ _ post => change_relation post (fun _ _ _ _ _ => EntryRel.value)
+  exact start.mono fun _ _ post => dispatch.StagePost.value (owner := rule.decode k) post
 
 theorem Delivers.forward
-    (start : enter src s q k ⦃ next t => Delivers src q.depth.val (valuePost src s a) next t ⦄) :
+    (start : enter src s q k ⦃ next t => Delivers src q.depth.val (relatedPost rel s a) next t ⦄) :
     Delivers src (q.depth.val + 1)
-      (valuePost src s (Initial.markReply owner label q.pos.val a)) (.Call k q .Forward) s := by
+      (relatedPost rel s (Initial.markReply owner label q.pos.val a)) (.Call k q .Forward) s := by
   apply Delivers.call (Nat.lt_succ_self _) start
   intro r t post
   rw [resume, WP.spec_ok]
@@ -91,11 +97,11 @@ private theorem resume_keep {r : Reply} (next : Next) (hne : r ≠ .Err (.Parse 
     | Parse e => cases e <;> first | rfl | exact False.elim (hne rfl)
 
 theorem Delivers.choice {next : Next}
-    (start : enter src s q k ⦃ step t => Delivers src q.depth.val (valuePost src s a) step t ⦄)
+    (start : enter src s q k ⦃ step t => Delivers src q.depth.val (relatedPost rel s a) step t ⦄)
     (rest : ∀ t : full.Parser, full.Extends s t → t.log.tokens = s.log.tokens →
-      retry q next ⦃ step => Delivers src (q.depth.val + 1) (valuePost src t b) step t ⦄) :
+      retry q next ⦃ step => Delivers src (q.depth.val + 1) (relatedPost rel t b) step t ⦄) :
     Delivers src (q.depth.val + 1)
-      (valuePost src s (Initial.choiceReply (Initial.markReply owner label q.pos.val a) b))
+      (relatedPost rel s (Initial.choiceReply (Initial.markReply owner label q.pos.val a) b))
       (.Call k q (.Retry q next)) s := by
   apply Delivers.call (Nat.lt_succ_self _) start
   intro r t post
