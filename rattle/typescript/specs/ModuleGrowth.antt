@@ -12,10 +12,10 @@ from Rattle.seedbed_typescript.specs.ModuleBindings use AliasStart, awaiting
 from Rattle.seedbed_typescript.specs.ModuleRules use AliasHead, AliasHeadCalls, local-name, loaded, alias, terminate,
     imported, ExportHead, ExportHeadCalls, assigned, global-name, local-list, remote-list, exported
 
-alias-start : (a p : Parser) → AliasStart a p → Grows a p
+pub alias-start : (a p : Parser) → AliasStart a p → Grows a p
 alias-start a p d = compose (ident a d.0 d.1) (skip d.0 p d.2.1)
 
-alias-head : {cap : ℕ} {a b : Parser} → (d : AliasHead cap a b) → All (AliasHeadCalls cap d) → Grows a b
+pub alias-head : {cap : ℕ} {a b : Parser} → (d : AliasHead cap a b) → All (AliasHeadCalls cap d) → Grows a b
 alias-head {a = a} (local-name {p} d _ name) _ = compose (alias-start a p d) (entity name)
 alias-head {cap} {a} (loaded {p} {x} {y} {z} d h spec token end) next =
     let ext = compose (skip p h.0 h.1.1.1) (skip h.0 x h.2.1) in
