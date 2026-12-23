@@ -159,9 +159,11 @@ pub enum Kind {
     OmittedExpression,
     SpreadElement(NodeId),
     ArrayLiteralExpression(Items, bool),
+    ObjectLiteralExpression(Items, bool),
     ArrayBindingPattern(Items),
     ObjectBindingPattern(Items),
     ComputedPropertyName(NodeId),
+    ParenthesizedExpression(NodeId),
     BindingElement {
         dot_dot_dot_token: Option<NodeId>,
         property_name: Option<NodeId>,

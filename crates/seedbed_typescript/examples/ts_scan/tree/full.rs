@@ -2,7 +2,8 @@ use std::io;
 
 use seedbed_typescript::full::Kind::{
     ArrayBindingPattern, ArrayLiteralExpression, BinaryExpression, ComputedPropertyName,
-    NamedExports, NamedImports, ObjectBindingPattern, SpreadElement,
+    NamedExports, NamedImports, ObjectBindingPattern, ObjectLiteralExpression,
+    ParenthesizedExpression, SpreadElement,
 };
 use seedbed_typescript::{
     ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule, TokenKind, full, scan_bigint,
@@ -509,15 +510,19 @@ fn expression_fields(
     Ok((name, format!(r#"["expression",{value}]"#)))
 }
 
-fn array_fields(
+fn collection_fields(
     src: &[u8],
     state: &full::Parser,
-    items: &full::Items,
-    multi_line: bool,
+    kind: &full::Kind,
 ) -> io::Result<(&'static str, String)> {
-    let elements = items_json(src, state, items)?;
-    let fields = format!(r#"["elements",{elements}],["multiLine",{multi_line}]"#);
-    Ok(("ArrayLiteralExpression", fields))
+    let (name, field, items, multi_line) = match kind {
+        ArrayLiteralExpression(xs, flag) => ("ArrayLiteralExpression", "elements", xs, flag),
+        ObjectLiteralExpression(xs, flag) => ("ObjectLiteralExpression", "properties", xs, flag),
+        _ => return Err(io::Error::other("expected an array or object literal")),
+    };
+    let values = items_json(src, state, items)?;
+    let fields = format!(r#"["{field}",{values}],["multiLine",{multi_line}]"#);
+    Ok((name, fields))
 }
 
 fn binary_fields(
@@ -630,8 +635,13 @@ fn node_fields(
         BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right)?,
         full::Kind::OmittedExpression => ("OmittedExpression", String::new()),
         ComputedPropertyName(id) => expression_fields(src, state, "ComputedPropertyName", id)?,
+        ParenthesizedExpression(id) => {
+            expression_fields(src, state, "ParenthesizedExpression", id)?
+        }
         SpreadElement(id) => expression_fields(src, state, "SpreadElement", id)?,
-        ArrayLiteralExpression(ref xs, multi_line) => array_fields(src, state, xs, multi_line)?,
+        ArrayLiteralExpression(..) | ObjectLiteralExpression(..) => {
+            collection_fields(src, state, &node.kind)?
+        }
         full::Kind::BindingElement { .. } => {
             ("BindingElement", binding_fields(src, state, &node.kind)?)
         }
