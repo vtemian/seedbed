@@ -666,6 +666,41 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
+def positional_arguments(target):
+    lib = target / "proofs/Lib.antt"
+    use = """from ml.SeedbedPython.Types use Separated-comma_argument-con as arg_tag
+from Rattle.seedbed_python.specs.IndexedItems use arguments as arg_items
+"""
+    lib.write_text(use + lib.read_text())
+    loop = """(λ x node. (known.first_item.result, known.borrow-repeat_separated.new,
+        known.repeat_separated-sequence.result, grind only (node, known.first_item.ensures.model),
+        known.repeat_separated-sequence.ensures.items arg_tag refl arg_items f, """
+    head = loop + """inr (known.in_ok-sequence.field-0, known.in_ok-sequence.is,
+        (known.trailing_keywords-found.result, known.trailing_keywords-found.ensures.model f, """
+    rest = {
+        "-in_err-sequence": loop + """inl (known.in_err-sequence.field-0, known.in_err-sequence.is,
+            refl, known.end-state)))""",
+        "-in_err-found-2": head + "inl (known.in_err-found-2.field-0, known.in_err-found-2.is, refl, refl)))))",
+        "": head + """elim known.match-found-2.branch [
+          | inl way ↦ inr (inr (way.in-Some-found.field-0,
+              grind only (known.in_ok-found-2.is, way.in-Some-found.is),
+              (way.seq_extend.result, grind only (way.seq_extend.ensures.model, way.deref.ensures.value),
+               grind only (way.value-is, way.matched.ensures.value))))
+          | inr way ↦ inr (inl (grind only (known.in_ok-found-2.is, way.in-None-found.is),
+              grind only (way.value-is, way.new.ensures.value, way.matched-in-None.ensures.value)))
+        ]))))""",
+    }
+    positional = child_call("argument_item", rest, "known.argument_item-found.ensures.argument f")
+    choice = choice_evidence("positional_arguments", "(known.parse_kwargs.ensures.model f)",
+                             "known.positional_arguments-found.ensures.model f")
+    for rule, model, proof, cases in (
+        ("positional_arguments", "Positional", "positional_model", positional),
+        ("parse_args", "Args", "parse_args_model", native_choices.descending(choice)),
+    ):
+        paths(target, "parser/argument", rule, argument_signature(rule), "PositionalArguments", model, proof,
+              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=expression_depth(cases))
+
+
 def keyword_choice(target):
     lib = target / "proofs/Lib.antt"
     use = """from ml.SeedbedPython.Types use KeywordItem-or_starred-con as first_group,
@@ -5709,7 +5744,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
                "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
-               "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
+               "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice", "PositionalArguments",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -5838,6 +5873,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     keyword_gather(target)
     keyword_tail(target)
     keyword_choice(target)
+    positional_arguments(target)
     augassign(target)
     single_node(target)
     constants(target)

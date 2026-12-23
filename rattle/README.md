@@ -1012,6 +1012,14 @@ starts the second mode at the original position, using the parser
 returned by that miss. A hit instead tries a second group at the
 first group's end. The comma and depth guards apply before entry.
 
+`linked/PositionalArguments.antt` compares `positional_arguments`
+and `parse_args`. After the first positional item, the comma loop
+runs before the trailing keyword group. A hit appends the starred
+nodes to the positional list and returns the keyword list separately.
+A miss preserves the positional end and returns an empty keyword
+list. Only a miss on the first item retries the keyword parser at
+the original position.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

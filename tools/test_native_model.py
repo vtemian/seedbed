@@ -398,6 +398,29 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_positional_arguments_append_starred_values_and_keep_keyword_nodes_separate(self):
+        source = self.root / "src/parser/argument.rt"
+        original = (native_model.link.RATTLE / "src/parser/argument.rt").read_text()
+        source.write_text(original)
+        native_model.positional_arguments(self.root)
+        proof = self.lib.read_text()
+        for i, path in enumerate(("-in_err-found", "-else-found", "-in_err-sequence", "-in_err-found-2", "")):
+            key = f"positional_arguments-returns{path}-clause-model known = positional_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.argument_item-found.ensures.argument f", body)
+            self.assertEqual("known.first_item.ensures.model" in body, i >= 2)
+            self.assertEqual("known.repeat_separated-sequence.ensures.items arg_tag refl arg_items f" in body, i >= 2)
+            self.assertEqual("known.trailing_keywords-found.ensures.model f" in body, i >= 3)
+            self.assertEqual("way.seq_extend.ensures.model" in body, not path)
+            self.assertEqual("way.matched-in-None.ensures.value" in body, not path)
+        for path in ("-in_err-budget", "-in_err-found", "-in-Some", ""):
+            key = f"parse_args-returns{path}-clause-model known = parse_args_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.positional_arguments-found.ensures.model f" in body, path != "-in_err-budget")
+            self.assertEqual("known.parse_kwargs.ensures.model f" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/argument", original).split(),
+                         port_runtime.erase("parser/argument", source.read_text()).split())
+
     def test_keyword_choice_restarts_on_miss_and_extends_on_hit(self):
         source = self.root / "src/parser/argument.rt"
         original = (native_model.link.RATTLE / "src/parser/argument.rt").read_text()
