@@ -482,16 +482,32 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
     }
 }
 
+fn resume_cut(state: &mut Parser, saved: usize, pos: usize, reply: Reply) -> Step {
+    match reply {
+        Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError { offset: pos }),
+        Err(StageError::Pending(target)) => pending(state, saved, target),
+        other => Step::Done(other),
+    }
+}
+
+fn initializer_value(
+    src: &[u8],
+    state: &mut Parser,
+    saved: usize,
+    pos: usize,
+    reply: Reply,
+) -> Step {
+    match reply {
+        Err(StageError::Parse(ParseError::Miss)) => missing_expression(src, state, pos),
+        Err(StageError::Pending(target)) => pending(state, saved, target),
+        other => Step::Done(other),
+    }
+}
+
 fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Forward => Step::Done(reply),
-        Frame::Cut(saved, pos) => match reply {
-            Err(StageError::Parse(ParseError::Miss)) => {
-                failed(ParseError::SyntaxError { offset: pos })
-            }
-            Err(StageError::Pending(target)) => pending(state, saved, target),
-            other => Step::Done(other),
-        },
+        Frame::Cut(saved, pos) => resume_cut(state, saved, pos, reply),
         Frame::ArrowBody(head) => arrow::finish(src, state, &head, reply),
         Frame::Decorator(head) => decorator::finish(src, state, &head, reply),
         Frame::ThisType(head) => this_parameter::finish(state, head, reply),
@@ -576,11 +592,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         },
         Frame::AssignmentHead(saved, inner) => assignment::after_head(state, saved, inner, reply),
         Frame::AssignmentOperator(head) => assignment::after_operator(state, &head, reply),
-        Frame::InitializerValue(saved, pos) => match reply {
-            Err(StageError::Parse(ParseError::Miss)) => missing_expression(src, state, pos),
-            Err(StageError::Pending(target)) => pending(state, saved, target),
-            other => Step::Done(other),
-        },
+        Frame::InitializerValue(saved, pos) => initializer_value(src, state, saved, pos, reply),
         Frame::Initializer(saved) => {
             if matches!(reply, Err(StageError::Pending(_))) {
                 state.log.rewind(saved);

@@ -29,14 +29,14 @@ theorem Delivers.cut (first : Initial.Derivation) (h : s.log.Valid) (ext : full.
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [resume, pending]
+      simp only [resume, resume_cut, pending]
       apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
       exact ⟨⟨grow.1, valid, grow.2.2.1, by simp [tokens]⟩, tokens, by rw [result.2]; rfl⟩
     | Parse e =>
-      cases e <;> simp only [resume, failed, Std.bind_ok, WP.spec_ok]
+      cases e <;> simp only [resume, resume_cut, failed, Std.bind_ok, WP.spec_ok]
       all_goals
         apply Delivers.done
         refine ⟨grow, ?_⟩
@@ -44,7 +44,7 @@ theorem Delivers.cut (first : Initial.Derivation) (h : s.log.Valid) (ext : full.
       case TooLarge => exact result
       all_goals rw [result]; rfl
   | Ok x =>
-    simp only [resume, WP.spec_ok]
+    simp only [resume, resume_cut, WP.spec_ok]
     apply Delivers.done
     obtain ⟨value, stop, tr, rfl, resultRel, tokens⟩ := result
     exact ⟨grow, value, stop, first.append tr, rfl, resultRel,

@@ -20,10 +20,10 @@ private theorem resume_initializer {src : Slice U8} {s t u : full.Parser} {depth
   | Err err =>
     cases err with
     | Pending d =>
-      simp only [resume]
+      simp only [resume, initializer_value]
       exact pending_spec h grow (by rw [post.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [resume, WP.spec_ok]
+      cases e <;> simp only [resume, initializer_value, WP.spec_ok]
       case Miss =>
         rw [post.2, Full.recoverExpression_miss, Full.initializerFinish_missing]
         apply WP.spec_bind (missing_expression_spec src s u ctx equal.span.stop
@@ -37,7 +37,7 @@ private theorem resume_initializer {src : Slice U8} {s t u : full.Parser} {depth
       case TooLarge => exact post
       all_goals rw [post]; rfl
   | Ok p =>
-    simp only [resume, WP.spec_ok]
+    simp only [resume, initializer_value, WP.spec_ok]
     apply Delivers.done
     obtain ⟨v, stop, tr, rfl, rel, tokens⟩ := post
     exact ⟨grow, v, stop, ⟨specToken equal :: tr.tokens,
