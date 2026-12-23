@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, nonArrayCases, operatorFields, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -333,6 +333,24 @@ test('statement children follow compiler visits and inherited declaration types'
     ts.forEachChild(node, one, many)
     ts.forEachChild(node, one, many)
   }), /Invalid child visit/)
+})
+
+test('operator children retain compiler order, type and optionality', () => {
+  const layouts = operatorFields()
+  assert.equal(layouts.size, 5)
+  const fields = name => layouts.get(ts.SyntaxKind[name]).fields
+    .map(({ key, type, optional, array }) => key + (optional ? '?' : '') + ':' + type + (array ? '[]' : ''))
+  assert.deepEqual(fields('BinaryExpression'), ['left:Expression', 'operatorToken:BinaryOperatorToken', 'right:Expression'])
+  for (const kind of ['AsExpression', 'SatisfiesExpression']) {
+    assert.deepEqual(fields(kind), ['expression:Expression', 'type:TypeNode'])
+  }
+  assert.deepEqual(fields('ConditionalExpression'), [
+    'condition:Expression', 'questionToken:QuestionToken', 'whenTrue:Expression', 'colonToken:ColonToken',
+    'whenFalse:Expression'
+  ])
+  assert.deepEqual(fields('YieldExpression'), ['asteriskToken?:AsteriskToken', 'expression?:Expression'])
+  assert.throws(() => operatorFields(() => {}), /Missing visits/)
+  assert.throws(() => operatorFields((node, one) => one('absent')), /Unknown child/)
 })
 
 test('the compiler inventory follows callbacks and source file reparsing', () => {

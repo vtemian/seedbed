@@ -1,15 +1,13 @@
-from RattleGenerated.Prelude use List, ℕ, length, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use List, ℕ, length, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Node as Node
 from Rattle.seedbed_typescript.specs.Tree use File, Binary, BinaryOperator
+from Rattle.seedbed_typescript.specs.CompilerFields use BinaryOperatorToken
 from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, unique
 from Prim.Native.Nat use suc, ◌-◌
 from native.List use get_or, get_elem?-eq-get_or
 
 abbrev pub Operator : ℕ → Type 0
-Operator k =
-    (k ≡ 28) ⊎ (k ≡ 30) ⊎ (32 ≤ k × k ≤ 38) ⊎ (40 ≤ k × k ≤ 45) ⊎
-    (48 ≤ k × k ≤ 53) ⊎ (56 ≤ k × k ≤ 57) ⊎ (k ≡ 61) ⊎
-    (64 ≤ k × k ≤ 79) ⊎ (103 ≤ k × k ≤ 104)
+Operator = BinaryOperatorToken
 
 pub operators : (k : ℕ) → (BinaryOperator k ↔ Operator k)
 operators k = (λ h. grind only (h), λ h. grind only (h))

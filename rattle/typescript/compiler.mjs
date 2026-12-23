@@ -303,6 +303,18 @@ export function declarationCases(fn) {
 }
 
 export function statementFields(visit = ts.forEachChild) {
+  return nodeFields(kind => ts.isStatement({ kind }) && kind !== ts.SyntaxKind.MissingDeclaration, visit)
+}
+
+export function operatorFields(visit = ts.forEachChild) {
+  const kinds = new Set([
+    ts.SyntaxKind.BinaryExpression, ts.SyntaxKind.AsExpression, ts.SyntaxKind.SatisfiesExpression,
+    ts.SyntaxKind.ConditionalExpression, ts.SyntaxKind.YieldExpression
+  ])
+  return nodeFields(kind => kinds.has(kind), visit)
+}
+
+function nodeFields(include, visit) {
   if (ts.version !== '5.9.3') throw Error('Expected TypeScript 5.9.3')
   const path = createRequire(import.meta.url).resolve('typescript/lib/typescript.d.ts')
   const program = ts.createProgram([path], { noLib: true, noResolve: true })
@@ -316,11 +328,11 @@ export function statementFields(visit = ts.forEachChild) {
     const name = declaration.name.text
     const kind = ts.SyntaxKind[name]
     if (!Number.isInteger(kind) || kind > ts.SyntaxKind.JSDocNamepathType ||
-        !ts.isStatement({ kind }) || kind === ts.SyntaxKind.MissingDeclaration) continue
+        !include(kind)) continue
     const type = checker.getTypeAtLocation(declaration)
     const property = key => type.getProperty(key)?.valueDeclaration
     if (layouts.has(kind) || property('kind')?.type.getText() !== 'SyntaxKind.' + name) {
-      throw Error('Unexpected statement interface ' + name)
+      throw Error('Unexpected syntax interface ' + name)
     }
     const fields = []
     function add(key, array) {
@@ -344,8 +356,8 @@ export function statementFields(visit = ts.forEachChild) {
     layouts.set(kind, { name, fields })
   }
   for (let kind = 0; kind <= ts.SyntaxKind.JSDocNamepathType; kind++) {
-    if (ts.isStatement({ kind }) && kind !== ts.SyntaxKind.MissingDeclaration && !layouts.has(kind)) {
-      throw Error('Missing statement interface ' + kind)
+    if (include(kind) && !layouts.has(kind)) {
+      throw Error('Missing syntax interface ' + kind)
     }
   }
   return new Map([...layouts].sort(([a], [b]) => a - b))

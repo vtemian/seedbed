@@ -83,6 +83,18 @@ abbrev pub NamedExportBindings : ℕ → Type 0
 NamedExportBindings k =
     (280 ≤ k × k ≤ 281)
 
+abbrev pub BinaryOperatorToken : ℕ → Type 0
+BinaryOperatorToken k =
+    (k ≡ 28) ⊎ (k ≡ 30) ⊎ (32 ≤ k × k ≤ 38) ⊎ (40 ≤ k × k ≤ 45) ⊎ (48 ≤ k × k ≤ 53) ⊎ (56 ≤ k × k ≤ 57) ⊎ (k ≡ 61) ⊎ (64 ≤ k × k ≤ 79) ⊎ (103 ≤ k × k ≤ 104)
+
+abbrev pub QuestionToken : ℕ → Type 0
+QuestionToken k =
+    (k ≡ 58)
+
+abbrev pub ColonToken : ℕ → Type 0
+ColonToken k =
+    (k ≡ 59)
+
 abbrev pub One : (ℕ → Type 0) → View → Type 0
 One p v = (start stop : ℕ) × Item p start stop v
 
@@ -233,3 +245,27 @@ pub data Layout : ℕ → View → Type 0 where
         Many ModifierLike slot-modifiers →
         Optional ts.Expression slot-moduleSpecifier →
         Layout 279 (join slot-modifiers (join slot-exportClause (join slot-moduleSpecifier slot-attributes)))
+    binary-expression : {slot-left slot-operatorToken slot-right : View} →
+        One ts.Expression slot-left →
+        One BinaryOperatorToken slot-operatorToken →
+        One ts.Expression slot-right →
+        Layout 227 (join slot-left (join slot-operatorToken slot-right))
+    conditional-expression : {slot-colonToken slot-condition slot-questionToken slot-whenFalse slot-whenTrue : View} →
+        One ColonToken slot-colonToken →
+        One ts.Expression slot-condition →
+        One QuestionToken slot-questionToken →
+        One ts.Expression slot-whenFalse →
+        One ts.Expression slot-whenTrue →
+        Layout 228 (join slot-condition (join slot-questionToken (join slot-whenTrue (join slot-colonToken slot-whenFalse))))
+    yield-expression : {slot-asteriskToken slot-expression : View} →
+        Optional AsteriskToken slot-asteriskToken →
+        Optional ts.Expression slot-expression →
+        Layout 230 (join slot-asteriskToken slot-expression)
+    as-expression : {slot-expression slot-type : View} →
+        One ts.Expression slot-expression →
+        One ts.TypeNode slot-type →
+        Layout 235 (join slot-expression slot-type)
+    satisfies-expression : {slot-expression slot-type : View} →
+        One ts.Expression slot-expression →
+        One ts.TypeNode slot-type →
+        Layout 239 (join slot-expression slot-type)

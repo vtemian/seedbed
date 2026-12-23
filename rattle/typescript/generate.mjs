@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, declarationCases, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
+import { awaitBarrier, declarationCases, nonArrayCases, operatorFields, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -122,7 +122,7 @@ const existing = new Set(['Statement', 'Expression', 'TypeNode', 'ClassElement',
 function fieldKind(type) {
   if (existing.has(type)) return 'ts.' + type
   if (type === 'ModuleBody | JSDocNamespaceDeclaration') type = 'ModuleBody'
-  if (!/^[A-Z][a-zA-Z]*$/.test(type)) throw Error('Unsupported statement child ' + type)
+  if (!/^[A-Z][a-zA-Z]*$/.test(type)) throw Error('Unsupported syntax child ' + type)
   if (fieldPredicates.has(type)) return type
   const exact = ts.SyntaxKind[type === 'ParameterDeclaration' ? 'Parameter' : type]
   const accepts = Number.isInteger(exact) ? node => node.kind === exact : ts['is' + type]
@@ -131,7 +131,7 @@ function fieldKind(type) {
   return type
 }
 
-function statementLayout(kind, { name, fields }) {
+function nodeLayout(kind, { name, fields }) {
   const constructor = name.replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()
   if (!fields.length) return [`    ${constructor} : Layout ${kind} nil`]
   const keys = fields.map(f => 'slot-' + f.key)
@@ -149,7 +149,7 @@ function statementLayout(kind, { name, fields }) {
   ]
 }
 
-const layouts = [...statementFields()].flatMap(([kind, node]) => statementLayout(kind, node))
+const layouts = [...statementFields(), ...operatorFields()].flatMap(([kind, node]) => nodeLayout(kind, node))
 output('specs/CompilerFields.antt', [
   'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
   'from Rattle.seedbed_typescript.specs.Forest use View, add, nil',
