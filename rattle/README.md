@@ -995,6 +995,12 @@ A miss returns no list and a hit seeds the sequence with one item.
 Four rules consume an optional trailing comma. Positional patterns
 leave it for the enclosing class pattern.
 
+`linked/SequenceFront.antt` follows a required first comma in tuple
+expressions and open sequence patterns. An absent tail gives a
+singleton ending just after the comma. A matching tail keeps its
+end and receives the first node at the front. Errors from either
+child still propagate.
+
 `linked/AtomGate.antt` selects the string parser for ordinary,
 formatted and template string tokens. A string start requires the
 existing cache or depth condition for `parse_strings`. Each of the

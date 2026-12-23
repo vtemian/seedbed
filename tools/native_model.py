@@ -3154,6 +3154,35 @@ def comma_lists(target):
               tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence, label="gather")
 
 
+def sequence_front(target):
+    tail = {
+        "-in_err-found-2": "inl (known.in_err-found-2.field-0, known.in_err-found-2.is, refl, refl)",
+        "": """inr (elim known.match-found-2.branch [
+              | inl way ↦ inr (way.in-Some-found.field-0, grind default_tactic, (way.seq_insert_in_front.result,
+                  grind only (way.deref.ensures.value, way.seq_insert_in_front.ensures.model), grind default_tactic))
+              | inr way ↦ inl (grind default_tactic, (way.singleton_seq.result,
+                  way.singleton_seq.ensures.model, grind default_tactic))
+            ])""",
+    }
+    for module, name, first, label, rest, result, proof in (
+        ("expression", "tuple_items", "parse_star_named_expression", "named",
+         "parse_star_named_expressions", "Items", "tuple_front"),
+        ("pattern", "parse_open_sequence_pattern", "parse_maybe_star_pattern", "ordered",
+         "parse_maybe_sequence_pattern", "Open", "pattern_front"),
+    ):
+        finish = {"-then-not-at": "inr (grind default_tactic)"}
+        for path, end in tail.items():
+            call = f"known.{rest}-found"
+            finish[path] = f"inl (grind default_tactic, ({call}.result, {call}.ensures.gather, {end}))"
+        cases = child_call(first, finish, f"known.{first}-found.ensures.{label}")
+        signature = f"fn {name}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Vec<NodeId>>"
+        if module == "pattern":
+            signature = pattern_signature(name).replace("Step<NodeId>", "Step<Vec<NodeId>>")
+            cases = native_choices.descending(cases)
+        paths(target, f"parser/{module}", name, signature, "SequenceFront", result, proof,
+              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases, label="gather")
+
+
 def import_names(target):
     loop = """(known.first_item-start.result, known.repeat_separated-sequence.result,
          known.first_item-start.ensures.model, known.repeat_separated-sequence.ensures.model, (grind default_tactic))"""
@@ -4125,7 +4154,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
-               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "LambdaSlash", "MemoSlots", "MemoRead",
+               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "FieldPositions", "Continuation", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
@@ -4259,6 +4288,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     repeat_lambda_params(target)
     comma_loops(target)
     comma_lists(target)
+    sequence_front(target)
     import_names(target)
     import_statement(target)
     import_star(target)

@@ -682,6 +682,26 @@ class ImplementationLinks(unittest.TestCase):
         last = proof.split("parse_positional_patterns-returns-clause-gather known =", 1)[1]
         self.assertNotIn("known.optional-end", last)
 
+    def test_sequence_front_requires_the_comma_and_prepends_only_to_a_matching_tail(self):
+        for name in ("parser/expression", "parser/pattern"):
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.sequence_front(self.root)
+        for name in ("parser/expression", "parser/pattern"):
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known = tuple_front "), 5)
+        self.assertEqual(proof.count("known = pattern_front "), 6)
+        for rule in ("tuple_items", "parse_open_sequence_pattern"):
+            miss = proof.split(rule + "-returns-then-not-at-clause-gather known =", 1)[1].split("\n\n", 1)[0]
+            self.assertNotIn("ensures.gather", miss)
+            match = proof.split(rule + "-returns-clause-gather known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("way.seq_insert_in_front.ensures.model", match)
+            self.assertIn("way.singleton_seq.ensures.model", match)
+
     def test_separated_item_preserves_the_next_position_and_checks_import_calls(self):
         source = self.root / "src/parser.rt"
         original = (native_model.link.RATTLE / "src/parser.rt").read_text()
