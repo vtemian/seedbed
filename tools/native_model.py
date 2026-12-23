@@ -2004,6 +2004,35 @@ def optional_matches(target):
               args, recursive=recursive, witnesses=(f"{child}-found.result", f"{child}-found.ensures.model"))
 
 
+def slice_bounds(target):
+    header = pattern_signature("optional_expression").removeprefix("pub(super) ")
+    header = header.replace("Step<NodeId>", "Result<(Option<NodeId>, usize), ParseError>")
+    paths(target, "parser/display", "optional_expression", header, "SliceBounds", "Bound", "bound_model",
+          ("-in_err-found",), MEMO_ARGS[:-1], recursive=True, label="bound",
+          witnesses=("parse_expression-found.result", "parse_expression-found.ensures.expr"))
+    stride = {"-then-not-at": "inr (grind default_tactic)",
+              "": "inl (grind default_tactic, known.optional_expression.ensures.bound)"}
+    paths(target, "parser/display", "slice_step", header.replace("optional_expression", "slice_step"),
+          "SliceBounds", "Stride", "stride_model", ("-then-not-at",), MEMO_ARGS[:-1],
+          recursive=True, evidence={key: f"({term})" for key, term in stride.items()}, label="bound")
+
+    def read(name, tails):
+        child = "slice_step" if name == "step" else "optional_expression"
+        suffix = "-2" if name == "upper" else ""
+        start = f"""(known.borrow-{child}{suffix}.new, known.{child}-{name}.result,
+            known.{child}-{name}.ensures.bound n, """
+        error = f"inl (known.in_err-{name}.field-0, known.in_err-{name}.is, grind default_tactic, grind default_tactic))"
+        ok = f"inr (known.in_ok-{name}.field-0, known.in_ok-{name}.is, "
+        return {f"-in_err-{name}": start + error} | {k: start + ok + v + "))" for k, v in tails.items()}
+
+    step = read("step", {"": "known.finish.ensures.model"})
+    upper = {key: f"inl (grind default_tactic, {term})" for key, term in read("upper", step).items()}
+    lower = read("lower", {"-then-not-at": "inr (grind default_tactic)", **upper})
+    paths(target, "parser/display", "slice_range", native_atoms.signature("slice_range"), "SliceBounds",
+          "Range", "slice_range_model", tuple(k for k in lower if k), MEMO_ARGS[:-1], recursive=True,
+          evidence={key: f"(λ n. {term})" for key, term in lower.items()}, label="bound")
+
+
 def binary_operator(target):
     levels = ("BitwiseOr", "BitwiseXor", "BitwiseAnd", "ShiftExpr", "Sum", "Term")
     cases = [f"(_, way.in-{level}.is, grind only way)" for level in levels]
@@ -3673,7 +3702,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
+               "LookaheadRules", "OptionalMatch", "SliceBounds", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
@@ -3840,6 +3869,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     lambda_param(target)
     lambda_follow(target)
     optional_matches(target)
+    slice_bounds(target)
     lambda_slash(target)
     rule_values(target)
     native_rules.attach(target, paths)

@@ -28,7 +28,7 @@ from std.Path use refl, ◌∙◌, ◌≡◌
 abbrev Parser : Type 0
 Parser = rt.parser-Parser
 
-abbrev Cases : {A B : Type 0} → Result B rt.error-ParseError → B → (A → B) → Option A → Type 0
+abbrev pub Cases : {A B : Type 0} → Result B rt.error-ParseError → B → (A → B) → Option A → Type 0
 Cases {A} r absent f x = (x ≡ None → r ≡ Ok absent) × ((v : A) → x ≡ Some v → r ≡ Ok (f v))
 
 abbrev Flag : Type 0
@@ -55,28 +55,28 @@ follow_model old new i d r v look h src s p b same pos budget =
     chain found Bool-coded test view (λ x. x) new new r (Cases r false (λ _. true)) (parse_t_lookahead src s p b) v
         (look src s p b same pos budget) h (flag r new)
 
-abbrev Value : Type 0
+abbrev pub Value : Type 0
 Value = Option rt.tree-NodeId × ℕ
 
-abbrev Output : Type 0
+abbrev pub Output : Type 0
 Output = Result Value rt.error-ParseError
 
-abbrev pair : Coded (Maybe Word × Count)
+abbrev pub pair : Coded (Maybe Word × Count)
 pair = Prod-coded (Maybe Word) ⦃cα = Option-coded ⦃cα = word_code⦄⦄ Count ⦃cβ = index_code⦄
 
-abbrev project_pair : Maybe Word × Count → Value
+abbrev pub project_pair : Maybe Word × Count → Value
 project_pair x = (project.optional project.tree-NodeId x.0, count x.1)
 
-abbrev take : rt.parser-Hit rt.tree-NodeId → Value
+abbrev pub take : rt.parser-Hit rt.tree-NodeId → Value
 take h = (Some h.value, h.end)
 
-abbrev resume : Count → Match → model.Parser → Run pair
+abbrev pub resume : Count → Match → model.Parser → Run pair
 resume p x s = elim x [
   | Option-none-con ↦ returned ⦃cα = state_code (code pair)⦄ (success (Option-none-con, p), s)
   | Option-some-con h ↦ returned ⦃cα = state_code (code pair)⦄ (success (Option-some-con h.value, h.end), s)
 ]
 
-value : (i : ℕ) (p : Count) (r : Output) (new : Parser) → i ≡ count p →
+pub value : (i : ℕ) (p : Count) (r : Output) (new : Parser) → i ≡ count p →
     (x : Match) (s : model.Parser) → new ≡ project.parser-Parser s → Cases r (None, i) take (hit x) →
     Agrees pair project_pair (resume p x s) r new
 value i p r new pos Option-none-con s same h =

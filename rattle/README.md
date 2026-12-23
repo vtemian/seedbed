@@ -895,6 +895,13 @@ Three other rules reject a following comma or walrus operator while
 retaining the child's state. The single-slice proof still requires
 depth exhaustion on entry to `parse_slice`.
 
+`linked/SliceBounds.antt` follows a slice range from the optional
+lower expression to the final node. An omitted bound keeps its
+starting position and the parser state after the miss. Only a
+colon starts the upper bound. Only a second colon starts the step.
+Each expression uses the recursive condition at its actual position
+and state. Errors from any of the three calls propagate immediately.
+
 `linked/NamedExpr.antt` checks the name and walrus tokens before
 parsing the right-hand expression. Only a successful child reaches
 the target allocation and named expression node. Generator elements

@@ -245,6 +245,20 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.in_err-found-2.field-0", proof)
         self.assertEqual(proof.count("absurd (never known.in-Some-found.field-0"), 3)
 
+    def test_slice_range_keeps_lower_upper_and_step_errors_separate(self):
+        path = "src/parser/display.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.slice_bounds(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_expression-found.ensures.expr"), 2)
+        for child, count in (("optional_expression-lower", 5), ("optional_expression-upper", 3), ("slice_step-step", 2)):
+            self.assertEqual(proof.count(f"known.{child}.ensures.bound n"), count)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+        self.assertIn("known.optional_expression.ensures.bound", proof)
+
     def test_assignment_builds_the_target_only_after_the_right_hand_side(self):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()
