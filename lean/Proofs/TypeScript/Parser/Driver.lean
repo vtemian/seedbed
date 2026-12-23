@@ -72,6 +72,7 @@ import Proofs.TypeScript.Parser.DriverTypeReference
 import Proofs.TypeScript.Parser.DriverConstructor
 import Proofs.TypeScript.Parser.DriverMapped
 import Proofs.TypeScript.Parser.DriverMappedParameter
+import Proofs.TypeScript.Parser.DriverVariableStatement
 import Proofs.TypeScript.Parser.DriverDeclarationList
 import Proofs.TypeScript.Parser.DriverVariable
 import Proofs.TypeScript.Parser.DriverCommaStart
@@ -112,6 +113,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .named_tuple_member => tuple_label.named src s q
   | .tuple_element => do
     let next ← tuple_label.element src s q
+    ok (next, s)
+  | .variable_statement => do
+    let next ← variable_statement.start src s.mode q
     ok (next, s)
   | .declaration_list => declarations.start src s q
   | .using_declaration => declarations.using_declaration src s q
@@ -378,6 +382,9 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | tuple_element =>
     apply keep_parser (s := s) (entry := tuple_label.element src s q)
     exact tuple_label.element_spec src s q ctx hm hc h ih
+  | variable_statement =>
+    apply keep_parser (s := s) (entry := variable_statement.start src s.mode q)
+    exact variable_statement.start_spec src s q ctx hm hc h h32 ih
   | declaration_list => exact declarations.start_spec src s q ctx hm hc h h32 ih
   | using_declaration => exact declarations.using_spec src s q ctx hm hc h h32 ih
   | await_using_declaration => exact declarations.await_using_spec src s q ctx hm hc h h32 ih
