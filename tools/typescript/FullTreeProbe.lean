@@ -4268,6 +4268,39 @@ private def driverControlCases : IO (Array Json) := do
           ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverBlockCases : IO (Array Json) := do
+  let mut cases := #[]
+  let groups : List (Rule × List String) :=
+    [(.block, ["{}", "{\n}", "{ /*π*/ ; /*🍐*/ }", "{; x++;}", "{\n if(x) y(); else z(); }",
+      "{L: while(x) break L;}", "{debugger\nthrow x;}", "{; class C{}}", "x;", "{/*", "{} /*"]),
+     (.statement_list, ["", "\n", ";;", " x++; if (y);", "let x=1; x++;", "class C{}"]),
+     (.statement_list_item, [";", "debugger;", "L: ;", "if(x) return; else throw x;", "class C{}"]),
+     (.statement, ["{}", "if(x){;}else ;", "with(x) debugger;", "return x;", "class C{}"]),
+     (.declaration, ["class C{}", "interface I{}", "type T = number;", "enum E{}", "x;"])]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := Initial.Context.forFile kind false
+    for (rule, inputs) in groups do
+      let inside := rule == .statement_list || rule == .statement_list_item
+      let outer := " /*🍐*/ "
+      let before := if inside then outer ++ "{" else ""
+      let pos := before.toUTF8.size
+      for input in inputs do
+        let text := before ++ outer ++ input ++ (if inside then " /*π*/ }" else "")
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          match rule with
+          | .statement_list => driverItemsReply src pos (Initial.run g src d .statement_list ctx pos)
+          | .statement_list_item => driverNodeReply src (Initial.run g src d .statement_list_item ctx pos)
+          | .statement => driverNodeReply src (Initial.run g src d .statement ctx pos)
+          | .declaration => driverNodeReply src (Initial.run g src d .declaration ctx pos)
+          | _ => driverNodeReply src (Initial.run g src d .block ctx pos)
+        cases := cases.push (Json.mkObj [("name", .str s!"driverBlock{cases.size}.{ext}"),
+          ("text", .str text), ("input", .str input), ("pos", toJson pos), ("rule", .str rule.name),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+          ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverTypeQueryCases : IO (Array Json) := do
   let ordinary := ["typeof f", "typeof f<>", "typeof A.B<string,>", "typeof A\n.<number>",
       "typeof this", "typeof if", "typeof #lead.class", "typeof t\\u0068is.\\u0069f",
@@ -5087,6 +5120,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverStatements", driverStatementCases)],
   [("driverLoops", driverLoopCases)],
   [("driverControls", driverControlCases)],
+  [("driverBlocks", driverBlockCases)],
   [("driverTypeQueries", driverTypeQueryCases)],
   [("driverTupleElements", driverTupleElementCases)],
   [("driverMappedParts", driverMappedPartCases)],
