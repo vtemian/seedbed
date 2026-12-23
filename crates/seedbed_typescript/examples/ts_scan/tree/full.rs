@@ -2091,10 +2091,7 @@ fn incremental_expression(rule: Rule) -> bool {
     )
 }
 
-fn incremental_rule(rule: Rule) -> bool {
-    if incremental_expression(rule) {
-        return true;
-    }
+fn incremental_type(rule: Rule) -> bool {
     matches!(
         rule,
         Rule::Node(
@@ -2149,7 +2146,21 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::EnumDeclaration
                 | NodeRule::EnumMember
                 | NodeRule::InferType
-                | NodeRule::TemplateExpression
+                | NodeRule::MappedType
+                | NodeRule::MappedTypeParameter
+                | NodeRule::Remap
+        )
+    )
+}
+
+fn incremental_rule(rule: Rule) -> bool {
+    if incremental_type(rule) || incremental_expression(rule) {
+        return true;
+    }
+    matches!(
+        rule,
+        Rule::Node(
+            NodeRule::TemplateExpression
                 | NodeRule::TemplateSpan
                 | NodeRule::TaggedTemplate
                 | NodeRule::TaggedTemplateSpan
@@ -2171,9 +2182,6 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::ArrayLiteral
                 | NodeRule::PrimaryExpression
                 | NodeRule::NewExpression
-                | NodeRule::MappedType
-                | NodeRule::MappedTypeParameter
-                | NodeRule::Remap
                 | NodeRule::ObjectLiteral
                 | NodeRule::Property
                 | NodeRule::Decorator
