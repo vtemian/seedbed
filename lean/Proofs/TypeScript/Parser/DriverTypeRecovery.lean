@@ -11,8 +11,24 @@ open Spec.TypeScript
 private theorem valid_eq (k : token.TokenKind) :
     valid k = ok (Full.primaryValid (specTokenKind k)) := by
   obtain ⟨_, accepts, rfl⟩ := file.result_of_spec (name_role.NameRole.accepts_spec .GenericType k)
-  simp only [valid, accepts, type_word.primitive_kind_eq, kind_eq, kind_ne, Std.bind_ok]
-  cases k <;> rfl
+  have test (b : token.TokenKind) : decide (specTokenKind k = specTokenKind b) =
+      (specTokenKind k == specTokenKind b) := by
+    apply Bool.eq_iff_iff.mpr
+    rw [decide_eq_true_iff, beq_iff_eq]
+  have neg (b : token.TokenKind) : (if specTokenKind k = specTokenKind b then false else true) =
+      !(specTokenKind k == specTokenKind b) := by
+    by_cases h : specTokenKind k = specTokenKind b <;> simp [h]
+  simp only [valid, accepts, type_word.primitive_kind_eq, kind_eq, kind_ne, test, neg, Std.bind_ok]
+  have disjunction (a b : Bool) : (if a then ok true else ok b) = ok (a || b) := by
+    cases a <;> simp
+  have primitive (a b c : Bool) : (if a then ok (b || c) else ok c) =
+      ok ((a && b) || c) := by cases a <;> simp
+  simp only [disjunction, primitive]
+  have dotted (a : TokenKind) :
+      (!(a == .kwVoid) && (Full.primitiveSelect a).isSome) =
+        Full.dottedKeywords.any (fun x => x.token == a) := by cases a <;> rfl
+  simp only [Full.primaryValid, Bool.or_assoc, show specTokenKind .KwVoid = .kwVoid by rfl, dotted]
+  rfl
 
 abbrev calls (src : Slice U8) (q : full.Request) :=
   Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
@@ -38,7 +54,7 @@ theorem ordinary_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [specScan, valid_eq, Std.bind_ok,
       show (specToken x).kind = specTokenKind x.kind by rfl]
     cases Full.primaryValid (specTokenKind x.kind)
-    · simp only [↓reduceIte, failed, WP.spec_ok]
+    · simp only [Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl⟩
     · simp only [↓reduceIte, WP.spec_ok]
       exact Delivers.cut_here h (ih.cursorNode .TypeReference rfl hm hc h)

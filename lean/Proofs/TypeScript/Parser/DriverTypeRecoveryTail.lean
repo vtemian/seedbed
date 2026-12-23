@@ -67,10 +67,11 @@ private theorem after_dot_spec (a : Ready src s t q ctx (some x)) :
     exact Delivers.done ⟨a.ext, rfl⟩
   | Ok next =>
     simp only [specScan, yield_expression.preceding_line_break_eq, Std.bind_ok, Full.namedTypeAttach]
-    cases (specToken next).precedingLineBreak
-    · simp only [↓reduceIte, arguments, Std.bind_ok, WP.spec_ok]
+    by_cases hl : (specToken next).precedingLineBreak = true
+    · simp [hl]
+      exact a.done
+    · simp [hl, arguments, Std.bind_ok, WP.spec_ok]
       exact a.arguments_spec
-    · exact a.done
 
 theorem Ready.name_spec (a : Ready src s t q ctx (some x)) :
     Delivers src (q.depth.val + 1) (cursorReply src s q ctx (some x)

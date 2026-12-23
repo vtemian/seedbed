@@ -35,7 +35,7 @@ private theorem recover_spec (src : Slice U8) (s : full.Parser) (q : full.Reques
         Nat.le_refl _, bounds.1.trans bounds.2⟩
       simp only [ite_eq_right dot, ↓reduceIte, yield_expression.preceding_line_break_eq, Std.bind_ok]
       cases (specToken x).precedingLineBreak
-      · simp only [↓reduceIte, arguments, Std.bind_ok, WP.spec_ok]
+      · simp only [Bool.false_eq_true, ↓reduceIte, arguments, Std.bind_ok, WP.spec_ok]
         exact ready.arguments_spec
       · exact ready.decline
     simp only [ite_eq_left dot, Bool.false_eq_true, ↓reduceIte]
