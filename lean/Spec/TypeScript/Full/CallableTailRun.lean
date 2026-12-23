@@ -93,8 +93,8 @@ theorem eval_callableParameters (afterPrefix : Bool) :
       cases probe : ctx.flags.typeProbe <;> simp [missingParameters, eval, hs, probe, choiceReply]
     | ok t =>
       rw [missingParameters_result hs]
-      by_cases hk : t.kind = .leftParen <;> cases probe : ctx.flags.typeProbe <;>
-        simp [hk, probe, choiceReply]
+      by_cases hk : t.kind = .leftParen <;> cases ctx.flags.typeProbe <;>
+        simp [hk, choiceReply]
 
 private theorem eval_callableOperand :
     eval (owner := r) src call ctx pos

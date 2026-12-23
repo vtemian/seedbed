@@ -45,7 +45,7 @@ theorem eval_parenthesizedFunctionType :
     eval src call ctx pos parenthesizedFunctionType =
       functionAfterLook src ctx pos call (functionTypeIssue src ctx pos call) := by
   rw [parenthesizedFunctionType, eval_tag, ite_eq_left (by rfl), eval_mapWithContext, eval,
-    eval_functionTypeAhead, functionAfterLook]
+    eval_functionTypeAhead, functionAfterLook.eq_def]
   cases functionTypeIssue src ctx pos call with
   | some => rfl
   | none =>
@@ -61,7 +61,7 @@ theorem eval_parenthesizedFunctionType :
 theorem eval_functionTypeReply :
     eval src call ctx pos functionType = functionTypeReply src ctx pos call := by
   rw [functionType, eval_choice, eval_genericFunctionType, eval_parenthesizedFunctionType,
-    functionTypeReply, functionAfterTypes]
+    functionTypeReply, functionAfterTypes.eq_def]
   cases call .type_parameters ctx pos with
   | fail why => cases why <;> rfl
   | hit => exact callable_choice callableRun_committed
