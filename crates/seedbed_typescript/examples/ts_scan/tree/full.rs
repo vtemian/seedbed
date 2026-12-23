@@ -1016,6 +1016,10 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "semicolon_element" => (NodeRule::SemicolonElement, 1),
         "rest_binding" => (NodeRule::RestBinding, 1),
         "rest_parameter" => (NodeRule::RestParameter, 1),
+        "decorator" => (NodeRule::Decorator, 64),
+        "decorator_shallow" => (NodeRule::Decorator, 1),
+        "decorator_expression" => (NodeRule::DecoratorExpression, 64),
+        "decorator_expression_shallow" => (NodeRule::DecoratorExpression, 1),
         "jsdoc_all_type" => (NodeRule::JsdocAllType, 1),
         "jsdoc_namepath_type" => (NodeRule::JsdocNamepathType, 1),
         "readonly_modifier" => (NodeRule::ReadonlyModifier, 1),
@@ -1130,6 +1134,8 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
 fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
     Ok(match name {
         "modifier_list" => (Rule::Items(ItemsRule::ModifierList), 2),
+        "decorator_list" => (Rule::Items(ItemsRule::DecoratorList), 64),
+        "decorator_list_shallow" => (Rule::Items(ItemsRule::DecoratorList), 1),
         "array_elements" => (Rule::Items(ItemsRule::ArrayElements), 64),
         "property_list" => (Rule::Items(ItemsRule::PropertyList), 64),
         "arguments" => (Rule::Delimited(Arguments), 64),
@@ -1203,8 +1209,10 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::NewExpression
                 | NodeRule::ObjectLiteral
                 | NodeRule::Property
+                | NodeRule::Decorator
+                | NodeRule::DecoratorExpression
                 | NodeRule::Statement
-        ) | Rule::Items(ItemsRule::ArrayElements | ItemsRule::PropertyList)
+        ) | Rule::Items(ItemsRule::ArrayElements | ItemsRule::PropertyList | ItemsRule::DecoratorList)
             | Rule::Chain(ChainRule::OptionalChain)
             | Rule::Delimited(Arguments | TypeArguments | TypeArgumentsInExpression)
     )

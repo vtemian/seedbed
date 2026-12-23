@@ -3275,6 +3275,46 @@ private def driverItemsReply (src : Source) (pos : Nat) (answer : Initial.Reply 
     let trace := tr.tokens.map fun t => (t.goal.name, t.row)
     return Json.mkObj [("tree", items), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
 
+private def driverDecoratorCases : IO (Array Json) := do
+  let common := ["@d", "@ /*π*/ ns.δ()", "@d(v[k])", "@(d[k])", "@(x + y * z)", "@d((x))",
+    "@d<T>()", "@d?.[x]"]
+  let stacked := ["@a.b /*🍐*/ @d()", "@d\n@ /*π*/ e.f @g(1)", "@a @d?.[x]", "@a @d<T>()"]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (fn, context, head) in functions do
+      let outer := root.enter (.functionBody fn)
+      let words := [("@await", if outer.flags.awaitContext then 1109 else 0),
+        ("@yield", if outer.flags.yieldContext then 1109 else 0)]
+      for rule in [Rule.decorator_expression, .decorator, .decorator_list] do
+        let expr := rule == .decorator_expression
+        let list := rule == .decorator_list
+        let binding := if context == "ordinary" then ["@d[x]:T"] else []
+        let valid := common ++ binding ++ (if list then stacked else [])
+        let errors := [("@ /*π*/ ;", 1109), ("@ /*π*/", 1109), ("@ /*", 1010)] ++
+          (if expr then [] else [("", 0), ("/*", 1010)]) ++
+          (if list then [("@a @ /*π*/ ;", 1109), ("@a @ /*", 1010)] else [])
+        for (input, code) in valid.map (·, 0) ++ words ++ errors do
+          let param := input == "@d[x]:T"
+          let ctx := if param then (root.enter (.parameters .ordinary)).enter .parameterModifiers else outer
+          let before := head ++ (if param then " f(" else " f(){")
+          let lead := " /*🍐*/ "
+          let pos := (before ++ (if expr then lead ++ "@" else "")).toUTF8.size
+          let after := if param then ");" else if input.endsWith "/*" || input.endsWith "*/" then ""
+            else if input.endsWith ";" then "}" else " class C{}}"
+          let text := before ++ lead ++ input ++ after
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            let run := Initial.run g src d
+            if list then driverItemsReply src pos (run .decorator_list ctx pos)
+            else driverNodeReply src (if expr then run .decorator_expression ctx pos else run .decorator ctx pos)
+          cases := cases.push (Json.mkObj [("name", .str s!"driverDecorator{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("rule", .str rule.name),
+            ("input", .str input), ("code", toJson code), ("full", ← read grammar (ranks.fuel src)),
+            ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverLiteralCases : IO (Array Json) := do
   let common := ["x", "[]", "[\n]", "[ /*π*/ ]", "[ /*\n*/ , ,]", "[x]", "[(x)]", "[π,]",
     "[x, ...obj.value]", "[...x, ...y,]", "[,,x,,]"]
@@ -3683,6 +3723,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverEntries", driverEntryCases)],
   [("driverLiterals", driverLiteralCases)],
   [("driverCommas", driverCommaCases)],
+  [("driverDecorators", driverDecoratorCases)],
   [("driverAccess", driverAccessCases)],
   [("driverAngles", driverAngleCases)],
   [("driverMembers", driverMemberCases)],

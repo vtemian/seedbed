@@ -53,6 +53,7 @@ const {
   driverEntries,
   driverLiterals,
   driverCommas,
+  driverDecorators,
   driverAccess,
   driverAngles,
   driverMembers,
@@ -5101,6 +5102,100 @@ function memberFailure(file, node, depth = 64) {
       }
     }
     if (failure) return failure
+  }
+}
+
+const driverDecoratorCoverage = new Map()
+for (const row of driverDecorators) {
+  const { name, text, context, rule, input, pos, code, full, shallow } = row
+  const key = [name.split('.').at(-1), context, rule].join('/')
+  if (!driverDecoratorCoverage.has(key)) driverDecoratorCoverage.set(key, new Set())
+  const seen = driverDecoratorCoverage.get(key)
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const expr = rule === 'decorator_expression'
+  const list = rule === 'decorator_list'
+  const early = rule === 'decorator' && !input.startsWith('@')
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, early ? full : exhausted, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  let failure
+  if (code) {
+    if (expr && code === 1109) {
+      const [kind, start] = scannerOracle(file, view)(pos, 'normal').split('\t')
+      checkFirstError(file, code, kind === 'eof' ? pos : Number(start), 'syntaxError')
+      assert.deepEqual(full, emptyAccess, text)
+      seen.add('miss')
+    } else {
+      checkFirstError(file, code, full.tree.offset, full.tree.error)
+      assert.deepEqual([full.trace, full.marks], [[], []], text)
+    }
+    seen.add(code)
+  } else if (!input) {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    assert.deepEqual(full, emptyAccess, text)
+    seen.add('miss')
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const outer = file.statements[0]
+    const owner = outer.body?.statements[0] ?? outer.parameters[0]
+    const nodes = owner.modifiers
+    assert.ok(nodes.length && nodes.every(ts.isDecorator), text)
+    const root = list ? owner.getChildren(file)[0] : expr ? nodes[0].expression : nodes[0]
+    assert.equal(view.offset(root.pos), pos, text)
+    const span = [view.offset(nodes.pos), view.offset(nodes.end)]
+    const tree = list ? { span, values: nodes.map(n => projectFull(file, layouts, n)), trailingComma: false }
+      : projectFull(file, layouts, root)
+    assert.deepEqual(full.tree, tree, text)
+    compareTrace(file, full.trace, root)
+    compareExpressionShape(file, root, full.trace, full.marks)
+    const marks = list ? [['decorator_list.decorators', ...span]] : []
+    if (nodes.length > 1) seen.add('stacked')
+    if (ts.isParameter(owner)) {
+      assert.ok(ts.isArrayBindingPattern(owner.name), text)
+      assert.equal(owner.name.pos, nodes.end, text)
+      seen.add('binding')
+    }
+    for (const [i, node] of nodes.entries()) {
+      const operand = node.expression
+      const end = view.offset(node.end)
+      if (!expr) marks.push(['decorator.at', view.offset(node.pos), end])
+      marks.push(['decorator_expression.operand', view.offset(operand.pos), end])
+      assert.ok(operand.flags & ts.NodeFlags.DecoratorContext, text)
+      const issue = memberFailure(file, operand)
+      if (issue) {
+        failure ??= issue
+        if (i) seen.add('later.' + issue.pending)
+        continue
+      }
+      marks.push(...parameterExpression(view, operand, 'lhs'))
+      if (ts.isParenthesizedExpression(operand)) {
+        assert.equal(operand.expression.flags & ts.NodeFlags.DecoratorContext, 0, text)
+        seen.add('group')
+      }
+      if (ts.isCallExpression(operand) && operand.arguments.some(ts.isElementAccessExpression)) {
+        assert.equal(operand.arguments[0].flags & ts.NodeFlags.DecoratorContext, 0, text)
+        seen.add('argument')
+      }
+    }
+    const selected = rows => failure ? rows.filter(([id]) => id.startsWith('decorator')) : rows
+    assert.deepEqual(selected(full.marks), selected(marks), text)
+    seen.add(failure?.pending ?? 'hit')
+  }
+  compareDriverResult(file, row, rule, context, failure)
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const context of functions.keys()) {
+    for (const rule of ['decorator', 'decorator_expression', 'decorator_list']) {
+      const expected = new Set([1010, 1109, 'miss', 'hit', 'group', 'argument',
+        'parenthesized_head', 'optional_suffix', 'type_argument'])
+      if (context === 'ordinary') expected.add('binding')
+      if (rule === 'decorator_list') {
+        for (const label of ['stacked', 'later.optional_suffix', 'later.type_argument']) expected.add(label)
+      }
+      const key = [ext, context, rule].join('/')
+      assert.deepEqual(driverDecoratorCoverage.get(key), expected, key)
+    }
   }
 }
 
