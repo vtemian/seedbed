@@ -3251,6 +3251,51 @@ private def driverLiteralCases : IO (Array Json) := do
           ("items", items)])
   return cases
 
+private def driverPrimaryCases : IO (Array Json) := do
+  let common := ["x", "π", "as", "this", "super.x", "#k in obj", "null", "true", "false",
+    "0x1_F", "12n", "'\\u{1f350}'", "/=x/g", "+x", "yield", "async", "function(){}",
+    "async function* f(){}", "class {}", "@d class C {}", "(x)", "( /*π*/ obj.value )",
+    "`plain`", "`a${x}`", "[]", "[,,]", "{}", "{\n x: 1, ...xs,}", "{[key]: v}",
+    "new.target", "new /*π*/ . target", "new C", "new C()", "new obj.C(x,...xs)",
+    "new C<T>()", "new f().x", "new (C)", "new super", "new this", "new /r/", "new class {}", "new [x]", "new {}"]
+  let nested := ["(yield)", "( /*π*/ yield, yield* yield )", "(yield, obj.x)",
+    "(yield yield yield yield yield)", "`${yield}${yield,yield}`", "`${yield}${x}`", "[yield]"]
+  let errors := [("/*", 1010), ("( /*", 1010), ("()", 1109), ("{ /*", 1010), ("{a:}", 1109),
+    ("new /*", 1010), ("new /*π*/ ;", 1109), ("new import.meta", 1109), ("new", 1109),
+    ("new.", 1003), ("new C?.x", 1209), ("new a /*π*/ ?.b()", 1209), ("`\\8`", 1488)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions do
+      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let before := head ++ " f(){return"
+      let pos := before.toUTF8.size
+      let valid := common ++ (if ctx.flags.awaitContext then ["await x"] else ["await"]) ++
+        (if ctx.flags.yieldContext then nested else [])
+      let bad := errors ++ (if ctx.flags.yieldContext then [("(yield", 1005), ("`${yield}\\8`", 1488)] else [])
+      for (input, code) in valid.map (·, 0) ++ bad do
+        let eof := code == 1010 || input == "new" || input == "(yield"
+        let text := before ++ " /*🍐*/ " ++ input ++ (if eof then "" else ";}")
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) (rule : Rule) =>
+          let run := Initial.run g src d
+          driverNodeReply src (if rule == .object_literal then run .object_literal ctx pos
+            else if rule == .new_expression then run .new_expression ctx pos else run .primary_expression ctx pos)
+        let mut direct := #[]
+        for (rule, start) in [(Rule.object_literal, "{"), (.new_expression, "new")] do
+          if input.startsWith start || input == "x" || input == "/*" then
+            direct := direct.push (Json.mkObj [("rule", .str rule.name), ("pos", toJson pos),
+              ("full", ← read grammar (ranks.fuel src) rule), ("driver", ← read (incremental driverRules) 10 rule)])
+        let shallow ← if input == "x" || input == "/*" then
+          read (incremental driverRules) 1 .primary_expression
+        else pure Json.null
+        cases := cases.push (Json.mkObj [("name", .str s!"driverPrimary{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
+          ("input", .str input), ("direct", .arr direct), ("shallow", shallow),
+          ("full", ← read grammar (ranks.fuel src) .primary_expression),
+          ("driver", ← read (incremental driverRules) 11 .primary_expression)])
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -3273,6 +3318,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverArrays", driverArrayCases)],
   [("driverEntries", driverEntryCases)],
   [("driverLiterals", driverLiteralCases)],
+  [("driverPrimaries", driverPrimaryCases)],
   [("driverObjects", driverObjectCases)],
   [("driverKeys", driverKeyCases)],
   [("jumps", jumpCases)],

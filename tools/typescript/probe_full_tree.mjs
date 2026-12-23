@@ -51,6 +51,7 @@ const {
   driverArrays,
   driverEntries,
   driverLiterals,
+  driverPrimaries,
   driverObjects,
   driverKeys,
   jumps,
@@ -4574,6 +4575,140 @@ for (const ext of ['ts', 'tsx']) {
       expected.add('exhausted')
     }
     assert.deepEqual(driverLiteralCoverage.get(key), expected, key)
+  }
+}
+
+function primaryBranch(node) {
+  if (ts.isParenthesizedExpression(node)) return 'group'
+  if (ts.isArrayLiteralExpression(node)) return 'array'
+  if (ts.isObjectLiteralExpression(node)) return 'object'
+  if (ts.isTemplateExpression(node) || ts.isNoSubstitutionTemplateLiteral(node)) return 'template'
+  if (ts.isMetaProperty(node)) return 'new_target'
+  if (ts.isNewExpression(node)) return 'new'
+  if (ts.isClassExpression(node)) return 'class'
+  if (ts.isFunctionExpression(node)) return 'function'
+  if (node.kind === k.ThisKeyword) return 'this'
+  if (node.kind === k.SuperKeyword) return 'super'
+  if (ts.isPrivateIdentifier(node)) return 'private'
+  if (ts.isIdentifier(node)) return 'name'
+  if ([...literalKinds.values()].includes(node.kind)) return 'literal'
+  return 'miss'
+}
+
+function primaryFailure(file, node, branch) {
+  if (branch === 'object') return { pending: 'property_list' }
+  if (branch === 'new') return { pending: 'member_expression' }
+  if (branch === 'class') return { pending: 'class_expression' }
+  if (branch === 'function' || (branch === 'name' && node.text === 'async')) return { pending: 'function_expression' }
+  if (branch === 'group') return driverExpressionFailure(file, node.expression, 10)
+  if (branch === 'array') return { pending: 'arrow_function' }
+  if (ts.isTemplateExpression(node)) {
+    for (const span of node.templateSpans) {
+      const failure = driverExpressionFailure(file, span.expression, 8)
+      if (failure) return failure
+    }
+  }
+}
+
+function primaryMarks(file, view, node, branch, marks) {
+  const pos = view.offset(node.pos)
+  const end = view.offset(node.end)
+  const outer = ['primary_expression.' + branch, pos, end]
+  assert.deepEqual(marks[0], outer, file.text)
+  if (branch === 'super') {
+    assert.deepEqual(marks, [outer, ['super_keyword.token', pos, end]], file.text)
+  } else if (branch === 'new_target') {
+    const name = view.offset(node.name.pos)
+    assert.equal(node.keywordToken, k.NewKeyword, file.text)
+    assert.deepEqual(marks, [outer, ['meta_property.new', pos, end], ['identifier_or_keyword.name', name, end],
+      ['property_identifier.name', name, end]], file.text)
+  } else if (branch === 'new') {
+    const split = view.offset(node.typeArguments ? typeEnd(file, node) : node.expression.end)
+    const expected = [['new_expression.constructor', pos, split]]
+    if (node.arguments) expected.push(['new_expression.arguments', split, end])
+    assert.deepEqual(marks.filter(([id]) => id.startsWith('new_expression.')), expected, file.text)
+  } else if (branch === 'object' || branch === 'array') {
+    const array = branch === 'array'
+    const list = array ? node.elements : node.properties
+    const listId = array ? 'array_elements.list' : 'property_list.list'
+    assert.deepEqual(marks.slice(1, 3), [[array ? 'array_literal.brackets' : 'object_literal.braces', pos, end],
+      [listId, view.offset(list.pos), view.offset(list.end)]], file.text)
+  } else if (ts.isNoSubstitutionTemplateLiteral(node)) {
+    assert.deepEqual(marks, [outer, ['template_expression.literal', pos, end]], file.text)
+  } else if (branch !== 'class' && branch !== 'function') {
+    assert.deepEqual(marks, parameterExpression(view, node, 'lhs').slice(1), file.text)
+  }
+}
+
+const primaryCoverage = new Map()
+const primaryMiss = { tree: null, trace: [], marks: [] }
+for (const row of driverPrimaries) {
+  const { name, text, context, pos, code, input, full, direct, shallow } = row
+  const file = parse(name, text)
+  const key = [name.split('.').at(-1), context].join('/')
+  if (!primaryCoverage.has(key)) primaryCoverage.set(key, new Set())
+  const seen = primaryCoverage.get(key)
+  let failure
+  let branch
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    if (input === 'new' || code === 1209) failure = { pending: 'member_expression' }
+    if (input === '{a:}') failure = { pending: 'property_list' }
+    if (input === '()') failure = { pending: 'arrow_function' }
+    seen.add(code)
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const view = sourceView(file)
+    const expr = file.statements[0].body.statements[0].expression
+    const node = ts.isPropertyAccessExpression(expr) ? expr.expression : ts.isBinaryExpression(expr) ? expr.left : expr
+    assert.equal(pos, view.offset(node.pos), text)
+    branch = primaryBranch(node)
+    if (branch === 'miss') {
+      assert.ok(ts.isPrefixUnaryExpression(node) || ts.isAwaitExpression(node) || ts.isYieldExpression(node), text)
+      assert.deepEqual(full, primaryMiss, text)
+    } else {
+      assert.deepEqual(full.tree, projectFull(file, layouts, node), text)
+      compareTrace(file, full.trace, node)
+      const goals = ts.isNoSubstitutionTemplateLiteral(node) ? ['templateStart'] : typeGoals(file, node)
+      if (ts.isNewExpression(node) && node.typeArguments) goals[goals.lastIndexOf('typeDelimiter')] = 'normal'
+      assert.deepEqual(full.trace.map(([goal]) => goal), goals, text)
+      primaryMarks(file, view, node, branch, full.marks)
+      failure = primaryFailure(file, node, branch)
+    }
+    seen.add(branch + '.' + (failure?.pending ?? failure?.error ?? 'done'))
+  }
+  compareDriverResult(file, row, 'primary_expression', context, failure)
+  if (shallow) {
+    const expected = code ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }
+    assert.deepEqual(shallow, expected, text)
+    rustRule(file, 'primary_expression_shallow', pos, shallow.tree, shallow.trace, context)
+    seen.add(code ? 'shallow.lexical' : 'shallow.exhausted')
+  }
+  for (const part of direct) {
+    assert.equal(part.pos, pos, text)
+    const active = part.rule === 'new_expression' ? branch === 'new' : branch === 'object'
+    const expected = code && input !== 'new.' ? full : active ? { ...full, marks: full.marks.slice(1) } : primaryMiss
+    assert.deepEqual(part.full, expected, text)
+    compareDriverResult(file, part, part.rule, context, expected === primaryMiss ? null : failure)
+    seen.add(part.rule + (expected === primaryMiss ? '.miss' : failure ? '.pending' : '.error'))
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const [context, flags] of functions) {
+    const expected = new Set([1003, 1010, 1109, 1209, 1488, 'miss.done', 'literal.done', 'this.done',
+      'private.done', 'name.done', 'super.done', 'template.done', 'new_target.done', 'group.arrow_function',
+      'array.arrow_function', 'template.arrow_function', 'new.member_expression', 'object.property_list',
+      'class.class_expression', 'function.function_expression', 'name.function_expression',
+      'shallow.lexical', 'shallow.exhausted'])
+    for (const rule of ['new_expression', 'object_literal']) {
+      for (const label of ['miss', 'pending', 'error']) expected.add(rule + '.' + label)
+    }
+    if (flags & YieldContext) {
+      for (const label of [1005, 'group.done', 'group.exhausted']) expected.add(label)
+    }
+    const key = [ext, context].join('/')
+    assert.deepEqual(primaryCoverage.get(key), expected, key)
   }
 }
 

@@ -743,6 +743,10 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "array_element" => (NodeRule::ArrayElement, 8),
         "argument" => (NodeRule::Argument, 8),
         "array_literal" => (NodeRule::ArrayLiteral, 10),
+        "primary_expression" => (NodeRule::PrimaryExpression, 11),
+        "primary_expression_shallow" => (NodeRule::PrimaryExpression, 1),
+        "new_expression" => (NodeRule::NewExpression, 10),
+        "object_literal" => (NodeRule::ObjectLiteral, 10),
         "statement" => (NodeRule::Statement, 2),
         "property_identifier" => (NodeRule::PropertyIdentifier, 1),
         "identifier_reference" => (NodeRule::IdentifierReference, 1),
@@ -857,19 +861,18 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
     })
 }
 
-fn pending_name(target: NodeRule) -> io::Result<&'static str> {
-    if matches!(target, NodeRule::ArrowFunction) {
-        Ok("arrow_function")
-    } else if matches!(target, NodeRule::ExponentiationExpression) {
-        Ok("exponentiation_expression")
-    } else if matches!(target, NodeRule::Relational) {
-        Ok("relational")
-    } else if matches!(target, NodeRule::Type) {
-        Ok("type")
-    } else if matches!(target, NodeRule::Block) {
-        Ok("block")
-    } else {
-        Err(io::Error::other("unexpected pending rule"))
+fn pending_name(target: Rule) -> io::Result<&'static str> {
+    match target {
+        Rule::Node(NodeRule::ArrowFunction) => Ok("arrow_function"),
+        Rule::Node(NodeRule::ExponentiationExpression) => Ok("exponentiation_expression"),
+        Rule::Node(NodeRule::Relational) => Ok("relational"),
+        Rule::Node(NodeRule::Type) => Ok("type"),
+        Rule::Node(NodeRule::Block) => Ok("block"),
+        Rule::Node(NodeRule::MemberExpression) => Ok("member_expression"),
+        Rule::Node(NodeRule::ClassExpression) => Ok("class_expression"),
+        Rule::Node(NodeRule::FunctionExpression) => Ok("function_expression"),
+        Rule::Items(ItemsRule::PropertyList) => Ok("property_list"),
+        _ => Err(io::Error::other("unexpected pending rule")),
     }
 }
 
@@ -926,6 +929,9 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
                 | NodeRule::ArrayElement
                 | NodeRule::Argument
                 | NodeRule::ArrayLiteral
+                | NodeRule::PrimaryExpression
+                | NodeRule::NewExpression
+                | NodeRule::ObjectLiteral
                 | NodeRule::Statement
         ) | Rule::Items(ItemsRule::ArrayElements)
     );
@@ -943,7 +949,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
         }
         Ok(full::Value::Terminator(value)) => terminator_json(value),
         Err(full::StageError::Parse(ParseError::Miss)) => String::from("null"),
-        Err(full::StageError::Pending(Rule::Node(target))) if incremental => {
+        Err(full::StageError::Pending(target)) if incremental => {
             let name = pending_name(target)?;
             format!(r#"{{"pending":"{name}"}}"#)
         }
