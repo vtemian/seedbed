@@ -11,7 +11,7 @@ from Rattle.seedbed_typescript.specs.Derivations use Run, node
 from Rattle.seedbed_typescript.specs.RunGrowth true use run, prefix as advances
 from Rattle.seedbed_typescript.specs.Induction use agreement
 from Rattle.seedbed_typescript.specs.Replay use Clear
-from Rattle.seedbed_typescript.specs.FileRules use Seed, Selected, Prefix, empty, snoc, File, Parse, Report
+from Rattle.seedbed_typescript.specs.FileRules use Start, Seed, Selected, Prefix, empty, snoc, File, Parse, Report
 from Rattle.seedbed_typescript.specs.FileProof use Exact
 from Rattle.seedbed_typescript.specs.FileAgreement use exact
 from Rattle.seedbed_typescript.specs.FileBudget use Finite, finite
@@ -72,7 +72,7 @@ evaluate-file evaluate ready p pre _ _ more =
     let ans = evaluate (activate p) (grind only (((advances pre).1 ready.0.0).3))
         (prefix evaluate ready pre) more in (ans.0, ans.1, ans.2)
 
-seed : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap →
+pub seed : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap →
     (a : Parser) × Seed cap s tsx a × Ready cap 7 a
 seed cap s tsx room =
     let token = look s 0 in
@@ -94,20 +94,24 @@ preview cap s tsx room evaluate =
     let rows = driver.preview cap s tsx a origin (evaluate-file {a = a} local ready) in
     (install a rows.0, rows.1, ready)
 
-pub total : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Statements cap s →
-    (out : Output) × Stable cap s tsx out
-total cap s tsx room evaluate =
-    let init = preview cap s tsx room evaluate in
-    let a = init.0 in
-    let origin = init.1 in
-    let ready = init.2 in
+pub answer : (cap : ℕ) (s : List ℕ) (tsx : Bool) (a : Parser) {state : Type 0} →
+    Statements cap s → Start cap s tsx a state → Ready cap 7 a →
+    (out : Output) × Clear out × (b : Parser) × (r : Step) × File cap a b r × Report cap b r out
+answer cap s tsx a evaluate origin ready =
     let local : Statements cap a.source.now = rw origin.0 evaluate in
     let d = driver.file cap s tsx a origin (evaluate-file {a = a} local ready) in
     let result = driver.report cap d.0 d.1 in
     let ordinary-file = finish {b = d.0} {r = d.1} local ready d.2 in
     let clear = report cap d.0 d.1 result.0 ordinary-file.0 ordinary-file.1 result.1 in
-    let derivation : Parse cap s tsx result.0 = (a, d.0, d.1, origin, d.2, result.1) in
-    (result.0, (clear,
+    (result.0, clear, d.0, d.1, d.2, result.1)
+
+pub total : (cap : ℕ) (s : List ℕ) (tsx : Bool) → budget s ≤ cap → Statements cap s →
+    (out : Output) × Stable cap s tsx out
+total cap s tsx room evaluate =
+    let init = preview cap s tsx room evaluate in
+    let d = answer cap s tsx init.0 evaluate init.1 init.2 in
+    let derivation : Parse cap s tsx d.0 = (init.0, d.2, d.3, init.1, d.4, d.5) in
+    (d.0, (d.1,
         finite {spec = Parse} (λ _ _ _ le ok x. parse le ok x) (λ k _. exact k)
-            (cap, (clear, derivation)),
-        λ hi le. exact hi (parse le clear derivation)))
+            (cap, (d.1, derivation)),
+        λ hi le. exact hi (parse le d.1 derivation)))

@@ -19,7 +19,7 @@ Program cap s tsx tree =
     (a p b : Parser) × (body : View) × Initial cap s tsx a × Series cap a p body × End cap a p b ×
     b.error ≡ None × tree ≡ FileView a.token.start (length s) body
 
-close : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a p b : Parser} {v : View} {state : Type 0} →
+pub close : {cap : ℕ} {s : List ℕ} {tsx : Bool} {a p b : Parser} {v : View} {state : Type 0} →
     Start cap s tsx a state → Series cap a p v → End cap a p b →
     b.nodes ≡ encode (FileView a.token.start (length s) v) []
 close {cap} {s} {tsx} {a} {p} {b} {v} origin steps end =
