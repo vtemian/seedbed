@@ -24,6 +24,7 @@ mod groups_join;
 mod groups_static;
 mod key;
 mod list;
+mod mapped;
 mod member;
 mod object_binding;
 mod parameter;
@@ -473,6 +474,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::AwaitExpression) => unary::await_start(src, state, inner),
         Rule::Node(NodeRule::UpdateExpression) => unary::update(src, state, inner),
         Rule::Node(NodeRule::NewExpression) => constructor::start(src, state, inner),
+        Rule::Node(NodeRule::MappedType) => mapped::start(src, state, inner),
         Rule::Node(NodeRule::MemberExpression) => {
             member::start(state, inner, member::Owner::Member)
         }
