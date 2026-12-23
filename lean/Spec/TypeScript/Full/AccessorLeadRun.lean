@@ -57,6 +57,7 @@ theorem eval_accessorLead (getter : Bool) :
     cases scan src kw.span.stop .normal ctx.mode with
     | error => rfl
     | ok name =>
+      simp only
       cases accessorNameAhead name with
       | false => rfl
       | true =>
