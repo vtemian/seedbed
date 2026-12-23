@@ -1,12 +1,15 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, inl, inr, refl, ◌≡◌, ◌⊎◌
 mod SignatureAgreement (cap : ℕ) where
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
-from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Fields use join, Output, finish
 from Rattle.seedbed_typescript.specs.Goals use ArrowHead, Goal, Need
-from Rattle.seedbed_typescript.specs.Grammar use mark, close, Root
+from Rattle.seedbed_typescript.specs.Grammar use mark, close, Root, Take
 from Rattle.seedbed_typescript.specs.TreeAction use Builds
-from Rattle.seedbed_typescript.specs.LoopSlots use Ready
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
+from Rattle.seedbed_typescript.specs.Transitions true use take
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
 from Rattle.seedbed_typescript.specs.Derivations cap use Run
 from Rattle.seedbed_typescript.specs.TypeMembers cap use TypeBody, TypeBodyCalls
 from Rattle.seedbed_typescript.specs.Prediction use Mapped
@@ -142,6 +145,44 @@ routine {v = v} d =
 async-mod : {async : Bool} {v : View} → heads.Modifier async v → Many schema.Modifier v
 async-mod heads.plain = schema.empty
 async-mod heads.keyword = schema.append schema.empty (grind)
+
+defined-tail : {s : List ℕ} {stop : ℕ} {v : View} → methods.Layout s 219 stop v →
+    (ty args ret body : View) × Many schema.TypeParameterDeclaration ty ×
+    Many schema.ParameterDeclaration args × Optional ts.TypeNode ret × One schema.FunctionBody body ×
+    v ≡ join ty (join args (join ret body))
+unfolding join
+defined-tail (methods.signature _ h) = absurd (h refl)
+defined-tail {stop = stop} (methods.defined {rows = xs} {start} h _) =
+    let b = add nil 242 start stop xs in
+    (h.0, h.1, h.2, b, series schema.TypeParameterDeclaration refl h.3.0,
+     series schema.ParameterDeclaration refl h.3.1, result h.3.2, row refl,
+     grind only (h.3.3, assoc (join h.0 h.1) h.2 b, assoc h.0 h.1 (join h.2 b)))
+
+pub expression : {s : List ℕ} {i stop : ℕ} {async def : Bool} {pre v : View} →
+    heads.Modifier async pre → functions.Shape s i stop true def pre v → Layout 219 v
+expression {pre = pre} {v} prefix f =
+    let t = defined-tail f.10 in
+    let eq : v ≡ join pre (join f.4 (join f.5 (join t.0 (join t.1 (join t.2 t.3))))) =
+        grind only (f.11, t.8, assoc (join pre f.4) f.5 f.6, assoc pre f.4 (join f.5 f.6)) in
+    rw eq (schema.function-expression (star f.8) t.7 (async-mod prefix) (function-name f.9) t.5 t.6 t.4)
+
+abbrev pub Expression : Mark → Parser → Parser → Type 0
+Expression m p b = (a : Parser) → m ≡ mark a → Take 134 a p → Ready a →
+    (kids : View) × Layout 219 kids × Builds a b 219 kids
+
+pub certified : {m : Mark} {def : Bool} {p b : Parser} →
+    functions.Meaning m true def p b → Expression m p b
+certified {p = p} f a same d cur =
+    let now = advance a p cur (take 134 a p d) in
+    let async : (a.token.kind ≡ 134) ⊎ ¬ (a.token.kind ≡ 134) = grind in
+    elim async [
+      | inl h ↦
+          let kids = f a (add nil 134 a.token.start a.token.end nil) same (leaf 134 a p (d.0 h)) now in
+          (kids.0, expression heads.keyword kids.1, kids.2)
+      | inr h ↦
+          let kids = f a nil same (grind only (d.1 h, vacant a.nodes)) now in
+          (kids.0, expression heads.plain kids.1, kids.2)
+    ]
 
 pub arrow : {h : ArrowHead} {v body : View} →
     heads.Shape h v → One schema.ConciseBody body → Layout 220 (join v body)

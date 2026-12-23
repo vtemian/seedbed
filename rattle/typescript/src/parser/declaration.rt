@@ -9,6 +9,7 @@ ghost { use Rattle.seedbed_typescript.specs.Methods as method };
 ghost { use Rattle.seedbed_typescript.specs.MethodFields as bodyFields };
 ghost { use Rattle.seedbed_typescript.specs.ModifierFields as modifiers };
 ghost { use Rattle.seedbed_typescript.specs.FunctionFields as functions };
+ghost { use Rattle.seedbed_typescript.specs.SignatureAgreement as signatures };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationKinds as origins };
 ghost { use Rattle.seedbed_typescript.specs.HeritageFields as bases };
 ghost { use Rattle.seedbed_typescript.specs.KeyFields as keys };
@@ -634,6 +635,7 @@ pub(super) fn parse_parameters(p: &mut Parser, bracket: bool, conditional: bool)
 pub(super) fn parse_function(p: &mut Parser, mark: Mark, expression: bool, asynchronous: bool, defaulted: bool, exported: bool) -> Step
     ensures derivation { links.Function mark expression asynchronous defaulted exported p.old p.new result }
     ensures fields { result ≡ Ok tt → functions.Meaning 256 mark expression defaulted p.old p.new }
+    ensures compiler { result ≡ Ok tt → expression ≡ true → signatures.Expression 256 mark p.old p.new }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root mark (cond expression 219 263) p.new }

@@ -399,6 +399,12 @@ pub parser-declaration-parse_function-returns-clause-fields :
 parser-declaration-parse_function-returns-clause-fields known =
     functions.derive (parser-declaration-parse_function-returns-clause-derivation known).1
 
+pub parser-declaration-parse_function-returns-clause-compiler :
+    needs.parser-declaration-parse_function-returns-clause-compiler-goal
+parser-declaration-parse_function-returns-clause-compiler known = λ ok expr.
+    schema.certified {def = known.args.defaulted} {b = known.args.p.new}
+        (rw expr at (parser-declaration-parse_function-returns-clause-fields known ok))
+
 pub parser-types-type_parameter_head-returns-then-not-context_name-clause-derivation :
     needs.parser-types-type_parameter_head-returns-then-not-context_name-clause-derivation-goal
 parser-types-type_parameter_head-returns-then-not-context_name-clause-derivation known =

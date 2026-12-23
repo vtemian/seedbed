@@ -32,7 +32,7 @@ parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding	
 binding_element	composition	start=Signatures.ElementHead,derivation=Links.Binding	BindingElementDriver.total
 parse_parameter	composition	derivation=Links.Parameter	ParameterDriver.total
 parse_parameters	composition	derivation=Links.Parameters	ParameterListDriver.total
-parse_function	composition	derivation=Links.Function	FunctionDriver.total
+parse_function	composition	derivation=Links.Function,compiler=SignatureAgreement.Expression	FunctionDriver.total
 parse_method	composition	derivation=Links.Method	MethodDriver.total
 heritage	composition	derivation=Links.Heritage	HeritageDriver.total
 parse_class	composition	derivation=Links.Class	ClassDriver.total
