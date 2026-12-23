@@ -1,0 +1,182 @@
+import Spec.TypeScript.Full.DeclarationVariableRun
+
+namespace Spec.TypeScript.Full
+
+open Initial
+
+def namedDeclaration (ctx : Context) (t : Token) : Bool :=
+  !t.precedingLineBreak && arrowName ctx t.kind
+
+def exportDeclarationNext (src : Source) (ctx : Context) (next : Token) : Bool :=
+  if exportLead next.kind then true
+  else if next.kind = .kwType then
+    match scan src next.span.stop .normal ctx.mode with
+    | .error _ => false
+    | .ok third => exportLead third.kind || namedDeclaration ctx third
+  else false
+
+def declarationTerminal (src : Source) (ctx : Context) (pos : Nat)
+    (word next : Token) : Bool :=
+  if word.kind = .kwFunction ∨ word.kind = .kwClass then true
+  else if word.kind = .kwType ∨ word.kind = .kwInterface then namedDeclaration ctx next
+  else if word.kind = .kwDeclare then !next.precedingLineBreak && next.kind == .kwType
+  else if word.kind = .kwExport then exportDeclarationNext src ctx next
+  else if word.kind = .kwEnum ∨ word.kind = .kwConst then true
+  else if word.kind = .kwModule ∨ word.kind = .kwNamespace then
+    !next.precedingLineBreak && (arrowName ctx next.kind || next.kind == .stringLiteral)
+  else if word.kind = .kwGlobal then
+    next.kind == .leftBrace || next.kind == .identifier || next.kind == .kwExport
+  else if word.kind = .kwImport then staticImportStart next
+  else (variableAhead src ctx pos).isSome
+
+variable {src : Source} {call : Call Value} {ctx : Context} {pos start : Nat}
+  {r : Rule} {word next : Token}
+
+private def exportProbe : Body r Token :=
+  let direct : Body r Token := .guard (fun _ t => exportLead t.kind) (.peek .normal)
+  let typed : Body r Token := .map Prod.fst (.seq (tok .kwType)
+    (.choice direct (.guard (fun _ t => !t.precedingLineBreak) referenceToken)))
+  .choice direct typed
+
+private theorem refScan (hs : scan src pos .normal ctx.mode = .ok word) :
+    eval (owner := r) src call ctx pos referenceToken =
+      if arrowName ctx word.kind then .hit word word.span.stop {tokens := [word]} else .fail .miss := by
+  by_cases hn : NameRole.ordinary.accepts word.kind = true
+  · cases allowed : ctx.permitsReference word.kind <;>
+      simp [referenceToken, eval, hs, hn, NameRole.accepts_ne_eof hn, jsxEscape, allowed, arrowName]
+  · simp [referenceToken, eval, hs, hn, arrowName]
+
+private theorem exportLook (hn : scan src pos .normal ctx.mode = .ok next) :
+    lookReply start (eval (owner := r) src call ctx pos exportProbe) =
+      declarationCheck start (exportDeclarationNext src ctx next) := by
+  rw [exportProbe, eval, eval, eval, hn, exportDeclarationNext]
+  cases exportLead next.kind with
+  | true => rfl
+  | false =>
+    by_cases tk : next.kind = .kwType
+    · have ne : next.kind ≠ .eof := by rw [tk]; decide
+      simp only [Bool.false_eq_true, ↓reduceIte, eval_map, eval_seq, tok, eval,
+        hn, ite_eq_left (And.intro tk ne), ite_eq_left tk, import_bind_hit]
+      cases hs : scan src next.span.stop .normal ctx.mode with
+      | error => rfl
+      | ok third =>
+        cases he : exportLead third.kind <;>
+          cases hr : arrowName ctx third.kind <;> cases hl : third.precedingLineBreak <;>
+            simp [he, hl, hr, refScan hs, namedDeclaration, declarationCheck,
+              bindReply, prependReply, lookReply, Failure.speculate]
+    · simp [tk, eval, tok, hn, declarationCheck, lookReply, Failure.speculate]
+
+private theorem exportSelected (hs : scan src pos .normal ctx.mode = .ok word)
+    (hk : word.kind = .kwExport) :
+    lookReply start (eval (owner := r) src call ctx pos declarationLead) =
+      lookReply start (eval (owner := r) src call ctx word.span.stop exportProbe) := by
+  have vars := variableLeadMiss (r := r) (call := call) hs (by rw [hk]; rfl)
+  let exported : Body r Token := .map Prod.fst (.seq (tok .kwExport) exportProbe)
+  have pick : eval (owner := r) src call ctx pos declarationLead =
+      choiceReply (eval src call ctx pos exported) (.fail .miss) := by
+    rw [declarationLead]
+    simp only [eval_choice]
+    simp [vars, eval, tok, hs, hk, choiceReply, exported, exportProbe]
+  rw [pick]
+  have keep (x : Reply Token) : choiceReply x (.fail .miss) = x := by
+    cases x with
+    | fail why => cases why <;> rfl
+    | hit => rfl
+  rw [keep, exported, eval_map, eval_seq, eval_importToken (by decide : TokenKind.kwExport ≠ .eof),
+    importToken, hs, ite_eq_left hk, bindReply_assoc, import_bind_hit]
+  cases eval (owner := r) src call ctx word.span.stop exportProbe <;> rfl
+
+private theorem checkNamed (hs : scan src pos .normal ctx.mode = .ok word)
+    (hn : scan src word.span.stop .normal ctx.mode = .ok next)
+    (hk : word.kind = .kwType ∨ word.kind = .kwInterface) :
+    lookReply start (eval (owner := r) src call ctx pos declarationLead) =
+      declarationCheck start (namedDeclaration ctx next) := by
+  have vars := variableLead_named (r := r) (call := call) hs hk
+  rcases hk with h | h <;> cases line : next.precedingLineBreak <;>
+    cases permitted : arrowName ctx next.kind <;>
+      simp [declarationLead, vars, refScan hn, eval, tok, hs, h, line, permitted,
+        namedDeclaration, declarationCheck, lookReply, Failure.speculate]
+
+private theorem checkSpace (hs : scan src pos .normal ctx.mode = .ok word)
+    (hn : scan src word.span.stop .normal ctx.mode = .ok next)
+    (hk : word.kind = .kwModule ∨ word.kind = .kwNamespace) :
+    lookReply start (eval (owner := r) src call ctx pos declarationLead) =
+      declarationCheck start (!next.precedingLineBreak &&
+        (arrowName ctx next.kind || next.kind == .stringLiteral)) := by
+  have vars := variableLeadMiss (r := r) (call := call) hs (by rcases hk with h | h <;> rw [h] <;> rfl)
+  rcases hk with h | h <;> cases line : next.precedingLineBreak <;>
+    cases permitted : arrowName ctx next.kind <;> by_cases literal : next.kind = .stringLiteral <;>
+      simp [declarationLead, vars, refScan hn, eval, tok, hs, hn, h, line, permitted, literal,
+        declarationCheck, lookReply, Failure.speculate]
+
+private theorem checkGlobal (hs : scan src pos .normal ctx.mode = .ok word)
+    (hn : scan src word.span.stop .normal ctx.mode = .ok next) (hk : word.kind = .kwGlobal) :
+    lookReply start (eval (owner := r) src call ctx pos declarationLead) =
+      declarationCheck start
+        (next.kind == .leftBrace || next.kind == .identifier || next.kind == .kwExport) := by
+  have vars := variableLeadMiss (r := r) (call := call) hs (by rw [hk]; rfl)
+  by_cases left : next.kind = .leftBrace
+  · simp [declarationLead, vars, eval, tok, hs, hn, hk, left, declarationCheck, lookReply]
+  by_cases id : next.kind = .identifier
+  · simp [declarationLead, vars, eval, tok, hs, hn, hk, id, declarationCheck, lookReply]
+  by_cases ex : next.kind = .kwExport <;>
+    simp [declarationLead, vars, eval, tok, hs, hn, hk, left, id, ex, declarationCheck, lookReply,
+      Failure.speculate]
+
+private theorem checkConst (hs : scan src pos .normal ctx.mode = .ok word)
+    (hn : scan src word.span.stop .normal ctx.mode = .ok next) (hk : word.kind = .kwConst) :
+    lookReply start (eval (owner := r) src call ctx pos declarationLead) =
+      declarationCheck start true := by
+  by_cases en : next.kind = .kwEnum <;>
+    simp [declarationLead, variableLead, letLead, constLead, Form.negative, opt,
+      eval, tok, hs, hn, hk, en, declarationCheck, lookReply, Failure.speculate]
+
+theorem declarationTerminal_eq (hs : scan src pos .normal ctx.mode = .ok word)
+    (hn : scan src word.span.stop .normal ctx.mode = .ok next) :
+    lookReply start (eval (owner := r) src call ctx pos declarationLead) =
+      declarationCheck start (declarationTerminal src ctx pos word next) := by
+  unfold declarationTerminal
+  split
+  next h =>
+    rcases h with hk | hk <;> simp [declarationLead, eval, tok, hs, hk, declarationCheck, lookReply]
+  next h₁ =>
+    split
+    next h => exact checkNamed hs hn h
+    next h₂ =>
+      split
+      next h =>
+        have vars := variableLeadMiss (r := r) (call := call) hs (by rw [h]; rfl)
+        cases hb : next.precedingLineBreak <;> by_cases ht : next.kind = .kwType <;>
+          simp [declarationLead, vars, eval, tok, hs, hn, h, hb, ht, declarationCheck,
+            lookReply, Failure.speculate]
+      next h₃ =>
+        split
+        next h => rw [exportSelected hs h]; exact exportLook hn
+        next h₄ =>
+          split
+          next h =>
+            rcases h with hk | hk
+            · simp [declarationLead, eval, tok, hs, hk, declarationCheck, lookReply]
+            · exact checkConst hs hn hk
+          next h₅ =>
+            split
+            next h => exact checkSpace hs hn h
+            next h₆ =>
+              split
+              next h => exact checkGlobal hs hn h
+              next h₇ =>
+                split
+                next h =>
+                  have vars := variableLeadMiss (r := r) (call := call) hs (by rw [h]; rfl)
+                  cases p : staticImportStart next <;>
+                    simp [declarationLead, vars, eval, tok, hs, hn, h, p, declarationCheck,
+                      lookReply, Failure.speculate]
+                next h₈ =>
+                  rw [not_or] at h₁ h₂ h₅ h₆
+                  have eq : eval (owner := r) src call ctx pos declarationLead =
+                      eval src call ctx pos variableLead := by
+                    simp [declarationLead, tok, eval, hs, h₁.1, h₁.2, h₂.1, h₂.2, h₃, h₄,
+                      h₅.1, h₅.2, h₆.1, h₆.2, h₇, h₈]
+                  rw [eq, variableLeadLook hs]
+
+end Spec.TypeScript.Full
