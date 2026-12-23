@@ -1343,12 +1343,12 @@ inductive parser.dispatch.Value where
 | At : parser.full.Parsed → Std.Usize → parser.dispatch.Value
 | Terminator : parser.terminator.Terminator → parser.dispatch.Value
 
-/-- [seedbed_typescript::parser::driver::array::SpreadForm]
-    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 12:0-15:1 -/
+/-- [seedbed_typescript::parser::driver::angle::Site]
+    Source: 'crates/seedbed_typescript/src/parser/driver/angle.rs', lines 9:0-12:1 -/
 @[discriminant isize]
-inductive parser.driver.array.SpreadForm where
-| Element : parser.driver.array.SpreadForm
-| Property : parser.driver.array.SpreadForm
+inductive parser.driver.angle.Site where
+| «Type» : parser.driver.angle.Site
+| Expression : parser.driver.angle.Site
 
 /-- [seedbed_typescript::parser::driver::atom::Route]
     Source: 'crates/seedbed_typescript/src/parser/driver/atom.rs', lines 11:0-16:1 -/
@@ -1375,7 +1375,7 @@ inductive parser.driver.atom.Alternative where
 | Name : parser.driver.atom.Alternative
 
 /-- [seedbed_typescript::parser::driver::Next]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 31:0-57:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 32:0-58:1 -/
 @[discriminant isize]
 inductive parser.driver.Next where
 | Primary : parser.driver.atom.Alternative → parser.driver.Next
@@ -1436,12 +1436,20 @@ structure parser.driver.list.Head where
   context : parser.full.Context
   items : parser.full.Items
 
+/-- [seedbed_typescript::parser::driver::key::Form]
+    Source: 'crates/seedbed_typescript/src/parser/driver/key.rs', lines 12:0-15:1 -/
+@[discriminant isize]
+inductive parser.driver.key.Form where
+| Computed : parser.driver.key.Form
+| Element : parser.driver.key.Form
+
 /-- [seedbed_typescript::parser::driver::key::Head]
-    Source: 'crates/seedbed_typescript/src/parser/driver/key.rs', lines 11:0-15:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/key.rs', lines 17:0-22:1 -/
 structure parser.driver.key.Head where
   saved : Std.Usize
   context : parser.full.Context
   left : text.Span
+  form : parser.driver.key.Form
 
 /-- [seedbed_typescript::parser::driver::comma::Owner]
     Source: 'crates/seedbed_typescript/src/parser/driver/comma.rs', lines 12:0-15:1 -/
@@ -1519,6 +1527,13 @@ structure parser.driver.array.Literal where
   context : parser.full.Context
   multi_line : Bool
 
+/-- [seedbed_typescript::parser::driver::array::SpreadForm]
+    Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 12:0-15:1 -/
+@[discriminant isize]
+inductive parser.driver.array.SpreadForm where
+| Element : parser.driver.array.SpreadForm
+| Property : parser.driver.array.SpreadForm
+
 /-- [seedbed_typescript::parser::driver::array::Spread]
     Source: 'crates/seedbed_typescript/src/parser/driver/array.rs', lines 34:0-39:1 -/
 structure parser.driver.array.Spread where
@@ -1528,7 +1543,7 @@ structure parser.driver.array.Spread where
   context : parser.full.Context
 
 /-- [seedbed_typescript::parser::driver::Frame]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 59:0-85:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 60:0-86:1 -/
 @[discriminant isize]
 inductive parser.driver.Frame where
 | Forward : parser.driver.Frame
@@ -1552,7 +1567,7 @@ inductive parser.driver.Frame where
   Option parser.full.Parsed →
   parser.driver.Frame
 | BindingInit : parser.driver.binding_element.Head → parser.driver.Frame
-| ComputedName : parser.driver.key.Head → parser.driver.Frame
+| Bracket : parser.driver.key.Head → parser.driver.Frame
 | Group : parser.driver.atom.Head → parser.driver.Frame
 | PropertyRest : parser.full.Request → Std.Usize → parser.driver.Frame
 | Shorthand :
@@ -1579,7 +1594,7 @@ inductive parser.driver.Frame where
 | YieldOperand : parser.driver.yield_expression.Head → parser.driver.Frame
 
 /-- [seedbed_typescript::parser::driver::Step]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 114:0-117:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 115:0-118:1 -/
 @[discriminant isize]
 inductive parser.driver.Step where
 | Call :
@@ -1599,7 +1614,7 @@ inductive parser.driver.array_binding.Owner where
 | Elements : parser.driver.array_binding.Owner
 
 /-- [seedbed_typescript::parser::driver::Stack]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 87:0-90:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 88:0-91:1 -/
 structure parser.driver.Stack where
   slots : alloc.vec.Vec parser.driver.Frame
   live : Std.Usize
