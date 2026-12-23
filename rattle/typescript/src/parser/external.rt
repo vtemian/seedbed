@@ -1,6 +1,7 @@
 use super::*;
 
 ghost { use Rattle.seedbed_typescript.specs.DescendantScan as descendants };
+ghost { use Rattle.seedbed_typescript.specs.ExternalFile as module_file };
 ghost { use Rattle.seedbed_typescript.specs.MetaProperty as property };
 ghost { use Rattle.seedbed_typescript.specs.ModuleIndicator as indicator };
 ghost { use Rattle.seedbed_typescript.specs.SiblingScan as siblings };
@@ -81,9 +82,23 @@ pub(super) fn contains_meta(s: &[u8], nodes: &[Node], hi: usize) -> bool
     false
 }
 
+#[total]
+pub(super) fn is_external(s: &[u8], nodes: &[Node]) -> bool
+    ensures module { module_file.Answer s.now nodes.now result }
+{
+    if nodes.len() < 2 {
+        return false;
+    }
+    let hi = nodes.len() - 2;
+    if module_declarations(nodes, hi) {
+        return true;
+    }
+    contains_meta(s, nodes, hi)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Node, contains_meta, import_meta, marker_child, module_declarations, parse};
+    use super::{Node, contains_meta, import_meta, is_external, marker_child, module_declarations, parse};
 
     fn detect(source: &[u8], expected: bool) {
         let Ok(nodes) = parse(source, false) else {
@@ -91,6 +106,7 @@ mod tests {
             return;
         };
         assert_eq!(contains_meta(source, &nodes, nodes.len() - 2), expected);
+        assert_eq!(is_external(source, &nodes), expected);
     }
 
     #[test]
@@ -125,10 +141,12 @@ mod tests {
             return;
         };
         assert_eq!(module_declarations(&nodes, nodes.len() - 2), expected);
+        assert_eq!(is_external(source, &nodes), expected);
     }
 
     #[test]
     fn only_direct_declarations_and_modifiers_count() {
+        assert!(!is_external(b"", &[]));
         check(b"", false);
         check(b"export as namespace X;", false);
         check(b"import a = b.c;", false);

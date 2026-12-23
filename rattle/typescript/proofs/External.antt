@@ -3,6 +3,7 @@ mod External {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.DescendantScan as descendants
 use Rattle.seedbed_typescript.specs.MetaProperty as property
+use Rattle.seedbed_typescript.specs.ExternalFile as file
 use Rattle.seedbed_typescript.specs.ModuleIndicator as indicator
 use Rattle.seedbed_typescript.specs.SiblingScan as siblings
 
@@ -71,3 +72,18 @@ pub parser-external-contains_meta-returns-clause-anywhere :
     needs.parser-external-contains_meta-returns-clause-anywhere-goal
 parser-external-contains_meta-returns-clause-anywhere known =
     descendants.end known.loop-pos.invariant known.loop-pos-test.is
+
+pub parser-external-is_external-returns-then-len-lt2-clause-module :
+    needs.parser-external-is_external-returns-then-len-lt2-clause-module-goal
+parser-external-is_external-returns-then-len-lt2-clause-module known =
+    file.short (grind)
+
+pub parser-external-is_external-returns-then-module_declarations-clause-module :
+    needs.parser-external-is_external-returns-then-module_declarations-clause-module-goal
+parser-external-is_external-returns-then-module_declarations-clause-module known =
+    file.declaration (grind) known.if-module_declarations.is
+
+pub parser-external-is_external-returns-clause-module :
+    needs.parser-external-is_external-returns-clause-module-goal
+parser-external-is_external-returns-clause-module known =
+    file.expression (grind) known.if-module_declarations.is (grind)
