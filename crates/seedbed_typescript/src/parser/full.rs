@@ -101,6 +101,12 @@ pub struct Request {
 #[derive(Clone, Copy)]
 pub struct NodeId(usize);
 
+pub struct Items {
+    pub span: Span,
+    pub values: Vec<NodeId>,
+    pub trailing_comma: bool,
+}
+
 pub enum Kind {
     Identifier,
     PrivateIdentifier,
@@ -169,6 +175,8 @@ pub enum Kind {
         property_name: Option<NodeId>,
         name: NodeId,
     },
+    NamedImports(Items),
+    NamedExports(Items),
     NamespaceImport(NodeId),
     NamespaceExport(NodeId),
     NamespaceExportDeclaration(NodeId),

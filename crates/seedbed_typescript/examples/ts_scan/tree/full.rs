@@ -121,6 +121,24 @@ fn node_by_id(src: &[u8], state: &full::Parser, id: full::NodeId) -> io::Result<
     node_json(src, state, node)
 }
 
+fn items_json(src: &[u8], state: &full::Parser, items: &full::Items) -> io::Result<String> {
+    let Span { start, stop } = items.span;
+    if start > stop || stop > src.len() {
+        return Err(io::Error::other("invalid full list span"));
+    }
+    let mut values = String::new();
+    for &id in &items.values {
+        if !values.is_empty() {
+            values.push(',');
+        }
+        values.push_str(&node_by_id(src, state, id)?);
+    }
+    let trailing = items.trailing_comma;
+    Ok(format!(
+        r#"{{"span":[{start},{stop}],"values":[{values}],"trailingComma":{trailing}}}"#
+    ))
+}
+
 fn specifier_fields(
     src: &[u8],
     state: &full::Parser,
@@ -427,6 +445,14 @@ fn node_fields(
         full::Kind::NamespaceExportDeclaration(id) => namespace_declaration(src, state, id)?,
         full::Kind::ImportSpecifier { .. } | full::Kind::ExportSpecifier { .. } => {
             specifier_fields(src, state, &node.kind)?
+        }
+        full::Kind::NamedImports(ref items) => {
+            let elements = items_json(src, state, items)?;
+            ("NamedImports", format!(r#"["elements",{elements}]"#))
+        }
+        full::Kind::NamedExports(ref items) => {
+            let elements = items_json(src, state, items)?;
+            ("NamedExports", format!(r#"["elements",{elements}]"#))
         }
         full::Kind::NamespaceImport(id) | full::Kind::NamespaceExport(id) => {
             let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
