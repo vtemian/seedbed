@@ -81,7 +81,11 @@ pub(super) fn parameters(src: &[u8], state: &mut Parser, inner: Request) -> Step
     enclosed(src, state, inner, Paren::Parameters)
 }
 
-fn close(src: &[u8], state: &mut Parser, head: Head, paren: Paren) -> Step {
+pub(super) fn close(src: &[u8], state: &mut Parser, head: Head) -> Step {
+    close_paren(src, state, head, Paren::Parameters)
+}
+
+fn close_paren(src: &[u8], state: &mut Parser, head: Head, paren: Paren) -> Step {
     let offset = head.items.span.stop;
     let right = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -107,7 +111,7 @@ fn close(src: &[u8], state: &mut Parser, head: Head, paren: Paren) -> Step {
 fn finish(src: &[u8], state: &mut Parser, owner: Owner, head: Head) -> Step {
     match owner {
         Owner::Properties => Step::Done(Ok(Value::Items(head.items))),
-        Owner::Enclosed(paren) => close(src, state, head, paren),
+        Owner::Enclosed(paren) => close_paren(src, state, head, paren),
     }
 }
 

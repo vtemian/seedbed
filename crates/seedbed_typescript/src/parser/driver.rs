@@ -26,6 +26,7 @@ mod member;
 mod object_binding;
 mod parameter;
 mod parameter_binding;
+mod parameter_probe;
 mod power;
 mod predicate;
 mod returns;
@@ -128,6 +129,7 @@ enum Frame {
     ThisType(this_parameter::Head),
     GroupFirst(groups::Head),
     GroupTrailing(groups::Middle),
+    ParameterProbe(parameter_probe::Action, list::Head),
     ParameterThis(Request, parameter::Front),
     ParameterRest(Request, parameter::Front),
     ParameterName(parameter_binding::Prefix),
@@ -470,9 +472,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Items(ItemsRule::ArrayElements) => array::elements(state, inner),
         Rule::Items(ItemsRule::PropertyList) => comma::properties(src, state, inner),
         Rule::Delimited(DelimitedRule::Arguments) => comma::arguments(src, state, inner),
-        Rule::Delimited(DelimitedRule::ParameterList) if !inner.context.type_probe => {
-            comma::parameters(src, state, inner)
-        }
+        Rule::Delimited(DelimitedRule::ParameterList) => parameter_probe::start(src, state, inner),
         Rule::Delimited(DelimitedRule::TypeArguments) => {
             angle::start(src, state.mode, inner, angle::Site::Type)
         }
@@ -547,6 +547,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::Decorator(head) => decorator::finish(src, state, &head, reply),
         Frame::GroupFirst(head) => groups::first(src, state, head, reply),
         Frame::GroupTrailing(middle) => groups::trailing(src, state, middle, reply),
+        Frame::ParameterProbe(k, head) => parameter_probe::resume(src, state, k, head, reply),
         Frame::ParameterThis(q, front) => parameter::after_this(state, q, front, reply),
         Frame::ParameterRest(q, front) => {
             parameter_binding::after_rest(src, state, q, front, reply)

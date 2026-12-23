@@ -1,19 +1,19 @@
 use super::groups_join::join;
-use super::{Frame, Reply, Step, failed, groups_static, parameter, pending};
+use super::{Frame, Reply, Step, failed, groups_static, list, parameter, parameter_probe, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Items, Parser, Request};
 use crate::parser::modifier_list::{modifier_rest, parse_modifier_list};
 use crate::parser::rule::{ItemsRule, Rule};
 
-#[derive(Clone, Copy)]
 pub(super) struct Head {
     pub(super) saved: usize,
     pub(super) inner: Request,
+    pub(super) probe: Option<list::Head>,
 }
 
 impl Head {
-    fn at(self, pos: usize) -> Request {
+    fn at(&self, pos: usize) -> Request {
         let mut q = self.inner;
         q.pos = pos;
         q.context.await_context = q.context.parameter_outer_await;
@@ -28,21 +28,32 @@ pub(super) struct Middle {
 }
 
 pub(super) fn start(state: &Parser, inner: Request) -> Step {
-    let head = Head {
+    begin(Head {
         saved: state.log.checkpoint(),
         inner,
-    };
+        probe: None,
+    })
+}
+
+pub(super) fn begin(head: Head) -> Step {
     Step::Call(
         Rule::Items(ItemsRule::DecoratorList),
-        head.at(inner.pos),
+        head.at(head.inner.pos),
         Frame::GroupFirst(head),
     )
+}
+
+fn complete(src: &[u8], state: &mut Parser, head: Head, mods: Option<Items>) -> Step {
+    match head.probe {
+        Some(list) => parameter_probe::after_groups(src, state, list, mods),
+        None => parameter::after_groups(src, state, head, mods),
+    }
 }
 
 fn keywords(src: &[u8], state: &mut Parser, head: Head, pos: usize, front: Option<Items>) -> Step {
     let words = match parse_modifier_list(src, state, head.at(pos)) {
         Ok(words) => words,
-        Err(ParseError::Miss) => return parameter::after_groups(src, state, head, front),
+        Err(ParseError::Miss) => return complete(src, state, head, front),
         Err(e) => return failed(e),
     };
     let seen = groups_static::contains(state, &words);
@@ -62,8 +73,10 @@ pub(super) fn first(src: &[u8], state: &mut Parser, head: Head, reply: Reply) ->
     match reply {
         Ok(Value::Items(leading)) => keywords(src, state, head, leading.span.stop, Some(leading)),
         Err(StageError::Parse(ParseError::Miss)) => {
-            keywords(src, state, head, head.inner.pos, None)
+            let pos = head.inner.pos;
+            keywords(src, state, head, pos, None)
         }
+        Err(StageError::Pending(target)) => pending(state, head.saved, target),
         other => Step::Done(other),
     }
 }
@@ -75,7 +88,7 @@ fn last(src: &[u8], state: &mut Parser, head: Head, items: Items) -> Step {
         Err(ParseError::Miss) => items,
         Err(e) => return failed(e),
     };
-    parameter::after_groups(src, state, head, Some(all))
+    complete(src, state, head, Some(all))
 }
 
 pub(super) fn trailing(src: &[u8], state: &mut Parser, middle: Middle, reply: Reply) -> Step {
@@ -83,7 +96,7 @@ pub(super) fn trailing(src: &[u8], state: &mut Parser, middle: Middle, reply: Re
     let more = match reply {
         Ok(Value::Items(more)) => more,
         Err(StageError::Parse(ParseError::Miss)) => {
-            return parameter::after_groups(src, state, head, Some(middle.items));
+            return complete(src, state, head, Some(middle.items));
         }
         Err(StageError::Pending(target)) => return pending(state, head.saved, target),
         other => return Step::Done(other),
@@ -95,7 +108,7 @@ pub(super) fn trailing(src: &[u8], state: &mut Parser, middle: Middle, reply: Re
         Err(e) => return failed(e),
     };
     if middle.seen {
-        parameter::after_groups(src, state, head, Some(items))
+        complete(src, state, head, Some(items))
     } else {
         last(src, state, head, items)
     }
