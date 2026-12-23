@@ -1238,6 +1238,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "return_annotation" => NodeRule::ReturnAnnotation,
         "signature_return" => NodeRule::SignatureReturn,
         "type_or_predicate" => NodeRule::TypeOrPredicate,
+        "type_predicate" => NodeRule::TypePredicate,
+        "asserts_predicate" => NodeRule::AssertsPredicate,
         "mapped_type" => NodeRule::MappedType,
         "function_type" => NodeRule::FunctionType,
         "type_operator" => NodeRule::TypeOperator,
@@ -1427,10 +1429,8 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
 fn pending_name(target: Rule) -> io::Result<&'static str> {
     if matches!(target, Rule::Node(NodeRule::JsxFragment)) {
         Ok("jsx_fragment")
-    } else if matches!(target, Rule::Node(NodeRule::TypePredicate)) {
-        Ok("type_predicate")
-    } else if matches!(target, Rule::Node(NodeRule::AssertsPredicate)) {
-        Ok("asserts_predicate")
+    } else if matches!(target, Rule::Node(NodeRule::TypeQuery)) {
+        Ok("type_query")
     } else if matches!(target, Rule::Node(NodeRule::Block)) {
         Ok("block")
     } else if matches!(target, Rule::Node(NodeRule::MappedTypeParameter)) {
@@ -1525,6 +1525,8 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::ReturnAnnotation
                 | NodeRule::SignatureReturn
                 | NodeRule::TypeOrPredicate
+                | NodeRule::TypePredicate
+                | NodeRule::AssertsPredicate
                 | NodeRule::FunctionType
                 | NodeRule::TypeOperator
                 | NodeRule::ConstructorType

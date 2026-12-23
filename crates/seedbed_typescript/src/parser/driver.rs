@@ -46,6 +46,7 @@ mod type_parameter;
 mod type_parameter_modifiers;
 mod type_parameter_name;
 mod type_postfix;
+mod type_predicate;
 mod type_primary;
 mod type_series;
 mod unary;
@@ -106,6 +107,7 @@ enum TypeFrame {
     Conditional(conditional_type::Head, conditional_type::Phase),
     Group(type_group::Head),
     Keyword(Request),
+    Predicate(type_predicate::Head, usize),
     Series(type_series::Head, type_series::Phase),
     Operand(type_operator::Head),
     Infer(infer::Head, infer::Phase),
@@ -472,6 +474,8 @@ fn enter_secondary(
         Rule::Node(NodeRule::Parameter) => groups::start(state, inner),
         Rule::Node(NodeRule::ThisParameter) => this_parameter::start(src, state, inner),
         Rule::Node(NodeRule::TypeOrPredicate) => predicate::start(src, state, inner),
+        Rule::Node(NodeRule::TypePredicate) => type_predicate::simple(src, state, inner),
+        Rule::Node(NodeRule::AssertsPredicate) => type_predicate::assertion(src, state, inner),
         Rule::Node(NodeRule::AssignmentExpression) => Step::Call(
             Rule::Node(NodeRule::YieldExpression),
             inner,
@@ -631,6 +635,7 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
         }
         TypeFrame::Group(head) => type_group::finish(src, state, &head, reply),
         TypeFrame::Keyword(q) => type_primary::after_keyword(src, state.mode, q, reply),
+        TypeFrame::Predicate(head, pos) => type_predicate::after_type(state, head, pos, reply),
         TypeFrame::Postfix(head) => type_postfix::after_head(src, state, head, reply),
         TypeFrame::Series(head, phase) => type_series::resume(src, state, head, phase, reply),
         TypeFrame::Operand(head) => type_operator::after_operand(state, head, reply),
