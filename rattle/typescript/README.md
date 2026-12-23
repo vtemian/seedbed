@@ -187,8 +187,11 @@ following a decorator in place of the block failed verification.
 heritage clauses for classes and interfaces. Each clause starts with
 an observed `extends` or `implements` keyword. Each base is an
 expression with type arguments (234), whether the preceding expression
-chain already built that node or the base parser adds it. Requiring a
-type predicate instead broke the construction.
+chain already built that node or the base parser adds it. Each list entry
+retains [the recursive layout](specs/ChainFields.antt) of the expression,
+followed by its ordered type arguments. The proof uses uniqueness of
+the encoded forest to identify the entry with the result of the base
+parser. Reversing the entry's source span broke that proof.
 
 [KeyFields](specs/KeyFields.antt) distinguishes a literal property
 name from a computed one. A literal produces a leaf at the token's span.
