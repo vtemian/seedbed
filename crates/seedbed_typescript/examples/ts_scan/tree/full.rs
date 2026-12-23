@@ -1311,6 +1311,30 @@ fn alias_fields(
     Ok(("TypeAliasDeclaration", fields))
 }
 
+fn interface_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    let full::Kind::InterfaceDeclaration(id, params, clauses, body) = kind else {
+        return Err(io::Error::other("expected an interface"));
+    };
+    let name = node_by_id(src, state, *id)?;
+    let types = match params {
+        Some(xs) => items_json(src, state, xs)?,
+        None => "null".to_owned(),
+    };
+    let bases = match clauses {
+        Some(xs) => items_json(src, state, xs)?,
+        None => "null".to_owned(),
+    };
+    let members = items_json(src, state, body)?;
+    let fields = format!(
+        r#"["modifiers",null],["name",{name}],["typeParameters",{types}],["heritageClauses",{bases}],["members",{members}]"#
+    );
+    Ok(("InterfaceDeclaration", fields))
+}
+
 fn callable_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1614,6 +1638,7 @@ fn node_fields(
             let types = items_json(src, state, items)?;
             ("HeritageClause", format!(r#"["token","{token}"],["types",{types}]"#))
         }
+        full::Kind::InterfaceDeclaration(..) => interface_fields(src, state, &node.kind)?,
         FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind)?,
         SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind)?,
         full::Kind::ParenthesizedType(_)
@@ -1757,6 +1782,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "postfix_type" => NodeRule::PostfixType,
         "heritage_element" => NodeRule::HeritageElement,
         "heritage_clause" => NodeRule::HeritageClause,
+        "interface_declaration" => NodeRule::InterfaceDeclaration,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
@@ -2080,6 +2106,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::PostfixType
                 | NodeRule::HeritageElement
                 | NodeRule::HeritageClause
+                | NodeRule::InterfaceDeclaration
                 | NodeRule::InferType
                 | NodeRule::TemplateExpression
                 | NodeRule::TemplateSpan

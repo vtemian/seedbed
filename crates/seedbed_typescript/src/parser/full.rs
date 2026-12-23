@@ -347,6 +347,7 @@ pub enum Kind {
     QuestionDotToken,
     Optional(NodeId, Option<NodeId>, Access),
     NonNullExpression(NodeId),
+    InterfaceDeclaration(NodeId, Option<Items>, Option<Items>, Items),
     HeritageClause(bool, Items),
     HeritageBase(NodeId),
     ExpressionWithTypeArguments(NodeId, Items),

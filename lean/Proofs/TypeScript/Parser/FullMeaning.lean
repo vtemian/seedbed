@@ -484,6 +484,13 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .jSDocNullableType (.child value (.flag isPostfix .nil)) flags
     | .JsDocNonNullableType i isPostfix => (resolve t i).map fun value =>
       .mk span .jSDocNonNullableType (.child value (.flag isPostfix .nil)) flags
+    | .InterfaceDeclaration id ts cs ms =>
+      (resolve t id).bind fun ident =>
+        (resolveOptionalItems src t ts).bind fun types =>
+          (resolveOptionalItems src t cs).bind fun clauses =>
+            (resolveItems src t ms).map fun members => .mk span .interfaceDeclaration
+              (.optionalMany none (.child ident (.optionalMany types
+                (.optionalMany clauses (.many members .nil))))) flags
     | .HeritageClause isExtends xs => (resolveItems src t xs).map fun types =>
       .mk span .heritageClause (.token (Full.heritageWord isExtends)
         (Full.heritageWord_mem isExtends) (.many types .nil)) flags
