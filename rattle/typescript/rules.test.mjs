@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, declarationLookahead, expressionFields, jsxFields, listCases, listSites, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, compilerRules, declarationCases, declarationLookahead, expressionFields, jsxFields, listCases, listSites, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -559,6 +559,27 @@ test('statement children follow compiler visits and inherited declaration types'
     ts.forEachChild(node, one, many)
     ts.forEachChild(node, one, many)
   }), /Invalid child visit/)
+})
+
+test('binding layouts use visitor order including rest before the renamed property', () => {
+  const layouts = bindingFields()
+  assert.deepEqual([...layouts.keys()], [168, 169, 170, 171, 207, 208, 209, 261, 262])
+  const fields = kind => layouts.get(kind).fields.map(f => f.key + (f.optional ? '?' : '') + (f.array ? '[]' : ''))
+  assert.deepEqual(fields(168), ['expression'])
+  assert.deepEqual(fields(169), ['modifiers?[]', 'name', 'constraint?', 'default?', 'expression?'])
+  assert.deepEqual(fields(170), ['modifiers?[]', 'dotDotDotToken?', 'name', 'questionToken?', 'type?', 'initializer?'])
+  assert.deepEqual(fields(171), ['expression'])
+  assert.deepEqual(fields(207), ['elements[]'])
+  assert.deepEqual(fields(208), ['elements[]'])
+  assert.equal(layouts.get(207).fields[0].type, 'BindingElement')
+  assert.equal(layouts.get(208).fields[0].type, 'ArrayBindingElement')
+  assert.deepEqual(fields(209), ['dotDotDotToken?', 'propertyName?', 'name', 'initializer?'])
+  assert.equal(layouts.get(209).fields[1].type,
+    'Identifier | StringLiteral | NoSubstitutionTemplateLiteral | NumericLiteral | ComputedPropertyName | PrivateIdentifier | BigIntLiteral')
+  assert.deepEqual(fields(261), ['name', 'exclamationToken?', 'type?', 'initializer?'])
+  assert.deepEqual(fields(262), ['declarations[]'])
+  assert.throws(() => bindingFields(() => {}), /Missing visits/)
+  assert.throws(() => bindingFields((node, one) => ts.forEachChild(node, one, one)), /Unexpected cardinality/)
 })
 
 test('JSX children and attribute values follow compiler traversal and declaration types', () => {

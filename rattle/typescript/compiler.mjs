@@ -784,6 +784,13 @@ export function expressionFields(visit = ts.forEachChild) {
   return nodeFields(kind => kinds.has(kind), visit)
 }
 
+export function bindingFields(visit = ts.forEachChild) {
+  const k = ts.SyntaxKind
+  const kinds = new Set([k.ComputedPropertyName, k.TypeParameter, k.Parameter, k.Decorator, k.ObjectBindingPattern,
+    k.ArrayBindingPattern, k.BindingElement, k.VariableDeclaration, k.VariableDeclarationList])
+  return nodeFields(kind => kinds.has(kind), visit)
+}
+
 export function jsxFields(visit = ts.forEachChild) {
   return nodeFields(kind => kind === ts.SyntaxKind.JsxText ||
     (kind >= ts.SyntaxKind.JsxElement && kind <= ts.SyntaxKind.JsxNamespacedName), visit)
@@ -801,6 +808,11 @@ function nodeFields(include, visit) {
   if (file.parseDiagnostics.length) throw Error('Invalid compiler declarations')
   const checker = program.getTypeChecker()
   const scope = file.statements.find(s => ts.isModuleDeclaration(s) && s.name.text === 'ts')
+  const aliases = new Map([
+    ['TypeAssertion', 'TypeAssertionExpression'],
+    ['TypeParameterDeclaration', 'TypeParameter'],
+    ['ParameterDeclaration', 'Parameter']
+  ])
   const layouts = new Map()
   for (const declaration of scope.body.statements) {
     if (!ts.isInterfaceDeclaration(declaration)) continue
@@ -809,7 +821,8 @@ function nodeFields(include, visit) {
     const concrete = ts.SyntaxKind[candidate]
     const typed = concrete >= ts.SyntaxKind.FirstTypeNode && concrete <= ts.SyntaxKind.LastTypeNode
     if (typed && typeName === candidate && !['NamedTupleMember', 'TemplateLiteralTypeSpan'].includes(typeName)) continue
-    const name = typed ? candidate : typeName === 'TypeAssertion' ? 'TypeAssertionExpression' : typeName
+    if (typeName === 'TypeParameter') continue
+    const name = typed ? candidate : aliases.get(typeName) ?? typeName
     const kind = ts.SyntaxKind[name]
     if (!Number.isInteger(kind) || kind > ts.SyntaxKind.JSDocNamepathType ||
         !include(kind)) continue
@@ -841,11 +854,11 @@ function nodeFields(include, visit) {
         ? checker.typeToString(checker.getTypeOfSymbolAtLocation(type.getProperty(key), declaration), declaration)
         : member.type.getText()
       let text = declared.replace(/ \| undefined$/, '')
-      if (text === 'JsxAttributeValue') {
+      if (text === 'JsxAttributeValue' || text === 'PropertyName') {
         const alias = scope.body.statements.find(s => ts.isTypeAliasDeclaration(s) && s.name.text === text)
         if (!alias || !ts.isUnionTypeNode(alias.type) || !alias.type.types.every(t =>
           ts.isTypeReferenceNode(t) && ts.isIdentifier(t.typeName) && !t.typeArguments &&
-          Number.isInteger(ts.SyntaxKind[t.typeName.text]))) throw Error('Unsupported JsxAttributeValue')
+          Number.isInteger(ts.SyntaxKind[t.typeName.text]))) throw Error('Unsupported ' + text)
         text = alias.type.types.map(t => t.typeName.text).join(' | ')
       }
       const list = /^NodeArray<(.+)>$/.exec(text)
