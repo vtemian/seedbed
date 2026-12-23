@@ -1,5 +1,5 @@
 use super::parameter::Front;
-use super::{Frame, Reply, Step, cursor, failed, pending, publish};
+use super::{Frame, ParameterFrame, Reply, Step, cursor, failed, pending, publish};
 use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::dispatch::{StageError, Value};
@@ -28,7 +28,7 @@ pub(super) fn start(q: Request, front: Front) -> Step {
     Step::Call(
         Rule::Node(NodeRule::RestParameter),
         q,
-        Frame::ParameterRest(q, front),
+        Frame::Parameters(ParameterFrame::ParameterRest(q, front)),
     )
 }
 
@@ -45,7 +45,7 @@ fn binding_name(head: Prefix) -> Step {
     Step::Call(
         Rule::Node(NodeRule::BindingName),
         head.q,
-        Frame::ParameterName(head),
+        Frame::Parameters(ParameterFrame::ParameterName(head)),
     )
 }
 
@@ -93,7 +93,7 @@ pub(super) fn after_name(src: &[u8], state: &mut Parser, head: Prefix, reply: Re
         Err(StageError::Parse(ParseError::Miss)) => Step::Call(
             Rule::Node(NodeRule::PrivateName),
             head.q,
-            Frame::ParameterPrivate(head),
+            Frame::Parameters(ParameterFrame::ParameterPrivate(head)),
         ),
         other => after_private(src, state, head, other),
     }
@@ -103,7 +103,7 @@ fn annotation(head: Head) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Annotation),
         head.q,
-        Frame::ParameterAnnotation(head),
+        Frame::Parameters(ParameterFrame::ParameterAnnotation(head)),
     )
 }
 
@@ -182,7 +182,7 @@ pub(super) fn after_annotation(state: &mut Parser, mut head: Head, reply: Reply)
     Step::Call(
         Rule::Node(NodeRule::Initializer),
         head.q,
-        Frame::ParameterDefault(head, ty),
+        Frame::Parameters(ParameterFrame::ParameterDefault(head, ty)),
     )
 }
 

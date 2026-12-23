@@ -221,7 +221,19 @@ enum SignatureFrame {
     Signature(signature::Phase),
 }
 
+enum ParameterFrame {
+    ThisType(this_parameter::Head),
+    ParameterProbe(parameter_probe::Action, list::Head),
+    ParameterThis(Request, parameter::Front),
+    ParameterRest(Request, parameter::Front),
+    ParameterName(parameter_binding::Prefix),
+    ParameterPrivate(parameter_binding::Prefix),
+    ParameterAnnotation(parameter_binding::Head),
+    ParameterDefault(parameter_binding::Head, Option<Parsed>),
+}
+
 enum Frame {
+    Parameters(ParameterFrame),
     Signatures(SignatureFrame),
     Types(TypeFrame),
     Forward,
@@ -276,16 +288,8 @@ enum Frame {
     ParenArrow(paren_arrow::Phase),
     Callable(callable::Phase),
     Decorator(decorator::Head),
-    ThisType(this_parameter::Head),
     GroupFirst(groups::Head),
     GroupTrailing(groups::Middle),
-    ParameterProbe(parameter_probe::Action, list::Head),
-    ParameterThis(Request, parameter::Front),
-    ParameterRest(Request, parameter::Front),
-    ParameterName(parameter_binding::Prefix),
-    ParameterPrivate(parameter_binding::Prefix),
-    ParameterAnnotation(parameter_binding::Head),
-    ParameterDefault(parameter_binding::Head, Option<Parsed>),
     AssignmentHead(usize, Request),
     AssignmentOperator(assignment::Head),
     InitializerValue(usize, usize),
@@ -871,8 +875,34 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
     }
 }
 
+fn resume_parameter(src: &[u8], state: &mut Parser, frame: ParameterFrame, reply: Reply) -> Step {
+    match frame {
+        ParameterFrame::ParameterProbe(k, head) => {
+            parameter_probe::resume(src, state, k, head, reply)
+        }
+        ParameterFrame::ParameterThis(q, front) => parameter::after_this(state, q, front, reply),
+        ParameterFrame::ParameterRest(q, front) => {
+            parameter_binding::after_rest(src, state, q, front, reply)
+        }
+        ParameterFrame::ParameterName(head) => {
+            parameter_binding::after_name(src, state, head, reply)
+        }
+        ParameterFrame::ParameterPrivate(head) => {
+            parameter_binding::after_private(src, state, head, reply)
+        }
+        ParameterFrame::ParameterAnnotation(head) => {
+            parameter_binding::after_annotation(state, head, reply)
+        }
+        ParameterFrame::ParameterDefault(head, ty) => {
+            parameter_binding::finish(state, head, ty, reply)
+        }
+        ParameterFrame::ThisType(head) => this_parameter::finish(state, &head, reply),
+    }
+}
+
 fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
+        Frame::Parameters(kind) => resume_parameter(src, state, kind, reply),
         Frame::Signatures(kind) => resume_signature(src, state, kind, reply),
         Frame::Types(kind) => resume_type(src, state, kind, reply),
         Frame::Forward => Step::Done(reply),
@@ -883,16 +913,6 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::Decorator(head) => decorator::finish(src, state, &head, reply),
         Frame::GroupFirst(head) => groups::first(src, state, head, reply),
         Frame::GroupTrailing(middle) => groups::trailing(src, state, middle, reply),
-        Frame::ParameterProbe(k, head) => parameter_probe::resume(src, state, k, head, reply),
-        Frame::ParameterThis(q, front) => parameter::after_this(state, q, front, reply),
-        Frame::ParameterRest(q, front) => {
-            parameter_binding::after_rest(src, state, q, front, reply)
-        }
-        Frame::ParameterName(head) => parameter_binding::after_name(src, state, head, reply),
-        Frame::ParameterPrivate(head) => parameter_binding::after_private(src, state, head, reply),
-        Frame::ParameterAnnotation(head) => parameter_binding::after_annotation(state, head, reply),
-        Frame::ParameterDefault(head, ty) => parameter_binding::finish(state, head, ty, reply),
-        Frame::ThisType(head) => this_parameter::finish(state, &head, reply),
         Frame::Retry(q, next) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => retry(q, next),
             other => Step::Done(other),

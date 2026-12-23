@@ -1,4 +1,4 @@
-use super::{Frame, Reply, Step, cursor, failed, pending, publish};
+use super::{Frame, ParameterFrame, Reply, Step, cursor, failed, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parser, Request};
@@ -36,7 +36,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Annotation),
         child,
-        Frame::ThisType(head),
+        Frame::Parameters(ParameterFrame::ThisType(head)),
     )
 }
 

@@ -1,6 +1,6 @@
 use super::groups::{self, Head as Groups};
 use super::list::{self, Head};
-use super::{Frame, Reply, Step, comma, cursor, failed, pending};
+use super::{Frame, ParameterFrame, Reply, Step, comma, cursor, failed, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Items, Parser, Request};
@@ -29,7 +29,7 @@ fn next(head: Head) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Parameter),
         child(&head, head.items.span.stop),
-        Frame::ParameterProbe(Action::Parameter, head),
+        Frame::Parameters(ParameterFrame::ParameterProbe(Action::Parameter, head)),
     )
 }
 
@@ -85,7 +85,10 @@ fn initializer(head: Head, pos: usize) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Initializer),
         child(&head, pos),
-        Frame::ParameterProbe(Action::Initializer(pos), head),
+        Frame::Parameters(ParameterFrame::ParameterProbe(
+            Action::Initializer(pos),
+            head,
+        )),
     )
 }
 
@@ -93,7 +96,10 @@ fn annotation(head: Head, pos: usize) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Annotation),
         child(&head, pos),
-        Frame::ParameterProbe(Action::Annotation(pos), head),
+        Frame::Parameters(ParameterFrame::ParameterProbe(
+            Action::Annotation(pos),
+            head,
+        )),
     )
 }
 

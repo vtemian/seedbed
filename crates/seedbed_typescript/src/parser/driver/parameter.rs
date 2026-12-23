@@ -1,5 +1,5 @@
 use super::groups::Head;
-use super::{Frame, Reply, Step, failed, parameter_binding, pending, publish};
+use super::{Frame, ParameterFrame, Reply, Step, failed, parameter_binding, pending, publish};
 use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::dispatch::{StageError, Value};
@@ -35,7 +35,7 @@ fn request(q: Request, front: Front) -> Step {
     Step::Call(
         Rule::Node(NodeRule::ThisParameter),
         q,
-        Frame::ParameterThis(q, front),
+        Frame::Parameters(ParameterFrame::ParameterThis(q, front)),
     )
 }
 
