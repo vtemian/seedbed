@@ -1024,9 +1024,10 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
     if start > stop || stop > src.len() {
         return Err(io::Error::other("invalid full node span"));
     }
-    let declaration = match node.kind {
-        full::Kind::VariableDeclarationList(form, _, missing) => Some((form, missing)),
-        _ => None,
+    let declaration = if let full::Kind::VariableDeclarationList(form, _, missing) = node.kind {
+        Some((form, missing))
+    } else {
+        None
     };
     let flags = flags(
         node.context,
@@ -1526,6 +1527,20 @@ fn variable_fields(
     state: &full::Parser,
     kind: &full::Kind,
 ) -> io::Result<(&'static str, String)> {
+    if let full::Kind::VariableDeclarationList(_, items, _) = kind {
+        let declarations = items_json(src, state, items)?;
+        return Ok((
+            "VariableDeclarationList",
+            format!(r#"["declarations",{declarations}]"#),
+        ));
+    }
+    if let full::Kind::VariableStatement(id) = *kind {
+        let list = node_by_id(src, state, id)?;
+        return Ok((
+            "VariableStatement",
+            format!(r#"["modifiers",null],["declarationList",{list}]"#),
+        ));
+    }
     let full::Kind::VariableDeclaration {
         name,
         bang,
@@ -1740,15 +1755,8 @@ fn node_fields(
         ArrayLiteralExpression(..) | ObjectLiteralExpression(..) => {
             collection_fields(src, state, node)?
         }
-        full::Kind::VariableDeclaration { .. } => variable_fields(src, state, &node.kind)?,
-        full::Kind::VariableDeclarationList(_, ref items, _) => {
-            let declarations = items_json(src, state, items)?;
-            ("VariableDeclarationList", format!(r#"["declarations",{declarations}]"#))
-        }
-        full::Kind::VariableStatement(id) => {
-            let list = node_by_id(src, state, id)?;
-            ("VariableStatement", format!(r#"["modifiers",null],["declarationList",{list}]"#))
-        }
+        full::Kind::VariableDeclaration { .. } | full::Kind::VariableDeclarationList(..)
+        | full::Kind::VariableStatement(_) => variable_fields(src, state, &node.kind)?,
         full::Kind::BindingElement { .. } => binding_fields(src, state, &node.kind)?,
         full::Kind::JsDocAllType => ("JSDocAllType", String::new()),
         full::Kind::JsDocUnknownType => ("JSDocUnknownType", String::new()),
