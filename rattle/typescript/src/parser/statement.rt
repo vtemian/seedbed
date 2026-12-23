@@ -15,6 +15,7 @@ ghost { use Rattle.seedbed_typescript.specs.BlockAgreement as blockRuns };
 ghost { use Rattle.seedbed_typescript.specs.Declarations as decl };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
 ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
+ghost { use Rattle.seedbed_typescript.specs.ImportClauseFields as clauses };
 ghost { use Rattle.seedbed_typescript.specs.SpecifierFields as specifiers };
 
 #[total]
@@ -877,6 +878,7 @@ fn import_phase(p: &Parser) -> bool
 #[total]
 fn import_bindings(p: &mut Parser) -> Step
     ensures derivation { modules.Bindings p.old p.new result }
+    ensures fields { result ≡ Ok tt → clauses.Group p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.old.depth ≡ p.new.depth }
 {
@@ -893,6 +895,7 @@ fn import_bindings(p: &mut Parser) -> Step
 #[total]
 fn import_clause(p: &mut Parser, clause: Mark, default: bool) -> Step
     ensures derivation { modules.Clause clause default p.old p.new result }
+    ensures fields { result ≡ Ok tt → clauses.Meaning clause default p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.old.depth ≡ p.new.depth }
 {

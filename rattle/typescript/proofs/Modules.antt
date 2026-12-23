@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Modules as m
+use Rattle.seedbed_typescript.specs.ImportClauseFields as clauses
 use Rattle.seedbed_typescript.specs.EntityFields as entities
 use Rattle.seedbed_typescript.specs.SpecifierFields as specifiers
 use Rattle.seedbed_typescript.specs.SourceFields 256 as sources
@@ -707,3 +708,18 @@ pub parser-types-entity_name-returns-clause-fields :
     needs.parser-types-entity_name-returns-clause-fields-goal
 parser-types-entity_name-returns-clause-fields known = λ _.
     entities.derive (parser-types-entity_name-returns-clause-derivation known)
+
+pub parser-statement-import_bindings-returns-then-not-eat-clause-fields :
+    needs.parser-statement-import_bindings-returns-then-not-eat-clause-fields-goal
+parser-statement-import_bindings-returns-then-not-eat-clause-fields known =
+    clauses.group (parser-statement-import_bindings-returns-then-not-eat-clause-derivation known)
+
+pub parser-statement-import_bindings-returns-clause-fields :
+    needs.parser-statement-import_bindings-returns-clause-fields-goal
+parser-statement-import_bindings-returns-clause-fields known =
+    clauses.group (parser-statement-import_bindings-returns-clause-derivation known)
+
+pub parser-statement-import_clause-returns-clause-fields :
+    needs.parser-statement-import_clause-returns-clause-fields-goal
+parser-statement-import_clause-returns-clause-fields known =
+    clauses.derive (parser-statement-import_clause-returns-clause-derivation known)
