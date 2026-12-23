@@ -491,7 +491,11 @@ def public_parsers(target):
     paths(target, "parser", "parse", "pub fn parse" + args, "Early", "Parse", "parse_model",
           ("-in_err-state", "-in_err-found", "-in_err-refusal"))
     paths(target, "check", "parse_checked", "pub fn parse_checked" + args, "Early", "Checked", "checked_model",
-          ("-in_err-arena", "-in_err-check"))
+          ("-in_err-arena", "-in_err-check"), evidence={
+              "-in_err-arena": "(grind only (known.parse-arena.ensures.entry, known.in_err-arena.is))",
+              "-in_err-check": "(grind only (known.parse-arena.ensures.entry, known.in_ok-arena.is))",
+              "": "(grind only (known.parse-arena.ensures.entry, known.in_ok-arena.is))",
+          })
 
 
 def rule_values(target):
@@ -3163,7 +3167,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
-               "PassStatements", "PassFile", "BatchFile", "PassTree", "PassParse",
+               "PassStatements", "PassFile", "BatchFile", "PassTree", "PassParse", "BatchParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
@@ -3301,6 +3305,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     native_check.checked(target)
     native_file.pass_tree(target, paths, pattern_signature("parse_file"), MEMO_ARGS[:-1])
     native_file.pass_parse(target, paths)
+    native_file.batch_parse(target, paths)
     native_check.checked_pass(target, paths)
     byte_tests(target)
     number_groups(target)

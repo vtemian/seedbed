@@ -203,6 +203,46 @@ def pass_parse(target, paths):
           label="line", evidence=evidence)
 
 
+def batch_parse(target, paths):
+    offset = """(known.match-found.consumed, known.start_offset.result, way.consumed-is,
+          known.start_offset.ensures.model, refl)"""
+    results = {
+        "-in_err-found": "(inl (known.in_err-found.field-0, known.in_err-found.is, refl, refl))",
+        "": f"""(inr (elim known.match-found.branch [
+      | inl way ↦ inr (way.in-Some.field-0, grind only (known.in_ok-found.is, way.in-Some.is), {offset})
+      | inr way ↦ inl (grind only (known.in_ok-found.is, way.in-None.is), {offset})
+    ]))""",
+    }
+    paths(target, "parser", "refusal",
+          "fn refusal(source: &[u8], state: &mut Parser) -> Result<ParseError, ParseError>",
+          "BatchParse", "Refuse", "refusal_model", ("-in_err-found",), ("source.now", "state.old", "state.new"),
+          witnesses=("borrow-parse_statements.new", "parse_statements-found.result",
+                     "parse_statements-found.ensures.keywords", "end-state"), recursive=True, evidence=results)
+    run = """(inr (known.in_ok-state.field-0, known.borrow-parse_file.new, known.parse_file-found.result,
+    known.in_ok-state.is, grind only (known.start_parser-state.ensures.unnamed-2, known.in_ok-state.is),
+    known.parse_file-found.ensures.keywords, known.parse_file-found.ensures.frame.0, {}))"""
+    file_error = "grind only known.in_err-found.is"
+    missing = "grind only (known.in_ok-found.is, known.in-None.is)"
+    failure = """known.borrow-refusal.new, known.refusal.result, known.refusal.ensures.model,
+        grind only known.in_err-refusal.is"""
+    success = """elim known.match-found.branch [
+      | inl way ↦ (grind only (known.in_ok-found.is, way.in-Some.is, way.value-is),
+          λ bad. absurd (grind only (bad, known.in_ok-found.is, way.in-Some.is)))
+      | inr way ↦ (grind only (known.in_ok-found.is, way.in-None.is),
+          λ _. (way.borrow-refusal.new, way.refusal.result, way.refusal.ensures.model,
+            grind only (way.in_ok-refusal.is, way.value-is)))
+    ]"""
+    evidence = {
+        "-in_err-state": "(inl (known.in_err-state.field-0, known.in_err-state.is, refl))",
+        "-in_err-found": run.format(f"({file_error}, λ bad. absurd (grind only (bad, known.in_err-found.is)))"),
+        "-in_err-refusal": run.format(f"({missing}, λ _. ({failure}))"),
+        "": run.format(success),
+    }
+    paths(target, "parser", "parse", "pub fn parse(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>",
+          "BatchParse", "Parse", "parse_batches", tuple(key for key in evidence if key), ("source.now", "tokens.now"),
+          label="keywords", evidence=evidence, witnesses=("start_parser-state.result", "start_parser-state.ensures.model"))
+
+
 def public(target):
     source = target / "src/parser/statement.rt"
     clause = "    ensures model { file.File state.old state.new pos budget result }"

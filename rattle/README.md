@@ -2174,6 +2174,14 @@ before constructing the module. At depth 67 or greater the file
 comparison covers all three outcomes, including the final parser
 state on a miss or error, under the same token conditions.
 
+`linked/BatchParse.antt` lifts this result to public `parse` with
+the conditions applied to the filtered token stream at position
+zero. The comparison includes startup failure, the returned tree
+with its assigned root, and the diagnostic retry on a file miss.
+The retry uses the parser left by `parse_file`, repeats the statement
+list at full depth and looks up the byte offset at its final cursor,
+or at position zero on a miss.
+
 `linked/PassLoop.antt` checks the native loop for a fresh `pass` and
 newline followed by a dedent or end marker, with budget at least 65
 and room for one more node and one more sequence item. The invariant
