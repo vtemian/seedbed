@@ -16,8 +16,9 @@ def bareMember : Node → Bool
 
 theorem bareMember_span {n : Node} (h : bareMember n = true) (mods : Items Node) :
     (applyMemberModifiers mods n).span = modifiedSpan mods n.span := by
-  unfold bareMember at h
-  split at h <;> first | rfl | contradiction
+  obtain ⟨_, k, fs, _⟩ := n
+  cases k <;> try contradiction
+  all_goals cases fs; rfl
 
 def modifiedMember (mods : Option (Items Node)) : Reply Node → Reply Node
   | .fail why => .fail why
