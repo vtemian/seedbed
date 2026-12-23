@@ -48,7 +48,7 @@ pub(super) fn start(src: &[u8], state: &Parser, inner: Request) -> Step {
     )
 }
 
-pub(super) fn after_base(src: &[u8], state: &mut Parser, base: Base, reply: Reply) -> Step {
+pub(super) fn after_base(src: &[u8], state: &mut Parser, base: &Base, reply: Reply) -> Step {
     let left = match reply {
         Ok(Value::Node(left)) => left,
         other => return Step::Done(other),
@@ -86,7 +86,7 @@ pub(super) fn after_base(src: &[u8], state: &mut Parser, base: Base, reply: Repl
     )
 }
 
-pub(super) fn right(state: &mut Parser, head: Prefix, reply: Reply) -> Step {
+pub(super) fn right(state: &mut Parser, head: &Prefix, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(value)) => publish(
             state,

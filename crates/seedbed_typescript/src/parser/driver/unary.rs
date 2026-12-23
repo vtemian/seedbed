@@ -62,7 +62,7 @@ fn prefix_kind(operator: TokenKind, operand: NodeId) -> Kind {
     }
 }
 
-pub(super) fn finish(state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn finish(state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(value)) => publish(
             state,
@@ -171,9 +171,8 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
 }
 
 fn jsx_ahead(src: &[u8], mode: Mode, pos: usize) -> bool {
-    let item = match scan(src, pos, Goal::Normal, mode) {
-        Ok(t) => t,
-        Err(_) => return false,
+    let Ok(item) = scan(src, pos, Goal::Normal, mode) else {
+        return false;
     };
     if NameRole::Property.accepts(item.kind) {
         return true;
