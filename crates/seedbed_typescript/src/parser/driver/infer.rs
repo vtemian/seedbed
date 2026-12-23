@@ -186,6 +186,23 @@ fn allowed(ctx: Context, kind: TokenKind, named: bool) -> bool {
     ctx.type_probe || kind == TokenKind::Eof || named
 }
 
+fn recover(state: &mut Parser, q: Request, t: Token) -> Result<Parsed, ParseError> {
+    if !q.context.type_probe {
+        return Err(ParseError::SyntaxError { offset: q.pos });
+    }
+    if t.kind == TokenKind::PrivateIdentifier {
+        return record(state, q.context, t, Kind::PrivateIdentifier);
+    }
+    state.push(Node {
+        span: Span {
+            start: q.pos,
+            stop: q.pos,
+        },
+        context: q.context,
+        kind: Kind::Identifier,
+    })
+}
+
 fn read_name(src: &[u8], state: &mut Parser, q: Request) -> Result<Parsed, ParseError> {
     let t = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -203,20 +220,7 @@ fn read_name(src: &[u8], state: &mut Parser, q: Request) -> Result<Parsed, Parse
     if named {
         return record(state, q.context, t, Kind::Identifier);
     }
-    if !q.context.type_probe {
-        return Err(ParseError::SyntaxError { offset: q.pos });
-    }
-    if t.kind == TokenKind::PrivateIdentifier {
-        return record(state, q.context, t, Kind::PrivateIdentifier);
-    }
-    state.push(Node {
-        span: Span {
-            start: q.pos,
-            stop: q.pos,
-        },
-        context: q.context,
-        kind: Kind::Identifier,
-    })
+    recover(state, q, t)
 }
 
 pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
