@@ -1,22 +1,8 @@
-import Spec.TypeScript.Full.CommaAfterRun
-import Spec.TypeScript.Full.TupleItemRun
-import Spec.TypeScript.Lexical.Trace
+import Spec.TypeScript.Full.TupleChunkProgress
 
 namespace Spec.TypeScript.Full
 
 open Initial
-
-def tupleList (src : Source) (ctx : Context) (d : Nat) (items : Items Node) :
-    Nat → Reply (Items Node)
-  | 0 => .fail .noProgress
-  | fuel + 1 =>
-    match tupleSlot src ctx items.span.stop with
-    | .lexical e => .fail (.lexical e)
-    | .strict offset => .fail (.syntaxError offset)
-    | .element => .fail (tuplePending d)
-    | .done => .hit items items.span.stop {}
-    | .hole c => prependReply {tokens := [c]} (tupleList src ctx d
-        (pushArray items (Node.missingType ctx items.span.stop) c.span.stop true) fuel)
 
 def flattenTuple (items : Items (List Node)) : Items Node :=
   ⟨items.span, items.values.flatten, items.trailingComma⟩
@@ -25,44 +11,79 @@ def compoundItems {α : Type} (f : Items α → Items Node) : Reply (Items α) �
   | .fail why => .fail why
   | .hit items stop tr => .hit (f items) stop tr
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos d fuel : Nat} {t : Token}
-  {items : Items Node}
-
-theorem tupleList_committed : tupleList src ctx d items fuel ≠ .fail .miss := by
-  induction fuel generalizing items with
-  | zero => simp [tupleList]
-  | succ fuel ih =>
-    rw [tupleList]
-    cases tupleSlot src ctx items.span.stop with
-    | lexical | strict | done => simp
-    | element => cases d <;> simp [tuplePending]
-    | hole c =>
-      dsimp only
-      specialize ih (items := pushArray items (Node.missingType ctx items.span.stop) c.span.stop true)
-      cases h : tupleList src ctx d
-          (pushArray items (Node.missingType ctx items.span.stop) c.span.stop true) fuel with
-      | hit => simp [prependReply]
-      | fail => rw [h] at ih; exact ih
-
-private def collectTuple (src : Source) (ctx : Context) (items : Items Node)
-    (answer : Reply (List (Token × List Node))) : Reply (Items Node) :=
-  match answer with
+def tupleRest (src : Source) (ctx : Context) (child : Nat → Reply Node)
+    (start : Nat) (values : List Node) (pos : Nat) : Reply (Items Node) :=
+  match gather (tuplePair src ctx child) pos (src.length - pos + 1) with
   | .fail why => .fail why
-  | .hit pairs last tr =>
+  | .hit pairs last rest =>
     match optReply last (namedCommaToken src ctx last) with
     | .fail why => .fail why
-    | .hit tail next ending =>
-      let values := items.values ++ (Node.missingType ctx items.span.stop :: (pairs.map Prod.snd).flatten)
-      .hit ⟨⟨items.span.start, next⟩, values, tail.isSome⟩ next (tr.append ending)
+    | .hit trailing next ending =>
+      .hit ⟨⟨start, next⟩, values ++ (pairs.map Prod.snd).flatten, trailing.isSome⟩ next
+        (rest.append ending)
 
-private theorem collectTuple_cons (pairs : List (Token × List Node)) (last : Nat) (tr : Derivation) :
-    collectTuple src ctx items (.hit ((t, [Node.missingType ctx t.span.stop]) :: pairs) last
-      (Derivation.append {tokens := [t]} tr)) =
-    prependReply {tokens := [t]} (collectTuple src ctx
-      (pushArray items (Node.missingType ctx items.span.stop) t.span.stop true) (.hit pairs last tr)) := by
-  simp only [collectTuple]
-  cases optReply last (namedCommaToken src ctx last) <;>
-    simp [pushArray, prependReply, Derivation.append]
+def tupleList (src : Source) (ctx : Context) (child : Nat → Reply Node)
+    (items : Items Node) : Reply (Items Node) :=
+  match tupleChunk src ctx child items.span.stop with
+  | .fail .miss => .hit items items.span.stop {}
+  | .fail why => .fail why
+  | .hit vs q first =>
+    prependReply first (tupleRest src ctx child items.span.start (items.values ++ vs) q)
+
+variable {src : Source} {call : Call Value} {ctx : Context} {pos start : Nat}
+  {child : Nat → Reply Node} {items : Items Node} {values : List Node}
+
+private theorem tupleRest_committed : tupleRest src ctx child start values pos ≠ .fail .miss := by
+  unfold tupleRest
+  cases hg : gather (tuplePair src ctx child) pos (src.length - pos + 1) with
+  | fail why =>
+    cases why <;> simp
+    exact gather_committed hg
+  | hit pairs last more =>
+    dsimp only
+    cases namedCommaToken src ctx last with
+    | fail why => cases why <;> simp [optReply]
+    | hit => simp [optReply]
+
+theorem tupleList_committed : tupleList src ctx child items ≠ .fail .miss := by
+  unfold tupleList
+  cases tupleChunk src ctx child items.span.stop with
+  | fail why => cases why <;> simp
+  | hit vs q first =>
+    dsimp only
+    cases hr : tupleRest src ctx child items.span.start (items.values ++ vs) q with
+    | hit => simp [prependReply]
+    | fail why =>
+      cases why <;> simp [prependReply]
+      exact tupleRest_committed hr
+
+theorem tupleRest_step (growth : ArrayProgress src child) :
+    tupleRest src ctx child start values pos =
+      match namedCommaReply src ctx pos with
+      | .fail .miss => .hit ⟨⟨start, pos⟩, values, false⟩ pos {}
+      | .fail why => .fail why
+      | .hit _ q first => prependReply first
+          (tupleList src ctx child ⟨⟨start, q⟩, values, true⟩) := by
+  rw [tupleRest, gather, tuplePair, namedCommaReply]
+  cases hc : namedCommaToken src ctx pos with
+  | fail why => cases why <;> simp [hc, optReply, Derivation.append]
+  | hit token q first =>
+    simp only [tupleList]
+    cases he : tupleChunk src ctx child q with
+    | fail why => cases why <;> simp [hc, optReply, prependReply, Derivation.append]
+    | hit vs next rest =>
+      have step := namedCommaToken_progress hc
+      have range := tupleChunk_bounds growth step.2 he
+      have lt := Nat.lt_of_lt_of_le step.1 range.1
+      have enough := Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le lt range.2) lt
+      simp only [ite_eq_right (Nat.not_le_of_lt lt), tupleRest,
+        tupleGather_rebase (tuplePairProgress growth) range.2 enough]
+      cases gather (tuplePair src ctx child) next (src.length - next + 1) with
+      | fail => rfl
+      | hit pairs last more =>
+        dsimp only
+        cases optReply last (namedCommaToken src ctx last)
+          <;> simp [prependReply, Derivation.append]
 
 private theorem eval_tupleComma :
     eval (owner := .tuple_type) src call ctx pos (tok .comma) = namedCommaToken src ctx pos := by
@@ -71,85 +92,41 @@ private theorem eval_tupleComma :
   | error => rfl
   | ok t => by_cases hk : t.kind = .comma <;> simp [hk]
 
-private theorem eval_tuplePair (blocked : ∀ q, call .tuple_element ctx q = .fail (tuplePending d))
-    (first : tupleSlot src ctx pos = .hole t) :
-    eval src call ctx pos (.seq (tok .comma) tupleItem) =
-      match tupleSlot src ctx t.span.stop with
-      | .lexical e => .fail (.lexical e)
-      | .strict offset => .fail (.syntaxError offset)
-      | .element => .fail (tuplePending d)
-      | .done => .fail .miss
-      | .hole _ => .hit (t, [Node.missingType ctx t.span.stop]) t.span.stop {tokens := [t]} := by
-  obtain ⟨hs, hk⟩ := tupleSlot_hole first
-  rw [eval, eval_tupleComma, namedCommaToken, hs]
-  simp only [ite_eq_left hk]
-  rw [eval_tupleItem blocked]
-  cases tupleSlot src ctx t.span.stop <;> rfl
+private theorem eval_tuplePairs :
+    eval src call ctx pos (.many (.seq (tok .comma) tupleItem)) =
+      gather (tuplePair src ctx (call .tuple_element ctx)) pos (src.length - pos + 1) := by
+  rw [eval_many]
+  have step : (fun q => eval src call ctx q (.seq (tok .comma) tupleItem)) =
+      tuplePair src ctx (call .tuple_element ctx) := by
+    funext q
+    rw [eval, eval_tupleComma, tuplePair]
+    cases namedCommaToken src ctx q with
+    | fail => rfl
+    | hit token p first =>
+      dsimp only
+      rw [eval_tupleItem]
+      cases tupleChunk src ctx (call .tuple_element ctx) p <;> rfl
+  rw [step]
 
-private theorem eval_tupleGather
-    (blocked : ∀ q, call .tuple_element ctx q = .fail (tuplePending d))
-    (first : tupleSlot src ctx items.span.stop = .hole t)
-    (enough : src.length - items.span.stop < fuel) :
-    collectTuple src ctx items (gather (fun p => eval src call ctx p
-      (.seq (tok .comma) tupleItem)) items.span.stop fuel) = tupleList src ctx d items fuel := by
-  induction fuel generalizing items t with
-  | zero => rfl
-  | succ fuel ih =>
-    obtain ⟨hs, hk⟩ := tupleSlot_hole first
-    obtain ⟨step, hi⟩ := scan_progress hs (by rw [hk]; decide)
-    have remaining : src.length - t.span.stop < fuel :=
-      Nat.lt_of_lt_of_le (Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le step hi) step)
-        (Nat.le_of_lt_succ enough)
-    rw [gather, tupleList, first]
-    simp only [eval_tuplePair blocked first]
-    let pushed := pushArray items (Node.missingType ctx items.span.stop) t.span.stop true
-    cases next : tupleSlot src ctx t.span.stop with
-    | hole c =>
-      simp only [ite_eq_right (Nat.not_le_of_lt step)]
-      rw [← ih (items := pushed) next remaining]
-      simp only [pushed, pushArray]
-      cases gather (fun p => eval src call ctx p (.seq (tok .comma) tupleItem)) t.span.stop fuel with
-      | fail => rfl
-      | hit => exact collectTuple_cons ..
-    | done =>
-      cases fuel with
-      | zero => exact False.elim (Nat.not_lt_zero _ remaining)
-      | succ fuel =>
-        rw [tupleList]
-        simp only [pushArray, next, collectTuple, namedCommaToken, hs, ite_eq_left hk]
-        rfl
-    | _ =>
-      cases fuel with
-      | zero => exact False.elim (Nat.not_lt_zero _ remaining)
-      | succ fuel =>
-        rw [tupleList]
-        simp only [pushArray, next]
-        cases d <;> rfl
-
-theorem eval_tupleList (blocked : ∀ q, call .tuple_element ctx q = .fail (tuplePending d)) :
+theorem eval_tupleList :
     compoundItems flattenTuple (eval src call ctx pos (.commaItems tupleItem true true)) =
-      tupleList src ctx d (emptyArrayItems pos) (src.length - pos + 1) := by
-  rw [eval_commaItems, Form.separated1, eval, eval, eval_tupleItem blocked]
-  cases first : tupleSlot src ctx pos with
-  | hole t =>
+      tupleList src ctx (call .tuple_element ctx) (emptyArrayItems pos) := by
+  rw [eval_commaItems, Form.separated1, eval, eval, eval_tupleItem, tupleList]
+  simp only [emptyArrayItems]
+  cases tupleChunk src ctx (call .tuple_element ctx) pos with
+  | fail why => cases why <;> rfl
+  | hit vs q first =>
     dsimp only
-    rw [eval, eval_many, ← eval_tupleGather (items := emptyArrayItems pos) (fuel := src.length - pos + 1) blocked first
-      (Nat.lt_succ_self _)]
-    simp only [emptyArrayItems]
-    cases hg : gather (fun p => eval src call ctx p (.seq (tok .comma) tupleItem)) pos
-        (src.length - pos + 1) with
+    rw [eval, eval_tuplePairs, tupleRest]
+    cases hg : gather (tuplePair src ctx (call .tuple_element ctx)) q (src.length - q + 1) with
     | fail why =>
       cases why
       case miss => exact False.elim (gather_committed hg)
       all_goals rfl
     | hit pairs last more =>
-      simp only [Form.trailing, ↓reduceIte, eval_opt, eval_tupleComma, collectTuple]
+      simp only [Form.trailing, ↓reduceIte, eval_opt, eval_tupleComma]
       cases namedCommaToken src ctx last with
       | fail why => cases why <;> rfl
       | hit => rfl
-  | _ =>
-    rw [tupleList]
-    simp only [emptyArrayItems, first]
-    cases d <;> rfl
 
 end Spec.TypeScript.Full
