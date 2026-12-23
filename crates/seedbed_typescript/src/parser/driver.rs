@@ -3,6 +3,7 @@ mod array_binding;
 mod binary;
 mod binding_element;
 mod binding_property;
+mod constructor;
 mod key;
 mod list;
 mod object_binding;
@@ -281,6 +282,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::LogicalAnd) => binary::start(state, inner, Level::LogicalAnd),
         Rule::Node(NodeRule::LogicalOr) => binary::start(state, inner, Level::LogicalOr),
         Rule::Node(NodeRule::Expression) => binary::start(state, inner, Level::Expression),
+        Rule::Node(NodeRule::NewExpression) => constructor::start(src, state, inner),
         Rule::Node(NodeRule::SpreadElement) => array::spread(src, state, inner),
         Rule::Node(NodeRule::Argument) => array::argument(inner),
         Rule::Node(NodeRule::ArrayElement) => array::element(src, state, inner),
