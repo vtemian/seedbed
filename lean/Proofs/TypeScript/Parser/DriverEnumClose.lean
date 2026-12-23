@@ -51,7 +51,8 @@ theorem close_spec (src : Slice U8) (s t : full.Parser) (head : list.Head)
           node.span.stop.val ≤ (specSource src).length :=
         ⟨(valid.lo.trans valid.rel.bounds.1).trans le, bound⟩
       rw [full.decodeNode, ite_eq_left span]
-      simp [node, «name», (valid.rel.grow more.2.2.1).2, value, Full.enumNode] <;> rfl
+      simp [node, «name», (valid.rel.grow more.2.2.1).2, value, Full.enumNode]
+      rfl
     apply WP.spec_mono (driver.publish_spec (s := u) more.2.1 h32 hd rfl)
     rintro ⟨next, out⟩ ⟨bigger, same, (⟨rfl, size⟩ | ⟨node', rfl, rel⟩)⟩
     · exact Delivers.done ⟨grow.trans bigger, Or.inl size⟩
