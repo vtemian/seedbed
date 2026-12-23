@@ -1,6 +1,6 @@
-use super::{Frame, Reply, Step, failed, pending, publish};
+use super::{Frame, Reply, Step, cursor, failed, pending};
 use crate::error::ParseError;
-use crate::parser::dispatch::{StageError, Value};
+use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
 use crate::parser::primary::record;
 use crate::parser::rule::{NodeRule, Rule};
@@ -40,15 +40,18 @@ pub(super) fn after_test(
     reply: Reply,
 ) -> Step {
     let test = match reply {
-        Ok(Value::Node(test)) => test,
+        Ok(x) => match cursor::unpack(&x) {
+            Some(test) => test,
+            None => return Step::Done(Ok(x)),
+        },
         other => return Step::Done(other),
     };
-    let item = match scan(src, test.span.stop, Goal::Normal, state.mode) {
+    let item = match scan(src, test.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
     if item.kind != TokenKind::Question {
-        return Step::Done(Ok(Value::Node(test)));
+        return cursor::done(test);
     }
     let question = match record(state, inner.context, item, Kind::QuestionToken) {
         Ok(value) => value,
@@ -70,7 +73,7 @@ pub(super) fn after_test(
         Frame::ConditionalTrue(Middle {
             saved,
             inner,
-            test,
+            test: test.node,
             question,
         }),
     )
@@ -78,7 +81,10 @@ pub(super) fn after_test(
 
 pub(super) fn after_true(src: &[u8], state: &mut Parser, head: &Middle, reply: Reply) -> Step {
     let yes = match reply {
-        Ok(Value::Node(value)) => value,
+        Ok(x) => match cursor::unpack(&x) {
+            Some(value) => value,
+            None => return Step::Done(Ok(x)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => {
             return failed(ParseError::SyntaxError {
                 offset: head.question.span.stop,
@@ -87,14 +93,12 @@ pub(super) fn after_true(src: &[u8], state: &mut Parser, head: &Middle, reply: R
         Err(StageError::Pending(target)) => return pending(state, head.saved, target),
         other => return Step::Done(other),
     };
-    let item = match scan(src, yes.span.stop, Goal::Normal, state.mode) {
+    let item = match scan(src, yes.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
     if item.kind != TokenKind::Colon {
-        return failed(ParseError::SyntaxError {
-            offset: yes.span.stop,
-        });
+        return failed(ParseError::SyntaxError { offset: yes.stop });
     }
     let colon = match record(state, head.inner.context, item, Kind::ColonToken) {
         Ok(value) => value,
@@ -111,7 +115,7 @@ pub(super) fn after_true(src: &[u8], state: &mut Parser, head: &Middle, reply: R
             context: head.inner.context,
             test: head.test,
             question: head.question.id,
-            yes: yes.id,
+            yes: yes.node.id,
             colon,
         }),
     )
@@ -119,23 +123,30 @@ pub(super) fn after_true(src: &[u8], state: &mut Parser, head: &Middle, reply: R
 
 pub(super) fn after_false(state: &mut Parser, head: &Right, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(no)) => publish(
-            state,
-            Node {
-                span: Span {
-                    start: head.test.span.start,
-                    stop: no.span.stop,
+        Ok(x) => {
+            let Some(item) = cursor::unpack(&x) else {
+                return Step::Done(Ok(x));
+            };
+            let no = item.node;
+            cursor::publish(
+                state,
+                Node {
+                    span: Span {
+                        start: head.test.span.start,
+                        stop: no.span.stop,
+                    },
+                    context: head.context,
+                    kind: Kind::ConditionalExpression(
+                        head.test.id,
+                        head.question,
+                        head.yes,
+                        head.colon.id,
+                        no.id,
+                    ),
                 },
-                context: head.context,
-                kind: Kind::ConditionalExpression(
-                    head.test.id,
-                    head.question,
-                    head.yes,
-                    head.colon.id,
-                    no.id,
-                ),
-            },
-        ),
+                item.stop,
+            )
+        }
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
             offset: head.colon.span.stop,
         }),

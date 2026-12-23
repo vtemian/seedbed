@@ -194,6 +194,19 @@ mod tests {
     }
 
     #[test]
+    fn conditional_arms_keep_their_own_consumed_ranges() {
+        assert_gap("x ~", NodeRule::ConditionalExpression);
+        assert_gap("x ~? y ~: z ~", NodeRule::ConditionalExpression);
+        let mut s = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            with_gap("x? y ~", NodeRule::ConditionalExpression, &mut s),
+            Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                offset: 6
+            })))
+        ));
+    }
+
+    #[test]
     fn carrying_a_cursor_preserves_errors_and_existing_cursors() {
         let failure = Step::Done(Err(StageError::Parse(ParseError::TooLarge)));
         assert!(matches!(
