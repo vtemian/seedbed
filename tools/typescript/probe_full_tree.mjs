@@ -40,6 +40,7 @@ const {
   signed, signedMisses,
   typeWords, probedWords, typeWordMisses,
   jsxParts,
+  jsxMembers,
   modifierFollows,
   jumps,
   exportNamespaces,
@@ -3629,6 +3630,79 @@ for (const [ext, seen] of exportNamespaceCoverage) {
     'missingStop', 'explicit', 'line_break', 'close_brace', 'eof', 'error.1260',
     ...errors.flatMap(code => ['error.' + code, 'probe.' + code])]), ext)
 }
+
+const jsxMemberCoverage = new Set()
+for (const { name, text, rule, pos, code, error, start, tree, trace, marks } of jsxMembers) {
+  const file = parse(name, text)
+  const plain = parse(name.slice(0, -1), text)
+  rustRule(plain, rule, pos, null, [])
+  if (code) {
+    checkFirstError(file, code, start, error)
+    rustRule(file, rule, pos, { error, offset: start }, [])
+    jsxMemberCoverage.add(rule + '.' + code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const view = sourceView(file)
+  const expr = file.statements[0].declarationList.declarations[0].initializer
+  const root = ts.isBinaryExpression(expr) ? expr.left : expr
+  const closing = rule === 'jsx_closing_element'
+  const member = rule === 'jsx_member_name'
+  rustRule(file, rule, pos, tree, trace)
+  if (tree === null) {
+    let next
+    if (closing) {
+      assert.ok(ts.isJsxElement(root), text)
+      next = root.children[0]
+      assert.ok(ts.isJsxSelfClosingElement(next) || ts.isJsxText(next) || ts.isJsxExpression(next), text)
+    } else if (member) {
+      assert.ok(ts.isJsxSelfClosingElement(root), text)
+      next = root.tagName
+      assert.ok(ts.isIdentifier(next) || ts.isJsxNamespacedName(next) || next.kind === k.ThisKeyword, text)
+    } else {
+      assert.ok(ts.isJsxFragment(root), text)
+      next = root.openingFragment.getChildren(file).at(-1)
+      assert.equal(next.kind, k.GreaterThanToken, text)
+    }
+    assert.equal(view.offset(next.pos), pos, text)
+    assert.deepEqual([trace, marks], [[], []], text)
+    jsxMemberCoverage.add(rule + '.miss')
+    continue
+  }
+  const node = closing ? root.closingElement : root.tagName
+  assert.equal(view.offset(node.pos), pos, text)
+  if (closing) {
+    assert.ok(ts.isJsxElement(root) && ts.isJsxClosingElement(node), text)
+    assert.equal(expr.operatorToken.kind, k.EqualsEqualsEqualsToken, text)
+    assert.equal(node.end, expr.operatorToken.pos, text)
+  } else {
+    assert.ok(ts.isJsxSelfClosingElement(root), text)
+    if (member) assert.ok(ts.isPropertyAccessExpression(node), text)
+  }
+  assert.deepEqual(projectFull(file, layouts, node), tree, text)
+  compareTrace(file, trace, node)
+  assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, node), text)
+  const expected = []
+  jsxMarks(file, root, (id, from, to) => {
+    if (view.offset(from) < pos || to > node.end || id === 'jsx_attributes.list') return
+    if (member && id === 'jsx_tag_name.member') return
+    expected.push([id, view.offset(from), view.offset(to)])
+  }, assert.fail, assert.fail)
+  assert.deepEqual(marks, expected, text)
+  assert.ok(expected[0][0].startsWith(rule + '.'), text)
+  jsxMemberCoverage.add(expected[0][0])
+  if (closing) jsxMemberCoverage.add('close.' + expected[1][0])
+  if (member && ts.isPropertyAccessExpression(node.expression)) jsxMemberCoverage.add('chain')
+}
+assert.deepEqual(jsxMemberCoverage, new Set([
+  'jsx_member_name.dot', 'chain', 'jsx_closing_element.tag',
+  ...['identifier', 'this', 'member', 'namespace'].flatMap(label =>
+    ['jsx_tag_name.' + label, 'close.jsx_tag_name.' + label]),
+  ...['jsx_member_name', 'jsx_tag_name', 'jsx_closing_element'].flatMap(rule =>
+    [rule + '.miss', rule + '.1003', rule + '.17021']),
+  'jsx_member_name.1010', 'jsx_tag_name.1010', 'jsx_closing_element.1005',
+  'jsx_closing_element.1381', 'jsx_closing_element.1382',
+]))
 
 const atomKinds = new Map([
   ['primary_expression.name', [k.Identifier]], ['primary_expression.private', [k.PrivateIdentifier]],

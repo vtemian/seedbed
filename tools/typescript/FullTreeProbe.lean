@@ -2569,6 +2569,51 @@ private def exportNamespaceCases : IO (Array Json) := do
           ("text", .str text), ("probe", .bool probe), ("pos", toJson pos), ("code", toJson code)] ++ fields))
   return cases
 
+private def jsxMemberCases : IO (Array Json) := do
+  let names := ["A", "this", "default", "my-tag", "ns-a:π-𐐀", "this:path",
+    "svg /*π*/ :\n my-tag", "this.C", "this.Form.Input", "UI.Form.Input",
+    "my-tag.class", "𐐀 /*🍐*/ . A.\n__x", "A. /*π*/ default", "A.B.C.D.E"]
+  let tag : JsxPartSite := ⟨.jsx_tag_name, id, .expression, "const v = <", "/>;", names⟩
+  let member : JsxPartSite := ⟨.jsx_member_name, id, .expression, tag.before, tag.after, names⟩
+  let closing : JsxPartSite := ⟨.jsx_closing_element, id, .expression, "const v = <A>", "</A>;",
+    ["<B/>", "{x}", "🍐"]⟩
+  let pairs := names.map fun key =>
+    { closing with before := tag.before ++ key ++ ">🍐", after := "===x;",
+      samples := ["</" ++ key ++ " /*π*/ >"] }
+  let valid := [tag, member, closing, { tag with samples := [">x</>"], after := ";" }] ++ pairs
+  let dots := [(1003, ["A.", "A. /*π*/ #x", "A.B. #x", "A.\n x y"]),
+    (17021, ["A.\\u0061", "this.B.\\u{43}"]), (1010, ["A. /*", "A.B /*"])]
+  let failures := dots.flatMap fun (code, samples) =>
+    [({ tag with samples }, code), ({ member with samples }, code)]
+  let errors := failures ++ [
+    ({ tag with samples := ["\\u0041", "svg:\\u{62}"] }, 17021),
+    ({ closing with samples := ["🍐}"] }, 1381), ({ closing with samples := ["🍐>"] }, 1382),
+    ({ closing with after := ";", samples := ["</>", "</A.>"] }, 1003),
+    ({ closing with after := ";", samples := ["</A<T>>", "</A /*π*/ x>"] }, 1005),
+    ({ closing with after := ";", samples := ["</\\u0041>", "</A.\\u0062>"] }, 17021)]
+  let mut cases := #[]
+  for (site, code) in valid.map (·, 0) ++ errors do
+    let pos := site.before.toUTF8.size
+    for part in site.samples do
+      let text := site.before ++ part ++ site.after
+      let src := Spec.Lexical.utf8_text text
+      let parse := fun mode => Initial.run grammar src (ranks.fuel src) site.rule
+        (Initial.Context.root mode) pos
+      let .fail .miss := parse .ts | throw (IO.userError s!"JSX rule enabled in TS for {text}")
+      let fields ← match parse .tsx with
+        | .hit value stop tr => do
+          unless code == 0 && stop == pos + part.toUTF8.size do throw (IO.userError text)
+          let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+          pure [("tree", ← treeJson src (site.node value)), ("trace", toJson trace),
+            ("marks", toJson (tr.marks.map markJson))]
+        | .fail .miss => pure [("tree", Json.null), ("trace", .arr #[]), ("marks", .arr #[])]
+        | .fail (.syntaxError p) => pure [("start", toJson p), ("error", .str "syntaxError")]
+        | .fail (.lexical d) => pure [("start", toJson d.offset), ("error", .str d.kind.name)]
+        | _ => throw (IO.userError s!"Unexpected JSX name failure in {text}")
+      cases := cases.push (Json.mkObj ([("name", .str s!"jsxMember{cases.size}.tsx"), ("text", .str text),
+        ("rule", .str site.rule.name), ("pos", toJson pos), ("code", toJson code)] ++ fields))
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2580,6 +2625,7 @@ private def probeGroups : List ProbeGroup := [
   [("sources", sourceCases)],
   [("names", nameCases)],
   [("jsxParts", jsxPartCases)],
+  [("jsxMembers", jsxMemberCases)],
   [("modifierFollows", modifierFollowCases)],
   [("jumps", jumpCases)],
   [("exportNamespaces", exportNamespaceCases)],
