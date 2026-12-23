@@ -51,6 +51,7 @@ const {
   entities,
   namespaceWords, namespaceWordMisses,
   specifiers,
+  clauses,
   namedLists,
 } = JSON.parse(raw)
 const layouts = new Map(schema)
@@ -3887,6 +3888,84 @@ for (const { name, text, rule, pos, code, error, start, tree, trace, marks } of 
 for (const [key, seen] of namedListCoverage) {
   assert.deepEqual(seen, new Set(['empty', 'trailing', 'long', 'miss', 'from', 'value', 'alias', 'type', 'type_alias',
     1002, 1003, 1005, 1010, 1260]), key)
+}
+
+const clauseCoverage = new Map(['ts', 'tsx', 'd.ts'].map(ext => [ext, new Set()]))
+for (const { name, text, rule, pos, code, error, start, tree, trace, marks } of clauses) {
+  const seen = clauseCoverage.get(name.slice(name.indexOf('.') + 1))
+  const exporting = rule === 'export_clause'
+  const original = parse(name, text)
+  const scope = exporting ? original.isDeclarationFile ? 'ambientExport' : 'exportBody' : undefined
+  if (code) {
+    checkFirstError(original, code, start, error)
+    rustRule(original, rule, pos, { error, offset: start }, [], scope)
+    seen.add(rule + '.error')
+    seen.add(code)
+    continue
+  }
+  assert.deepEqual(original.parseDiagnostics, [], text)
+  rustRule(original, rule, pos, tree, trace, scope)
+  let file = original
+  const [statement] = file.statements
+  if (ts.isImportEqualsDeclaration(statement)) {
+    assert.equal(rule, 'import_clause', text)
+    file = parse(name, text.slice(0, statement.name.end) + " from 'm';")
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const { importClause } = file.statements[0]
+    assert.equal(importClause.isTypeOnly, statement.isTypeOnly, text)
+    assert.deepEqual(projectFull(file, layouts, importClause.name), projectFull(original, layouts, statement.name), text)
+    seen.add('equals.' + statement.name.text)
+  }
+  const view = sourceView(file)
+  const [stmt] = file.statements
+  assert.ok(exporting ? ts.isExportDeclaration(stmt) : ts.isImportDeclaration(stmt), text)
+  const node = exporting ? stmt.exportClause
+    : rule === 'import_clause' ? stmt.importClause : stmt.importClause.namedBindings
+  if (!node) {
+    if (exporting) {
+      const star = stmt.getChildren(file).find(t => t.kind === k.AsteriskToken)
+      assert.equal(view.offset(star.pos), pos, text)
+    } else if (rule === 'named_bindings') {
+      assert.equal(view.offset(stmt.importClause.name.pos), pos, text)
+    } else {
+      assert.ok(ts.isStringLiteral(stmt.moduleSpecifier), text)
+      assert.equal(view.offset(stmt.getFirstToken(file).end), pos, text)
+      if (view.offset(stmt.moduleSpecifier.pos) !== pos) seen.add('deferredSideEffect')
+    }
+    assert.deepEqual([tree, trace, marks], [null, [], []], text)
+    seen.add(rule + '.miss')
+    continue
+  }
+  assert.equal(view.offset(node.pos), pos, text)
+  assert.equal(Boolean(node.flags & ts.NodeFlags.AwaitContext), exporting, text)
+  assert.deepEqual(projectFull(file, layouts, node), tree, text)
+  compareTrace(file, trace, node)
+  assert.ok(trace.every(([goal]) => goal === 'normal'), text)
+  let label
+  if (rule === 'import_clause') {
+    label = node.phaseModifier === undefined ? 'ordinary' : ts.tokenToString(node.phaseModifier)
+    assert.equal(node.isTypeOnly, label === 'type', text)
+    if (node.name && node.namedBindings) seen.add('combined')
+    if (node.name?.text === 'from') seen.add(label + '.from')
+    if (view.raw(node).includes('\\u')) seen.add('escaped.' + label)
+  } else {
+    label = ts.isNamespaceImport(node) || ts.isNamespaceExport(node) ? 'namespace' : 'named'
+  }
+  const id = rule + '.' + label
+  const end = view.offset(node.end)
+  const inside = typeMarks(file, view, stmt).filter(([, from, to]) => from >= pos && to <= end)
+  const index = inside.findIndex(([key]) => key === id)
+  assert.deepEqual(inside[index], [id, pos, end], text)
+  assert.deepEqual(marks, inside.slice(index), text)
+  seen.add(id)
+}
+for (const [ext, seen] of clauseCoverage) {
+  assert.deepEqual(seen, new Set(['import_clause.ordinary', 'import_clause.type', 'import_clause.defer',
+    'named_bindings.namespace', 'named_bindings.named', 'export_clause.namespace', 'export_clause.named',
+    'import_clause.miss', 'named_bindings.miss', 'export_clause.miss', 'deferredSideEffect', 'combined',
+    'ordinary.from', 'type.from', 'defer.from', 'escaped.type', 'escaped.defer',
+    'equals.type', 'equals.from', 'equals.defer', 'import_clause.error', 'named_bindings.error', 'export_clause.error',
+    1003, 1005, 1010, 1260, 1359]), ext)
 }
 
 const atomKinds = new Map([

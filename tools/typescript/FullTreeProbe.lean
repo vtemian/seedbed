@@ -2750,6 +2750,55 @@ private def namedListCases : IO (Array Json) := do
           ("text", .str text), ("rule", .str rule), ("pos", toJson pos), ("code", toJson code)] ++ fields))
   return cases
 
+private def clauseCases : IO (Array Json) := do
+  let bindings := ["{}", "{π, type X as Y,}", "* as ns", "* /*π*/ as\n 𐐀"]
+  let phases := ["X", "from", "type", "defer", "type from", "defer from", "type type",
+    "type, {T}", "defer, * as ns", "X, {Y, type Z}", "X, /*π*/ * as ns",
+    "type\nT", "type {X, type Y}", "type * as ns", "t\\u0079pe /*π*/ T",
+    "defer X", "defer {x}", "defer * as ns", "d\\u0065fer\n* as N"]
+  let failures := [("{π, type T as }", 1003), ("{x,,y}", 1003), ("{x, /*", 1010),
+    ("{x \\u0061s y}", 1260), ("* as /*", 1010)]
+  let badImports := failures ++ [("*", 1005), ("* as if", 1359), ("{default}", 1003)]
+  let suffix := " from 'm';"
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("clause." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (rule, before, after, samples) in [
+        ("named_bindings", "import X,", suffix, bindings.map (·, 0) ++ badImports),
+        ("named_bindings", "import", suffix, [("X", 0)]),
+        ("export_clause", "export", suffix, bindings.map (·, 0) ++ failures ++
+          [("*", 0), ("* as #p", 0), ("{await, x as default}", 0), ("* as 0", 1003)]),
+        ("export_clause", "export type", suffix, [("* as '🍐'", 0), ("{X}", 0), ("*", 0)]),
+        ("import_clause", "import", suffix, (bindings ++ phases).map (·, 0) ++ badImports ++
+          [("X,B", 1005), ("X, * as if", 1359), ("type {default}", 1003),
+           ("defer /*", 1010), ("type /*", 1010), ("defer from /*", 1010)]),
+        ("import_clause", "import", " from source();", [("type", 0)]),
+        ("import_clause", "import", " = A.B;", [("type", 0), ("defer", 0), ("type from", 0)]),
+        ("import_clause", "import", ";", [("'m'", 0), ("defer 'm'", 0)])] do
+      let pos := before.toUTF8.size
+      for (sample, code) in samples do
+        let head := before ++ " /*🍐*/ " ++ sample
+        let text := head ++ after
+        let src := Spec.Lexical.utf8_text text
+        let result : Initial.Reply Node :=
+          if rule == "import_clause" then Initial.run grammar src 7 .import_clause root pos
+          else if rule == "named_bindings" then Initial.run grammar src 6 .named_bindings root pos
+          else Initial.run grammar src 6 .export_clause (root.enter .exportBody) pos
+        let fields ← match result with
+          | .hit n stop tr => do
+            unless stop == n.span.stop && stop == head.toUTF8.size do throw (IO.userError text)
+            let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+            pure [("tree", ← treeJson src n), ("trace", toJson trace),
+              ("marks", toJson (tr.marks.map markJson))]
+          | .fail .miss => pure [("tree", Json.null), ("trace", .arr #[]), ("marks", .arr #[])]
+          | .fail (.syntaxError p) => pure [("start", toJson p), ("error", .str "syntaxError")]
+          | .fail (.lexical d) => pure [("start", toJson d.offset), ("error", .str d.kind.name)]
+          | _ => throw (IO.userError s!"Unexpected {rule} result in {text}")
+        cases := cases.push (Json.mkObj ([("name", .str s!"clause{cases.size}.{ext}"),
+          ("text", .str text), ("rule", .str rule), ("pos", toJson pos), ("code", toJson code)] ++ fields))
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2779,6 +2828,7 @@ private def probeGroups : List ProbeGroup := [
   [("namespaceWords", nodeCases "namespaceWord" namespaceWordSites),
    ("namespaceWordMisses", namespaceWordMisses)],
   [("specifiers", specifierCases)],
+  [("clauses", clauseCases)],
   [("namedLists", namedListCases)],
   [("assignments", binaryPairs true), ("operators", operatorCases)],
   [("declarations", declarationCases), ("modules", moduleCases), ("pragmas", pragmaCases)],
