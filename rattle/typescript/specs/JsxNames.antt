@@ -1,0 +1,78 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.Movement use predict
+from Rattle.seedbed_typescript.specs.EntityFields use right
+from Rattle.seedbed_typescript.specs.ModifierFields 256 use leaf
+from Rattle.seedbed_typescript.specs.JsxContainers 256 use row
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish
+from Rattle.seedbed_typescript.specs.CompilerFields use One, Layout, JsxAttributeName, JsxTagNameExpression
+use Rattle.seedbed_typescript.specs.CompilerKinds as ts
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.JsxTokens as tokens
+
+abbrev Atom : Bool → Parser → Parser → Type 0
+Atom tag a b =
+    Builds a b 80 nil ⊎ (tag ≡ true × ¬ (b.token.kind ≡ 59) × Builds a b 110 nil)
+
+ident : {tag : Bool} {a b : Parser} → tokens.Identifier tag a b (Ok tt) → Atom tag a b
+ident (tokens.missing lt _ d) = absurd (grind only (lt, d.0))
+ident {a = a} {b} (tokens.receiver flag _ _ _ n guard d) =
+    let actual = predict {p = a} {b = b} n d.0 in
+    inr (flag, grind only (actual, guard), grind only (d.1, leaf 110 a b d))
+ident {a = a} {b} (tokens.name {stop = i} _ _ _ _ d) =
+    inl (grind only (d.1, leaf 80 (tokens.Extended a i) b d))
+
+pub data Path : ℕ → View → Type 0 where
+    simple : Path 80 nil
+    receiver : Path 110 nil
+    dotted : {k i j l r : ℕ} {kids : View} →
+        Path k kids → Layout 212 (add (add nil k i j kids) 80 l r nil) →
+        Path 212 (add (add nil k i j kids) 80 l r nil)
+
+kind : {k : ℕ} {kids : View} → Path k kids → ts.Left k × JsxTagNameExpression k
+kind simple = grind
+kind receiver = grind
+kind (dotted _ _) = grind
+
+path : {a b : Parser} → tokens.Path a b →
+    (k : ℕ) × (kids : View) × Path k kids × Builds a b k kids
+unfolding join
+path (tokens.simple d _) = elim (ident d) [
+    | inl name ↦ (80, nil, simple, name)
+    | inr h ↦ (110, nil, receiver, h.2)
+  ]
+path {a} {b} (tokens.dotted {p} {q} {x} pre d _) =
+    let l = path pre in
+    let r = right false q x d.1 in
+    let v = add nil l.0 a.token.start p.end l.1 in
+    let w = add nil 80 q.token.start q.token.end nil in
+    let kids = add v 80 q.token.start q.token.end nil in
+    let layout : Layout 212 kids = schema.property-access-expression
+        {slot-expression = v} {slot-name = w} {slot-questionDotToken = nil}
+        (row (kind l.2).0) (row (grind)) (inl refl) in
+    let out : Output a x kids = merge a q x (before a p q l.3 d.0.1) (leaf 80 q x r) in
+    (212, kids, dotted l.2 layout, finish a x b 212 out d.3)
+
+abbrev pub Meaning : Bool → Parser → Parser → Type 0
+Meaning tag a b =
+    (k : ℕ) × (kids : View) × JsxTagNameExpression k × (tag ≡ false → JsxAttributeName k) ×
+    (Path k kids ⊎ (k ≡ 296 × Layout 296 kids)) × Builds a b k kids
+
+pub derive : {tag : Bool} {a b : Parser} → tokens.TagName tag a b (Ok tt) → Meaning tag a b
+unfolding join
+derive (tokens.attribute _ d _) =
+    (80, nil, grind, grind, inl simple, grind only (ident d))
+derive {a = a} {b} (tokens.namespace {p} {q} {x} first colon second eq) =
+    let l : Builds a p 80 nil = grind only (ident first, colon.0) in
+    let r : Builds q x 80 nil = grind only (ident second) in
+    let v = add nil 80 a.token.start p.end nil in
+    let w = add nil 80 q.token.start x.end nil in
+    let kids = add v 80 q.token.start x.end nil in
+    let layout : Layout 296 kids = schema.jsx-namespaced-name
+        {slot-name = w} {slot-namespace = v} (row refl) (row refl) in
+    let out : Output a x kids = merge a q x (before a p q l colon.1) r in
+    (296, kids, grind, grind, inr (refl, layout), finish a x b 296 out eq)
+derive (tokens.tag-end tag d _) =
+    let h = path d in (h.0, h.1, (kind h.2).1, grind only (tag), inl h.2, h.3)

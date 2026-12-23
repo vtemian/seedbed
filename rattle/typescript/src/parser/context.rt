@@ -11,6 +11,7 @@ ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.TemplateFields as template_fields };
 ghost { use Rattle.seedbed_typescript.specs.TemplateAgreement as template_schema };
 ghost { use Rattle.seedbed_typescript.specs.Jsx as jsx };
+ghost { use Rattle.seedbed_typescript.specs.JsxNames as jsx_names };
 ghost { use Rattle.seedbed_typescript.specs.JsxContainers as jsx_containers };
 ghost { use Rattle.seedbed_typescript.specs.Identifier as identifier };
 ghost { use Rattle.seedbed_typescript.specs.Atoms as atoms };
@@ -250,6 +251,7 @@ fn jsx_ident(p: &mut Parser, tag: bool) -> Step
 #[total]
 fn tag_name(p: &mut Parser, tag: bool) -> Step
     ensures derivation { jsx.TagName tag p.old p.new result }
+    ensures compiler { result ≡ Ok tt → jsx_names.Meaning tag p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.new.depth ≡ p.old.depth }
 {

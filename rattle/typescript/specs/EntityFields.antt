@@ -17,7 +17,7 @@ pub head : (strict : Bool) (missing : ℕ) (a b : Parser) → EntityHead strict 
 head true _ _ _ d = (d.1 (λ h. absurd (grind only ((d.0 h).1))) refl).1
 head false _ _ _ d = (d.2 (λ h. absurd (grind only ((d.0 h).1))) refl).1
 
-right : (strict : Bool) (a b : Parser) → EntityRight strict a b (Ok tt) → Emit 80 a b
+pub right : (strict : Bool) (a b : Parser) → EntityRight strict a b (Ok tt) → Emit 80 a b
 right _ _ _ (inl d) = absurd (grind only (d.2))
 right strict a b (inr d) = head strict 1003 a b (d.2 (λ h. absurd (grind only ((d.1 h).1))))
 

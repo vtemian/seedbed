@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Jsx {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Jsx as rule
+use Rattle.seedbed_typescript.specs.JsxNames as names
 use Rattle.seedbed_typescript.specs.JsxContainers 256 as containers
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -144,6 +145,21 @@ pub parser-context-tag_name-returns-clause-derivation :
     needs.parser-context-tag_name-returns-clause-derivation-goal
 parser-context-tag_name-returns-clause-derivation known =
     rule.tag-end (grind) (grind) (grind)
+
+pub parser-context-tag_name-returns-then-eat-clause-compiler :
+    needs.parser-context-tag_name-returns-then-eat-clause-compiler-goal
+parser-context-tag_name-returns-then-eat-clause-compiler known = λ _.
+    names.derive (parser-context-tag_name-returns-then-eat-clause-derivation known)
+
+pub parser-context-tag_name-returns-then-not-tag-clause-compiler :
+    needs.parser-context-tag_name-returns-then-not-tag-clause-compiler-goal
+parser-context-tag_name-returns-then-not-tag-clause-compiler known = λ _.
+    names.derive (parser-context-tag_name-returns-then-not-tag-clause-derivation known)
+
+pub parser-context-tag_name-returns-clause-compiler :
+    needs.parser-context-tag_name-returns-clause-compiler-goal
+parser-context-tag_name-returns-clause-compiler known = λ _.
+    names.derive (parser-context-tag_name-returns-clause-derivation known)
 
 pub parser-context-jsx_expression-returns-then-end-start-clause-derivation :
     needs.parser-context-jsx_expression-returns-then-end-start-clause-derivation-goal
