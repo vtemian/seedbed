@@ -11,6 +11,7 @@ use Rattle.seedbed_typescript.specs.SourceFields 256 as sources
 use Rattle.seedbed_typescript.specs.ExportFields 256 as outgoing
 use Rattle.seedbed_typescript.specs.ImportFields 256 as incoming
 use Rattle.seedbed_typescript.specs.Unions as joins
+use Rattle.seedbed_typescript.specs.UnionAgreement 256 as unions
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.seedbed_typescript.specs.TypeStart use missing-result
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -372,6 +373,18 @@ pub parser-types-parse_intersection-returns-clause-derivation :
 parser-types-parse_intersection-returns-clause-derivation known =
     joins.done {x = known.borrow-parse_constituent.new} known.loop-p.invariant.3
         (grind) (grind) (grind)
+
+pub parser-types-parse_union-returns-clause-compiler :
+    needs.parser-types-parse_union-returns-clause-compiler-goal
+parser-types-parse_union-returns-clause-compiler known = λ _.
+    let d = links.union-run (parser-types-parse_union-returns-clause-derivation known) in
+    unions.union d.0 d.1
+
+pub parser-types-parse_intersection-returns-clause-compiler :
+    needs.parser-types-parse_intersection-returns-clause-compiler-goal
+parser-types-parse_intersection-returns-clause-compiler known = λ _.
+    let d = links.intersection-run (parser-types-parse_intersection-returns-clause-derivation known) in
+    unions.intersection d.0 d.1
 
 pub parser-statement-parse_specifier-returns-then-nth-eq11-clause-derivation :
     needs.parser-statement-parse_specifier-returns-then-nth-eq11-clause-derivation-goal

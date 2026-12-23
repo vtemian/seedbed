@@ -1351,6 +1351,20 @@ union-children d =
         (λ _ _ _ _ inner. list-children (λ _ _ _ _ item. constituent-syntax item)
             (λ _ _ _ _ item. ConstituentCalls item) (λ _ _ _ _ item. constituent-children item) inner) d
 
+pub union-run : {mode : Bool} {a b : Parser} {r : Step} → joins.Union BaseType mode a b r →
+    (d : joins.Union BaseSyntax mode a b r) × ((g : Goal) → Need (UnionCalls d) g → Run g)
+union-run d =
+    (union-syntax d, supply (UnionCalls (union-syntax d)) (union-children d))
+
+pub intersection-run : {mode union : Bool} {a b : Parser} {r : Step} → joins.Intersection BaseType mode union a b r →
+    (d : joins.Intersection BaseSyntax mode union a b r) ×
+    ((g : Goal) → Need (SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) d) g → Run g)
+intersection-run d =
+    let body = list-syntax (λ _ _ _ _ item. constituent-syntax item) d in
+    let children = list-children (λ _ _ _ _ item. constituent-syntax item)
+        (λ _ _ _ _ item. ConstituentCalls item) (λ _ _ _ _ item. constituent-children item) d in
+    (body, supply (SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) body) children)
+
 head-children : {mode : Bool} {a p : Parser} → (h : joins.Head BaseType mode a p) →
     Satisfied (TypeHeadCalls (head-syntax h))
 unfolding head-syntax ordinary-syntax

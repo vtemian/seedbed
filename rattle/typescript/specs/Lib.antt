@@ -610,6 +610,7 @@ pub mod DeclarationAgreement
 pub mod SignatureAgreement
 pub mod TypeAgreement
 pub mod TypeOperandAgreement
+pub mod UnionAgreement
 pub mod ExpressionAgreement
 pub mod TemplateAgreement
 pub mod ElementAgreement
