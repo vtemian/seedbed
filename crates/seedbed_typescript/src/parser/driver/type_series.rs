@@ -355,9 +355,9 @@ mod tests {
     #[test]
     fn pending_rewinds_both_levels_to_the_existing_prefix() {
         for text in [
-            "p number | string & T",
-            "p number | () => T",
-            "p & new () => T",
+            "p number | string & {[K in T]: U}",
+            "p number | () => {[K in T]: U}",
+            "p & new () => {[K in T]: U}",
         ] {
             let src = text.as_bytes();
             let mut s = Parser::empty(Mode::Ts);
@@ -367,7 +367,9 @@ mod tests {
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut s, q, UNION),
-                Err(StageError::Pending(_))
+                Err(StageError::Pending(Rule::Node(
+                    NodeRule::MappedTypeParameter
+                )))
             ));
             assert_eq!(s.log.checkpoint(), 1);
             assert!(s.log.token(1).is_none());
