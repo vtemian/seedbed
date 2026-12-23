@@ -4,6 +4,7 @@ import native_comparisons as comparisons
 import native_edges as edges
 import native_model
 import native_nodes as nodes
+import native_opening as opening
 import native_wrappers as wrappers
 
 
@@ -81,6 +82,19 @@ class WrapperCalls(unittest.TestCase):
         self.assertIn("source0.star_expr Star", code)
         self.assertIn("source0.expr Expr", code)
         self.assertIn("source1.cause-eq src s p d j", code)
+
+    def test_opening_proofs_distinguish_exhaustion_and_missing_delimiters(self):
+        code = opening.render()
+        for name, (_, token, extra) in opening.OPENERS.items():
+            rule = "parse-" + name.replace("_", "-")
+            self.assertIn(f"Opening impl.{rule} model.TokenKind-{token}-con", code)
+            self.assertIn(f".{rule}-eq", code)
+            facts = opening.evidence(extra)
+            self.assertNotIn("known.at", facts["-in_err-budget"])
+            self.assertNotIn("absurd", facts["-then-not-at"])
+            self.assertIn("known.if-not-at.is", facts["-then-not-at-2"])
+        self.assertIn("-else-value", opening.evidence(opening.OPENERS["dictcomp"][2]))
+        self.assertNotIn("-else-value", opening.evidence(opening.OPENERS["genexp"][2]))
 
     def test_node_builders_only_finish_after_a_successful_child(self):
         bounds = wrappers.limits(wrappers.bodies(native_model.link.RATTLE))

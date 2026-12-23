@@ -908,6 +908,11 @@ other three helpers returns a miss without changing the state when
 its opening delimiter is absent. Calls with a matching delimiter
 still need proofs of the enclosed rules.
 
+`linked/Opening.antt` and the generated `OpenRules` compare the
+nine enclosed expression rules and the grouped pattern directly
+with their extracted bodies at zero depth or with no opening
+delimiter. They also exclude a successful match in either case.
+
 `linked/Atom.antt` follows the first primary round through
 `parse_atom`. It links names, the three singleton constants, numbers
 and ellipses, including allocation errors, misses and depth failures.

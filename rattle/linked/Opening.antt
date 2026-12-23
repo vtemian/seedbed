@@ -1,0 +1,47 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Depth, descend, down, Hit
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count
+from Rattle.seedbed_python.specs.TokenChoice use Seen
+from Rattle.seedbed_python.specs.Wildcard use Miss, absent
+from RattleGenerated.Prelude use Ok, Some, List, ◌≢◌
+from std.Path use subst, sym, ◌≡◌, ◌∙◌
+
+abbrev Parser : Type 0
+Parser = rt.parser-Parser
+
+mod _ (f : Rule) (k : model.TokenKind) where
+  abbrev Away : Parser → ℕ → Type 0
+  Away old i = ¬ Has old.tokens i (project.token-TokenKind k)
+
+  abbrev pub Condition : Domain
+  Condition xs old i d = 0 < d → Away old i
+
+  abbrev pub Opening : Evidence
+  Opening xs old new i d r = Condition xs old i d →
+      Exact f xs old new i d r × ((h : Hit) → r ≢ Ok (Some h))
+
+  pub outside : (body : Rule) → f ≡ descend body →
+      ((src : Bytes) (s : model.Parser) (p d : Count) → ¬ Seen s p k → body src s p d ≡ miss s) →
+      (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Depth old new i d r (λ n. Away old i → Miss old new r) → Opening xs old new i d r
+  outside body eq reject xs old new i d r h ready =
+      let P = λ (n : ℕ). Away old i × Miss old new r in
+      let info : Depth old new i d r P = (h.0, λ pos.
+          let a = h.1 pos in (a.0, a.1, (ready pos, a.2 (ready pos)))) in
+      let call = down body xs old new i d r P info (λ n a src s p b bytes same pos budget.
+          let z = absent s new r (a.1.0, a.1.1 ∙ same) in
+          let bad = λ (seen : Seen s p k). a.0 (grind only (seen, same, pos)) in
+          (z.0, reject src s p b bad ∙ z.1, z.2)) in
+      (subst (λ op. Exact op xs old new i d r) (sym eq) call, λ z ok.
+        let positive : 0 < d = grind only (h.0, ok) in
+        let absent_hit = (h.1 positive).2 (ready positive) in
+        grind only (absent_hit.0, ok))

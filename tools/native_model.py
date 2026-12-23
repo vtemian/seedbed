@@ -24,6 +24,7 @@ import native_guards
 import native_keywords
 import native_lists
 import native_nodes
+import native_opening
 import native_rules
 import native_types
 import native_wrappers
@@ -3650,7 +3651,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryRaw",
-               "Guarded", "Edges", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
+               "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
@@ -3680,7 +3681,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     imports = "".join(f"pub mod {module}\n" for module in
                       ("Projection", "Kinds", "KeywordTable", "QuietTable", *modules, "Guards", "ExpressionTable", "Cases", "ListActions",
                        "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "ComparisonCalls",
-                       "NodeCalls", "EdgeRules", "BinaryLevels", "RuleCalls"))
+                       "NodeCalls", "EdgeRules", "OpenRules", "BinaryLevels", "RuleCalls"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
@@ -3809,6 +3810,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_wrappers.memo_calls(target, draft, paths, pattern_signature, depth_evidence)
     native_nodes.attach(target, draft, paths, pattern_signature, child_call, choice_evidence)
     native_edges.attach(target, draft, paths, pattern_signature, child_call)
+    native_opening.attach(target, paths, pattern_signature)
     lambda_param(target)
     lambda_follow(target)
     optional_matches(target)
