@@ -1,5 +1,6 @@
 #![dialect(Rust)]
 
+mod awaits;
 mod context;
 mod declaration;
 mod expression;

@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 289 |
+| Total with postcondition | 291 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 289 |
+| All | 291 |
 
 ## Grammar obligations
 
@@ -246,6 +246,10 @@ This is an inventory of signatures. The proof for the complete file is separate.
 ## [src/parser.rt](src/parser.rt)
 
 **Total with postcondition** — `append_nodes`, `is_name`, `single_line`, `previous_character`, `significant`, `insert_semicolon`, `save`, `restore`, `mark`, `finish`, `kind`, `at`, `nth`, `reset`, `bump`, `eat`, `fail`, `expect`, `semi`, `emit`, `leaf`, `take`, `ident`, `enter`, `leave`, `missing_template_brace`, `rescan_template`, `progress`, `split_less`, `identifier_name`, `context_identifier`, `file`, `parse`
+
+## [src/parser/awaits.rt](src/parser/awaits.rt)
+
+**Total with postcondition** — `await_name`, `passes`
 
 ## [src/parser/context.rt](src/parser/context.rt)
 

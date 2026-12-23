@@ -1,0 +1,53 @@
+use super::*;
+
+ghost { use Rattle.seedbed_typescript.specs.AwaitSource as flag };
+
+#[total]
+fn await_name(s: &[u8], node: Node) -> bool
+    ensures name { (result ≡ true) ↔ flag.Origin s.now node.kind node.start node.end }
+{
+    if node.kind != IDENTIFIER {
+        return false;
+    }
+    let token = scan(s, node.start);
+    token.kind == AWAIT_KW && token.end == node.end
+}
+
+#[total]
+fn passes(kind: usize) -> bool
+    ensures propagation { (result ≡ true) ↔ flag.Passes kind }
+{
+    !matches!(
+        kind,
+        VOID_KW | ANY_KW | BOOLEAN_KW | NEVER_KW | NUMBER_KW | OBJECT_KW | STRING_KW | SYMBOL_KW
+        | BIG_INT_KW | TYPE_PARAMETER | PROPERTY_SIGNATURE | METHOD_SIGNATURE | CONSTRUCTOR
+        | CALL_SIGNATURE..=IMPORT_TYPE | FUNCTION_EXPRESSION | ARROW_FUNCTION | FUNCTION_DECLARATION
+        | INTERFACE_DECLARATION..=MODULE_DECLARATION | NAMESPACE_EXPORT_DECLARATION..=EXTERNAL_MODULE_REFERENCE
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Node, await_name, passes};
+
+    #[test]
+    fn exact_identifier_span_and_kind() {
+        let n = Node { kind: 80, start: 2, end: 7, first: 0 };
+        assert!(await_name(b"( await);", n));
+        assert!(!await_name(b"( awaiter);", n));
+        assert!(!await_name(b"( awaiting);", Node { kind: 80, start: 2, end: 10, first: 0 }));
+        assert!(!await_name(b"await", Node { kind: 135, start: 0, end: 5, first: 0 }));
+        assert!(!await_name(b"await", Node { kind: 80, start: 0, end: 6, first: 0 }));
+        assert!(await_name(b"\\u0061wait", Node { kind: 80, start: 0, end: 10, first: 0 }));
+    }
+
+    #[test]
+    fn declaration_and_function_boundaries() {
+        for kind in [80, 170, 173, 175, 176, 178, 179, 207, 218, 221, 242, 261, 262, 264, 269, 270, 285] {
+            assert!(passes(kind));
+        }
+        for kind in [169, 172, 174, 177, 180, 206, 219, 220, 263, 265, 266, 267, 268, 271, 284] {
+            assert!(!passes(kind));
+        }
+    }
+}

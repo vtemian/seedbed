@@ -1,0 +1,51 @@
+from RattleGenerated.Prelude use ℕ, List, inl, inr, ◌⊎◌, ◌↔◌, ◌≡◌, ◌≤◌
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Lexeme use Raw
+from Rattle.seedbed_typescript.specs.RawProof use Exact
+from Rattle.seedbed_typescript.specs.ScanDriver use total
+from Rattle.seedbed_typescript.specs.CompilerKinds use AwaitBarrier
+
+abbrev pub Origin : List ℕ → ℕ → ℕ → ℕ → Type 0
+Origin s k i j = k ≡ 80 × (t : Token) × Raw s i t × t.kind ≡ 135 × t.end ≡ j
+
+pub token : {s : List ℕ} {i : ℕ} {t : Token} → Exact s i t → (k j : ℕ) →
+    ((k ≡ 80 × t.kind ≡ 135 × t.end ≡ j) ↔ Origin s k i j)
+token {t = t} d k j = (λ h. (h.0, t, d.0, h.1, h.2),
+    λ h. grind only (h.0, d.1 h.1 h.2, h.3, h.4))
+
+pub origin : (s : List ℕ) (k i j : ℕ) → Origin s k i j ⊎ ¬ (Origin s k i j)
+origin s k i j =
+    let r = total s i in
+    let pick = k ≡ 80 × r.0.kind ≡ 135 × r.0.end ≡ j in
+    let cases : pick ⊎ ¬ pick = grind in
+    elim cases [
+      | inl ok ↦ inl ((token r.1 k j).0 ok)
+      | inr bad ↦ inr (λ h. bad ((token r.1 k j).1 h))
+    ]
+
+abbrev pub Clears : ℕ → Type 0
+Clears k = (k ≡ 267) ⊎ (271 ≤ k × k ≤ 284)
+
+abbrev pub Passes : ℕ → Type 0
+Passes k = ¬ (AwaitBarrier k) × ¬ (Clears k)
+
+pub propagate : (k : ℕ) → Passes k ⊎ ¬ (Passes k)
+propagate k =
+    let barrier : AwaitBarrier k ⊎ ¬ (AwaitBarrier k) = grind in
+    let clear : Clears k ⊎ ¬ (Clears k) = grind in
+    elim barrier [
+      | inl bad ↦ inr (λ h. h.0 bad)
+      | inr ok ↦ elim clear [
+          | inl bad ↦ inr (λ h. h.1 bad)
+          | inr keep ↦ inl (ok, keep)
+        ]
+    ]
+
+pub function : ¬ (Passes 263)
+function = grind
+
+pub method : Passes 175
+method = grind
+
+pub identifier : Passes 80
+identifier = grind
