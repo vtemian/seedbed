@@ -169,12 +169,6 @@ fn secondary_rule(
 ) -> Result<Value, StageError> {
     match rule {
         Rule::Terminator(kind) => terminator_rule(src, state, request, kind),
-        Rule::Node(NodeRule::ModuleExportName) => {
-            node_result(parse_module_export_name(src, state, request))
-        }
-        Rule::Node(NodeRule::NamespaceSegment) => {
-            node_result(parse_namespace_segment(src, state, request))
-        }
         Rule::Node(NodeRule::SingleParameter) => {
             node_result(parse_single_parameter(src, state, request))
         }
@@ -186,12 +180,6 @@ fn secondary_rule(
             node_result(parse_async_arrow_head(src, state, request))
         }
         Rule::Node(NodeRule::KeywordType) => node_result(parse_keyword_type(src, state, request)),
-        Rule::Node(NodeRule::NamespaceImport) => {
-            node_result(parse_namespace_import(src, state, request))
-        }
-        Rule::Node(NodeRule::NamespaceExport) => {
-            node_result(parse_namespace_export(src, state, request))
-        }
         Rule::Node(NodeRule::ReadonlyModifier) => {
             at_result(parse_readonly_modifier(src, state, request))
         }
@@ -227,9 +215,6 @@ fn secondary_rule(
         Rule::Node(NodeRule::DebuggerStatement) => {
             node_result(parse_debugger_statement(src, state, request))
         }
-        Rule::Node(NodeRule::NamespaceExportDeclaration) => {
-            node_result(parse_namespace_export_declaration(src, state, request))
-        }
         Rule::Node(NodeRule::JsxMemberName) => {
             node_result(parse_jsx_member_name(src, state, request))
         }
@@ -238,15 +223,46 @@ fn secondary_rule(
             node_result(parse_jsx_closing_element(src, state, request))
         }
         Rule::Node(NodeRule::EntityName) => at_result(parse_entity_name(src, state, request)),
+        Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Access(_) | Rule::Chain(_) => {
+            module_rule(src, state, request, rule)
+        }
+    }
+}
+
+fn module_rule(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    rule: Rule,
+) -> Result<Value, StageError> {
+    match rule {
+        Rule::Node(NodeRule::ModuleExportName) => {
+            node_result(parse_module_export_name(src, state, request))
+        }
+        Rule::Node(NodeRule::NamespaceSegment) => {
+            node_result(parse_namespace_segment(src, state, request))
+        }
+        Rule::Node(NodeRule::NamespaceImport) => {
+            node_result(parse_namespace_import(src, state, request))
+        }
+        Rule::Node(NodeRule::NamespaceExport) => {
+            node_result(parse_namespace_export(src, state, request))
+        }
+        Rule::Node(NodeRule::NamespaceExportDeclaration) => {
+            node_result(parse_namespace_export_declaration(src, state, request))
+        }
         Rule::Node(NodeRule::ImportSpecifier) => {
             node_result(parse_import_specifier(src, state, request))
         }
         Rule::Node(NodeRule::ExportSpecifier) => {
             node_result(parse_export_specifier(src, state, request))
         }
-        Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Access(_) | Rule::Chain(_) => {
-            unavailable(rule, request.depth)
-        }
+        Rule::Node(_)
+        | Rule::Items(_)
+        | Rule::Delimited(_)
+        | Rule::Access(_)
+        | Rule::Chain(_)
+        | Rule::Terminator(_) => unavailable(rule, request.depth),
     }
 }
 
