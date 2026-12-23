@@ -30,12 +30,6 @@ private theorem namespace_progress {src : Source} {ctx : Initial.Context} {pos d
   · exact Initial.Ranks.run_progress Full.grammar_checked (r := .module_export_name)
       (by rfl) le child
 
-private theorem kind_ne (a b : token.TokenKind) :
-    core.cmp.PartialEq.ne.trait_default token.TokenKind.Insts.CoreCmpPartialEqTokenKind a b =
-      ok (if specTokenKind a = specTokenKind b then false else true) := by
-  simp only [core.cmp.PartialEq.ne.trait_default, core.cmp.PartialEq.ne.default, kind_eq]
-  by_cases hk : specTokenKind a = specTokenKind b <;> simp [hk]
-
 theorem namespace_word_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (exporting : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :

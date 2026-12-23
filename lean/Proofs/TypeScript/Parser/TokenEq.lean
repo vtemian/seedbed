@@ -19,4 +19,10 @@ theorem kind_eq (a b : token.TokenKind) :
   have inv : Function.LeftInverse TokenKind.ofNat TokenKind.ctorIdx := TokenKind.ofNat_ctorIdx
   exact inv.injective.eq_iff
 
+theorem kind_ne (a b : token.TokenKind) :
+    core.cmp.PartialEq.ne.trait_default token.TokenKind.Insts.CoreCmpPartialEqTokenKind a b =
+      ok (if specTokenKind a = specTokenKind b then false else true) := by
+  simp only [core.cmp.PartialEq.ne.trait_default, core.cmp.PartialEq.ne.default, kind_eq]
+  by_cases hk : specTokenKind a = specTokenKind b <;> simp [hk]
+
 end seedbed_typescript.parser
