@@ -82,14 +82,24 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     | Err e =>
       cases e
       case TooLarge => exact reject_large ext reply
+      all_goals simp only [Full.parenArrowRead, hs, Full.arrowModifiersReply, ↓reduceIte]
       case Miss =>
-        simp only [Full.parenArrowRead, hs, Full.arrowModifiersReply, ↓reduceIte, reply.2,
-          Initial.bindReply]
-        exact reject_spec h ext rfl rfl
+        rw [reply.2]
+        simp only [Initial.bindReply]
+        exact reject_spec (ctx := ctx) (lead := ⟨q, s.log.live, true, definite⟩)
+          (e := .Parse .Miss) (why := .miss) h ext rfl rfl
       all_goals
-        simp only [Full.parenArrowRead, hs, Full.arrowModifiersReply, ↓reduceIte, reply,
-          Initial.bindReply]
-        exact reject_spec h ext rfl rfl
+        rw [reply]
+        simp only [Initial.bindReply]
+      case Lexical e =>
+        exact reject_spec (ctx := ctx) (lead := ⟨q, s.log.live, true, definite⟩)
+          (e := .Parse (.Lexical e)) (why := .lexical (specLexError e)) h ext rfl rfl
+      case SyntaxError p =>
+        exact reject_spec (ctx := ctx) (lead := ⟨q, s.log.live, true, definite⟩)
+          (e := .Parse (.SyntaxError p)) (why := .syntaxError p.val) h ext rfl rfl
+      case Exhausted =>
+        exact reject_spec (ctx := ctx) (lead := ⟨q, s.log.live, true, definite⟩)
+          (e := .Parse .Exhausted) (why := .exhausted) h ext rfl rfl
     | Ok p =>
       obtain ⟨v, _, tr, parsed, ⟨rfl, span, means⟩, tokens⟩ := reply
       have eq := async_span hs hk hn line parsed

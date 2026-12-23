@@ -27,7 +27,6 @@ private theorem candidate_spec (src : Slice U8) (mode : token.Mode) (q : full.Re
   cases result with
   | Err err =>
     cases err <;> simp only [arrow_probe.DecisionPost] at post
-    all_goals try exact False.elim post
     case Lexical e =>
       rw [post, WP.spec_ok]
       exact ⟨.lexical (specLexError e), rfl, fun _ _ => rfl⟩

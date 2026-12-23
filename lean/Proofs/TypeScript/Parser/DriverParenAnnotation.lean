@@ -42,7 +42,8 @@ theorem annotation_spec (ready : Ready src s t head ctx first mods pos tr)
           ⟨Nat.le_refl _, ready.bounds.2⟩ (by simp [reply.1])
         exact marker_spec (ps := ps) (ty := none) next kept rfl
       all_goals
-        simp only [reply, Initial.optReply, Initial.bindReply, Initial.prependReply]
+        rw [reply]
+        simp only [Initial.optReply, Initial.bindReply, Initial.prependReply]
         exact reject_spec ready.valid grow ready.saved rfl
   | Ok value =>
     obtain ⟨v, _, last, hit, ⟨item, rfl, rfl, _, means⟩, tokens⟩ := reply
