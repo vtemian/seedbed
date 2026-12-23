@@ -841,7 +841,7 @@ structure parser.full.Items where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::parser::full::Kind]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 121:0-211:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 121:0-212:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.Kind where
@@ -873,6 +873,11 @@ inductive parser.full.Kind where
 | YieldExpression :
   Option parser.full.NodeId →
   Option parser.full.NodeId →
+  parser.full.Kind
+| BinaryExpression :
+  parser.full.NodeId →
+  parser.full.NodeId →
+  parser.full.NodeId →
   parser.full.Kind
 | SemicolonClassElement : parser.full.Kind
 | OmittedExpression : parser.full.Kind
@@ -934,7 +939,7 @@ inductive parser.full.Kind where
 | SingleParameter : parser.full.NodeId → parser.full.Kind
 
 /-- [seedbed_typescript::parser::full::Node]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 213:0-217:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 214:0-218:1
     Visibility: public -/
 structure parser.full.Node where
   span : text.Span
@@ -942,7 +947,7 @@ structure parser.full.Node where
   kind : parser.full.Kind
 
 /-- [seedbed_typescript::parser::full::Parser]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 225:0-229:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 226:0-230:1
     Visibility: public -/
 structure parser.full.Parser where
   mode : token.Mode
@@ -950,7 +955,7 @@ structure parser.full.Parser where
   nodes : alloc.vec.Vec parser.full.Node
 
 /-- [seedbed_typescript::parser::full::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 220:0-223:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 221:0-224:1
     Visibility: public -/
 structure parser.full.Parsed where
   id : parser.full.NodeId
@@ -1317,7 +1322,7 @@ inductive parser.dispatch.Value where
 | Terminator : parser.terminator.Terminator → parser.dispatch.Value
 
 /-- [seedbed_typescript::parser::driver::Next]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 22:0-47:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 24:0-49:1 -/
 @[discriminant isize]
 inductive parser.driver.Next where
 | BindingArray : parser.driver.Next
@@ -1392,12 +1397,44 @@ structure parser.driver.binding_element.Head where
   property : Option parser.full.Parsed
   «name» : parser.full.Parsed
 
+/-- [seedbed_typescript::parser::driver::binary::Level]
+    Source: 'crates/seedbed_typescript/src/parser/driver/binary.rs', lines 12:0-23:1 -/
+@[discriminant isize]
+inductive parser.driver.binary.Level where
+| Multiplicative : parser.driver.binary.Level
+| Additive : parser.driver.binary.Level
+| Shift : parser.driver.binary.Level
+| Equality : parser.driver.binary.Level
+| BitwiseAnd : parser.driver.binary.Level
+| BitwiseXor : parser.driver.binary.Level
+| BitwiseOr : parser.driver.binary.Level
+| LogicalAnd : parser.driver.binary.Level
+| LogicalOr : parser.driver.binary.Level
+| Expression : parser.driver.binary.Level
+
+/-- [seedbed_typescript::parser::driver::binary::Head]
+    Source: 'crates/seedbed_typescript/src/parser/driver/binary.rs', lines 25:0-30:1 -/
+structure parser.driver.binary.Head where
+  level : parser.driver.binary.Level
+  saved : Std.Usize
+  depth : Std.Usize
+  context : parser.full.Context
+
+/-- [seedbed_typescript::parser::driver::binary::Prefix]
+    Source: 'crates/seedbed_typescript/src/parser/driver/binary.rs', lines 32:0-36:1 -/
+structure parser.driver.binary.Prefix where
+  head : parser.driver.binary.Head
+  left : parser.full.Parsed
+  operator : parser.full.Parsed
+
 /-- [seedbed_typescript::parser::driver::Frame]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 49:0-65:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 51:0-69:1 -/
 @[discriminant isize]
 inductive parser.driver.Frame where
 | Forward : parser.driver.Frame
 | Retry : parser.full.Request → parser.driver.Next → parser.driver.Frame
+| BinaryFirst : parser.driver.binary.Head → parser.driver.Frame
+| BinaryRight : parser.driver.binary.Prefix → parser.driver.Frame
 | ArrayBinding : parser.driver.list.Head → parser.driver.Frame
 | ObjectBinding : parser.driver.list.Head → parser.driver.Frame
 | BindingRest : parser.full.Request → Std.Usize → parser.driver.Frame
@@ -1424,7 +1461,7 @@ inductive parser.driver.Frame where
 | YieldOperand : parser.driver.yield_expression.Head → parser.driver.Frame
 
 /-- [seedbed_typescript::parser::driver::Step]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 94:0-97:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 98:0-101:1 -/
 @[discriminant isize]
 inductive parser.driver.Step where
 | Call :
@@ -1437,7 +1474,7 @@ inductive parser.driver.Step where
   parser.driver.Step
 
 /-- [seedbed_typescript::parser::driver::Stack]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 67:0-70:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 71:0-74:1 -/
 structure parser.driver.Stack where
   slots : alloc.vec.Vec parser.driver.Frame
   live : Std.Usize
