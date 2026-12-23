@@ -724,6 +724,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::JsdocParameter) => jsdoc::parameter(src, state.mode, inner),
         Rule::Delimited(DelimitedRule::JsdocParameters) => jsdoc::parameters(src, state, inner),
         Rule::Node(NodeRule::EnumMember) => enumeration::named(state, inner),
+        Rule::Node(NodeRule::EnumDeclaration) => enumeration::start(src, state, inner),
         Rule::Node(NodeRule::TypeReference) => type_reference::start(src, state, inner),
         Rule::Node(NodeRule::TypeQuery) => type_query::start(src, state, inner),
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Terminator(_) => {
@@ -815,7 +816,7 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
         TypeFrame::TypeLiteral(saved, left, context) => {
             compound::members(src, state, (saved, left), context, reply)
         }
-        TypeFrame::Enumeration(phase) => enumeration::resume(state, phase, reply),
+        TypeFrame::Enumeration(phase) => enumeration::resume(src, state, phase, reply),
         TypeFrame::TypeBound(x) => type_parameter::finish(src, state, x, reply),
         TypeFrame::ParameterType(head, phase, pos) => {
             type_parameter::finish_type(src, state, head, &(phase, pos), reply)
