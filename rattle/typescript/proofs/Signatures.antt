@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.TypeSignatureAgreement 256 as checked-signature
 use Rattle.seedbed_typescript.specs.DecoratorAgreement 256 as decorators
@@ -1301,3 +1302,39 @@ pub parser-types-parse_index_signature-returns-clause-compiler :
 parser-types-parse_index_signature-returns-clause-compiler known = λ ok.
     checked-members.indexed {m = known.args.mark} {a = known.args.p.old} {b = known.args.p.new}
         (parser-types-parse_index_signature-returns-clause-fields known ok)
+
+pub parser-types-parse_member-returns-then-starts_signature-clause-compiler :
+    needs.parser-types-parse_member-returns-then-starts_signature-clause-compiler-goal
+parser-types-parse_member-returns-then-starts_signature-clause-compiler known = λ ok.
+    let d = links.member-result (parser-types-parse_member-returns-then-starts_signature-clause-derivation known) ok in
+    typed-members.derive d.0 (links.supply (links.TypeMemberCalls d.0) d.1)
+
+pub parser-types-parse_member-returns-then-starts_signature-2-clause-compiler :
+    needs.parser-types-parse_member-returns-then-starts_signature-2-clause-compiler-goal
+parser-types-parse_member-returns-then-starts_signature-2-clause-compiler known = λ ok.
+    let d = links.member-result (parser-types-parse_member-returns-then-starts_signature-2-clause-derivation known) ok in
+    typed-members.derive d.0 (links.supply (links.TypeMemberCalls d.0) d.1)
+
+pub parser-types-parse_member-returns-then-is_index_signature-clause-compiler :
+    needs.parser-types-parse_member-returns-then-is_index_signature-clause-compiler-goal
+parser-types-parse_member-returns-then-is_index_signature-clause-compiler known = λ ok.
+    let d = links.member-result (parser-types-parse_member-returns-then-is_index_signature-clause-derivation known) ok in
+    typed-members.derive d.0 (links.supply (links.TypeMemberCalls d.0) d.1)
+
+pub parser-types-parse_member-returns-then-kind-ne174-clause-compiler :
+    needs.parser-types-parse_member-returns-then-kind-ne174-clause-compiler-goal
+parser-types-parse_member-returns-then-kind-ne174-clause-compiler known = λ ok.
+    let d = links.member-result (parser-types-parse_member-returns-then-kind-ne174-clause-derivation known) ok in
+    typed-members.derive d.0 (links.supply (links.TypeMemberCalls d.0) d.1)
+
+pub parser-types-parse_member-returns-then-starts_signature-3-clause-compiler :
+    needs.parser-types-parse_member-returns-then-starts_signature-3-clause-compiler-goal
+parser-types-parse_member-returns-then-starts_signature-3-clause-compiler known = λ ok.
+    let d = links.member-result (parser-types-parse_member-returns-then-starts_signature-3-clause-derivation known) ok in
+    typed-members.derive d.0 (links.supply (links.TypeMemberCalls d.0) d.1)
+
+pub parser-types-parse_member-returns-clause-compiler :
+    needs.parser-types-parse_member-returns-clause-compiler-goal
+parser-types-parse_member-returns-clause-compiler known = λ ok.
+    let d = links.member-result (parser-types-parse_member-returns-clause-derivation known) ok in
+    typed-members.derive d.0 (links.supply (links.TypeMemberCalls d.0) d.1)

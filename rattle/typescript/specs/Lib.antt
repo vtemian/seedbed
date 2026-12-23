@@ -652,6 +652,7 @@ pub mod HeritageAgreement
 pub mod EnumAgreement
 pub mod MemberAgreement
 pub mod TypeSignatureAgreement
+pub mod TypeMemberAgreement
 pub mod DecoratorAgreement
 pub mod UnaryAgreement
 pub mod BinaryAgreement
