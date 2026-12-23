@@ -66,7 +66,7 @@ fn emit(
     )
 }
 
-fn complete(
+fn tail(
     state: &mut Parser,
     head: Head,
     bound: (Option<NodeId>, Option<NodeId>),
@@ -84,7 +84,7 @@ fn accept(src: &[u8], state: &mut Parser, head: Head, phase: Phase, value: Parse
     let stop = value.span.stop;
     match phase {
         Phase::Constraint => match scan(src, stop, Goal::Normal, state.mode) {
-            Ok(t) => complete(state, head, (Some(value.id), None), stop, t),
+            Ok(t) => tail(state, head, (Some(value.id), None), stop, t),
             Err(e) => failed(ParseError::Lexical(e)),
         },
         Phase::Default(constraint, expression) => {
@@ -148,7 +148,7 @@ fn bound(src: &[u8], state: &mut Parser, head: Head) -> Step {
     if t.kind == TokenKind::KwExtends {
         constraint(src, state, head, t)
     } else {
-        complete(state, head, (None, None), stop, t)
+        tail(state, head, (None, None), stop, t)
     }
 }
 
@@ -176,7 +176,7 @@ pub(super) fn finish(src: &[u8], s: &mut Parser, op: Operand, reply: Reply) -> S
     if next.kind == TokenKind::Power && !power::allows(s.mode, op.kind) {
         return failed(ParseError::SyntaxError { offset: op.start });
     }
-    complete(s, op.head, (None, Some(n.id)), n.span.stop, next)
+    tail(s, op.head, (None, Some(n.id)), n.span.stop, next)
 }
 
 #[cfg(test)]
