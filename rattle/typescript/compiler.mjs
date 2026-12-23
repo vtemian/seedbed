@@ -173,6 +173,78 @@ function tokenSwitch(node) {
   return arms
 }
 
+function typeRoots(token, action) {
+  const k = ts.SyntaxKind
+  if (ts.isBlock(action)) {
+    const [receiver, test] = action.statements
+    if (action.statements.length !== 2 || receiver.getText() !== 'const thisKeyword = parseThisTypeNode();' ||
+        !ts.isIfStatement(test) || test.thenStatement.statements[0].getText() !== 'return parseThisTypePredicate(thisKeyword);' ||
+        test.elseStatement.statements[0].getText() !== 'return thisKeyword;') {
+      throw Error('Unexpected receiver type')
+    }
+    return [k.ThisType, k.TypePredicate]
+  }
+  if (!ts.isReturnStatement(action)) throw Error('Expected type return')
+  const result = action.expression
+  if (ts.isBinaryExpression(result) && result.operatorToken.kind === k.BarBarToken &&
+      result.left.getText() === 'tryParse(parseKeywordAndNoDot)' && result.right.getText() === 'parseTypeReference()') {
+    return [token, k.TypeReference]
+  }
+  if (ts.isConditionalExpression(result)) {
+    const left = result.whenTrue
+    const right = result.whenFalse
+    if (!ts.isCallExpression(left) || !ts.isCallExpression(right)) throw Error('Expected type alternatives')
+    const pair = [left.expression.text, right.expression.text].join('/')
+    switch (pair) {
+      case 'parseLiteralTypeNode/parseTypeReference':
+        if (result.condition.getText() !== 'lookAhead(nextTokenIsNumericOrBigIntLiteral)' ||
+            left.arguments[0].kind !== k.TrueKeyword) throw Error('Expected negative numeric type')
+        return [k.LiteralType]
+      case 'parseImportType/parseTypeQuery': return [k.ImportType, k.TypeQuery]
+      case 'parseMappedType/parseTypeLiteral': return [k.MappedType, k.TypeLiteral]
+      case 'parseAssertsTypePredicate/parseTypeReference': return [k.TypePredicate, k.TypeReference]
+      default: throw Error('Unknown type alternatives ' + pair)
+    }
+  }
+  if (!ts.isCallExpression(result)) throw Error('Expected type call')
+  const name = result.expression.getText()
+  if (name === 'parseTokenNode') return [token]
+  if (name === 'parseJSDocUnknownOrNullableType') return [k.JSDocUnknownType, k.JSDocNullableType]
+  if (name === 'parseJSDocFunctionType') return [k.JSDocFunctionType, k.TypeReference]
+  if (name === 'parseTemplateType') return [k.TemplateLiteralType]
+  const root = k[name.replace(/^parse/, '').replace(/Node$/, '')]
+  if (!Number.isInteger(root) || !ts.isTypeNode({ kind: root })) throw Error('Unknown type action ' + name)
+  return [root]
+}
+
+export function nonArrayCases(fn) {
+  if (fn.body.statements.length !== 1) throw Error('Expected non-array type switch')
+  const arms = tokenSwitch(fn.body.statements[0])
+  if (arms.size !== 34 || arms.get(null).length !== 1 || arms.get(null)[0].getText() !== 'return parseTypeReference();') {
+    throw Error('Unexpected type reference fallback')
+  }
+  arms.delete(null)
+  const k = ts.SyntaxKind
+  const splits = new Map([
+    [k.AsteriskEqualsToken, ['scanner2.reScanAsteriskEqualsToken();', k.AsteriskToken]],
+    [k.QuestionQuestionToken, ['scanner2.reScanQuestionToken();', k.QuestionToken]]
+  ])
+  const cases = new Map()
+  const labels = [...arms.keys()]
+  for (const [i, token] of labels.entries()) {
+    const body = arms.get(token)
+    if (body.length !== 1) throw Error('Unexpected type branch')
+    if (splits.has(token)) {
+      const [rescan, next] = splits.get(token)
+      if (body[0].getText() !== rescan || labels[i + 1] !== next) throw Error('Unexpected type rescan')
+      cases.set(token, typeRoots(next, arms.get(next)[0]))
+    } else {
+      cases.set(token, typeRoots(token, body[0]))
+    }
+  }
+  return cases
+}
+
 function declarationRoots(body) {
   const [action] = body
   if (body.length !== 1 || !ts.isReturnStatement(action) || !ts.isCallExpression(action.expression)) {

@@ -2759,6 +2759,17 @@ alternatives for a `for` statement. The actual `parse_statement` has
 a postcondition for those cases. Changing the expected root for
 `continue` from 252 to 253 broke `KindAgreement.direct`.
 
+For non-array types, `parseNonArrayType` has 33 explicit token labels.
+[The compiler table](specs/CompilerKinds.antt) describes 50 successful
+token and root combinations. It tracks the shared branches for `*=` and
+`??`, type predicates, paired primitive and reference paths, and
+mapped and literal object types. A leading minus requires a negative
+numeric or bigint literal on success. A missing reference produced
+during recovery is outside the table. [KindAgreement](specs/KindAgreement.antt)
+proves both directions on the explicit labels, and `parse_base` requires
+membership on success. Allowing a type reference for `void` in the
+compiler table broke this proof.
+
 For primary expressions, the generator extracts the 21 explicit token
 labels from `parsePrimaryExpression` and maps successful actions to 23
 token and root pairs. This includes the rescan for slash and slash-equals,

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -69,6 +69,7 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace(',compiler=KindAgreement.Dispatch', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace(',compiler=KindAgreement.PrimaryDispatch', '')), /Unlisted grammar clause/)
+  assert.throws(() => inventory(table.replace(',compiler=KindAgreement.NonArrayDispatch', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace(',origin=DeclarationKinds.CheckedOrigin', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace(',pass=FileProof.Pass', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace('run=File.File,pass=FileProof.Pass', '-')), /Bad scope/)
@@ -223,6 +224,25 @@ test('public contracts are unconditional and refer to the promised relations and
   assert.throws(change('spans.source source.now result ≡ source.now', 'source.now ≡ source.now'), /tokenize rebuild/)
   assert.throws(change('    ensures verified', '    requires { tsx ≡ true }\n    ensures verified'), /Conditional/)
   assert.throws(change('#[total]\npub fn parse(', 'pub fn parse('), /Missing total/)
+})
+
+test('non-array types follow token splits, predicates and primitive references', () => {
+  const fn = parserFunctions().get('parseNonArrayType')
+  const cases = nonArrayCases(fn)
+  const k = ts.SyntaxKind
+  assert.equal(cases.size, 33)
+  assert.equal(cases.has(k.Identifier), false)
+  assert.deepEqual(cases.get(k.AsteriskEqualsToken), [k.JSDocAllType])
+  assert.deepEqual(cases.get(k.QuestionQuestionToken), [k.JSDocUnknownType, k.JSDocNullableType])
+  assert.deepEqual(cases.get(k.VoidKeyword), [k.VoidKeyword])
+  assert.deepEqual(cases.get(k.NumberKeyword), [k.NumberKeyword, k.TypeReference])
+  assert.deepEqual(cases.get(k.AssertsKeyword), [k.TypePredicate, k.TypeReference])
+  assert.deepEqual(cases.get(k.ThisKeyword), [k.ThisType, k.TypePredicate])
+  assert.deepEqual(cases.get(k.TypeOfKeyword), [k.ImportType, k.TypeQuery])
+  assert.deepEqual(cases.get(k.MinusToken), [k.LiteralType])
+  const source = fn.getText().replace('reScanQuestionToken()', 'scan()')
+  const changed = ts.createSourceFile('types.js', source, ts.ScriptTarget.Latest, true)
+  assert.throws(() => nonArrayCases(changed.statements[0]), /type rescan/)
 })
 
 test('primary tokens follow rescans, guarded branches and fallthrough', () => {

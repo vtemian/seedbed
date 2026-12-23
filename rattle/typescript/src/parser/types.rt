@@ -5,6 +5,7 @@ ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.DocAnchor as anchors };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
+ghost { use Rattle.seedbed_typescript.specs.KindAgreement as kinds };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
 ghost { use Rattle.seedbed_typescript.specs.TypeArgumentFields as argument_fields };
 ghost { use Rattle.seedbed_typescript.specs.Tokens as stream };
@@ -672,6 +673,7 @@ pub(super) fn starts_type(k: usize) -> bool
 #[total]
 fn parse_base(p: &mut Parser, mark: Mark) -> Step
     ensures start { ty.Asserts mark p.old p.new result }
+    ensures compiler { kinds.NonArrayDispatch p.old p.new result }
     ensures derivation { modules.NamedBase links.NamedType mark p.old p.new result }
     ensures grammar { links.ObjectType mark p.old p.new result }
     ensures nested { p.old.token.kind ≡ 23 → links.Tuple mark p.old p.new result }

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, declarationCases, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
+import { awaitBarrier, declarationCases, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -94,6 +94,7 @@ const parser = parserFunctions()
 const statements = statementCases(parser.get('parseStatement'))
 const declarations = declarationCases(parser.get('parseDeclarationWorker'))
 const primary = primaryCases(parser.get('parsePrimaryExpression'))
+const nonArray = nonArrayCases(parser.get('parseNonArrayType'))
 output('specs/CompilerKinds.antt', [
   'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
   ...kindPredicate('Statement', ts.isStatement),
@@ -110,7 +111,9 @@ output('specs/CompilerKinds.antt', [
   ...kindPredicate('DeclarationToken', ({ kind }) => declarations.has(kind)),
   ...rootCases('Declaration', declarations),
   ...kindPredicate('PrimaryToken', ({ kind }) => primary.has(kind)),
-  ...rootCases('Primary', primary)
+  ...rootCases('Primary', primary),
+  ...kindPredicate('NonArrayToken', ({ kind }) => nonArray.has(kind)),
+  ...rootCases('NonArray', nonArray)
 ])
 
 const fieldPredicates = new Map()
