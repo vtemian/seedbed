@@ -504,6 +504,7 @@ pub(super) fn parse_left(p: &mut Parser, decorated: bool) -> Step
 #[total]
 pub(super) fn parse_heritage(p: &mut Parser) -> Step
     ensures derivation { links.Base p.old p.new result }
+    ensures fields { result ≡ Ok tt → chain_fields.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root (grammar.mark p.old) 234 p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

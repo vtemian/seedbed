@@ -2,21 +2,23 @@ from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, [], inl,
 mod HeritageFields (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use mark, last, Span, Root, Step
-from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal
+from Rattle.seedbed_typescript.specs.Goals use Calls, Need, Goal, chain as chain-call, type-arguments
 from Rattle.seedbed_typescript.specs.Derivations cap use Run
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
-from Rattle.seedbed_typescript.specs.Fields use Output, closed, finish
+from Rattle.seedbed_typescript.specs.Fields use Output, closed, finish, join, merge
 from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
 from Rattle.seedbed_typescript.specs.TreeEncoding use vacant, append
 from Rattle.seedbed_typescript.specs.AtomStart use Phase, clauses, bases, complete
-from Rattle.seedbed_typescript.specs.HeritageRules cap use Heritage, HeritageCalls, HeritageKeyword, Base, base-chain,
+from Rattle.seedbed_typescript.specs.HeritageRules cap use Heritage, HeritageCalls, HeritageKeyword, Base, BaseCalls, base-chain,
     initial, keyword, next-base, next-clause, end-clauses
 from Rattle.seedbed_typescript.specs.ChainRules cap use Chain, begin, more, done, property, index, non-null, continued
 from Rattle.seedbed_typescript.specs.TailRules cap use Tail, stop, call, instantiate, tagged, constructor, new-index
 from Rattle.seedbed_typescript.specs.TypeArguments cap use absent, attempt
 from Rattle.core.specs.Lemmas.Auto use with_elements
+use Rattle.seedbed_typescript.specs.ChainFields cap as chains
+use Rattle.seedbed_typescript.specs.TypeArgumentFields cap as types
 use Rattle.seedbed_typescript.specs.SignatureLists cap as lists
 use Rattle.seedbed_typescript.specs.ClassGrowth true as growth
 
@@ -81,6 +83,26 @@ State complete a b = Result a b
 
 abbrev Children : Calls → Type 0
 Children calls = (g : Goal) → Need calls g → Run g
+
+pub base : {a b : Parser} → (d : Base a b (Ok tt)) → Children (BaseCalls d) → chains.Meaning a b
+unfolding join
+base {a} {b} (base-chain {p} _ d) next =
+    let pre = chains.derive (next (chain-call false false false a p (Ok tt)) (inl refl)) in
+    let cases : ((last p).kind ≡ 234) ⊎ ¬ ((last p).kind ≡ 234) = grind in
+    let angle : (p.token.kind ≡ 30) ⊎ ¬ (p.token.kind ≡ 30) = grind in
+    elim cases [
+      | inl h ↦ rw (d.0 h).0 pre
+      | inr n ↦ elim angle [
+          | inl k ↦
+              let x = (d.2 n k).0 in
+              let args = types.derive (next (type-arguments p x (Ok tt)) (inr (n, (k, refl)))) in
+              (add nil 234 a.token.start b.end (join pre.0 args.0),
+                  chains.instantiate pre.1 args.1, finish a x b 234 (merge a p x pre.2 args.2) (d.2 n k).2)
+          | inr k ↦
+              (add nil 234 a.token.start b.end pre.0, chains.instantiate {types = nil} pre.1 types.empty,
+                  finish a p b 234 pre.2 (d.1 n k).0)
+        ]
+    ]
 
 pub derive : {a b : Parser} {phase : Phase} → (d : Heritage a phase b (Ok tt)) →
     Children (HeritageCalls d) → Ready a → State phase a b

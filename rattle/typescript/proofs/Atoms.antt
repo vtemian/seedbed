@@ -462,6 +462,18 @@ parser-expression-parse_heritage-returns-clause-derivation known =
     (rule.base-chain {p = known.borrow-parse_chain.new} (grind) (grind with_elements),
         (grind, λ fresh angle. grind with_elements))
 
+pub parser-expression-parse_heritage-returns-clause-fields :
+    needs.parser-expression-parse_heritage-returns-clause-fields-goal
+parser-expression-parse_heritage-returns-clause-fields known =
+    let d = parser-expression-parse_heritage-returns-clause-derivation known in
+    λ _. bases.base d.0 (links.supply (links.BaseCalls d.0) d.1)
+
+pub parser-expression-parse_heritage-returns-then-kind-eq234-clause-fields :
+    needs.parser-expression-parse_heritage-returns-then-kind-eq234-clause-fields-goal
+parser-expression-parse_heritage-returns-then-kind-eq234-clause-fields known =
+    let d = parser-expression-parse_heritage-returns-then-kind-eq234-clause-derivation known in
+    λ _. bases.base d.0 (links.supply (links.BaseCalls d.0) d.1)
+
 pub parser-declaration-heritage-loop-p-init :
     needs.parser-declaration-heritage-loop-p-init-goal
 parser-declaration-heritage-loop-p-init known =
