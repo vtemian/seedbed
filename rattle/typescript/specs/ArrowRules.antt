@@ -100,7 +100,7 @@ annotated count p =
         (cond (eqb k 134) false (cond (eqb k 169) false (cond (eqb k 170) false true)))
 
 abbrev pub head : Parser → Parser → Bool → Bool → ArrowHead
-head a x async sure = (async, sure, annotated (length a.nodes) x)
+head a x async sure = (async, sure, annotated (length a.nodes) x, None)
 
 abbrev pub Brace : Parser → Parser → Type 0
 Brace a x = x.token.kind ≡ 19 × ¬ (Doc x.nodes (length a.nodes))

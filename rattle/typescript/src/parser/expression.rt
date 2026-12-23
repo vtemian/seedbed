@@ -223,7 +223,7 @@ fn doc_return(nodes: &[Node], lo: usize) -> bool
 }
 
 #[total]
-fn arrow_start(p: &mut Parser) -> Result<Option<(bool, bool, bool)>, Diagnostic>
+fn arrow_start(p: &mut Parser) -> Result<Option<(bool, bool, bool, Option<usize>)>, Diagnostic>
     ensures derivation { links.ArrowProbe p.old p.new result }
     ensures fields { arrow_fields.Meaning 256 p.old p.new result }
     ensures rollback { result ≡ Ok None → p.new ≡ p.old }
@@ -276,7 +276,7 @@ fn arrow_start(p: &mut Parser) -> Result<Option<(bool, bool, bool)>, Diagnostic>
     prove! { links.ArrowAttempt args.p.old p.old asynchronous definite ok };
     let annotated = arrow_annotation(p, point.count);
     if ok && p.take(EQUALS_GREATER_THAN) {
-        return Ok(Some((asynchronous, definite, annotated)));
+        return Ok(Some((asynchronous, definite, annotated, None)));
     }
     if ok && (definite || (p.at(OPEN_BRACE) && !doc_return(&p.nodes, point.count))) {
         return Err(p.fail(1005));

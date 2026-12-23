@@ -10,7 +10,7 @@ pub data BindingPart : Type 0 where
     selected : Bool → BindingPart
 
 abbrev pub ArrowHead : Type 0
-ArrowHead = Bool × Bool × Bool
+ArrowHead = Bool × Bool × Bool × Option ℕ
 
 pub data Goal : Type 0 where
     probe : Bool → Parser → Parser → Result Bool Diagnostic → Goal
