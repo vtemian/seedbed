@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.ParameterGuard as param_guard };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Names as names };
@@ -567,6 +568,7 @@ fn binding_element(p: &mut Parser, array: bool) -> Step
 #[total]
 fn parse_parameter(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { links.Parameter conditional p.old p.new result }
+    ensures choice { param_guard.Meaning 256 conditional p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
     ensures root { result ≡ Ok tt → forms.Root (grammar.mark p.old) 170 p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

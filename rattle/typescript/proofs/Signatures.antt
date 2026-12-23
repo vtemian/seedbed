@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.ParameterGuard 256 as guard
 use Rattle.seedbed_typescript.specs.Signatures as rule
 use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TypeResult 256 as type-result
@@ -1159,3 +1160,48 @@ pub parser-expression-parse_property-returns-clause-fields :
     needs.parser-expression-parse_property-returns-clause-fields-goal
 parser-expression-parse_property-returns-clause-fields known = λ _.
     object-fields.derive (parser-expression-parse_property-returns-clause-derivation known)
+
+pub parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-choice :
+    needs.parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-choice-goal
+parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-choice known =
+    guard.result (parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-derivation known).0
+
+pub parser-declaration-parse_parameter-returns-then-len-first-clause-choice :
+    needs.parser-declaration-parse_parameter-returns-then-len-first-clause-choice-goal
+parser-declaration-parse_parameter-returns-then-len-first-clause-choice known =
+    guard.result (parser-declaration-parse_parameter-returns-then-len-first-clause-derivation known).0
+
+pub parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-choice :
+    needs.parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-choice-goal
+parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-choice known =
+    guard.result (parser-declaration-parse_parameter-returns-in_err-parse_annotation-clause-derivation known).0
+
+pub parser-declaration-parse_parameter-returns-then-at-clause-choice :
+    needs.parser-declaration-parse_parameter-returns-then-at-clause-choice-goal
+parser-declaration-parse_parameter-returns-then-at-clause-choice known =
+    guard.result (parser-declaration-parse_parameter-returns-then-at-clause-derivation known).0
+
+pub parser-declaration-parse_parameter-returns-then-matches-clause-choice :
+    needs.parser-declaration-parse_parameter-returns-then-matches-clause-choice-goal
+parser-declaration-parse_parameter-returns-then-matches-clause-choice known =
+    guard.result (parser-declaration-parse_parameter-returns-then-matches-clause-derivation known).0
+
+pub parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-choice :
+    needs.parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-choice-goal
+parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-choice known =
+    guard.result (parser-declaration-parse_parameter-returns-in_err-parse_binding-clause-derivation known).0
+
+pub parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-choice :
+    needs.parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-choice-goal
+parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-choice known =
+    guard.result (parser-declaration-parse_parameter-returns-in_err-parse_annotation-2-clause-derivation known).0
+
+pub parser-declaration-parse_parameter-returns-in_err-initializer-clause-choice :
+    needs.parser-declaration-parse_parameter-returns-in_err-initializer-clause-choice-goal
+parser-declaration-parse_parameter-returns-in_err-initializer-clause-choice known =
+    guard.result (parser-declaration-parse_parameter-returns-in_err-initializer-clause-derivation known).0
+
+pub parser-declaration-parse_parameter-returns-clause-choice :
+    needs.parser-declaration-parse_parameter-returns-clause-choice-goal
+parser-declaration-parse_parameter-returns-clause-choice known =
+    guard.result (parser-declaration-parse_parameter-returns-clause-derivation known).0

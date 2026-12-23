@@ -1,0 +1,72 @@
+from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, inl, inr, ⊤, ◌≡◌, ◌⊎◌, ◌≤◌
+mod ParameterGuard (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Take, Reject
+from Rattle.seedbed_typescript.specs.Names use Identifier
+from Rattle.seedbed_typescript.specs.Prediction use Pattern
+from Rattle.seedbed_typescript.specs.BindingRules cap use Target
+from Rattle.seedbed_typescript.specs.ModifierRules cap use Rest
+from Rattle.seedbed_typescript.specs.ParameterRules cap use ParameterRun, Named, modifier-error, modified-this,
+    this-error, this-parameter, forbidden, target-error, annotation-error, default-error, named
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub Miss : Parser → Parser → Diagnostic → Type 0
+Miss p b e =
+    let k = p.token.kind in
+    ¬ (ts.ParameterName k) ×
+    ((k ≡ 81 × Reject 18009 p b e) ⊎ (83 ≤ k × k ≤ 118 × Reject 1359 p b e) ⊎
+        (¬ (Identifier k) × Reject 1003 p b e))
+
+abbrev Head : {a p : Parser} → Rest a p → Type 0
+Head {p = p} d = ¬ (d.0.token.kind ≡ ts.receiverToken) × Take ts.restToken d.0 p
+
+abbrev Passed : {a y : Parser} → Named a y → Type 0
+Passed {y = y} d = Head d.2 × ts.ParameterName d.0.token.kind × Take ts.optionalToken d.1 y
+
+abbrev pub Check : {mode : Bool} {a b : Parser} {r : Step} → ParameterRun mode a b r → Type 0
+Check (modifier-error _) = ⊤
+Check (modified-this {b} _ _ _) = b.token.kind ≡ ts.receiverToken
+Check (this-error {q} _ _ _ _) = q.token.kind ≡ ts.receiverToken
+Check (this-parameter {q} _ _ _ _ _) = q.token.kind ≡ ts.receiverToken
+Check (forbidden {p} {b} {e} d _) = Head d × Miss p b e
+Check (target-error {p} {b} {e} d _) = Head d × (ts.ParameterName p.token.kind ⊎ Miss p b e)
+Check (annotation-error d _) = Passed d
+Check (default-error d _ _) = Passed d
+Check (named d _ _ _) = Passed d
+
+success : {p x : Parser} → Target p x (Ok tt) → ts.ParameterName p.token.kind
+success {p} d =
+    let split : Pattern p ⊎ ¬ (Pattern p) = grind in
+    elim split [
+      | inl h ↦ grind only (h)
+      | inr h ↦ grind only (d.0, d.1, (d.4 h).0)
+    ]
+
+failure : {p b : Parser} {e : Diagnostic} → Target p b (Err e) → ts.ParameterName p.token.kind ⊎ Miss p b e
+failure {p} d =
+    let split : ts.ParameterName p.token.kind ⊎ ¬ (ts.ParameterName p.token.kind) = grind in
+    elim split [
+      | inl h ↦ inl h
+      | inr h ↦ inr (h, inr (inr (d.4 (grind only (h)))))
+    ]
+
+passed : {a y : Parser} → (d : Named a y) → Passed d
+passed d = ((d.2.2, d.2.3), success {p = d.0} {x = d.1} d.3, d.4)
+
+pub derive : {mode : Bool} {a b : Parser} {r : Step} → (d : ParameterRun mode a b r) → Check d
+derive (modifier-error _) = tt
+derive (modified-this d _ _) = d.1
+derive (this-error d _ _ _) = d.1
+derive (this-parameter d _ _ _ _) = d.1
+derive (forbidden d (inl h)) = ((d.2, d.3), (grind only (h.0), inl h))
+derive (forbidden d (inr h)) = ((d.2, d.3), (grind only (h.0, h.1), inr (inl h)))
+derive (target-error {p} {b} {e} d h) = ((d.2, d.3), failure {p = p} {b = b} {e = e} h)
+derive (annotation-error d _) = passed d
+derive (default-error d _ _) = passed d
+derive (named d _ _ _) = passed d
+
+abbrev pub Meaning : Bool → Parser → Parser → Step → Type 0
+Meaning mode a b r = (d : ParameterRun mode a b r) × Check d
+
+pub result : {mode : Bool} {a b : Parser} {r : Step} → ParameterRun mode a b r → Meaning mode a b r
+result d = (d, derive d)
