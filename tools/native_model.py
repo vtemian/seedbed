@@ -9,6 +9,7 @@ from pathlib import Path
 
 import link_rattle as link
 import native_actions
+import native_atoms
 import native_binary
 import native_bytes
 import native_cases
@@ -3544,7 +3545,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
-               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry",
+               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate",
                "Guarded", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
@@ -3653,6 +3654,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     conditional(target)
     lambda_expression(target)
     expression_entry(target)
+    native_atoms.guards(target, paths, MEMO_ARGS[:-1])
     augassign(target)
     single_node(target)
     constants(target)

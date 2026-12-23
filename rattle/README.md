@@ -887,6 +887,13 @@ Index zero covers depth exhaustion. Each successor follows another
 expression call, including an unknown cache entry, subject to the
 child rules' conditions. The index occurs only in proofs.
 
+`linked/AtomGate.antt` selects the string parser for ordinary,
+formatted and template string tokens. A string start requires the
+existing cache or depth condition for `parse_strings`. Each of the
+other three helpers returns a miss without changing the state when
+its opening delimiter is absent. Calls with a matching delimiter
+still need proofs of the enclosed rules.
+
 `linked/StopGrowth.antt` checks the stopping decision for every rule,
 position and candidate end. Only a primary expression with an end
 different from the start can stop early. A following dot, opening
