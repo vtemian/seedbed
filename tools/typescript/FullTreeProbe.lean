@@ -2998,8 +2998,8 @@ private def driverKeyCases : IO (Array Json) := do
       let text := before ++ " /*🍐*/ " ++ key ++ (if key.endsWith "/*" then "" else ";}")
       let src := Spec.Lexical.utf8_text text
       let read := Initial.run (incremental driverRules) src
-      let property := read 3 .property_name ctx pos
-      let computed := read 2 .computed_name ctx pos
+      let property := read 5 .property_name ctx pos
+      let computed := read 4 .computed_name ctx pos
       let full := Initial.run grammar src (ranks.fuel src) .property_name ctx pos
       cases := cases.push (Json.mkObj [("name", .str s!"driverKey{cases.size}.{ext}"),
         ("text", .str text), ("pos", toJson pos), ("full", ← driverNodeReply src full),
@@ -3039,7 +3039,8 @@ private def driverObjectCases : IO (Array Json) := do
     "{... /*π*/ obj: rest}", "{async}", "{'\\u{1F350}': p}", "{0x1_F: a}", "{12n: b}",
     "{a: {b: {c}}}", "{x:[x=y]}", "{x: {y: [z]}}", "{x, [k]: z}", "{...x = y}"]
   let nested := ["{x = yield}", "{x: v = yield yield}", "{a: x = yield* yield}",
-    "{...x = yield}", "{x = yield yield yield}", "{x: y = yield* z}"]
+    "{...x = yield}", "{x = yield yield yield}", "{x: y = yield* z}",
+    "{[yield]: x}", "{[yield, /*🍐*/ yield]: x}", "{[yield yield]: x}", "{[yield]: x = yield}"]
   let errors := [("/*", 1010), ("{ /*", 1010), ("{x:}", 1003), ("{x=}", 1109),
     ("{x /*", 1010), ("{... /*", 1010), ("{x: /*", 1010), ("{x= /*", 1010),
     ("{x: v=}", 1109), ("{if:}", 1003)]
@@ -3071,6 +3072,44 @@ private def driverObjectCases : IO (Array Json) := do
           ("property", property)])
   return cases
 
+private def driverExpressionCases : IO (Array Json) := do
+  let common := ["x", "yield", "yield, yield", "yield x", "x, /*π*/ obj.value",
+    "x * y + z << t === u & v ^ w | a && b || c", "/*"]
+  let nested := ["yield * yield, yield", "yield /*π*/, yield yield, /*🍐*/ yield*yield",
+    "yield yield yield", "yield yield yield yield", "yield, yield yield yield yield",
+    "yield, obj.value", "yield, yield* x", "yield, /*"]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions do
+      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let before := head ++ " f(){return"
+      let pos := before.toUTF8.size
+      for input in common ++ (if ctx.flags.yieldContext then nested else []) do
+        let text := before ++ " /*🍐*/ " ++ input ++ (if input.endsWith "/*" then "" else ";}")
+        let src := Spec.Lexical.utf8_text text
+        let read := Initial.run (incremental driverRules) src 7
+        let full := Initial.run grammar src (ranks.fuel src) .expression ctx pos
+        let mut levels := #[]
+        if input == "x" then
+          let replies : List (Rule × Initial.Reply Node) := [
+            (.multiplicative, read .multiplicative ctx pos),
+            (.additive, read .additive ctx pos),
+            (.shift, read .shift ctx pos),
+            (.equality, read .equality ctx pos),
+            (.bitwise_and, read .bitwise_and ctx pos),
+            (.bitwise_xor, read .bitwise_xor ctx pos),
+            (.bitwise_or, read .bitwise_or ctx pos),
+            (.logical_and, read .logical_and ctx pos),
+            (.logical_or, read .logical_or ctx pos)]
+          for (rule, reply) in replies do
+            levels := levels.push (Json.arr #[.str rule.name, ← driverNodeReply src reply])
+        cases := cases.push (Json.mkObj [("name", .str s!"driverExpression{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str context), ("pos", toJson pos),
+          ("full", ← driverNodeReply src full), ("driver", ← driverNodeReply src (read .expression ctx pos)),
+          ("levels", .arr levels)])
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -3086,6 +3125,7 @@ private def probeGroups : List ProbeGroup := [
   [("modifierFollows", modifierFollowCases)],
   [("modifierLists", modifierListCases)],
   [("driverYields", driverYieldCases)],
+  [("driverExpressions", driverExpressionCases)],
   [("driverChoices", driverChoiceCases)],
   [("driverElements", driverElementCases)],
   [("driverArrays", driverArrayCases)],

@@ -44,6 +44,7 @@ const {
   modifierFollows,
   modifierLists,
   driverYields,
+  driverExpressions,
   driverChoices,
   driverElements,
   driverArrays,
@@ -4097,6 +4098,70 @@ for (const ext of ['ts', 'tsx']) {
   }
 }
 
+function driverExpressionFailure(file, node, depth) {
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === k.CommaToken) {
+    const failure = driverExpressionFailure(file, node.left, depth)
+    if (failure) return failure
+    node = node.right
+  }
+  const [value] = driverYield(file, node, 'assignment_expression', depth - 1)
+  return value.kind ? null : value
+}
+
+const lowerLevels = ['multiplicative', 'additive', 'shift']
+const upperLevels = ['equality', 'bitwise_and', 'bitwise_xor', 'bitwise_or', 'logical_and', 'logical_or']
+const driverExpressionCoverage = new Map()
+for (const { name, text, context, pos, full, driver, levels } of driverExpressions) {
+  const key = [name.split('.').at(-1), context].join('/')
+  if (!driverExpressionCoverage.has(key)) driverExpressionCoverage.set(key, new Set())
+  const seen = driverExpressionCoverage.get(key)
+  if (text.endsWith('/*')) {
+    const file = parse(name, text)
+    checkFirstError(file, 1010, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    assert.deepEqual(driver, full, text)
+    rustRule(file, 'expression', pos, driver.tree, driver.trace, context)
+    seen.add(text.endsWith(', /*') ? 'comma.lexical' : 'lexical')
+    continue
+  }
+  const { file, node } = returnOperand(name, text, context)
+  const view = sourceView(file)
+  assert.equal(pos, view.offset(node.pos), text)
+  assert.deepEqual(full.tree, projectFull(file, layouts, node), text)
+  assert.deepEqual(full.marks, parameterExpression(view, node, 'expression'), text)
+  compareTrace(file, full.trace, node)
+  assert.ok(full.trace.every(([goal]) => goal === 'normal'), text)
+  const failure = driverExpressionFailure(file, node, 7)
+  const result = failure?.pending ?? failure?.error ?? 'hit'
+  seen.add(result)
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === k.CommaToken && ts.isYieldExpression(node.left)) {
+    seen.add('comma.' + result)
+  }
+  if (driver.tree?.kind && full.marks.some(([id]) => id === 'yield_expression.delegate')) seen.add('delegate')
+  assert.deepEqual(driver, failure ? { tree: failure, trace: [], marks: [] } : full, text)
+  rustRule(file, 'expression', pos, driver.tree, driver.trace, context)
+  if (levels.length) {
+    assert.deepEqual(levels.map(([rule]) => rule), [...lowerLevels, ...upperLevels], text)
+    for (const [rule, reply] of levels) {
+      const pending = lowerLevels.includes(rule) ? 'exponentiation_expression' : 'relational'
+      assert.deepEqual(reply, { tree: { pending }, trace: [], marks: [] }, text)
+      rustRule(file, rule, pos, reply.tree, reply.trace, context)
+    }
+    seen.add('levels')
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const [context, flags] of functions) {
+    const expected = new Set(['arrow_function', 'lexical', 'levels'])
+    if (flags & YieldContext) {
+      for (const label of ['hit', 'delegate', 'exhausted', 'comma.hit', 'comma.arrow_function',
+        'comma.exhausted', 'comma.lexical']) expected.add(label)
+    }
+    const key = [ext, context].join('/')
+    assert.deepEqual(driverExpressionCoverage.get(key), expected, key)
+  }
+}
+
 const driverChoiceCoverage = new Map()
 for (const { name, text, context, pos, rule, tree, trace, marks } of driverChoices) {
   const file = parse(name, text)
@@ -4152,7 +4217,7 @@ const keyLabels = new Map([
   [k.StringLiteral, ['property_name.string']],
 ])
 const keyMiss = { tree: null, trace: [], marks: [] }
-const keyPending = { tree: { pending: 'expression' }, trace: [], marks: [] }
+const keyPending = { tree: { pending: 'arrow_function' }, trace: [], marks: [] }
 const keyCoverage = new Map()
 for (const { name, text, pos, full, property, computed } of driverKeys) {
   const file = parse(name, text)
@@ -4166,9 +4231,9 @@ for (const { name, text, pos, full, property, computed } of driverKeys) {
     checkFirstError(file, 1010, tree.offset, tree.error)
     assert.deepEqual([trace, marks], [[], []], text)
     const opened = text.endsWith('[ /*')
-    assert.deepEqual(property, opened ? keyPending : full, text)
+    assert.deepEqual(property, full, text)
     assert.deepEqual(computed, property, text)
-    seen.add(opened ? 'pendingBeforeLexical' : 'lexical')
+    seen.add(opened ? 'computed.lexical' : 'lexical')
     continue
   }
   assert.deepEqual(file.parseDiagnostics, [], text)
@@ -4187,8 +4252,8 @@ for (const { name, text, pos, full, property, computed } of driverKeys) {
   if (ts.isComputedPropertyName(node)) {
     assert.deepEqual(tree, projectFull(file, layouts, node), text)
     compareTrace(file, trace, node)
-    assert.deepEqual(marks.slice(0, 2), [['property_name.computed', ...range],
-      ['computed_name.brackets', ...range]], text)
+    assert.deepEqual(marks, [['property_name.computed', ...range], ['computed_name.brackets', ...range],
+      ...parameterExpression(view, node.expression, 'expression')], text)
     assert.deepEqual(property, keyPending, text)
     assert.deepEqual(computed, keyPending, text)
   } else {
@@ -4201,7 +4266,7 @@ for (const { name, text, pos, full, property, computed } of driverKeys) {
 }
 for (const ext of ['ts', 'tsx', 'd.ts']) {
   assert.deepEqual(keyCoverage.get(ext), new Set([...keyLabels.keys(), k.ComputedPropertyName,
-    'miss', 'lexical', 'pendingBeforeLexical']), ext)
+    'miss', 'lexical', 'computed.lexical']), ext)
 }
 
 const driverElementCoverage = new Map()
@@ -4273,7 +4338,8 @@ function bindingFailure(file, item, depth) {
   if (ts.isOmittedExpression(item)) return null
   const key = item.propertyName
   if (key && ts.isComputedPropertyName(key)) {
-    return depth < 4 ? { error: 'exhausted' } : { pending: 'expression' }
+    const failure = driverExpressionFailure(file, key.expression, depth - 3)
+    if (failure) return failure
   }
   if (!ts.isIdentifier(item.name)) {
     const failure = patternFailure(file, item.name, depth - 2)
@@ -4335,6 +4401,13 @@ function compareProperty(file, node, property, seen) {
       ? ['property_name.computed', 'computed_name.brackets'] : keyLabels.get(key.kind)
     const start = node.dotDotDotToken ? 2 : 1
     assert.deepEqual(full.marks.slice(start, start + labels.length), labels.map(id => [id, ...range]), file.text)
+    if (ts.isComputedPropertyName(key)) {
+      const offset = start + labels.length
+      const marks = parameterExpression(view, key.expression, 'expression')
+      assert.deepEqual(full.marks.slice(offset, offset + marks.length), marks, file.text)
+      const failure = driverExpressionFailure(file, key.expression, 4)
+      seen.add('computed.' + (failure?.error ?? failure?.pending ?? 'hit'))
+    }
     seen.add(key.kind)
   }
   seen.add((node.dotDotDotToken ? 'rest.' : '') + (key ? 'renamed' : 'shorthand'))
@@ -4436,9 +4509,11 @@ for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
     const key = [ext, context].join('/')
     const expected = new Set([1003, 1010, 1109, 'miss', 'empty', 'trailing', 'renamed', 'shorthand',
-      'rest.renamed', 'rest.shorthand', 'nested', 'expression', 'arrow_function', 'exhausted', 'hit',
+      'rest.renamed', 'rest.shorthand', 'nested', 'computed.arrow_function', 'arrow_function', 'exhausted', 'hit',
       k.Identifier, k.NumericLiteral, k.BigIntLiteral, k.StringLiteral, k.ComputedPropertyName])
-    if (flags & YieldContext) expected.add('yield')
+    if (flags & YieldContext) {
+      for (const label of ['yield', 'computed.hit', 'computed.exhausted']) expected.add(label)
+    }
     assert.deepEqual(driverObjectCoverage.get(key), expected, key)
   }
 }

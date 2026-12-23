@@ -622,8 +622,8 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "binding_property" => (NodeRule::BindingProperty, 7),
         "array_binding_pattern" => (NodeRule::ArrayBindingPattern, 8),
         "object_binding_pattern" => (NodeRule::ObjectBindingPattern, 8),
-        "property_name" => (NodeRule::PropertyName, 3),
-        "computed_name" => (NodeRule::ComputedName, 2),
+        "property_name" => (NodeRule::PropertyName, 5),
+        "computed_name" => (NodeRule::ComputedName, 4),
         "statement" => (NodeRule::Statement, 2),
         "property_identifier" => (NodeRule::PropertyIdentifier, 1),
         "identifier_reference" => (NodeRule::IdentifierReference, 1),
@@ -659,6 +659,16 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "assignment_operator" => (NodeRule::AssignmentOperator, 1),
         "assignment_expression" => (NodeRule::AssignmentExpression, 6),
         "yield_expression" => (NodeRule::YieldExpression, 6),
+        "expression" => (NodeRule::Expression, 7),
+        "multiplicative" => (NodeRule::Multiplicative, 7),
+        "additive" => (NodeRule::Additive, 7),
+        "shift" => (NodeRule::Shift, 7),
+        "equality" => (NodeRule::Equality, 7),
+        "bitwise_and" => (NodeRule::BitwiseAnd, 7),
+        "bitwise_xor" => (NodeRule::BitwiseXor, 7),
+        "bitwise_or" => (NodeRule::BitwiseOr, 7),
+        "logical_and" => (NodeRule::LogicalAnd, 7),
+        "logical_or" => (NodeRule::LogicalOr, 7),
         "import_head" => (NodeRule::ImportHead, 1),
         "super_expression" => (NodeRule::SuperExpression, 2),
         "identifier_or_keyword" => (NodeRule::IdentifierOrKeyword, 2),
@@ -725,8 +735,10 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
 fn pending_name(target: NodeRule) -> io::Result<&'static str> {
     if matches!(target, NodeRule::ArrowFunction) {
         Ok("arrow_function")
-    } else if matches!(target, NodeRule::Expression) {
-        Ok("expression")
+    } else if matches!(target, NodeRule::ExponentiationExpression) {
+        Ok("exponentiation_expression")
+    } else if matches!(target, NodeRule::Relational) {
+        Ok("relational")
     } else if matches!(target, NodeRule::Block) {
         Ok("block")
     } else {
@@ -759,6 +771,16 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
         Rule::Node(
             NodeRule::AssignmentExpression
                 | NodeRule::YieldExpression
+                | NodeRule::Expression
+                | NodeRule::Multiplicative
+                | NodeRule::Additive
+                | NodeRule::Shift
+                | NodeRule::Equality
+                | NodeRule::BitwiseAnd
+                | NodeRule::BitwiseXor
+                | NodeRule::BitwiseOr
+                | NodeRule::LogicalAnd
+                | NodeRule::LogicalOr
                 | NodeRule::BindingName
                 | NodeRule::BindingElement
                 | NodeRule::BindingProperty
