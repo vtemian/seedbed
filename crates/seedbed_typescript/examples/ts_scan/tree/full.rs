@@ -1251,6 +1251,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         None => (name, 64),
     };
     let rule = match name {
+        "type_argument" => NodeRule::TypeArgument,
         "type_parameter" => NodeRule::TypeParameter,
         "parenthesized_type" => NodeRule::ParenthesizedType,
         "primary_type" => NodeRule::PrimaryType,
@@ -1471,8 +1472,6 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("function_expression")
     } else if matches!(target, Rule::Node(NodeRule::GetAccessor)) {
         Ok("get_accessor")
-    } else if matches!(target, Rule::Node(NodeRule::TypeArgument)) {
-        Ok("type_argument")
     } else {
         Err(io::Error::other("unexpected pending rule"))
     }
@@ -1496,9 +1495,9 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "generic_arrow_head_shallow" => (Rule::Delimited(GenericArrowHead), 1),
         "optional_chain" => (Rule::Chain(ChainRule::OptionalChain), 64),
         "optional_chain_shallow" => (Rule::Chain(ChainRule::OptionalChain), 1),
-        "type_arguments" => (Rule::Delimited(TypeArguments), 2),
+        "type_arguments" => (Rule::Delimited(TypeArguments), 64),
         "type_arguments_shallow" => (Rule::Delimited(TypeArguments), 1),
-        "type_arguments_in_expression" => (Rule::Delimited(TypeArgumentsInExpression), 2),
+        "type_arguments_in_expression" => (Rule::Delimited(TypeArgumentsInExpression), 64),
         "type_arguments_in_expression_shallow" => (Rule::Delimited(TypeArgumentsInExpression), 1),
         "automatic_semicolon" => (Rule::Terminator(TerminatorRule::AutomaticSemicolon), 1),
         "for_separator" => (Rule::Terminator(TerminatorRule::ForSeparator), 1),
@@ -1538,6 +1537,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::ConditionalExpression
                 | NodeRule::ConditionalType
                 | NodeRule::Type
+                | NodeRule::TypeArgument
                 | NodeRule::TypeParameter
                 | NodeRule::ParenthesizedType
                 | NodeRule::PrimaryType

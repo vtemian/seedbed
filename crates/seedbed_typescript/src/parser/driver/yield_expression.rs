@@ -43,7 +43,7 @@ pub(super) fn same_line_operand(item: &Token) -> bool {
             ))
 }
 
-fn binary_lead(allow_in: bool, kind: TokenKind) -> bool {
+pub(super) fn binary_lead(allow_in: bool, kind: TokenKind) -> bool {
     if kind == TokenKind::KwIn {
         return allow_in;
     }

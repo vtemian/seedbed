@@ -103,6 +103,7 @@ enum Next {
 }
 
 enum TypeFrame {
+    Angle(angle::Site, list::Head),
     MemberPreview(member::Prefix, usize),
     MemberStrict(member::Prefix, usize),
     Check(usize, Request),
@@ -544,11 +545,12 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
             generic_arrow_head::start(src, state.mode, inner)
         }
         Rule::Delimited(DelimitedRule::ParenthesizedHead) => comma::parenthesized(inner),
+        Rule::Node(NodeRule::TypeArgument) => angle::argument(src, state.mode, inner),
         Rule::Delimited(DelimitedRule::TypeArguments) => {
-            angle::start(src, state.mode, inner, angle::Site::Type)
+            angle::start(src, state, inner, angle::Site::Type)
         }
         Rule::Delimited(DelimitedRule::TypeArgumentsInExpression) => {
-            angle::start(src, state.mode, inner, angle::Site::Expression)
+            angle::start(src, state, inner, angle::Site::Expression)
         }
         Rule::Node(NodeRule::ArrayLiteral) => array::literal(src, state, inner, array::Form::Array),
         Rule::Node(NodeRule::TupleType) => {
@@ -639,6 +641,7 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
             member::after_preview(state, prefix, saved, reply)
         }
         TypeFrame::MemberStrict(prefix, saved) => member::after_strict(state, prefix, saved, reply),
+        TypeFrame::Angle(site, head) => angle::after_item(src, state, site, head, reply),
         TypeFrame::Group(head) => type_group::finish(src, state, &head, reply),
         TypeFrame::Keyword(q) => type_primary::after_keyword(src, state.mode, q, reply),
         TypeFrame::Predicate(head, pos) => type_predicate::after_type(state, head, pos, reply),
