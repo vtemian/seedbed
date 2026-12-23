@@ -7,7 +7,7 @@ from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
 from ml.Base.Iter use Coded
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
 from ml.Proofs.Parser.KvBase use PairFnT
-from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -15,6 +15,7 @@ from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use state_code, update, follow
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.Constants use offset
 from Rattle.seedbed_python.specs.Early use code
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim
 from Rattle.seedbed_python.specs.Lookahead use consume
@@ -25,6 +26,7 @@ from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.TokenChoice use Seen, choose, pick
 from RattleGenerated.Prelude use List, Result, Ok, Option, Some, None, ◌⊎◌, inl, inr
+from native.List use get_elem?-eq-none
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
 abbrev pub capture : {A X : Type 0} (a : Coded A) (f : A → X) → (Count → Plan a f) → Plan a f
@@ -117,6 +119,52 @@ mod _ {A X : Type 0} (a : Coded A) (f : A → X) where
 
     abbrev pub prefix : Plan a f
     prefix = (read, Required, Cases, prefix_model)
+
+  mod _ (t u : model.TokenKind) (g : Plan a f) where
+    abbrev Both : Parser → ℕ → Type 0
+    Both s i = Has s.tokens i (project.token-TokenKind t) × Has s.tokens (i + 1) (project.token-TokenKind u)
+
+    abbrev read_pair : Rule
+    read_pair src s p d =
+        let c = state_code (code (matches a)) in
+        let child = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two)
+            (λ e. g.0 src s e d) in
+        choose c s p t
+            (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+                (λ q. choose c s q u child (give none s))) (give none s)
+
+    abbrev PairNeed : Domain
+    PairNeed xs old i d = Both old i → g.1 xs old (i + 2) d
+
+    abbrev PairCalls : Evidence
+    PairCalls xs old new i d r = (Both old i → g.2 xs old new (i + 2) d r) × (¬ Both old i → Miss old new r)
+
+    pub pair_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Step X) →
+        PairCalls xs old new i d r → Claim a f read_pair PairNeed xs old new i d r
+    pair_model xs old new i d r h ready src s p b bytes same pos budget =
+        let c = state_code (code (matches a)) in
+        let child = λ (e : Count). g.0 src s e b in
+        let body = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p two) child in
+        let test = λ (q : Count). choose c s q u body (give none s) in
+        let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) test in
+        let no = λ (bad : ¬ Both old i). let z = h.1 bad in emit none s new r z.0 (z.1 ∙ same) in
+        let output = update (result (view f) project.error-ParseError) in
+        pick c s p t yes (give none s) output (r, new)
+            (λ first.
+              let j = consume s p t first in
+              let z = pick c s j.0 u body (give none s) output (r, new)
+                  (λ second.
+                    let e = offset s p two (grind only (j.2, get_elem?-eq-none, second)) in
+                    let at : Both old i = grind only (same, pos, first, j.2, second) in
+                    let q = g.3 xs old new (i + 2) d r (h.0 at) (ready at)
+                        src s e.0 b bytes same (ap (λ n. n + 2) pos ∙ e.2) budget in
+                    (q.0, follow index_code c _ e.0 child _ e.1 q.1, q.2))
+                  (λ bad. no (λ ok. bad (grind only (ok.1, j.2, same, pos)))) in
+              (z.0, follow index_code c _ j.0 test _ j.1 z.1, z.2))
+            (λ bad. no (λ ok. bad (grind only (ok.0, same, pos))))
+
+    abbrev pub paired : Plan a f
+    paired = (read_pair, PairNeed, PairCalls, pair_model)
 
   mod _ {B Y : Type 0} (b : Coded B) (v : B → Y) (g : Plan b v) (k : B → Plan a f) where
     abbrev resume : Bytes → Count → Matches B → model.Parser → Run (matches a)

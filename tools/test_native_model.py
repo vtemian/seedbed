@@ -2180,6 +2180,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/compound", original).split(),
                          port_runtime.erase("parser/compound", source.read_text()).split())
 
+    def test_handler_prefixes_require_the_second_token_before_entering(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.handler_starts(self.root)
+        proof = self.lib.read_text()
+        for rule, child in (("except_bare", "handler_body"), ("except_star_type", "type_clause")):
+            for path in ("-then-not-at", ""):
+                key = f"{rule}-returns{path}-clause-action known = λ level. {rule}_model (layers.lines level)"
+                body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual(f"known.{child}.ensures.action level" in body, not path)
+                self.assertEqual("None, None" in body, not path and rule == "except_bare")
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_typed_handler_stores_the_body_only_after_the_colon_and_block(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()

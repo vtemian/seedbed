@@ -2574,6 +2574,20 @@ def clause_blocks(target):
               domain="lines", evidence=branches)
 
 
+def handler_starts(target):
+    bare = "(known.args.pos, None, None, pos, refl, refl, known.handler_body.ensures.action level)"
+    for name, result, evidence in (
+        ("except_bare", "Bare", bare),
+        ("except_star_type", "Star", "known.type_clause.ensures.action level p pos"),
+    ):
+        signature = f"fn {name}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+        paths(target, "parser/compound", name, signature, "HandlerStart", result, name + "_model",
+              ("-then-not-at",), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence={
+                  "-then-not-at": "(λ p pos. grind default_tactic)",
+                  "": f"(λ p pos. ((λ _. {evidence}), grind default_tactic))",
+              })
+
+
 def handler_body(target):
     stores = native_actions.allocations((("body_list", "body.value"),), initial="known.borrow-parse_block.new",
                                         sources={"body": "known.in-Some.field-0"})
@@ -5267,7 +5281,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "TryTail", "HandlerBody", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
+               "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "WhileLoop", "IfChain",
+               "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
@@ -5400,6 +5415,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     clause_blocks(target)
     try_tail(target)
     handler_body(target)
+    handler_starts(target)
     while_loop(target)
     conditional_statements(target)
     for_header(target)

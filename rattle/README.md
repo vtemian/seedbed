@@ -2069,6 +2069,13 @@ Only a successful block allocates its body list. The `except_type`
 and `type_clause` proofs require the expression condition after the
 keyword and the block condition after a matched expression and colon.
 
+`linked/HandlerStart.antt` uses the two-token prefix in
+`linked/Series.antt` for `except_bare` and `except_star_type`.
+A colon selects the body with neither type nor name. A star selects
+the typed clause. Each rule returns a miss with the original parser
+if either of its tokens is absent. The second token justifies the
+two-position advance from the original cursor.
+
 `linked/TryTail.antt` compares `try_tail` after the handlers. It reads
 the optional `else` and `finally` blocks in order. A miss contributes
 an empty list and keeps that clause's starting cursor. The second
