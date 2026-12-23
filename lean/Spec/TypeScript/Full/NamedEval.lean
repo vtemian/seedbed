@@ -136,7 +136,7 @@ theorem run_property_access (d : Nat) :
   have hn : enabled .property_access ⟨"name", by decide⟩ ctx = true := rfl
   rw [propertyAccess, eval_choice, propertyAccessReply]
   cases hs : scan src pos .normal ctx.mode with
-  | error => simp [propertyPart, eval, hp, hn, hs, choiceReply]
+  | error => simp [propertyPart, eval, hp, hs, choiceReply]
   | ok t =>
     rw [eval_property_part _ hp hs, eval_property_part _ hn hs, eval_ref, eval_ref]
     cases d with
