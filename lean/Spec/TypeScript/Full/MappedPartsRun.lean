@@ -62,7 +62,7 @@ theorem eval_mappedTypeParameter :
     eval src call ctx pos mappedTypeParameter =
       mappedParameterReply src ctx pos (call .type ctx) (call .property_identifier ctx pos) := by
   rw [mappedTypeParameter, eval_tag, ite_eq_left (by rfl), eval_mapWithContext, eval, eval_ref,
-    mappedParameterReply]
+    mappedParameterReply.eq_def]
   cases call .property_identifier ctx pos with
   | fail => rfl
   | hit name anchor first =>
@@ -74,7 +74,7 @@ theorem eval_mappedTypeParameter :
       by_cases hk : t.kind = .kwIn
       case neg => simp [hk, markReply, cutReply]
       simp only [hk, beq_self_eq_true, ↓reduceIte]
-      rw [eval_typeKeyword .kwIn (by decide), hs, ite_eq_left hk]
+      simp only [eval_typeKeyword .kwIn (by decide), hs, ite_eq_left hk]
       cases (!ctx.flags.typeProbe && (t.flags.fixed || t.flags.braced)) with
       | true => rfl
       | false =>
