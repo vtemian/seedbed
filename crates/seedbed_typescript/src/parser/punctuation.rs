@@ -162,13 +162,21 @@ mod tests {
         let mut state = Parser::empty(Mode::Tsx);
         let src = b"; ; ... ...";
         let mut q = request();
-        let empty = parse_empty_statement(src, &mut state, q).unwrap();
+        let Ok(empty) = parse_empty_statement(src, &mut state, q) else {
+            panic!("expected empty statement");
+        };
         q.pos = empty.span.stop;
-        let element = parse_semicolon_element(src, &mut state, q).unwrap();
+        let Ok(element) = parse_semicolon_element(src, &mut state, q) else {
+            panic!("expected semicolon element");
+        };
         q.pos = element.span.stop;
-        let binding = parse_rest_binding(src, &mut state, q).unwrap();
+        let Ok(binding) = parse_rest_binding(src, &mut state, q) else {
+            panic!("expected rest binding");
+        };
         q.pos = binding.span.stop;
-        let parameter = parse_rest_parameter(src, &mut state, q).unwrap();
+        let Ok(parameter) = parse_rest_parameter(src, &mut state, q) else {
+            panic!("expected rest parameter");
+        };
         assert!(matches!(
             state.node(empty.id).unwrap().kind,
             Kind::EmptyStatement
@@ -203,14 +211,18 @@ mod tests {
         let mut state = Parser::empty(Mode::Ts);
         let src = b" *=x";
         let mut q = request();
-        let star = parse_jsdoc_all_type(src, &mut state, q).unwrap();
+        let Ok(star) = parse_jsdoc_all_type(src, &mut state, q) else {
+            panic!("expected jsdoc all type");
+        };
         assert_eq!(star.span.stop, 2);
         assert!(matches!(
             state.log.token(0).unwrap().goal,
             Goal::TypeDelimiter
         ));
         q.pos = star.span.stop;
-        let eq = parse_assignment_operator(src, &mut state, q).unwrap();
+        let Ok(eq) = parse_assignment_operator(src, &mut state, q) else {
+            panic!("expected assignment operator");
+        };
         assert!(matches!(
             state.node(eq.id).unwrap().kind,
             Kind::Operator(TokenKind::Equal)
@@ -241,7 +253,9 @@ mod tests {
                 Err(ParseError::Miss)
             ));
         }
-        let item = parse_assignment_operator(b">>>=x", &mut state, q).unwrap();
+        let Ok(item) = parse_assignment_operator(b">>>=x", &mut state, q) else {
+            panic!("expected assignment operator");
+        };
         assert_eq!(item.span.stop, 4);
         assert!(matches!(
             state.node(item.id).unwrap().kind,
