@@ -40,6 +40,7 @@ mod import_tail;
 mod import_tests;
 mod import_token;
 mod import_type;
+mod index_signature;
 #[cfg(test)]
 mod index_signature_tests;
 mod infer;
@@ -180,6 +181,8 @@ enum TypeFrame {
 }
 
 enum SignatureFrame {
+    IndexParameters(index_signature::Lead),
+    IndexAnnotation(index_signature::Tail),
     Signature(signature::Phase),
 }
 
@@ -534,6 +537,7 @@ fn enter_secondary(
         Rule::Delimited(DelimitedRule::IndexParameters) => {
             comma::index_parameters(src, state, inner)
         }
+        Rule::Node(NodeRule::IndexSignature) => index_signature::start(src, state, inner),
         Rule::Node(NodeRule::CallSignature) => signature::start(src, state, inner),
         Rule::Node(NodeRule::ConstructorType) => callable::construct(src, state, inner),
         Rule::Node(NodeRule::IntersectionType) => {
@@ -719,6 +723,12 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 
 fn resume_signature(src: &[u8], state: &mut Parser, frame: SignatureFrame, reply: Reply) -> Step {
     match frame {
+        SignatureFrame::IndexParameters(lead) => {
+            index_signature::after_parameters(state, lead, reply)
+        }
+        SignatureFrame::IndexAnnotation(tail) => {
+            index_signature::after_annotation(src, state, tail, reply)
+        }
         SignatureFrame::Signature(phase) => signature::resume(src, state, phase, reply),
     }
 }
