@@ -51,15 +51,14 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       obtain ⟨_, ⟨_, kind, fields, _⟩, hm, hi, bare, _, rfl⟩ := resolveModifiedMember_some hd
       cases kind <;> try contradiction
       all_goals
-        cases fields
-        rename_i mods rest
-        cases mods <;> try contradiction
-      all_goals
-        apply matches_plain rfl
-        erw [Full.Node.completeNames_mk]
-        have names := (h.items hm).combine (h.child hi)
-        erw [Full.Node.completeNames_mk] at names
-        simpa [Full.Fields.children] using! names
+        cases fields with
+        | optionalMany mods rest =>
+          cases mods <;> try contradiction
+          apply matches_plain rfl
+          erw [Full.Node.completeNames_mk]
+          have names := (h.items hm).combine (h.child hi)
+          erw [Full.Node.completeNames_mk] at names
+          simpa [Full.Fields.children] using! names
     case Identifier =>
       cases hd
       exact matches_identifier span.start span.stop _ _
