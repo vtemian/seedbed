@@ -610,20 +610,73 @@ fn index_fields(
     Ok(("IndexSignature", fields))
 }
 
-fn modified_member_fields(
+fn member_fields(
     src: &[u8],
     state: &full::Parser,
-    mods: &full::Items,
-    id: full::NodeId,
+    kind: &full::Kind,
 ) -> io::Result<(&'static str, String)> {
-    let child = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
-    match &child.kind {
-        full::Kind::IndexSignature(ps, result) => index_fields(src, state, Some(mods), ps, *result),
-        full::Kind::GetAccessor(..) | full::Kind::SetAccessor(..) => {
-            accessor_fields(src, state, &child.kind, Some(mods))
-        }
-        _ => named_fields(src, state, &child.kind, Some(mods)),
+    let (member, modifiers) = if let full::Kind::ModifiedTypeMember(mods, id) = kind {
+        let child = state.node(*id).ok_or(io::ErrorKind::InvalidData)?;
+        (&child.kind, Some(mods))
+    } else {
+        (kind, None)
+    };
+    if let full::Kind::IndexSignature(ps, result) = member {
+        index_fields(src, state, modifiers, ps, *result)
+    } else if matches!(
+        member,
+        full::Kind::GetAccessor(..) | full::Kind::SetAccessor(..)
+    ) {
+        accessor_fields(src, state, member, modifiers)
+    } else {
+        named_fields(src, state, member, modifiers)
     }
+}
+
+fn anonymous_signature_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    let (label, types, ps, result) = if let full::Kind::CallSignature(types, ps, result) = kind {
+        ("CallSignature", types, ps, result)
+    } else if let full::Kind::ConstructSignature(types, ps, result) = kind {
+        ("ConstructSignature", types, ps, result)
+    } else {
+        return Err(io::Error::other("expected a call or construct signature"));
+    };
+    Ok((
+        label,
+        signature_fields(src, state, types.as_ref(), ps, *result)?,
+    ))
+}
+
+fn mapped_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    let full::Kind::MappedType {
+        readonly,
+        parameter,
+        name,
+        question,
+        ty,
+        ref members,
+    } = node.kind
+    else {
+        return Err(io::Error::other("expected a mapped type"));
+    };
+    let ro = optional_node(src, state, readonly)?;
+    let param = node_by_id(src, state, parameter)?;
+    let name = optional_node(src, state, name)?;
+    let question = optional_node(src, state, question)?;
+    let ty = optional_node(src, state, ty)?;
+    let members = items_json(src, state, members)?;
+    let fields = format!(
+        r#"["readonlyToken",{ro}],["typeParameter",{param}],["nameType",{name}],["questionToken",{question}],["type",{ty}],["members",{members}]"#
+    );
+    Ok(("MappedType", fields))
 }
 
 fn named_fields(
@@ -1501,16 +1554,7 @@ fn node_fields(
         | full::Kind::ImportAttributes(..)
         | full::Kind::ImportType { .. }
         | full::Kind::TypeOfImport(_) => import_node_fields(src, state, node)?,
-        full::Kind::MappedType { readonly, parameter, name, question, ty, ref members } => {
-            let ro = optional_node(src, state, readonly)?;
-            let param = node_by_id(src, state, parameter)?;
-            let name = optional_node(src, state, name)?;
-            let question = optional_node(src, state, question)?;
-            let ty = optional_node(src, state, ty)?;
-            let members = items_json(src, state, members)?;
-            let fields = format!(r#"["readonlyToken",{ro}],["typeParameter",{param}],["nameType",{name}],["questionToken",{question}],["type",{ty}],["members",{members}]"#);
-            ("MappedType", fields)
-        }
+        full::Kind::MappedType { .. } => mapped_fields(src, state, node)?,
         full::Kind::TypePredicate { modifier, subject, ty } => {
             predicate_fields(src, state, modifier, subject, ty)?
         }
@@ -1524,22 +1568,11 @@ fn node_fields(
         full::Kind::ConditionalExpression(..) | full::Kind::ConditionalType(..) => {
             conditional_fields(src, state, &node.kind)?
         }
-        full::Kind::ModifiedTypeMember(ref mods, child) => {
-            modified_member_fields(src, state, mods, child)?
-        }
-        full::Kind::IndexSignature(ref ps, result) => {
-            index_fields(src, state, None, ps, result)?
-        }
-        full::Kind::CallSignature(ref types, ref ps, result) => (
-            "CallSignature",
-            signature_fields(src, state, types.as_ref(), ps, result)?,
-        ),
-        full::Kind::ConstructSignature(ref types, ref ps, result) => (
-            "ConstructSignature",
-            signature_fields(src, state, types.as_ref(), ps, result)?,
-        ),
-        full::Kind::GetAccessor(..) | full::Kind::SetAccessor(..) => {
-            accessor_fields(src, state, &node.kind, None)?
+        full::Kind::ModifiedTypeMember(..) | full::Kind::IndexSignature(..)
+        | full::Kind::MethodSignature(..) | full::Kind::PropertySignature(..)
+        | full::Kind::GetAccessor(..) | full::Kind::SetAccessor(..) => member_fields(src, state, &node.kind)?,
+        full::Kind::CallSignature(..) | full::Kind::ConstructSignature(..) => {
+            anonymous_signature_fields(src, state, &node.kind)?
         }
         FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind)?,
         SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind)?,
@@ -1565,25 +1598,15 @@ fn node_fields(
         | full::Kind::JsDocNonNullableType(..) => postfix_type_fields(src, state, &node.kind)?,
         full::Kind::JsDocNamepathType => ("JSDocNamepathType", String::from(r#"["type",null]"#)),
         full::Kind::Operator(k) => (operator_kind(k)?, String::new()),
-        full::Kind::NumericLiteral
-        | full::Kind::BigIntLiteral
-        | full::Kind::StringLiteral { .. }
-        | full::Kind::NoSubstitutionTemplateLiteral
-        | full::Kind::TemplateHead
-        | full::Kind::TemplateMiddle
-        | full::Kind::TemplateTail
-        | full::Kind::TemplateExpression(..)
-        | full::Kind::TemplateSpan(..)
-        | full::Kind::TemplateLiteralType(..)
-        | full::Kind::TemplateLiteralTypeSpan(..)
-        | full::Kind::LiteralType(_)
+        full::Kind::NumericLiteral | full::Kind::BigIntLiteral | full::Kind::StringLiteral { .. }
+        | full::Kind::NoSubstitutionTemplateLiteral | full::Kind::TemplateHead
+        | full::Kind::TemplateMiddle | full::Kind::TemplateTail | full::Kind::TemplateExpression(..)
+        | full::Kind::TemplateSpan(..) | full::Kind::TemplateLiteralType(..)
+        | full::Kind::TemplateLiteralTypeSpan(..) | full::Kind::LiteralType(_)
         | full::Kind::RegularExpressionLiteral => literal_fields(src, state, node)?,
         full::Kind::NamespaceExportDeclaration(id) => namespace_declaration(src, state, id)?,
         full::Kind::ImportSpecifier { .. } | full::Kind::ExportSpecifier { .. } => {
             specifier_fields(src, state, &node.kind)?
-        }
-        full::Kind::MethodSignature(..) | full::Kind::PropertySignature(..) => {
-            named_fields(src, state, &node.kind, None)?
         }
         full::Kind::TypeLiteral(_)
         | full::Kind::IntersectionType(_)
