@@ -50,7 +50,8 @@ theorem close_spec {items : full.Items} {ms : Initial.Items Full.Node}
           n.span.stop.val ≤ (specSource src).length := ⟨ready.lo, bound⟩
       rw [full.decodeNode, ite_eq_left limits]
       simp only [n, h.context, key, params, bases', current.2, Full.interfaceNode, h.start,
-        specSpan] <;> rfl
+        specSpan]
+      rfl
     have span : (Full.interfaceNode ctx v ps bases ms ending.val).span = specSpan n.span := by
       change (⟨v.1.span.start, ending.val⟩ : Span) = _
       rw [h.start]

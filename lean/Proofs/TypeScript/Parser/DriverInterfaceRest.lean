@@ -43,7 +43,7 @@ theorem rest_spec {start : Nat} {values : List Full.Node} (fuel : Nat)
     rw [← cursor] at post
     obtain ⟨more, reply⟩ := post
     have grow := h.ext.trans more
-    rw [driver.resume, resume_type, resume, after_clause]
+    rw [driver.resume, resume_type, resume, after_clause.eq_def]
     cases r with
     | Err err =>
       cases err with
@@ -59,6 +59,13 @@ theorem rest_spec {start : Nat} {values : List Full.Node} (fuel : Nat)
           simp only [Initial.bindReply_pure]
           rw [cursor] at current result ⊢
           have ready := members_spec (pos := head.items.span.stop) current result
+          change (do
+            let clauses ← (if values.isEmpty then ok none else ok (some head.items))
+            members src out header clauses head.items.span.stop) ⦃ next u =>
+              Delivers src (header.depth.val + 1) (nodePost src s (Initial.prependReply first
+                (Full.interfaceMembers (specSource src) ctx head.items.span.stop.val
+                  (calls src header) v ps (Full.optionalHeritage
+                    ⟨⟨start, head.items.span.stop.val⟩, values, false⟩)))) next u ⦄
           cases he : values.isEmpty <;> simp only [he, Bool.false_eq_true, ↓reduceIte,
             Std.bind_ok] at ready ⊢ <;> exact ready
         all_goals rw [WP.spec_ok]; apply Delivers.done; refine ⟨grow, ?_⟩
