@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Arguments {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.DocParameterAgreement 256 as doc-params
 use Rattle.seedbed_typescript.specs.DocValueAgreement 256 as doc-values
 use Rattle.seedbed_typescript.specs.Types as rule
 use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
@@ -743,3 +744,18 @@ pub parser-types-parse_doc_value-returns-clause-compiler :
     needs.parser-types-parse_doc_value-returns-clause-compiler-goal
 parser-types-parse_doc_value-returns-clause-compiler known = λ _.
     doc-values.derive (parser-types-parse_doc_value-returns-clause-derivation known).1
+
+pub parser-types-parse_doc_path-returns-then-matches-clause-compiler :
+    needs.parser-types-parse_doc_path-returns-then-matches-clause-compiler-goal
+parser-types-parse_doc_path-returns-then-matches-clause-compiler known = λ _.
+    doc-params.path (parser-types-parse_doc_path-returns-then-matches-clause-transition known)
+
+pub parser-types-parse_doc_path-returns-clause-compiler :
+    needs.parser-types-parse_doc_path-returns-clause-compiler-goal
+parser-types-parse_doc_path-returns-clause-compiler known = λ _.
+    doc-params.path (parser-types-parse_doc_path-returns-clause-transition known)
+
+pub parser-types-parse_doc_parameter-returns-clause-compiler :
+    needs.parser-types-parse_doc_parameter-returns-clause-compiler-goal
+parser-types-parse_doc_parameter-returns-clause-compiler known = λ _.
+    doc-params.derive (parser-types-parse_doc_parameter-returns-clause-derivation known).1

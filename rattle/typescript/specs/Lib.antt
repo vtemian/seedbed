@@ -634,6 +634,7 @@ pub mod TypeAgreement
 pub mod TypeOperandAgreement
 pub mod DocView
 pub mod DocValueAgreement
+pub mod DocParameterAgreement
 pub mod UnionAgreement
 pub mod TypeResult
 pub mod TemplateTypeAgreement

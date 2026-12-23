@@ -106,8 +106,8 @@ parse_infer	composition	derivation=Links.Infer,compiler=TypeAgreement.Wrapped	In
 parse_operand	composition	derivation=Modules.OperandParse,compiler=TypeOperandAgreement.Meaning	OperandDriver.operands
 parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Links.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate,compiler=KindAgreement.NonArrayDispatch,choice=SignatureAgreement.ObjectType,origin=TypeAgreement.Grouping,literal=LiteralAgreement.Meaning	BaseDriver.bases
 parse_doc_value	composition	derivation=Links.DocValue,compiler=DocValueAgreement.Meaning	DocValueDriver.value
-parse_doc_path	terminal	transition=Types.DocPath	DocValueDriver.path
-parse_doc_parameter	composition	derivation=Links.DocParameter	DocFunctionDriver.parameter
+parse_doc_path	terminal	transition=Types.DocPath,compiler=DocParameterAgreement.Path	DocValueDriver.path
+parse_doc_parameter	composition	derivation=Links.DocParameter,compiler=DocParameterAgreement.Meaning	DocFunctionDriver.parameter
 parse_jsdoc_function	composition	derivation=Links.DocFunction	DocFunctionDriver.total
 entity_head	terminal	transition=Modules.EntityHead	EntityDriver.head
 entity_right	terminal	transition=Modules.EntityRight	EntityDriver.right
