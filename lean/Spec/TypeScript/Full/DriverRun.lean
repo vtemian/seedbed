@@ -59,6 +59,7 @@ def driverRules : Rule → Bool
   | .return_statement | .throw_statement | .expression_statement | .if_statement => true
   | .with_statement | .labelled_statement => true
   | .while_statement | .do_statement => true
+  | .for_binding | .for_init => true
   | .type_reference => true
   | .type_query => true
   | .property => true
