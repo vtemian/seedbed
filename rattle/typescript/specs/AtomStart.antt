@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.Tokens use line
 from Rattle.seedbed_typescript.specs.Identifier use Suffix as FlagSuffix
 use Rattle.seedbed_typescript.specs.Names as names
 from Rattle.seedbed_typescript.specs.Operators use precedence
-from Rattle.seedbed_typescript.specs.Prediction use Bindable, ContextName, Nth
+from Rattle.seedbed_typescript.specs.Prediction use Bindable, Nth
 from Rattle.seedbed_typescript.specs.Types use SameLine
 
 abbrev pub Peek : Parser → ℕ → Type 0
@@ -34,9 +34,17 @@ Import k = (k ≡ 21) ⊎ (k ≡ 30)
 abbrev pub Constructor : Parser → Type 0
 Constructor a = a.token.kind ≡ 105 × (n : ℕ) × Nth a 1 n × ¬ (n ≡ 25)
 
+abbrev pub Reserved : Parser → Type 0
+Reserved a =
+    (a.token.kind ≡ 127 × a.generator ≡ true) ⊎
+    (a.token.kind ≡ 135 × a.in_async ≡ true × ¬ (a.token.code ≡ 1109 × a.token.offset ≡ a.token.start))
+
+abbrev pub PrimaryName : Parser → Type 0
+PrimaryName a = Bindable a.token.kind × ¬ (Reserved a)
+
 abbrev pub Name : Parser → ℕ → Type 0
 Name a n =
-    ContextName a a.token.kind ×
+    PrimaryName a ×
     (a.token.kind ≡ 134 → SameLine a n × ¬ (n ≡ 100))
 
 abbrev pub Unsupported : Bool → Parser → ℕ → Type 0

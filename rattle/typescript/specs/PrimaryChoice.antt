@@ -2,10 +2,10 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, refl, inl, inr, ◌≤�
 mod PrimaryChoice (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
-from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Slash, Tag, Import, Unsupported, Constructor
+from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Slash, Tag, Import, Unsupported, Constructor, Reserved, PrimaryName
 from Rattle.seedbed_typescript.specs.PrimaryRules cap use Primary
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use SameLine
-from Rattle.seedbed_typescript.specs.Prediction use Nth, ContextName
+from Rattle.seedbed_typescript.specs.Prediction use Nth
 use Rattle.seedbed_typescript.specs.PrimaryRules cap as atoms
 use Rattle.seedbed_typescript.specs.Movement as move
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
@@ -53,8 +53,8 @@ Key ctor a t =
 abbrev Bound : Parser → Target → Type 0
 Bound a t =
     let k = a.token.kind in
-    (((k ≡ 127 × a.generator ≡ true) ⊎ (k ≡ 135 × a.in_async ≡ true)) × t ≡ reject) ⊎
-    (ContextName a k × (¬ (k ≡ 134) → t ≡ name) ×
+    (Reserved a × t ≡ reject) ⊎
+    (PrimaryName a × (¬ (k ≡ 134) → t ≡ name) ×
         (k ≡ 134 → (n : ℕ) × SameLine a n × ((n ≡ 100 × t ≡ function) ⊎ (¬ (n ≡ 100) × t ≡ name))))
 
 abbrev Choice : Bool → Parser → Target → Type 0

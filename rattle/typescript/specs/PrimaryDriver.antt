@@ -2,8 +2,8 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, eqb, inl, inr,
 mod PrimaryDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Skip, issue, mark, close, enter
-from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Constructor, Import, Unsupported, Tag, Slash
-from Rattle.seedbed_typescript.specs.Prediction use Bindable, ContextName, Nth
+from Rattle.seedbed_typescript.specs.AtomStart use Leaf, Constructor, Import, Unsupported, Tag, Slash, Reserved, PrimaryName
+from Rattle.seedbed_typescript.specs.Prediction use Bindable, Nth
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use SameLine
 from Rattle.seedbed_typescript.specs.PrimaryRules cap use function, class, decorated, construct, import-target,
     invalid, reserved
@@ -112,8 +112,7 @@ keyword ctor deco a cur inputs key =
 bound : (ctor deco : Bool) (a : Parser) → Ready cap 3 a → Inputs (cost cap 8 a) →
     Bindable a.token.kind → Result ctor deco a
 bound ctor deco a cur inputs hit =
-    let cases : ((a.token.kind ≡ 127 × a.generator ≡ true) ⊎ (a.token.kind ≡ 135 × a.in_async ≡ true)) ⊎
-        ContextName a a.token.kind = grind only (hit) in
+    let cases : Reserved a ⊎ PrimaryName a = grind only (hit) in
     elim cases [
       | inl refuse ↦ bad a (issue a.token 1109)
           (reserved refuse (refl, refl), λ _ j. absurd j) (fail cap 1109 a cur.0 (grind only (hit)))

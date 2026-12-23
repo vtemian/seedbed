@@ -980,6 +980,15 @@ fn decorated_expression(p: &mut Parser) -> Step
 #[total]
 pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) -> Step
     ensures derivation { links.Primary constructor decorated p.old p.new result }
+    ensures recovery {
+        let t = p.old.token in
+        t.kind ≡ 135 → t.code ≡ 1109 → t.offset ≡ t.start →
+          result ≡ Ok tt × grammar.Emit 80 p.old p.new ×
+          p.new.error ≡ elim p.old.error [
+            | Some e ↦ Some e
+            | None ↦ Some record { code = 1109; offset = t.start }
+          ]
+    }
     ensures generator {
         p.old.token.kind ≡ 127 → p.old.generator ≡ true →
           result ≡ Err (grammar.issue p.old.token 1109) × p.new ≡ p.old
@@ -1071,7 +1080,9 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
         }
         SLASH | SLASH_EQUALS => return parse_regex(p),
         TEMPLATE_HEAD | NO_SUBSTITUTION_TEMPLATE_LITERAL => return parse_template(p, false),
-        AWAIT_KW if p.in_async => return Err(p.fail(1109)),
+        AWAIT_KW if (p.token.code != 1109 || p.token.offset != p.token.start) && p.in_async => {
+            return Err(p.fail(1109));
+        }
         YIELD_KW if p.generator => return Err(p.fail(1109)),
         IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW => return p.ident(),
         _ => return Err(p.fail(1109)),
@@ -1081,12 +1092,12 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
 #[cfg(test)]
 mod tests {
     use super::{
-        doc_return, optional_receiver, parse, significant, try_arrow, Parser, ARRAY_TYPE, ARROW_FUNCTION, COLON,
+        doc_return, optional_receiver, parse, parse_primary, significant, try_arrow, Parser, ARRAY_TYPE, ARROW_FUNCTION, COLON,
     };
 
-    fn choice(source: &[u8], allow: bool, expected: bool) {
+    fn initial(source: &[u8]) -> Parser<'_> {
         let (token, line) = significant(source, 0);
-        let mut p = Parser {
+        Parser {
             source,
             token,
             line,
@@ -1099,7 +1110,25 @@ mod tests {
             no_in: false,
             in_async: false,
             decorator_await: true,
-        };
+        }
+    }
+
+    #[test]
+    fn pending_await_diagnostic() {
+        let mut p = initial(b" await()");
+        p.in_async = true;
+        assert!(parse_primary(&mut p, false, true).is_err());
+        p.token.code = 1109;
+        p.token.offset = 0;
+        assert!(parse_primary(&mut p, false, true).is_err());
+        p.token.offset = 1;
+        assert!(parse_primary(&mut p, false, true).is_ok());
+        assert!(matches!(p.error, Some(e) if e.code == 1109 && e.offset == 1));
+        assert_eq!(p.end, 6);
+    }
+
+    fn choice(source: &[u8], allow: bool, expected: bool) {
+        let mut p = initial(source);
         let Ok(found) = try_arrow(&mut p, allow) else {
             assert!(false);
             return;
