@@ -133,6 +133,19 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
             let raw = spelling(src, node.span)?;
             ("RegularExpressionLiteral", format!(r#"["text",{raw}]"#))
         }
+        full::Kind::SingleParameter(id) => {
+            let name = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+            if !matches!(name.kind, full::Kind::Identifier) {
+                return Err(io::Error::other("invalid single parameter"));
+            }
+            let value = node_json(src, state, name)?;
+            (
+                "Parameter",
+                format!(
+                    r#"["modifiers",null],["dotDotDotToken",null],["name",{value}],["questionToken",null],["type",null],["initializer",null]"#
+                ),
+            )
+        }
         full::Kind::MetaProperty { keyword, name } => {
             let child = state.node(name).ok_or(io::ErrorKind::InvalidData)?;
             if !matches!(child.kind, full::Kind::Identifier)

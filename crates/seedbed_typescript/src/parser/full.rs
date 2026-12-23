@@ -83,6 +83,7 @@ pub enum Kind {
     Operator(TokenKind),
     ImportKeyword,
     MetaProperty { keyword: TokenKind, name: NodeId },
+    SingleParameter(NodeId),
 }
 
 pub struct Node {
