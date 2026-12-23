@@ -1006,6 +1006,12 @@ attempt misses, the first pair and end survive in the returned
 parser. A hit extends each list separately and uses the second
 group's end. An error propagates without extending either list.
 
+`linked/KeywordChoice.antt` compares `starred_then_double_starred`,
+`parse_kwargs` and `trailing_keywords`. A miss in the first group
+starts the second mode at the original position, using the parser
+returned by that miss. A hit instead tries a second group at the
+first group's end. The comma and depth guards apply before entry.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

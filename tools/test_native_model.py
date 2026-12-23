@@ -398,6 +398,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_keyword_choice_restarts_on_miss_and_extends_on_hit(self):
+        source = self.root / "src/parser/argument.rt"
+        original = (native_model.link.RATTLE / "src/parser/argument.rt").read_text()
+        source.write_text(original)
+        native_model.keyword_choice(self.root)
+        proof = self.lib.read_text()
+        for path in ("-in_err-found", "-else-found", ""):
+            key = f"starred_then_double_starred-returns{path}-clause-model known = keyword_groups_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.keyword_gather-found.ensures.model first_group refl f", body)
+            self.assertEqual("known.keywords_only.ensures.model second_group refl f" in body, path == "-else-found")
+            self.assertEqual("known.double_starred_after.ensures.model f" in body, not path)
+        for rule, child, stop in (("parse_kwargs", "starred_then_double_starred", "-in_err-budget"),
+                                  ("trailing_keywords", "parse_kwargs", "-then-not-at")):
+            for path in (stop, ""):
+                key = f"parser-argument-{rule}-returns{path}-clause-model known = "
+                body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual(f"known.{child}.ensures.model f" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/argument", original).split(),
+                         port_runtime.erase("parser/argument", source.read_text()).split())
+
     def test_double_starred_after_keeps_first_lists_and_cursor_until_a_hit(self):
         source = self.root / "src/parser/argument.rt"
         original = (native_model.link.RATTLE / "src/parser/argument.rt").read_text()

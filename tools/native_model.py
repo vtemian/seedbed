@@ -661,6 +661,36 @@ def expression_entry(target):
           }))
 
 
+def argument_signature(name):
+    header = pattern_signature(name).replace("NodeId", "(Vec<NodeId>, Vec<NodeId>)")
+    return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
+
+
+def keyword_choice(target):
+    lib = target / "proofs/Lib.antt"
+    use = """from ml.SeedbedPython.Types use KeywordItem-or_starred-con as first_group,
+    KeywordItem-or_double_starred-con as second_group
+"""
+    lib.write_text(use + lib.read_text())
+    head = """(known.borrow-keyword_gather.new, known.keyword_gather-found.result,
+        known.keyword_gather-found.ensures.model first_group refl f, """
+    branches = {
+        "-in_err-found": head + "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))",
+        "-else-found": head + "inr (inl (grind default_tactic, known.keywords_only.ensures.model second_group refl f)))",
+        "": head + "inr (inr (known.in-Some.field-0, grind default_tactic, known.double_starred_after.ensures.model f)))",
+    }
+    parse = depth_evidence("starred_then_double_starred", "known.starred_then_double_starred.ensures.model f")
+    tail = {"-then-not-at": "inr (grind default_tactic)",
+            "": "inl (grind default_tactic, known.parse_kwargs.ensures.model f)"}
+    for name, result, proof, cases in (
+        ("starred_then_double_starred", "Choice", "keyword_groups_model", branches),
+        ("parse_kwargs", "Parse", "kwargs_model", parse),
+        ("trailing_keywords", "Trailing", "trailing_keywords_model", tail),
+    ):
+        paths(target, "parser/argument", name, argument_signature(name), "KeywordChoice", result, proof,
+              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=expression_depth(cases))
+
+
 def keyword_tail(target):
     header = """fn double_starred_after(
     source: &[u8],
@@ -5678,7 +5708,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
-               "HandlerChoice", "GatherLoop", "TryStatement", "Decorators", "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail",
+               "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
+               "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -5806,6 +5837,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     keyword_loop(target)
     keyword_gather(target)
     keyword_tail(target)
+    keyword_choice(target)
     augassign(target)
     single_node(target)
     constants(target)
