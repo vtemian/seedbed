@@ -2048,6 +2048,14 @@ prefixes where applicable. When none of a guard's tokens match,
 the native and extracted helpers return a miss without changing
 the parser, even at depth zero. The caller spends depth separately.
 
+`linked/Series.antt` sequences rules that return different kinds of
+values. After a hit the next rule receives the projected value and
+starts at the returned position in the updated parser. A miss or
+an error stops the sequence. `linked/Branch.antt` uses this for
+the shared `if`, `elif` and `while` header. The named expression
+condition applies only after the keyword, and the block condition
+only after a successful test followed by a colon.
+
 `linked/Blocks.antt` compares `parse_block` at every depth.
 After a newline and indent, the statement loop starts two tokens
 past the original position. A successful body must end at a dedent,

@@ -1961,6 +1961,22 @@ class ImplementationLinks(unittest.TestCase):
             body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.at_soft_keyword.ensures.model" in body, suffix != "-in_err-budget")
 
+    def test_branch_checks_the_keyword_test_colon_and_block_in_order(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.branch_header(self.root)
+        proof = self.lib.read_text()
+        for path in ("-then-not-at", "-in_err-found", "-else-found", "-then-not-at-2",
+                     "-in_err-found-2", "-else-found-2", ""):
+            key = f"branch-returns{path}-clause-action known = branch_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_named_expression-found.ensures.named" in body, path != "-then-not-at")
+            self.assertEqual("known.parse_block-found.ensures.action" in body,
+                             path in ("-in_err-found-2", "-else-found-2", ""))
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_block_checks_indentation_and_tries_the_simple_line_only_after_a_miss(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
