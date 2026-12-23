@@ -3418,6 +3418,57 @@ private def driverDelimitedReply (src : Source) (answer : Initial.Reply Delimite
     let trace := tr.tokens.map fun t => (t.goal.name, t.row)
     return Json.mkObj [("tree", tree), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
 
+private def driverTypeParameterCases : IO (Array Json) := do
+  let valid := ["", "T", "𐐀", "o\\u0075t", "in T", "out U", "const V", "const in out W",
+    "in /*🍐*/ out /*π*/ T", "static static", "T extends +1", "T extends -x", "T extends ++x",
+    "T extends delete x", "T extends /x/g"]
+  let errors := [("const #x", 18016), ("const 1", 1003), ("o\\u0075t T", 1260),
+    ("T ext\\u0065nds U", 1260), ("T extends +", 1109), ("T extends +x**y", 17006), ("/*", 1010)]
+  let typed := ["T extends U", "T extends -1", "T extends !x", "T = V",
+    "T extends A<B> = C", "const in out T extends +1 = X"]
+  let singles := valid.map (·, 0, "") ++ errors.map (fun (s, n) => (s, n, "")) ++
+    typed.map (·, 0, "type")
+  let lists := ["", "<>", "< /*🍐*/ >", "<T>", "<T,>", "<T,U,V>", "<await, yield>",
+    "<in T, out U, in out V, const W>", "<out, in out, out out, out out T>", "<const const T>",
+    "< /*π*/ 𐐀, \\u0055, n\\u0075mber /*🍐*/ , /*π*/ >", "<T extends +1, U extends ~x,>"]
+  let issues := [("<,>", 1139), ("<T,,U>", 1139), ("<in>", 1359), ("<const\nT>", 1359),
+    ("<T U>", 1005), ("<static static T>", 1005), ("<\\u0069n T>", 1260), ("<T, /*", 1010)]
+  let many := lists.map (·, 0, "") ++ issues.map (fun (s, n) => (s, n, "")) ++
+    [("<T, U extends F<X>,>", 0, "type"), ("<T, U = X>", 0, "type"), ("<T=,U>", 1110, "type")]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (context, ctx, one, group) in [
+        ("ordinary", root, singles, many),
+        ("asyncGenerator", root.enter (.functionBody .asyncGenerator),
+          [("const T extends await x", 0, ""), ("in await", 1003, "")],
+          [("<in T, const U extends await x,>", 0, ""), ("<yield>", 1139, ""),
+           ("<T extends F<await,yield> = await, U = yield>", 0, "type")]),
+        ("typeProbe", root.enter .typeProbe, [("const T extends +1", 0, "")],
+          [("<in out T, const U,>", 0, ""), ("<T = X>", 0, "type")])] do
+      let nested := context == "asyncGenerator"
+      for (rule, inputs) in [(Rule.type_parameter, one), (.type_parameters, group)] do
+        let single := rule == .type_parameter
+        let before := (if nested then "async function* f(){" else "") ++ "type A" ++
+          (if single then "<" else "")
+        let pos := before.toUTF8.size
+        for (input, code, target) in inputs do
+          let after := if code == 1010 then "" else
+            (if single then ">" else "") ++ "=T;" ++ (if nested then "}" else "")
+          let text := before ++ " /*🍐*/ " ++ input ++ after
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            if single then driverNodeReply src (Initial.run g src d .type_parameter ctx pos)
+              (some .typeParameter) ctx.flags.typeProbe
+            else driverDelimitedReply src (Initial.run g src d .type_parameters ctx pos) ctx.flags.typeProbe
+          cases := cases.push (Json.mkObj [("name", .str s!"driverTypeParameter{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("rule", .str rule.name),
+            ("input", .str input), ("code", toJson code), ("target", .str target),
+            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+            ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverParameterListCases : IO (Array Json) := do
   let valid := ["x => x", "()", "( /*π*/ )", "(x,)", "(this, x?, ...args,)", "([x,,y] = a, {z: w})",
     "(@d[x]?, public readonly y, ...args)", "(static export @d readonly static, @d export @e readonly x)",
@@ -3846,6 +3897,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverYields", driverYieldCases)],
   [("driverSignatures", driverSignatureCases)],
   [("driverParameters", driverParameterCases)],
+  [("driverTypeParameters", driverTypeParameterCases)],
   [("driverParameterLists", driverParameterListCases)],
   [("driverArrows", driverArrowCases)],
   [("driverExpressions", driverExpressionCases)],

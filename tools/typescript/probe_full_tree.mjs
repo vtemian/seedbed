@@ -46,6 +46,7 @@ const {
   driverYields,
   driverSignatures,
   driverParameters,
+  driverTypeParameters,
   driverParameterLists,
   driverArrows,
   driverExpressions,
@@ -5380,6 +5381,65 @@ function speculativeParameterList(file, { pos, input }, seen) {
   }
   const items = { span: [open.stop, end], values, trailingComma: body.at(-1)?.kind === 'comma' }
   return { tree: { span: [open.start, stop], items }, trace, marks }
+}
+
+const driverTypeParameterCoverage = new Map()
+for (const row of driverTypeParameters) {
+  const { name, text, context, rule, input, pos, code, target, full, shallow } = row
+  const key = name.split('.').at(-1) + '/' + rule
+  if (!driverTypeParameterCoverage.has(key)) driverTypeParameterCoverage.set(key, new Set())
+  const seen = driverTypeParameterCoverage.get(key)
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const single = rule === 'type_parameter'
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, input === '/*' || (!single && !input) ? full : exhausted, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  compareDriverResult(file, row, rule, context, target && { pending: target })
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    seen.add(code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  if (!input) {
+    assert.deepEqual(full, emptyAccess, text)
+    seen.add('miss')
+    continue
+  }
+  const [outer] = file.statements
+  const alias = context === 'asyncGenerator' ? outer.body.statements[0] : outer
+  assert.ok(ts.isTypeAliasDeclaration(alias), text)
+  const close = alias.getChildren(file).find(n => n.kind === k.GreaterThanToken)
+  const marks = typeParameterMarks(file, view, alias, alias.name.end, close.end, label => seen.add(label))
+  if (single) {
+    assert.equal(alias.typeParameters.length, 1, text)
+    const [p] = alias.typeParameters
+    templateValue(file, row, p, marks.slice(1), typeGoals(file, p))
+  } else {
+    assert.equal(pos, view.offset(alias.name.end), text)
+    compareDelimited(file, view, alias, pos, { args: full.tree, stop: view.offset(close.end), trace: full.trace })
+    assert.deepEqual(full.marks, marks, text)
+    if (alias.typeParameters.length > 1) seen.add('multiple')
+  }
+  seen.add(context)
+  if (target) seen.add(target)
+  for (const p of alias.typeParameters) {
+    for (const m of p.modifiers ?? []) seen.add(ts.tokenToString(m.kind))
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const rule of ['type_parameter', 'type_parameters']) {
+    const key = ext + '/' + rule
+    const seen = driverTypeParameterCoverage.get(key)
+    const special = rule === 'type_parameter'
+      ? ['staticName', 'escapedName', 'modifiedExpression', 'expressionRegex', 1003, 1109, 17006, 18016]
+      : ['empty', 'trailing', 'multiple', 'nested', 1005, 1110, 1139, 1359]
+    for (const label of ['ordinary', 'asyncGenerator', 'typeProbe', 'miss', 'plain', 'const', 'in', 'out',
+      'activeModifiers', 'expression', 'expressionAwait', 'constrained', 'default', 'type', 1010, 1260,
+      ...special]) assert.ok(seen?.has(label), key + ' ' + label)
+  }
 }
 
 const driverListCoverage = new Map()
