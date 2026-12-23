@@ -50,12 +50,11 @@ fn contents(
     src: &[u8],
     state: &mut Parser,
     q: Request,
-    saved: usize,
+    prefix: (usize, Span),
     kind: DeclarationKind,
-    first: Span,
 ) -> Step {
-    let head = list::begin(saved, q, first);
-    if missing(src, state, q.context, first.stop) {
+    let head = list::begin(prefix.0, q, prefix.1);
+    if missing(src, state, q.context, prefix.1.stop) {
         finish(state, head, kind, true)
     } else {
         comma::next(src, state.mode, Owner::Declarations(kind), head)
@@ -65,7 +64,7 @@ fn contents(
 fn word(src: &[u8], state: &mut Parser, q: Request, kind: DeclarationKind, key: TokenKind) -> Step {
     let saved = state.log.checkpoint();
     match import_token::take(src, state, q.pos, key, Mode::Word(q.context)) {
-        Ok(span) => contents(src, state, q, saved, kind, span),
+        Ok(span) => contents(src, state, q, (saved, span), kind),
         Err(e) => failed(e),
     }
 }
@@ -93,7 +92,7 @@ pub(super) fn await_using(src: &[u8], state: &mut Parser, q: Request) -> Step {
         start: first.start,
         stop: second.stop,
     };
-    contents(src, state, q, saved, DeclarationKind::AwaitUsing, span)
+    contents(src, state, q, (saved, span), DeclarationKind::AwaitUsing)
 }
 
 pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
