@@ -3382,6 +3382,52 @@ private def driverAngleCases : IO (Array Json) := do
             ("driver", ← read (incremental driverRules) 2), ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverMemberCases : IO (Array Json) := do
+  let common := ["+x", "π", "g . /*π*/ name!.x", "g.#x", "g\n!x", "super.x", "g[x]",
+    "g[yield]", "g`bad\\8`", "g`x${x}`", "g<T>", "g < x", "g <= x", "g()", "g?.x", "new C"]
+  let nested := ["g[yield, yield].x!", "g[yield yield yield yield]", "g`a${yield}${yield,yield}`.name",
+    "new C(yield)"]
+  let calls := ["g().x", "g<T>(x)", "g?.[x]", "g?.(x)", "g?.<T>(x)", "g?.`s`",
+    "g?.a!.b(x)[i]", "super(x)", "import('m')", "import.meta"]
+  let args := ["g(yield).x![yield](...yield)", "g(yield,)", "g(yield, x)", "g(yield)?.x"]
+  let errors := [("/*", 1010), ("g /*", 1010), ("g.", 1003), ("g[]", 1011)]
+  let optional := [("g?.", 1003), ("g?.#x", 18030), ("g?. /*", 1010)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions do
+      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let before := head ++ " f(){return"
+      let pos := before.toUTF8.size
+      for rule in [Rule.member_expression, .left_hand_side] do
+        let lhs := rule == .left_hand_side
+        let valid := common ++ (if ctx.flags.yieldContext then nested else []) ++
+          (if lhs then calls else []) ++ (if lhs && ctx.flags.yieldContext then args else [])
+        let bad := errors ++ (if lhs then optional else []) ++
+          (if ctx.flags.yieldContext then [("g[yield /*π*/ )", 1005)] else [])
+        for (input, code) in valid.map (·, 0) ++ bad do
+          let text := before ++ " /*🍐*/ " ++ input ++ (if code == 1010 then "" else ";}")
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            let run := Initial.run g src d
+            driverNodeReply src (if lhs then run .left_hand_side ctx pos else run .member_expression ctx pos)
+          let chain ← if lhs && input.startsWith "g" then do
+            let .hit base p _ := Initial.run grammar src 1 .identifier_reference ctx pos
+              | throw (IO.userError input)
+            let readChain := fun (g : Initial.Grammar Value) (d : Nat) =>
+              driverNodeReply src (match Initial.run g src d .optional_chain ctx p with
+                | .hit value stop tr => .hit (applyChain ctx base value) stop tr
+                | .fail why => .fail why)
+            pure (Json.mkObj [("pos", toJson p), ("full", ← readChain grammar (ranks.fuel src)),
+              ("driver", ← readChain (incremental driverRules) 9),
+              ("shallow", ← readChain (incremental driverRules) 1)])
+          else pure Json.null
+          cases := cases.push (Json.mkObj [("name", .str s!"driverMember{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
+            ("input", .str input), ("rule", .str rule.name), ("chain", chain),
+            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 10)])
+  return cases
+
 private def driverPrimaryCases : IO (Array Json) := do
   let common := ["x", "π", "as", "this", "super.x", "#k in obj", "null", "true", "false",
     "0x1_F", "12n", "'\\u{1f350}'", "/=x/g", "+x", "yield", "async", "function(){}",
@@ -3391,6 +3437,7 @@ private def driverPrimaryCases : IO (Array Json) := do
     "new.target", "new /*π*/ . target", "new C", "new C()", "new obj.C(x,...xs)",
     "new C<T>()", "new f().x", "new (C)", "new super", "new this", "new /r/", "new class {}", "new [x]", "new {}"]
   let nested := ["(yield)", "( /*π*/ yield, yield* yield )", "(yield, obj.x)",
+    "new C(yield)", "new obj.C(yield, ...yield* yield)", "new obj[yield](yield)", "new (yield)",
     "{...yield}", "{...yield, ...yield* yield}",
     "(yield yield yield yield yield)", "`${yield}${yield,yield}`", "`${yield}${x}`", "[yield]"]
   let errors := [("/*", 1010), ("( /*", 1010), ("()", 1109), ("{ /*", 1010), ("{a:}", 1109),
@@ -3454,6 +3501,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverCommas", driverCommaCases)],
   [("driverAccess", driverAccessCases)],
   [("driverAngles", driverAngleCases)],
+  [("driverMembers", driverMemberCases)],
   [("driverPrimaries", driverPrimaryCases)],
   [("driverObjects", driverObjectCases)],
   [("driverKeys", driverKeyCases)],

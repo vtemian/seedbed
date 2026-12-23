@@ -7,7 +7,8 @@ use seedbed_typescript::full::Kind::{
     ParenthesizedExpression, SpreadAssignment, SpreadElement,
 };
 use seedbed_typescript::{
-    ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule, TokenKind, full, scan_bigint,
+    AccessRule, ChainRule, ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule,
+    TokenKind, full, scan_bigint,
 };
 
 use super::{identifier_value, numeric_flags, spelling, string_units};
@@ -810,6 +811,8 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "computed_name" => (NodeRule::ComputedName, 4),
         "element_access" => (NodeRule::ElementAccess, 8),
         "element_access_shallow" => (NodeRule::ElementAccess, 1),
+        "member_expression" => (NodeRule::MemberExpression, 10),
+        "left_hand_side" => (NodeRule::LeftHandSide, 10),
         "spread_element" => (NodeRule::SpreadElement, 7),
         "array_element" => (NodeRule::ArrayElement, 8),
         "argument" => (NodeRule::Argument, 8),
@@ -950,8 +953,8 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("type")
     } else if matches!(target, Rule::Node(NodeRule::Block)) {
         Ok("block")
-    } else if matches!(target, Rule::Node(NodeRule::MemberExpression)) {
-        Ok("member_expression")
+    } else if matches!(target, Rule::Access(AccessRule::OptionalSuffix)) {
+        Ok("optional_suffix")
     } else if matches!(target, Rule::Node(NodeRule::ClassExpression)) {
         Ok("class_expression")
     } else if matches!(target, Rule::Node(NodeRule::FunctionExpression)) {
@@ -971,6 +974,8 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "array_elements" => (Rule::Items(ItemsRule::ArrayElements), 9),
         "property_list" => (Rule::Items(ItemsRule::PropertyList), 9),
         "arguments" => (Rule::Delimited(Arguments), 9),
+        "optional_chain" => (Rule::Chain(ChainRule::OptionalChain), 9),
+        "optional_chain_shallow" => (Rule::Chain(ChainRule::OptionalChain), 1),
         "type_arguments" => (Rule::Delimited(TypeArguments), 2),
         "type_arguments_shallow" => (Rule::Delimited(TypeArguments), 1),
         "type_arguments_in_expression" => (Rule::Delimited(TypeArgumentsInExpression), 2),
@@ -1025,6 +1030,8 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
                 | NodeRule::PropertyName
                 | NodeRule::ComputedName
                 | NodeRule::ElementAccess
+                | NodeRule::MemberExpression
+                | NodeRule::LeftHandSide
                 | NodeRule::SpreadElement
                 | NodeRule::ArrayElement
                 | NodeRule::Argument
@@ -1035,6 +1042,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
                 | NodeRule::Property
                 | NodeRule::Statement
         ) | Rule::Items(ItemsRule::ArrayElements | ItemsRule::PropertyList)
+            | Rule::Chain(ChainRule::OptionalChain)
             | Rule::Delimited(Arguments | TypeArguments | TypeArgumentsInExpression)
     );
     let result = if incremental {

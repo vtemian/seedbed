@@ -54,6 +54,7 @@ const {
   driverCommas,
   driverAccess,
   driverAngles,
+  driverMembers,
   driverPrimaries,
   driverObjects,
   driverKeys,
@@ -304,11 +305,39 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
   assert.ok(node, text)
   assert.deepEqual(projectFull(file, layouts, node), tree, text)
   compareTrace(file, trace, node)
+  const expected = compareExpressionShape(file, node, trace, marks)
+  if (!file.isDeclarationFile) {
+    const ext = name.slice(name.lastIndexOf('.'))
+    missingTypedPairs.delete(text + ext)
+    if (text === genericFunctionCall) missingExpressions.delete(text + ext)
+    for (const [id] of expected) missingExpressions.delete(id + ext)
+    if (loop) missingExpressions.delete('loop' + ext)
+    if (split) missingExpressions.delete(splitId + ext)
+  }
+}
+
+function memberPath(base) {
+  const parts = []
+  while (ts.isPropertyAccessExpression(base) || ts.isElementAccessExpression(base) || ts.isCallExpression(base) ||
+         ts.isTaggedTemplateExpression(base) || ts.isNonNullExpression(base) || ts.isExpressionWithTypeArguments(base)) {
+    parts.unshift(base)
+    base = ts.isTaggedTemplateExpression(base) ? base.tag : base.expression
+  }
+  return { base, parts }
+}
+
+function compareExpressionShape(file, node, trace, marks, member = false) {
+  const { text } = file
   const view = sourceView(file)
   const expected = []
   const goals = []
   const tagged = new Set()
   const members = new Set()
+  function markMember(n) {
+    const { base, parts } = memberPath(n)
+    for (const part of parts) members.add(part)
+    mark('member_expression.primary', base.pos, base.end)
+  }
   function mark(id, start, end) {
     expected.push([id, view.offset(start), view.offset(end)])
   }
@@ -413,13 +442,7 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
     if (ts.isNewExpression(n)) {
       mark('primary_expression.new', n.pos, n.end)
       mark('new_expression.constructor', n.pos, n.typeArguments ? typeEnd(file, n) : n.expression.end)
-      let base = n.expression
-      while (ts.isPropertyAccessExpression(base) || ts.isElementAccessExpression(base) ||
-             ts.isTaggedTemplateExpression(base) || ts.isNonNullExpression(base) || ts.isExpressionWithTypeArguments(base)) {
-        members.add(base)
-        base = ts.isTaggedTemplateExpression(base) ? base.tag : base.expression
-      }
-      mark('member_expression.primary', base.pos, base.end)
+      markMember(n.expression)
     }
     if (ts.isArrayLiteralExpression(n)) {
       mark('primary_expression.array', n.pos, n.end)
@@ -469,17 +492,11 @@ for (const { name, text, tree, trace, marks, loop, split } of expressions) {
     } else if (ts.isToken(n)) goals.push(n.kind === k.RegularExpressionLiteral ? 'regex' : 'normal')
     else n.getChildren(file).forEach(visit)
   }
+  if (member) markMember(node)
   visit(node)
   assert.deepEqual(trace.map(([goal]) => goal), goals, text)
   assert.deepEqual(marks.filter(([id]) => expressionIds.has(id)), expected, text)
-  if (!file.isDeclarationFile) {
-    const ext = name.slice(name.lastIndexOf('.'))
-    missingTypedPairs.delete(text + ext)
-    if (text === genericFunctionCall) missingExpressions.delete(text + ext)
-    for (const [id] of expected) missingExpressions.delete(id + ext)
-    if (loop) missingExpressions.delete('loop' + ext)
-    if (split) missingExpressions.delete(splitId + ext)
-  }
+  return expected
 }
 assert.equal(missingExpressions.size, 0, `Missing expressions for ${[...missingExpressions].join(', ')}`)
 assert.equal(missingTypedPairs.size, 0, `Missing assertion pairs for ${[...missingTypedPairs].join(', ')}`)
@@ -4841,6 +4858,95 @@ for (const ext of ['ts', 'tsx']) {
   }
 }
 
+function memberFailure(file, node, depth = 10) {
+  const { base, parts } = memberPath(node)
+  const issue = primaryFailure(file, base, primaryBranch(base))
+  if (issue) return issue
+  for (const n of parts) {
+    if (n.questionDotToken) return { pending: 'optional_suffix' }
+    if (n.typeArguments) return { pending: 'type_argument' }
+    let failure
+    if (ts.isCallExpression(n)) failure = commaFailure(file, n.arguments, true)
+    if (ts.isElementAccessExpression(n)) failure = driverExpressionFailure(file, n.argumentExpression, depth - 2)
+    if (ts.isTaggedTemplateExpression(n)) {
+      for (const span of n.template.templateSpans ?? []) {
+        failure = driverExpressionFailure(file, span.expression, depth - 3)
+        if (failure) return failure
+      }
+    }
+    if (failure) return failure
+  }
+}
+
+const memberCoverage = new Map()
+for (const row of driverMembers) {
+  const { name, text, context, pos, rule, input, code, full, chain } = row
+  const key = [name.split('.').at(-1), context, rule].join('/')
+  if (!memberCoverage.has(key)) memberCoverage.set(key, new Set())
+  const seen = memberCoverage.get(key)
+  const file = parse(name, text)
+  const member = rule === 'member_expression'
+  const active = input.startsWith('g?.')
+  let failure
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    if (active) failure = { pending: 'optional_suffix' }
+    if (code === 1011) failure = { pending: 'arrow_function' }
+    seen.add(code)
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const view = sourceView(file)
+    let node = file.statements[0].body.statements[0].expression
+    if (ts.isBinaryExpression(node)) node = node.left
+    if (member && (ts.isCallExpression(node) || node.questionDotToken)) node = node.expression
+    assert.equal(view.offset(node.pos), pos, text)
+    if (ts.isPrefixUnaryExpression(node)) {
+      assert.deepEqual(full, emptyAccess, text)
+      seen.add('miss')
+    } else {
+      assert.deepEqual(full.tree, projectFull(file, layouts, node), text)
+      compareTrace(file, full.trace, node)
+      compareExpressionShape(file, node, full.trace, full.marks, member)
+      const { base } = memberPath(node)
+      const label = member ? 'primary' : base.kind === k.SuperKeyword ? 'super' :
+        base.kind === k.ImportKeyword ? 'import' : ts.isMetaProperty(base) ? 'import_meta' : 'primary'
+      assert.deepEqual(full.marks[0], [rule + '.' + label, pos, view.offset(base.end)], text)
+      failure = input === 'g < x' ? { pending: 'type_argument' } : memberFailure(file, node)
+      seen.add(failure?.pending ?? failure?.error ?? 'hit')
+    }
+  }
+  compareDriverResult(file, row, rule, context, failure)
+  if (chain) {
+    if (active && !code) {
+      const index = full.marks.findIndex(([id]) => id === 'left_hand_side.optional')
+      assert.ok(index >= 0, text)
+      assert.deepEqual(chain.full, { tree: full.tree, trace: full.trace.slice(1), marks: full.marks.slice(index + 1) }, text)
+    } else assert.deepEqual(chain.full, active || input === 'g /*' ? full : emptyAccess, text)
+    compareDriverResult(file, chain, 'optional_chain', context, active ? { pending: 'optional_suffix' } : null)
+    const shallow = active ? { tree: { error: 'exhausted' }, trace: [], marks: [] } : chain.full
+    assert.deepEqual(chain.shallow, shallow, text)
+    rustRule(file, 'optional_chain_shallow', chain.pos, shallow.tree, shallow.trace, context)
+    seen.add(active ? 'chain.pending' : chain.full.tree ? 'chain.lexical' : 'chain.miss')
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const [context, flags] of functions) {
+    for (const rule of ['member_expression', 'left_hand_side']) {
+      const key = [ext, context, rule].join('/')
+      const expected = new Set([1003, 1010, 1011, 'miss', 'hit', 'arrow_function', 'type_argument'])
+      if (rule === 'left_hand_side') {
+        for (const id of [18030, 'optional_suffix', 'chain.miss', 'chain.pending', 'chain.lexical']) expected.add(id)
+      }
+      if (flags & YieldContext) {
+        expected.add(1005)
+        expected.add('exhausted')
+      }
+      assert.deepEqual(memberCoverage.get(key), expected, key)
+    }
+  }
+}
+
 function primaryBranch(node) {
   if (ts.isParenthesizedExpression(node)) return 'group'
   if (ts.isArrayLiteralExpression(node)) return 'array'
@@ -4860,7 +4966,8 @@ function primaryBranch(node) {
 
 function primaryFailure(file, node, branch) {
   if (branch === 'object') return commaFailure(file, node.properties, false)
-  if (branch === 'new') return { pending: 'member_expression' }
+  if (branch === 'new') return memberFailure(file, node.expression, 9) ??
+    (node.typeArguments ? { pending: 'type_argument' } : node.arguments && commaFailure(file, node.arguments, true))
   if (branch === 'class') return { pending: 'class_expression' }
   if (branch === 'function' || (branch === 'name' && node.text === 'async')) return { pending: 'function_expression' }
   if (branch === 'group') return driverExpressionFailure(file, node.expression, 10)
@@ -4916,7 +5023,6 @@ for (const row of driverPrimaries) {
   if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
-    if (input === 'new' || code === 1209) failure = { pending: 'member_expression' }
     if (input === '{a:}') failure = { pending: 'get_accessor' }
     if (input === '()') failure = { pending: 'arrow_function' }
     seen.add(code)
@@ -4961,7 +5067,8 @@ for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
     const expected = new Set([1003, 1010, 1109, 1209, 1488, 'miss.done', 'literal.done', 'this.done',
       'private.done', 'name.done', 'super.done', 'template.done', 'new_target.done', 'group.arrow_function',
-      'array.arrow_function', 'template.arrow_function', 'new.member_expression', 'object.get_accessor',
+      'array.arrow_function', 'template.arrow_function', 'new.done', 'new.arrow_function', 'new.get_accessor',
+      'new.class_expression', 'new.type_argument', 'new_expression.hit', 'object.get_accessor',
       'object.arrow_function',
       'class.class_expression', 'function.function_expression', 'name.function_expression',
       'shallow.lexical', 'shallow.exhausted'])
