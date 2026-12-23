@@ -417,6 +417,7 @@ fn enter_secondary(
         Rule::Node(NodeRule::Decorator) => decorator::start(src, state, inner),
         Rule::Node(NodeRule::ArrowFunction) => arrow::start(src, state, inner),
         Rule::Node(NodeRule::FunctionType) => callable::function(state, inner),
+        Rule::Node(NodeRule::ConstructorType) => callable::construct(src, state, inner),
         Rule::Node(NodeRule::ConciseBody) => concise::start(src, state.mode, inner),
         Rule::Node(NodeRule::SignatureReturn) => returns::signature(src, state, inner),
         Rule::Node(NodeRule::ReturnAnnotation) => returns::annotation(src, state.mode, inner),

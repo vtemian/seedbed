@@ -68,6 +68,7 @@ def driverRules : Rule → Bool
   | .type_parameters => true
   | .generic_arrow_head => true
   | .function_type => true
+  | .constructor_type => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}

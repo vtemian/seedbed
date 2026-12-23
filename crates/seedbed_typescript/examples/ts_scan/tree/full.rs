@@ -1136,6 +1136,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "return_annotation" => NodeRule::ReturnAnnotation,
         "signature_return" => NodeRule::SignatureReturn,
         "type_or_predicate" => NodeRule::TypeOrPredicate,
+        "function_type" => NodeRule::FunctionType,
+        "constructor_type" => NodeRule::ConstructorType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
         "update_expression" => NodeRule::UpdateExpression,
@@ -1394,6 +1396,8 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::ReturnAnnotation
                 | NodeRule::SignatureReturn
                 | NodeRule::TypeOrPredicate
+                | NodeRule::FunctionType
+                | NodeRule::ConstructorType
                 | NodeRule::TemplateExpression
                 | NodeRule::TemplateSpan
                 | NodeRule::TaggedTemplate

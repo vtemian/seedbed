@@ -5,10 +5,12 @@ use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::names;
 use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parsed, Parser, Request};
+use crate::parser::primary::record;
 use crate::parser::rule::{DelimitedRule, ItemsRule, NodeRule, Rule};
+use crate::parser::type_word::invalid_escape;
 use crate::scanner::scan;
 use crate::text::Span;
-use crate::token::{Goal, Mode, TokenKind};
+use crate::token::{Goal, Mode, Token, TokenKind};
 
 #[derive(Clone, Copy)]
 pub(super) struct Lead {
@@ -286,6 +288,63 @@ pub(super) fn function(state: &Parser, q: Request) -> Step {
     })
 }
 
+fn constructor_keyword(
+    state: &mut Parser,
+    lead: Lead,
+    modifier: Option<NodeId>,
+    start: usize,
+    kw: Token,
+) -> Step {
+    if invalid_escape(lead.q.context, kw.flags) {
+        return failed(ParseError::SyntaxError {
+            offset: kw.span.start,
+        });
+    }
+    let anchor = kw.span.stop;
+    if let Err(e) = state.log.push(kw) {
+        return failed(e);
+    }
+    types(Head {
+        lead,
+        origin: Origin::Constructor(modifier),
+        start,
+        anchor,
+        types: None,
+    })
+}
+
+pub(super) fn construct(src: &[u8], state: &mut Parser, q: Request) -> Step {
+    let first = match scan(src, q.pos, Goal::Normal, state.mode) {
+        Ok(t) => t,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    let lead = Lead {
+        q,
+        saved: state.log.checkpoint(),
+    };
+    let start = first.span.start;
+    if first.kind == TokenKind::KwNew {
+        return constructor_keyword(state, lead, None, start, first);
+    }
+    if first.kind != TokenKind::KwAbstract {
+        return failed(ParseError::Miss);
+    }
+    let Ok(kw) = scan(src, first.span.stop, Goal::Normal, state.mode) else {
+        return failed(ParseError::Miss);
+    };
+    if kw.kind != TokenKind::KwNew {
+        return failed(ParseError::Miss);
+    }
+    if invalid_escape(q.context, first.flags) {
+        return failed(ParseError::SyntaxError { offset: start });
+    }
+    let kind = Kind::Modifier(TokenKind::KwAbstract);
+    match record(state, q.context, first, kind) {
+        Ok(m) => constructor_keyword(state, lead, Some(m.id), start, kw),
+        Err(e) => failed(e),
+    }
+}
+
 fn after_types(src: &[u8], state: &mut Parser, mut head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(span, ts)) => {
@@ -362,9 +421,10 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
 mod tests {
     use super::super::{Reply, Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{DelimitedRule, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{DelimitedRule, Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const FUNCTION: Rule = Rule::Node(NodeRule::FunctionType);
+    const CONSTRUCTOR: Rule = Rule::Node(NodeRule::ConstructorType);
     const KEYWORD: Rule = Rule::Node(NodeRule::KeywordType);
 
     fn request(probe: bool) -> Request {
@@ -466,6 +526,94 @@ mod tests {
     }
 
     #[test]
+    fn constructors_retain_the_abstract_range_and_distinguish_omitted_types() {
+        for (text, is_abstract, generic) in [
+            ("  new () => void", false, false),
+            ("  new <T>(x) => void", false, true),
+            ("  abstract\nnew () => void", true, false),
+            ("  abstract new <T>() => void", true, true),
+        ] {
+            let mut s = Parser::empty(Mode::Ts);
+            let Ok(Value::Node(n)) =
+                primitive(text.as_bytes(), &mut s, request(false), CONSTRUCTOR)
+            else {
+                panic!("expected a constructor type in {text}")
+            };
+            assert_eq!((n.span.start, n.span.stop), (2, text.len()));
+            let Kind::ConstructorType {
+                pos,
+                modifier,
+                ref type_parameters,
+                result,
+                ..
+            } = s.node(n.id).unwrap().kind
+            else {
+                panic!("expected a constructor type")
+            };
+            assert_eq!(pos, 0);
+            assert_eq!(modifier.is_some(), is_abstract);
+            assert_eq!(type_parameters.is_some(), generic);
+            assert!(matches!(
+                s.node(result).unwrap().kind,
+                Kind::KeywordType(TokenKind::KwVoid)
+            ));
+            if let Some(id) = modifier {
+                let m = s.node(id).unwrap();
+                assert_eq!((m.span.start, m.span.stop), (2, 10));
+                assert!(matches!(m.kind, Kind::Modifier(TokenKind::KwAbstract)));
+                assert!(matches!(s.log.token(1).unwrap().kind, TokenKind::KwNew));
+            }
+            if generic {
+                let angle = s.log.token(if is_abstract { 4 } else { 3 }).unwrap();
+                assert!(matches!(angle.goal, Goal::TypeDelimiter));
+            }
+        }
+    }
+
+    #[test]
+    fn result_probes_permit_a_missing_list_arrow_or_type_after_a_prefix() {
+        for (rule, text, stop, count) in [
+            (FUNCTION, "<T>,", 3, 3),
+            (CONSTRUCTOR, "new=>,", 5, 2),
+            (CONSTRUCTOR, "new <T> >>=", 7, 4),
+            (FUNCTION, "() => >", 5, 3),
+            (FUNCTION, "(),", 2, 2),
+        ] {
+            let mut s = Parser::empty(Mode::Ts);
+            let Ok(Value::Node(n)) =
+                probe_incremental(text.as_bytes(), &mut s, request(true), rule)
+            else {
+                panic!("expected a recovered callable in {text}")
+            };
+            assert_eq!(n.span.stop, stop);
+            let root = s.node(n.id).unwrap();
+            let (Kind::FunctionType {
+                result,
+                ref parameters,
+                ..
+            }
+            | Kind::ConstructorType {
+                result,
+                ref parameters,
+                ..
+            }) = root.kind
+            else {
+                panic!("expected a callable")
+            };
+            assert!(parameters.values.is_empty());
+            assert_eq!(parameters.span.start, parameters.span.stop);
+            let missing = s.node(result).unwrap();
+            assert!(matches!(missing.kind, Kind::MissingTypeReference));
+            assert_eq!((missing.span.start, missing.span.stop), (stop, stop));
+            assert!(missing.context.allow_conditional_type && missing.context.type_probe);
+            assert_eq!(s.log.checkpoint(), count);
+        }
+        let mut s = Parser::empty(Mode::Tsx);
+        let text = br"\u0061bstract n\u0065w () number";
+        assert!(primitive(text, &mut s, request(true), CONSTRUCTOR).is_ok());
+    }
+
+    #[test]
     fn speculation_rewinds_incomplete_binding_patterns_and_skipped_modifiers() {
         for text in [
             "(x)",
@@ -482,6 +630,81 @@ mod tests {
                 Err(StageError::Parse(ParseError::Miss))
             ));
             assert_eq!(s.log.checkpoint(), 0);
+        }
+    }
+
+    #[test]
+    fn constructors_validate_escapes_only_after_recognizing_the_pair() {
+        for text in ["abstract /*", r"\u0061bstract X", "public new"] {
+            let mut s = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(text.as_bytes(), &mut s, request(false), CONSTRUCTOR),
+                Err(StageError::Parse(ParseError::Miss))
+            ));
+            assert_eq!(s.log.checkpoint(), 0);
+        }
+        for (text, at) in [
+            (r"\u0061bstract new", 0),
+            (r"abstract n\u0065w", 9),
+            (r"n\u0065w", 0),
+            ("new /* */ X", 10),
+            ("new <T> ;", 8),
+            ("new (x)   ;", 10),
+        ] {
+            let mut s = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(text.as_bytes(), &mut s, request(false), CONSTRUCTOR),
+                Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == at
+            ));
+        }
+        let mut s = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b"/*", &mut s, request(false), CONSTRUCTOR),
+            Err(StageError::Parse(ParseError::Lexical(
+                LexError::UnterminatedComment { offset: 2 }
+            )))
+        ));
+    }
+
+    #[test]
+    fn probe_cut_precedes_the_optional_arrow_and_pending_restores_the_original_prefix() {
+        let mut s = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            primitive(b"new () => other", &mut s, request(true), CONSTRUCTOR),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 6 }))
+        ));
+        for (rule, text, probe) in [
+            (FUNCTION, "p (public x)=>number", false),
+            (FUNCTION, "p <T>(x)=>number", true),
+            (CONSTRUCTOR, "p abstract new <T>(x)=>number", false),
+            (CONSTRUCTOR, "p new number", true),
+        ] {
+            let src = text.as_bytes();
+            let mut s = Parser::empty(Mode::Ts);
+            let mut q = request(probe);
+            let name = Rule::Node(NodeRule::BindingIdentifier);
+            assert!(probe_incremental(src, &mut s, q, name).is_ok());
+            q.pos = 1;
+            assert!(matches!(
+                probe_incremental(src, &mut s, q, rule),
+                Err(StageError::Pending(Rule::Node(NodeRule::Type)))
+            ));
+            assert_eq!(s.log.checkpoint(), 1);
+            assert_eq!(s.log.token(0).unwrap().span.stop, 1);
+            assert!(s.log.token(1).is_none());
+        }
+    }
+
+    #[test]
+    fn the_first_child_spends_depth_even_when_no_parameters_follow() {
+        let mut q = request(false);
+        q.depth = 1;
+        for (rule, text) in [(FUNCTION, "number"), (CONSTRUCTOR, "new X")] {
+            let mut s = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(text.as_bytes(), &mut s, q, rule),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
         }
     }
 }
