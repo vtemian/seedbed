@@ -770,7 +770,8 @@ private def atomSites : List NodeSite :=
    ⟨.property_name, ⟨"bigint", by decide⟩, id, "({", ":0})", bigints⟩,
    ⟨.property_name, ⟨"string", by decide⟩, id, "({", ":0})", strings⟩]
 
-private def nodeCases (group : String) (subjects : List NodeSite) : IO (Array Json) := do
+private def nodeCases (group : String) (subjects : List NodeSite)
+    (probe := false) : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     for site in subjects do
@@ -782,6 +783,7 @@ private def nodeCases (group : String) (subjects : List NodeSite) : IO (Array Js
         let name := s!"{group}{cases.size}.{ext}"
         let some kind := FileKind.ofName name | throw (IO.userError s!"Unknown file kind {name}")
         let ctx := Initial.Context.forFile kind false
+        let ctx := if probe then ctx.enter .typeProbe else ctx
         let .hit value stop tr := Initial.run grammar src (ranks.fuel src) site.rule ctx pos
           | throw (IO.userError s!"Expected {rule} in {text}")
         let n := site.node value
@@ -2251,6 +2253,32 @@ private def namePartMisses : IO (Array Json) :=
     (.single_parameter, "const f =", "(x) => 1;"), (.property_access, "obj.", ";"),
     (.property_access, "obj.", "\nx in y;"), (.property_access, "obj.", "/*π\n*/ #x in y;")]
 
+private def typeWordSites : List NodeSite :=
+  let primitives := (dottedKeywords ++ [voidType]).map fun leaf =>
+    (⟨.keyword_type, leaf.label, id, "let x:", ";", [leaf.label.val]⟩ : NodeSite)
+  primitives ++
+    [⟨.this_type, ⟨"this", by decide⟩, id, "let x:", ";", ["this", "this is T"]⟩,
+     ⟨.async_arrow_head, ⟨"async", by decide⟩, id, "const f =", ";",
+      ["async x => x", "async /*π*/ () => 1", "async <T,>(x: T) => x"]⟩]
+
+private def typeProbeSites : List NodeSite :=
+  [⟨.this_type, ⟨"this", by decide⟩, id, "let x:", ";", ["this", "th\\u0069s", "\\u{74}his"]⟩,
+   ⟨.async_arrow_head, ⟨"async", by decide⟩, id, "const f =", " x => x;",
+    ["async", "as\\u0079nc", "\\u{61}sync"]⟩,
+   ⟨.keyword_type, ⟨"number", by decide⟩, id, "let x:", ";", ["number", "n\\u0075mber"]⟩,
+   ⟨.keyword_type, ⟨"any", by decide⟩, id, "let x:", ";", ["\\u{61}ny"]⟩,
+   ⟨.keyword_type, ⟨"void", by decide⟩, id, "let x:", ";", ["v\\u006fid", "vo\\u{69}d"]⟩]
+
+private def typeWordMissSites : List (Rule × String × String) :=
+  [(.this_type, "let x:", "T;"), (.keyword_type, "let x:", "T;"),
+   (.keyword_type, "let x:", "n\\u0075mber /*π\n*/ .X;"),
+   (.keyword_type, "let x:", "\\u{61}ny.X;"), (.async_arrow_head, "const f =", "x => x;"),
+   (.async_arrow_head, "const f =", "async\nx => x;"),
+   (.async_arrow_head, "const f =", "async /*π\n*/ x => x;")] ++
+  dottedKeywords.map fun leaf => (.keyword_type, "let x:", leaf.label.val ++ ".X;")
+
+private def typeWordMisses := missCases "typeWordMiss" typeWordMissSites
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2261,6 +2289,9 @@ private def probeGroups : List ProbeGroup := [
   [("expressionTypes", expressionTypeCases)],
   [("sources", sourceCases)],
   [("names", nameCases)],
+  [("typeWords", nodeCases "typeWord" typeWordSites),
+   ("probedWords", nodeCases "probedWord" typeProbeSites true),
+   ("typeWordMisses", typeWordMisses)],
   [("terminals", terminalCases), ("terminalMisses", terminalMisses)],
   [("nameParts", nodeCases "namePart" namePartSites), ("namePartMisses", namePartMisses)],
   [("assignments", binaryPairs true), ("operators", operatorCases)],

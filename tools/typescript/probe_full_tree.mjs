@@ -37,6 +37,7 @@ const {
   jsdocChecks, declarations, modules, pragmas, arrows, callables, classes, jsx, angles,
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
   typeParameters, modifiers, decorators, decoratorLists,
+  typeWords, probedWords, typeWordMisses,
   thisParameters, parameters, parameterLists, terminals, terminalMisses,
   nameParts, namePartMisses,
 } = JSON.parse(raw)
@@ -3090,6 +3091,72 @@ for (const { name, text, rule, pos } of namePartMisses) {
   }
   assert.equal(view.offset(next.pos), pos, text)
   rustRule(file, rule, pos, null, [])
+}
+
+function typeWordNode(file, rule) {
+  const { type, initializer } = file.statements[0].declarationList.declarations[0]
+  if (rule !== 'async_arrow_head') return ts.isTypePredicateNode(type) ? type.parameterName : type
+  assert.ok(ts.isArrowFunction(initializer) && initializer.modifiers?.length === 1, file.text)
+  return initializer.modifiers[0]
+}
+
+const typeWordLabels = [...typeKeywords, 'this', 'async']
+const typeWordCoverage = new Map(['ts', 'tsx', 'd.ts'].map(ext => [ext, new Set()]))
+for (const [probe, samples] of [[false, typeWords], [true, probedWords]]) {
+  for (const { name, text, rule, label, tree, trace } of samples) {
+    const file = parse(name, text)
+    const view = sourceView(file)
+    const node = typeWordNode(file, rule)
+    const pos = view.offset(node.pos)
+    const raw = view.raw(node)
+    const seen = typeWordCoverage.get(name.slice(name.indexOf('.') + 1))
+    assert.equal(node.pos, text.indexOf(' /*🍐*/ '), text)
+    assert.equal(node.kind, label === 'this' ? k.ThisType : ts.stringToToken(label), text)
+    assert.equal(rule, label === 'this' ? 'this_type' : label === 'async' ? 'async_arrow_head' : 'keyword_type')
+    if (probe && raw.includes('\\')) {
+      const span = view.span(node)
+      assert.deepEqual(file.parseDiagnostics.map(d => [d.code, view.diagnostic(d)]), [[1260, span]], text)
+      const clean = parse(name, text.replace(raw, label))
+      const plain = typeWordNode(clean, rule)
+      assert.equal(node.flags, plain.flags | ts.NodeFlags.ThisNodeHasError, text)
+      assert.deepEqual(tree, { ...projectFull(clean, layouts, plain), span }, text)
+      assert.deepEqual(trace, [['normal', scannerOracle(file, view)(pos, 'normal')]], text)
+      seen.add('escaped.' + rule)
+    } else {
+      assert.equal(raw, label, text)
+      compareLeaf(file, node, tree, trace)
+      seen.add(probe ? 'probe.' + rule : label)
+    }
+    const context = probe ? (file.isDeclarationFile ? 'ambientProbe' : 'typeProbe') : undefined
+    rustRule(file, rule, pos, tree, trace, context)
+  }
+}
+
+for (const { name, text, rule, pos } of typeWordMisses) {
+  const file = parse(name, text)
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const { type, initializer } = file.statements[0].declarationList.declarations[0]
+  const seen = typeWordCoverage.get(name.slice(name.indexOf('.') + 1))
+  const next = type ?? initializer
+  assert.equal(sourceView(file).offset(next.pos), pos, text)
+  if (rule === 'async_arrow_head') {
+    if (ts.isIdentifier(next)) {
+      assert.equal(next.text, 'async', text)
+      assert.ok(ts.isArrowFunction(file.statements[1].expression), text)
+      seen.add('lineBreak')
+    } else assert.ok(ts.isArrowFunction(next) && !next.modifiers, text)
+  } else {
+    assert.ok(ts.isTypeReferenceNode(next), text)
+    if (ts.isQualifiedName(next.typeName)) seen.add('dot.' + next.typeName.left.text)
+  }
+  seen.add('miss.' + rule)
+  rustRule(file, rule, pos, null, [])
+}
+for (const [ext, seen] of typeWordCoverage) {
+  const rules = ['this_type', 'async_arrow_head', 'keyword_type']
+  assert.deepEqual(seen, new Set([...typeWordLabels, 'lineBreak',
+    ...typeKeywords.filter(x => x !== 'void').map(x => 'dot.' + x),
+    ...rules.flatMap(rule => ['probe.', 'escaped.', 'miss.'].map(tag => tag + rule))]), ext)
 }
 
 const atomKinds = new Map([
