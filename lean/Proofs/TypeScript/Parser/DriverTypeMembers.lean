@@ -58,7 +58,7 @@ private theorem rest_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ct
       rw [hd, ← cursor] at post
       obtain ⟨more, reply⟩ := post
       have grow := ext.trans more
-      rw [resume, resume_signature, after_item]
+      simp only [resume, resume_signature, after_item]
       cases r with
       | Err err =>
         cases err with
