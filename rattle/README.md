@@ -879,7 +879,12 @@ boundary bypasses the full parser. A miss or a hit before a boundary
 restarts the full parser at the original position and depth with the
 primary call's final state. A primary error propagates immediately.
 The shortcut accepts fresh primary results under the growth
-condition. Its current proof uses the absent-bracket condition.
+condition. `linked/SliceInput.antt` expresses the slice conditions
+in terms of a child expression condition. Each shortcut can thus
+reach a subscript containing another expression, including another
+shortcut. The range, named expression and starred item paths use
+the same child index. This index decreases on nested expressions
+and leaves the runtime depth budget unchanged.
 
 `ExpressionEntry.roll` lets the alternative of a conditional and
 the body of a lambda use the same expression proof recursively.

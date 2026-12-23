@@ -16,7 +16,7 @@ from Rattle.seedbed_python.specs.ExpressionEntry use roll
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, leaf, depth, prove
 from Rattle.seedbed_python.specs.NamedExpr use Enabled as Named
 from Rattle.seedbed_python.specs.Ordered use Evidence
-from Rattle.seedbed_python.specs.SliceBounds use Required
+from Rattle.seedbed_python.specs.SliceInput use Required, One, Named as IndexedNamed
 from RattleGenerated.Prelude use List
 from std.Path use ◌≡◌
 
@@ -39,13 +39,13 @@ one n = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId s
     (leaf word_code project.tree-NodeId parse-named-expression Named))
 
 abbrev single : ℕ → Node
-single n = reject model.TokenKind-comma-con parse-slice (one n).1
+single n = reject model.TokenKind-comma-con parse-slice (One (roll n))
 
 abbrev starred : ℕ → Node
 starred n = depth word_code project.tree-NodeId (prefix parse-expression (roll n) star model.TokenKind-star-con)
 
 abbrev alternative : ℕ → Node
-alternative n = alt word_code project.tree-NodeId parse-slice (one n).1
+alternative n = alt word_code project.tree-NodeId parse-slice (One (roll n))
     (leaf word_code project.tree-NodeId parse-starred-expression (starred n).1)
 
 abbrev pub Solo : ℕ → Domain
@@ -54,12 +54,20 @@ Solo n = (single n).1
 abbrev pub Item : ℕ → Domain
 Item n = (alternative n).1
 
+named : (n : ℕ) (xs : List ℕ) (old : rt.parser-Parser) (i d : ℕ) →
+    IndexedNamed (roll n) xs old i d → Named xs old i d
+named n xs old i d h m eq =
+    let a = h m eq in
+    (λ j e start. (n, a.0 j e start), λ mid miss. (n, a.1 mid miss))
+
 abbrev pub Slice : Evidence
-Slice = Indexed parse-slice one
+Slice xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId parse-slice (One (roll n)) xs old new i d r
 
 pub slice_rule_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
     Paths parse-slice one xs old new i d r → Slice xs old new i d r
-slice_rule_model = via parse-slice one (λ n j src s p d. parse-slice-eq_def src s p d j)
+slice_rule_model xs old new i d r h n ready =
+    via parse-slice one (λ f j src s p b. parse-slice-eq_def src s p b j) xs old new i d r h n
+        (λ m eq. let a = ready m eq in (a.0, λ mid miss. named n xs mid i m (a.1 mid miss)))
 
 abbrev pub Single : Evidence
 Single = Indexed single-slice single

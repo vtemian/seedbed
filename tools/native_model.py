@@ -430,6 +430,7 @@ from Rattle.seedbed_python.specs.IndexGrowth use Active as ActivePrimary
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     imports = f"""from {module} use Supported as StaticRules, begin_growth, keep_growth, stop_early, end_growth
 from Rattle.seedbed_python.specs.StopGrowth use Stop
+from Prim.Native.Nat use suc as nextIndex
 from Rattle.seedbed_python.specs.IndexGrowth use Later
 from Rattle.seedbed_python.specs.GuardedGrowth use begin_loop, keep_loop, end_loop, stop_loop
 from Rattle.seedbed_python.specs.Atom use Allowed as atomAllowed
@@ -584,7 +585,7 @@ def expression_entry(target):
     def attempt(who, tail):
         return f"""inl (grind only (known.can_try_primary.ensures.model, {who}.if-can_try_primary.is),
             ({who}.sub.passed, {who}.borrow-parse_primary.new, {who}.parse_primary-found.result,
-             {who}.parse_primary-found.ensures.primary 0, {tail}))"""
+             {who}.parse_primary-found.ensures.primary (nextIndex f), {tail}))"""
 
     error = "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)"
     hit = """inr (inr (known.in-Some.field-0, grind default_tactic,
@@ -3787,7 +3788,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "SliceBounds", "SliceChoice", "Tuples", "BinaryOperator", "BinaryStep", "BinaryStart",
+               "LookaheadRules", "OptionalMatch", "SliceInput", "SliceBounds", "SliceChoice", "Tuples", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",

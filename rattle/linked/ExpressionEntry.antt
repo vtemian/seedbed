@@ -31,7 +31,8 @@ use Rattle.seedbed_python.specs.Conditional as cond
 use Rattle.seedbed_python.specs.LambdaExpr as lamb
 from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoRead use Get
-from Rattle.seedbed_python.specs.PrimaryEntry use Parse as parse_primary, Available as CanStart
+from Rattle.seedbed_python.specs.PrimaryEntry use With as parse_primary, Using as CanStart
+from Rattle.seedbed_python.specs.SliceInput use Later
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, Outcome, chain, attempt
@@ -82,7 +83,7 @@ mod _ (F : Domain) (xs : List ℕ) (old : Parser) (i d : ℕ) where
   Retry mid (Some z) = End mid z.end false → lamb.Enabled F xs mid i d
 
   abbrev Available : Type 0
-  Available = CanStart xs old i (d - 14) × ((mid : Parser) (m : Option Hit) →
+  Available = CanStart (Later F) xs old i (d - 14) × ((mid : Parser) (m : Option Hit) →
       Exact parse-primary xs old mid i (d - 14) (Ok m) → Retry mid m)
 
   abbrev pub Need : Type 0
@@ -101,7 +102,7 @@ mod _ (F : Domain) (xs : List ℕ) (old : Parser) (i d : ℕ) where
         (End mid z.end false × Fallback mid)
 
     abbrev Attempt : Type 0
-    Attempt = (14 ≤ d) × (mid : Parser) × (v : NativeStep) × parse_primary xs old mid i (d - 14) v ×
+    Attempt = (14 ≤ d) × (mid : Parser) × (v : NativeStep) × parse_primary (Later F) xs old mid i (d - 14) v ×
         Outcome mid new r (Next mid) v
 
     abbrev Open : Type 0

@@ -25,6 +25,7 @@ from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Results use Word, result
 from Rattle.seedbed_python.specs.SingleNode use Cases as boundary, read, scan
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, chain, attempt
+from Rattle.seedbed_python.specs.SliceInput use Reader, Exact, Need, Post, Before, stride, upper, Required
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
 from Rattle.seedbed_python.specs.TokenChoice use pick
@@ -33,14 +34,6 @@ from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 abbrev Parser : Type 0
 Parser = rt.parser-Parser
-
-abbrev pub Reader : Type 0
-Reader = Bytes → model.Parser → Count → Count → Run pair
-
-abbrev pub Exact : Reader → List ℕ → Parser → Parser → ℕ → ℕ → Output → Type 0
-Exact f xs old new i d r = (src : Bytes) (s : model.Parser) (p b : Count) →
-    xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → d ≡ count b →
-    Agrees pair project_pair (f src s p b) r new
 
 abbrev Contract : Type 1
 Contract = List ℕ → Parser → Parser → ℕ → ℕ → Output → Type 0
@@ -54,9 +47,6 @@ bound_model xs old new i d r v h cases n ready src s p b bytes same pos budget =
     let a = chain match_code pair (resume p) hit project_pair new new r (Cases r (None, i) take)
         (parse-expression src s p b) v (h n ready src s p b bytes same pos budget) cases (value i p r new pos) in
     (a.0, optional-expression-eq_def src s p b ∙ a.1, a.2)
-
-abbrev pub Need : Domain → Domain
-Need E xs old i d = Has old.tokens i rt.token-TokenKind.Colon → E xs old (i + 1) d
 
 abbrev pub Stride : Contract
 Stride xs old new i d r = (n : ℕ) → Need (roll n) xs old i d → Exact slice_step xs old new i d r
@@ -88,20 +78,14 @@ stride_model xs old new i d r h n ready src s p b bytes same pos budget =
 abbrev Pair : Type 0
 Pair = Maybe Word × Count
 
-abbrev Post : Type 1
-Post = Parser → Value → Type 0
-
 mod _ (f : Reader) (E : Domain) (xs : List ℕ) (old : Parser) (i d : ℕ) where
-  abbrev Before : Post → Type 0
-  Before R = E xs old i d × ((mid : Parser) (x : Value) → Exact f xs old mid i d (Ok x) → R mid x)
-
   mod _ (new : Parser) (r : NativeStep) (Q : Post) where
     abbrev Call : Type 0
     Call = (mid : Parser) × (v : Output) × (E xs old i d → Exact f xs old mid i d v) ×
         (((e : rt.error-ParseError) × (v ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
         ((x : Value) × (v ≡ Ok x) × Q mid x))
 
-    pub read_bound : (R : Post) → Before R → Call → (src : Bytes) (s : model.Parser) (p b : Count) →
+    pub read_bound : (R : Post) → Before f E xs old i d R → Call → (src : Bytes) (s : model.Parser) (p b : Count) →
         xs ≡ source src → old ≡ project.parser-Parser s → i ≡ count p → d ≡ count b →
         (k : Pair → model.Parser → Run match_code) →
         ((mid : Parser) (x : Pair) (t : model.Parser) → mid ≡ project.parser-Parser t →
@@ -118,16 +102,6 @@ mod _ (f : Reader) (E : Domain) (xs : List ℕ) (old : Parser) (i d : ℕ) where
         ] in
         chain pair match_code k project_pair hit h.0 new r post (f src s p b) h.1
             (proof src s p b bytes same pos budget) a (λ x t eq y. next h.0 x t eq y.0 y.1)
-
-abbrev stride : Domain → List ℕ → ℕ → Post
-stride E xs d mid y = Need E xs mid y.1 d
-
-abbrev upper : Domain → List ℕ → ℕ → Post
-upper E xs d mid x = Has mid.tokens x.1 rt.token-TokenKind.Colon →
-    Before optional-expression E xs mid (x.1 + 1) d (stride E xs d)
-
-abbrev pub Required : Domain → Domain
-Required E xs old i d = Before optional-expression E xs old i d (upper E xs d)
 
 abbrev done : Post
 done mid x = ⊤
