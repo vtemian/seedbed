@@ -169,6 +169,9 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolve t value).bind fun child => (resolve t lit).map fun literal =>
         .mk span .templateLiteralTypeSpan (.child child (.child literal .nil)) flags
     | .LiteralType i => (resolve t i).map fun child => .mk span .literalType (.child child .nil) flags
+    | .TypeAssertionExpression i j =>
+      (resolve t i).bind fun ty => (resolve t j).map fun value =>
+        .mk span .typeAssertionExpression (.child ty (.child value .nil)) flags
     | .PrefixUnaryExpression k i => (resolve t i).bind fun child => decodeUnary k child span flags
     | .PostfixUnaryExpression k i => (resolve t i).bind fun child => decodePostfix k child span flags
     | .AwaitExpression i => (resolve t i).map fun child =>

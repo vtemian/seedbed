@@ -153,6 +153,7 @@ pub enum Kind {
     TemplateLiteralType(NodeId, Items),
     TemplateLiteralTypeSpan(NodeId, NodeId),
     LiteralType(NodeId),
+    TypeAssertionExpression(NodeId, NodeId),
     PrefixUnaryExpression {
         operator: TokenKind,
         operand: NodeId,

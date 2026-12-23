@@ -353,6 +353,12 @@ fn unary_fields(
     state: &full::Parser,
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
+    if let full::Kind::TypeAssertionExpression(ty, id) = node.kind {
+        let annotation = node_by_id(src, state, ty)?;
+        let value = node_by_id(src, state, id)?;
+        let fields = format!(r#"["type",{annotation}],["expression",{value}]"#);
+        return Ok(("TypeAssertionExpression", fields));
+    }
     let (name, operator, operand) =
         if let full::Kind::PrefixUnaryExpression { operator, operand } = node.kind {
             ("PrefixUnaryExpression", operator, operand)
@@ -965,9 +971,9 @@ fn node_fields(
         full::Kind::DeleteExpression(id) => expression_fields(src, state, "DeleteExpression", id)?,
         full::Kind::TypeOfExpression(id) => expression_fields(src, state, "TypeOfExpression", id)?,
         full::Kind::VoidExpression(id) => expression_fields(src, state, "VoidExpression", id)?,
-        full::Kind::PrefixUnaryExpression { .. } | full::Kind::PostfixUnaryExpression { .. } => {
-            unary_fields(src, state, node)?
-        }
+        full::Kind::PrefixUnaryExpression { .. }
+        | full::Kind::PostfixUnaryExpression { .. }
+        | full::Kind::TypeAssertionExpression(..) => unary_fields(src, state, node)?,
         ArrayLiteralExpression(..) | ObjectLiteralExpression(..) => {
             collection_fields(src, state, node)?
         }

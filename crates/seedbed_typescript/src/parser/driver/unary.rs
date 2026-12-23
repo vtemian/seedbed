@@ -1,5 +1,5 @@
 use super::yield_expression::same_line_operand;
-use super::{Frame, Next, Reply, Step, failed, pending, publish};
+use super::{Frame, Next, Reply, Step, failed, missing_expression, pending, publish};
 use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::dispatch::{StageError, Value};
@@ -101,25 +101,116 @@ pub(super) fn await_start(src: &[u8], state: &mut Parser, inner: Request) -> Ste
     operand(state, inner, kw)
 }
 
-pub(super) fn assertion(src: &[u8], mode: Mode, inner: Request) -> Step {
-    if matches!(mode, Mode::Tsx) {
+pub(super) struct Assertion {
+    saved: usize,
+    start: usize,
+    child: Request,
+}
+
+pub(super) fn assertion(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+    if matches!(state.mode, Mode::Tsx) {
         return failed(ParseError::Miss);
     }
-    let left = match scan(src, inner.pos, Goal::Normal, mode) {
+    let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
     if left.kind != TokenKind::Less {
         return failed(ParseError::Miss);
     }
+    let child = Request {
+        pos: left.span.stop,
+        ..inner
+    };
+    let head = Assertion {
+        saved: state.log.checkpoint(),
+        start: left.span.start,
+        child,
+    };
+    if let Err(e) = state.log.push(left) {
+        return failed(e);
+    }
     Step::Call(
         Rule::Node(NodeRule::Type),
-        Request {
-            pos: left.span.stop,
-            ..inner
-        },
-        Frame::Forward,
+        child,
+        Frame::AssertionType(head),
     )
+}
+
+fn exhausted(state: &mut Parser, saved: usize) -> Step {
+    state.log.rewind(saved);
+    failed(ParseError::Exhausted)
+}
+
+pub(super) fn asserted_type(
+    src: &[u8],
+    state: &mut Parser,
+    head: &Assertion,
+    reply: Reply,
+) -> Step {
+    let ty = match reply {
+        Ok(Value::Node(ty)) => ty,
+        Err(StageError::Parse(ParseError::Miss)) => {
+            return failed(ParseError::SyntaxError {
+                offset: head.child.pos,
+            });
+        }
+        Err(StageError::Parse(ParseError::Exhausted)) => return exhausted(state, head.saved),
+        Err(StageError::Pending(target)) => return pending(state, head.saved, target),
+        other => return Step::Done(other),
+    };
+    let right = match scan(src, ty.span.stop, Goal::TypeDelimiter, state.mode) {
+        Ok(t) => t,
+        Err(e) => return failed(ParseError::Lexical(e)),
+    };
+    if right.kind != TokenKind::Greater {
+        return failed(ParseError::SyntaxError {
+            offset: right.span.start,
+        });
+    }
+    let child = Request {
+        pos: right.span.stop,
+        ..head.child
+    };
+    if let Err(e) = state.log.push(right) {
+        return failed(e);
+    }
+    let next = Assertion {
+        saved: head.saved,
+        start: head.start,
+        child,
+    };
+    Step::Call(
+        Rule::Node(NodeRule::UnaryExpression),
+        child,
+        Frame::AssertionOperand(next, ty.id),
+    )
+}
+
+pub(super) fn asserted_operand(
+    src: &[u8],
+    state: &mut Parser,
+    head: &Assertion,
+    ty: NodeId,
+    reply: Reply,
+) -> Step {
+    match reply {
+        Ok(Value::Node(value)) => publish(
+            state,
+            Node {
+                span: Span {
+                    start: head.start,
+                    stop: value.span.stop,
+                },
+                context: head.child.context,
+                kind: Kind::TypeAssertionExpression(ty, value.id),
+            },
+        ),
+        Err(StageError::Parse(ParseError::Miss)) => missing_expression(src, state, head.child.pos),
+        Err(StageError::Parse(ParseError::Exhausted)) => exhausted(state, head.saved),
+        Err(StageError::Pending(target)) => pending(state, head.saved, target),
+        other => Step::Done(other),
+    }
 }
 
 pub(super) fn fallback(inner: Request, jsx: bool) -> Step {
@@ -245,7 +336,7 @@ pub(super) fn postfix(src: &[u8], state: &mut Parser, context: Context, reply: R
 mod tests {
     use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, JsxEntry, Kind, Parsed, Parser, Request, StageError, Value};
-    use crate::{AccessRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{AccessRule, Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const UNARY: Rule = Rule::Node(NodeRule::UnaryExpression);
     const UPDATE: Rule = Rule::Node(NodeRule::UpdateExpression);
@@ -461,6 +552,121 @@ mod tests {
             Err(StageError::Parse(ParseError::Miss))
         ));
         assert_eq!(state.log.checkpoint(), 0);
+    }
+
+    fn after_keyword(src: &[u8], state: &mut Parser, q: Request) -> Step {
+        let mark = state.log.checkpoint();
+        let Step::Call(Rule::Node(NodeRule::Type), child, frame) = enter(src, state, q, ASSERTION)
+        else {
+            panic!("expected an assertion type")
+        };
+        let left = state.log.token(mark).unwrap();
+        assert!(matches!(left.goal, Goal::Normal));
+        assert!(left.kind == TokenKind::Less);
+        assert_eq!((child.pos, child.depth), (left.span.stop, q.depth - 1));
+        assert!(child.context.decorator && !child.context.allow_in);
+        assert!(matches!(child.context.jsx_entry, JsxEntry::Attribute));
+        let ty = probe_incremental(src, state, child, Rule::Node(NodeRule::KeywordType));
+        resume(src, state, frame, ty)
+    }
+
+    #[test]
+    fn assertion_siblings_share_depth_and_keep_type_before_operand() {
+        let src = b"  <number> !x";
+        let mut state = Parser::empty(Mode::Ts);
+        let Step::Call(Rule::Node(NodeRule::UnaryExpression), child, frame) =
+            after_keyword(src, &mut state, request(16))
+        else {
+            panic!("expected an assertion operand")
+        };
+        assert_eq!((child.pos, child.depth), (10, 15));
+        assert!(child.context.decorator && !child.context.allow_in);
+        assert!(matches!(child.context.jsx_entry, JsxEntry::Attribute));
+        let operand = probe_incremental(src, &mut state, child, UNARY);
+        let Step::Done(Ok(Value::Node(p))) = resume(src, &mut state, frame, operand) else {
+            panic!("expected a type assertion")
+        };
+        assert_eq!((p.span.start, p.span.stop), (2, src.len()));
+        let root = state.node(p.id).unwrap();
+        assert!(matches!(root.context.jsx_entry, JsxEntry::Attribute));
+        let Kind::TypeAssertionExpression(ty, value) = root.kind else {
+            panic!("expected a type assertion")
+        };
+        assert!(matches!(
+            state.node(ty).unwrap().kind,
+            Kind::KeywordType(TokenKind::KwNumber)
+        ));
+        assert!(matches!(
+            state.node(value).unwrap().kind,
+            Kind::PrefixUnaryExpression { .. }
+        ));
+        assert_eq!(state.log.checkpoint(), 5);
+        let close = state.log.token(2).unwrap();
+        assert!(matches!(close.goal, Goal::TypeDelimiter));
+        assert!(close.kind == TokenKind::Greater);
+    }
+
+    #[test]
+    fn assertions_cut_the_type_validate_the_close_and_recover_missing_operands() {
+        for (text, at) in [("<   ;", 1), ("<number   ;", 10)] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                after_keyword(text.as_bytes(), &mut state, request(4)),
+                Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset }))) if offset == at
+            ));
+        }
+        for text in ["< /*", "<void /*"] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                after_keyword(text.as_bytes(), &mut state, request(4)),
+                Step::Done(Err(StageError::Parse(ParseError::Lexical(
+                    LexError::UnterminatedComment { offset }
+                )))) if offset == text.len()
+            ));
+        }
+        for (text, at) in [
+            ("<number>   ;", 11),
+            ("<number> // trailing", 8),
+            ("<number>>=x", 8),
+        ] {
+            let mut state = Parser::empty(Mode::Ts);
+            let src = text.as_bytes();
+            let Step::Call(Rule::Node(NodeRule::UnaryExpression), child, frame) =
+                after_keyword(src, &mut state, request(4))
+            else {
+                panic!("expected an assertion operand")
+            };
+            assert_eq!(child.pos, 8);
+            let miss = Err(StageError::Parse(ParseError::Miss));
+            assert!(matches!(
+                resume(src, &mut state, frame, miss),
+                Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset }))) if offset == at
+            ));
+        }
+    }
+
+    #[test]
+    fn pending_assertion_operands_restore_the_prefix_before_the_type() {
+        let src = b"p<number>x";
+        let mut state = Parser::empty(Mode::Ts);
+        let name = Rule::Node(NodeRule::IdentifierReference);
+        let _ = parsed(src, &mut state, request(1), name);
+        let mut q = request(4);
+        q.pos = 1;
+        let Step::Call(Rule::Node(NodeRule::UnaryExpression), _, frame) =
+            after_keyword(src, &mut state, q)
+        else {
+            panic!("expected an assertion operand")
+        };
+        assert_eq!(state.log.checkpoint(), 4);
+        let pending = Err(StageError::Pending(Rule::Node(NodeRule::JsxFragment)));
+        assert!(matches!(
+            resume(src, &mut state, frame, pending),
+            Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::JsxFragment))))
+        ));
+        assert_eq!(state.log.checkpoint(), 1);
+        assert_eq!(state.log.token(0).unwrap().span.stop, 1);
+        assert!(state.log.token(1).is_none());
     }
 
     #[test]
