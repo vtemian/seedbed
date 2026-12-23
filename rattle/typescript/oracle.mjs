@@ -121,6 +121,30 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
+    if (recovery === 'doc-leading') {
+      const leading = [
+        '...\n* number', '...\r  *string', '...\r\n* T', '...\u2028* T[]', '...\u2029* T.ext',
+        '.../*\n*/ * T | U', '...// gap\n* "hello"', '...\n* (T)', '...\n* ?T',
+        '...\n* *', '...\n* /*c*/number', '...\n* number =', '...\n* -1', '...\n* true',
+        '...\n* this is T', '...\n* A<B>', '...\n* 𝒜.β[]', '...\n* 1[]', '...\n* (x: T) => U',
+        '...\n* [a: A]', '...\n* readonly T[]', '...\n* typeof X', '...\n* {a: T}',
+        '...\n* import("m").X', 'this: ...\n* number', 'new: ...\n* T', '...\n* A & B',
+        '...*', '...*=', '...\n*=', '...\n* * =', '...\nT', '...\n  number', '...\n*\n U'
+      ]
+      const invalid = [
+        '...\n*', '...\n* )', '...\n** number', '...\n*= number', '...\n* ...string',
+        '...\n* module:pkg/path', '... * number', '\n* number', '...\n* ,',
+        '...\n* * number', '...\n* X.', '...\n* @', '...\n* =>', '...\n* : T'
+      ]
+      for (const [status, rows] of [leading, invalid].entries()) {
+        for (const [i, row] of rows.entries()) {
+          for (const ext of ['.ts', '.tsx']) {
+            example(`doc-leading-${status}-${i}`, `type T = function(${row}): void`, status, ext)
+          }
+        }
+      }
+      return
+    }
     if (recovery === 'contexts') {
       example('doc-variadic', 'type T = function(...\n* number): void', 0)
       example('doc-indented', 'type T = function(...\n  *string): void', 0)
@@ -2318,7 +2342,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['doc-leading', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
