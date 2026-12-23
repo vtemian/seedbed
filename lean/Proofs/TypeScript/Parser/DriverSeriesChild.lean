@@ -1,0 +1,75 @@
+import Proofs.TypeScript.Parser.DriverSeriesLevel
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.type_series
+
+open Spec.TypeScript
+
+variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+  {depth : Nat} {pos : Usize} {done : NReply → NReply}
+
+theorem Ready.launch (h : Ready src s t head ctx depth pos done) (k : rule.NodeRule)
+    (phase : Phase) (plain : plainNode k = true) (strict : Full.ranks.strict (rule.decode (.Node k)) = true)
+    (result : NReply → NReply) (error : ∀ why, why ≠ .miss → result (.fail why) = .fail why)
+    (miss : ∀ u, full.Extends t u → u.log.tokens = t.log.tokens →
+      retry src u head phase ⦃ next out => Goal src s depth (done (result (.fail .miss))) next out ⦄)
+    (hit : ∀ (u : full.Parser) (item : full.Parsed) (v : Full.Node) (tr : Initial.Derivation),
+      full.Extends t u → full.NodeRel (specSource src) u item v item.span.stop.val →
+      pos.val ≤ item.span.stop.val →
+      u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens →
+      accept src u head phase item ⦃ next out =>
+        Goal src s depth (done (result (.hit v item.span.stop.val tr))) next out ⦄) :
+    Goal src s depth (done (result (nodeRun (specSource src) depth k ctx pos.val)))
+      (ask head pos k phase) t := by
+  have ih : Children src (child head pos).depth.val := h.level.symm ▸ h.children
+  apply Delivers.call (Nat.lt_succ_of_le h.level.le)
+    (ih.node (q := child head pos) k plain h.mode h.context h.ext.2.1)
+  intro answer u post
+  change dispatch.StagePost (NodeValue (specSource src)) t answer u
+    (nodeRun (specSource src) head.list.depth.val k ctx pos.val) at post
+  rw [h.level] at post
+  obtain ⟨more, reply⟩ := post
+  have grow := h.ext.trans more
+  rw [driver.resume, resume_type]
+  cases answer with
+  | Err err =>
+    cases err with
+    | Pending target =>
+      simp only [resume, h.saved]
+      apply pending_spec h.valid grow
+      rw [reply.2, error _ (by simp), h.failure]
+    | Parse e =>
+      cases e
+      case Miss =>
+        rw [reply.2]
+        exact miss u more reply.1
+      all_goals
+        simp only [resume, WP.spec_ok]
+        apply Delivers.done
+        refine ⟨grow, ?_⟩
+      case TooLarge => exact reply
+      all_goals rw [reply, error _ (by simp), h.failure]
+  | Ok x =>
+    obtain ⟨v, _, tr, answer, ⟨item, rfl, rel⟩, seen⟩ := reply
+    have progress := nodeProgress k strict h.bound answer
+    rw [rel.1] at progress
+    rw [answer, rel.1]
+    exact hit u item v tr more ⟨rfl, rel.2⟩ progress.1.le seen
+
+theorem Ready.member_spec (h : Ready src s t head ctx depth pos done) :
+    Goal src s depth (done (Initial.cutReply pos.val
+      (head.level.spec.read (calls src depth) ctx pos.val)))
+      (ask head pos head.level.child (.Member pos)) t := by
+  rw [read_eq]
+  apply h.launch _ _ head.level.plain head.level.strict (Initial.cutReply pos.val)
+  · intro why ne
+    cases why <;> first | rfl | contradiction
+  · intro u more _
+    simp only [retry, failed, Std.bind_ok, WP.spec_ok]
+    exact Delivers.done ⟨h.ext.trans more, h.failure _⟩
+  · intro u item v tr more rel lo seen
+    have next := h.next u item v tr more rel lo seen
+    cases hp : head.list.context.type_probe <;>
+      simp only [accept, hp, Bool.false_eq_true, ↓reduceIte] <;> exact next
+
+end seedbed_typescript.parser.driver.type_series

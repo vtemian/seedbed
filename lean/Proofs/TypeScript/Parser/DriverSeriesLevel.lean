@@ -1,0 +1,85 @@
+import Proofs.TypeScript.Parser.DriverChain
+import Proofs.TypeScript.Parser.DriverList
+import Proofs.TypeScript.Parser.DriverTypeOperatorOperand
+import Spec.TypeScript.Full.TypeSeriesRun
+import Spec.TypeScript.Full.ArrayItemsRun
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.type_series
+
+open Spec.TypeScript
+
+abbrev NReply := Initial.Reply Full.Node
+abbrev calls (src : Slice U8) (depth : Nat) :=
+  Initial.run (Full.incremental Full.driverRules) (specSource src) depth
+
+def Level.spec : Level → Full.TypeSeries
+  | .Intersection => .intersection
+  | .Union => .union
+
+def Level.child : Level → rule.NodeRule
+  | .Intersection => .TypeOperator
+  | .Union => .IntersectionType
+
+def Level.op : Level → token.TokenKind
+  | .Intersection => .Ampersand
+  | .Union => .Bar
+
+theorem member_eq (l : Level) : member l = ok l.child := by cases l <;> rfl
+
+theorem separator_eq (l : Level) : separator l = ok l.op := by cases l <;> rfl
+
+theorem op_eq (l : Level) : specTokenKind l.op = l.spec.token := by cases l <;> rfl
+
+theorem intersection_eq (l : Level) : intersection l = ok l.spec.isIntersection := by cases l <;> rfl
+
+theorem Level.plain (l : Level) : plainNode l.child = true := by cases l <;> rfl
+
+theorem Level.strict (l : Level) : Full.ranks.strict (rule.decode (.Node l.child)) = true := by
+  cases l <;> rfl
+
+theorem read_eq (l : Level) (src : Slice U8) (depth : Nat) (ctx : Initial.Context) (pos : Nat) :
+    l.spec.read (calls src depth) ctx pos = nodeRun (specSource src) depth l.child ctx pos := by
+  cases l <;> rfl
+
+def child (head : Head) (pos : Usize) : full.Request :=
+  ⟨pos, head.list.depth, head.list.context⟩
+
+def ask (head : Head) (pos : Usize) (k : rule.NodeRule) (phase : Phase) : Step :=
+  .Call (.Node k) (child head pos) (.Types (.Series head phase))
+
+theorem request_eq (head : Head) (pos : Usize) (k : rule.NodeRule) (phase : Phase) :
+    request head pos k phase = ok (ask head pos k phase) := rfl
+
+abbrev Goal (src : Slice U8) (s : full.Parser) (depth : Nat) (answer : NReply) :=
+  Delivers src (depth + 1) (nodePost src s answer)
+
+structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+    (depth : Nat) (pos : Usize) (done : NReply → NReply) : Prop where
+  valid : s.log.Valid
+  wide : U32.max < Usize.max
+  children : Children src depth
+  mode : ctx.mode = specMode t.mode
+  context : head.list.context = full.project ctx
+  level : head.list.depth.val = depth
+  saved : head.list.saved = s.log.live
+  ext : full.Extends s t
+  bound : pos.val ≤ (specSource src).length
+  failure : ∀ why, done (.fail why) = .fail why
+  next : ∀ (u : full.Parser) (item : full.Parsed) (v : Full.Node) (tr : Initial.Derivation),
+    full.Extends t u → full.NodeRel (specSource src) u item v item.span.stop.val →
+    pos.val ≤ item.span.stop.val →
+    u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens →
+    advance src u head item ⦃ k out => Goal src s depth (done (.hit v item.span.stop.val tr)) k out ⦄
+
+theorem Ready.grow {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+    {depth : Nat} {pos : Usize} {done : NReply → NReply} (h : Ready src s t head ctx depth pos done)
+    (more : full.Extends t u) (same : u.log.tokens = t.log.tokens) :
+    Ready src s u head ctx depth pos done := by
+  refine ⟨h.valid, h.wide, h.children, h.mode.trans (congrArg specMode more.1.symm),
+    h.context, h.level, h.saved, h.ext.trans more, h.bound, h.failure, ?_⟩
+  intro out item v tr ext rel lo tokens
+  rw [same] at tokens
+  exact h.next out item v tr (more.trans ext) rel lo tokens
+
+end seedbed_typescript.parser.driver.type_series
