@@ -39,33 +39,33 @@ one : (a b : Parser) (k : ℕ) → Token k → Emit k a b → Meaning a b
 one a b k kind d =
     (add nil k a.token.start b.end nil, simple kind, grind only (d.1, leaf k a b d))
 
-child : (deco : Bool) (a b : Parser) → (d : rule.Primary false a b (Ok tt)) →
+child : (deco : Bool) {ctor : Bool} (a b : Parser) → (d : rule.Primary ctor a b (Ok tt)) →
     Builds Primary a b → ((g : Goal) → Need (rule.PrimaryCalls deco d) g → Run g) → Nested (last b).kind → Meaning a b
-child deco a b d built next kind =
+child deco {ctor} a b d built next kind =
     let g = primary deco d (λ goal n. run (next goal n)) in
     let tree = action a b g.0 built.1 built.0 in
     (add nil (last b).kind a.token.start b.end tree.0, nested kind, tree.1)
 
-pub derive : (deco : Bool) {a b : Parser} → (d : rule.Primary false a b (Ok tt)) →
+pub derive : (deco : Bool) {ctor : Bool} {a b : Parser} → (d : rule.Primary ctor a b (Ok tt)) →
     Builds Primary a b → ((g : Goal) → Need (rule.PrimaryCalls deco d) g → Run g) → Meaning a b
-derive _ {a} {b} (rule.literal k d) _ _ = one a b a.token.kind (inl k) d
-derive _ {a} {b} (rule.super _ d _) _ _ = one a b 108 (grind) d
-derive _ {a} {b} (rule.dynamic _ _ _ d) _ _ = one a b 102 (grind) d
-derive _ {a} {b} (rule.name _ d) _ _ = one a b (cond (eqb a.token.kind 81) 81 80) (grind) d.1
-derive _ {a} {b} (rule.regex _ (closed {stop = j} _ _ _ _ d)) _ _ =
+derive _ {ctor} {a} {b} (rule.literal k d) _ _ = one a b a.token.kind (inl k) d
+derive _ {ctor} {a} {b} (rule.super _ d _) _ _ = one a b 108 (grind) d
+derive _ {ctor} {a} {b} (rule.dynamic _ _ _ d) _ _ = one a b 102 (grind) d
+derive _ {ctor} {a} {b} (rule.name _ d) _ _ = one a b (cond (eqb a.token.kind 81) 81 80) (grind) d.1
+derive _ {ctor} {a} {b} (rule.regex _ (closed {stop = j} _ _ _ _ d)) _ _ =
     one (record a { token = record { kind = 14; start = a.token.start; end = j; code = 0; offset = 0 } }) b 14 (grind) d
-derive _ {a} {b} (rule.meta {p} {q} {x} _ _ l r id eq) _ _ =
+derive _ {ctor} {a} {b} (rule.meta {p} {q} {x} _ _ l r id eq) _ _ =
     let row = leaf 80 q x id.1 in
     let out = after a p x l (after p q x r row) in
     (add nil 237 a.token.start b.end (add nil 80 q.token.start b.end nil), meta,
         grind only (eq, id.1.1, finish a x b 237 out eq))
-derive _ {a} {b} (rule.group {p} {x} _ token d eq) _ next =
+derive _ {ctor} {a} {b} (rule.group {p} {x} _ token d eq) _ next =
     let v = group.derive d next in
     (add nil 218 a.token.start b.end v.0, grouped v.1, finish a x b 218 (after a p x token v.2) eq)
-derive _ {a} {b} (rule.template _ _) _ next =
+derive _ {ctor} {a} {b} (rule.template _ _) _ next =
     let v = value.derive (next (template false a b (Ok tt)) refl) in
     (v.0, quoted v.1, v.2)
-derive _ {a} {b} (rule.collection {k} {x} delims d eq) _ next =
+derive _ {ctor} {a} {b} (rule.collection {k} {x} delims d eq) _ next =
     let values = arguments.derive d next in
     elim delims [
       | inl pair ↦
@@ -75,12 +75,12 @@ derive _ {a} {b} (rule.collection {k} {x} delims d eq) _ next =
           let fields : arguments.Series 20 values.0 = grind only (obj.1, values.1) in
           (add nil 211 a.token.start b.end values.0, object fields, finish a x b 211 values.2 (grind only (obj.1, eq)))
     ]
-derive deco {a} {b} (rule.construct {p} {x} start room token d eq) built next =
+derive deco {ctor} {a} {b} (rule.construct {p} {x} start room token d eq) built next =
     let kind : (last b).kind ≡ 215 = (closed-root a x (enter b) 215 eq).1 in
-    child deco a b (rule.construct {p = p} {x = x} start room token d eq) built next (inl kind)
-derive deco {a} {b} (rule.function {p} kw token d root) built next =
-    child deco a b (rule.function {p = p} kw token d root) built next (grind only ((root refl).1))
-derive deco {a} {b} (rule.decorated kw d root) built next =
-    child deco a b (rule.decorated kw d root) built next (grind only ((root refl).1))
-derive deco {a} {b} (rule.class kw room d root) built next =
-    child deco a b (rule.class kw room d root) built next (grind only ((root refl).1))
+    child deco {ctor = ctor} a b (rule.construct {p = p} {x = x} start room token d eq) built next (inl kind)
+derive deco {ctor} {a} {b} (rule.function {p} kw token d root) built next =
+    child deco {ctor = ctor} a b (rule.function {p = p} kw token d root) built next (grind only ((root refl).1))
+derive deco {ctor} {a} {b} (rule.decorated kw d root) built next =
+    child deco {ctor = ctor} a b (rule.decorated kw d root) built next (grind only ((root refl).1))
+derive deco {ctor} {a} {b} (rule.class kw room d root) built next =
+    child deco {ctor = ctor} a b (rule.class kw room d root) built next (grind only ((root refl).1))
