@@ -50,33 +50,35 @@ theorem OptionalNode.resolve (h : OptionalNode src s a b) :
     rfl
 
 private def bindingNode (head : Head) (i : Option full.Parsed) : full.Node :=
-  ⟨⟨(head.dots.getD head.«name»).span.start, (i.getD head.«name»).span.stop⟩,
-    head.context, .BindingElement (head.dots.map full.Parsed.id) none head.«name».id
+  ⟨⟨(head.dots.getD (head.property.getD head.«name»)).span.start, (i.getD head.«name»).span.stop⟩,
+    head.context, .BindingElement (head.dots.map full.Parsed.id)
+      (head.property.map full.Parsed.id) head.«name».id
       (i.map full.Parsed.id)⟩
 
 private theorem wrap_eq (state : full.Parser) (head : Head) (i : Option full.Parsed) :
     wrap state head i = publish state (bindingNode head i) := by
-  rcases head with ⟨saved, context, dots, binding⟩
-  cases dots <;> cases i <;> simp only [wrap, Std.bind_ok] <;> rfl
+  rcases head with ⟨saved, context, dots, key, binding⟩
+  cases dots <;> cases key <;> cases i <;> simp only [wrap, Std.bind_ok] <;> rfl
 
-theorem wrap_spec {dots init : Option Full.Node} {binding : Full.Node}
+theorem wrap_spec {dots key init : Option Full.Node} {binding : Full.Node}
     (head : Head) (i : Option full.Parsed) (ctx : Initial.Context)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (hc : head.context = full.project ctx)
-    (hd : OptionalNode src s head.dots dots) (hn : full.NodeRel src s head.«name» binding next)
+    (hd : OptionalNode src s head.dots dots) (hk : OptionalNode src s head.property key)
+    (hn : full.NodeRel src s head.«name» binding next)
     (hi : OptionalNode src s i init)
-    (lo : (dots.getD binding).span.start ≤ (init.getD binding).span.stop) :
+    (lo : (dots.getD (key.getD binding)).span.start ≤ (init.getD binding).span.stop) :
     wrap s head i ⦃ step out =>
-      Published src s (Full.Node.binding ctx dots none binding init) (init.getD binding).span.stop
+      Published src s (Full.Node.binding ctx dots key binding init) (init.getD binding).span.stop
         step out ⦄ := by
-  have first := hd.getD hn
+  have first := hd.getD (hk.getD hn)
   have last := hi.getD hn
   have upper := last.2.2.bounds.2
   rw [first.2.1, last.2.1] at lo
   rw [last.2.1] at upper
   have bounds : (bindingNode head i).span.start.val ≤ (bindingNode head i).span.stop.val ∧
       (bindingNode head i).span.stop.val ≤ src.length := ⟨lo, upper⟩
-  have span : (Full.Node.binding ctx dots none binding init).span = specSpan (bindingNode head i).span := by
-    change (⟨(dots.getD binding).span.start, (init.getD binding).span.stop⟩ : Span) = _
+  have span : (Full.Node.binding ctx dots key binding init).span = specSpan (bindingNode head i).span := by
+    change (⟨(dots.getD (key.getD binding)).span.start, (init.getD binding).span.stop⟩ : Span) = _
     rw [first.2.1, last.2.1]
     rfl
   have means := hn.2.2
@@ -84,7 +86,7 @@ theorem wrap_spec {dots init : Option Full.Node} {binding : Full.Node}
   rw [wrap_eq, last.2.1]
   refine publish_spec h h32 ?_ span
   rw [full.decodeNode, ite_eq_left bounds, ← span]
-  simp only [bindingNode, hc, hd.resolve, means, hi.resolve]
+  simp only [bindingNode, hc, hd.resolve, hk.resolve, means, hi.resolve]
   rfl
 
 end seedbed_typescript.parser.driver.binding_element

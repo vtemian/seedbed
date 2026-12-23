@@ -81,7 +81,7 @@ theorem call_name (src : Slice U8) (s t : full.Parser) (q : full.Request)
     unfold resume
     refine finish_spec (ctx := ctx) (pos := pos) (dots := dots) (binding := v)
       (next := p.span.stop.val) (first := first.append tr)
-      ⟨s.log.live, q.context, savedDots, p⟩ h h32 grow rfl hc ?_ (hd.grow more)
+      ⟨s.log.live, q.context, savedDots, none, p⟩ h h32 grow rfl hc ?_ (hd.grow more) OptionalNode.none
         ⟨rfl, rel.2⟩ ?_ ?_ answer
     · simp [tokens, ht, Initial.Derivation.append]
     · exact rel.1 ▸ start
