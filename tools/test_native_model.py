@@ -1985,6 +1985,20 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
+    def test_parenthesized_with_checks_delimiters_after_the_optional_comma(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.with_parentheses(self.root)
+        proof = self.lib.read_text()
+        for path in ("-then-not-at", "-in_err-found", "-else-found", "-then-not-at-2", ""):
+            key = f"with_parenthesised_head-returns{path}-clause-action known = with_paren_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.with_items-found.ensures.action" in body, path != "-then-not-at")
+            self.assertEqual("λ xs same." in body, path in ("-then-not-at-2", ""))
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_with_items_repeat_from_the_first_hit_and_plain_head_requires_colon(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()

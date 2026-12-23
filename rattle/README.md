@@ -2068,6 +2068,10 @@ A separate index bounds the number of recursive `elif` calls covered
 by the input condition. The caller can supply any finite index.
 It does not consume the nesting index of the surrounding block.
 
+`linked/WithParen.antt` compares the parenthesized header. It checks
+the closing parenthesis and colon after at most one trailing comma.
+Both tokens must be present before the parser advances by two.
+
 `linked/WithItems.antt` follows a first item and the comma-separated
 loop. `StatementItems` selects the item condition by separator rule,
 so a semicolon still invokes a simple statement. The plain head

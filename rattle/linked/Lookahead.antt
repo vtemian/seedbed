@@ -115,7 +115,7 @@ at_model state pos token b h s p k same offset tag =
 abbrev Step : Type 0 → ℕ → ℕ → Type 0
 Step P pos n = (P → n ≡ pos + 1) × (¬ P → n ≡ pos)
 
-abbrev skip : Count → Bool → Computation Count ⦃cα = index_code⦄
+abbrev pub skip : Count → Bool → Computation Count ⦃cα = index_code⦄
 skip p b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄
     (UScalar-add {ty = UScalarTy-Usize-con} p one) (returned ⦃cα = index_code⦄ p)
 

@@ -2311,6 +2311,16 @@ def branch_ending(name, occurrence):
     }
 
 
+def with_parentheses(target):
+    header = pattern_signature("with_parenthesised_head").removeprefix("pub(super) ").replace("NodeId", "Vec<NodeId>")
+    tail = {"-then-not-at-2": "(λ xs same. grind default_tactic)", "": "(λ xs same. grind default_tactic)"}
+    child = child_call("with_items", tail, "known.with_items-found.ensures.action")
+    branches = {"-then-not-at": "(inr (grind default_tactic))"}
+    branches.update({k: f"(inl (grind default_tactic, {v}))" for k, v in child.items()})
+    paths(target, "parser/compound", "with_parenthesised_head", header, "WithParen", "Head", "with_paren_model",
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=branches)
+
+
 def with_items(target):
     header = "fn with_items(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<Vec<NodeId>>"
     lib = target / "proofs/Lib.antt"
@@ -5121,7 +5131,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
                "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
-               "WithItems", "CompoundEntry", "Nesting",
+               "WithItems", "WithParen", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -5258,6 +5268,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     for_loop(target)
     with_item(target)
     with_items(target)
+    with_parentheses(target)
     compound_entry(target)
     name_actions(target)
     captures(target)
