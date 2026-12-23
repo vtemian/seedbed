@@ -27,7 +27,8 @@ A crate is verified when its `Cargo.toml` has:
 verified = true
 ```
 
-`crates/seedbed_python` (tokenizer and parser) is the only verified crate today.
+`crates/seedbed_python` (tokenizer and parser) is the only verified crate. The five crates built on
+top of it are ordinary Rust (see Rules).
 
 ## Commands
 
@@ -48,6 +49,9 @@ make release    # native profile-guided release of the library and executables
 make bench      # time that release and ast.parse over the same accepted python3.14 standard library files
 make bench-baseline  # same benchmark with Cargo's ordinary release profile
 make bench-compare BASELINE=/path/to/bench  # compare with a saved release on this host
+make rules         # rule fixtures and coverage; prints a placeholder until Batch 08 of the rules plan
+make rules-corpus  # rules against their oracles on real projects (not part of make check); placeholder too
+make bench-rules   # time seedbed check on those projects (not part of make check); placeholder too
 ```
 
 `make check` runs the pinned toolchain check, `make ts-oracle`, `cargo fmt --check`, clippy
@@ -58,7 +62,7 @@ with warnings denied, Rust tests and the release driver unit tests, `tools/check
 from the file in the index or is not tracked, `make tokens`, which compares our tokens with CPython's `tokenize` on the files in
 `crates/seedbed_python/resources/tokens/` and checks
 that both seedbed and CPython (`tokenize` or `compile`) refuse every file in
-`crates/seedbed_python/resources/tokens_reject/`, `make ast` (see Testing), and `make verify`, which retranslates the
+`crates/seedbed_python/resources/tokens_reject/`, `make ast` (see Testing), `make rules`, and `make verify`, which retranslates the
 crate, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit` or
 `native_decide` appears in `lean/Proofs`, `lean/Spec` or `lean/SeedbedPython`, or if `omega`,
 `set_option` or a comment appears in `lean/Proofs` or `lean/Spec`, and builds the three Lean
@@ -672,11 +676,70 @@ Left as documented differences, none of which the pass can refuse:
 - Indexing and integer arithmetic can still panic in Rust. Each such site is a proof obligation in
   Lean, so keep them few and obviously in range.
 
-### Rules, later
+## Rules
 
-Built on top of the verified core, following ty: each rule is one declaration (kebab-case name,
-summary, default level) listed in a single registry, with a test that fails when a rule is
-declared but not registered.
+Follow [the rules plan](plans/2026-12-23-rules.md). The crates below exist as empty skeletons; the
+plan's batches fill them in.
+
+```text
+crates/
+  seedbed_python/            verified core
+  seedbed_python_ast/        syntax view of one file
+  seedbed_python_semantic/   scopes, bindings, qualified names of one file
+  seedbed_project/           files, roles, config, modules, import graph, cross-file index
+  seedbed_rules/             Rule, Diagnostic, registry, every rule
+  seedbed_cli/               the `seedbed` binary and the library entry for project binaries
+```
+
+A crate may depend only on crates above it in this list. `toml` and `ignore` are dependencies of
+`seedbed_project` alone, with only the features it needs. `toml` is built without `serde`, so
+config is read through `toml::de::DeTable`, which also keeps the span of each value.
+
+The five crates built on the core are not verified: no Lean specification, no proof, no translation.
+`std`, dependencies, closures, iterators, traits and nested loops are allowed there. Rules for
+every crate still applies in full, including the ban on comments that `tools/check_core.py` checks
+in every crate. `clippy.toml` is shared too, so `Cell`, `RefCell`, `Rc`, `Arc` and the listed
+atomics stay disallowed. Do not change `crates/seedbed_python/src` or `lean/` for the sake of a rule.
+
+Each rule is one declaration (kebab-case name, summary, advice, origin, scope, exempt roles, check
+function) in one registry, with a test that fails when a declared rule is not registered.
+
+Decided by Vlad on 2026-12-23:
+
+- Python only for now. The plan covers the house checks, the ruff and pylint equivalents and the
+  import contracts of sisif, kos and helmut.
+- Rules live in unverified crates.
+- One rule set for every project, with little to no customisation per rule. Drifted copies are
+  unified into one definition, and no setting reproduces one project's variant.
+- Project-specific checks are made general where that makes sense. The rest are written in Rust or
+  a small DSL. No check stays a Python script.
+- ruff, tree-sitter and `attic/` are never used as a parser. ruff, pylint, vulture and
+  import-linter are test oracles, run as programs by `tools/rules/` only.
+
+Assumed, not confirmed. These are the plan's recommendations for its open decisions D1 to D13.
+The work proceeds on them until Vlad answers, and a different answer changes the batches the plan
+names:
+
+- D1: no inline suppressions. An exception is an allow table entry with a reason in
+  `pyproject.toml`, or a baseline entry.
+- D2: one set of limits, sisif's: cyclomatic 5, branches 4, returns 4, statements 15, nesting 1,
+  cognitive 15, function 40 lines and 8 locals, file 999 lines.
+- D3: a leading underscore on a parameter is allowed.
+- D4: `classes` follows sisif: bases resolved through imports, exactly one kind per class, no
+  behaviour on a data class, framework base lists built in.
+- D5: `vocabulary` follows sisif, with the words derived from every `StrEnum` and `TextChoices`
+  subclass in the project.
+- D6: the only dependencies are `toml` and `ignore`. Threads come from `std::thread::scope`.
+- D7: a project writes its own rule in Rust, in a small crate that uses `seedbed_rules` and
+  `seedbed_cli` as libraries and builds its own binary. No DSL now.
+- D8: `ruff format`, `mypy` and import sorting (`I001`, `I002`) are out of the plan.
+- D9: a file's role comes from its path, and the roles exempt from a rule are part of its
+  declaration. No per-file ignores.
+- D10: the baseline is kept, with the semantics of the seedbed skill.
+- D11: autofix comes after detection matches, in its own phase.
+- D12: kos's `egress_proxy` is not a lint and becomes a test in kos.
+- D13: `tool_calls` follows sisif: any process start outside the modules listed in
+  `[tool.seedbed.owners] processes` is a finding.
 
 ## Rules for every crate
 
@@ -2108,7 +2171,7 @@ may stay in `Spec` namespaces for dot notation.
 ## Release builds
 
 `make release` runs `tools/pgo/build.py` with the pinned Rust toolchain. It builds for the
-host triple at the default CPU baseline. The library and three example binaries (`bench`,
+host triple at the default CPU baseline. The workspace libraries, the `seedbed` binary and three example binaries (`bench`,
 `tokens`, `tree`) go under `target/pgo/<host>/release/`, with executables in `examples/`.
 Plain `cargo build --release` retains its ordinary profile. No global compiler flags change.
 

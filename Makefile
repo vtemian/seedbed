@@ -6,10 +6,10 @@ PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
 
-.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline bench-compare fmt generate tools translate verify
+.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline bench-compare rules rules-corpus bench-rules fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle
 
-check: toolchain ts-oracle format clippy test core grammar generated tokens ast verify
+check: toolchain ts-oracle format clippy test core grammar generated tokens ast rules verify
 	@echo "all checks passed"
 
 toolchain:
@@ -61,6 +61,12 @@ corpus-ast:
 	cargo build --quiet --locked --package seedbed_python --example tree
 	$(PYTHON) tools/corpus_ast.py
 
+rules:
+	@echo "rules: nothing to run before Batch 08 of Phase 0"
+
+rules-corpus:
+	@echo "rules-corpus: nothing to run before Batch 08 of Phase 0"
+
 release: toolchain
 	$(PYTHON) tools/pgo/build.py
 
@@ -78,6 +84,9 @@ bench-compare: toolchain
 bench-baseline:
 	cargo build --quiet --release --locked --package seedbed_python --example bench
 	$(PYTHON) tools/bench.py
+
+bench-rules:
+	@echo "bench-rules: nothing to run before Batch 08 of Phase 0"
 
 fmt:
 	cargo fmt --all

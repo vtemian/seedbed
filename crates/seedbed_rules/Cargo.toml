@@ -1,0 +1,17 @@
+[package]
+name = "seedbed_rules"
+version = "0.0.0"
+description = "Rule declarations, diagnostics, the registry and every rule"
+edition = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+publish = { workspace = true }
+
+[dependencies]
+seedbed_project = { path = "../seedbed_project" }
+seedbed_python = { path = "../seedbed_python" }
+seedbed_python_ast = { path = "../seedbed_python_ast" }
+seedbed_python_semantic = { path = "../seedbed_python_semantic" }
+
+[lints]
+workspace = true

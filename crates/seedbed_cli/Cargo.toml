@@ -1,0 +1,19 @@
+[package]
+name = "seedbed_cli"
+version = "0.0.0"
+description = "The seedbed command line and the library entry for project binaries"
+edition = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+publish = { workspace = true }
+
+[[bin]]
+name = "seedbed"
+path = "src/main.rs"
+
+[dependencies]
+seedbed_project = { path = "../seedbed_project" }
+seedbed_rules = { path = "../seedbed_rules" }
+
+[lints]
+workspace = true
