@@ -586,6 +586,7 @@ pub mod LoopAgreement
 pub mod DeclarationAgreement
 pub mod SignatureAgreement
 pub mod ExpressionAgreement
+pub mod ModuleAgreement
 pub mod StatementAgreement
 pub mod StatementPath
 pub mod ArmPath
