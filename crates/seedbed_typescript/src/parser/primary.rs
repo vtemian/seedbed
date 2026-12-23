@@ -19,7 +19,7 @@ pub(super) fn record(
     })
 }
 
-fn permits_reference(ctx: Context, kind: TokenKind) -> bool {
+pub(super) fn permits_reference(ctx: Context, kind: TokenKind) -> bool {
     !(ctx.await_context && kind == TokenKind::KwAwait
         || ctx.yield_context && kind == TokenKind::KwYield)
 }

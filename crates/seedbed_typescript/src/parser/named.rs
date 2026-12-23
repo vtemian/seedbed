@@ -84,7 +84,7 @@ pub fn parse_single_parameter(
     })
 }
 
-fn property_word(kind: TokenKind) -> bool {
+pub(super) fn property_word(kind: TokenKind) -> bool {
     kind == TokenKind::PrivateIdentifier || NameRole::Property.accepts(kind)
 }
 

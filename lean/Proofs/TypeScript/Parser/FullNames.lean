@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.primary
 
 open Spec.TypeScript
 
-private theorem permits_reference_eq (ctx : Initial.Context) (k : token.TokenKind) :
+theorem permits_reference_eq (ctx : Initial.Context) (k : token.TokenKind) :
     permits_reference (full.project ctx) k = ok (ctx.permitsReference (specTokenKind k)) := by
   cases ha : ctx.flags.awaitContext <;> cases hy : ctx.flags.yieldContext <;>
     simp [permits_reference, full.project, ha, hy, Initial.Context.permitsReference, kind_eq,
