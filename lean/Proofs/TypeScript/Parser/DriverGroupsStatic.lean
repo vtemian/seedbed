@@ -70,6 +70,10 @@ private theorem is_static_spec {id : full.NodeId} {v : Full.Node} (h : full.Mean
         obtain ⟨a, _, rfl⟩ := Option.map_eq_some_iff.mp ha
         cases a <;> rfl
       · cases hc
+    case ModifiedTypeMember =>
+      obtain ⟨_, ⟨_, kind, fields, _⟩, _, _, bare, _, rfl⟩ := full.resolveModifiedMember_some hd
+      cases kind <;> try contradiction
+      all_goals cases fields; rfl
     case MetaProperty =>
       obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
       unfold full.decodeMeta at hc
