@@ -38,6 +38,7 @@ def driverRules : Rule → Bool
   | .property => true
   | .property_list => true
   | .arguments => true
+  | .element_access => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}

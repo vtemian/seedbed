@@ -194,4 +194,11 @@ example : (match generatorAt .object_literal "{...yield,...yield}" 5,
       n.kind == .objectLiteralExpression && tr.marks.contains ⟨.property_list, "list", 1, 18⟩
     | _, _, _ => false) = true := by decide +kernel
 
+example : (match generatorAt .element_access "[yield  ]" 4, generatorAt .computed_name "[yield  ]" 4,
+    generatorAt .element_access "[yield  }" 4, generatorAt .computed_name "[yield  }" 4 with
+    | .hit value 9 tr, .hit key 9 _, .fail (.syntaxError 8), .fail (.syntaxError 6) =>
+      value.span == ⟨1, 6⟩ && key.span == ⟨0, 9⟩ &&
+      tr.marks.contains ⟨.element_access, "brackets", 0, 9⟩
+    | _, _, _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.DriverExamples

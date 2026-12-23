@@ -7,17 +7,17 @@ namespace seedbed_typescript.parser.driver.key
 open Spec.TypeScript
 
 private theorem call_expression (src : Slice U8) (s t : full.Parser) (q : full.Request)
-    (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
+    (form : Form) (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ [left])
     (hl : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken left)) :
     let child : full.Request := ⟨left.span.stop, q.depth, { q.context with allow_in := true }⟩
-    Delivers src (q.depth.val + 1) (nodePost src s
-      (Full.computedNameFinish (specSource src) ctx q.pos.val (specToken left)
+    Delivers src (q.depth.val + 1) (relatedPost (form.rel (specSource src)) s
+      (Full.bracketFinish form.target (specSource src) ctx q.pos.val (specToken left)
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
           .expression (ctx.enter .allowIn) left.span.stop.val)))
-      (.Call (.Node .Expression) child (.ComputedName ⟨s.log.live, q.context, left.span⟩)) t := by
+      (.Call (.Node .Expression) child (.Bracket ⟨s.log.live, q.context, left.span, form⟩)) t := by
   intro child
   have allowed : child.context = full.project (ctx.enter .allowIn) := by
     simp only [child, hc]
@@ -54,18 +54,20 @@ private theorem call_expression (src : Slice U8) (s t : full.Parser) (q : full.R
     have step := Full.incremental_progress (r := .expression) rfl bounds.2 hit
     have lo := bounds.1.trans step.1.le
     rw [hit, rel.1, hc]
-    exact close_spec src s u ctx q.pos.val (q.depth.val + 1) left p v tr
-      (hm.trans (congrArg specMode grow.1.symm)) h32 grow (rel.1 ▸ lo) rel.2.2
+    exact close_spec src s u form ctx q.pos.val (q.depth.val + 1) left p v tr
+      (hm.trans (congrArg specMode grow.1.symm)) h32 grow (rel.1 ▸ lo) ⟨rfl, rel.2⟩
       (by simp [tokens, ht])
 
-theorem computed_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
-    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
-    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
-    computed_name src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
-        (q.depth.val + 1) .computed_name ctx q.pos.val)) next t ⦄ := by
-  rw [Full.run_incremental_computed_name _ rfl, Full.computedNameReply]
-  unfold computed_name
+private theorem bracket_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (form : Form) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
+    (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
+    (ih : Children src q.depth.val) :
+    bracket src s q form ⦃ next t => Delivers src (q.depth.val + 1)
+      (relatedPost (form.rel (specSource src)) s
+        (Full.bracketReply form.target (specSource src) ctx q.pos.val
+          (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+            .expression (ctx.enter .allowIn)))) next t ⦄ := by
+  unfold bracket Full.bracketReply
   apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
   intro item hi
   simp only [specGoal, ← hm] at hi
@@ -92,7 +94,26 @@ theorem computed_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       apply Delivers.done
       exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
     simp only [WP.spec_ok]
-    exact call_expression src s { s with log } q ctx left hm hc h h32 ih
+    exact call_expression src s { s with log } q form ctx left hm hc h h32 ih
       (full.Extends.append_log hv ht) ht hi.symm
+
+theorem computed_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
+    bracket src s q .Computed ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
+      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+        (q.depth.val + 1) .computed_name ctx q.pos.val)) next t ⦄ := by
+  rw [Full.run_incremental_computed_name _ rfl]
+  exact bracket_spec src s q .Computed ctx hm hc h h32 ih
+
+theorem element_access_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
+    bracket src s q .Element ⦃ next t => Delivers src (q.depth.val + 1)
+      (relatedPost (dispatch.AtValue (specSource src)) s
+        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+          (q.depth.val + 1) .element_access ctx q.pos.val)) next t ⦄ := by
+  rw [Full.run_incremental_element_access _ rfl]
+  exact bracket_spec src s q .Element ctx hm hc h h32 ih
 
 end seedbed_typescript.parser.driver.key

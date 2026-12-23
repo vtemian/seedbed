@@ -7,17 +7,26 @@ namespace seedbed_typescript.parser.driver.key
 
 open Spec.TypeScript
 
-theorem close_spec (src : Slice U8) (s t : full.Parser) (ctx : Initial.Context)
+def Form.target : Form → Full.BracketForm
+  | .Computed => .computed
+  | .Element => .element
+
+def Form.rel : Form → Source → full.Parser → dispatch.Value → Full.Node → Nat → Prop
+  | .Computed => dispatch.NodeValue
+  | .Element => dispatch.AtValue
+
+theorem close_spec (src : Slice U8) (s t : full.Parser) (form : Form) (ctx : Initial.Context)
     (pos depth : Nat) (left : token.Token) (p : full.Parsed) (v : Full.Node)
     (tr : Initial.Derivation) (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (lo : left.span.start.val ≤ p.span.stop.val)
-    (means : full.Means (specSource src) t p.id v)
+    (rel : full.NodeRel (specSource src) t p v p.span.stop.val)
     (tokens : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ (specToken left :: tr.tokens)) :
-    close src t ⟨s.log.live, full.project ctx, left.span⟩ p ⦃ next out =>
-      Delivers src depth (nodePost src s (Full.computedNameFinish (specSource src) ctx pos
-        (specToken left) (.hit v p.span.stop.val tr))) next out ⦄ := by
-  unfold close Full.computedNameFinish
+    close src t ⟨s.log.live, full.project ctx, left.span, form⟩ p ⦃ next out =>
+      Delivers src depth (relatedPost (form.rel (specSource src)) s
+        (Full.bracketFinish form.target (specSource src) ctx pos
+          (specToken left) (.hit v p.span.stop.val tr))) next out ⦄ := by
+  unfold close Full.bracketFinish
   simp only [Initial.cutReply]
   apply WP.spec_bind (scanner.scan_correct src p.span.stop .Normal t.mode)
   intro item hi
@@ -34,9 +43,8 @@ theorem close_spec (src : Slice U8) (s t : full.Parser) (ctx : Initial.Context)
       show specTokenKind .RightBracket = .rightBracket by rfl]
     by_cases hr : specTokenKind right.kind = .rightBracket
     case neg =>
-      simp only [ite_eq_right hr, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
-      apply Delivers.done
-      exact ⟨ext, rfl⟩
+      cases form <;> simp only [ite_eq_right hr, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok] <;>
+        apply Delivers.done <;> exact ⟨ext, rfl⟩
     simp only [ite_eq_left hr, Bool.false_eq_true, ↓reduceIte]
     have h := ext.2.1
     step with trace.Trace.trace_push_spec t.log right h as ⟨r, log, hp⟩
@@ -44,26 +52,36 @@ theorem close_spec (src : Slice U8) (s t : full.Parser) (ctx : Initial.Context)
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
       exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from h))⟩
-    have grow := ext.trans (full.Extends.append_log (s := t) hv ht)
-    have bounds := (Initial.scan_valid (t := specToken right) hi.symm).1.1.bounds
-    let u := { t with log }
-    let node : full.Node :=
-      ⟨⟨left.span.start, right.span.stop⟩, full.project ctx, .ComputedPropertyName p.id⟩
-    let value := Full.Node.inContext ctx (specSpan node.span) .computedPropertyName (.child v .nil)
-    have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
-        node = some value := by
-      have span : node.span.start.val ≤ node.span.stop.val ∧
-          node.span.stop.val ≤ (specSource src).length := ⟨lo.trans bounds.1, bounds.2⟩
-      unfold full.Means at means
-      rw [full.decodeNode, ite_eq_left span]
-      simp only [node, means]
-      rfl
-    apply WP.spec_mono (driver.publish_spec (s := u) hv h32 hd rfl)
-    rintro ⟨next, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨q, rfl, rel⟩)⟩
-    · apply Delivers.done
-      exact ⟨grow.trans more, Or.inl size⟩
-    · apply Delivers.done
-      refine ⟨grow.trans more, _, _, _, rfl, ⟨q, rfl, rel⟩, ?_⟩
-      simp [same, u, ht, tokens]
+    have appended := full.Extends.append_log (s := t) hv ht
+    have grow := ext.trans appended
+    cases form with
+    | Element =>
+      change ok (Step.Done (.Ok (.At p right.span.stop)), { t with log }) ⦃ next out => _ ⦄
+      rw [WP.spec_ok]
+      apply Delivers.done
+      refine ⟨grow, _, _, _, rfl, ⟨p, right.span.stop, rfl, rfl, rel.grow appended⟩, ?_⟩
+      simp [ht, tokens]
+    | Computed =>
+      have bounds := (Initial.scan_valid (t := specToken right) hi.symm).1.1.bounds
+      let u := { t with log }
+      let node : full.Node :=
+        ⟨⟨left.span.start, right.span.stop⟩, full.project ctx, .ComputedPropertyName p.id⟩
+      let value := Full.Node.inContext ctx (specSpan node.span) .computedPropertyName (.child v .nil)
+      have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+          node = some value := by
+        have span : node.span.start.val ≤ node.span.stop.val ∧
+            node.span.stop.val ≤ (specSource src).length := ⟨lo.trans bounds.1, bounds.2⟩
+        have means := rel.2.2
+        unfold full.Means at means
+        rw [full.decodeNode, ite_eq_left span]
+        simp only [node, means]
+        rfl
+      apply WP.spec_mono (driver.publish_spec (s := u) hv h32 hd rfl)
+      rintro ⟨next, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨q, rfl, result⟩)⟩
+      · apply Delivers.done
+        exact ⟨grow.trans more, Or.inl size⟩
+      · apply Delivers.done
+        refine ⟨grow.trans more, _, _, _, rfl, ⟨q, rfl, result⟩, ?_⟩
+        simp [same, u, ht, tokens]
 
 end seedbed_typescript.parser.driver.key

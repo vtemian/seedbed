@@ -50,7 +50,7 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .binding_element => binding_element.start src s q
   | .array_binding_pattern => array_binding.start src s q
   | .object_binding_pattern => object_binding.start src s q
-  | .computed_name => key.computed_name src s q
+  | .computed_name => key.bracket src s q .Computed
   | .property_name => key.property_name src s q
   | .binding_property => do
     let next ← binding_property.start s q
@@ -96,6 +96,7 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     let step ← comma.properties src s q
     ok (step, s)
   | .arguments => comma.arguments src s q
+  | .element_access => key.bracket src s q .Element
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -195,6 +196,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   · exact array.spread_spec src s q .Property ctx hm hc h h32 ih
   · exact comma.properties_spec src s q ctx hm hc h ih
   · exact comma.arguments_spec src s q ctx hm hc h ih
+  · exact key.element_access_spec src s q ctx hm hc h h32 ih
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
