@@ -666,6 +666,44 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
+def class_header(target):
+    header = pattern_signature("class_with_decorators").removeprefix("pub(super) ").replace(
+        ") ->", "    decorators: &[NodeId],\n) ->")
+    lib = target / "proofs/Lib.antt"
+    lib.write_text("from Rattle.seedbed_python.specs.ClassHeader use pack_class\n" + lib.read_text())
+    finish = """(λ nodes body. pack_class t types x nodes v p known.element-value.value
+        (grind only (known.element-value.is, known.deref.ensures.value, token)) params bases body dec start
+        known.finish_class.ensures.model)"""
+    tail = {"-then-not-at-2": "inr (grind default_tactic)"}
+    for path, outcome in hit_outcomes(finish, repeat=True, hit="in-Some-found-2").items():
+        outcome = outcome.replace("in_err-found-2", "in_err-found-3")
+        tail[path.replace("in_err-found-2", "in_err-found-3")] = f"""inl (grind default_tactic,
+            (known.borrow-parse_block.new, known.parse_block-found.result,
+             known.parse_block-found.ensures.action level, {outcome}))"""
+    for child, proof, index, field, args in (
+        ("class_arguments", "model f", "-2", "-found", "x bases"),
+        ("parse_type_params", "parameters", "", "", "types params"),
+    ):
+        begin = f"""(known.borrow-{child}.new, known.{child}-found.result,
+            known.{child}-found.ensures.{proof}, """
+        err = "in_err-found" + index
+        split = f"""inr (known.in_ok-found{index}.field-0, known.in_ok-found{index}.is,
+            (known.match-found{index}.value-field-0, known.match-found{index}.value-field-1,
+            elim known.match-found{index}.branch [
+              | inl way ↦ grind only (way.in-Some{field}.is, way.value-field-0-is, way.value-field-1-is)
+              | inr way ↦ grind default_tactic
+            ], λ {args}. """
+        tail = {"-" + err: begin + f"inl (known.{err}.field-0, known.{err}.is, refl, known.end-state))"} | {
+            path: begin + split + term + ")))" for path, term in tail.items()
+        }
+    cases = {"-then-not-at": "(λ f v dec p start. (grind default_tactic))"}
+    for path, term in tail.items():
+        cases[path] = f"(λ f v dec p start. ((λ _ t token. {term}), grind default_tactic))"
+    paths(target, "parser/definition", "class_with_decorators", header, "ClassHeader", "Parse",
+          "class_header_model", tuple(k for k in cases if k), (*MEMO_ARGS[:-1], "decorators.now"),
+          recursive=True, label="action", domain="lines", evidence=cases)
+
+
 def class_arguments(target):
     header = pattern_signature("class_arguments").removeprefix("pub(super) ").replace("NodeId", "ClassArguments")
     first = """inl (grind default_tactic, (known.borrow-parse_arguments.new, known.parse_arguments-found.result,
@@ -5782,6 +5820,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
+               "DefinitionName", "ClassHeader",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -5913,6 +5952,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     positional_arguments(target)
     call_arguments(target)
     class_arguments(target)
+    class_header(target)
     augassign(target)
     single_node(target)
     constants(target)

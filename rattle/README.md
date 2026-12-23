@@ -1034,6 +1034,13 @@ and keywords in a class header. A miss on `parse_arguments` leaves
 both lists empty. The outer rule consumes the closing `)` and
 preserves a child error.
 
+`linked/DefinitionName.antt` reads the name token after a definition
+keyword and keeps its byte range across optional type parameters.
+`linked/ClassHeader.antt` then compares `class_with_decorators` through
+its optional base list, colon, block and `finish_class`. The class
+span starts at the keyword. Decorators are passed through separately.
+The argument parser and nested block retain their input conditions.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

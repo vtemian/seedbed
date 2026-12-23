@@ -398,6 +398,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_class_header_preserves_the_name_and_decorators_through_both_optional_parses(self):
+        source = self.root / "src/parser/definition.rt"
+        original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()
+        source.write_text(original)
+        native_model.class_header(self.root)
+        proof = self.lib.read_text()
+        paths = ("-then-not-at", "-in_err-found", "-in_err-found-2", "-then-not-at-2", "-in_err-found-3",
+                 "-else-found", "")
+        for i, path in enumerate(paths):
+            key = f"class_with_decorators-returns{path}-clause-action known = λ level. class_header_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_type_params-found.ensures.parameters" in body, i >= 1)
+            self.assertEqual("known.class_arguments-found.ensures.model f" in body, i >= 2)
+            self.assertEqual("known.parse_block-found.ensures.action level" in body, i >= 4)
+            self.assertEqual("known.finish_class.ensures.model" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/definition", original).split(),
+                         port_runtime.erase("parser/definition", source.read_text()).split())
+
     def test_class_bases_use_the_optional_argument_result_before_consuming_rpar(self):
         source = self.root / "src/parser/definition.rt"
         original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()
