@@ -1321,17 +1321,45 @@ structure parser.driver.yield_expression.Head where
   context : parser.full.Context
   operand : parser.driver.yield_expression.Operand
 
+/-- [seedbed_typescript::parser::driver::Next]
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 16:0-39:1 -/
+@[discriminant isize]
+inductive parser.driver.Next where
+| BindingArray : parser.driver.Next
+| BindingObject : parser.driver.Next
+| StatementBlock : parser.driver.Next
+| StatementVariable : parser.driver.Next
+| StatementDeclaration : parser.driver.Next
+| StatementIf : parser.driver.Next
+| StatementLabel : parser.driver.Next
+| StatementBreak : parser.driver.Next
+| StatementContinue : parser.driver.Next
+| StatementReturn : parser.driver.Next
+| StatementThrow : parser.driver.Next
+| StatementWith : parser.driver.Next
+| StatementDebugger : parser.driver.Next
+| StatementIteration : parser.driver.Next
+| StatementSwitch : parser.driver.Next
+| StatementTry : parser.driver.Next
+| StatementExpression : parser.driver.Next
+| IterationDo : parser.driver.Next
+| IterationFor : parser.driver.Next
+| ModuleAmbient : parser.driver.Next
+| ModuleGlobal : parser.driver.Next
+| TupleElement : parser.driver.Next
+
 /-- [seedbed_typescript::parser::driver::Frame]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 16:0-21:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 42:0-48:1 -/
 @[discriminant isize]
 inductive parser.driver.Frame where
 | Forward : parser.driver.Frame
+| Retry : parser.full.Request → parser.driver.Next → parser.driver.Frame
 | AfterYield : parser.full.Request → parser.driver.Frame
 | Initializer : Std.Usize → parser.driver.Frame
 | YieldOperand : parser.driver.yield_expression.Head → parser.driver.Frame
 
 /-- [seedbed_typescript::parser::driver::Step]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 47:0-50:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 74:0-77:1 -/
 @[discriminant isize]
 inductive parser.driver.Step where
 | Call :
@@ -1344,7 +1372,7 @@ inductive parser.driver.Step where
   parser.driver.Step
 
 /-- [seedbed_typescript::parser::driver::Stack]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 23:0-26:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 50:0-53:1 -/
 structure parser.driver.Stack where
   slots : alloc.vec.Vec parser.driver.Frame
   live : Std.Usize

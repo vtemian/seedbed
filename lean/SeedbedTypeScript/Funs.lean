@@ -17616,7 +17616,7 @@ def parser.driver.yield_expression.delegated
   token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind token.TokenKind.Star
 
 /-- [seedbed_typescript::parser::driver::failed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 52:0-54:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 79:0-81:1 -/
 def parser.driver.failed
   (error : error.ParseError) : Result parser.driver.Step := do
   ok (parser.driver.Step.Done (core.result.Result.Err
@@ -17888,15 +17888,38 @@ def parser.driver.yield_expression.finish
       let t ← trace.Trace.rewind state.log head.saved
       ok (parser.driver.Step.Done reply, { state with log := t })
 
-/-- [seedbed_typescript::parser::driver::{impl core::clone::Clone for seedbed_typescript::parser::driver::Frame}::clone]:
+/-- [seedbed_typescript::parser::driver::{impl core::clone::Clone for seedbed_typescript::parser::driver::Next}::clone]:
     Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 15:9-15:14
+    Visibility: public -/
+def parser.driver.Next.Insts.CoreCloneClone.clone
+  (self : parser.driver.Next) : Result parser.driver.Next := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::{impl core::clone::Clone for seedbed_typescript::parser::driver::Next}]
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 15:9-15:14 -/
+@[reducible]
+def parser.driver.Next.Insts.CoreCloneClone : core.clone.Clone
+  parser.driver.Next := {
+  clone := parser.driver.Next.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::{impl core::marker::Copy for seedbed_typescript::parser::driver::Next}]
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 15:16-15:20 -/
+@[reducible]
+def parser.driver.Next.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.driver.Next := {
+  cloneInst := parser.driver.Next.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::driver::{impl core::clone::Clone for seedbed_typescript::parser::driver::Frame}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 41:9-41:14
     Visibility: public -/
 def parser.driver.Frame.Insts.CoreCloneClone.clone
   (self : parser.driver.Frame) : Result parser.driver.Frame := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::{impl core::clone::Clone for seedbed_typescript::parser::driver::Frame}]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 15:9-15:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 41:9-41:14 -/
 @[reducible]
 def parser.driver.Frame.Insts.CoreCloneClone : core.clone.Clone
   parser.driver.Frame := {
@@ -17904,7 +17927,7 @@ def parser.driver.Frame.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::driver::{impl core::marker::Copy for seedbed_typescript::parser::driver::Frame}]
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 15:16-15:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 41:16-41:20 -/
 @[reducible]
 def parser.driver.Frame.Insts.CoreMarkerCopy : core.marker.Copy
   parser.driver.Frame := {
@@ -17912,7 +17935,7 @@ def parser.driver.Frame.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::driver::{seedbed_typescript::parser::driver::Stack}::push]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 29:4-36:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 56:4-63:5 -/
 def parser.driver.Stack.push
   (self : parser.driver.Stack) (frame : parser.driver.Frame) :
   Result parser.driver.Stack
@@ -17931,7 +17954,7 @@ def parser.driver.Stack.push
   ok { slots := v, live := i1 }
 
 /-- [seedbed_typescript::parser::driver::{seedbed_typescript::parser::driver::Stack}::pop]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 38:4-44:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 65:4-71:5 -/
 def parser.driver.Stack.pop
   (self : parser.driver.Stack) :
   Result ((Option parser.driver.Frame) × parser.driver.Stack)
@@ -17946,7 +17969,7 @@ def parser.driver.Stack.pop
     ok (some f, { self with live := i })
 
 /-- [seedbed_typescript::parser::driver::initializer_target]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 56:0-88:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 83:0-115:1 -/
 def parser.driver.initializer_target
   (src : Slice Std.U8) (state : parser.full.Parser)
   (child : parser.full.Request) (saved : Std.Usize) :
@@ -18147,7 +18170,7 @@ def parser.driver.initializer_target
       (parser.driver.Frame.Initializer saved), state)
 
 /-- [seedbed_typescript::parser::driver::initializer]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 90:0-107:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 117:0-134:1 -/
 def parser.driver.initializer
   (src : Slice Std.U8) (state : parser.full.Parser)
   (inner : parser.full.Request) :
@@ -18177,8 +18200,99 @@ def parser.driver.initializer
     let s ← parser.driver.failed (error.ParseError.Lexical e)
     ok (s, state)
 
+/-- [seedbed_typescript::parser::driver::retry]:
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 136:0-198:1 -/
+def parser.driver.retry
+  (q : parser.full.Request) (next : parser.driver.Next) :
+  Result parser.driver.Step
+  := do
+  match next with
+  | parser.driver.Next.BindingArray =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.ArrayBindingPattern) q (parser.driver.Frame.Retry q
+      parser.driver.Next.BindingObject))
+  | parser.driver.Next.BindingObject =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.ObjectBindingPattern) q parser.driver.Frame.Forward)
+  | parser.driver.Next.StatementBlock =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.Block) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementVariable))
+  | parser.driver.Next.StatementVariable =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.VariableStatement) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementDeclaration))
+  | parser.driver.Next.StatementDeclaration =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.Declaration) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementIf))
+  | parser.driver.Next.StatementIf =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.IfStatement) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementLabel))
+  | parser.driver.Next.StatementLabel =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.LabelledStatement) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementBreak))
+  | parser.driver.Next.StatementBreak =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.BreakStatement) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementContinue))
+  | parser.driver.Next.StatementContinue =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.ContinueStatement) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementReturn))
+  | parser.driver.Next.StatementReturn =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.ReturnStatement) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementThrow))
+  | parser.driver.Next.StatementThrow =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.ThrowStatement) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementWith))
+  | parser.driver.Next.StatementWith =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.WithStatement) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementDebugger))
+  | parser.driver.Next.StatementDebugger =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.DebuggerStatement) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementIteration))
+  | parser.driver.Next.StatementIteration =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.IterationStatement) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementSwitch))
+  | parser.driver.Next.StatementSwitch =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.SwitchStatement) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementTry))
+  | parser.driver.Next.StatementTry =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.TryStatement) q (parser.driver.Frame.Retry q
+      parser.driver.Next.StatementExpression))
+  | parser.driver.Next.StatementExpression =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.ExpressionStatement) q parser.driver.Frame.Forward)
+  | parser.driver.Next.IterationDo =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.DoStatement) q (parser.driver.Frame.Retry q
+      parser.driver.Next.IterationFor))
+  | parser.driver.Next.IterationFor =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.ForStatement) q parser.driver.Frame.Forward)
+  | parser.driver.Next.ModuleAmbient =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.AmbientModule) q (parser.driver.Frame.Retry q
+      parser.driver.Next.ModuleGlobal))
+  | parser.driver.Next.ModuleGlobal =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.GlobalAugmentation) q parser.driver.Frame.Forward)
+  | parser.driver.Next.TupleElement =>
+    ok (parser.driver.Step.Call (parser.rule.Rule.Node
+      parser.rule.NodeRule.OptionalType) q parser.driver.Frame.Forward)
+
 /-- [seedbed_typescript::parser::driver::enter]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 109:0-132:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 200:0-256:1 -/
 def parser.driver.enter
   (src : Slice Std.U8) (state : parser.full.Parser)
   (request : parser.full.Request) (rule : parser.rule.Rule) :
@@ -18239,8 +18353,9 @@ def parser.driver.enter
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
       | parser.rule.NodeRule.AutoAccessor =>
-        let (r, state1) ← parser.dispatch.parse_rule src state request rule
-        ok (parser.driver.Step.Done r, state1)
+        ok (parser.driver.Step.Call (parser.rule.Rule.Node
+          parser.rule.NodeRule.PropertyDeclaration) { request with depth := i }
+          parser.driver.Frame.Forward, state)
       | parser.rule.NodeRule.AwaitExpression =>
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
@@ -18254,8 +18369,10 @@ def parser.driver.enter
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
       | parser.rule.NodeRule.BindingName =>
-        let (r, state1) ← parser.dispatch.parse_rule src state request rule
-        ok (parser.driver.Step.Done r, state1)
+        ok (parser.driver.Step.Call (parser.rule.Rule.Node
+          parser.rule.NodeRule.BindingIdentifier) { request with depth := i }
+          (parser.driver.Frame.Retry { request with depth := i }
+          parser.driver.Next.BindingArray), state)
       | parser.rule.NodeRule.BindingProperty =>
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
@@ -18401,8 +18518,9 @@ def parser.driver.enter
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
       | parser.rule.NodeRule.FunctionBody =>
-        let (r, state1) ← parser.dispatch.parse_rule src state request rule
-        ok (parser.driver.Step.Done r, state1)
+        ok (parser.driver.Step.Call (parser.rule.Rule.Node
+          parser.rule.NodeRule.Block) { request with depth := i }
+          parser.driver.Frame.Forward, state)
       | parser.rule.NodeRule.FunctionDeclaration =>
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
@@ -18475,8 +18593,10 @@ def parser.driver.enter
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
       | parser.rule.NodeRule.IterationStatement =>
-        let (r, state1) ← parser.dispatch.parse_rule src state request rule
-        ok (parser.driver.Step.Done r, state1)
+        ok (parser.driver.Step.Call (parser.rule.Rule.Node
+          parser.rule.NodeRule.WhileStatement) { request with depth := i }
+          (parser.driver.Frame.Retry { request with depth := i }
+          parser.driver.Next.IterationDo), state)
       | parser.rule.NodeRule.JsdocAllType =>
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
@@ -18601,8 +18721,10 @@ def parser.driver.enter
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
       | parser.rule.NodeRule.ModuleDeclaration =>
-        let (r, state1) ← parser.dispatch.parse_rule src state request rule
-        ok (parser.driver.Step.Done r, state1)
+        ok (parser.driver.Step.Call (parser.rule.Rule.Node
+          parser.rule.NodeRule.NamespaceBody) { request with depth := i }
+          (parser.driver.Frame.Retry { request with depth := i }
+          parser.driver.Next.ModuleAmbient), state)
       | parser.rule.NodeRule.ModuleExportName =>
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
@@ -18739,8 +18861,10 @@ def parser.driver.enter
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
       | parser.rule.NodeRule.Statement =>
-        let (r, state1) ← parser.dispatch.parse_rule src state request rule
-        ok (parser.driver.Step.Done r, state1)
+        ok (parser.driver.Step.Call (parser.rule.Rule.Node
+          parser.rule.NodeRule.EmptyStatement) { request with depth := i }
+          (parser.driver.Frame.Retry { request with depth := i }
+          parser.driver.Next.StatementBlock), state)
       | parser.rule.NodeRule.StatementListItem =>
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
@@ -18793,8 +18917,10 @@ def parser.driver.enter
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
       | parser.rule.NodeRule.TupleElementType =>
-        let (r, state1) ← parser.dispatch.parse_rule src state request rule
-        ok (parser.driver.Step.Done r, state1)
+        ok (parser.driver.Step.Call (parser.rule.Rule.Node
+          parser.rule.NodeRule.RestType) { request with depth := i }
+          (parser.driver.Frame.Retry { request with depth := i }
+          parser.driver.Next.TupleElement), state)
       | parser.rule.NodeRule.TupleType =>
         let (r, state1) ← parser.dispatch.parse_rule src state request rule
         ok (parser.driver.Step.Done r, state1)
@@ -18881,7 +19007,7 @@ def parser.driver.enter
       ok (parser.driver.Step.Done r, state1)
 
 /-- [seedbed_typescript::parser::driver::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 134:0-151:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 258:0-279:1 -/
 def parser.driver.resume
   (state : parser.full.Parser) (frame : parser.driver.Frame)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
@@ -18890,6 +19016,26 @@ def parser.driver.resume
   := do
   match frame with
   | parser.driver.Frame.Forward => ok (parser.driver.Step.Done reply, state)
+  | parser.driver.Frame.Retry q next =>
+    match reply with
+    | core.result.Result.Ok _ => ok (parser.driver.Step.Done reply, state)
+    | core.result.Result.Err se =>
+      match se with
+      | parser.dispatch.StageError.Parse pe =>
+        match pe with
+        | error.ParseError.Miss =>
+          let s ← parser.driver.retry q next
+          ok (s, state)
+        | error.ParseError.Lexical _ =>
+          ok (parser.driver.Step.Done reply, state)
+        | error.ParseError.SyntaxError _ =>
+          ok (parser.driver.Step.Done reply, state)
+        | error.ParseError.Exhausted =>
+          ok (parser.driver.Step.Done reply, state)
+        | error.ParseError.TooLarge =>
+          ok (parser.driver.Step.Done reply, state)
+      | parser.dispatch.StageError.Pending _ =>
+        ok (parser.driver.Step.Done reply, state)
   | parser.driver.Frame.AfterYield child =>
     match reply with
     | core.result.Result.Ok _ => ok (parser.driver.Step.Done reply, state)
@@ -18931,7 +19077,7 @@ def parser.driver.resume
     parser.driver.yield_expression.finish state head reply
 
 /-- [seedbed_typescript::parser::driver::probe_incremental]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 160:8-170:13
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 288:8-298:13
     Visibility: public -/
 @[rust_loop]
 def parser.driver.probe_incremental_loop
@@ -18955,7 +19101,7 @@ def parser.driver.probe_incremental_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::driver::probe_incremental]:
-    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 153:0-173:1
+    Source: 'crates/seedbed_typescript/src/parser/driver.rs', lines 281:0-301:1
     Visibility: public -/
 def parser.driver.probe_incremental
   (src : Slice Std.U8) (state : parser.full.Parser)
