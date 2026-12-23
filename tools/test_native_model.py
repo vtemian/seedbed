@@ -2180,17 +2180,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/compound", original).split(),
                          port_runtime.erase("parser/compound", source.read_text()).split())
 
-    def test_else_block_requires_a_colon_before_dispatching_to_the_block(self):
+    def test_try_tail_requires_a_colon_and_threads_both_optional_blocks(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
         source.write_text(original)
-        native_model.else_block(self.root)
+        native_model.clause_blocks(self.root)
+        native_model.try_tail(self.root)
         proof = self.lib.read_text()
-        for path in ("-in_err-budget", "-then-not-at", "-in_err-after", ""):
-            key = f"parse_else_block-returns{path}-clause-action known = λ level. else_block_model (layers.lines level)"
+        for name in ("else_block", "finally_block"):
+            for path in ("-in_err-budget", "-then-not-at", "-in_err-after", ""):
+                key = f"parse_{name}-returns{path}-clause-action known = λ level. {name}_model (layers.lines level)"
+                body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual("known.forced-after.ensures.model" in body, path in ("-in_err-after", ""))
+                self.assertEqual("known.parse_block.ensures.action" in body, not path)
+        for path in ("-in_err-found", "-in_err-found-2", ""):
+            key = f"try_tail-returns{path}-clause-action known = λ level. try_tail_model (layers.lines level)"
             body = proof.split(key, 1)[1].split("\n\n", 1)[0]
-            self.assertEqual("known.forced-after.ensures.model" in body, path in ("-in_err-after", ""))
-            self.assertEqual("known.parse_block.ensures.action" in body, not path)
+            self.assertIn("known.parse_else_block-found.ensures.action level", body)
+            self.assertEqual("known.parse_finally_block-found.ensures.action level" in body, path != "-in_err-found")
+            self.assertEqual("known.match-found-2.branch" in body, not path)
         self.assertEqual(port_runtime.erase("parser/compound", original).split(),
                          port_runtime.erase("parser/compound", source.read_text()).split())
 

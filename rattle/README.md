@@ -2056,10 +2056,16 @@ the shared `if`, `elif` and `while` header. The named expression
 condition applies only after the keyword, and the block condition
 only after a successful test followed by a colon.
 
-`linked/ElseBlock.antt` follows `parse_else_block` through the depth
-check and `else` test. A missing keyword leaves the parser unchanged.
+`linked/ElseBlock.antt` shares the depth check and keyword test for
+`parse_else_block` and `parse_finally_block`. A missing keyword leaves
+the parser unchanged.
 After the keyword, `forced` either returns the exact syntax error or
 consumes the colon. Only the latter path needs the block condition.
+
+`linked/TryTail.antt` compares `try_tail` after the handlers. It reads
+the optional `else` and `finally` blocks in order. A miss contributes
+an empty list and keeps that clause's starting cursor. The second
+block uses the parser returned by the first. Either error propagates.
 
 `linked/IfChain.antt` compares `parse_if_stmt`, `parse_elif_stmt` and
 the shared `if_chain`. A successful `elif` becomes a one-element list

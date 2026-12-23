@@ -2556,8 +2556,7 @@ def while_loop(target):
           MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence=branches)
 
 
-def else_block(target):
-    signature = pattern_signature("parse_else_block").replace("NodeId", "Vec<NodeId>")
+def clause_blocks(target):
     forced = """inl (grind default_tactic, (known.forced-after.result,
         known.forced-after.ensures.model, """
     branches = native_choices.descending({
@@ -2567,8 +2566,39 @@ def else_block(target):
         "": forced + """inr (known.in_ok-after.field-0, grind default_tactic, grind default_tactic,
         grind default_tactic, known.parse_block.ensures.action level)))""",
     })
-    paths(target, "parser/compound", "parse_else_block", signature, "ElseBlock", "Parse", "else_block_model",
-          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence=branches)
+    for keyword, result in (("else", "Parse"), ("finally", "Finally")):
+        name = f"parse_{keyword}_block"
+        signature = pattern_signature(name).replace("NodeId", "Vec<NodeId>")
+        paths(target, "parser/compound", name, signature, "ElseBlock", result, f"{keyword}_block_model",
+              tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action",
+              domain="lines", evidence=branches)
+
+
+def try_tail(target):
+    final = {
+        "-in_err-found-2": "inl (known.in_err-found-2.field-0, known.in_err-found-2.is, refl)",
+        "": """inr (known.in_ok-found-2.field-0, known.in_ok-found-2.is,
+            elim known.match-found-2.branch [
+              | inl way ↦ grind default_tactic
+              | inr way ↦ grind default_tactic
+            ])""",
+    }
+    split = "elim known.match-found.branch [ | inl way ↦ grind default_tactic | inr way ↦ grind default_tactic ]"
+    cases = {"-in_err-found": "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)"}
+    for path, end in final.items():
+        cases[path] = f"""inr (known.in_ok-found.field-0, known.in_ok-found.is,
+            (known.match-found.value-field-0, known.match-found.value-field-1, {split}, {split},
+             known.parse_finally_block-found.result, known.parse_finally_block-found.ensures.action level, {end}))"""
+    calls = {k: f"""(known.borrow-parse_else_block.new, known.parse_else_block-found.result,
+        known.parse_else_block-found.ensures.action level, {v})""" for k, v in cases.items()}
+    signature = """fn try_tail(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    pos: usize,
+) -> Result<TryTail, ParseError>"""
+    paths(target, "parser/compound", "try_tail", signature, "TryTail", "Read", "try_tail_model",
+          tuple(k for k in calls if k), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines", evidence=calls)
 
 
 def branch_header(target):
@@ -5204,7 +5234,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
+               "ElseBlock", "TryTail", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
@@ -5334,7 +5364,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     compound_order(target)
     blocks(target)
     branch_header(target)
-    else_block(target)
+    clause_blocks(target)
+    try_tail(target)
     while_loop(target)
     conditional_statements(target)
     for_header(target)
