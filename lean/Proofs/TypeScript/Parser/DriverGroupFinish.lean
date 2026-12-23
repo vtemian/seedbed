@@ -25,9 +25,9 @@ private theorem call_expression (src : Slice U8) (s t : full.Parser) (q : full.R
   have mode : (ctx.enter .allowIn).mode = specMode t.mode :=
     (Initial.Context.enter_mode _ _).trans (hm.trans (congrArg specMode ext.1.symm))
   apply Delivers.call (Nat.lt_succ_self _)
-    (ih t child (.Node .Expression) (ctx.enter .allowIn) rfl mode allowed ext.2.1)
+    (ih.cursorNode (q := child) (ctx := ctx.enter .allowIn) .Expression rfl mode allowed ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) left.span.stop.val) t r u
     (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
       .expression (ctx.enter .allowIn) left.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
@@ -49,13 +49,15 @@ private theorem call_expression (src : Slice U8) (s t : full.Parser) (q : full.R
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok x =>
-    obtain ⟨v, stop, tr, hit, ⟨p, rfl, rel⟩, tokens⟩ := reply
+    obtain ⟨v, stop, tr, hit, rel, tokens⟩ := reply
     have bounds := primary.scanned_bounds (x := left) hl
     have step := Full.incremental_progress (r := .expression) rfl bounds.2 hit
-    have lo := bounds.1.trans step.1.le
-    rw [hit, rel.1, hc]
+    obtain ⟨p, unpacked, valid⟩ := cursor.unpack_spec rel step.1.le
+    have lo := bounds.1.trans (valid.lo.trans valid.gap)
+    rw [hit, valid.end_eq, hc]
+    simp only [resume, finish, unpacked, Std.bind_ok]
     exact close_spec src s u ctx q.pos.val (q.depth.val + 1) left p v tr
-      (hm.trans (congrArg specMode grow.1.symm)) h32 grow (rel.1 ▸ lo) rel.2.2
+      (hm.trans (congrArg specMode grow.1.symm)) h32 grow lo valid.node_rel.2.2
       (by simp [tokens, ht])
 
 theorem group_spec (src : Slice U8) (s : full.Parser) (q : full.Request)

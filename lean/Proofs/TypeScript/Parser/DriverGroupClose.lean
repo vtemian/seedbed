@@ -1,4 +1,5 @@
 import Proofs.TypeScript.Parser.DriverChoice
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Proofs.TypeScript.Parser.DriverPublish
 import Spec.TypeScript.Full.GroupRun
 open Aeneas Aeneas.Std Result
@@ -8,18 +9,18 @@ namespace seedbed_typescript.parser.driver.atom
 open Spec.TypeScript
 
 theorem close_spec (src : Slice U8) (s t : full.Parser) (ctx : Initial.Context)
-    (pos depth : Nat) (left : token.Token) (p : full.Parsed) (v : Full.Node)
+    (pos depth : Nat) (left : token.Token) (p : cursor.Read) (v : Full.Node)
     (tr : Initial.Derivation) (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max)
-    (ext : full.Extends s t) (lo : left.span.start.val ≤ p.span.stop.val)
-    (means : full.Means (specSource src) t p.id v)
+    (ext : full.Extends s t) (lo : left.span.start.val ≤ p.stop.val)
+    (means : full.Means (specSource src) t p.node.id v)
     (tokens : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ (specToken left :: tr.tokens)) :
     close src t ⟨s.log.live, full.project ctx, left.span⟩ p ⦃ next out =>
       Delivers src depth (nodePost src s (Full.groupFinish (specSource src) ctx pos
-        (specToken left) (.hit v p.span.stop.val tr))) next out ⦄ := by
+        (specToken left) (.hit v p.stop.val tr))) next out ⦄ := by
   unfold close Full.groupFinish
   simp only [Initial.cutReply]
-  apply WP.spec_bind (scanner.scan_correct src p.span.stop .Normal t.mode)
+  apply WP.spec_bind (scanner.scan_correct src p.stop .Normal t.mode)
   intro item hi
   simp only [specGoal, ← hm] at hi
   rw [← hi]
@@ -48,7 +49,7 @@ theorem close_spec (src : Slice U8) (s t : full.Parser) (ctx : Initial.Context)
     have bounds := (Initial.scan_valid (t := specToken right) hi.symm).1.1.bounds
     let u := { t with log }
     let node : full.Node :=
-      ⟨⟨left.span.start, right.span.stop⟩, full.project ctx, .ParenthesizedExpression p.id⟩
+      ⟨⟨left.span.start, right.span.stop⟩, full.project ctx, .ParenthesizedExpression p.node.id⟩
     let value := Full.Node.group ctx (specSpan node.span) v
     have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
         node = some value := by
