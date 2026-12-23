@@ -701,3 +701,11 @@ pub parser-context-parse_template-returns-then-tail-clause-compiler :
 parser-context-parse_template-returns-then-tail-clause-compiler known = λ ok.
     spans.certified {a = known.args.p.old} {b = known.args.p.new}
         (parser-context-parse_template-returns-then-tail-clause-fields known ok)
+
+use Rattle.seedbed_typescript.specs.ElementAgreement 256 as elements
+
+pub parser-expression-items-returns-clause-compiler :
+    needs.parser-expression-items-returns-clause-compiler-goal
+parser-expression-items-returns-clause-compiler known = λ ok.
+    elements.certified {k = known.args.close} {a = known.args.p.old} {b = known.args.p.new}
+        (parser-expression-items-returns-clause-fields known ok)

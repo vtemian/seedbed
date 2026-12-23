@@ -54,7 +54,7 @@ parse_tail	composition	derivation=Links.Tail	TailDriver.total
 chain_name	terminal	transition=Atoms.Read	AccessNameProof.total
 parse_chain	composition	derivation=Links.Chain,compiler=ChainAgreement.Target	ChainDriver.total
 grouped	composition	derivation=Links.Group	GroupDriver.group
-items	composition	derivation=Links.Items	ItemsDriver.total
+items	composition	derivation=Links.Items,compiler=ElementAgreement.Meaning	ItemsDriver.total
 parse_property	composition	derivation=Links.Property	ObjectDriver.total
 decorated_expression	composition	derivation=Links.Decorated	ClassExpressionDriver.total
 parse_primary	composition	derivation=Links.Primary,compiler=KindAgreement.PrimaryDispatch	PrimaryDriver.total
