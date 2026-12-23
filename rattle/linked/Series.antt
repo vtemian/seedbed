@@ -54,7 +54,7 @@ mod _ {A X : Type 0} (a : Coded A) (f : A → X) where
   abbrev Evidence : Type 1
   Evidence = List ℕ → Parser → Parser → ℕ → ℕ → Step X → Type 0
 
-  abbrev give : Matches A → model.Parser → Run (matches a)
+  abbrev pub give : Matches A → model.Parser → Run (matches a)
   give x s =
       let c = code (matches a) in
       bind ⦃cα = c⦄ ⦃cβ = state_code c⦄ (returned ⦃cα = c⦄ (success x))

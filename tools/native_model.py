@@ -2311,6 +2311,12 @@ def branch_ending(name, occurrence):
     }
 
 
+def with_retry(target):
+    header = "fn block_was_tried(tried: Option<usize>, end: usize) -> bool"
+    paths(target, "parser/compound", "block_was_tried", header,
+          "WithRetry", "Tried", "tried_model", (), ("tried", "end"))
+
+
 def with_parentheses(target):
     header = pattern_signature("with_parenthesised_head").removeprefix("pub(super) ").replace("NodeId", "Vec<NodeId>")
     tail = {"-then-not-at-2": "(λ xs same. grind default_tactic)", "": "(λ xs same. grind default_tactic)"}
@@ -5131,7 +5137,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
                "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
-               "WithItems", "WithParen", "CompoundEntry", "Nesting",
+               "WithItems", "WithParen", "WithRetry", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -5269,6 +5275,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     with_item(target)
     with_items(target)
     with_parentheses(target)
+    with_retry(target)
     compound_entry(target)
     name_actions(target)
     captures(target)

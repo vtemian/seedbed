@@ -1985,6 +1985,17 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
+    def test_with_retry_compares_the_optional_block_position(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.with_retry(self.root)
+        self.assertIn("ensures model { withretry.Tried tried end result }", source.read_text())
+        self.assertIn("block_was_tried-returns-clause-model known = tried_model known.args.tried known.args.end",
+                      self.lib.read_text())
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_parenthesized_with_checks_delimiters_after_the_optional_comma(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
