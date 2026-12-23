@@ -35,6 +35,7 @@ private theorem eval_modifierForm {x : Leaf .modifier} (ha : x.active ctx)
     rw [eval_modifierFollow, Leaf.modifierResult, hk]
     cases modifierAhead src ctx t.span.stop x.token
     · rfl
+    simp only [↓reduceIte]
     cases (!ctx.flags.typeProbe && (t.flags.fixed || t.flags.braced)) <;> rfl
   · simp [hk, markReply]
 
@@ -66,7 +67,7 @@ private theorem modifierChoices {xs : List (Leaf .modifier)}
         apply List.find?_eq_none.mpr
         intro y hy he
         exact nd.1 (List.mem_map.mpr ⟨y, hy, (hk.symm.trans (eq_of_beq he)).symm⟩)
-      rw [none, ite_eq_left hk, ite_eq_left (show (t.kind == x.token) = true by simp [hk])]
+      rw [none, ite_eq_left hk, show (t.kind == x.token) = true by simp [hk]]
       exact modifierChoice_miss _
     · have hne : (t.kind == x.token) = false := by simp [hk]
       rw [ite_eq_right hk, hne]

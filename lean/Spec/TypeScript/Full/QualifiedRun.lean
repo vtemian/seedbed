@@ -67,7 +67,12 @@ private theorem propertyAccess_private {name : Node} {stop : Nat} {tr : Derivati
       simp only [propertyLook] at hit
       grind
   rw [propertyHit] at hp
-  split at hp <;> cases hp <;> simp [*, Node.inContext, Node.kind]
+  split at hp
+  next hk => cases hp; rw [hk]; rfl
+  next hk =>
+    cases hp
+    apply Bool.eq_iff_iff.mpr
+    simp [hk, Node.inContext, Node.kind]
 
 private theorem checkedProperty_validation (d : Nat)
     (hs : scan src pos .normal ctx.mode = .ok t) :
@@ -93,15 +98,11 @@ private theorem eval_qualifiedRight (d : Nat) (hs : scan src pos .normal ctx.mod
       qualifiedPropertyReply ctx pos t (run grammar src d .property_access ctx pos) := by
   rw [eval, eval_choice, missingQualifiedName_result hs, eval_requiredProperty, eval_ref,
     requiredPropertyReply, hs, qualifiedPropertyReply]
-  cases hw : propertyWord t with
-  | true => simpa [choiceReply] using checkedProperty_validation d hs
-  | false =>
-    cases hp : ctx.flags.typeProbe with
-    | true => simp [choiceReply]
-    | false =>
-      by_cases he : t.kind = .eof
-      · simpa [hp, he, choiceReply] using checkedProperty_validation d hs
-      · simp [he, choiceReply]
+  have valid := checkedProperty_validation d hs
+  cases hc : cutReply pos (run grammar src d .property_access ctx pos) <;>
+    rw [hc] at valid <;> cases hw : propertyWord t <;>
+    cases hp : ctx.flags.typeProbe <;> by_cases he : t.kind = .eof <;>
+    simp [choiceReply, hw, hp, he] at valid ⊢ <;> exact valid
 
 theorem run_qualified_name (d : Nat) :
     run grammar src (d + 1) .qualified_name ctx pos = qualifiedNameReply src ctx pos d := by

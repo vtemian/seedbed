@@ -59,11 +59,14 @@ private theorem sees_ok (hs : scan src pos .normal ctx.mode = .ok t)
   dsimp only
   cases test ctx t <;> rfl
 
+private def acceptsAhead (start : Nat) (accept : Bool) : Reply Unit :=
+  if accept then .hit () start {} else .fail .miss
+
 private theorem look_sees (start : Nat) (test : Context → Token → Bool) :
     lookReply start (eval src call ctx pos (sees test)) =
-      if (match scan src pos .normal ctx.mode with
+      acceptsAhead start (match scan src pos .normal ctx.mode with
           | .error _ => false
-          | .ok next => test ctx next) then .hit () start {} else .fail .miss := by
+          | .ok next => test ctx next) := by
   cases hs : scan src pos .normal ctx.mode with
   | error => rw [sees, eval, eval, eval, hs] <;> rfl
   | ok next =>
@@ -94,7 +97,7 @@ private theorem trimMiss (a : Reply Unit) : choiceReply a (.fail .miss) = a := b
 
 private theorem look_defaultFollow (start : Nat) :
     lookReply start (eval (owner := .modifier) src call ctx pos defaultFollow) =
-      if defaultAhead src pos ctx.mode then .hit () start {} else .fail .miss := by
+      acceptsAhead start (defaultAhead src pos ctx.mode) := by
   change lookReply start (eval src call ctx pos
     (.choice (sees fun _ t => isDefaultTarget t.kind)
       (.choice (afterWord .kwAbstract (sees fun _ t => !t.precedingLineBreak && t.kind == .kwClass))
@@ -119,7 +122,7 @@ private theorem look_defaultFollow (start : Nat) :
 
 private theorem look_exportFollow (start : Nat) :
     lookReply start (eval src call ctx pos exportFollow) =
-      if exportAhead src pos ctx.mode then .hit () start {} else .fail .miss := by
+      acceptsAhead start (exportAhead src pos ctx.mode) := by
   change lookReply start (eval src call ctx pos
     (.choice (afterWord .kwDefault defaultFollow)
       (.choice (afterWord .kwType (sees fun _ t => canFollowExport t))
