@@ -709,15 +709,40 @@ def attribute_tail():
     }
 
 
+def primary_tails(target):
+    entered = "(λ away. absurd (away (grind only (known.at.ensures.value, known.if-not-at.is))))"
+    inside = ("", "-in_err-found-2", "-then-not-at-2")
+    invoke = dict.fromkeys((*inside, "-in-Some", "-in_err-args", "-in_err-args-2",
+                            "-in_err-keywords", "-in_err-keywords-2"), entered)
+    index = dict.fromkeys((*inside, "-else-found-2"), entered)
+    for tail in (invoke, index):
+        tail["-then-not-at"] = "(λ _. grind default_tactic)"
+    outcomes = hit_outcomes("(absurd (never known.in-Some-found.field-0 (grind default_tactic)))", repeat=True)
+    outcomes["-else-found-2"] = outcomes.pop("-else-found")
+    outcomes["-in_err-args"] = outcomes["-in_err-keywords"] = outcomes[""]
+    generator = {key: f"""(λ _. (known.borrow-parse_genexp.new, known.parse_genexp-found.result,
+        known.parse_genexp-found.ensures.opening, λ never. {outcome}))""" for key, outcome in outcomes.items()}
+    for name, result, proof, tail in (
+        ("call_with_generator", "GeneratorRule", "generator_rule_model", generator),
+        ("call", "CallRule", "invoke_model", invoke),
+        ("subscript", "IndexRule", "index_rule_model", index),
+    ):
+        header = (pattern_signature(name).removeprefix("pub(super) ") if name == "call_with_generator"
+                  else native_atoms.signature(name))
+        calls = child_call("parse_primary", tail, "known.parse_primary-found.ensures.lookup ready")
+        facts = {key: f"(λ ready. {term})" for key, term in calls.items()}
+        paths(target, "parser/expression", name, header, "PrimaryTail", result, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="member")
+
+
 def primary_raw(target):
     calls = child_call("parse_primary", attribute_tail(), "known.parse_primary-found.ensures.lookup ready")
     member = {key: f"(λ ready. {proof})" for key, proof in calls.items()}
     paths(target, "parser/expression", "attribute", native_atoms.signature("attribute"), "PrimaryRaw", "Member",
           "attribute_model", tuple(k for k in member if k), MEMO_ARGS[:-1], recursive=True, evidence=member, label="member")
-    facts = choice_evidence("attribute", "(λ miss. absurd miss)", "known.attribute-found.ensures.member")
-    for n in range(2, 5):
-        for end in ("-in_err-found", "-in-Some"):
-            facts[f"{end}-{n}"] = facts[""]
+    actions = ("attribute", "call_with_generator", "call", "subscript", "parse_atom")
+    facts = native_choices.ordered(actions, lambda child, tail: choice_evidence(
+        child, tail, f"known.{child}-found.ensures.member"), "known.parse_atom.ensures.atom")
     paths(target, "parser/expression", "primary_raw", pattern_signature("primary_raw"), "PrimaryRaw", "Primary",
           "primary_raw_model", tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="member")
     header = memo_signature("memo_dispatch")
@@ -3650,7 +3675,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
-               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryRaw",
+               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
@@ -3762,6 +3787,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_atoms.guards(target, paths, MEMO_ARGS[:-1])
     atoms(target)
     primary_entry(target)
+    primary_tails(target)
     primary_raw(target)
     named_expressions(target)
     augassign(target)

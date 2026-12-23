@@ -944,9 +944,14 @@ primary instance covers the first atom and subsequent attribute
 rounds, including stops, errors and nonadvancing results.
 
 `linked/PrimaryRaw.antt` uses the same attribute action as pattern
-parsing. Each such round needs a cached primary or zero depth and
-an attribute result other than a miss. Calls and subscripts that
-follow an attribute miss still require separate proofs.
+parsing. After an attribute miss, `linked/PrimaryTail.antt` follows
+the generator call, ordinary call and subscript in order. Each
+child needs a cached primary or zero depth. On a primary match
+the corresponding opening delimiter must be absent at its end.
+The generator rule can still return a depth error. If every
+alternative misses, the fallback uses the atom condition in
+the last parser state. Matching call and subscript delimiters
+still need proofs of the argument and slice parsers.
 
 `linked/PrimaryEntry.antt` connects `parse_primary` to that loop.
 Only a fresh entry after descent requires the growth condition.

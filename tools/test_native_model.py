@@ -228,6 +228,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.attribute-found.ensures.member"), 9)
         self.assertEqual(proof.count("known.parse_primary-found.ensures.lookup ready"), 4)
         self.assertIn("known.element-value.value", proof)
+        for child, count in (("call_with_generator", 7), ("call", 5), ("subscript", 3)):
+            self.assertEqual(proof.count(f"known.{child}-found.ensures.member"), count)
+        self.assertEqual(proof.count("known.parse_atom.ensures.atom"), 1)
+
+    def test_primary_suffixes_use_the_seed_and_propagate_generator_errors(self):
+        path = "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.primary_tails(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_primary-found.ensures.lookup ready"), 25)
+        self.assertEqual(proof.count("known.parse_genexp-found.ensures.opening"), 5)
+        self.assertIn("known.in_err-found-2.field-0", proof)
+        self.assertEqual(proof.count("absurd (never known.in-Some-found.field-0"), 3)
 
     def test_assignment_builds_the_target_only_after_the_right_hand_side(self):
         path = "src/parser/expression.rt"
