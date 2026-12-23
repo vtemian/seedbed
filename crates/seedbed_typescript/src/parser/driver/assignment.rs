@@ -36,6 +36,7 @@ fn left_hand_side(state: &Parser, id: NodeId) -> bool {
             | Kind::PropertyAccessExpression { .. }
             | Kind::ElementAccessExpression(..)
             | Kind::CallExpression(..)
+            | Kind::ExpressionWithTypeArguments(..)
             | Kind::NewExpression(..)
             | Kind::NonNullExpression(_)
             | Kind::NoSubstitutionTemplateLiteral

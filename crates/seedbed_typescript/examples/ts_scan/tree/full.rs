@@ -660,6 +660,21 @@ fn property_fields(
     ))
 }
 
+fn call_target(
+    src: &[u8],
+    state: &full::Parser,
+    head: full::NodeId,
+) -> io::Result<(String, String)> {
+    let node = state.node(head).ok_or(io::ErrorKind::InvalidData)?;
+    if let full::Kind::ExpressionWithTypeArguments(base, ref types) = node.kind {
+        return Ok((
+            node_by_id(src, state, base)?,
+            items_json(src, state, types)?,
+        ));
+    }
+    Ok((node_json(src, state, node)?, String::from("null")))
+}
+
 fn access_fields(
     src: &[u8],
     state: &full::Parser,
@@ -680,30 +695,38 @@ fn access_fields(
     if let full::Kind::NonNullExpression(head) = node.kind {
         return expression_fields(src, state, "NonNullExpression", head);
     }
+    if let full::Kind::ExpressionWithTypeArguments(head, ref args) = node.kind {
+        let left = node_by_id(src, state, head)?;
+        let types = items_json(src, state, args)?;
+        return Ok((
+            "ExpressionWithTypeArguments",
+            format!(r#"["expression",{left}],["typeArguments",{types}]"#),
+        ));
+    }
     if let full::Kind::TaggedTemplateExpression(head, template) = node.kind {
-        let tag = node_by_id(src, state, head)?;
+        let (tag, types) = call_target(src, state, head)?;
         let body = node_by_id(src, state, template)?;
         let fields = format!(
-            r#"["tag",{tag}],["questionDotToken",null],["typeArguments",null],["template",{body}]"#
+            r#"["tag",{tag}],["questionDotToken",null],["typeArguments",{types}],["template",{body}]"#
         );
         return Ok(("TaggedTemplateExpression", fields));
     }
     if let full::Kind::CallExpression(head, ref args) = node.kind {
-        let left = node_by_id(src, state, head)?;
+        let (left, types) = call_target(src, state, head)?;
         let values = items_json(src, state, args)?;
         let fields = format!(
-            r#"["expression",{left}],["questionDotToken",null],["typeArguments",null],["arguments",{values}]"#
+            r#"["expression",{left}],["questionDotToken",null],["typeArguments",{types}],["arguments",{values}]"#
         );
         return Ok(("CallExpression", fields));
     }
     if let full::Kind::NewExpression(head, ref args) = node.kind {
-        let left = node_by_id(src, state, head)?;
+        let (left, types) = call_target(src, state, head)?;
         let values = match args {
             Some(xs) => items_json(src, state, xs)?,
             None => String::from("null"),
         };
         let fields =
-            format!(r#"["expression",{left}],["typeArguments",null],["arguments",{values}]"#);
+            format!(r#"["expression",{left}],["typeArguments",{types}],["arguments",{values}]"#);
         return Ok(("NewExpression", fields));
     }
     Err(io::Error::other("expected a member, call or constructor"))
@@ -1181,6 +1204,7 @@ fn node_fields(
         full::Kind::PropertyAccessExpression { .. }
         | full::Kind::ElementAccessExpression(..)
         | full::Kind::NonNullExpression(_)
+        | full::Kind::ExpressionWithTypeArguments(..)
         | full::Kind::TaggedTemplateExpression(..)
         | full::Kind::CallExpression(..)
         | full::Kind::NewExpression(..) => access_fields(src, state, node)?,

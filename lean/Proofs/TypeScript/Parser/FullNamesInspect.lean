@@ -131,7 +131,7 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! h.items hi
-    case TemplateExpression | TemplateLiteralType =>
+    case TemplateExpression | TemplateLiteralType | ExpressionWithTypeArguments =>
       obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
       apply matches_plain rfl

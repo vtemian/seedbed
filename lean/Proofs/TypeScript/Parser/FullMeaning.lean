@@ -326,6 +326,9 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .jSDocNullableType (.child value (.flag isPostfix .nil)) flags
     | .JsDocNonNullableType i isPostfix => (resolve t i).map fun value =>
       .mk span .jSDocNonNullableType (.child value (.flag isPostfix .nil)) flags
+    | .ExpressionWithTypeArguments e xs =>
+      (resolve t e).bind fun left => (resolveItems src t xs).map fun types =>
+        .mk span .expressionWithTypeArguments (.child left (.optionalMany (some types) .nil)) flags
     | .CallExpression e xs =>
       (resolve t e).bind fun left => (resolveItems src t xs).map fun args =>
         let target := left.callTarget none

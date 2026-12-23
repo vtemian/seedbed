@@ -285,6 +285,7 @@ pub enum Kind {
     },
     ElementAccessExpression(NodeId, NodeId),
     NonNullExpression(NodeId),
+    ExpressionWithTypeArguments(NodeId, Items),
     CallExpression(NodeId, Items),
     TaggedTemplateExpression(NodeId, NodeId),
     NewExpression(NodeId, Option<Items>),

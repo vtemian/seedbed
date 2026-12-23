@@ -356,9 +356,10 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ObjectLiteralExpression(xs, _) => t.items(xs),
         K::BreakStatement(i) | K::ContinueStatement(i) => t.optional(*i),
         K::YieldExpression(a, b) => join(t.optional(*a), t.optional(*b)),
-        K::TemplateExpression(i, xs) | K::TemplateLiteralType(i, xs) | K::CallExpression(i, xs) => {
-            join(t.child(*i), t.items(xs))
-        }
+        K::TemplateExpression(i, xs)
+        | K::TemplateLiteralType(i, xs)
+        | K::ExpressionWithTypeArguments(i, xs)
+        | K::CallExpression(i, xs) => join(t.child(*i), t.items(xs)),
         K::NewExpression(i, xs) => join(t.child(*i), t.optional_items(xs)),
         K::TypePredicate {
             modifier,
