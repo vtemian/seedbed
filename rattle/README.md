@@ -986,6 +986,10 @@ items and the current position to the original sequence. It stops
 on a missing comma, a miss or a nonadvancing hit. The five loops
 use their respective child conditions for deletion targets, starred
 targets, starred named expressions and the two pattern forms.
+`linked/CommaLists.antt` connects each first item to its loop.
+A miss returns no list and a hit seeds the sequence with one item.
+Four rules consume an optional trailing comma. Positional patterns
+leave it for the enclosing class pattern.
 
 `linked/AtomGate.antt` selects the string parser for ordinary,
 formatted and template string tokens. A string start requires the

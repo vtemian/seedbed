@@ -3075,6 +3075,28 @@ def dotted_alias(target):
           tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
 
 
+def comma_lists(target):
+    lists = ("del_targets", "star_targets_list_seq", "star_named_expressions", "maybe_sequence_pattern", "positional_patterns")
+    for (module, rule, child, label, spec), name in zip(COMMA_LOOPS, lists, strict=True):
+        loop = f"known.repeat_{rule}-sequence"
+        outcomes = {}
+        for suffix, tag, branch in (("-in_err-sequence", "Err", "in_err-sequence"), ("", "Ok", "in_ok-sequence")):
+            finish = "(grind default_tactic)"
+            if not suffix and spec != "positional":
+                finish = """(known.optional-end.result,
+            grind only (known.end-state, known.optional-end.ensures.model), grind default_tactic)"""
+            state = "known.end-state, " if spec != "positional" else ""
+            outcomes[suffix] = f"""(known.first_item.result, {tag} known.{branch}.field-0,
+          known.first_item.ensures.model, grind only ({state}known.{branch}.is, {loop}.ensures.comma),
+          {finish})"""
+        call = child_call(child, outcomes, f"known.{child}-found.ensures.{label}")
+        evidence = native_choices.descending(call)
+        fn = "parse_" + name
+        signature = pattern_signature(fn).replace("Step<NodeId>", "Step<Vec<NodeId>>")
+        paths(target, f"parser/{module}", fn, signature, "CommaLists", name, name + "_model",
+              tuple(k for k in evidence if k), MEMO_ARGS[:-1], recursive=True, evidence=evidence, label="gather")
+
+
 def import_names(target):
     loop = """(known.first_item-start.result, known.repeat_separated-sequence.result,
          known.first_item-start.ensures.model, known.repeat_separated-sequence.ensures.model, (grind default_tactic))"""
@@ -4046,7 +4068,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
-               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "LambdaSlash", "MemoSlots", "MemoRead",
+               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "FieldPositions", "Continuation", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
@@ -4177,6 +4199,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     repeat_separated(target)
     repeat_lambda_params(target)
     comma_loops(target)
+    comma_lists(target)
     import_names(target)
     import_statement(target)
     import_star(target)

@@ -663,6 +663,25 @@ class ImplementationLinks(unittest.TestCase):
             self.assertNotIn(f"known.{child}", absent)
             self.assertIn("known.if-end-end.is", proof.split(name + "-loop-state-preserved known =", 1)[1].split("\n\n", 1)[0])
 
+    def test_comma_lists_keep_the_first_hit_and_only_four_consume_a_trailing_comma(self):
+        files = {f"parser/{module}" for module, *_ in native_model.COMMA_LOOPS}
+        for name in files:
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.comma_lists(self.root)
+        for name in files:
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        for _, rule, child, label, _ in native_model.COMMA_LOOPS:
+            self.assertEqual(proof.count(f"known.{child}-found.ensures.{label}"), 4)
+            self.assertEqual(proof.count(f"known.repeat_{rule}-sequence.ensures.comma"), 2)
+        self.assertEqual(proof.count("known.optional-end.ensures.model"), 4)
+        last = proof.split("parse_positional_patterns-returns-clause-gather known =", 1)[1]
+        self.assertNotIn("known.optional-end", last)
+
     def test_separated_item_preserves_the_next_position_and_checks_import_calls(self):
         source = self.root / "src/parser.rt"
         original = (native_model.link.RATTLE / "src/parser.rt").read_text()
