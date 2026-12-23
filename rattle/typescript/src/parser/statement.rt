@@ -961,6 +961,7 @@ pub(super) fn parse_import(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn export_bindings(p: &mut Parser) -> Step
     ensures derivation { modules.ExportBindings p.old p.new result }
+    ensures compiler { result ≡ Ok tt → export_fields.Group 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { p.old.depth ≡ p.new.depth }
 {

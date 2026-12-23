@@ -54,7 +54,7 @@ outgoing : {s : List ℕ} {k j : ℕ} {pre v : View} →
 unfolding join
 outgoing pre (exports.value {i} {j} d) = schema.export-assignment (i, j, expressions.assignment d) pre
 outgoing pre exports.namespace = schema.namespace-export-declaration pre (row refl)
-outgoing pre (exports.named {i} {j} {v} _) =
+outgoing pre (exports.named {i} {j} {v} _ _) =
     schema.export-declaration {slot-attributes = nil} {slot-exportClause = add nil 280 i j v}
         {slot-moduleSpecifier = nil} (inl refl) (inr (row (grind))) pre (inl refl)
 outgoing pre (exports.remote d r) =

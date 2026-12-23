@@ -796,3 +796,13 @@ pub parser-statement-parse_import-returns-clause-fields :
     needs.parser-statement-parse_import-returns-clause-fields-goal
 parser-statement-parse_import-returns-clause-fields known =
     incoming.derive (parser-statement-parse_import-returns-clause-derivation known)
+
+pub parser-statement-export_bindings-returns-then-not-eat-clause-compiler :
+    needs.parser-statement-export_bindings-returns-then-not-eat-clause-compiler-goal
+parser-statement-export_bindings-returns-then-not-eat-clause-compiler known =
+    outgoing.checked (parser-statement-export_bindings-returns-then-not-eat-clause-derivation known)
+
+pub parser-statement-export_bindings-returns-clause-compiler :
+    needs.parser-statement-export_bindings-returns-clause-compiler-goal
+parser-statement-export_bindings-returns-clause-compiler known =
+    outgoing.checked (parser-statement-export_bindings-returns-clause-derivation known)
