@@ -36,10 +36,10 @@ private theorem assertion_name_spec (src : Slice U8) (s : full.Parser) (q : full
       show (specToken x).kind = specTokenKind x.kind by rfl]
     cases Full.assertionNameAllowed ctx (specTokenKind x.kind) with
     | false =>
-      simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+      simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | true =>
-      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      simp only [↓reduceIte]
       step with primary.parse_identifier_reference_spec src s q ctx hm hc h h32 as ⟨r, t, e⟩
       obtain ⟨ext, post⟩ := e
       cases r with

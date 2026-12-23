@@ -32,7 +32,7 @@ private theorem finish_hit (head : Head) (ctx : Initial.Context) (a : Full.Predi
     ∃ all, finishType head ctx a kw (.hit v stop tr) =
       .hit (Full.Node.predicate ctx (a.mod ctx) a.subject (some v)) stop all ∧
         all.tokens = (a.modifier.toList ++ a.first.tokens) ++ specToken kw :: tr.tokens := by
-  rw [finishType, Full.predicateFinish, Initial.cutReply]
+  simp only [finishType, Full.predicateFinish, Initial.cutReply]
   cases hm : a.modifier <;>
     exact ⟨_, rfl, by simp [Full.PredicateHead.prefix, hm, Initial.Derivation.append]⟩
 

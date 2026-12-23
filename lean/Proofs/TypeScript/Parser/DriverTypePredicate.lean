@@ -59,19 +59,19 @@ private theorem read_spec (src : Slice U8) (s t : full.Parser) (seed : Seed) (ct
         · contradiction
         · have child := mod.2.2.grow more.2.2.1
           unfold full.Means at child
-          simp only [hw, Option.map, full.resolveOptional, child]
+          simp only [Option.map, full.resolveOptional, child]
           rfl
       · cases hw : seed.modifier <;> cases modifier <;> rw [hw] at mod
-        · simp only [hw, Full.PredicateHead.mod, Option.map, Option.getD, subjectRel.2.1]
+        · simp only [Full.PredicateHead.mod, Option.map, Option.getD, subjectRel.2.1]
           rfl
         · contradiction
         · contradiction
-        · simp only [hw, Full.PredicateHead.mod, Option.map, Option.getD]
+        · simp only [Full.PredicateHead.mod, Option.map, Option.getD]
           exact congrArg Span.start mod.2.1
       · cases hw : seed.modifier <;> cases modifier <;> rw [hw] at mod
         · have bounds := subjectRel.2.2.bounds
           rw [subjectRel.2.1] at bounds
-          simp only [hw, Option.getD]
+          simp only [Option.getD]
           exact bounds.1
         · contradiction
         · contradiction
@@ -79,7 +79,7 @@ private theorem read_spec (src : Slice U8) (s t : full.Parser) (seed : Seed) (ct
           rw [mod.2.1] at bounds
           have advance := subject_progress (pos := pos.val) (by rw [mod.1]; exact bounds.2) hit
           rw [rel.1, mod.1] at advance
-          simp only [hw, Option.getD]
+          simp only [Option.getD]
           exact bounds.1.trans advance
     exact ready.tail_spec
 

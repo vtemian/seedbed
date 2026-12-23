@@ -31,20 +31,16 @@ theorem Ready.tail_spec (h : Ready src s t head ctx a) :
   | Ok kw =>
     have scan : Initial.scan (specSource src) head.subject.span.stop.val .normal ctx.mode =
         .ok (specToken kw) := hs.symm
-    have shape : core.option.Option.is_some head.seed.modifier = a.modifier.isSome := by
-      rw [← h.shape]
-      cases head.seed.modifier <;> rfl
-    simp only [specScan, shape, follows_eq, Std.bind_ok, decide_eq_true_eq]
+    simp only [specScan, h.shape, follows_eq, Std.bind_ok, decide_eq_true_eq]
     by_cases follows : (specToken kw).kind = .kwIs ∧
         (a.modifier.isSome || !(specToken kw).precedingLineBreak) = true
     case neg =>
-      simp only [ite_eq_right follows, decide_eq_false follows, Bool.not_false, ↓reduceIte]
+      simp only [ite_eq_right follows]
       exact h.bare_spec
     have progress := Initial.scan_progress scan (by rw [follows.1]; decide)
     have invalid := type_word.invalid_escape_eq ctx kw
     rw [← h.context] at invalid
-    simp only [ite_eq_left follows, decide_eq_true follows, Bool.not_true, Bool.false_eq_true,
-      ↓reduceIte, invalid, Std.bind_ok]
+    simp only [ite_eq_left follows, invalid, Std.bind_ok]
     by_cases escaped : (!ctx.flags.typeProbe &&
         ((specToken kw).flags.fixed || (specToken kw).flags.braced)) = true
     · simp only [ite_eq_left escaped, failed, Std.bind_ok, WP.spec_ok]
