@@ -592,6 +592,7 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "binding_identifier" => (NodeRule::BindingIdentifier, 1),
         "binding_name" => (NodeRule::BindingName, 2),
         "binding_element" => (NodeRule::BindingElement, 8),
+        "array_binding_pattern" => (NodeRule::ArrayBindingPattern, 8),
         "statement" => (NodeRule::Statement, 2),
         "property_identifier" => (NodeRule::PropertyIdentifier, 1),
         "identifier_reference" => (NodeRule::IdentifierReference, 1),
@@ -693,8 +694,8 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
 fn pending_name(target: NodeRule) -> io::Result<&'static str> {
     if matches!(target, NodeRule::ArrowFunction) {
         Ok("arrow_function")
-    } else if matches!(target, NodeRule::ArrayBindingPattern) {
-        Ok("array_binding_pattern")
+    } else if matches!(target, NodeRule::ObjectBindingPattern) {
+        Ok("object_binding_pattern")
     } else if matches!(target, NodeRule::Block) {
         Ok("block")
     } else {
@@ -729,6 +730,7 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
                 | NodeRule::YieldExpression
                 | NodeRule::BindingName
                 | NodeRule::BindingElement
+                | NodeRule::ArrayBindingPattern
                 | NodeRule::Statement
         )
     );

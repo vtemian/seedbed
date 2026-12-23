@@ -46,6 +46,7 @@ const {
   driverYields,
   driverChoices,
   driverElements,
+  driverArrays,
   jumps,
   exportNamespaces,
   literalTypes, probedLiteralTypes, literalTypeMisses,
@@ -4126,8 +4127,10 @@ for (const { name, text, context, pos, rule, tree, trace, marks } of driverChoic
     compareTrace(file, trace, node)
     assert.deepEqual(trace.map(([goal]) => goal), ['normal'], text)
   } else {
-    const pending = binding ? 'array_binding_pattern' : 'block'
-    assert.deepEqual([tree, trace, marks], [{ pending }, [], []], text)
+    const expected = binding && ts.isArrayBindingPattern(node)
+      ? { error: 'exhausted' }
+      : { pending: binding ? 'object_binding_pattern' : 'block' }
+    assert.deepEqual([tree, trace, marks], [expected, [], []], text)
   }
 }
 for (const ext of ['ts', 'tsx']) {
@@ -4177,7 +4180,7 @@ for (const { name, text, context, pos, tree, trace, marks } of driverElements) {
   assert.ok(ts.isBindingElement(node) && !node.propertyName, text)
   const prefix = node.dotDotDotToken ? 'rest.' : ''
   if (!ts.isIdentifier(node.name)) {
-    assert.deepEqual([tree, trace, marks], [{ pending: 'array_binding_pattern' }, [], []], text)
+    assert.deepEqual([tree, trace, marks], [{ pending: 'object_binding_pattern' }, [], []], text)
     seen.add(prefix + projectKind(node.name.kind))
     continue
   }
@@ -4209,6 +4212,78 @@ for (const ext of ['ts', 'tsx']) {
       for (const label of ['bare', 'rest.bare', 'value', 'delegate', 'exhausted']) expected.add(label)
     }
     assert.deepEqual(driverElementCoverage.get(key), expected, key)
+  }
+}
+
+const driverArrayCoverage = new Map()
+for (const { name, text, context, pos, code, full, driver } of driverArrays) {
+  const file = parse(name, text)
+  const key = [name.split('.').at(-1), context].join('/')
+  if (!driverArrayCoverage.has(key)) driverArrayCoverage.set(key, new Set())
+  const seen = driverArrayCoverage.get(key)
+  rustRule(file, 'array_binding_pattern', pos, driver.tree, driver.trace, context)
+  assert.deepEqual([driver.trace, driver.marks], [[], []], text)
+  const { tree, trace, marks } = full
+  if (code) {
+    checkFirstError(file, code, tree.offset, tree.error)
+    assert.deepEqual([trace, marks], [[], []], text)
+    if (code === 1003) assert.deepEqual(driver.tree, { pending: 'object_binding_pattern' }, text)
+    else if (code === 1109) assert.deepEqual(driver.tree, { pending: 'arrow_function' }, text)
+    else assert.deepEqual(driver, full, text)
+    seen.add(code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const view = sourceView(file)
+  const [fn] = file.statements
+  const [decl] = fn.body.statements[0].declarationList.declarations
+  const node = decl.name
+  assert.equal(pos, view.offset(node.pos), text)
+  if (!ts.isArrayBindingPattern(node)) {
+    assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
+    assert.deepEqual(driver, full, text)
+    seen.add('miss')
+    continue
+  }
+  assert.equal(node.flags & (YieldContext | AwaitContext), functions.get(context), text)
+  assert.deepEqual(tree, projectFull(file, layouts, node), text)
+  compareTrace(file, trace, node)
+  assert.ok(trace.every(([goal]) => goal === 'normal'), text)
+  const expected = bindingMarks(file, view, node).slice(1)
+  assert.deepEqual(marks.filter(([id]) => bindingIds.has(id)), expected, text)
+  const elements = node.elements
+  if (!elements.length) seen.add('empty')
+  if (elements.hasTrailingComma) seen.add('trailing')
+  if (elements.some(ts.isOmittedExpression)) seen.add('hole')
+  if (elements.some(e => e.dotDotDotToken)) seen.add('rest')
+  if (elements.some(e => e.name && ts.isArrayBindingPattern(e.name))) seen.add('nested')
+  const deep = elements.some(e => e.name && ts.isArrayBindingPattern(e.name) &&
+    e.name.elements.some(child => child.name && ts.isArrayBindingPattern(child.name)))
+  if (deep) {
+    assert.deepEqual(driver.tree, { error: 'exhausted' }, text)
+    seen.add('exhausted')
+    continue
+  }
+  const initializer = elements.find(e => e.initializer)?.initializer
+  if (initializer) {
+    const [value] = driverYield(file, initializer, 'assignment_expression')
+    if (!value.kind) {
+      assert.deepEqual(driver.tree, value, text)
+      seen.add('arrow')
+      continue
+    }
+    seen.add('yield')
+  }
+  assert.deepEqual(driver.tree, { pending: 'object_binding_pattern' }, text)
+  seen.add('object')
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const [context, flags] of functions) {
+    const key = [ext, context].join('/')
+    const expected = new Set([1003, 1005, 1010, 1109, 'miss', 'empty', 'trailing',
+      'hole', 'rest', 'nested', 'exhausted', 'arrow', 'object'])
+    if (flags & YieldContext) expected.add('yield')
+    assert.deepEqual(driverArrayCoverage.get(key), expected, key)
   }
 }
 
