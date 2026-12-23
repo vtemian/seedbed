@@ -267,6 +267,21 @@ private theorem forward_answer (src : Source) (ctx : Initial.Context) (r : Rule)
   | true =>
     simp only [↓reduceIte, Initial.run, Full.incremental_available ha]
 
+private theorem ready {pair : Step × full.Parser} {post : Step × full.Parser → Prop}
+    (h : post pair) : ok pair ⦃ next => post next ⦄ := by
+  rw [WP.spec_ok]
+  exact h
+
+private theorem keep_parser {entry : Result Step} {s : full.Parser}
+    {post : Step × full.Parser → Prop} (h : entry ⦃ next => post (next, s) ⦄) :
+    (do
+      let next ← entry
+      ok (next, s)) ⦃ pair => post pair ⦄ := by
+  apply WP.spec_bind h
+  intro next result
+  rw [WP.spec_ok]
+  exact result
+
 private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (r : Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
@@ -275,184 +290,164 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
       dispatch.StagePost (EntryRel (specSource src) r) s v out
         (Initial.run (Full.incremental Full.driverRules) (specSource src)
           (q.depth.val + 1) r ctx q.pos.val)) next t ⦄ := by
-  unfold Full.driverRules at active
-  split at active
-  · exact initializer_spec src s q ctx hm hc h h32 ih
-  · rw [beginRule, WP.spec_ok]
+  cases r with
+  | initializer => exact initializer_spec src s q ctx hm hc h h32 ih
+  | assignment_expression =>
+    apply ready
     exact assignment_spec src s q ctx hm hc h h32 ih
-  · rw [Full.run_incremental_yield q.depth.val rfl]
+  | yield_expression =>
+    rw [Full.run_incremental_yield q.depth.val rfl]
     exact yield_expression.start_spec src s q ctx hm hc h h32 ih
-  · rw [beginRule, WP.spec_ok]
+  | binding_name =>
+    apply ready
     exact binding_name_spec src s q ctx hm hc h ih
-  · rw [beginRule, WP.spec_ok]
+  | statement =>
+    apply ready
     exact statement_spec src s q ctx hm hc h ih
-  · rw [beginRule, WP.spec_ok]
+  | function_body =>
+    apply ready
     exact function_body_spec src s q ctx hm hc h ih
-  · rw [beginRule, WP.spec_ok]
+  | auto_accessor =>
+    apply ready
     exact auto_accessor_spec src s q ctx hm hc h ih
-  · rw [beginRule, WP.spec_ok]
+  | iteration_statement =>
+    apply ready
     exact iteration_statement_spec src s q ctx hm hc h ih
-  · rw [beginRule, WP.spec_ok]
+  | module_declaration =>
+    apply ready
     exact module_declaration_spec src s q ctx hm hc h ih
-  · rw [beginRule, WP.spec_ok]
+  | tuple_element_type =>
+    apply ready
     exact tuple_element_type_spec src s q ctx hm hc h ih
-  · exact tuple.optional_spec src s q ctx hm hc h h32 ih
-  · exact tuple.rest_spec src s q ctx hm hc h h32 ih
-  · exact tuple_label.named_spec src s q ctx hm hc h h32 ih
-  · rw [beginRule]
-    apply WP.spec_bind (tuple_label.element_spec src s q ctx hm hc h ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · exact binding_element.start_spec src s q ctx hm hc h h32 ih
-  · exact array_binding.start_spec src s q ctx hm hc h h32 ih
-  · exact object_binding.start_spec src s q ctx hm hc h h32 ih
-  · exact key.computed_name_spec src s q ctx hm hc h h32 ih
-  · exact key.property_name_spec src s q ctx hm hc h h32 ih
-  · rw [beginRule]
-    apply WP.spec_bind (binding_property.start_spec src s q ctx hm hc h h32 ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · exact binary.start_spec src s q .Multiplicative ctx hm hc h h32 ih rfl
-  · exact binary.start_spec src s q .Additive ctx hm hc h h32 ih rfl
-  · exact binary.start_spec src s q .Shift ctx hm hc h h32 ih rfl
-  · exact binary.start_spec src s q .Equality ctx hm hc h h32 ih rfl
-  · exact binary.start_spec src s q .BitwiseAnd ctx hm hc h h32 ih rfl
-  · exact binary.start_spec src s q .BitwiseXor ctx hm hc h h32 ih rfl
-  · exact binary.start_spec src s q .BitwiseOr ctx hm hc h h32 ih rfl
-  · exact binary.start_spec src s q .LogicalAnd ctx hm hc h h32 ih rfl
-  · exact binary.start_spec src s q .LogicalOr ctx hm hc h h32 ih rfl
-  · exact binary.start_spec src s q .Expression ctx hm hc h h32 ih rfl
-  · exact template.start_spec src s q .Ordinary ctx hm hc h h32 ih rfl
-  · exact template.start_spec src s q .Tagged ctx hm hc h h32 ih rfl
-  · exact template.start_spec src s q .«Type» ctx hm hc h h32 ih rfl
-  · exact template.span_spec src s q .Ordinary ctx hm hc h h32 ih rfl
-  · exact template.span_spec src s q .Tagged ctx hm hc h h32 ih rfl
-  · exact template.span_spec src s q .«Type» ctx hm hc h h32 ih rfl
-  · exact array.spread_spec src s q .Element ctx hm hc h h32 ih
-  · exact array.element_spec src s q ctx hm hc h h32 ih
-  · rw [beginRule]
-    apply WP.spec_bind (array.argument_spec src s q ctx hm hc h ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · exact array.elements_spec src s q ctx hm hc h ih
-  · exact array.literal_spec src s q .Array ctx hm hc h h32 ih
-  · exact compound.start_spec src s q .Tuple ctx hm hc h h32 ih
-  · exact compound.start_spec src s q .Literal ctx hm hc h h32 ih
-  · exact array.literal_spec src s q .Object ctx hm hc h h32 ih
-  · exact constructor.start_spec src s q ctx hm hc h h32 ih
-  · exact mapped.start_spec src s q ctx hm hc h h32 ih
-  · exact atom.start_spec src s q ctx hm hc h h32 ih
-  · exact type_group.start_spec src s q ctx hm hc h h32 ih
-  · exact type_primary.start_spec src s q ctx hm hc h ih
-  · exact jsdoc.start_spec src s q ctx hm hc h h32 ih
-  · exact jsdoc.parameters_spec src s q ctx hm hc h ih
-  · rw [beginRule]
-    apply WP.spec_bind (jsdoc.parameter_spec src s q ctx hm hc h ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · exact type_reference.start_spec src s q ctx hm hc h h32 ih
-  · exact type_query.start_spec src s q ctx hm hc h h32 ih
-  · exact array.spread_spec src s q .Property ctx hm hc h h32 ih
-  · exact comma.properties_spec src s q ctx hm hc h ih
-  · exact comma.arguments_spec src s q ctx hm hc h ih
-  · exact key.element_access_spec src s q ctx hm hc h h32 ih
-  · rw [beginRule]
-    apply WP.spec_bind (angle.argument_spec src s q ctx hm hc h ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · exact angle.start_spec src s q .«Type» ctx hm hc h h32 ih
-  · exact angle.start_spec src s q .Expression ctx hm hc h h32 ih
-  · exact chain.start_spec src s q ctx hm hc h h32 ih
-  · rw [beginRule]
-    apply WP.spec_bind (optional.start_spec src s q ctx hm hc h h32 ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · exact member.start_spec src s q .Member ctx hm hc h h32 ih
-  · exact member.start_spec src s q .Left ctx hm hc h h32 ih
-  · exact unary.update_spec src s q ctx hm hc h h32 ih
-  · exact unary.await_start_spec src s q ctx hm hc h h32 ih
-  · exact unary.assertion_spec src s q ctx hm hc h h32 ih
-  · exact unary.start_spec src s q ctx hm hc h h32 ih
-  · exact power.start_spec src s q ctx hm hc h h32 ih
-  · exact binary.start_spec src s q .Relational ctx hm hc h h32 ih rfl
-  · exact conditional.start_spec src s q ctx hm hc h h32 ih
-  · exact arrow.start_spec src s q ctx hm hc h h32 ih
-  · rw [beginRule]
-    apply WP.spec_bind (concise.start_spec src s q ctx hm hc h ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · exact annotation.start_spec src s q ctx hm hc h h32 ih
-  · exact groups.start_spec src s q ctx hm hc h h32 ih
-  · exact this_parameter.start_spec src s q ctx hm hc h h32 ih
-  · rw [beginRule]
-    apply WP.spec_bind (predicate.start_spec src s q ctx hm hc h ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · exact attribute_entry.start_spec src s q ctx hm hc h h32 ih
-  · exact import_attributes.start_spec src s q ctx hm hc h h32 ih
-  · exact import_options.start_spec src s q ctx hm hc h ih
-  · exact import_body.start_spec src s q ctx hm hc h h32 ih
-  · rw [beginRule]
-    apply WP.spec_bind (import_type.start_spec src s q ctx hm hc h h32 ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · exact type_predicate.simple_spec src s q ctx hm hc h h32 ih
-  · exact type_predicate.assertion_spec src s q ctx hm hc h h32 ih
-  · exact returns.signature_spec src s q ctx hm hc h ih
-  · rw [beginRule]
-    apply WP.spec_bind (returns.annotation_spec src s q ctx hm hc h ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · rw [beginRule]
-    apply WP.spec_bind (decorator.expression_spec src s q ctx hm hc h ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · exact decorator.start_spec src s q ctx hm hc h h32 ih
-  · exact decorators.start_spec src s q ctx hm hc h ih
-  · exact parameter_probe.start_spec src s q ctx hm hc h h32 ih
-  · rw [beginRule]
-    apply WP.spec_bind (comma.parenthesized_spec src s q ctx hm hc h ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · exact type_parameter.start_spec src s q ctx hm hc h h32 ih
-  · exact comma.type_parameters_spec src s q ctx hm hc h ih
-  · rw [beginRule]
-    apply WP.spec_bind (generic_arrow_head.start_spec src s q ctx hm hc h ih rfl)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · rw [beginRule]
-    apply WP.spec_bind (callable.start_spec src s q ctx hm hc h h32 ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · exact type_operator.start_spec src s q ctx hm hc h h32 ih
-  · exact callable.construct_spec src s q ctx hm hc h h32 ih
-  · exact conditional_type.start_spec src s q ctx hm hc h h32 ih
-  · exact conditional_type.entry_spec src s q ctx hm hc h ih
-  · rw [Full.run_incremental_intersection_type _ rfl]
+  | optional_type => exact tuple.optional_spec src s q ctx hm hc h h32 ih
+  | rest_type => exact tuple.rest_spec src s q ctx hm hc h h32 ih
+  | named_tuple_member => exact tuple_label.named_spec src s q ctx hm hc h h32 ih
+  | tuple_element =>
+    apply keep_parser (s := s) (entry := tuple_label.element src s q)
+    exact tuple_label.element_spec src s q ctx hm hc h ih
+  | binding_element => exact binding_element.start_spec src s q ctx hm hc h h32 ih
+  | array_binding_pattern => exact array_binding.start_spec src s q ctx hm hc h h32 ih
+  | object_binding_pattern => exact object_binding.start_spec src s q ctx hm hc h h32 ih
+  | computed_name => exact key.computed_name_spec src s q ctx hm hc h h32 ih
+  | property_name => exact key.property_name_spec src s q ctx hm hc h h32 ih
+  | binding_property =>
+    apply keep_parser (s := s) (entry := binding_property.start s q)
+    exact binding_property.start_spec src s q ctx hm hc h h32 ih
+  | multiplicative => exact binary.start_spec src s q .Multiplicative ctx hm hc h h32 ih rfl
+  | additive => exact binary.start_spec src s q .Additive ctx hm hc h h32 ih rfl
+  | shift => exact binary.start_spec src s q .Shift ctx hm hc h h32 ih rfl
+  | equality => exact binary.start_spec src s q .Equality ctx hm hc h h32 ih rfl
+  | bitwise_and => exact binary.start_spec src s q .BitwiseAnd ctx hm hc h h32 ih rfl
+  | bitwise_xor => exact binary.start_spec src s q .BitwiseXor ctx hm hc h h32 ih rfl
+  | bitwise_or => exact binary.start_spec src s q .BitwiseOr ctx hm hc h h32 ih rfl
+  | logical_and => exact binary.start_spec src s q .LogicalAnd ctx hm hc h h32 ih rfl
+  | logical_or => exact binary.start_spec src s q .LogicalOr ctx hm hc h h32 ih rfl
+  | expression => exact binary.start_spec src s q .Expression ctx hm hc h h32 ih rfl
+  | template_expression => exact template.start_spec src s q .Ordinary ctx hm hc h h32 ih rfl
+  | tagged_template => exact template.start_spec src s q .Tagged ctx hm hc h h32 ih rfl
+  | template_literal_type => exact template.start_spec src s q .«Type» ctx hm hc h h32 ih rfl
+  | template_span => exact template.span_spec src s q .Ordinary ctx hm hc h h32 ih rfl
+  | tagged_template_span => exact template.span_spec src s q .Tagged ctx hm hc h h32 ih rfl
+  | template_type_span => exact template.span_spec src s q .«Type» ctx hm hc h h32 ih rfl
+  | spread_element => exact array.spread_spec src s q .Element ctx hm hc h h32 ih
+  | array_element => exact array.element_spec src s q ctx hm hc h h32 ih
+  | argument =>
+    apply keep_parser (s := s) (entry := array.argument q)
+    exact array.argument_spec src s q ctx hm hc h ih
+  | array_elements => exact array.elements_spec src s q ctx hm hc h ih
+  | array_literal => exact array.literal_spec src s q .Array ctx hm hc h h32 ih
+  | tuple_type => exact compound.start_spec src s q .Tuple ctx hm hc h h32 ih
+  | type_literal => exact compound.start_spec src s q .Literal ctx hm hc h h32 ih
+  | object_literal => exact array.literal_spec src s q .Object ctx hm hc h h32 ih
+  | new_expression => exact constructor.start_spec src s q ctx hm hc h h32 ih
+  | mapped_type => exact mapped.start_spec src s q ctx hm hc h h32 ih
+  | primary_expression => exact atom.start_spec src s q ctx hm hc h h32 ih
+  | parenthesized_type => exact type_group.start_spec src s q ctx hm hc h h32 ih
+  | primary_type => exact type_primary.start_spec src s q ctx hm hc h ih
+  | jsdoc_function_type => exact jsdoc.start_spec src s q ctx hm hc h h32 ih
+  | jsdoc_parameters => exact jsdoc.parameters_spec src s q ctx hm hc h ih
+  | jsdoc_parameter =>
+    apply keep_parser (s := s) (entry := jsdoc.parameter src s.mode q)
+    exact jsdoc.parameter_spec src s q ctx hm hc h ih
+  | type_reference => exact type_reference.start_spec src s q ctx hm hc h h32 ih
+  | type_query => exact type_query.start_spec src s q ctx hm hc h h32 ih
+  | property => exact array.spread_spec src s q .Property ctx hm hc h h32 ih
+  | property_list => exact comma.properties_spec src s q ctx hm hc h ih
+  | arguments => exact comma.arguments_spec src s q ctx hm hc h ih
+  | element_access => exact key.element_access_spec src s q ctx hm hc h h32 ih
+  | type_argument =>
+    apply keep_parser (s := s) (entry := angle.argument src s.mode q)
+    exact angle.argument_spec src s q ctx hm hc h ih
+  | type_arguments => exact angle.start_spec src s q .«Type» ctx hm hc h h32 ih
+  | type_arguments_in_expression => exact angle.start_spec src s q .Expression ctx hm hc h h32 ih
+  | optional_chain => exact chain.start_spec src s q ctx hm hc h h32 ih
+  | optional_suffix =>
+    apply keep_parser (s := s) (entry := optional.start s q)
+    exact optional.start_spec src s q ctx hm hc h h32 ih
+  | member_expression => exact member.start_spec src s q .Member ctx hm hc h h32 ih
+  | left_hand_side => exact member.start_spec src s q .Left ctx hm hc h h32 ih
+  | update_expression => exact unary.update_spec src s q ctx hm hc h h32 ih
+  | await_expression => exact unary.await_start_spec src s q ctx hm hc h h32 ih
+  | type_assertion => exact unary.assertion_spec src s q ctx hm hc h h32 ih
+  | unary_expression => exact unary.start_spec src s q ctx hm hc h h32 ih
+  | exponentiation_expression => exact power.start_spec src s q ctx hm hc h h32 ih
+  | relational => exact binary.start_spec src s q .Relational ctx hm hc h h32 ih rfl
+  | conditional_expression => exact conditional.start_spec src s q ctx hm hc h h32 ih
+  | arrow_function => exact arrow.start_spec src s q ctx hm hc h h32 ih
+  | concise_body =>
+    apply keep_parser (s := s) (entry := concise.start src s.mode q)
+    exact concise.start_spec src s q ctx hm hc h ih
+  | annotation => exact annotation.start_spec src s q ctx hm hc h h32 ih
+  | parameter => exact groups.start_spec src s q ctx hm hc h h32 ih
+  | this_parameter => exact this_parameter.start_spec src s q ctx hm hc h h32 ih
+  | type_or_predicate =>
+    apply keep_parser (s := s) (entry := predicate.start src s q)
+    exact predicate.start_spec src s q ctx hm hc h ih
+  | attribute_entry => exact attribute_entry.start_spec src s q ctx hm hc h h32 ih
+  | import_attributes => exact import_attributes.start_spec src s q ctx hm hc h h32 ih
+  | import_type_attributes => exact import_options.start_spec src s q ctx hm hc h ih
+  | import_type_body => exact import_body.start_spec src s q ctx hm hc h h32 ih
+  | import_type =>
+    apply keep_parser (s := s) (entry := import_type.start q)
+    exact import_type.start_spec src s q ctx hm hc h h32 ih
+  | type_predicate => exact type_predicate.simple_spec src s q ctx hm hc h h32 ih
+  | asserts_predicate => exact type_predicate.assertion_spec src s q ctx hm hc h h32 ih
+  | signature_return => exact returns.signature_spec src s q ctx hm hc h ih
+  | return_annotation =>
+    apply keep_parser (s := s) (entry := returns.annotation src s.mode q)
+    exact returns.annotation_spec src s q ctx hm hc h ih
+  | decorator_expression =>
+    apply keep_parser (s := s) (entry := decorator.expression q)
+    exact decorator.expression_spec src s q ctx hm hc h ih
+  | decorator => exact decorator.start_spec src s q ctx hm hc h h32 ih
+  | decorator_list => exact decorators.start_spec src s q ctx hm hc h ih
+  | parameter_list => exact parameter_probe.start_spec src s q ctx hm hc h h32 ih
+  | parenthesized_head =>
+    apply keep_parser (s := s) (entry := comma.parenthesized q)
+    exact comma.parenthesized_spec src s q ctx hm hc h ih
+  | type_parameter => exact type_parameter.start_spec src s q ctx hm hc h h32 ih
+  | type_parameters => exact comma.type_parameters_spec src s q ctx hm hc h ih
+  | generic_arrow_head =>
+    apply keep_parser (s := s) (entry := generic_arrow_head.start src s.mode q)
+    exact generic_arrow_head.start_spec src s q ctx hm hc h ih rfl
+  | function_type =>
+    apply keep_parser (s := s) (entry := callable.function s q)
+    exact callable.start_spec src s q ctx hm hc h h32 ih
+  | type_operator => exact type_operator.start_spec src s q ctx hm hc h h32 ih
+  | constructor_type => exact callable.construct_spec src s q ctx hm hc h h32 ih
+  | conditional_type => exact conditional_type.start_spec src s q ctx hm hc h h32 ih
+  | type => exact conditional_type.entry_spec src s q ctx hm hc h ih
+  | intersection_type =>
+    rw [Full.run_incremental_intersection_type _ rfl]
     exact type_series.start_spec src s q .Intersection ctx hm hc h h32 ih
-  · rw [Full.run_incremental_union_type _ rfl]
+  | union_type =>
+    rw [Full.run_incremental_union_type _ rfl]
     exact type_series.start_spec src s q .Union ctx hm hc h h32 ih
-  · exact infer.start_spec src s q ctx hm hc h h32 ih
-  · rw [beginRule]
-    apply WP.spec_bind (type_postfix.start_spec src s q ctx hm hc h h32 ih)
-    intro next result
-    rw [WP.spec_ok]
-    exact result
-  · contradiction
+  | infer_type => exact infer.start_spec src s q ctx hm hc h h32 ih
+  | postfix_type =>
+    apply keep_parser (s := s) (entry := type_postfix.start s q)
+    exact type_postfix.start_spec src s q ctx hm hc h h32 ih
+  | _ => contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
   induction d with
