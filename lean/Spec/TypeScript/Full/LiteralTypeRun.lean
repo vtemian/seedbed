@@ -62,13 +62,13 @@ private theorem unsignedLiteral_result {call : Call Value} {t : Token}
   obtain ⟨ht, hf⟩ := not_or.mp h
   simp [hnull, ht, hf]
   by_cases hn : t.kind = .numericLiteral
-  · simp [hn] <;> rfl
+  · simp [hn]; rfl
   by_cases hb : t.kind = .bigIntLiteral
-  · simp [hb] <;> rfl
+  · simp [hb]; rfl
   by_cases hs : t.kind = .stringLiteral
-  · simp [hs] <;> rfl
+  · simp [hs]; rfl
   by_cases hp : t.kind = .noSubstitutionTemplateLiteral
-  · simp [hp] <;> rfl
+  · simp [hp]; rfl
   have no (k : TokenKind) (h : t.kind ≠ k) : (t.kind == k) = false := by
     apply Bool.eq_false_iff.mpr
     simp [h]
