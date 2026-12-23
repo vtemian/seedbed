@@ -276,21 +276,15 @@ mod tests {
             assert!(state.log.token(1).is_none());
             target
         }
-        for src in ["p (x:T)=>x", "p x=> (y): T => y", "p async (x): T => x"] {
-            assert!(matches!(
-                read(src.as_bytes()),
-                Rule::Node(NodeRule::JsdocQuestionType)
-            ));
-        }
-        assert!(matches!(
-            read(b"p (x): x is T => x"),
-            Rule::Node(NodeRule::JsdocQuestionType)
-        ));
-        assert!(matches!(
-            read(b"p async <T,>(x:T)=>x"),
-            Rule::Node(NodeRule::JsdocQuestionType)
-        ));
-        for src in ["p async x => y => {}", "p async (x = y => {}) => x"] {
+        for src in [
+            "p (x:T)=>{}",
+            "p x=> (y): T => {}",
+            "p async (x): T => {}",
+            "p (x): x is T => {}",
+            "p async <T,>(x:T)=>{}",
+            "p async x => y => {}",
+            "p async (x = y => {}) => x",
+        ] {
             assert!(matches!(read(src.as_bytes()), Rule::Node(NodeRule::Block)));
         }
     }

@@ -709,11 +709,9 @@ mod tests {
         let mut s = Parser::empty(Mode::Tsx);
         assert!(matches!(
             keyword_assertions(src, &mut s, 0),
-            Step::Done(Err(StageError::Pending(Rule::Node(
-                NodeRule::JsdocQuestionType
-            ))))
+            Step::Done(Ok(Value::Node(n))) if n.span.stop == src.len()
         ));
-        assert_eq!(s.log.checkpoint(), 0);
+        assert_eq!(s.log.checkpoint(), 13);
     }
 
     #[test]
@@ -757,7 +755,11 @@ mod tests {
 
     #[test]
     fn pending_assertions_restore_the_prefix_across_binary_levels() {
-        for src in ["p x as", "p x>=y satisfies U", "p a==b && x>y as T"] {
+        for src in [
+            "p x as {[K in T]: U}",
+            "p x>=y satisfies {[K in T]: U}",
+            "p a==b && x>y as {[K in T]: U}",
+        ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
             assert!(probe_incremental(src, &mut state, request(1), NAME).is_ok());
@@ -766,7 +768,9 @@ mod tests {
             let rule = Rule::Node(NodeRule::LogicalOr);
             assert!(matches!(
                 probe_incremental(src, &mut state, q, rule),
-                Err(StageError::Pending(Rule::Node(NodeRule::JsdocQuestionType)))
+                Err(StageError::Pending(Rule::Node(
+                    NodeRule::MappedTypeParameter
+                )))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());
