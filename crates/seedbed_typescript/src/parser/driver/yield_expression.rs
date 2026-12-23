@@ -31,11 +31,11 @@ pub(super) struct Head {
     operand: Operand,
 }
 
-fn same_line_operand(token: &Token) -> bool {
-    !token.preceding_line_break()
-        && (NameRole::Property.accepts(token.kind)
+fn same_line_operand(item: &Token) -> bool {
+    !item.preceding_line_break()
+        && (NameRole::Property.accepts(item.kind)
             || matches!(
-                token.kind,
+                item.kind,
                 TokenKind::PrivateIdentifier
                     | TokenKind::NumericLiteral
                     | TokenKind::BigIntLiteral
