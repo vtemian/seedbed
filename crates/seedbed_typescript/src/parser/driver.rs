@@ -55,6 +55,7 @@ mod mapped_body;
 mod mapped_parameter;
 mod member;
 mod member_look;
+mod named_signature;
 mod object_binding;
 mod optional;
 mod parameter;
@@ -184,6 +185,7 @@ enum TypeFrame {
 }
 
 enum SignatureFrame {
+    Named(named_signature::Phase),
     Accessor(accessor_signature::Phase),
     IndexParameters(index_signature::Lead),
     IndexAnnotation(index_signature::Tail),
@@ -662,6 +664,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::ComputedName) => key::bracket(src, state, inner, key::Form::Computed),
         Rule::Node(NodeRule::ElementAccess) => key::bracket(src, state, inner, key::Form::Element),
         Rule::Node(NodeRule::PrimaryExpression) => atom::start(src, state, inner),
+        Rule::Node(NodeRule::NamedSignature) => named_signature::start(state, inner),
         Rule::Node(NodeRule::ParenthesizedType) => type_group::start(src, state, inner),
         Rule::Node(NodeRule::PrimaryType) => type_primary::start(inner),
         Rule::Node(NodeRule::JsdocFunctionType) => jsdoc::start(src, state, inner),
@@ -728,6 +731,7 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 
 fn resume_signature(src: &[u8], state: &mut Parser, frame: SignatureFrame, reply: Reply) -> Step {
     match frame {
+        SignatureFrame::Named(phase) => named_signature::resume(src, state, phase, reply),
         SignatureFrame::IndexParameters(lead) => {
             index_signature::after_parameters(state, lead, reply)
         }
