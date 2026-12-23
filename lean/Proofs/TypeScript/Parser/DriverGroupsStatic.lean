@@ -30,21 +30,25 @@ private theorem modifier_leaf {k : TokenKind} {span : Span} {flags : Full.Flags}
   rw [key]
   exact leaves entry mem
 
+private theorem modifier_eq {id : full.NodeId} {span : text.Span} {context : full.Context}
+    {k : token.TokenKind}
+    (h : full.Parser.node s id = ok (some ⟨span, context, .Modifier k⟩)) :
+    is_static s id = ok (specTokenKind k == .kwStatic) := by
+  rw [is_static, h, Std.bind_ok]
+  cases k <;> rfl
+
 private theorem is_static_spec {id : full.NodeId} {v : Full.Node} (h : full.Means src s id v) :
     is_static s id ⦃ r => r = Full.isStaticModifier v ⦄ := by
   obtain ⟨⟨span, context, kind⟩, found, hd⟩ := h.lookup
-  unfold is_static
-  apply WP.spec_bind (full.Parser.node_spec s id)
-  intro x hx
-  rw [hx, found]
+  obtain ⟨_, hx, rfl⟩ := file.result_of_spec (full.Parser.node_spec s id)
+  rw [found] at hx
   unfold full.decodeNode at hd
   split at hd
   next =>
     cases kind
-    case Modifier k =>
-      rw [modifier_leaf hd]
-      cases k <;> rw [WP.spec_ok] <;> rfl
-    all_goals rw [WP.spec_ok]
+    case Modifier =>
+      rw [modifier_leaf hd, modifier_eq hx, WP.spec_ok]
+    all_goals rw [is_static, hx, Std.bind_ok, WP.spec_ok]
     case KeywordType => exact (primitive_leaf hd).symm
     case Operator =>
       obtain ⟨op, _, rfl⟩ := Option.map_eq_some_iff.mp hd
@@ -114,7 +118,7 @@ private theorem loop_spec (items : full.Items) (i : Usize) (vs : List Full.Node)
     cases Full.isStaticModifier v
     · simp only [Bool.false_eq_true, ↓reduceIte, Bool.false_or]
       step as ⟨j, hj⟩
-      exact loop_spec (src := src) (s := s) items j rest (by rw [hj]; exact tail)
+      exact loop_spec items j rest (by rw [hj]; exact tail)
     · simp
   · rw [List.drop_eq_nil_of_le (by scalar_tac)] at h
     simp [full.Resolved, full.resolveMany] at h

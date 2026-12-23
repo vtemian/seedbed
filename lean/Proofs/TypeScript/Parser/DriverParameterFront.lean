@@ -68,6 +68,7 @@ theorem lead_eq (ctx : Initial.Context) (k : token.TokenKind) :
     lead (full.project ctx) k = ok (Full.formalLead ctx (specTokenKind k)) := by
   obtain ⟨_, role, rfl⟩ := file.result_of_spec (name_role.NameRole.accepts_spec .Ordinary k)
   simp only [lead, role, kind_eq, Std.bind_ok, or_result, Full.formalLead,
-    Bool.beq_eq_decide_eq, Bool.or_assoc] <;> rfl
+    Bool.beq_eq_decide_eq, Bool.or_assoc]
+  rfl
 
 end seedbed_typescript.parser.driver.parameter
