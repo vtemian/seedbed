@@ -14,6 +14,7 @@ import native_cases
 import native_check
 import native_choices
 import native_collect
+import native_comparisons
 import native_deps
 import native_file
 import native_guards
@@ -3203,7 +3204,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "BinaryOperator", "Comparison", "Augassign",
+               "LookaheadRules", "OptionalMatch", "BinaryOperator", "Comparison", "Guarded", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
@@ -3230,7 +3231,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
                       ("Projection", "Kinds", "KeywordTable", "QuietTable", *modules, "Guards", "ExpressionTable", "Cases", "ListActions",
-                       "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "RuleCalls"))
+                       "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "ComparisonCalls", "RuleCalls"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
@@ -3294,6 +3295,8 @@ def prepare(folder, result, target, *, keyword_table=False):
     lookahead_rules(target)
     binary_operator(target)
     comparisons(target)
+    (_, _, tags), = native_cases.enums(types, rows)["Compare"]
+    native_comparisons.attach(target, draft, tags, paths, pattern_signature, choice_evidence)
     augassign(target)
     single_node(target)
     constants(target)

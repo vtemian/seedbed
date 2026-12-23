@@ -1,5 +1,6 @@
 import unittest
 
+import native_comparisons as comparisons
 import native_model
 import native_wrappers as wrappers
 
@@ -30,6 +31,28 @@ class WrapperCalls(unittest.TestCase):
         self.assertIn("caller source0.target left_recursive model.Memoized-t_primary-con", code)
         self.assertIn("source1.target-eq src s p d k", code)
         self.assertIn("Ready old i d model.Memoized-t_primary-con → Exact", code)
+
+    def test_comparison_order_uses_the_exported_tags_and_threads_misses(self):
+        tags = {name: "tag" + name for name in
+                ("Eq", "NotEq", "LtE", "Lt", "GtE", "Gt", "NotIn", "In", "IsNot", "Is")}
+        file = comparisons.FILE
+        source = (native_model.link.RATTLE / f"src/{file}.rt").read_text()
+        erased = comparisons.port_runtime.erase(file, source)
+        children = comparisons.names(erased, tags)
+        with self.assertRaisesRegex(ValueError, "ordered"):
+            comparisons.names(erased, dict(reversed(list(tags.items()))))
+        index = {f"expression.{child}{ext}": (("P" if ext else "F"), child + ext, False)
+                 for child in children for ext in ("", ".eq_def")}
+        code = comparisons.specs(children, index)
+        self.assertIn("allowed model.tagIsNot) (leaf pair_code view source0.parse_is_bitwise_or", code)
+        self.assertIn("h ready model.tagNotIn refl", code)
+        self.assertIn("parse_notin_bitwise_or.eq_def src s p b", code)
+        self.assertIn("prove pair_code view dispatch sequence equation", code)
+        evidence = comparisons.native_choices.evidence(list(children), native_model.choice_evidence)
+        self.assertEqual(len(evidence), 20)
+        self.assertIn("known.borrow-parse_isnot_bitwise_or.new", evidence[""])
+        self.assertIn("known.parse_is_bitwise_or.ensures.model", evidence[""])
+        self.assertNotIn("known.parse_is_bitwise_or.", evidence["-in-Some-9"])
 
     def test_children_need_a_unique_definition_or_local_match(self):
         index = {"lambda.star_parameters": (), "parameter.star_parameters": ()}

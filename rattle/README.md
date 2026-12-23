@@ -1644,6 +1644,13 @@ depth before either token. Only a recognized prefix needs the
 pairs the projected operator with the operand node. A miss or error
 retains the operand call's final parser state.
 
+The generated `ComparisonCalls` proofs use `linked/Guarded.antt`
+to combine the ten comparison rules in order. A later rule only
+needs its operand condition in the state produced by an earlier
+miss. A hit or error skips the rest. The proof checks the full
+sequence against the extracted `compare_op_body`, including the
+fallback from `is not` to `is`.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or
