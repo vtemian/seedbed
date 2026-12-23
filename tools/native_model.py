@@ -2190,7 +2190,8 @@ def delete_stmt(target):
               | inr way ↦ inr (grind only (known.at-2.ensures.value, way.if-not-at-2.is),
                   inl (grind only (way.at-then-not-at.ensures.value, way.if-not-at-then-not-at.is), {store}))
             ]"""
-    child = "known.parse_del_targets-found.ensures.gather 0 (ready (grind default_tactic))"
+    needed = "(ready (grind default_tactic))"
+    child = f"known.parse_del_targets-found.ensures.gather {needed}.0 {needed}.1"
     facts = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
     for key, call in child_call("parse_del_targets", tail, child).items():
         facts[key] = f"(λ ready. inl (grind default_tactic, {call}))"
@@ -3329,19 +3330,24 @@ def comma_lists(target):
 
 
 def target_lists(target):
-    tail = tuple_items(False, "repeat_star_target", "comma 0")
-    calls = child_call("parse_star_target", tail, "known.parse_star_target-found.ensures.lookup")
-    choice = choice_evidence("single_star_target", "known.star_targets_tuple.ensures.targets",
-                             "known.single_star_target-found.ensures.edge")
+    item = target_item("star_target")
+    boundary = dict.fromkeys(("-then-at", ""), "(grind default_tactic)")
+    single = child_call("parse_star_target", boundary, f"({item} ready)")
+    tail = tuple_items(False, "repeat_star_target", "comma f")
+    calls = child_call("parse_star_target", tail, item)
+    choice = choice_evidence("single_star_target", "known.star_targets_tuple.ensures.targets f",
+                             "known.single_star_target-found.ensures.targets f")
     for name, result, proof, facts in (
+        ("single_star_target", "Single", "single_star_model", {k: f"(λ ready. {v})" for k, v in single.items()}),
         ("star_targets_tuple", "Tuple", "target_tuple", calls),
         ("parse_star_targets", "Targets", "star_targets", native_choices.descending(choice)),
     ):
         header = pattern_signature(name)
-        if name == "star_targets_tuple":
+        if not name.startswith("parse_"):
             header = header.removeprefix("pub(super) ")
         paths(target, "parser/target", name, header, "TargetList", result, proof,
-              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="targets")
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True,
+              evidence=expression_depth(facts), label="targets")
 
 
 def target_sequences(target):

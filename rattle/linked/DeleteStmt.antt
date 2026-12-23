@@ -15,7 +15,7 @@ from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ChildNode use Rule
 from Rattle.seedbed_python.specs.Choices use Model
 from Rattle.seedbed_python.specs.CommaLists use plan
-from Rattle.seedbed_python.specs.CommaLoop use deleting
+from Rattle.seedbed_python.specs.TargetLoop use deleting
 from Rattle.seedbed_python.specs.CompoundActions use vector
 from Rattle.seedbed_python.specs.FileTail use values, hit
 from Rattle.seedbed_python.specs.Guarded use Plan as Node, Domain, Claim, depth, prove
@@ -84,7 +84,7 @@ abbrev raw : Rule
 raw src s p d = read s p del (λ q. attempt lists match_code (resume p) (parse_del_targets src s q d))
 
 abbrev Need : Domain
-Need xs old i d = Has old.tokens i rt.KwDel → (plan deleting true).1 xs old (i + 1) d
+Need xs old i d = Has old.tokens i rt.KwDel → (n : ℕ) × (plan (deleting n) true).1 xs old (i + 1) d
 
 abbrev Call : Evidence
 Call xs old new i d r = (mid : Parser) × (v : Out) ×

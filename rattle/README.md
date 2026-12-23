@@ -1026,8 +1026,10 @@ independent of this index.
 single-target test and the tuple alternative. The tuple retries at
 the original position with the state from the single-target miss.
 It collects comma-separated targets and builds a tuple in the store
-context. Each target lookup still requires a saved entry or depth
-exhaustion.
+context. The single target, tuple head and comma loop use the same
+nesting index for cached and fresh entries. The deletion statement
+uses the deletion list condition at the position after `del` and
+requires no list condition when the keyword is absent.
 
 `linked/TargetSequence.antt` compares the parenthesized tuple target
 with its two alternatives. If the comma loop ends where the first

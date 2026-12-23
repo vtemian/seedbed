@@ -17,7 +17,6 @@ PREFIX = {
 SUFFIX = {
     "expression_without_walrus": ("expression", "colon_equal", "parse_expression"),
     "single_slice": ("expression", "comma", "parse_slice"),
-    "single_star_target": ("target", "comma", "parse_star_target"),
 }
 
 CLOSED = {
@@ -35,7 +34,6 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
-from Rattle.seedbed_python.specs.ColdMemo use Ready
 from Rattle.seedbed_python.specs.Edges use prefix, reject, close
 from Rattle.seedbed_python.specs.NamedExpr use Expr, Enabled as Named
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, prove
@@ -66,9 +64,6 @@ def condition(child, limits):
         return "Group", "emission ready.0 ready.1"
     if child == "parse_name_or_attr":
         return "(λ _ _ _ _. Unit {0})", "model"
-    if child == "parse_star_target":
-        tag = child.removeprefix("parse_")
-        return f"(λ xs old i d. Ready old i d model.Memoized-{tag}-con)", "lookup ready"
     return f"(λ xs old i d. d ≤ {limits[child]})", "ordered ready"
 
 
@@ -145,7 +140,7 @@ def attach(target, draft, paths, signature, call):
     (target / "specs/EdgeRules.antt").write_text(render(rules, index, limits))
     for name, (module, _, child) in rules.items():
         header = signature(name)
-        if name in {"single_star_target", "expression_without_walrus"}:
+        if name == "expression_without_walrus":
             header = header.removeprefix("pub(super) ")
         elif not name.startswith("parse_"):
             header = f"fn {name}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"

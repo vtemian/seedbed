@@ -902,12 +902,16 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/target", original).split(),
                          port_runtime.erase("parser/target", linked).split())
         proof = self.lib.read_text()
-        self.assertEqual(proof.count("known.parse_star_target-found.ensures.lookup"), 5)
-        self.assertEqual(proof.count("known.repeat_star_target-sequence.ensures.comma"), 3)
+        self.assertEqual(proof.count("known.parse_star_target-found.ensures.lookup"), 9)
+        self.assertEqual(proof.count("known.parse_star_target-found.ensures.targets f"), 9)
+        self.assertEqual(proof.count("known.repeat_star_target-sequence.ensures.comma f"), 3)
+        comma = proof.split("single_star_target-returns-then-at-clause-targets known =", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("known.parse_star_target-found.ensures.targets f ready", comma)
+        self.assertNotIn("known.add_list", comma)
         self.assertEqual(proof.count("known.optional-end.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
-        self.assertEqual(proof.count("known.single_star_target-found.ensures.edge"), 3)
-        self.assertEqual(proof.count("known.star_targets_tuple.ensures.targets"), 1)
+        self.assertEqual(proof.count("known.single_star_target-found.ensures.targets f"), 3)
+        self.assertEqual(proof.count("known.star_targets_tuple.ensures.targets f"), 1)
         self.assertIn("parse_star_targets-returns-in_err-budget-clause-targets", proof)
 
     def test_sequence_front_requires_the_comma_and_prepends_only_to_a_matching_tail(self):
@@ -2030,7 +2034,7 @@ class ImplementationLinks(unittest.TestCase):
                          port_runtime.erase("parser/statement", source.read_text()).split())
         proof = self.lib.read_text()
         self.assertEqual(proof.count("known = delete_model "), 7)
-        self.assertEqual(proof.count("known.parse_del_targets-found.ensures.gather"), 5)
+        self.assertEqual(proof.count("known.parse_del_targets-found.ensures.gather (ready (grind default_tactic)).0"), 5)
         self.assertEqual(proof.count("known.not-then-not-at.branch"), 2)
         self.assertEqual(proof.count("known.add_list-targets_list.ensures.model"), 4)
         self.assertEqual(proof.count("known.finish.ensures.model"), 2)
