@@ -1078,6 +1078,12 @@ optional form tests the delimiter at the parameter end and records
 `None` for the value. Both construct the name and value pair only
 after the delimiter test succeeds.
 
+`linked/ParameterRun.antt` compares `repeat_param_no_default` from
+any initial sequence. The loop appends a node only on a hit that
+advances. A miss or a nonadvancing hit returns the existing list
+in the parser state left by that attempt. Each advancing step
+carries the annotation conditions to the next position.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

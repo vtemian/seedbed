@@ -398,6 +398,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_parameter_run_tracks_the_plain_call_at_each_advancing_end(self):
+        source = self.root / "src/parser/parameter.rt"
+        original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
+        source.write_text(original)
+        invariant = self.root / "proofs/Invariants.antt"
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.parameter_run(self.root)
+        name = "parser-parameter-repeat_param_no_default"
+        loop = invariant.read_text().split(f"{name} = record {{", 1)[1].split("\n}", 1)[0]
+        self.assertIn("TrackParameterRun now.args.source.now now.args.state.old now.args.budget now.args.sequence", loop)
+        self.assertIn("18446744073709551616 - now.sequence.end", loop)
+        proof = self.lib.read_text()
+        for path, key in (("loop-found-preserved", "known.borrow-push.new"),
+                          ("returns-in_err-found-clause-model", "known.in_err-found.is"),
+                          ("returns-clause-model", "known.after-match-found-2.branch")):
+            body = proof.split(f"{name}-{path} known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.parse_param_no_default-found.ensures.model", body)
+            self.assertIn(key, body)
+        self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
+                         port_runtime.erase("parser/parameter", source.read_text()).split())
+
     def test_defaulted_parameter_builds_the_pair_only_after_the_follow_test(self):
         source = self.root / "src/parser/parameter.rt"
         original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()

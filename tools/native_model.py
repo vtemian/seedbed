@@ -666,6 +666,11 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
+def parameter_run(target):
+    repeat_nodes(target, "parser/parameter", "repeat_param_no_default", "parse_param_no_default",
+                 "ParameterRun", "plain_run")
+
+
 def parameter_defaults(target):
     def checked(missing, field):
         test = "known.follows.result, grind only (tag, known.follows.ensures.model)"
@@ -6024,7 +6029,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow", "ParameterDefault",
+               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -6163,6 +6168,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     parameter_names(target)
     parameter_follow(target)
     parameter_defaults(target)
+    parameter_run(target)
     augassign(target)
     single_node(target)
     constants(target)
