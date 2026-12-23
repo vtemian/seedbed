@@ -1273,6 +1273,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "type_parameter" => NodeRule::TypeParameter,
         "parenthesized_type" => NodeRule::ParenthesizedType,
         "primary_type" => NodeRule::PrimaryType,
+        "type_reference" => NodeRule::TypeReference,
+        "type_query" => NodeRule::TypeQuery,
         "tuple_type" => NodeRule::TupleType,
         "type_literal" => NodeRule::TypeLiteral,
         "parameter" => NodeRule::Parameter,
@@ -1472,8 +1474,8 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
 fn pending_name(target: Rule) -> io::Result<&'static str> {
     if matches!(target, Rule::Node(NodeRule::JsxFragment)) {
         Ok("jsx_fragment")
-    } else if matches!(target, Rule::Node(NodeRule::TypeQuery)) {
-        Ok("type_query")
+    } else if matches!(target, Rule::Node(NodeRule::ImportType)) {
+        Ok("import_type")
     } else if matches!(target, Rule::Node(NodeRule::Block)) {
         Ok("block")
     } else if matches!(target, Rule::Node(NodeRule::MappedTypeParameter)) {
@@ -1559,6 +1561,8 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::TypeParameter
                 | NodeRule::ParenthesizedType
                 | NodeRule::PrimaryType
+                | NodeRule::TypeReference
+                | NodeRule::TypeQuery
                 | NodeRule::TupleType
                 | NodeRule::TypeLiteral
                 | NodeRule::Parameter

@@ -47,6 +47,8 @@ import Proofs.TypeScript.Parser.DriverCompound
 import Proofs.TypeScript.Parser.DriverPrimary
 import Proofs.TypeScript.Parser.DriverTypeGroup
 import Proofs.TypeScript.Parser.DriverTypePrimary
+import Proofs.TypeScript.Parser.DriverTypeQuery
+import Proofs.TypeScript.Parser.DriverTypeReference
 import Proofs.TypeScript.Parser.DriverConstructor
 import Proofs.TypeScript.Parser.DriverMapped
 import Proofs.TypeScript.Parser.DriverCommaStart
@@ -129,6 +131,8 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .primary_type => do
     let next ← type_primary.start q
     ok (next, s)
+  | .type_reference => type_reference.start src s q
+  | .type_query => type_query.start src s q
   | .property => array.spread src s q .Property
   | .property_list => do
     let step ← comma.properties src s q
@@ -308,6 +312,8 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   · exact atom.start_spec src s q ctx hm hc h h32 ih
   · exact type_group.start_spec src s q ctx hm hc h h32 ih
   · exact type_primary.start_spec src s q ctx hm hc h ih
+  · exact type_reference.start_spec src s q ctx hm hc h h32 ih
+  · exact type_query.start_spec src s q ctx hm hc h h32 ih
   · exact array.spread_spec src s q .Property ctx hm hc h h32 ih
   · exact comma.properties_spec src s q ctx hm hc h ih
   · exact comma.arguments_spec src s q ctx hm hc h ih
