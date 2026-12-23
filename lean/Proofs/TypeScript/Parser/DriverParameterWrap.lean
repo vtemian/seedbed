@@ -20,8 +20,9 @@ private theorem child_eq (p : Option full.Parsed) : child p = ok (p.map full.Par
 
 private theorem wrap_eq (state : full.Parser) (head : Head) (ty init : Option full.Parsed)
     (stop : Usize) : wrap state head ty init stop = publish state (node head ty init stop) := by
-  rcases head with ⟨⟨saved, mods, first⟩, q, dots, name, marker⟩
-  cases mods <;> cases dots <;> simp only [wrap, child_eq, Std.bind_ok] <;> rfl
+  rcases head with ⟨⟨saved, mods, first⟩, q, dots, binding, marker⟩
+  cases mods <;> cases dots <;> simp only [wrap, child_eq, Std.bind_ok] <;>
+    first | rfl | (erw [Std.bind_ok]; rfl)
 
 variable {src : Slice U8} {s t : full.Parser} {ctx : Initial.Context}
   {mods : Option (Initial.Items Full.Node)} {dots marker ty init : Option Full.Node}
@@ -66,12 +67,12 @@ theorem wrap_spec {d : Nat} {first last : Initial.Derivation}
       (.optional marker (.optional ty (.optional init .nil))))))
   have decode : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
       (node head p i stop) = some value := by
-    have name := valid.nameRel.2.2
-    unfold full.Means at name
+    have identifier := valid.nameRel.2.2
+    unfold full.Means at identifier
     have bounds : (node head p i stop).span.start.val ≤ (node head p i stop).span.stop.val ∧
         (node head p i stop).span.stop.val ≤ (specSource src).length := ⟨lo, bound⟩
     rw [full.decodeNode, ite_eq_left bounds]
-    simp only [node, full.resolveParameter, valid.front.2.1, valid.rest.resolve, name,
+    simp only [node, full.resolveParameter, valid.front.2.1, valid.rest.resolve, identifier,
       valid.questionRel.resolve, hp.resolve, hi.resolve, valid.context]
     rfl
   have hit : Full.parameterBindingReply mods

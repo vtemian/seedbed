@@ -60,32 +60,34 @@ theorem missing_spec (pos : Nat) (first rest : Initial.Derivation)
     simp only [Option.isNone, Bool.false_eq_true, ↓reduceIte, probe]
     cases test : ctx.flags.typeProbe with
     | false =>
-      simp only [↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+      simp only [Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
       refine ⟨ext, ?_⟩
-      simp [full.FailurePost, nameResult, result, Full.parameterReadName,
+      simp [full.FailurePost, Full.parameterReadName,
         Full.parameterRequired, test, Full.parameterPair, Full.parameterContinue,
         Full.parameterBindingReply, Initial.prependReply]
     | true =>
-      simp only [Bool.false_eq_true, ↓reduceIte]
-      let name := Full.Node.inContext ctx ⟨base.q.pos.val, base.q.pos.val⟩ .identifier (.derived .nil)
+      simp only [↓reduceIte]
+      let vname := Full.Node.inContext ctx ⟨base.q.pos.val, base.q.pos.val⟩ .identifier (.derived .nil)
       let n : full.Node := ⟨⟨base.q.pos, base.q.pos⟩, base.q.context, .Identifier⟩
       have decode : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
-          n = some name := by
+          n = some vname := by
         unfold n
         rw [full.decodeNode, ite_eq_left (And.intro (Nat.le_refl _) valid.hi), valid.context]
         rfl
       apply WP.spec_bind (push_spec ext.2.1 h32 decode rfl)
       rintro ⟨r, u⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨v, rfl, rel⟩)⟩
-      · simp only [failed, Std.bind_ok, WP.spec_ok]
+      · simp only [failed, Std.bind_ok]
+        change ok (Step.Done (.Err (.Parse .TooLarge)), u) ⦃ next v => _ ⦄
+        rw [WP.spec_ok]
         exact Delivers.done ⟨ext.trans more, Or.inl size⟩
       have cursor : base.q.pos.val = v.span.stop.val := rel.1
       have answer : Full.parameterReadName ctx (some dot) base.q.pos.val (.fail .miss) =
-          .hit name v.span.stop.val {} := by
-        simp [Full.parameterReadName, Full.parameterRequired, test, name, cursor]
+          .hit vname v.span.stop.val {} := by
+        simp [Full.parameterReadName, Full.parameterRequired, test, vname, cursor]
       rw [nameResult, answer]
       exact named_spec pos first rest {} h h32 ih (hm.trans (congrArg specMode more.1.symm))
-        (ext.trans more) (valid.grow more) (p := v) (binding := name) ⟨rfl, rel.2⟩
+        (ext.trans more) (valid.grow more) (p := v) (binding := vname) ⟨rfl, rel.2⟩
         cursor.le (by simp [same, ht])
 
 end seedbed_typescript.parser.driver.parameter_binding

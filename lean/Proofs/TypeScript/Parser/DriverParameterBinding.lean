@@ -14,10 +14,9 @@ private theorem ordinary_eq (k : token.TokenKind) :
 
 private theorem lead_eq (ctx : Initial.Context) (k : token.TokenKind) :
     lead ctx.flags.typeProbe k = ok (Full.parameterLead ctx (specTokenKind k)) := by
-  cases probe : ctx.flags.typeProbe with
-  | true => simp [lead, Full.parameterLead, probe]
-  | false =>
-    cases k <;> simp only [lead, ordinary_eq, Std.bind_ok, Full.parameterLead, probe] <;> rfl
+  simp only [lead, ordinary_eq, Std.bind_ok, Full.parameterLead]
+  cases ctx.flags.typeProbe <;> cases Initial.NameRole.ordinary.accepts (specTokenKind k) <;>
+    first | rfl | (cases k <;> rfl)
 
 private theorem after_rest_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
     (front : parameter.Front) (ctx : Initial.Context) (mods : Option (Initial.Items Full.Node))

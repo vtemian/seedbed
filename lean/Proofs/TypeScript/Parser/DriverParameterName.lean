@@ -19,7 +19,7 @@ private theorem lookup_progress {v : Full.Node} {stop : Nat} {tr : Initial.Deriv
     (hit : lookup src base ctx = .hit v stop tr) : base.q.pos.val ≤ stop := by
   unfold lookup Full.parameterLookup at hit
   cases h : read src base.q.depth.val .binding_name ctx base.q.pos.val with
-  | hit name q first =>
+  | hit value q first =>
     rw [h] at hit
     cases hit
     exact (Full.incremental_progress (r := .binding_name) rfl hi h).1.le

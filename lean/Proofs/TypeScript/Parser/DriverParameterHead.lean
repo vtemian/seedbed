@@ -70,7 +70,10 @@ theorem Prefix.Valid.named {p : full.Parsed} (valid : base.Valid src s t ctx mod
   refine ⟨valid.context, front_advance valid.front (.refl h) le, valid.rest, rel,
     OptionalNode.none, ?_, bounds.2⟩
   cases dots with
-  | none => exact bounds.1
+  | none =>
+    change binding.span.start ≤ p.span.stop.val
+    rw [rel.2.1]
+    exact bounds.1
   | some rest => exact (valid.lo rest rfl).trans le
 
 theorem Head.Valid.advance (valid : head.Valid src s t ctx mods dots binding marker)

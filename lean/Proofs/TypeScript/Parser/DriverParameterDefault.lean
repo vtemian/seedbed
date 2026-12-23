@@ -56,7 +56,7 @@ theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
     exact wrap_spec (first := first) (last := last) (stop := i.span.stop)
       h32 grow (valid.grow more) (hp.grow more)
       (OptionalNode.some (p := i) (v := v) (next := i.span.stop.val) ⟨rfl, span, means⟩)
-      progress.1.le progress.2 (by rw [tokens, ht]; rfl)
+      progress.1.le progress.2 (by rw [tokens, ht])
 
 theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ih : Children src head.q.depth.val)
@@ -100,7 +100,8 @@ theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
       ⟨.parameter, "annotation", head.q.pos.val, item.span.stop.val⟩ :: tr.marks }
     simp only [resume, after_annotation, WP.spec_ok, hit, Full.parameterTypeReply,
       Initial.markReply, Initial.optReply, result_prepend]
-    exact default_spec (first.append last) h h32 ih mode grow
+    exact default_spec (head := { head with q := { head.q with pos := item.span.stop } })
+      (first.append last) h h32 ih mode grow
       (valid.advance more (stop := item.span.stop) progress.1.le progress.2)
       (OptionalNode.some (p := item) (v := v) (next := item.span.stop.val) ⟨rfl, span, means⟩)
       (by simp [tokens, ht, last, Initial.Derivation.append])
