@@ -6,7 +6,11 @@ use Rattle.seedbed_typescript.specs.ArrowFields 256 as fields
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.SignatureFields 256 as signature
 from Rattle.core.specs.Lemmas.Auto use with_elements
-from RattleGenerated.Prelude use inl, inr, length, ◌≡◌
+from RattleGenerated.Prelude use inl, inr, length, Ok, Err, refl, ◌≡◌
+use Rattle.seedbed_typescript.specs.ArrowChoice 256 as trial
+from Rattle.seedbed_typescript.specs.TreeEncoding use prefix
+from Rattle.seedbed_typescript.specs.Grammar use frame-compose
+from Rattle.seedbed_typescript.specs.FrameDriver use same
 
 pub parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-expression-arrow_signature-returns-in_err-parse_type_parameters-clause-derivation-goal
@@ -78,3 +82,54 @@ pub parser-expression-arrow_start-returns-then-code-eq2321-clause-derivation :
     needs.parser-expression-arrow_start-returns-then-code-eq2321-clause-derivation-goal
 parser-expression-arrow_start-returns-then-code-eq2321-clause-derivation known =
     links.checked-arrow-probe (rule.exhausted known.prove (grind) (grind) (grind) (grind) (grind) (grind)) (grind)
+
+pub parser-expression-try_arrow-returns-in_err-arrow_start-clause-derivation :
+    needs.parser-expression-try_arrow-returns-in_err-arrow_start-clause-derivation-goal
+parser-expression-try_arrow-returns-in_err-arrow_start-clause-derivation known =
+    (trial.failure (grind), grind)
+
+pub parser-expression-try_arrow-returns-then-code-eq2321-clause-derivation :
+    needs.parser-expression-try_arrow-returns-then-code-eq2321-clause-derivation-goal
+parser-expression-try_arrow-returns-then-code-eq2321-clause-derivation known =
+    (trial.attempt {q = known.borrow-arrow_start.new} {x = known.borrow-parse_arrow.new}
+        {h = known.in-Some.field-0} {r = Err known.in-Err.field-0} (grind) (inr (grind, grind, refl)), (grind, grind))
+
+pub parser-expression-try_arrow-returns-then-not-at-clause-rollback :
+    needs.parser-expression-try_arrow-returns-then-not-at-clause-rollback-goal
+parser-expression-try_arrow-returns-then-not-at-clause-rollback known =
+    λ _.
+    let f = frame-compose {cap = 256} {a = known.args.p.old} {b = known.borrow-arrow_start.new}
+        {c = known.borrow-parse_arrow.new} known.arrow_start.ensures.frame known.parse_arrow-result.ensures.frame in
+    let rows = prefix {xs = known.args.p.old.nodes} {ys = known.borrow-parse_arrow.new.nodes} (f.2, f.4) in
+    grind
+
+pub parser-expression-try_arrow-returns-then-not-at-clause-frame :
+    needs.parser-expression-try_arrow-returns-then-not-at-clause-frame-goal
+parser-expression-try_arrow-returns-then-not-at-clause-frame known =
+    rw (parser-expression-try_arrow-returns-then-not-at-clause-rollback known refl) (same 256 known.args.p.old)
+
+pub parser-expression-try_arrow-returns-then-not-at-clause-derivation :
+    needs.parser-expression-try_arrow-returns-then-not-at-clause-derivation-goal
+parser-expression-try_arrow-returns-then-not-at-clause-derivation known =
+    (trial.attempt {q = known.borrow-arrow_start.new} {x = known.borrow-parse_arrow.new}
+        {h = known.in-Some.field-0} {r = known.parse_arrow-result.result} (grind) (inl ((grind, grind, grind, grind,
+            elim known.after-match-result.branch [ | inl bad ↦ rw bad.in-Err.is bad.if-code-eq2321.is | inr ok ↦ rw ok.in-Ok.is tt ]),
+            parser-expression-try_arrow-returns-then-not-at-clause-rollback known refl, refl)), (grind, grind))
+
+pub parser-expression-try_arrow-returns-in_err-result-clause-derivation :
+    needs.parser-expression-try_arrow-returns-in_err-result-clause-derivation-goal
+parser-expression-try_arrow-returns-in_err-result-clause-derivation known =
+    (trial.attempt {q = known.borrow-arrow_start.new} {x = known.borrow-parse_arrow.new}
+        {h = known.in-Some.field-0} {r = Err known.in_err-result.field-0} (grind) (inr (grind, grind, refl)), (grind, grind))
+
+pub parser-expression-try_arrow-returns-in-Some-clause-derivation :
+    needs.parser-expression-try_arrow-returns-in-Some-clause-derivation-goal
+parser-expression-try_arrow-returns-in-Some-clause-derivation known =
+    (trial.attempt {q = known.borrow-arrow_start.new} {x = known.borrow-parse_arrow.new}
+        {h = known.in-Some.field-0} {r = Ok tt} (grind) (inr (grind, grind, refl)), (grind, grind))
+
+pub parser-expression-try_arrow-returns-clause-derivation :
+    needs.parser-expression-try_arrow-returns-clause-derivation-goal
+parser-expression-try_arrow-returns-clause-derivation known =
+    let eq : known.args.p.new ≡ known.args.p.old = grind in
+    rw eq (trial.miss (grind), grind)

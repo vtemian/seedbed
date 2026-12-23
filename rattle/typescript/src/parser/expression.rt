@@ -152,6 +152,35 @@ fn definite_arrow(p: &Parser) -> bool
 }
 
 #[total]
+fn try_arrow(p: &mut Parser, allow_return_type: bool) -> Result<bool, Diagnostic>
+    ensures derivation { links.ArrowDecision allow_return_type p.old p.new result }
+    ensures rollback { result ≡ Ok false → p.new ≡ p.old }
+    ensures form {
+        result ≡ Ok true → forms.Root (grammar.mark p.old) 220 p.new × length p.old.nodes < length p.new.nodes
+    }
+    ensures frame { grammar.Frame p.old p.new }
+    ensures depth { elim result [ | Ok _ ↦ p.new.depth ≡ p.old.depth | Err _ ↦ ⊤ ] }
+{
+    let point = p.save();
+    let m = p.mark();
+    if let Some(head) = arrow_start(p)? {
+        let result = parse_arrow(p, m, head.0, allow_return_type || head.1);
+        if !allow_return_type && !head.1 && head.2 && !p.at(COLON) {
+            if let Err(error) = result {
+                if error.code == 2321 {
+                    return Err(error);
+                }
+            }
+            p.restore(point);
+            return Ok(false);
+        }
+        result?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+#[total]
 fn arrow_annotation(p: &Parser, count: usize) -> bool
     ensures prediction { result ≡ arrow.annotated count p.now }
 {
@@ -991,7 +1020,51 @@ pub(super) fn parse_primary(p: &mut Parser, constructor: bool, decorated: bool) 
 
 #[cfg(test)]
 mod tests {
-    use super::{optional_receiver, parse};
+    use super::{optional_receiver, parse, significant, try_arrow, Parser, ARROW_FUNCTION, COLON};
+
+    fn choice(source: &[u8], allow: bool, expected: bool) {
+        let (token, line) = significant(source, 0);
+        let mut p = Parser {
+            source,
+            token,
+            line,
+            end: 0,
+            nodes: Vec::new(),
+            depth: 1,
+            tsx: false,
+            error: None,
+            generator: false,
+            no_in: false,
+            in_async: false,
+        };
+        let Ok(found) = try_arrow(&mut p, allow) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(found, expected);
+        assert_eq!(p.depth, 1);
+        if found {
+            assert_eq!(p.nodes[p.nodes.len() - 1].kind, ARROW_FUNCTION);
+            if source[source.len() - 1] == b':' {
+                assert!(p.at(COLON));
+            }
+        } else {
+            assert!(p.nodes.is_empty());
+            assert_eq!(p.token.start, 0);
+            assert_eq!(p.end, 0);
+        }
+    }
+
+    #[test]
+    fn conditional_arrow_probe() {
+        choice(b"(a) : b => b", false, false);
+        choice(b"(a) : b => b", true, true);
+        choice(b"(a) : b => b :", false, true);
+        choice(b"async(a) : b => b", false, false);
+        choice(b"(a:T) : b => b", false, true);
+        choice(b"(a) => b", false, true);
+        choice(b"(a) : b => b +", false, false);
+    }
 
     fn receiver(source: &[u8], expected: bool) {
         let Ok(mut nodes) = parse(source, false) else {

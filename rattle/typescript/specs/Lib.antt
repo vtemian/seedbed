@@ -439,6 +439,7 @@ pub mod UnaryDriver
 pub mod ArrowPrediction
 pub mod ArrowProbeDriver
 pub mod ArrowBodyDriver
+pub mod ArrowChoiceDriver
 pub mod AssignmentTailDriver
 pub mod ExpressionDriver
 pub mod JsxStringDriver

@@ -87,6 +87,7 @@ use Rattle.seedbed_typescript.specs.Statements as forms
 use Rattle.seedbed_typescript.specs.Loops as loops
 use Rattle.seedbed_typescript.specs.Expressions as expr
 use Rattle.seedbed_typescript.specs.Arrows as arrows
+use Rattle.seedbed_typescript.specs.ArrowChoice 256 as trial
 use Rattle.seedbed_typescript.specs.Assignments as assign
 use Rattle.seedbed_typescript.specs.Methods as methods
 use Rattle.seedbed_typescript.specs.Modules as modules
@@ -151,6 +152,9 @@ ArrowProbe a b r = arrows.Probe a b r × Run (arrow-probe a b r)
 pub checked-arrow-probe : {a b : Parser} {r : arrows.ResultOfProbe} → (d : arrows.Probe a b r) →
     Satisfied (ArrowProbeCalls d) → ArrowProbe a b r
 checked-arrow-probe d calls = (d, node d (supply (ArrowProbeCalls d) calls))
+
+abbrev pub ArrowDecision : Bool → Parser → Parser → trial.ResultOfChoice → Type 0
+ArrowDecision allow a b r = (d : trial.Choice allow a b r) × Satisfied (trial.Required d)
 
 pub assigned : {allow : Bool} {a b : Parser} {r : Step} → (d : assign.Derive (assign.assignment-in allow) a b r) →
     Satisfied (Assignment d) → Run (operand-in allow a b r)
