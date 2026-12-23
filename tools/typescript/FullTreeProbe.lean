@@ -3035,8 +3035,14 @@ private def driverArrayCases : IO (Array Json) := do
 private def driverObjectCases : IO (Array Json) := do
   let common := ["x", "[]", "{}", "{ /*🍐*/ }", "{x}", "{a\\u{62}, π,}", "{x = y}",
     "{key: value}", "{x: [a,,...b]}", "{nested:{a}}", "{if: x, 'π':y}", "{[k]: x}",
-    "{...xs}", "{a, /*π*/ ...rest}"]
-  let errors := [("/*", 1010), ("{ /*", 1010), ("{x:}", 1003), ("{x=}", 1109)]
+    "{...xs}", "{a, /*π*/ ...rest}", "{ /*π*/ x /*🍐*/ : /*x*/ 𐐀}", "{key: x = y}",
+    "{... /*π*/ obj: rest}", "{async}", "{'\\u{1F350}': p}", "{0x1_F: a}", "{12n: b}",
+    "{a: {b: {c}}}", "{x:[x=y]}", "{x: {y: [z]}}", "{x, [k]: z}", "{...x = y}"]
+  let nested := ["{x = yield}", "{x: v = yield yield}", "{a: x = yield* yield}",
+    "{...x = yield}", "{x = yield yield yield}", "{x: y = yield* z}"]
+  let errors := [("/*", 1010), ("{ /*", 1010), ("{x:}", 1003), ("{x=}", 1109),
+    ("{x /*", 1010), ("{... /*", 1010), ("{x: /*", 1010), ("{x= /*", 1010),
+    ("{x: v=}", 1109), ("{if:}", 1003)]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
@@ -3044,14 +3050,25 @@ private def driverObjectCases : IO (Array Json) := do
       let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
       let before := head ++ " f(){var"
       let pos := before.toUTF8.size
-      for (input, code) in common.map (·, 0) ++ errors do
-        let text := before ++ " /*🍐*/ " ++ input ++ (if code == 1010 then "" else " = src;}")
+      let opening := before ++ " /*🍐*/ "
+      let valid := common ++ (if ctx.flags.yieldContext then nested else [])
+      for (input, code) in valid.map (·, 0) ++ errors do
+        let text := opening ++ input ++ (if code == 1010 then "" else " = src;}")
         let src := Spec.Lexical.utf8_text text
         let run := fun (g : Initial.Grammar Value) (depth : Nat) =>
           driverNodeReply src (Initial.run g src depth .object_binding_pattern ctx pos) (some .objectBindingPattern)
+        let property ← if input.startsWith "{" then do
+          let p := opening.toUTF8.size + 1
+          let read := fun (g : Initial.Grammar Value) (depth : Nat) =>
+            driverNodeReply src (Initial.run g src depth .binding_property (ctx.enter .allowIn) p)
+              (some .bindingElement)
+          pure (Json.mkObj [("pos", toJson p), ("full", ← read grammar (ranks.fuel src)),
+            ("driver", ← read (incremental driverRules) 7)])
+        else pure Json.null
         cases := cases.push (Json.mkObj [("name", .str s!"driverObject{cases.size}.{ext}"),
           ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
-          ("full", ← run grammar (ranks.fuel src)), ("driver", ← run (incremental driverRules) 8)])
+          ("full", ← run grammar (ranks.fuel src)), ("driver", ← run (incremental driverRules) 8),
+          ("property", property)])
   return cases
 
 private abbrev ProbeGroup := List (String × IO (Array Json))
