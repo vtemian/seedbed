@@ -398,6 +398,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_function_tail_stops_before_the_block_on_a_missing_colon_or_type_comment_error(self):
+        source = self.root / "src/parser/definition.rt"
+        original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()
+        source.write_text(original)
+        native_model.function_tail(self.root)
+        proof = self.lib.read_text()
+        paths = ("-in_err-found", "-then-not-at", "-in_err-found-2", "-in_err-found-3", "-else-found", "")
+        for i, path in enumerate(paths):
+            key = f"function_tail-returns{path}-clause-action known = λ level. function_tail_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.function_returns-found.ensures.edge", body)
+            self.assertEqual("known.parse_func_type_comment-found.ensures.model" in body, i >= 2)
+            self.assertEqual("known.parse_block-found.ensures.action level" in body, i >= 3)
+            self.assertEqual("known.finish_function.ensures.model" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/definition", original).split(),
+                         port_runtime.erase("parser/definition", source.read_text()).split())
+
     def test_function_finish_resolves_parameters_before_writing_three_lists(self):
         source = self.root / "src/parser/definition.rt"
         original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()

@@ -1054,6 +1054,12 @@ It stores the body, decorators and type parameters in order. Each
 allocation failure stops before the next write, and a successful
 function keeps the name, span and optional return annotation.
 
+`linked/FunctionTail.antt` follows the optional return annotation
+through the required colon. The type-comment parser can signal a
+depth error before block parsing starts. Only a block hit reaches
+`finish_function`, with the original definition start, parameter
+position and decorators and the end returned by that block.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

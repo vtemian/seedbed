@@ -666,6 +666,47 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
+def function_tail(target):
+    header = """fn function_tail(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    decorators: &[NodeId],
+    head: FunctionHead,
+) -> Step<NodeId>"""
+    lib = target / "proofs/Lib.antt"
+    lib.write_text("from Rattle.seedbed_python.specs.FunctionTail use pack_function\n" + lib.read_text())
+    first = """(λ v a dec eq. (known.borrow-function_returns.new, known.function_returns-found.result,
+        known.function_returns-found.ensures.edge, """
+    arrow = first + """inr (known.in_ok-found.field-0, known.in_ok-found.is,
+        (known.match-found.value-field-0, known.match-found.value-field-1,
+         elim known.match-found.branch [
+           | inl way ↦ grind only (way.in-Some.is, way.value-field-0-is, way.value-field-1-is)
+           | inr way ↦ grind only (way.in-None.is, way.value-field-0-is, way.value-field-1-is)
+         ], λ y ann. """
+    comment = arrow + """inl (grind default_tactic, (known.borrow-parse_func_type_comment.new,
+        known.parse_func_type_comment-found.result, known.parse_func_type_comment-found.ensures.model, """
+    cases = {
+        "-in_err-found": first + "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)))",
+        "-then-not-at": arrow + "inr (grind default_tactic)))))",
+        "-in_err-found-2": comment + """inl (known.in_err-found-2.field-0,
+            known.in_err-found-2.is, refl, known.end-state)))))))""",
+    }
+    block = comment + """inr (known.in_ok-found-2.field-0, known.in_ok-found-2.is,
+        known.match-found-2.body_start, elim known.match-found-2.branch [
+          | inl way ↦ grind only (way.in-Some-found.is, way.body_start-is)
+          | inr way ↦ grind default_tactic
+        ], (known.borrow-parse_block.new, known.parse_block-found.result,
+            known.parse_block-found.ensures.action level, """
+    finish = "(λ z items. pack_function a v y z eq dec ann items known.finish_function.ensures.model)"
+    for path, outcome in hit_outcomes(finish, repeat=True, hit="in-Some-found-2").items():
+        outcome = outcome.replace("in_err-found-2", "in_err-found-3")
+        cases[path.replace("in_err-found-2", "in_err-found-3")] = block + outcome + "))))))))"
+    paths(target, "parser/definition", "function_tail", header, "FunctionTail", "Tail", "function_tail_model",
+          tuple(k for k in cases if k), ("source.now", "state.old", "state.new", "budget", "decorators.now", "head"),
+          recursive=True, label="action", domain="lines", evidence=cases)
+
+
 def function_finish(target):
     header = """fn finish_function(
     state: &mut Parser,
@@ -5879,7 +5920,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
-               "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish",
+               "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -6014,6 +6055,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     class_header(target)
     class_definition(target)
     function_finish(target)
+    function_tail(target)
     augassign(target)
     single_node(target)
     constants(target)
