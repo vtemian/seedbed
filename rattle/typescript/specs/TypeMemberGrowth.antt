@@ -42,7 +42,7 @@ signature {cap} {m} {k} {a} {b} (r.signature-body {p} {x} {y} h _ _ eq) next = �
     let body = next (block (context cap false false x) y (Ok tt)) (inr refl) in
     finish m k (restore cap a y) b start (compose (compose pre lead) body) eq
 
-member : {cap : ℕ} {a b : Parser} → (d : r.TypeMember cap a b (Ok tt)) →
+pub member : {cap : ℕ} {a b : Parser} → (d : r.TypeMember cap a b (Ok tt)) →
     All (r.TypeMemberCalls cap d) → Grows a b
 member {a = a} (r.call-signature _ _ sig) next = signature sig next (track a) refl identity
 member {a = a} (r.construct-signature {p = p} _ _ _ _ op sig) next =
