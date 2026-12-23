@@ -13,21 +13,25 @@ use Rattle.seedbed_typescript.specs.CallFields cap as args
 pub data Values : View → Type 0 where
     empty : Values nil
     item : {v kids : View} {k i j : ℕ} → Values v → ts.Expression k →
-        (k ≡ 231 → Layout 231 kids) → Values (add v k i j kids)
+        (k ≡ 231 → Layout 231 kids) → (k ≡ 233 → i ≡ j × kids ≡ nil × Layout 233 kids) →
+        Values (add v k i j kids)
 
 pub many : {v : View} → Values v → Many ts.Expression v
 many empty = schema.empty
-many (item pre e _) = schema.append (many pre) e
+many (item pre e _ _) = schema.append (many pre) e
 
 pub values : {k : ℕ} {v : View} → ¬ (k ≡ 20) → args.Series k v → Values v
 unfolding join
 values _ args.empty = empty
 values h (args.snoc _ (args.property eq _)) = absurd (h eq)
-values h (args.snoc d (args.hole _)) = item (values h d) (grind) (λ eq. absurd (grind only (eq)))
+values h (args.snoc d (args.hole _)) =
+    item (values h d) (grind) (λ eq. absurd (grind only (eq))) (λ _. (refl, refl, schema.omitted-expression))
 values h (args.snoc d (args.spread {op = op} _ e)) =
     item (values h d) (grind) (λ _. schema.spread-element (row ((kinds.expression op).1 (inl e))))
+        (λ eq. absurd (grind only (eq)))
 values h (args.snoc d (args.value {op = op} _ e)) =
-    item (values h d) ((kinds.expression op).1 (inl e)) (λ eq. absurd (grind only (e, eq)))
+    item (values h d) ((kinds.expression op).1 (inl e))
+        (λ eq. absurd (grind only (e, eq))) (λ eq. absurd (grind only (e, eq)))
 
 pub properties : {v : View} → args.Series 20 v → Many ts.ObjectElement v
 unfolding join

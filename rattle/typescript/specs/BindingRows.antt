@@ -32,7 +32,7 @@ pub data Checked : View → Type 0 where
     identifier : {i j : ℕ} → Checked (add nil 80 i j nil)
     pattern : {k i j : ℕ} {kids : View} → ((k ≡ 207) ⊎ (k ≡ 208)) →
         Layout k kids → Checked kids → Checked (add nil k i j kids)
-    gap : {i : ℕ} → Checked (add nil 233 i i nil)
+    gap : {i : ℕ} → Layout 233 nil → Checked (add nil 233 i i nil)
     entry : {i j : ℕ} {dots key name init : View} →
         Optional DotDotDotToken dots → Property key → names.Name name → Checked name →
         Optional ts.Expression init → Layout 209 (join dots (join key (join name init))) →
@@ -94,7 +94,8 @@ pub item : {array : Bool} {a b : Parser} → (d : Binding (element array) a b (O
     Children (BindingCalls d) →
     ((x y : Parser) → Need (BindingCalls d) (destructure (selected array) x y (Ok tt)) → Selection x y) → Row a b
 item {a = a} (omitted _ _ end) _ _ _ =
-    (add nil 233 a.end a.end nil, gap, grind only (end, branch 233 a.end a.end nil a.nodes, vacant a.nodes))
+    (add nil 233 a.end a.end nil, gap schema.omitted-expression,
+        grind only (end, branch 233 a.end a.end nil a.nodes, vacant a.nodes))
 item {array} {a} {b} (initialized {x = x} {y} _ _ end) next ih cur =
     let pre = ih a x (inl refl) cur in
     let now = advance a x cur (run (next (destructure (selected array) a x (Ok tt)) (inl refl))) in
