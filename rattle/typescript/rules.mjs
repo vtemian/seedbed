@@ -243,12 +243,14 @@ const required = {
   parse_declaration_file: ['parser', {
     run: 'DeclarationFile.Parse 256 source.now false result',
     exact: 'FileProof.Exact (DeclarationFile.Parse 256) source.now false result',
-    stable: 'FileBudget.Stable DeclarationFile.Parse source.now false result'
+    stable: 'FileBudget.Stable DeclarationFile.Parse source.now false result',
+    settled: 'DeclarationFile.Raw source.now false result'
   }],
   parse_declaration_file_checked: ['check', {
     run: 'DeclarationFile.Checked 256 source.now false result',
     exact: 'FileProof.Exact (DeclarationFile.Checked 256) source.now false result',
-    stable: 'FileBudget.Stable DeclarationFile.Checked source.now false result'
+    stable: 'FileBudget.Stable DeclarationFile.Checked source.now false result',
+    settled: 'DeclarationFile.AfterCheck source.now false result'
   }],
   check: ['check', {
     recursive: '(result ≡ true) ↔ ViewCheck.Checked nodes.now size'

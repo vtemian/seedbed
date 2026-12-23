@@ -759,6 +759,7 @@ pub fn parse_declaration_file(source: &[u8]) -> Result<Vec<Node>, Diagnostic>
     ensures run { ambient.Parse 256 source.now false result }
     ensures exact { agreement.Exact (ambient.Parse 256) source.now false result }
     ensures stable { limits.Stable ambient.Parse source.now false result }
+    ensures settled { ambient.Raw source.now false result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
     ensures {
         (nodes : List types.parser-Node) → result ≡ Ok nodes →

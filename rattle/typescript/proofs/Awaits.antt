@@ -21,6 +21,11 @@ pub parser-parse_declaration_file-returns-clause-stable :
 parser-parse_declaration_file-returns-clause-stable known =
     ambient.stable {tsx = false} (grind with_elements)
 
+pub parser-parse_declaration_file-returns-clause-settled :
+    needs.parser-parse_declaration_file-returns-clause-settled-goal
+parser-parse_declaration_file-returns-clause-settled known =
+    ambient.raw {tsx = false} (parser-parse_declaration_file-returns-clause-stable known)
+
 pub check-parse_declaration_file_checked-returns-clause-exact :
     needs.check-parse_declaration_file_checked-returns-clause-exact-goal
 check-parse_declaration_file_checked-returns-clause-exact known =
@@ -31,6 +36,11 @@ pub check-parse_declaration_file_checked-returns-clause-stable :
 check-parse_declaration_file_checked-returns-clause-stable known =
     ambient.checked-stable {tsx = false} (grind with_elements)
 
+pub check-parse_declaration_file_checked-returns-clause-settled :
+    needs.check-parse_declaration_file_checked-returns-clause-settled-goal
+check-parse_declaration_file_checked-returns-clause-settled known =
+    ambient.after-check {tsx = false} (check-parse_declaration_file_checked-returns-clause-stable known)
+
 pub check-parse_declaration_file_checked-returns-in_err-nodes-clause-exact :
     needs.check-parse_declaration_file_checked-returns-in_err-nodes-clause-exact-goal
 check-parse_declaration_file_checked-returns-in_err-nodes-clause-exact known =
@@ -40,6 +50,11 @@ pub check-parse_declaration_file_checked-returns-in_err-nodes-clause-stable :
     needs.check-parse_declaration_file_checked-returns-in_err-nodes-clause-stable-goal
 check-parse_declaration_file_checked-returns-in_err-nodes-clause-stable known =
     ambient.checked-stable {tsx = false} (grind with_elements)
+
+pub check-parse_declaration_file_checked-returns-in_err-nodes-clause-settled :
+    needs.check-parse_declaration_file_checked-returns-in_err-nodes-clause-settled-goal
+check-parse_declaration_file_checked-returns-in_err-nodes-clause-settled known =
+    ambient.after-check {tsx = false} (check-parse_declaration_file_checked-returns-in_err-nodes-clause-stable known)
 
 pub parser-preview-returns-clause-choice :
     needs.parser-preview-returns-clause-choice-goal

@@ -143,6 +143,7 @@ pub fn parse_declaration_file_checked(source: &[u8]) -> Result<Vec<Node>, Diagno
     ensures run { ambient.Checked 256 source.now false result }
     ensures exact { agreement.Exact (ambient.Checked 256) source.now false result }
     ensures stable { limits.Stable ambient.Checked source.now false result }
+    ensures settled { ambient.AfterCheck source.now false result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }
     ensures {
         (nodes : List types.parser-Node) → result ≡ Ok nodes →
