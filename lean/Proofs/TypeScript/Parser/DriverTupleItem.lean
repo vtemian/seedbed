@@ -1,6 +1,6 @@
 import Proofs.TypeScript.Parser.DriverCompoundClose
 import Proofs.TypeScript.Parser.DriverListComma
-import Proofs.TypeScript.Parser.DriverPending
+import Proofs.TypeScript.Parser.DriverCursorRead
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.compound
@@ -61,7 +61,7 @@ theorem element_spec (src : Slice U8) (s t : full.Parser) (head : list.Head)
   have room : q.depth.val < depth + 1 := Nat.lt_succ_of_le hd.le
   apply Delivers.call room (ih t q (.Node .TupleElement) ctx hd hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) head.items.span.stop.val) t r u
     (tupleChild src ctx head.depth.val head.items.span.stop.val) at post
   rw [hd, ← cursor] at post
   obtain ⟨more, reply⟩ := post
@@ -88,12 +88,13 @@ theorem element_spec (src : Slice U8) (s t : full.Parser) (head : list.Head)
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok x =>
-    obtain ⟨value, stop, tr, hit, ⟨item, rfl, rfl, span, means⟩, tokens⟩ := reply
+    obtain ⟨value, stop, tr, hit, rel, tokens⟩ := reply
     have step := progress hi hit
-    have rel : full.NodeRel (specSource src) u item value item.span.stop.val := ⟨rfl, span, means⟩
-    simp only [hit, after_item, Full.tupleAfter, Full.bind_prepend]
-    step with list.comma_spec src u head item ctx mode grow.2.1 (valid.grow more) rel
-      (cursor ▸ step.1) as ⟨result, out, answer⟩
+    obtain ⟨item, unpack, data⟩ := driver.cursor.unpack_spec rel step.1.le
+    rw [data.end_eq] at hit step
+    simp only [hit, after_item, unpack, Std.bind_ok, Full.tupleAfter, Full.bind_prepend]
+    step with list.comma_at_spec src u head item.node item.stop ctx mode grow.2.1
+      (valid.grow more) data.node_rel (cursor ▸ step.1) data.bound as ⟨result, out, answer⟩
     obtain ⟨advanced, post⟩ := answer
     have ext' := grow.trans advanced
     cases result with

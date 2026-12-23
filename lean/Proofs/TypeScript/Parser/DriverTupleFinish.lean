@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.DriverParenPublish
-import Proofs.TypeScript.Parser.DriverPending
+import Proofs.TypeScript.Parser.DriverCursorRead
+import Proofs.TypeScript.Parser.DriverCursorCut
 import Proofs.TypeScript.Parser.DriverNodeRun
 import Spec.TypeScript.Full.TupleOperandRun
 open Aeneas Aeneas.Std Result
@@ -77,7 +78,7 @@ theorem Ready.finish_spec (a : Ready src s t head ctx pre first)
     (advance : head.inner.pos.val ≤ item.span.stop.val)
     (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
     finish u head item ⦃ next out => Delivers src (head.inner.depth.val + 1)
-      (nodePost src s (pre.apply ctx head.inner.pos.val first (.hit value item.span.stop.val tr)))
+      (cursorPost src head.inner.pos.val s (pre.apply ctx head.inner.pos.val first (.hit value item.span.stop.val tr)))
       next out ⦄ := by
   have decode := matches_decode (ctx := ctx) a.fields more rel (a.bounds.1.trans advance)
   rw [← a.context] at decode
@@ -86,7 +87,31 @@ theorem Ready.finish_spec (a : Ready src s t head ctx pre first)
   rintro ⟨next, out⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
   · exact Delivers.done ⟨(a.ext.trans more).trans grow, Or.inl size⟩
   apply Delivers.done
-  refine ⟨(a.ext.trans more).trans grow, _, _, _, rfl, ⟨p, rfl, built⟩, ?_⟩
+  refine ⟨(a.ext.trans more).trans grow, _, _, _, rfl, Or.inl ⟨p, rfl, built⟩, ?_⟩
   simp [same, tokens, a.tokens item.span.stop.val]
+
+theorem Ready.finish_cursor_spec (a : Ready src s t head ctx pre first)
+    (u : full.Parser) (item : cursor.Read) (value : Full.Node) (tr : Initial.Derivation)
+    (more : full.Extends t u) {stop : Nat}
+    (valid : item.Valid (specSource src) head.inner.pos.val u value stop)
+    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (do let (next, out) ← finish u head item.node
+        let k ← cursor.carry next item.stop
+        ok (k, out)) ⦃ next out => Delivers src (head.inner.depth.val + 1)
+      (cursorPost src head.inner.pos.val s (pre.apply ctx head.inner.pos.val first
+        (.hit value item.stop.val tr))) next out ⦄ := by
+  have decode := matches_decode (ctx := ctx) a.fields more valid.node_rel (a.bounds.1.trans valid.lo)
+  rw [← a.context] at decode
+  rw [finish_eq]
+  apply WP.spec_bind (publish_spec (s := u) more.2.1 a.wide decode (full.decodeNode_span decode))
+  rintro ⟨result, out⟩ published
+  apply WP.spec_bind (cursor.carry_spec published valid.lo valid.gap valid.bound)
+  rintro k ⟨grow, same, (⟨rfl, size⟩ | ⟨x, rfl, built⟩)⟩
+  · rw [WP.spec_ok]
+    exact Delivers.done ⟨(a.ext.trans more).trans grow, Or.inl size⟩
+  rw [WP.spec_ok]
+  apply Delivers.done
+  refine ⟨(a.ext.trans more).trans grow, _, _, _, rfl, built, ?_⟩
+  simp [same, tokens, a.tokens item.stop.val]
 
 end seedbed_typescript.parser.driver.tuple

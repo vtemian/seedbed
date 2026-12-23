@@ -9,7 +9,7 @@ open Spec.TypeScript
 theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
-    element src s q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
+    element src s q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .tuple_element ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_tuple_element _ rfl, Full.tupleElementReply, element]
@@ -32,10 +32,62 @@ private theorem active_eq (d : Usize) : (d != 0#usize) = decide (d.val ≠ 0) :=
   simp only [bne_iff_ne, decide_eq_true_iff]
   constructor <;> intro <;> scalar_tac
 
+private theorem question_lower {src : Source} {ctx : Initial.Context}
+    {dots : Option Token} {name : Token} {label : Full.TupleLabel}
+    (hit : Full.tupleQuestion src ctx dots name = .ok label) :
+    name.span.stop ≤ label.colon.span.stop := by
+  rw [Full.tupleQuestion] at hit
+  cases hs : Initial.scan src name.span.stop .normal ctx.mode with
+  | error => rw [hs] at hit; cases hit
+  | ok t =>
+    rw [hs] at hit
+    have le := (Initial.scan_valid hs).1.1.bounds.1
+    by_cases q : t.kind = .question
+    · simp only [ite_eq_left q, Full.tupleColon] at hit
+      cases hc : Initial.scan src t.span.stop .normal ctx.mode with
+      | error => rw [hc] at hit; cases hit
+      | ok x =>
+        rw [hc] at hit
+        split at hit
+        · cases hit
+          exact le.trans (Initial.scan_valid hc).1.1.bounds.1
+        · contradiction
+    simp only [ite_eq_right q] at hit
+    split at hit
+    · cases hit
+      exact le
+    · contradiction
+
+private theorem label_lower {src : Source} {ctx : Initial.Context} {pos : Nat}
+    {dots : Option Token} {label : Full.TupleLabel}
+    (hit : Full.tupleLabelAt src ctx pos dots = .ok label) : pos ≤ label.colon.span.stop := by
+  rw [Full.tupleLabelAt] at hit
+  cases hs : Initial.scan src pos .normal ctx.mode with
+  | error => rw [hs] at hit; cases hit
+  | ok x =>
+    rw [hs] at hit
+    split at hit
+    · exact (Initial.scan_valid hs).1.1.bounds.1.trans (question_lower hit)
+    · contradiction
+
+private theorem read_lower {src : Source} {ctx : Initial.Context} {pos : Nat}
+    {active : Bool} {label : Full.TupleLabel}
+    (hit : Full.readTupleLabel src ctx pos active = .ok label) : pos ≤ label.colon.span.stop := by
+  rw [Full.readTupleLabel] at hit
+  cases hs : Initial.scan src pos .normal ctx.mode with
+  | error => rw [hs] at hit; cases hit
+  | ok x =>
+    rw [hs] at hit
+    split at hit
+    · split at hit
+      · exact (Initial.scan_valid hs).1.1.bounds.1.trans (label_lower hit)
+      · exact label_lower hit
+    · contradiction
+
 theorem named_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
-    named src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
+    named src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .named_tuple_member ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_named_tuple_member _ rfl, Full.namedTupleReply, named, active_eq]
@@ -56,6 +108,8 @@ theorem named_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       exact Delivers.done ⟨ext, size⟩
     have result := ready.operand_spec
     simp only [tuple.read, inner, rule] at result
-    exact result
+    apply WP.spec_mono result
+    rintro ⟨next, u⟩ started
+    exact started.weaken_cursor (read_lower hr.1)
 
 end seedbed_typescript.parser.driver.tuple_label
