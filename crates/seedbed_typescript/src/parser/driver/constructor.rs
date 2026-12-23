@@ -271,18 +271,42 @@ mod tests {
     }
 
     #[test]
+    fn present_constructor_lists_preserve_empty_and_trailing_arguments() {
+        for (text, count, trailing) in [
+            ("new C()", 0, false),
+            ("new C.x(x)", 1, false),
+            ("new C(x,)", 1, true),
+        ] {
+            let mut state = Parser::empty(Mode::Ts);
+            let Ok(Value::Node(p)) =
+                probe_incremental(text.as_bytes(), &mut state, request(32), NEW)
+            else {
+                panic!("expected a constructor")
+            };
+            let Kind::NewExpression(_, Some(items)) = &state.node(p.id).unwrap().kind else {
+                panic!("expected a present argument list")
+            };
+            assert_eq!(p.span.stop, text.len());
+            assert_eq!(items.span.start, text.find('(').unwrap() + 1);
+            assert_eq!(items.span.stop, text.len() - 1);
+            assert_eq!(items.values.len(), count);
+            assert_eq!(items.trailing_comma, trailing);
+        }
+    }
+
+    #[test]
     fn pending_members_and_arguments_rewind_the_keyword() {
         for (text, expected) in [
             ("p new class {}", NodeRule::ClassExpression),
             ("p new C<T>", NodeRule::TypeArgument),
-            ("p new C.x(x)", NodeRule::ArrowFunction),
-            ("p new C()", NodeRule::ArrowFunction),
+            ("p new C.x(x=>{})", NodeRule::Block),
+            ("p new C({})", NodeRule::GetAccessor),
         ] {
             let src = text.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
             let name = Rule::Node(NodeRule::IdentifierReference);
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
-            let mut q = request(8);
+            let mut q = request(32);
             q.pos = 1;
             let Err(StageError::Pending(Rule::Node(target))) =
                 probe_incremental(src, &mut state, q, NEW)

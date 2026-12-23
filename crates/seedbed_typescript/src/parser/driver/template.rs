@@ -336,8 +336,8 @@ mod tests {
     #[test]
     fn pending_child_rewinds_head_and_previous_spans() {
         for (src, rule, depth, expected) in [
-            ("p `a${v}`", ORDINARY, 5, NodeRule::ArrowFunction),
-            ("p `${yield}a${v}`", TAGGED, 5, NodeRule::ArrowFunction),
+            ("p `a${v=>{}}`", ORDINARY, 16, NodeRule::Block),
+            ("p `${yield}a${v=>{}}`", TAGGED, 16, NodeRule::Block),
             ("p `a${number}`", TYPE, 3, NodeRule::Type),
             ("p number}`", TYPE_SPAN, 2, NodeRule::Type),
         ] {

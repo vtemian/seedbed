@@ -552,19 +552,50 @@ mod tests {
     }
 
     #[test]
+    fn complete_suffixes_retain_the_index_template_and_empty_arguments() {
+        for (text, rule, tokens) in [
+            ("f.x![x]", MEMBER, 7),
+            ("f.x`a${x}`", LEFT, 6),
+            ("f(yield).y()", LEFT, 8),
+        ] {
+            let mut state = Parser::empty(Mode::Tsx);
+            let src = text.as_bytes();
+            let Ok(Value::Node(p)) = probe_incremental(src, &mut state, request(32), rule) else {
+                panic!("expected a member or call")
+            };
+            let root = state.node(p.id).unwrap();
+            assert_eq!(root.span.stop, text.len());
+            match &root.kind {
+                Kind::ElementAccessExpression(_, index) => {
+                    assert!(matches!(state.node(*index).unwrap().kind, Kind::Identifier));
+                }
+                Kind::TaggedTemplateExpression(_, tag) => {
+                    assert!(matches!(
+                        state.node(*tag).unwrap().kind,
+                        Kind::TemplateExpression(..)
+                    ));
+                }
+                Kind::CallExpression(_, items) => assert!(items.values.is_empty()),
+                _ => panic!("expected a complete suffix"),
+            }
+            assert_eq!(state.log.checkpoint(), tokens);
+        }
+    }
+
+    #[test]
     fn pending_suffixes_restore_the_preexisting_prefix() {
         for (text, rule, expected) in [
             ("p f.x[yield].y<T>", MEMBER, NodeRule::TypeArgument),
-            ("p f.x![x]", MEMBER, NodeRule::ArrowFunction),
-            ("p f.x`a${x}`", LEFT, NodeRule::ArrowFunction),
-            ("p f(yield).y()", LEFT, NodeRule::ArrowFunction),
+            ("p f.x![x=>{}]", MEMBER, NodeRule::Block),
+            ("p f.x`a${x=>{}}`", LEFT, NodeRule::Block),
+            ("p f(yield).y(x=>{})", LEFT, NodeRule::Block),
             ("p f(yield)<<T", LEFT, NodeRule::TypeArgument),
         ] {
             let src = text.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
             let name = Rule::Node(NodeRule::IdentifierReference);
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
-            let mut q = request(8);
+            let mut q = request(16);
             q.pos = 1;
             let Err(StageError::Pending(Rule::Node(target))) =
                 probe_incremental(src, &mut state, q, rule)

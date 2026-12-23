@@ -323,13 +323,34 @@ mod tests {
     }
 
     #[test]
+    fn primary_dispatch_finishes_expression_children_and_empty_lists() {
+        for (text, tokens) in [
+            ("(x)", 3),
+            ("(yield, x)", 5),
+            ("[]", 2),
+            ("`a${x}`", 3),
+            ("new C()", 4),
+        ] {
+            let mut state = Parser::empty(Mode::Tsx);
+            let mut q = request(32);
+            q.context.yield_context = true;
+            let Ok(Value::Node(p)) = probe_incremental(text.as_bytes(), &mut state, q, PRIMARY)
+            else {
+                panic!("expected a complete primary expression")
+            };
+            assert_eq!((p.span.start, p.span.stop), (0, text.len()));
+            assert_eq!(state.log.checkpoint(), tokens);
+        }
+    }
+
+    #[test]
     fn pending_candidates_stop_the_chain_and_restore_the_prefix() {
         for (text, expected) in [
-            ("p (x)", NodeRule::ArrowFunction),
-            ("p (yield, x)", NodeRule::ArrowFunction),
-            ("p []", NodeRule::ArrowFunction),
-            ("p `a${x}`", NodeRule::ArrowFunction),
-            ("p new C()", NodeRule::ArrowFunction),
+            ("p (x=>{})", NodeRule::Block),
+            ("p (yield, x=>{})", NodeRule::Block),
+            ("p [{}]", NodeRule::GetAccessor),
+            ("p `a${x=>{}}`", NodeRule::Block),
+            ("p new C(x=>{})", NodeRule::Block),
             ("p class C {}", NodeRule::ClassExpression),
             ("p @d class C {}", NodeRule::ClassExpression),
             ("p function(){}", NodeRule::FunctionExpression),
@@ -339,7 +360,7 @@ mod tests {
             let mut state = Parser::empty(Mode::Tsx);
             let name = Rule::Node(NodeRule::IdentifierReference);
             assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
-            let mut q = request(8);
+            let mut q = request(32);
             q.pos = 1;
             q.context.yield_context = true;
             let Err(StageError::Pending(Rule::Node(target))) =
