@@ -387,6 +387,10 @@ impl Stack {
     }
 }
 
+#[expect(
+    clippy::large_enum_variant,
+    reason = "A single step moves its frame into the reusable stack without allocating for every parser call"
+)]
 enum Step {
     Call(Rule, Request, Frame),
     Done(Reply),
