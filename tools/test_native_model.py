@@ -552,6 +552,23 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual("parse_bitwise_or-found.ensures.lookup" in body, end in {"-in_err-found", "-else-found", ""})
             self.assertEqual("known.compare_operator.ensures.value" in body, not end)
 
+    def test_unary_recursion_reuses_the_previous_depth(self):
+        source = self.root / "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()
+        source.write_text(original)
+        native_model.unary(self.root)
+        self.assertEqual(port_runtime.erase("parser/expression", original).split(),
+                         port_runtime.erase("parser/expression", source.read_text()).split())
+        proof = self.lib.read_text()
+        for child in ("parse_factor", "parse_inversion"):
+            self.assertIn(f"way.{child}-found.ensures.prefix", proof)
+        for tag in ("Not", "plus", "minus", "invert"):
+            self.assertIn(f"ensures.prefix f model.Unary-{tag}-con refl", proof)
+        for suffix in ("-in_err-budget", "-then-not-at", "-in_err-found", "-in_err-found-2", "-else-found", ""):
+            clause = f"unary-returns{suffix}-clause-prefix known = unary_model"
+            body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.finish.ensures.model" in body, not suffix)
+
     def test_cached_argument_reads_the_expression_entry_only_after_the_initial_guards(self):
         source = self.root / "src/parser/expression.rt"
         original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()

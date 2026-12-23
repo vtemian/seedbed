@@ -1715,6 +1715,60 @@ def binary_operator(target):
           (), ("state.now", "pos", "level"), evidence=native_rules.branches(cases, "level"))
 
 
+def unary(target):
+    file = "parser/expression"
+
+    def add(name, model, proof, facts):
+        paths(target, file, name, pattern_signature(name), "Unary", model, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="prefix")
+
+    for name, child, model, proof in (("parse_factor", "factor_raw", "Factor", "factor_model"),
+                                      ("parse_inversion", "inversion_raw", "Not", "inversion_model")):
+        add(name, model, proof, depth_evidence(child, f"known.{child}.ensures.prefix"))
+    for name, tags, tail, model, proof in (
+        ("factor_raw", ["plus", "minus", "invert"], "parse_power", "Signs", "signs_model"),
+        ("inversion_raw", ["Not"], "parse_comparison", "Invert", "invert_model"),
+    ):
+        def arm(tag, fallback):
+            n = tags.index(tag) + 1
+            suffix = f"-{n}" if n > 1 else ""
+            call = f"(known.unary-found{suffix}.ensures.prefix f model.Unary-{tag}-con refl)"
+            return choice_evidence("unary", fallback, call, occurrence=n)
+
+        branches = native_choices.ordered([*tags, tail], arm, f"known.{tail}.ensures.ordered")
+        add(name, model, proof, {k: f"(λ f. {v})" for k, v in branches.items()})
+
+    signature = pattern_signature("unary").removeprefix("pub(super) ").replace(
+        ") -> Step<NodeId>", "    which: Unary,\n) -> Step<NodeId>")
+    token = "known.unary_token.result, known.unary_token.ensures.value"
+
+    read = """(elim known.match-which.branch [
+            | inl way ↦ inl (way.in-Not.is, (way.borrow-parse_inversion.new, way.parse_inversion-found.result,
+                way.parse_inversion-found.ensures.prefix, grind only way.state-is,
+                grind only (way.in_ok-found.is, way.found-is)))
+            | inr way ↦ inr (grind only way.in-Plus.is, (way.borrow-parse_factor.new, way.parse_factor-found.result,
+                way.parse_factor-found.ensures.prefix, grind only way.state-is,
+                grind only (way.in_ok-found-2.is, way.found-is)))
+          ])"""
+    tail = "(known.unary_operator.result, known.unary_operator.ensures.value, known.finish.ensures.model)"
+    facts = {"-then-not-at": f"({token}, inr (grind default_tactic))"}
+    for key, outcome in hit_outcomes(tail).items():
+        if key == "-in_err-found":
+            continue
+        facts[key] = f"""({token}, inl (grind default_tactic,
+          (known.match-which.state, Ok known.match-which.found, {read}, {outcome})))"""
+    for child, suffix, case in (("inversion", "", "Not"), ("factor", "-2", "Plus")):
+        err = f"known.in_err-found{suffix}"
+        side = "inr" if suffix else "inl"
+        facts["-in_err-found" + suffix] = f"""({token}, inl (grind default_tactic,
+          (known.borrow-parse_{child}.new, known.parse_{child}-found.result,
+           {side} (grind only known.in-{case}.is, (_, _, known.parse_{child}-found.ensures.prefix, refl, refl)),
+           inl ({err}.field-0, grind default_tactic, grind default_tactic, grind default_tactic))))"""
+    evidence = native_choices.descending(facts)
+    paths(target, file, "unary", signature, "Unary", "Prefix", "unary_model",
+          tuple(k for k in evidence if k), (*MEMO_ARGS[:-1], "which"), recursive=True, evidence=evidence, label="prefix")
+
+
 def comparisons(target):
     file = "parser/expression"
     signature = "fn compare_operand_start(state: &Parser, pos: usize, which: Compare) -> Option<usize>"
@@ -3205,7 +3259,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "BinaryOperator", "Comparison", "Guarded", "BuildNode", "Augassign",
+               "LookaheadRules", "OptionalMatch", "BinaryOperator", "Comparison", "Guarded", "BuildNode", "Unary", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
@@ -3296,6 +3350,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     statement_lists(target)
     lookahead_rules(target)
     binary_operator(target)
+    unary(target)
     comparisons(target)
     (_, _, tags), = native_cases.enums(types, rows)["Compare"]
     native_comparisons.attach(target, draft, tags, paths, pattern_signature, choice_evidence)

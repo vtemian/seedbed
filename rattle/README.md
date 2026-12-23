@@ -1661,6 +1661,14 @@ or a child error skips allocation. `await_primary_raw` and
 `star_expression_raw` retry their second alternative in the state
 returned by a miss. `parse_await_primary` checks depth first.
 
+`linked/Unary.antt` follows unary plus, minus and invert through
+`parse_factor`, and logical negation through `parse_inversion`.
+The proof index counts available recursive entries. Index zero
+requires depth exhaustion. Each successor exposes the token test,
+recursive operand and remaining alternatives in order. A successful
+operand is wrapped at its original prefix position. The fallbacks
+to power and comparison currently require depth zero.
+
 `linked/Augassign.antt` proves `parse_augassign` against the
 operator table from `Proofs.Parser.AugassignStep`. Each native
 return supplies the preceding misses and either the matched row or
