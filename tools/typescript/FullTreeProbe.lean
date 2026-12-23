@@ -3410,10 +3410,55 @@ private def driverDelimitedReply (src : Source) (answer : Initial.Reply Delimite
         let [name] := n.children | throw (IO.userError "Invalid missing type reference")
         unless name.kind == .identifier && name.span == n.span do throw (IO.userError "Invalid type hole")
         return Json.mkObj [("missingType", rangeJson n.span)]
-      treeJson src n
+      treeJsonAt src (fun _ => false) false typeProbe n
     let tree := Json.mkObj [("span", rangeJson value.span), ("items", items)]
     let trace := tr.tokens.map fun t => (t.goal.name, t.row)
     return Json.mkObj [("tree", tree), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
+
+private def driverParameterListCases : IO (Array Json) := do
+  let valid := ["x => x", "()", "( /*π*/ )", "(x,)", "(this, x?, ...args,)", "([x,,y] = a, {z: w})",
+    "(@d[x]?, public readonly y, ...args)", "(static export @d readonly static, @d export @e readonly x)",
+    "(export @d readonly static protected x, 𐐀 /*🍐*/ , /*π*/ )"]
+  let errors := [("(,x)", 1138), ("(x, /*π*/ ,)", 1138), ("(x y)", 1005), ("(if)", 1390),
+    ("(x, ...#p)", 18009), ("(x, ...)", 1003), ("(x, public this)", 1433), ("(x = )", 1109),
+    ("/*", 1010), ("(x, /*", 1010)]
+  let pending := [("(x, y?: T, z)", 0, "type"), ("(x, @d?.[y] z)", 0, "optional_suffix"),
+    ("(x, y = z => {})", 0, "block")]
+  let stalled := ["void", "null", "typeof", "new", "true", "false", "import", "|", "&",
+    "'s'", "12", "34n", "*", "!", "`a`", "`a${", "<"]
+  let probes := ["(", "(if)", "(x, /*π*/ ]", "(x y)", "(?, x, ? : =, y,)", "(x, ?,)",
+    "(const?, default, export?, in,)", "(@d?, x)", "(@d readonly 1)", "(void, x)", "(x, !)",
+    "(... /*π*/ ? : =)", "(public this)"] ++ stalled.map (fun s => "(" ++ s ++ ")")
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (fn, context, head) in functions do
+      let params := root.enter (.parameters fn)
+      let common := [("(x = await +y, z = yield +w)", 0, "")]
+      let standard := if context == "ordinary" then common ++ valid.map (·, 0, "") ++
+        errors.map (fun (s, n) => (s, n, "")) ++ pending else common
+      let extra := if context == "ordinary" then [
+          ("typeProbe", params.enter .typeProbe, probes.map (·, 0, "") ++ [("(x, ? /*", 1010, "")]),
+          ("ordinaryOuterAwait", (root.enter (.functionBody .asyncFunction)).enter (.parameters fn),
+            [("(@d public x, y = await +z)", 0, ""), ("(x, @await y)", 1109, "")])]
+        else []
+      for (label, ctx, inputs) in (context, params, standard) :: extra do
+        for (input, code, target) in inputs do
+          let nested := label == "ordinaryOuterAwait"
+          let before := if input == "x => x" then "const f ="
+            else (if nested then "async function outer(){" else "") ++ head ++ " f"
+          let pos := before.toUTF8.size
+          let after := if code == 1010 || ctx.flags.typeProbe then "" else if nested then ";}" else ";"
+          let text := before ++ " /*🍐*/ " ++ input ++ after
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            driverDelimitedReply src (Initial.run g src d .parameter_list ctx pos) ctx.flags.typeProbe
+          cases := cases.push (Json.mkObj [("name", .str s!"driverParameterList{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str label), ("pos", toJson pos), ("input", .str input),
+            ("code", toJson code), ("target", .str target), ("full", ← read grammar (ranks.fuel src)),
+            ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
+  return cases
 
 private def commaInputs (call generator : Bool) : List (String × Nat) :=
   let plain := if call then ["()", "( /*π*/ )", "(x)", "((x))", "(π,...xs,)", "(...yield)", "(yield, obj.x)"]
@@ -3766,6 +3811,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverYields", driverYieldCases)],
   [("driverSignatures", driverSignatureCases)],
   [("driverParameters", driverParameterCases)],
+  [("driverParameterLists", driverParameterListCases)],
   [("driverExpressions", driverExpressionCases)],
   [("driverTemplates", driverTemplateCases)],
   [("driverChoices", driverChoiceCases)],

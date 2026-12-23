@@ -46,6 +46,7 @@ const {
   driverYields,
   driverSignatures,
   driverParameters,
+  driverParameterLists,
   driverExpressions,
   driverTemplates,
   driverChoices,
@@ -5309,6 +5310,133 @@ for (const ext of ['ts', 'tsx']) {
     'probe public this', 1003, 1010, 1109, 1110, 1260, 1359, 1433, 18009]) {
     assert.ok(seen?.has(label), ext + ' parameter ' + label)
   }
+}
+
+const stalledParameters = new Set(['kwVoid', 'kwNull', 'kwTypeof', 'kwNew', 'kwTrue', 'kwFalse',
+  'kwImport', 'bar', 'ampersand', 'stringLiteral', 'numericLiteral', 'bigIntLiteral', 'star',
+  'bang', 'noSubstitutionTemplateLiteral', 'templateHead', 'less'])
+const partialParameterLists = new Map([
+  ['(if)', '('], ['(void, x)', '(void'], ['(x, /*π*/ ]', '(x,'],
+])
+
+function speculativeParameterList(file, { pos, input }, seen) {
+  const view = sourceView(file)
+  const scan = scannerOracle(file, view)
+  const trace = []
+  let cursor = pos
+  function read() {
+    const row = scan(cursor, 'normal')
+    const [kind, start, stop] = row.split('\t')
+    const token = { kind, from: cursor, start: Number(start), stop: Number(stop) }
+    assert.ok(kind !== 'error' && token.stop > cursor, file.text)
+    trace.push(['normal', row])
+    cursor = token.stop
+    return token
+  }
+  const open = read()
+  assert.equal(open.kind, 'leftParen', file.text)
+  const stop = open.start + Buffer.byteLength(partialParameterLists.get(input) ?? input)
+  const body = []
+  while (cursor < stop) body.push(read())
+  assert.equal(cursor, stop, file.text)
+  const closed = body.at(-1)?.kind === 'rightParen'
+  const end = closed ? body.pop().from : stop
+  if (!closed) seen.add('missingClose')
+  const marks = [['parameter_list.parameters', pos, stop]]
+  const values = []
+  if (input.startsWith('(...') || input === '(public this)') {
+    const child = speculativeParameter(file, { input: input.slice(1, -1), pos: open.stop })
+    assert.deepEqual(child.trace, trace.slice(1, -1), file.text)
+    values.push(child.tree)
+    marks.push(...child.marks)
+    seen.add('probeChild')
+  } else {
+    for (const [i, token] of body.entries()) {
+      const { kind, from, start, stop } = token
+      if (stalledParameters.has(kind) || ['kwConst', 'kwDefault', 'kwExport', 'kwIn'].includes(kind)) {
+        seen.add(kind)
+      } else if (kind === 'colon' || kind === 'equal') {
+        marks.push([kind === 'colon' ? 'annotation.colon' : 'initializer.equal', from, stop])
+        seen.add('missing.' + kind)
+      } else if (kind === 'kwReadonly') {
+        marks.push(['modifier_list.keywords', from, stop], ['modifier.readonly', from, stop])
+        seen.add('missing.keyword')
+      } else if (kind === 'identifier' && body[i - 1]?.kind === 'at') {
+        const at = body[i - 1].from
+        marks.push(['decorator_list.decorators', at, stop], ['decorator.at', at, stop])
+        for (const id of ['decorator_expression.operand', 'left_hand_side.primary',
+          'primary_expression.name', 'identifier_reference.name']) marks.push([id, from, stop])
+        seen.add('missing.decorator')
+      } else if (kind === 'identifier') {
+        const raw = file.text.slice(view.utf16(start), view.utf16(stop))
+        const plain = parse(file.fileName, 'function f(' + raw + ');')
+        const p = projectFull(plain, layouts, plain.statements[0].parameters[0])
+        p.span = [start, stop]
+        Object.fromEntries(p.fields).name.span = p.span
+        values.push(p)
+        for (const id of ['parameter.binding', 'binding_name.identifier', 'binding_identifier.name']) {
+          marks.push([id, from, stop])
+        }
+      } else assert.ok(['at', 'question', 'comma'].includes(kind), file.text)
+    }
+  }
+  const items = { span: [open.stop, end], values, trailingComma: body.at(-1)?.kind === 'comma' }
+  return { tree: { span: [open.start, stop], items }, trace, marks }
+}
+
+const driverListCoverage = new Map()
+for (const row of driverParameterLists) {
+  const { name, text, context, input, pos, code, target, full, shallow } = row
+  const ext = name.split('.').at(-1)
+  if (!driverListCoverage.has(ext)) driverListCoverage.set(ext, new Set())
+  const seen = driverListCoverage.get(ext)
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  assert.deepEqual(shallow, input.startsWith('(') ? exhausted : full, text)
+  rustRule(file, 'parameter_list_shallow', pos, shallow.tree, shallow.trace, context)
+  compareDriverResult(file, row, 'parameter_list', context, target && { pending: target })
+  if (code) {
+    if (context === 'typeProbe') {
+      const error = scannerDiagnostics[code]
+      const offset = view.offset(text.length)
+      const scan = scannerOracle(file, view)
+      assert.equal(scan(view.offset(text.indexOf('?') + 1), 'normal'), ['error', error, offset].join('\t'), text)
+      assert.deepEqual(full.tree, { error, offset }, text)
+    } else checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    seen.add(code)
+  } else if (context === 'typeProbe') {
+    assert.deepEqual(full, speculativeParameterList(file, row, seen), text)
+  } else if (!input.startsWith('(')) {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    assert.deepEqual(full, emptyAccess, text)
+    seen.add('miss')
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const [owner] = context.endsWith('OuterAwait') ? file.statements[0].body.statements : file.statements
+    const stop = view.offset(owner.getChildren(file).find(n => n.kind === k.CloseParenToken).end)
+    const close = compareDelimited(file, view, owner, pos, { args: full.tree, stop, trace: full.trace })
+    const expected = [['parameter_list.parameters', pos, view.offset(close.end)]]
+    const flags = functions.get(context.replace(/OuterAwait$/, ''))
+    for (const p of owner.parameters) {
+      expected.push(...parameterMarks(file, view, p, flags, false, id => seen.add(id), !target))
+    }
+    const selected = rows => target ? rows.filter(([id]) => id === 'parameter_list.parameters' ||
+      parameterIds.includes(id) || bindingIds.has(id) || id.startsWith('modifier.')) : rows
+    assert.deepEqual(selected(full.marks), selected(expected), text)
+    seen.add(target || context)
+    if (!owner.parameters.length) seen.add('empty')
+    if (owner.parameters.hasTrailingComma) seen.add('trailing')
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  const seen = driverListCoverage.get(ext)
+  for (const label of [...functions.keys(), 'ordinaryOuterAwait', 'miss', 'empty', 'trailing',
+    'secondKeywords', 'parameter.this', 'binding_name.array', 'binding_name.object', 'rest_parameter.dots',
+    'type', 'optional_suffix', 'block', 'probeChild', 'missingClose', 'missing.colon', 'missing.equal',
+    'missing.decorator', 'missing.keyword', 'kwConst', 'kwDefault', 'kwExport', 'kwIn', ...stalledParameters,
+    1003, 1005, 1010, 1109, 1138, 1390, 1433, 18009]) assert.ok(seen?.has(label), ext + ' parameter list ' + label)
 }
 
 const memberCoverage = new Map()

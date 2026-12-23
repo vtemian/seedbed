@@ -1,7 +1,8 @@
 use std::io;
 
 use seedbed_typescript::DelimitedRule::{
-    Arguments, GenericArrowHead, ParenthesizedHead, TypeArguments, TypeArgumentsInExpression,
+    Arguments, GenericArrowHead, ParameterList, ParenthesizedHead, TypeArguments,
+    TypeArgumentsInExpression,
 };
 use seedbed_typescript::full::Kind::{
     ArrayBindingPattern, ArrayLiteralExpression, BinaryExpression, ComputedPropertyName,
@@ -1197,6 +1198,8 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "array_elements" => (Rule::Items(ItemsRule::ArrayElements), 64),
         "property_list" => (Rule::Items(ItemsRule::PropertyList), 64),
         "arguments" => (Rule::Delimited(Arguments), 64),
+        "parameter_list" => (Rule::Delimited(ParameterList), 64),
+        "parameter_list_shallow" => (Rule::Delimited(ParameterList), 1),
         "optional_chain" => (Rule::Chain(ChainRule::OptionalChain), 64),
         "optional_chain_shallow" => (Rule::Chain(ChainRule::OptionalChain), 1),
         "type_arguments" => (Rule::Delimited(TypeArguments), 2),
@@ -1274,7 +1277,9 @@ fn incremental_rule(rule: Rule) -> bool {
         ) | Rule::Items(
             ItemsRule::ArrayElements | ItemsRule::PropertyList | ItemsRule::DecoratorList
         ) | Rule::Chain(ChainRule::OptionalChain)
-            | Rule::Delimited(Arguments | TypeArguments | TypeArgumentsInExpression)
+            | Rule::Delimited(
+                Arguments | ParameterList | TypeArguments | TypeArgumentsInExpression
+            )
     )
 }
 
