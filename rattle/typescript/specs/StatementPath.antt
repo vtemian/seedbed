@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use List, ℕ, length, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌≤◌
+from RattleGenerated.Prelude use List, ℕ, Bool, true, false, length, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌≤◌
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.TreeMeaning use FileView
 from Rattle.seedbed_typescript.specs.FileFields use Body, append, Document, Origin
@@ -16,6 +16,8 @@ from Rattle.seedbed_typescript.specs.FlowFields use Arm
 from Rattle.seedbed_typescript.specs.BodyOrigin use Simple
 use Rattle.seedbed_typescript.specs.SimpleFields as simple-fields
 use Rattle.seedbed_typescript.specs.OperandAgreement as operands
+from Rattle.seedbed_typescript.types use lexer-Token as Token
+use Rattle.seedbed_typescript.specs.JumpFields as jumps
 use Rattle.seedbed_typescript.specs.SwitchPath as switch
 use Rattle.seedbed_typescript.specs.HandlerPath as handlers
 use Rattle.seedbed_typescript.specs.FunctionPath as functions
@@ -166,10 +168,31 @@ follow rows (module-item parent path item) =
     let body = modules.locate d.1 (d.4.10 refl) path in
     project (lookup item body.0.4)
 
+pub data Payload (cap : ℕ) (s : List ℕ) (k end : ℕ) (t : Token) (line : Bool) : View → Type 0 where
+    operand : {stop : ℕ} {kids : View} →
+        ((k ≡ 254 × jumps.Tail cap t line) ⊎ (k ≡ 258 × line ≡ false)) →
+        operands.Shape cap s t.start stop kids → Payload cap s k end t line kids
+    empty-return : k ≡ 254 → ¬ (jumps.Tail cap t line) → Payload cap s k end t line nil
+    missing-throw : k ≡ 258 → line ≡ true → Payload cap s k end t line (add nil 80 end end nil)
+
+payload : (cap : ℕ) {s : List ℕ} {k end : ℕ} {t : Token} {line : Bool} {kids : View} →
+    ((k ≡ 254) ⊎ (k ≡ 258)) → jumps.Child cap s k end t line kids → Payload cap s k end t line kids
+payload cap _ (jumps.expression h _ d) = operand h (operands.sequence cap d)
+payload _ kind (jumps.label h _) = grind only (kind, h)
+payload _ _ (jumps.missing h newline) = missing-throw h newline
+payload _ kind (jumps.bare h) = empty-return (grind only (kind, h)) (grind only (kind, h))
+
+abbrev pub JumpOperand : {s : List ℕ} {k first stop : ℕ} {kids : View} →
+    Roles s k first stop kids → Type 0
+JumpOperand {s} {k} {kids = kids} d =
+    (kind : (k ≡ 254) ⊎ (k ≡ 258)) →
+    let jump = d.4.6 (grind only (kind)) in
+    Payload d.1 s k jump.1 jump.2 jump.3 kids
+
 abbrev pub Classified : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Classified s k first stop kids =
     (d : Roles s k first stop kids) × Layout d.1 s d.0 first stop kids k × ts.Statement k ×
-        compiler.Layout k kids × (k ≡ 245 → (end : ℕ) × operands.Shape d.1 s first end kids)
+        compiler.Layout k kids × (k ≡ 245 → (end : ℕ) × operands.Shape d.1 s first end kids) × JumpOperand d
 
 expression : (cap : ℕ) {s : List ℕ} {first stop : ℕ} {kids : View} →
     simple-fields.Shape cap s first stop 245 kids → (end : ℕ) × operands.Shape cap s first end kids
@@ -184,7 +207,8 @@ classify rows k _ _ _ path =
     let roles = follow rows path in
     let layout = cover roles.1 roles.2 roles.4 in
     (roles, layout, (kinds.statement 256 k).1 (inl roles.2), schema.prove roles.1 layout roles.3,
-        λ ok. expression roles.1 (rw ok at (roles.4.3 (inl ok))))
+        λ ok. expression roles.1 (rw ok at (roles.4.3 (inl ok))),
+        λ kind. payload roles.1 kind (roles.4.6 (grind only (kind))).7)
 
 abbrev pub ThroughControls : List ℕ → View → Type 0
 ThroughControls s tree =
