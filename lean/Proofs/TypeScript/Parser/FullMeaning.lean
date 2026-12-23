@@ -88,6 +88,8 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .arrayBindingPattern (.many items .nil) flags
     | .ObjectBindingPattern xs => (resolveItems src t xs).map fun items =>
       .mk span .objectBindingPattern (.many items .nil) flags
+    | .ComputedPropertyName i => (resolve t i).map fun child =>
+      .mk span .computedPropertyName (.child child .nil) flags
     | .BindingElement dots property binding init =>
       (resolveOptional t dots).bind fun rest => (resolveOptional t property).bind fun key =>
         (resolve t binding).bind fun target => (resolveOptional t init).map fun value =>

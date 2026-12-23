@@ -1,0 +1,98 @@
+import Proofs.TypeScript.Parser.DriverComputedClose
+import Spec.TypeScript.Full.IncrementalGrowth
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.key
+
+open Spec.TypeScript
+
+private theorem call_expression (src : Slice U8) (s t : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
+    (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
+    (ih : Children src q.depth.val) (ext : full.Extends s t)
+    (ht : t.log.tokens = s.log.tokens ++ [left])
+    (hl : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken left)) :
+    let child : full.Request := ⟨left.span.stop, q.depth, { q.context with allow_in := true }⟩
+    Delivers src (q.depth.val + 1) (nodePost src s
+      (Full.computedNameFinish (specSource src) ctx q.pos.val (specToken left)
+        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+          .expression (ctx.enter .allowIn) left.span.stop.val)))
+      (.Call (.Node .Expression) child (.ComputedName ⟨s.log.live, q.context, left.span⟩)) t := by
+  intro child
+  have allowed : child.context = full.project (ctx.enter .allowIn) := by
+    simp only [child, hc]
+    rfl
+  have mode : (ctx.enter .allowIn).mode = specMode t.mode :=
+    (Initial.Context.enter_mode _ _).trans (hm.trans (congrArg specMode ext.1.symm))
+  apply Delivers.call (Nat.lt_succ_self _)
+    (ih t child (.Node .Expression) (ctx.enter .allowIn) rfl mode allowed ext.2.1)
+  intro r u post
+  change dispatch.StagePost (NodeValue (specSource src)) t r u
+    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+      .expression (ctx.enter .allowIn) left.span.stop.val) at post
+  obtain ⟨more, reply⟩ := post
+  have grow := ext.trans more
+  cases r with
+  | Err err =>
+    cases err with
+    | Pending d =>
+      simp only [resume, finish]
+      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      rintro log ⟨valid, _, tokens⟩
+      rw [WP.spec_ok]
+      apply Delivers.done
+      exact ⟨⟨grow.1, valid, grow.2.2.1, by simp [tokens]⟩, tokens, by rw [reply.2]; rfl⟩
+    | Parse e =>
+      cases e <;> simp only [resume, finish, failed, Std.bind_ok, WP.spec_ok] <;>
+        apply Delivers.done <;> refine ⟨grow, ?_⟩
+      case Miss => rw [reply.2]; rfl
+      case TooLarge => exact reply
+      all_goals rw [reply]; rfl
+  | Ok x =>
+    obtain ⟨v, stop, tr, hit, ⟨p, rfl, rel⟩, tokens⟩ := reply
+    have bounds := primary.scanned_bounds (x := left) hl
+    have step := Full.incremental_progress (r := .expression) rfl bounds.2 hit
+    have lo := bounds.1.trans step.1.le
+    rw [hit, rel.1, hc]
+    exact close_spec src s u ctx q.pos.val (q.depth.val + 1) left p v tr
+      (hm.trans (congrArg specMode grow.1.symm)) h32 grow (rel.1 ▸ lo) rel.2.2
+      (by simp [tokens, ht])
+
+theorem computed_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
+    computed_name src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
+      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+        (q.depth.val + 1) .computed_name ctx q.pos.val)) next t ⦄ := by
+  rw [Full.run_incremental_computed_name _ rfl, Full.computedNameReply]
+  unfold computed_name
+  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  intro item hi
+  simp only [specGoal, ← hm] at hi
+  rw [← hi]
+  cases item with
+  | Err e =>
+    simp only [failed, Std.bind_ok, WP.spec_ok]
+    apply Delivers.done
+    exact ⟨.refl h, rfl⟩
+  | Ok left =>
+    simp only [specScan, kind_ne, Std.bind_ok,
+      show (specToken left).kind = specTokenKind left.kind by rfl,
+      show specTokenKind .LeftBracket = .leftBracket by rfl,
+      show (specToken left).span.stop = left.span.stop.val by rfl]
+    by_cases hl : specTokenKind left.kind = .leftBracket
+    case neg =>
+      simp only [ite_eq_right hl, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+      apply Delivers.done
+      exact ⟨.refl h, rfl, rfl⟩
+    simp only [ite_eq_left hl, Bool.false_eq_true, ↓reduceIte, trace.Trace.checkpoint, Std.bind_ok]
+    step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩
+    rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
+    · simp only [failed, Std.bind_ok, WP.spec_ok]
+      apply Delivers.done
+      exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
+    simp only [WP.spec_ok]
+    exact call_expression src s { s with log } q ctx left hm hc h h32 ih
+      (full.Extends.append_log hv ht) ht hi.symm
+
+end seedbed_typescript.parser.driver.key
