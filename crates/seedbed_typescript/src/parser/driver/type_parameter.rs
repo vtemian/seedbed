@@ -1,5 +1,7 @@
 use super::type_parameter_name::{Lead, read};
-use super::{Frame, Reply, Step, failed, missing_expression, pending, power, publish, type_ahead};
+use super::{
+    Frame, Reply, Step, TypeFrame, failed, missing_expression, pending, power, publish, type_ahead,
+};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, NodeId, Parsed, Parser, Request};
@@ -36,7 +38,7 @@ fn typed(state: &mut Parser, head: Head, phase: Phase, marker: Token) -> Step {
     Step::Call(
         Rule::Node(NodeRule::Type),
         child,
-        Frame::ParameterType(head, phase, pos),
+        Frame::Types(TypeFrame::ParameterType(head, phase, pos)),
     )
 }
 
@@ -139,7 +141,7 @@ fn constraint(src: &[u8], state: &mut Parser, head: Head, keyword: Token) -> Ste
     Step::Call(
         Rule::Node(NodeRule::UnaryExpression),
         child,
-        Frame::TypeBound(operand),
+        Frame::Types(TypeFrame::TypeBound(operand)),
     )
 }
 

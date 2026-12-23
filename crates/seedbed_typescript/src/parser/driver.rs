@@ -118,6 +118,9 @@ enum Next {
 }
 
 enum TypeFrame {
+    TypeLiteral(usize, Span, Context),
+    TypeBound(type_parameter::Operand),
+    ParameterType(type_parameter::Head, type_parameter::Phase, usize),
     TupleOptional,
     TupleOperand(tuple::Head),
     TupleItem(list::Head),
@@ -176,7 +179,6 @@ enum Frame {
     ArrayBinding(list::Head),
     ArrayElements(list::Head),
     ArrayLiteral(array::Literal),
-    TypeLiteral(usize, Span, Context),
     Decorators(list::Head),
     Comma(comma::Owner, list::Head),
     SpreadOperand(array::Spread),
@@ -211,8 +213,6 @@ enum Frame {
     ParameterDefault(parameter_binding::Head, Option<Parsed>),
     AssignmentHead(usize, Request),
     AssignmentOperator(assignment::Head),
-    TypeBound(type_parameter::Operand),
-    ParameterType(type_parameter::Head, type_parameter::Phase, usize),
     InitializerValue(usize, usize),
     YieldOperand(yield_expression::Head),
 }
@@ -671,6 +671,13 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
+        TypeFrame::TypeLiteral(saved, left, context) => {
+            compound::members(src, state, (saved, left), context, reply)
+        }
+        TypeFrame::TypeBound(x) => type_parameter::finish(src, state, x, reply),
+        TypeFrame::ParameterType(head, phase, pos) => {
+            type_parameter::finish_type(src, state, head, &(phase, pos), reply)
+        }
         TypeFrame::TupleOptional => tuple::after_optional(src, state, reply),
         TypeFrame::TupleOperand(head) => tuple::after_operand(state, head, reply),
         TypeFrame::TupleItem(head) => compound::after_item(src, state, head, reply),
@@ -772,9 +779,6 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             array_binding::after_element(src, state, head, reply, Owner::Elements)
         }
         Frame::ArrayLiteral(head) => array::after_elements(src, state, head, reply),
-        Frame::TypeLiteral(saved, left, context) => {
-            compound::members(src, state, (saved, left), context, reply)
-        }
         Frame::Decorators(head) => decorators::after_item(state, head, reply),
         Frame::Comma(owner, head) => comma::after_item(src, state, owner, head, reply),
         Frame::SpreadOperand(head) => array::after_spread(state, head, reply),
@@ -805,10 +809,6 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::AssignmentHead(saved, inner) => assignment::after_head(state, saved, inner, reply),
         Frame::AssignmentOperator(head) => assignment::after_operator(state, &head, reply),
         Frame::InitializerValue(saved, pos) => initializer_value(src, state, saved, pos, reply),
-        Frame::TypeBound(x) => type_parameter::finish(src, state, x, reply),
-        Frame::ParameterType(head, phase, pos) => {
-            type_parameter::finish_type(src, state, head, &(phase, pos), reply)
-        }
     }
 }
 

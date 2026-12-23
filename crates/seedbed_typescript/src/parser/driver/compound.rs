@@ -191,7 +191,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request, form: Form) 
                 pos: span.stop,
                 ..inner
             },
-            Frame::TypeLiteral(saved, span, inner.context),
+            Frame::Types(TypeFrame::TypeLiteral(saved, span, inner.context)),
         ),
     }
 }

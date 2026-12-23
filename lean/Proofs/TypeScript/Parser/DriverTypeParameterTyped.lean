@@ -48,10 +48,10 @@ theorem typed_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Ini
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [resume, finish_type, saved]
+      simp only [resume, resume_type, finish_type, saved]
       exact pending_spec h (ext.trans grow) (by rw [reply.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [resume, finish_type, failed, Std.bind_ok, WP.spec_ok]
+      cases e <;> simp only [resume, resume_type, finish_type, failed, Std.bind_ok, WP.spec_ok]
       case Miss =>
         simp
         exact Delivers.done ⟨ext.trans grow, by rw [reply.2]; rfl⟩
@@ -66,7 +66,7 @@ theorem typed_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Ini
       (show marker.span.stop.val ≤ (specSource src).length from (Initial.scan_valid hs).1.1.bounds.2)
       hit
     rw [hit, Full.typeParamTyped, Full.prependReply_append]
-    simp only [resume, finish_type]
+    simp only [resume, resume_type, finish_type]
     let trace := first.append (Full.typeParamTrace label pos (specToken marker) p.span.stop.val last)
     apply accepted u p v trace grow means progress.1.le progress.2
     rw [tokens]

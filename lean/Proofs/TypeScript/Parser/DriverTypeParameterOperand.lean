@@ -76,7 +76,7 @@ theorem call_operand (src : Slice U8) (s t : full.Parser) (head : Head)
         (Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val
           .unary_expression ctx keyword.span.stop.val))))
       (.Call (.Node .UnaryExpression) { head.q with pos := keyword.span.stop }
-        (.TypeBound ⟨head, keyword.span.stop, look.span.start, look.kind⟩)) t := by
+        (.Types (.TypeBound ⟨head, keyword.span.stop, look.span.start, look.kind⟩))) t := by
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t { head.q with pos := keyword.span.stop } (.Node .UnaryExpression) ctx rfl hm hc ext.2.1)
   intro r u post
@@ -90,10 +90,10 @@ theorem call_operand (src : Slice U8) (s t : full.Parser) (head : Head)
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [resume, finish, saved]
+      simp only [resume, resume_type, finish, saved]
       exact pending_spec h grow (by rw [reply.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [resume, finish, WP.spec_ok]
+      cases e <;> simp only [resume, resume_type, finish, WP.spec_ok]
       case Miss =>
         rw [reply.2]
         apply WP.spec_bind (missing_expression_spec src s u ctx keyword.span.stop mode grow
@@ -113,7 +113,7 @@ theorem call_operand (src : Slice U8) (s t : full.Parser) (head : Head)
         keyword.span.stop.val ≤ (specSource src).length := (Initial.scan_valid hs).1.1.bounds
     have progress := Full.incremental_progress (r := .unary_expression) rfl bounds.2 hit
     rw [hit]
-    simp only [resume]
+    simp only [resume, resume_type]
     exact finish_hit src s u head ctx front first keyword look p v tr mode hc h h32 ih grow saved
       (valid.grow more.2.2.1) means (valid.bounds.1.trans (bounds.1.trans progress.1.le))
       progress.2 (by simp [tokens, ht])

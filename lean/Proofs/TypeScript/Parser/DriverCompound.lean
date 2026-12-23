@@ -137,7 +137,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : Fo
       apply Delivers.call (Nat.lt_succ_self _)
         (ih t child (.Items .TypeMemberList) ctx rfl hm hc hv)
       intro reply u post
-      rw [resume]
+      rw [resume, resume_type]
       exact members_spec src s t u q ctx left reply hm hc h h32 ext ht bounds.1 post
 
 end seedbed_typescript.parser.driver.compound
