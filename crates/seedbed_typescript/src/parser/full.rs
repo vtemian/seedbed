@@ -191,6 +191,19 @@ pub struct FunctionFields {
     pub result: Option<NodeId>,
 }
 
+pub struct ObjectField {
+    pub name: NodeId,
+    pub question: Option<Span>,
+    pub bang: Option<Span>,
+}
+
+pub struct ObjectBody {
+    pub types: Option<Items>,
+    pub parameters: Items,
+    pub result: Option<NodeId>,
+    pub body: Option<NodeId>,
+}
+
 pub enum Kind {
     Identifier,
     PrivateIdentifier,
@@ -345,6 +358,11 @@ pub enum Kind {
     OmittedExpression,
     SpreadElement(NodeId),
     SpreadAssignment(NodeId),
+    PropertyAssignment(Option<Items>, ObjectField, NodeId),
+    ShorthandPropertyAssignment(Option<Items>, ObjectField, Option<Span>, Option<NodeId>),
+    ValueGetter(Option<Items>, NodeId, ObjectBody),
+    ValueSetter(Option<Items>, NodeId, ObjectBody),
+    MethodDeclaration(Option<Items>, Option<Span>, ObjectField, ObjectBody),
     Block(Items, bool),
     ArrayLiteralExpression(Items, bool),
     ObjectLiteralExpression(Items, bool),

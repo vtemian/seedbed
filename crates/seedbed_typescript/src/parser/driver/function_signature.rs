@@ -2,6 +2,7 @@ use super::{Frame, Reply, SignatureFrame, Step, cursor, failed, pending, publish
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, FunctionFields, Items, Kind, Node, NodeId, Parser, Request};
+use crate::parser::full::{ObjectBody, ObjectField};
 use crate::parser::jump;
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::scanner::scan;
@@ -11,6 +12,14 @@ use crate::token::{Goal, Mode, TokenKind};
 pub(super) enum Owner {
     Declaration(Option<Span>, Option<NodeId>),
     Expression(usize, Option<Span>, Option<Span>, Option<NodeId>),
+    Accessor(bool, Option<Items>, NodeId),
+    Method(
+        Option<Items>,
+        Option<Span>,
+        NodeId,
+        Option<Span>,
+        Option<Span>,
+    ),
 }
 
 pub(super) struct Key {
@@ -65,6 +74,34 @@ fn emit(
                 result,
             },
             body,
+        ),
+        Owner::Accessor(getter, mods, key) => {
+            let tail_fields = ObjectBody {
+                types: tail.head.types,
+                parameters: tail.parameters,
+                result,
+                body,
+            };
+            if getter {
+                Kind::ValueGetter(mods, key, tail_fields)
+            } else {
+                Kind::ValueSetter(mods, key, tail_fields)
+            }
+        }
+        Owner::Method(mods, star, key, question, bang) => Kind::MethodDeclaration(
+            mods,
+            star,
+            ObjectField {
+                name: key,
+                question,
+                bang,
+            },
+            ObjectBody {
+                types: tail.head.types,
+                parameters: tail.parameters,
+                result,
+                body,
+            },
         ),
         Owner::Expression(pos, modifier, star, name) => {
             let Some(block) = body else {

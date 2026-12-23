@@ -437,6 +437,44 @@ fn statement(t: &Table, kind: &K) -> Status {
     Status::Missing
 }
 
+fn object_status(t: &Table, body: &super::ObjectBody) -> Status {
+    join(
+        t.optional_items(&body.types),
+        join(
+            t.items(&body.parameters),
+            join(t.optional(body.result), t.optional(body.body)),
+        ),
+    )
+}
+
+fn object_member(t: &Table, kind: &K) -> Status {
+    if let K::PropertyAssignment(ms, field, value) = kind {
+        return join(
+            t.optional_items(ms),
+            join(t.child(field.name), t.child(*value)),
+        );
+    }
+    if let K::ShorthandPropertyAssignment(ms, field, _, value) = kind {
+        return join(
+            t.optional_items(ms),
+            join(t.child(field.name), t.optional(*value)),
+        );
+    }
+    if let K::ValueGetter(ms, key, body) | K::ValueSetter(ms, key, body) = kind {
+        return join(
+            t.optional_items(ms),
+            join(t.child(*key), object_status(t, body)),
+        );
+    }
+    if let K::MethodDeclaration(ms, _, field, body) = kind {
+        return join(
+            t.optional_items(ms),
+            join(t.child(field.name), object_status(t, body)),
+        );
+    }
+    Status::Missing
+}
+
 fn inspect(t: &Table, n: &Node) -> Summary {
     let all = match &n.kind {
         K::Identifier | K::MissingTypeReference | K::JsDocFunctionReference => {
@@ -520,6 +558,9 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ConstructSignature(..)
         | K::GetAccessor(..)
         | K::SetAccessor(..) => signature(t, &n.kind),
+        #[rustfmt::skip]
+        K::PropertyAssignment(..) | K::ShorthandPropertyAssignment(..) | K::ValueGetter(..)
+        | K::ValueSetter(..) | K::MethodDeclaration(..) => object_member(t, &n.kind),
         K::FunctionDeclaration(fields, body) => function_status(t, fields, t.optional(*body)),
         K::FunctionExpression(_, _, fields, body) => function_status(t, fields, t.child(*body)),
         K::FunctionType { .. } | K::ConstructorType { .. } => callable(t, &n.kind),

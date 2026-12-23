@@ -1323,6 +1323,90 @@ fn signature_fields(
     ))
 }
 
+fn object_token(label: &str, span: Option<Span>, ctx: full::Context) -> String {
+    match span {
+        Some(s) => function_token(label, s, ctx),
+        None => "null".to_owned(),
+    }
+}
+
+fn object_items(
+    src: &[u8],
+    state: &full::Parser,
+    items: &Option<full::Items>,
+) -> io::Result<String> {
+    match items {
+        Some(ms) => items_json(src, state, ms),
+        None => Ok("null".to_owned()),
+    }
+}
+
+fn object_tail(src: &[u8], state: &full::Parser, tail: &full::ObjectBody) -> io::Result<String> {
+    let types = object_items(src, state, &tail.types)?;
+    let parameters = items_json(src, state, &tail.parameters)?;
+    let ty = optional_node(src, state, tail.result)?;
+    let body = optional_node(src, state, tail.body)?;
+    Ok(format!(
+        r#"["typeParameters",{types}],["parameters",{parameters}],["type",{ty}],["body",{body}],["typeArguments",null]"#
+    ))
+}
+
+fn object_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    let ctx = node.context;
+    let (label, mods, star, field, tail) = match &node.kind {
+        full::Kind::ValueGetter(ms, key, body) | full::Kind::ValueSetter(ms, key, body) => {
+            let label = if matches!(node.kind, full::Kind::ValueGetter(..)) {
+                "GetAccessor"
+            } else {
+                "SetAccessor"
+            };
+            let mods = object_items(src, state, ms)?;
+            let name = node_by_id(src, state, *key)?;
+            let tail = object_tail(src, state, body)?;
+            return Ok((
+                label,
+                format!(r#"["modifiers",{mods}],["name",{name}],{tail}"#),
+            ));
+        }
+        full::Kind::MethodDeclaration(ms, star, key, body) => {
+            let asterisk = object_token("AsteriskToken", *star, ctx);
+            let star = format!(r#",["asteriskToken",{asterisk}]"#);
+            (
+                "MethodDeclaration",
+                ms,
+                star,
+                key,
+                object_tail(src, state, body)?,
+            )
+        }
+        full::Kind::PropertyAssignment(ms, key, id) => {
+            let value = node_by_id(src, state, *id)?;
+            let tail = format!(r#"["initializer",{value}]"#);
+            ("PropertyAssignment", ms, String::new(), key, tail)
+        }
+        full::Kind::ShorthandPropertyAssignment(ms, key, equal, id) => {
+            let equals = object_token("EqualsToken", *equal, ctx);
+            let value = optional_node(src, state, *id)?;
+            let tail =
+                format!(r#"["equalsToken",{equals}],["objectAssignmentInitializer",{value}]"#);
+            ("ShorthandPropertyAssignment", ms, String::new(), key, tail)
+        }
+        _ => return Err(io::Error::other("expected an object property")),
+    };
+    let mods = object_items(src, state, mods)?;
+    let name = node_by_id(src, state, field.name)?;
+    let q = object_token("QuestionToken", field.question, ctx);
+    let b = object_token("ExclamationToken", field.bang, ctx);
+    let fields = format!(
+        r#"["modifiers",{mods}]{star},["name",{name}],["questionToken",{q}],["exclamationToken",{b}],{tail}"#
+    );
+    Ok((label, fields))
+}
+
 fn accessor_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1989,6 +2073,11 @@ fn node_fields(
         full::Kind::TypeAliasDeclaration(..) | full::Kind::InterfaceDeclaration(..)
         | full::Kind::EnumDeclaration(..) | full::Kind::EnumMember(..)
         | full::Kind::HeritageClause(..) => declaration_fields(src, state, &node.kind),
+        full::Kind::PropertyAssignment(..)
+        | full::Kind::ShorthandPropertyAssignment(..)
+        | full::Kind::ValueGetter(..)
+        | full::Kind::ValueSetter(..)
+        | full::Kind::MethodDeclaration(..) => object_fields(src, state, node),
         full::Kind::FunctionDeclaration(..) | full::Kind::FunctionExpression(..) => {
             function_fields(src, state, node)
         }
@@ -2154,6 +2243,9 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "type_operator" => NodeRule::TypeOperator,
         "index_signature" => NodeRule::IndexSignature,
         "call_signature" => NodeRule::CallSignature,
+        "get_accessor" => NodeRule::GetAccessor,
+        "set_accessor" => NodeRule::SetAccessor,
+        "method_declaration" => NodeRule::MethodDeclaration,
         "accessor_signature" => NodeRule::AccessorSignature,
         "constructor_type" => NodeRule::ConstructorType,
         "intersection_type" => NodeRule::IntersectionType,
@@ -2552,6 +2644,9 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::TypeOperator
                 | NodeRule::IndexSignature
                 | NodeRule::CallSignature
+                | NodeRule::GetAccessor
+                | NodeRule::SetAccessor
+                | NodeRule::MethodDeclaration
                 | NodeRule::AccessorSignature
                 | NodeRule::ConstructorType
                 | NodeRule::IntersectionType
