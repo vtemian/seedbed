@@ -2655,6 +2655,58 @@ private def entityCases : IO (Array Json) := do
           ("text", .str text), ("probe", .bool probe), ("pos", toJson pos), ("code", toJson code)] ++ fields))
   return cases
 
+private def specifierCases : IO (Array Json) := do
+  let common := [
+    ("value", ["x", "type", "as", "from", "ty\\u0070e", "fr\\u006fm", "__π", "#x"]),
+    ("alias", ["x as y", "as as type", "default as d", "type as X", "type as as",
+      "type \\u0061s X", "type as \\u{61}s", "'type' as X", "'🍐' as 𐐀", "#x as #y"]),
+    ("type", ["type T", "type as", "type type", "ty\\u0070e U", "type \\u0061s", "type #x"]),
+    ("type_alias", ["type T as U", "type as as Y", "type as as as", "type as \\u0061s T",
+      "type /*π*/ as\n as /*🍐*/ 𐐀", "type 'a\\x2Eb' as V", "type default as __x"])]
+  let exported := [
+    ("value", ["'🍐'", "default", "await"]),
+    ("alias", ["'x' as 'y'", "x as default", "type as 'T'"]),
+    ("type", ["type 'as'", "type class"]),
+    ("type_alias", ["type X as class", "type as as 'k'", "type 'x' as 'π'"])]
+  let invalidLocals := ["default", "'🍐'", "x as 'y'", "type as 'T'", "type 'as'",
+    "type class", "type X as class", "type as as 'k'", "type 'x' as 'π'"]
+  let failures := [("x as", 1003), ("type T as /*π*/", 1003), ("x as 0", 1003),
+    ("x \\u0061s y", 1260), ("type T \\u{61}s U", 1260),
+    ("x as /*", 1010), ("type as as /*", 1010), ("x as \"broken", 1002)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("specifier." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for importing in [true, false] do
+      let ctx := if importing then root else root.enter .exportBody
+      let word := if importing then "import" else "export"
+      let before := word ++ " {π,"
+      let pos := before.toUTF8.size
+      let good := common ++ (if importing then [] else exported)
+      let bad := failures ++ (if importing then invalidLocals.map (·, 1003) else [])
+      let hits := good.flatMap fun (label, values) => values.map (fun v => (label, v, 0))
+      for (label, sample, code) in hits ++ [("miss", "", 0)] ++ bad.map (fun (v, c) => ("error", v, c)) do
+        let text := before ++ " /*🍐*/ " ++ sample ++ " } from 'm';"
+        let src := Spec.Lexical.utf8_text text
+        let run := Initial.run grammar src (ranks.fuel src)
+        let result : Initial.Reply Node :=
+          if importing then run .import_specifier ctx pos else run .export_specifier ctx pos
+        let fields ← match result with
+          | .hit n stop tr => do
+            unless stop == n.span.stop && stop == (before ++ " /*🍐*/ " ++ sample).toUTF8.size do
+              throw (IO.userError text)
+            let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+            pure [("tree", ← treeJson src n), ("trace", toJson trace),
+              ("marks", toJson (tr.marks.map markJson))]
+          | .fail .miss => pure [("tree", Json.null), ("trace", .arr #[]), ("marks", .arr #[])]
+          | .fail (.syntaxError p) => pure [("start", toJson p), ("error", .str "syntaxError")]
+          | .fail (.lexical d) => pure [("start", toJson d.offset), ("error", .str d.kind.name)]
+          | _ => throw (IO.userError s!"Unexpected specifier failure in {text}")
+        cases := cases.push (Json.mkObj ([("name", .str s!"specifier{cases.size}.{ext}"),
+          ("text", .str text), ("rule", .str (word ++ "_specifier")), ("label", .str label),
+          ("pos", toJson pos), ("code", toJson code)] ++ fields))
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2683,6 +2735,7 @@ private def probeGroups : List ProbeGroup := [
   [("entities", entityCases)],
   [("namespaceWords", nodeCases "namespaceWord" namespaceWordSites),
    ("namespaceWordMisses", namespaceWordMisses)],
+  [("specifiers", specifierCases)],
   [("assignments", binaryPairs true), ("operators", operatorCases)],
   [("declarations", declarationCases), ("modules", moduleCases), ("pragmas", pragmaCases)],
   [("classes", classCases), ("callables", callableCases), ("arrows", arrowCases)],

@@ -50,6 +50,7 @@ const {
   qualified,
   entities,
   namespaceWords, namespaceWordMisses,
+  specifiers,
 } = JSON.parse(raw)
 const layouts = new Map(schema)
 compareSourceFiles(sources, layouts)
@@ -3770,6 +3771,64 @@ for (const { name, text, probe, pos, code, error, start, tree, stop, trace, mark
 for (const [ext, seen] of entityCoverage) {
   assert.deepEqual(seen, new Set(['name', 'miss', 'plainArgs', 'typeDot', 'long', 'reserved', 'hash',
     'probe.name', 'probe.miss', 'probe.typeDot', 1003, 1010]), ext)
+}
+
+const specifierCoverage = new Map()
+for (const rule of ['import_specifier', 'export_specifier']) {
+  for (const ext of ['ts', 'tsx', 'd.ts']) specifierCoverage.set(rule + '.' + ext, new Set())
+}
+for (const { name, text, rule, label, pos, code, error, start, tree, trace, marks } of specifiers) {
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const seen = specifierCoverage.get(rule + name.slice(name.indexOf('.')))
+  const importing = rule === 'import_specifier'
+  const scope = importing ? undefined : file.isDeclarationFile ? 'ambientExport' : 'exportBody'
+  if (code) {
+    checkFirstError(file, code, start, error)
+    rustRule(file, rule, pos, { error, offset: start }, [], scope)
+    seen.add(code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [stmt] = file.statements
+  assert.ok(importing ? ts.isImportDeclaration(stmt) : ts.isExportDeclaration(stmt), text)
+  const group = importing ? stmt.importClause.namedBindings : stmt.exportClause
+  assert.ok(importing ? ts.isNamedImports(group) : ts.isNamedExports(group), text)
+  const { elements } = group
+  assert.equal(elements[0].name.text, 'π', text)
+  rustRule(file, rule, pos, tree, trace, scope)
+  if (label === 'miss') {
+    const close = group.getChildren(file).at(-1)
+    assert.deepEqual([elements.length, elements.hasTrailingComma, close.kind, view.offset(close.pos)],
+      [1, true, k.CloseBraceToken, pos], text)
+    assert.deepEqual([tree, trace, marks], [null, [], []], text)
+    seen.add(label)
+    continue
+  }
+  const node = elements[1]
+  assert.equal(elements.length, 2, text)
+  assert.ok(importing ? ts.isImportSpecifier(node) : ts.isExportSpecifier(node), text)
+  assert.equal(Boolean(node.flags & ts.NodeFlags.AwaitContext), !importing, text)
+  assert.equal(view.offset(node.pos), pos, text)
+  assert.equal(node.isTypeOnly, label === 'type' || label === 'type_alias', text)
+  assert.equal(Boolean(node.propertyName), label === 'alias' || label === 'type_alias', text)
+  if (importing) assert.ok(ts.isIdentifier(node.name), text)
+  assert.deepEqual(projectFull(file, layouts, node), tree, text)
+  compareTrace(file, trace, node)
+  const count = 1 + Number(node.isTypeOnly) + (node.propertyName ? 2 : 0)
+  assert.deepEqual(trace.map(([goal]) => goal), Array(count).fill('normal'), text)
+  const end = view.offset(node.end)
+  const expected = typeMarks(file, view, stmt).filter(([, from, to]) => from >= pos && to <= end)
+  assert.deepEqual(expected[0], [rule + '.' + label, pos, end], text)
+  assert.deepEqual(marks, expected, text)
+  seen.add(label)
+  if (expected.some(([id]) => id === 'module_export_name.string')) seen.add('string')
+  if (expected.some(([id]) => id === 'identifier_or_keyword.hash')) seen.add('hash')
+  if (view.raw(node).includes('\\u')) seen.add('escaped')
+}
+for (const [key, seen] of specifierCoverage) {
+  assert.deepEqual(seen, new Set(['value', 'alias', 'type', 'type_alias', 'miss', 'string', 'hash', 'escaped',
+    1002, 1003, 1010, 1260]), key)
 }
 
 const atomKinds = new Map([
