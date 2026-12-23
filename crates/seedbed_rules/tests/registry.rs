@@ -19,11 +19,10 @@ mod tests {
         found
     }
 
-    fn declared_name(declaration: &str) -> String {
-        let name = declaration
+    fn declared_name(fields: &str) -> String {
+        let name = fields
             .trim_start()
-            .strip_prefix("Rule {")
-            .and_then(|fields| fields.trim_start().strip_prefix("name: \""))
+            .strip_prefix("name: \"")
             .and_then(|name| name.split_once('"'));
         let Some((name, _)) = name else {
             panic!("a rule is not declared as `Rule {{ name: \"..\"`");
@@ -31,11 +30,27 @@ mod tests {
         name.to_owned()
     }
 
+    fn literals(source: &str) -> Vec<&str> {
+        let pieces: Vec<&str> = source.split("Rule {").collect();
+        pieces
+            .windows(2)
+            .filter(|pair| {
+                let before = pair[0];
+                !before.ends_with(|last: char| last.is_alphanumeric() || last == '_')
+                    && !["struct ", "impl ", "-> "]
+                        .iter()
+                        .any(|keyword| before.ends_with(keyword))
+            })
+            .map(|pair| pair[1])
+            .collect()
+    }
+
     fn declared() -> Vec<String> {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let mut names: Vec<String> = sources(&folder)
             .iter()
-            .flat_map(|source| source.split(": Rule =").skip(1).map(declared_name))
+            .flat_map(|source| literals(source))
+            .map(declared_name)
             .collect();
         names.sort_unstable();
         names
