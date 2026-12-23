@@ -2,6 +2,8 @@ import Proofs.TypeScript.Parser.DriverInitializer
 import Proofs.TypeScript.Parser.DriverAssignment
 import Proofs.TypeScript.Parser.DriverYieldStart
 import Proofs.TypeScript.Parser.DriverSelection
+import Proofs.TypeScript.Parser.DriverTupleOptional
+import Proofs.TypeScript.Parser.DriverTupleNamed
 import Proofs.TypeScript.Parser.DriverBindingStart
 import Proofs.TypeScript.Parser.DriverArrayStart
 import Proofs.TypeScript.Parser.DriverObjectStart
@@ -83,6 +85,14 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .iteration_statement => ok (.Call (.Node .WhileStatement) q (.Retry q .IterationDo), s)
   | .module_declaration => ok (.Call (.Node .NamespaceBody) q (.Retry q .ModuleAmbient), s)
   | .tuple_element_type => ok (.Call (.Node .RestType) q (.Retry q .TupleElement), s)
+  | .optional_type => do
+    let next ← tuple.optional q
+    ok (next, s)
+  | .rest_type => tuple.rest src s q
+  | .named_tuple_member => tuple_label.named src s q
+  | .tuple_element => do
+    let next ← tuple_label.element src s q
+    ok (next, s)
   | .binding_element => binding_element.start src s q
   | .array_binding_pattern => array_binding.start src s q
   | .object_binding_pattern => object_binding.start src s q
@@ -277,6 +287,14 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact module_declaration_spec src s q ctx hm hc h ih
   · rw [beginRule, WP.spec_ok]
     exact tuple_element_type_spec src s q ctx hm hc h ih
+  · exact tuple.optional_spec src s q ctx hm hc h h32 ih
+  · exact tuple.rest_spec src s q ctx hm hc h h32 ih
+  · exact tuple_label.named_spec src s q ctx hm hc h h32 ih
+  · rw [beginRule]
+    apply WP.spec_bind (tuple_label.element_spec src s q ctx hm hc h ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
   · exact binding_element.start_spec src s q ctx hm hc h h32 ih
   · exact array_binding.start_spec src s q ctx hm hc h h32 ih
   · exact object_binding.start_spec src s q ctx hm hc h h32 ih
