@@ -1,6 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod External {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.DescendantScan as descendants
+use Rattle.seedbed_typescript.specs.MetaProperty as property
 use Rattle.seedbed_typescript.specs.ModuleIndicator as indicator
 use Rattle.seedbed_typescript.specs.SiblingScan as siblings
 
@@ -42,3 +44,30 @@ pub parser-external-module_declarations-returns-clause-declarations :
     needs.parser-external-module_declarations-returns-clause-declarations-goal
 parser-external-module_declarations-returns-clause-declarations known =
     siblings.end known.loop-pos.invariant known.loop-pos-test.is
+
+pub parser-external-import_meta-returns-then-first-sub-clause-property :
+    needs.parser-external-import_meta-returns-then-first-sub-clause-property-goal
+parser-external-import_meta-returns-then-first-sub-clause-property known =
+    property.wrong-width (grind)
+
+pub parser-external-import_meta-returns-then-end-len-clause-property :
+    needs.parser-external-import_meta-returns-then-end-len-clause-property-goal
+parser-external-import_meta-returns-then-end-len-clause-property known =
+    property.child (grind) known.element-nodes.is (grind)
+
+pub parser-external-import_meta-returns-clause-property :
+    needs.parser-external-import_meta-returns-clause-property-goal
+parser-external-import_meta-returns-clause-property known =
+    let head = property.keyword known.scan.ensures.spelling in
+    property.child (grind) known.element-nodes.is (grind)
+
+pub parser-external-contains_meta-returns-then-import_meta-clause-anywhere :
+    needs.parser-external-contains_meta-returns-then-import_meta-clause-anywhere-goal
+parser-external-contains_meta-returns-then-import_meta-clause-anywhere known =
+    descendants.found known.loop-pos-test.is known.element-nodes.is
+        (rw known.if-import_meta.is at known.import_meta.ensures.property)
+
+pub parser-external-contains_meta-returns-clause-anywhere :
+    needs.parser-external-contains_meta-returns-clause-anywhere-goal
+parser-external-contains_meta-returns-clause-anywhere known =
+    descendants.end known.loop-pos.invariant known.loop-pos-test.is

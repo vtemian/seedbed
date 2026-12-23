@@ -1,5 +1,7 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.DescendantScan as descendants };
+ghost { use Rattle.seedbed_typescript.specs.MetaProperty as property };
 ghost { use Rattle.seedbed_typescript.specs.ModuleIndicator as indicator };
 ghost { use Rattle.seedbed_typescript.specs.SiblingScan as siblings };
 
@@ -43,9 +45,79 @@ pub(super) fn module_declarations(nodes: &[Node], hi: usize) -> bool
     false
 }
 
+#[total]
+fn import_meta(s: &[u8], nodes: &[Node], i: usize, n: Node) -> bool
+    requires { i ≤ length nodes.now }
+    ensures property { descendants.Row (property.Test s.now) nodes.now i n result }
+{
+    if n.kind != META_PROPERTY {
+        return false;
+    }
+    if n.first >= i || n.first != i - 1 {
+        return false;
+    }
+    let id = nodes[n.first];
+    if id.kind != IDENTIFIER || id.end != n.end || id.start > id.end || id.end > s.len() {
+        return false;
+    }
+    if scan(s, n.start).kind != IMPORT_KW {
+        return false;
+    }
+    crate::name::word(s, id.start, id.end).1
+}
+
+#[total]
+pub(super) fn contains_meta(s: &[u8], nodes: &[Node], hi: usize) -> bool
+    requires { hi ≤ length nodes.now }
+    ensures anywhere { descendants.Answer (property.Test s.now) nodes.now hi result }
+{
+    let mut pos = 0;
+    while pos < hi {
+        if import_meta(s, nodes, pos, nodes[pos]) {
+            return true;
+        }
+        pos += 1;
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Node, marker_child, module_declarations, parse};
+    use super::{Node, contains_meta, import_meta, marker_child, module_declarations, parse};
+
+    fn detect(source: &[u8], expected: bool) {
+        let Ok(nodes) = parse(source, false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(contains_meta(source, &nodes, nodes.len() - 2), expected);
+    }
+
+    #[test]
+    fn import_meta_uses_exact_keyword_and_decoded_name() {
+        detect(b"", false);
+        detect(b"import.meta;", true);
+        detect(b"function f() { return import /*a*/ . /*b*/ meta.url; }", true);
+        detect(b"namespace X { function f() { return import.m\\u0065ta; } }", true);
+        detect(b"import.\\u006dX\\u{65}ta;", true);
+        detect(b"import.\\u006det\\u{61};", false);
+        detect(b"new.meta; import.foo; 'import.meta';", false);
+        detect(b"import('x').meta; obj.import.meta;", false);
+        detect(b"import.meTa; import.meta2;", false);
+    }
+
+    #[test]
+    fn meta_child_cannot_escape_its_tree_or_source() {
+        let mut xs = Vec::new();
+        xs.push(Node { kind: 80, start: 7, end: 11, first: 0 });
+        xs.push(Node { kind: 237, start: 0, end: 11, first: 0 });
+        assert!(!contains_meta(b"import.meta", &xs, 1));
+        assert!(contains_meta(b"import.meta", &xs, 2));
+        assert!(!contains_meta(b"import.me", &xs, 2));
+        xs.push(Node { kind: 237, start: 0, end: 11, first: 0 });
+        assert!(!import_meta(b"import.meta", &xs, 2, xs[2]));
+        assert!(!import_meta(b"import.meta", &xs, 0, xs[1]));
+    }
 
     fn check(source: &[u8], expected: bool) {
         let Ok(nodes) = parse(source, false) else {

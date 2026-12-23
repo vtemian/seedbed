@@ -17,7 +17,10 @@ from Rattle.seedbed_typescript.specs.Ascii use Prefix, digit, part, space
 from native.List use length
 from Rattle.seedbed_typescript.crate.given use check-spans-given, check-children-given
 from Rattle.seedbed_typescript.specs.ForestCheck use Remaining
-from Rattle.seedbed_typescript.crate.given use parser-external-marker_child-given, parser-external-module_declarations-given
+from Rattle.seedbed_typescript.crate.given use parser-external-marker_child-given, parser-external-module_declarations-given,
+    parser-external-contains_meta-given
+use Rattle.seedbed_typescript.specs.DescendantScan as descendants
+use Rattle.seedbed_typescript.specs.MetaProperty as property
 use Rattle.seedbed_typescript.specs.ModuleIndicator as indicator
 use Rattle.seedbed_typescript.specs.SiblingScan as siblings
 from Rattle.seedbed_typescript.crate.given use parser-expression-optional_receiver-given, parser-expression-doc_return-given
@@ -74,6 +77,12 @@ abbrev pub parser-expression-optional_receiver {𝓁} : parser-expression-option
 parser-expression-optional_receiver = record {
   loop-pos = λ now. chain.Remaining now.nodes.now now.lo now.parent now.pos;
   loop-pos-measure = λ now. now.pos;
+}
+
+abbrev pub parser-external-contains_meta {𝓁} : parser-external-contains_meta-given {𝓁, _}
+parser-external-contains_meta = record {
+  loop-pos = λ now. descendants.Progress (property.Test now.s.now) now.nodes.now now.hi now.pos;
+  loop-pos-measure = λ now. now.hi - now.pos;
 }
 
 abbrev pub parser-external-marker_child {𝓁} : parser-external-marker_child-given {𝓁, _}
