@@ -3211,6 +3211,26 @@ def target_sequences(target):
               tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="gather")
 
 
+def target_atoms(target):
+    def attempt(child, fallback):
+        label = "edge" if child in {"parenthesized_target", "del_parenthesized"} else "display"
+        return choice_evidence(child, fallback, f"known.{child}-found.ensures.{label}")
+
+    for name, result, proof, action, children in (
+        ("parse_star_atom", "Star", "star_atom", "store_name", ("parenthesized_target", "tuple_target", "list_target")),
+        ("parse_del_t_atom", "Delete", "delete_atom", "add_name", ("del_parenthesized", "del_tuple", "del_list")),
+    ):
+        order = native_choices.ordered(children, attempt, f"known.{children[-1]}.ensures.display")
+        seen = "grind only (known.at.ensures.value, known.if-at.is)"
+        write = f"""inl ({seen}, (known.{action}-name.result, known.at.ensures.bound known.if-at.is,
+          known.{action}-name.ensures.model, grind default_tactic))"""
+        facts = dict.fromkeys(("-in_err-name", "-then-at"), write)
+        facts.update({key: f"inr ({seen}, {term})" for key, term in order.items()})
+        cases = native_choices.descending(facts)
+        paths(target, "parser/target", name, pattern_signature(name), "TargetAtom", result, proof,
+              tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases, label="target_atom")
+
+
 def sequence_front(target):
     tail = {
         "-in_err-found-2": "inl (known.in_err-found-2.field-0, known.in_err-found-2.is, refl, refl)",
@@ -4211,7 +4231,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
-               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
+               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "FieldPositions", "Continuation", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
@@ -4347,6 +4367,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     comma_lists(target)
     target_lists(target)
     target_sequences(target)
+    target_atoms(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)

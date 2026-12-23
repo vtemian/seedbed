@@ -766,6 +766,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.star_targets_one_comma.ensures.gather"), 1)
         self.assertIn("star_targets_several-returns-then-end-end-clause-gather", proof)
 
+    def test_target_atoms_write_names_or_try_parentheses_tuples_and_lists_in_order(self):
+        path = "src/parser/target.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.target_atoms(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/target", original).split(),
+                         port_runtime.erase("parser/target", linked).split())
+        proof = self.lib.read_text()
+        for op, group, pair, items in (("store_name", "parenthesized_target", "tuple_target", "list_target"),
+                                       ("add_name", "del_parenthesized", "del_tuple", "del_list")):
+            self.assertEqual(proof.count(f"known.{op}-name.ensures.model"), 2)
+            self.assertEqual(proof.count(f"known.{group}-found.ensures.edge"), 5)
+            self.assertEqual(proof.count(f"known.{pair}-found.ensures.display"), 3)
+            self.assertEqual(proof.count(f"known.{items}.ensures.display"), 1)
+
     def test_displays_check_the_close_before_allocating_and_require_elements_in_sets(self):
         (self.root / "specs").mkdir()
         names = ("parser/expression", "parser/target", "parser/pattern")

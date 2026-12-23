@@ -1008,6 +1008,11 @@ target ended, the first alternative misses. The second requires a
 comma and builds a singleton. The enclosing tuple checks the closing
 parenthesis before storing any list.
 
+`linked/TargetAtom.antt` selects the name action first for assignment
+and deletion targets. A name needs no assumptions about nested
+targets. Other tokens take the parenthesized, tuple and list rules
+in order, passing the state from each miss to the next attempt.
+
 `linked/SequenceFront.antt` follows a required first comma in tuple
 expressions and open sequence patterns. An absent tail gives a
 singleton ending just after the comma. A matching tail keeps its

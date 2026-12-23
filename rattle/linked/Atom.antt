@@ -15,33 +15,62 @@ from Rattle.seedbed_python.specs.ChildNode use Rule, Exact
 from Rattle.seedbed_python.specs.Constants use Add as Literal, done, accept, accepted, next_token
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.Guarded use Domain
-from Rattle.seedbed_python.specs.NameActions use Add as Name
+from Rattle.seedbed_python.specs.NameActions use Add as Name, Store
 from Rattle.seedbed_python.specs.NumberNodes use Add as Number
 from Rattle.seedbed_python.specs.Ordered use Plan, Evidence, alt, depth, prove
 from Rattle.seedbed_python.specs.ParserInput use Has
-from Rattle.seedbed_python.specs.Steps use Passed, attempt, chain
+from Rattle.seedbed_python.specs.Steps use Agrees, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Storage use Count, count
 from RattleGenerated.Prelude use List, length
 from std.Path use ap, subst, refl, ◌∙◌, ◌≡◌
 
 abbrev Parser : Type 0
 Parser = rt.parser-Parser
 
-abbrev read_name : Rule
-read_name src s p d = attempt word_code match_code (accept p one) (add-name s load p)
+abbrev Writer : Type 1
+Writer = Parser → Parser → ℕ → Native → Type 0
 
-abbrev Created : Evidence
-Created xs old new i d r = (v : Native) × (i < length old.tokens) × Name old new rt.tree-ExprContext.Load i v ×
-    Passed (done r (i + 1)) r new new v
+mod _ (ctx : model.ExprContext) (P : Writer) where
+  abbrev read_name : Rule
+  read_name src s p d = attempt word_code match_code (accept p one) (add-name s ctx p)
 
-pub identifier : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    Created xs old new i d r → Exact read_name xs old new i d r
+  abbrev Created : Evidence
+  Created xs old new i d r = (v : Native) × (i < length old.tokens) × P old new i v ×
+      Passed (done r (i + 1)) r new new v
+
+  abbrev Writes : Type 0
+  Writes = (old new : Parser) (i : ℕ) (v : Native) → P old new i v → i < length old.tokens →
+      (s : model.Parser) (p : Count) → old ≡ project.parser-Parser s → i ≡ count p →
+      Agrees word_code project.tree-NodeId (add-name s ctx p) v new
+
+  pub identifier : Writes → (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Created xs old new i d r → Exact read_name xs old new i d r
+  identifier write xs old new i d r h src s p b bytes same pos budget =
+      let a = next_token s p (subst (λ P. P) (λ u. pos u < length (same u).tokens) h.1) in
+      let end = ap (λ n. n + 1) pos ∙ a.2 in
+      chain word_code match_code (accept p one) project.tree-NodeId hit new new r (done r (i + 1))
+          (add-name s ctx p) h.0 (write old new i h.0 h.2 h.1 s p same pos) h.3
+          (accepted p one (i + 1) r new (a.0, a.1, end))
+
+  abbrev named : Writes → Plan
+  named write = (read_name, Created, identifier write)
+
+abbrev writes_name : model.ExprContext → Writer
+writes_name ctx old new = Name old new (project.tree-ExprContext ctx)
+
+pub add_exact : (ctx : model.ExprContext) → Writes ctx (writes_name ctx)
 unfolding Name
-identifier xs old new i d r h src s p b bytes same pos budget =
-    let a = next_token s p (subst (λ P. P) (λ u. pos u < length (same u).tokens) h.1) in
-    let end = ap (λ n. n + 1) pos ∙ a.2 in
-    chain word_code match_code (accept p one) project.tree-NodeId hit new new r (done r (i + 1))
-        (add-name s load p) h.0 (h.2 h.1 s load p same refl pos) h.3
-        (accepted p one (i + 1) r new (a.0, a.1, end))
+add_exact ctx old new i v a small s p same pos = a small s ctx p same refl pos
+
+pub store_exact : Writes model.ExprContext-store-con Store
+unfolding Store
+store_exact old new i v a = a
+
+abbrev pub added : model.ExprContext → Plan
+added ctx = named ctx (writes_name ctx) (add_exact ctx)
+
+abbrev pub stored : Plan
+stored = named model.ExprContext-store-con Store store_exact
 
 abbrev LiteralCase : model.LiteralKind → Evidence
 LiteralCase k xs old new i d r = (i < length old.tokens) × Literal old new (project.tree-LiteralKind k) i r
@@ -67,7 +96,7 @@ number = (λ src s p d. add_number src s p, NumberCase, numeric)
 
 abbrev plan : Plan
 plan = depth
-    (token model.TokenKind-name-con (read_name, Created, identifier)
+    (token model.TokenKind-name-con (added load)
     (token model.TokenKind-kw_true-con (constant model.LiteralKind-True-con)
     (token model.TokenKind-kw_false-con (constant model.LiteralKind-False-con)
     (token model.TokenKind-kw_none-con (constant model.LiteralKind-none-con)

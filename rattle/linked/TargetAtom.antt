@@ -1,0 +1,70 @@
+from Prim.Native.Nat use ℕ
+from ml.Proofs.Parser.StarTargetTotal use parse-star-atom-eq_def
+from ml.Proofs.Parser.TargetTotal use parse_del_t_atom-eq_def
+from ml.SeedbedPython.FunsPart023 use parse_del_t_atom, parenthesized_target
+from ml.SeedbedPython.FunsPart024 use parse-star-atom, tuple-target, list-target, del_parenthesized, del_tuple, del_list
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.DisplayRules as display
+use Rattle.seedbed_python.specs.EdgeRules as edge
+use Rattle.seedbed_python.specs.Ordered as ordered
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Atom use stored, added
+from Rattle.seedbed_python.specs.AtomGate use token
+from Rattle.seedbed_python.specs.Guarded use Plan, Claim, Domain, alt, depth, leaf, prove
+from Rattle.seedbed_python.specs.ParserInput use Has
+from RattleGenerated.Prelude use List, ◌⊎◌, inl, inr
+
+abbrev Node : Type 1
+Node = Plan word_code project.tree-NodeId
+
+mod _ (name : ordered.Plan) (other : Node) where
+  abbrev by_name : ordered.Plan
+  by_name = token model.TokenKind-name-con name (ordered.leaf other.0)
+
+  abbrev Need : Domain
+  Need xs old i d = (¬ Has old.tokens i rt.Name) → other.1 xs old i d
+
+  abbrev Branch : ordered.Evidence
+  Branch xs old new i d r = (Has old.tokens i rt.Name × name.1 xs old new i d r) ⊎
+      ((¬ Has old.tokens i rt.Name) × other.2 xs old new i d r)
+
+  pub select : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Branch xs old new i d r → Claim word_code project.tree-NodeId by_name.0 Need xs old new i d r
+  select xs old new i d r h ready = by_name.2 xs old new i d r (elim h [
+    | inl a ↦ inl a
+    | inr b ↦ inr (b.0, other.3 xs old new i d r b.1 (ready b.0))
+  ])
+
+  abbrev pub test : Node
+  test = (by_name.0, Need, Branch, select)
+
+abbrev pub star : Node
+star = depth word_code project.tree-NodeId (test stored
+    (alt word_code project.tree-NodeId parenthesized_target edge.parenthesized_target-plan.1
+      (alt word_code project.tree-NodeId tuple-target display.tuple_target_plan.1
+        (leaf word_code project.tree-NodeId list-target display.list_target_plan.1))))
+
+abbrev pub deletion : Node
+deletion = depth word_code project.tree-NodeId (test (added model.ExprContext-del-con)
+    (alt word_code project.tree-NodeId del_parenthesized edge.del_parenthesized-plan.1
+      (alt word_code project.tree-NodeId del_tuple display.del_tuple_plan.1
+        (leaf word_code project.tree-NodeId del_list display.del_list_plan.1))))
+
+abbrev pub Star : ordered.Evidence
+Star = Claim word_code project.tree-NodeId parse-star-atom star.1
+
+abbrev pub Delete : ordered.Evidence
+Delete = Claim word_code project.tree-NodeId parse_del_t_atom deletion.1
+
+pub star_atom : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    star.2 xs old new i d r → Star xs old new i d r
+star_atom = prove word_code project.tree-NodeId parse-star-atom star (λ j src s p b. parse-star-atom-eq_def src s p b j)
+
+pub delete_atom : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    deletion.2 xs old new i d r → Delete xs old new i d r
+delete_atom = prove word_code project.tree-NodeId parse_del_t_atom deletion
+    (λ j src s p b. parse_del_t_atom-eq_def src s p b j)
