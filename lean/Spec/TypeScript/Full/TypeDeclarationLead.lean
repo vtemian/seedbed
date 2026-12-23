@@ -40,7 +40,7 @@ theorem eval_typeNameLook :
     by_cases line : (keyword == .kwType && t.precedingLineBreak) = true
     · simp only [typeNameCheck, ite_eq_left line]
     by_cases token : (t.kind == .eof || typeParameterName ctx t) = true <;>
-      simp only [typeNameCheck, ite_eq_right line, token, ↓reduceIte]
+      simp only [typeNameCheck, ite_eq_right line, token, Bool.false_eq_true, ↓reduceIte]
 
 theorem eval_typeDeclarationHead (d : Nat) (ne : keyword ≠ .eof) :
     eval (owner := r) src (run (incremental extra) src d) ctx pos (typeDeclarationHead keyword) =

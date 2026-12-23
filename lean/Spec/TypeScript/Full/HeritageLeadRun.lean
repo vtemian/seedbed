@@ -42,11 +42,11 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat}
 
 private theorem heritage_object :
     eval (owner := .heritage_element) src call ctx pos
-      (.negative (.seq (tok .rightBrace) (.guard (fun _ t =>
+      (.negative (.seq (.tok .normal .rightBrace) (.guard (fun _ t =>
         t.kind != .comma && t.kind != .leftBrace && t.kind != .kwExtends && t.kind != .kwImplements)
         (.peek .normal)))) =
       if heritageObject src ctx pos then .hit () pos {} else .fail .miss := by
-  rw [eval_negative, eval, tok, eval, heritageObject]
+  rw [eval_negative, eval, eval, heritageObject]
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
@@ -57,7 +57,10 @@ private theorem heritage_object :
     cases scan src t.span.stop .normal ctx.mode with
     | error => rfl
     | ok after =>
-      cases h : heritageBoundary after.kind <;> unfold heritageBoundary at h <;> rw [h] <;> rfl
+      simp only
+      have check := Bool.eq_false_or_eq_true (heritageBoundary after.kind)
+      rcases check with h | h <;>
+        simp only [heritageBoundary] at h <;> simp only [heritageBoundary, h] <;> rfl
 
 private theorem heritage_name :
     eval (owner := .heritage_element) src call ctx pos (.negative expressionStart) =
@@ -68,7 +71,9 @@ private theorem heritage_name :
     simp only [expressionStart, eval, hs] <;> rfl
   | ok t =>
     rw [expressionStart_result hs]
-    cases startsExpressionAt src ctx t <;> rfl
+    simp only
+    rcases Bool.eq_false_or_eq_true (startsExpressionAt src ctx t) with h | h <;>
+      simp only [h] <;> rfl
 
 theorem eval_heritageStart :
     eval src call ctx pos heritageStart = heritageStartReply src ctx pos := by
@@ -81,7 +86,7 @@ theorem eval_heritageStart :
       simp only [ite_eq_left ordinary]
     have miss := ordinary
     unfold heritageOrdinary at miss
-    simp only [ite_eq_right ordinary, ite_eq_right miss, eval, tok, hs, heritage_object, heritage_name]
+    simp only [ite_eq_right ordinary, ite_eq_right miss, eval, tok, hs, heritage_name, heritage_object]
     by_cases object : t.kind = .leftBrace
     · have ne : t.kind ≠ .kwImplements := by rw [object]; decide
       have valid : t.kind ≠ .eof := by rw [object]; decide
