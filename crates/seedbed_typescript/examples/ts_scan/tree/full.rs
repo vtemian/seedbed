@@ -1264,6 +1264,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "logical_and" => NodeRule::LogicalAnd,
         "logical_or" => NodeRule::LogicalOr,
         "conditional_expression" => NodeRule::ConditionalExpression,
+        "conditional_type" => NodeRule::ConditionalType,
+        "type" => NodeRule::Type,
         _ => return Err(io::Error::other("unknown full rule")),
     };
     Ok((rule, depth))
@@ -1271,6 +1273,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
 
 fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
     Ok(match name {
+        "type_seven" => (NodeRule::Type, 7),
+        "type_eight" => (NodeRule::Type, 8),
         "binding_identifier" => (NodeRule::BindingIdentifier, 1),
         "binding_name" => (NodeRule::BindingName, 2),
         "binding_element" => (NodeRule::BindingElement, 64),
@@ -1362,6 +1366,10 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
 }
 
 fn rule_context(scope: &str) -> io::Result<full::Context> {
+    let (scope, allow_conditional_type) = match scope.strip_suffix("Bound") {
+        Some(base) => (base, false),
+        None => (scope, true),
+    };
     let (scope, allow_arrow_return) = match scope.strip_suffix("NoArrowReturn") {
         Some(base) => (base, false),
         None => (scope, true),
@@ -1401,6 +1409,7 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
         _ => return Err(io::Error::other("unknown function context")),
     };
     Ok(full::Context {
+        allow_conditional_type,
         allow_in,
         yield_context,
         await_context,
@@ -1418,8 +1427,6 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
 fn pending_name(target: Rule) -> io::Result<&'static str> {
     if matches!(target, Rule::Node(NodeRule::JsxFragment)) {
         Ok("jsx_fragment")
-    } else if matches!(target, Rule::Node(NodeRule::Type)) {
-        Ok("type")
     } else if matches!(target, Rule::Node(NodeRule::TypePredicate)) {
         Ok("type_predicate")
     } else if matches!(target, Rule::Node(NodeRule::AssertsPredicate)) {
@@ -1505,6 +1512,8 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::LogicalAnd
                 | NodeRule::LogicalOr
                 | NodeRule::ConditionalExpression
+                | NodeRule::ConditionalType
+                | NodeRule::Type
                 | NodeRule::TypeParameter
                 | NodeRule::ParenthesizedType
                 | NodeRule::PrimaryType

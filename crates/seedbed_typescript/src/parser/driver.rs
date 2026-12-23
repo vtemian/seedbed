@@ -15,6 +15,7 @@ mod comma;
 mod compound;
 mod concise;
 mod conditional;
+mod conditional_type;
 mod constructor;
 mod decorator;
 mod decorators;
@@ -76,6 +77,8 @@ enum Next {
     BindingObject,
     PropertyPrivate,
     PropertyIdentifier,
+    ConstructorType,
+    ConditionalType,
     StatementBlock,
     StatementVariable,
     StatementDeclaration,
@@ -99,6 +102,8 @@ enum Next {
 }
 
 enum TypeFrame {
+    Check(usize, Request),
+    Conditional(conditional_type::Head, conditional_type::Phase),
     Group(type_group::Head),
     Keyword(Request),
     Series(type_series::Head, type_series::Phase),
@@ -329,6 +334,11 @@ fn retry(q: Request, next: Next) -> Step {
             Frame::Retry(q, Next::PropertyIdentifier),
         ),
         Next::PropertyIdentifier => (NodeRule::PropertyIdentifier, Frame::Forward),
+        Next::ConstructorType => (
+            NodeRule::ConstructorType,
+            Frame::Retry(q, Next::ConditionalType),
+        ),
+        Next::ConditionalType => (NodeRule::ConditionalType, Frame::Forward),
         Next::StatementBlock => (NodeRule::Block, Frame::Retry(q, Next::StatementVariable)),
         Next::StatementVariable => (
             NodeRule::VariableStatement,
@@ -442,6 +452,8 @@ fn enter_secondary(
         Rule::Node(NodeRule::Decorator) => decorator::start(src, state, inner),
         Rule::Node(NodeRule::ArrowFunction) => arrow::start(src, state, inner),
         Rule::Node(NodeRule::FunctionType) => callable::function(state, inner),
+        Rule::Node(NodeRule::ConditionalType) => conditional_type::start(state, inner),
+        Rule::Node(NodeRule::Type) => conditional_type::entry(inner),
         Rule::Node(NodeRule::TypeOperator) => type_operator::start(src, state, inner),
         Rule::Node(NodeRule::ConstructorType) => callable::construct(src, state, inner),
         Rule::Node(NodeRule::IntersectionType) => {
@@ -613,6 +625,10 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
+        TypeFrame::Check(saved, q) => conditional_type::after_check(src, state, saved, q, reply),
+        TypeFrame::Conditional(head, phase) => {
+            conditional_type::resume(src, state, head, phase, reply)
+        }
         TypeFrame::Group(head) => type_group::finish(src, state, &head, reply),
         TypeFrame::Keyword(q) => type_primary::after_keyword(src, state.mode, q, reply),
         TypeFrame::Postfix(head) => type_postfix::after_head(src, state, head, reply),
