@@ -163,6 +163,8 @@ def implementations : List Implementation :=
     `seedbed_typescript.parser.primary.parse_identifier_reference⟩,
    ⟨.label_identifier, [⟨"name", by decide⟩],
     `seedbed_typescript.parser.primary.parse_label_identifier⟩,
+   ⟨.literal_type, namedChoices ["bigint", "false", "negative_bigint", "negative_number", "null", "number", "string", "template", "true"] (by decide +kernel),
+    `seedbed_typescript.parser.literal_type.parse_literal_type⟩,
    ⟨.readonly_modifier, namedChoices ["minus", "plus", "readonly"] (by decide +kernel),
     `seedbed_typescript.parser.signed.parse_readonly_modifier⟩,
    ⟨.optional_modifier, namedChoices ["minus", "plus", "question"] (by decide +kernel),

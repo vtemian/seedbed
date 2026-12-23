@@ -4,6 +4,7 @@ use crate::parser::jsdoc_path::parse_jsdoc_namepath_type;
 use crate::parser::keyword_head::{
     parse_identifier_or_keyword, parse_import_head, parse_meta_property, parse_super_expression,
 };
+use crate::parser::literal_type::parse_literal_type;
 use crate::parser::named::{
     parse_module_export_name, parse_namespace_segment, parse_property_access,
     parse_single_parameter,
@@ -171,6 +172,7 @@ pub fn parse_rule(
         Rule::Node(NodeRule::JsdocNamepathType) => {
             node_result(parse_jsdoc_namepath_type(src, state, request))
         }
+        Rule::Node(NodeRule::LiteralType) => node_result(parse_literal_type(src, state, request)),
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Access(_) | Rule::Chain(_) => {
             unavailable(rule, request.depth)
         }

@@ -385,15 +385,6 @@ left_hand_side.non_null
 left_hand_side.optional
 left_hand_side.super
 left_hand_side.tagged
-literal_type.bigint
-literal_type.false
-literal_type.negative_bigint
-literal_type.negative_number
-literal_type.null
-literal_type.number
-literal_type.string
-literal_type.template
-literal_type.true
 logical_and.and
 logical_and.operand
 logical_or.nullish
