@@ -36,6 +36,9 @@ mod groups;
 mod groups_join;
 mod groups_static;
 mod heritage;
+mod heritage_clause;
+#[cfg(test)]
+mod heritage_clause_tests;
 mod heritage_look;
 #[cfg(test)]
 mod heritage_tests;
@@ -590,6 +593,7 @@ fn enter_types(
             type_series::start(src, state, inner, type_series::Level::Union)
         }
         Rule::Node(NodeRule::HeritageElement) => heritage::element(src, state, inner),
+        Rule::Node(NodeRule::HeritageClause) => heritage_clause::start(src, state, inner),
         Rule::Node(NodeRule::InferType) => infer::start(src, state, inner),
         Rule::Node(NodeRule::ConciseBody) => concise::start(src, state.mode, inner),
         Rule::Node(NodeRule::SignatureReturn) => returns::signature(src, state, inner),

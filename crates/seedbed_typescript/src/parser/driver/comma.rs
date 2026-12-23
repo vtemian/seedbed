@@ -18,6 +18,7 @@ pub(super) enum Enclosure {
 #[derive(Clone, Copy)]
 pub(super) enum Owner {
     Index,
+    Heritage(bool),
     Attributes(bool, bool),
     Properties,
     Enclosed(Enclosure),
@@ -26,6 +27,7 @@ pub(super) enum Owner {
 fn request(owner: Owner, head: Head) -> Step {
     let target = match owner {
         Owner::Index => NodeRule::Parameter,
+        Owner::Heritage(_) => NodeRule::HeritageElement,
         Owner::Attributes(_, _) => NodeRule::AttributeEntry,
         Owner::Properties => NodeRule::Property,
         Owner::Enclosed(Enclosure::Arguments) => NodeRule::Argument,
@@ -179,6 +181,7 @@ fn index_close(src: &[u8], state: &mut Parser, head: Head) -> Step {
 fn finish(src: &[u8], state: &mut Parser, owner: Owner, head: Head) -> Step {
     match owner {
         Owner::Index => index_close(src, state, head),
+        Owner::Heritage(is_extends) => super::heritage_clause::finish(state, head, is_extends),
         Owner::Attributes(assertion, multiline) => {
             super::import_attributes::finish(src, state, head, assertion, multiline)
         }
