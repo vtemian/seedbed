@@ -52,7 +52,8 @@ private theorem dropped {α : Type} (xs : List α) (i : Nat) (x : α) :
   | zero => cases xs <;> rfl
   | succ i ih => cases xs <;> simp [List.set, ih]
 
-private theorem fold_spec (rest : alloc.vec.Vec full.Suffix) (i : Usize)
+private theorem fold_spec {s : full.Parser} {left : full.Parsed} {node : Full.Node}
+    {p : Nat} (rest : alloc.vec.Vec full.Suffix) (i : Usize)
     {xs : List full.Suffix} {vs : List Full.Suffix}
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (rel : full.NodeRel src s left node p)
     (eq : rest.val.drop i.val = xs) (parts : full.Parts src s p xs vs stop) :
@@ -64,20 +65,21 @@ private theorem fold_spec (rest : alloc.vec.Vec full.Suffix) (i : Usize)
   · have hi : i.val < rest.val.length := by scalar_tac
     rw [List.drop_eq_getElem_cons hi] at eq
     subst xs
+    generalize same_vs : vs = values at parts ⊢
     cases parts with
     | cons rel' lt tail =>
       step as ⟨x, back, hx, hb⟩
       subst x
-      simp only [core.mem.replace]
       apply WP.spec_bind (build_spec (ctx := ctx) (question := none) (dot := none)
         h h32 rel rel' lt rfl)
       rintro ⟨r, t⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨next, rfl, nextRel⟩)⟩
       · simp [core.result.Result.Insts.CoreOpsTry.branch,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         exact ⟨grow, same, Or.inl ⟨rfl, size⟩⟩
-      simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
+      step as ⟨cf, hcf⟩
+      subst cf
       step as ⟨j, hj⟩
-      apply WP.spec_mono (fold_spec (ctx := ctx) (back ⟨.NonNull, 0#usize⟩) j grow.2.1 h32 nextRel
+      apply WP.spec_mono (fold_spec (back ⟨.NonNull, 0#usize⟩) j grow.2.1 h32 nextRel
         (by rw [hb, alloc.vec.Vec.set_val_eq, hj, dropped]) (tail.grow grow.2.2.1))
       rintro ⟨r, u⟩ ⟨ext, log, done⟩
       exact ⟨grow.trans ext, log.trans same, done⟩
@@ -87,7 +89,7 @@ private theorem fold_spec (rest : alloc.vec.Vec full.Suffix) (i : Usize)
     rw [WP.spec_ok]
     exact ⟨.refl h, rfl, Or.inr ⟨left, rfl, rel⟩⟩
 termination_by vs.length
-decreasing_by simp
+decreasing_by rw [same_vs]; exact Nat.lt_succ_self _
 
 theorem apply_spec {parts : full.Chain} {c : Initial.Chain Full.Node}
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (rel : full.NodeRel src s left node p)
@@ -104,7 +106,8 @@ theorem apply_spec {parts : full.Chain} {c : Initial.Chain Full.Node}
   · simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     exact ⟨grow, same, Or.inl ⟨rfl, size⟩⟩
-  simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, fold]
+  step as ⟨cf, hcf⟩
+  subst cf
   apply WP.spec_mono (fold_spec (ctx := ctx) parts.rest 0#usize grow.2.1 h32 node'
     rfl (hc.rest.grow grow.2.2.1))
   rintro ⟨r, u⟩ ⟨ext, log, done⟩

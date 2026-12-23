@@ -29,11 +29,12 @@ theorem Ready.after_chain_spec (h : p.Ready t) (recur : p.Recur)
         { tr with marks := ⟨.left_hand_side, "optional", p.cursor, stop⟩ :: tr.marks }) next out ⦄ := by
   have progress := Full.incremental_progress (r := .optional_chain) rfl h.bounds.2 hit
   have remaining := Full.access_remaining p.enough progress.1 progress.2
-  simp only [after_chain, input, p.context]
+  simp only [after_chain, p.context]
   apply WP.spec_bind (chain.apply_spec (ctx := p.ctx) more.2.1 p.wide (h.rel.grow more) rel
     (first_lt hit))
   rintro ⟨r, out⟩ ⟨ext, same, (⟨rfl, size⟩ | ⟨item, rfl, result⟩)⟩
-  · simp only [failed, Std.bind_ok, WP.spec_ok]
+  · simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     exact Delivers.done ⟨(h.ext.trans more).trans ext, Or.inl size⟩
   let trace := p.first.append
     { tr with marks := ⟨.left_hand_side, "optional", p.cursor, stop⟩ :: tr.marks }
