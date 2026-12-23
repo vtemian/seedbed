@@ -82,7 +82,7 @@ fn operand(src: &[u8], state: &mut Parser, head: Head, child: Request) -> Step {
         if boundary(next.kind, true) {
             return match annotation::missing(state, child) {
                 Step::Done(Ok(Value::Node(n))) => finish(state, head, n),
-                other => other,
+                other @ (Step::Call(..) | Step::Done(_)) => other,
             };
         }
     }

@@ -21,6 +21,7 @@ pub(super) struct Head {
     start: Option<usize>,
 }
 
+#[derive(Clone, Copy)]
 pub(super) enum Phase {
     First,
     Function(usize),
@@ -157,7 +158,7 @@ fn fallback(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
             };
             return match annotation::missing(state, child) {
                 Step::Done(Ok(Value::Node(n))) => advance(src, state, head, n),
-                other => other,
+                other @ (Step::Call(..) | Step::Done(_)) => other,
             };
         }
     }
@@ -341,35 +342,38 @@ mod tests {
         }
     }
 
+    fn callable_after_separator(constructor: bool) {
+        let mut s = Parser::empty(Mode::Ts);
+        let src = b" |   number";
+        let Step::Call(Rule::Node(NodeRule::FunctionType), child, mut frame) =
+            enter(src, &mut s, request(8, false), UNION)
+        else {
+            panic!("expected function type")
+        };
+        assert_eq!((child.pos, child.depth), (2, 7));
+        if constructor {
+            let miss = Err(StageError::Parse(ParseError::Miss));
+            let Step::Call(Rule::Node(NodeRule::ConstructorType), next, retry) =
+                resume(src, &mut s, frame, miss)
+            else {
+                panic!("expected constructor type")
+            };
+            assert_eq!((next.pos, next.depth), (2, 7));
+            frame = retry;
+        }
+        let answer = probe_incremental(src, &mut s, child, Rule::Node(NodeRule::KeywordType));
+        assert!(matches!(
+            resume(src, &mut s, frame, answer),
+            Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                offset: 2
+            })))
+        ));
+    }
+
     #[test]
     fn callable_choice_precedes_the_member_and_uses_the_separator_end() {
-        for constructor in [false, true] {
-            let mut s = Parser::empty(Mode::Ts);
-            let src = b" |   number";
-            let Step::Call(Rule::Node(NodeRule::FunctionType), child, mut frame) =
-                enter(src, &mut s, request(8, false), UNION)
-            else {
-                panic!("expected function type")
-            };
-            assert_eq!((child.pos, child.depth), (2, 7));
-            if constructor {
-                let miss = Err(StageError::Parse(ParseError::Miss));
-                let Step::Call(Rule::Node(NodeRule::ConstructorType), next, retry) =
-                    resume(src, &mut s, frame, miss)
-                else {
-                    panic!("expected constructor type")
-                };
-                assert_eq!((next.pos, next.depth), (2, 7));
-                frame = retry;
-            }
-            let answer = probe_incremental(src, &mut s, child, Rule::Node(NodeRule::KeywordType));
-            assert!(matches!(
-                resume(src, &mut s, frame, answer),
-                Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
-                    offset: 2
-                })))
-            ));
-        }
+        callable_after_separator(false);
+        callable_after_separator(true);
         for text in ["| () => ,", "| new () => ,"] {
             let mut s = Parser::empty(Mode::Tsx);
             let Ok(Value::Node(n)) =

@@ -305,11 +305,11 @@ mod tests {
         }
     }
 
-    fn result(reply: Reply) -> Parsed {
+    fn result(reply: &Reply) -> Parsed {
         let Ok(Value::Node(n)) = reply else {
             panic!("expected an infer type")
         };
-        n
+        *n
     }
 
     fn parameter(state: &Parser, n: Parsed) -> &Kind {
@@ -329,7 +329,7 @@ mod tests {
             Err(StageError::Parse(ParseError::SyntaxError { offset: at })) if at == offset
         ));
         let mut s = Parser::empty(mode);
-        let n = result(probe_incremental(
+        let n = result(&probe_incremental(
             text.as_bytes(),
             &mut s,
             request(true),
@@ -375,7 +375,7 @@ mod tests {
             Err(StageError::Parse(ParseError::Exhausted))
         ));
         let mut s = Parser::empty(Mode::Ts);
-        let n = result(probe_incremental(
+        let n = result(&probe_incremental(
             b"infer T extends ,",
             &mut s,
             request(true),
@@ -417,7 +417,7 @@ mod tests {
         let Step::Done(r) = step else {
             panic!("unexpected type request")
         };
-        let n = result(r);
+        let n = result(&r);
         let Kind::TypeParameter { constraint, .. } = parameter(&s, n) else {
             panic!("expected a type parameter")
         };
