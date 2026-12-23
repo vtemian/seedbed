@@ -215,6 +215,15 @@ mod tests {
     }
 
     #[test]
+    fn binary_tails_scan_past_a_gap_and_carry_the_last_operand_cursor() {
+        assert_gap("a ~+ b ~", NodeRule::Additive);
+        assert_gap("a ~, b ~", NodeRule::Expression);
+        assert_gap("a ~as number ~", NodeRule::Relational);
+        assert_gap("a satisfies number ~as number ~", NodeRule::Relational);
+        assert_gap("a as number ~+ b ~", NodeRule::Relational);
+    }
+
+    #[test]
     fn carrying_a_cursor_preserves_errors_and_existing_cursors() {
         let failure = Step::Done(Err(StageError::Parse(ParseError::TooLarge)));
         assert!(matches!(

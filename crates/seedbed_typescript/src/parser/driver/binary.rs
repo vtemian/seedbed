@@ -1,6 +1,7 @@
+use super::cursor::{self, Read};
 use super::{Frame, Reply, Step, failed, missing_expression, pending};
 use crate::error::ParseError;
-use crate::parser::dispatch::{StageError, Value};
+use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
 use crate::parser::primary::record;
 use crate::parser::rule::{NodeRule, Rule};
@@ -144,9 +145,9 @@ fn assertion(level: Level, item: &Token) -> Option<Assertion> {
     }
 }
 
-fn fallback(state: &mut Parser, head: Head, left: Parsed, item: Token) -> Step {
+fn fallback(state: &mut Parser, head: Head, left: Read, item: Token) -> Step {
     let Some(kind) = assertion(head.level, &item) else {
-        return Step::Done(Ok(Value::Node(left)));
+        return cursor::done(left);
     };
     if item.flags.fixed || item.flags.braced {
         return failed(ParseError::SyntaxError {
@@ -166,15 +167,15 @@ fn fallback(state: &mut Parser, head: Head, left: Parsed, item: Token) -> Step {
         child,
         Frame::Assertion(Cast {
             head,
-            left,
+            left: left.node,
             kind,
             pos: child.pos,
         }),
     )
 }
 
-fn tail(src: &[u8], state: &mut Parser, head: Head, left: Parsed) -> Step {
-    let item = match scan(src, left.span.stop, Goal::Normal, state.mode) {
+fn tail(src: &[u8], state: &mut Parser, head: Head, left: Read) -> Step {
+    let item = match scan(src, left.stop, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
@@ -201,7 +202,7 @@ fn tail(src: &[u8], state: &mut Parser, head: Head, left: Parsed) -> Step {
         child,
         Frame::BinaryRight(Prefix {
             head,
-            left,
+            left: left.node,
             operator,
         }),
     )
@@ -226,8 +227,8 @@ fn after_operand(kind: TokenKind) -> Option<NodeRule> {
     }
 }
 
-fn after_type(src: &[u8], state: &mut Parser, head: Head, left: Parsed) -> Step {
-    let item = match scan(src, left.span.stop, Goal::Normal, state.mode) {
+fn after_type(src: &[u8], state: &mut Parser, head: Head, left: Read) -> Step {
+    let item = match scan(src, left.stop, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
@@ -249,7 +250,7 @@ fn after_type(src: &[u8], state: &mut Parser, head: Head, left: Parsed) -> Step 
         q,
         Frame::AfterType(Prefix {
             head,
-            left,
+            left: left.node,
             operator,
         }),
     )
@@ -257,7 +258,10 @@ fn after_type(src: &[u8], state: &mut Parser, head: Head, left: Parsed) -> Step 
 
 pub(super) fn cast(src: &[u8], state: &mut Parser, cast: Cast, reply: Reply) -> Step {
     let value = match reply {
-        Ok(Value::Node(value)) => value,
+        Ok(x) => match cursor::unpack(&x) {
+            Some(value) => value,
+            None => return Step::Done(Ok(x)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => {
             return failed(ParseError::SyntaxError { offset: cast.pos });
         }
@@ -265,26 +269,37 @@ pub(super) fn cast(src: &[u8], state: &mut Parser, cast: Cast, reply: Reply) -> 
         other => return Step::Done(other),
     };
     let kind = match cast.kind {
-        Assertion::As => Kind::AsExpression(cast.left.id, value.id),
-        Assertion::Satisfies => Kind::SatisfiesExpression(cast.left.id, value.id),
+        Assertion::As => Kind::AsExpression(cast.left.id, value.node.id),
+        Assertion::Satisfies => Kind::SatisfiesExpression(cast.left.id, value.node.id),
     };
     let node = Node {
         span: Span {
             start: cast.left.span.start,
-            stop: value.span.stop,
+            stop: value.node.span.stop,
         },
         context: cast.head.context,
         kind,
     };
     match state.push(node) {
-        Ok(left) => after_type(src, state, cast.head, left),
+        Ok(node) => after_type(
+            src,
+            state,
+            cast.head,
+            Read {
+                node,
+                stop: value.stop,
+            },
+        ),
         Err(e) => failed(e),
     }
 }
 
 pub(super) fn first(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(left)) => tail(src, state, head, left),
+        Ok(x) => match cursor::unpack(&x) {
+            Some(left) => tail(src, state, head, left),
+            None => Step::Done(Ok(x)),
+        },
         other => Step::Done(other),
     }
 }
@@ -297,7 +312,10 @@ pub(super) fn right(
     after: bool,
 ) -> Step {
     let value = match reply {
-        Ok(Value::Node(value)) => value,
+        Ok(x) => match cursor::unpack(&x) {
+            Some(value) => value,
+            None => return Step::Done(Ok(x)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => {
             if after {
                 return missing_expression(src, state, prefix.operator.span.stop);
@@ -315,13 +333,17 @@ pub(super) fn right(
     let node = Node {
         span: Span {
             start: prefix.left.span.start,
-            stop: value.span.stop,
+            stop: value.node.span.stop,
         },
         context: prefix.head.context,
-        kind: Kind::BinaryExpression(prefix.left.id, prefix.operator.id, value.id),
+        kind: Kind::BinaryExpression(prefix.left.id, prefix.operator.id, value.node.id),
     };
     match state.push(node) {
-        Ok(left) => {
+        Ok(node) => {
+            let left = Read {
+                node,
+                stop: value.stop,
+            };
             if after {
                 after_type(src, state, prefix.head, left)
             } else {
