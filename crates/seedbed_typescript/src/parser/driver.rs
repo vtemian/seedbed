@@ -26,6 +26,8 @@ mod cursor;
 mod cursor_tests;
 mod decorator;
 mod decorators;
+#[cfg(test)]
+mod expression_cursor_tests;
 mod generic_arrow_head;
 mod groups;
 mod groups_join;
