@@ -17,6 +17,7 @@ pub mod AwaitRows
 pub mod AwaitScan
 pub mod AwaitPlan
 pub mod ScheduleScan
+pub mod AwaitCursor
 pub mod Tree
 pub mod Tables
 pub mod Identifier
