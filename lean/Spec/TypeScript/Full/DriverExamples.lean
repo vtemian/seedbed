@@ -5,7 +5,7 @@ namespace Spec.TypeScript.Full.DriverExamples
 
 private def beforeNames (r : Rule) : Bool :=
   driverRules r && r != .binding_name && r != .binding_element &&
-    r != .array_binding_pattern && r != .object_binding_pattern
+    r != .array_binding_pattern && r != .object_binding_pattern && r != .binding_property
 private def names (r : Rule) : Bool := beforeNames r || r == .binding_name
 private def arrays (r : Rule) : Bool := names r || r == .array_binding_pattern
 private def patterns (r : Rule) : Bool :=
@@ -76,10 +76,23 @@ example : (match elementAt " ...x=yield" 4, elementAt "x=y" 4 with
       tr.tokens.map Token.kind == [.ellipsis, .identifier, .equal, .kwYield]
     | _, _ => false) = true := by decide +kernel
 
-example : (match binding driverRules "[x,,...r,]", binding driverRules "{}" with
+example : (match binding driverRules "[x,,...r,]", binding patterns "{}" with
     | .hit n 10 tr, .fail (.pending .binding_property) =>
       n.kind == .arrayBindingPattern && tr.tokens.map Token.kind ==
         [.leftBracket, .identifier, .comma, .comma, .ellipsis, .identifier, .comma, .rightBracket]
+    | _, _ => false) = true := by decide +kernel
+
+example : (match binding driverRules "{}", binding driverRules "{[k]:x}" with
+    | .hit n 2 tr, .fail (.pending .expression) =>
+      n.kind == .objectBindingPattern && tr.tokens.map Token.kind == [.leftBrace, .rightBrace]
+    | _, _ => false) = true := by decide +kernel
+
+example : (match binding driverRules "{k:x}", binding driverRules "{x:}" with
+    | .hit n 5 tr, .fail (.syntaxError 3) =>
+      n.kind == .objectBindingPattern &&
+      tr.tokens.map Token.kind == [.leftBrace, .identifier, .colon, .identifier, .rightBrace] &&
+      tr.marks.map Initial.Mark.rule == [.binding_name, .object_binding_pattern, .binding_property,
+        .property_name, .property_identifier, .binding_name, .binding_identifier]
     | _, _ => false) = true := by decide +kernel
 
 end Spec.TypeScript.Full.DriverExamples

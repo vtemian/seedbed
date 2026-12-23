@@ -5,6 +5,9 @@ import Proofs.TypeScript.Parser.DriverSelection
 import Proofs.TypeScript.Parser.DriverBindingStart
 import Proofs.TypeScript.Parser.DriverArrayStart
 import Proofs.TypeScript.Parser.DriverObjectStart
+import Proofs.TypeScript.Parser.DriverComputedStart
+import Proofs.TypeScript.Parser.DriverPropertyName
+import Proofs.TypeScript.Parser.DriverPropertyStart
 import Spec.TypeScript.Full.IncrementalGrowth
 open Aeneas Aeneas.Std Result
 
@@ -33,6 +36,11 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .binding_element => binding_element.start src s q
   | .array_binding_pattern => array_binding.start src s q
   | .object_binding_pattern => object_binding.start src s q
+  | .computed_name => key.computed_name src s q
+  | .property_name => key.property_name src s q
+  | .binding_property => do
+    let next ← binding_property.start s q
+    ok (next, s)
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -90,6 +98,13 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   · exact binding_element.start_spec src s q ctx hm hc h h32 ih
   · exact array_binding.start_spec src s q ctx hm hc h h32 ih
   · exact object_binding.start_spec src s q ctx hm hc h h32 ih
+  · exact key.computed_name_spec src s q ctx hm hc h h32 ih
+  · exact key.property_name_spec src s q ctx hm hc h h32 ih
+  · rw [beginRule]
+    apply WP.spec_bind (binding_property.start_spec src s q ctx hm hc h h32 ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
