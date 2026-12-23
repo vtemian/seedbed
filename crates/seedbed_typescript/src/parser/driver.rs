@@ -12,6 +12,7 @@ mod list;
 mod member;
 mod object_binding;
 mod template;
+mod unary;
 mod yield_expression;
 
 use alloc::vec::Vec;
@@ -63,6 +64,8 @@ enum Frame {
     Retry(Request, Next),
     BinaryFirst(binary::Head),
     BinaryRight(binary::Prefix),
+    UnaryOperand(unary::Head),
+    UpdateOperand(Context),
     MemberHead(member::Head, member::Choice),
     MemberCall(member::Prefix),
     MemberProperty(member::Prefix, usize),
@@ -371,6 +374,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::LogicalAnd) => binary::start(state, inner, Level::LogicalAnd),
         Rule::Node(NodeRule::LogicalOr) => binary::start(state, inner, Level::LogicalOr),
         Rule::Node(NodeRule::Expression) => binary::start(state, inner, Level::Expression),
+        Rule::Node(NodeRule::UpdateExpression) => unary::update(src, state, inner),
         Rule::Node(NodeRule::NewExpression) => constructor::start(src, state, inner),
         Rule::Node(NodeRule::MemberExpression) => {
             member::start(state, inner, member::Owner::Member)
@@ -423,6 +427,8 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         },
         Frame::BinaryFirst(head) => binary::first(src, state, head, reply),
         Frame::BinaryRight(prefix) => binary::right(src, state, prefix, reply),
+        Frame::UnaryOperand(head) => unary::finish(state, head, reply),
+        Frame::UpdateOperand(ctx) => unary::postfix(src, state, ctx, reply),
         Frame::MemberHead(head, choice) => member::after_head(src, state, head, choice, reply),
         Frame::MemberCall(prefix) => member::after_call(src, state, prefix, reply),
         Frame::MemberProperty(prefix, pos) => {
