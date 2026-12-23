@@ -27,7 +27,8 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos stop fuel : Nat
 theorem eval_arrayEntry {r : Rule} (item : Body r Node) :
     eval src call ctx pos (arrayEntry item) =
       arrayEntryReply src ctx.mode (eval src call ctx pos item) := by
-  rw [arrayEntry, eval, arrayEntryReply]
+  rw [arrayEntry, eval]
+  unfold arrayEntryReply
   cases eval src call ctx pos item with
   | fail => rfl
   | hit v q first =>

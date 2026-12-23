@@ -102,6 +102,7 @@ theorem eval_arrayItems {r : Rule} (item : Body r Node) :
   cases gather (fun q => arrayEntryReply src ctx.mode (eval src call ctx q item)) pos
       (src.length - pos + 1) with
   | fail => rfl
-  | hit xs last rest => simp [collectArray, extendArray, Derivation.append]
+  | hit xs last rest =>
+    cases hx : xs.getLast? <;> simp [collectArray, extendArray, Derivation.append, hx]
 
 end Spec.TypeScript.Full

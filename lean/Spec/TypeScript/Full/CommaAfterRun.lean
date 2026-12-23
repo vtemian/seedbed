@@ -85,7 +85,7 @@ theorem commaGather_rebase (progress : ArrayProgress src element)
     | succ more =>
       rw [gather, gather]
       cases h : commaPair src ctx element pos with
-      | fail => rfl
+      | fail why => cases why <;> rfl
       | hit pair next rest =>
         have step := commaPair_progress progress h
         have lt := Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le step.1 step.2) step.1
