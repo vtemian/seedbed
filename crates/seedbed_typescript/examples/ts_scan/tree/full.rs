@@ -1721,8 +1721,6 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("jsx_fragment")
     } else if matches!(target, Rule::Node(NodeRule::JsdocParameterType)) {
         Ok("jsdoc_parameter_type")
-    } else if matches!(target, Rule::Node(NodeRule::JsdocQuestionType)) {
-        Ok("jsdoc_question_type")
     } else if matches!(target, Rule::Node(NodeRule::Block)) {
         Ok("block")
     } else if matches!(target, Rule::Node(NodeRule::MappedTypeParameter)) {

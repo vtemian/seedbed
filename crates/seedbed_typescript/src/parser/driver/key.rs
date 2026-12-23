@@ -252,18 +252,20 @@ mod tests {
                     LexError::UnterminatedComment { offset: 3 }
                 )))
             ));
-            for src in ["p [(x:T)=>x]", "p [(x): T => x]"] {
+            for src in ["p [(x:{[K in T]: U})=>x]", "p [(x): {[K in T]: U} => x]"] {
                 let mut state = Parser::empty(Mode::Tsx);
                 let src = src.as_bytes();
                 let name = Rule::Node(NodeRule::IdentifierReference);
                 assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
                 let q = Request {
                     pos: 1,
-                    ..request(32)
+                    ..request(64)
                 };
                 assert!(matches!(
                     probe_incremental(src, &mut state, q, rule),
-                    Err(StageError::Pending(Rule::Node(NodeRule::JsdocQuestionType)))
+                    Err(StageError::Pending(Rule::Node(
+                        NodeRule::MappedTypeParameter
+                    )))
                 ));
                 assert_eq!(state.log.checkpoint(), 1);
                 assert!(matches!(

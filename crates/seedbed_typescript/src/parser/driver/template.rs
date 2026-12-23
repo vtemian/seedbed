@@ -342,8 +342,18 @@ mod tests {
         for (src, rule, depth, expected) in [
             ("p `a${v=>{}}`", ORDINARY, 16, NodeRule::Block),
             ("p `${yield}a${v=>{}}`", TAGGED, 16, NodeRule::Block),
-            ("p `a${number}${T}`", TYPE, 16, NodeRule::JsdocQuestionType),
-            ("p T}`", TYPE_SPAN, 16, NodeRule::JsdocQuestionType),
+            (
+                "p `a${number}${{[K in T]: U}}`",
+                TYPE,
+                16,
+                NodeRule::MappedTypeParameter,
+            ),
+            (
+                "p {[K in T]: U}}`",
+                TYPE_SPAN,
+                16,
+                NodeRule::MappedTypeParameter,
+            ),
         ] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Ts);

@@ -502,7 +502,11 @@ mod tests {
             ("p (x=>{})", ARGUMENTS, NodeRule::Block),
             ("p (yield, {})", ARGUMENTS, NodeRule::GetAccessor),
             ("p (yield, ...x=>{})", ARGUMENTS, NodeRule::Block),
-            ("p <T, U = X>", TYPE_PARAMETERS, NodeRule::JsdocQuestionType),
+            (
+                "p <T, U = {[K in T]: T}>",
+                TYPE_PARAMETERS,
+                NodeRule::MappedTypeParameter,
+            ),
             ("p }", PROPERTIES, NodeRule::GetAccessor),
             ("p ...yield, }", PROPERTIES, NodeRule::GetAccessor),
             ("p ...yield, name", PROPERTIES, NodeRule::GetAccessor),

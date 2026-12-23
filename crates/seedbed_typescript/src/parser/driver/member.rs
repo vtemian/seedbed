@@ -802,11 +802,19 @@ mod tests {
     #[test]
     fn pending_suffixes_restore_the_preexisting_prefix() {
         for (text, rule, expected) in [
-            ("p f.x[yield].y<T>", MEMBER, NodeRule::JsdocQuestionType),
+            (
+                "p f.x[yield].y<{[K in T]: U}>",
+                MEMBER,
+                NodeRule::MappedTypeParameter,
+            ),
             ("p f.x![x=>{}]", MEMBER, NodeRule::Block),
             ("p f.x`a${x=>{}}`", LEFT, NodeRule::Block),
             ("p f(yield).y(x=>{})", LEFT, NodeRule::Block),
-            ("p f(yield)<number, T>", LEFT, NodeRule::JsdocQuestionType),
+            (
+                "p f(yield)<number, {[K in T]: U}>",
+                LEFT,
+                NodeRule::MappedTypeParameter,
+            ),
         ] {
             let src = text.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
