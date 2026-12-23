@@ -117,7 +117,7 @@ parse_attributes	composition	derivation=Links.Options,compiler=SourceFields.Opti
 parse_template_type	composition	derivation=Links.TypeTemplate,compiler=TemplateTypeAgreement.Meaning	TemplateDriver.literal
 parse_tuple	composition	derivation=Links.Tuple	TupleDriver.total
 parse_tuple_member	composition	derivation=Links.TupleMember	TupleDriver.member
-parse_tuple_type	composition	derivation=Links.TupleValue	TupleValueDriver.total
+parse_tuple_type	composition	derivation=Links.TupleValue,compiler=TupleAgreement.Element	TupleValueDriver.total
 mapped_modifier	terminal	transition=Types.MappedModifier	MappedHeadDriver.modifier
 mapped_parameter	composition	derivation=Links.MappedParameter,compiler=MappedAgreement.Parameter	MappedHeadDriver.parameter
 parse_mapped	composition	derivation=Links.Mapped,compiler=MappedAgreement.Meaning	MappedDriver.total

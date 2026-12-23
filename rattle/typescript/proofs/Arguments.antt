@@ -6,6 +6,7 @@ use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TemplateTypeAgreement 256 as templates
 use Rattle.seedbed_typescript.specs.LiteralAgreement 256 as literals
 use Rattle.seedbed_typescript.specs.MappedAgreement 256 as mapping
+use Rattle.seedbed_typescript.specs.TupleAgreement 256 as tuples
 use Rattle.seedbed_typescript.specs.Grammar as gram
 use Rattle.seedbed_typescript.specs.DocAnchor as anchors
 use Rattle.seedbed_typescript.specs.Links as links
@@ -191,6 +192,18 @@ pub parser-types-parse_tuple_type-returns-clause-derivation :
     needs.parser-types-parse_tuple_type-returns-clause-derivation-goal
 parser-types-parse_tuple_type-returns-clause-derivation known =
     (rule.element {x = known.borrow-parse_type-2.new} (grind) (grind) (grind with_elements), grind)
+
+pub parser-types-parse_tuple_type-returns-then-eat-clause-compiler :
+    needs.parser-types-parse_tuple_type-returns-then-eat-clause-compiler-goal
+parser-types-parse_tuple_type-returns-then-eat-clause-compiler known = λ _.
+    let d = parser-types-parse_tuple_type-returns-then-eat-clause-derivation known in
+    tuples.value d.0 (links.supply (links.TupleValueCalls d.0) d.1)
+
+pub parser-types-parse_tuple_type-returns-clause-compiler :
+    needs.parser-types-parse_tuple_type-returns-clause-compiler-goal
+parser-types-parse_tuple_type-returns-clause-compiler known = λ _.
+    let d = parser-types-parse_tuple_type-returns-clause-derivation known in
+    tuples.value d.0 (links.supply (links.TupleValueCalls d.0) d.1)
 
 pub parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-derivation :
     needs.parser-types-parse_tuple_member-returns-then-not-starts_argument-clause-derivation-goal

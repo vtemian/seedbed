@@ -21,6 +21,7 @@ ghost { use Rattle.seedbed_typescript.specs.Methods as method };
 ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
 ghost { use Rattle.seedbed_typescript.specs.SourceFields as sources };
 ghost { use Rattle.seedbed_typescript.specs.ReferenceAgreement as references };
+ghost { use Rattle.seedbed_typescript.specs.TupleAgreement as tuple_fields };
 ghost { use Rattle.seedbed_typescript.specs.EntityFields as entity_fields };
 ghost { use Rattle.seedbed_typescript.specs.Unions as joins };
 ghost { use Rattle.seedbed_typescript.specs.UnionAgreement as union_fields };
@@ -1195,6 +1196,7 @@ fn parse_tuple_member(p: &mut Parser) -> Step
 #[total]
 fn parse_tuple_type(p: &mut Parser) -> Step
     ensures derivation { links.TupleValue p.old p.new result }
+    ensures compiler { result ≡ Ok tt → tuple_fields.Element 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds ty.TupleItem p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
