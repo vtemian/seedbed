@@ -52,7 +52,7 @@ pub from Rattle.seedbed_typescript.specs.ParameterRules 256 use ParameterCalls
 pub from Rattle.seedbed_typescript.specs.BindingRules 256 use PatternItem, DestinationCalls, BindingCalls
 pub from Rattle.seedbed_typescript.specs.PropertyRules 256 use InitCalls, NameCalls
 pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use DecoratorCalls, DecoratorStep, ModifierPrefixCalls, ModifierCalls
-pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use SummaryCalls, ModifiedCalls
+pub from Rattle.seedbed_typescript.specs.ModifierRules 256 use SummaryCalls, ModifiedCalls, ParameterHead, ParameterHeadCalls
 pub from Rattle.seedbed_typescript.specs.BinaryRules 256 use InfixCalls, FailureCalls
 pub from Rattle.seedbed_typescript.specs.UnaryRules 256 use UnaryHeadCalls, UnaryCalls
 pub from Rattle.seedbed_typescript.specs.HeritageRules 256 use BaseCalls, HeritageCalls
@@ -185,7 +185,7 @@ pub checked-template : {tagged : Bool} {a b : Parser} {r : Step} →
 checked-template d calls = node d (supply (TemplateCalls d) calls)
 
 abbrev pub Modified : Parser → Parser → Type 0
-Modified a p = (d : sigs.Modified a p) × Satisfied (ModifiedCalls d)
+Modified a p = (d : ParameterHead a p) × Satisfied (ParameterHeadCalls d)
 
 abbrev pub Parameter : Bool → Parser → Parser → Step → Type 0
 Parameter mode a b r = sigs.ParameterRun mode a b r × Run (parameter mode a b r)

@@ -129,7 +129,7 @@ parser-types-parse_index_signature-returns-clause-derivation known =
 pub parser-declaration-parse_parameter-prove :
     needs.parser-declaration-parse_parameter-prove-goal
 parser-declaration-parse_parameter-prove known =
-    ((known.in_ok-parse_modifiers.field-0, grind), grind)
+    ((known.borrow-parse_modifiers.new, (known.in_ok-parse_modifiers.field-0, grind), grind), grind)
 
 pub parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-derivation :
     needs.parser-declaration-parse_parameter-returns-in_err-parse_modifiers-clause-derivation-goal

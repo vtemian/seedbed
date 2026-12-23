@@ -6,18 +6,20 @@ from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use parameter, parameters, modifiers, destructure, target, annotation, initialize
 from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, Grows, All, compose
 from Rattle.seedbed_typescript.specs.ParameterRules use this-parameter, named
+from Rattle.seedbed_typescript.specs.ModifierRules use decorator-input
 use Rattle.seedbed_typescript.specs.ParameterLists as p
 
 pub single : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} → GoalStep cap (parameter mode a b r)
 single {r = Err _} _ _ = tt
-single {mode = mode} {a} {r = Ok _} (this-parameter {q} {x} {y} d _ token _ end) next =
-    let mods = next (modifiers false a q (Ok d.0.0)) (inl refl) in
+single {cap} {mode} {a} {r = Ok _} (this-parameter {q} {x} {y} d _ token _ end) next =
+    let mods : Grows a q = rw d.0.2 (next (modifiers false (decorator-input cap a) d.0.0 (Ok d.0.1.0)) (inl refl)) in
     let name = emit {a = q} {b = x} {k = 80} token in
     let ty = next (annotation mode false x y (Ok tt)) (inr refl) in
     root {a = a} {b = y} {k = 170} (compose (compose mods name) ty) end
-single {mode = mode} {a} {r = Ok _} (named {y} {z} {u} d _ _ end) next =
+single {cap} {mode} {a} {r = Ok _} (named {y} {z} {u} d _ _ end) next =
     let rest = d.2 in
-    let mods = next (modifiers false a rest.0 (Ok rest.1.0)) (inl refl) in
+    let mods : Grows a rest.0 = rw rest.1.2
+        (next (modifiers false (decorator-input cap a) rest.1.0 (Ok rest.1.1.0)) (inl refl)) in
     let pre = compose mods (take 26 rest.0 d.0 rest.3) in
     let name = next (destructure target d.0 d.1 (Ok tt)) (inr (inl refl)) in
     let key = compose name (take 58 d.1 y d.4) in

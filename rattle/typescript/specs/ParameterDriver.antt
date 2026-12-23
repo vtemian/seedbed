@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.Goals use target
 from Rattle.seedbed_typescript.specs.ParameterRules cap use
     Named, modifier-error, modified-this, this-error, this-parameter, forbidden, target-error,
     annotation-error, default-error, named
-from Rattle.seedbed_typescript.specs.ModifierRules cap use Receiver, Rest
+from Rattle.seedbed_typescript.specs.ModifierRules cap use Receiver, Rest, decorator-input, parameter-resume
 from Rattle.seedbed_typescript.specs.BindingRules cap use Target
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, parameter, modifiers, destructure, annotation
 from Rattle.seedbed_typescript.specs.SequenceDriver cap use Below
@@ -37,7 +37,7 @@ abbrev pub Answer : Bool → Parser → Type 0
 Answer mode a = (b : Parser) × (r : Step) × Run (parameter mode a b r) × Done cap a b r ×
     (r ≡ Ok tt → Root (mark a) 170 b)
 
-receiver : (mode : Bool) (a q : Parser) → (head : Receiver a q) → Run (modifiers false a q (Ok head.0.0)) →
+receiver : (mode : Bool) (a q : Parser) → (head : Receiver a q) → Run (modifiers false (decorator-input a) head.0.0 (Ok head.0.1.0)) →
     Ready cap 1 a → Done cap a q (Ok tt) → Inputs (cost cap 3 a) → Answer mode a
 receiver mode a q head mods cur pre inputs =
     let same = length a.nodes ≡ length q.nodes in
@@ -65,7 +65,7 @@ receiver mode a q head mods cur pre inputs =
     ]
 
 finish : (mode : Bool) (a y z : Parser) → (name : Named a y) →
-    Run (modifiers false a name.2.0 (Ok name.2.1.0)) → Run (destructure target name.0 name.1 (Ok tt)) →
+    Run (modifiers false (decorator-input a) name.2.1.0 (Ok name.2.1.1.0)) → Run (destructure target name.0 name.1 (Ok tt)) →
     Run (annotation mode false y z (Ok tt)) → Ready cap 1 a → Done cap a z (Ok tt) →
     Inputs (cost cap 3 a) → Answer mode a
 finish mode a y z name mods child ann cur pre inputs =
@@ -94,7 +94,7 @@ finish mode a y z name mods child ann cur pre inputs =
                 λ _. (frame.append cap (mark a) 170 u).1))
 
 typed : (mode : Bool) (a y : Parser) → (name : Named a y) →
-    Run (modifiers false a name.2.0 (Ok name.2.1.0)) → Run (destructure target name.0 name.1 (Ok tt)) →
+    Run (modifiers false (decorator-input a) name.2.1.0 (Ok name.2.1.1.0)) → Run (destructure target name.0 name.1 (Ok tt)) →
     Ready cap 1 a → Done cap a y (Ok tt) → Inputs (cost cap 3 a) → Answer mode a
 typed mode a y name mods child cur pre inputs =
     let ready : Ready cap 0 y = frame.after a y cur pre (grind only (cur.1)) in
@@ -109,7 +109,7 @@ typed mode a y name mods child cur pre inputs =
                 ]), frame.compose a y b pre done, λ ok. absurd (grind only (ok))))
         (λ z d done. finish mode a y z name mods child d.0 cur (frame.compose a y z pre done) inputs)
 
-rest : (mode : Bool) (a p : Parser) → (start : Rest a p) → Run (modifiers false a start.0 (Ok start.1.0)) →
+rest : (mode : Bool) (a p : Parser) → (start : Rest a p) → Run (modifiers false (decorator-input a) start.1.0 (Ok start.1.1.0)) →
     Ready cap 1 a → Done cap a p (Ok tt) → Inputs (cost cap 3 a) → Answer mode a
 rest mode a p start mods cur pre inputs =
     let k = p.token.kind in
@@ -140,19 +140,20 @@ rest mode a p start mods cur pre inputs =
                       (frame.compose a x y.0 (frame.compose a p x pre done) y.2) inputs)
     ]
 
-scanned : (mode : Bool) (a : Parser) → Ready cap 1 a → Inputs (cost cap 3 a) → scan.ListAnswer false a → Answer mode a
+scanned : (mode : Bool) (a : Parser) → Ready cap 1 a → Inputs (cost cap 3 a) → scan.ListAnswer false (decorator-input a) → Answer mode a
 scanned mode a cur inputs (b, Err e, bad, done) =
     (b, Err e, node (modifier-error (project bad)) (λ _ h. rw h bad), done, λ ok. absurd (grind only (ok)))
-scanned mode a cur inputs (q, Ok async, mods, pre) =
+scanned mode a cur inputs (raw, Ok async, mods, pre) =
+    let q = parameter-resume a raw in
     let cases : (q.token.kind ≡ 110) ⊎ ¬ (q.token.kind ≡ 110) = grind only (cur.1) in
     elim cases [
-      | inl kw ↦ receiver mode a q ((async, project mods), kw) mods cur pre inputs
+      | inl kw ↦ receiver mode a q ((raw, (async, project mods), refl), kw) mods cur pre inputs
       | inr other ↦
           let p = token.take cap 26 q (frame.state a q cur.0 pre) in
-          rest mode a p.0 (q, (async, project mods), other, p.1) mods cur (frame.compose a q p.0 pre p.2) inputs
+          rest mode a p.0 (q, (raw, (async, project mods), refl), other, p.1) mods cur (frame.compose a q p.0 pre p.2) inputs
     ]
 
 pub total : (mode : Bool) (a : Parser) → Ready cap 1 a → Inputs (cost cap 3 a) → Answer mode a
 total mode a cur inputs =
     let chain = (narrow (cost cap 3 a) (cost cap 1 a) (grind only (cur.1)) inputs).2 in
-    scanned mode a cur inputs (scan.listed false a (scan.total false a cur chain))
+    scanned mode a cur inputs (scan.listed false (decorator-input a) (scan.total false (decorator-input a) cur chain))

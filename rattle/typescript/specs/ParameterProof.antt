@@ -5,6 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Take, Emit, mark, Expect
 from Rattle.seedbed_typescript.specs.ConditionRules cap use Finish
 from Rattle.seedbed_typescript.specs.TailRules cap use Continue
 from Rattle.seedbed_typescript.specs.ParameterRules cap use Forbidden, ParameterRun
+from Rattle.seedbed_typescript.specs.ModifierRules cap use decorator-input, parameter-resume
 from Rattle.seedbed_typescript.specs.ParameterLists cap use Prefix, ParametersIn, Unexpected
 from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, Needs, node, annotation, destructure, initialize, modifiers, ParameterPrefixCalls
@@ -72,40 +73,43 @@ compare _ flag q b c r s (inr x) (inr y) = ordinary flag q b c r s x.1 y.1
 
 abbrev End : Parser → Bool → Continue → Clause
 End _ _ (Err e) = λ _ q b r. b ≡ q × r ≡ Err e
-End a flag (Ok _) = λ mode q b r. (y : Parser) × Body a flag mode q y r × Finish (mark a) 170 y b r
+End a flag (Ok _) = λ mode q b r.
+    (p : Parser) × p ≡ parameter-resume a q × (y : Parser) × Body a flag mode p y r × Finish (mark a) 170 y b r
 
 end : (a : Parser) (flag : Bool) (t : Continue) → Agrees (End a flag t)
 end _ _ (Err _) _ _ _ _ _ x y = grind only (x, y)
 end a flag (Ok _) q b c r s x y =
-    body.finish (mark a) 170 {x = x.0} {y = y.0} {b = b} {c = c} {r = r} {s = s}
-        x.2 y.2 (compare a flag q x.0 y.0 r s x.1 y.1)
+    let same : x.0 ≡ y.0 = grind only (x.1, y.1) in
+    body.finish (mark a) 170 {x = x.2} {y = y.2} {b = b} {c = c} {r = r} {s = s}
+        x.4 y.4 (compare a flag x.0 x.2 y.2 r s x.3 (rw same y.3))
 
 abbrev Plan : Bool → Clause
 Plan flag mode a b r =
-    (q : Parser) × (t : Continue) × Evidence mode (modifiers false a q t) × End a flag t mode q b r
+    (q : Parser) × (t : Continue) × Evidence mode (modifiers false (decorator-input a) q t) × End a flag t mode q b r
 
 named : (mode flag : Bool) {a b y : Parser} (u : Parser) {r : Step} → (d : parameterRules.Named a y) →
-    Evidence mode (modifiers false a d.2.0 (Ok d.2.1.0)) →
+    Evidence mode (modifiers false (decorator-input a) d.2.1.0 (Ok d.2.1.1.0)) →
     Evidence mode (destructure sigs.target d.0 d.1 (Ok tt)) →
     Then (Call (annotation flag false)) (Call initialize) mode y u r → Finish (mark a) 170 u b r →
     Plan flag mode a b r
 named _ _ {y = y} u d mods name tail eq =
-    (d.2.0, Ok d.2.1.0, mods, (u, inr (d.2.2, (d.0, d.2.3, next (inr (d.3.0, d.3.1, name)) (y, d.4, tail))), eq))
+    (d.2.1.0, Ok d.2.1.1.0, mods, (d.2.0, d.2.1.2, u,
+        inr (d.2.2, (d.0, d.2.3, next (inr (d.3.0, d.3.1, name)) (y, d.4, tail))), eq))
 
 plan : (mode : Bool) {flag : Bool} {a b : Parser} {r : Step} → (d : ParameterRun flag a b r) →
     ((g : Goal) → Needs (links.parameter flag a b r) d g → Evidence mode g) → Plan flag mode a b r
 plan _ (parameterRules.modifier-error {b} {e} _) child = (b, Err e, child _ refl, (refl, refl))
 plan _ (parameterRules.modified-this {b} d h eq) child =
-    (b, Ok d.0.0, child _ refl, (b, inl (d.1, inl (h, refl, grind only (eq))), refl))
+    (d.0.0, Ok d.0.1.0, child _ refl, (b, d.0.2, b, inl (d.1, inl (h, refl, grind only (eq))), refl))
 plan _ (parameterRules.this-error {q} {x} {b} d h step _) child =
-    (q, Ok d.0.0, child _ (inl refl), (b, inl (d.1, inr (h, x, step, child _ (inr refl))), refl))
+    (d.0.0, Ok d.0.1.0, child _ (inl refl), (q, d.0.2, b, inl (d.1, inr (h, x, step, child _ (inr refl))), refl))
 plan _ (parameterRules.this-parameter {q} {x} {y} d h step _ eq) child =
-    (q, Ok d.0.0, child _ (inl refl), (y, inl (d.1, inr (h, x, step, child _ (inr refl))), eq))
+    (d.0.0, Ok d.0.1.0, child _ (inl refl), (q, d.0.2, y, inl (d.1, inr (h, x, step, child _ (inr refl))), eq))
 plan _ (parameterRules.forbidden {p} {b} {e} d err) child =
-    (d.0, Ok d.1.0, child _ refl, (b, inr (d.2, (p, d.3, stop (inl (e, err, refl)))), refl))
+    (d.1.0, Ok d.1.1.0, child _ refl, (d.0, d.1.2, b, inr (d.2, (p, d.3, stop (inl (e, err, refl)))), refl))
 plan _ (parameterRules.target-error {p} {b} d x) child =
-    (d.0, Ok d.1.0, child _ (inl refl),
-        (b, inr (d.2, (p, d.3, stop (inr (x.0, x.1, child _ (inr refl))))), refl))
+    (d.1.0, Ok d.1.1.0, child _ (inl refl),
+        (d.0, d.1.2, b, inr (d.2, (p, d.3, stop (inr (x.0, x.1, child _ (inr refl))))), refl))
 plan mode {flag} (parameterRules.annotation-error {y} {b} d _) child =
     named mode flag {y = y} b d (child _ (inl refl)) (child _ (inr (inl refl))) (stop (child _ (inr (inr refl)))) refl
 plan mode {flag} (parameterRules.default-error {y} {b = b} d _ _) child =

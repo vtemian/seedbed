@@ -80,11 +80,20 @@ Summary member a b (Err e) = Modifiers member a b (Err e)
 abbrev pub Modified : Parser → Parser → Type 0
 Modified a q = (async : Bool) × Modifiers false a q (Ok async)
 
+abbrev pub decorator-input : Parser → Parser
+decorator-input a = a
+
+abbrev pub parameter-resume : Parser → Parser → Parser
+parameter-resume _ p = p
+
+abbrev pub ParameterHead : Parser → Parser → Type 0
+ParameterHead a q = (p : Parser) × Modified (decorator-input a) p × q ≡ parameter-resume a p
+
 abbrev pub Receiver : Parser → Parser → Type 0
-Receiver a q = Modified a q × q.token.kind ≡ 110
+Receiver a q = ParameterHead a q × q.token.kind ≡ 110
 
 abbrev pub Rest : Parser → Parser → Type 0
-Rest a p = (q : Parser) × Modified a q × ¬ (q.token.kind ≡ 110) × Take 26 q p
+Rest a p = (q : Parser) × ParameterHead a q × ¬ (q.token.kind ≡ 110) × Take 26 q p
 
 abbrev pub DecoratorCalls : {a b : Parser} {r : Step} → Decorator a b r → Calls
 DecoratorCalls (decorator-depth _ _ _) = empty
@@ -113,3 +122,6 @@ SummaryCalls {r = Err _} d = ModifierCalls d
 
 abbrev pub ModifiedCalls : {a p : Parser} → Modified a p → Calls
 ModifiedCalls {a} {p} d = one (modifiers false a p (Ok d.0))
+
+abbrev pub ParameterHeadCalls : {a q : Parser} → ParameterHead a q → Calls
+ParameterHeadCalls d = ModifiedCalls d.1

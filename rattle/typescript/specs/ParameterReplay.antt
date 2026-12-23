@@ -6,14 +6,20 @@ from Rattle.seedbed_typescript.specs.Replay use Lift, Clear
 from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, join, same
 from Rattle.seedbed_typescript.specs.ParameterRules use Parameter, ParameterRun, ParameterCalls, Named, modifier-error,
     modified-this, this-error, this-parameter, forbidden, target-error, annotation-error, default-error, named
-from Rattle.seedbed_typescript.specs.ModifierRules use ModifiedCalls
-from Rattle.seedbed_typescript.specs.ModifierReplay use scan, modified
+from Rattle.seedbed_typescript.specs.ModifierRules use ParameterHead, ParameterHeadCalls
+from Rattle.seedbed_typescript.specs.ModifierReplay use scan, modified as advance
 from Rattle.seedbed_typescript.specs.BindingReplay use target
 from Rattle.seedbed_typescript.specs.PropertyReplay use init
 from Rattle.seedbed_typescript.specs.AnnotationReplay use lift as annotation
 
+modified : {lo hi : ℕ} {a q : Parser} → lo ≤ hi → (d : ParameterHead lo a q) →
+    (u : ParameterHead hi a q) × Carries (ParameterHeadCalls lo d) (ParameterHeadCalls hi u)
+modified h d =
+    let moved = advance h d.1 in
+    ((d.0, moved.0, d.2), moved.1)
+
 name : {lo hi : ℕ} {a y : Parser} → lo ≤ hi → (d : Named lo a y) →
-    (u : Named hi a y) × Carries (ModifiedCalls lo d.2.1) (ModifiedCalls hi u.2.1)
+    (u : Named hi a y) × Carries (ParameterHeadCalls lo d.2.1) (ParameterHeadCalls hi u.2.1)
 name h d =
     let moved = modified h d.2.1 in
     ((d.0, d.1, (d.2.0, moved.0, d.2.2, d.2.3), target h tt d.3, d.4), moved.1)

@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from RattleGenerated.Prelude use length
 from Rattle.seedbed_typescript.specs.Grammar use Step, Root, Reject, close, mark, Take, Emit
 from Rattle.seedbed_typescript.specs.Budget cap use Frame
-from Rattle.seedbed_typescript.specs.ModifierRules cap use Rest, Receiver, Modifiers, ModifiedCalls
+from Rattle.seedbed_typescript.specs.ModifierRules cap use Rest, Receiver, Modifiers, ParameterHeadCalls, decorator-input
 from Rattle.seedbed_typescript.specs.BindingRules cap use Target
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use AnnotationMode
 from Rattle.seedbed_typescript.specs.PropertyRules cap use Initializer
@@ -29,7 +29,7 @@ abbrev pub Named : Parser → Parser → Type 0
 Named a y = (p x : Parser) × Rest a p × Target p x (Ok tt) × Take 58 x y
 
 pub data ParameterRun (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
-    modifier-error : {b : Parser} {e : Diagnostic} → Modifiers false a b (Err e) → ParameterRun conditional a b (Err e)
+    modifier-error : {b : Parser} {e : Diagnostic} → Modifiers false (decorator-input a) b (Err e) → ParameterRun conditional a b (Err e)
     modified-this : {b : Parser} {e : Diagnostic} → Receiver a b → ¬ (length a.nodes ≡ length b.nodes) →
         e ≡ record { code = 1433; offset = a.end } → ParameterRun conditional a b (Err e)
     this-error : {q x b : Parser} {e : Diagnostic} → Receiver a q → length a.nodes ≡ length q.nodes →
@@ -51,21 +51,21 @@ Parameter conditional a b r =
     Start a.token.kind × ParameterRun conditional a b r × Frame a b × (r ≡ Ok tt → a.depth ≡ b.depth × Root (mark a) 170 b)
 
 abbrev pub ParameterCalls : {mode : Bool} {a b : Parser} {r : Step} → ParameterRun mode a b r → Calls
-ParameterCalls {a = a} (modifier-error {b} {e} _) = one (modifiers false a b (Err e))
-ParameterCalls (modified-this head _ _) = ModifiedCalls head.0
+ParameterCalls {a = a} (modifier-error {b} {e} _) = one (modifiers false (decorator-input a) b (Err e))
+ParameterCalls (modified-this head _ _) = ParameterHeadCalls head.0
 ParameterCalls {mode} (this-error {x} {b} {e} head _ _ _) =
-    both (ModifiedCalls head.0) (one (annotation mode false x b (Err e)))
+    both (ParameterHeadCalls head.0) (one (annotation mode false x b (Err e)))
 ParameterCalls {mode} (this-parameter {x} {y} head _ _ _ _) =
-    both (ModifiedCalls head.0) (one (annotation mode false x y (Ok tt)))
-ParameterCalls (forbidden rest _) = ModifiedCalls rest.1
+    both (ParameterHeadCalls head.0) (one (annotation mode false x y (Ok tt)))
+ParameterCalls (forbidden rest _) = ParameterHeadCalls rest.1
 ParameterCalls (target-error {p} {b} {e} rest _) =
-    both (ModifiedCalls rest.1) (one (destructure target p b (Err e)))
+    both (ParameterHeadCalls rest.1) (one (destructure target p b (Err e)))
 ParameterCalls {mode} (annotation-error {y} {b} {e} name _) =
-    both (ModifiedCalls name.2.1)
+    both (ParameterHeadCalls name.2.1)
         (both (one (destructure target name.0 name.1 (Ok tt))) (one (annotation mode false y b (Err e))))
 ParameterCalls {mode} (default-error {y} {z} {b} {e} name _ _) =
-    both (ModifiedCalls name.2.1) (both (one (destructure target name.0 name.1 (Ok tt)))
+    both (ParameterHeadCalls name.2.1) (both (one (destructure target name.0 name.1 (Ok tt)))
         (both (one (annotation mode false y z (Ok tt))) (one (initialize z b (Err e)))))
 ParameterCalls {mode} (named {y} {z} {u} name _ _ _) =
-    both (ModifiedCalls name.2.1) (both (one (destructure target name.0 name.1 (Ok tt)))
+    both (ParameterHeadCalls name.2.1) (both (one (destructure target name.0 name.1 (Ok tt)))
         (both (one (annotation mode false y z (Ok tt))) (one (initialize z u (Ok tt)))))
