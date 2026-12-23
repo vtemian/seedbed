@@ -20,7 +20,7 @@ from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, 
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Exact, Hit, Rule
-from Rattle.seedbed_python.specs.ColdMemo use Ready, Saved
+from Rattle.seedbed_python.specs.ColdMemo use Saved
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim
 from Rattle.seedbed_python.specs.Guards use Model-closing_delimiter as Close, Model-can_try_primary as Try,
@@ -31,7 +31,7 @@ use Rattle.seedbed_python.specs.Conditional as cond
 use Rattle.seedbed_python.specs.LambdaExpr as lamb
 from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoRead use Get
-from Rattle.seedbed_python.specs.MemoCalls use parse_primary
+from Rattle.seedbed_python.specs.PrimaryEntry use Parse as parse_primary, Available as CanStart
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.Results use Returns
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, Outcome, chain, attempt
@@ -82,7 +82,7 @@ mod _ (F : Domain) (xs : List ℕ) (old : Parser) (i d : ℕ) where
   Retry mid (Some z) = End mid z.end false → lamb.Enabled F xs mid i d
 
   abbrev Available : Type 0
-  Available = Ready old i (d - 14) model.Memoized-primary-con × ((mid : Parser) (m : Option Hit) →
+  Available = CanStart xs old i (d - 14) × ((mid : Parser) (m : Option Hit) →
       Exact parse-primary xs old mid i (d - 14) (Ok m) → Retry mid m)
 
   abbrev pub Need : Type 0

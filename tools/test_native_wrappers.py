@@ -65,7 +65,11 @@ class WrapperCalls(unittest.TestCase):
                 self.assertEqual("known.finish.ensures.model" in proof, key == "")
                 called = key in {"-in_err-found", "-else-found", ""}
                 self.assertEqual(f"known.{child}-found.ensures" in proof, called)
-                self.assertEqual(".ensures.lookup" in proof, called and token is not None)
+                self.assertEqual(".ensures.primary" in proof, called and child == "parse_primary")
+                self.assertEqual(".ensures.lookup" in proof, called and token is not None and child != "parse_primary")
+        facts = nodes.evidence("await_primary_raw", bounds, native_model.child_call, native_model.choice_evidence)
+        self.assertIn("known.parse_primary.ensures.primary", facts[""])
+        self.assertNotIn("known.parse_primary.", facts["-in-Some"])
         facts = nodes.evidence("star_expression_raw", bounds, native_model.child_call, native_model.choice_evidence)
         self.assertIn("known.starred-found.ensures.built", facts[""])
         self.assertNotIn("known.parse_expression.", facts["-in-Some"])

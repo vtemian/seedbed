@@ -925,6 +925,12 @@ primary instance currently covers a first atom followed by a stop,
 a miss, a nonadvancing match or an error. It excludes any path
 that requires a call to `primary_raw`.
 
+`linked/PrimaryEntry.antt` connects `parse_primary` to that loop.
+Only a fresh entry after descent requires the growth condition.
+Saved matches, cached misses and depth exhaustion retain the previous
+contract. Both the expression shortcut and the two alternatives of
+`await_primary_raw` can use the fresh path.
+
 `linked/Dotted.antt` supplies the child lemmas for dotted names.
 It checks the dot before advancing to look for the following name.
 An extension that misses falls back to the first name in the state

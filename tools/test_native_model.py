@@ -195,6 +195,7 @@ class ImplementationLinks(unittest.TestCase):
         for name in ("parser", "parser/expression"):
             path = f"src/{name}.rt"
             (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.primary_entry(self.root)
         native_model.expression_entry(self.root)
         for name in ("parser", "parser/expression"):
             path = f"src/{name}.rt"
@@ -203,7 +204,10 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         proof = self.lib.read_text()
         self.assertEqual(proof.count(" = raw_expression_model "), 4)
-        self.assertEqual(proof.count("parse_primary-found.ensures.lookup"), 3)
+        self.assertEqual(proof.count("parse_primary-found.ensures.primary"), 3)
+        self.assertIn("way.grow.ensures.primary", proof)
+        self.assertIn("(known.left_recursive.ensures.model, known.left_recursive.ensures.primary)", proof)
+        self.assertIn("parse_primary-returns-in_err-budget-clause-primary", proof)
         self.assertEqual(proof.count("known.expression_full.ensures.full f"), 3)
         self.assertEqual(proof.count("ends_expression.ensures.model"), 2)
         self.assertIn("way.expression_raw.ensures.expr", proof)

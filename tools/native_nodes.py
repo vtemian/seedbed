@@ -27,6 +27,7 @@ from Rattle.seedbed_python.specs.BuildNode use prefix, direct, star, await_node,
 from Rattle.seedbed_python.specs.ColdMemo use Ready
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, leaf, depth, prove
 from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.PrimaryEntry use Available as Primary
 from RattleGenerated.Prelude use List
 """
 
@@ -40,6 +41,8 @@ def rules():
 def condition(name, bounds):
     if name in NODES or name in CHOICES:
         return f"{name}-plan.1", "built"
+    if name == "parse_primary":
+        return "Primary", "primary"
     if name in bounds:
         return f"(λ xs old i d. d ≤ {bounds[name]})", "ordered"
     if name.removeprefix("parse_") in native_wrappers.MEMO["expression"]:
@@ -104,7 +107,7 @@ def evidence(name, bounds, call, choice):
         paths = {k: f"(λ ready. {v})" for k, v in paths.items()}
     elif name in CHOICES:
         a, b = CHOICES[name]
-        paths = choice(a, f"known.{b}.ensures.lookup", f"known.{a}-found.ensures.built")
+        paths = choice(a, f"known.{b}.ensures.{condition(b, bounds)[1]}", f"known.{a}-found.ensures.built")
     else:
         paths = {"": f"known.{FORWARDS[name]}.ensures.built"}
     return native_choices.descending(paths) if name.startswith("parse_") else paths

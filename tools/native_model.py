@@ -580,7 +580,7 @@ def expression_entry(target):
     def attempt(who, tail):
         return f"""inl (grind only (known.can_try_primary.ensures.model, {who}.if-can_try_primary.is),
             ({who}.sub.passed, {who}.borrow-parse_primary.new, {who}.parse_primary-found.result,
-             {who}.parse_primary-found.ensures.lookup, {tail}))"""
+             {who}.parse_primary-found.ensures.primary, {tail}))"""
 
     error = "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)"
     hit = """inr (inr (known.in-Some.field-0, grind default_tactic,
@@ -605,6 +605,20 @@ def expression_entry(target):
               "-then-ends_expression": f"(inr ({close}, {attempt('known', hit)}))",
               "": f"(inr ({close}, {fallback}))",
           }))
+
+
+def primary_entry(target):
+    paths(target, "parser", "left_recursive", memo_signature("left_recursive"), "PrimaryEntry", "Lookup", "left_primary",
+          (), MEMO_ARGS, recursive=True, witnesses=("memo_get.result", "memo_get.ensures.model"), label="primary",
+          evidence="""(elim known.after-match-memo_get.branch [
+      | inl way ↦ inl (way.in-Unknown.is, grind only (way.value-is, way.grow.ensures.primary))
+      | inr way ↦ inr (grind only way.after-match-memo_get-2.branch, way.end-state,
+          grind only (way.value-is, way.memo_found.ensures.value))
+    ])""")
+    pair = "(known.left_recursive.ensures.model, known.left_recursive.ensures.primary)"
+    paths(target, "parser/expression", "parse_primary", pattern_signature("parse_primary"), "PrimaryEntry", "Parse",
+          "primary_entry", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="primary",
+          evidence=depth_evidence("left_recursive", pair))
 
 
 def atoms(target):
@@ -3584,7 +3598,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
-               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom",
+               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry",
                "Guarded", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
@@ -3695,6 +3709,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     expression_entry(target)
     native_atoms.guards(target, paths, MEMO_ARGS[:-1])
     atoms(target)
+    primary_entry(target)
     augassign(target)
     single_node(target)
     constants(target)
