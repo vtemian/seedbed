@@ -695,17 +695,27 @@ def atoms(target, *, display=False):
           recursive=True, label=label, evidence=f"({child})")
 
 
+def followed(positive, state, success):
+    test = "followed_by_lookahead"
+    condition = "not-" + test if positive else test
+    error = f"in_err-{test}"
+    outcomes = ((f"-{error}", f"Err known.{error}.field-0"),
+                (f"-then-{condition}", "Ok false" if positive else "Ok true"),
+                ("", "Ok true" if positive else "Ok false"))
+    tail = {}
+    for branch, flag in outcomes:
+        facts = f"known.{error}.is" if flag.startswith("Err") else f"known.in_ok-{test}.is, known.if-{condition}.is"
+        last = "grind default_tactic" if branch else success
+        tail[branch] = f"""({state}, {flag},
+            grind only (known.{test}.ensures.model, {facts}), {last})"""
+    return tail
+
+
 def target_lookahead(target):
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     lib.write_text(link.replace_once(lib.read_text(), needs, "from RattleGenerated.Prelude use true, false\n" + needs))
-    tail = {}
-    for branch, flag in (("-in_err-followed_by_lookahead", "Err known.in_err-followed_by_lookahead.field-0"),
-                         ("-then-not-followed_by_lookahead", "Ok false"), ("", "Ok true")):
-        facts = "known.in_err-followed_by_lookahead.is" if flag.startswith("Err") else (
-            "known.in_ok-followed_by_lookahead.is, known.if-not-followed_by_lookahead.is")
-        tail[branch] = f"""(known.args.state.new, {flag},
-            grind only (known.followed_by_lookahead.ensures.model, {facts}), grind default_tactic)"""
+    tail = followed(True, "known.args.state.new", "grind default_tactic")
     body = child_call("parse_atom", tail, "(known.parse_atom-found.ensures.display ready)")
     name = "t_primary_atom"
     paths(target, "parser/target", name, pattern_signature(name), "TargetLookahead", "Atom", "target_primary_atom",
@@ -719,6 +729,26 @@ def target_lookahead(target):
     child = dispatch_proof(arms, "TPrimary", name, "target_base")
     paths(target, "parser", "first_round", header, "TargetLookahead", "Round", "target_first", (), MEMO_ARGS,
           recursive=True, label="target_base", evidence=f"({child})")
+
+
+def target_attributes(target):
+    finish = """(known.element-value.value, grind only (known.element-value.is, known.deref.ensures.value),
+               known.finish.ensures.model)"""
+    for positive, name, model, proof in (
+        (True, "t_primary_attribute", "Primary", "primary_attribute"),
+        (False, "attribute_target", "Target", "target_attribute"),
+    ):
+        tail = {"-then-not-at": "(grind default_tactic)"}
+        for suffix, term in followed(positive, "known.borrow-followed_by_lookahead.new", finish).items():
+            tail[suffix] = f"((λ _. {term}), grind default_tactic)"
+        body = child_call("parse_t_primary", tail, "known.parse_t_primary-found.ensures.lookup ready")
+        signature = pattern_signature(name).removeprefix("pub(super) ")
+        if not positive:
+            signature = signature.replace("\n)", "\n    ctx: ExprContext,\n)")
+        args = MEMO_ARGS[:-1] if positive else (*MEMO_ARGS[:-1], "ctx")
+        paths(target, "parser/target", name, signature, "TargetAttribute", model, proof,
+              tuple(k for k in body if k), args, recursive=True, label="target_attr",
+              evidence={k: f"(λ ready. {term})" for k, term in body.items()})
 
 
 def dotted_names(target):
@@ -4199,7 +4229,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
-               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
+               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
@@ -4335,6 +4365,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     target_sequences(target)
     target_atoms(target)
     target_lookahead(target)
+    target_attributes(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)

@@ -429,6 +429,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count(" = braces_model "), 8)
         self.assertIn("atom_braced-returns-in_err-found-3-clause-gate", proof)
 
+    def test_target_attribute_requires_opposite_lookahead_in_load_and_final_contexts(self):
+        path = "src/parser/target.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.target_attributes(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/target", original).split(),
+                         port_runtime.erase("parser/target", linked).split())
+        self.assertIn("targetattribute.Target source.now state.old state.new pos budget ctx result", linked)
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_t_primary-found.ensures.lookup ready"), 12)
+        for rule, accepted in (("t_primary_attribute", "true"), ("attribute_target", "false")):
+            term = proof.split(f"{rule}-returns-clause-target_attr known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"known.borrow-followed_by_lookahead.new, Ok {accepted}", term)
+            self.assertIn("known.element-value.value", term)
+            self.assertIn("known.finish.ensures.model", term)
+
     def test_target_primary_keeps_an_atom_only_on_positive_lookahead(self):
         names = ("parser", "parser/target")
         for name in names:

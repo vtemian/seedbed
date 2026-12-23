@@ -1019,6 +1019,12 @@ atom's end. A positive result keeps the original hit. A negative
 result turns it into a miss. Both outcomes and errors use the
 state returned by the lookahead call.
 
+`linked/TargetAttribute.antt` follows a target primary through a dot
+and a name when the recursive lookup is available. Another suffix
+keeps the attribute in load context. A final attribute instead takes
+the caller's context. Both branches read the name range from the
+token vector after lookahead and stop on a lookup or lookahead error.
+
 `linked/SequenceFront.antt` follows a required first comma in tuple
 expressions and open sequence patterns. An absent tail gives a
 singleton ending just after the comma. A matching tail keeps its
