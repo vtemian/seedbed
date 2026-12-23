@@ -67,6 +67,7 @@ private theorem eval_bindingItem :
         cases optReply q (call .initializer ctx q) <;> rfl
     all_goals rfl
   | hit dots q first =>
+    dsimp only
     cases call .binding_name ctx q with
     | fail why => cases why <;> rfl
     | hit n last second =>
