@@ -1,5 +1,5 @@
 import Spec.TypeScript.EvalPeek
-import Spec.TypeScript.Full.Incremental
+import Spec.TypeScript.Full.PrimaryReferenceRun
 
 namespace Spec.TypeScript.Full
 
@@ -10,7 +10,7 @@ def primaryTypeThis (src : Source) (call : Call Value) (ctx : Context) (pos : Na
   | .error e => .fail (.lexical e)
   | .ok t => if t.kind = .kwThis then call .type_predicate ctx pos else .fail .miss
 
-def primaryTypeSuffix (call : Call Value) (ctx : Context) (pos : Nat) : Reply Node :=
+def primaryTypeSuffix (src : Source) (call : Call Value) (ctx : Context) (pos : Nat) : Reply Node :=
   choiceReply (markReply .primary_type "asserts" pos (call .asserts_predicate ctx pos)) <|
   choiceReply (markReply .primary_type "this" pos (call .this_type ctx pos)) <|
   choiceReply (markReply .primary_type "query" pos (call .type_query ctx pos)) <|
@@ -19,11 +19,11 @@ def primaryTypeSuffix (call : Call Value) (ctx : Context) (pos : Nat) : Reply No
   choiceReply (markReply .primary_type "question" pos (call .jsdoc_question_type ctx pos)) <|
   choiceReply (markReply .primary_type "bang" pos (call .jsdoc_non_nullable_type ctx pos)) <|
   choiceReply (markReply .primary_type "jsdoc_function" pos (call .jsdoc_function_type ctx pos))
-    (.fail .miss)
+    (primaryReferenceReply src ctx pos call)
 
 def primaryTypePredicate (src : Source) (call : Call Value) (ctx : Context) (pos : Nat) : Reply Node :=
   choiceReply (markReply .primary_type "this_predicate" pos (primaryTypeThis src call ctx pos))
-    (primaryTypeSuffix call ctx pos)
+    (primaryTypeSuffix src call ctx pos)
 
 def primaryTypeReply (src : Source) (call : Call Value) (ctx : Context) (pos : Nat) : Reply Node :=
   choiceReply (markReply .primary_type "group" pos (call .parenthesized_type ctx pos)) <|
@@ -35,7 +35,7 @@ def primaryTypeReply (src : Source) (call : Call Value) (ctx : Context) (pos : N
   choiceReply (markReply .primary_type "keyword" pos (call .keyword_type ctx pos))
     (primaryTypePredicate src call ctx pos)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
+variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
 
 private theorem active (label : Alternative .primary_type) (ctx : Context) :
     enabled _ label ctx = true := by
@@ -63,27 +63,17 @@ private theorem assoc (a b c : Reply Node) :
   | hit => rfl
   | fail why => cases why <;> rfl
 
-private theorem final_choice (off : extra .jsdoc_non_nullable_type = false) (rest : Reply Node) :
-    choiceReply (markReply .primary_type "bang" pos
-      (run (incremental extra) src d .jsdoc_non_nullable_type ctx pos)) rest =
-      markReply .primary_type "bang" pos
-        (run (incremental extra) src d .jsdoc_non_nullable_type ctx pos) := by
-  rw [run, incremental_pending rfl off]
-  cases d <;> rfl
-
-theorem eval_primaryType (off : extra .jsdoc_non_nullable_type = false) :
-    eval src (run (incremental extra) src d) ctx pos primaryType =
-      primaryTypeReply src (run (incremental extra) src d) ctx pos := by
+theorem eval_primaryType :
+    eval src call ctx pos primaryType = primaryTypeReply src call ctx pos := by
   simp only [primaryType, eval_choice, eval_tag, active, ↓reduceIte, eval_ref,
-    primaryTypeReply, primaryTypePredicate, primaryTypeSuffix, assoc,
-    final_choice off]
-  erw [eval_primaryTypeThis]
+    primaryTypeReply, primaryTypePredicate, primaryTypeSuffix, primaryReferenceReply, assoc,
+    eval_primaryRecovery]
+  erw [eval_primaryTypeThis, eval_primaryOrdinary]
 
-theorem run_incremental_primary_type (d : Nat) (on : extra .primary_type = true)
-    (off : extra .jsdoc_non_nullable_type = false) :
+theorem run_incremental_primary_type (d : Nat) (on : extra .primary_type = true) :
     run (incremental extra) src (d + 1) .primary_type ctx pos =
       primaryTypeReply src (run (incremental extra) src d) ctx pos := by
   rw [run, incremental_step (body := primaryType) on rfl]
-  exact eval_primaryType (d := d) off
+  exact eval_primaryType (call := run (incremental extra) src d)
 
 end Spec.TypeScript.Full
