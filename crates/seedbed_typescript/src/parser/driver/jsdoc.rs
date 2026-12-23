@@ -10,6 +10,7 @@ use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
+#[derive(Clone, Copy)]
 pub(super) struct Lead {
     q: Request,
     saved: usize,
