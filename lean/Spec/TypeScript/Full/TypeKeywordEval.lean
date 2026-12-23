@@ -121,7 +121,7 @@ theorem run_async_arrow_head (d : Nat) :
         | error => rfl
         | ok next =>
           dsimp only
-          cases next.precedingLineBreak <;> rfl
+          by_cases hl : next.precedingLineBreak = true <;> simp [hl, markReply, Derivation.append]
     · simp [hk, markReply]
 
 end Spec.TypeScript.Full
