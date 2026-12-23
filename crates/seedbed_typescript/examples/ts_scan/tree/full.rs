@@ -2233,6 +2233,38 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
 }
 
 fn rule_context(scope: &str) -> io::Result<full::Context> {
+    let (scope, class_member) = if let Some(base) = scope.strip_suffix("ClassAsync") {
+        (
+            base,
+            Some(full::ClassMemberFlags {
+                is_async: true,
+                declared: false,
+                accessor: false,
+            }),
+        )
+    } else if let Some(base) = scope.strip_suffix("ClassMember") {
+        (
+            base,
+            Some(full::ClassMemberFlags {
+                is_async: false,
+                declared: false,
+                accessor: false,
+            }),
+        )
+    } else {
+        (scope, None)
+    };
+    let (scope, async_modifier) = match scope.strip_suffix("DeclAsync") {
+        Some(base) => (base, true),
+        None => (scope, false),
+    };
+    let (scope, declaration_export) = if let Some(base) = scope.strip_suffix("DeclDefault") {
+        (base, Some(true))
+    } else if let Some(base) = scope.strip_suffix("DeclExport") {
+        (base, Some(false))
+    } else {
+        (scope, None)
+    };
     let (scope, allow_conditional_type) = match scope.strip_suffix("Bound") {
         Some(base) => (base, false),
         None => (scope, true),
@@ -2285,6 +2317,9 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
         ambient,
         type_probe,
         jsx_entry,
+        declaration_export,
+        async_modifier,
+        class_member,
         permit_const_modifier,
         stop_at_static_block,
         ..full::Context::root()
