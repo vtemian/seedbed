@@ -1293,6 +1293,32 @@ fn accessor_fields(
     Ok((label, fields))
 }
 
+fn declaration_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    if let full::Kind::TypeAliasDeclaration(id, types, body) = kind {
+        return alias_fields(src, state, *id, types.as_ref(), *body);
+    }
+    if let full::Kind::HeritageClause(is_extends, items) = kind {
+        let token = crate::name(if *is_extends {
+            TokenKind::KwExtends
+        } else {
+            TokenKind::KwImplements
+        });
+        let types = items_json(src, state, items)?;
+        return Ok((
+            "HeritageClause",
+            format!(r#"["token","{token}"],["types",{types}]"#),
+        ));
+    }
+    if matches!(kind, full::Kind::InterfaceDeclaration(..)) {
+        return interface_fields(src, state, kind);
+    }
+    enum_fields(src, state, kind)
+}
+
 fn alias_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1623,11 +1649,9 @@ fn node_fields(
         full::Kind::JsDocFunctionReference | full::Kind::JsDocFunctionType(..) => {
             jsdoc_fields(src, state, node)?
         }
-        full::Kind::EnumDeclaration(..) | full::Kind::EnumMember(..) => enum_fields(src, state, &node.kind)?,
         full::Kind::TypeReference(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), false)?,
         full::Kind::TypeQuery(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), true)?,
-        full::Kind::ImportAttribute(..)
-        | full::Kind::ImportAttributes(..)
+        full::Kind::ImportAttribute(..) | full::Kind::ImportAttributes(..)
         | full::Kind::ImportType { .. }
         | full::Kind::TypeOfImport(_) => import_node_fields(src, state, node)?,
         full::Kind::MappedType { .. } => mapped_fields(src, state, node)?,
@@ -1650,23 +1674,12 @@ fn node_fields(
         full::Kind::CallSignature(..) | full::Kind::ConstructSignature(..) => {
             anonymous_signature_fields(src, state, &node.kind)?
         }
-        full::Kind::TypeAliasDeclaration(id, ref types, body) => {
-            alias_fields(src, state, id, types.as_ref(), body)?
-        }
-        full::Kind::HeritageClause(is_extends, ref items) => {
-            let token = crate::name(if is_extends {
-                TokenKind::KwExtends
-            } else {
-                TokenKind::KwImplements
-            });
-            let types = items_json(src, state, items)?;
-            ("HeritageClause", format!(r#"["token","{token}"],["types",{types}]"#))
-        }
-        full::Kind::InterfaceDeclaration(..) => interface_fields(src, state, &node.kind)?,
+        full::Kind::TypeAliasDeclaration(..) | full::Kind::InterfaceDeclaration(..)
+        | full::Kind::EnumDeclaration(..) | full::Kind::EnumMember(..)
+        | full::Kind::HeritageClause(..) => declaration_fields(src, state, &node.kind)?,
         FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind)?,
         SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind)?,
-        full::Kind::ParenthesizedType(_)
-        | full::Kind::OptionalType(_)
+        full::Kind::ParenthesizedType(_) | full::Kind::OptionalType(_)
         | full::Kind::RestType(_)
         | full::Kind::NamedTupleMember { .. } => tuple_type_fields(src, state, &node.kind)?,
         full::Kind::PrefixUnaryExpression { .. } | full::Kind::PostfixUnaryExpression { .. } => {
