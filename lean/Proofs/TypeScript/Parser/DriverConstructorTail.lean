@@ -1,5 +1,4 @@
 import Proofs.TypeScript.Parser.DriverPending
-import Proofs.TypeScript.Parser.FullCallTarget
 import Spec.TypeScript.Full.ConstructorRun
 import Spec.TypeScript.Full.IncrementalGrowth
 open Aeneas Aeneas.Std Result
@@ -23,10 +22,9 @@ private theorem publish_new (src : Slice U8) (s t : full.Parser) (ctx : Initial.
   let node : full.Node := ⟨⟨kw.span.start, stop⟩, full.project ctx, .NewExpression ctor.id args⟩
   have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val) node =
       some (Full.Node.construct ctx (specToken kw) v xs stop.val) := by
-    have target := means.callTarget
     unfold full.Means at means
     rw [full.decodeNode, ite_eq_left bounds]
-    simp only [node, means, resolved, Full.Node.construct, target]
+    simp only [node, means, resolved, Full.Node.construct]
     rfl
   apply WP.spec_mono (driver.publish_spec (s := t) ext.2.1 h32 hd rfl)
   rintro ⟨next, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, rel⟩)⟩

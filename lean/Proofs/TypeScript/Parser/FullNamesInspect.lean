@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.FullNamesLeaves
 import Proofs.TypeScript.Parser.FullNamesFunction
+import Proofs.TypeScript.Parser.FullCallTarget
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.full.names
@@ -130,18 +131,33 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! h.items hi
-    case TemplateExpression | TemplateLiteralType | CallExpression =>
+    case TemplateExpression | TemplateLiteralType =>
       obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! (h.child ha).combine (h.items hb)
+    case CallExpression =>
+      obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children, ← Bool.and_assoc, Full.Node.callTarget_complete] using!
+        (h.child ha).combine (h.items hb)
+    case TaggedTemplateExpression =>
+      obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
+      obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children, ← Bool.and_assoc, Full.Node.callTarget_complete] using!
+        (h.child ha).combine (h.child hb)
     case NewExpression =>
       obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
-      simpa [Full.Fields.children] using! (h.child ha).combine (h.optionalItems hb)
+      simpa [Full.Fields.children, ← Bool.and_assoc, Full.Node.callTarget_complete] using!
+        (h.child ha).combine (h.optionalItems hb)
     case ImportClause | YieldExpression =>
       obtain ⟨_, ha, rest⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp rest

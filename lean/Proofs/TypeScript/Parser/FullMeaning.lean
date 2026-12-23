@@ -328,15 +328,18 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .jSDocNonNullableType (.child value (.flag isPostfix .nil)) flags
     | .CallExpression e xs =>
       (resolve t e).bind fun left => (resolveItems src t xs).map fun args =>
+        let target := left.callTarget none
         .mk span .callExpression
-          (.child left (.optional none (.optionalMany none (.many args .nil)))) flags
+          (.child target.1 (.optional none (.optionalMany target.2 (.many args .nil)))) flags
     | .TaggedTemplateExpression e i =>
       (resolve t e).bind fun tag => (resolve t i).map fun body =>
+        let target := tag.callTarget none
         .mk span .taggedTemplateExpression
-          (.child tag (.optional none (.optionalMany none (.child body .nil)))) flags
+          (.child target.1 (.optional none (.optionalMany target.2 (.child body .nil)))) flags
     | .NewExpression e xs =>
       (resolve t e).bind fun ctor => (resolveOptionalItems src t xs).map fun args =>
-        .mk span .newExpression (.child ctor (.optionalMany none (.optionalMany args .nil))) flags
+        let target := ctor.callTarget none
+        .mk span .newExpression (.child target.1 (.optionalMany target.2 (.optionalMany args .nil))) flags
     | .JsxClosingElement i =>
       (resolve t i).map fun child => .mk span .jsxClosingElement (.child child .nil) flags
     | .NamespaceExportDeclaration i =>

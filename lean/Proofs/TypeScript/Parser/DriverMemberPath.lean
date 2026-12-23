@@ -1,5 +1,4 @@
 import Proofs.TypeScript.Parser.DriverPending
-import Proofs.TypeScript.Parser.FullCallTarget
 import Spec.TypeScript.Full.AccessRun
 import Spec.TypeScript.Full.OptionalChainRun
 import Spec.TypeScript.Full.IncrementalGrowth

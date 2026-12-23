@@ -92,10 +92,9 @@ theorem Ready.tagged_projects (h : p.Ready t) (grow : full.Extends t u) {stop : 
     (rm : full.Means p.source u item.id node) :
     p.Projects u stop (.tagged node) (.TaggedTemplateExpression p.left.id item.id) := by
   have lm := (h.rel.grow grow).2.2
-  have target := lm.callTarget
   unfold full.Means at lm rm
   rw [Projects, full.decodeNode, ite_eq_left (h.parent_bounds progress)]
-  simp only [parent, p.context, lm, rm, target, build, Full.Suffix.apply, Full.Suffix.build, h.rel.2.1]
+  simp only [parent, p.context, lm, rm, build, Full.Suffix.apply, Full.Suffix.build, h.rel.2.1]
   rfl
 
 theorem Ready.call_projects (h : p.Ready t) (grow : full.Extends t u) {stop : Usize}
@@ -104,10 +103,9 @@ theorem Ready.call_projects (h : p.Ready t) (grow : full.Extends t u) {stop : Us
     (rm : full.resolveItems p.source (full.decode p.source u.nodes.val) items = some args) :
     p.Projects u stop (.call args) (.CallExpression p.left.id items) := by
   have lm := (h.rel.grow grow).2.2
-  have target := lm.callTarget
   unfold full.Means at lm
   rw [Projects, full.decodeNode, ite_eq_left (h.parent_bounds progress)]
-  simp only [parent, p.context, lm, rm, target, build, Full.Suffix.apply, Full.Suffix.build, h.rel.2.1]
+  simp only [parent, p.context, lm, rm, build, Full.Suffix.apply, Full.Suffix.build, h.rel.2.1]
   rfl
 
 end seedbed_typescript.parser.driver.member.Path
