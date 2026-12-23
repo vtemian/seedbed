@@ -627,6 +627,7 @@ pub mod StatementDispatch
 pub mod LoopAgreement
 pub mod DeclarationAgreement
 pub mod BindingAgreement
+pub mod VariableAgreement
 pub mod SignatureAgreement
 pub mod TypeAgreement
 pub mod TypeOperandAgreement

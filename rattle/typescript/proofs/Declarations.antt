@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Declarations {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.VariableAgreement 256 as var-fields
 use Rattle.seedbed_typescript.specs.Declarations as rule
 use Rattle.seedbed_typescript.specs.VariableFields 256 as variables
 use Rattle.seedbed_typescript.specs.VariableListFields 256 as lists
@@ -677,3 +678,21 @@ pub parser-declaration-class_member-returns-clause-fields :
     needs.parser-declaration-class_member-returns-clause-fields-goal
 parser-declaration-class_member-returns-clause-fields known =
     members.derive (parser-declaration-class_member-returns-clause-derivation known).1
+
+pub parser-statement-parse_variable-returns-clause-compiler :
+    needs.parser-statement-parse_variable-returns-clause-compiler-goal
+parser-statement-parse_variable-returns-clause-compiler known = λ ok.
+    var-fields.single {allow = known.args.allow} {a = known.args.p.old} {b = known.args.p.new}
+        (parser-statement-parse_variable-returns-clause-fields known ok)
+
+pub parser-statement-parse_variables-returns-then-missing_list-clause-compiler :
+    needs.parser-statement-parse_variables-returns-then-missing_list-clause-compiler-goal
+parser-statement-parse_variables-returns-then-missing_list-clause-compiler known = λ ok.
+    var-fields.group {loop = known.args.in_for} {a = known.args.p.old} {b = known.args.p.new}
+        (parser-statement-parse_variables-returns-then-missing_list-clause-fields known ok)
+
+pub parser-statement-parse_variables-returns-clause-compiler :
+    needs.parser-statement-parse_variables-returns-clause-compiler-goal
+parser-statement-parse_variables-returns-clause-compiler known = λ ok.
+    var-fields.group {loop = known.args.in_for} {a = known.args.p.old} {b = known.args.p.new}
+        (parser-statement-parse_variables-returns-clause-fields known ok)
