@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, ◌-◌, ◌≤◌
+from Prim.Native.Nat use ℕ, zero, suc, ◌-◌, ◌≤◌
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
 from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
 from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, Usize-of_nat
@@ -27,7 +27,8 @@ from Rattle.seedbed_python.specs.Guards use Model-closing_delimiter as Close, Mo
     Model-ends_expression as End
 from Rattle.seedbed_python.specs.Items use difference
 from Rattle.seedbed_python.specs.KeywordRules use miss
-from Rattle.seedbed_python.specs.LambdaExpr use Enabled as CanRun, Full
+use Rattle.seedbed_python.specs.Conditional as cond
+use Rattle.seedbed_python.specs.LambdaExpr as lamb
 from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoRead use Get
 from Rattle.seedbed_python.specs.MemoCalls use parse_primary
@@ -75,24 +76,24 @@ shortcut src s p b = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code�
 abbrev open_expr : Rule
 open_expr src s p b = decide (can_try_primary s p b) (shortcut src s p b) (expression_full src s p b)
 
-mod _ (xs : List ℕ) (old : Parser) (i d : ℕ) where
+mod _ (F : Domain) (xs : List ℕ) (old : Parser) (i d : ℕ) where
   abbrev Retry : Parser → Option Hit → Type 0
-  Retry mid None = CanRun xs mid i d
-  Retry mid (Some z) = End mid z.end false → CanRun xs mid i d
+  Retry mid None = lamb.Enabled F xs mid i d
+  Retry mid (Some z) = End mid z.end false → lamb.Enabled F xs mid i d
 
   abbrev Available : Type 0
   Available = Ready old i (d - 14) model.Memoized-primary-con × ((mid : Parser) (m : Option Hit) →
       Exact parse-primary xs old mid i (d - 14) (Ok m) → Retry mid m)
 
   abbrev pub Need : Type 0
-  Need = Close old i d false → (Try old i d false → CanRun xs old i d) × (Try old i d true → Available)
+  Need = Close old i d false → (Try old i d false → lamb.Enabled F xs old i d) × (Try old i d true → Available)
 
   mod _ (new : Parser) (r : NativeStep) where
     abbrev Fallback : Parser → Type 0
-    Fallback mid = (last : Parser) × (last ≡ mid) × Full xs last new i d r
+    Fallback mid = (last : Parser) × (last ≡ mid) × lamb.Full F xs last new i d r
 
-    retry : (mid : Parser) → Fallback mid → Full xs mid new i d r
-    retry mid h = subst (λ u. Full xs u new i d r) h.1 h.2
+    retry : (mid : Parser) → Fallback mid → lamb.Full F xs mid new i d r
+    retry mid h = subst (λ u. lamb.Full F xs u new i d r) h.1 h.2
 
     abbrev Next : Parser → Option Hit → Type 0
     Next mid None = Fallback mid
@@ -144,7 +145,7 @@ mod _ (xs : List ℕ) (old : Parser) (i d : ℕ) where
               a.2 (first src s p q.0 bytes same pos ((λ j. budget j - 14) ∙ q.2)) ok (after a.1) in
           (h.0, follow index_code (state_code step_code) _ q.0 op h.0 q.1 h.1, h.2)
 
-      opened : Open → (Try old i d false → CanRun xs old i d) × (Try old i d true → Available) →
+      opened : Open → (Try old i d false → lamb.Enabled F xs old i d) × (Try old i d true → Available) →
           Agrees match_code hit (open_expr src s p b) r new
       unfolding Try
       opened h ready =
@@ -166,41 +167,75 @@ mod _ (xs : List ℕ) (old : Parser) (i d : ℕ) where
               ] in
           (ans.0, expression-raw-eq_def src s p b ∙ ans.1, ans.2)
 
+abbrev pub roll : ℕ → Domain
+roll zero xs old i d = d ≡ 0
+roll (suc n) xs old i d = memo.Enabled key (Need (roll n)) xs old i d
+
+abbrev pub Condition : Evidence
+Condition xs old new i d r = (n : ℕ) → cond.Conditional (roll n) xs old new i d r
+
+pub conditional_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (cond.entry (roll n)).2 xs old new i d r) → Condition xs old new i d r
+conditional_model xs old new i d r h n = cond.conditional_model (roll n) xs old new i d r (h n)
+
+abbrev pub Lambda : Evidence
+Lambda xs old new i d r = (n : ℕ) → lamb.Lambda (roll n) xs old new i d r
+
+pub lambda_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (lamb.entry (roll n)).2 xs old new i d r) → Lambda xs old new i d r
+lambda_model xs old new i d r h n = lamb.lambda_model (roll n) xs old new i d r (h n)
+
+abbrev pub Complete : Evidence
+Complete xs old new i d r = (n : ℕ) → lamb.Full (roll n) xs old new i d r
+
+pub full_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    ((n : ℕ) → (lamb.full (roll n)).2 xs old new i d r) → Complete xs old new i d r
+full_model xs old new i d r h n = lamb.full_model (roll n) xs old new i d r (h n)
+
 abbrev pub Raw : Evidence
-Raw = Claim word_code project.tree-NodeId expression-raw Need
+Raw xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId expression-raw (Need (roll n)) xs old new i d r
 
 pub raw_expression_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    Path xs old i d new r → Raw xs old new i d r
-raw_expression_model xs old new i d r h ready src s p b bytes same pos budget =
-    run xs old i d new r src s p b bytes same pos budget h ready
+    ((n : ℕ) → Path (roll n) xs old i d new r) → Raw xs old new i d r
+raw_expression_model xs old new i d r h n ready src s p b bytes same pos budget =
+    run (roll n) xs old i d new r src s p b bytes same pos budget (h n) ready
 
 abbrev Tag : Type 0
 Tag = rt.parser-Memoized
 
 abbrev pub Dispatch : memo.Contract
-Dispatch = memo.Dispatch key Need
+Dispatch xs old new i d name r = (n : ℕ) → memo.Dispatch key (Need (roll n)) xs old new i d name r
 
 pub dispatch_expr : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
     (r : NativeStep) → (name ≡ project.parser-Memoized key → Raw xs old new i d r) →
     Dispatch xs old new i d name r
-dispatch_expr = memo.dispatch key Need expression-raw (λ j src s p b. memo_dispatch-eq_def src s p b key j)
+dispatch_expr xs old new i d name r h n =
+    memo.dispatch key (Need (roll n)) expression-raw (λ j src s p b. memo_dispatch-eq_def src s p b key j)
+        xs old new i d name r (λ eq. h eq n)
 
 abbrev pub Lookup : memo.Contract
-Lookup = memo.Lookup key Need
+Lookup xs old new i d name r = (n : ℕ) → memo.Lookup key (Need (roll n)) xs old new i d name r
 
 pub lookup_expr : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
     (e : rt.parser-Memo) → Get old i name e →
     ((e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))) →
     (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
         Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
-lookup_expr = memo.lookup key Need
+lookup_expr xs old new i d name r e read saved h n =
+    memo.lookup key (Need (roll n)) xs old new i d name r e read saved (λ fresh.
+        let a = h fresh in (a.0, a.1, a.2 n, a.3))
 
 abbrev pub Enabled : Domain
-Enabled = memo.Enabled key Need
+Enabled xs old i d = (n : ℕ) × roll n xs old i d
 
 abbrev pub Expression : Evidence
-Expression = memo.Parse key Need parse-expression
+Expression xs old new i d r = (n : ℕ) → roll n xs old i d → Exact parse-expression xs old new i d r
 
 pub parse_expr : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (memo.entry key Need).2 xs old new i d r → Expression xs old new i d r
-parse_expr = memo.parse key Need parse-expression (λ j src s p b. parse-expression-eq_def src s p b j)
+    ((n : ℕ) → (memo.entry key (Need (roll n))).2 xs old new i d r) → Expression xs old new i d r
+parse_expr xs old new i d r h zero exhausted =
+    memo.parse key (Need (roll zero)) parse-expression (λ j src s p b. parse-expression-eq_def src s p b j)
+        xs old new i d r (h zero) (λ n eq. absurd (grind only (exhausted, eq)))
+parse_expr xs old new i d r h (suc n) ready =
+    memo.parse key (Need (roll n)) parse-expression (λ j src s p b. parse-expression-eq_def src s p b j)
+        xs old new i d r (h n) ready

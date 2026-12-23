@@ -170,7 +170,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count(" = conditional_model "), 10)
         self.assertEqual(proof.count("known.conditional_body-found.ensures.logic"), 9)
         self.assertEqual(proof.count("known.parse_disjunction-found.ensures.logic"), 6)
-        self.assertEqual(proof.count("known.parse_expression-found.ensures.lookup"), 3)
+        self.assertEqual(proof.count("known.parse_expression-found.ensures.expr f"), 3)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
         self.assertIn("known.in_err-found-3.field-0", proof)
         self.assertIn("known.in-Some-found-2.field-0", proof)
@@ -184,11 +184,11 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
         proof = self.lib.read_text()
         self.assertEqual(proof.count(" = lambda_model "), 8)
-        self.assertEqual(proof.count("known.conditional-found.ensures.condition"), 3)
-        self.assertEqual(proof.count("known.parse_lambdef.ensures.lambda"), 1)
+        self.assertEqual(proof.count("known.conditional-found.ensures.condition f"), 3)
+        self.assertEqual(proof.count("known.parse_lambdef.ensures.lambda f"), 1)
         self.assertEqual(proof.count("empty_arguments-args.ensures.model"), 2)
         self.assertIn("known.parse_lambda_params-found.ensures.ordered", proof)
-        self.assertIn("known.parse_expression-found.ensures.lookup", proof)
+        self.assertIn("known.parse_expression-found.ensures.expr f", proof)
 
     def test_expression_shortcut_uses_the_primary_result_only_at_a_boundary(self):
         for name in ("parser", "parser/expression"):
@@ -203,10 +203,10 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertEqual(proof.count(" = raw_expression_model "), 4)
         self.assertEqual(proof.count("parse_primary-found.ensures.lookup"), 3)
-        self.assertEqual(proof.count("known.expression_full.ensures.full"), 3)
+        self.assertEqual(proof.count("known.expression_full.ensures.full f"), 3)
         self.assertEqual(proof.count("ends_expression.ensures.model"), 2)
         self.assertIn("way.expression_raw.ensures.expr", proof)
-        self.assertIn("known.memoized.ensures.expr refl", proof)
+        self.assertIn("known.memoized.ensures.expr f refl", proof)
 
     def test_dotted_names_link_the_growth_cycle_without_changing_the_loop(self):
         files = ("src/parser.rt", "src/parser/import.rt", "proofs/Invariants.antt")

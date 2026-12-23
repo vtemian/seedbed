@@ -18,7 +18,6 @@ from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, 
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit, Found, Act, Good, Post
-from Rattle.seedbed_python.specs.ColdMemo use Ready
 from Rattle.seedbed_python.specs.Disjunction use Immediate, Enabled as Test
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, depth, prove
@@ -136,9 +135,6 @@ mod _ (k : model.TokenKind) (f : Rule) where
               (y.0, follow index_code c inc q.0 op y.0 q.1 y.1, y.2))
             (λ bad. let x = a.0.1 bad in ((success (some body), s), refl, λ j. (x.0 j, x.1 j)))
 
-abbrev FallbackExpr : Domain
-FallbackExpr xs old i d = Ready old i d model.Memoized-expression-con
-
 abbrev Done : Post
 Done mid z = ⊤
 
@@ -163,16 +159,16 @@ after_body src p b v s = elim v as (λ _. Run match_code) [
 abbrev run : Rule
 run src s p b = attempt match_code match_code (after_body src p b) (conditional-body src s p b)
 
-mod _ (xs : List ℕ) (d : ℕ) where
+mod _ (F : Domain) (xs : List ℕ) (d : ℕ) where
   abbrev ElseNeed : Post
-  ElseNeed = Next otherwise parse-expression FallbackExpr xs d Done
+  ElseNeed = Next otherwise parse-expression F xs d Done
 
   abbrev IfNeed : Post
   IfNeed = Next when parse-disjunction Test xs d ElseNeed
 
   mod _ (new : Parser) (i : ℕ) (r : NativeStep) where
     abbrev Else : Hit → Post
-    Else body mid test = Tail otherwise parse-expression FallbackExpr xs d body new r
+    Else body mid test = Tail otherwise parse-expression F xs d body new r
         (Built i body test new r) mid test
 
     abbrev If : Post
@@ -185,7 +181,7 @@ mod _ (xs : List ℕ) (d : ℕ) where
         (body : Found) → Good (choose_else src p b (some body) body) (Both (Else (project_hit body)) ElseNeed) new r
     unfolding Finish
     complete src p b bytes pos budget body mid s test same h =
-        take otherwise parse-expression FallbackExpr xs d src b bytes budget body new r (build p body test)
+        take otherwise parse-expression F xs d src b bytes budget body new r (build p body test)
             (Built i (project_hit body) (project_hit test) new r) Done
             (λ last t other eq proof. proof.0 t
                 (model.NodeKind-Expr-con (model.Expr-if_exp-con test.value body.value other.value))
@@ -199,27 +195,28 @@ mod _ (xs : List ℕ) (d : ℕ) where
         take when parse-disjunction Test xs d src b bytes budget body new r (choose_else src p b (some body) body)
             (Else (project_hit body)) ElseNeed (complete src p b bytes pos budget body) mid t body same h
 
-abbrev Needs : Domain
-Needs xs old i d = Need conditional-body Immediate (IfNeed xs d) xs old i d
+mod _ (F : Domain) where
+  abbrev Needs : Domain
+  Needs xs old i d = Need conditional-body Immediate (IfNeed F xs d) xs old i d
 
-abbrev Path : Evidence
-Path xs old new i d r = Request conditional-body Immediate (First xs d new i r) (If xs d new i r) xs old new i d r
+  abbrev Path : Evidence
+  Path xs old new i d r = Request conditional-body Immediate (First F xs d new i r) (If F xs d new i r) xs old new i d r
 
-pub apply_path : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    Path xs old new i d r → Claim word_code project.tree-NodeId run Needs xs old new i d r
-apply_path xs old new i d r h ready src s p b bytes same pos budget =
-    invoke conditional-body Immediate (First xs d new i r) (If xs d new i r) (IfNeed xs d) xs old new i d r
-        src s p b bytes same pos budget h ready (after_body src p b) (start xs d new i r src p b bytes pos budget)
+  pub apply_path : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Path xs old new i d r → Claim word_code project.tree-NodeId run Needs xs old new i d r
+  apply_path xs old new i d r h ready src s p b bytes same pos budget =
+      invoke conditional-body Immediate (First F xs d new i r) (If F xs d new i r) (IfNeed F xs d) xs old new i d r
+          src s p b bytes same pos budget h ready (after_body src p b) (start F xs d new i r src p b bytes pos budget)
 
-abbrev entry : Plan word_code project.tree-NodeId
-entry = depth word_code project.tree-NodeId (run, Needs, Path, apply_path)
+  abbrev pub entry : Plan word_code project.tree-NodeId
+  entry = depth word_code project.tree-NodeId (run, Needs, Path, apply_path)
 
-abbrev pub Enabled : Domain
-Enabled = entry.1
+  abbrev pub Enabled : Domain
+  Enabled = entry.1
 
-abbrev pub Conditional : Evidence
-Conditional = Claim word_code project.tree-NodeId conditional Enabled
+  abbrev pub Conditional : Evidence
+  Conditional = Claim word_code project.tree-NodeId conditional Enabled
 
-pub conditional_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    entry.2 xs old new i d r → Conditional xs old new i d r
-conditional_model = prove word_code project.tree-NodeId conditional entry (λ j src s p b. conditional-eq_def src s p b j)
+  pub conditional_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      entry.2 xs old new i d r → Conditional xs old new i d r
+  conditional_model = prove word_code project.tree-NodeId conditional entry (λ j src s p b. conditional-eq_def src s p b j)

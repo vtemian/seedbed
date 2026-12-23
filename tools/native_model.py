@@ -466,6 +466,10 @@ def disjunction(target):
               MEMO_ARGS[:-1], recursive=True, label="logic", evidence=depth_evidence(name, call))
 
 
+def expression_depth(cases):
+    return {path: f"(λ f. {proof})" for path, proof in cases.items()}
+
+
 def conditional(target):
     def suffix(child, label, end, number):
         absent = "-then-not-at" if number == 2 else "-then-not-at-2"
@@ -481,12 +485,12 @@ def conditional(target):
             known.{child}-found.ensures.{label}, {proof})), grind default_tactic)"""
         return cases
 
-    alternative = suffix("parse_expression", "lookup", "known.finish.ensures.model", 3)
+    alternative = suffix("parse_expression", "expr f", "known.finish.ensures.model", 3)
     test = suffix("parse_disjunction", "logic", alternative, 2)
     body = child_call("conditional_body", test, "known.conditional_body-found.ensures.logic")
-    facts = native_choices.descending(body)
+    facts = expression_depth(native_choices.descending(body))
     signature = "fn conditional(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
-    paths(target, "parser/expression", "conditional", signature, "Conditional", "Conditional", "conditional_model",
+    paths(target, "parser/expression", "conditional", signature, "ExpressionEntry", "Condition", "conditional_model",
           tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="condition")
 
 
@@ -505,7 +509,7 @@ def lambda_expression(target):
     tail = {"-then-not-at-2": "inr (grind default_tactic)"}
     for path, outcome in hit_outcomes(actions, repeat=True).items():
         tail[path] = f"""inl (grind default_tactic, (known.borrow-parse_expression.new,
-            known.parse_expression-found.result, known.parse_expression-found.ensures.lookup, {outcome}))"""
+            known.parse_expression-found.result, known.parse_expression-found.ensures.expr f, {outcome}))"""
     calls = {"-in_err-found": "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)"}
     for path, body in tail.items():
         calls[path] = f"""inr (known.in_ok-found.field-0, known.in_ok-found.is,
@@ -519,13 +523,14 @@ def lambda_expression(target):
         arms[path] = f"""λ ready. inl (grind default_tactic, (ready (grind default_tactic),
             (known.borrow-parse_lambda_params.new, known.parse_lambda_params-found.result,
             known.parse_lambda_params-found.ensures.ordered, {call})))"""
-    cases = native_choices.descending(arms)
-    paths(target, "parser/expression", "parse_lambdef", pattern_signature("parse_lambdef"), "LambdaExpr", "Lambda",
+    cases = expression_depth(native_choices.descending(arms))
+    paths(target, "parser/expression", "parse_lambdef", pattern_signature("parse_lambdef"), "ExpressionEntry", "Lambda",
           "lambda_model", tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases, label="lambda")
-    full = choice_evidence("conditional", "known.parse_lambdef.ensures.lambda", "known.conditional-found.ensures.condition")
+    full = choice_evidence("conditional", "known.parse_lambdef.ensures.lambda f",
+                           "known.conditional-found.ensures.condition f")
     signature = "fn expression_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
-    paths(target, "parser/expression", "expression_full", signature, "LambdaExpr", "Full", "full_model",
-          ("-in_err-found", "-in-Some"), MEMO_ARGS[:-1], recursive=True, evidence=full, label="full")
+    paths(target, "parser/expression", "expression_full", signature, "ExpressionEntry", "Complete", "full_model",
+          ("-in_err-found", "-in-Some"), MEMO_ARGS[:-1], recursive=True, evidence=expression_depth(full), label="full")
 
 
 def expression_entry(target):
@@ -542,7 +547,7 @@ def expression_entry(target):
           witnesses=("memo_get.result", "memo_get.ensures.model"))
     paths(target, "parser/expression", "parse_expression", pattern_signature("parse_expression"), "ExpressionEntry",
           "Expression", "parse_expr", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="expr",
-          evidence=depth_evidence("memoized", "known.memoized.ensures.expr refl"))
+          evidence=expression_depth(depth_evidence("memoized", "known.memoized.ensures.expr f refl")))
 
     def attempt(who, tail):
         return f"""inl (grind only (known.can_try_primary.ensures.model, {who}.if-can_try_primary.is),
@@ -553,7 +558,7 @@ def expression_entry(target):
     hit = """inr (inr (known.in-Some.field-0, grind default_tactic,
             inl (grind only (known.ends_expression.ensures.model, known.if-ends_expression.is),
                 grind default_tactic, known.end-state)))"""
-    full = "(known.if-can_try_primary.state, way.state-is, known.expression_full.ensures.full)"
+    full = "(known.if-can_try_primary.state, way.state-is, known.expression_full.ensures.full f)"
     retry = f"""inr (elim way.not-in-Some.branch [
           | inl empty ↦ inl (grind only (way.in_ok-found.is, empty.in-None.is), {full})
           | inr long ↦ inr (long.in-Some.field-0, grind only (way.in_ok-found.is, long.in-Some.is),
@@ -566,12 +571,12 @@ def expression_entry(target):
     close = "grind only (known.closing_delimiter.ensures.model, known.if-closing_delimiter.is)"
     paths(target, "parser/expression", "expression_raw", pattern_signature("expression_raw"), "ExpressionEntry",
           "Raw", "raw_expression_model", ("-then-closing_delimiter", "-in_err-found", "-then-ends_expression"), MEMO_ARGS[:-1],
-          recursive=True, label="expr", evidence={
+          recursive=True, label="expr", evidence=expression_depth({
               "-then-closing_delimiter": f"(inl ({close}, grind default_tactic))",
               "-in_err-found": f"(inr ({close}, {attempt('known', error)}))",
               "-then-ends_expression": f"(inr ({close}, {attempt('known', hit)}))",
               "": f"(inr ({close}, {fallback}))",
-          })
+          }))
 
 
 def dotted_names(target):

@@ -865,14 +865,12 @@ the disjunction cache itself.
 and the alternative after `else`. Missing keywords and unmatched
 suffixes return the original body with the latest parser state.
 A child error propagates immediately. Only a complete conditional
-allocates an `IfExp` node. The alternative still needs a saved
-expression result or an exhausted depth budget.
+allocates an `IfExp` node.
 
 `linked/LambdaExpr.antt` follows `expression_full` into `parse_lambdef`
 only after a conditional miss. The lambda keyword test works at
 any depth. After that keyword, the current parameter proof requires
-at most one remaining depth unit. The body uses the same expression
-cache condition as a conditional alternative.
+at most one remaining depth unit.
 
 `linked/ExpressionEntry.antt` covers the expression cache and
 `expression_raw`, including the closing delimiter shortcut. An
@@ -882,6 +880,12 @@ restarts the full parser at the original position and depth with the
 primary call's final state. A primary error propagates immediately.
 The primary call still needs a saved result. Seven memoized rules
 still need fresh dispatch proofs.
+
+`ExpressionEntry.roll` lets the alternative of a conditional and
+the body of a lambda use the same expression proof recursively.
+Index zero covers depth exhaustion. Each successor follows another
+expression call, including an unknown cache entry, subject to the
+child rules' conditions. The index occurs only in proofs.
 
 `linked/StopGrowth.antt` checks the stopping decision for every rule,
 position and candidate end. Only a primary expression with an end
