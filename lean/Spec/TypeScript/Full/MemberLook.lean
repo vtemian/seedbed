@@ -1,0 +1,103 @@
+import Spec.TypeScript.Full.ModifierEval
+import Spec.TypeScript.Full.TypeMemberEval
+
+namespace Spec.TypeScript.Full
+
+open Initial
+
+def memberDirect (k : TokenKind) : Bool :=
+  k == .leftParen || k == .less || k == .kwGet || k == .kwSet
+
+def memberLiteral (t : Token) : Bool :=
+  propertyWord t || t.kind == .stringLiteral || t.kind == .numericLiteral || t.kind == .bigIntLiteral
+
+def memberLast (src : Source) (ctx : Context) (seen : Bool) (t : Token) : Bool :=
+  if memberLiteral t then
+    match scan src t.span.stop .normal ctx.mode with
+    | .error _ => false
+    | .ok after => afterMemberName after
+  else t.kind == .leftBracket || (seen && afterMemberName t)
+
+def memberWords (src : Source) (ctx : Context) (seen : Bool) (pos : Nat) : Nat → Bool
+  | 0 => false
+  | fuel + 1 =>
+    match scan src pos .normal ctx.mode with
+    | .error _ => false
+    | .ok t =>
+      if (modifierSelect t.kind).isSome then memberWords src ctx true t.span.stop fuel
+      else memberLast src ctx seen t
+
+def memberLook (src : Source) (ctx : Context) (seen : Bool) (pos fuel : Nat) : Bool :=
+  match scan src pos .normal ctx.mode with
+  | .error _ => false
+  | .ok t => (!seen && memberDirect t.kind) || memberWords src ctx seen pos fuel
+
+def memberAhead (src : Source) (ctx : Context) (pos : Nat) :=
+  memberLook src ctx false pos (src.length - pos + 1)
+
+def tokenChoice (accept : Token → Bool) (src : Source) (ctx : Context) (pos : Nat) : Reply Token :=
+  match scan src pos .normal ctx.mode with
+  | .error e => .fail (.lexical e)
+  | .ok t => if accept t then .hit t t.span.stop {tokens := [t]} else .fail .miss
+
+variable {src : Source} {call : Call Value} {r : Rule} {ctx : Context} {pos start : Nat}
+
+theorem eval_modifierToken :
+    eval src call ctx pos (modifierToken (r := r)) =
+      tokenChoice (fun t => (modifierSelect t.kind).isSome) src ctx pos := by
+  have eq (k : TokenKind) :
+      (NameRole.property.accepts k && k != .eof &&
+        (staticModifier :: modifierKeywords).any (fun leaf => leaf.token == k)) =
+        (modifierSelect k).isSome := by cases k <;> rfl
+  rw [modifierToken, eval, eval, tokenChoice]
+  cases scan src pos .normal ctx.mode with
+  | error => rfl
+  | ok t =>
+    rw [← eq]
+    by_cases accept : NameRole.property.accepts t.kind = true
+    · simp [accept, NameRole.accepts_ne_eof accept, jsxEscape]
+    · simp [accept]
+
+theorem eval_literalPropertyToken :
+    eval src call ctx pos (literalPropertyToken (r := r)) = tokenChoice memberLiteral src ctx pos := by
+  simp only [literalPropertyToken, tok, eval, tokenChoice]
+  cases scan src pos .normal ctx.mode with
+  | error => rfl
+  | ok t =>
+    unfold memberLiteral propertyWord
+    cases t.kind <;> rfl
+
+def wordsResult (src : Source) (ctx : Context) (start : Nat) (seen : Bool) :
+    Reply (List Token) → Reply Unit
+  | .fail why => .fail why.speculate
+  | .hit xs p _ =>
+    match scan src p .normal ctx.mode with
+    | .error _ => .fail .miss
+    | .ok t =>
+      if memberLast src ctx (seen || !xs.isEmpty) t then .hit () start {} else .fail .miss
+
+theorem wordsResult_eq (seen : Bool) (fuel : Nat) (room : src.length - pos < fuel) :
+    wordsResult src ctx start seen
+      (gather (fun p => tokenChoice (fun t => (modifierSelect t.kind).isSome) src ctx p) pos fuel) =
+      if memberWords src ctx seen pos fuel then .hit () start {} else .fail .miss := by
+  induction fuel generalizing pos seen with
+  | zero => exact False.elim (Nat.not_lt_zero _ room)
+  | succ fuel ih =>
+    rw [gather, tokenChoice, memberWords]
+    cases hs : scan src pos .normal ctx.mode with
+    | error => rfl
+    | ok t =>
+      cases hm : (modifierSelect t.kind).isSome with
+      | false => simp [wordsResult, hs]
+      | true =>
+        have ne : t.kind ≠ .eof := by intro h; rw [h] at hm; contradiction
+        have step := scan_progress hs ne
+        have bound := Nat.lt_of_lt_of_le
+          (Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le step.1 step.2) step.1)
+          (Nat.le_of_lt_succ room)
+        simp only [↓reduceIte, ite_eq_right (Nat.not_le.mpr step.1)]
+        rw [← ih true bound]
+        cases gather (fun p => tokenChoice (fun t => (modifierSelect t.kind).isSome) src ctx p)
+          t.span.stop fuel <;> simp [wordsResult]
+
+end Spec.TypeScript.Full
