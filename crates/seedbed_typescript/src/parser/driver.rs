@@ -17,6 +17,7 @@ mod constructor;
 mod decorator;
 mod decorators;
 mod delimited_arrow;
+mod generic_arrow_head;
 mod groups;
 mod groups_join;
 mod groups_static;
@@ -479,6 +480,9 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Delimited(DelimitedRule::ParameterList) => parameter_probe::start(src, state, inner),
         Rule::Delimited(DelimitedRule::TypeParameters) => comma::type_parameters(src, state, inner),
         Rule::Node(NodeRule::TypeParameter) => type_parameter::start(src, state, inner),
+        Rule::Delimited(DelimitedRule::GenericArrowHead) => {
+            generic_arrow_head::start(src, state.mode, inner)
+        }
         Rule::Delimited(DelimitedRule::ParenthesizedHead) => comma::parenthesized(inner),
         Rule::Delimited(DelimitedRule::TypeArguments) => {
             angle::start(src, state.mode, inner, angle::Site::Type)
