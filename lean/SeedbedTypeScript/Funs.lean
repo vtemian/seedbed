@@ -21958,7 +21958,7 @@ def parser.driver.decorator.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::decorator::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/decorator.rs', lines 56:0-73:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/decorator.rs', lines 56:0-75:1 -/
 def parser.driver.decorator.finish
   (src : Slice Std.U8) (state : parser.full.Parser)
   (head : parser.driver.decorator.Head)
@@ -23995,7 +23995,7 @@ def parser.driver.template.after_span
       ok (parser.driver.Step.Done reply, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::this_parameter::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/this_parameter.rs', lines 16:0-37:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/this_parameter.rs', lines 16:0-41:1 -/
 def parser.driver.this_parameter.start
   (src : Slice Std.U8) (state : parser.full.Parser)
   (inner : parser.full.Request) :
@@ -24029,7 +24029,7 @@ def parser.driver.this_parameter.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::this_parameter::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/this_parameter.rs', lines 39:0-60:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/this_parameter.rs', lines 43:0-64:1 -/
 def parser.driver.this_parameter.finish
   (state : parser.full.Parser) (head : parser.driver.this_parameter.Head)
   (reply : core.result.Result parser.dispatch.Value parser.dispatch.StageError)
