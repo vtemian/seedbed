@@ -61,9 +61,14 @@ def ValueRel {B : Type} (src : Source) (out : full.Parser) (v : Value) (x : B) (
 def NodeValue (src : Source) (out : full.Parser) (x : Value) (v : Full.Node) (stop : Nat) : Prop :=
   ∃ p, x = .Node p ∧ full.NodeRel src out p v stop
 
+def ItemsValue (src : Source) (out : full.Parser) (x : Value) (v : Initial.Items Full.Node)
+    (stop : Nat) : Prop :=
+  ∃ p, x = .Items p ∧ full.ItemsRel src out p v stop
+
 private def resultRel (src : Source) : (kind : Initial.ResultKind) →
     full.Parser → Value → Initial.ResultKind.interpret Full.Node Full.Delimited kind → Nat → Prop
   | .node => NodeValue src
+  | .items => ItemsValue src
   | _ => ValueRel src
 
 def ElementValue (src : Source) (out : full.Parser) (x : Value) (v : Full.Node) (stop : Nat) : Prop :=
@@ -91,7 +96,7 @@ private theorem result_value {src : Source} {kind : Initial.ResultKind} {out : f
     {v : Initial.ResultKind.interpret Full.Node Full.Delimited kind} {stop : Nat}
     (h : resultRel src kind out x v stop) : ValueRel src out x v stop := by
   cases kind
-  case node =>
+  case node | items =>
     obtain ⟨p, rfl, rel⟩ := h
     exact ⟨v, HEq.rfl, rel⟩
   all_goals exact h
@@ -161,9 +166,9 @@ private theorem liftNode_spec {src : Source} {s : full.Parser}
 private theorem liftItems_spec {src : Source} {s : full.Parser}
     {m : Result (ParsedResult full.Items × full.Parser)}
     {answer : Initial.Reply (Initial.Items Full.Node)} (h : m ⦃ r out => full.ItemsPost src s r out answer ⦄) :
-    liftItems m ⦃ r out => StagePost (ValueRel src) s r out answer ⦄ :=
-  liftResult_spec (target := ValueRel src) .Items (fun _ => rfl) (fun _ => rfl)
-    (fun _ _ n _ rel => ⟨n, HEq.rfl, rel⟩) h
+    liftItems m ⦃ r out => StagePost (ItemsValue src) s r out answer ⦄ :=
+  liftResult_spec (target := ItemsValue src) .Items (fun _ => rfl) (fun _ => rfl)
+    (fun _ p _ _ rel => ⟨p, rfl, rel⟩) h
 
 private theorem liftAt_spec {src : Source} {s : full.Parser}
     {m : Result (ParsedResult (full.Parsed × Usize) × full.Parser)}
