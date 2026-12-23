@@ -83,8 +83,9 @@ private theorem eval_signedPair {r : Rule} {plus minus : Alternative r} {require
       else if t.kind = .minus then
         signedTailReply src ctx pos r minus.val t required (Node.inContext ctx t.span .minusToken .nil)
       else .fail .miss := by
-  rw [eval_choice, eval_signedModifier (sign := .plus) hs hp (by decide) hn,
-    eval_signedModifier (sign := .minus) hs hm (by decide) hn]
+  rw [eval_choice,
+    eval_signedModifier (sign := .plus) (kind := .plusToken) (fields := .nil) hs hp (by decide) hn,
+    eval_signedModifier (sign := .minus) (kind := .minusToken) (fields := .nil) hs hm (by decide) hn]
   by_cases hk : t.kind = .plus
   · simp [hk, signed_retry]
   · simp only [ite_eq_right hk]

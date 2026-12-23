@@ -56,7 +56,8 @@ theorem run_jsdoc_namepath_type {src : Source} {ctx : Context} {pos : Nat} (d : 
           · simp only [ite_eq_left hx]
             cases scan src t.span.stop .normal ctx.mode with
             | error => rfl
-            | ok next => cases next.leading <;> rfl
+            | ok next =>
+              cases hl : next.leading <;> simp [hl, markReply, Derivation.append]
           · simp only [ite_eq_right hx]; rfl
         · simp [ht, markReply]
     · simp [hk, markReply]
