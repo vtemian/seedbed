@@ -52,7 +52,23 @@ def parenReply (form : ParenForm) (src : Source) (ctx : Context) (pos : Nat)
 abbrev argumentsFinish := parenFinish .arguments
 abbrev argumentsReply := parenReply .arguments
 
-private theorem eval_parenClose {r : Rule} (form : ParenForm) :
+theorem parenFinish_committed {form : ParenForm} {src : Source} {ctx : Context}
+    {start : Nat} {items : Items Node} :
+    parenFinish form src ctx start items ≠ .fail .miss := by
+  unfold parenFinish
+  split
+  · simp
+  split <;> simp
+
+theorem parenFinish_settled {form : ParenForm} {src : Source} {ctx : Context}
+    {start : Nat} {items : Items Node} (r : Rule) :
+    parenFinish form src ctx start items ≠ .fail (.pending r) := by
+  unfold parenFinish
+  split
+  · simp
+  split <;> simp
+
+theorem eval_parenClose {r : Rule} (form : ParenForm) :
     eval (owner := r) src call ctx pos (.cut form.right) =
       match scan src pos .normal ctx.mode with
       | .error e => .fail (.lexical e)
@@ -73,8 +89,8 @@ private theorem eval_parenClose {r : Rule} (form : ParenForm) :
     | ok t => by_cases hk : t.kind = .rightParen <;> simp [hk, cutReply, ParenForm.offset]
 
 theorem eval_paren (form : ParenForm) (item : Body form.rule Node) :
-    markReply form.rule form.label pos (eval src call ctx pos
-      (.map (fun e => (⟨e.span, e.value⟩ : Delimited))
+    markReply form.rule form.label pos (eval (owner := form.rule) src call ctx pos
+      (.map (fun (e : Enclosed (Items Node)) => (⟨e.span, e.value⟩ : Delimited))
         (.delimited (tok .leftParen) (.commaItems item true true) form.right))) =
       parenReply form src ctx pos (fun p => eval src call ctx p item) := by
   rw [eval, Form.delimited, eval, eval, tok, eval, parenReply]
