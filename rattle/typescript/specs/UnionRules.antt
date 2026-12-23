@@ -3,7 +3,7 @@ mod UnionRules (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use depth-limit, Step, enter, mark, close, Expect, Skip
 from Rattle.seedbed_typescript.specs.OperandRules cap use Rule, OperandParse, callable, function-test, BaseSyntax, OperandTypeCalls
-from Rattle.seedbed_typescript.specs.TypeEntry cap use Constructor, Operand
+from Rattle.seedbed_typescript.specs.TypeEntry cap use type-start, type-return, Constructor, Operand
 from Rattle.seedbed_typescript.specs.SeparatedTypes use Guard, Phase, entry, body, Separated, SeparatedCalls
 from Rattle.seedbed_typescript.specs.CallableRules cap use CallableCalls, FailedTestCalls
 from Rattle.seedbed_typescript.specs.Prediction use FunctionTestCalls
@@ -49,8 +49,8 @@ Bound base mode a q = (p : Parser) × Head base mode a p × Extends mode p × Sk
 
 pub data Derive (base : Rule) : Phase → Parser → Parser → Step → Type 0 where
     scoped : {mode : Bool} {a x b : Parser} {r : Step} →
-        Derive base (body mode) (record a { in_async = false; generator = false }) x r →
-        b ≡ record x { in_async = a.in_async; generator = a.generator } → Derive base (entry mode) a b r
+        Derive base (body mode) (type-start a) x r →
+        b ≡ type-return a x → Derive base (entry mode) a b r
     exhausted : {mode : Bool} {a b : Parser} {e : Diagnostic} → cap ≤ a.depth →
         b ≡ a → e ≡ depth-limit a → Derive base (body mode) a b (Err e)
     binding-error : {mode : Bool} {a b : Parser} {e : Diagnostic} → a.depth < cap →

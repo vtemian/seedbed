@@ -3,7 +3,7 @@ mod TypeDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Roots use Builds
-from Rattle.seedbed_typescript.specs.TypeEntry cap use Body, EntryMode, enter, Syntax
+from Rattle.seedbed_typescript.specs.TypeEntry cap use type-start, type-return, Body, EntryMode, enter, Syntax
 from Rattle.seedbed_typescript.specs.UnionRules cap use Derive, scoped, TypeCalls
 from Rattle.seedbed_typescript.specs.SeparatedTypes use body
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use AnnotationMode, AliasType, AliasTypeCalls
@@ -31,9 +31,9 @@ Entries n = (mode : Bool) (a : Parser) → Ready cap 3 a → cost cap 1 a < n �
 
 pub total : (mode : Bool) (a : Parser) → Ready cap 3 a → Expressions (cost cap 1 a) → Answer cap (Entry mode) a
 total mode a cur evaluate =
-    let p = record a { in_async = false; generator = false } in
+    let p = type-start a in
     let d = evaluate mode p cur (grind only (cur.1)) in
-    let b = record d.0 { generator = a.generator; in_async = a.in_async } in
+    let b = type-return a d.0 in
     let built : d.1 ≡ Ok tt → Builds Syntax a b = λ ok.
         let parsed = (d.2.2.2 ok).0 in (parsed.2, parsed.3, parsed.4) in
     (b, d.1, (node (scoped d.2.0 refl) d.2.1, enter d.2.2 refl, refl, refl, built), d.3)

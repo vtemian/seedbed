@@ -369,17 +369,20 @@ pub(super) fn parse_type(p: &mut Parser, conditional: bool) -> Step
     ensures grammar { joins.Derive links.BaseType (joins.entry conditional) p.old p.new result }
     ensures run { links.Run (links.typed conditional p.old p.new result) }
     ensures context { p.new.generator ≡ p.old.generator × p.new.in_async ≡ p.old.in_async }
+    ensures decoration { p.new.decorator_await ≡ p.old.decorator_await }
     ensures form { result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    let outer = (p.in_async, p.generator);
+    let outer = (p.in_async, p.generator, p.decorator_await);
     p.in_async = false;
     p.generator = false;
-    prove! { p.old ≡ record args.p.old { in_async = false; generator = false } };
+    p.decorator_await = false;
+    prove! { p.old ≡ record args.p.old { in_async = false; generator = false; decorator_await = false } };
     let parsed = type_expression(p, conditional);
     p.in_async = outer.0;
     p.generator = outer.1;
+    p.decorator_await = outer.2;
     parsed
 }
 

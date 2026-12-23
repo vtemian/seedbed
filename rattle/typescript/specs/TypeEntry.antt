@@ -84,10 +84,16 @@ Body conditional a b r =
     Dispatch a b r × Frame a b ×
     (r ≡ Ok tt → Parsed a b × (conditional ≡ false → ¬ ((last b).kind ≡ 195))) × MissingResult a b r
 
+abbrev pub type-start : Parser → Parser
+type-start a = record a { in_async = false; generator = false; decorator_await = false }
+
+abbrev pub type-return : Parser → Parser → Parser
+type-return a x = record x { in_async = a.in_async; generator = a.generator; decorator_await = a.decorator_await }
+
 pub data EntryMode (conditional : Bool) (a : Parser) : Parser → Step → Type 0 where
     enter : {x b : Parser} {r : Step} →
-        Body conditional (record a { in_async = false; generator = false }) x r →
-        b ≡ record x { in_async = a.in_async; generator = a.generator } → EntryMode conditional a b r
+        Body conditional (type-start a) x r →
+        b ≡ type-return a x → EntryMode conditional a b r
 
 abbrev pub Entry : Parser → Parser → Step → Type 0
 Entry = EntryMode true

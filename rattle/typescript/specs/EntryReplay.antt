@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, Bool, Ok, Err, false, ◌<◌, ◌≤◌, inl, inr
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use frame-extend, Step
-from Rattle.seedbed_typescript.specs.TypeEntry use EntryMode, Dispatch, Body, enter
+from Rattle.seedbed_typescript.specs.TypeEntry use type-start, EntryMode, Dispatch, Body, enter
 from Rattle.seedbed_typescript.specs.Replay use Clear, refusal
 from Rattle.seedbed_typescript.specs.PredictionReplay use probe
 
@@ -32,6 +32,6 @@ body {lo} {a = a} {b} larger ok d =
 
 pub entry : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → EntryMode lo mode a b r → EntryMode hi mode a b r
-entry {mode = mode} {a} larger ok (enter {x} d restore) =
-    enter {x = x} (body {conditional = mode} {a = record a { in_async = false; generator = false }}
+entry {lo} {mode = mode} {a} larger ok (enter {x} d restore) =
+    enter {x = x} (body {conditional = mode} {a = type-start lo a}
         {b = x} larger ok d) restore

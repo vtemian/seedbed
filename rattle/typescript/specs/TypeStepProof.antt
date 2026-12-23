@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, enter, depth-limit, mark, close
 from Rattle.seedbed_typescript.specs.SeparatedTypes use Phase, entry, body
 from Rattle.seedbed_typescript.specs.UnionRules cap use Derive, Extends
-from Rattle.seedbed_typescript.specs.TypeEntry cap use Constructor
+from Rattle.seedbed_typescript.specs.TypeEntry cap use type-start, type-return, Constructor
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, Run, BaseSyntax, TypeCalls
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Then, bind, Token, token
 from Rattle.seedbed_typescript.specs.TypeOperandProof cap use Basic
@@ -85,14 +85,14 @@ choice flag basic a b c r s (normal l) (normal u) =
 
 abbrev pub Plan : Phase → Clause
 Plan (entry flag) mode a b r =
-    (x : Parser) × Sub (body flag) mode (record a { in_async = false; generator = false }) x r ×
-    b ≡ record x { in_async = a.in_async; generator = a.generator }
+    (x : Parser) × Sub (body flag) mode (type-start a) x r ×
+    b ≡ type-return a x
 Plan (body flag) mode a b r =
     (cap ≤ a.depth × b ≡ a × r ≡ Err (depth-limit a)) ⊎ (a.depth < cap × Choice flag mode a b r)
 
 pub agree : (phase : Phase) → Agrees Basic → Agrees (Plan phase)
 agree (entry flag) _ a _ _ r s l u =
-    grind only (sub (body flag) (record a { in_async = false; generator = false }) l.0 u.0 r s l.1 u.1, l.2, u.2)
+    grind only (sub (body flag) (type-start a) l.0 u.0 r s l.1 u.1, l.2, u.2)
 agree (body _) _ _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
 agree (body _) _ _ _ _ _ _ (inl l) (inr u) = absurd (grind only (l.0, u.0))
 agree (body _) _ _ _ _ _ _ (inr l) (inl u) = absurd (grind only (l.0, u.0))
