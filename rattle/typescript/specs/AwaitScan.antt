@@ -1,6 +1,7 @@
-from RattleGenerated.Prelude use ℕ, List, Bool, true, false, eqb, inl, inr, refl, ◌⊎◌, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌
-from Prim.Native.Nat use suc
-from native.List use get_elem?
+from RattleGenerated.Prelude use ℕ, List, length, [], ◌∷◌, ◌++◌, Bool, true, false, eqb, inl, inr, refl, ◌⊎◌, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌
+from Prim.Native.Nat use suc, zero as z
+from Rattle.core.specs.Lemmas.Auto use with_elements
+from native.List use get_elem?, get_or-append, get_elem?-eq-get_or
 from std.Option use some
 from Rattle.seedbed_typescript.types use parser-Node as Node
 from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add, empty, snoc, zero
@@ -91,3 +92,23 @@ skip {hi = hi} {n = n} cur lt eq hit right left flag last bad =
           | inl ok ↦ absurd (bad ((flag h.1 h.5).1 ok.1, ok.0.0, grind only (eq, before, ok.0.1)))
           | inr pre ↦ pre
         ], λ pre. h.6.1 (inr pre))))
+
+within : (xs : List Bool) (i : ℕ) {b : Bool} → get_elem? xs i ≡ some b → i < length xs
+within [] _ h = absurd (grind only (h))
+within (_ ∷ _) z _ = grind with_elements
+within (_ ∷ xs) (suc i) h = grind only (within xs i h, with_elements)
+
+pub push : {s : List ℕ} {xs : List Node} {flags : List Bool} {i : ℕ} {n : Node} {b : Bool} →
+    Table s xs flags → length flags ≡ i → get_elem? xs i ≡ some n → Flag s xs i n b →
+    Table s xs (flags ++ [ b ])
+push {flags = flags} {i} {n} {b} table size read row j m bit hit seen =
+    let room : j < length (flags ++ [ b ]) = within (flags ++ [ b ]) j seen in
+    let cases : (j < length flags) ⊎ (j ≡ i) = grind only (room, size, with_elements) in
+    elim cases [
+      | inl earlier ↦ table j m bit hit (grind only (seen, get_or-append flags [ b ] bit j earlier,
+          get_elem?-eq-get_or flags bit earlier, get_elem?-eq-get_or (flags ++ [ b ]) bit room))
+      | inr last ↦
+          let node : m ≡ n = grind only (read, hit, last) in
+          let same : bit ≡ b = grind only (seen, last, size, with_elements) in
+          rw node (rw same (rw last row))
+    ]

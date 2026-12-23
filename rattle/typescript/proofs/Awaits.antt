@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Awaits {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+from Rattle.core.specs.Lemmas.Auto use with_elements
 use Rattle.seedbed_typescript.specs.AwaitRole as role
 use Rattle.seedbed_typescript.specs.AwaitScan as marks
 
@@ -28,3 +29,10 @@ pub parser-awaits-marked_child-returns-clause-children :
     needs.parser-awaits-marked_child-returns-clause-children-goal
 parser-awaits-marked_child-returns-clause-children known =
     marks.end known.loop-pos.invariant known.loop-pos-test.is
+
+pub parser-awaits-await_flags-loop-i-preserved :
+    needs.parser-awaits-await_flags-loop-i-preserved-goal
+parser-awaits-await_flags-loop-i-preserved known =
+    let flags = marks.push known.loop-i.invariant.2 known.loop-i.invariant.1
+        known.element-nodes.is known.node_flag-b.ensures.own in
+    (grind, grind with_elements, rw known.push.ensures.value flags)

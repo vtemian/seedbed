@@ -124,9 +124,52 @@ fn node_flag(s: &[u8], nodes: &[Node], flags: &[bool], i: usize, n: Node) -> boo
     await_name(s, n) || marked_child(s, nodes, flags, n.first, i, n.kind)
 }
 
+#[total]
+fn await_flags(s: &[u8], nodes: &[Node], hi: usize) -> Vec<bool>
+    requires { hi ≤ length nodes.now }
+    ensures table { length result ≡ hi × marks.Table s.now nodes.now result }
+{
+    let mut flags = Vec::new();
+    let mut i = 0;
+    while i < hi {
+        let b = node_flag(s, nodes, &flags, i, nodes[i]);
+        flags.push(b);
+        i += 1;
+    }
+    flags
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Node, active, await_name, child_role, marked_child, node_flag, parse, passes, previous};
+    use super::{Node, active, await_flags, await_name, child_role, marked_child, node_flag, parse, passes, previous};
+
+    fn flags(source: &[u8], own: bool, file: bool) {
+        let Ok(nodes) = parse(source, false) else {
+            assert!(false);
+            return;
+        };
+        let hi = nodes.len() - 2;
+        let table = await_flags(source, &nodes, hi);
+        assert_eq!(table.len(), hi);
+        assert_eq!(table[hi - 1], own);
+        assert_eq!(marked_child(source, &nodes, &table, 0, hi, 308), file);
+    }
+
+    #[test]
+    fn statement_and_file_await_flags() {
+        flags(b"function f(@await() x:T) {}", true, false);
+        flags(b"function f(){await(p)}", false, false);
+        flags(b"class C { [await(p)](){} }", true, true);
+        flags(b"class C { f(){await(p)} }", false, false);
+        flags(b"const await = 1;", false, false);
+        flags(b"if(p) await(q);", true, true);
+        flags(b"obj.await;", false, false);
+        flags(b"await: x;", true, true);
+        flags(b"enum T { P=await(p) }", false, false);
+        flags(b"namespace N { await(p); }", false, false);
+        flags(b"function f(@await() x:T) {} await(p); f();", false, true);
+        flags(b"await(p); function f(@await() x:T) {}", true, true);
+    }
 
     #[test]
     fn only_eligible_direct_children_contribute() {
