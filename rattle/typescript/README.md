@@ -543,17 +543,28 @@ the instantiation, indexes it and then constructs the result. In
 the bracket instead starts a computed class key. Reversing the decorator
 guard broke two AnTT obligations.
 
-The last full verified run below is at `48261f7c`. All 39 Rattle unit tests passed
+The 135 additional decorator and arrow cases include
+`async function f(@await() x:T) {}` and `export function f(@await() x:T) {}`.
+The former accepts a call and the latter requires diagnostic 1109.
+[Parameter parsing](src/parser/declaration.rt) uses the enclosing await
+context for decorators, including the export flag on a function, and
+the inner function context for initializers. The [arrow probe](specs/ArrowLook.antt)
+can rule out a tentative parameter list from the next tokens. A diagnostic
+inside a speculative decorator survives only when the parser commits to
+that path. Replacing the enclosing context with the inner one in the
+specification broke both success and failure proofs.
+
+The last full verified run below is at `331e1baf`. All 43 Rattle unit tests passed
 on a separate run with the Bazel test result cache disabled. The benchmark section
 records the hashes of the executables used for these comparisons.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 11,142 | 9,168 | 20,310/20,310 | 20,310/20,310 |
+| Fixtures and generated cases | 11,207 | 9,238 | 20,445/20,445 | 20,445/20,445 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 11,569 | 9,777 | 21,346/21,346 | 21,346/21,346 |
+| Total | 11,634 | 9,847 | 21,481/21,481 | 21,481/21,481 |
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -2568,13 +2579,12 @@ TypeScript includes them. In `type T = /*c*/ *;` the star node starts
 at byte 15 here and at byte 9 in TypeScript.
 
 Run `node oracle.mjs tree contexts ../bazel-bin/typescript/tree`
-to compare six additional cases. The optimized executable at `48261f7c`
-matched all six raw scans and only the nested function's tree. Both
-variadic JSDoc types with a line-leading star are valid in TypeScript.
-The parser here reports 1005. It rejects the valid decorator in
-`async function f(@await() x:T) {}` and accepts its invalid counterpart in
-`export function f(@await() x:T) {}`. In `await(p); export {};`, it builds
-a call where TypeScript reparses the statement as an await expression.
+to compare six additional cases. The optimized executable at `331e1baf`
+matched all six raw scans and three tree or diagnostic results. The
+async, exported and nested functions agree. Both variadic JSDoc types with
+a line-leading star are valid in TypeScript. The parser here reports 1005.
+In `await(p); export {};`, it builds a call where TypeScript reparses
+the statement as an await expression.
 
 Nested ambiguous conditionals can reparse the same suffix repeatedly.
 The termination proof gives no polynomial time bound.
@@ -2582,14 +2592,14 @@ The termination proof gives no polynomial time bound.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `48261f7c` matched 10 of 18, outside the table above.
+The verified build at `331e1baf` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `48261f7c` matched 23 of 30, including all
+The verified build at `331e1baf` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -2599,7 +2609,7 @@ end of 23. The structural check excludes inverted spans.
 
 For generic tags run
 `node oracle.mjs tree jsx-generic-recovery ../bazel-bin/typescript/tree`.
-The verified build at `48261f7c` matched 216 of 224 first diagnostics.
+The verified build at `331e1baf` matched 216 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. The parser stops at
 1003 at byte 15. All 272 raw scanner comparisons across the three recovery
@@ -2634,8 +2644,19 @@ against [the generated relation](specs/CompilerKinds.antt). This relation
 uses the parser call names, the two numeric jump arguments and the three
 alternatives for a `for` statement. The actual `parse_statement` has
 a postcondition for those cases. Changing the expected root for
-`continue` from 252 to 253 broke `KindAgreement.direct`. Declarations
-and lookahead still need their own equivalence arguments.
+`continue` from 252 to 253 broke `KindAgreement.direct`.
+
+After modifiers, the compiler's `parseDeclarationWorker` has 15 token
+labels and 18 possible token and root pairs. [The extractor](compiler.mjs)
+follows grouped cases, import alternatives and the second switch after
+`export`. [KindAgreement](specs/KindAgreement.antt) proves the table
+equivalent to the grammar's dispatch categories and identifies the
+fallback domain. [DeclarationKinds.checked](specs/DeclarationKinds.antt)
+ties a successful `parse_declaration` to an actual modifier run and
+the compiler entry for the next token and final root. Changing the
+expected root for `type` from 266 to 265 broke both proofs. The table
+does not decide when lookahead should enter a declaration, which
+modifiers are legal or which export alternative should succeed.
 
 [rules.tsv](rules.tsv) tracks the implementation one production at a time.
 Each row names the function, scope, checked clauses and an AnTT definition
@@ -3551,19 +3572,19 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.237 | 18.648 | 1.136 | 19.658 | 39.274 | 279.032 |
-| 2 | 8.250 | 18.622 | 1.135 | 19.842 | 39.145 | 283.578 |
+| 1 | 8.246 | 18.637 | 1.145 | 19.737 | 38.657 | 292.022 |
+| 2 | 8.271 | 18.706 | 1.151 | 19.727 | 38.829 | 292.134 |
 
-For `48261f7c` the first run varied from 260.69 to 323.75 ms for
-TypeScript and 19.54 to 19.86 ms for Rattle checked parsing. The two
+For `331e1baf` the first run varied from 259.23 to 325.53 ms for
+TypeScript and 19.52 to 19.79 ms for Rattle checked parsing. The two
 runs used the same three optimized binaries.
 The SHA-256 digests below identify the binaries.
 
 | Binary | SHA-256 |
 | --- | --- |
 | tokens | `234ea1052ebf03e091ecf0a0329d6967ea275a3b2b0210217e6f62e8b355a81e` |
-| tree | `a2cba87ae0bf721653f7a4089153ae728249a27650334ba0fe88be6579f76cb9` |
-| bench | `fbb6b0bb8eb4b6584a89c8fc94ead3f09b16655be885b5daa8c774287748d83c` |
+| tree | `070d3141c985dc4947468d900b947f9caf6ad77f3db18a16556510e29e017b0e` |
+| bench | `c725b02b09d3f5844491a8af1d5d5203ac408635401367c7497ae4dae62b48f4` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
