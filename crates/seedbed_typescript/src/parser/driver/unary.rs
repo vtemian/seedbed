@@ -1,5 +1,5 @@
 use super::yield_expression::same_line_operand;
-use super::{Frame, Next, Reply, Step, failed, missing_expression, pending, publish};
+use super::{Frame, Next, Reply, Step, cursor, failed, missing_expression, pending, publish};
 use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::dispatch::{StageError, Value};
@@ -149,7 +149,10 @@ pub(super) fn asserted_type(
     reply: Reply,
 ) -> Step {
     let ty = match reply {
-        Ok(Value::Node(ty)) => ty,
+        Ok(x) => match cursor::unpack(&x) {
+            Some(ty) => ty,
+            None => return Step::Done(Ok(x)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => {
             return failed(ParseError::SyntaxError {
                 offset: head.child.pos,
@@ -159,7 +162,7 @@ pub(super) fn asserted_type(
         Err(StageError::Pending(target)) => return pending(state, head.saved, target),
         other => return Step::Done(other),
     };
-    let right = match scan(src, ty.span.stop, Goal::TypeDelimiter, state.mode) {
+    let right = match scan(src, ty.stop, Goal::TypeDelimiter, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
@@ -183,7 +186,7 @@ pub(super) fn asserted_type(
     Step::Call(
         Rule::Node(NodeRule::UnaryExpression),
         child,
-        Frame::AssertionOperand(next, ty.id),
+        Frame::AssertionOperand(next, ty.node.id),
     )
 }
 
@@ -568,6 +571,27 @@ mod tests {
         assert!(matches!(child.context.jsx_entry, JsxEntry::Attribute));
         let ty = probe_incremental(src, state, child, Rule::Node(NodeRule::KeywordType));
         resume(src, state, frame, ty)
+    }
+
+    #[test]
+    fn assertion_delimiter_follows_the_consumed_cursor() {
+        let src = b"<[x]>y";
+        let mut state = Parser::empty(Mode::Ts);
+        let Step::Call(Rule::Node(NodeRule::Type), q, frame) =
+            enter(src, &mut state, request(64), ASSERTION)
+        else {
+            panic!("expected a type")
+        };
+        let ty = probe_incremental(src, &mut state, q, Rule::Node(NodeRule::ElementAccess));
+        assert!(matches!(ty, Ok(Value::At(p, 4)) if p.span.stop == 3));
+        let Step::Call(Rule::Node(NodeRule::UnaryExpression), operand, _) =
+            resume(src, &mut state, frame, ty)
+        else {
+            panic!("expected an operand")
+        };
+        assert_eq!(operand.pos, 5);
+        assert_eq!(state.log.checkpoint(), 5);
+        assert_eq!(state.log.token(4).unwrap().span.start, 4);
     }
 
     #[test]

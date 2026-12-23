@@ -1,8 +1,9 @@
+use super::cursor::{self, Read};
 use super::list::{self, Head};
 use super::{Frame, Reply, Step, failed, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
+use crate::parser::full::{Context, Kind, Node, NodeId, Parser, Request};
 use crate::parser::primary::record;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
@@ -91,13 +92,13 @@ fn continuation(
     state: &mut Parser,
     flavor: Flavor,
     context: Context,
-    child: Parsed,
+    child: Read,
 ) -> Step {
     let goal = match flavor {
         Flavor::Ordinary | Flavor::Type => Goal::TemplateContinuation,
         Flavor::Tagged => Goal::TaggedTemplateContinuation,
     };
-    let offset = child.span.stop;
+    let offset = child.stop;
     let token = match scan(src, offset, goal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -114,14 +115,14 @@ fn continuation(
         Err(e) => return failed(e),
     };
     let kind = match flavor {
-        Flavor::Ordinary | Flavor::Tagged => Kind::TemplateSpan(child.id, literal.id),
-        Flavor::Type => Kind::TemplateLiteralTypeSpan(child.id, literal.id),
+        Flavor::Ordinary | Flavor::Tagged => Kind::TemplateSpan(child.node.id, literal.id),
+        Flavor::Type => Kind::TemplateLiteralTypeSpan(child.node.id, literal.id),
     };
     publish(
         state,
         Node {
             span: Span {
-                start: child.span.start,
+                start: child.node.span.start,
                 stop: literal.span.stop,
             },
             context,
@@ -138,7 +139,10 @@ pub(super) fn after_child(
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::Node(child)) => continuation(src, state, flavor, context, child),
+        Ok(x) => match cursor::unpack(&x) {
+            Some(child) => continuation(src, state, flavor, context, child),
+            None => Step::Done(Ok(x)),
+        },
         other => Step::Done(other),
     }
 }
@@ -355,6 +359,36 @@ mod tests {
             assert_eq!(discriminant(&target), discriminant(&expected));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());
+        }
+    }
+
+    #[test]
+    fn continuation_scans_after_the_entire_child_range() {
+        let src = b"[x]}tail`";
+        for kind in [
+            NodeRule::TemplateSpan,
+            NodeRule::TaggedTemplateSpan,
+            NodeRule::TemplateTypeSpan,
+        ] {
+            let mut state = Parser::empty(Mode::Ts);
+            let Step::Call(_, q, frame) = enter(src, &mut state, request(64), Rule::Node(kind))
+            else {
+                panic!("expected a substitution")
+            };
+            let child = probe_incremental(src, &mut state, q, Rule::Node(NodeRule::ElementAccess));
+            assert!(matches!(child, Ok(Value::At(p, 3)) if p.span.stop == 2));
+            let Step::Done(Ok(Value::Node(p))) = resume(src, &mut state, frame, child) else {
+                panic!("expected a closed span")
+            };
+            let n = state.node(p.id).unwrap();
+            assert_eq!((n.span.start, n.span.stop), (1, src.len()));
+            let (Kind::TemplateSpan(id, tail) | Kind::TemplateLiteralTypeSpan(id, tail)) = n.kind
+            else {
+                panic!("expected a template span")
+            };
+            assert_eq!(state.node(id).unwrap().span.stop, 2);
+            assert_eq!(state.node(tail).unwrap().span.start, 3);
+            assert_eq!(state.log.checkpoint(), 4);
         }
     }
 
