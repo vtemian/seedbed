@@ -1329,6 +1329,20 @@ macro_rules! project_node {
     };
 }
 
+fn predicate_fields(
+    src: &[u8],
+    state: &full::Parser,
+    modifier: Option<full::NodeId>,
+    subject: full::NodeId,
+    ty: Option<full::NodeId>,
+) -> io::Result<(&'static str, String)> {
+    let kw = optional_node(src, state, modifier)?;
+    let name = node_by_id(src, state, subject)?;
+    let ty = optional_node(src, state, ty)?;
+    let fields = format!(r#"["assertsModifier",{kw}],["parameterName",{name}],["type",{ty}]"#);
+    Ok(("TypePredicate", fields))
+}
+
 fn node_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1345,11 +1359,7 @@ fn node_fields(
         | full::Kind::ImportType { .. }
         | full::Kind::TypeOfImport(_) => import_node_fields(src, state, node)?,
         full::Kind::TypePredicate { modifier, subject, ty } => {
-            let kw = optional_node(src, state, modifier)?;
-            let name = node_by_id(src, state, subject)?;
-            let ty = optional_node(src, state, ty)?;
-            let fields = format!(r#"["assertsModifier",{kw}],["parameterName",{name}],["type",{ty}]"#);
-            ("TypePredicate", fields)
+            predicate_fields(src, state, modifier, subject, ty)?
         }
         full::Kind::KeywordType(k) => (keyword_kind(k)?, String::new()),
         full::Kind::TypeOperator(op, id) => type_operator_fields(src, state, op, id)?,
@@ -1731,7 +1741,7 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
     })
 }
 
-fn incremental_rule(rule: Rule) -> bool {
+fn incremental_expression(rule: Rule) -> bool {
     matches!(
         rule,
         Rule::Node(
@@ -1755,7 +1765,18 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::LogicalAnd
                 | NodeRule::LogicalOr
                 | NodeRule::ConditionalExpression
-                | NodeRule::ConditionalType
+        )
+    )
+}
+
+fn incremental_rule(rule: Rule) -> bool {
+    if incremental_expression(rule) {
+        return true;
+    }
+    matches!(
+        rule,
+        Rule::Node(
+            NodeRule::ConditionalType
                 | NodeRule::Type
                 | NodeRule::TypeArgument
                 | NodeRule::TypeParameter
