@@ -166,3 +166,252 @@ pub(super) fn right(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply
         Err(e) => failed(e),
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Reply, Step, enter, probe_incremental, resume};
+    use crate::full::{Context, Kind, Parser, Request, StageError, Value};
+    use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use core::mem::discriminant;
+
+    const EXPRESSION: Rule = Rule::Node(NodeRule::Expression);
+    const NAME: Rule = Rule::Node(NodeRule::IdentifierReference);
+
+    fn request(depth: usize) -> Request {
+        Request {
+            pos: 0,
+            depth,
+            context: Context {
+                decorator: true,
+                allow_in: false,
+                yield_context: true,
+                ..Context::root()
+            },
+        }
+    }
+
+    #[test]
+    fn comma_folds_left_and_enters_the_expression_scope() {
+        let src = b" yield ,yield, yield;";
+        let mut state = Parser::empty(Mode::Tsx);
+        for depth in 0..3 {
+            assert!(matches!(
+                probe_incremental(src, &mut state, request(depth), EXPRESSION),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+        }
+        let Ok(Value::Node(root)) = probe_incremental(src, &mut state, request(3), EXPRESSION)
+        else {
+            panic!("expected a comma expression")
+        };
+        let node = state.node(root.id).unwrap();
+        assert_eq!((root.span.start, root.span.stop), (1, 20));
+        let Kind::BinaryExpression(pair, second, z) = node.kind else {
+            panic!("expected the outer comma")
+        };
+        let Kind::BinaryExpression(x, first, y) = state.node(pair).unwrap().kind else {
+            panic!("expected a binary left child")
+        };
+        for (id, start, stop) in [(pair, 1, 13), (x, 1, 6), (y, 8, 13), (z, 15, 20)] {
+            let item = state.node(id).unwrap();
+            assert_eq!((item.span.start, item.span.stop), (start, stop));
+        }
+        for (id, start) in [(first, 7), (second, 13)] {
+            let op = state.node(id).unwrap();
+            assert!(matches!(op.kind, Kind::Operator(TokenKind::Comma)));
+            assert_eq!((op.span.start, op.span.stop), (start, start + 1));
+        }
+        for id in [root.id, pair, x, first, y, second, z] {
+            let ctx = state.node(id).unwrap().context;
+            assert!(ctx.yield_context && !ctx.decorator && !ctx.allow_in);
+        }
+        assert_eq!(state.log.checkpoint(), 5);
+        assert!(state.log.token(5).is_none());
+    }
+
+    #[test]
+    fn adjacent_operands_reuse_the_same_child_depth() {
+        let mut src = b"yield".to_vec();
+        for _ in 0..512 {
+            src.extend_from_slice(b",yield");
+        }
+        let mut state = Parser::empty(Mode::Ts);
+        let Ok(Value::Node(root)) = probe_incremental(&src, &mut state, request(3), EXPRESSION)
+        else {
+            panic!("expected all operands at depth three")
+        };
+        assert_eq!(root.span.stop, src.len());
+        assert_eq!(state.log.checkpoint(), 1025);
+        let mut id = root.id;
+        for _ in 0..512 {
+            let Kind::BinaryExpression(left, _, _) = state.node(id).unwrap().kind else {
+                panic!("expected another comma")
+            };
+            id = left;
+        }
+        assert!(matches!(
+            state.node(id).unwrap().kind,
+            Kind::YieldExpression(None, None)
+        ));
+    }
+
+    #[test]
+    fn pending_operands_rewind_all_committed_commas() {
+        for src in ["p x", "p yield,x", "p yield, yield, *", "p yield, yield* x"] {
+            let src = src.as_bytes();
+            let mut state = Parser::empty(Mode::Tsx);
+            assert!(probe_incremental(src, &mut state, request(1), NAME).is_ok());
+            let mut q = request(5);
+            q.pos = 1;
+            assert!(matches!(
+                probe_incremental(src, &mut state, q, EXPRESSION),
+                Err(StageError::Pending(Rule::Node(NodeRule::ArrowFunction)))
+            ));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert_eq!(state.log.token(0).unwrap().span.stop, 1);
+            assert!(state.log.token(1).is_none());
+        }
+    }
+
+    #[test]
+    fn comma_uses_the_committed_cursor_for_a_missing_operand() {
+        let mut state = Parser::empty(Mode::Tsx);
+        let src = b"yield,  *";
+        let Step::Call(rule, child, frame) = enter(src, &mut state, request(3), EXPRESSION) else {
+            panic!("expected a left operand")
+        };
+        let reply = probe_incremental(src, &mut state, child, rule);
+        let Step::Call(Rule::Node(NodeRule::AssignmentExpression), right, frame) =
+            resume(src, &mut state, frame, reply)
+        else {
+            panic!("expected an assignment after the comma")
+        };
+        assert_eq!((right.pos, right.depth), (6, 2));
+        let miss = Err(StageError::Parse(ParseError::Miss));
+        assert!(matches!(
+            resume(src, &mut state, frame, miss),
+            Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                offset: 6
+            })))
+        ));
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b"yield, /*", &mut state, request(3), EXPRESSION),
+            Err(StageError::Parse(ParseError::Lexical(
+                LexError::UnterminatedComment { offset: 9 }
+            )))
+        ));
+    }
+
+    #[test]
+    fn levels_descend_to_the_first_unavailable_operand_before_scanning() {
+        for (owner, needed, pending) in [
+            (
+                NodeRule::Multiplicative,
+                2,
+                NodeRule::ExponentiationExpression,
+            ),
+            (NodeRule::Additive, 3, NodeRule::ExponentiationExpression),
+            (NodeRule::Shift, 4, NodeRule::ExponentiationExpression),
+            (NodeRule::Equality, 2, NodeRule::Relational),
+            (NodeRule::BitwiseAnd, 3, NodeRule::Relational),
+            (NodeRule::BitwiseXor, 4, NodeRule::Relational),
+            (NodeRule::BitwiseOr, 5, NodeRule::Relational),
+            (NodeRule::LogicalAnd, 6, NodeRule::Relational),
+            (NodeRule::LogicalOr, 7, NodeRule::Relational),
+        ] {
+            let mut state = Parser::empty(Mode::Ts);
+            let rule = Rule::Node(owner);
+            assert!(matches!(
+                probe_incremental(b"/*", &mut state, request(needed - 1), rule),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+            let result = probe_incremental(b"/*", &mut state, request(needed), rule);
+            let Err(StageError::Pending(Rule::Node(target))) = result else {
+                panic!("expected an unavailable operand")
+            };
+            assert_eq!(discriminant(&target), discriminant(&pending));
+            assert_eq!(state.log.checkpoint(), 0);
+        }
+    }
+
+    fn with_names(src: &[u8], state: &mut Parser, owner: NodeRule) -> Reply {
+        let mut step = enter(src, state, request(2), Rule::Node(owner));
+        loop {
+            match step {
+                Step::Done(reply) => return reply,
+                Step::Call(_, child, frame) => {
+                    assert_eq!(child.depth, 1);
+                    assert!(child.context.decorator);
+                    let reply = probe_incremental(src, state, child, NAME);
+                    step = resume(src, state, frame, reply);
+                }
+            }
+        }
+    }
+
+    fn assert_operators(owner: NodeRule, src: &[u8]) {
+        let mut state = Parser::empty(Mode::Tsx);
+        let Ok(Value::Node(root)) = with_names(src, &mut state, owner) else {
+            panic!("expected a binary expression")
+        };
+        let stop = src.len() - 2;
+        assert_eq!((root.span.start, root.span.stop), (0, stop));
+        let mut item = state.node(root.id).unwrap();
+        let mut tokens = 1;
+        while let Kind::BinaryExpression(left, op, right) = item.kind {
+            let op = state.node(op).unwrap();
+            let right = state.node(right).unwrap();
+            assert!(matches!(op.kind, Kind::Operator(_)));
+            assert!(op.context.decorator && item.context.decorator);
+            assert_eq!(right.span.start, op.span.stop);
+            assert_eq!(right.span.stop, item.span.stop);
+            item = state.node(left).unwrap();
+            assert_eq!(item.span.stop, op.span.start);
+            tokens += 2;
+        }
+        assert!(matches!(item.kind, Kind::Identifier));
+        assert_eq!(item.span.stop, 1);
+        assert_eq!(state.log.checkpoint(), tokens);
+    }
+
+    #[test]
+    fn each_level_selects_its_operators_and_leaves_the_next_token() {
+        for (owner, src) in [
+            (NodeRule::Multiplicative, "a*b/c%d+e"),
+            (NodeRule::Additive, "a+b-c~d"),
+            (NodeRule::Shift, "a<<b>>c>>>d<e"),
+            (NodeRule::Equality, "a==b!=c===d!==e&f"),
+            (NodeRule::BitwiseAnd, "a&b^c"),
+            (NodeRule::BitwiseXor, "a^b|c"),
+            (NodeRule::BitwiseOr, "a|b&c"),
+            (NodeRule::LogicalAnd, "a&&b|c"),
+            (NodeRule::LogicalOr, "a||b??c?d"),
+        ] {
+            assert_operators(owner, src.as_bytes());
+        }
+    }
+
+    #[test]
+    fn misses_after_the_operator_are_cut_before_trivia() {
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            with_names(b" +x", &mut state, NodeRule::Additive),
+            Err(StageError::Parse(ParseError::Miss))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
+        assert!(matches!(
+            with_names(b"x +  *", &mut state, NodeRule::Additive),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 3 }))
+        ));
+        for src in ["x /*", "x + /*", "x + y /*"] {
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                with_names(src.as_bytes(), &mut state, NodeRule::Additive),
+                Err(StageError::Parse(ParseError::Lexical(
+                    LexError::UnterminatedComment { offset }
+                ))) if offset == src.len()
+            ));
+        }
+    }
+}
