@@ -8,19 +8,19 @@ namespace seedbed_typescript.parser.driver.type_parameter
 open Spec.TypeScript
 
 private theorem accept_constraint (src : Slice U8) (s t : full.Parser) (head : Head)
-    (ctx : Initial.Context) (front : Full.TypeParamLead) (p : full.Parsed) (v : Full.Node)
+    (ctx : Initial.Context) (front : Full.TypeParamLead) (p : cursor.Read) (v : Full.Node)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src head.q.depth.val) (ext : full.Extends s t) (saved : head.saved = s.log.live)
     (valid : type_parameter_name.Valid (specSource src) t head.lead front head.lead.stop.val)
-    (means : full.Means (specSource src) t p.id v)
-    (lo : head.lead.start.val ≤ p.span.stop.val) (hi : p.span.stop.val ≤ (specSource src).length)
+    (means : full.Means (specSource src) t p.node.id v)
+    (lo : head.lead.start.val ≤ p.stop.val) (hi : p.stop.val ≤ (specSource src).length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     accept src t head .Constraint p ⦃ next u => Delivers src (head.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.typeParamAfterBound (specSource src)
-        ctx front (readType src head ctx) (some (.inl v)) p.span.stop.val))) next u ⦄ := by
+        ctx front (readType src head ctx) (some (.inl v)) p.stop.val))) next u ⦄ := by
   simp only [accept, Full.typeParamAfterBound]
-  apply WP.spec_bind (scanner.scan_correct src p.span.stop .Normal t.mode)
+  apply WP.spec_bind (scanner.scan_correct src p.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -29,9 +29,9 @@ private theorem accept_constraint (src : Slice U8) (s t : full.Parser) (head : H
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨ext, rfl⟩
   | Ok next =>
-    have resolved : full.resolveOptional (full.decode (specSource src) t.nodes.val) (some p.id) =
+    have resolved : full.resolveOptional (full.decode (specSource src) t.nodes.val) (some p.node.id) =
         some (some v) := Option.map_eq_some_iff.mpr ⟨v, means, rfl⟩
-    exact complete_spec src s t head ctx front (some p.id) none (some (.inl v)) p.span.stop
+    exact complete_spec src s t head ctx front (some p.node.id) none (some (.inl v)) p.stop
       next first hm hc h h32 ih ext saved valid resolved rfl lo hi ht hs.symm
 
 theorem constraint_spec (src : Slice U8) (s t : full.Parser) (head : Head)

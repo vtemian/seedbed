@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverCursorRead
 import Proofs.TypeScript.Parser.DriverInferEmit
 import Proofs.TypeScript.Parser.TokenEq
 open Aeneas Aeneas.Std Result
@@ -28,18 +29,18 @@ variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Con
   {keyword : Token} {ident : Full.Node} {first : Initial.Derivation}
 
 theorem Ready.finish_spec (h : Ready src s t head ctx keyword ident first)
-    (kw : token.Token) (p : full.Parsed) (v : Full.Node) (tr : Initial.Derivation)
-    (more : full.Extends t u) (means : full.Means (specSource src) u p.id v)
-    (lo : head.ident.span.stop.val ≤ p.span.stop.val)
-    (hi : p.span.stop.val ≤ (specSource src).length)
+    (kw : token.Token) (p : cursor.Read) (v : Full.Node) (tr : Initial.Derivation)
+    (more : full.Extends t u) (means : full.Means (specSource src) u p.node.id v)
+    (lo : head.ident.span.stop.val ≤ p.stop.val)
+    (hi : p.stop.val ≤ (specSource src).length)
     (tokens : u.log.tokens.map specToken =
       t.log.tokens.map specToken ++ (specToken kw :: tr.tokens)) :
     finish src u head p ⦃ next out => Delivers src (head.q.depth.val + 1) (nodePost src s
       (answer head ctx keyword ident first
         (Full.inferBoundFinish (specSource src) ctx head.ident.span.stop.val (specToken kw)
-          (.hit v p.span.stop.val tr)))) next out ⦄ := by
+          (.hit v p.stop.val tr)))) next out ⦄ := by
   simp only [finish, Full.inferBoundFinish, Initial.cutReply]
-  apply WP.spec_bind (scanner.scan_correct src p.span.stop .Normal u.mode)
+  apply WP.spec_bind (scanner.scan_correct src p.stop .Normal u.mode)
   intro item hs
   simp only [specGoal, more.1, ← h.mode] at hs
   rw [← hs]
@@ -58,9 +59,9 @@ theorem Ready.finish_spec (h : Ready src s t head ctx keyword ident first)
       exact ready.bare_spec
     | false =>
       simp only [Bool.false_eq_true, ↓reduceIte]
-      exact h.emit_spec (some p.id) (some v) p.span.stop
+      exact h.emit_spec (some p.node.id) (some v) p.stop
         ⟨specToken kw :: tr.tokens,
-          ⟨.infer_type, "constraint", head.ident.span.stop.val, p.span.stop.val⟩ :: tr.marks⟩
+          ⟨.infer_type, "constraint", head.ident.span.stop.val, p.stop.val⟩ :: tr.marks⟩
         more (Option.map_eq_some_iff.mpr ⟨v, means, rfl⟩) lo hi tokens
 
 end seedbed_typescript.parser.driver.infer

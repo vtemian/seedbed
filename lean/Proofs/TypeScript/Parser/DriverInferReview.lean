@@ -61,9 +61,9 @@ private theorem Ready.review_call (h : Ready src s t head ctx keyword ident firs
   let child : full.Request := ⟨kw.span.stop, head.q.depth, full.project scope⟩
   have mode : scope.mode = specMode t.mode := by simp only [scope, Initial.Context.enter_mode, h.mode]
   apply Delivers.call (Nat.lt_succ_self _)
-    (h.children t child (.Node .«Type») scope rfl mode rfl h.ext.2.1)
+    (h.children.cursorNode (q := child) (ctx := scope) .«Type» rfl mode rfl h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) kw.span.stop.val) t r u
     (calls src head .type scope kw.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := h.ext.trans more
@@ -88,10 +88,14 @@ private theorem Ready.review_call (h : Ready src s t head ctx keyword ident firs
         rw [reply]
         exact h.reviewed_spec kw false hs more
   | Ok x =>
-    obtain ⟨v, _, tr, hit, ⟨p, rfl, rfl, _⟩, _⟩ := reply
+    obtain ⟨v, _, tr, hit, hv, _⟩ := reply
+    have progress := Full.incremental_progress (r := .type) rfl
+      (show kw.span.stop.val ≤ (specSource src).length from (Initial.scan_valid hs).1.1.bounds.2) hit
+    obtain ⟨p, read, rel⟩ := cursor.unpack_spec hv progress.1.le
+    rw [rel.end_eq] at hit
     have hm := h.mode.trans (congrArg specMode more.1.symm)
-    simp only [driver.resume, resume_type, resume, hit, Full.inferAfterReview,
-      question_eq src u.mode ctx p.span.stop hm, Std.bind_ok]
+    simp only [driver.resume, resume_type, resume, read, hit, Full.inferAfterReview,
+      question_eq src u.mode ctx p.stop hm, Std.bind_ok]
     exact h.reviewed_spec kw _ hs more
 
 private theorem Ready.review_spec (h : Ready src s t head ctx keyword ident first)

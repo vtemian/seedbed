@@ -26,9 +26,9 @@ private theorem Ready.target_call (h : Ready src s t head ctx keyword ident firs
   have mode : (ctx.enter .conditionalBound).mode = specMode u.mode := by
     rw [Initial.Context.enter_mode, more.1, ← h.mode]
   apply Delivers.call (Nat.lt_succ_self _)
-    (h.children u child (.Node .«Type») (ctx.enter .conditionalBound) rfl mode rfl more.2.1)
+    (h.children.cursorNode (q := child) (ctx := ctx.enter .conditionalBound) .«Type» rfl mode rfl more.2.1)
   intro r v post
-  change dispatch.StagePost (NodeValue (specSource src)) u r v
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) kw.span.stop.val) u r v
     (calls src head .type (ctx.enter .conditionalBound) kw.span.stop.val) at post
   obtain ⟨ext, reply⟩ := post
   have grow := more.trans ext
@@ -47,11 +47,13 @@ private theorem Ready.target_call (h : Ready src s t head ctx keyword ident firs
       case Miss => rw [reply.2]; rfl
       all_goals rw [reply]; rfl
   | Ok x =>
-    obtain ⟨value, _, tr, hit, ⟨p, rfl, rfl, _, means⟩, tokens⟩ := reply
+    obtain ⟨value, _, tr, hit, hv, tokens⟩ := reply
     have progress := Full.incremental_progress (r := .type) rfl hi hit
+    obtain ⟨p, read, rel⟩ := cursor.unpack_spec hv progress.1.le
+    rw [rel.end_eq] at hit progress
     rw [hit]
-    simp only [driver.resume, resume_type, resume]
-    exact h.finish_spec kw p value tr grow means (lo.trans progress.1.le) progress.2
+    simp only [driver.resume, resume_type, resume, read, Std.bind_ok]
+    exact h.finish_spec kw p value tr grow rel.node_rel.2.2 (lo.trans progress.1.le) progress.2
       (by simp [tokens, ht])
 
 private theorem Ready.target_spec (h : Ready src s t head ctx keyword ident first)
@@ -101,9 +103,9 @@ private theorem Ready.target_spec (h : Ready src s t head ctx keyword ident firs
         have stop : kw.span.stop.val = p.span.stop.val := built.1
         have seen : v.log.tokens.map specToken =
             t.log.tokens.map specToken ++ (specToken kw :: []) := by simp [same, ht]
-        have done := h.finish_spec kw p (Full.Node.missingType ctx kw.span.stop.val) {}
+        have done := h.finish_spec kw ⟨p, p.span.stop⟩ (Full.Node.missingType ctx kw.span.stop.val) {}
           (more.trans grow) built.2.2 (lo.trans stop.le) (stop.ge.trans hi) seen
-        rw [← stop] at done
+        simp only [← stop] at done
         exact done
 
 theorem Ready.bound_spec (h : Ready src s t head ctx keyword ident first)

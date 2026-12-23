@@ -65,8 +65,8 @@ theorem complete_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : 
   intro u p v trace more means start upper tokens
   have lower := lo.trans ((Initial.scan_valid hs).1.1.bounds.1.trans start)
   simp only [accept]
-  exact emit_spec src s u head ctx front bound (some v) constraintId (some p.id) expr
-    p.span.stop trace h32 (ext.trans more) hc (valid.grow more.2.2.1)
+  exact emit_spec src s u head ctx front bound (some v) constraintId (some p.node.id) expr
+    p.stop trace h32 (ext.trans more) hc (valid.grow more.2.2.1)
     (arrow.optional_grow hcst more.2.2.1) (Option.map_eq_some_iff.mpr ⟨v, means, rfl⟩)
     (arrow.optional_grow he more.2.2.1) lower upper tokens
 
