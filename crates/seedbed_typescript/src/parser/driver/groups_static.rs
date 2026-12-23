@@ -1,17 +1,27 @@
 use crate::parser::full::{Items, Kind, NodeId, Parser};
 use crate::token::TokenKind;
 
-fn is_static(state: &Parser, id: NodeId) -> bool {
+fn selected(state: &Parser, id: NodeId, asynchronous: bool) -> bool {
     let Some(node) = state.node(id) else {
         return false;
     };
-    matches!(node.kind, Kind::Modifier(TokenKind::KwStatic))
+    if matches!(node.kind, Kind::AsyncKeyword) {
+        return asynchronous;
+    }
+    let Kind::Modifier(k) = node.kind else {
+        return false;
+    };
+    if asynchronous {
+        k == TokenKind::KwAsync
+    } else {
+        k == TokenKind::KwStatic
+    }
 }
 
-pub(super) fn contains(state: &Parser, items: &Items) -> bool {
+pub(super) fn search(state: &Parser, items: &Items, asynchronous: bool) -> bool {
     let mut i = 0;
     while i < items.values.len() {
-        if is_static(state, items.values[i]) {
+        if selected(state, items.values[i], asynchronous) {
             return true;
         }
         i += 1;
@@ -19,11 +29,31 @@ pub(super) fn contains(state: &Parser, items: &Items) -> bool {
     false
 }
 
+pub(super) fn contains(state: &Parser, items: &Items) -> bool {
+    search(state, items, false)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::contains;
+    use super::{contains, search};
     use crate::Mode;
     use crate::full::{Context, Parser, Request, parse_modifier_list};
+
+    #[test]
+    fn only_a_consumed_async_counts() {
+        let q = Request {
+            pos: 0,
+            depth: 2,
+            context: Context::root(),
+        };
+        for (src, expected) in [("public async *f", true), ("public async()", false)] {
+            let mut s = Parser::empty(Mode::Ts);
+            let Ok(mods) = parse_modifier_list(src.as_bytes(), &mut s, q) else {
+                panic!("expected modifiers")
+            };
+            assert_eq!(search(&s, &mods, true), expected);
+        }
+    }
 
     #[test]
     fn only_a_consumed_static_counts() {

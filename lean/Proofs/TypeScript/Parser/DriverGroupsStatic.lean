@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.FullItems
 import Proofs.TypeScript.Parser.Parse
+import Proofs.TypeScript.Parser.TokenEq
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.groups_static
@@ -8,21 +9,29 @@ open Spec.TypeScript
 
 variable {src : Source} {s : full.Parser}
 
-private theorem primitive_leaf {k : TokenKind} {span : Span} {flags : Full.Flags} {v : Full.Node}
-    (h : Full.keywordNode (Full.primitiveSelect k) span flags = some v) :
-    Full.isStaticModifier v = false := by
-  have leaves : ∀ x ∈ Full.primitiveKeywords, (x.kind == Full.Kind.staticKeyword) = false := by
-    decide +kernel
+def findKind (a : Bool) (k : Full.Kind) : Bool :=
+  (k == .asyncKeyword && a) || (k == .staticKeyword && !a)
+
+def findKeyword (a : Bool) (v : Full.Node) : Bool := findKind a v.kind
+
+def findToken (a : Bool) (k : TokenKind) : Bool :=
+  if a then k == .kwAsync else k == .kwStatic
+
+private theorem primitive_leaf (a : Bool) {k : TokenKind} {span : Span} {flags : Full.Flags}
+    {v : Full.Node} (h : Full.keywordNode (Full.primitiveSelect k) span flags = some v) :
+    findKeyword a v = false := by
+  have leaves : ∀ x ∈ Full.primitiveKeywords, findKind a x.kind = false := by
+    cases a <;> decide +kernel
   unfold Full.keywordNode at h
   obtain ⟨entry, hs, hm⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hm
   exact leaves entry (Full.primitiveSelect_some.mp hs).1
 
-private theorem modifier_leaf {k : TokenKind} {span : Span} {flags : Full.Flags} {v : Full.Node}
-    (h : Full.keywordNode (Full.modifierSelect k) span flags = some v) :
-    Full.isStaticModifier v = (k == .kwStatic) := by
+private theorem modifier_leaf (a : Bool) {k : TokenKind} {span : Span} {flags : Full.Flags}
+    {v : Full.Node} (h : Full.keywordNode (Full.modifierSelect k) span flags = some v) :
+    findKeyword a v = findToken a k := by
   have leaves : ∀ x ∈ Full.modifierKeywords ++ [Full.staticModifier],
-      (x.kind == Full.Kind.staticKeyword) = (x.token == TokenKind.kwStatic) := by decide +kernel
+      findKind a x.kind = findToken a x.token := by cases a <;> decide +kernel
   unfold Full.keywordNode at h
   obtain ⟨entry, hs, hm⟩ := Option.bind_eq_some_iff.mp h
   obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hm
@@ -30,29 +39,27 @@ private theorem modifier_leaf {k : TokenKind} {span : Span} {flags : Full.Flags}
   rw [key]
   exact leaves entry mem
 
-private theorem modifier_eq {id : full.NodeId} {span : text.Span} {context : full.Context}
+private theorem modifier_eq (a : Bool) {id : full.NodeId} {span : text.Span} {context : full.Context}
     {k : token.TokenKind}
     (h : full.Parser.node s id = ok (some ⟨span, context, .Modifier k⟩)) :
-    is_static s id = ok (specTokenKind k == .kwStatic) := by
-  rw [is_static, h, Std.bind_ok]
-  cases k <;> rfl
+    selected s id a = ok (findToken a (specTokenKind k)) := by
+  rw [selected, h, Std.bind_ok]
+  cases a <;> simp only [kind_eq, Std.bind_ok] <;> cases k <;> rfl
 
-private theorem is_static_spec {id : full.NodeId} {v : Full.Node} (h : full.Means src s id v) :
-    is_static s id ⦃ r => r = Full.isStaticModifier v ⦄ := by
+private theorem selected_spec (a : Bool) {id : full.NodeId} {v : Full.Node} (h : full.Means src s id v) :
+    selected s id a ⦃ r => r = findKeyword a v ⦄ := by
   obtain ⟨⟨span, context, kind⟩, found, hd⟩ := h.lookup
   obtain ⟨_, hx, rfl⟩ := file.result_of_spec (full.Parser.node_spec s id)
   rw [found] at hx
-  rw [is_static, hx, Std.bind_ok]
   unfold full.decodeNode at hd
   split at hd
   next =>
     cases kind
     case Modifier =>
-      have eq := modifier_eq hx
-      rw [is_static, hx, Std.bind_ok] at eq
-      rw [eq, modifier_leaf hd, WP.spec_ok]
-    all_goals rw [WP.spec_ok]
-    case KeywordType => exact (primitive_leaf hd).symm
+      rw [modifier_leaf a hd, modifier_eq a hx, WP.spec_ok]
+    all_goals rw [selected, hx, Std.bind_ok, WP.spec_ok]
+    case AsyncKeyword => cases hd; cases a <;> rfl
+    case KeywordType => exact (primitive_leaf a hd).symm
     case Operator =>
       obtain ⟨op, _, rfl⟩ := Option.map_eq_some_iff.mp hd
       cases op <;> rfl
@@ -116,10 +123,10 @@ private theorem resolved_cons {id : full.NodeId} {ids : List full.NodeId} {vs : 
       subst vs
       exact ⟨v, rest, rfl, head, tail⟩
 
-private theorem loop_spec (items : full.Items) (i : Usize) (vs : List Full.Node)
+private theorem loop_spec (a : Bool) (items : full.Items) (i : Usize) (vs : List Full.Node)
     (h : full.Resolved src s (items.values.val.drop i.val) vs) :
-    contains_loop s items i ⦃ r => r = vs.any Full.isStaticModifier ⦄ := by
-  unfold contains_loop
+    search_loop s items a i ⦃ r => r = vs.any (findKeyword a) ⦄ := by
+  unfold search_loop
   dsimp only
   split
   · have hi : i.val < items.values.val.length := by scalar_tac
@@ -127,12 +134,12 @@ private theorem loop_spec (items : full.Items) (i : Usize) (vs : List Full.Node)
     obtain ⟨v, rest, rfl, head, tail⟩ := resolved_cons h
     step as ⟨id, hid⟩
     rw [hid, List.any_cons]
-    step with is_static_spec head as ⟨b, hb⟩
+    step with selected_spec a head as ⟨b, hb⟩
     rw [hb]
-    cases Full.isStaticModifier v
+    cases (findKeyword a) v
     · simp only [Bool.false_eq_true, ↓reduceIte, Bool.false_or]
       step as ⟨j, hj⟩
-      exact loop_spec items j rest (by rw [hj]; exact tail)
+      exact loop_spec a items j rest (by rw [hj]; exact tail)
     · simp
   · rw [List.drop_eq_nil_of_le (by scalar_tac)] at h
     simp [full.Resolved, full.resolveMany] at h
@@ -141,14 +148,30 @@ private theorem loop_spec (items : full.Items) (i : Usize) (vs : List Full.Node)
 termination_by items.values.val.length - i.val
 decreasing_by scalar_decr_tac
 
-theorem contains_spec {items : full.Items} {v : Initial.Items Full.Node} {stop : Nat}
+theorem search_spec (a : Bool) {items : full.Items} {v : Initial.Items Full.Node} {stop : Nat}
     (h : full.ItemsRel src s items v stop) :
-    contains s items = ok (v.values.any Full.isStaticModifier) := by
+    search s items a = ok (v.values.any (findKeyword a)) := by
   have resolved := h.2
   rw [full.resolveItems, ite_eq_left h.bounds] at resolved
   obtain ⟨vs, values, rfl⟩ := Option.map_eq_some_iff.mp resolved
   have start : full.Resolved src s (items.values.val.drop (0#usize).val) vs := values
-  obtain ⟨_, eq, rfl⟩ := file.result_of_spec (loop_spec items 0#usize vs start)
+  obtain ⟨_, eq, rfl⟩ := file.result_of_spec (loop_spec a items 0#usize vs start)
   exact eq
+
+theorem contains_spec {items : full.Items} {v : Initial.Items Full.Node} {stop : Nat}
+    (h : full.ItemsRel src s items v stop) :
+    contains s items = ok (v.values.any Full.isStaticModifier) := by
+  have eq : findKeyword false = Full.isStaticModifier := by
+    funext x
+    simp [findKeyword, findKind, Full.isStaticModifier]
+  rw [contains, search_spec false h, eq]
+
+theorem async_spec {items : full.Items} {v : Initial.Items Full.Node} {stop : Nat}
+    (h : full.ItemsRel src s items v stop) :
+    search s items true = ok (v.values.any fun n => n.kind == .asyncKeyword) := by
+  have eq : findKeyword true = fun n => n.kind == .asyncKeyword := by
+    funext x
+    simp [findKeyword, findKind]
+  rw [search_spec true h, eq]
 
 end seedbed_typescript.parser.driver.groups_static
