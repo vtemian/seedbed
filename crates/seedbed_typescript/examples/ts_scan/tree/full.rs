@@ -2149,6 +2149,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "type_alias_declaration" => NodeRule::TypeAliasDeclaration,
         "type_alias_body" => NodeRule::TypeAliasBody,
         "function_type" => NodeRule::FunctionType,
+        "function_declaration" => NodeRule::FunctionDeclaration,
+        "function_expression" => NodeRule::FunctionExpression,
         "type_operator" => NodeRule::TypeOperator,
         "index_signature" => NodeRule::IndexSignature,
         "call_signature" => NodeRule::CallSignature,
@@ -2545,6 +2547,8 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::TypeAliasDeclaration
                 | NodeRule::TypeAliasBody
                 | NodeRule::FunctionType
+                | NodeRule::FunctionDeclaration
+                | NodeRule::FunctionExpression
                 | NodeRule::TypeOperator
                 | NodeRule::IndexSignature
                 | NodeRule::CallSignature
