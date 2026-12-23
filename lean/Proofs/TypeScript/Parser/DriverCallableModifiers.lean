@@ -9,7 +9,7 @@ variable {src : Slice U8} {s t : full.Parser} {lead : Lead} {ctx : Initial.Conte
 
 theorem Looking.modifiers_spec (h : Looking src s t lead ctx) (pos : Usize) :
     let call := Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val
-    Delivers src (lead.q.depth.val + 1) (nodePost src s (afterLook src lead ctx
+    Delivers src (lead.q.depth.val + 1) (cursorPost src lead.q.pos.val s (afterLook src lead ctx
       (Full.functionAfterModifiers (specSource src) ctx pos.val call
         (call .modifier_list (ctx.enter .typeProbe) pos.val))))
       (.Call (.Items .ModifierList) {lead.q with pos, context := {lead.q.context with type_probe := true}}

@@ -43,7 +43,7 @@ private theorem Looking.rewind (h : Looking src s t lead ctx) :
 
 theorem Looking.selected_spec (h : Looking src s t lead ctx) (accept : Bool) :
     selected t lead accept ⦃ next u => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s (afterLook src lead ctx (if accept then none else some .miss))) next u ⦄ := by
+      (cursorPost src lead.q.pos.val s (afterLook src lead ctx (if accept then none else some .miss))) next u ⦄ := by
   unfold selected
   apply WP.spec_bind h.rewind
   rintro log ⟨ext, tokens, _⟩
@@ -62,7 +62,7 @@ theorem Looking.selected_spec (h : Looking src s t lead ctx) (accept : Bool) :
 theorem Looking.speculative_large (h : Looking src s t lead ctx) {a : Initial.Reply Full.Node}
     (size : U32.max < t.nodes.val.length ∨ Usize.max ≤ t.log.slots.val.length) :
     speculative t lead (.Parse .TooLarge) ⦃ next u => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s a) next u ⦄ := by
+      (cursorPost src lead.q.pos.val s a) next u ⦄ := by
   rw [speculative]
   apply WP.spec_bind h.rewind
   rintro log ⟨ext, _, slots⟩
@@ -76,11 +76,11 @@ theorem Looking.speculative_large (h : Looking src s t lead ctx) {a : Initial.Re
 theorem Looking.speculative_spec (h : Looking src s t lead ctx)
     {e : dispatch.StageError} {why : Initial.Failure} (agree : StageFailure e why) :
     speculative t lead e ⦃ next u => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s (afterLook src lead ctx (some why.speculate))) next u ⦄ := by
+      (cursorPost src lead.q.pos.val s (afterLook src lead ctx (some why.speculate))) next u ⦄ := by
   cases e with
   | Pending target =>
     simp only [speculative, h.saved]
-    apply pending_spec h.log h.ext
+    apply cursor_pending_spec h.log h.ext
     rw [show why = .pending (rule.decode target) from agree]
     rfl
   | Parse reason =>

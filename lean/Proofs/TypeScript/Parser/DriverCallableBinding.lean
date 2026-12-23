@@ -24,14 +24,14 @@ private theorem binding_eq (h : Looking src s t lead ctx) (base : Usize)
 private theorem Looking.binding_error (h : Looking src s t lead ctx) (base : Usize)
     {e : dispatch.StageError} {why : Initial.Failure} (agree : StageFailure e why) :
     resume src t (.Binding lead base) (.Err e) ⦃ next out =>
-      Delivers src (lead.q.depth.val + 1) (nodePost src s (afterLook src lead ctx
+      Delivers src (lead.q.depth.val + 1) (cursorPost src lead.q.pos.val s (afterLook src lead ctx
         (Full.functionAfterBinding (specSource src) ctx (.fail why)))) next out ⦄ :=
   h.speculative_spec agree
 
 private theorem Looking.binding_spec (h : Looking src s t lead ctx) (base : Usize)
     {r : Reply} {child : Initial.Reply Full.Node} (post : nodePost src t child r u) :
     resume src u (.Binding lead base) r ⦃ next out =>
-      Delivers src (lead.q.depth.val + 1) (nodePost src s (afterLook src lead ctx
+      Delivers src (lead.q.depth.val + 1) (cursorPost src lead.q.pos.val s (afterLook src lead ctx
         (Full.functionAfterBinding (specSource src) ctx child))) next out ⦄ := by
   obtain ⟨ext, answer⟩ := post
   have more := h.grow ext
@@ -65,7 +65,7 @@ private theorem Looking.binding_spec (h : Looking src s t lead ctx) (base : Usiz
 
 theorem Looking.name_spec (h : Looking src s t lead ctx) (pos : Usize) :
     «name» src t lead pos ⦃ next u => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s (afterLook src lead ctx (Full.functionNameIssue (specSource src) ctx pos.val
+      (cursorPost src lead.q.pos.val s (afterLook src lead ctx (Full.functionNameIssue (specSource src) ctx pos.val
         (Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val)))) next u ⦄ := by
   unfold «name» Full.functionNameIssue
   apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)

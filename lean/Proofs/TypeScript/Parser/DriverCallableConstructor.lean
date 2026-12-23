@@ -16,10 +16,11 @@ theorem constructor_keyword_spec (src : Slice U8) (s t : full.Parser) (q : full.
     (site : Origin.Rel (specSource src) t ctx (.Constructor id)
       (.construct modifier (specToken kw)))
     (hs : start.val = (modifier.getD (specToken kw)).span.start)
+    (lower : q.pos.val ≤ kw.span.stop.val)
     (lo : start.val ≤ kw.span.stop.val) (hi : kw.span.stop.val ≤ (specSource src).length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ modifier.toList) :
     constructor_keyword t ⟨q, s.log.live⟩ id start kw ⦃ next u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.constructorKeyword (specSource src) ctx q.pos.val
+      (cursorPost src q.pos.val s (Full.constructorKeyword (specSource src) ctx q.pos.val
         (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
         modifier (specToken kw))) next u ⦄ := by
   simp only [constructor_keyword, Full.constructorKeyword, hc, type_word.invalid_escape_eq, Std.bind_ok]
@@ -36,7 +37,7 @@ theorem constructor_keyword_spec (src : Slice U8) (s t : full.Parser) (q : full.
   let u := { t with log }
   have grow : full.Extends s u := ext.trans (full.Extends.append_log hv seen)
   apply WP.spec_bind (constructor_types_spec src s u q ctx id start modifier kw hm hc h h32 ih
-    grow site hs lo hi (by simp [u, seen, ht]))
+    grow site hs lower lo hi (by simp [u, seen, ht]))
   intro next done
   rw [WP.spec_ok]
   exact done
@@ -44,7 +45,7 @@ theorem constructor_keyword_spec (src : Slice U8) (s t : full.Parser) (q : full.
 theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
-    construct src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
+    construct src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .constructor_type ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_constructor_type _ rfl, Full.constructorTypeReply, construct]
@@ -57,6 +58,7 @@ theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok first =>
+    have lower : q.pos.val ≤ first.span.stop.val := (Initial.scan_valid hs.symm).1.1.bounds.1
     have bounds := primary.scanned_bounds (x := first) hs.symm
     simp only [specScan, trace.Trace.checkpoint, kind_eq, kind_ne, Std.bind_ok, decide_eq_true_eq,
       show (specToken first).kind = specTokenKind first.kind by rfl,
@@ -64,7 +66,7 @@ theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     by_cases key : specTokenKind first.kind = .kwNew
     · simp only [ite_eq_left key]
       exact constructor_keyword_spec src s s q ctx none first.span.start none first hm hc h h32 ih
-        (.refl h) rfl rfl bounds.1 bounds.2 (by simp)
+        (.refl h) rfl rfl lower bounds.1 bounds.2 (by simp)
     simp only [ite_eq_right key]
     by_cases modifier : specTokenKind first.kind = .kwAbstract
     case neg =>
@@ -113,6 +115,6 @@ theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         Option.map_eq_some_iff.mpr ⟨_, rel.2.2, rfl⟩
       exact constructor_keyword_spec src s t q ctx (some p.id) first.span.start
         (some (specToken first)) kw (hm.trans (congrArg specMode ext.1.symm)) hc h h32 ih ext
-        site rfl (bounds.1.trans advance.1.le) advance.2 tokens
+        site rfl (lower.trans advance.1.le) (bounds.1.trans advance.1.le) advance.2 tokens
 
 end seedbed_typescript.parser.driver.callable

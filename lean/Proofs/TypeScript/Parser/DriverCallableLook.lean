@@ -10,7 +10,7 @@ theorem look_spec (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Init
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src lead.q.depth.val)
     (saved : lead.saved = s.log.live) (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens) :
     let call := Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val
-    look src t lead ⦃ next u => Delivers src (lead.q.depth.val + 1) (nodePost src s
+    look src t lead ⦃ next u => Delivers src (lead.q.depth.val + 1) (cursorPost src lead.q.pos.val s
       (Full.functionAfterLook (specSource src) ctx lead.q.pos.val call
         (Full.functionTypeIssue (specSource src) ctx lead.q.pos.val call))) next u ⦄ := by
   intro call
