@@ -17,7 +17,7 @@ private theorem contents_spec (src : Slice U8) (s t : full.Parser) (q : full.Req
     (ext : full.Extends s t) (lo : left.start.val ≤ left.stop.val)
     (hi : left.stop.val ≤ (specSource src).length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
-    contents src t q s.log.live a left ⦃ k => Delivers src (q.depth.val + 1)
+    contents src t q (s.log.live, a) left ⦃ k => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply tr (Full.attributeContents (specSource src) ctx
         (entries src ctx q.depth.val) a left.start.val left.stop.val))) k t ⦄ := by
   unfold contents Full.attributeContents
@@ -46,7 +46,7 @@ theorem colon_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
-    colon src t q s.log.live a pos ⦃ k u => Delivers src (q.depth.val + 1)
+    colon src t q (s.log.live, a) pos ⦃ k u => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply tr (Full.attributeColon (specSource src) ctx
         (entries src ctx q.depth.val) a pos.val))) k u ⦄ := by
   unfold colon Full.attributeColon

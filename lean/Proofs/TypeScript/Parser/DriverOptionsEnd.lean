@@ -80,7 +80,7 @@ theorem finish_spec (src : Slice U8) (s t u : full.Parser) (ctx : Initial.Contex
     {depth : Nat} (hm : ctx.mode = specMode t.mode) (h : s.log.Valid) (ext : full.Extends s t)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
     (hp : dispatch.StagePost (NodeValue (specSource src)) t r u a) :
-    finish src u s.log.live pos ctx.flags.typeProbe r ⦃ next out => Delivers src depth
+    finish src u s.log.live (pos, ctx.flags.typeProbe) r ⦃ next out => Delivers src depth
       (optionsPost src s (Initial.prependReply first
         (Full.importOptionsAfter (specSource src) ctx pos.val a))) next out ⦄ := by
   obtain ⟨more, post⟩ := hp

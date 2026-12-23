@@ -63,8 +63,7 @@ fn close(
     src: &[u8],
     state: &mut Parser,
     lead: Lead,
-    arg: NodeId,
-    attrs: Option<NodeId>,
+    (arg, attrs): (NodeId, Option<NodeId>),
     pos: usize,
 ) -> Step {
     let pos = match type_close::read(
@@ -95,9 +94,9 @@ pub(super) fn after_options(
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::At(attrs, stop)) => close(src, state, lead, arg.id, Some(attrs.id), stop),
+        Ok(Value::At(attrs, stop)) => close(src, state, lead, (arg.id, Some(attrs.id)), stop),
         Err(StageError::Parse(ParseError::Miss)) => {
-            close(src, state, lead, arg.id, None, arg.span.stop)
+            close(src, state, lead, (arg.id, None), arg.span.stop)
         }
         Err(StageError::Pending(target)) => pending(state, lead.saved, target),
         other => Step::Done(other),

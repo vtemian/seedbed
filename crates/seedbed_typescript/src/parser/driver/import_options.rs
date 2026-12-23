@@ -61,8 +61,7 @@ pub(super) fn finish(
     src: &[u8],
     state: &mut Parser,
     saved: usize,
-    pos: usize,
-    probe: bool,
+    (pos, probe): (usize, bool),
     reply: Reply,
 ) -> Step {
     match reply {

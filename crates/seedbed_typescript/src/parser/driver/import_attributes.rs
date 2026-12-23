@@ -10,8 +10,7 @@ fn contents(
     src: &[u8],
     state: &Parser,
     q: Request,
-    saved: usize,
-    assertion: bool,
+    (saved, assertion): (usize, bool),
     left: Span,
 ) -> Step {
     let multiline = match scan(src, left.stop, Goal::Normal, state.mode) {
@@ -22,14 +21,7 @@ fn contents(
     comma::next(src, state.mode, owner, list::begin(saved, q, left))
 }
 
-fn colon(
-    src: &[u8],
-    state: &mut Parser,
-    q: Request,
-    saved: usize,
-    assertion: bool,
-    pos: usize,
-) -> Step {
+fn colon(src: &[u8], state: &mut Parser, q: Request, head: (usize, bool), pos: usize) -> Step {
     let colon = match take(src, state, pos, TokenKind::Colon, Mode::Required) {
         Ok(span) => span,
         Err(e) => return failed(e),
@@ -38,7 +30,7 @@ fn colon(
         Ok(span) => span,
         Err(e) => return failed(e),
     };
-    contents(src, state, q, saved, assertion, left)
+    contents(src, state, q, head, left)
 }
 
 fn legacy(src: &[u8], state: &mut Parser, q: Request) -> Step {
@@ -50,7 +42,7 @@ fn legacy(src: &[u8], state: &mut Parser, q: Request) -> Step {
         TokenKind::KwAssert,
         Mode::Word(q.context),
     ) {
-        Ok(span) => colon(src, state, q, saved, true, span.stop),
+        Ok(span) => colon(src, state, q, (saved, true), span.stop),
         Err(e) => failed(e),
     }
 }
@@ -58,7 +50,7 @@ fn legacy(src: &[u8], state: &mut Parser, q: Request) -> Step {
 pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match take(src, state, q.pos, TokenKind::KwWith, Mode::Word(q.context)) {
-        Ok(span) => colon(src, state, q, saved, false, span.stop),
+        Ok(span) => colon(src, state, q, (saved, false), span.stop),
         Err(ParseError::Miss) => legacy(src, state, q),
         Err(e) => failed(e),
     }

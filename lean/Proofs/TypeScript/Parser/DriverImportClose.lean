@@ -48,7 +48,7 @@ theorem Ready.close_spec (h : Ready src s t lead ctx kw first pos) (origin : Nat
     (i : full.NodeId) (j : Option full.NodeId) (arg : Full.Node) (attrs : Option Full.Node)
     (means : full.Means (specSource src) t i arg)
     (opt : full.resolveOptional (full.decode (specSource src) t.nodes.val) j = some attrs) :
-    close src t lead i j pos ⦃ next u => Delivers src (lead.q.depth.val + 1)
+    close src t lead (i, j) pos ⦃ next u => Delivers src (lead.q.depth.val + 1)
       (nodePost src s (deliver src ctx lead.q.depth.val origin first
         (closing src ctx kw arg attrs pos.val))) next u ⦄ := by
   unfold close deliver closing

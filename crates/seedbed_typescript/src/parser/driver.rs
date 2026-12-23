@@ -671,7 +671,7 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
             import_tail::after_arguments(state, head, name, reply)
         }
         TypeFrame::Options(saved, pos, probe) => {
-            import_options::finish(src, state, saved, pos, probe, reply)
+            import_options::finish(src, state, saved, (pos, probe), reply)
         }
         TypeFrame::Attribute(head) => attribute_entry::finish(src, state, head, reply),
         TypeFrame::Attached(head) => type_reference::after_arguments(state, head, reply),
