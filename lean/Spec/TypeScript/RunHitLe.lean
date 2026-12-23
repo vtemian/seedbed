@@ -23,7 +23,7 @@ private theorem eval_forward {Out} {src : Source} {call : Call Out}
       split at h
       next hh =>
         cases h
-        exact (scan_progress hs hh.2).1.le
+        exact Nat.le_of_lt (scan_progress hs hh.2).1
       · contradiction
   case name =>
     split at h
@@ -34,7 +34,7 @@ private theorem eval_forward {Out} {src : Source} {call : Call Out}
         split at h
         · contradiction
         cases h
-        exact (scan_progress hs hh.2).1.le
+        exact Nat.le_of_lt (scan_progress hs hh.2).1
       · contradiction
   case ref r => exact hv r c p a q trace h
   case within scope _ ih => exact ih (c.enter scope) p a q trace h
@@ -47,7 +47,7 @@ private theorem eval_forward {Out} {src : Source} {call : Call Out}
       · contradiction
       next w k ys hr =>
         cases h
-        exact hs.trans (ir c j w _ ys hr)
+        exact Nat.le_trans hs (ir c j w _ ys hr)
   case scopedSeq scope _ _ il ir =>
     split at h
     · contradiction
@@ -57,7 +57,7 @@ private theorem eval_forward {Out} {src : Source} {call : Call Out}
       · contradiction
       next w k ys hr =>
         cases h
-        exact hs.trans (ir (c.enter (scope v)) j w _ ys hr)
+        exact Nat.le_trans hs (ir (c.enter (scope v)) j w _ ys hr)
   case suffix _ _ _ il ir =>
     split at h
     · contradiction
@@ -69,7 +69,7 @@ private theorem eval_forward {Out} {src : Source} {call : Call Out}
         · contradiction
         next w k ys hr =>
           cases h
-          exact hs.trans (ir c j w _ ys hr)
+          exact Nat.le_trans hs (ir c j w _ ys hr)
       · cases h; exact hs
   case map _ _ ih =>
     split at h
@@ -105,9 +105,9 @@ private theorem eval_forward {Out} {src : Source} {call : Call Out}
     · contradiction
     · exact ih c p a q trace h
   case many =>
-    exact (Nat.le_add_right p _).trans (gather_hit_iff.mp h).2.bounds
+    exact Nat.le_trans (Nat.le_add_right p _) (gather_hit_iff.mp h).2.bounds
   case through =>
-    exact (Nat.le_add_right p _).trans (gatherThrough_hit_iff.mp h).2.bounds
+    exact Nat.le_trans (Nat.le_add_right p _) (gatherThrough_hit_iff.mp h).2.bounds
 
 private theorem runFrom_forward {Out} (grammar : Grammar Out) (src : Source)
     (n : Nat) (entry : Option Nat) (r : Rule) (c : Context) (p : Nat) :
