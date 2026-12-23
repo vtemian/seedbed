@@ -17,7 +17,7 @@ fn allowed_name(ctx: Context, kind: TokenKind, exporting: bool) -> bool {
     allowed || kind == TokenKind::Eof
 }
 
-fn namespace_name(
+pub(super) fn namespace_name(
     src: &[u8],
     state: &mut Parser,
     request: Request,
