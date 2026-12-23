@@ -138,10 +138,10 @@ fn after_body(
     src: &[u8],
     state: &mut Parser,
     tail: Tail,
-    ty: Option<NodeId>,
-    pos: usize,
+    annotation: (Option<NodeId>, usize),
     reply: Reply,
 ) -> Step {
+    let (ty, pos) = annotation;
     match reply {
         Ok(Value::Node(n)) => emit(state, tail, ty, Some(n.id), n.span.stop),
         Err(StageError::Parse(ParseError::Miss)) => {
@@ -345,6 +345,6 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
         Phase::Types(key) => after_types(src, state, key, reply),
         Phase::Parameters(head) => after_parameters(src, state, head, reply),
         Phase::Result(tail) => after_result(src, state, tail, reply),
-        Phase::Body(tail, ty, pos) => after_body(src, state, tail, ty, pos, reply),
+        Phase::Body(tail, ty, pos) => after_body(src, state, tail, (ty, pos), reply),
     }
 }

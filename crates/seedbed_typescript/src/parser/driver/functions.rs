@@ -109,22 +109,22 @@ fn name(src: &[u8], mode: Mode, head: Name) -> Step {
 }
 
 fn star(src: &[u8], state: &mut Parser, lead: Lead, pos: usize) -> Step {
-    if let Ok(t) = scan(src, pos, Goal::Normal, state.mode) {
-        if t.kind == TokenKind::Star {
-            let span = t.span;
-            if let Err(e) = state.log.push(t) {
-                return failed(e);
-            }
-            return name(
-                src,
-                state.mode,
-                Name {
-                    lead,
-                    star: Some(span),
-                    anchor: span.stop,
-                },
-            );
+    if let Ok(t) = scan(src, pos, Goal::Normal, state.mode)
+        && t.kind == TokenKind::Star
+    {
+        let span = t.span;
+        if let Err(e) = state.log.push(t) {
+            return failed(e);
         }
+        return name(
+            src,
+            state.mode,
+            Name {
+                lead,
+                star: Some(span),
+                anchor: span.stop,
+            },
+        );
     }
     name(
         src,
