@@ -19,6 +19,7 @@ mod concise;
 mod conditional;
 mod conditional_type;
 mod constructor;
+mod cursor;
 mod decorator;
 mod decorators;
 mod generic_arrow_head;

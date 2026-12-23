@@ -1,7 +1,7 @@
-use super::{Frame, Next, Reply, Step, failed, publish};
+use super::{Frame, Next, Reply, Step, cursor, failed, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
+use crate::parser::full::{Context, Kind, Node, Parser, Request};
 use crate::parser::primary::record;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
@@ -85,8 +85,8 @@ pub(super) fn bracket(src: &[u8], state: &mut Parser, inner: Request, form: Form
     )
 }
 
-fn close(src: &[u8], state: &mut Parser, head: &Head, child: Parsed) -> Step {
-    let offset = child.span.stop;
+fn close(src: &[u8], state: &mut Parser, head: &Head, child: cursor::Read) -> Step {
+    let offset = child.stop;
     let right = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -111,16 +111,19 @@ fn close(src: &[u8], state: &mut Parser, head: &Head, child: Parsed) -> Step {
             Node {
                 span,
                 context: head.context,
-                kind: Kind::ComputedPropertyName(child.id),
+                kind: Kind::ComputedPropertyName(child.node.id),
             },
         ),
-        Form::Element => Step::Done(Ok(Value::At(child, span.stop))),
+        Form::Element => Step::Done(Ok(Value::At(child.node, span.stop))),
     }
 }
 
 pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(child)) => close(src, state, head, child),
+        Ok(x) => match cursor::unpack(&x) {
+            Some(child) => close(src, state, head, child),
+            None => Step::Done(Ok(x)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
             offset: head.left.stop,
         }),

@@ -1,7 +1,7 @@
-use super::{Frame, Next, Reply, Step, failed, publish};
+use super::{Frame, Next, Reply, Step, cursor, failed, publish};
 use crate::error::ParseError;
-use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
+use crate::parser::dispatch::StageError;
+use crate::parser::full::{Context, Kind, Node, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
@@ -119,8 +119,8 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     }
 }
 
-fn close(src: &[u8], state: &mut Parser, head: &Head, child: Parsed) -> Step {
-    let offset = child.span.stop;
+fn close(src: &[u8], state: &mut Parser, head: &Head, child: cursor::Read) -> Step {
+    let offset = child.stop;
     let right = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -140,14 +140,17 @@ fn close(src: &[u8], state: &mut Parser, head: &Head, child: Parsed) -> Step {
         Node {
             span,
             context: head.context,
-            kind: Kind::ParenthesizedExpression(child.id),
+            kind: Kind::ParenthesizedExpression(child.node.id),
         },
     )
 }
 
 pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(child)) => close(src, state, head, child),
+        Ok(x) => match cursor::unpack(&x) {
+            Some(child) => close(src, state, head, child),
+            None => Step::Done(Ok(x)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
             offset: head.left.stop,
         }),
@@ -173,6 +176,44 @@ mod tests {
             pos: 0,
             depth,
             context: Context::root(),
+        }
+    }
+
+    #[test]
+    fn closing_tokens_follow_the_cursor_when_the_child_ends_earlier() {
+        for (src, outer) in [
+            ("([x] )", NodeRule::PrimaryExpression),
+            ("[[x] ]", NodeRule::ComputedName),
+            ("[[x] ]", NodeRule::ElementAccess),
+        ] {
+            let bytes = src.as_bytes();
+            let mut state = Parser::empty(Mode::Tsx);
+            let Step::Call(Rule::Node(NodeRule::Expression), q, frame) =
+                enter(bytes, &mut state, request(64), Rule::Node(outer))
+            else {
+                panic!("expected expression")
+            };
+            let reply =
+                probe_incremental(bytes, &mut state, q, Rule::Node(NodeRule::ElementAccess));
+            assert!(matches!(reply, Ok(Value::At(p, 4)) if p.span.stop == 3));
+            let result = resume(bytes, &mut state, frame, reply);
+            let id = match (outer, result) {
+                (NodeRule::ElementAccess, Step::Done(Ok(Value::At(p, 6)))) => p.id,
+                (rule, Step::Done(Ok(Value::Node(p)))) => {
+                    let node = state.node(p.id).unwrap();
+                    assert_eq!((node.span.start, node.span.stop), (0, 6));
+                    match (rule, &node.kind) {
+                        (NodeRule::ComputedName, Kind::ComputedPropertyName(id))
+                        | (NodeRule::PrimaryExpression, Kind::ParenthesizedExpression(id)) => *id,
+                        _ => panic!("unexpected wrapper"),
+                    }
+                }
+                _ => panic!("expected a closed expression"),
+            };
+            let inner = state.node(id).unwrap();
+            assert_eq!((inner.span.start, inner.span.stop), (2, 3));
+            assert_eq!(state.log.checkpoint(), 5);
+            assert_eq!(state.log.token(4).unwrap().span.start, 5);
         }
     }
 
