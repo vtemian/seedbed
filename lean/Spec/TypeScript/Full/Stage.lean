@@ -23,6 +23,7 @@ def available : Rule → Bool
   | .jsx_member_name | .jsx_tag_name | .jsx_closing_element => true
   | .entity_name => true
   | .import_specifier | .export_specifier => true
+  | .named_imports | .named_exports => true
   | _ => false
 
 def stage : Initial.Grammar Value := Initial.Graph.restrict grammar available

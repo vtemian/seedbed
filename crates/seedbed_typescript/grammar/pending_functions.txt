@@ -439,8 +439,6 @@ multiplicative.multiply
 multiplicative.remainder
 named_bindings.named
 named_bindings.namespace
-named_exports.braces
-named_imports.braces
 named_signature.method
 named_signature.name
 named_signature.optional

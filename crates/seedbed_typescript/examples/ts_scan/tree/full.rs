@@ -546,6 +546,8 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "module_export_name" => (NodeRule::ModuleExportName, 3),
         "import_specifier" => (NodeRule::ImportSpecifier, 4),
         "export_specifier" => (NodeRule::ExportSpecifier, 4),
+        "named_imports" => (NodeRule::NamedImports, 5),
+        "named_exports" => (NodeRule::NamedExports, 5),
         "namespace_segment" => (NodeRule::NamespaceSegment, 3),
         "namespace_export_declaration" => (NodeRule::NamespaceExportDeclaration, 3),
         "namespace_import" => (NodeRule::NamespaceImport, 2),

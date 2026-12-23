@@ -20,6 +20,7 @@ use crate::parser::named::{
     parse_module_export_name, parse_namespace_segment, parse_property_access,
     parse_single_parameter,
 };
+use crate::parser::named_list::{parse_named_exports, parse_named_imports};
 use crate::parser::namespace_word::{parse_namespace_export, parse_namespace_import};
 use crate::parser::primary::{
     parse_binding_identifier, parse_identifier_reference, parse_label_identifier, parse_literal,
@@ -236,6 +237,8 @@ fn module_rule(
     rule: Rule,
 ) -> Result<Value, StageError> {
     match rule {
+        Rule::Node(NodeRule::NamedImports) => node_result(parse_named_imports(src, state, request)),
+        Rule::Node(NodeRule::NamedExports) => node_result(parse_named_exports(src, state, request)),
         Rule::Node(NodeRule::ModuleExportName) => {
             node_result(parse_module_export_name(src, state, request))
         }
