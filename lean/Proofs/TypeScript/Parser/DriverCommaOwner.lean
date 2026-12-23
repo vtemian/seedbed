@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverAttributeClose
 import Proofs.TypeScript.Parser.DriverCommaClose
 import Proofs.TypeScript.Parser.DriverChain
 import Proofs.TypeScript.Parser.DriverPrefix
@@ -9,20 +10,28 @@ namespace seedbed_typescript.parser.driver.comma
 open Spec.TypeScript
 open list (Head)
 
+def Owner.canPublish : Owner → Prop
+  | .Attributes _ _ => U32.max < Usize.max
+  | _ => True
+
 def Owner.output : Owner → Type
+  | .Attributes _ _ => Full.Node
   | .Properties => Initial.Items Full.Node
   | .Enclosed _ => Full.Delimited
 
 def Owner.rel : (o : Owner) → Source → full.Parser → dispatch.Value → o.output → Nat → Prop
+  | .Attributes _ _ => dispatch.NodeValue
   | .Properties => dispatch.ItemsValue
   | .Enclosed _ => dispatch.DelimitedValue
 
 def Owner.doneWith : (o : Owner) → Source → Initial.Context → Nat →
     Initial.Items Full.Node → Initial.Reply o.output
+  | .Attributes a l => Full.attributeFinish a l
   | .Properties => fun _ _ _ => Full.propertyDone
   | .Enclosed p => Full.enclosedFinish p.form
 
 def Owner.item : Owner → rule.NodeRule
+  | .Attributes _ _ => .AttributeEntry
   | .Properties => .Property
   | .Enclosed .Arguments => .Argument
   | .Enclosed .Parameters => .Parameter
@@ -30,6 +39,7 @@ def Owner.item : Owner → rule.NodeRule
 
 theorem Owner.plain (o : Owner) : plainNode o.item = true := by
   cases o with
+  | Attributes _ _ => rfl
   | Properties => rfl
   | Enclosed p => cases p <;> rfl
 
@@ -37,12 +47,14 @@ def Owner.read (o : Owner) (src : Slice U8) (ctx : Initial.Context) (depth : Nat
     Nat → Initial.Reply Full.Node :=
   let raw := nodeRun (specSource src) depth o.item ctx
   match o with
+  | .Attributes _ _ => raw
   | .Properties => Full.propertyRead (specSource src) ctx raw
   | .Enclosed _ => raw
 
 theorem Owner.progress (o : Owner) (src : Slice U8) (ctx : Initial.Context) (depth : Nat) :
     Full.ArrayProgress (specSource src) (o.read src ctx depth) := by
   cases o with
+  | Attributes _ _ => exact nodeProgress .AttributeEntry rfl
   | Properties => exact Full.propertyRead_progress (nodeProgress .Property rfl)
   | Enclosed p =>
     cases p with
@@ -54,10 +66,14 @@ theorem finish_spec {src : Slice U8} {s t : full.Parser} {head : Head}
     {ctx : Initial.Context} {items : Initial.Items Full.Node} {first : Initial.Derivation}
     {depth : Nat} (o : Owner) (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : head.Valid (specSource src) t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (hc : head.context = full.project ctx) (publish : o.canPublish) :
     finish src t o head ⦃ k u => Delivers src depth (relatedPost (o.rel (specSource src)) s
       (Initial.prependReply first (o.doneWith (specSource src) ctx head.start.val items))) k u ⦄ := by
   cases o with
+  | Attributes a l =>
+    rw [finish]
+    exact import_attributes.finish_spec src s t head ctx items first a l hm hc publish ext valid ht
   | Properties =>
     rw [finish, WP.spec_ok]
     apply Delivers.done

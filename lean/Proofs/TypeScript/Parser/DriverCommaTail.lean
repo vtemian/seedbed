@@ -14,7 +14,8 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (o : Owner) (head : Head)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
     (ext : full.Extends s t) (valid : head.Valid (specSource src) t items)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (bound : (specSource src).length - items.span.stop < fuel) :
+    (bound : (specSource src).length - items.span.stop < fuel)
+    (publish : o.canPublish := by exact True.intro) :
     next src t.mode o head ⦃ k => Delivers src (depth + 1)
       (relatedPost (o.rel (specSource src)) s (Initial.prependReply first
         (Full.commaCollect (specSource src) ctx items (o.read src ctx depth)
@@ -60,7 +61,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (o : Owner) (head : Head)
         case Miss =>
           rw [reply.2]
           exact finish_spec (first := first) o mode' grow (valid.grow more)
-            (by rw [reply.1]; exact ht)
+            (by rw [reply.1]; exact ht) hc publish
         all_goals
           simp only [resume, after_item, WP.spec_ok]
           apply Delivers.done
@@ -109,5 +110,6 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (o : Owner) (head : Head)
         | false =>
           simp only [Bool.false_eq_true, ↓reduceIte]
           exact finish_spec o (mode'.trans (congrArg specMode advanced.1.symm)) ext' ok history
+            (context'.trans hc) publish
 
 end seedbed_typescript.parser.driver.comma
