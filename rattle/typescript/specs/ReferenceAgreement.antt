@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, Ok, inl, inr, refl, ◌⊎◌, ◌≡◌, ◌<◌, ◌≤◌
 mod ReferenceAgreement (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use mark, close, last
@@ -9,7 +9,12 @@ from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, aft
 from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
 from Rattle.seedbed_typescript.specs.TreeAction use Builds
 from Rattle.seedbed_typescript.specs.TypeAgreement cap use child
-from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use assoc
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use assoc, row
+from Rattle.seedbed_typescript.specs.ModifierFields cap use leaf
+from Rattle.seedbed_typescript.specs.NamedProof cap use Word
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Reference, Primitive
+from Rattle.seedbed_typescript.specs.AnnotationRules cap use Assertion, bare, asserted
+from Rattle.seedbed_typescript.specs.DocRules cap use DocFunction, doc-result
 from Rattle.seedbed_typescript.specs.SourceFields cap use import-options
 from Rattle.seedbed_typescript.specs.ChainAgreement cap use type-list
 from Rattle.seedbed_typescript.specs.CompilerFields use One, Many, Layout
@@ -61,7 +66,7 @@ ordinary false _ _ v out name = (v, out, λ _ xs. schema.type-reference xs name)
 
 base : (a : Parser) (query imp : Bool) (p : Parser) → (d : r.ReferenceBase r.NamedSyntax a query imp p) →
     Checked (r.ReferenceSourceCalls d.1) → Base (cond imp 206 (cond query 187 184)) a p
-base a query imp p (y, inl plain, inl no-name) _ = absurd (grind only (plain.0, no-name.0))
+base a query imp p (y, inl plain, inl absent-name) _ = absurd (grind only (plain.0, absent-name.0))
 base a query imp p (y, inl plain, inr h) _ =
     let name = entities.named h.2 in
     let eq : h.0 ≡ y = elim h.1 [
@@ -110,3 +115,49 @@ derive {m} {a} {b} (r.reference-end {query} {imported = imp} {p} {x} d (inr _) e
 pub build : (a b : Parser) → Meaning (mark a) a b →
     (v : View) × Layout (last b).kind v × Builds a b (last b).kind v
 build a b t = (t.1, t.2, finish a t.0 b (last b).kind t.3 t.4)
+
+predicate : {m : Mark} {a b : Parser} → Assertion m a b (Ok tt) → (last b).kind ≡ 183
+predicate (bare _ _ end) = grind only (end, with_elements)
+predicate (asserted _ _ _ end) = grind only (end, with_elements)
+
+function : {m : Mark} {a b : Parser} → DocFunction m a b (Ok tt) → (last b).kind ≡ 318
+function (doc-result _ _ _ end) = grind only (end, with_elements)
+
+pub named : (a b : Parser) → Word a.token.kind → (d : r.NamedBase r.NamedSyntax (mark a) a b (Ok tt)) →
+    Checked (r.NamedCalls {m = mark a} {a = a} {b = b} {r = Ok tt} d) →
+    Reference (last b).kind → Meaning (mark a) a b
+unfolding join
+named a b word d next root =
+    let k = a.token.kind in
+    let cases : r.ReferenceWord k ⊎ (k ≡ 116) ⊎ (Primitive k × ¬ (k ≡ 116)) ⊎ (k ≡ 131) ⊎ (k ≡ 100) =
+        grind only (word) in
+    elim cases [
+      | inl h ↦ derive (d.0 h) (λ g n. next g (inr (inl (h, n))))
+      | inr (inl h) ↦ absurd (grind only (root, (d.1 h).0.1, with_elements))
+      | inr (inr (inl h)) ↦
+          let p = d.2 h.0 h.1 in
+          let dot : (p.0 ≡ 25) ⊎ ¬ (p.0 ≡ 25) = grind in
+          elim dot [
+            | inl matched ↦ derive (p.2 matched) (λ g n. next g (inr (inr (inl (h, (matched, n))))))
+            | inr absent ↦ absurd (grind only (h.0, root, (p.3 absent).0.1, with_elements))
+          ]
+      | inr (inr (inr (inl h))) ↦
+          let p = d.3 h in
+          let test : (80 ≤ p.0) ⊎ (p.0 < 80) = grind in
+          elim test [
+            | inl matched ↦ absurd (grind only (root, predicate (p.2 matched)))
+            | inr absent ↦ derive (p.3 absent) (λ g n. next g (inr (inr (inr (h, inr (absent, n))))))
+          ]
+      | inr (inr (inr (inr h))) ↦
+          let p = d.4 h in
+          let paren : (p.0 ≡ 21) ⊎ ¬ (p.0 ≡ 21) = grind in
+          elim paren [
+            | inl matched ↦ absurd (grind only (root, function (p.2 matched)))
+            | inr absent ↦
+                let t = p.3 absent in
+                let v = add nil 80 a.token.start a.token.end nil in
+                let eq : (last b).kind ≡ 184 = grind only (t.2, with_elements) in
+                (t.0, v, rw eq (schema.type-reference {slot-typeArguments = nil} schema.empty (row (grind))),
+                    leaf 80 a t.0 t.1, grind only (eq, t.2))
+          ]
+    ]
