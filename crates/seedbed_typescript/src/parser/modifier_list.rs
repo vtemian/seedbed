@@ -29,7 +29,7 @@ fn non_static_modifier(
     parse_modifier(src, state, request)
 }
 
-fn modifier_rest(
+pub(super) fn modifier_rest(
     src: &[u8],
     state: &mut Parser,
     request: Request,
