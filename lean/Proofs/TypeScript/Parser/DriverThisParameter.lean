@@ -1,0 +1,122 @@
+import Proofs.TypeScript.Parser.DriverPending
+import Spec.TypeScript.Full.ThisParameterRun
+import Spec.TypeScript.Full.IncrementalGrowth
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.this_parameter
+
+open Spec.TypeScript
+
+private theorem published {src : Slice U8} {s u : full.Parser} {ctx : Initial.Context}
+    {d pos : Nat} {kw : token.Token} {stop : Usize} {ty : Option Full.Node}
+    {i : Option full.NodeId} {tr : Initial.Derivation} (ext : full.Extends s u)
+    (h32 : U32.max < Usize.max) (lo : kw.span.start.val ≤ stop.val)
+    (hi : stop.val ≤ (specSource src).length)
+    (target : full.resolveOptional (full.decode (specSource src) u.nodes.val) i = some ty)
+    (trace : u.log.tokens.map specToken =
+      s.log.tokens.map specToken ++ specToken kw :: tr.tokens) :
+    publish u ⟨⟨kw.span.start, stop⟩, full.project ctx, .ThisParameter kw.span.stop i⟩
+      ⦃ next out => Delivers src d (nodePost src s
+        (.hit (Full.Node.thisParameter ctx (specToken kw) ty stop.val) stop.val
+          ⟨specToken kw :: tr.tokens, ⟨.this_parameter, "this", pos, stop.val⟩ :: tr.marks⟩))
+        next out ⦄ := by
+  let node : full.Node :=
+    ⟨⟨kw.span.start, stop⟩, full.project ctx, .ThisParameter kw.span.stop i⟩
+  have decode : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
+      node = some (Full.Node.thisParameter ctx (specToken kw) ty stop.val) := by
+    rw [full.decodeNode, ite_eq_left (And.intro lo hi)]
+    simp only [node, target]
+    rfl
+  apply WP.spec_mono (publish_spec ext.2.1 h32 decode rfl)
+  rintro ⟨next, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
+  · exact Delivers.done ⟨ext.trans more, Or.inl size⟩
+  apply Delivers.done
+  exact ⟨ext.trans more, _, _, _, rfl, ⟨p, rfl, built⟩, by rw [same]; exact trace⟩
+
+private theorem after_annotation {src : Slice U8} {s t u : full.Parser} {ctx : Initial.Context}
+    {pos d : Nat} {kw : token.Token} {r : Reply} (h : s.log.Valid)
+    (h32 : U32.max < Usize.max) (ext : full.Extends s t)
+    (ht : t.log.tokens = s.log.tokens ++ [kw])
+    (bounds : kw.span.start.val ≤ kw.span.stop.val ∧ kw.span.stop.val ≤ (specSource src).length)
+    (hp : dispatch.StagePost (NodeValue (specSource src)) t r u
+      (Initial.run (Full.incremental Full.driverRules) (specSource src) d
+        .annotation ctx kw.span.stop.val)) :
+    resume src u (.ThisType ⟨s.log.live, full.project ctx, kw.span⟩) r ⦃ next out =>
+      Delivers src (d + 1) (nodePost src s
+        (Full.thisParameterFinish ctx pos (specToken kw)
+          (Initial.run (Full.incremental Full.driverRules) (specSource src) d
+            .annotation ctx kw.span.stop.val))) next out ⦄ := by
+  obtain ⟨more, reply⟩ := hp
+  have grow := ext.trans more
+  cases r with
+  | Err err =>
+    cases err with
+    | Pending target =>
+      simp only [resume, finish]
+      exact pending_spec h grow (by rw [reply.2]; rfl)
+    | Parse e =>
+      cases e <;> simp only [resume, finish, WP.spec_ok]
+      case Miss =>
+        rw [reply.2]
+        exact published (tr := {}) (i := none) (ty := none) (pos := pos) (ctx := ctx)
+          (kw := kw) (stop := kw.span.stop) grow h32 bounds.1 bounds.2 rfl
+          (by simp [reply.1, ht])
+      all_goals
+        apply Delivers.done
+        refine ⟨grow, ?_⟩
+      case TooLarge => exact reply
+      all_goals rw [reply]; rfl
+  | Ok value =>
+    obtain ⟨v, _, tr, hit, ⟨p, rfl, rfl, _, means⟩, tokens⟩ := reply
+    have progress := Full.incremental_progress (r := .annotation) rfl bounds.2 hit
+    unfold full.Means at means
+    rw [hit]
+    simp only [resume, finish]
+    exact published (tr := tr) (i := some p.id) (ty := some v) (pos := pos) (ctx := ctx)
+      (kw := kw) (stop := p.span.stop) grow h32 (bounds.1.trans progress.1.le) progress.2
+      (by rw [full.resolveOptional, means]; rfl) (by simp [tokens, ht])
+
+theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+    (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
+    start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
+      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+        (q.depth.val + 1) .this_parameter ctx q.pos.val)) next t ⦄ := by
+  rw [Full.run_incremental_this_parameter _ rfl, Full.thisParameterReply]
+  unfold start
+  step as ⟨item, hi⟩
+  simp only [specGoal, ← hm] at hi
+  rw [← hi]
+  cases item with
+  | Err e =>
+    simp only [failed, Std.bind_ok, WP.spec_ok]
+    exact Delivers.done ⟨.refl h, rfl⟩
+  | Ok kw =>
+    have bounds := primary.scanned_bounds (x := kw) hi.symm
+    simp only [specScan, kind_ne, Std.bind_ok,
+      show (specToken kw).kind = specTokenKind kw.kind by rfl,
+      show specTokenKind .KwThis = .kwThis by rfl,
+      show (specToken kw).span.stop = kw.span.stop.val by rfl]
+    by_cases hk : specTokenKind kw.kind = .kwThis
+    case neg =>
+      simp only [ite_eq_right hk, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+      exact Delivers.done ⟨.refl h, rfl, rfl⟩
+    simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
+    step as ⟨saved, eq⟩
+    subst saved
+    step with trace.Trace.trace_push_spec s.log kw h as ⟨r, log, hp⟩
+    rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
+    · simp only [failed, Std.bind_ok, WP.spec_ok]
+      apply Delivers.done
+      exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
+    rw [WP.spec_ok]
+    let child := { q with pos := kw.span.stop }
+    let t := { s with log }
+    have ext := full.Extends.append_log (s := s) hv ht
+    apply Delivers.call (Nat.lt_succ_self _)
+      (ih t child (.Node .Annotation) ctx rfl hm hc hv)
+    intro v u post
+    rw [hc]
+    exact after_annotation h h32 ext ht bounds post
+
+end seedbed_typescript.parser.driver.this_parameter
