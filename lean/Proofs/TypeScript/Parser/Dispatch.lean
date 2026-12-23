@@ -135,6 +135,7 @@ def EntryRel (src : Source) (pos : Nat) :
     (owner : Rule) → full.Parser → Value → Full.Value owner → Nat → Prop
   | .attribute_entry => CursorValue src pos
   | .binding_property => CursorValue src pos
+  | .spread_element | .property | .argument => CursorValue src pos
   | .readonly_modifier | .optional_modifier | .entity_name => ValueRel src
   | .element_access | .import_type_attributes => AtValue src
   | .optional_suffix => AccessValue src

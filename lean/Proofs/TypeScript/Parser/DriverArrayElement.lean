@@ -21,15 +21,15 @@ private theorem choice_spec (src : Slice U8) (s : full.Parser) (q : full.Request
     (hc : q.context = full.project ctx) (mode : other.mode = specMode s.mode)
     (context : (q.freshAt q.pos).context = full.project other)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
-    Delivers src (q.depth.val + 1) (nodePost src s (Full.spreadChoice owner q.pos.val
+    Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s (Full.spreadChoice owner q.pos.val
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
         .spread_element ctx q.pos.val)
       (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
         .assignment_expression other q.pos.val)))
       (.Call (.Node .SpreadElement) q (.AfterSpread (q.freshAt q.pos))) s := by
-  apply Delivers.call (Nat.lt_succ_self _) (ih s q (.Node .SpreadElement) ctx rfl hm hc h)
+  apply Delivers.call (Nat.lt_succ_self _) (ih.cursorNode (q := q) .SpreadElement rfl hm hc h)
   intro r t post
-  change dispatch.StagePost (NodeValue (specSource src)) s r t
+  change dispatch.StagePost (dispatch.CursorValue (specSource src) q.pos.val) s r t
     (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
       .spread_element ctx q.pos.val) at post
   by_cases miss : r = .Err (.Parse .Miss)
@@ -37,7 +37,7 @@ private theorem choice_spec (src : Slice U8) (s : full.Parser) (q : full.Request
     obtain ⟨ext, tokens, failed⟩ := post
     simp only [resume, after_spread_choice, Std.bind_ok, WP.spec_ok, Full.spreadChoice, failed]
     apply Delivers.call (Nat.lt_succ_self _)
-      (ih t (q.freshAt q.pos) (.Node .AssignmentExpression) other rfl
+      (ih.cursorNode (q := q.freshAt q.pos) (ctx := other) .AssignmentExpression rfl
         (by rw [ext.1, mode]) context ext.2.1)
     intro r out answer
     rw [resume, WP.spec_ok]
@@ -50,7 +50,7 @@ private theorem choice_spec (src : Slice U8) (s : full.Parser) (q : full.Request
 theorem argument_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
-    argument q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
+    argument q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .argument ctx q.pos.val)) next s ⦄ := by
   let inner := (ctx.enter .allowIn).enter .expression
@@ -109,7 +109,7 @@ theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       apply Delivers.mono (choice_spec src s q .array_element ctx (ctx.enter .freshAssignment)
         hm hc hm (q.freshAt_project q.pos hc) h ih)
       intro r t post
-      refine element_post ?_ (post.cursor q.pos.val)
+      refine element_post ?_ post
       intro v stop tr hit
       exact Full.spreadChoice_not_omitted (extra := Full.driverRules) hit
     simp only [ite_eq_left comma, Bool.false_eq_true, ↓reduceIte]
