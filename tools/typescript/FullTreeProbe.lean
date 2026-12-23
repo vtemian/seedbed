@@ -2482,6 +2482,55 @@ private def qualifiedCases : IO (Array Json) := do
           ("text", .str text), ("probe", .bool probe), ("pos", toJson pos)] ++ fields))
   return cases
 
+private def jumpCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("jump." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    let scope := if kind.ambient then "ambient" else "ordinary"
+    let probe := if kind.ambient then "ambientProbe" else "typeProbe"
+    for (word, escaped) in [("break", "br\\u0065ak"), ("continue", "c\\u{6f}ntinue"),
+        ("debugger", "d\\u0065bugger")] do
+      let jump := word != "debugger"
+      let labels := if jump then [" /*π*/ 𐐀;", " __x", " \\u{78}\nnext;", " async /*π*/ ;",
+        " await;", " yield;", " x\n;"] else []
+      let good := [";", " /*π*/ ;", "\r\n;", " // end", " /*π\n*/ next;", "\nnext;", "able;"] ++ labels
+      let badStop := if jump then " x next;" else " next;"
+      let main := good.map (fun tail => (word ++ tail, 0)) ++
+        [(escaped, 1260), (word ++ badStop, 1005), (word ++ " /*", 1010),
+         (word ++ " 1;", if jump then 1003 else 1005)]
+      let nested := if kind.ambient then [] else functions.map fun (fn, name, head) =>
+        let special := if jump then [(word ++ " yield;", if fn.isGenerator then 1003 else 0),
+          (word ++ " await;", if fn.isAsync then 1003 else 0)] else []
+        (name, root.enter (.functionBody fn), head ++ " f(){", "}",
+          [(word ++ ";", 0), (word ++ " /*π*/ ", 0)] ++ special)
+      for (context, ctx, before, after, samples) in [
+          (scope, root, "", "", main),
+          (scope, root, "{", "}", [(word ++ " /*π*/ ", 0)]),
+          (probe, root.enter .typeProbe, "", "", [(escaped, 1260), (word ++ badStop, 1005)])] ++ nested do
+        let pos := before.toUTF8.size
+        for (sample, code) in samples do
+          let text := before ++ " /*🍐*/ " ++ sample ++ after
+          let src := Spec.Lexical.utf8_text text
+          let run := Initial.run grammar src (ranks.fuel src)
+          let result : Initial.Reply Node := match word with
+            | "break" => run .break_statement ctx pos
+            | "continue" => run .continue_statement ctx pos
+            | _ => run .debugger_statement ctx pos
+          let fields ← match result with
+            | .hit n stop tr => do
+              unless stop == n.span.stop && (code == 0 || ctx.flags.typeProbe) do throw (IO.userError text)
+              let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+              pure [("tree", ← treeJson src n), ("trace", toJson trace),
+                ("marks", toJson (tr.marks.map markJson))]
+            | .fail .miss => pure [("tree", Json.null), ("trace", .arr #[]), ("marks", .arr #[])]
+            | .fail (.syntaxError p) => pure [("start", toJson p), ("error", .str "syntaxError")]
+            | .fail (.lexical d) => pure [("start", toJson d.offset), ("error", .str d.kind.name)]
+            | _ => throw (IO.userError s!"Unexpected jump failure in {text}")
+          cases := cases.push (Json.mkObj ([("name", .str s!"jump{cases.size}.{ext}"), ("text", .str text),
+            ("context", .str context), ("word", .str word), ("pos", toJson pos), ("code", toJson code)] ++ fields))
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2494,6 +2543,7 @@ private def probeGroups : List ProbeGroup := [
   [("names", nameCases)],
   [("jsxParts", jsxPartCases)],
   [("modifierFollows", modifierFollowCases)],
+  [("jumps", jumpCases)],
   [("literalTypes", nodeCases "literalType" literalTypeSites),
    ("probedLiteralTypes", nodeCases "probedLiteralType" probedLiteralTypeSites true),
    ("literalTypeMisses", literalTypeMisses)],

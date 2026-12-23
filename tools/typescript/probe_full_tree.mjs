@@ -41,6 +41,7 @@ const {
   typeWords, probedWords, typeWordMisses,
   jsxParts,
   modifierFollows,
+  jumps,
   literalTypes, probedLiteralTypes, literalTypeMisses,
   thisParameters, parameters, parameterLists, terminals, terminalMisses,
   nameParts, namePartMisses,
@@ -3483,6 +3484,76 @@ for (const { name, text, pos, probe, tree, trace, marks, start, error } of quali
 for (const [ext, seen] of qualifiedCoverage) {
   assert.deepEqual(seen, new Set(['strict.name', 'strict.typeDot', 'strict.noDot',
     'probe.name', 'probe.typeDot', 'probe.noDot', 'private', 1003, 1010]), ext)
+}
+
+const jumpKinds = new Map([['break', k.BreakStatement], ['continue', k.ContinueStatement], ['debugger', k.DebuggerStatement]])
+const jumpCoverage = new Map()
+for (const word of jumpKinds.keys()) {
+  for (const ext of ['ts', 'tsx', 'd.ts']) jumpCoverage.set(word + '.' + ext, new Set())
+}
+for (const { name, text, context, word, pos, code, error, start, tree, trace, marks } of jumps) {
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const rule = word + '_statement'
+  const seen = jumpCoverage.get(word + name.slice(name.indexOf('.')))
+  if (error) {
+    checkFirstError(file, code, start, error)
+    seen.add(code)
+    continue
+  }
+  const [outer] = file.statements
+  const node = ts.isFunctionDeclaration(outer) ? outer.body.statements[0] :
+    ts.isBlock(outer) ? outer.statements[0] : outer
+  assert.equal(view.offset(node.pos), pos, text)
+  rustRule(file, rule, pos, tree, trace, context)
+  if (tree === null) {
+    assert.ok(ts.isExpressionStatement(node) && ts.isIdentifier(node.expression), text)
+    assert.equal(node.expression.text, word + 'able', text)
+    assert.deepEqual([code, file.parseDiagnostics, trace, marks], [0, [], [], []], text)
+    seen.add('miss')
+    continue
+  }
+  assert.equal(node.kind, jumpKinds.get(word), text)
+  if (ts.isFunctionDeclaration(outer)) seen.add(context)
+  if (code) {
+    assert.equal(context, file.isDeclarationFile ? 'ambientProbe' : 'typeProbe', text)
+    const escaped = code === 1260
+    const at = escaped ? view.span(node)[0] : view.offset(ts.skipTrivia(text, node.end))
+    checkFirstError(file, code, at, 'syntaxError')
+    const clean = parse(name, escaped ? text.slice(0, node.getStart(file)) + word : text.slice(0, node.end))
+    const [plain] = clean.statements
+    assert.deepEqual(tree, { ...projectFull(clean, layouts, plain), span: view.span(node) }, text)
+    if (escaped) assert.deepEqual(trace, [['normal', scannerOracle(file, view)(pos, 'normal')]], text)
+    else compareTrace(clean, trace, plain)
+    seen.add('probe.' + code)
+  } else {
+    assert.deepEqual(projectFull(file, layouts, node), tree, text)
+    compareTrace(file, trace, node)
+  }
+  assert.ok(trace.every(([goal]) => goal === 'normal'), text)
+  const end = view.offset(node.end)
+  const expected = [[rule + (word === 'debugger' ? '.debugger' : '.jump'), pos, end]]
+  if (node.label) {
+    expected.push(['label_identifier.name', view.offset(node.label.pos), view.offset(node.label.end)])
+    seen.add('label')
+  }
+  if (text[node.end - 1] === ';') {
+    const semicolon = node.getChildren(file).at(-1)
+    assert.equal(semicolon.kind, k.SemicolonToken, text)
+    expected.push(['terminator.explicit', view.offset(semicolon.pos), end])
+    seen.add('explicit')
+  } else if (code !== 1005) {
+    const next = text[ts.skipTrivia(text, node.end)]
+    const reason = next === undefined ? 'eof' : next === '}' ? 'close_brace' : 'line_break'
+    expected.push(['terminator.automatic', end, end], ['automatic_semicolon.' + reason, end, end])
+    seen.add(reason)
+  }
+  assert.deepEqual(marks, expected, text)
+}
+for (const [key, seen] of jumpCoverage) {
+  assert.deepEqual(seen, new Set(['miss', 'explicit', 'line_break', 'close_brace', 'eof', 1005, 1010, 1260,
+    'probe.1260', 'probe.1005', ...(key.startsWith('debugger.') ? [] : ['label', 1003]),
+    ...(key.endsWith('.d.ts') ? [] : functions.keys())]), key)
 }
 
 const atomKinds = new Map([
