@@ -190,6 +190,11 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
         simpa [Full.Fields.children] using! h.child hi
       · rw [Full.Node.parameterBody]
         simpa [Full.Fields.children] using! h.child hi
+    case VariableStatement =>
+      obtain ⟨_, hi, rfl⟩ := Option.map_eq_some_iff.mp hd
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! h.child hi
     case VariableDeclaration =>
       obtain ⟨_, id, h₁⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, bang, h₂⟩ := Option.bind_eq_some_iff.mp h₁

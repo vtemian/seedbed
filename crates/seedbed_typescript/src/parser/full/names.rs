@@ -419,6 +419,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::JsDocNullableType(i, _) | K::OptionalType(i) | K::RestType(i)
         | K::JsDocNonNullableType(i, _) | K::JsxClosingElement(i)
         | K::NamespaceImport(i) | K::NamespaceExport(i) | K::HeritageBase(i)
+        | K::VariableStatement(i)
         | K::NamespaceExportDeclaration(i) | K::SingleParameter(i) | K::Decorator(i)
         | K::TypeOperator(_, i) | K::PrefixUnaryExpression { operand: i, .. }
         | K::PostfixUnaryExpression { operand: i, .. } | K::MetaProperty { name: i, .. } => t.child(*i),

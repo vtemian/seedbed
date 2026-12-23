@@ -387,6 +387,8 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .parenthesizedExpression (.child child .nil) flags
     | .ParenthesizedType i => (resolve t i).map fun child =>
       .mk span .parenthesizedType (.child child .nil) flags
+    | .VariableStatement id => (resolve t id).map fun group =>
+      .mk span .variableStatement (.optionalMany none (.child group .nil)) flags
     | .VariableDeclarationList form xs missing => (resolveItems src t xs).map fun items =>
       .mk span .variableDeclarationList (.many items .nil)
         { flags with declarationKind := some form.spec, missingDeclarations := missing }

@@ -318,6 +318,7 @@ pub enum Kind {
     ComputedPropertyName(NodeId),
     ParenthesizedExpression(NodeId),
     ParenthesizedType(NodeId),
+    VariableStatement(NodeId),
     VariableDeclarationList(DeclarationKind, Items, bool),
     VariableDeclaration {
         name: NodeId,

@@ -1745,6 +1745,10 @@ fn node_fields(
             let declarations = items_json(src, state, items)?;
             ("VariableDeclarationList", format!(r#"["declarations",{declarations}]"#))
         }
+        full::Kind::VariableStatement(id) => {
+            let list = node_by_id(src, state, id)?;
+            ("VariableStatement", format!(r#"["modifiers",null],["declarationList",{list}]"#))
+        }
         full::Kind::BindingElement { .. } => binding_fields(src, state, &node.kind)?,
         full::Kind::JsDocAllType => ("JSDocAllType", String::new()),
         full::Kind::JsDocUnknownType => ("JSDocUnknownType", String::new()),
@@ -1829,6 +1833,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "declaration_list" => NodeRule::DeclarationList,
         "using_declaration" => NodeRule::UsingDeclaration,
         "await_using_declaration" => NodeRule::AwaitUsingDeclaration,
+        "variable_statement" => NodeRule::VariableStatement,
         "type_argument" => NodeRule::TypeArgument,
         "type_parameter" => NodeRule::TypeParameter,
         "parenthesized_type" => NodeRule::ParenthesizedType,
@@ -2229,6 +2234,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::DeclarationList
                 | NodeRule::UsingDeclaration
                 | NodeRule::AwaitUsingDeclaration
+                | NodeRule::VariableStatement
                 | NodeRule::BindingElement
                 | NodeRule::BindingProperty
                 | NodeRule::ArrayBindingPattern
