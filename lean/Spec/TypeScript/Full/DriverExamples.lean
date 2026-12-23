@@ -83,8 +83,25 @@ example : (match binding driverRules "[x,,...r,]", binding patterns "{}" with
     | _, _ => false) = true := by decide +kernel
 
 example : (match binding driverRules "{}", binding driverRules "{[k]:x}" with
-    | .hit n 2 tr, .fail (.pending .expression) =>
+    | .hit n 2 tr, .fail .exhausted =>
       n.kind == .objectBindingPattern && tr.tokens.map Token.kind == [.leftBrace, .rightBrace]
+    | _, _ => false) = true := by decide +kernel
+
+example : (match Initial.run (incremental driverRules) (Initial.ascii "{[k]:x}") 8
+    .binding_name (.root .tsx) 0 with
+    | .fail (.pending .arrow_function) => true
+    | _ => false) = true := by decide +kernel
+
+private def expressionAt (text : String) (d : Nat) : Initial.Reply Node :=
+  Initial.run (incremental driverRules) (Initial.ascii text) d .expression
+    ((Initial.Context.root .tsx).enter (.functionBody .generator)) 0
+
+example : (match expressionAt "yield,yield" 3, expressionAt "yield,*" 3 with
+    | .hit n 11 tr, .fail (.pending .arrow_function) =>
+      n.kind == .binaryExpression && tr.tokens.map Token.kind == [.kwYield, .comma, .kwYield] &&
+      tr.marks == [⟨.expression, "assignment", 0, 5⟩, ⟨.assignment_expression, "yield", 0, 5⟩,
+        ⟨.yield_expression, "bare", 0, 5⟩, ⟨.expression, "comma", 5, 11⟩,
+        ⟨.assignment_expression, "yield", 6, 11⟩, ⟨.yield_expression, "bare", 6, 11⟩]
     | _, _ => false) = true := by decide +kernel
 
 example : (match binding driverRules "{k:x}", binding driverRules "{x:}" with

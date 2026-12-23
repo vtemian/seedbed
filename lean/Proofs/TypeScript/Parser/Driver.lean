@@ -8,6 +8,7 @@ import Proofs.TypeScript.Parser.DriverObjectStart
 import Proofs.TypeScript.Parser.DriverComputedStart
 import Proofs.TypeScript.Parser.DriverPropertyName
 import Proofs.TypeScript.Parser.DriverPropertyStart
+import Proofs.TypeScript.Parser.DriverBinaryStart
 import Spec.TypeScript.Full.IncrementalGrowth
 open Aeneas Aeneas.Std Result
 
@@ -19,6 +20,11 @@ private def forward (src : Slice U8) (s : full.Parser) (q : full.Request) (k : r
     Result (Step × full.Parser) := do
   let (r, t) ← dispatch.parse_rule src s q k
   ok (.Done r, t)
+
+private def beginBinary (s : full.Parser) (q : full.Request) (level : binary.Level) :
+    Result (Step × full.Parser) := do
+  let next ← binary.start s q level
+  ok (next, s)
 
 private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     (fallback : Result (Step × full.Parser)) :
@@ -41,6 +47,16 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .binding_property => do
     let next ← binding_property.start s q
     ok (next, s)
+  | .multiplicative => beginBinary s q .Multiplicative
+  | .additive => beginBinary s q .Additive
+  | .shift => beginBinary s q .Shift
+  | .equality => beginBinary s q .Equality
+  | .bitwise_and => beginBinary s q .BitwiseAnd
+  | .bitwise_xor => beginBinary s q .BitwiseXor
+  | .bitwise_or => beginBinary s q .BitwiseOr
+  | .logical_and => beginBinary s q .LogicalAnd
+  | .logical_or => beginBinary s q .LogicalOr
+  | .expression => beginBinary s q .Expression
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -105,6 +121,16 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     intro next result
     rw [WP.spec_ok]
     exact result
+  · exact binary.start_spec src s q .Multiplicative ctx hm hc h h32 ih rfl
+  · exact binary.start_spec src s q .Additive ctx hm hc h h32 ih rfl
+  · exact binary.start_spec src s q .Shift ctx hm hc h h32 ih rfl
+  · exact binary.start_spec src s q .Equality ctx hm hc h h32 ih rfl
+  · exact binary.start_spec src s q .BitwiseAnd ctx hm hc h h32 ih rfl
+  · exact binary.start_spec src s q .BitwiseXor ctx hm hc h h32 ih rfl
+  · exact binary.start_spec src s q .BitwiseOr ctx hm hc h h32 ih rfl
+  · exact binary.start_spec src s q .LogicalAnd ctx hm hc h h32 ih rfl
+  · exact binary.start_spec src s q .LogicalOr ctx hm hc h h32 ih rfl
+  · exact binary.start_spec src s q .Expression ctx hm hc h h32 ih rfl
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by

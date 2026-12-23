@@ -11,6 +11,16 @@ def driverRules : Rule → Bool
   | .module_declaration | .tuple_element_type | .binding_element => true
   | .array_binding_pattern | .object_binding_pattern => true
   | .computed_name | .property_name | .binding_property => true
+  | .multiplicative => true
+  | .additive => true
+  | .shift => true
+  | .equality => true
+  | .bitwise_and => true
+  | .bitwise_xor => true
+  | .bitwise_or => true
+  | .logical_and => true
+  | .logical_or => true
+  | .expression => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}
