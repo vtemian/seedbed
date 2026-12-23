@@ -696,6 +696,57 @@ mod tests {
     }
 
     #[test]
+    fn binding_lookahead_discards_its_trace_and_preserves_resource_failures() {
+        for issue in [
+            StageError::Parse(ParseError::SyntaxError { offset: 8 }),
+            StageError::Parse(ParseError::Exhausted),
+            StageError::Pending(Rule::Node(NodeRule::Type)),
+        ] {
+            let src = b"(public x)=>number";
+            let mut s = Parser::empty(Mode::Ts);
+            let Step::Call(Rule::Delimited(DelimitedRule::TypeParameters), _, types) =
+                enter(src, &mut s, request(false), FUNCTION)
+            else {
+                panic!("expected the generic alternative")
+            };
+            let miss = Err(StageError::Parse(ParseError::Miss));
+            let Step::Call(target, child, mods) = resume(src, &mut s, types, miss) else {
+                panic!("expected a modifier probe")
+            };
+            assert!(child.context.type_probe);
+            let answer = probe_incremental(src, &mut s, child, target);
+            let Step::Call(Rule::Node(NodeRule::BindingName), q, binding) =
+                resume(src, &mut s, mods, answer)
+            else {
+                panic!("expected a binding")
+            };
+            assert_eq!(q.pos, 7);
+            assert!(!q.context.type_probe);
+            assert_eq!(s.log.checkpoint(), 1);
+            let syntax = matches!(issue, StageError::Parse(ParseError::SyntaxError { .. }));
+            let pending = matches!(issue, StageError::Pending(_));
+            let reply = resume(src, &mut s, binding, Err(issue));
+            if syntax {
+                assert!(matches!(
+                    reply,
+                    Step::Done(Err(StageError::Parse(ParseError::Miss)))
+                ));
+            } else if pending {
+                assert!(matches!(
+                    reply,
+                    Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::Type))))
+                ));
+            } else {
+                assert!(matches!(
+                    reply,
+                    Step::Done(Err(StageError::Parse(ParseError::Exhausted)))
+                ));
+            }
+            assert_eq!(s.log.checkpoint(), 0);
+        }
+    }
+
+    #[test]
     fn the_first_child_spends_depth_even_when_no_parameters_follow() {
         let mut q = request(false);
         q.depth = 1;
