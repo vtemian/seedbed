@@ -153,7 +153,7 @@ parseOptionalBindingIdentifier	mapped	parse_function,parse_class	-
 parseOptionalToken	support	-	Parser.emit or Parser.eat
 parseParameter	mapped	parse_parameter	-
 parseParameterForSpeculation	partial	function_type,parse_parameter	Shared parameter rules omit some ambiguity checks
-parseParameterWorker	partial	parse_parameter	Decorator expressions can inherit the inner await context
+parseParameterWorker	partial	parse_parameter	No separate allowAmbiguity refusal after a rest token
 parseParameters	mapped	parse_parameters	-
 parseParametersWorker	mapped	parse_parameters	-
 parseParenthesizedArrowFunctionExpression	mapped	arrow_start,arrow_signature,try_arrow	-

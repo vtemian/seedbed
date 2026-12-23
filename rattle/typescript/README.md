@@ -371,6 +371,39 @@ body. The field detail varies by kind. For instance, an empty
 statement has an observed semicolon and no children, while a loop's
 layout identifies its body and leaves the header to the loop rules.
 
+[CompilerFields](specs/CompilerFields.antt) gives an independent child
+layout for all 30 ordinary statement kinds. [The generator](generate.mjs)
+calls TypeScript 5.9.3's `forEachChild` on a probe for each kind and reads
+the visited members from `typescript.d.ts` with the compiler's type checker.
+This recovers order, single versus array, optionality and inherited
+fields such as the body of a `do` loop. Evidence arguments use field names
+in alphabetical order. Only the resulting tree uses visitor order.
+
+[StatementAgreement.prove](specs/StatementAgreement.antt) requires that
+layout on each statement reached by [the paths](specs/StatementPath.antt)
+in either parser's output. It uses [resolved loop slots](specs/LoopAgreement.antt)
+for the header and body, [modifier lists](specs/DeclarationAgreement.antt)
+for each declaration, [signatures](specs/SignatureAgreement.antt) for
+types and functions, and [module fields](specs/ModuleAgreement.antt)
+for imports and exports. The [expression proof](specs/ExpressionAgreement.antt)
+follows tree actions from comma expressions through primary expressions
+and recovers a single expression node with the specified endpoints.
+The alias in `import x = require("p")` requires an ordinary identifier.
+Swapping the two arms of `if` in the generated schema broke the proof,
+as did substituting an import clause for that identifier.
+
+The schema describes the flattened children that appear in the dump.
+An absent array and an empty array both contribute zero rows. The
+`modifiers` visit on `NamespaceExportDeclaration` has no public member
+in the pinned declarations. The schema models it as an array of
+`ModifierLike` nodes. An expression field constrains the root kind,
+including a possible zero-width identifier in a recovered `throw`.
+Field membership alone cannot distinguish every pair of children of
+the same type. The grammar's tree actions and source positions carry
+the additional constraints. The theorem covers successful outputs
+and the stated paths. It does not characterize all compiler recovery
+trees or imply that the two parsers accept the same files.
+
 [ExpressionStart](specs/ExpressionStart.antt) excludes EOF at the
 start of any successful expression, including a committed arrow.
 [SimpleFields](specs/SimpleFields.antt) uses that fact to recover the
