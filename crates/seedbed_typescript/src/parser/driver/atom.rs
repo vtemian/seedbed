@@ -161,9 +161,9 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) 
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
+    use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{Goal, LexError, Mode, NodeRule, ParseError, Rule};
+    use crate::{Goal, ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
     use core::mem::discriminant;
 
     const PRIMARY: Rule = Rule::Node(NodeRule::PrimaryExpression);
@@ -237,6 +237,128 @@ mod tests {
         }
     }
 
+    fn check_guarded_choice(text: &str, guard: NodeRule) {
+        let src = text.as_bytes();
+        let mut state = Parser::empty(Mode::Ts);
+        let mut q = request(3);
+        q.pos = 1;
+        q.context.allow_in = false;
+        let mut step = enter(src, &mut state, q, PRIMARY);
+        let (early, late) = if matches!(guard, NodeRule::MetaProperty) {
+            (guard, NodeRule::NewExpression)
+        } else {
+            (NodeRule::NewExpression, guard)
+        };
+        for expected in [
+            NodeRule::ArrayLiteral,
+            NodeRule::ObjectLiteral,
+            NodeRule::TemplateExpression,
+            early,
+            late,
+            NodeRule::Literal,
+            NodeRule::ThisExpression,
+            NodeRule::SuperKeyword,
+            NodeRule::PrivateName,
+            NodeRule::IdentifierReference,
+        ] {
+            let Step::Call(Rule::Node(target), child, frame) = step else {
+                panic!("expected another alternative")
+            };
+            assert_eq!(discriminant(&target), discriminant(&expected));
+            assert_eq!((child.pos, child.depth), (1, 2));
+            assert!(!child.context.allow_in);
+            let miss = Err(StageError::Parse(ParseError::Miss));
+            step = resume(src, &mut state, frame, miss);
+        }
+        assert!(matches!(
+            step,
+            Step::Done(Err(StageError::Parse(ParseError::Miss)))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
+    }
+
+    #[test]
+    fn guarded_alternatives_preserve_the_original_request_after_misses() {
+        for (text, guard) in [
+            ("p new", NodeRule::MetaProperty),
+            ("p class", NodeRule::ClassExpression),
+            ("p @d", NodeRule::ClassExpression),
+            ("p function", NodeRule::FunctionExpression),
+            ("p async", NodeRule::FunctionExpression),
+        ] {
+            check_guarded_choice(text, guard);
+        }
+    }
+
+    #[test]
+    fn new_target_wins_before_a_constructor_and_commits_the_dot() {
+        for text in ["new.target", "new /*x*/ .target"] {
+            let src = text.as_bytes();
+            let mut short = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(src, &mut short, request(3), PRIMARY),
+                Err(StageError::Parse(ParseError::Exhausted))
+            ));
+            let mut state = Parser::empty(Mode::Tsx);
+            let Ok(Value::Node(p)) = probe_incremental(src, &mut state, request(4), PRIMARY) else {
+                panic!("expected a meta-property")
+            };
+            let node = state.node(p.id).unwrap();
+            assert!(matches!(
+                node.kind,
+                Kind::MetaProperty {
+                    keyword: TokenKind::KwNew,
+                    ..
+                }
+            ));
+            assert_eq!((p.span.start, p.span.stop), (0, src.len()));
+            assert_eq!(state.log.checkpoint(), 3);
+            assert!(matches!(state.log.token(1).unwrap().kind, TokenKind::Dot));
+        }
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b"new. ;", &mut state, request(4), PRIMARY),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 5 }))
+        ));
+    }
+
+    #[test]
+    fn pending_candidates_stop_the_chain_and_restore_the_prefix() {
+        for (text, expected) in [
+            ("p (x)", NodeRule::ArrowFunction),
+            ("p (yield, x)", NodeRule::ArrowFunction),
+            ("p []", NodeRule::ArrowFunction),
+            ("p `a${x}`", NodeRule::ArrowFunction),
+            ("p new C()", NodeRule::MemberExpression),
+            ("p class C {}", NodeRule::ClassExpression),
+            ("p @d class C {}", NodeRule::ClassExpression),
+            ("p function(){}", NodeRule::FunctionExpression),
+            ("p async", NodeRule::FunctionExpression),
+        ] {
+            let src = text.as_bytes();
+            let mut state = Parser::empty(Mode::Tsx);
+            let name = Rule::Node(NodeRule::IdentifierReference);
+            assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
+            let mut q = request(8);
+            q.pos = 1;
+            q.context.yield_context = true;
+            let Err(StageError::Pending(Rule::Node(target))) =
+                probe_incremental(src, &mut state, q, PRIMARY)
+            else {
+                panic!("expected a pending primary child")
+            };
+            assert_eq!(discriminant(&target), discriminant(&expected));
+            assert_eq!(state.log.checkpoint(), 1);
+            assert!(state.log.token(1).is_none());
+        }
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b"{}", &mut state, request(3), PRIMARY),
+            Err(StageError::Pending(Rule::Items(ItemsRule::PropertyList)))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
+    }
+
     #[test]
     fn group_restores_in_for_the_child_and_keeps_the_outer_context() {
         let src = b" (yield,yield )+x";
@@ -264,6 +386,39 @@ mod tests {
         assert!(matches!(
             probe_incremental(src, &mut short, q, PRIMARY),
             Err(StageError::Parse(ParseError::Exhausted))
+        ));
+    }
+
+    #[test]
+    fn group_cuts_misses_at_the_last_committed_boundary() {
+        let src = b" (  )";
+        let mut state = Parser::empty(Mode::Ts);
+        let Step::Call(Rule::Node(NodeRule::Expression), child, frame) =
+            enter(src, &mut state, request(4), PRIMARY)
+        else {
+            panic!("expected a grouped child")
+        };
+        assert_eq!((child.pos, child.depth), (2, 3));
+        let miss = Err(StageError::Parse(ParseError::Miss));
+        assert!(matches!(
+            resume(src, &mut state, frame, miss),
+            Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                offset: 2
+            })))
+        ));
+        let mut q = request(4);
+        q.context.yield_context = true;
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b"(yield  ]", &mut state, q, PRIMARY),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 6 }))
+        ));
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b"(yield /*", &mut state, q, PRIMARY),
+            Err(StageError::Parse(ParseError::Lexical(
+                LexError::UnterminatedComment { offset: 9 }
+            )))
         ));
     }
 }
