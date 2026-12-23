@@ -528,6 +528,52 @@ def lambda_expression(target):
           ("-in_err-found", "-in-Some"), MEMO_ARGS[:-1], recursive=True, evidence=full, label="full")
 
 
+def expression_entry(target):
+    header = memo_signature("memo_dispatch")
+    block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
+    arms = re.findall(r"(Memoized::\w+) =>", block)
+    if len(arms) != 14 or arms.count("Memoized::Expression") != 1:
+        raise ValueError("unexpected expression dispatch")
+    child = dispatch_proof(arms, "Expression", "expression_raw", "expr")
+    paths(target, "parser", "memo_dispatch", header, "ExpressionEntry", "Dispatch", "dispatch_expr", (), MEMO_ARGS,
+          recursive=True, label="expr", evidence=f"({child})")
+    paths(target, "parser", "memoized", memo_signature("memoized"), "ExpressionEntry", "Lookup", "lookup_expr",
+          ("-in_err-found",), MEMO_ARGS, recursive=True, label="expr", evidence=memo_evidence("expr"),
+          witnesses=("memo_get.result", "memo_get.ensures.model"))
+    paths(target, "parser/expression", "parse_expression", pattern_signature("parse_expression"), "ExpressionEntry",
+          "Expression", "parse_expr", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="expr",
+          evidence=depth_evidence("memoized", "known.memoized.ensures.expr refl"))
+
+    def attempt(who, tail):
+        return f"""inl (grind only (known.can_try_primary.ensures.model, {who}.if-can_try_primary.is),
+            ({who}.sub.passed, {who}.borrow-parse_primary.new, {who}.parse_primary-found.result,
+             {who}.parse_primary-found.ensures.lookup, {tail}))"""
+
+    error = "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)"
+    hit = """inr (inr (known.in-Some.field-0, grind default_tactic,
+            inl (grind only (known.ends_expression.ensures.model, known.if-ends_expression.is),
+                grind default_tactic, known.end-state)))"""
+    full = "(known.if-can_try_primary.state, way.state-is, known.expression_full.ensures.full)"
+    retry = f"""inr (elim way.not-in-Some.branch [
+          | inl empty ↦ inl (grind only (way.in_ok-found.is, empty.in-None.is), {full})
+          | inr long ↦ inr (long.in-Some.field-0, grind only (way.in_ok-found.is, long.in-Some.is),
+              inr (grind only (long.ends_expression.ensures.model, long.if-ends_expression.is), {full}))
+        ])"""
+    fallback = f"""elim known.if-can_try_primary.branch [
+        | inl way ↦ {attempt("way", retry)}
+        | inr way ↦ inr (grind only (known.can_try_primary.ensures.model, way.if-can_try_primary.is), {full})
+      ]"""
+    close = "grind only (known.closing_delimiter.ensures.model, known.if-closing_delimiter.is)"
+    paths(target, "parser/expression", "expression_raw", pattern_signature("expression_raw"), "ExpressionEntry",
+          "Raw", "raw_expression_model", ("-then-closing_delimiter", "-in_err-found", "-then-ends_expression"), MEMO_ARGS[:-1],
+          recursive=True, label="expr", evidence={
+              "-then-closing_delimiter": f"(inl ({close}, grind default_tactic))",
+              "-in_err-found": f"(inr ({close}, {attempt('known', error)}))",
+              "-then-ends_expression": f"(inr ({close}, {attempt('known', hit)}))",
+              "": f"(inr ({close}, {fallback}))",
+          })
+
+
 def dotted_names(target):
     growth_loop(target)
     paths(target, "parser", "left_recursive", memo_signature("left_recursive"), "Dotted", "Left", "left_model",
@@ -3493,7 +3539,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
-               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr",
+               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry",
                "Guarded", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
@@ -3601,6 +3647,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     disjunction(target)
     conditional(target)
     lambda_expression(target)
+    expression_entry(target)
     augassign(target)
     single_node(target)
     constants(target)

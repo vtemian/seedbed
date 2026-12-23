@@ -190,6 +190,24 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.parse_lambda_params-found.ensures.ordered", proof)
         self.assertIn("known.parse_expression-found.ensures.lookup", proof)
 
+    def test_expression_shortcut_uses_the_primary_result_only_at_a_boundary(self):
+        for name in ("parser", "parser/expression"):
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.expression_entry(self.root)
+        for name in ("parser", "parser/expression"):
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count(" = raw_expression_model "), 4)
+        self.assertEqual(proof.count("parse_primary-found.ensures.lookup"), 3)
+        self.assertEqual(proof.count("known.expression_full.ensures.full"), 3)
+        self.assertEqual(proof.count("ends_expression.ensures.model"), 2)
+        self.assertIn("way.expression_raw.ensures.expr", proof)
+        self.assertIn("known.memoized.ensures.expr refl", proof)
+
     def test_dotted_names_link_the_growth_cycle_without_changing_the_loop(self):
         files = ("src/parser.rt", "src/parser/import.rt", "proofs/Invariants.antt")
         for file in files:

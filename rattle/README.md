@@ -859,8 +859,7 @@ decremented depth. Saved results bypass those conditions.
 requires it only on an unknown entry. `linked/Disjunction.antt`
 uses this for `parse_disjunction`. The conditional body descends
 directly into the same raw rule without consulting or updating
-the disjunction cache itself. Eight other entries still need
-fresh dispatch proofs.
+the disjunction cache itself.
 
 `linked/Conditional.antt` follows the body, the test after `if`
 and the alternative after `else`. Missing keywords and unmatched
@@ -874,6 +873,15 @@ only after a conditional miss. The lambda keyword test works at
 any depth. After that keyword, the current parameter proof requires
 at most one remaining depth unit. The body uses the same expression
 cache condition as a conditional alternative.
+
+`linked/ExpressionEntry.antt` covers the expression cache and
+`expression_raw`, including the closing delimiter shortcut. An
+eligible primary call spends 14 depth units. A hit at an expression
+boundary bypasses the full parser. A miss or a hit before a boundary
+restarts the full parser at the original position and depth with the
+primary call's final state. A primary error propagates immediately.
+The primary call still needs a saved result. Seven memoized rules
+still need fresh dispatch proofs.
 
 `linked/StopGrowth.antt` checks the stopping decision for every rule,
 position and candidate end. Only a primary expression with an end
