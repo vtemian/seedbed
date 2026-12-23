@@ -85,8 +85,8 @@ fn pending_children_restore_the_prior_token_prefix() {
     for (text, target) in [
         ("p interface I extends {}, A {}", NodeRule::GetAccessor),
         (
-            "p interface I<T> extends A<T> { get x(){} }",
-            NodeRule::Block,
+            "p interface I<T> extends A<T> { get x(){class C{}} }",
+            NodeRule::ExportedDeclaration,
         ),
         (
             "p interface I extends A, B extends {} {}",

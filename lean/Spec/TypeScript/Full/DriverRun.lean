@@ -322,9 +322,9 @@ example : (match initResult "= /*" 2, initResult "= /*" 3 with
     | .fail .exhausted, .fail (.lexical ⟨.unterminatedComment, 4⟩) => true
     | _, _ => false) = true := by decide +kernel
 
-example : (match initResult "= ]" 24, initResult "= x=>{}" 6,
+example : (match initResult "= ]" 24, initResult "= x=>{class C{}}" 16,
     initResult "= /*" 1 ((Context.root .ts).enter .typeProbe) with
-    | .fail (.syntaxError 2), .fail (.pending .block), .fail (.lexical _) => true
+    | .fail (.syntaxError 2), .fail (.pending .exported_declaration), .fail (.lexical _) => true
     | _, _, _ => false) = true := by decide +kernel
 
 private def generator (d : Nat) : Reply Node :=

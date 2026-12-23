@@ -282,12 +282,14 @@ mod tests {
     #[test]
     fn a_pending_nameless_type_rolls_back_the_whole_list() {
         let mut s = Parser::empty(Mode::Ts);
-        let src = b"p(x,@a ?: {[K in T]: U; get x(){}})";
+        let src = b"p(x,@a ?: {[K in T]: U; get x(){class C{}}})";
         let id = Rule::Node(NodeRule::BindingIdentifier);
         assert!(probe_incremental(src, &mut s, request(0), id).is_ok());
         assert!(matches!(
             probe_incremental(src, &mut s, request(1), PARAMETERS),
-            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::ExportedDeclaration
+            )))
         ));
         assert_eq!(s.log.checkpoint(), 1);
     }

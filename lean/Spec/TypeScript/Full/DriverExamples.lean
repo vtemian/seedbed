@@ -53,7 +53,7 @@ private def statementAt (text : String) (d : Nat) : Initial.Reply Node :=
   Initial.run (incremental driverRules) (Initial.ascii text) d .statement (.root .ts) 0
 
 example : (match statementAt ";" 1, statementAt "break;" 2 with
-    | .fail .exhausted, .fail (.pending .block) => true
+    | .fail .exhausted, .fail .exhausted => true
     | _, _ => false) = true := by decide +kernel
 
 example : (match statementAt " ;" 2 with
@@ -306,7 +306,7 @@ example : (match generatorAt .arrow_function "async x=>await x" 24,
 
 example : (match generatorAt .arrow_function "x=>" 24, generatorAt .arrow_function "x=>x" 2,
     generatorAt .concise_body "{}" 2 with
-    | .fail (.syntaxError 3), .fail .exhausted, .fail (.pending .block) => true
+    | .fail (.syntaxError 3), .fail .exhausted, .fail .exhausted => true
     | _, _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .arrow_function "(x)" 4, generatorAt .arrow_function "<T,>(x)=>x" 4,

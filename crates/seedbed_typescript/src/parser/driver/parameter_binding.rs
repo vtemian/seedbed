@@ -379,10 +379,13 @@ mod tests {
     fn pending_or_missing_binding_rewinds_every_group_and_preserves_earlier_tokens() {
         for (text, target) in [
             (
-                "p @a ...x?: {[K in T]: U; get x(){}}",
-                Some(NodeRule::Block),
+                "p @a ...x?: {[K in T]: U; get x(){class C{}}}",
+                Some(NodeRule::ExportedDeclaration),
             ),
-            ("p @a ...x? = y=>{}", Some(NodeRule::Block)),
+            (
+                "p @a ...x? = y=>{class C{}}",
+                Some(NodeRule::ExportedDeclaration),
+            ),
             ("p @a )", None),
         ] {
             let src = text.as_bytes();
@@ -393,7 +396,10 @@ mod tests {
             q.pos = 1;
             let result = probe_incremental(src, &mut state, q, PARAMETER);
             match (target, result) {
-                (Some(NodeRule::Block), Err(StageError::Pending(Rule::Node(NodeRule::Block))))
+                (
+                    Some(NodeRule::ExportedDeclaration),
+                    Err(StageError::Pending(Rule::Node(NodeRule::ExportedDeclaration))),
+                )
                 | (None, Err(StageError::Parse(ParseError::Miss))) => {}
                 _ => panic!("unexpected parameter result"),
             }

@@ -277,15 +277,18 @@ mod tests {
             target
         }
         for src in [
-            "p (x:T)=>{}",
-            "p x=> (y): T => {}",
-            "p async (x): T => {}",
-            "p (x): x is T => {}",
-            "p async <T,>(x:T)=>{}",
-            "p async x => y => {}",
-            "p async (x = y => {}) => x",
+            "p (x:T)=>{class C{}}",
+            "p x=> (y): T => {class C{}}",
+            "p async (x): T => {class C{}}",
+            "p (x): x is T => {class C{}}",
+            "p async <T,>(x:T)=>{class C{}}",
+            "p async x => y => {class C{}}",
+            "p async (x = y => {class C{}}) => x",
         ] {
-            assert!(matches!(read(src.as_bytes()), Rule::Node(NodeRule::Block)));
+            assert!(matches!(
+                read(src.as_bytes()),
+                Rule::Node(NodeRule::ExportedDeclaration)
+            ));
         }
     }
 
