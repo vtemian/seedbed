@@ -59,7 +59,8 @@ theorem eval_memberModifiers :
 theorem eval_objectQuestion :
     eval (owner := r) src call ctx pos (opt (tokenNode .question .questionToken .nil)) =
       objectQuestion src ctx pos := by
-  rw [eval_opt, tokenNode, eval_importMap, eval_importToken (by decide), importToken, objectQuestion]
+  unfold tokenNode
+  rw [eval_opt, eval_importMap, eval_importToken (by decide), importToken, objectQuestion]
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t => by_cases h : t.kind = .question <;> simp [h, optReply, bindReply, Derivation.append]
@@ -67,7 +68,8 @@ theorem eval_objectQuestion :
 theorem eval_objectBang :
     eval (owner := r) src call ctx pos (opt (tokenNode .bang .exclamationToken .nil)) =
       objectBang src ctx pos true := by
-  rw [eval_opt, tokenNode, eval_importMap, eval_importToken (by decide), importToken, objectBang]
+  unfold tokenNode
+  rw [eval_opt, eval_importMap, eval_importToken (by decide), importToken, objectBang]
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t => by_cases h : t.kind = .bang <;> simp [h, optReply, bindReply, Derivation.append]
@@ -76,7 +78,8 @@ theorem eval_methodBang :
     eval (owner := r) src call ctx pos
       (opt (.guard (fun c _ => c.flags.classMember.isNone) (tokenNode .bang .exclamationToken .nil))) =
       objectBang src ctx pos ctx.flags.classMember.isNone := by
-  rw [eval_opt, eval, tokenNode, eval_importMap, eval_importToken (by decide), importToken, objectBang]
+  unfold tokenNode
+  rw [eval_opt, eval, eval_importMap, eval_importToken (by decide), importToken, objectBang]
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>

@@ -56,7 +56,7 @@ private theorem eval_methodStart :
   rw [eval_map, eval_signatureStart]
   cases scan src pos .normal ctx.mode with
   | error => rfl
-  | ok t => cases signatureAhead t.kind <;> rfl
+  | ok t => cases h : signatureAhead t.kind <;> simp [h, bindReply, Derivation.append]
 
 private theorem methodKeyRun :
     eval src call ctx pos (methodKey kind) =
@@ -76,8 +76,8 @@ private theorem guardedMods (k : Option (Items Node) → Nat → Reply Node) :
   cases memberMods src ctx pos d extra with
   | fail => rfl
   | hit mods p tr =>
-    by_cases h : methodAsync ctx mods = kind.isAsync <;>
-      simp only [← methodAsync, beq_iff_eq, h, ↓reduceIte, bindReply]
+    change bindReply (if (methodAsync ctx mods == kind.isAsync) then .hit mods p tr else .fail .miss) k = _
+    by_cases h : methodAsync ctx mods = kind.isAsync <;> simp [h, bindReply]
 
 theorem eval_methodPart (label : Alternative .method_declaration) (kind : FunctionKind)
     (active : enabled .method_declaration label ctx = true) :

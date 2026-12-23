@@ -35,13 +35,13 @@ private theorem firstKeywords (hs : scan src pos .normal ctx.mode = .ok t)
   cases more with
   | none =>
     obtain ⟨a, _, eq, same⟩ := firstKeyword hs (eval_suffix_none.mp hfirst).1
-    refine ⟨a, _, ?_, same⟩
-    simp [eq]
+    simp only [eq, List.cons_append]
+    exact ⟨a, _, rfl, same⟩
   | some rest =>
     obtain ⟨_, _, _, front, _⟩ := eval_suffix_some.mp hfirst
     obtain ⟨a, _, eq, same⟩ := firstKeyword hs front
-    refine ⟨a, _, ?_, same⟩
-    simp [eq]
+    simp only [eq, List.cons_append]
+    exact ⟨a, _, rfl, same⟩
 
 private theorem firstGroup (hs : scan src pos .normal ctx.mode = .ok t)
     (hit : eval src (run grammar src (d + 3)) ctx pos (keywordGroups (r := r)) = .hit xs stop tr) :
@@ -52,15 +52,15 @@ private theorem firstGroup (hs : scan src pos .normal ctx.mode = .ok t)
     obtain ⟨_, _, _, key, _, _⟩ := eval_seq_hit.mp (eval_suffix_none.mp pair).1
     rw [eval_ref] at key
     obtain ⟨a, _, eq, same⟩ := firstKeywords hs key
-    refine ⟨a, _, ?_, same⟩
-    simp [eq]
+    simp only [eq, List.cons_append]
+    exact ⟨a, _, rfl, same⟩
   | some tail =>
     obtain ⟨_, _, _, leading, _⟩ := eval_suffix_some.mp pair
     obtain ⟨_, _, _, key, _, _⟩ := eval_seq_hit.mp leading
     rw [eval_ref] at key
     obtain ⟨a, _, eq, same⟩ := firstKeywords hs key
-    refine ⟨a, _, ?_, same⟩
-    simp [eq]
+    simp only [eq, List.cons_append]
+    exact ⟨a, _, rfl, same⟩
 
 private theorem firstDecorators (hs : scan src pos .normal ctx.mode = .ok t)
     (hit : run grammar src (d + 3) .decorator_list ctx pos = .hit items stop tr) :
@@ -73,7 +73,7 @@ private theorem firstDecorators (hs : scan src pos .normal ctx.mode = .ok t)
     obtain ⟨_, _, _, scanEq, _, _, same, _⟩ := decorator_hit step
     rw [hs] at scanEq
     cases scanEq
-    exact ⟨_, _, he, by rw [same]; rfl⟩
+    exact ⟨_, _, rfl, by rw [same]; rfl⟩
 
 private theorem firstModifier (hs : scan src pos .normal ctx.mode = .ok t)
     (hit : eval src (run grammar src (d + 3)) ctx pos (modifierGroups (r := r)) =
@@ -122,7 +122,8 @@ private theorem computedStop (hs : scan src pos .normal ctx.mode = .ok t)
     (hit : run grammar src (d + 1) .computed_name ctx pos = .hit v stop tr) :
     t.span.stop ≤ stop := by
   change eval src (run grammar src d) ctx pos computedName = _ at hit
-  rw [eval_computedName, computedNameReply, bracketReply, hs] at hit
+  rw [eval_computedName, computedNameReply, bracketReply] at hit
+  simp only [hs] at hit
   split at hit
   · rw [bracketFinish] at hit
     cases he : run grammar src d .expression (ctx.enter .allowIn) t.span.stop with
@@ -134,7 +135,7 @@ private theorem computedStop (hs : scan src pos .normal ctx.mode = .ok t)
       next _ hright =>
         split at hit
         · cases hit
-          exact (run_hit_le he).trans (scan_valid hright).1.1.bounds.1
+          exact Nat.le_trans (run_hit_le he) (scan_valid hright).1.1.bounds.1
         contradiction
   contradiction
 
@@ -145,7 +146,8 @@ theorem objectName_bound (hs : scan src pos .normal ctx.mode = .ok t)
   have ready : run grammar src d .property_name ctx pos ≠ .fail .exhausted := by simp [full]
   have deep := (run_mono (Nat.le_add_right d 2) ready).trans full
   change eval src (run grammar src (d + 1)) ctx pos propertyName = _ at deep
-  rw [eval_propertyName, propertyNameReply, hs] at deep
+  rw [eval_propertyName, propertyNameReply] at deep
+  simp only [hs] at deep
   cases found : propertyLiterals.find? (fun x => t.kind == x.token) with
   | some x =>
     rw [found] at deep
@@ -160,13 +162,11 @@ theorem objectName_bound (hs : scan src pos .normal ctx.mode = .ok t)
       exact computedStop hs hc
     | fail why =>
       rw [hc] at deep
-      cases why <;> try contradiction
-      simp only [choiceReply, markReply, run_private_name, hs, Leaf.read, run_property_identifier,
-        nameReply] at deep
-      split at deep
-      · cases deep
-        exact Nat.le_refl _
-      split at deep <;> cases deep
-      exact Nat.le_refl _
+      cases why <;> simp only [choiceReply, markReply] at deep <;> try contradiction
+      simp only [run_private_name, hs, Leaf.read, run_property_identifier, nameReply] at deep
+      by_cases encoded : t.kind = privateLeaf.token <;>
+        cases nk : NameRole.property.accepts t.kind <;>
+        simp [encoded, nk, Leaf.hit] at deep
+      all_goals exact Nat.le_of_eq deep.2.1
 
 end Spec.TypeScript.Full

@@ -6,11 +6,11 @@ open Initial
 
 variable {src : Source} {ctx : Context} {pos d : Nat} {extra : Rule → Bool} {call : Call Value}
 
-private theorem eval_dataKey (name : Body .property Node) :
-    eval src (run (incremental extra) src d) ctx pos (dataKey name) =
+private theorem eval_dataKey (ident : Body .property Node) :
+    eval src (run (incremental extra) src d) ctx pos (dataKey ident) =
       bindReply (objectFirst src ctx pos) fun first p =>
         bindReply (objectMods src ctx p d extra) fun mods q =>
-          bindReply (eval src (run (incremental extra) src d) ctx q name) fun key m =>
+          bindReply (eval src (run (incremental extra) src d) ctx q ident) fun key m =>
             bindReply (objectMarks src ctx m true) fun marks u => .hit (first, mods, key, marks) u {} := by
   simp only [dataKey, eval_seq, eval_objectFirst, eval_objectMods, eval_objectQuestion,
     eval_objectBang, objectMarks, bindReply_assoc, bindReply_pure]
@@ -101,10 +101,13 @@ theorem eval_dataPart :
       cases run (incremental extra) src d .identifier_reference ctx p with
       | fail why => cases why <;> rfl
       | hit key q trail =>
+        simp only [import_bind_hit, prependReply_append]
         cases hs : objectMarks src ctx q true with
         | fail why => cases why <;> first | rfl | exact False.elim (objectMarks_committed hs)
         | hit marks m first =>
-          simp only [import_bind_hit, prependReply_append]
+          have assoc : (tr.append trail).append first = tr.append (trail.append first) := by
+            simp [Derivation.append]
+          simp only [import_bind_hit, prependReply_append, assoc]
           exact dataTail_eq _ _ _ _
 
 end Spec.TypeScript.Full

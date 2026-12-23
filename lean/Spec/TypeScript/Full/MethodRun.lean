@@ -58,8 +58,10 @@ private theorem chooseGenerator (on : extra .property_name = true) (start p : Na
     split <;> rfl
   | ok t =>
     by_cases h : t.kind = .star
-    · simp only [ite_eq_left h, negativeReply, import_bind_hit, bindReply_pure, prependReply_append]
-      rfl
+    · simp only [ite_eq_left h, negativeReply, import_bind_hit]
+      simp [bindReply, prependReply, choiceReply, markReply, Derivation.append]
+      cases methodRead src ctx t.span.stop d (run (incremental extra) src d) (functionKind a true)
+        start mods (some (Node.inContext ctx t.span .asteriskToken .nil)) <;> simp
     simp only [ite_eq_right h, negativeReply, bindReply_pure]
     exact chooseLast _
 
@@ -80,16 +82,22 @@ theorem run_incremental_method_declaration (d : Nat) (on : extra .method_declara
     cases memberMods src ctx pos d extra with
     | fail why => cases why <;> rfl
     | hit mods p tr =>
-      simp only [import_bind_hit, FunctionKind.isAsync]
+      simp only [import_bind_hit]
       cases ha : methodAsync ctx mods with
       | false =>
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        have eq := chooseGenerator (pos := pos) (d := d) names t.span.start p mods tr false ha
+        simp only [ite_eq_left (show false = FunctionKind.ordinary.isAsync by rfl),
+          ite_eq_left (show false = FunctionKind.generator.isAsync by rfl),
+          ite_eq_right (show false ≠ FunctionKind.asyncFunction.isAsync by decide),
+          ite_eq_right (show false ≠ FunctionKind.asyncGenerator.isAsync by decide)]
+        have eq := chooseGenerator (src := src) (pos := pos) (d := d) names t.span.start p mods tr false ha
         rw [← eq]
         apply congrArg (choiceReply _)
         exact chooseLast _
       | true =>
-        simp only [Bool.false_eq_true, reduceCtorEq, ↓reduceIte]
+        simp only [ite_eq_right (show true ≠ FunctionKind.ordinary.isAsync by decide),
+          ite_eq_right (show true ≠ FunctionKind.generator.isAsync by decide),
+          ite_eq_left (show true = FunctionKind.asyncFunction.isAsync by rfl),
+          ite_eq_left (show true = FunctionKind.asyncGenerator.isAsync by rfl)]
         exact chooseGenerator names t.span.start p mods tr true ha
 
 end Spec.TypeScript.Full

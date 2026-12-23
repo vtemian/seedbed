@@ -74,8 +74,8 @@ def dataReply (src : Source) (ctx : Context) (pos d : Nat) (extra : Rule → Boo
 
 abbrev DataKey := Token × Option (Items Node) × Node × Option Node × Option Node
 
-def dataKey (name : Body .property Node) : Body .property DataKey :=
-  .seq (.peek .normal) (.seq (opt modifierGroups) (.seq name
+def dataKey (ident : Body .property Node) : Body .property DataKey :=
+  .seq (.peek .normal) (.seq (opt modifierGroups) (.seq ident
     (.seq (opt (tokenNode .question .questionToken .nil)) (opt (tokenNode .bang .exclamationToken .nil)))))
 
 def dataOperand : Body .property Node :=
@@ -121,7 +121,7 @@ theorem objectMarks_committed {enable : Bool} : objectMarks src ctx pos enable �
   all_goals
     generalize hp : objectBang _ _ _ _ = a at miss
     cases a with
-    | fail why => cases why <;> first | contradiction | exact keep _ hp
+    | fail why => cases why <;> first | exact keep _ hp | cases miss
     | hit => cases miss
 
 theorem eval_objectMods :
