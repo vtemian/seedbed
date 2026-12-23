@@ -56,7 +56,7 @@ abbrev pub Initial : List ℕ → Bool → Parser → Type 0
 Initial source tsx p =
     p.source.now ≡ source × p.tsx ≡ tsx × Significant (length source) 0 p.token × Look source 0 p.token p.line ×
     p.end ≡ 0 × p.depth ≡ 0 × p.nodes ≡ [] × p.error ≡ None ×
-    p.no_in ≡ false × p.generator ≡ false × p.in_async ≡ false
+    p.no_in ≡ false × p.generator ≡ false × p.in_async ≡ false × p.decorator_await ≡ false
 
 abbrev pub Earlier : Option Diagnostic → Diagnostic → Option Diagnostic
 Earlier None _ = None

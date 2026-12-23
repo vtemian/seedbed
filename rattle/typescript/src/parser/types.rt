@@ -163,6 +163,7 @@ fn expression_constraint(p: &mut Parser, conditional: bool) -> Step
         no_in: p.no_in,
         generator: p.generator,
         in_async: p.in_async,
+        decorator_await: p.decorator_await,
     };
     let parsed = constraint_value(&mut value);
     p.token = value.token;
@@ -173,6 +174,7 @@ fn expression_constraint(p: &mut Parser, conditional: bool) -> Step
     p.no_in = value.no_in;
     p.generator = value.generator;
     p.in_async = value.in_async;
+    p.decorator_await = value.decorator_await;
     parsed?;
     if p.eat(EQUALS) {
         parse_type(p, conditional)?;

@@ -99,7 +99,8 @@ same-state u v =
     check (λ p. p.generator) (same-bool u.generator v.generator) λ gen.
     check (λ p. p.no_in) (same-bool u.no_in v.no_in) λ no-in.
     check (λ p. p.in_async) (same-bool u.in_async v.in_async) λ async.
-    inl (grind only (source, nodes, token, issue, depth, pos, newline, tsx, gen, no-in, async))
+    check (λ p. p.decorator_await) (same-bool u.decorator_await v.decorator_await) λ outer.
+    inl (grind only (source, nodes, token, issue, depth, pos, newline, tsx, gen, no-in, async, outer))
 
 compare : {a b c x y : Parser} {r s : Step} {p : Parser} → Trace a b r x p → Trace a c s y p →
     Prefix a p → ¬ (b ≡ c × r ≡ s) → Conflict a

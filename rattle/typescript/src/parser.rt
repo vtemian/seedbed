@@ -76,6 +76,7 @@ struct Checkpoint {
     no_in: bool,
     generator: bool,
     in_async: bool,
+    decorator_await: bool,
 }
 
 struct Parser<'a> {
@@ -90,6 +91,7 @@ struct Parser<'a> {
     no_in: bool,
     generator: bool,
     in_async: bool,
+    decorator_await: bool,
 }
 
 #[total]
@@ -186,7 +188,8 @@ impl<'a> Parser<'a> {
             result.token ≡ self.now.token × result.end ≡ self.now.end × result.line ≡ self.now.line ×
             result.error ≡ self.now.error × result.depth ≡ self.now.depth ×
             result.count ≡ length self.now.nodes × result.no_in ≡ self.now.no_in ×
-            result.generator ≡ self.now.generator × result.in_async ≡ self.now.in_async
+            result.generator ≡ self.now.generator × result.in_async ≡ self.now.in_async ×
+            result.decorator_await ≡ self.now.decorator_await
         }
     {
         Checkpoint {
@@ -199,6 +202,7 @@ impl<'a> Parser<'a> {
             no_in: self.no_in,
             generator: self.generator,
             in_async: self.in_async,
+            decorator_await: self.decorator_await,
         }
     }
 
@@ -209,6 +213,7 @@ impl<'a> Parser<'a> {
             self.new.error ≡ saved.error × self.new.depth ≡ saved.depth ×
             self.new.nodes ≡ take saved.count self.old.nodes × self.new.no_in ≡ saved.no_in ×
             self.new.generator ≡ saved.generator × self.new.in_async ≡ saved.in_async ×
+            self.new.decorator_await ≡ saved.decorator_await ×
             self.new.source ≡ self.old.source × self.new.tsx ≡ self.old.tsx
         }
     {
@@ -221,6 +226,7 @@ impl<'a> Parser<'a> {
         self.no_in = saved.no_in;
         self.generator = saved.generator;
         self.in_async = saved.in_async;
+        self.decorator_await = saved.decorator_await;
     }
 
     #[total]
@@ -664,6 +670,7 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
         generator: false,
         no_in: false,
         in_async: false,
+        decorator_await: false,
     };
     let result = file(&mut p);
     let pending = if let Err(d) = result {

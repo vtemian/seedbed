@@ -1082,12 +1082,14 @@ mod tests {
             generator: false,
             no_in: false,
             in_async: false,
+            decorator_await: true,
         };
         let Ok(found) = try_arrow(&mut p, allow) else {
             assert!(false);
             return;
         };
         assert_eq!(found, expected);
+        assert!(p.decorator_await);
         assert_eq!(p.depth, 1);
         if found {
             assert_eq!(p.nodes[p.nodes.len() - 1].kind, ARROW_FUNCTION);
