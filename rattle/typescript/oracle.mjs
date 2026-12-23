@@ -144,6 +144,50 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (recovery === 'module-await') {
+      const scripts = [
+        '', 'import a = b.c;', 'export as namespace X;', 'import("x");', 'type T = import("x");',
+        'namespace N { export const x = 1; }', 'import.foo;', 'new.meta;', 'const o = {export: 1};',
+        '"export {};";', '/* import "x"; */', 'const m = "import.meta";', 'const o = {import: {meta: 0}};'
+      ]
+      const modules = [
+        'export {};', 'export * from "x";', 'export default 0;', 'export = x;', 'export const x = 1;',
+        'export type T = number;', 'export interface I {}', 'export namespace N {}',
+        'export class C {}', 'export function f() {}', 'export import a = b.c;',
+        'import "x";', 'import a from "x";', 'import type {X} from "x";', 'import a = require("x");',
+        'import.meta;', 'function f() { return import.meta; }', 'import.m\\u0065ta;'
+      ]
+      for (const [module, forms] of [scripts, modules].entries()) {
+        for (const [i, form] of forms.entries()) {
+          for (const ext of ['.ts', '.tsx', '.d.ts']) {
+            for (const [side, text] of [form + '\nawait(p);', 'await(p);\n' + form].entries()) {
+              const name = `module-await-${module}-${i}-${side}`
+              const root = parse(name + ext, text)
+              if (ts.isExternalModule(root) !== Boolean(module)) throw Error('Module status ' + name)
+              const stmt = side ? root.statements[0] : root.statements.at(-1)
+              const expected = module && ext !== '.d.ts' ? ts.SyntaxKind.AwaitExpression : ts.SyntaxKind.CallExpression
+              if (stmt.expression?.kind !== expected) throw Error('Await context ' + name + ext)
+              example(name, text, 0, ext)
+            }
+          }
+        }
+      }
+      const accepted = [
+        'await\nx;', 'await /x/;', 'await!x;', 'const n = await(p);', 'if (a) await(p);',
+        'const await = 1;', 'import await from "a";', 'function f(){await(p);}', '() => await(p);',
+        'namespace N {await(p);}', 'enum E {a=await(p)}', 'class C { [await(p)](){} a=await(x); }',
+        'a.await(p);', 'const t = {await: 1};', 'async function f(){await(p);}', 'const t = { [await(p)]: 1 };'
+      ]
+      const rejected = ['await();', 'break await;', 'await;', 'let x = await();', 'await + ;']
+      for (const [status, rows] of [accepted, rejected].entries()) {
+        for (const [i, row] of rows.entries()) {
+          for (const ext of ['.ts', '.tsx']) {
+            example(`await-context-${status}-${i}`, `${row}\nexport {};`, status, ext)
+          }
+        }
+      }
+      return
+    }
     if (recovery === 'contexts') {
       example('doc-variadic', 'type T = function(...\n* number): void', 0)
       example('doc-indented', 'type T = function(...\n  *string): void', 0)
@@ -2341,7 +2385,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['doc-leading', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['doc-leading', 'module-await', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)
