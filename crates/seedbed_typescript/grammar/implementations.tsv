@@ -198,9 +198,12 @@ literal.string	seedbed_typescript.parser.primary.parse_literal
 literal.true	seedbed_typescript.parser.primary.parse_literal
 meta_property.import	seedbed_typescript.parser.keyword_head.parse_meta_property
 meta_property.new	seedbed_typescript.parser.keyword_head.parse_meta_property
+module_export_name.name	seedbed_typescript.parser.named.parse_module_export_name
+module_export_name.string	seedbed_typescript.parser.named.parse_module_export_name
 multi_line_comment.block	seedbed_typescript.scanner.trivia.scan_multi_line_comment
 multiplicative.divide	seedbed_typescript.parser.binary.parse_multiplicative
 multiplicative.operand	seedbed_typescript.parser.binary.parse_multiplicative
+namespace_segment.dot	seedbed_typescript.parser.named.parse_namespace_segment
 no_substitution_template.invalid_escape	seedbed_typescript.scanner.template.scan_no_substitution_template
 no_substitution_template.valid	seedbed_typescript.scanner.template.scan_no_substitution_template
 numeric_literal.bigint	seedbed_typescript.scanner.number.scan_numeric_literal
@@ -221,6 +224,8 @@ primary_expression.regex	seedbed_typescript.parser.postfix.parse_primary_express
 primary_expression.string	seedbed_typescript.parser.postfix.parse_primary_expression
 private_identifier.hash	seedbed_typescript.scanner.name.scan_private_identifier
 private_name.hash	seedbed_typescript.parser.primary.parse_private_name
+property_access.name	seedbed_typescript.parser.named.parse_property_access
+property_access.private	seedbed_typescript.parser.named.parse_property_access
 property_identifier.name	seedbed_typescript.parser.primary.parse_property_identifier
 punctuator.ampersand	seedbed_typescript.scanner.punctuator.scan_punctuator
 punctuator.ampersand_assign	seedbed_typescript.scanner.punctuator.scan_punctuator
@@ -293,6 +298,7 @@ semicolon_element.semicolon	seedbed_typescript.parser.punctuation.parse_semicolo
 shift.operand	seedbed_typescript.parser.binary.parse_shift
 shift.right	seedbed_typescript.parser.binary.parse_shift
 single_line_comment.slashes	seedbed_typescript.scanner.trivia.scan_single_line_comment
+single_parameter.identifier	seedbed_typescript.parser.named.parse_single_parameter
 source_character.scalar	seedbed_typescript.scanner.utf8.scan_source_character
 source_start.bom	seedbed_typescript.scanner.trivia.scan_source_start
 source_start.hashbang	seedbed_typescript.scanner.trivia.scan_source_start
