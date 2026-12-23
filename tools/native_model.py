@@ -933,23 +933,27 @@ def separated_item(target):
                 (simple_ready known.args.state.old known.next.result known.args.budget seen deep)),
                 way.parse_simple_stmt.ensures.model.2)""",
     }
-    if len(arms) != 12 or not children.keys() <= set(arms):
+    indexed = {"CommaExpression": "way.parse_expression.ensures.expr",
+               "CommaSliceOrStarred": "way.slice_or_starred.ensures.slice"}
+    if len(arms) != 12 or not (children.keys() | indexed.keys()) <= set(arms):
         raise ValueError("unexpected separated item dispatch")
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     use = "from Rattle.seedbed_python.specs.PassNode use ready as simple_ready\n"
     lib.write_text(link.replace_once(lib.read_text(), needs, use + needs))
-    cases = []
-    for arm in arms:
-        call = children.get(arm, "tt")
-        cases.append(f"(_, _, way.in-{arm}.is, way.value-is, {call})")
-    branches = native_rules.branches(cases, "which")
-    paths(target, "parser", "separated_item", signature, "Separated", "Item", "item_model",
-          ("-then-not-at",), ("source.now", "state.old", "state.new", "pos", "budget", "which"),
-          witnesses=("separator.result", "separator.ensures.value"), recursive=True, evidence={
-              "-then-not-at": "(inr (grind default_tactic))",
-              "": f"(inl (grind default_tactic, (grind default_tactic, known.next.result, known.next.is, {branches})))",
-          })
+    for module, proof, label, calls in (("Separated", "item_model", "model", children),
+                                        ("IndexedItems", "indexed_item", "items", indexed)):
+        cases = []
+        for arm in arms:
+            call = calls.get(arm, "tt")
+            cases.append(f"(_, _, way.in-{arm}.is, way.value-is, {call})")
+        branches = native_rules.branches(cases, "which")
+        paths(target, "parser", "separated_item", signature, module, "Item", proof,
+              ("-then-not-at",), ("source.now", "state.old", "state.new", "pos", "budget", "which"),
+              witnesses=("separator.result", "separator.ensures.value"), recursive=True, label=label, evidence={
+                  "-then-not-at": "(inr (grind default_tactic))",
+                  "": f"(inl (grind default_tactic, (grind default_tactic, known.next.result, known.next.is, {branches})))",
+              })
 
 
 def repeat_separated(target):
@@ -962,15 +966,21 @@ def repeat_lambda_params(target):
 
 
 def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=False):
-    module = f"Rattle.seedbed_python.specs.{specs}"
     prefix = f"{file_name.replace('/', '-')}-{name}"
     args = ("source.now", "state.old", "budget", *(("which",) if separated else ()), "sequence")
     initial = " ".join(f"now.args.{arg}" for arg in args)
     file = target / "proofs/Invariants.antt"
     old = f"""{prefix} = record {{
   loop-found = λ now. Preserves now.args.state.old now.state.old;"""
-    new = old[:-1] + f" ×\n      Track{specs} {initial}\n          now.state.old now.sequence;"
-    file.write_text(f"from {module} use Track as Track{specs}\n" + link.replace_once(file.read_text(), old, new))
+    tracks = [(specs, suffix, "model", ".1")]
+    if separated:
+        tracks.append(("IndexedItems", "items", "items", ".2"))
+    imports = ""
+    new = old[:-1]
+    for module, _, _, _ in tracks:
+        imports += f"from Rattle.seedbed_python.specs.{module} use Track as Track{module}\n"
+        new += f" ×\n      Track{module} {initial}\n          now.state.old now.sequence"
+    file.write_text(imports + link.replace_once(file.read_text(), old, new + ";"))
     which = "\n    which: Separated," if separated else ""
     signature = f"""fn {name}(
     source: &[u8],
@@ -978,32 +988,35 @@ def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=Fal
     budget: usize,{which}
     sequence: Sequence,
 ) -> Result<Sequence, ParseError>"""
-    call = f"""known.loop-found.state
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    imports = ""
+    init, keep = [], []
+    for module, rule, label, slot in tracks:
+        call = f"""known.loop-found.state
     (record {{ items = known.loop-found.sequence-items; end = known.loop-found.sequence-end }})
     known.borrow-{child}.new known.{child}-found.result
-    known.loop-found.invariant.1 known.{child}-found.ensures.model"""
-    if separated:
-        call += " known.loop-found.invariant.0.0"
-    stop = f"{call} (grind default_tactic)"
-    paths(target, file_name, name, signature, specs, "Repeat", f"end_{suffix}",
-          ("-in_err-found",), (*args, "state.new"), recursive=True, evidence={
-              "-in_err-found": f"{stop} (Err known.in_err-found.field-0, known.in_err-found.is, refl)",
-              "": f"""{stop}
+    known.loop-found.invariant{slot} known.{child}-found.ensures.{label}"""
+        if separated and label == "model":
+            call += " known.loop-found.invariant.0.0"
+        stop = f"{call} (grind default_tactic)"
+        paths(target, file_name, name, signature, module, "Repeat", f"end_{rule}",
+              ("-in_err-found",), (*args, "state.new"), recursive=True, label=label, evidence={
+                  "-in_err-found": f"{stop} (Err known.in_err-found.field-0, known.in_err-found.is, refl)",
+                  "": f"""{stop}
     (elim known.after-match-found-2.branch [
       | inl way ↦ (Ok (Some way.in-Some.field-0), grind default_tactic, (way.if-end-end.is, refl))
       | inr way ↦ (Ok None, grind default_tactic, refl)
     ])""",
-          })
-    lib = target / "proofs/Lib.antt"
-    needs = "from Rattle.seedbed_python.crate.needs use\n"
-    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_{suffix}, keep_{suffix}\n{needs}")
-    inputs = " ".join(f"known.args.{arg}" for arg in args)
-    for ending, proof in (
-        ("init", f"begin_{suffix} {inputs}"),
-        ("preserved", f"""keep_{suffix} {inputs} {call}
+              })
+        imports += f"from Rattle.seedbed_python.specs.{module} use begin_{rule}, keep_{rule}\n"
+        init.append(f"begin_{rule} {inputs}")
+        keep.append(f"""keep_{rule} {inputs} {call}
     known.in-Some.field-0 known.borrow-push.new (grind default_tactic) known.if-end-end.is (grind default_tactic)
-    (grind only (known.ranges-loop-found.sequence-items-facts.0, known.wide_words.address_space))"""),
-    ):
+    (grind only (known.ranges-loop-found.sequence-items-facts.0, known.wide_words.address_space))""")
+    text = link.replace_once(lib.read_text(), needs, imports + needs)
+    for ending, proof in (("init", ", ".join(init)), ("preserved", ", ".join(keep))):
         goal = f"{prefix}-loop-found-{ending}"
         text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
         text += f"""
@@ -3739,7 +3752,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
-               "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated",
+               "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",

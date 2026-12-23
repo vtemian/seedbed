@@ -1978,6 +1978,12 @@ tokens on every iteration. For `SemiSimpleStmt`, depth above 33
 and a supported keyword after each semicolon suffice. With no
 separator, the loop needs no child proof for any of the twelve tags.
 
+`linked/IndexedItems.antt` adds a second invariant for comma-separated
+expressions and slices. It follows the recursive expression condition
+for every item, including cache misses. An advancing item transfers
+the condition to the new end in the updated state. The original loop
+measure and the proofs for the other separators are unchanged.
+
 `linked/OperandCursor.antt` follows the changing parser state for
 operands separated by `and` or `or`, expressions separated by commas and
 closed patterns separated by `|`. Each step needs the child condition

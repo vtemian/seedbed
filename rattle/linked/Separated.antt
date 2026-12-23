@@ -125,9 +125,34 @@ allowed k xs src s p depth w old new i d r kind bytes same pos budget h (inl (in
 allowed k xs src s p depth w old new i d r kind bytes same pos budget h (inr ok) =
     extended k ok.0 xs old new i d r (subst (λ u. Chosen u xs old new i d r) kind h) ok.1 src s p depth bytes same pos budget
 
+abbrev Decisions : Type 1
+Decisions = Kind → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+
+mod _ (choose : Decisions) where
+  abbrev pub Selected : Kind → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → rt.token-TokenKind → Type 0
+  Selected w xs old new i d r t = Has old.tokens i t × (j : ℕ) × (j ≡ i + 1) ×
+      ((arm : Kind) × (v : NativeStep) × (w ≡ arm) × (r ≡ v) × choose arm xs old new j d v)
+
+  pub run_item : (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Kind) (r : NativeStep)
+      (t : rt.token-TokenKind) → Model-separator w t →
+      Cases old new i t r (Selected w xs old new i d r t) →
+      (k : model.Separated) → w ≡ project.parser-Separated k →
+      (Has old.tokens i t → choose w xs old new (i + 1) d r →
+        Exact (λ src s p b. next k src s b p) xs old new (i + 1) d r) →
+      Exact (λ src s p b. separated_item src s p b k) xs old new i d r
+  run_item xs old new i d w r t checked cases k kind run src s p depth bytes same pos budget =
+      let token = checked k kind in
+      let a = scan old new i t r (Selected w xs old new i d r t)
+          cases s p token.0 (next k src s depth) same pos token.2
+          (λ found j end.
+            let b = found.3 in
+            let h = subst (λ P. P) (λ u. choose (sym b.2 u) xs old new (found.2 u) d (sym b.3 u)) b.4 in
+            run found.0 h src s j depth bytes same end budget) in
+      (a.0, separated_item-eq_def src s p depth k ∙
+          follow model.TokenKind-coded (state_code step_code) (separator k) token.0 _ _ token.1 a.1, a.2)
+
 abbrev Selection : Kind → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → rt.token-TokenKind → Type 0
-Selection w xs old new i d r t = Has old.tokens i t × (j : ℕ) × (j ≡ i + 1) ×
-    ((arm : Kind) × (v : NativeStep) × (w ≡ arm) × (r ≡ v) × Chosen arm xs old new j d v)
+Selection = Selected Chosen
 
 abbrev pub Item : List ℕ → Parser → Parser → ℕ → ℕ → Kind → NativeStep → Type 0
 Item xs old new i d w r = ((k : model.Separated) → w ≡ project.parser-Separated k →
@@ -152,14 +177,7 @@ pub item_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Kind) (r : 
     Cases old new i t r (Selection w xs old new i d r t) →
     Item xs old new i d w r
 item_model xs old new i d w r t checked cases =
-    ((λ k kind supported src s p depth bytes same pos budget.
-    let token = checked k kind in
-    let a = scan old new i t r (Selection w xs old new i d r t)
-        cases s p token.0 (next k src s depth) same pos token.2
-        (λ found j end.
-          let b = found.3 in
-          let h = subst (λ P. P) (λ u. Chosen (sym b.2 u) xs old new (found.2 u) d (sym b.3 u)) b.4 in
-          allowed k xs src s j depth w old new (i + 1) d r kind bytes same end budget h (supported t checked found.0)) in
-    (a.0, separated_item-eq_def src s p depth k ∙
-        follow model.TokenKind-coded (state_code step_code) (separator k) token.0 _ _ token.1 a.1, a.2)),
+    ((λ k kind supported. run_item Chosen xs old new i d w r t checked cases k kind
+        (λ seen h src s j depth bytes same end budget.
+          allowed k xs src s j depth w old new (i + 1) d r kind bytes same end budget h (supported t checked seen))),
       preserve xs old new i d w r t checked cases)

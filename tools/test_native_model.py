@@ -534,7 +534,11 @@ class ImplementationLinks(unittest.TestCase):
         miss = proof.split("separated_item-returns-then-not-at-clause-model known =", 1)[1].split("\n\n", 1)[0]
         self.assertIn("known.separator.ensures.value", miss)
         self.assertNotIn("known.next", miss)
-        hit = proof.split("separated_item-returns-clause-model known =", 1)[1]
+        hit = proof.split("separated_item-returns-clause-model known =", 1)[1].split("\n\n", 1)[0]
+        indexed = proof.split("separated_item-returns-clause-items known =", 1)[1]
+        self.assertIn("way.slice_or_starred.ensures.slice", indexed)
+        self.assertIn("way.parse_expression.ensures.expr", indexed)
+        self.assertEqual(indexed.count("way.value-is"), 12)
         self.assertIn("known.next.result, known.next.is", hit)
         self.assertIn("elim known.match-which.branch", hit)
         self.assertEqual(hit.count("way.value-is"), 12)
@@ -574,6 +578,9 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("loop-found-measure = λ now. 18446744073709551616 - now.sequence.end", loop)
         proof = self.lib.read_text()
         self.assertIn("begin_repeat known.args.source.now", proof)
+        self.assertIn("begin_items known.args.source.now", proof)
+        self.assertIn("TrackIndexedItems now.args.source.now", loop)
+        self.assertEqual(proof.count("known.loop-found.invariant.2 known.separated_item-found.ensures.items"), 3)
         for path, key in (("loop-found-preserved", "known.borrow-push.new"),
                           ("returns-in_err-found-clause-model", "known.in_err-found.is"),
                           ("returns-clause-model", "known.after-match-found-2.branch")):
