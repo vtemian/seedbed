@@ -14,6 +14,7 @@ use Rattle.seedbed_typescript.specs.ChainFields cap as fields
 use Rattle.seedbed_typescript.specs.TypeArgumentFields cap as types
 use Rattle.seedbed_typescript.specs.CallFields cap as args
 use Rattle.seedbed_typescript.specs.TemplateFields cap as templates
+use Rattle.seedbed_typescript.specs.TemplateAgreement cap as spans
 use Rattle.seedbed_typescript.specs.GroupedFields cap as groups
 
 pub type-list : {v : View} → types.ListOfTypes v → Many ts.TypeNode v
@@ -56,8 +57,8 @@ pub data Layout : Bool → ℕ → ℕ → View → Type 0 where
     call : {i x j : ℕ} {v m t a : View} →
         Layout false i x v → schema.Layout 214 (join (join (join v m) t) a) →
         Layout false i j (add nil 214 i j (join (join (join v m) t) a))
-    tagged : {ctor : Bool} {i x j : ℕ} {v m t body : View} →
-        Layout ctor i x v → schema.Layout 216 (join (join (join v m) t) body) →
+    tagged : {ctor : Bool} {i x l j : ℕ} {v m t body : View} →
+        Layout ctor i x v → spans.Shape l j body → schema.Layout 216 (join (join (join v m) t) body) →
         Layout ctor i j (add nil 216 i j (join (join (join v m) t) body))
     instantiate : {ctor : Bool} {i x j : ℕ} {v t : View} →
         Layout ctor i x v → schema.Layout 234 (join v t) → Layout ctor i j (add nil 234 i j (join v t))
@@ -87,7 +88,7 @@ prove (fields.call {i} {x} {v = v} {m} {types = t} {args = a} d q ty items) =
     call {m = m} {t = t} {a = a} (prove d) (rw (assoc (join v m) t a) (rw (assoc v m (join t a))
         (schema.call-expression (expressions (grind) items) (i, x, roots.chain d) (dot q) (type-list ty))))
 prove (fields.tagged {i = i} {x} {v = v} {m} {types = t} {body = a} d q _ ty body) =
-    tagged {m = m} {t = t} {body = a} (prove d) (rw (assoc (join v m) t a) (rw (assoc v m (join t a))
+    tagged {m = m} {t = t} {body = a} (prove d) (spans.prove body) (rw (assoc (join v m) t a) (rw (assoc v m (join t a))
         (schema.tagged-template-expression (dot q) (i, x, roots.chain d) (template body) (type-list ty))))
 prove (fields.instantiate {i = i} {x} d t) =
     instantiate (prove d) (schema.expression-with-type-arguments (i, x, roots.chain d) (type-list t))

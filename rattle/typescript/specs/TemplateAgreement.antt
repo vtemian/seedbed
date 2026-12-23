@@ -1,0 +1,50 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, inl, refl, ◌≡◌
+mod TemplateAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, Output
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, TemplateSpan, Layout
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.TemplateFields cap as fields
+use Rattle.seedbed_typescript.specs.KindAgreement as kinds
+
+pub data Spans : View → Type 0 where
+    empty : Spans nil
+    span : {pre kids : View} {i j : ℕ} → Spans pre → Layout 240 kids → Spans (add pre 240 i j kids)
+
+many : {v : View} → Spans v → Many TemplateSpan v
+many empty = schema.empty
+many (span d _) = schema.append (many d) refl
+
+parts : {tail : Bool} {i j : ℕ} {v : View} → fields.Parts tail i j v →
+    (x : ℕ) × (rows : View) × Spans rows × v ≡ join (add nil 16 i x nil) rows
+unfolding join
+parts (fields.head {j = j}) = (j, nil, empty, refl)
+parts (fields.span {tail} {begin = begin} {stop} {k} {next} {end} {children = kids} d e) =
+    let prior = parts d in
+    let expr = add nil k begin stop kids in
+    let token = add nil (cond tail 18 17) next end nil in
+    let out = add expr (cond tail 18 17) next end nil in
+    let layout : Layout 240 out = schema.template-span {slot-expression = expr} {slot-literal = token}
+        (row ((kinds.expression k).1 (inl e))) (row (grind)) in
+    (prior.0, add prior.1 240 begin end out, span prior.2 layout, grind only (prior.3))
+
+pub data Shape : ℕ → ℕ → View → Type 0 where
+    literal : {i j : ℕ} → Shape i j (add nil 15 i j nil)
+    substituted : {i x j : ℕ} {rows : View} → Spans rows →
+        Layout 229 (join (add nil 16 i x nil) rows) →
+        Shape i j (add nil 229 i j (join (add nil 16 i x nil) rows))
+
+pub prove : {i j : ℕ} {v : View} → fields.Shape i j v → Shape i j v
+prove fields.literal = literal
+prove (fields.substituted {i} d) =
+    let p = parts d in
+    rw p.3 (substituted {x = p.0} p.2
+        (schema.template-expression {slot-head = add nil 16 i p.0 nil} (row refl) (many p.2)))
+
+abbrev pub Meaning : Parser → Parser → Type 0
+Meaning a b = (v : View) × Shape a.token.start b.end v × Output a b v
+
+pub certified : {a b : Parser} → fields.Meaning a b → Meaning a b
+certified d = (d.0, prove d.1, d.2)
