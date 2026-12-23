@@ -42,6 +42,7 @@ pub mod RawProof
 pub mod Rebuild
 pub mod TokenProof
 pub mod LookProof
+pub mod WindowDriver
 pub mod Names
 pub mod Budget
 pub mod Grammar

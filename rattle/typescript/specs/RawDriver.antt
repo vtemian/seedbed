@@ -1,28 +1,13 @@
-from RattleGenerated.Prelude use ℕ, List, Bool, false, length, [], ◌∷◌, ◌++◌, inl, inr,
-    refl, ◌+◌, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌
-from Prim.Native.Nat use zero, suc
+from RattleGenerated.Prelude use ℕ, List, Bool, length, [], ◌∷◌, ◌++◌, refl, ◌≤◌, ◌≡◌
+from Prim.Native.Nat use suc
 from std.List use append_assoc, append-nil
 from Rattle.seedbed_typescript.types use lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Lexeme use Trail, begin, next, Look, found as finish, empty
+from Rattle.seedbed_typescript.specs.Lexeme use Trail, begin, next, Look, found as finish
 from Rattle.seedbed_typescript.specs.TokenProof use Walk, done, item, Exact, exact, eof
-from Rattle.seedbed_typescript.specs.LookProof use Window, unique
-from Rattle.seedbed_typescript.specs.SelectDriver use First, first, read
-
+from Rattle.seedbed_typescript.specs.SelectDriver use First, first
+from Rattle.seedbed_typescript.specs.WindowDriver use walk
+pub from Rattle.seedbed_typescript.specs.WindowDriver use window, look
 use Rattle.seedbed_typescript.specs.ScanDriver as scanner
-
-walk : (n : ℕ) (s : List ℕ) (i : ℕ) → i ≤ length s → length s < i + n →
-    (ts : List Token) × Walk s (length s) i ts
-walk zero _ _ lo hi = absurd (grind only (lo, hi))
-walk (suc n) s i lo hi =
-    let cases : (i ≡ length s) ⊎ (i < length s) = grind only (lo) in
-    elim cases [
-      | inl end ↦ ([], rw end done)
-      | inr more ↦
-          let t = scanner.total s i in
-          let bounds = t.1.0.2 more in
-          let tail = walk n s t.0.end bounds.1 (grind only (bounds.0, hi)) in
-          (t.0 ∷ tail.0, item t.1.0 more tail.1)
-    ]
 
 trail : {s : List ℕ} {end i : ℕ} {pre ts : List Token} →
     Trail s pre i → Walk s end i ts → Trail s (pre ++ ts) end
@@ -30,31 +15,12 @@ trail {pre = pre} d done = rw (append-nil pre) d
 trail {pre = pre} d (item {t = t} {rest} raw more tail) =
     rw (← append_assoc pre [ t ] rest) (trail (next d raw more) tail)
 
-pub window : (s : List ℕ) (i : ℕ) → i ≤ length s →
-    (ts : List Token) × Window s i ts
-window s i lo =
-    let tokens = walk (suc (length s)) s i lo (grind) in
-    (tokens.0 ++ [ eof (length s) ], (tokens.0, tokens.1, refl))
-
 pub tokenize : (s : List ℕ) → (ts : List Token) × Exact s ts × First s ts
 tokenize s =
     let tokens = walk (suc (length s)) s 0 (grind) (grind) in
     let body : Trail s tokens.0 (length s) = trail begin tokens.1 in
     let ts = tokens.0 ++ [ eof (length s) ] in
     (ts, exact (tokens.0, body, refl), first (tokens.0, body, refl))
-
-pub look : (s : List ℕ) (i : ℕ) →
-    (t : Token) × (line : Bool) × Look s i t line ×
-        ((u : Token) (newline : Bool) → Look s i u newline → t ≡ u × line ≡ newline)
-look s i =
-    let cases : (i ≤ length s) ⊎ (length s < i) = grind in
-    let found : (t : Token) × (line : Bool) × Look s i t line = elim cases [
-      | inl lo ↦
-          let w = window s i lo in
-          read {ts = w.0} w.1
-      | inr hi ↦ (eof i, false, finish empty (grind only (hi)) (grind only (hi)))
-    ] in
-    (found.0, found.1, found.2, λ _ _ other. unique found.2 other)
 
 pub safe : {s : List ℕ} {i : ℕ} {t : Token} {line : Bool} →
     Look s i t line → t.kind ≤ 166 × ¬ (t.code ≡ 2321)

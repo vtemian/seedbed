@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, List, Bool, true, false, inl, inr, ◌⊎�
 from Rattle.seedbed_typescript.types use lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.LookProof use Exact
-from Rattle.seedbed_typescript.specs.RawDriver use look
+from Rattle.seedbed_typescript.specs.WindowDriver use look
 
 abbrev pub Equals : List ℕ → ℕ → Type 0
 Equals s end = (t : Token) × (line : Bool) × Look s end t line × t.kind ≡ 64
