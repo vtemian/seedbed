@@ -1,6 +1,6 @@
 use super::list::{self, Head};
 use super::yield_expression::{binary_lead, expression_start};
-use super::{Frame, Reply, Step, TypeFrame, failed, pending, type_ahead};
+use super::{Frame, Reply, Step, TypeFrame, cursor, failed, pending, type_ahead};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, Parser, Request};
@@ -202,9 +202,12 @@ pub(super) fn after_item(
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::Node(item)) => {
+        Ok(value) => {
+            let Some(item) = cursor::unpack(&value) else {
+                return Step::Done(Ok(value));
+            };
             let saved = head.saved;
-            let after = match list::comma(src, state, head, item) {
+            let after = match list::comma_at(src, state, head, item.node, item.stop) {
                 Ok(updated) => updated,
                 Err(e) => return rejected(state, site, saved, e),
             };
@@ -217,13 +220,12 @@ pub(super) fn after_item(
         Err(StageError::Parse(ParseError::Miss)) => finish(src, state, site, head),
         Err(StageError::Pending(target)) => pending(state, head.saved, target),
         Err(StageError::Parse(e)) => rejected(state, site, head.saved, e),
-        other => Step::Done(other),
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental};
+    use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{DelimitedRule, Goal, LexError, Mode, NodeRule, ParseError, Rule};
 
@@ -239,6 +241,38 @@ mod tests {
                 type_probe: probe,
                 ..Context::root()
             },
+        }
+    }
+
+    #[test]
+    fn a_type_argument_uses_the_cursor_for_its_comma_or_closing_angle() {
+        for rule in [TYPES, EXPR] {
+            for src in ["<[x] >", "<[x] ,>"] {
+                let mut s = Parser::empty(Mode::Ts);
+                let bytes = src.as_bytes();
+                let Step::Call(Rule::Node(NodeRule::TypeArgument), q, frame) =
+                    enter(bytes, &mut s, request(64, false), rule)
+                else {
+                    panic!("expected an argument")
+                };
+                let child =
+                    probe_incremental(bytes, &mut s, q, Rule::Node(NodeRule::ElementAccess));
+                assert!(matches!(child, Ok(Value::At(p, 4)) if p.span.stop == 3));
+                let next = resume(bytes, &mut s, frame, child);
+                if src.contains(',') {
+                    assert!(
+                        matches!(next, Step::Call(Rule::Node(NodeRule::TypeArgument), q, _) if q.pos == 6)
+                    );
+                    assert_eq!(s.log.token(4).unwrap().span.start, 5);
+                } else {
+                    let Step::Done(Ok(Value::Delimited(span, args))) = next else {
+                        panic!("expected a closed argument list")
+                    };
+                    assert_eq!(span.stop, bytes.len());
+                    assert_eq!(args.span.stop, 4);
+                    assert_eq!(s.node(args.values[0]).unwrap().span.stop, 3);
+                }
+            }
         }
     }
 

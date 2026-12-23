@@ -1,8 +1,8 @@
 use super::list::{self, Head};
-use super::{Frame, Reply, Step, failed, publish};
+use super::{Frame, Reply, Step, cursor, failed, publish};
 use crate::error::ParseError;
-use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
+use crate::parser::dispatch::StageError;
+use crate::parser::full::{Context, Kind, Node, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
@@ -66,8 +66,8 @@ fn close(src: &[u8], state: &mut Parser, head: Head) -> Step {
     )
 }
 
-fn separator(src: &[u8], state: &mut Parser, head: Head, item: Parsed) -> Step {
-    match list::comma(src, state, head, item) {
+fn separator(src: &[u8], state: &mut Parser, head: Head, item: cursor::Read) -> Step {
+    match list::comma_at(src, state, head, item.node, item.stop) {
         Ok(next) => {
             if next.items.trailing_comma {
                 property(next)
@@ -81,7 +81,10 @@ fn separator(src: &[u8], state: &mut Parser, head: Head, item: Parsed) -> Step {
 
 pub(super) fn after_property(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(item)) => separator(src, state, head, item),
+        Ok(value) => match cursor::unpack(&value) {
+            Some(item) => separator(src, state, head, item),
+            None => Step::Done(Ok(value)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => close(src, state, head),
         Err(StageError::Pending(target)) => {
             state.log.rewind(head.saved);

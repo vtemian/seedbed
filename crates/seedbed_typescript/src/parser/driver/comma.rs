@@ -1,5 +1,5 @@
 use super::list::{self, Head};
-use super::{Frame, Reply, Step, failed};
+use super::{Frame, Reply, Step, cursor, failed};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Parser, Request};
@@ -157,8 +157,11 @@ pub(super) fn after_item(
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::Node(item)) => {
-            let after = match list::comma(src, state, head, item) {
+        Ok(value) => {
+            let Some(item) = cursor::unpack(&value) else {
+                return Step::Done(Ok(value));
+            };
+            let after = match list::comma_at(src, state, head, item.node, item.stop) {
                 Ok(updated) => updated,
                 Err(e) => return failed(e),
             };

@@ -43,9 +43,19 @@ pub(super) fn comma(
     head: Head,
     item: Parsed,
 ) -> Result<Head, ParseError> {
-    match named_comma(src, state, item.span.stop) {
+    comma_at(src, state, head, item, item.span.stop)
+}
+
+pub(super) fn comma_at(
+    src: &[u8],
+    state: &mut Parser,
+    head: Head,
+    item: Parsed,
+    cursor: usize,
+) -> Result<Head, ParseError> {
+    match named_comma(src, state, cursor) {
         Ok(stop) => Ok(append(head, item, stop, true)),
-        Err(ParseError::Miss) => Ok(append(head, item, item.span.stop, false)),
+        Err(ParseError::Miss) => Ok(append(head, item, cursor, false)),
         Err(e) => Err(e),
     }
 }
