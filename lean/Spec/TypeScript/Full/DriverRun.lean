@@ -53,6 +53,11 @@ def driverRules : Rule → Bool
   | .conditional_expression => true
   | .arrow_function => true
   | .concise_body => true
+  | .annotation => true
+  | .this_parameter => true
+  | .type_or_predicate => true
+  | .signature_return => true
+  | .return_annotation => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}

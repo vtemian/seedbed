@@ -93,6 +93,9 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .Identifier => some (.mk span .identifier (.derived .nil) flags)
     | .PrivateIdentifier => some (.mk span .privateIdentifier (.derived .nil) flags)
     | .ThisType => some (.mk span .thisType .nil flags)
+    | .MissingTypeReference =>
+      let child := Full.Node.mk span .identifier (.derived .nil) flags
+      some (.mk span .typeReference (.child child (.optionalMany none .nil)) flags)
     | .AsyncKeyword => some (.mk span .asyncKeyword .nil flags)
     | .KeywordType k => Full.keywordNode (Full.primitiveSelect (specTokenKind k)) span flags
     | .Modifier k => Full.keywordNode (Full.modifierSelect (specTokenKind k)) span flags
@@ -243,6 +246,11 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolve t i).map fun child => .mk span .namespaceImport (.child child .nil) flags
     | .NamespaceExport i =>
       (resolve t i).map fun child => .mk span .namespaceExport (.child child .nil) flags
+    | .ThisParameter stop ty =>
+      let child := Full.Node.mk ⟨span.start, stop.val⟩ .identifier (.derived .nil) flags
+      (resolveOptional t ty).map fun target =>
+        .mk span .parameter (.optionalMany none (.optional none (.optional (some child)
+          (.optional none (.optional target (.optional none .nil)))))) flags
     | .SingleParameter i =>
       (resolve t i).map fun child =>
         .mk span .parameter (.optionalMany none (.optional none (.optional (some child)
