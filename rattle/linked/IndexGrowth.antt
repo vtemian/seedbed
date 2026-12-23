@@ -112,14 +112,14 @@ abbrev pub Primary : List ℕ → Parser → Parser → ℕ → ℕ → Tag → 
 Primary xs old new i d name r = (n : ℕ) → Grow primary Allowed (Later n) xs i d name old new r
 
 abbrev pub Lookup : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
-Lookup xs old new i d name r = (n : ℕ) → entry.Lookup Allowed (Later n) xs old new i d name r
+Lookup xs old new i d name r = (n : ℕ) → entry.LookupAt primary Allowed (Later n) xs old new i d name r
 
 pub left_primary : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
     (r : NativeStep) (e : rt.parser-Memo) → Get old i name e →
     ((e ≡ rt.Unknown) × Primary xs old new i d name r) ⊎
     ((e ≢ rt.Unknown) × (new ≡ old) × (r ≡ Ok (found e))) → Lookup xs old new i d name r
 left_primary xs old new i d name r e read cases n =
-    entry.left_primary Allowed (Later n) xs old new i d name r e read (elim cases [
+    entry.left_at primary Allowed (Later n) xs old new i d name r e read (elim cases [
       | inl a ↦ inl (a.0, a.1 n)
       | inr b ↦ inr b
     ])
