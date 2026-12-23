@@ -1,7 +1,7 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, true, Ok, [], length, inl, inr, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.AwaitCursor use activate
-from Rattle.seedbed_typescript.specs.Goals use Goal, statement, block, clause, control, precedence
+from Rattle.seedbed_typescript.specs.Goals use Goal, statement, block, clause, control, precedence, jsx-element, unary-in, operand-in, seq
 from Rattle.seedbed_typescript.specs.Grammar use mark
 from Rattle.seedbed_typescript.specs.Derivations use Run
 from Rattle.seedbed_typescript.specs.Induction use Visit, here, down
@@ -17,6 +17,15 @@ from Rattle.seedbed_typescript.specs.BlockFields use Result, visible
 from Rattle.seedbed_typescript.specs.FileAction use Program
 use Rattle.seedbed_typescript.specs.ClauseFields as arms
 use Rattle.seedbed_typescript.specs.FlowFields as flow
+from Rattle.seedbed_typescript.specs.Fields use Output
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready
+from Rattle.seedbed_typescript.specs.JsxTree use Meaning as JsxTree
+use Rattle.seedbed_typescript.specs.JsxAgreement as jsx
+use Rattle.seedbed_typescript.specs.UnaryFields as prefixes
+use Rattle.seedbed_typescript.specs.UnaryAgreement as unary
+use Rattle.seedbed_typescript.specs.AssignmentFields as assignments
+use Rattle.seedbed_typescript.specs.SequenceFields as sequences
+use Rattle.seedbed_typescript.specs.OperandAgreement as operands
 
 pub subrun : {cap : ℕ} {g k : Goal} {d : Run cap g} → Visit cap g d k → Run cap k
 subrun {d = d} here = d
@@ -76,3 +85,47 @@ Controls s tsx tree =
 
 pub controls : {s : List ℕ} {tsx : Bool} {tree : View} → Controls s tsx tree
 controls {tree = tree} cap p a b path = flow.visible cap a b tree (extract p.5 (control (mark a) a b (Ok tt)) path)
+
+abbrev pub Retained : View → Parser → Parser → View → Type 0
+Retained tree a b v =
+    Output a b v × (Preserves b.nodes (encode tree []) →
+        Means (encode tree []) (length a.nodes) (length b.nodes) v)
+
+pub retain : (tree : View) (a b : Parser) (v : View) → Output a b v → Retained tree a b v
+retain tree a b v out = (out, λ keep. preserve keep (rw out (interpret v a.nodes).1))
+
+abbrev pub Elements : List ℕ → Bool → View → Type 0
+Elements s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (a b : Parser) →
+    Seen p.5 (jsx-element a b (Ok tt)) →
+    (d : JsxTree a b) × Retained tree a b (add nil d.0 a.token.start b.end d.1)
+
+pub elements : {s : List ℕ} {tsx : Bool} {tree : View} → Elements s tsx tree
+elements {tree = tree} cap p a b path =
+    let d = jsx.derive cap (extract p.5 (jsx-element a b (Ok tt)) path) in
+    (d, retain tree a b (add nil d.0 a.token.start b.end d.1) d.5)
+
+abbrev pub Unary : List ℕ → Bool → View → Type 0
+Unary s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (outer : Bool) (a b : Parser) →
+    Seen p.5 (unary-in outer a b (Ok tt)) →
+    (v : View) × unary.Shape cap a.token.start b.end v × Retained tree a b v
+
+pub unary-trees : {s : List ℕ} {tsx : Bool} {tree : View} → Unary s tsx tree
+unary-trees {tree = tree} cap p outer a b path =
+    let d = prefixes.derive cap (extract p.5 (unary-in outer a b (Ok tt)) path) in
+    (d.0, unary.prove cap d.1, retain tree a b d.0 d.2)
+
+abbrev pub Expressions : List ℕ → Bool → View → Type 0
+Expressions s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (mode : Bool) (a b : Parser) →
+    (Seen p.5 (operand-in mode a b (Ok tt)) ⊎ Seen p.5 (seq mode a b (Ok tt))) → Ready a →
+    (v : View) × operands.Shape cap a.source.now a.token.start b.end v × Retained tree a b v
+
+pub expressions : {s : List ℕ} {tsx : Bool} {tree : View} → Expressions s tsx tree
+expressions {tree = tree} cap p mode a b (inl path) cur =
+    let d = assignments.derive cap (extract p.5 (operand-in mode a b (Ok tt)) path) cur in
+    (d.0, operands.assignment cap d.1, retain tree a b d.0 d.2)
+expressions {tree = tree} cap p mode a b (inr path) cur =
+    let d = sequences.derive cap (extract p.5 (seq mode a b (Ok tt)) path) cur in
+    (d.0, operands.sequence cap d.1, retain tree a b d.0 d.2)
