@@ -163,6 +163,8 @@ def implementations : List Implementation :=
     `seedbed_typescript.parser.primary.parse_identifier_reference⟩,
    ⟨.label_identifier, [⟨"name", by decide⟩],
     `seedbed_typescript.parser.primary.parse_label_identifier⟩,
+   ⟨.entity_name, namedChoices ["head", "qualified", "type_dot"] (by decide +kernel),
+    `seedbed_typescript.parser.entity.parse_entity_name⟩,
    ⟨.jsx_member_name, [⟨"dot", by decide⟩],
     `seedbed_typescript.parser.jsx_member.parse_jsx_member_name⟩,
    ⟨.jsx_tag_name, namedChoices ["identifier", "member", "namespace", "this"] (by decide +kernel),

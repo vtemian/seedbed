@@ -150,9 +150,6 @@ directives.directive_statement
 directives.non_simple_parameter
 do_statement.loop
 element_access.brackets
-entity_name.head
-entity_name.qualified
-entity_name.type_dot
 enum_declaration.enum
 enum_member.named
 enum_member_check.private_name

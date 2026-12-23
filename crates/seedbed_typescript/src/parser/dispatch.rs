@@ -1,4 +1,5 @@
 use crate::error::ParseError;
+use crate::parser::entity::parse_entity_name;
 use crate::parser::export_namespace::parse_namespace_export_declaration;
 use crate::parser::full::{Parsed, Parser, Request};
 use crate::parser::jsdoc_path::parse_jsdoc_namepath_type;
@@ -235,6 +236,7 @@ fn secondary_rule(
         Rule::Node(NodeRule::JsxClosingElement) => {
             node_result(parse_jsx_closing_element(src, state, request))
         }
+        Rule::Node(NodeRule::EntityName) => at_result(parse_entity_name(src, state, request)),
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Access(_) | Rule::Chain(_) => {
             unavailable(rule, request.depth)
         }
