@@ -29,13 +29,13 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     cases err with
     | Pending d =>
       simp only [resume, after_item]
-      exact pending_list h ext (by rw [reply.2]; rfl)
+      exact pending_list h ext (by rw [reply.2])
     | Parse e =>
       cases e
       case Miss =>
         simp only [resume, after_item, failed, Std.bind_ok, ↓reduceIte, WP.spec_ok,
           show alloc.vec.Vec.is_empty (alloc.vec.Vec.new full.NodeId) = ok true by rfl]
-        exact Delivers.done ⟨ext, reply.1, by rw [reply.2]; rfl⟩
+        exact Delivers.done ⟨ext, reply.1, by rw [reply.2]⟩
       all_goals
         simp only [resume, after_item, WP.spec_ok]
         apply Delivers.done
