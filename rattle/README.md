@@ -2254,6 +2254,12 @@ allows nonempty modules and requires no bound on the body length
 beyond the native type. A single empty module satisfies the arena
 condition as a special case.
 
+`linked/QuietTokens.antt` compares the native and extracted token
+checks on every such stream, including tokens removed by filtering.
+The proof uses the token kind at each index to show that the extracted
+stream loop leaves all flags clear and reaches the end. Both token
+checks then return success without consulting the source bytes.
+
 `linked/CheckEmpty.antt` links this success to the extracted `check`
 when filtering the token stream leaves exactly one end marker. The
 proof recovers the meaning of the empty module from its concrete arena,

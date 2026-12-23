@@ -3204,6 +3204,17 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
+    def test_quiet_table_rules_out_all_tokens_that_can_start_a_check(self):
+        labels = {name: name.lower() for name in (*native_check.SPECIAL, "KwPass", "EndOfFile")}
+        table = native_check.quiet_table(labels)
+        self.assertEqual(table.count("cold model."), len(labels))
+        self.assertIn("cold model.kwpass h = refl", table)
+        self.assertIn("cold model.string h = absurd (h.0 refl)", table)
+        self.assertIn("cold model.exclamation h = absurd (h.8 refl)", table)
+        del labels["Number"]
+        with self.assertRaisesRegex(ValueError, "Number"):
+            native_check.quiet_table(labels)
+
     def test_plain_tokens_and_nodes_without_patterns_or_from_imports_discharge_checks(self):
         source = self.root / "src/check.rt"
         proof = self.root / "proofs/Invariants.antt"
@@ -3224,6 +3235,8 @@ class ImplementationLinks(unittest.TestCase):
         for path in ("-in_err-check_tokens", "-in_err-check_future_imports", ""):
             self.assertIn(f"check-check-returns{path}-clause-model-goal", answers)
         self.assertEqual(answers.count("check_model known.args.tokens.now known.args.arena.now"), 3)
+        self.assertIn("ensures model { quiettokens.Check tokens.now result }", linked)
+        self.assertEqual(answers.count("token_check_model known.args.tokens.now"), 5)
         self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", linked).split())
 
     def test_public_parse_links_both_failure_stages_and_the_final_root(self):

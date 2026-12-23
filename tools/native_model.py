@@ -3148,12 +3148,15 @@ def prepare(folder, result, target, *, keyword_table=False):
     specs = target / "specs"
     (specs / "Projection.antt").write_text(native_types.projections(types, rows))
     (specs / "Kinds.antt").write_text(native_cases.token_kinds(types, rows))
+    (_, _, labels), = native_cases.enums(types, rows)["TokenKind"]
+    (specs / "QuietTable.antt").write_text(native_check.quiet_table(labels))
     (specs / "KeywordTable.antt").write_text(native_keywords.certificate((specs / "Keywords.antt").read_text()))
     modules = ("Computation", "Results", "Inputs", "Storage", "Setup", "Early", "Depth", "Lookahead",
                "Conditions", "Spans", "Arena", "Actions", "Stopped", "Items", "Copies", "Lists", "Steps", "FileTail",
                "ActionPlan", "CompoundActions", "SpanActions", "ArgumentValues", "Collect", "Extend", "SlashArguments",
                "BuildArguments", "ListItems",
-               "EmptyFile", "EmptyParse", "Quiet", "CheckEmpty", "CheckedEmpty", "CheckPass", "ByteTests", "ByteCases", "Emission",
+               "EmptyFile", "EmptyParse", "Quiet", "QuietTokens", "CheckEmpty", "CheckedEmpty", "CheckPass",
+               "ByteTests", "ByteCases", "Emission",
                "Comments", "Newlines", "Utf8Bytes", "Spelling", "Widths", "Decode", "TextStatus", "TextCheck",
                "TokenErrors", "Runs", "Marker", "First", "Second", "EncodingNames", "LexerStart", "TokenStartup",
                "Implicit", "Contexts", "Restore", "DedentLoop", "Dedents", "EndMarker", "Finish", "Lexical", "Agreement", "Whole",
@@ -3188,7 +3191,7 @@ def prepare(folder, result, target, *, keyword_table=False):
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
-                      ("Projection", "Kinds", "KeywordTable", *modules, "Guards", "ExpressionTable", "Cases", "ListActions",
+                      ("Projection", "Kinds", "KeywordTable", "QuietTable", *modules, "Guards", "ExpressionTable", "Cases", "ListActions",
                        "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "RuleCalls"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")

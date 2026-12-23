@@ -1,6 +1,36 @@
 import link_rattle as link
 
 
+SPECIAL = ("String", "FstringStart", "FstringMiddle", "FstringEnd", "TstringStart", "TstringMiddle",
+           "TstringEnd", "Number", "Exclamation")
+
+
+def quiet_table(labels):
+    missing = set(SPECIAL) - labels.keys()
+    if missing:
+        raise ValueError(f"unknown checked tokens {sorted(missing)}")
+    lines = ["""from ml.Base.Data use false
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart023 use needs-check
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.Quiet use Plain
+from std.Path use refl, ◌≡◌
+
+abbrev pub run : model.seedbed_python-check-Run
+run = record { open' = false; bytes = false }
+
+abbrev pub bang : model.seedbed_python-check-Bang
+bang = record { waiting = false; stop = first }
+
+pub cold : (k : model.TokenKind) → Plain (project.token-TokenKind k) → needs-check k run bang ≡ done false"""]
+    for name, tag in labels.items():
+        proof = f"absurd (h.{SPECIAL.index(name)} refl)" if name in SPECIAL else "refl"
+        lines.append(f"cold model.{tag} h = {proof}")
+    return "\n".join(lines) + "\n"
+
+
 def attach(target, paths):
     source = target / "src/check.rt"
     text = source.read_text()
@@ -36,6 +66,10 @@ def attach(target, paths):
       (Quiet now.tokens.now → (now.run.open ≡ false) ×
           (now.run.bytes ≡ false) × (now.bang.waiting ≡ false));"""
     proof.write_text(link.replace_once(text, before, after))
+    paths(target, "check", "check_tokens",
+          "fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
+          "QuietTokens", "Check", "token_check_model",
+          ("-in-Ok", "-in_err-check_conversions", "-in_err-check_escapes", "-in_err-check_mixed_bytes"))
     paths(target, "check", "check",
           "pub fn check(source: &[u8], tokens: &[Token], arena: &Tree) -> Result<(), ParseError>",
           "CheckPass", "Check", "check_model", ("-in_err-check_tokens", "-in_err-check_future_imports"),
