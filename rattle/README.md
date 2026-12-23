@@ -1013,6 +1013,12 @@ and deletion targets. A name needs no assumptions about nested
 targets. Other tokens take the parenthesized, tuple and list rules
 in order, passing the state from each miss to the next attempt.
 
+`linked/TargetLookahead.antt` connects the first round of a target
+primary to the atom proof. On a hit it tests the next token at the
+atom's end. A positive result keeps the original hit. A negative
+result turns it into a miss. Both outcomes and errors use the
+state returned by the lookahead call.
+
 `linked/SequenceFront.antt` follows a required first comma in tuple
 expressions and open sequence patterns. An absent tail gives a
 singleton ending just after the comma. A matching tail keeps its

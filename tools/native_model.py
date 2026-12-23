@@ -695,6 +695,32 @@ def atoms(target, *, display=False):
           recursive=True, label=label, evidence=f"({child})")
 
 
+def target_lookahead(target):
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    lib.write_text(link.replace_once(lib.read_text(), needs, "from RattleGenerated.Prelude use true, false\n" + needs))
+    tail = {}
+    for branch, flag in (("-in_err-followed_by_lookahead", "Err known.in_err-followed_by_lookahead.field-0"),
+                         ("-then-not-followed_by_lookahead", "Ok false"), ("", "Ok true")):
+        facts = "known.in_err-followed_by_lookahead.is" if flag.startswith("Err") else (
+            "known.in_ok-followed_by_lookahead.is, known.if-not-followed_by_lookahead.is")
+        tail[branch] = f"""(known.args.state.new, {flag},
+            grind only (known.followed_by_lookahead.ensures.model, {facts}), grind default_tactic)"""
+    body = child_call("parse_atom", tail, "(known.parse_atom-found.ensures.display ready)")
+    name = "t_primary_atom"
+    paths(target, "parser/target", name, pattern_signature(name), "TargetLookahead", "Atom", "target_primary_atom",
+          tuple(k for k in body if k), MEMO_ARGS[:-1], recursive=True, label="target_base",
+          evidence={k: f"(λ ready. {term})" for k, term in body.items()})
+    header = memo_signature("first_round")
+    block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
+    arms = re.findall(r"(Memoized::\w+(?:\s*\|\s*Memoized::\w+)*) =>", block)
+    if len(arms) != 3 or arms[1] != "Memoized::TPrimary":
+        raise ValueError("unexpected target dispatch")
+    child = dispatch_proof(arms, "TPrimary", name, "target_base")
+    paths(target, "parser", "first_round", header, "TargetLookahead", "Round", "target_first", (), MEMO_ARGS,
+          recursive=True, label="target_base", evidence=f"({child})")
+
+
 def dotted_names(target):
     growth_loop(target)
     paths(target, "parser", "left_recursive", memo_signature("left_recursive"), "Dotted", "Left", "left_model",
@@ -4231,7 +4257,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
-               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
+               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "FieldPositions", "Continuation", "DottedAlias", "ImportStatement", "ListToken",
                "ImportStar", "ImportTargets",
@@ -4368,6 +4394,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     target_lists(target)
     target_sequences(target)
     target_atoms(target)
+    target_lookahead(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)

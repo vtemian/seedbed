@@ -429,6 +429,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count(" = braces_model "), 8)
         self.assertIn("atom_braced-returns-in_err-found-3-clause-gate", proof)
 
+    def test_target_primary_keeps_an_atom_only_on_positive_lookahead(self):
+        names = ("parser", "parser/target")
+        for name in names:
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.target_lookahead(self.root)
+        for name in names:
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_atom-found.ensures.display ready"), 5)
+        self.assertEqual(proof.count("known.followed_by_lookahead.ensures.model"), 3)
+        self.assertIn("known.args.state.new, Ok false", proof)
+        self.assertIn("known.args.state.new, Ok true", proof)
+        self.assertIn("known.args.state.new, Err known.in_err-followed_by_lookahead.field-0", proof)
+        self.assertIn("way.t_primary_atom.ensures.target_base", proof)
+
     def test_atom_links_six_token_cases_and_the_first_primary_round(self):
         for file in ("src/parser/expression.rt", "src/parser.rt"):
             (self.root / file).write_text((native_model.link.RATTLE / file).read_text())
