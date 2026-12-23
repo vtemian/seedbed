@@ -1,3 +1,4 @@
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
@@ -155,7 +156,7 @@ pub struct Suffix {
 
 pub struct Chain {
     pub question: NodeId,
-    pub first: Suffix,
+    pub first: Box<Suffix>,
     pub rest: Vec<Suffix>,
     pub stop: usize,
 }

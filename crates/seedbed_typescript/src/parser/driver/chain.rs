@@ -9,6 +9,7 @@ use crate::parser::rule::{AccessRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
+use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 pub(super) enum Phase {
@@ -96,7 +97,7 @@ fn append(q: Request, saved: usize, mut chain: Chain, item: Suffix) -> Step {
 pub(super) fn accept(work: Work, action: Access, stop: usize) -> Step {
     let item = Suffix { action, stop };
     match work.phase {
-        Phase::First => Step::Done(Ok(Value::Access(item))),
+        Phase::First => Step::Done(Ok(Value::Access(Box::new(item)))),
         Phase::Tagged(chain) => append(work.q, work.saved, chain, item),
         Phase::Member(mut chain, _, bangs) => {
             chain.rest = extend(chain.rest, &bangs);
@@ -198,6 +199,6 @@ pub(super) fn apply(
     base: Parsed,
     chain: Chain,
 ) -> Result<Parsed, ParseError> {
-    let left = build(state, context, base, Some(chain.question), chain.first)?;
+    let left = build(state, context, base, Some(chain.question), *chain.first)?;
     fold(state, context, left, chain.rest)
 }

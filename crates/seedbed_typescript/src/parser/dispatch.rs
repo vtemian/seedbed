@@ -42,6 +42,7 @@ use crate::parser::terminator::{
 };
 use crate::parser::type_word::{parse_async_arrow_head, parse_keyword_type, parse_this_type};
 use crate::text::Span;
+use alloc::boxed::Box;
 
 pub enum StageError {
     Parse(ParseError),
@@ -53,7 +54,7 @@ pub enum Value {
     Items(Items),
     Delimited(Span, Items),
     At(Parsed, usize),
-    Access(Suffix),
+    Access(Box<Suffix>),
     Chain(Chain),
     Terminator(Terminator),
 }
