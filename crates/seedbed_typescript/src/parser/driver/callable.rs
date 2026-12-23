@@ -5,12 +5,10 @@ use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::names;
 use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parsed, Parser, Request};
-use crate::parser::primary::record;
 use crate::parser::rule::{DelimitedRule, ItemsRule, NodeRule, Rule};
-use crate::parser::type_word::invalid_escape;
 use crate::scanner::scan;
 use crate::text::Span;
-use crate::token::{Goal, Mode, Token, TokenKind};
+use crate::token::{Goal, Mode, TokenKind};
 
 #[derive(Clone, Copy)]
 pub(super) struct Lead {
@@ -208,6 +206,108 @@ fn selected(state: &mut Parser, lead: Lead, accept: bool) -> Step {
     )
 }
 
+fn speculative(state: &mut Parser, lead: Lead, err: &StageError) -> Step {
+    match *err {
+        StageError::Pending(target) => pending(state, lead.saved, target),
+        StageError::Parse(e) => {
+            state.log.rewind(lead.saved);
+            if matches!(e, ParseError::Exhausted | ParseError::TooLarge) {
+                failed(e)
+            } else {
+                failed(ParseError::Miss)
+            }
+        }
+    }
+}
+
+fn name(src: &[u8], state: &mut Parser, lead: Lead, pos: usize) -> Step {
+    let Ok(t) = scan(src, pos, Goal::Normal, state.mode) else {
+        return selected(state, lead, false);
+    };
+    if t.kind == TokenKind::KwThis {
+        let accept = suffix(src, state.mode, t.span.stop);
+        return selected(state, lead, accept);
+    }
+    let base = names::checkpoint(state);
+    Step::Call(
+        Rule::Node(NodeRule::BindingName),
+        Request { pos, ..lead.q },
+        Frame::Callable(Phase::Binding(lead, base)),
+    )
+}
+
+fn look(src: &[u8], state: &mut Parser, lead: Lead) -> Step {
+    let Ok(left) = scan(src, lead.q.pos, Goal::Normal, state.mode) else {
+        return failed(ParseError::Miss);
+    };
+    if left.kind != TokenKind::LeftParen {
+        return failed(ParseError::Miss);
+    }
+    let pos = left.span.stop;
+    let Ok(t) = scan(src, pos, Goal::Normal, state.mode) else {
+        return failed(ParseError::Miss);
+    };
+    if t.kind == TokenKind::RightParen || t.kind == TokenKind::Ellipsis {
+        return selected(state, lead, true);
+    }
+    let q = lead.q;
+    let context = Context {
+        type_probe: true,
+        ..q.context
+    };
+    Step::Call(
+        Rule::Items(ItemsRule::ModifierList),
+        Request { pos, context, ..q },
+        Frame::Callable(Phase::Modifiers(lead, pos)),
+    )
+}
+
+fn types(head: Head) -> Step {
+    Step::Call(
+        Rule::Delimited(DelimitedRule::TypeParameters),
+        Request {
+            pos: head.anchor,
+            ..head.lead.q
+        },
+        Frame::Callable(Phase::Types(head)),
+    )
+}
+
+pub(super) fn function(state: &Parser, q: Request) -> Step {
+    types(Head {
+        lead: Lead {
+            q,
+            saved: state.log.checkpoint(),
+        },
+        origin: Origin::Function,
+        start: q.pos,
+        anchor: q.pos,
+        types: None,
+    })
+}
+
+fn after_types(src: &[u8], state: &mut Parser, mut head: Head, reply: Reply) -> Step {
+    match reply {
+        Ok(Value::Delimited(span, ts)) => {
+            if matches!(head.origin, Origin::Function) {
+                head.start = span.start;
+                head.anchor = span.stop;
+            }
+            head.types = Some(ts);
+            prefixed(src, state, head, span.stop)
+        }
+        Err(StageError::Parse(ParseError::Miss)) => {
+            if matches!(head.origin, Origin::Function) {
+                return look(src, state, head.lead);
+            }
+            let pos = head.anchor;
+            prefixed(src, state, head, pos)
+        }
+        Err(StageError::Pending(target)) => pending(state, head.lead.saved, target),
+        other => Step::Done(other),
+    }
+}
+
 fn after_parameters(src: &[u8], state: &mut Parser, mut head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(span, ps)) => {
@@ -225,5 +325,163 @@ fn after_parameters(src: &[u8], state: &mut Parser, mut head: Head, reply: Reply
         }),
         Err(StageError::Pending(target)) => pending(state, head.lead.saved, target),
         other => Step::Done(other),
+    }
+}
+
+pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply) -> Step {
+    match phase {
+        Phase::Types(head) => after_types(src, state, head, reply),
+        Phase::Modifiers(lead, pos) => match reply {
+            Ok(Value::Items(mods)) => name(src, state, lead, mods.span.stop),
+            Err(StageError::Parse(ParseError::Miss)) => name(src, state, lead, pos),
+            Err(e) => speculative(state, lead, &e),
+            other => Step::Done(other),
+        },
+        Phase::Binding(lead, base) => match reply {
+            Ok(Value::Node(n)) => {
+                let accept = (!lead.q.context.type_probe || names::complete(state, base, n.id))
+                    && suffix(src, state.mode, n.span.stop);
+                selected(state, lead, accept)
+            }
+            Err(e) => speculative(state, lead, &e),
+            other => Step::Done(other),
+        },
+        Phase::Parameters(head) => after_parameters(src, state, head, reply),
+        Phase::Result(tail, anchor) => match reply {
+            Ok(Value::Node(n)) => publish_result(state, tail, n),
+            Err(StageError::Parse(ParseError::Miss)) => {
+                failed(ParseError::SyntaxError { offset: anchor })
+            }
+            Err(StageError::Pending(target)) => pending(state, tail.head.lead.saved, target),
+            other => Step::Done(other),
+        },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{Reply, Step, enter, probe_incremental, resume};
+    use crate::full::{Context, Kind, Parser, Request, StageError, Value};
+    use crate::{DelimitedRule, Mode, NodeRule, ParseError, Rule, TokenKind};
+
+    const FUNCTION: Rule = Rule::Node(NodeRule::FunctionType);
+    const KEYWORD: Rule = Rule::Node(NodeRule::KeywordType);
+
+    fn request(probe: bool) -> Request {
+        Request {
+            pos: 0,
+            depth: 64,
+            context: Context {
+                type_probe: probe,
+                yield_context: true,
+                await_context: true,
+                allow_arrow_return: false,
+                allow_conditional_type: false,
+                ..Context::root()
+            },
+        }
+    }
+
+    fn result(src: &[u8], s: &mut Parser, q: Request) -> Reply {
+        assert!(q.context.allow_conditional_type);
+        assert!(q.context.await_context && q.context.yield_context);
+        probe_incremental(src, s, q, KEYWORD)
+    }
+
+    fn signature(src: &[u8], s: &mut Parser, q: Request) -> Reply {
+        assert!(!q.context.type_probe && !q.context.allow_conditional_type);
+        let target = Rule::Node(NodeRule::SignatureReturn);
+        let Step::Call(Rule::Node(NodeRule::TypeOrPredicate), child, frame) =
+            enter(src, s, q, target)
+        else {
+            panic!("expected an arrow")
+        };
+        assert_eq!(child.depth + 1, q.depth);
+        let answer = result(src, s, child);
+        let Step::Done(reply) = resume(src, s, frame, answer) else {
+            panic!("expected a completed signature")
+        };
+        reply
+    }
+
+    fn primitive(src: &[u8], s: &mut Parser, q: Request, rule: Rule) -> Reply {
+        let mut step = enter(src, s, q, rule);
+        loop {
+            let (target, child, frame) = match step {
+                Step::Done(reply) => return reply,
+                Step::Call(target, child, frame) => (target, child, frame),
+            };
+            assert_eq!(child.depth + 1, q.depth);
+            let answer = if matches!(target, Rule::Node(NodeRule::SignatureReturn)) {
+                signature(src, s, child)
+            } else if matches!(target, Rule::Node(NodeRule::TypeOrPredicate)) {
+                assert!(child.context.type_probe);
+                result(src, s, child)
+            } else {
+                if matches!(target, Rule::Delimited(DelimitedRule::ParameterList)) {
+                    assert!(child.context.parameter_outer_await);
+                    assert!(child.context.allow_arrow_return);
+                    assert!(!child.context.yield_context && !child.context.await_context);
+                }
+                probe_incremental(src, s, child, target)
+            };
+            step = resume(src, s, frame, answer);
+        }
+    }
+
+    #[test]
+    fn function_types_probe_without_duplicating_modifiers_names_or_delimiters() {
+        for (text, generic, count, trailing) in [
+            ("  () => number", false, 4, false),
+            ("  (readonly x) => number", false, 6, false),
+            ("  ([x]) => number", false, 7, false),
+            ("  <T,>(x,) => number", true, 10, true),
+        ] {
+            let mut s = Parser::empty(Mode::Tsx);
+            let Ok(Value::Node(n)) = primitive(text.as_bytes(), &mut s, request(false), FUNCTION)
+            else {
+                panic!("expected a function type in {text}")
+            };
+            assert_eq!((n.span.start, n.span.stop), (2, text.len()));
+            let root = s.node(n.id).unwrap();
+            let Kind::FunctionType {
+                ref type_parameters,
+                ref parameters,
+                result,
+            } = root.kind
+            else {
+                panic!("expected a function type")
+            };
+            assert!(root.context.await_context && root.context.yield_context);
+            assert!(!root.context.allow_conditional_type);
+            assert_eq!(generic, type_parameters.is_some());
+            assert_eq!(parameters.trailing_comma, trailing);
+            assert!(s.node(result).unwrap().context.allow_conditional_type);
+            assert_eq!(s.log.checkpoint(), count);
+            assert!(matches!(
+                s.log.token(count - 2).unwrap().kind,
+                TokenKind::Arrow
+            ));
+        }
+    }
+
+    #[test]
+    fn speculation_rewinds_incomplete_binding_patterns_and_skipped_modifiers() {
+        for text in [
+            "(x)",
+            "(public x)",
+            "(public ...x)=>number",
+            "([x=])=>number",
+            "({x=})=>number",
+            "(/*",
+            "(x) /*",
+        ] {
+            let mut s = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(text.as_bytes(), &mut s, request(true), FUNCTION),
+                Err(StageError::Parse(ParseError::Miss))
+            ));
+            assert_eq!(s.log.checkpoint(), 0);
+        }
     }
 }

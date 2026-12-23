@@ -10,6 +10,7 @@ mod atom;
 mod binary;
 mod binding_element;
 mod binding_property;
+mod callable;
 mod comma;
 mod concise;
 mod conditional;
@@ -135,6 +136,7 @@ enum Frame {
     AfterArrow(Request),
     ArrowBody(arrow::Head),
     ParenArrow(paren_arrow::Phase),
+    Callable(callable::Phase),
     Decorator(decorator::Head),
     ThisType(this_parameter::Head),
     GroupFirst(groups::Head),
@@ -414,6 +416,7 @@ fn enter_secondary(
         Rule::Node(NodeRule::DecoratorExpression) => decorator::expression(inner),
         Rule::Node(NodeRule::Decorator) => decorator::start(src, state, inner),
         Rule::Node(NodeRule::ArrowFunction) => arrow::start(src, state, inner),
+        Rule::Node(NodeRule::FunctionType) => callable::function(state, inner),
         Rule::Node(NodeRule::ConciseBody) => concise::start(src, state.mode, inner),
         Rule::Node(NodeRule::SignatureReturn) => returns::signature(src, state, inner),
         Rule::Node(NodeRule::ReturnAnnotation) => returns::annotation(src, state.mode, inner),
@@ -559,6 +562,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::Cut(saved, pos) => resume_cut(state, saved, pos, reply),
         Frame::ArrowBody(head) => arrow::finish(src, state, &head, reply),
         Frame::ParenArrow(p) => paren_arrow::resume(src, state, p, reply),
+        Frame::Callable(p) => callable::resume(src, state, p, reply),
         Frame::Decorator(head) => decorator::finish(src, state, &head, reply),
         Frame::GroupFirst(head) => groups::first(src, state, head, reply),
         Frame::GroupTrailing(middle) => groups::trailing(src, state, middle, reply),
@@ -593,9 +597,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::UpdateOperand(ctx) => unary::postfix(src, state, ctx, reply),
         Frame::MemberHead(head, choice) => member::after_head(src, state, head, choice, reply),
         Frame::MemberCall(prefix) => member::after_call(src, state, prefix, reply),
-        Frame::MemberProperty(prefix, pos) => {
-            member::after_property(src, state, prefix, pos, reply)
-        }
+        Frame::MemberProperty(p, pos) => member::after_property(src, state, p, pos, reply),
         Frame::MemberElement(prefix) => member::after_element(src, state, prefix, reply),
         Frame::MemberTag(prefix) => member::after_tag(src, state, prefix, reply),
         Frame::MemberAngle(prefix) => member::after_angle(state, prefix, reply),
