@@ -1333,7 +1333,7 @@ fn object_token(label: &str, span: Option<Span>, ctx: full::Context) -> String {
 fn object_items(
     src: &[u8],
     state: &full::Parser,
-    items: &Option<full::Items>,
+    items: Option<&full::Items>,
 ) -> io::Result<String> {
     match items {
         Some(ms) => items_json(src, state, ms),
@@ -1342,7 +1342,7 @@ fn object_items(
 }
 
 fn object_tail(src: &[u8], state: &full::Parser, tail: &full::ObjectBody) -> io::Result<String> {
-    let types = object_items(src, state, &tail.types)?;
+    let types = object_items(src, state, tail.types.as_ref())?;
     let parameters = items_json(src, state, &tail.parameters)?;
     let ty = optional_node(src, state, tail.result)?;
     let body = optional_node(src, state, tail.body)?;
@@ -1357,22 +1357,24 @@ fn object_fields(
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
     let ctx = node.context;
-    let (label, mods, star, field, tail) = match &node.kind {
-        full::Kind::ValueGetter(ms, key, body) | full::Kind::ValueSetter(ms, key, body) => {
-            let label = if matches!(node.kind, full::Kind::ValueGetter(..)) {
-                "GetAccessor"
-            } else {
-                "SetAccessor"
-            };
-            let mods = object_items(src, state, ms)?;
-            let name = node_by_id(src, state, *key)?;
-            let tail = object_tail(src, state, body)?;
-            return Ok((
-                label,
-                format!(r#"["modifiers",{mods}],["name",{name}],{tail}"#),
-            ));
-        }
-        full::Kind::MethodDeclaration(ms, star, key, body) => {
+    if let full::Kind::ValueGetter(ms, key, body) | full::Kind::ValueSetter(ms, key, body) =
+        &node.kind
+    {
+        let label = if matches!(node.kind, full::Kind::ValueGetter(..)) {
+            "GetAccessor"
+        } else {
+            "SetAccessor"
+        };
+        let mods = object_items(src, state, ms.as_ref())?;
+        let name = node_by_id(src, state, *key)?;
+        let tail = object_tail(src, state, body)?;
+        return Ok((
+            label,
+            format!(r#"["modifiers",{mods}],["name",{name}],{tail}"#),
+        ));
+    }
+    let (label, mods, star, field, tail) =
+        if let full::Kind::MethodDeclaration(ms, star, key, body) = &node.kind {
             let asterisk = object_token("AsteriskToken", *star, ctx);
             let star = format!(r#",["asteriskToken",{asterisk}]"#);
             (
@@ -1382,22 +1384,20 @@ fn object_fields(
                 key,
                 object_tail(src, state, body)?,
             )
-        }
-        full::Kind::PropertyAssignment(ms, key, id) => {
+        } else if let full::Kind::PropertyAssignment(ms, key, id) = &node.kind {
             let value = node_by_id(src, state, *id)?;
             let tail = format!(r#"["initializer",{value}]"#);
             ("PropertyAssignment", ms, String::new(), key, tail)
-        }
-        full::Kind::ShorthandPropertyAssignment(ms, key, equal, id) => {
+        } else if let full::Kind::ShorthandPropertyAssignment(ms, key, equal, id) = &node.kind {
             let equals = object_token("EqualsToken", *equal, ctx);
             let value = optional_node(src, state, *id)?;
             let tail =
                 format!(r#"["equalsToken",{equals}],["objectAssignmentInitializer",{value}]"#);
             ("ShorthandPropertyAssignment", ms, String::new(), key, tail)
-        }
-        _ => return Err(io::Error::other("expected an object property")),
-    };
-    let mods = object_items(src, state, mods)?;
+        } else {
+            return Err(io::Error::other("expected an object property"));
+        };
+    let mods = object_items(src, state, mods.as_ref())?;
     let name = node_by_id(src, state, field.name)?;
     let q = object_token("QuestionToken", field.question, ctx);
     let b = object_token("ExclamationToken", field.bang, ctx);
@@ -1565,11 +1565,10 @@ fn function_fields(
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
     let mut ctx = node.context;
-    let (label, mods, fields, body) = match &node.kind {
-        full::Kind::FunctionDeclaration(fields, body) => {
+    let (label, mods, fields, body) =
+        if let full::Kind::FunctionDeclaration(fields, body) = &node.kind {
             ("FunctionDeclaration", "null".to_owned(), fields, *body)
-        }
-        full::Kind::FunctionExpression(pos, modifier, fields, body) => {
+        } else if let full::Kind::FunctionExpression(pos, modifier, fields, body) = &node.kind {
             ctx.decorator = false;
             let mods = if let Some(span) = modifier {
                 let stop = span.stop;
@@ -1579,9 +1578,9 @@ fn function_fields(
                 "null".to_owned()
             };
             ("FunctionExpression", mods, fields, Some(*body))
-        }
-        _ => return Err(io::Error::other("expected a function")),
-    };
+        } else {
+            return Err(io::Error::other("expected a function"));
+        };
     let star = match fields.star {
         Some(span) => function_token("AsteriskToken", span, ctx),
         None => "null".to_owned(),
