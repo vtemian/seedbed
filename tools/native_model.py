@@ -3405,6 +3405,59 @@ def annotation_tail(finish):
     }
 
 
+def assignment_scan(target, labels):
+    source = (target / "src/parser/statement.rt").read_text()
+    body = source.split("fn assignment_marker(", 1)[1].split("\n}", 1)[0]
+    markers = re.findall(r"TokenKind::(\w+)", body)
+    if not markers or not set(markers) < set(labels):
+        raise ValueError("unexpected assignment markers")
+    other = "grind only (rest.is, miss.value-is)"
+    for index in reversed(range(len(labels) - len(markers) - 1)):
+        current = "rest" if index else "miss.matches!in_default.is"
+        other = f"""elim {current} [
+      | inl way ↦ grind only (way.is, miss.value-is)
+      | inr rest ↦ {other} ]"""
+    choice = f"""(elim known.matches!match-kind.branch [
+      | inl hit ↦ grind only (hit.matches!in-{markers[0]}.is, hit.value-is)
+      | inr miss ↦ {other} ])"""
+    paths(target, "parser/statement", "assignment_marker", "fn assignment_marker(kind: TokenKind) -> bool",
+          "AssignmentScan", "Flag", "assignment_marker_model", (), ("kind",), evidence=choice)
+    signature = "fn no_assignment_marker(state: &Parser, pos: usize, budget: usize) -> bool"
+    ensure_model(target, "parser/statement", signature, "AssignmentScan", "Skip", ("state.now", "pos", "budget"))
+    module = "Rattle.seedbed_python.specs.AssignmentScan"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-statement-no_assignment_marker = record {
+  loop-i = λ now. now.args.pos ≤ now.i;"""
+    new = old[:-1] + " × TrackMarkers now.args.state.now now.args.pos now.i;"
+    file.write_text(f"from {module} use Track as TrackMarkers\n" + link.replace_once(file.read_text(), old, new))
+    args = "known.args.state.now known.args.pos"
+    track = "known.loop-i.i known.loop-i.invariant.1"
+    end = f"end_scan {args} known.args.budget _ {track} (grind default_tactic)"
+    probe = "known.element-value.value, grind default_tactic"
+    proofs = {
+        "loop-i-init": f"(grind default_tactic, begin_scan {args})",
+        "loop-i-preserved": f"""(grind default_tactic, skip_marker {args} known.loop-i.i known.i.result
+    known.loop-i.invariant.1 known.element-value.value (grind default_tactic) (grind default_tactic)
+    (grind only (known.assignment_marker.ensures.model, known.if-assignment_marker.is)) (grind default_tactic))""",
+        "returns-then-budget-le600-clause-model": f"low {args} known.args.budget (grind default_tactic)",
+        "returns-then-sub-gt32-clause-model": f"{end} (inr (inl (grind default_tactic)))",
+        "returns-then-eq-clause-model": f"{end} (inr (inr ({probe}, inl (grind default_tactic))))",
+        "returns-then-assignment_marker-clause-model": f"{end} (inr (inr ({probe}, inr (grind default_tactic))))",
+        "returns-clause-model": f"{end} (inl (grind default_tactic))",
+    }
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_scan, skip_marker, end_scan, low\n{needs}")
+    for ending, proof in proofs.items():
+        goal = f"parser-statement-no_assignment_marker-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def augmented_assignment(target):
     value = {}
     ready = """(next known.borrow-parse_augassign.new known.in-Some-found.field-0
@@ -4539,7 +4592,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
                "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget",
-               "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented",
+               "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented", "AssignmentScan",
                "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
@@ -4688,6 +4741,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     annotated_name(target)
     annotated_target(target)
     augmented_assignment(target)
+    assignment_scan(target, labels)
     sequence_front(target)
     import_names(target)
     import_statement(target)

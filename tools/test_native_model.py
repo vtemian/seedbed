@@ -489,6 +489,26 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertNotIn("ensures.target_atom", term)
                 self.assertIn("known.in_ok-budget.field-0", term)
 
+    def test_assignment_lookahead_checks_both_limits_and_each_token_exit(self):
+        path = "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        tokens = (native_model.link.RATTLE / "src/token.rt").read_text()
+        native_model.assignment_scan(self.root, set(re.findall(r"^    (\w+),$", tokens, re.M)))
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+        self.assertIn("now.args.pos ≤ now.i × TrackMarkers now.args.state.now now.args.pos now.i", inv.read_text())
+        proof = self.lib.read_text()
+        self.assertIn("hit.matches!in-Equal.is", proof)
+        self.assertIn("known.assignment_marker.ensures.model", proof)
+        self.assertIn("loop-i-preserved known = (grind default_tactic, skip_marker", proof)
+        for exit_name, lemma in (("-then-budget-le600", "low"), ("-then-sub-gt32", "end_scan"),
+                                 ("-then-eq", "end_scan"), ("-then-assignment_marker", "end_scan"), ("", "end_scan")):
+            self.assertIn(f"no_assignment_marker-returns{exit_name}-clause-model known = {lemma}", proof)
+
     def test_augmented_assignment_commits_only_after_target_operator_and_value(self):
         path = "src/parser/statement.rt"
         original = (native_model.link.RATTLE / path).read_text()

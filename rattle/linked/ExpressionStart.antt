@@ -25,14 +25,14 @@ skip s i d = cond (leb d 32) false (elim (get_elem? s.tokens i) [
   | Some t ↦ blocked t.kind
 ])
 
-abbrev gate : ℕ → ℕ → Run → Run
+abbrev pub gate : ℕ → ℕ → Run → Run
 gate i j k = ite (Nat-Leᵖ i j) ⦃h = Nat-dec_le i j⦄ (done false) k
 
-stop : (i j : ℕ) (k : Run) → i ≤ j → gate i j k ≡ done false
+pub stop : (i j : ℕ) (k : Run) → i ≤ j → gate i j k ≡ done false
 stop i j k h = ite-eq_left (Nat-Leᵖ i j) (Nat-dec_le i j) (Nat-le_of_ble-eq_true i j (ble_of_le h)).out
     Run (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) (done false) k
 
-enter : (i j : ℕ) (k : Run) → ¬ (i ≤ j) → gate i j k ≡ k
+pub enter : (i j : ℕ) (k : Run) → ¬ (i ≤ j) → gate i j k ≡ k
 enter i j k h = ite-eq_right (Nat-Leᵖ i j) (Nat-dec_le i j)
     (λ p. h (le_of_ble i j (Nat-ble-eq_true_of_le i j (record { out = p }))))
     Run (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) (done false) k

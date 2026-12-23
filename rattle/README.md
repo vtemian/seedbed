@@ -1118,6 +1118,12 @@ target and starts the right-hand side at the operator's end.
 The proof carries the actual operator into `AugAssign` and propagates
 a miss or an error from each of the three calls.
 
+`linked/AssignmentScan.antt` follows the assignment lookahead on
+every token vector. A budget of 600 or less disables the shortcut.
+Otherwise a newline before any marker within offsets 0 through 32
+allows the parser to skip assignment. Reaching the end of the vector
+or the distance limit without that newline leaves assignment enabled.
+
 `linked/StarredTarget.antt` consumes one star and rejects a second
 before calling the child. A hit builds a store node spanning from
 the first star to the child end. A miss retries the unstarred rule
