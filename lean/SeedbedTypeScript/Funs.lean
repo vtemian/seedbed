@@ -19543,10 +19543,10 @@ def parser.driver.paren_arrow.rollback
     Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 47:0-65:1 -/
 def parser.driver.paren_arrow.reject
   (state : parser.full.Parser) (lead : parser.driver.paren_arrow.Lead)
-  (error : parser.dispatch.StageError) :
+  (err : parser.dispatch.StageError) :
   Result (parser.driver.Step × parser.full.Parser)
   := do
-  match error with
+  match err with
   | parser.dispatch.StageError.Parse pe =>
     match pe with
     | error.ParseError.Miss =>
@@ -25166,13 +25166,14 @@ def parser.driver.paren_arrow.body
       input)))
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::marker]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 150:0-187:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 150:0-186:1 -/
 def parser.driver.paren_arrow.marker
   (src : Slice Std.U8) (state : parser.full.Parser)
   (head : parser.driver.paren_arrow.Head) (parameters : parser.full.Items)
-  (result : Option parser.full.NodeId) (pos : Std.Usize) :
+  (p : ((Option parser.full.NodeId) × Std.Usize)) :
   Result (parser.driver.Step × parser.full.Parser)
   := do
+  let (result, pos) := p
   let r ← scanner.scan src pos token.Goal.Normal state.mode
   match r with
   | core.result.Result.Ok t =>
@@ -25203,7 +25204,7 @@ def parser.driver.paren_arrow.marker
       (parser.dispatch.StageError.Parse (error.ParseError.Lexical e))
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::colon]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 189:0-194:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 188:0-193:1 -/
 def parser.driver.paren_arrow.colon
   (src : Slice Std.U8) (mode : token.Mode) (pos : Std.Usize) :
   Result Bool
@@ -25216,7 +25217,7 @@ def parser.driver.paren_arrow.colon
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::needs_colon]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 196:0-199:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 195:0-198:1 -/
 def parser.driver.paren_arrow.needs_colon
   (input : parser.driver.paren_arrow.Body) : Result Bool := do
   if input.head.lead.definite
@@ -25227,7 +25228,7 @@ def parser.driver.paren_arrow.needs_colon
     else ok (core.option.Option.is_some input.result)
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 201:0-231:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 200:0-230:1 -/
 def parser.driver.paren_arrow.finish
   (src : Slice Std.U8) (state : parser.full.Parser)
   (input : parser.driver.paren_arrow.Body)
@@ -25297,7 +25298,7 @@ def parser.driver.paren_arrow.finish
       parser.driver.pending state input.head.lead.saved target
 
 /-- [seedbed_typescript::parser::driver::paren_arrow::resume]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 233:0-248:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/paren_arrow.rs', lines 232:0-247:1 -/
 def parser.driver.paren_arrow.resume
   (src : Slice Std.U8) (state : parser.full.Parser)
   (phase : parser.driver.paren_arrow.Phase)
@@ -25328,7 +25329,8 @@ def parser.driver.paren_arrow.resume
     | core.result.Result.Ok v =>
       match v with
       | parser.dispatch.Value.Node t =>
-        parser.driver.paren_arrow.marker src state h ps (some t.id) t.span.stop
+        parser.driver.paren_arrow.marker src state h ps (some t.id,
+          t.span.stop)
       | parser.dispatch.Value.Items _ =>
         ok (parser.driver.Step.Done reply, state)
       | parser.dispatch.Value.Delimited _ _ =>
@@ -25342,7 +25344,7 @@ def parser.driver.paren_arrow.resume
       | parser.dispatch.StageError.Parse pe =>
         match pe with
         | error.ParseError.Miss =>
-          parser.driver.paren_arrow.marker src state h ps none pos
+          parser.driver.paren_arrow.marker src state h ps (none, pos)
         | error.ParseError.Lexical _ =>
           parser.driver.paren_arrow.reject state h.lead se
         | error.ParseError.SyntaxError _ =>
