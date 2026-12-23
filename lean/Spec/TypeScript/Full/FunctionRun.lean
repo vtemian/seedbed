@@ -64,16 +64,16 @@ theorem run_incremental_function_expression (d : Nat)
     (on : extra .function_expression = true) :
     run (incremental extra) src (d + 1) .function_expression ctx pos =
       functionExpressionReply src ctx pos d (run (incremental extra) src d) := by
-  rw [run, incremental_step (body := functionExpression) on rfl, functionExpression,
-    eval_choice, eval_choice, eval_choice,
-    expression_part (d := d) ⟨"ordinary", by decide⟩ false false rfl rfl,
+  rw [run, incremental_step (body := functionExpression) on rfl]
+  change eval src (run (incremental extra) src d) ctx pos functionExpression = _
+  rw [functionExpression, eval_choice, eval_choice, eval_choice]
+  erw [expression_part (d := d) ⟨"ordinary", by decide⟩ false false rfl rfl,
     expression_part (d := d) ⟨"generator", by decide⟩ false true rfl rfl,
     expression_part (d := d) ⟨"async", by decide⟩ true false rfl rfl,
     expression_part (d := d) ⟨"async_generator", by decide⟩ true true rfl rfl]
   simp only [Bool.false_eq_true, ↓reduceIte]
   rw [functionRoutes _ _ (functionPlain_unmarked _) functionAsync_unmarked,
     functionExpressionReply]
-  dsimp only
   cases importWord src (ctx.enter .expression) pos .kwFunction with
   | fail why => cases why <;> rfl
   | hit kw p tr =>
@@ -85,9 +85,10 @@ theorem run_incremental_function_declaration (d : Nat)
     (on : extra .function_declaration = true) :
     run (incremental extra) src (d + 1) .function_declaration ctx pos =
       functionDeclarationReply src ctx pos d (run (incremental extra) src d) := by
-  rw [run, incremental_step (body := functionDeclaration) on rfl, functionDeclaration,
-    eval_choice, eval_choice, eval_choice,
-    declaration_part ⟨"ordinary", by decide⟩ false false rfl rfl,
+  rw [run, incremental_step (body := functionDeclaration) on rfl]
+  change eval src (run (incremental extra) src d) ctx pos functionDeclaration = _
+  rw [functionDeclaration, eval_choice, eval_choice, eval_choice]
+  erw [declaration_part ⟨"ordinary", by decide⟩ false false rfl rfl,
     declaration_part ⟨"generator", by decide⟩ false true rfl rfl,
     declaration_part ⟨"async", by decide⟩ true false rfl rfl,
     declaration_part ⟨"async_generator", by decide⟩ true true rfl rfl,

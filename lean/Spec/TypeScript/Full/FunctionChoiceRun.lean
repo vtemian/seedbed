@@ -55,8 +55,13 @@ private theorem ordinary_wins (first : FunctionStart) (p : Nat) (tr : Derivation
     cases h : importToken src (if expression then ctx.enter .expression else ctx) p .star with
     | fail => rfl
     | hit => exact False.elim (star _ _ _ h)
-  simp only [functionPartReply, functionRoute, functionStarReply, Bool.false_eq_true, ↓reduceIte,
-    neg, bindReply_pure, import_bind_hit, move_mark _ _ _ empty, skip, functionTagged]
+  have plainStar : functionStarReply src (if expression then ctx.enter .expression else ctx)
+      p false = .hit none p {} := by
+    rw [functionStarReply, ite_eq_right (by decide), neg, bindReply_pure]
+  simp only [functionPartReply, functionRoute, plainStar, import_bind_hit, move_mark _ _ _ empty,
+    skip, functionTagged]
+  rw [show ∀ x : Reply Node, prependReply {} x = x by
+    intro x; cases x <;> simp [prependReply, Derivation.append]]
   cases h : functionTailReply src ctx p d call
       ⟨first.1, first.2, none, functionKind isAsync false, expression⟩ with
   | hit => rfl
@@ -91,7 +96,6 @@ theorem function_pair (unmarked : FunctionUnmarked head) :
         rfl
       rw [failed, choiceReply, functionPartReply, functionRoute, import_bind_hit, import_bind_hit,
         positive, import_bind_hit, move_mark _ _ _ empty, move_mark _ _ _ marks, functionStarRead]
-      dsimp only
       rw [hs]
       rfl
 

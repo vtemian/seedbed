@@ -109,11 +109,12 @@ theorem eval_functionExpressionTail (start : Nat) (mods : Option (Items Node))
       (fun v q => .hit (expressionFunctionNode ctx start mods star v.1 v.2.1
         v.2.2.1 v.2.2.2.1 v.2.2.2.2) q {}) =
     functionTailReply src ctx pos d call ⟨start, mods, star, kind, true⟩ := by
-  simp only [functionExpressionTail, eval_seq, eval_functionParameters, eval_functionReturn,
-    eval_functionRequired, eval_within, eval_opt, eval_ref, import_cut_bind, import_cut_opt,
-    cut_functionReturn, import_cut_hit, bindReply_assoc, bindReply_pure, functionTailReply,
+  simp only [functionExpressionTail, eval_seq, eval_functionParameters, eval_functionRequired,
+    eval_within, eval_opt, returnAfter_result, accessorReturn, eval_ref, import_cut_bind,
+    import_cut_opt, import_cut_hit, bindReply_assoc, bindReply_pure, functionTailReply,
     functionNameReply, FunctionLead.nameContext, FunctionLead.inner, FunctionLead.exported,
     FunctionLead.build, functionTypes, functionParams, functionReturn, functionFinish,
     expressionFunctionNode, Bool.not_true, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+  rfl
 
 end Spec.TypeScript.Full

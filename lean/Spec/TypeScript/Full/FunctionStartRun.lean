@@ -41,7 +41,7 @@ theorem eval_functionKeyword (a : Bool) :
   rw [eval, eval_importWord (by decide), functionKeyword]
   cases importWord src ctx pos .kwFunction with
   | fail => rfl
-  | hit => split <;> simp_all [bindReply, Derivation.append]
+  | hit => cases ctx.flags.asyncModifier <;> cases a <;> simp [bindReply, Derivation.append]
 
 private theorem eval_functionAsyncAhead :
     eval (owner := .function_expression) src call ctx pos
