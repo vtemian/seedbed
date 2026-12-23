@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.ParameterAgreement 256 as param-fields
 use Rattle.seedbed_typescript.specs.ParameterGuard 256 as guard
 use Rattle.seedbed_typescript.specs.Signatures as rule
 use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as schema
@@ -1205,3 +1206,13 @@ pub parser-declaration-parse_parameter-returns-clause-choice :
     needs.parser-declaration-parse_parameter-returns-clause-choice-goal
 parser-declaration-parse_parameter-returns-clause-choice known =
     guard.result (parser-declaration-parse_parameter-returns-clause-derivation known).0
+
+pub parser-declaration-parse_parameter-returns-then-at-clause-compiler :
+    needs.parser-declaration-parse_parameter-returns-then-at-clause-compiler-goal
+parser-declaration-parse_parameter-returns-then-at-clause-compiler known =
+    param-fields.success (parser-declaration-parse_parameter-returns-then-at-clause-derivation known).1
+
+pub parser-declaration-parse_parameter-returns-clause-compiler :
+    needs.parser-declaration-parse_parameter-returns-clause-compiler-goal
+parser-declaration-parse_parameter-returns-clause-compiler known =
+    param-fields.success (parser-declaration-parse_parameter-returns-clause-derivation known).1

@@ -79,7 +79,7 @@ value {a} {b} (t.element {x} _ entry item) next rows =
       | inr keep ↦ (child.0, ordinary child.1, grind only (item.1 keep, child.3))
     ]
 
-take : (k : ℕ) (P : ℕ → Type 0) → P k → (a b : Parser) → Take k a b →
+pub take : (k : ℕ) (P : ℕ → Type 0) → P k → (a b : Parser) → Take k a b →
     (v : View) × schema.Optional P v × Output a b v
 take k P kind a b d =
     let cases : (a.token.kind ≡ k) ⊎ ¬ (a.token.kind ≡ k) = grind in

@@ -638,6 +638,7 @@ pub mod LiteralAgreement
 pub mod MappedAgreement
 pub mod ReferenceAgreement
 pub mod TupleAgreement
+pub mod ParameterAgreement
 pub mod ExpressionAgreement
 pub mod TemplateAgreement
 pub mod ElementAgreement

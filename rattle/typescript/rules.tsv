@@ -30,7 +30,7 @@ parse_property_name	composition	derivation=Links.PropertyName	PropertyDriver.nam
 initializer	composition	derivation=Links.Initializer	PropertyDriver.initializer
 parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding,compiler=BindingAgreement.Meaning	BindingDriver.total
 binding_element	composition	start=Signatures.ElementHead,derivation=Links.Binding	BindingElementDriver.total
-parse_parameter	composition	derivation=Links.Parameter,choice=ParameterGuard.Meaning	ParameterDriver.total
+parse_parameter	composition	derivation=Links.Parameter,choice=ParameterGuard.Meaning,compiler=ParameterAgreement.Meaning	ParameterDriver.total
 parse_parameters	composition	derivation=Links.Parameters	ParameterListDriver.total
 parse_function	composition	derivation=Links.Function,compiler=SignatureAgreement.Expression	FunctionDriver.total
 parse_method	composition	derivation=Links.Method	MethodDriver.total
