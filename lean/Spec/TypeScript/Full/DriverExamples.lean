@@ -289,7 +289,16 @@ example : (match generatorAt .arrow_function "x=>" 24, generatorAt .arrow_functi
 
 example : (match generatorAt .arrow_function "(x)" 4, generatorAt .arrow_function "<T,>(x)=>x" 4,
     generatorAt .arrow_function "<T>(x)=>x" 4 with
-    | .fail .exhausted, .fail (.pending .generic_arrow_head), .fail .miss => true
+    | .fail .exhausted, .fail .exhausted, .fail .miss => true
+    | _, _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .arrow_function "<T,>(x)=>x" 28,
+    generatorAt .generic_arrow_head "<T = U>" 8 with
+    | .hit n 10 tr, .fail (.pending .type) =>
+      n.kind == .arrowFunction &&
+        tr.marks.contains ⟨.generic_arrow_head, "parameters", 0, 4⟩ &&
+        tr.marks.contains ⟨.type_parameters, "list", 0, 4⟩ &&
+        tr.marks.contains ⟨.arrow_function, "generic", 0, 10⟩
     | _, _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .arrow_function "(x)" 12,
