@@ -340,7 +340,10 @@ export function expressionFields(visit = ts.forEachChild) {
     ts.SyntaxKind.TypeOfExpression, ts.SyntaxKind.VoidExpression, ts.SyntaxKind.AwaitExpression,
     ts.SyntaxKind.TypeAssertionExpression, ts.SyntaxKind.PropertyAccessExpression, ts.SyntaxKind.ElementAccessExpression,
     ts.SyntaxKind.NonNullExpression, ts.SyntaxKind.CallExpression, ts.SyntaxKind.NewExpression,
-    ts.SyntaxKind.TaggedTemplateExpression, ts.SyntaxKind.ExpressionWithTypeArguments
+    ts.SyntaxKind.TaggedTemplateExpression, ts.SyntaxKind.ExpressionWithTypeArguments,
+    ts.SyntaxKind.MetaProperty, ts.SyntaxKind.ParenthesizedExpression, ts.SyntaxKind.ArrayLiteralExpression,
+    ts.SyntaxKind.ObjectLiteralExpression, ts.SyntaxKind.SpreadElement, ts.SyntaxKind.TemplateExpression,
+    ts.SyntaxKind.TemplateSpan
   ])
   return nodeFields(kind => kinds.has(kind), visit)
 }
@@ -381,7 +384,10 @@ function nodeFields(include, visit) {
         return
       }
       if (!member || !ts.isPropertySignature(member)) throw Error(`Unknown child ${name}.${key}`)
-      const text = member.type.getText().replace(/ \| undefined$/, '')
+      const declared = member.parent !== declaration && member.parent.typeParameters?.length
+        ? checker.typeToString(checker.getTypeOfSymbolAtLocation(type.getProperty(key), declaration), declaration)
+        : member.type.getText()
+      const text = declared.replace(/ \| undefined$/, '')
       const list = /^NodeArray<(.+)>$/.exec(text)
       if (array !== !!list) throw Error(`Unexpected cardinality of ${name}.${key}`)
       fields.push({ key, array, type: list ? list[1] : text, optional: !!member.questionToken })

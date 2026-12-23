@@ -126,6 +126,8 @@ const existing = new Set(['Statement', 'Expression', 'TypeNode', 'ClassElement',
 
 function fieldKind(type) {
   if (existing.has(type)) return 'ts.' + type
+  if (type === 'ObjectLiteralElementLike') return 'ts.ObjectElement'
+  if (type === 'TemplateMiddle | TemplateTail') type = 'TemplateMiddleOrTemplateTail'
   if (type === 'UnaryExpression') return 'ts.Unary'
   if (type === 'LeftHandSideExpression') return 'ts.Left'
   if (type === 'ModuleBody | JSDocNamespaceDeclaration') type = 'ModuleBody'

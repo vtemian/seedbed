@@ -366,9 +366,16 @@ test('statement children follow compiler visits and inherited declaration types'
 
 test('expression children retain compiler order, type and optionality', () => {
   const layouts = expressionFields()
-  assert.equal(layouts.size, 20)
+  assert.equal(layouts.size, 27)
   const fields = name => layouts.get(ts.SyntaxKind[name]).fields
     .map(({ key, type, optional, array }) => key + (optional ? '?' : '') + ':' + type + (array ? '[]' : ''))
+  assert.deepEqual(fields('MetaProperty'), ['name:Identifier'])
+  assert.deepEqual(fields('ParenthesizedExpression'), ['expression:Expression'])
+  assert.deepEqual(fields('ArrayLiteralExpression'), ['elements:Expression[]'])
+  assert.deepEqual(fields('ObjectLiteralExpression'), ['properties:ObjectLiteralElementLike[]'])
+  assert.deepEqual(fields('SpreadElement'), ['expression:Expression'])
+  assert.deepEqual(fields('TemplateExpression'), ['head:TemplateHead', 'templateSpans:TemplateSpan[]'])
+  assert.deepEqual(fields('TemplateSpan'), ['expression:Expression', 'literal:TemplateMiddle | TemplateTail'])
   const left = 'expression:LeftHandSideExpression'
   const dot = 'questionDotToken?:QuestionDotToken'
   const types = 'typeArguments?:TypeNode[]'

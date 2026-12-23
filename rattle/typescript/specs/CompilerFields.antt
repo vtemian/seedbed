@@ -119,6 +119,18 @@ abbrev pub ColonToken : ℕ → Type 0
 ColonToken k =
     (k ≡ 59)
 
+abbrev pub TemplateHead : ℕ → Type 0
+TemplateHead k =
+    (k ≡ 16)
+
+abbrev pub TemplateSpan : ℕ → Type 0
+TemplateSpan k =
+    (k ≡ 240)
+
+abbrev pub TemplateMiddleOrTemplateTail : ℕ → Type 0
+TemplateMiddleOrTemplateTail k =
+    (17 ≤ k × k ≤ 18)
+
 abbrev pub One : (ℕ → Type 0) → View → Type 0
 One p v = (start stop : ℕ) × Item p start stop v
 
@@ -272,6 +284,12 @@ pub data Layout : ℕ → View → Type 0 where
         Many ModifierLike slot-modifiers →
         Optional ts.Expression slot-moduleSpecifier →
         Layout 279 (join slot-modifiers (join slot-exportClause (join slot-moduleSpecifier slot-attributes)))
+    array-literal-expression : {slot-elements : View} →
+        Many ts.Expression slot-elements →
+        Layout 210 slot-elements
+    object-literal-expression : {slot-properties : View} →
+        Many ts.ObjectElement slot-properties →
+        Layout 211 slot-properties
     property-access-expression : {slot-expression slot-name slot-questionDotToken : View} →
         One ts.Left slot-expression →
         One MemberName slot-name →
@@ -304,6 +322,9 @@ pub data Layout : ℕ → View → Type 0 where
         One ts.Unary slot-expression →
         One ts.TypeNode slot-type →
         Layout 217 (join slot-type slot-expression)
+    parenthesized-expression : {slot-expression : View} →
+        One ts.Expression slot-expression →
+        Layout 218 slot-expression
     arrow-function : {slot-body slot-equalsGreaterThanToken slot-modifiers slot-parameters slot-type slot-typeParameters : View} →
         One ConciseBody slot-body →
         One EqualsGreaterThanToken slot-equalsGreaterThanToken →
@@ -342,10 +363,17 @@ pub data Layout : ℕ → View → Type 0 where
         One ts.Expression slot-whenFalse →
         One ts.Expression slot-whenTrue →
         Layout 228 (join slot-condition (join slot-questionToken (join slot-whenTrue (join slot-colonToken slot-whenFalse))))
+    template-expression : {slot-head slot-templateSpans : View} →
+        One TemplateHead slot-head →
+        Many TemplateSpan slot-templateSpans →
+        Layout 229 (join slot-head slot-templateSpans)
     yield-expression : {slot-asteriskToken slot-expression : View} →
         Optional AsteriskToken slot-asteriskToken →
         Optional ts.Expression slot-expression →
         Layout 230 (join slot-asteriskToken slot-expression)
+    spread-element : {slot-expression : View} →
+        One ts.Expression slot-expression →
+        Layout 231 slot-expression
     expression-with-type-arguments : {slot-expression slot-typeArguments : View} →
         One ts.Left slot-expression →
         Many ts.TypeNode slot-typeArguments →
@@ -357,7 +385,14 @@ pub data Layout : ℕ → View → Type 0 where
     non-null-expression : {slot-expression : View} →
         One ts.Expression slot-expression →
         Layout 236 slot-expression
+    meta-property : {slot-name : View} →
+        One Identifier slot-name →
+        Layout 237 slot-name
     satisfies-expression : {slot-expression slot-type : View} →
         One ts.Expression slot-expression →
         One ts.TypeNode slot-type →
         Layout 239 (join slot-expression slot-type)
+    template-span : {slot-expression slot-literal : View} →
+        One ts.Expression slot-expression →
+        One TemplateMiddleOrTemplateTail slot-literal →
+        Layout 240 (join slot-expression slot-literal)
