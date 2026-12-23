@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ℕ, List, Bool, true, false, inl, inr, ◌⊎�
 from Rattle.seedbed_typescript.specs.Forest use View, nil, add
 from Rattle.seedbed_typescript.specs.AwaitSource use Origin, Passes, origin, propagate
 from Rattle.seedbed_typescript.specs.AwaitRole use Callable, Allowed
+from Rattle.seedbed_typescript.specs.ModuleIndicator use Direct
 use Rattle.seedbed_typescript.specs.AwaitRole as role
 use Rattle.seedbed_typescript.specs.SiblingScan as direct
 
@@ -14,7 +15,10 @@ last-end nil = 0
 last-end (add _ _ _ j _) = j
 
 abbrev pub Declare : direct.Predicate
-Declare k _ = k ≡ 138
+Declare = Direct 138 false
+
+pub declare : (k : ℕ) (kids : View) → Declare k kids ↔ k ≡ 138
+declare _ _ = grind
 
 abbrev pub Ambient : ℕ → Type 0
 Ambient k = (k ≡ 263) ⊎ (k ≡ 264)

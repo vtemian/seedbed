@@ -1,10 +1,13 @@
-from RattleGenerated.Prelude use ℕ, List, Bool, true, inl, inr, refl, ◌⊎◌, ◌↔◌, ◌≡◌
+from RattleGenerated.Prelude use ℕ, List, Bool, true, eqb, inl, inr, refl, ◌⊎◌, ◌↔◌, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Node as Node
 from Rattle.seedbed_typescript.specs.Forest use View, Means, nil, add
 from Rattle.seedbed_typescript.specs.SiblingScan use Predicate, Has, decide, Answer, Row
 
+abbrev pub Direct : ℕ → Bool → Predicate
+Direct marker reference kind _ = (kind ≡ marker) ⊎ (reference ≡ true × kind ≡ 284)
+
 abbrev pub Child : ℕ → Predicate
-Child parent kind _ = (kind ≡ 95) ⊎ (parent ≡ 272 × kind ≡ 284)
+Child parent = Direct 95 (eqb parent 272)
 
 abbrev pub Declaration : Predicate
 Declaration kind kids =

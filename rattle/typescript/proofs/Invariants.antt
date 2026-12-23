@@ -87,7 +87,7 @@ parser-external-contains_meta = record {
 
 abbrev pub parser-external-marker_child {𝓁} : parser-external-marker_child-given {𝓁, _}
 parser-external-marker_child = record {
-  loop-pos = λ now. siblings.Remaining (indicator.Child now.parent) now.nodes.now now.lo now.hi now.pos;
+  loop-pos = λ now. siblings.Remaining (indicator.Direct now.marker now.reference) now.nodes.now now.lo now.hi now.pos;
   loop-pos-measure = λ now. now.pos;
 }
 
