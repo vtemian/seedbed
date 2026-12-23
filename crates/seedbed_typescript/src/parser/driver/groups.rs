@@ -118,7 +118,7 @@ pub(super) fn trailing(src: &[u8], state: &mut Parser, middle: Middle, reply: Re
 mod tests {
     use super::super::probe_incremental;
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{AccessRule, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const PARAMETER: Rule = Rule::Node(NodeRule::Parameter);
 
@@ -177,7 +177,7 @@ mod tests {
 
     #[test]
     fn a_pending_second_group_rewinds_the_leading_decorators_and_keywords() {
-        let src = b"x @a export @f?.b y";
+        let src = b"x @a export @f(z => {}) y";
         let mut s = Parser::empty(Mode::Tsx);
         let id = Rule::Node(NodeRule::BindingIdentifier);
         assert!(probe_incremental(src, &mut s, request(), id).is_ok());
@@ -187,9 +187,7 @@ mod tests {
         };
         assert!(matches!(
             probe_incremental(src, &mut s, q, PARAMETER),
-            Err(StageError::Pending(Rule::Access(
-                AccessRule::OptionalSuffix
-            )))
+            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
         ));
         assert_eq!(s.log.checkpoint(), 1);
         assert!(s.log.token(1).is_none());

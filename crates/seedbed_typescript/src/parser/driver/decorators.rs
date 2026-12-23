@@ -46,7 +46,7 @@ pub(super) fn after_item(state: &mut Parser, head: Head, reply: Reply) -> Step {
 mod tests {
     use super::super::probe_incremental;
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{AccessRule, ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const LIST: Rule = Rule::Items(ItemsRule::DecoratorList);
 
@@ -129,7 +129,7 @@ mod tests {
 
     #[test]
     fn pending_later_in_the_list_restores_the_original_prefix() {
-        let src = b"p @a @d?.x";
+        let src = b"p @a @d(z => {})";
         let mut state = Parser::empty(Mode::Tsx);
         let name = Rule::Node(NodeRule::BindingIdentifier);
         assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
@@ -137,9 +137,7 @@ mod tests {
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, LIST),
-            Err(StageError::Pending(Rule::Access(
-                AccessRule::OptionalSuffix
-            )))
+            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert_eq!(state.log.token(0).unwrap().span.stop, 1);

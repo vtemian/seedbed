@@ -78,7 +78,7 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) 
 mod tests {
     use super::super::probe_incremental;
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{AccessRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const DECORATOR: Rule = Rule::Node(NodeRule::Decorator);
     const EXPRESSION: Rule = Rule::Node(NodeRule::DecoratorExpression);
@@ -186,14 +186,12 @@ mod tests {
     #[test]
     fn a_pending_suffix_restores_the_prefix_before_the_marker() {
         let mut state = Parser::empty(Mode::Tsx);
-        let src = b"p @x?.y";
+        let src = b"p @x(z => {})";
         let name = Rule::Node(NodeRule::IdentifierReference);
         assert!(probe_incremental(src, &mut state, request(0, 1), name).is_ok());
         assert!(matches!(
-            probe_incremental(src, &mut state, request(1, 12), DECORATOR),
-            Err(StageError::Pending(Rule::Access(
-                AccessRule::OptionalSuffix
-            )))
+            probe_incremental(src, &mut state, request(1, 64), DECORATOR),
+            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(state.log.token(1).is_none());

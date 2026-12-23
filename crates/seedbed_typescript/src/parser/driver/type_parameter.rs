@@ -187,7 +187,7 @@ pub(super) fn finish(src: &[u8], s: &mut Parser, op: Operand, reply: Reply) -> S
 mod tests {
     use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
-    use crate::{AccessRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const PARAM: Rule = Rule::Node(NodeRule::TypeParameter);
 
@@ -413,13 +413,13 @@ mod tests {
         let mut s = Parser::empty(mode);
         let name = Rule::Node(NodeRule::IdentifierReference);
         assert!(probe_incremental(src, &mut s, request(1), name).is_ok());
-        let mut q = request(16);
+        let mut q = request(64);
         q.pos = 1;
         let Err(StageError::Pending(target)) = probe_incremental(src, &mut s, q, PARAM) else {
             panic!("expected a pending child in {text}")
         };
-        if text.ends_with("?.y") {
-            assert!(matches!(target, Rule::Access(AccessRule::OptionalSuffix)));
+        if text.ends_with("=> {})") {
+            assert!(matches!(target, Rule::Node(NodeRule::Block)));
         } else {
             assert!(matches!(target, Rule::Node(NodeRule::JsdocQuestionType)));
         }
@@ -435,7 +435,7 @@ mod tests {
             "p in T extends F<U>",
             "p T extends -1 = X",
             "p out T extends +x = Y",
-            "p T extends +x?.y",
+            "p T extends +x(z => {})",
         ] {
             check_pending(text, Mode::Ts);
             check_pending(text, Mode::Tsx);

@@ -336,7 +336,7 @@ pub(super) fn postfix(src: &[u8], state: &mut Parser, context: Context, reply: R
 mod tests {
     use super::super::{Step, enter, probe_incremental, resume};
     use crate::full::{Context, JsxEntry, Kind, Parsed, Parser, Request, StageError, Value};
-    use crate::{AccessRule, Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
+    use crate::{Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const UNARY: Rule = Rule::Node(NodeRule::UnaryExpression);
     const UPDATE: Rule = Rule::Node(NodeRule::UpdateExpression);
@@ -692,7 +692,7 @@ mod tests {
         let src = b"p typeof !<T>x";
         let name = Rule::Node(NodeRule::IdentifierReference);
         let _ = parsed(src, &mut state, request(1), name);
-        let mut q = request(16);
+        let mut q = request(64);
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, UNARY),
@@ -700,10 +700,8 @@ mod tests {
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(matches!(
-            probe_incremental(b"p ++x?.y", &mut state, q, UPDATE),
-            Err(StageError::Pending(Rule::Access(
-                AccessRule::OptionalSuffix
-            )))
+            probe_incremental(b"p ++x(z => {})", &mut state, q, UPDATE),
+            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert_eq!(state.log.token(0).unwrap().span.stop, 1);
