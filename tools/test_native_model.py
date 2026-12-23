@@ -398,6 +398,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_function_finish_resolves_parameters_before_writing_three_lists(self):
+        source = self.root / "src/parser/definition.rt"
+        original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()
+        source.write_text(original)
+        native_model.function_finish(self.root)
+        proof = self.lib.read_text()
+        for i, path in enumerate(("-in_err-args", "-in_err-body", "-in_err-decorator_list", "-in_err-type_params", "")):
+            key = f"finish_function-returns{path}-clause-model known = finish_function_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("empty_arguments-args.ensures.model", body)
+            self.assertEqual("known.match-params.branch" in body, i > 0)
+            self.assertEqual(body.count("change_list "), min(i, 3))
+            self.assertEqual("known.if-is_async.branch" in body, not path)
+            self.assertEqual(body.count("known.finish_solid.ensures.model"), 0 if path else 2)
+        self.assertEqual(port_runtime.erase("parser/definition", original).split(),
+                         port_runtime.erase("parser/definition", source.read_text()).split())
+
     def test_class_definition_retries_raw_only_when_the_decorators_miss(self):
         source = self.root / "src/parser/definition.rt"
         original = (native_model.link.RATTLE / "src/parser/definition.rt").read_text()

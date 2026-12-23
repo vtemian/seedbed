@@ -1047,6 +1047,13 @@ slice. A decorator hit starts the class header at its end, with
 one further depth unit consumed. A miss retries the raw rule at
 the original position in the parser returned by `parse_decorators`.
 
+`linked/FunctionFinish.antt` compares `finish_function` on both
+function kinds. It uses the supplied parameters or builds empty
+arguments at the position just inside the opening parenthesis.
+It stores the body, decorators and type parameters in order. Each
+allocation failure stops before the next write, and a successful
+function keeps the name, span and optional return annotation.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

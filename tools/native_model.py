@@ -666,6 +666,33 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
+def function_finish(target):
+    header = """fn finish_function(
+    state: &mut Parser,
+    parts: &FunctionParts,
+    decorators: &[NodeId],
+    span: (usize, usize),
+    empty_at: usize,
+) -> Step<NodeId>"""
+    fields = (("body", "parts.body"), ("decorator_list", "decorators"), ("type_params", "parts.type_params"))
+    select = native_actions.select("if-is_async", "if-is_async", "if-is_async")
+    stores = native_actions.allocations(fields, select, "known.match-params.state")
+    cases = {"-in_err-args": """(None, known.in-None.is, (known.borrow-empty_arguments.new,
+        Err known.in_err-args.field-0, grind only (known.empty_arguments-args.ensures.model,
+        known.in_err-args.is), (refl, known.end-state)))"""}
+    for path, tail in stores.items():
+        cases[path] = f"""(known.args.parts.now.params, refl,
+            (known.match-params.state, Ok known.match-params.args,
+             elim known.match-params.branch [
+               | inl way ↦ grind only (way.in-Some.is, way.args-is, way.state-is)
+               | inr way ↦ grind only (way.in-None.is, way.args-is, way.state-is,
+                    way.empty_arguments-args.ensures.model, way.in_ok-args.is)
+             ], {tail}))"""
+    paths(target, "parser/definition", "finish_function", header, "FunctionFinish", "Finish",
+          "finish_function_model", tuple(k for k in cases if k),
+          ("state.old", "state.new", "parts.now", "decorators.now", "span", "empty_at"), evidence=cases)
+
+
 def class_definition(target):
     lib = target / "proofs/Lib.antt"
     lib.write_text("use Rattle.seedbed_python.specs.Definitions as definitions\n" + lib.read_text())
@@ -5852,7 +5879,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
-               "DefinitionName", "ClassHeader", "Definitions",
+               "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -5986,6 +6013,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     class_arguments(target)
     class_header(target)
     class_definition(target)
+    function_finish(target)
     augassign(target)
     single_node(target)
     constants(target)
