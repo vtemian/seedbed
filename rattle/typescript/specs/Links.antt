@@ -1305,6 +1305,12 @@ operand-children (modules.suffix-stalled pre (inl _) _ _) = postfix-children pre
 operand-children (modules.suffix-stalled pre (inr d) _ _) = (postfix-children pre, d.1.1)
 operand-children (modules.suffix-end pre _) = postfix-children pre
 
+pub operand-run : {mode : Bool} {a b : Parser} {r t : Step} →
+    modules.OperandParse BaseType mode a b r → r ≡ t →
+    (d : modules.OperandParse BaseSyntax mode a b t) × ((g : Goal) → Need (OperandTypeCalls d) g → Run g)
+operand-run d ok =
+    rw (← ok) (operand-syntax d, supply (OperandTypeCalls (operand-syntax d)) (operand-children d))
+
 constituent-children : {mode union inter : Bool} {a b : Parser} {r : Step} →
     (d : joins.Constituent BaseType mode union inter a b r) → Satisfied (ConstituentCalls (constituent-syntax d))
 unfolding constituent-syntax
