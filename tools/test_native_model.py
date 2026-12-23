@@ -1961,6 +1961,24 @@ class ImplementationLinks(unittest.TestCase):
             body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.at_soft_keyword.ensures.model" in body, suffix != "-in_err-budget")
 
+    def test_compound_entry_follows_while_hits_and_retries_match_only_on_miss(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_model.compound_guards(self.root)
+        native_model.compound_order(self.root)
+        native_model.compound_entry(self.root)
+        proof = self.lib.read_text()
+        self.assertIn("known.parse_while_stmt.ensures.action", proof)
+        for path in ("-in_err-budget", "-in-Some-6", "-in_err-found-7", "-in-Some-7", ""):
+            key = f"parse_compound_stmt-returns{path}-clause-action known = enter_compound"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.compound_while-found.ensures.action" in body,
+                             path not in ("-in_err-budget", "-in-Some-6"))
+            self.assertEqual("known.parse_match_stmt.ensures.model" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+
     def test_while_statement_preserves_the_header_and_both_else_outcomes(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()

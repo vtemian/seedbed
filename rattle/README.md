@@ -2068,6 +2068,12 @@ On a hit it receives the returned body and end. Both calls use the
 parser left by the `else` attempt. The proof requires the header and
 `else` conditions only on the paths that reach them.
 
+`linked/CompoundEntry.antt` follows the same statement order with
+`while` enabled. The first six guards must miss. A `while` keyword
+calls the statement parser at the current position. Only a miss
+reaches the `match` test, using the parser returned by the loop
+attempt. The nested block conditions come from `BatchStream.Input`.
+
 `linked/Blocks.antt` compares `parse_block` at every depth.
 After a newline and indent, the statement loop starts two tokens
 past the original position. A successful body must end at a dedent,

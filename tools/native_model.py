@@ -2283,6 +2283,27 @@ def branch_ending(name, occurrence=2):
     }
 
 
+def compound_entry(target):
+    header = "fn compound_while(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+    paths(target, "parser/statement", "compound_while", header, "CompoundEntry", "LoopTest", "enter_while",
+          ("-then-not-at",), MEMO_ARGS[:-1], recursive=True, label="action", evidence={
+              "-then-not-at": "(grind default_tactic)",
+              "": "((λ _. known.parse_while_stmt.ensures.action), grind default_tactic)",
+          })
+
+    def arm(name, tail):
+        field = f"known.{name}-found.ensures"
+        proof = f"{field}.action" if name == "compound_while" else f"(λ skip. ({field}.model skip).0)"
+        return choice_evidence(name, tail, proof)
+
+    rules = (*[f"compound_{name}" for name in COMPOUND], "parse_match_stmt")
+    last = "(λ missing. (known.parse_match_stmt.ensures.model missing).0)"
+    branches = native_choices.descending(native_choices.ordered(rules, arm, last))
+    paths(target, "parser/statement", "parse_compound_stmt", pattern_signature("parse_compound_stmt"),
+          "CompoundEntry", "Compound", "enter_compound", tuple(k for k in branches if k),
+          MEMO_ARGS[:-1], recursive=True, label="action", evidence=branches)
+
+
 def while_loop(target):
     tail = {k: f"(λ head same. {v})" for k, v in branch_ending("while").items()}
     cases = child_call("branch", tail, "known.branch-found.ensures.action")
@@ -4928,7 +4949,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
-               "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch", "ElseBlock", "WhileLoop",
+               "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
+               "ElseBlock", "WhileLoop", "CompoundEntry",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -5059,6 +5081,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     branch_header(target)
     else_block(target)
     while_loop(target)
+    compound_entry(target)
     name_actions(target)
     captures(target)
     pattern_nodes(target)
