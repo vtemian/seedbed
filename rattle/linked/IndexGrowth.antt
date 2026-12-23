@@ -1,17 +1,18 @@
-from Prim.Native.Nat use ℕ
+from Prim.Native.Nat use ℕ, zero, suc
 from ml.SeedbedPython.Types use Memoized-primary-con as primary
 use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Actions use NativeStep
-from Rattle.seedbed_python.specs.Atom use Allowed
+from Rattle.seedbed_python.specs.Atom use Allowed as Basic
+from Rattle.seedbed_python.specs.DisplayChoice use Allowed
 from Rattle.seedbed_python.specs.ChildNode use Depth
 from Rattle.seedbed_python.specs.Dotted use Left
 from Rattle.seedbed_python.specs.Guarded use Domain
-from Rattle.seedbed_python.specs.GuardedGrowth use Track, Grow
+from Rattle.seedbed_python.specs.GuardedGrowth use Track, Grow, Tail
 from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoRead use Get
 from Rattle.seedbed_python.specs.Ordered use Evidence
 use Rattle.seedbed_python.specs.PrimaryEntry as entry
-from Rattle.seedbed_python.specs.PrimaryRaw use Enabled
+from Rattle.seedbed_python.specs.PrimaryRaw use Enabled, Later as Progress
 from Rattle.seedbed_python.specs.Subscript use Open
 from RattleGenerated.Prelude use Ok, List, ◌⊎◌, inl, inr, ◌≢◌
 from std.Path use ◌≡◌
@@ -23,7 +24,40 @@ abbrev Tag : Type 0
 Tag = rt.parser-Memoized
 
 abbrev pub Later : ℕ → Domain
-Later n = Enabled (Open n)
+Later n = Progress Allowed (Open n)
+
+mod _ (xs : List ℕ) (i d : ℕ) where
+  allow : (s : Parser) → Basic xs s i d → Allowed xs s i d
+  allow s h b depth =
+      let a = h b depth in
+      (a.0, λ mid eq seen. absurd (a.1 (grind only (eq, seen))),
+          λ mid eq seen. absurd (a.2 (grind only (eq, seen))), a.3)
+
+  mod _ (n : ℕ) where
+    later : (s : Parser) → Enabled (Open n) xs s i d → Later n xs s i d
+    later s h =
+        (h.0, λ t miss.
+          let a = h.1 t miss in
+          (a.0, λ u miss.
+            let b = a.1 u miss in
+            (b.0, λ v miss.
+              let c = b.1 v miss in
+              (c.0, λ w miss. allow w (c.1 w miss)))))
+
+    extend : (fuel : ℕ) (mid : Parser) (best : rt.parser-Memo) (j : ℕ) →
+        Tail primary Basic (Enabled (Open n)) xs i d rt.Primary fuel mid best j →
+        Tail primary Allowed (Later n) xs i d rt.Primary fuel mid best j
+    extend zero mid best j h = h
+    extend (suc fuel) mid best j h = λ t put eq running.
+        let a = h t put eq running in
+        ((λ fresh.
+            let q = a.0 fresh in
+            (allow t q.0, λ u z done more.
+                extend fuel u (rt.Matched z.value z.end) z.end (q.1 u z done more))),
+         (λ next.
+            let q = a.1 next in
+            (later t q.0, λ u z done more.
+                extend fuel u (rt.Matched z.value z.end) z.end (q.1 u z done more))))
 
 abbrev pub Active : List ℕ → Parser → ℕ → ℕ → Tag → Parser → rt.parser-Memo → ℕ → Type 0
 Active xs old i d name mid best j = (n : ℕ) → Track primary Allowed (Later n) xs i d name old mid best j
@@ -32,24 +66,36 @@ abbrev pub Primary : List ℕ → Parser → Parser → ℕ → ℕ → Tag → 
 Primary xs old new i d name r = (n : ℕ) → Grow primary Allowed (Later n) xs i d name old new r
 
 abbrev pub Lookup : List ℕ → Parser → Parser → ℕ → ℕ → Tag → NativeStep → Type 0
-Lookup xs old new i d name r = (n : ℕ) → entry.Lookup (Later n) xs old new i d name r
+Lookup xs old new i d name r = (n : ℕ) → entry.Lookup Allowed (Later n) xs old new i d name r
 
 pub left_primary : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
     (r : NativeStep) (e : rt.parser-Memo) → Get old i name e →
     ((e ≡ rt.Unknown) × Primary xs old new i d name r) ⊎
     ((e ≢ rt.Unknown) × (new ≡ old) × (r ≡ Ok (found e))) → Lookup xs old new i d name r
 left_primary xs old new i d name r e read cases n =
-    entry.left_primary (Later n) xs old new i d name r e read (elim cases [
+    entry.left_primary Allowed (Later n) xs old new i d name r e read (elim cases [
       | inl a ↦ inl (a.0, a.1 n)
       | inr b ↦ inr b
     ])
 
 abbrev pub Parse : Evidence
-Parse xs old new i d r = (n : ℕ) → entry.With (Later n) xs old new i d r
+Parse xs old new i d r = (n : ℕ) → entry.With (Enabled (Open n)) xs old new i d r
 
 pub primary_entry : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     Depth old new i d r (λ m. Left xs old new i m rt.Primary r × Lookup xs old new i m rt.Primary r) →
     Parse xs old new i d r
 primary_entry xs old new i d r h n =
-    entry.primary_entry (Later n) xs old new i d r
+    entry.primary_entry Basic (Enabled (Open n)) xs old new i d r
+        (h.0, λ pos. let a = h.1 pos in
+          (a.0, a.1, (a.2.0, λ tag ready. a.2.1 n tag (λ fresh fuel.
+              extend xs i a.0 n fuel old rt.NoMatch i (ready fresh fuel)))))
+
+abbrev pub Display : Evidence
+Display xs old new i d r = (n : ℕ) → entry.From Allowed (Later n) xs old new i d r
+
+pub display_primary : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Depth old new i d r (λ m. Left xs old new i m rt.Primary r × Lookup xs old new i m rt.Primary r) →
+    Display xs old new i d r
+display_primary xs old new i d r h n =
+    entry.primary_entry Allowed (Later n) xs old new i d r
         (h.0, λ pos. let a = h.1 pos in (a.0, a.1, (a.2.0, a.2.1 n)))

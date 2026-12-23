@@ -1076,6 +1076,10 @@ The raw primary and memo dispatch proofs accept either case.
 iteration of the primary loop, then through `left_recursive` and
 `parse_primary`. This permits successive attribute and subscript
 rounds under the corresponding conditions at each updated state.
+The opening atom and the final atom fallback both accept the display
+conditions for tuples, groups and lists. Induction on the remaining
+rounds proves that the earlier restriction to non-delimiters suffices
+for this broader comparison as well.
 
 `linked/PrimaryEntry.antt` connects `parse_primary` to that loop.
 Only a fresh entry after descent requires the growth condition.

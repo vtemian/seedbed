@@ -402,7 +402,7 @@ from Rattle.seedbed_python.specs.IndexGrowth use Active as ActivePrimary
     known.after-if-best_end-pos.state known.after-if-best_end-pos.value
     (elim known.after-if-best_end-pos.branch [
       | inl way ↦ inl ((way.if-best_end-pos.is, way.if-budget-gt0.is),
-          grind only (way.state-is, way.value-is, way.first_round-found.ensures.atom))
+          grind only (way.state-is, way.value-is, way.first_round-found.ensures.display))
       | inr way ↦ inr (grind only way.not-then-best_end-pos.branch,
           grind only (way.state-is, way.value-is, way.memo_dispatch-found.ensures.member n))
     ])"""
@@ -434,7 +434,7 @@ from Rattle.seedbed_python.specs.StopGrowth use Stop
 from Prim.Native.Nat use suc as nextIndex
 from Rattle.seedbed_python.specs.IndexGrowth use Later
 from Rattle.seedbed_python.specs.GuardedGrowth use begin_loop, keep_loop, end_loop, stop_loop
-from Rattle.seedbed_python.specs.Atom use Allowed as atomAllowed
+from Rattle.seedbed_python.specs.DisplayChoice use Allowed as atomAllowed
 from ml.SeedbedPython.Types use Memoized-primary-con as primaryKey
 """
     text = link.replace_once(lib.read_text(), needs, imports + needs)
@@ -673,9 +673,10 @@ def primary_entry(target):
           grind only (way.value-is, way.memo_found.ensures.value))
     ])""")
     pair = "(known.left_recursive.ensures.model, known.left_recursive.ensures.primary)"
-    paths(target, "parser/expression", "parse_primary", pattern_signature("parse_primary"), "IndexGrowth", "Parse",
-          "primary_entry", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="primary",
-          evidence=depth_evidence("left_recursive", pair))
+    for name, proof, label in (("Parse", "primary_entry", "primary"), ("Display", "display_primary", "display")):
+        paths(target, "parser/expression", "parse_primary", pattern_signature("parse_primary"), "IndexGrowth", name,
+              proof, ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label=label,
+              evidence=depth_evidence("left_recursive", pair))
 
 
 def atoms(target, *, display=False):
@@ -780,7 +781,7 @@ def primary_raw(target):
     actions = ("attribute", "call_with_generator", "call", "subscript", "parse_atom")
     facts = native_choices.ordered(actions, lambda child, tail: choice_evidence(
         child, tail, f"known.{child}-found.ensures.member" + (" n" if child == "subscript" else "")),
-        "known.parse_atom.ensures.atom")
+        "known.parse_atom.ensures.display")
     paths(target, "parser/expression", "primary_raw", pattern_signature("primary_raw"), "Subscript", "Primary",
           "primary_raw_model", tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, label="member",
           evidence={key: f"(λ n. {term})" for key, term in facts.items()})

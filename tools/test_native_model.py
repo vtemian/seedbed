@@ -224,6 +224,8 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.grow.ensures.primary", proof)
         self.assertIn("(known.left_recursive.ensures.model, known.left_recursive.ensures.primary)", proof)
         self.assertIn("parse_primary-returns-in_err-budget-clause-primary", proof)
+        self.assertIn("parse_primary-returns-in_err-budget-clause-display", proof)
+        self.assertIn("parse_primary-returns-clause-display known = display_primary", proof)
         self.assertEqual(proof.count("known.expression_full.ensures.full f"), 3)
         self.assertEqual(proof.count("ends_expression.ensures.model"), 2)
         self.assertIn("way.expression_raw.ensures.expr", proof)
@@ -247,7 +249,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.element-value.value", proof)
         for child, count in (("call_with_generator", 7), ("call", 5), ("subscript", 3)):
             self.assertEqual(proof.count(f"known.{child}-found.ensures.member"), count)
-        self.assertEqual(proof.count("known.parse_atom.ensures.atom"), 1)
+        self.assertEqual(proof.count("known.parse_atom.ensures.display"), 1)
 
     def test_primary_suffixes_use_the_seed_and_propagate_generator_errors(self):
         path = "src/parser/expression.rt"
@@ -498,7 +500,8 @@ class ImplementationLinks(unittest.TestCase):
             primary = proof.split(f"parser-grow-returns{suffix}-clause-primary known = ", 1)[1].split("\n\n", 1)[0]
             self.assertIn("known.loop-state.invariant.2 n", primary)
             self.assertIn("known.stop_growth.ensures.model", primary)
-            self.assertEqual("way.first_round-found.ensures.atom" in primary, suffix != "-then-stop_growth")
+            self.assertEqual("way.first_round-found.ensures.display" in primary, suffix != "-then-stop_growth")
+        self.assertIn("from Rattle.seedbed_python.specs.DisplayChoice use Allowed as atomAllowed", proof)
         self.assertIn("keep_loop primaryKey atomAllowed (Later n)", proof)
         self.assertIn("way.memo_dispatch-found.ensures.member n", proof)
         self.assertIn("from Prim.Native.Nat use suc as nextIndex", proof)
