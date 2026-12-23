@@ -2,7 +2,8 @@ from RattleGenerated.Prelude use ℕ, List, inl, inr, refl, ◌≡◌
 mod OperandAgreement (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
-from Rattle.seedbed_typescript.specs.Fields use join, Output
+from Rattle.seedbed_typescript.specs.Fields use join, Output, Item
+from Rattle.seedbed_typescript.specs.CompilerOperators use Assign
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready
 from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
 from Rattle.seedbed_typescript.specs.CompilerFields use One, Optional, Layout
@@ -21,8 +22,11 @@ pub data Shape (s : List ℕ) : ℕ → ℕ → View → Type 0 where
     yielding : {i j x : ℕ} {pre v : View} →
         Shape s x j v → Layout 230 (join pre v) → Shape s i j (add nil 230 i j (join pre v))
     pair : {i j k left op end right : ℕ} {v w : View} →
-        Shape s i left v → Shape s right j w → Layout 227 (join (add v k op end nil) w) →
+        Shape s i left v → Assign k → Item ts.Left i left v → Shape s right j w → Layout 227 (join (add v k op end nil) w) →
         Shape s i j (add nil 227 i j (join (add v k op end nil) w))
+    comma : {i j left op end right : ℕ} {v w : View} →
+        Shape s i left v → Shape s right j w → Layout 227 (join (add v 28 op end nil) w) →
+        Shape s i j (add nil 227 i j (join (add v 28 op end nil) w))
     choice : {i j left q qe x mid colon ce y : ℕ} {v w z : View} →
         binary.Shape i left v → Shape s x mid w → Shape s y j z →
         Layout 228 (join (add (join (add v 58 q qe nil) w) 59 colon ce nil) z) →
@@ -57,8 +61,8 @@ assignment operands.bare = bare (schema.yield-expression {slot-asteriskToken = n
     (inl refl) (inl refl))
 assignment (operands.yielding {j = j} {x} flag d) =
     yielding (assignment d) (schema.yield-expression (star flag) (inr (x, j, roots.assignment d)))
-assignment (operands.assignment {i} {j} {left = l} {right = r} d op rhs) =
-    pair (base (binary.prove d.1)) (assignment rhs)
+assignment (operands.assignment {i} {j} {left = l} {right = r} d target op rhs) =
+    pair (base (binary.prove d.1)) op target (assignment rhs)
         (binary.pair (i, l, roots.binary d.1) (grind only (op)) (r, j, roots.assignment rhs))
 assignment (operands.choice {i} {j} {left = l} {x = x} {mid} {y = y} d a b) =
     choice (binary.prove d.1) (assignment a) (assignment b)
@@ -73,7 +77,7 @@ assignment (operands.arrow-expression {j = j} {x} {h} {v} {w} head d) =
 pub sequence : {s : List ℕ} {i j : ℕ} {v : View} → sequences.Shape s i j v → Shape s i j v
 sequence (sequences.single d) = assignment d
 sequence {i = i} (sequences.comma {j} {x} {k = k} l r) =
-    pair (sequence l) (assignment r) (binary.pair (i, j, roots.sequence l) (grind) (k, x, roots.assignment r))
+    comma (sequence l) (assignment r) (binary.pair (i, j, roots.sequence l) (grind) (k, x, roots.assignment r))
 
 abbrev pub Meaning : Parser → Parser → Type 0
 Meaning a b = Ready a → (v : View) × Shape a.source.now a.token.start b.end v × Output a b v

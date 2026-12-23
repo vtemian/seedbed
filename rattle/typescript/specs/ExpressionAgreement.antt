@@ -59,7 +59,7 @@ pub assignment : {s : List ℕ} {i j : ℕ} {v : View} → assignments.Shape s i
 assignment (assignments.binary d) = binary d.1
 assignment assignments.bare = node (grind)
 assignment (assignments.yielding _ _) = node (grind)
-assignment (assignments.assignment _ _ _) = node (grind)
+assignment (assignments.assignment _ _ _ _) = node (grind)
 assignment (assignments.choice _ _ _) = node (grind)
 assignment (assignments.arrow-block _ _) = node (grind)
 assignment (assignments.arrow-expression _ _) = node (grind)
