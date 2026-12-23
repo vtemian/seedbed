@@ -558,13 +558,53 @@ key and value and ties the braces of type import options to the source
 under the cursor and forest invariant. Reversing the key and value
 broke the proof.
 
-At `cc43062fd` the successful field proofs at their respective entry
-points cover 125 kinds. These comprise 30 statements, 29 expression
-kinds including template spans, 24 dedicated type nodes, 13 JSX kinds,
-nine binding and declaration kinds, six containers and 14 declaration
-children. The other 23 generated layouts are for members (172–182,
-241 and 304–306) and JSDoc (313–320). Counting a kind here requires
-a field proof at a stated entry point. It gives no guarantee that every
+### Members and JSDoc types
+
+[MemberAgreement](specs/MemberAgreement.antt) proves the layout for
+each of the eight class member kinds. [TypeSignatureAgreement](specs/TypeSignatureAgreement.antt)
+takes the prefix emitted before a call, construct, method or accessor
+signature. [TypeMemberAgreement](specs/TypeMemberAgreement.antt) proves
+that prefix from the modifier and name runs. It also checks index and
+property signatures. The file results retain each direct member of a
+class or interface declaration on the statement paths. The proof uses
+uniqueness of the decoded rows to identify the member's children.
+
+[ObjectHeadAgreement](specs/ObjectHeadAgreement.antt) requires an
+identifier in shorthand syntax and permits computed keys on explicit
+properties. [ObjectAgreement](specs/ObjectAgreement.antt) proves the
+layout at every successful return of `parse_property` given a valid
+cursor and preceding forest. The nested file proofs for both object
+properties and class members require this invariant at the call and
+identify the emitted rows when preserved. Restricting spread operands
+to identifiers or swapping the type and initializer of a property
+signature broke verification.
+
+The compiler visits fields missing from the public declarations.
+The schema allows modifiers on static blocks and object assignments,
+optional question and exclamation tokens on assignments, and an
+optional initializer on a property signature. It also permits an
+absent index result type. TypeScript accepts
+`interface T { [key: string] }` without a syntactic diagnostic even
+though the declared index result field is required.
+
+[TypeOperandAgreement](specs/TypeOperandAgreement.antt) checks wildcard,
+unknown, nullable and non-nullable layouts. [DocView](specs/DocView.antt)
+proves that adjusting the physical start position transforms the
+encoded subtree recursively. Identifiers keep their scanned starts.
+[DocValueAgreement](specs/DocValueAgreement.antt) uses that transformation
+inside a variadic type and checks the optional wrapper. [DocParameterAgreement](specs/DocParameterAgreement.antt)
+allows an unnamed JSDoc parameter or a receiver identifier before its
+type or namepath. The compiler visits a namepath as a leaf and excludes
+it from `isTypeNode`. [DocFunctionAgreement](specs/DocFunctionAgreement.antt)
+checks the parameter list followed by the optional return type.
+Reversing those fields or moving identifier spans failed verification.
+
+At `5329c6f65` the successful field proofs at their respective entry
+points cover all 148 generated layouts. These comprise 30 statements,
+29 expression kinds including template spans, 24 dedicated type nodes,
+13 JSX kinds, nine binding and declaration kinds, six containers,
+14 declaration children, 15 member kinds and eight JSDoc kinds.
+A field proof at an entry point gives no guarantee that every
 occurrence in a returned tree satisfies that proof.
 
 The schema describes the flattened children that appear in the dump.
