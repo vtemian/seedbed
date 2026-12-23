@@ -30403,8 +30403,31 @@ def parser.driver.infer.resume
       | parser.dispatch.StageError.Pending target =>
         parser.driver.pending state head.saved target
 
+/-- [seedbed_typescript::parser::driver::jsdoc::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsdoc::Lead}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 13:9-13:14
+    Visibility: public -/
+def parser.driver.jsdoc.Lead.Insts.CoreCloneClone.clone
+  (self : parser.driver.jsdoc.Lead) : Result parser.driver.jsdoc.Lead := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::jsdoc::{impl core::clone::Clone for seedbed_typescript::parser::driver::jsdoc::Lead}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 13:9-13:14 -/
+@[reducible]
+def parser.driver.jsdoc.Lead.Insts.CoreCloneClone : core.clone.Clone
+  parser.driver.jsdoc.Lead := {
+  clone := parser.driver.jsdoc.Lead.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::driver::jsdoc::{impl core::marker::Copy for seedbed_typescript::parser::driver::jsdoc::Lead}]
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 13:16-13:20 -/
+@[reducible]
+def parser.driver.jsdoc.Lead.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.driver.jsdoc.Lead := {
+  cloneInst := parser.driver.jsdoc.Lead.Insts.CoreCloneClone
+}
+
 /-- [seedbed_typescript::parser::driver::jsdoc::named]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 19:0-21:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 20:0-22:1 -/
 def parser.driver.jsdoc.named (kind : token.TokenKind) : Result Bool := do
   let b ←
     token.TokenKind.Insts.CoreCmpPartialEqTokenKind.eq kind
@@ -30416,7 +30439,7 @@ def parser.driver.jsdoc.named (kind : token.TokenKind) : Result Bool := do
       token.TokenKind.KwNew
 
 /-- [seedbed_typescript::parser::driver::jsdoc::starts]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 23:0-31:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 24:0-32:1 -/
 def parser.driver.jsdoc.starts
   (src : Slice Std.U8) (mode : token.Mode) (ctx : parser.full.Context)
   (item : token.Token) :
@@ -30436,14 +30459,14 @@ def parser.driver.jsdoc.starts
     else parser.driver.type_ahead.starts src ctx item true
 
 /-- [seedbed_typescript::parser::driver::jsdoc::typed]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 33:0-35:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 34:0-36:1 -/
 def parser.driver.jsdoc.typed
   (q : parser.full.Request) : Result parser.driver.Step := do
   ok (parser.driver.Step.Call (parser.rule.Rule.Node
     parser.rule.NodeRule.JsdocParameterType) q parser.driver.Frame.Forward)
 
 /-- [seedbed_typescript::parser::driver::jsdoc::parameter]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 37:0-62:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 38:0-63:1 -/
 def parser.driver.jsdoc.parameter
   (src : Slice Std.U8) (mode : token.Mode) (q : parser.full.Request) :
   Result parser.driver.Step
@@ -30475,7 +30498,7 @@ def parser.driver.jsdoc.parameter
     parser.driver.failed (error.ParseError.Lexical e)
 
 /-- [seedbed_typescript::parser::driver::jsdoc::parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 64:0-90:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 65:0-91:1 -/
 def parser.driver.jsdoc.parameters
   (src : Slice Std.U8) (state : parser.full.Parser) (q : parser.full.Request) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -30515,7 +30538,7 @@ def parser.driver.jsdoc.parameters
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::jsdoc::close]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 92:0-108:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 93:0-109:1 -/
 def parser.driver.jsdoc.close
   (src : Slice Std.U8) (state : parser.full.Parser)
   (head : parser.driver.list.Head) :
@@ -30533,7 +30556,7 @@ def parser.driver.jsdoc.close
                                 ok (s, state1)
 
 /-- [seedbed_typescript::parser::driver::jsdoc::after_item]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 110:0-116:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 111:0-117:1 -/
 def parser.driver.jsdoc.after_item
   (src : Slice Std.U8) (state : parser.full.Parser)
   (head : parser.driver.list.Head)
@@ -30557,7 +30580,7 @@ def parser.driver.jsdoc.after_item
       parser.driver.pending state head.saved target
 
 /-- [seedbed_typescript::parser::driver::jsdoc::parens]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 118:0-123:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 119:0-124:1 -/
 def parser.driver.jsdoc.parens
   (src : Slice Std.U8) (mode : token.Mode) (pos : Std.Usize) :
   Result Bool
@@ -30570,7 +30593,7 @@ def parser.driver.jsdoc.parens
   | core.result.Result.Err _ => ok false
 
 /-- [seedbed_typescript::parser::driver::jsdoc::reference]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 125:0-138:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 126:0-139:1 -/
 def parser.driver.jsdoc.reference
   (state : parser.full.Parser) (context : parser.full.Context)
   (item : token.Token) :
@@ -30590,7 +30613,7 @@ def parser.driver.jsdoc.reference
     ok (s, { state with log := t })
 
 /-- [seedbed_typescript::parser::driver::jsdoc::start]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 140:0-172:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 141:0-173:1 -/
 def parser.driver.jsdoc.start
   (src : Slice Std.U8) (state : parser.full.Parser) (q : parser.full.Request) :
   Result (parser.driver.Step × parser.full.Parser)
@@ -30634,7 +30657,7 @@ def parser.driver.jsdoc.start
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::jsdoc::finish]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 174:0-192:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 175:0-193:1 -/
 def parser.driver.jsdoc.finish
   (state : parser.full.Parser) (lead : parser.driver.jsdoc.Lead)
   (items : parser.full.Items) (stop : Std.Usize)
@@ -30649,7 +30672,7 @@ def parser.driver.jsdoc.finish
     }
 
 /-- [seedbed_typescript::parser::driver::jsdoc::after_result]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 194:0-207:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 195:0-208:1 -/
 def parser.driver.jsdoc.after_result
   (state : parser.full.Parser) (lead : parser.driver.jsdoc.Lead)
   (items : parser.full.Items) (stop : Std.Usize)
@@ -30688,7 +30711,7 @@ def parser.driver.jsdoc.after_result
       parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::driver::jsdoc::result]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 209:0-222:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 210:0-223:1 -/
 def parser.driver.jsdoc.result
   (src : Slice Std.U8) (state : parser.full.Parser)
   (lead : parser.driver.jsdoc.Lead) (items : parser.full.Items)
@@ -30714,7 +30737,7 @@ def parser.driver.jsdoc.result
     ok (s, state)
 
 /-- [seedbed_typescript::parser::driver::jsdoc::after_parameters]:
-    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 224:0-233:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/driver/jsdoc.rs', lines 225:0-234:1 -/
 def parser.driver.jsdoc.after_parameters
   (src : Slice Std.U8) (state : parser.full.Parser)
   (lead : parser.driver.jsdoc.Lead)
