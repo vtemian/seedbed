@@ -30,13 +30,9 @@ private theorem eval_probeAfterPrefix {tr : Derivation} {q : Nat}
   rw [eval_probeOptionalToken (kind := .question) (by decide)]
   cases optional : probeOptionalToken src ctx q .question with
   | fail why =>
-    have ne : why ≠ .miss := by
-      unfold probeOptionalToken at optional
-      split at optional
-      · cases optional
-        exact fun h => nomatch h
-      · split at optional <;> contradiction
-    cases why <;> first | contradiction | rfl
+    cases why
+    case miss => exact False.elim (probeOptionalToken_committed optional)
+    all_goals rfl
   | hit question next body =>
     rw [prependReply_append]
     exact probeChoice_committed (probePrepend_committed probeParameterAnnotation_committed)

@@ -1,4 +1,4 @@
-import Spec.TypeScript.Full.ProbeParameterTail
+import Spec.TypeScript.Full.ProbeParameterContinue
 
 namespace Spec.TypeScript.Full
 

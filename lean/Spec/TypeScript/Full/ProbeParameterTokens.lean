@@ -48,12 +48,21 @@ theorem eval_probeOptionalToken {kind : TokenKind} (ne : kind ≠ .eof) :
     · simp [h, ne, optReply]
     · simp [h, optReply]
 
-theorem probeParameterComma_committed {item : Option Node} :
-    probeParameterComma src ctx item pos ≠ .fail .miss := by
-  unfold probeParameterComma probeOptionalToken
+theorem probeOptionalToken_committed {kind : TokenKind} :
+    probeOptionalToken src ctx pos kind ≠ .fail .miss := by
+  unfold probeOptionalToken
   cases scan src pos .normal ctx.mode with
   | error => simp
-  | ok t => by_cases h : t.kind = .comma <;> simp [h]
+  | ok t => by_cases h : t.kind = kind <;> simp [h]
+
+theorem probeParameterComma_committed {item : Option Node} :
+    probeParameterComma src ctx item pos ≠ .fail .miss := by
+  unfold probeParameterComma
+  cases h : probeOptionalToken src ctx pos .comma with
+  | hit => simp
+  | fail why =>
+    cases why <;> simp
+    exact probeOptionalToken_committed h
 
 private theorem eval_probeTokenChoice (hs : scan src pos .normal ctx.mode = .ok t)
     (ks : List TokenKind) (last : TokenKind) :
@@ -87,7 +96,9 @@ private theorem eval_probeReserved (hs : scan src pos .normal ctx.mode = .ok t) 
       if probeParameterReserved t.kind then .hit t t.span.stop {tokens := [t]}
       else .fail .miss := by
   refine (eval_probeTokenChoice (call := call) hs [.kwConst, .kwDefault, .kwExport] .kwIn).trans ?_
-  by_cases eof : t.kind = .eof <;> simp [eof, probeParameterReserved, or_assoc]
+  by_cases eof : t.kind = .eof
+  · simp [eof, probeParameterReserved]
+  · simp [eof, probeParameterReserved, or_assoc]
 
 theorem eval_missingParameterPrefix (hs : scan src pos .normal ctx.mode = .ok t) :
     eval src (run (incremental extra) src d) ctx pos missingParameterPrefix =
