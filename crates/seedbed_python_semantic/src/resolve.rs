@@ -197,11 +197,10 @@ pub(crate) fn of_module(model: &Semantic, name: NameId) -> Resolution {
     if is_module_attribute(text) {
         return Resolution::ModuleAttribute;
     }
-    if is_builtin(text) {
-        return Resolution::Builtin;
+    match (is_builtin(text), model.stars.is_empty()) {
+        (true, true) => Resolution::Builtin,
+        (true, false) => Resolution::BuiltinOrStar,
+        (false, true) => Resolution::Unresolved,
+        (false, false) => Resolution::StarImport,
     }
-    if model.stars.is_empty() {
-        return Resolution::Unresolved;
-    }
-    Resolution::StarImport
 }

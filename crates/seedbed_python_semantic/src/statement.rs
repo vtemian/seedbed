@@ -49,9 +49,8 @@ pub(crate) fn enter(walker: &mut Walker<'_>, node: NodeId, statement: &Stmt, con
         | Stmt::Raise { .. }
         | Stmt::Assert { .. }
         | Stmt::Expr { .. }
-        | Stmt::Pass
-        | Stmt::Break
-        | Stmt::Continue => walker.children(node, context),
+        | Stmt::Pass => walker.children(node, context),
+        Stmt::Break | Stmt::Continue => walker.draft.flow.jump(context.branch),
     }
 }
 
@@ -176,8 +175,12 @@ fn branch(walker: &mut Walker<'_>, statement: &Stmt, context: Context) {
             walker.visit_all(*orelse, other);
         }
         Stmt::With { items, body, .. } | Stmt::AsyncWith { items, body, .. } => {
-            walker.visit_all(*items, context.binds(BindingKind::With));
             let inner = walker.split(context, Split::Conditional);
+            walker.draft.flow.leave_early(inner.branch);
+            for (at, item) in walker.list(*items).iter().enumerate() {
+                let entered = if at == 0 { context } else { inner };
+                walker.visit(*item, entered.binds(BindingKind::With));
+            }
             walker.visit_all(*body, inner);
         }
         Stmt::Match { subject, cases } => {
@@ -187,6 +190,9 @@ fn branch(walker: &mut Walker<'_>, statement: &Stmt, context: Context) {
             let group = walker.draft.flow.group(exhaustive.then_some(cases.len()));
             for case in cases {
                 let arm = walker.split(context, Split::Arm(group, Arm::Case));
+                if is_guarded(walker, *case) {
+                    walker.draft.flow.leave_early(arm.branch);
+                }
                 walker.visit(*case, arm);
             }
         }
@@ -252,7 +258,7 @@ fn repeat(walker: &mut Walker<'_>, statement: &Stmt, context: Context) {
     {
         walker.visit(*iter, context);
         let region = walker.split(context, Split::Loop);
-        let inner = walker.split(region, Split::Conditional);
+        let inner = walker.split(region, Split::Body);
         walker.visit(*target, inner.binds(BindingKind::For));
         walker.visit_all(*body, inner);
         let finished = walker.split(context, Split::Conditional);
@@ -261,7 +267,7 @@ fn repeat(walker: &mut Walker<'_>, statement: &Stmt, context: Context) {
     if let Stmt::While { test, body, orelse } = statement {
         let region = walker.split(context, Split::Loop);
         walker.visit(*test, region);
-        let inner = walker.split(region, Split::Conditional);
+        let inner = walker.split(region, Split::Body);
         walker.visit_all(*body, inner);
         let finished = walker.split(context, Split::Conditional);
         walker.visit_all(*orelse, finished);
@@ -275,8 +281,7 @@ fn attempt(
     context: Context,
 ) {
     let handlers = walker.list(handlers);
-    let covered = if arm.covers() { 1 + handlers.len() } else { 1 };
-    let group = walker.draft.flow.group(Some(covered));
+    let group = walker.draft.flow.group(Some(1 + handlers.len()));
     let attempted = walker.split(context, Split::Arm(group, Arm::TryBody));
     walker.visit_all(body, attempted);
     for handler in handlers {
@@ -306,6 +311,10 @@ pub(crate) fn handler(
     if let Some(name) = name {
         walker.bind(node, BindingKind::HandlerEnd, *name, context);
     }
+}
+
+fn is_guarded(walker: &Walker<'_>, case: NodeId) -> bool {
+    matches!(walker.ast.kind(case), NodeKind::MatchCase(case) if case.guard.is_some())
 }
 
 fn is_wildcard(walker: &Walker<'_>, case: NodeId) -> bool {

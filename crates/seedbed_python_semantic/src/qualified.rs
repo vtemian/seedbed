@@ -99,6 +99,7 @@ fn of_reference(model: &Semantic, ast: &Ast, reference: &Reference) -> Candidate
         }
         Resolution::ClassAttribute
         | Resolution::ModuleAttribute
+        | Resolution::BuiltinOrStar
         | Resolution::StarImport
         | Resolution::Unresolved => Vec::new(),
     }
@@ -117,12 +118,16 @@ fn of_symbol(model: &Semantic, ast: &Ast, id: SymbolId, reference: &Reference) -
     let symbol = model.symbol(id);
     let name = model.name(symbol.name);
     match model.scope(symbol.scope).kind {
-        ScopeKind::Module if is_builtin(name) => found.push(Some(QualifiedName::builtin(name))),
+        ScopeKind::Module if is_builtin(name) => {
+            let certain = model.stars.is_empty();
+            found.push(certain.then(|| QualifiedName::builtin(name)));
+        }
         ScopeKind::Class => match of_module(model, symbol.name) {
             Resolution::Symbol(outside) => {
                 found.extend(of_symbol(model, ast, outside, reference));
             }
             Resolution::Builtin => found.push(Some(QualifiedName::builtin(name))),
+            Resolution::BuiltinOrStar => found.push(None),
             Resolution::ClassCell(_)
             | Resolution::ClassAttribute
             | Resolution::ModuleAttribute

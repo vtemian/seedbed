@@ -83,6 +83,13 @@ impl Context {
         }
     }
 
+    pub(crate) fn unconditional(self) -> Self {
+        Self {
+            conditional: false,
+            ..self
+        }
+    }
+
     pub(crate) fn names_types(self, names_types: bool) -> Self {
         Self {
             names_types,

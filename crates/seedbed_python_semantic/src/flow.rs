@@ -22,7 +22,15 @@ impl Arm {
     }
 
     fn is_interrupted_before(self, other: Arm) -> bool {
-        self == Arm::TryBody && matches!(other, Arm::Handler | Arm::StarHandler | Arm::Finally)
+        matches!(
+            (self, other),
+            (Arm::TryBody, Arm::Handler | Arm::StarHandler | Arm::Finally)
+                | (Arm::Handler | Arm::StarHandler | Arm::TryElse, Arm::Finally)
+        )
+    }
+
+    fn can_be_left(self) -> bool {
+        matches!(self, Arm::TryBody | Arm::StarHandler)
     }
 
     pub(crate) fn covers(self) -> bool {
@@ -37,6 +45,7 @@ impl Arm {
 pub(crate) enum Split {
     Conditional,
     Loop,
+    Body,
     Arm(GroupId, Arm),
 }
 
@@ -46,6 +55,7 @@ struct Branch {
     settled: BranchId,
     region: Option<BranchId>,
     split: Split,
+    left_early: bool,
 }
 
 #[derive(Default)]
@@ -69,6 +79,7 @@ impl Flow {
             settled: id,
             region: None,
             split: Split::Conditional,
+            left_early: false,
         });
         id
     }
@@ -87,9 +98,25 @@ impl Flow {
                 above.region
             },
             split,
+            left_early: matches!(split, Split::Arm(_, arm) if arm.can_be_left()),
         };
         self.branches.push(branch);
         id
+    }
+
+    pub(crate) fn leave_early(&mut self, branch: BranchId) {
+        self.branches[branch.at()].left_early = true;
+    }
+
+    pub(crate) fn jump(&mut self, from: BranchId) {
+        let mut next = Some(from);
+        while let Some(branch) = next {
+            if self.branches[branch.at()].split == Split::Body {
+                self.leave_early(branch);
+                return;
+            }
+            next = self.parent(branch);
+        }
     }
 
     pub(crate) fn group(&mut self, cover: Option<usize>) -> GroupId {
@@ -117,13 +144,43 @@ impl Flow {
     pub(crate) fn arm(&self, branch: BranchId) -> Option<(GroupId, Arm)> {
         match self.branches[branch.at()].split {
             Split::Arm(group, arm) => Some((group, arm)),
-            Split::Conditional | Split::Loop => None,
+            Split::Conditional | Split::Loop | Split::Body => None,
         }
     }
 
     pub(crate) fn encloses(&self, outer: BranchId, inner: BranchId) -> bool {
         self.fork(outer, inner)
             .is_some_and(|fork| fork.left.is_none())
+    }
+
+    pub(crate) fn has_run(&self, branch: BranchId, fork: &Fork) -> bool {
+        match fork.left {
+            None => true,
+            Some(left) => left == branch && self.completes(fork),
+        }
+    }
+
+    pub(crate) fn hides(&self, branch: BranchId, fork: &Fork) -> bool {
+        let shared = self.branches[fork.common.at()].depth;
+        let completes = self.completes(fork);
+        let mut next = Some(branch);
+        while let Some(at) = next {
+            let found = &self.branches[at.at()];
+            let repeats = found.region.is_some();
+            if found.depth <= shared && !repeats {
+                return true;
+            }
+            let finished = completes && fork.left == Some(at) && (!repeats || at == branch);
+            if found.left_early && !finished {
+                return false;
+            }
+            next = found.parent;
+        }
+        true
+    }
+
+    fn completes(&self, fork: &Fork) -> bool {
+        matches!(self.arms(fork), Some((Arm::TryBody, Arm::TryElse)))
     }
 
     pub(crate) fn fork(&self, left: BranchId, right: BranchId) -> Option<Fork> {

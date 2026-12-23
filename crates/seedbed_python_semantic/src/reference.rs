@@ -17,6 +17,7 @@ pub enum Resolution {
     ClassAttribute,
     ModuleAttribute,
     Builtin,
+    BuiltinOrStar,
     StarImport,
     Unresolved,
 }

@@ -47,6 +47,7 @@ mod tests {
         );
         check("__all__ = ['a']\n__all__ = ['b']\n", &["b"], true);
         check("__all__ = ['a']\n__all__.sort()\n", &["a"], true);
+        check("__all__ = ['a']\n__all__.__len__()\n", &["a"], true);
         check(
             "__all__ = ['a']\nif x: __all__ += ['b']\n",
             &["a", "b"],
@@ -84,6 +85,13 @@ mod tests {
         );
         check(
             "__all__ = ['a']\ndef f():\n  global __all__\n  __all__ = ['b']\n",
+            &["a"],
+            false,
+        );
+        check("__all__ = ['a']\n__all__.__iadd__(['b'])\n", &["a"], false);
+        check("__all__ = ['a']\n__all__.__imul__(0)\n", &["a"], false);
+        check(
+            "__all__ = ['a']\n__all__.__setitem__(0, 'b')\n",
             &["a"],
             false,
         );

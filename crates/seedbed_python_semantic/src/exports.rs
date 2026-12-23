@@ -6,7 +6,18 @@ use crate::binding::{Binding, BindingKind};
 use crate::reference::{Reference, ReferenceKind};
 
 const NAME: &str = "__all__";
-const HARMLESS: &[&str] = &["copy", "count", "index", "reverse", "sort"];
+const HARMLESS: &[&str] = &[
+    "__add__",
+    "__contains__",
+    "__getitem__",
+    "__iter__",
+    "__len__",
+    "copy",
+    "count",
+    "index",
+    "reverse",
+    "sort",
+];
 
 pub struct Export {
     pub name: String,
@@ -85,7 +96,7 @@ impl Exports {
             return;
         };
         let method = ast.identifier(*attr);
-        if HARMLESS.contains(&method.as_ref()) || method.starts_with("__") {
+        if HARMLESS.contains(&method.as_ref()) {
             return;
         }
         let argument = only_argument(ast, parent);

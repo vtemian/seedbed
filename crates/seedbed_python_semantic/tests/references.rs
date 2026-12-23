@@ -50,6 +50,7 @@ mod tests {
             Resolution::ClassAttribute => "class attribute".to_owned(),
             Resolution::ModuleAttribute => "module attribute".to_owned(),
             Resolution::Builtin => "builtin".to_owned(),
+            Resolution::BuiltinOrStar => "builtin or star".to_owned(),
             Resolution::StarImport => "star".to_owned(),
             Resolution::Unresolved => "unresolved".to_owned(),
         }
@@ -95,7 +96,12 @@ mod tests {
             ("print\n", "print", "builtin"),
             ("x\n", "x", "unresolved"),
             ("from m import *\nx\n", "x", "star"),
-            ("from m import *\nprint\n", "print", "builtin"),
+            ("from m import *\nprint\n", "print", "builtin or star"),
+            (
+                "from m import *\n__name__\n",
+                "__name__",
+                "module attribute",
+            ),
             ("__name__\n", "__name__", "module attribute"),
             ("def f[T](a: T): pass\n", "T", "TypeParameters"),
             ("class C[T]:\n  def m(self): T\n", "T", "TypeParameters"),
@@ -276,6 +282,106 @@ mod tests {
         for (source, expected, unbound) in cases {
             assert_eq!(reaching(source), (expected.to_vec(), unbound), "{source}");
         }
+    }
+
+    #[test]
+    fn a_rebinding_that_control_can_skip_keeps_the_earlier_one() {
+        let cases: [(&str, &[usize], bool); 14] = [
+            (
+                "try:\n  x = 1\n  g()\n  x = 2\nexcept E:\n  pass\nx\n",
+                &[2, 4],
+                true,
+            ),
+            (
+                "x = 0\ntry:\n  g()\n  x = 1\nexcept* E:\n  pass\nx\n",
+                &[1, 4],
+                false,
+            ),
+            (
+                "try:\n  try:\n    x = 1\n    g()\n    x = 2\n  finally:\n    pass\nexcept E:\n  pass\nx\n",
+                &[3, 5],
+                true,
+            ),
+            (
+                "try:\n  x = 0\n  if a:\n    x = 1\n  else:\n    x = 2\nexcept E:\n  pass\nx\n",
+                &[2, 4, 6],
+                true,
+            ),
+            ("with s():\n  x = 1\n  g()\n  x = 2\nx\n", &[2, 4], true),
+            ("x = 0\nwith s(), f() as x:\n  pass\nx\n", &[1, 2], false),
+            (
+                "for i in r:\n  x = 1\n  if i: break\n  x = 2\nx\n",
+                &[2, 4],
+                true,
+            ),
+            (
+                "while a:\n  x = 1\n  if a: continue\n  x = 2\nx\n",
+                &[2, 4],
+                true,
+            ),
+            (
+                "for i in r:\n  for j in r:\n    pass\n  else:\n    x = 1\n    if i: break\n    x = 2\nx\n",
+                &[5, 7],
+                true,
+            ),
+            (
+                "while a:\n  if b:\n    x = 1\n    if c: continue\n    x = 2\n  else:\n    x\n",
+                &[3, 5],
+                true,
+            ),
+            (
+                "x = 0\ntry:\n  del x\n  g()\n  x = 1\nexcept E:\n  pass\nx\n",
+                &[1, 5],
+                true,
+            ),
+            (
+                "x = 0\nfor i in r:\n  del x\n  if i: break\n  x = 1\nx\n",
+                &[1, 5],
+                true,
+            ),
+            ("x = 1\nwhile a:\n  x\n  del x\n", &[1], true),
+            ("match a:\n  case x if g(x):\n    x = 2\nx\n", &[2, 3], true),
+        ];
+        for (source, expected, unbound) in cases {
+            assert_eq!(reaching(source), (expected.to_vec(), unbound), "{source}");
+        }
+    }
+
+    #[test]
+    fn a_rebinding_that_has_run_hides_the_earlier_one() {
+        let cases: [(&str, &[usize], bool); 3] = [
+            (
+                "try:\n  x = 1\n  g()\n  x = 2\nexcept E:\n  pass\nelse:\n  x\n",
+                &[4],
+                false,
+            ),
+            (
+                "x = 0\ntry:\n  x = 1\nexcept E:\n  x = 2\nx\n",
+                &[3, 5],
+                false,
+            ),
+            (
+                "for i in r:\n  x = 0\n  if i:\n    x = 1\n  else:\n    x = 2\n  x\n  break\n",
+                &[4, 6],
+                false,
+            ),
+        ];
+        for (source, expected, unbound) in cases {
+            assert_eq!(reaching(source), (expected.to_vec(), unbound), "{source}");
+        }
+    }
+
+    #[test]
+    fn an_operand_runs_after_the_operands_before_it() {
+        for operator in ["and", "or"] {
+            let source =
+                format!("def f():\n  if a {operator} (x := g()) {operator} x.y:\n    pass\n");
+            assert_eq!(reaching(&source), (vec![2], false), "{source}");
+        }
+        assert_eq!(
+            reaching("def f():\n  a and (b or (x := 1)) and x\n"),
+            (vec![2], true)
+        );
     }
 
     #[test]

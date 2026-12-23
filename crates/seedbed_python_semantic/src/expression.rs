@@ -89,12 +89,12 @@ fn name(
 
 fn after(walker: &mut Walker<'_>, node: NodeId, certain: usize, context: Context) {
     let ast = walker.ast;
+    let mut operand = context;
     for (at, child) in ast.children(node).enumerate() {
-        if at < certain {
-            walker.visit(child, context);
-        } else {
-            walker.visit(child, context.conditional());
+        if at >= certain {
+            operand = walker.split(operand, Split::Conditional).unconditional();
         }
+        walker.visit(child, operand);
     }
 }
 

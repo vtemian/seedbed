@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 
 use crate::Semantic;
 use crate::binding::{Binding, BindingKind};
-use crate::flow::Flow;
+use crate::flow::{Flow, Fork};
 use crate::id::{BindingId, BranchId, GroupId, ScopeId, SymbolId};
 use crate::reference::{Reaching, Reference};
 use crate::scope::{Runs, ancestors};
@@ -17,6 +17,7 @@ struct Search<'model> {
     flow: &'model Flow,
     moment: Moment,
     killed: HashSet<BranchId>,
+    counted: HashSet<BranchId>,
     covered: HashMap<GroupId, usize>,
     certain: Option<BranchId>,
     unbound: bool,
@@ -39,6 +40,7 @@ fn search(model: &Semantic, id: SymbolId, reference: &Reference, enough: usize) 
         flow: &model.flow,
         moment: moment(model, reference, symbol.scope),
         killed: HashSet::new(),
+        counted: HashSet::new(),
         covered: HashMap::new(),
         certain: None,
         unbound: false,
@@ -64,7 +66,7 @@ fn search(model: &Semantic, id: SymbolId, reference: &Reference, enough: usize) 
     if search.moment.later {
         unbound = search.eventually(model, after, unbound);
     } else {
-        search.around_the_loop(model, after);
+        unbound = search.around_the_loop(model, after, unbound);
     }
     search.bindings.sort_unstable();
     Reaching {
@@ -130,16 +132,24 @@ impl Search<'_> {
     fn kill(&mut self, branch: BranchId) {
         let mut next = Some(branch);
         while let Some(branch) = next {
-            if self.flow.encloses(branch, self.moment.branch) {
+            let Some(fork) = self.flow.fork(branch, self.moment.branch) else {
+                return;
+            };
+            if self.flow.has_run(branch, &fork) {
                 self.certain = Some(branch);
                 return;
             }
-            next = self.covered_parent(branch);
+            next = self.covered_parent(branch, &fork);
         }
     }
 
-    fn covered_parent(&mut self, branch: BranchId) -> Option<BranchId> {
-        if !self.killed.insert(branch) {
+    fn covered_parent(&mut self, branch: BranchId, fork: &Fork) -> Option<BranchId> {
+        let first = if self.flow.hides(branch, fork) {
+            self.killed.insert(branch)
+        } else {
+            self.counted.insert(branch)
+        };
+        if !first {
             return None;
         }
         let (group, arm) = self.flow.arm(branch)?;
@@ -175,9 +185,10 @@ impl Search<'_> {
         unbound
     }
 
-    fn around_the_loop(&mut self, model: &Semantic, after: &[BindingId]) {
+    fn around_the_loop(&mut self, model: &Semantic, after: &[BindingId], unbound: bool) -> bool {
+        let mut unbound = unbound;
         if self.flow.region(self.moment.branch).is_none() {
-            return;
+            return unbound;
         }
         for id in after {
             let binding = model.binding(*id);
@@ -187,14 +198,20 @@ impl Search<'_> {
             let common = self.flow.fork(binding.branch, self.moment.branch);
             let region = common.and_then(|fork| self.flow.region(fork.common));
             let Some(region) = region else {
-                return;
+                break;
             };
             let settled_inside = self
                 .certain
                 .is_some_and(|certain| self.flow.encloses(region, certain));
-            if binding.kind.holds_a_value() && !settled_inside {
+            if settled_inside {
+                continue;
+            }
+            if binding.kind.unbinds() {
+                unbound = true;
+            } else if binding.kind.holds_a_value() {
                 self.bindings.push(*id);
             }
         }
+        unbound
     }
 }

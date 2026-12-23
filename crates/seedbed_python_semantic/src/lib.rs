@@ -154,6 +154,7 @@ impl Semantic {
             | Resolution::ClassAttribute
             | Resolution::ModuleAttribute
             | Resolution::Builtin
+            | Resolution::BuiltinOrStar
             | Resolution::StarImport
             | Resolution::Unresolved => Reaching {
                 bindings: Vec::new(),

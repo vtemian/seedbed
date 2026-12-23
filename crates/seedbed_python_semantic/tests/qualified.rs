@@ -112,6 +112,37 @@ mod tests {
     }
 
     #[test]
+    fn an_import_that_control_can_skip_stays_possible() {
+        for source in [
+            "try:\n  from a import b\n  g()\n  from c import b\nexcept E:\n  pass\nb\n",
+            "with s():\n  import a as b\n  g()\n  import c as b\nb\n",
+            "for i in r:\n  import a as b\n  if i: break\n  import c as b\nb\n",
+        ] {
+            assert_eq!(one(source), None, "{source}");
+            assert_eq!(all(source).len(), 2, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_builtin_may_come_from_a_star_import() {
+        for source in [
+            "from os import *\nopen\n",
+            "from os import *\nif a: open = 1\nopen\n",
+            "from os import *\nclass C:\n  if a: open = 1\n  open\n",
+            "from os import *\nclass C:\n  open\n",
+            "open\nfrom os import *\nopen = 1\n",
+        ] {
+            assert_eq!(one(source), None, "{source}");
+            let names = all(source);
+            assert!(!names.contains(&"builtins.open".to_owned()), "{source}");
+        }
+        assert_eq!(
+            one("from os import *\nimport builtins\nbuiltins.open\n").as_deref(),
+            Some("builtins.open")
+        );
+    }
+
+    #[test]
     fn a_name_with_several_bindings_gives_every_target() {
         let source = "try:\n  from typing import cast\nexcept ImportError:\n  from typing_extensions import cast\ncast\n";
         assert_eq!(one(source), None);
