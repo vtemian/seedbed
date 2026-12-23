@@ -45,7 +45,7 @@ private theorem call_operator (src : Slice U8) (s t : full.Parser) (q : full.Req
         apply Delivers.done
         refine ⟨grow, a, left.stop.val, first.append {}, by rw [reply.2]; rfl, related, ?_⟩
         simp [reply.1, ht, Initial.Derivation.append]
-      all_goals apply Delivers.done <;> refine ⟨grow, ?_⟩
+      all_goals apply Delivers.done; refine ⟨grow, ?_⟩
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
   | Ok value =>
