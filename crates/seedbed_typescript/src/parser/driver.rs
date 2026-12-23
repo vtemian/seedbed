@@ -1,10 +1,11 @@
+mod binding_element;
 mod yield_expression;
 
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value, parse_rule};
-use crate::parser::full::{Kind, Node, Parser, Request};
+use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
@@ -42,6 +43,9 @@ enum Next {
 enum Frame {
     Forward,
     Retry(Request, Next),
+    BindingRest(Request, usize),
+    BindingName(Request, usize, Option<Parsed>),
+    BindingInit(binding_element::Head),
     AfterYield(Request),
     Initializer(usize),
     YieldOperand(yield_expression::Head),
@@ -213,6 +217,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         ..request
     };
     match rule {
+        Rule::Node(NodeRule::BindingElement) => binding_element::start(src, state, inner),
         Rule::Node(NodeRule::BindingName) => Step::Call(
             Rule::Node(NodeRule::BindingIdentifier),
             inner,
@@ -269,6 +274,11 @@ fn resume(state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             Err(StageError::Parse(ParseError::Miss)) => retry(q, next),
             other => Step::Done(other),
         },
+        Frame::BindingRest(q, saved) => binding_element::after_rest(q, saved, reply),
+        Frame::BindingName(q, saved, dots) => {
+            binding_element::after_name(state, q, saved, dots, reply)
+        }
+        Frame::BindingInit(head) => binding_element::finish(state, head, reply),
         Frame::YieldOperand(head) => yield_expression::finish(state, head, reply),
         Frame::AfterYield(child) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => {

@@ -418,20 +418,40 @@ fn namespace_declaration(
     ))
 }
 
+fn optional_node(src: &[u8], state: &full::Parser, id: Option<full::NodeId>) -> io::Result<String> {
+    match id {
+        Some(id) => node_by_id(src, state, id),
+        None => Ok(String::from("null")),
+    }
+}
+
+fn binding_fields(src: &[u8], state: &full::Parser, kind: &full::Kind) -> io::Result<String> {
+    let full::Kind::BindingElement {
+        dot_dot_dot_token,
+        property_name,
+        name,
+        initializer,
+    } = *kind
+    else {
+        return Err(io::Error::other("expected a binding element"));
+    };
+    let dots = optional_node(src, state, dot_dot_dot_token)?;
+    let key = optional_node(src, state, property_name)?;
+    let name = node_by_id(src, state, name)?;
+    let value = optional_node(src, state, initializer)?;
+    Ok(format!(
+        r#"["dotDotDotToken",{dots}],["propertyName",{key}],["name",{name}],["initializer",{value}]"#
+    ))
+}
+
 fn yield_fields(
     src: &[u8],
     state: &full::Parser,
     star: Option<full::NodeId>,
     operand: Option<full::NodeId>,
 ) -> io::Result<(&'static str, String)> {
-    let operator = match star {
-        Some(id) => node_by_id(src, state, id)?,
-        None => String::from("null"),
-    };
-    let value = match operand {
-        Some(id) => node_by_id(src, state, id)?,
-        None => String::from("null"),
-    };
+    let operator = optional_node(src, state, star)?;
+    let value = optional_node(src, state, operand)?;
     let fields = format!(r#"["asteriskToken",{operator}],["expression",{value}]"#);
     Ok(("YieldExpression", fields))
 }
@@ -458,6 +478,10 @@ fn node_fields(
         full::Kind::ContinueStatement(id) => ("ContinueStatement", label_fields(src, state, id)?),
         full::Kind::DebuggerStatement => ("DebuggerStatement", String::new()),
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
+        full::Kind::OmittedExpression => ("OmittedExpression", String::new()),
+        full::Kind::BindingElement { .. } => {
+            ("BindingElement", binding_fields(src, state, &node.kind)?)
+        }
         full::Kind::EmptyStatement => ("EmptyStatement", String::new()),
         full::Kind::SemicolonClassElement => ("SemicolonClassElement", String::new()),
         full::Kind::DotDotDotToken => ("DotDotDotToken", String::new()),

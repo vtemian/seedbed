@@ -148,6 +148,13 @@ pub enum Kind {
     DebuggerStatement,
     YieldExpression(Option<NodeId>, Option<NodeId>),
     SemicolonClassElement,
+    OmittedExpression,
+    BindingElement {
+        dot_dot_dot_token: Option<NodeId>,
+        property_name: Option<NodeId>,
+        name: NodeId,
+        initializer: Option<NodeId>,
+    },
     DotDotDotToken,
     ExclamationToken,
     QuestionToken,
