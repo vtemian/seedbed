@@ -2872,12 +2872,12 @@ private def driverYieldCases : IO (Array Json) := do
   let operators ← assignmentOps.mapM operatorText
   let common := ["yield", "yield x", "yield* x", "yield yield", "yield\nx", "yield /*π\n*/ x",
     "yield [x]", "yield +x", "yield /x/g", "yield import('m')", "x", "[,,a,...b,]", "(a,b)",
-    "x=>x", "async x=>x", "x=>{}", "<T,>(x:T)=>x", "<T,>(x)=>x", "async <T,>(x)=>x",
+    "x=>x", "async x=>x", "x=>{class C{}}", "<T,>(x:T)=>x", "<T,>(x)=>x", "async <T,>(x)=>x",
     "f = <const T,>(x)=>x", "((x))", "((x)=>x)",
-    "(x, y,) => x + y", "async (x) => await x", "(x): T => x", "(x)=>{}", "(x)=>x?.y",
+    "(x, y,) => x + y", "async (x) => await x", "(x): T => x", "(x)=>{class C{}}", "(x)=>x?.y",
     "obj.π /*🍐*/ = x += y **= z", "x = y + z * q ** t > u && v ? w : q = r",
-    "f = x => async y => await y", "f = x => {}", "f = (x) => x", "f = async <T,>(x:T)=>x",
-    "f = (x: T) => x", "f = async (x) => {}", "f = () => (x) => x"] ++
+    "f = x => async y => await y", "f = x => {class C{}}", "f = (x) => x", "f = async <T,>(x:T)=>x",
+    "f = (x: T) => x", "f = async (x) => {class C{}}", "f = () => (x) => x"] ++
     operators.map (fun op => "x " ++ op ++ " y")
   let nested := ["yield * yield", "yield /*π*/ *\n yield", "yield yield\nx",
     "yield /*π*/ yield /*🍐*/ yield", "yield* yield yield", "yield yield* yield",
@@ -2952,7 +2952,7 @@ private def driverChoiceCases : IO (Array Json) := do
 private def driverElementCases : IO (Array Json) := do
   let common := ["x", "π, y", "a\\u{62}", ",", ", , ...xs", "... /*π*/ xs",
     "[]", "{key:name}", "...[x]", "...{key:name}", "x = y", "...xs = y", "x = yield",
-    "x = y=>y", "...xs = async y=>y", "x = (y)", "...xs = (y)", "x = y=>{}",
+    "x = y=>y", "...xs = async y=>y", "x = (y)", "...xs = (y)", "x = y=>{class C{}}",
     "/*", "... /*", "x /*", "x = /*"]
   let nested := ["x = yield /*π*/, y", "...xs = yield", "x = yield yield",
     "x = yield /*π*/ * yield", "x = yield yield yield", "x = yield* y",
@@ -3204,7 +3204,7 @@ private def driverParameterCases : IO (Array Json) := do
   let pending := [("this: T", 0, ""), ("public this: T", 1433, ""), ("@d this:", 1110, ""),
     ("public x?: T = 1", 0, ""), ("@a @d?.[x] y", 0, ""),
     ("public x = f<T>()", 0, ""),
-    ("x = x => {}", 0, "block")]
+    ("x = x => {class C{}}", 0, "exported_declaration")]
   let probe := ["...", "...#p", "... /*π*/ ? : =", "public this"]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
@@ -4046,7 +4046,7 @@ private def driverInterfaceCases : IO (Array Json) := do
     "interface I extends {}", "interface I extends A, {}", "interface I implements A {}",
     "interface X extends mixin(B)<T> implements I, J {}"].map (·, "", 0) ++
       [("interface I extends {} {}", "get_accessor", 0), ("interface I extends {}, A {}", "get_accessor", 0),
-       ("interface I { get x(){} }", "block", 0), ("interface I{", "", 1005),
+       ("interface I { get x(){} }", "", 0), ("interface I{", "", 1005),
        ("interface I", "", 1005), ("type T = string;", "miss", 0)]
   let clauses := ["extends A<T>, B<T> {}", "implements I, J {}", "extends {}", "extends A, {}"].map
     (·, "", 0) ++ [("{}", "miss", 0)]
@@ -4583,7 +4583,7 @@ private def driverParameterListCases : IO (Array Json) := do
     ("(x, ...#p)", 18009), ("(x, ...)", 1003), ("(x, public this)", 1433), ("(x = )", 1109),
     ("/*", 1010), ("(x, /*", 1010)]
   let pending := [("(x, y?: T, z)", 0, ""), ("(x, @d?.[y] z)", 0, ""),
-    ("(x, y = z => {})", 0, "block")]
+    ("(x, y = z => {class C{}})", 0, "exported_declaration")]
   let stalled := ["void", "null", "typeof", "new", "true", "false", "import", "|", "&",
     "'s'", "12", "34n", "*", "!", "`a`", "`a${", "<"]
   let probes := ["(", "(if)", "(x, /*π*/ ]", "(x y)", "(?, x, ? : =, y,)", "(x, ?,)",
@@ -4628,7 +4628,7 @@ private def driverArrowCases : IO (Array Json) := do
     "(x = y => y) => x", "([x,,y], {z: w}) => y", "(x)\n=> x", "async /*π*/ (x) => await x",
     "(x) => async (y) => await y", "async () => (x) => x", "(x) => ((x))",
     "(x: T) => x", "(x): T => x", "(x): x is T => x", "(x) => {}", "async (x) => {}",
-    "(x = y => {}) => x", "<T,>(x:T) => x", "async <T,>(x:T) => x",
+    "(x) => {class C{}}", "(x = y => {class C{}}) => x", "<T,>(x:T) => x", "async <T,>(x:T) => x",
     "<T, in U, out V,>(x, y) => y", "<T extends +1>(x) => x", "<T = U>() => 0",
     "<T extends A<B>, U = T>(x) => x", "<T,>(x): U => x", "async <T,>() => {}",
     "<T,>(x) => <U,>(y) => x"]
