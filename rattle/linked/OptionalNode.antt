@@ -103,7 +103,7 @@ Node = Plan word_code project.tree-NodeId
 abbrev pub value : ℕ → Node
 value n = prefix yielding model.TokenKind-kw_yield-con parse-star-expressions (Enabled n)
 
-abbrev back : ℕ → Node
+abbrev pub back : ℕ → Node
 back n = depth word_code project.tree-NodeId
     (prefix returning model.TokenKind-kw_return-con parse-star-expressions (Enabled n))
 

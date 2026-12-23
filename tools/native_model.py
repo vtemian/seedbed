@@ -1896,6 +1896,23 @@ def keyword_statement(target):
     paths(target, "parser/statement", "keyword_statement", signature, "KeywordStatement", "Checked",
           "statement_model", ("-then-not-starts_keyword_statement",),
           ("source.now", "state.old", "state.new", "pos", "budget", "which"), recursive=True)
+    paths(target, "parser/statement", "keyword_statement", signature, "KeywordCases", "Case",
+          "keyword_case", ("-then-not-starts_keyword_statement",),
+          ("source.now", "state.old", "state.new", "pos", "budget", "which"), recursive=True, label="action")
+
+    def step(n, fallback):
+        tag = native_choices.KEYWORDS[n - 1]
+        suffix = f"-{n}" if n > 1 else ""
+        term = f"known.keyword_statement-found{suffix}.ensures.action model.KeywordStatement-{tag}-con refl"
+        return choice_evidence("keyword_statement", fallback, term, occurrence=n)
+
+    last = f"model.KeywordStatement-{native_choices.KEYWORDS[-1]}-con"
+    facts = native_choices.ordered(range(1, len(native_choices.KEYWORDS) + 1), step,
+                                   f"(known.keyword_statement.ensures.action {last} refl)")
+    name = "keyword_statements"
+    paths(target, "parser/statement", name, pattern_signature(name).removeprefix("pub(super) "),
+          "KeywordCases", "Keywords", "keyword_cases", tuple(k for k in facts if k), MEMO_ARGS[:-1],
+          recursive=True, evidence=facts, label="action")
 
 
 COMPOUND = ("function_def", "if", "class_def", "with", "for", "try", "while")
@@ -3944,7 +3961,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Columns", "LeadStep", "Leading",
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
-               "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
+               "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "KeywordCases", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "SliceInput", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",

@@ -972,6 +972,13 @@ with an optional assertion message or exception cause. A missing
 suffix leaves the end at the first expression. An error in either
 child propagates. Only a miss can retry the bare `raise` alternative.
 
+`linked/KeywordCases.antt` follows all eleven keyword alternatives in
+order. It extends the existing keyword proof to `return`, `raise`,
+`yield` and `assert` under the corresponding expression conditions.
+Only a matching keyword requires the child proof. A miss restores
+the position while keeping the new parser state. A matching `del`
+still lies outside this contract.
+
 `linked/AtomGate.antt` selects the string parser for ordinary,
 formatted and template string tokens. A string start requires the
 existing cache or depth condition for `parse_strings`. Each of the

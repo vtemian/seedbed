@@ -128,7 +128,7 @@ mod _ (t : model.TokenKind) (k : Pair) (f : Rule) (P : Domain) where
 abbrev raised : Node
 raised = paired model.TokenKind-kw_raise-con exception raise_cause raise_cause-plan.1
 
-abbrev checked : Node
+abbrev pub checked : Node
 checked = depth word_code project.tree-NodeId
     (paired model.TokenKind-kw_assert-con assertion assert_message assert_message-plan.1)
 
@@ -149,7 +149,7 @@ bare_model xs old new i d r h _ src s p b bytes same pos budget =
         s p model.TokenKind-kw_raise-con (finish s k p) same pos refl
         (λ a e end. a s k p e same refl pos end)
 
-abbrev retry : Node
+abbrev pub retry : Node
 retry = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId raise_with_exception raised.1
     (simple, λ _ _ _ _. Unit {0}, Bare, bare_model))
 

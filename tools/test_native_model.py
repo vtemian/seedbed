@@ -1682,6 +1682,16 @@ class ImplementationLinks(unittest.TestCase):
         linked = source.read_text()
         self.assertIn("guards.holds-statement-starts_keyword_statement state.now pos which", linked)
         self.assertIn("keywordstatement.Checked source.now state.old state.new pos budget which result", linked)
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known = keyword_cases "), 21)
+        for n, tag in enumerate(native_choices.KEYWORDS, 1):
+            suffix = f"-{n}" if n > 1 else ""
+            paths = ("",) if n == len(native_choices.KEYWORDS) else (f"-in-Some{suffix}", f"-in_err-found{suffix}")
+            for path in paths:
+                key = f"keyword_statements-returns{path}-clause-action known = "
+                branch = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual(branch.count(".ensures.action"), n)
+                self.assertIn(f".ensures.action model.KeywordStatement-{tag}-con refl", branch)
         for path in ("-then-not-starts_keyword_statement", ""):
             self.assertIn(f"parser-statement-keyword_statement-returns{path}-clause-model known = statement_model",
                           self.lib.read_text())

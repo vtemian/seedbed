@@ -39,7 +39,7 @@ Supported model.KeywordStatement-global-con = Unit {0}
 Supported model.KeywordStatement-nonlocal-con = Unit {0}
 Supported _ = ⊥
 
-abbrev child : model.KeywordStatement → Rule
+abbrev pub child : model.KeywordStatement → Rule
 child w src s p d = starts-keyword-statement-match_1 (λ _. Run match_code) w
     (λ _. parse_return_stmt src s p d) (λ _. parse_import_stmt src s p d) (λ _. parse-raise_stmt src s p d)
     (λ _. parse-pass_stmt src s p d) (λ _. parse_del_stmt src s p d) (λ _. parse_yield_stmt src s p d)
@@ -58,7 +58,7 @@ Selected rt.parser-statement-KeywordStatement.Global xs old new i d r = Global o
 Selected rt.parser-statement-KeywordStatement.Nonlocal xs old new i d r = Nonlocal old new i d r
 Selected _ _ _ _ _ _ _ = Unit {0}
 
-apply : (w : model.KeywordStatement) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+pub apply : (w : model.KeywordStatement) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     Supported w → Selected (project.parser-statement-KeywordStatement w) xs old new i d r →
     Exact (child w) xs old new i d r
 apply model.KeywordStatement-import-con xs old new i d r ready h = h
@@ -81,16 +81,23 @@ Checked xs old new i d k r = Cases xs old new i d k r ×
     ((w : model.KeywordStatement) → k ≡ project.parser-statement-KeywordStatement w →
         (starts old i k → Supported w) → Exact (dispatch w) xs old new i d r)
 
-pub statement_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (k : Which) (r : NativeStep) →
-    Cases xs old new i d k r → Checked xs old new i d k r
-statement_model xs old new i d k r h = (h, λ w tag ready src s p b bytes same pos depth.
+pub route : (w : model.KeywordStatement) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (¬ starts old i (project.parser-statement-KeywordStatement w) → Miss old new r) →
+    (starts old i (project.parser-statement-KeywordStatement w) → Exact (child w) xs old new i d r) →
+    Exact (dispatch w) xs old new i d r
+route w xs old new i d r missing called src s p b bytes same pos depth =
     let key = project.parser-statement-KeywordStatement w in
-    let a = subst (λ P. P) (λ j. Cases xs (same j) new (pos j) d (tag j) r) h in
-    let ok = subst (λ P. P → Supported w) (λ j. starts (same j) (pos j) (tag j)) ready in
     let z = tested (state_code step_code) (starts-keyword-statement s p w) (child w src s p b) (miss s)
         (update (result hit project.error-ParseError)) (r, new) (starts (project.parser-Parser s) (count p) key)
         (probe s p w)
-        (λ hit. apply w xs (project.parser-Parser s) new (count p) d r (ok hit) (a.1 hit)
-            src s p b bytes refl refl depth)
-        (λ miss. absent s new r (a.0 miss)) in
-    (z.0, keyword-statement-eq_def src s p b w ∙ z.1, z.2))
+        (λ seen. called (coe 1 0 (j. starts (same j) (pos j) key) seen) src s p b bytes same pos depth)
+        (λ bad. let a = missing (λ seen. bad (coe 0 1 (j. starts (same j) (pos j) key) seen)) in
+            absent s new r (a.0, a.1 ∙ same)) in
+    (z.0, keyword-statement-eq_def src s p b w ∙ z.1, z.2)
+
+pub statement_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (k : Which) (r : NativeStep) →
+    Cases xs old new i d k r → Checked xs old new i d k r
+statement_model xs old new i d k r h = (h, λ w tag ready.
+    let a = subst (λ u. Cases xs old new i d u r) tag h in
+    let ok = subst (λ u. starts old i u → Supported w) tag ready in
+    route w xs old new i d r a.0 (λ seen. apply w xs old new i d r (ok seen) (a.1 seen)))

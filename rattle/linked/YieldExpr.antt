@@ -36,7 +36,7 @@ abbrev pub expression : ℕ → Node
 expression n = depth word_code project.tree-NodeId (alt word_code project.tree-NodeId yield_from (source n).1
     (leaf word_code project.tree-NodeId yield_value (value n).1))
 
-abbrev line : ℕ → Node
+abbrev pub line : ℕ → Node
 line n = depth word_code project.tree-NodeId (direct parse_yield_expr (expression n).1 statement)
 
 abbrev pub annotated : ℕ → Node
