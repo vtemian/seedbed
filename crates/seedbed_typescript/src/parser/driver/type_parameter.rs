@@ -424,7 +424,7 @@ mod tests {
         let Err(StageError::Pending(target)) = probe_incremental(src, &mut s, q, PARAM) else {
             panic!("expected a pending child in {text}")
         };
-        assert!(matches!(target, Rule::Node(NodeRule::Block)));
+        assert!(matches!(target, Rule::Node(NodeRule::ExportedDeclaration)));
         assert_eq!(s.log.checkpoint(), 1);
         assert_eq!(s.log.token(0).unwrap().span.stop, 1);
         assert!(s.log.token(1).is_none());
@@ -433,11 +433,11 @@ mod tests {
     #[test]
     fn pending_constraints_and_defaults_restore_the_previous_prefix() {
         for text in [
-            "p const T = {[K in X]: T; get x(){}}",
-            "p in T extends {[K in U]: T; get x(){}}",
-            "p T extends -1 = {[K in X]: T; get x(){}}",
-            "p out T extends +x = {[K in Y]: T; get x(){}}",
-            "p T extends +x(z => {})",
+            "p const T = {[K in X]: T; get x(){class C{}}}",
+            "p in T extends {[K in U]: T; get x(){class C{}}}",
+            "p T extends -1 = {[K in X]: T; get x(){class C{}}}",
+            "p out T extends +x = {[K in Y]: T; get x(){class C{}}}",
+            "p T extends +x(z => {class C{}})",
         ] {
             check_pending(text, Mode::Ts);
             check_pending(text, Mode::Tsx);

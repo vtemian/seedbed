@@ -122,14 +122,16 @@ fn decorators_accept_only_initial_optional_brackets() {
 #[test]
 fn pending_after_committed_links_rewinds_the_entire_prefix() {
     let mut s = Parser::empty(Mode::Ts);
-    let src = b"p a?.x!!(t=>{})";
+    let src = b"p a?.x!!(t=>{class C{}})";
     let mut q = request();
     let id = Rule::Node(NodeRule::IdentifierReference);
     assert!(probe_incremental(src, &mut s, q, id).is_ok());
     q.pos = 1;
     assert!(matches!(
         probe_incremental(src, &mut s, q, LEFT),
-        Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+        Err(StageError::Pending(Rule::Node(
+            NodeRule::ExportedDeclaration
+        )))
     ));
     assert_eq!(s.log.checkpoint(), 1);
 }

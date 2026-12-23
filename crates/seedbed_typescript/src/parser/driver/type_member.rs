@@ -169,12 +169,14 @@ mod tests {
         let mut s = Parser::empty(Mode::Tsx);
         assert!(matches!(
             probe_incremental(
-                b"x; readonly [x=>{}]: number",
+                b"x; readonly [x=>{class C{}}]: number",
                 &mut s,
                 request(),
                 Rule::Items(ItemsRule::TypeMemberList),
             ),
-            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::ExportedDeclaration
+            )))
         ));
         assert_eq!(s.log.checkpoint(), 0);
     }

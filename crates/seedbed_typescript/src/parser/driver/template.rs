@@ -340,19 +340,29 @@ mod tests {
     #[test]
     fn pending_child_rewinds_head_and_previous_spans() {
         for (src, rule, depth, expected) in [
-            ("p `a${v=>{}}`", ORDINARY, 16, NodeRule::Block),
-            ("p `${yield}a${v=>{}}`", TAGGED, 16, NodeRule::Block),
             (
-                "p `a${number}${{[K in T]: U; get x(){}}}`",
-                TYPE,
-                64,
-                NodeRule::Block,
+                "p `a${v=>{class C{}}}`",
+                ORDINARY,
+                32,
+                NodeRule::ExportedDeclaration,
             ),
             (
-                "p {[K in T]: U; get x(){}}}`",
+                "p `${yield}a${v=>{class C{}}}`",
+                TAGGED,
+                32,
+                NodeRule::ExportedDeclaration,
+            ),
+            (
+                "p `a${number}${{[K in T]: U; get x(){class C{}}}}`",
+                TYPE,
+                64,
+                NodeRule::ExportedDeclaration,
+            ),
+            (
+                "p {[K in T]: U; get x(){class C{}}}}`",
                 TYPE_SPAN,
                 64,
-                NodeRule::Block,
+                NodeRule::ExportedDeclaration,
             ),
         ] {
             let src = src.as_bytes();

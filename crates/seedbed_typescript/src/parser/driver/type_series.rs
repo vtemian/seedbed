@@ -355,9 +355,9 @@ mod tests {
     #[test]
     fn pending_rewinds_both_levels_to_the_existing_prefix() {
         for text in [
-            "p number | string & {[K in T]: U; get x(){}}",
-            "p number | () => {[K in T]: U; get x(){}}",
-            "p & new () => {[K in T]: U; get x(){}}",
+            "p number | string & {[K in T]: U; get x(){class C{}}}",
+            "p number | () => {[K in T]: U; get x(){class C{}}}",
+            "p & new () => {[K in T]: U; get x(){class C{}}}",
         ] {
             let src = text.as_bytes();
             let mut s = Parser::empty(Mode::Ts);
@@ -367,7 +367,9 @@ mod tests {
             q.pos = 1;
             assert!(matches!(
                 probe_incremental(src, &mut s, q, UNION),
-                Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+                Err(StageError::Pending(Rule::Node(
+                    NodeRule::ExportedDeclaration
+                )))
             ));
             assert_eq!(s.log.checkpoint(), 1);
             assert!(s.log.token(1).is_none());
