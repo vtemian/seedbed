@@ -1114,6 +1114,17 @@ Only the rescan under the `jsdocNamepath` goal enters the trace.
 An extended namepath requires an immediate token boundary. Leading trivia
 on the next token or a lexical error there fails this check at the path end.
 
+The `modifier` reader commits only the keyword. Lookahead checks the next
+tokens before validating escapes. For example, `export default async function`
+allows a line break after `default` and forbids one between `async` and
+`function`. The two context flags distinguish `const enum` from a type
+parameter modifier and keep a static block available to the class parser.
+
+The `qualified_name` rule reads a dot and the right side of a type name.
+A single `<` leaves the dot for the type arguments in `A.<T>`. A type probe
+can return a zero-width missing identifier at the end of the dot. It can
+also keep a private name that ordinary type parsing rejects at its end.
+
 JSX fragments use the entry context for the opening angle and the child
 goal for the closing `</`. Both read `>` under the tag goal. An opening
 angle can start an element instead, so a missing `>` commits only after
