@@ -172,7 +172,7 @@ example : (match generatorAt .new_expression "new.target" 2,
     | _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .primary_expression "new C" 3, generatorAt .primary_expression "{}" 5 with
-    | .fail (.pending .member_expression), .fail (.pending .get_accessor) => true
+    | .fail .exhausted, .fail (.pending .get_accessor) => true
     | _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .property "...yield" 3, generatorAt .property "x" 2 with
@@ -211,5 +211,15 @@ example : (match generatorAt .optional_chain "?.x" 2, generatorAt .optional_chai
     generatorAt .optional_chain "?.3" 1 with
     | .fail (.pending .optional_suffix), .fail .exhausted, .fail .miss => true
     | _, _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .member_expression "C.x(yield)" 4,
+    generatorAt .left_hand_side "C.x(yield)" 6, generatorAt .new_expression "new C.x(yield)" 6 with
+    | .hit n 3 _, .hit c 10 _, .hit ctor 14 _ =>
+      n.kind == .propertyAccessExpression && c.kind == .callExpression && ctor.kind == .newExpression
+    | _, _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .new_expression "new C ?.x" 6, generatorAt .left_hand_side "C ?.x" 6 with
+    | .fail (.syntaxError 6), .fail (.pending .optional_suffix) => true
+    | _, _ => false) = true := by decide +kernel
 
 end Spec.TypeScript.Full.DriverExamples
