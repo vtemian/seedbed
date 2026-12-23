@@ -490,6 +490,44 @@ def conditional(target):
           tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="condition")
 
 
+def lambda_expression(target):
+    finish = """(elim known.match-params.branch [
+        | inl way ↦ (Some way.in-Some-params.field-0, way.in-Some-params.is,
+            grind only (way.args-is, way.state-is, known.finish.ensures.model))
+        | inr way ↦ (None, way.in-None-params.is,
+            (way.borrow-empty_arguments.new, Ok way.in_ok-args.field-0,
+            grind only (way.empty_arguments-args.ensures.model, way.in_ok-args.is),
+            grind only (way.args-is, way.state-is, known.finish.ensures.model)))
+      ])"""
+    actions = {"": finish, "-in_err-args": """(None, known.in-None-params.is,
+        (known.borrow-empty_arguments.new, Err known.in_err-args.field-0,
+        grind only (known.empty_arguments-args.ensures.model, known.in_err-args.is), grind default_tactic))"""}
+    tail = {"-then-not-at-2": "inr (grind default_tactic)"}
+    for path, outcome in hit_outcomes(actions, repeat=True).items():
+        tail[path] = f"""inl (grind default_tactic, (known.borrow-parse_expression.new,
+            known.parse_expression-found.result, known.parse_expression-found.ensures.lookup, {outcome}))"""
+    calls = {"-in_err-found": "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)"}
+    for path, body in tail.items():
+        calls[path] = f"""inr (known.in_ok-found.field-0, known.in_ok-found.is,
+            ((known.match-found.value-field-0, known.match-found.value-field-1),
+            elim known.match-found.branch [
+              | inl way ↦ grind only (way.in-Some.is, way.value-field-0-is, way.value-field-1-is)
+              | inr way ↦ grind only (way.in-None.is, way.value-field-0-is, way.value-field-1-is)
+            ], {body}))"""
+    arms = {"-then-not-at": "λ _. inr (grind default_tactic)"}
+    for path, call in calls.items():
+        arms[path] = f"""λ ready. inl (grind default_tactic, (ready (grind default_tactic),
+            (known.borrow-parse_lambda_params.new, known.parse_lambda_params-found.result,
+            known.parse_lambda_params-found.ensures.ordered, {call})))"""
+    cases = native_choices.descending(arms)
+    paths(target, "parser/expression", "parse_lambdef", pattern_signature("parse_lambdef"), "LambdaExpr", "Lambda",
+          "lambda_model", tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases, label="lambda")
+    full = choice_evidence("conditional", "known.parse_lambdef.ensures.lambda", "known.conditional-found.ensures.condition")
+    signature = "fn expression_full(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
+    paths(target, "parser/expression", "expression_full", signature, "LambdaExpr", "Full", "full_model",
+          ("-in_err-found", "-in-Some"), MEMO_ARGS[:-1], recursive=True, evidence=full, label="full")
+
+
 def dotted_names(target):
     growth_loop(target)
     paths(target, "parser", "left_recursive", memo_signature("left_recursive"), "Dotted", "Left", "left_model",
@@ -3455,7 +3493,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
-               "FreshMemo", "Disjunction", "Conditional",
+               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr",
                "Guarded", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
@@ -3562,6 +3600,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     boolean(target)
     disjunction(target)
     conditional(target)
+    lambda_expression(target)
     augassign(target)
     single_node(target)
     constants(target)

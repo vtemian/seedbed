@@ -869,6 +869,12 @@ A child error propagates immediately. Only a complete conditional
 allocates an `IfExp` node. The alternative still needs a saved
 expression result or an exhausted depth budget.
 
+`linked/LambdaExpr.antt` follows `expression_full` into `parse_lambdef`
+only after a conditional miss. The lambda keyword test works at
+any depth. After that keyword, the current parameter proof requires
+at most one remaining depth unit. The body uses the same expression
+cache condition as a conditional alternative.
+
 `linked/StopGrowth.antt` checks the stopping decision for every rule,
 position and candidate end. Only a primary expression with an end
 different from the start can stop early. A following dot, opening
