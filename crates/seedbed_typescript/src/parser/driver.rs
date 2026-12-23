@@ -48,6 +48,7 @@ mod type_parameter_name;
 mod type_postfix;
 mod type_predicate;
 mod type_primary;
+mod type_query;
 mod type_reference;
 mod type_series;
 mod unary;
@@ -575,6 +576,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::ParenthesizedType) => type_group::start(src, state, inner),
         Rule::Node(NodeRule::PrimaryType) => type_primary::start(inner),
         Rule::Node(NodeRule::TypeReference) => type_reference::start(src, state, inner),
+        Rule::Node(NodeRule::TypeQuery) => type_query::start(src, state, inner),
         Rule::Node(_)
         | Rule::Items(_)
         | Rule::Delimited(_)
