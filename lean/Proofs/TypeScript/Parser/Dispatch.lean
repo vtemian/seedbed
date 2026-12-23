@@ -31,6 +31,9 @@ import Proofs.TypeScript.Parser.FullJsxTag
 import Proofs.TypeScript.Parser.FullJsxClosing
 import Proofs.TypeScript.Parser.FullEntity
 import Proofs.TypeScript.Parser.FullSpecifier
+import Proofs.TypeScript.Parser.FullNamedList
+import Proofs.TypeScript.Parser.FullModuleChoice
+import Proofs.TypeScript.Parser.FullImportClause
 import Spec.TypeScript.Full.Stage
 open Aeneas Aeneas.Std Result
 
@@ -182,6 +185,11 @@ private def route (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rul
   | .entity_name => liftAt (entity.parse_entity_name src s q)
   | .import_specifier => liftNode (specifier.parse_import_specifier src s q)
   | .export_specifier => liftNode (specifier.parse_export_specifier src s q)
+  | .named_imports => liftNode (named_list.parse_named_imports src s q)
+  | .named_exports => liftNode (named_list.parse_named_exports src s q)
+  | .named_bindings => liftNode (clause.parse_named_bindings src s q)
+  | .export_clause => liftNode (clause.parse_export_clause src s q)
+  | .import_clause => liftNode (clause.parse_import_clause src s q)
   | _ => deferred s q d
 
 private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
@@ -249,6 +257,11 @@ private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · exact liftAt_spec (entity.parse_entity_name_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (specifier.parse_import_specifier_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (specifier.parse_export_specifier_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (named_list.parse_named_imports_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (named_list.parse_named_exports_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (clause.parse_named_bindings_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (clause.parse_export_clause_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (clause.parse_import_clause_spec src s q ctx hm hc h h32)
   · contradiction
 
 theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)

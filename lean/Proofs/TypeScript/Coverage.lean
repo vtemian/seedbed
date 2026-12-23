@@ -56,6 +56,9 @@ import Proofs.TypeScript.Parser.Expressions
 import Proofs.TypeScript.Parser.FullNames
 import Proofs.TypeScript.Parser.FullTypeWord
 import Proofs.TypeScript.Parser.FullPrimitive
+import Proofs.TypeScript.Parser.FullNamedList
+import Proofs.TypeScript.Parser.FullModuleChoice
+import Proofs.TypeScript.Parser.FullImportClause
 import Proofs.TypeScript.Parser.FullEntity
 import Proofs.TypeScript.Parser.FullSpecifier
 import Proofs.TypeScript.Parser.FullJsxMember
@@ -720,6 +723,51 @@ theorem coverage.parse_label_identifier : ∀ (src : Slice U8) (s : parser.full.
       parser.full.NodePost (specSource src) s r out
         (Initial.run Full.grammar (specSource src) q.depth.val .label_identifier ctx q.pos.val) ⦄ :=
   @parser.primary.parse_label_identifier_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_named_imports : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.named_list.parse_named_imports src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .named_imports ctx q.pos.val) ⦄ :=
+  @parser.named_list.parse_named_imports_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_named_exports : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.named_list.parse_named_exports src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .named_exports ctx q.pos.val) ⦄ :=
+  @parser.named_list.parse_named_exports_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_named_bindings : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.clause.parse_named_bindings src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .named_bindings ctx q.pos.val) ⦄ :=
+  @parser.clause.parse_named_bindings_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_export_clause : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.clause.parse_export_clause src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .export_clause ctx q.pos.val) ⦄ :=
+  @parser.clause.parse_export_clause_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_import_clause : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.clause.parse_import_clause src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .import_clause ctx q.pos.val) ⦄ :=
+  @parser.clause.parse_import_clause_spec
 
 open Spec.TypeScript in
 theorem coverage.parse_entity_name : ∀ (src : Slice U8) (s : parser.full.Parser)
