@@ -79,7 +79,8 @@ theorem finish_spec (h : Ready src s t tail.lead ctx v first)
     have hd : full.decodeNode (specSource src) (full.decode (specSource src) out.nodes.val) n =
         some (Full.aliasNode ctx v ps ty ending.val) := by
       rw [full.decodeNode, ite_eq_left ⟨low, hi⟩]
-      simp [n, h.context, ident, types, value, Full.aliasNode, h.valid.first] <;> rfl
+      simp [n, h.context, ident, types, value, Full.aliasNode, h.valid.first]
+      rfl
     have span : (Full.aliasNode ctx v ps ty ending.val).span = specSpan n.span := by
       change (⟨v.1.span.start, ending.val⟩ : Span) = _
       rw [h.valid.first]
