@@ -25,7 +25,7 @@ theorem namedItemsReply_committed : namedItemsReply src ctx pos d importing ≠ 
     cases hr : namedRest src ctx next d importing pos [value] (src.length - next + 1) with
     | hit => simp [prependReply]
     | fail reason =>
-      cases reason <;> try simp [prependReply]
+      cases reason <;> simp [prependReply]
       exact namedRest_committed hr
 
 theorem eval_namedItems :

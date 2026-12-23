@@ -11,7 +11,7 @@ private theorem finish_committed {src : Source} {ctx : Initial.Context} {importi
     Initial.prependReply tr (Full.namedFinish src ctx importing start items) ≠ .fail .miss := by
   cases he : Full.namedFinish src ctx importing start items with
   | fail reason =>
-    cases reason <;> try simp [Initial.prependReply]
+    cases reason <;> simp [Initial.prependReply]
     exact Full.namedFinish_committed he
   | hit => simp [Initial.prependReply]
 
@@ -67,7 +67,7 @@ theorem named_list_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         cases e
         case Miss => exact False.elim (Full.namedItemsReply_committed post.2)
         case TooLarge => exact post
-        all_goals rw [post]; rfl
+        all_goals rw [show (specToken left).span.stop = left.span.stop.val by rfl, post]; rfl
       | Ok items =>
         obtain ⟨v, _, tr, hit, rel, tokens⟩ := post
         have span := Full.namedItemsReply_span hit

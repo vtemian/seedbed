@@ -48,7 +48,7 @@ theorem namedGather_committed :
       · cases hg : gather (namedPairReply src ctx d importing) next fuel with
         | hit => simp
         | fail reason =>
-          cases reason <;> try simp
+          cases reason <;> simp
           exact ih (pos := next) hg
 
 def namedRest (src : Source) (ctx : Context) (pos d : Nat) (importing : Bool)
@@ -65,7 +65,7 @@ theorem namedRest_committed : namedRest src ctx pos d importing start values fue
   unfold namedRest
   cases hg : gather (namedPairReply src ctx d importing) pos fuel with
   | fail reason =>
-    cases reason <;> try simp
+    cases reason <;> simp
     exact namedGather_committed hg
   | hit pairs last more =>
     dsimp only

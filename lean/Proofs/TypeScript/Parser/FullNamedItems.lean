@@ -30,7 +30,7 @@ theorem named_items_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     have progress := Full.namedEntry_progress hi hit
     rw [hit]
     step with alloc.vec.Vec.push_spec (alloc.vec.Vec.new full.NodeId) item.id
-      (by scalar_tac) as ⟨ids, hid⟩
+      (by change 0 < Usize.max; scalar_tac) as ⟨ids, hid⟩
     let items : full.Items := ⟨⟨q.pos, item.span.stop⟩, ids, false⟩
     have empty : full.Resolved (specSource src) t [] [] := rfl
     have rel : full.Resolved (specSource src) t ids.val [v] := by
