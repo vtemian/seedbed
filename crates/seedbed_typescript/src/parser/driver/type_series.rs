@@ -1,9 +1,10 @@
 use super::{
-    Frame, Reply, Step, TypeFrame, annotation, failed, list, pending, publish, type_operator,
+    Frame, Reply, Step, TypeFrame, annotation, cursor, failed, list, pending, publish,
+    type_operator,
 };
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
+use crate::parser::full::{Kind, Node, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
@@ -102,21 +103,21 @@ fn wrap(state: &mut Parser, level: Level, list: list::Head, span: Span) -> Step 
     )
 }
 
-fn finish(state: &mut Parser, head: Head, item: Parsed) -> Step {
+fn finish(state: &mut Parser, head: Head, item: cursor::Read) -> Step {
     let Some(start) = head.start else {
-        return Step::Done(Ok(Value::Node(item)));
+        return cursor::done(item);
     };
-    let stop = item.span.stop;
-    let list = list::append(head.list, item, stop, false);
+    let stop = item.stop;
+    let list = list::append(head.list, item.node, stop, false);
     wrap(state, head.level, list, Span { start, stop })
 }
 
-fn another(state: &mut Parser, head: Head, item: Parsed, op: Token) -> Step {
+fn another(state: &mut Parser, head: Head, item: cursor::Read, op: Token) -> Step {
     let start = match head.start {
         Some(pos) => pos,
-        None => item.span.start,
+        None => item.node.span.start,
     };
-    let list = list::append(head.list, item, item.span.stop, false);
+    let list = list::append(head.list, item.node, item.stop, false);
     separate(
         state,
         Head {
@@ -128,8 +129,8 @@ fn another(state: &mut Parser, head: Head, item: Parsed, op: Token) -> Step {
     )
 }
 
-fn advance(src: &[u8], state: &mut Parser, head: Head, item: Parsed) -> Step {
-    let token = match scan(src, item.span.stop, Goal::Normal, state.mode) {
+fn advance(src: &[u8], state: &mut Parser, head: Head, item: cursor::Read) -> Step {
+    let token = match scan(src, item.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
@@ -157,7 +158,15 @@ fn fallback(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
                 context: head.list.context,
             };
             return match annotation::missing(state, child) {
-                Step::Done(Ok(Value::Node(n))) => advance(src, state, head, n),
+                Step::Done(Ok(Value::Node(node))) => advance(
+                    src,
+                    state,
+                    head,
+                    cursor::Read {
+                        node,
+                        stop: node.span.stop,
+                    },
+                ),
                 other @ (Step::Call(..) | Step::Done(_)) => other,
             };
         }
@@ -180,7 +189,7 @@ fn retry(src: &[u8], state: &mut Parser, head: Head, phase: Phase) -> Step {
     }
 }
 
-fn accept(src: &[u8], state: &mut Parser, head: Head, phase: Phase, item: Parsed) -> Step {
+fn accept(src: &[u8], state: &mut Parser, head: Head, phase: Phase, item: cursor::Read) -> Step {
     if head.list.context.type_probe {
         return advance(src, state, head, item);
     }
@@ -200,10 +209,13 @@ pub(super) fn resume(
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::Node(item)) => accept(src, state, head, phase, item),
+        Ok(value) => match cursor::unpack(&value) {
+            Some(item) => accept(src, state, head, phase, item),
+            None => Step::Done(Ok(value)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => retry(src, state, head, phase),
         Err(StageError::Pending(target)) => pending(state, head.list.saved, target),
-        other => Step::Done(other),
+        other @ Err(_) => Step::Done(other),
     }
 }
 
@@ -226,6 +238,26 @@ mod tests {
                 ..Context::root()
             },
         }
+    }
+
+    #[test]
+    fn singleton_keeps_the_cursor_and_series_end_at_the_last_consumed_byte() {
+        for rule in [INTERSECTION, UNION] {
+            let mut s = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(b".x", &mut s, request(64, true), rule),
+                Ok(Value::At(n, 2)) if n.span.stop == 0
+            ));
+        }
+        let mut s = Parser::empty(Mode::Tsx);
+        let Ok(Value::Node(n)) = probe_incremental(b"A | .x", &mut s, request(64, true), UNION)
+        else {
+            panic!("expected a union")
+        };
+        let Kind::UnionType(ref items) = s.node(n.id).unwrap().kind else {
+            panic!("expected a union wrapper")
+        };
+        assert_eq!((n.span.stop, items.span.stop), (6, 6));
     }
 
     fn singleton(mode: Mode, text: &str, rule: Rule, depth: usize) {

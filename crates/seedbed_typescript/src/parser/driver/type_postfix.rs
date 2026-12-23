@@ -1,6 +1,6 @@
-use super::{Frame, Reply, Step, TypeFrame, failed, pending, type_ahead, type_close};
+use super::{Frame, Reply, Step, TypeFrame, cursor, failed, pending, type_ahead, type_close};
 use crate::error::{LexError, ParseError};
-use crate::parser::dispatch::{StageError, Value};
+use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
@@ -101,15 +101,16 @@ fn bracket(
     append(state, prefix, stop, kind)
 }
 
-fn tail(src: &[u8], state: &mut Parser, head: Head, mut left: Parsed) -> Step {
+fn tail(src: &[u8], state: &mut Parser, head: Head, mut read: cursor::Read) -> Step {
     loop {
-        let item = match scan(src, left.span.stop, Goal::Normal, state.mode) {
+        let left = read.node;
+        let item = match scan(src, read.stop, Goal::Normal, state.mode) {
             Ok(t) => t,
             Err(e) => return failed(ParseError::Lexical(e)),
         };
         let form = match route(src, state.mode, head.inner.context, &item) {
             Ok(Some(form)) => form,
-            Ok(None) => return Step::Done(Ok(Value::Node(left))),
+            Ok(None) => return cursor::done(read),
             Err(e) => return failed(ParseError::Lexical(e)),
         };
         let pos = item.span.stop;
@@ -135,7 +136,12 @@ fn tail(src: &[u8], state: &mut Parser, head: Head, mut left: Parsed) -> Step {
             ),
         };
         match result {
-            Ok(item) => left = item,
+            Ok(node) => {
+                read = cursor::Read {
+                    node,
+                    stop: node.span.stop,
+                };
+            }
             Err(e) => return failed(e),
         }
     }
@@ -149,20 +155,36 @@ pub(super) fn after_index(
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::Node(index)) => match bracket(src, state, prefix, index.span.stop, Some(index)) {
-            Ok(item) => tail(src, state, prefix.head, item),
-            Err(e) => failed(e),
-        },
+        Ok(value) => {
+            let Some(index) = cursor::unpack(&value) else {
+                return Step::Done(Ok(value));
+            };
+            match bracket(src, state, prefix, index.stop, Some(index.node)) {
+                Ok(node) => tail(
+                    src,
+                    state,
+                    prefix.head,
+                    cursor::Read {
+                        node,
+                        stop: node.span.stop,
+                    },
+                ),
+                Err(e) => failed(e),
+            }
+        }
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError { offset: pos }),
         Err(StageError::Pending(target)) => pending(state, prefix.head.saved, target),
-        other => Step::Done(other),
+        other @ Err(_) => Step::Done(other),
     }
 }
 
 pub(super) fn after_head(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(item)) => tail(src, state, head, item),
-        other => Step::Done(other),
+        Ok(value) => match cursor::unpack(&value) {
+            Some(item) => tail(src, state, head, item),
+            None => Step::Done(Ok(value)),
+        },
+        other @ Err(_) => Step::Done(other),
     }
 }
 
@@ -196,6 +218,25 @@ mod tests {
                 ..Context::root()
             },
         }
+    }
+
+    #[test]
+    fn postfix_after_a_recovered_name_starts_at_its_consumed_cursor() {
+        let mut q = request(64);
+        q.context.type_probe = true;
+        let mut s = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            probe_incremental(b" .x", &mut s, q, POSTFIX),
+            Ok(Value::At(n, 3)) if n.span.stop == 0
+        ));
+        let Ok(Value::Node(n)) = probe_incremental(b" .x[]", &mut s, q, POSTFIX) else {
+            panic!("expected an array suffix")
+        };
+        assert_eq!(n.span.stop, 5);
+        let Kind::ArrayType(left) = s.node(n.id).unwrap().kind else {
+            panic!("expected an array type")
+        };
+        assert_eq!(s.node(left).unwrap().span.stop, 0);
     }
 
     #[test]

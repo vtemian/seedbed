@@ -1,7 +1,7 @@
-use super::{Frame, Next, Reply, Step, TypeFrame, annotation, failed, pending, publish};
+use super::{Frame, Next, Reply, Step, TypeFrame, annotation, cursor, failed, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request, TypeOperator};
+use crate::parser::full::{Context, Kind, Node, Parser, Request, TypeOperator};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
 use crate::scanner::scan;
@@ -48,28 +48,32 @@ pub(super) fn postfix(q: Request) -> Step {
     )
 }
 
-fn finish(state: &mut Parser, head: Head, operand: Parsed) -> Step {
-    publish(
+fn finish(state: &mut Parser, head: Head, operand: cursor::Read) -> Step {
+    cursor::publish(
         state,
         Node {
             span: Span {
                 start: head.span.start,
-                stop: operand.span.stop,
+                stop: operand.node.span.stop,
             },
             context: head.context,
-            kind: Kind::TypeOperator(head.operator, operand.id),
+            kind: Kind::TypeOperator(head.operator, operand.node.id),
         },
+        operand.stop,
     )
 }
 
 pub(super) fn after_operand(state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(n)) => finish(state, head, n),
+        Ok(value) => match cursor::unpack(&value) {
+            Some(item) => finish(state, head, item),
+            None => Step::Done(Ok(value)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
             offset: head.span.stop,
         }),
         Err(StageError::Pending(target)) => pending(state, head.saved, target),
-        other => Step::Done(other),
+        other @ Err(_) => Step::Done(other),
     }
 }
 
@@ -81,7 +85,14 @@ fn operand(src: &[u8], state: &mut Parser, head: Head, child: Request) -> Step {
         };
         if boundary(next.kind, true) {
             return match annotation::missing(state, child) {
-                Step::Done(Ok(Value::Node(n))) => finish(state, head, n),
+                Step::Done(Ok(Value::Node(node))) => finish(
+                    state,
+                    head,
+                    cursor::Read {
+                        node,
+                        stop: node.span.stop,
+                    },
+                ),
                 other @ (Step::Call(..) | Step::Done(_)) => other,
             };
         }
@@ -228,6 +239,18 @@ mod tests {
             probe_incremental(b"unique /*", &mut s, request(1, true), OPERATOR),
             Err(StageError::Parse(ParseError::Lexical(_)))
         ));
+    }
+
+    #[test]
+    fn probe_operator_ends_at_the_operand_span_and_keeps_the_qualified_cursor() {
+        let mut s = Parser::empty(Mode::Ts);
+        let Ok(Value::At(n, stop)) =
+            probe_incremental(b"keyof .x", &mut s, request(64, true), OPERATOR)
+        else {
+            panic!("expected a recovered operand")
+        };
+        assert_eq!((n.span.stop, stop), (5, 8));
+        assert!(matches!(s.node(n.id).unwrap().kind, Kind::TypeOperator(..)));
     }
 
     #[test]
