@@ -52,6 +52,7 @@ def driverRules : Rule → Bool
   | .type_arguments => true
   | .type_arguments_in_expression => true
   | .optional_chain => true
+  | .optional_suffix => true
   | .member_expression => true
   | .left_hand_side => true
   | .update_expression => true

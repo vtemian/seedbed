@@ -232,9 +232,16 @@ example : (match generatorAt .type_arguments "<>" 2,
       tr.tokens.map Token.goal == [.typeDelimiter, .typeDelimiter]
     | _, _, _ => false) = true := by decide +kernel
 
-example : (match generatorAt .optional_chain "?.x" 2, generatorAt .optional_chain "?.x" 1,
+example : (match generatorAt .optional_chain "?.x" 5, generatorAt .optional_chain "?.x" 1,
     generatorAt .optional_chain "?.3" 1 with
-    | .fail (.pending .optional_suffix), .fail .exhausted, .fail .miss => true
+    | .hit c 3 tr, .fail .exhausted, .fail .miss =>
+      c.questionDot.kind == .questionDotToken && c.first.stop == 3 && c.rest.isEmpty &&
+      tr.tokens.map Token.kind == [.questionDot, .identifier]
+    | _, _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .optional_suffix "x" 4, generatorAt .optional_suffix "x" 1,
+    generatorAt .optional_suffix "#x" 4 with
+    | .hit (.property n) 1 _, .fail .exhausted, .fail (.syntaxError 0) => n.kind == .identifier
     | _, _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .member_expression "C.x(yield)" 4,
@@ -244,7 +251,9 @@ example : (match generatorAt .member_expression "C.x(yield)" 4,
     | _, _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .new_expression "new C ?.x" 6, generatorAt .left_hand_side "C ?.x" 6 with
-    | .fail (.syntaxError 6), .fail (.pending .optional_suffix) => true
+    | .fail (.syntaxError 6), .hit n 5 tr =>
+      n.kind == .propertyAccessExpression && n.flags.optionalChain &&
+      tr.marks.contains ⟨.optional_suffix, "property", 4, 5⟩
     | _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .update_expression "x\n++" 8,

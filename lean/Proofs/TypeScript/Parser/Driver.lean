@@ -155,8 +155,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     ok (step, s)
   | .type_arguments => angle.start src s q .«Type»
   | .type_arguments_in_expression => angle.start src s q .Expression
-  | .optional_chain => do
-    let step ← member.optional src s.mode q
+  | .optional_chain => chain.start src s q
+  | .optional_suffix => do
+    let step ← optional.start s q
     ok (step, s)
   | .member_expression => do
     let step ← member.start s q .Member
@@ -351,8 +352,9 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact result
   · exact angle.start_spec src s q .«Type» ctx hm hc h h32 ih
   · exact angle.start_spec src s q .Expression ctx hm hc h h32 ih
+  · exact chain.start_spec src s q ctx hm hc h h32 ih
   · rw [beginRule]
-    apply WP.spec_bind (member.optional_spec src s q ctx hm hc h ih)
+    apply WP.spec_bind (optional.start_spec src s q ctx hm hc h h32 ih)
     intro next result
     rw [WP.spec_ok]
     exact result
