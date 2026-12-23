@@ -165,7 +165,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (owner 
     change candidate head .Primary ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
       (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
         .member_expression ctx q.pos.val)) next s ⦄
-    rw [Full.run_incremental_member_expression _ rfl rfl rfl]
+    rw [Full.run_incremental_member_expression _ rfl]
     exact primary_spec src s s head ctx hm hc h h32 ih rfl (.refl h) rfl
   | Left =>
     let head : Head := ⟨.Left, s.log.live, q⟩
@@ -173,7 +173,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (owner 
     change candidate head .Super ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
       (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
         .left_hand_side ctx q.pos.val)) next s ⦄
-    rw [Full.run_incremental_left_hand_side _ rfl rfl rfl, Full.eval_leftHead, Full.leftInitial]
+    rw [Full.run_incremental_left_hand_side _ rfl, Full.eval_leftHead, Full.leftInitial]
     refine candidate_spec src s s head .Super ctx hm hc h h32 ih rfl (.refl h) rfl _ ?_
     intro t ext ht
     rw [member.retry]

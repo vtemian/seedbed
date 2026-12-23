@@ -1,85 +1,74 @@
-import Proofs.TypeScript.Parser.DriverMemberAppend
-import Proofs.TypeScript.Parser.DriverYieldLex
+import Proofs.TypeScript.Parser.DriverMemberReplay
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.member.Path
 
 open Spec.TypeScript
 
-variable {p : Path} {t : full.Parser}
+variable {p : Path} {t u : full.Parser}
 
-private theorem Ready.chain_spec (h : p.Ready t) :
-    p.sends (Full.accessOptional p.ctx .left p.read p.cursor)
-      (.Call (.Chain .OptionalChain) p.child (.MemberChain p.input)) t := by
-  rw [Full.accessOptional]
-  apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Chain .OptionalChain))
-  intro r u post
-  change dispatch.StagePost (EntryRel p.source .optional_chain) t r u
-    (p.read .optional_chain p.ctx p.cursor) at post
-  obtain ⟨more, result⟩ := post
-  cases r with
-  | Ok =>
-    obtain ⟨_, _, _, hit, _⟩ := result
-    obtain ⟨_, miss⟩ : ∃ why, p.read .optional_chain p.ctx p.cursor = .fail why :=
-      Full.incremental_optional_chain_fail p.depth (extra := Full.driverRules) rfl rfl
-    rw [miss] at hit
-    contradiction
-  | Err err =>
-    cases err with
-    | Pending target =>
-      simp only [resume, after_chain, p.saved]
-      exact pending_spec p.valid (h.ext.trans more) (by rw [result.2]; rfl)
-    | Parse e =>
-      cases e <;> simp only [resume, after_chain, WP.spec_ok]
-      case Miss =>
-        rw [result.2]
-        exact (h.move more result.1).close
-      all_goals
-        apply Delivers.done
-        refine ⟨h.ext.trans more, ?_⟩
-      case TooLarge => exact result
-      all_goals rw [result]; rfl
+private theorem Ready.instantiation_projects (h : p.Ready t) (grow : full.Extends t u) {stop : Usize}
+    (progress : p.cursor < stop.val ∧ stop.val ≤ p.source.length)
+    {items : full.Items} {args : Initial.Items Full.Node}
+    (rm : full.resolveItems p.source (full.decode p.source u.nodes.val) items = some args) :
+    p.Projects u stop (.instantiation args) (.ExpressionWithTypeArguments p.left.id items) := by
+  have lm := (h.rel.grow grow).2.2
+  unfold full.Means at lm
+  rw [Projects, full.decodeNode, ite_eq_left (h.parent_bounds progress)]
+  simp only [parent, p.context, lm, rm, build, Full.Suffix.apply, Full.Suffix.build, h.rel.2.1]
+  rfl
 
-private theorem Ready.angle_miss (h : p.Ready t) :
-    after_angle t p.input (.Err (.Parse .Miss)) ⦃ next u =>
-      p.sends (Full.accessOptional p.ctx p.site p.read p.cursor) next u ⦄ := by
-  cases owner : p.head.owner <;>
-    simp only [after_angle, input, site, owner, Owner.site, request, Std.bind_ok, WP.spec_ok]
-  · exact h.close
-  · exact h.chain_spec
-
-private theorem Ready.angles_spec (h : p.Ready t) :
-    p.sends (Full.accessAngles p.ctx p.site p.read p.cursor)
+private theorem Ready.angles_spec (h : p.Ready t) (recur : p.Recur) :
+    p.sends (Full.accessAngles p.source p.ctx p.site p.read p.cursor)
       (.Call (.Delimited .TypeArgumentsInExpression) p.child (.MemberAngle p.input)) t := by
   rw [Full.accessAngles]
   apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Delimited .TypeArgumentsInExpression))
-  intro r u post
-  change dispatch.StagePost (EntryRel p.source .type_arguments_in_expression) t r u
+  intro r out post
+  change dispatch.StagePost (dispatch.DelimitedValue p.source) t r out
     (p.read .type_arguments_in_expression p.ctx p.cursor) at post
-  obtain ⟨more, result⟩ := post
+  obtain ⟨more, reply⟩ := post
+  have grow := h.ext.trans more
+  rw [resume]
   cases r with
-  | Ok =>
-    obtain ⟨_, _, _, hit, _⟩ := result
-    obtain ⟨_, miss⟩ : ∃ why, p.read .type_arguments_in_expression p.ctx p.cursor = .fail why :=
-      Full.incremental_type_arguments_in_expression_fail p.depth (extra := Full.driverRules) rfl rfl
-    rw [miss] at hit
-    contradiction
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [resume, after_angle, p.saved]
-      exact pending_spec p.valid (h.ext.trans more) (by rw [result.2]; rfl)
+      simp only [after_angle, p.saved]
+      exact pending_spec p.valid grow (by rw [reply.2]; rfl)
     | Parse e =>
       cases e
       case Miss =>
-        rw [resume, result.2]
-        exact (h.move more result.1).angle_miss
+        rw [reply.2]
+        simp only [after_angle]
+        apply WP.spec_bind (h.move more reply.1).preview_spec
+        intro k done
+        rw [WP.spec_ok]
+        exact done
       all_goals
-        simp only [resume, after_angle, WP.spec_ok]
+        simp only [after_angle, WP.spec_ok]
         apply Delivers.done
-        refine ⟨h.ext.trans more, ?_⟩
-      case TooLarge => exact result
-      all_goals rw [result]; rfl
+        refine ⟨grow, ?_⟩
+      case TooLarge => exact reply
+      all_goals rw [reply]; rfl
+  | Ok x =>
+    obtain ⟨value, stop, tr, hit, ⟨span, items, rfl, rel⟩, tokens⟩ := reply
+    have progress := Full.incremental_progress (r := .type_arguments_in_expression) rfl h.bounds.2 hit
+    rw [rel.cursor] at progress
+    rw [hit, rel.cursor]
+    simp only [after_angle, Full.accessInstantiation]
+    apply WP.spec_bind (p.following_spec out.mode span.stop (p.mode.trans (congrArg specMode grow.1.symm)))
+    intro check eq
+    rw [← eq]
+    cases check with
+    | Exhausted =>
+      simp only [failed, Std.bind_ok, WP.spec_ok]
+      exact Delivers.done ⟨grow, rfl⟩
+    | Property =>
+      simp only [Following.check, failed, Std.bind_ok, WP.spec_ok, rel.outer]
+      exact Delivers.done ⟨grow, rfl⟩
+    | Absent =>
+      exact h.append_spec recur _ (.instantiation value.items) _ _ more progress tokens
+        (h.instantiation_projects more progress rel.inner.2)
 
 theorem Ready.non_null_spec (h : p.Ready t) (recur : p.Recur) :
     non_null p.src t p.input ⦃ next u =>
@@ -106,7 +95,7 @@ theorem Ready.non_null_spec (h : p.Ready t) (recur : p.Recur) :
       have no : ¬ (specTokenKind x.kind = .bang ∧ (specToken x).precedingLineBreak = false) :=
         fun yes => bang yes.1
       simp only [ite_eq_right bang, ite_eq_right no, ↓reduceIte, request, Std.bind_ok, WP.spec_ok]
-      exact h.angles_spec
+      exact h.angles_spec recur
     cases (specToken x).precedingLineBreak
     case true =>
       have no : ¬ (specTokenKind x.kind = .bang ∧ true = false) := by
@@ -114,7 +103,7 @@ theorem Ready.non_null_spec (h : p.Ready t) (recur : p.Recur) :
         contradiction
       simp only [ite_eq_left bang, ite_eq_right no, Bool.false_eq_true, ↓reduceIte,
         request, Std.bind_ok, WP.spec_ok]
-      exact h.angles_spec
+      exact h.angles_spec recur
     simp only [bang,
       Bool.false_eq_true, ↓reduceIte]
     have ne : (specToken x).kind ≠ .eof := by
