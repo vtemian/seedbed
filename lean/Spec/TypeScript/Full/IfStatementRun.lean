@@ -66,7 +66,6 @@ private theorem eval_elseBranch :
   rw [elseBranch, eval_tag, ite_eq_left (by rfl)]
   simp only [eval_map, eval_seq, eval_importWord (by decide : TokenKind.kwElse ≠ .eof),
     eval_statementBody, bindReply_assoc, bindReply_pure, keepBody]
-  rfl
 
 private theorem eval_ifHead :
     eval src call ctx pos ifHead = markReply .if_statement "then" pos
@@ -79,7 +78,9 @@ private theorem eval_ifHead :
 theorem run_incremental_if_statement (d : Nat) (on : extra .if_statement = true) :
     run (incremental extra) src (d + 1) .if_statement ctx pos =
       ifReply src ctx pos (run (incremental extra) src d) := by
-  rw [run, incremental_step (body := ifStatement) on rfl, ifStatement]
+  rw [run, incremental_step (body := ifStatement) on rfl]
+  change eval src (run (incremental extra) src d) ctx pos ifStatement = _
+  rw [ifStatement]
   simp only [eval_importMap, eval_seq, eval_ifHead, eval_opt, eval_elseBranch,
     bindReply_assoc, bindReply_pure]
   rfl
