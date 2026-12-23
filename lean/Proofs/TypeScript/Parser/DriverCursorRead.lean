@@ -14,10 +14,10 @@ structure Read.Valid (src : Source) (pos : Nat) (s : full.Parser) (item : Read)
   bound : item.stop.val ≤ src.length
 
 variable {src : Source} {pos p : Nat} {s out : full.Parser} {v : Full.Node} {x : dispatch.Value}
-  {item : Read} {stop : Usize} {node : full.Parsed} {n : full.Node} {next : Step}
+  {item : Read} {stop : Usize} {parsed : full.Parsed} {n : full.Node} {next : Step}
 
-theorem Read.Valid.node (h : full.NodeRel src s node v p) (advance : pos ≤ p) :
-    Read.Valid src pos s ⟨node, node.span.stop⟩ v p := by
+theorem Read.Valid.node (h : full.NodeRel src s parsed v p) (advance : pos ≤ p) :
+    Read.Valid src pos s ⟨parsed, parsed.span.stop⟩ v p := by
   have limits := h.2.2.bounds
   rw [h.2.1] at limits
   exact ⟨h.1, ⟨rfl, h.2⟩, advance.trans h.1.le, Nat.le_refl _, limits.2⟩
