@@ -81,6 +81,72 @@ export function statementCases(fn) {
   return cases
 }
 
+function primaryRoots(token, body) {
+  const k = ts.SyntaxKind
+  const head = body[0]
+  if (ts.isIfStatement(head)) {
+    const test = head.expression
+    if (ts.isBinaryExpression(test) && test.left.getText() === 'reScanSlashToken()' &&
+        test.operatorToken.kind === k.EqualsEqualsEqualsToken && ts.isNumericLiteral(test.right) &&
+        head.thenStatement.statements[0].getText() === 'return parseLiteralNode();' &&
+        body.length === 2 && ts.isBreakStatement(body[1])) {
+      return [Number(test.right.text)]
+    }
+    if (test.getText() === '!lookAhead(nextTokenIsFunctionKeywordOnSameLine)' &&
+        head.thenStatement.statements.length === 1 && ts.isBreakStatement(head.thenStatement.statements[0]) &&
+        body.length === 2 && body[1].getText() === 'return parseFunctionExpression();') {
+      return [k.Identifier, k.FunctionExpression]
+    }
+    throw Error('Unexpected primary guard')
+  }
+  if (body.length !== 1 || !ts.isReturnStatement(head) || !ts.isCallExpression(head.expression)) {
+    throw Error('Expected primary expression call')
+  }
+  const action = head.expression.expression.getText()
+  if (action === 'parseLiteralNode' || action === 'parseTokenNode') return [token]
+  if (action === 'parseDecoratedExpression') return [k.ClassExpression]
+  if (action === 'parseNewExpressionOrNewDotTarget') return [k.NewExpression, k.MetaProperty]
+  const root = k[action.replace(/^parse/, '')]
+  if (!Number.isInteger(root) || !ts.isExpression({ kind: root })) throw Error('Unknown primary action ' + action)
+  return [root]
+}
+
+export function primaryCases(fn) {
+  const [dispatch, fallback] = fn.body.statements
+  if (fn.body.statements.length !== 2 || !ts.isSwitchStatement(dispatch) ||
+      dispatch.expression.getText() !== 'token()' ||
+      fallback.getText() !== 'return parseIdentifier(Diagnostics.Expression_expected);') {
+    throw Error('Unexpected primary fallback')
+  }
+  const cases = new Map()
+  const pending = []
+  for (const clause of dispatch.caseBlock.clauses) {
+    if (!ts.isCaseClause(clause) || !ts.isNumericLiteral(clause.expression)) throw Error('Expected primary token')
+    const token = Number(clause.expression.text)
+    if (token > ts.SyntaxKind.LastToken || cases.has(token) || pending.includes(token)) {
+      throw Error('Duplicate or invalid primary token')
+    }
+    pending.push(token)
+    const body = clause.statements
+    if (token === ts.SyntaxKind.NoSubstitutionTemplateLiteral) {
+      const [guard] = body
+      if (body.length !== 1 || !ts.isIfStatement(guard) || guard.elseStatement ||
+          guard.expression.getText().replace(/\s/g, '') !== 'scanner2.getTokenFlags()&' + ts.TokenFlags.IsInvalid ||
+          guard.thenStatement.statements.length !== 1 ||
+          guard.thenStatement.statements[0].expression.expression.getText() !== 'reScanTemplateToken' ||
+          guard.thenStatement.statements[0].expression.arguments[0].kind !== ts.SyntaxKind.FalseKeyword) {
+        throw Error('Unexpected primary template rescan')
+      }
+      continue
+    }
+    if (!body.length) continue
+    for (const first of pending) cases.set(first, primaryRoots(first, body))
+    pending.length = 0
+  }
+  if (pending.length || cases.size !== 21) throw Error('Incomplete primary switch')
+  return cases
+}
+
 function tokenSwitch(node) {
   if (!ts.isSwitchStatement(node) || node.expression.getText() !== 'token()') {
     throw Error('Expected declaration token switch')

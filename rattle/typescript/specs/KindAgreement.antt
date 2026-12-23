@@ -49,6 +49,18 @@ explicit cap p = grind
 pub direct : (cap k root : ℕ) → ts.Direct k root ↔ (branches.Fixed cap k × stmts.Lead cap k root)
 direct cap k root = grind
 
+pub primary : (k root : ℕ) → ts.Primary k root ↔ (ts.PrimaryToken k × roots.LeadAt k root)
+primary k root = grind
+
+abbrev pub PrimaryDispatch : Parser → Parser → Step → Type 0
+PrimaryDispatch a b r =
+    r ≡ Ok tt → ts.PrimaryToken a.token.kind → ts.Primary a.token.kind (last b).kind
+
+pub primary-dispatch : (a b : Parser) (r : Step) →
+    (r ≡ Ok tt → roots.Lead a b) → PrimaryDispatch a b r
+primary-dispatch a b _ form ok tok =
+    (primary a.token.kind (last b).kind).1 (tok, form ok)
+
 pub missing : (cap : ℕ) (p : Parser) →
     dispatches.NoDeclaration cap p ↔ ¬ (ts.DeclarationToken p.token.kind)
 missing cap p = grind

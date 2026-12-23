@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, parserFunctions, statementCases, statementFields } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -68,6 +68,7 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace('run=File.File', 'run=File.Report')), /Stale clause/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace(',compiler=KindAgreement.Dispatch', '')), /Unlisted grammar clause/)
+  assert.throws(() => inventory(table.replace(',compiler=KindAgreement.PrimaryDispatch', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace(',origin=DeclarationKinds.CheckedOrigin', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace(',pass=FileProof.Pass', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace('run=File.File,pass=FileProof.Pass', '-')), /Bad scope/)
@@ -222,6 +223,27 @@ test('public contracts are unconditional and refer to the promised relations and
   assert.throws(change('spans.source source.now result ≡ source.now', 'source.now ≡ source.now'), /tokenize rebuild/)
   assert.throws(change('    ensures verified', '    requires { tsx ≡ true }\n    ensures verified'), /Conditional/)
   assert.throws(change('#[total]\npub fn parse(', 'pub fn parse('), /Missing total/)
+})
+
+test('primary tokens follow rescans, guarded branches and fallthrough', () => {
+  const fn = parserFunctions().get('parsePrimaryExpression')
+  const cases = primaryCases(fn)
+  const k = ts.SyntaxKind
+  assert.equal(cases.size, 21)
+  assert.equal(cases.has(k.ImportKeyword), false)
+  for (const token of [k.SlashToken, k.SlashEqualsToken]) {
+    assert.deepEqual(cases.get(token), [k.RegularExpressionLiteral])
+  }
+  for (const token of [k.NoSubstitutionTemplateLiteral, k.BigIntLiteral, k.ThisKeyword, k.PrivateIdentifier]) {
+    assert.deepEqual(cases.get(token), [token])
+  }
+  assert.deepEqual(cases.get(k.TemplateHead), [k.TemplateExpression])
+  assert.deepEqual(cases.get(k.AtToken), [k.ClassExpression])
+  assert.deepEqual(cases.get(k.AsyncKeyword), [k.Identifier, k.FunctionExpression])
+  assert.deepEqual(cases.get(k.NewKeyword), [k.NewExpression, k.MetaProperty])
+  const source = fn.getText().replace('reScanSlashToken()', 'scan()')
+  const changed = ts.createSourceFile('primary.js', source, ts.ScriptTarget.Latest, true)
+  assert.throws(() => primaryCases(changed.statements[0]), /primary guard/)
 })
 
 test('statement dispatch follows compiler cases, arguments and fallthrough', () => {

@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, declarationCases, parserFunctions, statementCases, statementFields } from './compiler.mjs'
+import { awaitBarrier, declarationCases, parserFunctions, primaryCases, statementCases, statementFields } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -93,6 +93,7 @@ function rootCases(name, cases) {
 const parser = parserFunctions()
 const statements = statementCases(parser.get('parseStatement'))
 const declarations = declarationCases(parser.get('parseDeclarationWorker'))
+const primary = primaryCases(parser.get('parsePrimaryExpression'))
 output('specs/CompilerKinds.antt', [
   'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
   ...kindPredicate('Statement', ts.isStatement),
@@ -107,7 +108,9 @@ output('specs/CompilerKinds.antt', [
   ...kindPredicate('Explicit', ({ kind }) => statements.has(kind)),
   ...rootCases('Direct', statements),
   ...kindPredicate('DeclarationToken', ({ kind }) => declarations.has(kind)),
-  ...rootCases('Declaration', declarations)
+  ...rootCases('Declaration', declarations),
+  ...kindPredicate('PrimaryToken', ({ kind }) => primary.has(kind)),
+  ...rootCases('Primary', primary)
 ])
 
 const fieldPredicates = new Map()

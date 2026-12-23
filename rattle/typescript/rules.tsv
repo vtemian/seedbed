@@ -55,7 +55,7 @@ grouped	composition	derivation=Links.Group	GroupDriver.group
 items	composition	derivation=Links.Items	ItemsDriver.total
 parse_property	composition	derivation=Links.Property	ObjectDriver.total
 decorated_expression	composition	derivation=Links.Decorated	ClassExpressionDriver.total
-parse_primary	composition	derivation=Links.Primary	PrimaryDriver.total
+parse_primary	composition	derivation=Links.Primary,compiler=KindAgreement.PrimaryDispatch	PrimaryDriver.total
 parse_statement	composition	start=Statements.Start,nested=Statements.Nested,jumps=Statements.Jumps,grammar=Statements.Variables,run=Links.Selected,compiler=KindAgreement.Dispatch	StatementInduction.statement
 expression_statement	composition	derivation=Statements.Derive,run=Links.Run	EvaluationDriver.statement
 parse_block	composition	derivation=Statements.Derive,run=Links.Run	BlockDriver.total
