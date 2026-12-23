@@ -51,6 +51,8 @@ def driverRules : Rule → Bool
   | .exponentiation_expression => true
   | .relational => true
   | .conditional_expression => true
+  | .arrow_function => true
+  | .concise_body => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}
@@ -258,10 +260,10 @@ example : (match initResult "= /*" 2, initResult "= /*" 3 with
     | .fail .exhausted, .fail (.lexical ⟨.unterminatedComment, 4⟩) => true
     | _, _ => false) = true := by decide +kernel
 
-example : (match initResult "= ]" 3,
+example : (match initResult "= ]" 24, initResult "= x=>{}" 6,
     initResult "= /*" 1 ((Context.root .ts).enter .typeProbe) with
-    | .fail (.pending .arrow_function), .fail (.lexical _) => true
-    | _, _ => false) = true := by decide +kernel
+    | .fail (.syntaxError 2), .fail (.pending .block), .fail (.lexical _) => true
+    | _, _, _ => false) = true := by decide +kernel
 
 private def generator (d : Nat) : Reply Node :=
   run (incremental driverRules) (ascii " yield* yield;") d .assignment_expression

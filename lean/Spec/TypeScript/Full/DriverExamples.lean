@@ -70,10 +70,12 @@ example : (match elementAt " ," 1, elementAt " ..." 3 with
       n.kind == .omittedExpression && n.span == ⟨0, 0⟩ && tr.tokens.map Token.kind == [.comma]
     | _, _ => false) = true := by decide +kernel
 
-example : (match elementAt " ...x=yield" 4, elementAt "x=y" 4 with
-    | .hit n 11 tr, .fail (.pending .arrow_function) =>
+example : (match elementAt " ...x=yield" 4, elementAt "x=y" 24 with
+    | .hit n 11 tr, .hit item 3 init =>
       n.kind == .bindingElement && n.span == ⟨1, 11⟩ &&
-      tr.tokens.map Token.kind == [.ellipsis, .identifier, .equal, .kwYield]
+      tr.tokens.map Token.kind == [.ellipsis, .identifier, .equal, .kwYield] &&
+      item.kind == .bindingElement && init.tokens.map Token.kind == [.identifier, .equal, .identifier] &&
+      init.marks.contains ⟨.initializer, "equal", 1, 3⟩
     | _, _ => false) = true := by decide +kernel
 
 example : (match binding driverRules "[x,,...r,]", binding patterns "{}" with
@@ -87,17 +89,20 @@ example : (match binding driverRules "{}", binding driverRules "{[k]:x}" with
       n.kind == .objectBindingPattern && tr.tokens.map Token.kind == [.leftBrace, .rightBrace]
     | _, _ => false) = true := by decide +kernel
 
-example : (match Initial.run (incremental driverRules) (Initial.ascii "{[k]:x}") 8
+example : (match Initial.run (incremental driverRules) (Initial.ascii "{[k]:x}") 28
     .binding_name (.root .tsx) 0 with
-    | .fail (.pending .arrow_function) => true
+    | .hit n 7 tr =>
+      n.kind == .objectBindingPattern && tr.marks.contains ⟨.computed_name, "brackets", 1, 4⟩ &&
+      tr.tokens.map Token.kind ==
+        [.leftBrace, .leftBracket, .identifier, .rightBracket, .colon, .identifier, .rightBrace]
     | _ => false) = true := by decide +kernel
 
 private def expressionAt (text : String) (d : Nat) : Initial.Reply Node :=
   Initial.run (incremental driverRules) (Initial.ascii text) d .expression
     ((Initial.Context.root .tsx).enter (.functionBody .generator)) 0
 
-example : (match expressionAt "yield,yield" 3, expressionAt "yield,*" 3 with
-    | .hit n 11 tr, .fail (.pending .arrow_function) =>
+example : (match expressionAt "yield,yield" 3, expressionAt "yield,*" 24 with
+    | .hit n 11 tr, .fail (.syntaxError 6) =>
       n.kind == .binaryExpression && tr.tokens.map Token.kind == [.kwYield, .comma, .kwYield] &&
       tr.marks == [⟨.expression, "assignment", 0, 5⟩, ⟨.assignment_expression, "yield", 0, 5⟩,
         ⟨.yield_expression, "bare", 0, 5⟩, ⟨.expression, "comma", 5, 11⟩,
@@ -138,8 +143,8 @@ example : (match generatorAt .template_literal_type "`${T}`" 3,
     | .fail (.pending .type), .fail (.pending .type) => true
     | _, _ => false) = true := by decide +kernel
 
-example : (match generatorAt .array_element " ," 1, generatorAt .argument " ," 3 with
-    | .hit n 2 tr, .fail (.pending .arrow_function) =>
+example : (match generatorAt .array_element " ," 1, generatorAt .argument " ," 24 with
+    | .hit n 2 tr, .fail .miss =>
       n.kind == .omittedExpression && n.span == ⟨0, 0⟩ &&
       tr.tokens.map Token.kind == [.comma] && tr.marks == [⟨.array_element, "elision", 0, 2⟩]
     | _, _ => false) = true := by decide +kernel
@@ -151,11 +156,19 @@ example : (match generatorAt .argument "...yield" 4, generatorAt .argument "...y
         [.argument, .spread_element, .assignment_expression, .yield_expression]
     | _, _ => false) = true := by decide +kernel
 
-example : (match generatorAt .array_element "]" 3, generatorAt .array_elements ",]" 4,
-    generatorAt .array_literal "[]" 5, generatorAt .array_literal "[,,]" 5 with
-    | .fail (.pending .arrow_function), .fail (.pending .arrow_function),
-      .fail (.pending .arrow_function), .fail (.pending .arrow_function) => true
-    | _, _, _, _ => false) = true := by decide +kernel
+example : (match generatorAt .array_element "]" 24, generatorAt .array_elements ",]" 24 with
+    | .fail .miss, .hit items 1 tr =>
+      items.trailingComma && items.values.map Node.kind == [.omittedExpression] &&
+      tr.tokens.map Token.kind == [.comma]
+    | _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .array_literal "[]" 24, generatorAt .array_literal "[,,]" 24 with
+    | .hit empty 2 first, .hit n 4 tr =>
+      empty.kind == .arrayLiteralExpression && first.tokens.map Token.kind == [.leftBracket, .rightBracket] &&
+      n.kind == .arrayLiteralExpression &&
+      tr.tokens.map Token.kind == [.leftBracket, .comma, .comma, .rightBracket] &&
+      tr.marks.contains ⟨.array_elements, "list", 1, 3⟩
+    | _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .primary_expression "(yield)" 4 with
     | .hit n 7 tr =>
@@ -189,9 +202,11 @@ example : (match generatorAt .arguments " (yield, ...yield )" 5 with
     | _ => false) = true := by decide +kernel
 
 example : (match generatorAt .object_literal "{...yield,...yield}" 5,
-    generatorAt .property_list "...yield, @x" 4, generatorAt .arguments "(yield,)" 5 with
-    | .hit n 19 tr, .fail (.syntaxError 10), .fail (.pending .arrow_function) =>
-      n.kind == .objectLiteralExpression && tr.marks.contains ⟨.property_list, "list", 1, 18⟩
+    generatorAt .property_list "...yield, @x" 4, generatorAt .arguments "(yield,)" 24 with
+    | .hit n 19 tr, .fail (.syntaxError 10), .hit args 8 _ =>
+      n.kind == .objectLiteralExpression && tr.marks.contains ⟨.property_list, "list", 1, 18⟩ &&
+      args.items.span == ⟨1, 7⟩ && args.items.trailingComma &&
+      args.items.values.map Node.kind == [.yieldExpression]
     | _, _, _ => false) = true := by decide +kernel
 
 example : (match generatorAt .element_access "[yield  ]" 4, generatorAt .computed_name "[yield  ]" 4,
@@ -250,5 +265,31 @@ example : (match generatorAt .conditional_expression "x?yield:yield" 24,
       n.kind == .conditionalExpression &&
         tr.marks.contains ⟨.conditional_expression, "ternary", 1, 13⟩
     | _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .assignment_expression "x=y=>y" 24 with
+    | .hit n 6 tr =>
+      n.kind == .binaryExpression && tr.tokens.map Token.kind ==
+        [.identifier, .equal, .identifier, .arrow, .identifier] &&
+      tr.marks.contains ⟨.assignment_expression, "assign", 1, 6⟩ &&
+      tr.marks.contains ⟨.arrow_function, "simple", 2, 6⟩ &&
+      tr.marks.contains ⟨.concise_body, "expression", 5, 6⟩
+    | _ => false) = true := by decide +kernel
+
+example : (match generatorAt .arrow_function "async x=>await x" 24,
+    generatorAt .arrow_function "async x\n=>x" 4 with
+    | .hit n 16 tr, .fail .miss =>
+      n.kind == .arrowFunction && tr.marks.contains ⟨.arrow_function, "async_simple", 0, 16⟩ &&
+      tr.marks.contains ⟨.await_expression, "operand", 9, 16⟩
+    | _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .arrow_function "x=>" 24, generatorAt .arrow_function "x=>x" 2,
+    generatorAt .concise_body "{}" 2 with
+    | .fail (.syntaxError 3), .fail .exhausted, .fail (.pending .block) => true
+    | _, _, _ => false) = true := by decide +kernel
+
+example : (match generatorAt .arrow_function "(x)" 4, generatorAt .arrow_function "<T,>(x)=>x" 4,
+    generatorAt .arrow_function "<T>(x)=>x" 4 with
+    | .fail (.pending .parenthesized_head), .fail (.pending .generic_arrow_head), .fail .miss => true
+    | _, _, _ => false) = true := by decide +kernel
 
 end Spec.TypeScript.Full.DriverExamples

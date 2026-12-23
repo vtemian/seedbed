@@ -13,6 +13,8 @@ import Proofs.TypeScript.Parser.DriverAssertion
 import Proofs.TypeScript.Parser.DriverUnary
 import Proofs.TypeScript.Parser.DriverPower
 import Proofs.TypeScript.Parser.DriverConditional
+import Proofs.TypeScript.Parser.DriverArrowStart
+import Proofs.TypeScript.Parser.DriverConcise
 import Proofs.TypeScript.Parser.DriverPropertyName
 import Proofs.TypeScript.Parser.DriverPropertyStart
 import Proofs.TypeScript.Parser.DriverBinaryStart
@@ -129,6 +131,10 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .relational => beginBinary s q .Relational
   | .conditional_expression => do
     let next ← conditional.start s q
+    ok (next, s)
+  | .arrow_function => arrow.start src s q
+  | .concise_body => do
+    let next ← concise.start src s.mode q
     ok (next, s)
   | _ => fallback
 
@@ -254,6 +260,12 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   · exact power.start_spec src s q ctx hm hc h h32 ih
   · exact binary.start_spec src s q .Relational ctx hm hc h h32 ih rfl
   · exact conditional.start_spec src s q ctx hm hc h h32 ih
+  · exact arrow.start_spec src s q ctx hm hc h h32 ih
+  · rw [beginRule]
+    apply WP.spec_bind (concise.start_spec src s q ctx hm hc h ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
