@@ -1,0 +1,103 @@
+from RattleGenerated.Prelude use List, ℕ, length, cond, eqb, inl, inr, refl, ◌⊎◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌
+from Prim.Native.Nat use zero, suc, ◌-◌
+from native.List use set, length-set, get_or, get_or-set_same, get_or-set-ne, get_elem?-eq-get_or
+from Rattle.seedbed_typescript.types use parser-Node as Node
+from Rattle.seedbed_typescript.specs.Forest use View, Means, Forest, empty, snoc, nil, extend
+from Rattle.seedbed_typescript.specs.ForestGrowth use Grows
+
+abbrev blank : Node
+blank = record { kind = 0; start = 0; end = 0; first = 0 }
+
+abbrev pub anchor : ℕ → ℕ → Node → Node
+anchor physical display n =
+    cond (eqb n.kind 80) n (cond (eqb n.start physical) (record n { start = display }) n)
+
+abbrev pub step : List Node → ℕ → ℕ → ℕ → List Node
+step xs physical display i = set xs i (anchor physical display (get_or xs i blank))
+
+unfoldable pub walk : List Node → ℕ → ℕ → ℕ → ℕ → List Node
+walk xs _ _ _ zero = xs
+walk xs lo physical display (suc n) = step (walk xs lo physical display n) physical display (lo + n)
+
+abbrev pub adjusted : List Node → ℕ → ℕ → ℕ → List Node
+adjusted xs lo physical display = walk xs lo physical display (length xs - lo)
+
+abbrev pub Prefix : List Node → ℕ → ℕ → ℕ → ℕ → List Node → Type 0
+Prefix xs lo physical display i ys =
+    lo ≤ i × (i ≤ length xs ⊎ i ≡ lo) × length ys ≡ length xs × ys ≡ walk xs lo physical display (i - lo)
+
+pub begin : (xs : List Node) (lo a b : ℕ) → Prefix xs lo a b lo xs
+unfolding walk
+begin xs lo a b =
+    let eq : lo - lo ≡ 0 = grind in
+    (grind, inr refl, refl, rw eq refl)
+
+pub advance : {xs ys : List Node} {lo a b i : ℕ} → Prefix xs lo a b i ys → i < length ys →
+    Prefix xs lo a b (i + 1) (step ys a b i)
+unfolding walk
+advance {xs} {ys} {lo} {a} {b} {i} d lt =
+    let next : i + 1 - lo ≡ suc (i - lo) = grind only (d.0) in
+    let pos : lo + (i - lo) ≡ i = grind only (d.0) in
+    (grind only (d.0), inl (grind only (lt, d.2)),
+     grind only (length-set ys i (anchor a b (get_or ys i blank)), d.2),
+     rw next (grind only (d.3, pos)))
+
+pub finish : {xs ys : List Node} {lo a b i : ℕ} → Prefix xs lo a b i ys → ¬ (i < length ys) →
+    ys ≡ adjusted xs lo a b
+finish d ended = grind only (d.0, d.1, d.2, d.3, ended)
+
+abbrev Edit : List Node → ℕ → ℕ → ℕ → ℕ → List Node → Type 0
+Edit xs lo a b count ys =
+    length ys ≡ length xs × ((i : ℕ) (d : Node) → i < length xs →
+        (lo ≤ i × i < lo + count → get_or ys i d ≡ anchor a b (get_or xs i d)) ×
+        (¬ (lo ≤ i × i < lo + count) → get_or ys i d ≡ get_or xs i d))
+
+edits : (xs : List Node) (lo a b count : ℕ) → Edit xs lo a b count (walk xs lo a b count)
+unfolding walk
+edits _ _ _ _ zero = (refl, λ _ _ _. (λ bad. absurd (grind only (bad)), λ _. refl))
+edits xs lo a b (suc count) =
+    let ys = walk xs lo a b count in
+    let prev = edits xs lo a b count in
+    let j = lo + count in
+    let n = anchor a b (get_or ys j blank) in
+    (grind only (length-set ys j n, prev.0), λ i d lt.
+        let prior = prev.1 i d lt in
+        let split : (j ≡ i) ⊎ ¬ (j ≡ i) = grind in
+        elim split [
+          | inl eq ↦
+              let room : i < length ys = grind only (prev.0, lt) in
+              let old = prior.1 (grind only (eq)) in
+              (λ _. grind only (eq, old, get_or-set_same ys i n d room,
+                   get_elem?-eq-get_or ys blank room, get_elem?-eq-get_or ys d room),
+               λ bad. absurd (grind only (eq, bad)))
+          | inr ne ↦
+              let same = get_or-set-ne ys j i n d ne in
+              (λ inside. grind only (same, prior.0 (grind only (ne, inside))),
+               λ outside. grind only (same, prior.1 (grind only (outside))))
+        ])
+
+pub precise : (xs : List Node) (lo a b : ℕ) →
+    let ys = adjusted xs lo a b in
+    length ys ≡ length xs × ((i : ℕ) (d : Node) → i < length xs →
+        (lo ≤ i → get_or ys i d ≡ anchor a b (get_or xs i d)) ×
+        (i < lo → get_or ys i d ≡ get_or xs i d))
+precise xs lo a b =
+    let h = edits xs lo a b (length xs - lo) in
+    (h.0, λ i d lt. (λ l. (h.1 i d lt).0 (l, grind only (lt)), λ l. (h.1 i d lt).1 (grind only (l))))
+
+preserve : {xs ys : List Node} {lo hi : ℕ} {v : View} → length ys ≡ length xs →
+    ((i : ℕ) (d : Node) → i < length xs → (get_or ys i d).first ≡ (get_or xs i d).first) →
+    Means xs lo hi v → Forest ys lo hi
+preserve _ _ empty = (nil, empty)
+preserve {xs} {ys} size same (snoc {i = i} {n} read lt l u pre kids) =
+    let room : i < length ys = grind only (size, lt) in
+    let first : (get_or ys i n).first ≡ n.first = grind only (same i n lt, get_elem?-eq-get_or xs n lt, read) in
+    extend (get_elem?-eq-get_or ys n room) room (grind only (first, l))
+        (grind only (first, u), rw first (preserve size same kids)) (rw first (preserve size same pre))
+
+pub growth : (xs ys : List Node) (a b : ℕ) → Grows xs ys → Grows xs (adjusted ys (length xs) a b)
+growth xs ys a b d =
+    let h = precise ys (length xs) a b in
+    let keep = preserve h.0 (λ i n lt. grind only (h.1 i n lt)) d.1.1 in
+    ((grind only (d.0.0, h.0), λ i n lt.
+        grind only ((h.1 i n (grind only (d.0.0, lt))).1 lt, d.0.1 i n lt)), rw h.0 keep)

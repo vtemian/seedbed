@@ -58,6 +58,7 @@ pub mod ViewCheck
 pub mod StatementView
 pub mod FileViewProof
 pub mod ForestGrowth
+pub mod DocAnchor
 pub mod BlockGrammar
 pub mod StatementGrammar
 pub mod BlockProof
