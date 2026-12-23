@@ -7185,11 +7185,9 @@ for (const row of driverParameterLists) {
     const expected = [['parameter_list.parameters', pos, view.offset(close.end)]]
     const flags = functions.get(context.replace(/OuterAwait$/, ''))
     for (const p of owner.parameters) {
-      expected.push(...parameterMarks(file, view, p, flags, false, id => seen.add(id), !target))
+      expected.push(...parameterMarks(file, view, p, flags, false, id => seen.add(id), true))
     }
-    const selected = rows => target ? rows.filter(([id]) => id === 'parameter_list.parameters' ||
-      parameterIds.includes(id) || bindingIds.has(id) || id.startsWith('modifier.')) : rows
-    assert.deepEqual(selected(full.marks), selected(expected), text)
+    assert.deepEqual(full.marks, expected, text)
     seen.add(target || context)
     if (!owner.parameters.length) seen.add('empty')
     if (owner.parameters.hasTrailingComma) seen.add('trailing')
