@@ -4471,7 +4471,6 @@ const keyLabels = new Map([
   [k.StringLiteral, ['property_name.string']],
 ])
 const keyMiss = { tree: null, trace: [], marks: [] }
-const keyPending = { tree: { pending: 'arrow_function' }, trace: [], marks: [] }
 const keyCoverage = new Map()
 for (const { name, text, pos, full, property, computed } of driverKeys) {
   const file = parse(name, text)
@@ -4508,8 +4507,12 @@ for (const { name, text, pos, full, property, computed } of driverKeys) {
     compareTrace(file, trace, node)
     assert.deepEqual(marks, [['property_name.computed', ...range], ['computed_name.brackets', ...range],
       ...parameterExpression(view, node.expression, 'expression')], text)
-    assert.deepEqual(property, keyPending, text)
-    assert.deepEqual(computed, keyPending, text)
+    const indirect = driverExpressionFailure(file, node.expression, 62)
+    const direct = driverExpressionFailure(file, node.expression, 63)
+    assert.deepEqual(property, indirect ? { tree: indirect, trace: [], marks: [] } : full, text)
+    assert.deepEqual(computed, direct ? { tree: direct, trace: [], marks: [] }
+      : { tree, trace, marks: marks.slice(1) }, text)
+    seen.add('computed.' + (direct?.pending ?? direct?.error ?? 'hit'))
   } else {
     compareLeaf(file, node, tree, trace)
     assert.deepEqual(marks, keyLabels.get(node.kind).map(id => [id, ...range]), text)
@@ -4520,7 +4523,7 @@ for (const { name, text, pos, full, property, computed } of driverKeys) {
 }
 for (const ext of ['ts', 'tsx', 'd.ts']) {
   assert.deepEqual(keyCoverage.get(ext), new Set([...keyLabels.keys(), k.ComputedPropertyName,
-    'miss', 'lexical', 'computed.lexical']), ext)
+    'miss', 'lexical', 'computed.lexical', 'computed.hit', 'computed.parenthesized_head']), ext)
 }
 
 const driverElementCoverage = new Map()
@@ -4559,14 +4562,16 @@ for (const { name, text, context, pos, tree, trace, marks } of driverElements) {
   const prefix = node.dotDotDotToken ? 'rest.' : ''
   const expected = bindingMarks(file, view, node, ts.isObjectBindingPattern(node.name))
   if (node.initializer) {
-    const [value, childMarks] = driverYield(file, node.initializer, 'assignment_expression')
+    const [value, childMarks] = driverYield(file, node.initializer, 'assignment_expression', 62)
     if (!value.kind) {
       assert.deepEqual([tree, trace, marks], [value, [], []], text)
       seen.add(prefix + (value.pending ?? value.error))
       continue
     }
     expected.push(...childMarks)
-    seen.add(prefix + yieldLabel(node.initializer))
+    const label = ts.isYieldExpression(node.initializer) ? yieldLabel(node.initializer)
+      : ts.isArrowFunction(node.initializer) ? 'arrow' : 'initializer'
+    seen.add(prefix + label)
   } else seen.add(prefix + (ts.isIdentifier(node.name) ? 'name' : projectKind(node.name.kind)))
   assert.deepEqual(tree, projectFull(file, layouts, node), text)
   assert.deepEqual(marks, expected, text)
@@ -4575,9 +4580,10 @@ for (const { name, text, context, pos, tree, trace, marks } of driverElements) {
 for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
     const key = [ext, context].join('/')
-    const expected = new Set([1010, 'elision'])
+    const expected = new Set([1010, 'elision', 'block'])
     for (const prefix of ['', 'rest.']) {
-      for (const label of ['name', 'ArrayBindingPattern', 'ObjectBindingPattern', 'arrow_function']) {
+      for (const label of ['name', 'ArrayBindingPattern', 'ObjectBindingPattern', 'initializer',
+        'arrow', 'parenthesized_head']) {
         expected.add(prefix + label)
       }
     }
@@ -5408,11 +5414,7 @@ function bindingFailure(file, item, depth) {
     const failure = patternFailure(file, item.name, depth - 2)
     if (failure) return failure
   }
-  if (item.initializer) {
-    const [value] = driverYield(file, item.initializer, 'assignment_expression', depth - 2)
-    if (!value.kind) return value
-  }
-  return null
+  return item.initializer ? driverAssignmentFailure(file, item.initializer, depth - 2) : null
 }
 
 function patternFailure(file, node, depth) {
@@ -5424,6 +5426,25 @@ function patternFailure(file, node, depth) {
     if (failure) return failure
   }
   return null
+}
+
+function compareBindingDefaults(file, view, node, marks, seen) {
+  for (const item of ts.isBindingElement(node) ? [node] : node.elements) {
+    if (ts.isOmittedExpression(item)) continue
+    if (!ts.isIdentifier(item.name)) compareBindingDefaults(file, view, item.name, marks, seen)
+    const value = item.initializer
+    if (!value) continue
+    const pos = view.offset(item.name.end)
+    const start = marks.findIndex(([id, p]) => id === 'initializer.equal' && p === pos)
+    assert.ok(start >= 0, file.text)
+    const expected = [['initializer.equal', pos, view.offset(value.end)]]
+    parameterExpression(view, value, true, n => driverSimpleArrowMarks(file, view, n, expected), expected)
+    assert.deepEqual(marks.slice(start, start + expected.length), expected, file.text)
+    if (ts.isYieldExpression(value)) seen.add('yield')
+    else if (ts.isArrowFunction(value)) seen.add('arrow')
+    else if (ts.isBinaryExpression(value) && ts.isAssignmentOperator(value.operatorToken.kind)) seen.add('assignment')
+    else seen.add('initializer')
+  }
 }
 
 function compareBinding(file, node, full, driver, failure, seen) {
@@ -5441,7 +5462,7 @@ function compareBinding(file, node, full, driver, failure, seen) {
   } else {
     assert.deepEqual(driver, full, file.text)
     seen.add('hit')
-    if (marks.some(([id]) => id === 'initializer.equal')) seen.add('yield')
+    compareBindingDefaults(file, view, node, marks, seen)
   }
 }
 
@@ -5456,7 +5477,7 @@ function compareProperty(file, node, property, seen) {
   const view = sourceView(file)
   assert.equal(pos, view.offset(node.pos), file.text)
   assert.ok(ts.isBindingElement(node), file.text)
-  compareBinding(file, node, full, driver, bindingFailure(file, node, 7), seen)
+  compareBinding(file, node, full, driver, bindingFailure(file, node, 64), seen)
   const key = node.propertyName
   if (key) {
     const range = [view.offset(key.pos), view.offset(key.end)]
@@ -5468,7 +5489,7 @@ function compareProperty(file, node, property, seen) {
       const offset = start + labels.length
       const marks = parameterExpression(view, key.expression, 'expression')
       assert.deepEqual(full.marks.slice(offset, offset + marks.length), marks, file.text)
-      const failure = driverExpressionFailure(file, key.expression, 4)
+      const failure = driverExpressionFailure(file, key.expression, 61)
       seen.add('computed.' + (failure?.error ?? failure?.pending ?? 'hit'))
     }
     seen.add(key.kind)
@@ -5488,9 +5509,7 @@ for (const { name, text, context, pos, code, full, driver } of driverArrays) {
   if (code) {
     checkFirstError(file, code, tree.offset, tree.error)
     assert.deepEqual([trace, marks], [[], []], text)
-    if (code === 1109) {
-      assert.deepEqual(driver, { tree: { pending: 'arrow_function' }, trace: [], marks: [] }, text)
-    } else assert.deepEqual(driver, full, text)
+    assert.deepEqual(driver, full, text)
     seen.add(code)
     continue
   }
@@ -5507,7 +5526,7 @@ for (const { name, text, context, pos, code, full, driver } of driverArrays) {
     continue
   }
   assert.equal(node.flags & (YieldContext | AwaitContext), functions.get(context), text)
-  compareBinding(file, node, full, driver, patternFailure(file, node, 8), seen)
+  compareBinding(file, node, full, driver, patternFailure(file, node, 64), seen)
   const elements = node.elements
   if (!elements.length) seen.add('empty')
   if (elements.hasTrailingComma) seen.add('trailing')
@@ -5519,7 +5538,7 @@ for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
     const key = [ext, context].join('/')
     const expected = new Set([1003, 1005, 1010, 1109, 'miss', 'empty', 'trailing',
-      'hole', 'rest', 'nested', 'hit', 'exhausted', 'arrow_function'])
+      'hole', 'rest', 'nested', 'hit', 'exhausted', 'initializer', 'assignment', 'arrow', 'parenthesized_head'])
     if (flags & YieldContext) expected.add('yield')
     assert.deepEqual(driverArrayCoverage.get(key), expected, key)
   }
@@ -5538,11 +5557,10 @@ for (const { name, text, context, pos, code, full, driver, property } of driverO
   if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
-    const expected = code === 1109 ? { tree: { pending: 'arrow_function' }, trace: [], marks: [] } : full
-    assert.deepEqual(driver, expected, text)
+    assert.deepEqual(driver, full, text)
     if (property) {
       assert.deepEqual(property.full, full, text)
-      assert.deepEqual(property.driver, expected, text)
+      assert.deepEqual(property.driver, full, text)
     }
     seen.add(code)
     continue
@@ -5564,7 +5582,7 @@ for (const { name, text, context, pos, code, full, driver, property } of driverO
   const open = node.getFirstToken(file)
   assert.equal(open.kind, k.OpenBraceToken, text)
   assert.equal(view.offset(open.end), property.pos, text)
-  compareBinding(file, node, full, driver, patternFailure(file, node, 8), seen)
+  compareBinding(file, node, full, driver, patternFailure(file, node, 64), seen)
   compareProperty(file, node.elements[0], property, seen)
   if (node.elements.hasTrailingComma) seen.add('trailing')
 }
@@ -5572,10 +5590,11 @@ for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
     const key = [ext, context].join('/')
     const expected = new Set([1003, 1010, 1109, 'miss', 'empty', 'trailing', 'renamed', 'shorthand',
-      'rest.renamed', 'rest.shorthand', 'nested', 'computed.arrow_function', 'arrow_function', 'exhausted', 'hit',
+      'rest.renamed', 'rest.shorthand', 'nested', 'computed.parenthesized_head', 'computed.hit',
+      'parenthesized_head', 'exhausted', 'hit', 'initializer', 'assignment', 'arrow',
       k.Identifier, k.NumericLiteral, k.BigIntLiteral, k.StringLiteral, k.ComputedPropertyName])
     if (flags & YieldContext) {
-      for (const label of ['yield', 'computed.hit', 'computed.exhausted']) expected.add(label)
+      for (const label of ['yield', 'computed.exhausted']) expected.add(label)
     }
     assert.deepEqual(driverObjectCoverage.get(key), expected, key)
   }

@@ -2938,10 +2938,11 @@ private def driverChoiceCases : IO (Array Json) := do
 private def driverElementCases : IO (Array Json) := do
   let common := ["x", "π, y", "a\\u{62}", ",", ", , ...xs", "... /*π*/ xs",
     "[]", "{key:name}", "...[x]", "...{key:name}", "x = y", "...xs = y", "x = yield",
+    "x = y=>y", "...xs = async y=>y", "x = (y)", "...xs = (y)", "x = y=>{}",
     "/*", "... /*", "x /*", "x = /*"]
   let nested := ["x = yield /*π*/, y", "...xs = yield", "x = yield yield",
     "x = yield /*π*/ * yield", "x = yield yield yield", "x = yield* y",
-    "x = yield yield yield yield"]
+    "x = yield yield yield yield", "x = " ++ String.intercalate " " (List.replicate 32 "yield")]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
@@ -2993,7 +2994,7 @@ private def driverNodeReply (src : Source) (answer : Initial.Reply Node)
 
 private def driverKeyCases : IO (Array Json) := do
   let keys := ["", "π", "default", "\\u0069f", "#x", "#𐐀", "0x1_F", "0b1_1n",
-    "'\\u{1F350}'", "[k]", "[ /*π*/ a + b ]", "/*", "[ /*"]
+    "'\\u{1F350}'", "[k]", "[ /*π*/ a + b ]", "[(k)]", "/*", "[ /*"]
   let before := "class Δ {"
   let pos := before.toUTF8.size
   let mut cases := #[]
@@ -3013,9 +3014,11 @@ private def driverKeyCases : IO (Array Json) := do
   return cases
 
 private def driverArrayCases : IO (Array Json) := do
+  let deep := String.join (List.replicate 22 "[") ++ "x" ++ String.join (List.replicate 22 "]")
   let common := ["x", "{}", "[]", "[ /*π*/ ]", "[,]", "[,,]", "[π,]", "[x,,...xs]",
     "[a\\u{62}, /*🍐*/ , \n c /*π*/ ]", "[... /*π*/ xs]", "[, [x,], , ...ys]",
-    "[...[x,y]]", "[[[]]]", "[{key:name}]", "[[{}]]", "[, x=y]", "[...xs=y]", "[[x=y]]"]
+    "[...[x,y]]", "[[[]]]", "[{key:name}]", "[[{}]]", "[, x=y]", "[...xs=y]", "[[x=y]]",
+    "[x=y=z]", "[x=a=>a]", "[, x=(y)]", deep]
   let nested := ["[x=yield]", "[x=yield yield,]", "[, x=yield* y]", "[[x=yield]]",
     "[[x=yield yield]]", "[x=yield yield yield]"]
   let errors := [("[x...xs]", 1005), ("[...]", 1003), ("[x=]", 1109),
@@ -3039,14 +3042,17 @@ private def driverArrayCases : IO (Array Json) := do
   return cases
 
 private def driverObjectCases : IO (Array Json) := do
+  let deep := String.join (List.replicate 22 "{a:") ++ "x" ++ String.join (List.replicate 22 "}")
   let common := ["x", "[]", "{}", "{ /*🍐*/ }", "{x}", "{a\\u{62}, π,}", "{x = y}",
     "{key: value}", "{x: [a,,...b]}", "{nested:{a}}", "{if: x, 'π':y}", "{[k]: x}",
     "{...xs}", "{a, /*π*/ ...rest}", "{ /*π*/ x /*🍐*/ : /*x*/ 𐐀}", "{key: x = y}",
     "{... /*π*/ obj: rest}", "{async}", "{'\\u{1F350}': p}", "{0x1_F: a}", "{12n: b}",
-    "{a: {b: {c}}}", "{x:[x=y]}", "{x: {y: [z]}}", "{x, [k]: z}", "{...x = y}"]
+    "{a: {b: {c}}}", "{x:[x=y]}", "{x: {y: [z]}}", "{x, [k]: z}", "{...x = y}",
+    "{x = y = z}", "{key: x = async a=>a}", "{[(k)]: v}", deep]
   let nested := ["{x = yield}", "{x: v = yield yield}", "{a: x = yield* yield}",
     "{...x = yield}", "{x = yield yield yield}", "{x: y = yield* z}",
-    "{[yield]: x}", "{[yield, /*🍐*/ yield]: x}", "{[yield yield]: x}", "{[yield]: x = yield}"]
+    "{[yield]: x}", "{[yield, /*🍐*/ yield]: x}", "{[yield yield]: x}", "{[yield]: x = yield}",
+    "{[" ++ String.intercalate " " (List.replicate 32 "yield") ++ "]: x}"]
   let errors := [("/*", 1010), ("{ /*", 1010), ("{x:}", 1003), ("{x=}", 1109),
     ("{x /*", 1010), ("{... /*", 1010), ("{x: /*", 1010), ("{x= /*", 1010),
     ("{x: v=}", 1109), ("{if:}", 1003)]
