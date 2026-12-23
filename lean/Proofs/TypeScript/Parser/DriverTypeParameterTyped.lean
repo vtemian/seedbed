@@ -52,11 +52,13 @@ theorem typed_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Ini
       exact pending_spec h (ext.trans grow) (by rw [reply.2]; rfl)
     | Parse e =>
       cases e <;> simp only [resume, finish_type, failed, Std.bind_ok, WP.spec_ok]
+      case Miss =>
+        simp
+        exact Delivers.done ⟨ext.trans grow, by rw [reply.2]; rfl⟩
       all_goals
         apply Delivers.done
         refine ⟨ext.trans grow, ?_⟩
       case TooLarge => exact reply
-      case Miss => rw [reply.2]; rfl
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨v, _, last, hit, ⟨p, rfl, rfl, _, means⟩, tokens⟩ := reply
