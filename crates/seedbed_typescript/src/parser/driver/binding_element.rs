@@ -9,10 +9,11 @@ use crate::token::{Goal, TokenKind};
 
 #[derive(Clone, Copy)]
 pub(super) struct Head {
-    saved: usize,
-    context: Context,
-    dots: Option<Parsed>,
-    name: Parsed,
+    pub(super) saved: usize,
+    pub(super) context: Context,
+    pub(super) dots: Option<Parsed>,
+    pub(super) property: Option<Parsed>,
+    pub(super) name: Parsed,
 }
 
 pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
@@ -82,6 +83,7 @@ pub(super) fn after_name(
                 saved,
                 context: q.context,
                 dots,
+                property: None,
                 name,
             }),
         ),
@@ -98,9 +100,13 @@ pub(super) fn after_name(
 }
 
 fn wrap(state: &mut Parser, head: Head, init: Option<Parsed>) -> Step {
+    let (begin, property_name) = match head.property {
+        Some(key) => (key.span.start, Some(key.id)),
+        None => (head.name.span.start, None),
+    };
     let (start, dots) = match head.dots {
         Some(rest) => (rest.span.start, Some(rest.id)),
-        None => (head.name.span.start, None),
+        None => (begin, None),
     };
     let (stop, initializer) = match init {
         Some(value) => (value.span.stop, Some(value.id)),
@@ -111,7 +117,7 @@ fn wrap(state: &mut Parser, head: Head, init: Option<Parsed>) -> Step {
         context: head.context,
         kind: Kind::BindingElement {
             dot_dot_dot_token: dots,
-            property_name: None,
+            property_name,
             name: head.name.id,
             initializer,
         },
