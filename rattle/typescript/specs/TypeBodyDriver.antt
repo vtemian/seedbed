@@ -1,6 +1,8 @@
 from RattleGenerated.Prelude use ℕ, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Prim.Native.Nat use zero, suc
 mod TypeBodyDriver (cap : ℕ) where
+use Rattle.seedbed_typescript.specs.CompilerLists as ts
+use Rattle.seedbed_typescript.specs.ListAgreement cap as lists
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, issue
 from Rattle.seedbed_typescript.specs.TypeMembers cap use EndMembers, MemberPrefix, no-members, next-member,
@@ -29,12 +31,15 @@ loop : (n : ℕ) (a p : Parser) → Open a p → Inputs (cost cap 7 a) →
     length p.source.now < p.token.start + n → Answer cap ListRule a
 loop zero _ _ pre _ bound = absurd (grind only (bound, pre.3.0.0.1, pre.3.0.0.2))
 loop (suc n) a p pre inputs bound =
-    let cases : EndMembers p ⊎ ¬ (EndMembers p) = grind only (bound) in
+    let stop = ts.StopTypeMembers p.token.kind in
+    let cases : stop ⊎ ¬ stop = grind only (bound) in
     elim cases [
-      | inl end ↦
+      | inl found ↦
+          let end = (lists.members p).1 found in
           let close = expect cap 20 p pre.3.0 in
           (close.0, close.1, (close-members pre.0 end close.2, pre.1), frame.compose a p close.0 pre.2 close.3)
-      | inr more ↦
+      | inr inside ↦
+          let more : ¬ (EndMembers p) = λ h. inside ((lists.members p).0 h) in
           let lower = narrow (cost cap 7 a) (cost cap 6 p) (grind only ((pre.2.3 refl).0)) inputs in
           bind p member.Rule (member.total p pre.3 lower)
               (λ b e bad tail. (b, Err e, (rejected-member pre.0 more bad.0,

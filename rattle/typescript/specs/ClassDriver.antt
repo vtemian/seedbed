@@ -2,6 +2,8 @@ from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, cond, 
     ◌||◌, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Prim.Native.Nat use zero, suc
 mod ClassDriver (cap : ℕ) where
+use Rattle.seedbed_typescript.specs.CompilerLists as ts
+use Rattle.seedbed_typescript.specs.ListAgreement cap as lists
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Expect, Ident, issue, close
 from Rattle.seedbed_typescript.specs.Prediction use Bindable
@@ -73,10 +75,12 @@ items : (n : ℕ) (m : Mark) (expr exp : Bool) (a p : Parser) → Open exp a p �
     Inputs (cost cap 12 a) → length a.source.now < p.token.start + n → Class m expr exp a
 items zero _ _ _ _ _ pre _ bound = absurd (grind only (bound, pre.2.0.0, pre.3.0.0.1, pre.3.0.0.2))
 items (suc n) m expr exp a p pre inputs bound =
-    let cases : More p ⊎ ¬ (More p) = grind only (bound) in
+    let stop = ts.StopClassMembers p.token.kind in
+    let cases : stop ⊎ ¬ stop = grind only (bound) in
     elim cases [
-      | inr stop ↦ finish m expr exp a p pre stop
-      | inl more ↦
+      | inl end ↦ finish m expr exp a p pre (λ h. (lists.class p).0 h end)
+      | inr inside ↦
+          let more = (lists.class p).1 inside in
           let small = narrow (cost cap 12 a) (cost cap 6 p) (grind only ((pre.2.3 refl).0)) inputs in
           bind p member.Rule (member.total p pre.3 small)
               (λ b e bad tail. (b, Err e, node (member-error pre.0 more (project bad))

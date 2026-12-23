@@ -1,6 +1,8 @@
 from RattleGenerated.Prelude use ℕ, true, false, length, Ok, Err, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Prim.Native.Nat use zero, suc
 mod SwitchDriver (cap : ℕ) where
+use Rattle.seedbed_typescript.specs.CompilerLists as ts
+use Rattle.seedbed_typescript.specs.ListAgreement cap as lists
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Expect, mark, close, Step, Skip, issue
 from Rattle.seedbed_typescript.specs.StatementEntry cap use Misplaced
@@ -86,10 +88,12 @@ items : (n : ℕ) (g c : Mark) (k : ℕ) (a p : Parser) → Inside g c k a p →
     length p.source.now < p.token.start + n → Next g c.start a
 items zero _ _ _ _ _ pre _ bound = absurd (grind only (bound, pre.2.0.0.1, pre.2.0.0.2))
 items (suc n) g c k a p pre evaluate bound =
-    let split : InClause p ⊎ ¬ (InClause p) = grind only (bound) in
+    let stop = ts.StopSwitchClauseStatements p.token.kind in
+    let split : stop ⊎ ¬ stop = grind only (bound) in
     elim split [
-      | inr stop ↦ exit g c k a p pre stop
-      | inl inside ↦
+      | inl end ↦ exit g c k a p pre (λ h. (lists.statements p).0 h end)
+      | inr more ↦
+          let inside = (lists.statements p).1 more in
           let d = misplaced cap p in
           let test : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind only (bound) in
           elim test [
@@ -155,16 +159,18 @@ loop : (n : ℕ) (g : Mark) (a p : Parser) → Open g a p → Inputs a →
     length p.source.now < p.token.start + n → Body selection a
 loop zero _ _ _ pre _ bound = absurd (grind only (bound, pre.2.0.0.1, pre.2.0.0.2))
 loop (suc n) g a p pre evaluate bound =
-    let split : ¬ (More p) ⊎ InClause p ⊎ (p.token.kind ≡ 84) ⊎ (p.token.kind ≡ 90) =
+    let k = p.token.kind in
+    let split : ts.StopSwitchClauses k ⊎ ¬ (ts.StopSwitchClauseStatements k) ⊎ ts.StartSwitchClauses k =
         grind only (bound) in
     elim split [
-      | inl stop ↦ finish g a p pre stop (token.expect cap 20 p pre.2.0)
-      | inr (inl bad) ↦
+      | inl stop ↦ finish g a p pre (λ h. (lists.clauses p).0 h stop) (token.expect cap 20 p pre.2.0)
+      | inr (inl missing) ↦
+          let bad = (lists.statements p).1 missing in
           let failed = token.fail cap 1130 p pre.2.0 (grind only (bound)) in
           rejected selection a p (issue p.token 1130) (frame.compose a p p pre.1 failed)
               (node (case-invalid (project pre.0) bad refl) (λ _ eq. rw eq pre.0))
       | inr (inr kw) ↦
-          let d = label p kw pre.2 (λ x r lower. evaluate.0 x r (grind only (lower, (pre.1.3 refl).0))) in
+          let d = label p ((lists.label k).0 kw) pre.2 (λ x r lower. evaluate.0 x r (grind only (lower, (pre.1.3 refl).0))) in
           elim (read g a p pre evaluate d) [
             | inl result ↦ result
             | inr next ↦ loop n g a next.0 next.1 evaluate
