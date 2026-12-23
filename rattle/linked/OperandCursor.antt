@@ -1,6 +1,7 @@
 from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
-from ml.SeedbedPython.FunsPart024 use separated_item
-from ml.SeedbedPython.Types use Separated, Separated-and_inversion-con as ands
+from ml.SeedbedPython.FunsPart024 use separated_item, bool_operand
+from ml.SeedbedPython.Types use Separated, Separated-and_inversion-con as ands, Separated-or_conjunction-con as ors,
+    BoolOperator, BoolOperator-And-con as both
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -34,17 +35,30 @@ mod _ (k : Separated) (P : Domain) where
   abbrev pub Rest : Domain
   Rest xs old i d = (n : ℕ) → Tail n xs old i d
 
+abbrev pub first : BoolOperator → Rule
+first op src s p d = bool_operand src s p d op
+
+abbrev pub Chain : BoolOperator → Separated → Domain → Domain
+Chain op k P xs old i d = P xs old i d × ((mid : Parser) (h : Hit) →
+    Exact (first op) xs old mid i d (Ok (Some h)) → (t : rt.token-TokenKind) →
+    Model-separator (project.parser-Separated k) t → Has mid.tokens h.end t → Rest k P xs mid h.end d)
+
 abbrev pub Negative : Domain
 Negative xs old i d = (f : ℕ) × roll inversion f xs old i d
 
+abbrev pub Conjunction : Domain
+Conjunction xs old i d = (n : ℕ) → n + 1 ≡ d → Chain both ands Negative xs old i n
+
 pub data RuleKind : Separated → Type 0 where
   negated : RuleKind ands
+  conjoined : RuleKind ors
   starred : RuleKind model.Separated-comma_star_expression-con
   expression : RuleKind model.Separated-comma_expression-con
   pattern : RuleKind model.Separated-vbar_closed_pattern-con
 
 abbrev pub Input : (k : Separated) → RuleKind k → Domain
 Input _ negated = Negative
+Input _ conjoined = Conjunction
 Input _ starred = λ xs old i d. Ready old i d model.Memoized-star_expression-con ⊎
     ((f : ℕ) × Enabled model.Memoized-star_expression-con f xs old i d)
 Input _ expression = λ xs old i d. Ready old i d model.Memoized-expression-con

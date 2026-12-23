@@ -350,6 +350,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("simple_ready known.args.state.old known.next.result known.args.budget seen deep", hit)
         self.assertIn("way.parse_star_expression.ensures.operand", hit)
         for arm, proof in (("SemiSimpleStmt", "parse_simple_stmt.ensures.model"),
+                           ("OrConjunction", "parse_conjunction.ensures.logic"),
                            ("AndInversion", "parse_inversion.ensures.prefix"),
                            ("CommaExpression", "parse_expression.ensures.lookup"),
                            ("CommaStarExpression", "parse_star_expression.ensures.lookup"),
@@ -578,6 +579,21 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual("parse_bitwise_or-found.ensures.lookup" in body, end in {"-in_err-found", "-else-found", ""})
             self.assertEqual("parse_bitwise_or-found.ensures.operand" in body, end in {"-in_err-found", "-else-found", ""})
             self.assertEqual("known.compare_operator.ensures.value" in body, not end)
+
+    def test_boolean_chain_preserves_the_single_operand_and_builds_the_full_list(self):
+        path = self.root / "src/parser/expression.rt"
+        original = (native_model.link.RATTLE / "src/parser/expression.rt").read_text()
+        path.write_text(original)
+        native_model.boolean(self.root)
+        self.assertEqual(port_runtime.erase("parser/expression", original).split(),
+                         port_runtime.erase("parser/expression", path.read_text()).split())
+        proof = self.lib.read_text()
+        self.assertIn("way.parse_inversion.ensures.prefix", proof)
+        self.assertIn("way.parse_conjunction.ensures.logic", proof)
+        self.assertEqual(proof.count("known.bool_operand-found.ensures.logic"), 7)
+        self.assertEqual(proof.count("known.first_item.ensures.model"), 4)
+        self.assertEqual(proof.count("known.borrow-add_list.new"), 2)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
     def test_comparison_entry_uses_the_tail_only_when_the_guard_fails(self):
         path = self.root / "src/parser/expression.rt"

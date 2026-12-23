@@ -654,6 +654,7 @@ def separated_item(target):
     children = {
         "CommaImportFromAsName": "way.parse_import_from_as_name.ensures.model",
         "CommaDottedAsName": "way.parse_dotted_as_name.ensures.model",
+        "OrConjunction": "way.parse_conjunction.ensures.logic",
         "AndInversion": "(λ ready. way.parse_inversion.ensures.prefix ready.0 ready.1)",
         "CommaExpression": "way.parse_expression.ensures.lookup",
         "CommaStarExpression": """(λ ready. elim ready [
@@ -1872,6 +1873,53 @@ def comparisons(target):
     evidence = {k: f"(λ enabled. {term})" for k, term in native_choices.descending(cases).items()}
     paths(target, file, "compare_pair", signature, "Comparison", "Compare", "compare_model",
           tuple(k for k in evidence if k), (*MEMO_ARGS[:-1], "which"), recursive=True, evidence=evidence)
+
+
+def boolean(target):
+    file = "parser/expression"
+    args = MEMO_ARGS[:-1]
+
+    def tagged(name, model, proof, cases):
+        signature = pattern_signature(name).removeprefix("pub(super) ").replace(") ->", "    op: BoolOperator,\n) ->")
+        paths(target, file, name, signature, "Boolean", model, proof, tuple(k for k in cases if k),
+              (*args, "op"), recursive=True, evidence=cases, label="logic")
+
+    dispatch = """((λ tag ready. elim known.match-op.branch [
+        | inl way ↦ grind only (way.value-is, way.parse_inversion.ensures.prefix ready.0 ready.1)
+        | inr way ↦ absurd (grind only (tag, way.in-Or.is)) ]),
+      λ tag. elim known.match-op.branch [
+        | inl way ↦ absurd (grind only (tag, way.in-And.is))
+        | inr way ↦ grind only (way.value-is, way.parse_conjunction.ensures.logic) ])"""
+    tagged("bool_operand", "Operand", "bool_child", {"": dispatch})
+    test = """(known.bool_separator-which.result, known.separator.result, known.bool_separator-which.ensures.value,
+         known.separator.ensures.value, {})"""
+    cases = {"-then-not-at": test.format("inr (grind default_tactic, (refl, known.end-state))")}
+    short = "(inl (grind default_tactic, (refl, known.end-state)))"
+    for branch in ("-in_err-sequence", "-then-len-lt2", "-in_err-values", ""):
+        result, post = "Ok known.in_ok-sequence.field-0", short
+        if branch == "-in_err-sequence":
+            result, post = "Err known.in_err-sequence.field-0", "(refl, known.end-state)"
+        elif branch != "-then-len-lt2":
+            value = "Err known.in_err-values.field-0" if branch else "Ok known.in_ok-values.field-0"
+            finish = "(refl, known.end-state)" if branch else "known.finish.ensures.model"
+            variant = "err" if branch else "ok"
+            post = f"""(inr (grind only (known.len.ensures.value, known.if-len-lt2.is), (known.borrow-add_list.new, {value},
+             grind only (known.deref.ensures.value, known.in_{variant}-values.is, known.add_list-values.ensures.model),
+             {finish})))"""
+        status = "err" if branch == "-in_err-sequence" else "ok"
+        cases[branch] = test.format(f"""inl (grind default_tactic,
+          (known.first_item.result, known.borrow-repeat_separated.new, {result},
+           known.first_item.ensures.model,
+           grind only (known.in_{status}-sequence.is, known.repeat_separated-sequence.ensures.model), {post}))""")
+    tagged("bool_op", "Logical", "logical_model",
+           {k: f"(known.borrow-bool_operand.new, known.bool_operand-found.result, known.bool_operand-found.ensures.logic, {v})"
+            for k, v in hit_outcomes(cases).items()})
+    for name, result, proof in (("conjunction_raw", "Both", "and_body"), ("disjunction_raw", "Either", "or_body")):
+        paths(target, file, name, pattern_signature(name), "Boolean", result, proof, (), args,
+              recursive=True, evidence="known.bool_op.ensures.logic", label="logic")
+    paths(target, file, "parse_conjunction", pattern_signature("parse_conjunction"), "Boolean", "And", "and_entry",
+          ("-in_err-budget",), args, recursive=True, label="logic",
+          evidence=depth_evidence("conjunction_raw", "known.conjunction_raw.ensures.logic"))
 
 
 def comparison_entry(target):
@@ -3359,7 +3407,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "BinaryOperator", "BinaryStep", "BinaryStart",
-               "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry",
+               "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "Guarded", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "Gathered", "OneBatch", "BatchChoice", "StatementList",
                "SingleNode", "Constants", "SoftWords",
@@ -3463,6 +3511,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_comparisons.repeat_pairs(target, paths)
     native_comparisons.compare_tail(target, paths)
     comparison_entry(target)
+    boolean(target)
     augassign(target)
     single_node(target)
     constants(target)

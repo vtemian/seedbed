@@ -1880,12 +1880,19 @@ and a supported keyword after each semicolon suffice. With no
 separator, the loop needs no child proof for any of the twelve tags.
 
 `linked/OperandCursor.antt` follows the changing parser state for
-operands separated by `and`, expressions separated by commas and
+operands separated by `and` or `or`, expressions separated by commas and
 closed patterns separated by `|`. Each step needs the child condition
 only if the separator is present. The next step uses the returned
 state and end only after an advancing hit. Star expressions can run
 on a fresh memo entry or use a cached one. Ordinary expressions and
 closed patterns still require a known entry at positive depth.
+
+`linked/Boolean.antt` follows `and` through negations and `or` through
+conjunctions, using the same operand condition for the first item
+and each subsequent one. A missing separator keeps the first hit.
+A sequence shorter than two keeps it too, with the state from the
+loop. Otherwise the proof follows the entire node list into the
+boolean expression, including errors from list and node allocation.
 
 `linked/ImportNames.antt` proves `parse_import_from_as_names` and
 `parse_dotted_as_names` for arbitrary input. The first item and each

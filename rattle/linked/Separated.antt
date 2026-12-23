@@ -14,7 +14,7 @@ from Rattle.seedbed_python.specs.Cases use Model-separator
 from Rattle.seedbed_python.specs.ChildNode use Exact
 from Rattle.seedbed_python.specs.FileTail use hit
 from Rattle.seedbed_python.specs.ImportAlias use ImportName
-from Rattle.seedbed_python.specs.OperandCursor use RuleKind, Input, negated, starred, expression, pattern
+from Rattle.seedbed_python.specs.OperandCursor use RuleKind, Input, negated, conjoined, starred, expression, pattern
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Quiet use Flat
 from Rattle.seedbed_python.specs.Trace use unique
@@ -78,6 +78,8 @@ Chosen rt.parser-Separated.SemiSimpleStmt xs = λ old new i d r.
     (Bare old.tokens i → 33 < d → Flat old.arena → Flat new.arena)
 Chosen rt.parser-Separated.AndInversion xs = λ old new i d r.
     Input _ negated xs old i d → Exact parse-inversion xs old new i d r
+Chosen rt.parser-Separated.OrConjunction xs = λ old new i d r.
+    Input _ conjoined xs old i d → Exact parse-conjunction xs old new i d r
 Chosen rt.parser-Separated.CommaStarExpression xs = λ old new i d r.
     Input _ starred xs old i d → Exact parse-star-expression xs old new i d r
 Chosen rt.parser-Separated.CommaExpression xs = λ old new i d r.
@@ -101,6 +103,7 @@ extended : (k : model.Separated) (u : RuleKind k) (xs : List ℕ) (old new : Par
     Chosen (project.parser-Separated k) xs old new i d r → Input k u xs old i d →
     Exact (λ src s p depth. next k src s depth p) xs old new i d r
 extended _ negated xs old new i d r h = h
+extended _ conjoined xs old new i d r h = h
 extended _ starred xs old new i d r h = h
 extended _ expression xs old new i d r h = h
 extended _ pattern xs old new i d r h = h
