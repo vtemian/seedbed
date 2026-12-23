@@ -8,30 +8,30 @@ use crate::scanner::scan;
 use crate::token::{Goal, TokenKind};
 
 fn lead(context: Context, kind: TokenKind) -> bool {
-    match kind {
+    matches!(
+        kind,
         TokenKind::Eof
-        | TokenKind::KwThis
-        | TokenKind::KwSuper
-        | TokenKind::KwNull
-        | TokenKind::KwTrue
-        | TokenKind::KwFalse
-        | TokenKind::NumericLiteral
-        | TokenKind::BigIntLiteral
-        | TokenKind::StringLiteral
-        | TokenKind::TemplateHead
-        | TokenKind::NoSubstitutionTemplateLiteral
-        | TokenKind::PrivateIdentifier
-        | TokenKind::LeftParen
-        | TokenKind::LeftBracket
-        | TokenKind::LeftBrace
-        | TokenKind::KwFunction
-        | TokenKind::KwClass
-        | TokenKind::KwNew
-        | TokenKind::At
-        | TokenKind::Slash
-        | TokenKind::SlashAssign => true,
-        _ => NameRole::Ordinary.accepts(kind) && permits_reference(context, kind),
-    }
+            | TokenKind::KwThis
+            | TokenKind::KwSuper
+            | TokenKind::KwNull
+            | TokenKind::KwTrue
+            | TokenKind::KwFalse
+            | TokenKind::NumericLiteral
+            | TokenKind::BigIntLiteral
+            | TokenKind::StringLiteral
+            | TokenKind::TemplateHead
+            | TokenKind::NoSubstitutionTemplateLiteral
+            | TokenKind::PrivateIdentifier
+            | TokenKind::LeftParen
+            | TokenKind::LeftBracket
+            | TokenKind::LeftBrace
+            | TokenKind::KwFunction
+            | TokenKind::KwClass
+            | TokenKind::KwNew
+            | TokenKind::At
+            | TokenKind::Slash
+            | TokenKind::SlashAssign
+    ) || (NameRole::Ordinary.accepts(kind) && permits_reference(context, kind))
 }
 
 pub(super) fn start(src: &[u8], state: &Parser, inner: Request) -> Step {

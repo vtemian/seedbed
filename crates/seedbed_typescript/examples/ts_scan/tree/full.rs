@@ -862,17 +862,26 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
 }
 
 fn pending_name(target: Rule) -> io::Result<&'static str> {
-    match target {
-        Rule::Node(NodeRule::ArrowFunction) => Ok("arrow_function"),
-        Rule::Node(NodeRule::ExponentiationExpression) => Ok("exponentiation_expression"),
-        Rule::Node(NodeRule::Relational) => Ok("relational"),
-        Rule::Node(NodeRule::Type) => Ok("type"),
-        Rule::Node(NodeRule::Block) => Ok("block"),
-        Rule::Node(NodeRule::MemberExpression) => Ok("member_expression"),
-        Rule::Node(NodeRule::ClassExpression) => Ok("class_expression"),
-        Rule::Node(NodeRule::FunctionExpression) => Ok("function_expression"),
-        Rule::Items(ItemsRule::PropertyList) => Ok("property_list"),
-        _ => Err(io::Error::other("unexpected pending rule")),
+    if matches!(target, Rule::Node(NodeRule::ArrowFunction)) {
+        Ok("arrow_function")
+    } else if matches!(target, Rule::Node(NodeRule::ExponentiationExpression)) {
+        Ok("exponentiation_expression")
+    } else if matches!(target, Rule::Node(NodeRule::Relational)) {
+        Ok("relational")
+    } else if matches!(target, Rule::Node(NodeRule::Type)) {
+        Ok("type")
+    } else if matches!(target, Rule::Node(NodeRule::Block)) {
+        Ok("block")
+    } else if matches!(target, Rule::Node(NodeRule::MemberExpression)) {
+        Ok("member_expression")
+    } else if matches!(target, Rule::Node(NodeRule::ClassExpression)) {
+        Ok("class_expression")
+    } else if matches!(target, Rule::Node(NodeRule::FunctionExpression)) {
+        Ok("function_expression")
+    } else if matches!(target, Rule::Items(ItemsRule::PropertyList)) {
+        Ok("property_list")
+    } else {
+        Err(io::Error::other("unexpected pending rule"))
     }
 }
 
