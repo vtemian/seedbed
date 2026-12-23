@@ -2,7 +2,7 @@ use std::io;
 
 use seedbed_typescript::DelimitedRule::{
     Arguments, GenericArrowHead, ParameterList, ParenthesizedHead, TypeArguments,
-    TypeArgumentsInExpression,
+    TypeArgumentsInExpression, TypeParameters,
 };
 use seedbed_typescript::full::Kind::{
     ArrayBindingPattern, ArrayLiteralExpression, BinaryExpression, ComputedPropertyName,
@@ -436,6 +436,35 @@ fn parameter_child(
         return Ok(empty_identifier(node.span.start, node.context));
     }
     node_json(src, state, node)
+}
+
+fn type_parameter_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    let full::Kind::TypeParameter {
+        ref modifiers,
+        name,
+        constraint,
+        default_type,
+        expression,
+    } = *kind
+    else {
+        return Err(io::Error::other("expected a type parameter"));
+    };
+    let mods = match modifiers {
+        Some(xs) => items_json(src, state, xs)?,
+        None => "null".to_owned(),
+    };
+    let name = identifier_json(src, state, name)?;
+    let constraint = optional_node(src, state, constraint)?;
+    let default = optional_node(src, state, default_type)?;
+    let expression = optional_node(src, state, expression)?;
+    let fields = format!(
+        r#"["modifiers",{mods}],["name",{name}],["constraint",{constraint}],["default",{default}],["expression",{expression}]"#
+    );
+    Ok(("TypeParameter", fields))
 }
 
 fn parameter_fields(
@@ -982,6 +1011,7 @@ fn node_fields(
         | full::Kind::CallExpression(..)
         | full::Kind::NewExpression(..) => access_fields(src, state, node)?,
         full::Kind::JsxClosingElement(id) => ("JsxClosingElement", closing_fields(src, state, id)?),
+        full::Kind::TypeParameter { .. } => type_parameter_fields(src, state, &node.kind)?,
         full::Kind::SingleParameter(_)
         | full::Kind::ThisParameter { .. }
         | full::Kind::Parameter { .. }
@@ -1021,6 +1051,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         None => (name, 64),
     };
     let rule = match name {
+        "type_parameter" => NodeRule::TypeParameter,
         "parameter" => NodeRule::Parameter,
         "this_parameter" => NodeRule::ThisParameter,
         "annotation" => NodeRule::Annotation,
@@ -1230,6 +1261,8 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "array_elements" => (Rule::Items(ItemsRule::ArrayElements), 64),
         "property_list" => (Rule::Items(ItemsRule::PropertyList), 64),
         "arguments" => (Rule::Delimited(Arguments), 64),
+        "type_parameters" => (Rule::Delimited(TypeParameters), 64),
+        "type_parameters_shallow" => (Rule::Delimited(TypeParameters), 1),
         "parameter_list" => (Rule::Delimited(ParameterList), 64),
         "parameter_list_shallow" => (Rule::Delimited(ParameterList), 1),
         "parenthesized_head" => (Rule::Delimited(ParenthesizedHead), 64),
@@ -1276,6 +1309,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::LogicalAnd
                 | NodeRule::LogicalOr
                 | NodeRule::ConditionalExpression
+                | NodeRule::TypeParameter
                 | NodeRule::Parameter
                 | NodeRule::ThisParameter
                 | NodeRule::Annotation
@@ -1318,6 +1352,7 @@ fn incremental_rule(rule: Rule) -> bool {
                     | ParenthesizedHead
                     | TypeArguments
                     | TypeArgumentsInExpression
+                    | TypeParameters
             )
     )
 }

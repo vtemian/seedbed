@@ -95,6 +95,16 @@ def resolveModifiedParameter (src : Source) (t : Table) (modifiers : Items) (val
   let child ← resolve t value
   addModifiers mods child
 
+def resolveTypeParameter (src : Source) (t : Table) (modifiers : Option Items)
+    (identifier : NodeId) (bound fallback expression : Option NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.typeParameter.layout) := do
+  let mods ← resolveOptionalItems src t modifiers
+  let id ← resolve t identifier
+  let ty ← resolveOptional t bound
+  let defaultType ← resolveOptional t fallback
+  let expr ← resolveOptional t expression
+  return .optionalMany mods (.child id (.optional ty (.optional defaultType (.optional expr .nil))))
+
 def decodeUnary (key : token.TokenKind) (child : Full.Node) (span : Span) (flags : Full.Flags) :
     Option Full.Node :=
   if h : specTokenKind key ∈ [TokenKind.increment, .decrement, .plus, .minus, .tilde, .bang] then
@@ -292,6 +302,9 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .ModifiedParameter modifiers value =>
       (resolveModifiedParameter src t modifiers value).map fun fields =>
         .mk span .parameter fields flags
+    | .TypeParameter modifiers identifier bound fallback expression =>
+      (resolveTypeParameter src t modifiers identifier bound fallback expression).map fun fields =>
+        .mk span .typeParameter fields flags
     | .ThisParameter stop ty =>
       let child := Full.Node.mk ⟨span.start, stop.val⟩ .identifier (.derived .nil) flags
       (resolveOptional t ty).map fun target =>

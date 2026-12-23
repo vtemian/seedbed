@@ -284,6 +284,13 @@ pub enum Kind {
         modifiers: Items,
         value: NodeId,
     },
+    TypeParameter {
+        modifiers: Option<Items>,
+        name: NodeId,
+        constraint: Option<NodeId>,
+        default_type: Option<NodeId>,
+        expression: Option<NodeId>,
+    },
 }
 
 pub struct Node {
