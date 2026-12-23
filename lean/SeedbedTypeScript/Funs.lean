@@ -16911,17 +16911,16 @@ def parser.driver.yield_expression.Head.Insts.CoreMarkerCopy : core.marker.Copy
 /-- [seedbed_typescript::parser::driver::yield_expression::same_line_operand]:
     Source: 'crates/seedbed_typescript/src/parser/driver/yield_expression.rs', lines 34:0-44:1 -/
 def parser.driver.yield_expression.same_line_operand
-  (token : token.Token) : Result Bool := do
-  let b ← token.Token.preceding_line_break token
+  (item : token.Token) : Result Bool := do
+  let b ← token.Token.preceding_line_break item
   if b
   then ok false
   else
-    let b1 ←
-      name_role.NameRole.accepts name_role.NameRole.Property token.kind
+    let b1 ← name_role.NameRole.accepts name_role.NameRole.Property item.kind
     if b1
     then ok true
     else
-      match token.kind with
+      match item.kind with
       | token.TokenKind.Identifier => ok false
       | token.TokenKind.PrivateIdentifier => ok true
       | token.TokenKind.NumericLiteral => ok true
