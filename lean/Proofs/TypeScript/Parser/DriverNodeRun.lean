@@ -40,6 +40,7 @@ def plainNode : rule.NodeRule → Bool
   | .YieldExpression => false
   | .ConditionalExpression => false
   | .AssignmentExpression => false
+  | .ForInit => false
   | .Initializer => false
   | .SpreadElement | .Property | .Argument => false
   | .BindingProperty => false

@@ -160,6 +160,7 @@ def EntryRel (src : Source) (pos : Nat) :
   | .attribute_entry => CursorValue src pos
   | .binding_property => CursorValue src pos
   | .spread_element | .property | .argument => CursorValue src pos
+  | .for_init => CursorValue src pos
   | .initializer => CursorValue src pos
   | .assignment_expression => CursorValue src pos
   | .conditional_expression => CursorValue src pos

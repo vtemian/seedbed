@@ -37,6 +37,7 @@ mod enumeration_tests;
 #[cfg(test)]
 mod expression_cursor_tests;
 mod expression_statement;
+mod for_binding;
 mod generic_arrow_head;
 mod groups;
 mod groups_join;
@@ -168,6 +169,7 @@ enum Next {
     StatementSwitch,
     StatementTry,
     StatementExpression,
+    ForExpression,
     IterationDo,
     IterationFor,
     ModuleAmbient,
@@ -251,6 +253,7 @@ enum StatementFrame {
     WithTest(branch::Lead),
     ScopedBody(branch::Lead, NodeId, bool),
     Loop(branch::Lead, loops::Phase),
+    ForBinding(Request),
     VariableName(usize, Request),
     DeclaratorField(variable::Head, variable::Phase),
     VariableStatement(Request),
@@ -525,6 +528,7 @@ fn retry(q: Request, next: Next) -> Step {
             Frame::Retry(q, Next::StatementExpression),
         ),
         Next::StatementExpression => (NodeRule::ExpressionStatement, Frame::Forward),
+        Next::ForExpression => return for_binding::expression(q),
         Next::IterationDo => (NodeRule::DoStatement, Frame::Retry(q, Next::IterationFor)),
         Next::IterationFor => (NodeRule::ForStatement, Frame::Forward),
         Next::ModuleAmbient => (NodeRule::AmbientModule, Frame::Retry(q, Next::ModuleGlobal)),
@@ -631,6 +635,8 @@ fn enter_statements(
         Rule::Node(NodeRule::WithStatement) => scoped::with_start(src, state, inner),
         Rule::Node(NodeRule::WhileStatement) => loops::start(src, state, inner, false),
         Rule::Node(NodeRule::DoStatement) => loops::start(src, state, inner, true),
+        Rule::Node(NodeRule::ForBinding) => for_binding::start(src, state.mode, inner),
+        Rule::Node(NodeRule::ForInit) => for_binding::initial(inner),
         Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
         Rule::Node(NodeRule::EnumMember) => enumeration::named(state, inner),
@@ -973,6 +979,7 @@ fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply
             scoped::finish(src, state, lead, (id, flag), reply)
         }
         StatementFrame::Loop(lead, phase) => loops::resume(src, state, lead, phase, reply),
+        StatementFrame::ForBinding(q) => for_binding::finish(state, q, reply),
         StatementFrame::VariableName(saved, q) => variable::after_name(state, saved, q, reply),
         StatementFrame::VariableStatement(q) => variable_statement::finish(src, state, q, reply),
         StatementFrame::DeclaratorField(head, phase) => {

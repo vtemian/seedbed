@@ -33,7 +33,7 @@ fn resource(src: &[u8], mode: Mode, pos: usize) -> bool {
         && (NameRole::Ordinary.accepts(t.kind) || t.kind == TokenKind::LeftBrace)
 }
 
-fn allowed(src: &[u8], mode: Mode, pos: usize, kind: DeclarationKind) -> bool {
+pub(super) fn allowed(src: &[u8], mode: Mode, pos: usize, kind: DeclarationKind) -> bool {
     match kind {
         DeclarationKind::Var => true,
         DeclarationKind::Let => match scan(src, pos, Goal::Normal, mode) {
