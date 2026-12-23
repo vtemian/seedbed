@@ -84,6 +84,8 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .ContinueStatement id => (resolveOptional t id).map fun child =>
       .mk span .continueStatement (.optional child .nil) flags
     | .OmittedExpression => some (.mk span .omittedExpression .nil flags)
+    | .ArrayBindingPattern xs => (resolveItems src t xs).map fun items =>
+      .mk span .arrayBindingPattern (.many items .nil) flags
     | .BindingElement dots property name init =>
       (resolveOptional t dots).bind fun rest => (resolveOptional t property).bind fun key =>
         (resolve t name).bind fun target => (resolveOptional t init).map fun value =>
