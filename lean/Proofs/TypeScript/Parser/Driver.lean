@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.DriverIndexSignature
 import Proofs.TypeScript.Parser.DriverSignatureStart
+import Proofs.TypeScript.Parser.DriverObjectFallback
 import Proofs.TypeScript.Parser.DriverAccessorStart
 import Proofs.TypeScript.Parser.DriverFunctionStart
 import Proofs.TypeScript.Parser.DriverTypeAliasStart
@@ -330,6 +331,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     ok (next, s)
   | .index_parameters => comma.index_parameters src s q
   | .call_signature => signature.start src s q
+  | .get_accessor => object_entry.accessor src s q true
+  | .set_accessor => object_entry.accessor src s q false
+  | .method_declaration => object_entry.method src s q
   | .accessor_signature => accessor_signature.start src s q
   | .function_declaration => functions.start src s q false
   | .function_expression => functions.start src s q true
@@ -468,6 +472,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | tagged_template_span => exact template.span_spec src s q .Tagged ctx hm hc h h32 ih rfl
   | template_type_span => exact template.span_spec src s q .«Type» ctx hm hc h h32 ih rfl
   | spread_element => exact array.spread_spec src s q .Element ctx hm hc h h32 ih
+      (object_entry.fallback_spec src s q ctx hm hc h h32 ih)
   | array_element => exact array.element_spec src s q ctx hm hc h h32 ih
   | argument =>
     apply keep_parser (s := s) (entry := array.argument q)
@@ -534,6 +539,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | type_reference => exact type_reference.start_spec src s q ctx hm hc h h32 ih
   | type_query => exact type_query.start_spec src s q ctx hm hc h h32 ih
   | property => exact array.spread_spec src s q .Property ctx hm hc h h32 ih
+      (object_entry.fallback_spec src s q ctx hm hc h h32 ih)
   | property_list => exact comma.properties_spec src s q ctx hm hc h ih
   | arguments => exact comma.arguments_spec src s q ctx hm hc h ih
   | element_access => exact key.element_access_spec src s q ctx hm hc h h32 ih
@@ -608,6 +614,9 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact index_signature.start_spec src s q ctx hm hc h h32 ih
   | index_parameters => exact comma.index_parameters_spec src s q ctx hm hc h ih
   | call_signature => exact signature.start_spec src s q ctx hm hc h h32 ih
+  | get_accessor => exact object_entry.get_spec src s q ctx hm hc h h32 ih
+  | set_accessor => exact object_entry.set_spec src s q ctx hm hc h h32 ih
+  | method_declaration => exact object_entry.method_spec src s q ctx hm hc h h32 ih
   | accessor_signature => exact accessor_signature.start_spec src s q ctx hm hc h h32 ih
   | function_declaration => exact functions.declaration_spec src s q ctx hm hc h h32 ih
   | function_expression => exact functions.expression_spec src s q ctx hm hc h h32 ih
