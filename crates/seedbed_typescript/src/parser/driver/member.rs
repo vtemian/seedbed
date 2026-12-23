@@ -234,17 +234,17 @@ pub(super) fn after_property(
     }
 }
 
-pub(super) fn after_element(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+pub(super) fn after_element(src: &[u8], state: &mut Parser, p: Prefix, reply: Reply) -> Step {
     match reply {
         Ok(Value::At(index, stop)) => append(
             src,
             state,
-            prefix,
+            p,
             stop,
-            Kind::ElementAccessExpression(prefix.left.id, index.id),
+            Kind::ElementAccessExpression(p.left.id, index.id),
         ),
-        Err(StageError::Parse(ParseError::Miss)) => tag(prefix),
-        Err(StageError::Pending(target)) => pending(state, prefix.head.saved, target),
+        Err(StageError::Parse(ParseError::Miss)) => tag(p),
+        Err(StageError::Pending(target)) => pending(state, p.head.saved, target),
         other => Step::Done(other),
     }
 }
@@ -274,17 +274,17 @@ fn non_null(src: &[u8], state: &mut Parser, prefix: Prefix) -> Step {
     )
 }
 
-pub(super) fn after_tag(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+pub(super) fn after_tag(src: &[u8], state: &mut Parser, p: Prefix, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(tpl)) => append(
             src,
             state,
-            prefix,
+            p,
             tpl.span.stop,
-            Kind::TaggedTemplateExpression(prefix.left.id, tpl.id),
+            Kind::TaggedTemplateExpression(p.left.id, tpl.id),
         ),
-        Err(StageError::Parse(ParseError::Miss)) => non_null(src, state, prefix),
-        Err(StageError::Pending(target)) => pending(state, prefix.head.saved, target),
+        Err(StageError::Parse(ParseError::Miss)) => non_null(src, state, p),
+        Err(StageError::Pending(target)) => pending(state, p.head.saved, target),
         other => Step::Done(other),
     }
 }
