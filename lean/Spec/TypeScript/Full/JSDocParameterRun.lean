@@ -89,7 +89,7 @@ theorem eval_jsdocParameter
     by_cases ht : t.kind = .kwThis
     · rw [named ⟨"this", by decide⟩ .kwThis rfl hs ht (by decide) child]
       have chosen : t.kind = .kwThis ∨ t.kind = .kwNew := Or.inl ht
-      rw [ite_eq_left chosen]
+      simp only [ite_eq_left chosen]
       cases scan src t.span.stop .normal ctx.mode with
       | error => rfl
       | ok next =>
@@ -99,13 +99,14 @@ theorem eval_jsdocParameter
     by_cases hn : t.kind = .kwNew
     · rw [named ⟨"new", by decide⟩ .kwNew rfl hs hn (by decide) child]
       have chosen : t.kind = .kwThis ∨ t.kind = .kwNew := Or.inr hn
-      rw [ite_eq_left chosen]
+      simp only [ite_eq_left chosen]
       cases scan src t.span.stop .normal ctx.mode with
       | error => rfl
       | ok next =>
         by_cases hc : next.kind = .colon <;> cases d <;>
           simp [hc, choiceReply, jsdocPending]
-    rw [named_miss ⟨"new", by decide⟩ .kwNew rfl hs hn, eval_tag, ite_eq_left (by rfl), eval_mapWithContext,
+    rw [named_miss ⟨"new", by decide⟩ .kwNew rfl hs hn, eval_tag, ite_eq_left (by rfl),
+      eval_mapWithContext,
       eval, eval_jsdocParameterStart hs]
     cases h : jsdocLead src ctx t <;> simp [h, ht, hn, child, eval_ref, choiceReply, markReply]
 

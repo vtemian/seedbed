@@ -55,9 +55,11 @@ theorem eval_jsdocParameters
     case neg => simp [hk, markReply]
     have he : t.kind ≠ .eof := by rw [hk]; decide
     simp only [ite_eq_left (And.intro hk he), ite_eq_left hk]
-    rw [eval, eval_cut, eval, eval_commaItemsTail (outer := ctx) _ rfl, commaItemsTail]
+    rw [eval, eval_cut, eval,
+      eval_commaItemsTail (ctx := ctx.enter .type) (outer := ctx) jsdocListItem rfl, commaItemsTail]
     have miss := blocked t.span.stop
-    have read : eval src call (ctx.enter .type) t.span.stop jsdocListItem = .fail (jsdocListIssue src ctx d t.span.stop) := by
+    have read : eval src call (ctx.enter .type) t.span.stop jsdocListItem =
+        .fail (jsdocListIssue src ctx d t.span.stop) := by
       rw [jsdocListItem, eval, eval, eval_ref, miss]
     simp only [emptyArrayItems, read]
     cases jsdocListIssue src ctx d t.span.stop
@@ -66,7 +68,7 @@ theorem eval_jsdocParameters
         eval_typeCloseReply (kind := .rightParen) (by decide)]
       cases close : typeCloseReply src ctx t.span.stop .rightParen with
       | fail why => cases why <;> first | rfl | exact False.elim (typeCloseReply_committed close)
-      | hit => simp [cutReply, markReply, jsdocItems, prependReply, Enclosed.span, Derivation.append,
+      | hit => simp [markReply, jsdocItems, prependReply, Enclosed.span, Derivation.append,
           emptyArrayItems]
     all_goals rfl
 

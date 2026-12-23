@@ -66,7 +66,9 @@ private theorem signature (hs : scan src pos .normal ctx.mode = .ok kw) (hk : kw
     simp only [ite_eq_left hk, clean, Bool.false_eq_true, ↓reduceIte]
     rfl
   rw [jsdocFunctionType, eval_choice, jsdocFunctionSignature, eval_tag, ite_eq_left (by rfl),
-    eval_mapWithContext, eval, head, eval, eval, eval_ref, jsdocSignatureReply]
+    eval_mapWithContext, eval, head, jsdocSignatureReply]
+  dsimp only
+  rw [eval_cut, eval, eval_ref]
   cases call .jsdoc_parameters ctx kw.span.stop with
   | fail why => cases why <;> rfl
   | hit ps q tr =>
@@ -84,6 +86,7 @@ theorem eval_jsdocFunctionType :
   | error =>
     simp [jsdocFunctionType, jsdocFunctionSignature, jsdocFunctionReference, jsdocFunctionHead,
       tok, Form.mapWithContext, eval, hs, Failure.speculate]
+    rfl
   | ok kw =>
     by_cases hk : kw.kind = .kwFunction
     case neg =>
