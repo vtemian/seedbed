@@ -95,6 +95,7 @@ private theorem word_after (v : Token) (tr : Derivation) :
   | ok t =>
     simp only [indexFollowing, hs, Bool.false_and, Bool.false_or]
     rw [← ending_answer hs]
+    rw [import_bind_hit]
     cases eval src call ctx pos ending <;> rfl
 
 private theorem word_answer (hs : scan src pos .normal ctx.mode = .ok t) :
@@ -103,12 +104,13 @@ private theorem word_answer (hs : scan src pos .normal ctx.mode = .ok t) :
         indexFollowing src ctx (modifierSelect t.kind).isSome t.span.stop) := by
   simp only [word, eval_choice, eval_map, eval_seq, eval_modifierToken, reference,
     bindReply_assoc, bindReply_pure, tokenChoice, hs]
-  cases (modifierSelect t.kind).isSome with
-  | false =>
-    cases arrowName ctx t.kind
-    · rfl
-    · exact word_after t {tokens := [t]}
-  | true =>
+  by_cases hm : (modifierSelect t.kind).isSome = true
+  case neg =>
+    by_cases hn : arrowName ctx t.kind = true
+    · simp only [hm, hn, ↓reduceIte, choiceReply, Bool.false_or, Bool.true_and]
+      exact word_after t {tokens := [t]}
+    · simp [hm, hn, answer, choiceReply, bindReply, lookReply, Failure.speculate]
+  · simp only [hm, ↓reduceIte, Bool.true_or, Bool.true_and]
     cases next : scan src t.span.stop .normal ctx.mode with
     | error =>
       simp [indexFollowing, next, choiceReply, bindReply, lookReply, Failure.speculate, answer]
@@ -120,8 +122,7 @@ private theorem word_answer (hs : scan src pos .normal ctx.mode = .ok t) :
         have same : indexFollowing src ctx true t.span.stop =
             indexFollowing src ctx false t.span.stop := by simp [indexFollowing, next, named]
         rw [same]
-        simp only [↓reduceIte, choiceReply, bindReply, next, named, Bool.false_eq_true,
-          Bool.true_or, Bool.true_and]
+        simp only [↓reduceIte, choiceReply, bindReply, next, named, Bool.false_eq_true]
         simp only [indexFollowing, next, Bool.false_and, Bool.false_or]
         rw [← ending_answer next]
         cases eval src call ctx t.span.stop ending <;> rfl

@@ -32,13 +32,15 @@ private theorem other_eq :
       cases hl : memberLiteral t with
       | false =>
         simp only [memberLast, hl, Bool.false_eq_true, ↓reduceIte, optReply, bindReply, hs,
-          Bool.false_or, Bool.true_and, Bool.or_false]
-        cases words.isEmpty <;> cases (t.kind == .leftBracket) <;> cases afterMemberName t <;> rfl
+          Bool.false_or, Bool.or_false, Option.isNone, Option.isSome, Bool.true_and]
+        by_cases hit : (t.kind == TokenKind.leftBracket || !words.isEmpty && afterMemberName t) = true <;>
+          simp [hit, Failure.speculate]
       | true =>
         simp only [memberLast, hl, ↓reduceIte, optReply, bindReply]
         cases scan src t.span.stop .normal ctx.mode with
         | error => rfl
-        | ok after => cases afterMemberName after <;> rfl
+        | ok after => simp only [Option.isNone, Option.isSome, Bool.or_true, Bool.true_and, Bool.false_and, Bool.false_or]
+                      by_cases hit : afterMemberName after = true <;> simp [hit, Failure.speculate]
 
 theorem eval_memberStart :
     eval src call ctx pos memberStart =
@@ -49,9 +51,11 @@ theorem eval_memberStart :
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
-    cases memberDirect t.kind with
-    | true => rfl
-    | false => exact other_eq
+    dsimp only
+    by_cases h : memberDirect t.kind = true
+    · simp [h, choiceReply]
+    · simp only [h, choiceReply, Bool.not_false, Bool.true_and, Bool.false_or]
+      exact other_eq
 
 def memberRead (src : Source) (ctx : Context) (read : Nat → Reply Node) (pos : Nat) : Reply Node :=
   if memberAhead src ctx pos then read pos else .fail .miss

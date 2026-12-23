@@ -48,11 +48,24 @@ theorem eval_modifierToken :
   have eq (k : TokenKind) :
       (NameRole.property.accepts k && k != .eof &&
         (staticModifier :: modifierKeywords).any (fun leaf => leaf.token == k)) =
-        (modifierSelect k).isSome := by cases k <;> rfl
+        (modifierSelect k).isSome := by
+    have allowed : ∀ x ∈ modifierKeywords ++ [staticModifier],
+        NameRole.property.accepts x.token = true := by decide +kernel
+    apply Bool.eq_iff_iff.mpr
+    simp only [Bool.and_eq_true, bne_iff_ne, List.any_eq_true, beq_iff_eq,
+      Option.isSome_iff_exists, modifierSelect_some, List.mem_cons, List.mem_append,
+      List.not_mem_nil, or_false]
+    constructor
+    · rintro ⟨_, x, h, rfl⟩
+      exact ⟨x, h.symm, rfl⟩
+    · rintro ⟨x, h, rfl⟩
+      have ha := allowed x (by simpa using h)
+      exact ⟨⟨ha, NameRole.accepts_ne_eof ha⟩, x, h.symm, rfl⟩
   rw [modifierToken, eval, eval, tokenChoice]
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
+    dsimp only
     rw [← eq]
     by_cases accept : NameRole.property.accepts t.kind = true
     · simp [accept, NameRole.accepts_ne_eof accept, jsxEscape]
@@ -65,7 +78,10 @@ theorem eval_literalPropertyToken :
   | error => rfl
   | ok t =>
     unfold memberLiteral propertyWord
-    cases t.kind <;> rfl
+    by_cases h : NameRole.property.accepts t.kind = true
+    · simp [h, NameRole.accepts_ne_eof h, jsxEscape]
+    · simp only [h, Bool.or_false]
+      cases t.kind <;> rfl
 
 def wordsResult (src : Source) (ctx : Context) (start : Nat) (seen : Bool) :
     Reply (List Token) → Reply Unit
@@ -87,15 +103,16 @@ theorem wordsResult_eq (seen : Bool) (fuel : Nat) (room : src.length - pos < fue
     cases hs : scan src pos .normal ctx.mode with
     | error => rfl
     | ok t =>
-      cases hm : (modifierSelect t.kind).isSome with
-      | false => simp [wordsResult, hs]
-      | true =>
+      dsimp only
+      by_cases hm : (modifierSelect t.kind).isSome = true
+      case neg => simp [wordsResult, hs, hm]
+      ·
         have ne : t.kind ≠ .eof := by intro h; rw [h] at hm; contradiction
         have step := scan_progress hs ne
         have bound := Nat.lt_of_lt_of_le
           (Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le step.1 step.2) step.1)
           (Nat.le_of_lt_succ room)
-        simp only [↓reduceIte, ite_eq_right (Nat.not_le.mpr step.1)]
+        simp only [hm, ↓reduceIte, ite_eq_right (Nat.not_le.mpr step.1)]
         rw [← ih true bound]
         cases gather (fun p => tokenChoice (fun t => (modifierSelect t.kind).isSome) src ctx p)
           t.span.stop fuel <;> simp [wordsResult]
