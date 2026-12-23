@@ -5786,8 +5786,17 @@ for (const row of driverVariables) {
   const labels = typeMarks(file, view, node, undefined, 'variable')
   const marks = rule === 'using_declaration' || rule === 'await_using_declaration' ?
     labels.slice(1) : labels
-  templateValue(file, row, node, marks, typeGoals(file, node))
-  assert.equal(projectFlags(list, view).missingDeclarations, outcome === 'missing', text)
+  const flags = projectFlags(list, view)
+  assert.equal(flags.missingDeclarations, outcome === 'missing', text)
+  if (context === 'ordinaryNoIn') {
+    assert.equal(rule, 'declaration_list', text)
+    assert.equal(full.tree.flags.disallowIn, true, text)
+    assert.equal(flags.disallowIn, false, text)
+    const tree = { ...full.tree, flags: { ...full.tree.flags, disallowIn: flags.disallowIn } }
+    templateValue(file, { ...row, full: { ...full, tree } }, node, marks, typeGoals(file, node))
+  } else {
+    templateValue(file, row, node, marks, typeGoals(file, node))
+  }
   seen.add(outcome)
   seen.add(marks[0][0])
 }
