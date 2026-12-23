@@ -88,7 +88,7 @@ fn property_or_eof(kind: TokenKind) -> bool {
         || kind == TokenKind::Eof
 }
 
-fn required_property(
+pub(super) fn required_property(
     src: &[u8],
     state: &mut Parser,
     request: Request,

@@ -7,6 +7,10 @@ pub use crate::parser::dispatch::{
 pub use crate::parser::keyword_head::{
     parse_identifier_or_keyword, parse_import_head, parse_meta_property, parse_super_expression,
 };
+pub use crate::parser::named::{
+    parse_module_export_name, parse_namespace_segment, parse_property_access,
+    parse_single_parameter,
+};
 pub use crate::parser::primary::{
     parse_binding_identifier, parse_identifier_reference, parse_label_identifier, parse_literal,
     parse_private_name, parse_property_identifier, parse_super_keyword, parse_this_expression,
