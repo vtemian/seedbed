@@ -114,7 +114,7 @@ mod tests {
         ));
         assert!(matches!(
             probe_incremental(b"(T)", &mut s, request(16), PRIMARY),
-            Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)))
+            Err(StageError::Pending(Rule::Node(NodeRule::ImportType)))
         ));
         assert_eq!(s.log.checkpoint(), 0);
     }
@@ -163,12 +163,23 @@ mod tests {
                 assert_eq!(n.span.stop, text.len());
             }
         }
+        let mut s = Parser::empty(mode);
+        let Ok(Value::Node(n)) =
+            probe_incremental(b"typeof f<number>", &mut s, request(64), PRIMARY)
+        else {
+            panic!("expected a type query")
+        };
+        assert!(matches!(
+            s.node(n.id).unwrap().kind,
+            Kind::TypeQuery(_, Some(_))
+        ));
+        assert_eq!((n.span.stop, s.log.checkpoint()), (16, 5));
         for text in ["number.member", "T"] {
             let mut s = Parser::empty(mode);
-            let Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery))) =
+            let Err(StageError::Pending(Rule::Node(NodeRule::ImportType))) =
                 probe_incremental(text.as_bytes(), &mut s, request(2), PRIMARY)
             else {
-                panic!("expected the query alternative")
+                panic!("expected the import alternative")
             };
             assert_eq!(s.log.checkpoint(), 0);
         }

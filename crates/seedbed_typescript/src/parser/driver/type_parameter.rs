@@ -421,7 +421,7 @@ mod tests {
         if text.ends_with("?.y") {
             assert!(matches!(target, Rule::Access(AccessRule::OptionalSuffix)));
         } else {
-            assert!(matches!(target, Rule::Node(NodeRule::TypeQuery)));
+            assert!(matches!(target, Rule::Node(NodeRule::ImportType)));
         }
         assert_eq!(s.log.checkpoint(), 1);
         assert_eq!(s.log.token(0).unwrap().span.stop, 1);

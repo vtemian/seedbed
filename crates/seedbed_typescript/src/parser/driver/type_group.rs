@@ -181,7 +181,7 @@ mod tests {
         q.pos = p.span.stop;
         assert!(matches!(
             probe_incremental(src, &mut s, q, GROUP),
-            Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)))
+            Err(StageError::Pending(Rule::Node(NodeRule::ImportType)))
         ));
         assert_eq!(s.log.checkpoint(), 1);
         q.depth = 1;
