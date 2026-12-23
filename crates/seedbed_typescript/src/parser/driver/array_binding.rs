@@ -104,8 +104,8 @@ pub(super) fn after_element(src: &[u8], state: &mut Parser, head: Head, reply: R
 
 #[cfg(test)]
 mod tests {
-    use super::super::{probe_incremental, resume};
-    use super::{NodeRule, Rule, Step, start};
+    use super::super::probe_incremental;
+    use super::{NodeRule, Rule};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, ParseError, TokenKind};
     use core::mem::discriminant;
@@ -131,21 +131,15 @@ mod tests {
                 ));
             }
             let mut state = Parser::empty(Mode::Tsx);
-            assert!(matches!(
-                probe_incremental(src.as_bytes(), &mut state, request(4), ARRAY),
-                Err(StageError::Pending(Rule::Node(
-                    NodeRule::ObjectBindingPattern
-                )))
-            ));
-            assert_eq!(state.log.checkpoint(), 0);
+            assert!(probe_incremental(src.as_bytes(), &mut state, request(4), ARRAY).is_ok());
         }
     }
 
     #[test]
     fn pending_inside_a_list_restores_the_live_prefix() {
         for (src, pending) in [
-            ("p [x,,...[y]]", NodeRule::ObjectBindingPattern),
-            ("p [x, {k:v}]", NodeRule::ObjectBindingPattern),
+            ("p [x,,...{}]", NodeRule::BindingProperty),
+            ("p [x, {k:v}]", NodeRule::BindingProperty),
             ("p [x,,y=v]", NodeRule::ArrowFunction),
         ] {
             let src = src.as_bytes();
@@ -189,15 +183,13 @@ mod tests {
                 LexError::UnterminatedComment { offset: 3 }
             )))
         ));
-        let Step::Call(_, _, frame) = start(b"[ !", &mut state, request(3)) else {
-            panic!("expected a child")
-        };
-        let miss = StageError::Parse(ParseError::Miss);
         assert!(matches!(
-            resume(b"[ !", &mut state, frame, Err(miss)),
-            Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
-                offset: 1
-            })))
+            probe_incremental(b"[ !", &mut state, request(4), ARRAY),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 1 }))
+        ));
+        assert!(matches!(
+            probe_incremental(b"[... !]", &mut state, request(4), ARRAY),
+            Err(StageError::Parse(ParseError::SyntaxError { offset: 4 }))
         ));
     }
 
@@ -211,25 +203,9 @@ mod tests {
         ] {
             let mut state = Parser::empty(Mode::Tsx);
             let src = src.as_bytes();
-            let mut inner = request(3);
-            inner.context.allow_in = false;
-            let mut step = start(src, &mut state, inner);
-            for i in 0..=count {
-                let Step::Call(Rule::Node(NodeRule::BindingElement), child, frame) = step else {
-                    panic!("expected another binding element call")
-                };
-                assert_eq!(child.depth, inner.depth);
-                assert!(child.context.allow_in);
-                let answer = if i == count {
-                    assert_eq!(child.pos, stop);
-                    Err(StageError::Parse(ParseError::Miss))
-                } else {
-                    let target = Rule::Node(NodeRule::BindingElement);
-                    probe_incremental(src, &mut state, child, target)
-                };
-                step = resume(src, &mut state, frame, answer);
-            }
-            let Step::Done(Ok(Value::Node(value))) = step else {
+            let mut q = request(4);
+            q.context.allow_in = false;
+            let Ok(Value::Node(value)) = probe_incremental(src, &mut state, q, ARRAY) else {
                 panic!("expected a complete binding pattern")
             };
             let parent = state.node(value.id).unwrap();
@@ -241,6 +217,9 @@ mod tests {
             assert_eq!((items.span.start, items.span.stop), (2, stop));
             assert_eq!(items.trailing_comma, trailing);
             assert_eq!(items.values.len(), count);
+            for &id in &items.values {
+                assert!(state.node(id).unwrap().context.allow_in);
+            }
             assert_eq!(state.log.checkpoint(), tokens);
         }
     }

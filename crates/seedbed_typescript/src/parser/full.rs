@@ -150,6 +150,7 @@ pub enum Kind {
     SemicolonClassElement,
     OmittedExpression,
     ArrayBindingPattern(Items),
+    ObjectBindingPattern(Items),
     BindingElement {
         dot_dot_dot_token: Option<NodeId>,
         property_name: Option<NodeId>,

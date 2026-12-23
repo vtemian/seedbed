@@ -1,6 +1,8 @@
 use alloc::vec::Vec;
 
-use crate::parser::full::{Context, Items, Parsed, Request};
+use crate::error::ParseError;
+use crate::parser::full::{Context, Items, Parsed, Parser, Request};
+use crate::parser::named_list::named_comma;
 use crate::text::Span;
 
 pub(super) struct Head {
@@ -33,4 +35,17 @@ pub(super) fn append(mut head: Head, item: Parsed, stop: usize, trailing: bool) 
     head.items.span.stop = stop;
     head.items.trailing_comma = trailing;
     head
+}
+
+pub(super) fn comma(
+    src: &[u8],
+    state: &mut Parser,
+    head: Head,
+    item: Parsed,
+) -> Result<Head, ParseError> {
+    match named_comma(src, state, item.span.stop) {
+        Ok(stop) => Ok(append(head, item, stop, true)),
+        Err(ParseError::Miss) => Ok(append(head, item, item.span.stop, false)),
+        Err(e) => Err(e),
+    }
 }

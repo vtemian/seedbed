@@ -232,7 +232,7 @@ mod tests {
     #[test]
     fn pending_name_or_initializer_restores_the_original_prefix() {
         for (src, expected) in [
-            ("p ...!", NodeRule::ObjectBindingPattern),
+            ("p ...{}", NodeRule::BindingProperty),
             ("p ...x=y", NodeRule::ArrowFunction),
         ] {
             let mut state = Parser::empty(Mode::Tsx);

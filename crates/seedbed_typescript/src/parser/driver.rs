@@ -1,6 +1,7 @@
 mod array_binding;
 mod binding_element;
 mod list;
+mod object_binding;
 mod yield_expression;
 
 use alloc::vec::Vec;
@@ -45,6 +46,7 @@ enum Frame {
     Forward,
     Retry(Request, Next),
     ArrayBinding(list::Head),
+    ObjectBinding(list::Head),
     BindingRest(Request, usize),
     BindingName(Request, usize, Option<Parsed>),
     BindingInit(binding_element::Head),
@@ -223,6 +225,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
     };
     match rule {
         Rule::Node(NodeRule::ArrayBindingPattern) => array_binding::start(src, state, inner),
+        Rule::Node(NodeRule::ObjectBindingPattern) => object_binding::start(src, state, inner),
         Rule::Node(NodeRule::BindingElement) => binding_element::start(src, state, inner),
         Rule::Node(NodeRule::BindingName) => Step::Call(
             Rule::Node(NodeRule::BindingIdentifier),
@@ -281,6 +284,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
             other => Step::Done(other),
         },
         Frame::ArrayBinding(head) => array_binding::after_element(src, state, head, reply),
+        Frame::ObjectBinding(head) => object_binding::after_property(src, state, head, reply),
         Frame::BindingRest(q, saved) => binding_element::after_rest(q, saved, reply),
         Frame::BindingName(q, saved, dots) => {
             binding_element::after_name(state, q, saved, dots, reply)
@@ -393,17 +397,8 @@ mod tests {
     #[test]
     fn first_pending_choice_preserves_the_live_prefix() {
         for (src, owner, pending) in [
-            (
-                "x []",
-                NodeRule::BindingName,
-                NodeRule::ObjectBindingPattern,
-            ),
-            (
-                "x {}",
-                NodeRule::BindingName,
-                NodeRule::ObjectBindingPattern,
-            ),
-            ("x !", NodeRule::BindingName, NodeRule::ObjectBindingPattern),
+            ("x {}", NodeRule::BindingName, NodeRule::BindingProperty),
+            ("x {k:v}", NodeRule::BindingName, NodeRule::BindingProperty),
             ("x break", NodeRule::Statement, NodeRule::Block),
         ] {
             let mut state = Parser::empty(Mode::Tsx);
