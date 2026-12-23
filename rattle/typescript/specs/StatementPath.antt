@@ -15,6 +15,7 @@ from Rattle.seedbed_typescript.specs.ArmPath use Direct, body as choose
 from Rattle.seedbed_typescript.specs.FlowFields use Arm
 from Rattle.seedbed_typescript.specs.BodyOrigin use Simple
 use Rattle.seedbed_typescript.specs.SimpleFields as simple-fields
+use Rattle.seedbed_typescript.specs.OperandAgreement as operands
 use Rattle.seedbed_typescript.specs.SwitchPath as switch
 use Rattle.seedbed_typescript.specs.HandlerPath as handlers
 use Rattle.seedbed_typescript.specs.FunctionPath as functions
@@ -168,16 +169,28 @@ follow rows (module-item parent path item) =
 abbrev pub Classified : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Classified s k first stop kids =
     (d : Roles s k first stop kids) × Layout d.1 s d.0 first stop kids k × ts.Statement k ×
-        compiler.Layout k kids
+        compiler.Layout k kids × (k ≡ 245 → (end : ℕ) × operands.Shape d.1 s first end kids)
+
+expression : (cap : ℕ) {s : List ℕ} {first stop : ℕ} {kids : View} →
+    simple-fields.Shape cap s first stop 245 kids → (end : ℕ) × operands.Shape cap s first end kids
+expression cap (simple-fields.plain {end = end} _ d) = (end, operands.sequence cap d)
+
+abbrev pub Classifies : List ℕ → View → Type 0
+Classifies s body =
+    (k first stop : ℕ) (kids : View) → Reach body k first stop kids → Classified s k first stop kids
+
+pub classify : {s : List ℕ} {i j : ℕ} {v : View} → Body s i v j → Classifies s v
+classify rows k _ _ _ path =
+    let roles = follow rows path in
+    let layout = cover roles.1 roles.2 roles.4 in
+    (roles, layout, (kinds.statement 256 k).1 (inl roles.2), schema.prove roles.1 layout roles.3,
+        λ ok. expression roles.1 (rw ok at (roles.4.3 (inl ok))))
 
 abbrev pub ThroughControls : List ℕ → View → Type 0
 ThroughControls s tree =
-    (start : ℕ) (body : View) → tree ≡ FileView start (length s) body →
-    (k first stop : ℕ) (kids : View) → Reach body k first stop kids → Classified s k first stop kids
+    (start : ℕ) (body : View) → tree ≡ FileView start (length s) body → Classifies s body
 
 pub through : {s : List ℕ} {tree : View} → Document s tree → ThroughControls s tree
-through d start body eq k _ _ _ path =
+through d start body eq =
     let same : body ≡ d.2 = grind only (eq, d.3) in
-    let roles = follow d.5 (rw same at path) in
-    let layout = cover roles.1 roles.2 roles.4 in
-    (roles, layout, (kinds.statement 256 k).1 (inl roles.2), schema.prove roles.1 layout roles.3)
+    rw same (classify d.5)

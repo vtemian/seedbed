@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret, injecti
 from Rattle.seedbed_typescript.specs.FileAction use Program, tree, raise, unique, derive
 from Rattle.seedbed_typescript.specs.FileFields use Document, document
 from Rattle.seedbed_typescript.specs.StatementPath use Accessible, accessible, ThroughControls, through
-from Rattle.seedbed_typescript.specs.NestedFields use Blocks, blocks, Clauses, clauses, Controls, controls
+from Rattle.seedbed_typescript.specs.NestedFields use Blocks, blocks, Clauses, clauses, Controls, controls, Infixes, infix-trees
 from Rattle.seedbed_typescript.specs.TreeShape use Well, well
 use Rattle.seedbed_typescript.specs.StatementOrder as order
 from Rattle.seedbed_typescript.specs.Tree use File
@@ -18,11 +18,11 @@ abbrev pub Stable : List ℕ → Bool → View → Type 0
 Stable s tsx v =
     ((cap : ℕ) → 256 ≤ cap → Program cap s tsx v) ×
     ((cap : ℕ) (u : View) → Program cap s tsx u → u ≡ v) × Document s v ×
-    Blocks s tsx v × Clauses s tsx v × Controls s tsx v × Accessible s v × ThroughControls s v
+    Blocks s tsx v × Clauses s tsx v × Controls s tsx v × Accessible s v × ThroughControls s v × Infixes s tsx v
 
 pub stable : {s : List ℕ} {tsx : Bool} {v : View} → Program 256 s tsx v → Stable s tsx v
 stable d = (λ _ h. raise h d, λ _ _ other. unique other d, document d, blocks, clauses, controls,
-    accessible (document d), through (document d))
+    accessible (document d), through (document d), infix-trees)
 
 abbrev pub Agreement : (View → Type 0) → Output → Type 0
 Agreement accepts out =

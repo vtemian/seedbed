@@ -238,6 +238,8 @@ const required = {
     exact: 'FileProof.Exact File.Parse source.now tsx result',
     stable: 'FileBudget.Raw source.now tsx result',
     settled: 'FileResult.Raw source.now tsx result',
+    language: 'Language.Raw source.now tsx result',
+    verdict: 'File.Reading source.now tsx result',
     actions: 'ActionResult.Raw source.now tsx result',
     interpreted: 'FileViewProof.RawAgreement source.now tsx result'
   }],
@@ -264,6 +266,8 @@ const required = {
     verified: 'CheckedFile.Agrees source.now tsx result',
     pipeline: 'TokenizedFile.ForTokens source.now tsx result',
     refusal: 'FileFailure.Agreement source.now tsx result',
+    language: 'Language.AfterCheck source.now tsx result',
+    verdict: 'File.Verdict source.now tsx result',
     actions: 'ActionResult.Checked source.now tsx result',
     consumed: 'FileViewProof.Agreement source.now tsx result'
   }]

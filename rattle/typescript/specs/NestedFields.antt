@@ -1,14 +1,18 @@
 from RattleGenerated.Prelude use ℕ, List, Bool, true, Ok, [], length, inl, inr, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.AwaitCursor use activate
-from Rattle.seedbed_typescript.specs.Goals use Goal, statement, block, clause, control
+from Rattle.seedbed_typescript.specs.Goals use Goal, statement, block, clause, control, precedence
 from Rattle.seedbed_typescript.specs.Grammar use mark
 from Rattle.seedbed_typescript.specs.Derivations use Run
 from Rattle.seedbed_typescript.specs.Induction use Visit, here, down
 from Rattle.seedbed_typescript.specs.StatementAction use Series, start, step
 from Rattle.seedbed_typescript.specs.Forest use View, Means, add, nil
 from Rattle.seedbed_typescript.specs.Tree use Preserves
-from Rattle.seedbed_typescript.specs.TreeEncoding use encode
+from Rattle.seedbed_typescript.specs.TreeEncoding use encode, interpret
+from Rattle.seedbed_typescript.specs.ForestGrowth use preserve
+from Rattle.seedbed_typescript.specs.StatementPath use Classifies, classify
+use Rattle.seedbed_typescript.specs.BinaryFields as infixes
+use Rattle.seedbed_typescript.specs.BinaryAgreement as operators
 from Rattle.seedbed_typescript.specs.BlockFields use Result, visible
 from Rattle.seedbed_typescript.specs.FileAction use Program
 use Rattle.seedbed_typescript.specs.ClauseFields as arms
@@ -33,18 +37,35 @@ Blocks s tsx tree =
     (cap : ℕ) (p : Program cap s tsx tree) (a b : Parser) →
     Seen p.5 (block a b (Ok tt)) → Preserves b.nodes (encode tree []) →
     (v : View) × Result cap a b v × Means (encode tree []) (length a.nodes) (length b.nodes)
-        (add nil 242 a.token.start b.end v)
+        (add nil 242 a.token.start b.end v) × Classifies a.source.now v
 
 pub blocks : {s : List ℕ} {tsx : Bool} {tree : View} → Blocks s tsx tree
-blocks {tree = tree} cap p a b path = visible cap {tree = tree} (extract p.5 (block a b (Ok tt)) path)
+blocks {tree = tree} cap p a b path keep =
+    let d = visible cap {tree = tree} (extract p.5 (block a b (Ok tt)) path) keep in
+    (d.0, d.1, d.2, classify d.1.2)
 
 abbrev pub Clauses : List ℕ → Bool → View → Type 0
 Clauses s tsx tree =
     (cap : ℕ) (p : Program cap s tsx tree) (g c : Mark) (k : ℕ) (a b : Parser) →
-    Seen p.5 (clause g c k a b) → Preserves b.nodes (encode tree []) → arms.Result cap g c k a b tree
+    Seen p.5 (clause g c k a b) → Preserves b.nodes (encode tree []) →
+    (d : arms.Result cap g c k a b tree) × Classifies d.0.1.source.now d.0.5.0
 
 pub clauses : {s : List ℕ} {tsx : Bool} {tree : View} → Clauses s tsx tree
-clauses {tree = tree} cap p g c k a b path = arms.visible cap {tree = tree} (extract p.5 (clause g c k a b) path)
+clauses {tree = tree} cap p g c k a b path keep =
+    let d = arms.visible cap {tree = tree} (extract p.5 (clause g c k a b) path) keep in
+    (d, classify d.0.5.3)
+
+abbrev pub Infixes : List ℕ → Bool → View → Type 0
+Infixes s tsx tree =
+    (cap : ℕ) (p : Program cap s tsx tree) (limit : ℕ) (a b : Parser) →
+    Seen p.5 (precedence limit a b) → Preserves b.nodes (encode tree []) →
+    (v : View) × operators.Shape cap a.token.start b.end v ×
+        Means (encode tree []) (length a.nodes) (length b.nodes) v
+
+pub infix-trees : {s : List ℕ} {tsx : Bool} {tree : View} → Infixes s tsx tree
+infix-trees cap p limit a b path keep =
+    let d = infixes.derive cap (extract p.5 (precedence limit a b) path) in
+    (d.0, operators.prove cap d.1.1, preserve keep (rw d.2 (interpret d.0 a.nodes).1))
 
 abbrev pub Controls : List ℕ → Bool → View → Type 0
 Controls s tsx tree =
