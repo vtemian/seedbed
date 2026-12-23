@@ -2531,6 +2531,44 @@ private def jumpCases : IO (Array Json) := do
             ("context", .str context), ("word", .str word), ("pos", toJson pos), ("code", toJson code)] ++ fields))
   return cases
 
+private def exportNamespaceCases : IO (Array Json) := do
+  let hits := ["export as namespace Lib;", "export /*π*/ as\nnamespace 𐐀 /*π*/ ;",
+    "export\nas namespace __x // end", "export as namespace async\r\n;",
+    "export as namespace \\u{78} /*π\n*/ type T = number;", "export as namespace \\u004e"]
+  let misses := ["import * as N from 'm';", "export {};", "export * as N from 'm';"]
+  let relaxed := [("expor\\u0074 as namespace A;", 1260), ("export a\\u{73} namespace B;", 1260),
+    ("export as namespac\\u0065 C;", 1260), ("export as namespace D /*π*/ next;", 1005)]
+  let failures := [("export as /*π*/ Lib;", 1005), ("export as namespace ;", 1003),
+    ("export as namespace /*π*/ ", 1003), ("export as namespace class;", 1359),
+    ("export as namespace #x;", 18016), ("export as /*", 1010),
+    ("export as namespace /*", 1010), ("export as namespace X /*", 1010)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("exportNamespace." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    let samples := (hits ++ misses).map (·, 0) ++ relaxed ++ failures
+    for (probe, before, after, inputs) in [(false, "", "", samples), (true, "", "", samples),
+        (false, "namespace Ω {", "}", [("export as namespace X /*π*/ ", 0)])] do
+      let ctx := if probe then root.enter .typeProbe else root
+      let pos := before.toUTF8.size
+      for (sample, code) in inputs do
+        let text := before ++ " /*🍐*/ " ++ sample ++ after
+        let src := Spec.Lexical.utf8_text text
+        let fields ← match Initial.run grammar src (ranks.fuel src) .namespace_export_declaration ctx pos with
+          | .hit n stop tr => do
+            unless stop == n.span.stop && (code == 0 || (probe && relaxed.contains (sample, code))) do
+              throw (IO.userError text)
+            let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+            pure [("tree", ← treeJson src n), ("trace", toJson trace),
+              ("marks", toJson (tr.marks.map markJson))]
+          | .fail .miss => pure [("tree", Json.null), ("trace", .arr #[]), ("marks", .arr #[])]
+          | .fail (.syntaxError p) => pure [("start", toJson p), ("error", .str "syntaxError")]
+          | .fail (.lexical d) => pure [("start", toJson d.offset), ("error", .str d.kind.name)]
+          | _ => throw (IO.userError s!"Unexpected namespace export failure in {text}")
+        cases := cases.push (Json.mkObj ([("name", .str s!"exportNamespace{cases.size}.{ext}"),
+          ("text", .str text), ("probe", .bool probe), ("pos", toJson pos), ("code", toJson code)] ++ fields))
+  return cases
+
 private abbrev ProbeGroup := List (String × IO (Array Json))
 
 private def probeGroups : List ProbeGroup := [
@@ -2544,6 +2582,7 @@ private def probeGroups : List ProbeGroup := [
   [("jsxParts", jsxPartCases)],
   [("modifierFollows", modifierFollowCases)],
   [("jumps", jumpCases)],
+  [("exportNamespaces", exportNamespaceCases)],
   [("literalTypes", nodeCases "literalType" literalTypeSites),
    ("probedLiteralTypes", nodeCases "probedLiteralType" probedLiteralTypeSites true),
    ("literalTypeMisses", literalTypeMisses)],

@@ -42,6 +42,7 @@ const {
   jsxParts,
   modifierFollows,
   jumps,
+  exportNamespaces,
   literalTypes, probedLiteralTypes, literalTypeMisses,
   thisParameters, parameters, parameterLists, terminals, terminalMisses,
   nameParts, namePartMisses,
@@ -3559,6 +3560,74 @@ for (const [key, seen] of jumpCoverage) {
   assert.deepEqual(seen, new Set(['miss', 'explicit', 'line_break', 'close_brace', 'eof', 1005, 1010, 1260,
     'probe.1260', 'probe.1005', ...(key.startsWith('debugger.') ? [] : ['label', 1003]),
     ...(key.endsWith('.d.ts') ? [] : functions.keys())]), key)
+}
+
+const exportNamespaceCoverage = new Map(['ts', 'tsx', 'd.ts'].map(ext => [ext, new Set()]))
+for (const { name, text, probe, pos, code, error, start, tree, trace, marks } of exportNamespaces) {
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const seen = exportNamespaceCoverage.get(name.slice(name.indexOf('.') + 1))
+  const rule = 'namespace_export_declaration'
+  const context = probe ? (file.isDeclarationFile ? 'ambientProbe' : 'typeProbe') : undefined
+  if (error) {
+    checkFirstError(file, code, start, error)
+    rustRule(file, rule, pos, { error, offset: start }, [], context)
+    seen.add((probe ? 'probe.' : 'error.') + code)
+    continue
+  }
+  const [outer] = file.statements
+  const node = ts.isModuleDeclaration(outer) ? outer.body.statements[0] : outer
+  assert.equal(view.offset(node.pos), pos, text)
+  rustRule(file, rule, pos, tree, trace, context)
+  if (tree === null) {
+    assert.ok(ts.isImportDeclaration(node) || ts.isExportDeclaration(node), text)
+    assert.deepEqual([code, file.parseDiagnostics, trace, marks], [0, [], [], []], text)
+    seen.add(ts.isImportDeclaration(node) ? 'miss.export' : 'miss.as')
+    continue
+  }
+  assert.ok(ts.isNamespaceExportDeclaration(node) && ts.isIdentifier(node.name), text)
+  const children = node.getChildren(file)
+  assert.deepEqual(children.slice(0, 3).map(t => t.kind), [k.ExportKeyword, k.AsKeyword, k.NamespaceKeyword], text)
+  if (code) {
+    assert.ok(probe, text)
+    const escaped = children.slice(0, 3).find(t => view.raw(t).includes('\\u'))
+    const at = escaped ? view.span(escaped)[0] : view.offset(ts.skipTrivia(text, node.end))
+    checkFirstError(file, code, at, 'syntaxError')
+    const plain = escaped
+      ? text.slice(0, escaped.getStart(file)) + ts.tokenToString(escaped.kind).padEnd(escaped.getWidth(file)) +
+        text.slice(escaped.end)
+      : text.slice(0, node.end)
+    const clean = parse(name, plain)
+    assert.deepEqual(projectFull(clean, layouts, clean.statements[0]), tree, text)
+    const scan = scannerOracle(file, view)
+    assert.deepEqual(trace, children.map(t => ['normal', scan(view.offset(t.pos), 'normal')]), text)
+    seen.add(escaped ? ts.tokenToString(escaped.kind) : 'missingStop')
+  } else {
+    assert.deepEqual(projectFull(file, layouts, node), tree, text)
+    compareTrace(file, trace, node)
+    seen.add(probe ? 'probe.hit' : 'hit')
+  }
+  assert.ok(trace.every(([goal]) => goal === 'normal'), text)
+  const end = view.offset(node.end)
+  const expected = [[rule + '.namespace', pos, end],
+    ['identifier_reference.name', view.offset(node.name.pos), view.offset(node.name.end)]]
+  if (children.at(-1).kind === k.SemicolonToken) {
+    assert.equal(children.at(-1).pos, node.name.end, text)
+    expected.push(['terminator.explicit', view.offset(node.name.end), end])
+    seen.add('explicit')
+  } else if (code !== 1005) {
+    const next = text[ts.skipTrivia(text, node.end)]
+    const reason = next === undefined ? 'eof' : next === '}' ? 'close_brace' : 'line_break'
+    expected.push(['terminator.automatic', end, end], ['automatic_semicolon.' + reason, end, end])
+    seen.add(reason)
+  }
+  assert.deepEqual(marks, expected, text)
+}
+for (const [ext, seen] of exportNamespaceCoverage) {
+  const errors = [1003, 1005, 1010, 1359, 18016]
+  assert.deepEqual(seen, new Set(['hit', 'probe.hit', 'miss.export', 'miss.as', 'export', 'as', 'namespace',
+    'missingStop', 'explicit', 'line_break', 'close_brace', 'eof', 'error.1260',
+    ...errors.flatMap(code => ['error.' + code, 'probe.' + code])]), ext)
 }
 
 const atomKinds = new Map([
