@@ -58,9 +58,9 @@ private theorem unsignedLiteral_result {call : Call Value} {t : Token}
   by_cases hk : t.kind = .kwNull ∨ t.kind = .kwTrue ∨ t.kind = .kwFalse
   · by_cases he : ctx.flags.typeProbe = false ∧ (t.flags.fixed = true ∨ t.flags.braced = true) <;>
       rcases hk with h | h | h <;> simp [h, he] <;> rfl
-  obtain ⟨hn, h⟩ := not_or.mp hk
+  obtain ⟨hnull, h⟩ := not_or.mp hk
   obtain ⟨ht, hf⟩ := not_or.mp h
-  simp [hn, ht, hf]
+  simp [hnull, ht, hf]
   by_cases hn : t.kind = .numericLiteral
   · simp [hn] <;> rfl
   by_cases hb : t.kind = .bigIntLiteral
@@ -69,7 +69,10 @@ private theorem unsignedLiteral_result {call : Call Value} {t : Token}
   · simp [hs] <;> rfl
   by_cases hp : t.kind = .noSubstitutionTemplateLiteral
   · simp [hp] <;> rfl
-  simp [hn, hb, hs, hp]
+  have no (k : TokenKind) (h : t.kind ≠ k) : (t.kind == k) = false := by
+    apply Bool.eq_false_iff.mpr
+    simp [h]
+  simp [hn, hb, hs, hp, no _ hnull, no _ ht, no _ hf, no _ hn, no _ hb, no _ hs]
 
 theorem run_literal_type (d : Nat) :
     run grammar src (d + 1) .literal_type ctx pos = literalTypeReply src ctx pos := by
@@ -78,7 +81,7 @@ theorem run_literal_type (d : Nat) :
   | error =>
     change eval src (run grammar src d) ctx pos literalType = _
     simp only [literalType, literalTypeKeywords, List.foldr_cons, typeKeywordLeaf, eval,
-      Form.mapWithContext, tok, hs]
+      Form.mapWithContext, tok, Bool.false_eq_true, ↓reduceIte, hs]
     rfl
   | ok t =>
     by_cases hm : t.kind = .minus
