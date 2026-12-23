@@ -226,48 +226,51 @@ mod tests {
         }
     }
 
+    fn predicate_fields(mode: Mode) {
+        for (text, rule, modifier, this, typed) in [
+            (" π is number", SIMPLE, false, false, true),
+            (" this is string", SIMPLE, false, true, true),
+            (" asserts x", ASSERT, true, false, false),
+            (" asserts this", ASSERT, true, true, false),
+            (" asserts /*x*/ π\nis false", ASSERT, true, false, true),
+            (" asserts this is number", ASSERT, true, true, true),
+        ] {
+            let mut s = Parser::empty(mode);
+            let Ok(Value::Node(n)) =
+                probe_incremental(text.as_bytes(), &mut s, request(64, false), rule)
+            else {
+                panic!("expected a predicate in {text}")
+            };
+            assert_eq!((n.span.start, n.span.stop), (1, text.len()));
+            let node = s.node(n.id).unwrap();
+            assert!(!node.context.allow_conditional_type);
+            let Kind::TypePredicate {
+                modifier: kw,
+                subject,
+                ty,
+            } = node.kind
+            else {
+                panic!("invalid node")
+            };
+            assert_eq!((kw.is_some(), ty.is_some()), (modifier, typed));
+            if let Some(id) = kw {
+                assert!(matches!(s.node(id).unwrap().kind, Kind::AssertsKeyword));
+            }
+            assert_eq!(
+                matches!(s.node(subject).unwrap().kind, Kind::ThisType),
+                this
+            );
+            assert_eq!(
+                s.log.checkpoint(),
+                1 + usize::from(modifier) + 2 * usize::from(typed)
+            );
+        }
+    }
+
     #[test]
     fn predicate_fields_and_line_terminators_preserve_the_owner_context() {
-        for mode in [Mode::Ts, Mode::Tsx] {
-            for (text, rule, modifier, this, typed) in [
-                (" π is number", SIMPLE, false, false, true),
-                (" this is string", SIMPLE, false, true, true),
-                (" asserts x", ASSERT, true, false, false),
-                (" asserts this", ASSERT, true, true, false),
-                (" asserts /*x*/ π\nis false", ASSERT, true, false, true),
-                (" asserts this is number", ASSERT, true, true, true),
-            ] {
-                let mut s = Parser::empty(mode);
-                let Ok(Value::Node(n)) =
-                    probe_incremental(text.as_bytes(), &mut s, request(64, false), rule)
-                else {
-                    panic!("expected a predicate in {text}")
-                };
-                assert_eq!((n.span.start, n.span.stop), (1, text.len()));
-                let node = s.node(n.id).unwrap();
-                assert!(!node.context.allow_conditional_type);
-                let Kind::TypePredicate {
-                    modifier: kw,
-                    subject,
-                    ty,
-                } = node.kind
-                else {
-                    panic!("invalid node")
-                };
-                assert_eq!((kw.is_some(), ty.is_some()), (modifier, typed));
-                if let Some(id) = kw {
-                    assert!(matches!(s.node(id).unwrap().kind, Kind::AssertsKeyword));
-                }
-                assert_eq!(
-                    matches!(s.node(subject).unwrap().kind, Kind::ThisType),
-                    this
-                );
-                assert_eq!(
-                    s.log.checkpoint(),
-                    1 + usize::from(modifier) + 2 * usize::from(typed)
-                );
-            }
-        }
+        predicate_fields(Mode::Ts);
+        predicate_fields(Mode::Tsx);
     }
 
     #[test]
