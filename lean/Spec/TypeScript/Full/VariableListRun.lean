@@ -58,14 +58,16 @@ private theorem eval_variableMissing :
         cases h : NameRole.ordinary.accepts id.kind
         · simp [h, lookReply, Failure.speculate]
         simp only [h, NameRole.accepts_ne_eof h, ne_eq, not_false_eq_true,
-          and_self, ↓reduceIte, jsxEscape, Bool.true_and]
+          and_self, ↓reduceIte, jsxEscape, Bool.true_and, Bool.false_and, Bool.false_eq_true,
+          show (Goal.normal == Goal.jsxTag) = false by rfl]
         cases ctx.permitsReference id.kind
         · rfl
+        simp only [↓reduceIte]
         cases scan src id.span.stop .normal ctx.mode with
         | error => rfl
         | ok close =>
           by_cases hc : close.kind = .rightParen <;>
-            simp [hc, lookReply, Failure.speculate, bindReply]
+            simp [hc, lookReply, Failure.speculate]
     · simp [hw, bindReply, lookReply, Failure.speculate]
 
 theorem variableContents_committed : variableContents src ctx read kind start pos ≠ .fail .miss := by

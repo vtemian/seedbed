@@ -95,32 +95,37 @@ private theorem variableAhead_eq (kind : DeclarationKind) :
   cases scan src pos .normal ctx.mode with
   | error => simp
   | ok t =>
+    simp only
     have eq := variableKeyword_eq t.kind kind
     by_cases hw : t.kind = kind.keyword
     · rw [eq.mpr hw, ite_eq_left hw]
-      cases variableAllowed src ctx t.span.stop kind <;> simp
+      simp
     rw [ite_eq_right hw]
     cases h : variableKeyword t.kind with
     | none => simp
     | some selected =>
       have ne : selected ≠ kind := fun e => hw (eq.mp (h.trans (congrArg some e)))
-      split <;> simp [ne]
+      simp [ne]
+
+private theorem scan_cases (src : Source) (ctx : Context) (p : Nat) :
+    (∃ e, scan src p .normal ctx.mode = .error e) ∨ (∃ t, scan src p .normal ctx.mode = .ok t) := by
+  cases scan src p .normal ctx.mode with
+  | error => exact .inl ⟨_, rfl⟩
+  | ok => exact .inr ⟨_, rfl⟩
 
 private theorem eval_resourceAhead (q : Nat) :
     lookReply pos (eval (owner := r) src call ctx q (resourceLead false)) =
       if variableAllowed src ctx q .awaitUsing then .hit () pos {} else .fail .miss := by
   simp only [resourceLead, Bool.false_eq_true, ↓reduceIte, eval_map, eval_seq, eval_importToken (k := .kwUsing)
     (by decide), importToken, variableAllowed, Bool.false_and, Bool.not_false, Bool.and_true]
-  cases scan src q .normal ctx.mode with
-  | error => rfl
-  | ok t =>
-    by_cases usingWord : t.kind = .kwUsing
+  rcases scan_cases src ctx q with ⟨_, hs⟩ | ⟨t, hs⟩ <;> simp only [hs]
+  · rfl
+  · by_cases usingWord : t.kind = .kwUsing
     · simp only [ite_eq_left usingWord, bindReply, resourceAhead, eval]
-      cases scan src t.span.stop .normal ctx.mode with
-      | error => rfl
-      | ok next =>
-        cases (!next.precedingLineBreak &&
-          (NameRole.ordinary.accepts next.kind || next.kind == .leftBrace)) <;> rfl
+      rcases scan_cases src ctx t.span.stop with ⟨_, hn⟩ | ⟨next, hn⟩ <;> simp only [hn]
+      · rfl
+      rcases Bool.eq_false_or_eq_true (!next.precedingLineBreak &&
+        (NameRole.ordinary.accepts next.kind || next.kind == .leftBrace)) with h | h <;> simp only [h] <;> rfl
     · simp [usingWord, bindReply, lookReply, Failure.speculate]
 
 theorem eval_variableLook (kind : DeclarationKind) :
@@ -161,11 +166,10 @@ theorem eval_variableLook (kind : DeclarationKind) :
     | ok t =>
       by_cases h : t.kind = .kwLet
       · simp only [ite_eq_left h, variableAllowed, bindReply, eval]
-        cases scan src t.span.stop .normal ctx.mode with
-        | error => simp [lookReply, Failure.speculate]
-        | ok id =>
-          cases (NameRole.ordinary.accepts id.kind || id.kind == .leftBrace ||
-              id.kind == .leftBracket) <;> rfl
+        rcases scan_cases src ctx t.span.stop with ⟨_, hn⟩ | ⟨id, hn⟩ <;> simp only [hn]
+        · rw [ite_eq_left h]; rfl
+        rcases Bool.eq_false_or_eq_true (NameRole.ordinary.accepts id.kind || id.kind == .leftBrace ||
+          id.kind == .leftBracket) with hw | hw <;> simp only [hw, ite_eq_left h] <;> rfl
       · simp [h, bindReply, lookReply, Failure.speculate]
   case const =>
     simp only [eval_negative, eval_importToken (k := .kwEnum) (by decide), importToken]
@@ -174,11 +178,10 @@ theorem eval_variableLook (kind : DeclarationKind) :
     | ok t =>
       by_cases h : t.kind = .kwConst
       · simp only [ite_eq_left h, variableAllowed]
-        cases scan src t.span.stop .normal ctx.mode with
-        | error => simp [negativeReply, bindReply, lookReply]
-        | ok word =>
-          by_cases e : word.kind = .kwEnum <;>
-            simp [e, negativeReply, bindReply, lookReply, Failure.speculate]
+        rcases scan_cases src ctx t.span.stop with ⟨_, hn⟩ | ⟨word, hn⟩
+        · simp [hn, h, negativeReply, bindReply, lookReply]
+        by_cases e : word.kind = .kwEnum <;>
+          simp [hn, h, e, negativeReply, bindReply, lookReply, Failure.speculate]
       · simp [h, bindReply, lookReply, Failure.speculate]
 
 end Spec.TypeScript.Full

@@ -35,8 +35,8 @@ theorem eval_variableBinding {r : Rule} (allowBang : Bool) :
     eval_opt, eval_here, bindReply_assoc, bindReply_pure]
   congr 1
   funext id q
-  simp only [variableAfterName, variableType, variableInit, variableValue]
-  split <;> simp only [bindReply_assoc, bindReply_pure]
+  simp only [variableAfterName]
+  split <;> simp only [bindReply_assoc, bindReply_pure] <;> rfl
 
 theorem run_incremental_variable_declaration (d : Nat) (on : extra .variable_declaration = true) :
     run (incremental extra) src (d + 1) .variable_declaration ctx pos =
@@ -46,7 +46,6 @@ theorem run_incremental_variable_declaration (d : Nat) (on : extra .variable_dec
   rw [run, incremental_step (body := variableDeclaration) on rfl]
   change eval src (run (incremental extra) src d) ctx pos variableDeclaration = _
   rw [variableDeclaration, eval_tag, ite_eq_left (by rfl), eval_variableBinding]
-  rfl
 
 private theorem from_choice {r : Rule} {a b : Body r Node}
     (hit : eval src call ctx pos (.choice a b) = .hit v stop tr) :

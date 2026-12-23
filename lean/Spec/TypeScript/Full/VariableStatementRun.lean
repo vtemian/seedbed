@@ -37,9 +37,9 @@ private theorem eval_part (kind : DeclarationKind) :
         (variableStatementBody src ctx d pos (run (incremental extra) src d)) := by
   rw [part, variablePart, eval_tag, ite_eq_left (by cases kind <;> rfl)]
   simp only [eval_importMap, eval_seq, eval_variableLook, eval_within, eval_ref,
-    eval_incremental_checkedStop, variableStatementBody, variableStatementFinish, partReply,
+    eval_incremental_checkedStop, variableStatementBody, partReply,
     bindReply_assoc, bindReply_pure]
-  split <;> first | rfl | rw [bindReply_pure]
+  split <;> first | rfl | rw [bindReply_pure]; rfl
 
 private theorem parts (ahead : Option DeclarationKind) (body : Reply Node) (pos : Nat) :
     choiceReply (partReply .var ahead pos body)
