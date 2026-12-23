@@ -89,7 +89,7 @@ theorem finish_spec (h : Ready src s t tail.head.key.lead ctx kw pos first)
     have grow := h.ext.trans more
     cases r with
     | Err e =>
-      cases e <;> simp only [failed, Std.bind_ok, WP.spec_ok] <;> apply Delivers.done
+      cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok] <;> apply Delivers.done
       case Miss => exact False.elim (Full.memberStopReply_committed post.2)
       case TooLarge => exact ⟨grow, post⟩
       all_goals

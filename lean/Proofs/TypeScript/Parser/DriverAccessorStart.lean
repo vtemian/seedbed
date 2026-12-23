@@ -36,10 +36,10 @@ theorem keyword_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [specScan, name_ahead_eq, Std.bind_ok]
     cases Full.accessorNameAhead (specToken x) with
     | false =>
-      simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+      simp only [Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     | true =>
-      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, hc, type_word.invalid_escape_eq,
+      simp only [↓reduceIte, hc, type_word.invalid_escape_eq,
         Std.bind_ok, trace.Trace.checkpoint]
       by_cases escaped : (!ctx.flags.typeProbe &&
           ((specToken kw).flags.fixed || (specToken kw).flags.braced)) = true
@@ -59,6 +59,7 @@ theorem keyword_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         ⟨hm, hc, h, h32, ih, rfl, ext, rfl, lo, by simp [seen]⟩
       simp only [WP.spec_ok, Full.accessorRead, Full.accessorHeader, Full.accessorStage_bind,
         Full.accessorStage_pure]
+      rw [← hc]
       apply Delivers.call (Nat.lt_succ_self _)
         (ih {s with log} child (.Node .PropertyName) ctx rfl hm hc hv)
       intro reply u post
