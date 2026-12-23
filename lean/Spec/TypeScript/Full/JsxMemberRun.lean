@@ -116,6 +116,7 @@ theorem eval_jsxMemberPart (d : Nat) :
     cases hs : scan src dot.span.stop .normal ctx.mode with
     | error => rfl
     | ok word =>
+      dsimp only
       cases (word.flags.fixed || word.flags.braced || !propertyWord word)
       case true => rfl
       simp only [Bool.false_eq_true, ↓reduceIte, eval]
