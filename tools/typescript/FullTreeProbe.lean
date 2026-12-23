@@ -4183,6 +4183,51 @@ private def driverStatementCases : IO (Array Json) := do
           ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverLoopCases : IO (Array Json) := do
+  let declarations := ["let of xs);", "let of of xs);", "var a,b in xs);", "const x of xs);",
+    "using x of xs);", "using of=0;;);", "using of: T;;);", "using of;;);", "await using x of values);"]
+  let exprs := ["using of xs);", "k in xs);", "p ? a in b : c;;);", "k = (a in b); k; k++);"]
+  let loops := ["for (;;);", "for await (const [k,v] of xs);", "for (k in a, b);",
+    "for (let x=(a in b); x; x++);", "for (x = p ? a in b : c;;);", "for (x of items);"] ++
+    (declarations ++ exprs).map ("for (" ++ ·)
+  let groups : List (Rule × String × List (String × String × Nat)) :=
+    [(.while_statement, "", ["while (p);", "while (x in y) ;"].map (·, "tree", 0) ++
+      [("x;", "miss", 0), ("while x;", "early", 1005), ("while (x;", "late", 1005)]),
+     (.do_statement, "", ["do ; while (p);", "do ; while (p)", "do ; while (p)x;",
+       "do ; while (p)\nx;"].map (·, "tree", 0) ++
+       [("while (x);", "miss", 0), ("do ; while (x;", "late", 1005)]),
+     (.for_binding, "for (", declarations.map (·, "tree", 0) ++
+       exprs.map (·, "miss", 0) ++ [("using\nx of xs);", "miss", 0), ("using of /*", "miss", 0)]),
+     (.for_init, "for (", (declarations ++ exprs).map (·, "tree", 0) ++ [(";;);", "empty", 0)]),
+     (.for_statement, "", loops.map (·, "tree", 0) ++ [("x;", "miss", 0),
+       ("for await (x in y);", "late", 1005), ("for (x of a,b);", "late", 1005),
+       ("for (let x!: T;;);", "late", 1005), ("for (x; y);", "late", 1005),
+       ("for /*", "early", 1010)]),
+     (.iteration_statement, "", ["while (p);", "do ; while (p);", "for (;;);"].map
+       (·, "tree", 0) ++ [("x;", "empty", 0)])]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := Initial.Context.forFile kind false
+    for (rule, pre, samples) in groups do
+      let pos := pre.toUTF8.size
+      for (input, outcome, code) in samples do
+        let text := pre ++ " /*🍐*/ " ++ input
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          match rule with
+          | .while_statement => driverNodeReply src (Initial.run g src d .while_statement ctx pos)
+          | .do_statement => driverNodeReply src (Initial.run g src d .do_statement ctx pos)
+          | .for_binding => driverNodeReply src (Initial.run g src d .for_binding ctx pos)
+          | .for_init => driverNodeReply src (Initial.run g src d .for_init ctx pos)
+          | .for_statement => driverNodeReply src (Initial.run g src d .for_statement ctx pos)
+          | _ => driverNodeReply src (Initial.run g src d .iteration_statement ctx pos)
+        cases := cases.push (Json.mkObj [("name", .str s!"driverLoop{cases.size}.{ext}"),
+          ("text", .str text), ("pos", toJson pos), ("rule", .str rule.name),
+          ("outcome", .str outcome), ("code", toJson code), ("full", ← read grammar (ranks.fuel src)),
+          ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverTypeQueryCases : IO (Array Json) := do
   let ordinary := ["typeof f", "typeof f<>", "typeof A.B<string,>", "typeof A\n.<number>",
       "typeof this", "typeof if", "typeof #lead.class", "typeof t\\u0068is.\\u0069f",
@@ -5000,6 +5045,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverTypeReferences", driverTypeReferenceCases)],
   [("driverEnums", driverEnumCases)],
   [("driverStatements", driverStatementCases)],
+  [("driverLoops", driverLoopCases)],
   [("driverTypeQueries", driverTypeQueryCases)],
   [("driverTupleElements", driverTupleElementCases)],
   [("driverMappedParts", driverMappedPartCases)],

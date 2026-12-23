@@ -65,6 +65,7 @@ const {
   driverTypeReferences,
   driverEnums,
   driverStatements,
+  driverLoops,
   driverTypeQueries,
   driverTupleElements,
   driverMappedParts,
@@ -6647,6 +6648,55 @@ for (const id of ['return_statement.return', 'throw_statement.expression', 'thro
   'labelled_statement.label', 'label_identifier.name', 'with_statement.body',
   'if_statement.then', 'if_statement.else', 'expression_statement.value', 'empty_statement.semicolon']) {
   assert.ok(parsedStatements.has(id), 'Missing statement case ' + id)
+}
+
+const loopCoverage = new Map()
+for (const row of driverLoops) {
+  const { name, text, pos, rule, full, shallow, outcome, code } = row
+  const file = parse(name, text)
+  const ext = name.slice(name.indexOf('.') + 1)
+  if (!loopCoverage.has(ext)) loopCoverage.set(ext, new Set())
+  const seen = loopCoverage.get(ext)
+  compareDriverResult(file, row, rule)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  const short = outcome === 'miss' || outcome === 'early'
+  assert.deepEqual(shallow, short ? full : exhausted, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace)
+  if (outcome === 'miss' || outcome === 'empty') {
+    assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
+    seen.add(rule + '.miss')
+    continue
+  }
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    seen.add(outcome)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const [loop] = file.statements
+  const labels = typeMarks(file, sourceView(file), loop, undefined, 'statement')
+  const init = rule === 'for_binding' || rule === 'for_init'
+  const node = init ? loop.initializer : loop
+  const start = labels.findIndex(([id]) => id.startsWith(rule + '.'))
+  assert.ok(start >= 0, text)
+  const end = init ? labels.findIndex(([id], index) =>
+    index > start && id.startsWith('for_statement.')) : labels.length
+  assert.ok(start < end, text)
+  const marks = labels.slice(start, end)
+  templateValue(file, row, node, marks, typeGoals(file, node))
+  for (const [label] of marks) seen.add(label)
+  if (ts.isForOfStatement(loop) && loop.awaitModifier) seen.add('await')
+}
+for (const ext of ['ts', 'tsx', 'd.ts']) {
+  for (const id of ['iteration_statement.while', 'iteration_statement.do', 'iteration_statement.for',
+    'while_statement.loop', 'do_statement.loop', 'do_while_terminator.ordinary',
+    'do_while_terminator.same_line', 'for_statement.head', 'for_statement.classic',
+    'for_statement.in', 'for_statement.of', 'for_separator.explicit', 'for_init.binding',
+    'for_init.expression', 'for_init.miss', 'for_binding.declaration', 'for_binding.miss',
+    'iteration_statement.miss', 'early', 'late', 'await']) {
+    assert.ok(loopCoverage.get(ext)?.has(id), 'Missing ' + ext + ' loop case ' + id)
+  }
 }
 
 for (const row of driverTypeQueries) {
