@@ -544,8 +544,8 @@ mod tests {
             Err(StageError::Parse(ParseError::Exhausted))
         ));
         assert!(matches!(
-            probe_incremental(b"<T>", &mut state, request(2), ASSERTION),
-            Err(StageError::Pending(Rule::Node(NodeRule::Type)))
+            probe_incremental(b"<T>", &mut state, request(16), ASSERTION),
+            Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)))
         ));
         assert!(matches!(
             probe_incremental(b"<<T>", &mut state, request(1), ASSERTION),
@@ -692,11 +692,11 @@ mod tests {
         let src = b"p typeof !<T>x";
         let name = Rule::Node(NodeRule::IdentifierReference);
         let _ = parsed(src, &mut state, request(1), name);
-        let mut q = request(12);
+        let mut q = request(16);
         q.pos = 1;
         assert!(matches!(
             probe_incremental(src, &mut state, q, UNARY),
-            Err(StageError::Pending(Rule::Node(NodeRule::Type)))
+            Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(matches!(

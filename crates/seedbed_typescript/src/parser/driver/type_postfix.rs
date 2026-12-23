@@ -302,10 +302,10 @@ mod tests {
         ));
         let mut s = Parser::empty(Mode::Tsx);
         let (_, frame) = index(src, &mut s);
-        let pending = Err(StageError::Pending(Rule::Node(NodeRule::Type)));
+        let pending = Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)));
         assert!(matches!(
             resume(src, &mut s, frame, pending),
-            Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::Type))))
+            Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery))))
         ));
         assert_eq!(s.log.checkpoint(), 1);
         let mut s = Parser::empty(Mode::Tsx);

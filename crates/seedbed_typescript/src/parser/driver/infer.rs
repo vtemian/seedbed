@@ -291,7 +291,7 @@ mod tests {
     use crate::{Mode, NodeRule, ParseError, Rule, TokenKind};
 
     const INFER: Rule = Rule::Node(NodeRule::InferType);
-    const TYPE: Rule = Rule::Node(NodeRule::Type);
+    const QUERY: Rule = Rule::Node(NodeRule::TypeQuery);
     const KEYWORD: Rule = Rule::Node(NodeRule::KeywordType);
 
     fn request(probe: bool) -> Request {
@@ -456,7 +456,7 @@ mod tests {
             let Step::Call(_, _, frame) = enter(src, &mut s, Request { pos: 1, ..q }, INFER) else {
                 panic!("expected a type request")
             };
-            let next = resume(src, &mut s, frame, Err(StageError::Pending(TYPE)));
+            let next = resume(src, &mut s, frame, Err(StageError::Pending(QUERY)));
             assert!(matches!(next, Step::Done(Err(StageError::Pending(_)))));
             assert_eq!(s.log.checkpoint(), 1);
         }

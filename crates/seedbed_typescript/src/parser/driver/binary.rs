@@ -733,7 +733,7 @@ mod tests {
 
     #[test]
     fn pending_assertions_restore_the_prefix_across_binary_levels() {
-        for src in ["p x as", "p x>=y satisfies /*", "p a==b && x>y as T"] {
+        for src in ["p x as", "p x>=y satisfies U", "p a==b && x>y as T"] {
             let src = src.as_bytes();
             let mut state = Parser::empty(Mode::Ts);
             assert!(probe_incremental(src, &mut state, request(1), NAME).is_ok());
@@ -742,7 +742,7 @@ mod tests {
             let rule = Rule::Node(NodeRule::LogicalOr);
             assert!(matches!(
                 probe_incremental(src, &mut state, q, rule),
-                Err(StageError::Pending(Rule::Node(NodeRule::Type)))
+                Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());

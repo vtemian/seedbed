@@ -259,10 +259,10 @@ mod tests {
             panic!("expected recursive operator")
         };
         assert_eq!((child.pos, child.depth, s.log.checkpoint()), (7, 1, 2));
-        let pending = Err(StageError::Pending(Rule::Node(NodeRule::Type)));
+        let pending = Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)));
         assert!(matches!(
             resume(src, &mut s, frame, pending),
-            Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::Type))))
+            Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery))))
         ));
         assert_eq!(s.log.checkpoint(), 1);
         let Step::Call(_, _, frame) = enter(src, &mut s, q, OPERATOR) else {
