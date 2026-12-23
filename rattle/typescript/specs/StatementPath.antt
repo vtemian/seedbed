@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.Statements use Statement
 use Rattle.seedbed_typescript.specs.CompilerKinds as ts
 use Rattle.seedbed_typescript.specs.KindAgreement as kinds
 from Rattle.seedbed_typescript.specs.LoopDispatch use Meaning, Loop
-from Rattle.seedbed_typescript.specs.Slots use Starts
+from Rattle.seedbed_typescript.specs.Slots use Starts, next
 from Rattle.seedbed_typescript.specs.StatementDispatch use Fields, Layout, resolve, cover
 from Rattle.seedbed_typescript.specs.StatementDispatch 256 use Conditional
 from Rattle.seedbed_typescript.specs.ArmPath use Direct, body as choose
@@ -96,29 +96,33 @@ pub data Reach (v : View) : ℕ → ℕ → ℕ → View → Type 0 where
 
 abbrev pub Roles : List ℕ → ℕ → ℕ → ℕ → View → Type 0
 Roles s k first stop kids = (i cap : ℕ) × Statement k × Meaning s i k first stop kids ×
-    Fields cap s i k first stop kids
+    Fields cap s i k first stop kids × Starts s i first
 
 project : {s : List ℕ} {k first stop : ℕ} {kids : View} →
     Details s k first stop kids → Roles s k first stop kids
-project d = (d.0, d.1, d.3, d.4, d.5)
+project d = (d.0, d.1, d.3, d.4, d.5, d.2)
 
 child : {cap : ℕ} {s : List ℕ} {k first stop : ℕ} {kids : View} →
     Arm cap s (add nil k first stop kids) → Roles s k first stop kids
 child {cap} {s} {k} {first} {stop} {kids} d =
     let test : Simple cap k ⊎ ¬ (Simple cap k) = grind in
-    let fields : (n : ℕ) × Fields n s d.0 k first stop kids = elim test [
+    let fields : (n : ℕ) × Fields n s d.0 k first stop kids × Starts s d.0 first = elim test [
       | inl other ↦
           let run = d.3.6 (grind only (d.3.3, other)) in
           let shape = simple-fields.resolve cap run in
-          (cap, grind only (other, d.3.3, shape))
-      | inr active ↦ read (grind only (d.3.3, d.3.5 (grind only (d.3.3, active))))
+          (cap, grind only (other, d.3.3, shape), grind only (d.3.3, simple-fields.starts cap run))
+      | inr active ↦
+          let origin : Origin s d.0 k first stop kids = grind only (d.3.3, d.3.5 (grind only (d.3.3, active))) in
+          let value = read origin in
+          (value.0, value.1, grind only (origin.4, origin.5, origin.6, next origin.2 origin.9.0))
     ] in
-    (d.0, fields.0, grind only (d.3.3, d.3.2), grind only (d.3.3, d.3.4), fields.1)
+    (d.0, fields.0, grind only (d.3.3, d.3.2), grind only (d.3.3, d.3.4), fields.1, fields.2)
 
 block-roles : (cap : ℕ) {s : List ℕ} {i j : ℕ} {rows : View} → Braces cap s i j rows → Roles s 242 i j rows
 block-roles cap body =
     (body.0, cap, grind, grind,
-        (λ _. (body.1, body.2, body.3, body.4, body.5), grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind))
+        (λ _. (body.1, body.2, body.3, body.4, body.5), grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind, grind),
+        (body.1, 19, body.3))
 
 pub follow : {s : List ℕ} {i j : ℕ} {v : View} {k first stop : ℕ} {kids : View} →
     Body s i v j → Reach v k first stop kids → Roles s k first stop kids

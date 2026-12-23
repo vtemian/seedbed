@@ -351,7 +351,10 @@ The 30 kinds are 242 through 260, 263 through 268, 271 through 273,
 278 and 279. Extending the coverage premise to 269 without adding a
 layout failed at that kind. [StatementPath.through](specs/StatementPath.antt)
 returns this classification for each supported path in either public
-parser's tree. The field detail varies by kind. For instance, an empty
+parser's tree. The result retains a scanner observation at the preceding
+cursor, linking the reported start of the statement to its first token.
+This includes simple statements reached through an unbraced control
+body. The field detail varies by kind. For instance, an empty
 statement has an observed semicolon and no children, while a loop's
 layout identifies its body and leaves the header to the loop rules.
 
