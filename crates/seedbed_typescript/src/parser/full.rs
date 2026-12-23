@@ -199,6 +199,11 @@ pub enum Kind {
         expression: NodeId,
         name: NodeId,
     },
+    ElementAccessExpression(NodeId, NodeId),
+    NonNullExpression(NodeId),
+    CallExpression(NodeId, Items),
+    TaggedTemplateExpression(NodeId, NodeId),
+    NewExpression(NodeId, Option<Items>),
     JsxClosingElement(NodeId),
     ImportSpecifier {
         is_type_only: bool,
