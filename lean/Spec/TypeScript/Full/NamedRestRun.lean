@@ -28,7 +28,9 @@ theorem eval_namedPairs :
     rw [eval, eval_namedCommaToken, namedPairReply]
     cases namedCommaToken src ctx q with
     | fail => rfl
-    | hit => simp only [eval_namedEntry]
+    | hit _ p _ =>
+      simp only [eval_namedEntry]
+      cases namedEntryReply src ctx p d importing <;> rfl
   rw [step]
 
 theorem namedGather_committed :
@@ -66,6 +68,7 @@ theorem namedRest_committed : namedRest src ctx pos d importing start values fue
     cases reason <;> try simp
     exact namedGather_committed hg
   | hit pairs last more =>
+    dsimp only
     cases namedCommaToken src ctx last with
     | fail reason => cases reason <;> simp [optReply]
     | hit => simp [optReply]
@@ -95,7 +98,7 @@ theorem namedRest_succ (fuel : Nat) :
             (namedRest src ctx next d importing start (values ++ [value]) fuel) := by
   rw [namedRest, gather, namedPairReply, namedCommaReply]
   cases hc : namedCommaToken src ctx pos with
-  | fail reason => cases reason <;> simp [hc, optReply]
+  | fail reason => cases reason <;> simp [hc, optReply, Derivation.append]
   | hit comma q first =>
     dsimp only
     cases he : namedEntryReply src ctx q d importing with
@@ -107,6 +110,7 @@ theorem namedRest_succ (fuel : Nat) :
       cases gather (namedPairReply src ctx d importing) next fuel with
       | fail => rfl
       | hit pairs last more =>
+        dsimp only
         cases optReply last (namedCommaToken src ctx last)
           <;> simp [prependReply, Derivation.append]
 

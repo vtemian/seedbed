@@ -50,10 +50,12 @@ private theorem bindings_first
     split at hit
     · obtain ⟨_, _, inner, rfl⟩ := eval_tag_hit.mp hit
       rw [eval_ref] at inner
-      exact imports_first inner
+      have first := imports_first inner
+      exact first
     · obtain ⟨_, _, inner, rfl⟩ := eval_tag_hit.mp hit
       rw [eval_ref] at inner
-      exact namespace_first inner
+      have first := namespace_first inner
+      exact first
 
 private theorem importBindings_first
     (hit : importBindingsReply src ctx pos d = .hit v stop tr) :
@@ -78,7 +80,7 @@ private theorem importBindings_first
         | ok t =>
           rw [hs, nameReply] at h
           split at h
-          · cases h; exact ⟨t, rest.tokens, hs, rfl⟩
+          · cases h; exact ⟨t, rest.tokens, rfl, rfl⟩
           · contradiction
 
 private theorem importBindings_segment (hp : pos ≤ src.length)

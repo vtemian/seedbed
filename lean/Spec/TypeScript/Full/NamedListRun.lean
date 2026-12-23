@@ -21,6 +21,7 @@ theorem namedItemsReply_committed : namedItemsReply src ctx pos d importing ≠ 
   cases namedEntryReply src ctx pos d importing with
   | fail reason => cases reason <;> simp
   | hit value next first =>
+    dsimp only
     cases hr : namedRest src ctx next d importing pos [value] (src.length - next + 1) with
     | hit => simp [prependReply]
     | fail reason =>
@@ -95,9 +96,9 @@ private theorem eval_namedClose :
         else .fail (.syntaxError right.span.start) := by
   rw [eval_cut, requiredRight]
   simp only [tok, eval]
-  cases scan src pos .normal ctx.mode with
+  cases hs : scan src pos .normal ctx.mode with
   | error => rfl
-  | ok t => by_cases hk : t.kind = .rightBrace <;> simp [hk, cutReply, Derivation.append]
+  | ok t => by_cases hk : t.kind = .rightBrace <;> simp [hs, hk, cutReply, Derivation.append]
 
 private def namedBraces (label : Alternative r) (importing : Bool) : Body r Node :=
   .tag label (.mapWithContext (fun ctx e =>

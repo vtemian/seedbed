@@ -71,8 +71,8 @@ private theorem eval_typeLead :
       | error => rfl
       | ok after =>
         by_cases h : after.kind = .kwFrom
-        · simp [h, lookReply, choiceReply]
-        · by_cases he : after.kind = .equal <;> simp [h, he, lookReply, choiceReply, Failure.speculate]
+        · simp [h, lookReply]
+        · by_cases he : after.kind = .equal <;> simp [h, he, lookReply, Failure.speculate]
     · by_cases hw : typeParameterName ctx next = true
       · simp [hf, hw, choiceReply, lookReply]
       · by_cases hs : next.kind = .star
@@ -142,7 +142,7 @@ theorem eval_importPhase (hs : scan src pos .normal ctx.mode = .ok t) (phase : I
         simp [selectImportPhase, ht, h, choiceReply, negativeReply]
     · by_cases hd : t.kind = .kwDefer
       · cases h : deferPhaseAhead src ctx.mode t.span.stop <;>
-          simp [selectImportPhase, ht, hd, h, choiceReply, negativeReply]
+          simp [selectImportPhase, hd, h, choiceReply, negativeReply]
       · simp [selectImportPhase, ht, hd, choiceReply, negativeReply]
 
 def importTailReply (src : Source) (ctx : Context) (pos d : Nat) : Reply (Option Node) :=
@@ -159,6 +159,7 @@ theorem importTailReply_committed : importTailReply src ctx pos d ≠ .fail .mis
   cases namedCommaReply src ctx pos with
   | fail reason => cases reason <;> simp
   | hit q _ first =>
+    dsimp only
     cases run grammar src d .named_bindings ctx q with
     | fail reason => cases reason <;> simp [cutReply]
     | hit => simp [cutReply]
@@ -197,11 +198,12 @@ theorem eval_importBindings :
   | fail reason =>
     cases reason
     case miss =>
-      simp only [choiceReply, eval, eval_ref]
+      simp only [choiceReply, eval]
       cases run grammar src d .named_bindings ctx pos <;> rfl
     all_goals rfl
   | hit name next first =>
-    simp only [eval_importTail]
+    dsimp only
+    rw [eval_importTail]
     cases ht : importTailReply src ctx next d with
     | fail reason =>
       cases reason
