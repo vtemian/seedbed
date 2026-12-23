@@ -88,10 +88,10 @@ theorem start_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [resume, after_rest, hf.1]
+      simp only [resume, resume_parameter, after_rest, hf.1]
       exact pending_spec h grow (by rw [reply.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [resume, after_rest, binding_name, Std.bind_ok, WP.spec_ok]
+      cases e <;> simp only [resume, resume_parameter, after_rest, binding_name, Std.bind_ok, WP.spec_ok]
       case Miss =>
         rw [reply.2]
         let base : Prefix := ⟨front, q, none⟩
@@ -106,7 +106,7 @@ theorem start_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
   | Ok value =>
     obtain ⟨dots, _, rest, hit, ⟨p, rfl, rfl, span, means⟩, tokens⟩ := reply
     have progress := Full.incremental_progress (r := .rest_parameter) rfl bound hit
-    rw [resume, hit]
+    rw [resume, resume_parameter, hit]
     exact after_rest_spec src s u q front ctx mods first rest p dots mode hc h h32 ih grow
       (by rw [tokens, ht]) (front_advance hf more progress.1.le) ⟨rfl, span, means⟩
 

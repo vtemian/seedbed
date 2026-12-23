@@ -20,7 +20,7 @@ theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
     Delivers src (head.q.depth.val + 1) (result src s mods first
       (Full.parameterInitReply ctx dots binding marker ty head.q.pos.val
         (read src head.q.depth.val .initializer ctx head.q.pos.val)))
-      (.Call (.Node .Initializer) head.q (.ParameterDefault head p)) t := by
+      (.Call (.Node .Initializer) head.q (.Parameters (.ParameterDefault head p))) t := by
   apply Delivers.call (Nat.lt_succ_self _)
     (ih.cursorNode (q := head.q) .Initializer rfl hm valid.context ext.2.1)
   intro r u post
@@ -32,10 +32,10 @@ theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [resume, finish, valid.front.1]
+      simp only [resume, resume_parameter, finish, valid.front.1]
       exact pending_spec h grow (by rw [reply.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [resume, finish]
+      cases e <;> simp only [resume, resume_parameter, finish]
       case Miss =>
         rw [reply.2]
         exact wrap_spec (first := first) (last := {}) (init := none) (stop := head.q.pos)
@@ -55,7 +55,7 @@ theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
     let last := { tr with marks :=
       ⟨.parameter, "default", head.q.pos.val, i.stop.val⟩ :: tr.marks }
     rw [hit]
-    simp only [resume, finish, unpack, Std.bind_ok]
+    simp only [resume, resume_parameter, finish, unpack, Std.bind_ok]
     exact wrap_spec (first := first) (last := last) (stop := i.stop)
       h32 grow (valid.grow more) (hp.grow more)
       (OptionalNode.some rel.node_rel)
@@ -69,7 +69,7 @@ theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
     Delivers src (head.q.depth.val + 1) (result src s mods first
       (Full.parameterTypeReply (read src head.q.depth.val) ctx dots binding marker head.q.pos.val
         (read src head.q.depth.val .annotation ctx head.q.pos.val)))
-      (.Call (.Node .Annotation) head.q (.ParameterAnnotation head)) t := by
+      (.Call (.Node .Annotation) head.q (.Parameters (.ParameterAnnotation head))) t := by
   apply Delivers.call (Nat.lt_succ_self _)
     (ih.cursorNode (q := head.q) .Annotation rfl hm valid.context ext.2.1)
   intro r u post
@@ -82,10 +82,10 @@ theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [resume, after_annotation, valid.front.1]
+      simp only [resume, resume_parameter, after_annotation, valid.front.1]
       exact pending_spec h grow (by rw [reply.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [resume, after_annotation, WP.spec_ok]
+      cases e <;> simp only [resume, resume_parameter, after_annotation, WP.spec_ok]
       case Miss =>
         simp only [reply.2, Full.parameterTypeReply, Initial.markReply, Initial.optReply,
           result_prepend]
@@ -103,7 +103,7 @@ theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
     rw [rel.end_eq] at hit progress
     let last := { tr with marks :=
       ⟨.parameter, "annotation", head.q.pos.val, item.stop.val⟩ :: tr.marks }
-    simp only [resume, after_annotation, unpack, Std.bind_ok, WP.spec_ok, hit, Full.parameterTypeReply,
+    simp only [resume, resume_parameter, after_annotation, unpack, Std.bind_ok, WP.spec_ok, hit, Full.parameterTypeReply,
       Initial.markReply, Initial.optReply, result_prepend]
     exact default_spec (head := { head with q := { head.q with pos := item.stop } })
       (first.append last) h h32 ih mode grow

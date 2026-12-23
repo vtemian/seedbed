@@ -91,10 +91,10 @@ theorem Loop.next_spec (l : Loop src s head ctx items post) :
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [driver.resume, parameter_probe.resume]
+      simp only [driver.resume, resume_parameter, parameter_probe.resume]
       exact l.onPending ext (by rw [read, Full.probeParameterRead, reply.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [driver.resume, parameter_probe.resume, WP.spec_ok]
+      cases e <;> simp only [driver.resume, resume_parameter, parameter_probe.resume, WP.spec_ok]
       case Miss =>
         apply l.missing_spec ext reply.1
         rw [read, Full.probeParameterRead, reply.2]
@@ -104,7 +104,7 @@ theorem Loop.next_spec (l : Loop src s head ctx items post) :
       all_goals rw [read, Full.probeParameterRead, reply]; rfl
   | Ok value =>
     obtain ⟨n, _, first, hit, ⟨item, rfl, rfl, span, means⟩, tokens⟩ := reply
-    rw [driver.resume]
+    rw [driver.resume, resume_parameter]
     exact l.afterParameter (v := n) (item := item) (first := first) ext tokens
       ⟨rfl, span, means⟩ hit
 

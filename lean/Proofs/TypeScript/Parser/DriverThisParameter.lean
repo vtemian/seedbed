@@ -42,7 +42,7 @@ private theorem after_annotation {src : Slice U8} {s t u : full.Parser} {ctx : I
     (hp : dispatch.StagePost (dispatch.CursorValue (specSource src) kw.span.stop.val) t r u
       (Initial.run (Full.incremental Full.driverRules) (specSource src) d
         .annotation ctx kw.span.stop.val)) :
-    resume src u (.ThisType ⟨s.log.live, full.project ctx, kw.span⟩) r ⦃ next out =>
+    resume src u (.Parameters (.ThisType ⟨s.log.live, full.project ctx, kw.span⟩)) r ⦃ next out =>
       Delivers src (d + 1) (nodePost src s
         (Full.thisParameterFinish ctx pos (specToken kw)
           (Initial.run (Full.incremental Full.driverRules) (specSource src) d
@@ -53,10 +53,10 @@ private theorem after_annotation {src : Slice U8} {s t u : full.Parser} {ctx : I
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [resume, finish]
+      simp only [resume, resume_parameter, finish]
       exact pending_spec h grow (by rw [reply.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [resume, finish, WP.spec_ok]
+      cases e <;> simp only [resume, resume_parameter, finish, WP.spec_ok]
       case Miss =>
         rw [reply.2]
         exact published (tr := {}) (i := none) (ty := none) (pos := pos) (ctx := ctx)
@@ -75,7 +75,7 @@ private theorem after_annotation {src : Slice U8} {s t u : full.Parser} {ctx : I
     have means := rel.node_rel.2.2
     unfold full.Means at means
     rw [hit]
-    simp only [resume, finish, read, Std.bind_ok]
+    simp only [resume, resume_parameter, finish, read, Std.bind_ok]
     exact published (tr := tr) (i := some p.node.id) (ty := some v) (pos := pos) (ctx := ctx)
       (kw := kw) (stop := p.stop) grow h32 (bounds.1.trans progress.1.le) progress.2
       (by rw [full.resolveOptional, means]; rfl) (by simp [tokens, ht])

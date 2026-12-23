@@ -30,10 +30,10 @@ theorem Loop.initializer_spec (l : Loop src s head ctx items post)
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [driver.resume, resume]
+      simp only [driver.resume, resume_parameter, resume]
       exact l.onPending grow (by rw [eq, reply.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [driver.resume, resume, WP.spec_ok]
+      cases e <;> simp only [driver.resume, resume_parameter, resume, WP.spec_ok]
       case Miss =>
         rw [reply.2] at eq
         simp only [Initial.optReply, Full.probePrepend_empty] at eq
@@ -48,7 +48,7 @@ theorem Loop.initializer_spec (l : Loop src s head ctx items post)
     rw [valid.end_eq] at hit
     rw [hit] at eq
     simp only [Initial.optReply, Full.prependReply_append] at eq
-    simp only [driver.resume, resume, unpack, Std.bind_ok]
+    simp only [driver.resume, resume_parameter, resume, unpack, Std.bind_ok]
     exact l.separator_spec grow (groups.recorded_append (rest := last) ht tokens) item.stop eq
 
 theorem Loop.annotation_spec (l : Loop src s head ctx items post)
@@ -70,10 +70,10 @@ theorem Loop.annotation_spec (l : Loop src s head ctx items post)
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [driver.resume, resume]
+      simp only [driver.resume, resume_parameter, resume]
       exact l.onPending grow (by rw [eq, reply.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [driver.resume, resume, WP.spec_ok]
+      cases e <;> simp only [driver.resume, resume_parameter, resume, WP.spec_ok]
       case Miss =>
         rw [reply.2] at eq
         simp only [Initial.optReply, Full.probePrepend_empty] at eq
@@ -88,7 +88,7 @@ theorem Loop.annotation_spec (l : Loop src s head ctx items post)
     rw [valid.end_eq] at hit
     rw [hit] at eq
     simp only [Initial.optReply, Full.prependReply_append] at eq
-    simp only [driver.resume, resume, unpack, Std.bind_ok]
+    simp only [driver.resume, resume_parameter, resume, unpack, Std.bind_ok]
     exact l.initializer_spec grow (groups.recorded_append (rest := last) ht tokens) item.stop eq
 
 end seedbed_typescript.parser.driver.parameter_probe

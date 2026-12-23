@@ -90,13 +90,13 @@ theorem binding_name_spec (pos : Nat) (first rest : Initial.Derivation)
       s.log.tokens.map specToken ++ first.tokens ++ rest.tokens) :
     Delivers src (base.q.depth.val + 1)
       (nameResult src s base ctx mods dots pos first rest (lookup src base ctx))
-      (.Call (.Node .BindingName) base.q (.ParameterName base)) t := by
+      (.Call (.Node .BindingName) base.q (.Parameters (.ParameterName base))) t := by
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t base.q (.Node .BindingName) ctx rfl hm valid.context ext.2.1)
   intro r u post
   change dispatch.StagePost (NodeValue (specSource src)) t r u
     (read src base.q.depth.val .binding_name ctx base.q.pos.val) at post
-  rw [resume]
+  rw [resume, resume_parameter]
   by_cases miss : r = .Err (.Parse .Miss)
   case neg =>
     rw [after_name_keep miss]
@@ -117,7 +117,7 @@ theorem binding_name_spec (pos : Nat) (first rest : Initial.Derivation)
     apply Delivers.call (Nat.lt_succ_self _)
       (ih u base.q (.Node .PrivateName) ctx rfl mode valid.context more.2.1)
     intro reply v answer
-    rw [resume]
+    rw [resume, resume_parameter]
     refine after_private_spec pos first rest h h32 ih mode (ext.trans more) (valid.grow more)
       (by rw [tokens]; exact ht) ?_
     rw [lookup, Full.parameterLookup, failed, test]

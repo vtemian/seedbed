@@ -122,10 +122,10 @@ theorem request_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [resume, after_this, hf.1]
+      simp only [resume, resume_parameter, after_this, hf.1]
       exact pending_spec h grow (by rw [reply.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [resume, after_this, WP.spec_ok]
+      cases e <;> simp only [resume, resume_parameter, after_this, WP.spec_ok]
       case Miss =>
         have bound := Full.incremental_this_parameter_miss_bound reply.2
         have mode := hm.trans (congrArg specMode more.1.symm)
@@ -143,7 +143,7 @@ theorem request_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, ⟨p, rfl, rfl, span, means⟩, tokens⟩ := reply
-    rw [resume, hit]
+    rw [resume, resume_parameter, hit]
     exact after_this_hit src s u q front ctx mods first tr p v hc h32 grow
       (by rw [tokens, ht]) valid hit ⟨rfl, span, means⟩
 
