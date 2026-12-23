@@ -48,9 +48,12 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
         exact h.action hl hq ha
       next => contradiction
     case ModifiedTypeMember =>
-      obtain ⟨_, _, hm, hi, bare, _, rfl⟩ := resolveModifiedMember_some hd
-      unfold Full.bareMember at bare
-      split at bare <;> try contradiction
+      obtain ⟨_, ⟨_, kind, fields, _⟩, hm, hi, bare, _, rfl⟩ := resolveModifiedMember_some hd
+      cases kind <;> try contradiction
+      all_goals
+        cases fields
+        rename_i mods rest
+        cases mods <;> try contradiction
       all_goals
         apply matches_plain rfl
         erw [Full.Node.completeNames_mk]
