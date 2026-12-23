@@ -55,9 +55,11 @@ pub(super) fn retry(q: Request, alt: Alternative) -> Step {
         Alternative::All => candidate(q, NodeRule::JsdocAllType, Alternative::Question),
         Alternative::Question => candidate(q, NodeRule::JsdocQuestionType, Alternative::Bang),
         Alternative::Bang => candidate(q, NodeRule::JsdocNonNullableType, Alternative::Function),
-        Alternative::Function => {
-            Step::Call(Rule::Node(NodeRule::JsdocFunctionType), q, Frame::Forward)
-        }
+        Alternative::Function => Step::Call(
+            Rule::Node(NodeRule::JsdocFunctionType),
+            q,
+            Frame::Types(TypeFrame::PrimaryReference(q)),
+        ),
     }
 }
 
@@ -112,11 +114,10 @@ mod tests {
             probe_incremental(b"/*", &mut s, request(2), PRIMARY),
             Err(StageError::Parse(ParseError::Lexical(_)))
         ));
-        assert!(matches!(
-            probe_incremental(b"(T)", &mut s, request(16), PRIMARY),
-            Err(StageError::Pending(Rule::Node(NodeRule::JsdocQuestionType)))
-        ));
-        assert_eq!(s.log.checkpoint(), 0);
+        let Ok(Value::Node(n)) = probe_incremental(b"(T)", &mut s, request(64), PRIMARY) else {
+            panic!("expected a grouped reference")
+        };
+        assert_eq!((n.span.stop, s.log.checkpoint()), (3, 3));
     }
 
     fn check_primary_types(mode: Mode) {
@@ -196,12 +197,16 @@ mod tests {
                 Err(StageError::Parse(ParseError::Exhausted))
             ));
             let mut s = Parser::empty(mode);
-            let Err(StageError::Pending(Rule::Node(NodeRule::JsdocQuestionType))) =
-                probe_incremental(text.as_bytes(), &mut s, request(3), PRIMARY)
+            let Ok(Value::Node(n)) =
+                probe_incremental(text.as_bytes(), &mut s, request(64), PRIMARY)
             else {
-                panic!("expected the JSDoc question alternative")
+                panic!("expected a type reference")
             };
-            assert_eq!(s.log.checkpoint(), 0);
+            assert!(matches!(
+                s.node(n.id).unwrap().kind,
+                Kind::TypeReference(..)
+            ));
+            assert_eq!(n.span.stop, text.len());
         }
     }
 
@@ -246,10 +251,19 @@ mod tests {
             assert!(child.context.type_probe && !child.context.allow_conditional_type);
             next = resume(src, &mut s, frame, Err(StageError::Parse(ParseError::Miss)));
         }
-        assert!(matches!(
-            next,
-            Step::Done(Err(StageError::Parse(ParseError::Miss)))
-        ));
+        if this {
+            assert!(matches!(
+                next,
+                Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                    offset: 2
+                })))
+            ));
+        } else {
+            assert!(matches!(
+                next,
+                Step::Call(Rule::Node(NodeRule::TypeReference), _, _)
+            ));
+        }
         assert_eq!(s.log.checkpoint(), 0);
     }
 

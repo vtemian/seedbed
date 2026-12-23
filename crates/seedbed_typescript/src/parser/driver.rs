@@ -56,6 +56,7 @@ mod tuple_label;
 mod type_ahead;
 mod type_close;
 mod type_doc;
+mod type_fallback;
 mod type_group;
 mod type_operator;
 mod type_parameter;
@@ -146,6 +147,9 @@ enum TypeFrame {
     Group(type_group::Head),
     DocOperand(type_doc::Head, bool),
     Keyword(Request),
+    PrimaryReference(Request),
+    AbsentName(type_fallback::Head),
+    AbsentArgs(type_fallback::Head),
     Predicate(type_predicate::Head, usize),
     Series(type_series::Head, type_series::Phase),
     Operand(type_operator::Head),
@@ -724,6 +728,9 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
         TypeFrame::MemberStrict(prefix, saved) => member::after_strict(state, prefix, saved, reply),
         TypeFrame::Angle(site, head) => angle::after_item(src, state, site, head, reply),
         TypeFrame::Group(head) => type_group::finish(src, state, &head, reply),
+        TypeFrame::PrimaryReference(q) => type_fallback::after_function(src, state, q, reply),
+        TypeFrame::AbsentName(head) => type_fallback::after_name(src, state, head, reply),
+        TypeFrame::AbsentArgs(head) => type_fallback::after_arguments(src, state, head, reply),
         TypeFrame::Keyword(q) => type_primary::after_keyword(src, state.mode, q, reply),
         TypeFrame::DocOperand(head, retry) => type_doc::after_operand(state, head, retry, reply),
         TypeFrame::Predicate(head, pos) => type_predicate::after_type(state, head, pos, reply),

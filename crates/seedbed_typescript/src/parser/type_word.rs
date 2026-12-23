@@ -61,7 +61,7 @@ pub fn parse_async_arrow_head(
     Err(ParseError::Miss)
 }
 
-fn primitive_kind(k: TokenKind) -> bool {
+pub(super) fn primitive_kind(k: TokenKind) -> bool {
     matches!(
         k,
         TokenKind::KwAny
