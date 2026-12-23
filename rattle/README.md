@@ -1072,6 +1072,12 @@ retries at the original position on a miss to test `)`. A comma
 advances by one. The closing parenthesis stays available to the
 caller. `parse_kwds` uses the ordinary rule after `**`.
 
+`linked/ParameterDefault.antt` compares the required and optional
+default rules. A missing default rejects the required form. The
+optional form tests the delimiter at the parameter end and records
+`None` for the value. Both construct the name and value pair only
+after the delimiter test succeeds.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

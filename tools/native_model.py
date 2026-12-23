@@ -666,6 +666,50 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
+def parameter_defaults(target):
+    def checked(missing, field):
+        test = "known.follows.result, grind only (tag, known.follows.ensures.model)"
+        if missing:
+            return f"(λ y value. ({test}, grind default_tactic, grind default_tactic))"
+        return f"""(λ y value. ({test}, (λ yes. (known.{field}.result,
+            grind only (same, value, known.{field}.ensures.model), λ pair eq. (grind default_tactic))),
+            grind default_tactic))"""
+
+    def signature(name):
+        return pattern_signature(name).replace("NodeId", "NameDefaultPair")
+
+    second = """(λ x same. (known.borrow-parse_default.new, known.parse_default-found.result,
+        known.parse_default-found.ensures.edge, """
+    required = {}
+    for path, outcome in hit_outcomes({p: checked(p, "name_default_pair-pair")
+                                       for p in ("-then-not-follows", "")}, repeat=True).items():
+        required["-else-found-2" if path == "-else-found" else path] = second + outcome + "))"
+    possible = {"-in_err-found-2": required["-in_err-found-2"]}
+    for path in ("-then-not-follows", ""):
+        possible[path] = second + """inr (known.in_ok-found-2.field-0, known.in_ok-found-2.is,
+            (known.match-found-2.value-field-0, known.match-found-2.value-field-1,
+            elim known.match-found-2.branch [
+              | inl way ↦ grind only (way.in-Some-found.is, way.value-field-0-is, way.value-field-1-is)
+              | inr way ↦ grind only (way.in-None-found.is, way.value-field-0-is, way.value-field-1-is)
+            ], """ + checked(path, "name_default_pair") + "))))"
+    for suffix, child, model, proof, wrapper, close, tail in (
+        ("with_default", "param_default_then", "Required", "default_then_model",
+         "WithDefault", "with_default_model", required),
+        ("maybe_default", "param_maybe_default_then", "Possible", "maybe_then_model",
+         "MaybeDefault", "maybe_default_model", possible),
+    ):
+        header = signature(child).removeprefix("pub(super) ").replace("\n)", "\n    follow: Follow,\n)")
+        calls = child_call("parse_param", tail)
+        paths(target, "parser/parameter", child, header, "ParameterDefault", model, proof, tuple(k for k in calls if k),
+              (*MEMO_ARGS[:-1], "follow"), recursive=True, evidence={k: f"(λ w tag. {v})" for k, v in calls.items()})
+        comma = f"(known.{child}-found.ensures.model model.seedbed_python-parser-parameter-Follow-comma-con refl)"
+        rpar = f"(known.{child}.ensures.model model.Follow-rpar-con refl)"
+        arms = native_choices.descending(choice_evidence(child, rpar, comma))
+        rule = "parse_param_" + suffix
+        paths(target, "parser/parameter", rule, signature(rule), "ParameterDefault", wrapper, close,
+              tuple(k for k in arms if k), MEMO_ARGS[:-1], recursive=True, evidence=arms)
+
+
 def parameter_follow(target):
     file = "parser/parameter"
     module = "ParameterFollow"
@@ -5980,7 +6024,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow",
+               "ParameterName", "ParameterFollow", "ParameterDefault",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -6118,6 +6162,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     function_tail(target)
     parameter_names(target)
     parameter_follow(target)
+    parameter_defaults(target)
     augassign(target)
     single_node(target)
     constants(target)

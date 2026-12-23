@@ -398,6 +398,30 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_defaulted_parameter_builds_the_pair_only_after_the_follow_test(self):
+        source = self.root / "src/parser/parameter.rt"
+        original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
+        source.write_text(original)
+        native_model.parameter_defaults(self.root)
+        proof = self.lib.read_text()
+        for rule, suffix in (("param_default_then", "with_default"), ("param_maybe_default_then", "maybe_default")):
+            for i, path in enumerate(("-in_err-found", "-else-found", "-in_err-found-2", "-else-found-2",
+                                      "-then-not-follows", "")):
+                key = f"parser-parameter-{rule}-returns{path}-clause-model known ="
+                if i == 3 and suffix == "maybe_default":
+                    self.assertNotIn(key, proof)
+                    continue
+                body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual("known.parse_default-found.ensures.edge" in body, i >= 2)
+                self.assertEqual("known.follows.ensures.model" in body, i >= 4)
+                self.assertEqual("known.name_default_pair" in body, not path)
+            key = f"parser-parameter-parse_param_{suffix}-returns-clause-model known ="
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("Follow-comma-con", body)
+            self.assertIn("Follow-rpar-con", body)
+        self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
+                         port_runtime.erase("parser/parameter", source.read_text()).split())
+
     def test_following_comma_consumes_one_token_and_rpar_is_left_to_the_function(self):
         source = self.root / "src/parser/parameter.rt"
         original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
