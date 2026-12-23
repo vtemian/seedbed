@@ -16,7 +16,6 @@ mod conditional;
 mod constructor;
 mod decorator;
 mod decorators;
-mod delimited_arrow;
 mod generic_arrow_head;
 mod groups;
 mod groups_join;
