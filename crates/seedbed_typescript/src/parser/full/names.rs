@@ -188,6 +188,35 @@ fn arrow(t: &Table, kind: &K) -> Status {
     Status::Missing
 }
 
+fn callable(t: &Table, kind: &K) -> Status {
+    if let K::FunctionType {
+        type_parameters,
+        parameters,
+        result,
+    } = kind
+    {
+        return join(
+            t.optional_items(type_parameters),
+            join(t.items(parameters), t.child(*result)),
+        );
+    }
+    if let K::ConstructorType {
+        modifier,
+        type_parameters,
+        parameters,
+        result,
+        ..
+    } = kind
+    {
+        let end = join(t.items(parameters), t.child(*result));
+        return join(
+            t.optional(*modifier),
+            join(t.optional_items(type_parameters), end),
+        );
+    }
+    Status::Missing
+}
+
 fn declaration(t: &Table, n: &Node) -> Summary {
     if let K::ThisParameter { name_stop, ty } = n.kind {
         return plain(join(name(n.span.start, name_stop), t.optional(ty)));
@@ -314,6 +343,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ExportSpecifier { .. } => named(t, &n.kind),
         K::BindingElement { .. } | K::ConditionalExpression(..) => compound(t, &n.kind),
         K::SimpleArrow { .. } | K::ParenArrow { .. } => arrow(t, &n.kind),
+        K::FunctionType { .. } | K::ConstructorType { .. } => callable(t, &n.kind),
         K::ThisParameter { .. }
         | K::Parameter { .. }
         | K::ModifiedParameter { .. }

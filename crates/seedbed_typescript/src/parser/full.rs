@@ -201,6 +201,18 @@ pub enum Kind {
         body: NodeId,
     },
     EqualsGreaterThanToken,
+    FunctionType {
+        type_parameters: Option<Items>,
+        parameters: Items,
+        result: NodeId,
+    },
+    ConstructorType {
+        pos: usize,
+        modifier: Option<NodeId>,
+        type_parameters: Option<Items>,
+        parameters: Items,
+        result: NodeId,
+    },
     SemicolonClassElement,
     OmittedExpression,
     SpreadElement(NodeId),

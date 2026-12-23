@@ -60,6 +60,24 @@ def resolveOptionalItems (src : Source) (t : Table) :
   | none => some none
   | some xs => (resolveItems src t xs).map some
 
+def resolveFunctionType (src : Source) (t : Table) (typeParameters : Option Items)
+    (parameters : Items) (result : NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.functionType.layout) := do
+  let types ← resolveOptionalItems src t typeParameters
+  let ps ← resolveItems src t parameters
+  let value ← resolve t result
+  return .optionalMany types (.many ps (.child value (.derived (.derived .nil))))
+
+def resolveConstructorType (src : Source) (t : Table) (pos : Usize) (modifier : Option NodeId)
+    (typeParameters : Option Items) (parameters : Items) (result : NodeId) :
+    Option (Full.Fields Full.Node Full.Kind.constructorType.layout) := do
+  let mods ← resolveOptional t modifier
+  let types ← resolveOptionalItems src t typeParameters
+  let ps ← resolveItems src t parameters
+  let value ← resolve t result
+  return .optionalMany (mods.map (Full.arrowSingleton pos.val))
+    (.optionalMany types (.many ps (.child value (.derived .nil))))
+
 def resolveParenArrow (src : Source) (t : Table) (pos : Usize) (modifier : Option NodeId)
     (typeParameters : Option Items) (parameters : Items) (result : Option NodeId) (marker body : NodeId) :
     Option (Full.Fields Full.Node Full.Kind.arrowFunction.layout) := do
@@ -236,6 +254,12 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       (resolveParenArrow src t pos modifier typeParameters parameters result marker body).map fun fields =>
         .mk span .arrowFunction fields flags
     | .EqualsGreaterThanToken => some (.mk span .equalsGreaterThanToken .nil flags)
+    | .FunctionType typeParameters parameters result =>
+      (resolveFunctionType src t typeParameters parameters result).map fun fields =>
+        .mk span .functionType fields flags
+    | .ConstructorType pos modifier typeParameters parameters result =>
+      (resolveConstructorType src t pos modifier typeParameters parameters result).map fun fields =>
+        .mk span .constructorType fields flags
     | .DebuggerStatement => some (.mk span .debuggerStatement .nil flags)
     | .EmptyStatement => some (.mk span .emptyStatement .nil flags)
     | .SemicolonClassElement => some (.mk span .semicolonClassElement .nil flags)

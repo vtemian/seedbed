@@ -6,9 +6,9 @@ use seedbed_typescript::DelimitedRule::{
 };
 use seedbed_typescript::full::Kind::{
     ArrayBindingPattern, ArrayLiteralExpression, BinaryExpression, ComputedPropertyName,
-    JsxNamespacedName, MetaProperty, NamedExports, NamedImports, NamespaceExport, NamespaceImport,
-    ObjectBindingPattern, ObjectLiteralExpression, ParenthesizedExpression, QualifiedName,
-    SpreadAssignment, SpreadElement,
+    ConstructorType, FunctionType, JsxNamespacedName, MetaProperty, NamedExports, NamedImports,
+    NamespaceExport, NamespaceImport, ObjectBindingPattern, ObjectLiteralExpression, ParenArrow,
+    ParenthesizedExpression, QualifiedName, SimpleArrow, SpreadAssignment, SpreadElement,
 };
 use seedbed_typescript::{
     AccessRule, ChainRule, ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule,
@@ -791,6 +791,51 @@ fn singleton(
     items_json(src, state, &items)
 }
 
+fn callable_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+) -> io::Result<(&'static str, String)> {
+    let (modifier, types, ps, result) = if let full::Kind::FunctionType {
+        ref type_parameters,
+        ref parameters,
+        result,
+    } = *kind
+    {
+        (None, type_parameters, parameters, result)
+    } else {
+        let full::Kind::ConstructorType {
+            pos,
+            modifier,
+            ref type_parameters,
+            ref parameters,
+            result,
+        } = *kind
+        else {
+            return Err(io::Error::other("expected a callable type"));
+        };
+        let mods = match modifier {
+            Some(id) => singleton(src, state, id, pos)?,
+            None => "null".to_owned(),
+        };
+        (Some(mods), type_parameters, parameters, result)
+    };
+    let types = match types {
+        Some(xs) => items_json(src, state, xs)?,
+        None => "null".to_owned(),
+    };
+    let params = items_json(src, state, ps)?;
+    let ty = node_by_id(src, state, result)?;
+    let tail = format!(r#"["typeParameters",{types}],["parameters",{params}],["type",{ty}]"#);
+    if let Some(mods) = modifier {
+        let fields = format!(r#"["modifiers",{mods}],{tail},["typeArguments",null]"#);
+        Ok(("ConstructorType", fields))
+    } else {
+        let fields = format!(r#"{tail},["modifiers",null],["typeArguments",null]"#);
+        Ok(("FunctionType", fields))
+    }
+}
+
 fn arrow_fields(
     src: &[u8],
     state: &full::Parser,
@@ -973,9 +1018,8 @@ fn node_fields(
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child)?,
         BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right)?,
         full::Kind::ConditionalExpression(..) => conditional_fields(src, state, &node.kind)?,
-        full::Kind::SimpleArrow { .. } | full::Kind::ParenArrow { .. } => {
-            arrow_fields(src, state, &node.kind)?
-        }
+        FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind)?,
+        SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind)?,
         full::Kind::Decorator(id) => expression_fields(src, state, "Decorator", id)?,
         full::Kind::EqualsGreaterThanToken => ("EqualsGreaterThanToken", String::new()),
         full::Kind::OmittedExpression => ("OmittedExpression", String::new()),
