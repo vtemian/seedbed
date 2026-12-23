@@ -14,6 +14,7 @@ mod attribute_entry;
 mod binary;
 mod binding_element;
 mod binding_property;
+mod block;
 #[cfg(test)]
 mod block_tests;
 mod branch;
@@ -98,6 +99,7 @@ mod signature;
 mod signature_tests;
 #[cfg(test)]
 mod statement_tests;
+mod statements;
 mod template;
 mod this_parameter;
 mod tuple;
@@ -261,6 +263,8 @@ enum StatementFrame {
     Loop(branch::Lead, loops::Phase),
     ForBinding(Request),
     For(branch::Lead, for_loop::Phase),
+    Block(block::Head),
+    List(list::Head),
     VariableName(usize, Request),
     DeclaratorField(variable::Head, variable::Phase),
     VariableStatement(Request),
@@ -647,6 +651,8 @@ fn enter_statements(
         Rule::Node(NodeRule::ForStatement) => for_loop::start(src, state, inner),
         Rule::Node(NodeRule::StatementListItem) => declaration_ahead::item(src, state.mode, inner),
         Rule::Node(NodeRule::Declaration) => declaration_ahead::declaration(src, state.mode, inner),
+        Rule::Node(NodeRule::Block) => block::start(src, state, inner),
+        Rule::Items(ItemsRule::StatementList) => statements::start(state, inner),
         Rule::Node(NodeRule::TypeAliasDeclaration) => type_alias::start(src, state, inner),
         Rule::Node(NodeRule::TypeAliasBody) => type_alias_body::start(src, state, inner),
         Rule::Node(NodeRule::EnumMember) => enumeration::named(state, inner),
@@ -991,6 +997,8 @@ fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply
         StatementFrame::Loop(lead, phase) => loops::resume(src, state, lead, phase, reply),
         StatementFrame::ForBinding(q) => for_binding::finish(state, q, reply),
         StatementFrame::For(lead, phase) => for_loop::resume(src, state, lead, phase, reply),
+        StatementFrame::Block(head) => block::after_list(src, state, head, reply),
+        StatementFrame::List(head) => statements::after_item(state, head, reply),
         StatementFrame::VariableName(saved, q) => variable::after_name(state, saved, q, reply),
         StatementFrame::VariableStatement(q) => variable_statement::finish(src, state, q, reply),
         StatementFrame::DeclaratorField(head, phase) => {
@@ -1201,9 +1209,17 @@ mod tests {
     #[test]
     fn first_pending_choice_preserves_the_live_prefix() {
         for (src, owner, pending) in [
-            ("x {[k=>{}]:v}", NodeRule::BindingName, NodeRule::Block),
+            (
+                "x {[k=>{class C{}}]:v}",
+                NodeRule::BindingName,
+                NodeRule::ExportedDeclaration,
+            ),
             ("x {k:v={}}", NodeRule::BindingName, NodeRule::GetAccessor),
-            ("x break", NodeRule::Statement, NodeRule::Block),
+            (
+                "x class C{}",
+                NodeRule::Statement,
+                NodeRule::ExportedDeclaration,
+            ),
         ] {
             let mut state = Parser::empty(Mode::Tsx);
             let src = src.as_bytes();
@@ -1319,7 +1335,6 @@ mod tests {
     #[test]
     fn aliases_spend_one_depth_then_expose_the_first_pending_child() {
         for (owner, first) in [
-            (NodeRule::FunctionBody, NodeRule::Block),
             (NodeRule::AutoAccessor, NodeRule::PropertyDeclaration),
             (NodeRule::ModuleDeclaration, NodeRule::NamespaceBody),
         ] {
@@ -1407,7 +1422,7 @@ mod tests {
     #[test]
     fn pending_through_the_initializer_cut_restores_a_nonempty_prefix() {
         let mut state = Parser::empty(Mode::Ts);
-        let src = b"x = y=>{}";
+        let src = b"x = y=>{class C{}}";
         let leaf = Rule::Node(NodeRule::BindingIdentifier);
         assert!(matches!(
             probe_incremental(src, &mut state, request(1), leaf),
@@ -1416,11 +1431,13 @@ mod tests {
         let init = Rule::Node(NodeRule::Initializer);
         let q = Request {
             pos: 1,
-            ..request(8)
+            ..request(16)
         };
         assert!(matches!(
             probe_incremental(src, &mut state, q, init),
-            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+            Err(StageError::Pending(Rule::Node(
+                NodeRule::ExportedDeclaration
+            )))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert!(matches!(
