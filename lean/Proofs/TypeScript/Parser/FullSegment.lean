@@ -6,12 +6,12 @@ namespace seedbed_typescript.parser.named
 
 open Spec.TypeScript
 
-private theorem segment_post {src : Source} {s out : full.Parser} {log : trace.Trace}
+theorem segment_post {src : Source} {s out : full.Parser} {log : trace.Trace}
     {dot : token.Token} {r : core.result.Result full.Parsed error.ParseError}
-    {answer : Initial.Reply Full.Node} (pos : Nat)
+    {answer : Initial.Reply Full.Node} (owner : Rule) (pos : Nat)
     (hv : log.Valid) (ht : log.tokens = s.log.tokens ++ [dot])
     (noMiss : answer ≠ .fail .miss) (h : full.NodePost src { s with log } r out answer) :
-    full.NodePost src s r out (Full.namespaceFinish pos (specToken dot) answer) := by
+    full.NodePost src s r out (Full.dotFinish owner pos (specToken dot) answer) := by
   obtain ⟨ext, post⟩ := h
   refine ⟨(full.Extends.append_log (s := s) hv ht).trans ext, ?_⟩
   cases r with
@@ -23,7 +23,7 @@ private theorem segment_post {src : Source} {s out : full.Parser} {log : trace.T
   | Ok p =>
     obtain ⟨v, stop, tr, rfl, rel, tokens⟩ := post
     refine ⟨v, stop, ⟨specToken dot :: tr.tokens,
-      ⟨.namespace_segment, "dot", pos, stop⟩ :: tr.marks⟩, rfl, rel, ?_⟩
+      ⟨owner, "dot", pos, stop⟩ :: tr.marks⟩, rfl, rel, ?_⟩
     simpa [ht] using tokens
 
 theorem parse_namespace_segment_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
@@ -64,7 +64,7 @@ theorem parse_namespace_segment_spec (src : Slice U8) (s : full.Parser) (q : ful
         apply WP.spec_mono (keyword_head.required_property_spec src { s with log := l }
           { q with pos := dot.span.stop, depth := i } ctx hm hc hv h32)
         rintro ⟨_, _⟩ post
-        exact segment_post q.pos.val hv ht (Full.requiredProperty_committed _) post
+        exact segment_post .namespace_segment q.pos.val hv ht (Full.requiredProperty_committed _) post
       · simp only [ite_eq_right hk, WP.spec_ok]
         exact ⟨.refl h, rfl, rfl⟩
 

@@ -37,17 +37,17 @@ theorem run_single_parameter (d : Nat) :
   rw [singleParameter, eval_tag, ite_eq_left (by rfl), eval_mapWithContext, eval_ref]
   cases run grammar src d .identifier_reference ctx pos <;> rfl
 
-def namespaceFinish (pos : Nat) (dot : Token) : Reply Node → Reply Node
+def dotFinish (owner : Rule) (pos : Nat) (dot : Token) : Reply Node → Reply Node
   | .fail reason => .fail reason
   | .hit name stop tr =>
-    .hit name stop ⟨dot :: tr.tokens, ⟨.namespace_segment, "dot", pos, stop⟩ :: tr.marks⟩
+    .hit name stop ⟨dot :: tr.tokens, ⟨owner, "dot", pos, stop⟩ :: tr.marks⟩
 
 def namespaceSegmentReply (src : Source) (ctx : Context) (pos d : Nat) : Reply Node :=
   match scan src pos .normal ctx.mode with
   | .error e => .fail (.lexical e)
   | .ok dot =>
     if dot.kind = .dot then
-      namespaceFinish pos dot (requiredPropertyReply src ctx dot.span.stop
+      dotFinish .namespace_segment pos dot (requiredPropertyReply src ctx dot.span.stop
         (run grammar src d .identifier_or_keyword ctx dot.span.stop))
     else .fail .miss
 
