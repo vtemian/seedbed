@@ -3,6 +3,7 @@ use super::*;
 ghost { use Rattle.seedbed_typescript.specs.AwaitSource as flag };
 ghost { use Rattle.seedbed_typescript.specs.AwaitRole as role };
 ghost { use Rattle.seedbed_typescript.specs.AwaitRows as rows };
+ghost { use Rattle.seedbed_typescript.specs.AwaitScan as marks };
 
 #[total]
 fn await_name(s: &[u8], node: Node) -> bool
@@ -91,9 +92,58 @@ fn active(nodes: &[Node], lo: usize, hi: usize, kind: usize) -> bool
     true
 }
 
+#[total]
+fn marked_child(s: &[u8], nodes: &[Node], flags: &[bool], lo: usize, hi: usize, parent: usize) -> bool
+    requires { lo ≤ hi × hi ≤ length nodes.now × hi ≤ length flags.now × marks.Table s.now nodes.now flags.now }
+    ensures children { marks.Answer s.now nodes.now lo hi parent result }
+{
+    let mut pos = hi;
+    while pos > lo {
+        let n = nodes[pos - 1];
+        if n.first < lo || n.first >= pos {
+            return false;
+        }
+        let marked = flags[pos - 1];
+        let (prev, end) = previous(nodes, lo, n.first);
+        if marked && n.kind != FUNCTION_DECLARATION && child_role(s, parent, n.kind, pos == hi, prev, end) {
+            return true;
+        }
+        pos = n.first;
+    }
+    false
+}
+
+#[total]
+fn node_flag(s: &[u8], nodes: &[Node], flags: &[bool], i: usize, n: Node) -> bool
+    requires { i ≤ length nodes.now × i ≤ length flags.now × marks.Table s.now nodes.now flags.now }
+    ensures own { marks.Flag s.now nodes.now i n result }
+{
+    if n.first > i || !active(nodes, n.first, i, n.kind) {
+        return false;
+    }
+    await_name(s, n) || marked_child(s, nodes, flags, n.first, i, n.kind)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Node, active, await_name, child_role, parse, passes, previous};
+    use super::{Node, active, await_name, child_role, marked_child, node_flag, parse, passes, previous};
+
+    #[test]
+    fn only_eligible_direct_children_contribute() {
+        let mut xs = Vec::new();
+        xs.push(Node { kind: 80, start: 0, end: 5, first: 0 });
+        xs.push(Node { kind: 80, start: 6, end: 11, first: 1 });
+        xs.push(Node { kind: 212, start: 0, end: 11, first: 0 });
+        assert!(node_flag(b"await.await", &xs, &[], 0, xs[0]));
+        assert!(node_flag(b"await.await", &xs, &[true, true], 2, xs[2]));
+        assert!(!node_flag(b"other.await", &xs, &[false, true], 2, xs[2]));
+        assert!(!marked_child(b"other.await", &xs, &[false, true, false], 0, 3, 245));
+        assert!(marked_child(b"await.await", &xs, &[true, true, true], 0, 3, 245));
+        assert!(!marked_child(b"", &xs, &[true, true, true], 1, 3, 245));
+        assert!(!node_flag(b"", &xs, &[], 0, xs[1]));
+        xs.push(Node { kind: 263, start: 12, end: 20, first: 3 });
+        assert!(!marked_child(b"", &xs, &[false, true, false, true], 0, 4, 308));
+    }
 
     fn gate(source: &[u8], expected: bool) {
         let Ok(xs) = parse(source, false) else {

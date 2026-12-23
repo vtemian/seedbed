@@ -2,9 +2,29 @@ from RattleGenerated.Prelude use ThisTarget
 mod Awaits {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.AwaitRole as role
+use Rattle.seedbed_typescript.specs.AwaitScan as marks
 
 pub parser-awaits-name_role-returns-in_170-clause-role :
     needs.parser-awaits-name_role-returns-in_170-clause-role-goal
 parser-awaits-name_role-returns-in_170-clause-role known =
     let separator = role.equals known.significant.ensures.trace in
     grind
+
+pub parser-awaits-marked_child-returns-then-child_role-clause-children :
+    needs.parser-awaits-marked_child-returns-then-child_role-clause-children-goal
+parser-awaits-marked_child-returns-then-child_role-clause-children known =
+    let row = known.requires.3 _ _ _ known.element-nodes.is known.element-flags.is in
+    marks.found known.loop-pos.invariant known.loop-pos-test.is (grind) known.element-nodes.is
+        row known.previous-prev.ensures.sibling (grind)
+
+pub parser-awaits-marked_child-loop-pos-preserved :
+    needs.parser-awaits-marked_child-loop-pos-preserved-goal
+parser-awaits-marked_child-loop-pos-preserved known =
+    let row = known.requires.3 _ _ _ known.element-nodes.is known.element-flags.is in
+    marks.skip known.loop-pos.invariant known.loop-pos-test.is (grind) known.element-nodes.is
+        (grind) known.if-first-lo.is row known.previous-prev.ensures.sibling (grind)
+
+pub parser-awaits-marked_child-returns-clause-children :
+    needs.parser-awaits-marked_child-returns-clause-children-goal
+parser-awaits-marked_child-returns-clause-children known =
+    marks.end known.loop-pos.invariant known.loop-pos-test.is
