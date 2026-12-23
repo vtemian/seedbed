@@ -83,6 +83,9 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
       .mk span .breakStatement (.optional child .nil) flags
     | .ContinueStatement id => (resolveOptional t id).map fun child =>
       .mk span .continueStatement (.optional child .nil) flags
+    | .YieldExpression star operand => (resolveOptional t star).bind fun op =>
+      (resolveOptional t operand).map fun child =>
+        .mk span .yieldExpression (.optional op (.optional child .nil)) flags
     | .DebuggerStatement => some (.mk span .debuggerStatement .nil flags)
     | .EmptyStatement => some (.mk span .emptyStatement .nil flags)
     | .SemicolonClassElement => some (.mk span .semicolonClassElement .nil flags)
