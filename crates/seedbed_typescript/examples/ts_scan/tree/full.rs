@@ -995,6 +995,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         None => (name, 64),
     };
     let rule = match name {
+        "parameter" => NodeRule::Parameter,
         "this_parameter" => NodeRule::ThisParameter,
         "annotation" => NodeRule::Annotation,
         "return_annotation" => NodeRule::ReturnAnnotation,
@@ -1239,6 +1240,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::LogicalAnd
                 | NodeRule::LogicalOr
                 | NodeRule::ConditionalExpression
+                | NodeRule::Parameter
                 | NodeRule::ThisParameter
                 | NodeRule::Annotation
                 | NodeRule::ReturnAnnotation

@@ -17,10 +17,15 @@ mod constructor;
 mod decorator;
 mod decorators;
 mod delimited_arrow;
+mod groups;
+mod groups_join;
+mod groups_static;
 mod key;
 mod list;
 mod member;
 mod object_binding;
+mod parameter;
+mod parameter_binding;
 mod power;
 mod predicate;
 mod returns;
@@ -121,6 +126,14 @@ enum Frame {
     ArrowBody(arrow::Head),
     Decorator(decorator::Head),
     ThisType(this_parameter::Head),
+    GroupFirst(groups::Head),
+    GroupTrailing(groups::Middle),
+    ParameterThis(Request, parameter::Front),
+    ParameterRest(Request, parameter::Front),
+    ParameterName(parameter_binding::Prefix),
+    ParameterPrivate(parameter_binding::Prefix),
+    ParameterAnnotation(parameter_binding::Head),
+    ParameterDefault(parameter_binding::Head, Option<Parsed>),
     AssignmentHead(usize, Request),
     AssignmentOperator(assignment::Head),
     Initializer(usize),
@@ -397,6 +410,7 @@ fn enter_secondary(
         Rule::Node(NodeRule::YieldExpression) => yield_expression::start(src, state, inner),
         Rule::Node(NodeRule::Initializer) => initializer(src, state, inner),
         Rule::Node(NodeRule::Annotation) => annotation::start(src, state, inner),
+        Rule::Node(NodeRule::Parameter) => groups::start(state, inner),
         Rule::Node(NodeRule::ThisParameter) => this_parameter::start(src, state, inner),
         Rule::Node(NodeRule::TypeOrPredicate) => predicate::start(src, state, inner),
         Rule::Node(NodeRule::AssignmentExpression) => Step::Call(
@@ -510,6 +524,16 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::Cut(saved, pos) => resume_cut(state, saved, pos, reply),
         Frame::ArrowBody(head) => arrow::finish(src, state, &head, reply),
         Frame::Decorator(head) => decorator::finish(src, state, &head, reply),
+        Frame::GroupFirst(head) => groups::first(src, state, head, reply),
+        Frame::GroupTrailing(middle) => groups::trailing(src, state, middle, reply),
+        Frame::ParameterThis(q, front) => parameter::after_this(state, q, front, reply),
+        Frame::ParameterRest(q, front) => {
+            parameter_binding::after_rest(src, state, q, front, reply)
+        }
+        Frame::ParameterName(head) => parameter_binding::after_name(src, state, head, reply),
+        Frame::ParameterPrivate(head) => parameter_binding::after_private(src, state, head, reply),
+        Frame::ParameterAnnotation(head) => parameter_binding::after_annotation(state, head, reply),
+        Frame::ParameterDefault(head, ty) => parameter_binding::finish(state, head, ty, reply),
         Frame::ThisType(head) => this_parameter::finish(state, &head, reply),
         Frame::Retry(q, next) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => retry(q, next),

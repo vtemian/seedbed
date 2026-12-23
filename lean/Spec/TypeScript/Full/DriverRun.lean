@@ -54,6 +54,7 @@ def driverRules : Rule → Bool
   | .arrow_function => true
   | .concise_body => true
   | .annotation => true
+  | .parameter => true
   | .this_parameter => true
   | .type_or_predicate => true
   | .signature_return => true
