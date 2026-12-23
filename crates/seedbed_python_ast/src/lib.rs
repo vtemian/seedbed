@@ -145,7 +145,7 @@ impl Ast {
     #[must_use]
     pub fn quoted_annotation(&self, id: NodeId) -> Option<Annotation> {
         let literal = self.literal(id)?;
-        if !matches!(literal.kind, LiteralKind::Str) {
+        if !matches!(literal.kind, LiteralKind::Str) || self.is_interpolated_piece(id) {
             return None;
         }
         Annotation::read(&self.strings(), literal.range)
@@ -159,6 +159,16 @@ impl Ast {
     #[must_use]
     pub fn blocks(&self, id: NodeId) -> Vec<Block<'_>> {
         block::blocks(&self.tree, id)
+    }
+
+    fn is_interpolated_piece(&self, id: NodeId) -> bool {
+        let inside = self.parent(id).is_some_and(|parent| {
+            matches!(
+                self.kind(parent),
+                NodeKind::Expr(Expr::JoinedStr { .. } | Expr::TemplateStr { .. })
+            )
+        });
+        inside || self.field(id) == Some(Field::FormatSpec)
     }
 
     fn literal(&self, id: NodeId) -> Option<Literal> {
