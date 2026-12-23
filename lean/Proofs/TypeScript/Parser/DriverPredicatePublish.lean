@@ -62,12 +62,12 @@ theorem Ready.finish_spec (h : Ready src s t head ctx a) (more : full.Extends t 
   have limits : node.span.start.val ≤ node.span.stop.val ∧
       node.span.stop.val ≤ (specSource src).length := ⟨h.lo.trans order, hi⟩
   have hm := arrow.optional_grow h.modifier more.2.2.1
-  have name := h.rel.2.2.grow more.2.2.1
-  unfold full.Means at name
+  have subjectRel := h.rel.2.2.grow more.2.2.1
+  unfold full.Means at subjectRel
   rw [finish_eq]
   refine publish_spec (n := node) more.2.1 h.wide ?_ ?_
   · rw [full.decodeNode, ite_eq_left limits]
-    simp only [node, resultNode, hm, name, resolved, h.context, Full.Node.predicate, h.left, right]
+    simp only [node, resultNode, hm, subjectRel, resolved, h.context, Full.Node.predicate, h.left, right]
     rfl
   · rw [Full.Node.predicate, h.left, right]
     rfl

@@ -176,9 +176,9 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .ImportKeyword => some (.mk span .importKeyword .nil flags)
     | .AssertsKeyword => some (.mk span .assertsKeyword .nil flags)
     | .TypePredicate modifier subject ty =>
-      (resolveOptional t modifier).bind fun kw => (resolve t subject).bind fun name =>
+      (resolveOptional t modifier).bind fun kw => (resolve t subject).bind fun subjectNode =>
         (resolveOptional t ty).map fun target =>
-          .mk span .typePredicate (.optional kw (.child name (.optional target .nil))) flags
+          .mk span .typePredicate (.optional kw (.child subjectNode (.optional target .nil))) flags
     | .NullKeyword => some (.mk span .nullKeyword .nil flags)
     | .TrueKeyword => some (.mk span .trueKeyword .nil flags)
     | .FalseKeyword => some (.mk span .falseKeyword .nil flags)

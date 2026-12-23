@@ -105,12 +105,12 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
         ((h.optional prop).combine ((h.child id).combine (h.optional init)))
     case TypePredicate =>
       obtain ⟨_, kw, h₁⟩ := Option.bind_eq_some_iff.mp hd
-      obtain ⟨_, name, h₂⟩ := Option.bind_eq_some_iff.mp h₁
+      obtain ⟨_, subjectRel, h₂⟩ := Option.bind_eq_some_iff.mp h₁
       obtain ⟨_, ty, rfl⟩ := Option.map_eq_some_iff.mp h₂
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
       simpa [Full.Fields.children] using! (h.optional kw).combine
-        ((h.child name).combine (h.optional ty))
+        ((h.child subjectRel).combine (h.optional ty))
     case BinaryExpression =>
       obtain ⟨_, lhs, h₁⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨_, op, h₂⟩ := Option.bind_eq_some_iff.mp h₁

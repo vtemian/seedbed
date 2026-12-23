@@ -48,11 +48,11 @@ private theorem read_spec (src : Slice U8) (s t : full.Parser) (seed : Seed) (ct
   | Ok p =>
     obtain ⟨⟨label, v⟩, stop, tr, hit, rel, tokens⟩ := post
     change full.NodeRel (specSource src) u p v stop at rel
-    have name : full.NodeRel (specSource src) u p v p.span.stop.val := ⟨rfl, rel.2⟩
+    have subjectRel : full.NodeRel (specSource src) u p v p.span.stop.val := ⟨rfl, rel.2⟩
     rw [hit, rel.1, Full.predicateAfterSubject]
     have ready : Ready src s u ⟨seed, p⟩ ctx ⟨modifier, label, v, tr⟩ := by
       refine ⟨hm.trans (congrArg specMode more.1.symm), hc, h, h32, ih, saved, grow,
-        name, ?_, shape, ?_, ?_, by simp [tokens, ht]⟩
+        subjectRel, ?_, shape, ?_, ?_, by simp [tokens, ht]⟩
       · cases hw : seed.modifier <;> cases modifier <;> rw [hw] at mod
         · rfl
         · contradiction
@@ -62,15 +62,15 @@ private theorem read_spec (src : Slice U8) (s t : full.Parser) (seed : Seed) (ct
           simp only [hw, Option.map, full.resolveOptional, child]
           rfl
       · cases hw : seed.modifier <;> cases modifier <;> rw [hw] at mod
-        · simp only [hw, Full.PredicateHead.mod, Option.map, Option.getD, name.2.1]
+        · simp only [hw, Full.PredicateHead.mod, Option.map, Option.getD, subjectRel.2.1]
           rfl
         · contradiction
         · contradiction
         · simp only [hw, Full.PredicateHead.mod, Option.map, Option.getD]
           exact congrArg Span.start mod.2.1
       · cases hw : seed.modifier <;> cases modifier <;> rw [hw] at mod
-        · have bounds := name.2.2.bounds
-          rw [name.2.1] at bounds
+        · have bounds := subjectRel.2.2.bounds
+          rw [subjectRel.2.1] at bounds
           simp only [hw, Option.getD]
           exact bounds.1
         · contradiction
