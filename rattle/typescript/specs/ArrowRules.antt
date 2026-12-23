@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from RattleGenerated.Prelude use ◌+◌, Option, None, Some, length
 from Prim.Native.Nat use ◌-◌
 from Rattle.seedbed_typescript.specs.Grammar use Step, Emit, mark, close, issue, last
-from Rattle.seedbed_typescript.specs.Prediction use Nth, Name, Bindable, ModifierKind, ContextName
+from Rattle.seedbed_typescript.specs.Prediction use Nth, Name, ModifierKind, ContextName
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation
 from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
 from Rattle.seedbed_typescript.specs.ParameterLists cap use Parameters
@@ -77,8 +77,8 @@ Definite p sure =
 
 abbrev pub Single : Parser → Parser → Bool → Type 0
 Single p x ok =
-    (¬ (Bindable p.token.kind) → ok ≡ false) ×
-    (Bindable p.token.kind → (n : ℕ) × Nth p 1 n × ((ok ≡ true) ↔ (n ≡ 39))) ×
+    (¬ (ContextName p p.token.kind) → ok ≡ false) ×
+    (ContextName p p.token.kind → (n : ℕ) × Nth p 1 n × ((ok ≡ true) ↔ (n ≡ 39))) ×
     (ok ≡ true → (q : Parser) × Emit 80 p q × x ≡ close (mark p) 170 q) ×
     (ok ≡ false → x ≡ p)
 

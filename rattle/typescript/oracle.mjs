@@ -1655,6 +1655,20 @@ function generatedFixtures(test, recovery = false) {
     for (const [i, body] of ['<T extends/>', '<T extends></T>', '<T extends="yes"/>', '<T>(x){y}</T>', '<const T>(x){y}</const>'].entries()) {
       example('tsx-extends-' + i, 'const f = ' + body + ';', 0, '.tsx')
     }
+    for (const ext of ['.ts', '.tsx']) {
+      const wrappers = ['', 'function f()', 'async function f()', 'function* f()', 'async function* f()']
+      for (const [site, scope] of wrappers.entries()) {
+        for (const name of ['x', 'async', 'await', 'yield', 'type', 'defer']) {
+          for (const prefix of ['', 'async ']) {
+            if (!prefix && name === 'yield' && scope.includes('*')) continue
+            const bad = name === 'yield' && scope.includes('*') || name === 'await' && scope.startsWith('async')
+            const expr = 'x = ' + prefix + name + ' => d;'
+            example('single-head-' + site + '-' + name + '-' + prefix.length,
+              scope ? scope + '{' + expr + '}' : expr, Number(bad), ext)
+          }
+        }
+      }
+    }
     const arrowHeads = [
       '()', '(x)', '(x = 0)', '(x?)', '(...a)', '(...a:T[])', '([x])', '(this:T)', '(a,b)',
       '(x): T', '<T>(x:T)', 'x', 'async'

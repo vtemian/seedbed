@@ -1,6 +1,6 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
-from Rattle.seedbed_typescript.specs.Prediction use Name, ModifierKind, ContextName, Bindable
+from Rattle.seedbed_typescript.specs.Prediction use Name, ModifierKind, ContextName
 from Rattle.seedbed_typescript.specs.Arrows use
     Angle, Separator, Generic, Compound, Candidate, Prefix, Typed, Definite, Single
 from Rattle.seedbed_typescript.specs.ArgumentProof use bit
@@ -109,7 +109,7 @@ prefix a {x = x} {y} l r =
 
 pub single : (p : Parser) {a b : Parser} {x y : Bool} → Single p a x → Single p b y → a ≡ b × x ≡ y
 single p {x = x} {y} l r =
-    let cases : Bindable p.token.kind ⊎ ¬ (Bindable p.token.kind) = grind in
+    let cases : ContextName p p.token.kind ⊎ ¬ (ContextName p p.token.kind) = grind in
     let eq : x ≡ y = elim cases [
       | inr h ↦ grind only (l.0 h, r.0 h)
       | inl h ↦ bit {y = y} (l.1 h).2 (rw (move.nth {p = p} (l.1 h).1 (r.1 h).1) (r.1 h).2)

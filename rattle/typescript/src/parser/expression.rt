@@ -239,8 +239,7 @@ fn arrow_start(p: &mut Parser) -> Result<Option<(bool, bool, bool)>, Diagnostic>
         } else {
             true
         }
-    } else if matches!(p.kind(), IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW)
-        && p.nth(1) == EQUALS_GREATER_THAN
+    } else if context_name(p, p.kind()) && p.nth(1) == EQUALS_GREATER_THAN
     {
         let parameter = p.mark();
         p.emit(IDENTIFIER);
@@ -1070,6 +1069,15 @@ mod tests {
         choice(b"(a:T) : b => b", false, true);
         choice(b"(a) => b", false, true);
         choice(b"(a) : b => b +", false, false);
+    }
+
+    #[test]
+    fn contextual_arrow_parameters() {
+        choice(b"async await => d", true, true);
+        choice(b"async yield => d", true, true);
+        assert!(parse(b"async function f(){x = await => d;}", false).is_err());
+        assert!(parse(b"async function f(){x = async await => d;}", false).is_err());
+        assert!(parse(b"function* f(){x = async yield => d;}", false).is_err());
     }
 
     fn receiver(source: &[u8], expected: bool) {
