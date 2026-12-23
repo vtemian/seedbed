@@ -1,4 +1,4 @@
-import Spec.TypeScript.Full.Incremental
+import Spec.TypeScript.Full.YieldRun
 import Spec.TypeScript.Full.BindingEval
 
 namespace Spec.TypeScript.Full
@@ -6,7 +6,7 @@ namespace Spec.TypeScript.Full
 open Initial
 
 def driverRules : Rule → Bool
-  | .initializer | .assignment_expression => true
+  | .initializer | .assignment_expression | .yield_expression => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}
@@ -211,12 +211,24 @@ example : (match initResult " =  ]" 1 ((Context.root .tsx).enter .typeProbe) wit
     | _ => false) = true := by decide +kernel
 
 example : (match initResult "= /*" 2, initResult "= /*" 3 with
-    | .fail .exhausted, .fail (.pending .yield_expression) => true
+    | .fail .exhausted, .fail (.lexical ⟨.unterminatedComment, 4⟩) => true
     | _, _ => false) = true := by decide +kernel
 
 example : (match initResult "= ]" 3,
     initResult "= /*" 1 ((Context.root .ts).enter .typeProbe) with
-    | .fail (.pending .yield_expression), .fail (.lexical _) => true
+    | .fail (.pending .arrow_function), .fail (.lexical _) => true
+    | _, _ => false) = true := by decide +kernel
+
+private def generator (d : Nat) : Reply Node :=
+  run (incremental driverRules) (ascii " yield* yield;") d .assignment_expression
+    ((Context.root .ts).enter (.functionBody .generator)) 0
+
+example : (match generator 4, generator 3 with
+    | .hit n 13 tr, .fail .exhausted =>
+      n.kind == .yieldExpression && n.span == ⟨1, 13⟩ &&
+      tr.tokens.map Token.kind == [.kwYield, .star, .kwYield] &&
+      tr.marks.map Mark.rule == [.assignment_expression, .yield_expression,
+        .assignment_expression, .yield_expression]
     | _, _ => false) = true := by decide +kernel
 
 end DriverRunExamples
