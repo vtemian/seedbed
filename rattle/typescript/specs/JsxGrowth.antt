@@ -8,6 +8,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, enter, close, mark
 from Rattle.seedbed_typescript.specs.BindingListGrowth enabled use right
 from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, All, Step as GoalStep, identity, wrap, compose
 from Rattle.seedbed_typescript.specs.Goals use jsx-element, type-arguments, seq
+from Rattle.seedbed_typescript.specs.Roots use Jsx
 use Rattle.seedbed_typescript.specs.JsxTokens as tokens
 use Rattle.seedbed_typescript.specs.JsxRules as jsx
 
@@ -114,19 +115,26 @@ head {cap} {a} (jsx.named {x} d _ list _) next =
     compose (name {cap = cap} {a = a} {x = x} d (λ g h. next g (inl h)))
         (attrs list (λ g h. next g (inr h)))
 
-pub element : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (jsx-element a b r)
-element {r = Err _} _ _ = tt
-element {cap} {a} {r = Ok _} (jsx.self-closing {x = x} {p} {q} {z} d list l r eq) next =
+pub success : {cap : ℕ} {a b : Parser} → (d : jsx.Element cap a b (Ok tt)) →
+    All (jsx.JsxElementCalls cap d) →
+    (k : ℕ) × (p : Parser) × Jsx k × b ≡ tokens.leave (close (mark a) k p) × Grows a p
+success {cap} {a} (jsx.self-closing {x = x} {p} {q} {z} d list l r eq) next =
     let named = name {cap = cap} {a = a} {x = x} d (λ g h. next g (inl h)) in
     let pre = compose named (attrs list (λ g h. next g (inr h))) in
     let tail = compose (skip p q l.1) (skip q z r.1) in
-    rw eq (root {a = a} {b = z} {c = close (mark a) 286 z} {k = 286} (compose pre tail) refl)
-element {a = a} {r = Ok _} (jsx.paired-element {f = f} {q} {x} {y = y} d k eq children
+    (286, z, grind, eq, compose pre tail)
+success {a = a} (jsx.paired-element {f = f} {q} {x} {y = y} d k eq children
         (tokens.closing {z} {w} ending r end)) next =
     let pre = compose (head d (λ g h. next g (inl h))) (skip q x k.1) in
     let lead = root {a = a} {b = x} {k = cond f 290 287} pre eq in
     let body = compose lead (kids children (λ g h. next g (inr h))) in
     let suffix = compose (last ending) (skip z w r.1) in
     let tail = wrap {n = record { kind = cond f 291 288; first = length y.nodes; start = y.end; end = w.end }} suffix refl in
-    rw end (wrap {n = record { kind = cond f 289 285; first = length a.nodes; start = a.token.start; end = w.end }}
-        (compose body tail) refl)
+    let ending = close (record { first = length y.nodes; start = y.end }) (cond f 291 288) w in
+    (cond f 289 285, ending, grind, end, compose body tail)
+
+pub element : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (jsx-element a b r)
+element {r = Err _} _ _ = tt
+element {cap} {a} {b} {r = Ok _} d next =
+    let v = success {cap = cap} {a = a} {b = b} d next in
+    rw v.3 (root {a = a} {b = v.1} {c = close (mark a) v.0 v.1} {k = v.0} v.4 refl)
