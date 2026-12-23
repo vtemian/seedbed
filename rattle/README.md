@@ -2068,6 +2068,11 @@ A separate index bounds the number of recursive `elif` calls covered
 by the input condition. The caller can supply any finite index.
 It does not consume the nesting index of the surrounding block.
 
+`linked/FlavorProbe.antt` compares the keyword probes for `for` and `with`.
+The direct keyword takes priority over an `async` prefix. A prefix
+without the requested keyword is a miss. `after_keyword` advances by
+one or two positions under its existing overflow precondition.
+
 `linked/ForHeader.antt` follows the target list and `in` test before
 calling the iterable parser. The two list conditions can use different
 indices. A match returns the pair of node IDs in source order and the

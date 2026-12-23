@@ -1982,6 +1982,20 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
+    def test_compound_flavor_distinguishes_plain_async_and_missing_keywords(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.compound_flavor(self.root)
+        proof = self.lib.read_text()
+        for path in ("-then-at", "-then-at-2", ""):
+            self.assertIn(f"flavor_at-returns{path}-clause-model known = flavor_model", proof)
+        self.assertIn("flavorprobe.At state.now pos keyword result", source.read_text())
+        self.assertIn("flavorprobe.After pos flavor result", source.read_text())
+        self.assertIn("after_keyword_model known.args.pos known.args.flavor _ (grind only known.requires)", proof)
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_for_header_reads_the_iterable_only_after_targets_and_in(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()

@@ -2309,6 +2309,15 @@ def branch_ending(name, occurrence):
     }
 
 
+def compound_flavor(target):
+    paths(target, "parser/compound", "flavor_at",
+          "fn flavor_at(state: &Parser, pos: usize, keyword: TokenKind) -> Option<Flavor>",
+          "FlavorProbe", "At", "flavor_model", ("-then-at", "-then-at-2"), ("state.now", "pos", "keyword"))
+    paths(target, "parser/compound", "after_keyword", "fn after_keyword(pos: usize, flavor: Flavor) -> usize",
+          "FlavorProbe", "After", "after_keyword_model", (), ("pos", "flavor"),
+          evidence="(grind only known.requires) (grind default_tactic)")
+
+
 def for_header(target):
     header = pattern_signature("for_header").removeprefix("pub(super) ").replace("NodeId", "(NodeId, NodeId)")
     tail = {"-then-not-at": "(λ x same. inr (grind default_tactic))"}
@@ -5036,7 +5045,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "CompoundEntry", "Nesting",
+               "ElseBlock", "WhileLoop", "IfChain", "ForHeader", "FlavorProbe", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -5169,6 +5178,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     while_loop(target)
     conditional_statements(target)
     for_header(target)
+    compound_flavor(target)
     compound_entry(target)
     name_actions(target)
     captures(target)
