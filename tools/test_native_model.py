@@ -1961,6 +1961,20 @@ class ImplementationLinks(unittest.TestCase):
             body = self.lib.read_text().split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("known.at_soft_keyword.ensures.model" in body, suffix != "-in_err-budget")
 
+    def test_else_block_requires_a_colon_before_dispatching_to_the_block(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.else_block(self.root)
+        proof = self.lib.read_text()
+        for path in ("-in_err-budget", "-then-not-at", "-in_err-after", ""):
+            key = f"parse_else_block-returns{path}-clause-action known = else_block_model"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.forced-after.ensures.model" in body, path in ("-in_err-after", ""))
+            self.assertEqual("known.parse_block.ensures.action" in body, not path)
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_branch_checks_the_keyword_test_colon_and_block_in_order(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()

@@ -2056,6 +2056,11 @@ the shared `if`, `elif` and `while` header. The named expression
 condition applies only after the keyword, and the block condition
 only after a successful test followed by a colon.
 
+`linked/ElseBlock.antt` follows `parse_else_block` through the depth
+check and `else` test. A missing keyword leaves the parser unchanged.
+After the keyword, `forced` either returns the exact syntax error or
+consumes the colon. Only the latter path needs the block condition.
+
 `linked/Blocks.antt` compares `parse_block` at every depth.
 After a newline and indent, the statement loop starts two tokens
 past the original position. A successful body must end at a dedent,

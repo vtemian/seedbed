@@ -2266,6 +2266,21 @@ def compound_guards(target):
               ("-then-not-at",), MEMO_ARGS[:-1], recursive=True)
 
 
+def else_block(target):
+    signature = pattern_signature("parse_else_block").replace("NodeId", "Vec<NodeId>")
+    forced = """inl (grind default_tactic, (known.forced-after.result,
+        known.forced-after.ensures.model, """
+    branches = native_choices.descending({
+        "-then-not-at": "inr (grind default_tactic)",
+        "-in_err-after": forced + """inl (known.in_err-after.field-0,
+        grind default_tactic, grind default_tactic, grind default_tactic)))""",
+        "": forced + """inr (known.in_ok-after.field-0, grind default_tactic, grind default_tactic,
+        grind default_tactic, known.parse_block.ensures.action)))""",
+    })
+    paths(target, "parser/compound", "parse_else_block", signature, "ElseBlock", "Parse", "else_block_model",
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, label="action", evidence=branches)
+
+
 def branch_header(target):
     signature = pattern_signature("branch").removeprefix("pub(super) ").replace(
         ") -> Step<NodeId>", "    keyword: TokenKind,\n) -> Step<Branch>")
@@ -4887,7 +4902,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
-               "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
+               "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch", "ElseBlock",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -5016,6 +5031,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     compound_order(target)
     blocks(target)
     branch_header(target)
+    else_block(target)
     name_actions(target)
     captures(target)
     pattern_nodes(target)
