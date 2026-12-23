@@ -271,6 +271,8 @@ pub enum Kind {
         body: NodeId,
     },
     EqualsGreaterThanToken,
+    CallSignature(Option<Items>, Items, Option<NodeId>),
+    ConstructSignature(Option<Items>, Items, Option<NodeId>),
     FunctionType {
         type_parameters: Option<Items>,
         parameters: Items,
@@ -293,6 +295,8 @@ pub enum Kind {
     IntersectionType(Items),
     UnionType(Items),
     TypeLiteral(Items),
+    MethodSignature(NodeId, Option<NodeId>, Option<Items>, Items, Option<NodeId>),
+    PropertySignature(NodeId, Option<NodeId>, Option<NodeId>, Option<NodeId>),
     ArrayBindingPattern(Items),
     ObjectBindingPattern(Items),
     ComputedPropertyName(NodeId),

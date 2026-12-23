@@ -436,6 +436,23 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::UnionType(xs)
         | K::ArrayLiteralExpression(xs, _)
         | K::ObjectLiteralExpression(xs, _) => t.items(xs),
+        K::MethodSignature(key, question, types, ps, result) => join(
+            t.child(*key),
+            join(
+                t.optional(*question),
+                join(
+                    t.optional_items(types),
+                    join(t.items(ps), t.optional(*result)),
+                ),
+            ),
+        ),
+        K::PropertySignature(key, question, ty, init) => join(
+            t.child(*key),
+            join(
+                t.optional(*question),
+                join(t.optional(*ty), t.optional(*init)),
+            ),
+        ),
         K::BreakStatement(i) | K::ContinueStatement(i) => t.optional(*i),
         K::YieldExpression(a, b) => join(t.optional(*a), t.optional(*b)),
         K::TemplateExpression(i, xs)
@@ -459,6 +476,10 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ConditionalExpression(..)
         | K::ConditionalType(..) => compound(t, &n.kind),
         K::SimpleArrow { .. } | K::ParenArrow { .. } => arrow(t, &n.kind),
+        K::CallSignature(types, ps, result) | K::ConstructSignature(types, ps, result) => join(
+            t.optional_items(types),
+            join(t.items(ps), t.optional(*result)),
+        ),
         K::FunctionType { .. } | K::ConstructorType { .. } => callable(t, &n.kind),
         K::ThisParameter { .. }
         | K::Parameter { .. }

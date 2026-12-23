@@ -591,6 +591,35 @@ fn type_parameter_fields(
     Ok(("TypeParameter", fields))
 }
 
+fn named_fields(
+    src: &[u8],
+    state: &full::Parser,
+    kind: &full::Kind,
+    modifiers: Option<&full::Items>,
+) -> io::Result<(&'static str, String)> {
+    let (label, key, question, rest) =
+        if let full::Kind::MethodSignature(key, question, types, ps, result) = kind {
+            let tail = signature_fields(src, state, types.as_ref(), ps, *result)?;
+            ("MethodSignature", key, question, tail)
+        } else {
+            let full::Kind::PropertySignature(key, question, ty, init) = kind else {
+                return Err(io::Error::other("expected a named signature"));
+            };
+            let ty = optional_node(src, state, *ty)?;
+            let init = optional_node(src, state, *init)?;
+            let tail = format!(r#"["type",{ty}],["initializer",{init}]"#);
+            ("PropertySignature", key, question, tail)
+        };
+    let mods = match modifiers {
+        Some(xs) => items_json(src, state, xs)?,
+        None => "null".to_owned(),
+    };
+    let name = node_by_id(src, state, *key)?;
+    let q = optional_node(src, state, *question)?;
+    let fields = format!(r#"["modifiers",{mods}],["name",{name}],["questionToken",{q}],{rest}"#);
+    Ok((label, fields))
+}
+
 fn parameter_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1115,6 +1144,24 @@ fn singleton(
     items_json(src, state, &items)
 }
 
+fn signature_fields(
+    src: &[u8],
+    state: &full::Parser,
+    types: Option<&full::Items>,
+    parameters: &full::Items,
+    result: Option<full::NodeId>,
+) -> io::Result<String> {
+    let types = match types {
+        Some(xs) => items_json(src, state, xs)?,
+        None => "null".to_owned(),
+    };
+    let params = items_json(src, state, parameters)?;
+    let ty = optional_node(src, state, result)?;
+    Ok(format!(
+        r#"["typeParameters",{types}],["parameters",{params}],["type",{ty}],["typeArguments",null]"#
+    ))
+}
+
 fn callable_fields(
     src: &[u8],
     state: &full::Parser,
@@ -1409,6 +1456,14 @@ fn node_fields(
         full::Kind::ConditionalExpression(..) | full::Kind::ConditionalType(..) => {
             conditional_fields(src, state, &node.kind)?
         }
+        full::Kind::CallSignature(ref types, ref ps, result) => (
+            "CallSignature",
+            signature_fields(src, state, types.as_ref(), ps, result)?,
+        ),
+        full::Kind::ConstructSignature(ref types, ref ps, result) => (
+            "ConstructSignature",
+            signature_fields(src, state, types.as_ref(), ps, result)?,
+        ),
         FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind)?,
         SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind)?,
         full::Kind::ParenthesizedType(_)
@@ -1449,6 +1504,9 @@ fn node_fields(
         full::Kind::NamespaceExportDeclaration(id) => namespace_declaration(src, state, id)?,
         full::Kind::ImportSpecifier { .. } | full::Kind::ExportSpecifier { .. } => {
             specifier_fields(src, state, &node.kind)?
+        }
+        full::Kind::MethodSignature(..) | full::Kind::PropertySignature(..) => {
+            named_fields(src, state, &node.kind, None)?
         }
         full::Kind::TypeLiteral(_)
         | full::Kind::IntersectionType(_)
@@ -1524,6 +1582,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "named_tuple_member" => NodeRule::NamedTupleMember,
         "optional_type" => NodeRule::OptionalType,
         "rest_type" => NodeRule::RestType,
+        "named_signature" => NodeRule::NamedSignature,
         "type_literal" => NodeRule::TypeLiteral,
         "jsdoc_question_type" => NodeRule::JsdocQuestionType,
         "jsdoc_non_nullable_type" => NodeRule::JsdocNonNullableType,
@@ -1545,6 +1604,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "remap" => NodeRule::Remap,
         "function_type" => NodeRule::FunctionType,
         "type_operator" => NodeRule::TypeOperator,
+        "call_signature" => NodeRule::CallSignature,
         "constructor_type" => NodeRule::ConstructorType,
         "intersection_type" => NodeRule::IntersectionType,
         "union_type" => NodeRule::UnionType,
@@ -1837,6 +1897,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::RestType
                 | NodeRule::JsdocFunctionType
                 | NodeRule::JsdocParameter
+                | NodeRule::NamedSignature
                 | NodeRule::TypeLiteral
                 | NodeRule::JsdocQuestionType
                 | NodeRule::JsdocNonNullableType
@@ -1855,6 +1916,7 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::AssertsPredicate
                 | NodeRule::FunctionType
                 | NodeRule::TypeOperator
+                | NodeRule::CallSignature
                 | NodeRule::ConstructorType
                 | NodeRule::IntersectionType
                 | NodeRule::UnionType
