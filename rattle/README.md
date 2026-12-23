@@ -1002,6 +1002,12 @@ It collects comma-separated targets and builds a tuple in the store
 context. Each target lookup still requires a saved entry or depth
 exhaustion.
 
+`linked/TargetSequence.antt` compares the parenthesized tuple target
+with its two alternatives. If the comma loop ends where the first
+target ended, the first alternative misses. The second requires a
+comma and builds a singleton. The enclosing tuple checks the closing
+parenthesis before storing any list.
+
 `linked/SequenceFront.antt` follows a required first comma in tuple
 expressions and open sequence patterns. An absent tail gives a
 singleton ending just after the comma. A matching tail keeps its

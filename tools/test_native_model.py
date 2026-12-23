@@ -749,6 +749,23 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("way.seq_insert_in_front.ensures.model", match)
             self.assertIn("way.singleton_seq.ensures.model", match)
 
+    def test_tuple_targets_only_retry_the_singleton_on_no_progress_or_a_miss(self):
+        path = "src/parser/target.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.target_sequences(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/target", original).split(),
+                         port_runtime.erase("parser/target", linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_star_target-found.ensures.lookup"), 9)
+        self.assertEqual(proof.count("known.repeat_star_target-sequence.ensures.comma"), 3)
+        self.assertEqual(proof.count("known.optional-end.ensures.model"), 1)
+        self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 1)
+        self.assertEqual(proof.count("known.star_targets_several-found.ensures.gather"), 3)
+        self.assertEqual(proof.count("known.star_targets_one_comma.ensures.gather"), 1)
+        self.assertIn("star_targets_several-returns-then-end-end-clause-gather", proof)
+
     def test_displays_check_the_close_before_allocating_and_require_elements_in_sets(self):
         (self.root / "specs").mkdir()
         names = ("parser/expression", "parser/target", "parser/pattern")
@@ -762,7 +779,8 @@ class ImplementationLinks(unittest.TestCase):
             linked = (self.root / path).read_text()
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         rules = (self.root / "specs/DisplayRules.antt").read_text()
-        self.assertEqual(rules.count(" = prove word_code"), 8)
+        self.assertEqual(rules.count(" = prove word_code"), 9)
+        self.assertIn("model.TokenKind-lpar-con late.parse-star_targets_tuple-seq sequence.1", rules)
         self.assertEqual(rules.count("false model.TokenKind-"), 1)
         self.assertIn("model.TokenKind-rbrace-con false model.TokenKind-lbrace-con", rules)
         proof = self.lib.read_text()

@@ -16,6 +16,8 @@ RULES = (
     ("target", "del_list", "del_list", "parse_del_targets", "late.parse_del_targets", "(plan deleting true)", "sqb", "List", "Del"),
     ("target", "list_target", "list-target", "parse_star_targets_list_seq", "late.parse-star_targets_list-seq",
      "(plan target true)", "sqb", "List", "Store"),
+    ("target", "tuple_target", "tuple-target", "parse_star_targets_tuple_seq", "late.parse-star_targets_tuple-seq",
+     "sequence", "par", "Tuple", "Store"),
 )
 
 
@@ -46,6 +48,7 @@ use Rattle.seedbed_python.specs.SequenceFront as front
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.CommaLists use plan
+from Rattle.seedbed_python.specs.TargetSequence use sequence
 from Rattle.seedbed_python.specs.CommaLoop use named, maybe, deleting, target
 from Rattle.seedbed_python.specs.Display use display
 from Rattle.seedbed_python.specs.Guarded use Plan, depth, Claim, prove
