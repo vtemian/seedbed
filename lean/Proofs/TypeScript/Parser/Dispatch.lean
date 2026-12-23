@@ -119,6 +119,18 @@ theorem ElementValue.value {src : Source} {out : full.Parser} {x : Value}
   · obtain ⟨p, rfl, rel⟩ := h
     exact ⟨v, HEq.rfl, rel⟩
 
+def CursorValue (src : Source) (pos : Nat) (out : full.Parser)
+    (x : Value) (v : Full.Node) (stop : Nat) : Prop :=
+  NodeValue src out x v stop ∨
+    AtValue src out x v stop ∧ pos ≤ v.span.stop ∧ v.span.stop ≤ stop ∧ stop ≤ src.length
+
+theorem CursorValue.value {src : Source} {pos : Nat} {out : full.Parser} {x : Value}
+    {v : Full.Node} {stop : Nat} (h : CursorValue src pos out x v stop) :
+    ValueRel src out x v stop := by
+  rcases h with ⟨p, rfl, rel⟩ | ⟨atValue, _⟩
+  · exact ⟨v, HEq.rfl, rel⟩
+  · exact atValue.value
+
 def EntryRel (src : Source) (_pos : Nat) :
     (owner : Rule) → full.Parser → Value → Full.Value owner → Nat → Prop
   | .readonly_modifier | .optional_modifier | .entity_name => ValueRel src

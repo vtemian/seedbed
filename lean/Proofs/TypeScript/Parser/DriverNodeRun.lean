@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.DriverLoop
 import Spec.TypeScript.Full.ArrayEntryRun
+import Spec.TypeScript.RunHitLe
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver
@@ -19,10 +20,13 @@ def nodeRun (src : Source) (d : Nat) (k : rule.NodeRule) (ctx : Initial.Context)
 variable {src : Source} {d pos : Nat} {ctx : Initial.Context}
   {s t : full.Parser} {v : Reply}
 
-def plainNode : rule.NodeRule → Bool
+def nodeLike : rule.NodeRule → Bool
   | .ReadonlyModifier | .OptionalModifier | .EntityName | .BindingElement | .ArrayElement
   | .ElementAccess | .ImportTypeAttributes => false
   | _ => true
+
+def plainNode : rule.NodeRule → Bool
+  | k => nodeLike k
 
 theorem post_node (k : rule.NodeRule) (plain : plainNode k = true) :
     dispatch.StagePost (EntryRel src pos (rule.decode (.Node k))) s v t
@@ -36,6 +40,15 @@ private theorem cast_hit {α β : Type} {a : Initial.Reply α} {v : β} {stop : 
     ∃ value, a = .hit value stop tr := by
   subst β
   exact ⟨v, hit⟩
+
+theorem nodeRun_le {k : rule.NodeRule} {value : Full.Node} {stop : Nat}
+    {tr : Initial.Derivation} (hit : nodeRun src d k ctx pos = .hit value stop tr) :
+    pos ≤ stop := by
+  have node : Full.Value (rule.decode (.Node k)) = Full.Node :=
+    congrArg (Initial.ResultKind.interpret Full.Node Full.Delimited) (rule.decode_result (.Node k))
+  obtain ⟨_, entry⟩ := cast_hit (a := Initial.run (Full.incremental Full.driverRules)
+    src d (rule.decode (.Node k)) ctx pos) node hit
+  exact Initial.run_hit_le entry
 
 theorem nodeProgress (k : rule.NodeRule) (strict : Full.ranks.strict (rule.decode (.Node k)) = true) :
     Full.ArrayProgress src (nodeRun src d k ctx) := by
