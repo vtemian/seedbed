@@ -18493,1007 +18493,174 @@ def parser.driver.binding_property.target
     Source: 'crates/seedbed_typescript/src/parser/driver/constructor.rs', lines 10:0-35:1 -/
 def parser.driver.constructor.lead
   (context : parser.full.Context) (kind : token.TokenKind) : Result Bool := do
-  match kind with
-  | token.TokenKind.Identifier =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Identifier
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Identifier
+  let b ←
+    match kind with
+    | token.TokenKind.Identifier => ok false
+    | token.TokenKind.PrivateIdentifier => ok true
+    | token.TokenKind.NumericLiteral => ok true
+    | token.TokenKind.BigIntLiteral => ok true
+    | token.TokenKind.StringLiteral => ok true
+    | token.TokenKind.Regex => ok false
+    | token.TokenKind.KwBreak => ok false
+    | token.TokenKind.KwCase => ok false
+    | token.TokenKind.KwCatch => ok false
+    | token.TokenKind.KwClass => ok true
+    | token.TokenKind.KwConst => ok false
+    | token.TokenKind.KwContinue => ok false
+    | token.TokenKind.KwDebugger => ok false
+    | token.TokenKind.KwDefault => ok false
+    | token.TokenKind.KwDelete => ok false
+    | token.TokenKind.KwDo => ok false
+    | token.TokenKind.KwElse => ok false
+    | token.TokenKind.KwEnum => ok false
+    | token.TokenKind.KwExport => ok false
+    | token.TokenKind.KwExtends => ok false
+    | token.TokenKind.KwFalse => ok true
+    | token.TokenKind.KwFinally => ok false
+    | token.TokenKind.KwFor => ok false
+    | token.TokenKind.KwFunction => ok true
+    | token.TokenKind.KwIf => ok false
+    | token.TokenKind.KwImport => ok false
+    | token.TokenKind.KwIn => ok false
+    | token.TokenKind.KwInstanceof => ok false
+    | token.TokenKind.KwNew => ok true
+    | token.TokenKind.KwNull => ok true
+    | token.TokenKind.KwReturn => ok false
+    | token.TokenKind.KwSuper => ok true
+    | token.TokenKind.KwSwitch => ok false
+    | token.TokenKind.KwThis => ok true
+    | token.TokenKind.KwThrow => ok false
+    | token.TokenKind.KwTrue => ok true
+    | token.TokenKind.KwTry => ok false
+    | token.TokenKind.KwTypeof => ok false
+    | token.TokenKind.KwVar => ok false
+    | token.TokenKind.KwVoid => ok false
+    | token.TokenKind.KwWhile => ok false
+    | token.TokenKind.KwWith => ok false
+    | token.TokenKind.KwImplements => ok false
+    | token.TokenKind.KwInterface => ok false
+    | token.TokenKind.KwLet => ok false
+    | token.TokenKind.KwPackage => ok false
+    | token.TokenKind.KwPrivate => ok false
+    | token.TokenKind.KwProtected => ok false
+    | token.TokenKind.KwPublic => ok false
+    | token.TokenKind.KwStatic => ok false
+    | token.TokenKind.KwYield => ok false
+    | token.TokenKind.KwAbstract => ok false
+    | token.TokenKind.KwAccessor => ok false
+    | token.TokenKind.KwAs => ok false
+    | token.TokenKind.KwAsserts => ok false
+    | token.TokenKind.KwAssert => ok false
+    | token.TokenKind.KwAny => ok false
+    | token.TokenKind.KwAsync => ok false
+    | token.TokenKind.KwAwait => ok false
+    | token.TokenKind.KwBoolean => ok false
+    | token.TokenKind.KwConstructor => ok false
+    | token.TokenKind.KwDeclare => ok false
+    | token.TokenKind.KwGet => ok false
+    | token.TokenKind.KwInfer => ok false
+    | token.TokenKind.KwIntrinsic => ok false
+    | token.TokenKind.KwIs => ok false
+    | token.TokenKind.KwKeyof => ok false
+    | token.TokenKind.KwModule => ok false
+    | token.TokenKind.KwNamespace => ok false
+    | token.TokenKind.KwNever => ok false
+    | token.TokenKind.KwOut => ok false
+    | token.TokenKind.KwReadonly => ok false
+    | token.TokenKind.KwRequire => ok false
+    | token.TokenKind.KwNumber => ok false
+    | token.TokenKind.KwObject => ok false
+    | token.TokenKind.KwSatisfies => ok false
+    | token.TokenKind.KwSet => ok false
+    | token.TokenKind.KwString => ok false
+    | token.TokenKind.KwSymbol => ok false
+    | token.TokenKind.KwType => ok false
+    | token.TokenKind.KwUndefined => ok false
+    | token.TokenKind.KwUnique => ok false
+    | token.TokenKind.KwUnknown => ok false
+    | token.TokenKind.KwUsing => ok false
+    | token.TokenKind.KwFrom => ok false
+    | token.TokenKind.KwGlobal => ok false
+    | token.TokenKind.KwBigint => ok false
+    | token.TokenKind.KwOverride => ok false
+    | token.TokenKind.KwOf => ok false
+    | token.TokenKind.KwDefer => ok false
+    | token.TokenKind.LeftParen => ok true
+    | token.TokenKind.RightParen => ok false
+    | token.TokenKind.LeftBrace => ok true
+    | token.TokenKind.RightBrace => ok false
+    | token.TokenKind.LeftBracket => ok true
+    | token.TokenKind.RightBracket => ok false
+    | token.TokenKind.Comma => ok false
+    | token.TokenKind.Colon => ok false
+    | token.TokenKind.Semicolon => ok false
+    | token.TokenKind.Dot => ok false
+    | token.TokenKind.Ellipsis => ok false
+    | token.TokenKind.Question => ok false
+    | token.TokenKind.QuestionDot => ok false
+    | token.TokenKind.At => ok true
+    | token.TokenKind.Backtick => ok false
+    | token.TokenKind.Hash => ok false
+    | token.TokenKind.Less => ok false
+    | token.TokenKind.LessSlash => ok false
+    | token.TokenKind.Greater => ok false
+    | token.TokenKind.LessEqual => ok false
+    | token.TokenKind.GreaterEqual => ok false
+    | token.TokenKind.EqualEqual => ok false
+    | token.TokenKind.NotEqual => ok false
+    | token.TokenKind.StrictEqual => ok false
+    | token.TokenKind.StrictNotEqual => ok false
+    | token.TokenKind.Arrow => ok false
+    | token.TokenKind.Plus => ok false
+    | token.TokenKind.Minus => ok false
+    | token.TokenKind.Star => ok false
+    | token.TokenKind.Power => ok false
+    | token.TokenKind.Slash => ok true
+    | token.TokenKind.Percent => ok false
+    | token.TokenKind.Increment => ok false
+    | token.TokenKind.Decrement => ok false
+    | token.TokenKind.LeftShift => ok false
+    | token.TokenKind.RightShift => ok false
+    | token.TokenKind.UnsignedRightShift => ok false
+    | token.TokenKind.Ampersand => ok false
+    | token.TokenKind.Bar => ok false
+    | token.TokenKind.Caret => ok false
+    | token.TokenKind.Bang => ok false
+    | token.TokenKind.Tilde => ok false
+    | token.TokenKind.LogicalAnd => ok false
+    | token.TokenKind.LogicalOr => ok false
+    | token.TokenKind.Nullish => ok false
+    | token.TokenKind.Equal => ok false
+    | token.TokenKind.PlusAssign => ok false
+    | token.TokenKind.MinusAssign => ok false
+    | token.TokenKind.StarAssign => ok false
+    | token.TokenKind.PowerAssign => ok false
+    | token.TokenKind.SlashAssign => ok true
+    | token.TokenKind.PercentAssign => ok false
+    | token.TokenKind.LeftShiftAssign => ok false
+    | token.TokenKind.RightShiftAssign => ok false
+    | token.TokenKind.UnsignedRightShiftAssign => ok false
+    | token.TokenKind.AmpersandAssign => ok false
+    | token.TokenKind.BarAssign => ok false
+    | token.TokenKind.CaretAssign => ok false
+    | token.TokenKind.LogicalAndAssign => ok false
+    | token.TokenKind.LogicalOrAssign => ok false
+    | token.TokenKind.NullishAssign => ok false
+    | token.TokenKind.NoSubstitutionTemplateLiteral => ok true
+    | token.TokenKind.TemplateHead => ok true
+    | token.TokenKind.TemplateMiddle => ok false
+    | token.TokenKind.TemplateTail => ok false
+    | token.TokenKind.JsxText => ok false
+    | token.TokenKind.JsxTextAllWhiteSpaces => ok false
+    | token.TokenKind.JsdocNamepath => ok false
+    | token.TokenKind.Eof => ok true
+  if b
+  then ok true
+  else
+    let b1 ← name_role.NameRole.accepts name_role.NameRole.Ordinary kind
+    if b1
+    then parser.primary.permits_reference context kind
     else ok false
-  | token.TokenKind.PrivateIdentifier => ok true
-  | token.TokenKind.NumericLiteral => ok true
-  | token.TokenKind.BigIntLiteral => ok true
-  | token.TokenKind.StringLiteral => ok true
-  | token.TokenKind.Regex =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Regex
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Regex
-    else ok false
-  | token.TokenKind.KwBreak =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwBreak
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwBreak
-    else ok false
-  | token.TokenKind.KwCase =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwCase
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwCase
-    else ok false
-  | token.TokenKind.KwCatch =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwCatch
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwCatch
-    else ok false
-  | token.TokenKind.KwClass => ok true
-  | token.TokenKind.KwConst =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwConst
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwConst
-    else ok false
-  | token.TokenKind.KwContinue =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwContinue
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwContinue
-    else ok false
-  | token.TokenKind.KwDebugger =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwDebugger
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwDebugger
-    else ok false
-  | token.TokenKind.KwDefault =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwDefault
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwDefault
-    else ok false
-  | token.TokenKind.KwDelete =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwDelete
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwDelete
-    else ok false
-  | token.TokenKind.KwDo =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwDo
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwDo
-    else ok false
-  | token.TokenKind.KwElse =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwElse
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwElse
-    else ok false
-  | token.TokenKind.KwEnum =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwEnum
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwEnum
-    else ok false
-  | token.TokenKind.KwExport =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwExport
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwExport
-    else ok false
-  | token.TokenKind.KwExtends =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwExtends
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwExtends
-    else ok false
-  | token.TokenKind.KwFalse => ok true
-  | token.TokenKind.KwFinally =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwFinally
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwFinally
-    else ok false
-  | token.TokenKind.KwFor =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwFor
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwFor
-    else ok false
-  | token.TokenKind.KwFunction => ok true
-  | token.TokenKind.KwIf =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwIf
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwIf
-    else ok false
-  | token.TokenKind.KwImport =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwImport
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwImport
-    else ok false
-  | token.TokenKind.KwIn =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwIn
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwIn
-    else ok false
-  | token.TokenKind.KwInstanceof =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwInstanceof
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwInstanceof
-    else ok false
-  | token.TokenKind.KwNew => ok true
-  | token.TokenKind.KwNull => ok true
-  | token.TokenKind.KwReturn =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwReturn
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwReturn
-    else ok false
-  | token.TokenKind.KwSuper => ok true
-  | token.TokenKind.KwSwitch =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwSwitch
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwSwitch
-    else ok false
-  | token.TokenKind.KwThis => ok true
-  | token.TokenKind.KwThrow =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwThrow
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwThrow
-    else ok false
-  | token.TokenKind.KwTrue => ok true
-  | token.TokenKind.KwTry =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwTry
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwTry
-    else ok false
-  | token.TokenKind.KwTypeof =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwTypeof
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwTypeof
-    else ok false
-  | token.TokenKind.KwVar =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwVar
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwVar
-    else ok false
-  | token.TokenKind.KwVoid =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwVoid
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwVoid
-    else ok false
-  | token.TokenKind.KwWhile =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwWhile
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwWhile
-    else ok false
-  | token.TokenKind.KwWith =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwWith
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwWith
-    else ok false
-  | token.TokenKind.KwImplements =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwImplements
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwImplements
-    else ok false
-  | token.TokenKind.KwInterface =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwInterface
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwInterface
-    else ok false
-  | token.TokenKind.KwLet =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwLet
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwLet
-    else ok false
-  | token.TokenKind.KwPackage =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwPackage
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwPackage
-    else ok false
-  | token.TokenKind.KwPrivate =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwPrivate
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwPrivate
-    else ok false
-  | token.TokenKind.KwProtected =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwProtected
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwProtected
-    else ok false
-  | token.TokenKind.KwPublic =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwPublic
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwPublic
-    else ok false
-  | token.TokenKind.KwStatic =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwStatic
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwStatic
-    else ok false
-  | token.TokenKind.KwYield =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwYield
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwYield
-    else ok false
-  | token.TokenKind.KwAbstract =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwAbstract
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwAbstract
-    else ok false
-  | token.TokenKind.KwAccessor =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwAccessor
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwAccessor
-    else ok false
-  | token.TokenKind.KwAs =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwAs
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwAs
-    else ok false
-  | token.TokenKind.KwAsserts =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwAsserts
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwAsserts
-    else ok false
-  | token.TokenKind.KwAssert =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwAssert
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwAssert
-    else ok false
-  | token.TokenKind.KwAny =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwAny
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwAny
-    else ok false
-  | token.TokenKind.KwAsync =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwAsync
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwAsync
-    else ok false
-  | token.TokenKind.KwAwait =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwAwait
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwAwait
-    else ok false
-  | token.TokenKind.KwBoolean =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwBoolean
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwBoolean
-    else ok false
-  | token.TokenKind.KwConstructor =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwConstructor
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwConstructor
-    else ok false
-  | token.TokenKind.KwDeclare =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwDeclare
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwDeclare
-    else ok false
-  | token.TokenKind.KwGet =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwGet
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwGet
-    else ok false
-  | token.TokenKind.KwInfer =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwInfer
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwInfer
-    else ok false
-  | token.TokenKind.KwIntrinsic =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwIntrinsic
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwIntrinsic
-    else ok false
-  | token.TokenKind.KwIs =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwIs
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwIs
-    else ok false
-  | token.TokenKind.KwKeyof =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwKeyof
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwKeyof
-    else ok false
-  | token.TokenKind.KwModule =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwModule
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwModule
-    else ok false
-  | token.TokenKind.KwNamespace =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwNamespace
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwNamespace
-    else ok false
-  | token.TokenKind.KwNever =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwNever
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwNever
-    else ok false
-  | token.TokenKind.KwOut =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwOut
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwOut
-    else ok false
-  | token.TokenKind.KwReadonly =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwReadonly
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwReadonly
-    else ok false
-  | token.TokenKind.KwRequire =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwRequire
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwRequire
-    else ok false
-  | token.TokenKind.KwNumber =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwNumber
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwNumber
-    else ok false
-  | token.TokenKind.KwObject =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwObject
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwObject
-    else ok false
-  | token.TokenKind.KwSatisfies =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwSatisfies
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwSatisfies
-    else ok false
-  | token.TokenKind.KwSet =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwSet
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwSet
-    else ok false
-  | token.TokenKind.KwString =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwString
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwString
-    else ok false
-  | token.TokenKind.KwSymbol =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwSymbol
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwSymbol
-    else ok false
-  | token.TokenKind.KwType =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwType
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwType
-    else ok false
-  | token.TokenKind.KwUndefined =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwUndefined
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwUndefined
-    else ok false
-  | token.TokenKind.KwUnique =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwUnique
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwUnique
-    else ok false
-  | token.TokenKind.KwUnknown =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwUnknown
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwUnknown
-    else ok false
-  | token.TokenKind.KwUsing =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwUsing
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwUsing
-    else ok false
-  | token.TokenKind.KwFrom =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwFrom
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwFrom
-    else ok false
-  | token.TokenKind.KwGlobal =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwGlobal
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwGlobal
-    else ok false
-  | token.TokenKind.KwBigint =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwBigint
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwBigint
-    else ok false
-  | token.TokenKind.KwOverride =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwOverride
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwOverride
-    else ok false
-  | token.TokenKind.KwOf =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwOf
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwOf
-    else ok false
-  | token.TokenKind.KwDefer =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.KwDefer
-    if b
-    then parser.primary.permits_reference context token.TokenKind.KwDefer
-    else ok false
-  | token.TokenKind.LeftParen => ok true
-  | token.TokenKind.RightParen =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.RightParen
-    if b
-    then parser.primary.permits_reference context token.TokenKind.RightParen
-    else ok false
-  | token.TokenKind.LeftBrace => ok true
-  | token.TokenKind.RightBrace =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.RightBrace
-    if b
-    then parser.primary.permits_reference context token.TokenKind.RightBrace
-    else ok false
-  | token.TokenKind.LeftBracket => ok true
-  | token.TokenKind.RightBracket =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.RightBracket
-    if b
-    then parser.primary.permits_reference context token.TokenKind.RightBracket
-    else ok false
-  | token.TokenKind.Comma =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Comma
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Comma
-    else ok false
-  | token.TokenKind.Colon =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Colon
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Colon
-    else ok false
-  | token.TokenKind.Semicolon =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Semicolon
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Semicolon
-    else ok false
-  | token.TokenKind.Dot =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Dot
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Dot
-    else ok false
-  | token.TokenKind.Ellipsis =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Ellipsis
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Ellipsis
-    else ok false
-  | token.TokenKind.Question =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Question
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Question
-    else ok false
-  | token.TokenKind.QuestionDot =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.QuestionDot
-    if b
-    then parser.primary.permits_reference context token.TokenKind.QuestionDot
-    else ok false
-  | token.TokenKind.At => ok true
-  | token.TokenKind.Backtick =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Backtick
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Backtick
-    else ok false
-  | token.TokenKind.Hash =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Hash
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Hash
-    else ok false
-  | token.TokenKind.Less =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Less
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Less
-    else ok false
-  | token.TokenKind.LessSlash =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.LessSlash
-    if b
-    then parser.primary.permits_reference context token.TokenKind.LessSlash
-    else ok false
-  | token.TokenKind.Greater =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Greater
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Greater
-    else ok false
-  | token.TokenKind.LessEqual =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.LessEqual
-    if b
-    then parser.primary.permits_reference context token.TokenKind.LessEqual
-    else ok false
-  | token.TokenKind.GreaterEqual =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.GreaterEqual
-    if b
-    then parser.primary.permits_reference context token.TokenKind.GreaterEqual
-    else ok false
-  | token.TokenKind.EqualEqual =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.EqualEqual
-    if b
-    then parser.primary.permits_reference context token.TokenKind.EqualEqual
-    else ok false
-  | token.TokenKind.NotEqual =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.NotEqual
-    if b
-    then parser.primary.permits_reference context token.TokenKind.NotEqual
-    else ok false
-  | token.TokenKind.StrictEqual =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.StrictEqual
-    if b
-    then parser.primary.permits_reference context token.TokenKind.StrictEqual
-    else ok false
-  | token.TokenKind.StrictNotEqual =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.StrictNotEqual
-    if b
-    then
-      parser.primary.permits_reference context token.TokenKind.StrictNotEqual
-    else ok false
-  | token.TokenKind.Arrow =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Arrow
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Arrow
-    else ok false
-  | token.TokenKind.Plus =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Plus
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Plus
-    else ok false
-  | token.TokenKind.Minus =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Minus
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Minus
-    else ok false
-  | token.TokenKind.Star =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Star
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Star
-    else ok false
-  | token.TokenKind.Power =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Power
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Power
-    else ok false
-  | token.TokenKind.Slash => ok true
-  | token.TokenKind.Percent =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Percent
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Percent
-    else ok false
-  | token.TokenKind.Increment =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Increment
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Increment
-    else ok false
-  | token.TokenKind.Decrement =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Decrement
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Decrement
-    else ok false
-  | token.TokenKind.LeftShift =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.LeftShift
-    if b
-    then parser.primary.permits_reference context token.TokenKind.LeftShift
-    else ok false
-  | token.TokenKind.RightShift =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.RightShift
-    if b
-    then parser.primary.permits_reference context token.TokenKind.RightShift
-    else ok false
-  | token.TokenKind.UnsignedRightShift =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.UnsignedRightShift
-    if b
-    then
-      parser.primary.permits_reference context
-        token.TokenKind.UnsignedRightShift
-    else ok false
-  | token.TokenKind.Ampersand =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Ampersand
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Ampersand
-    else ok false
-  | token.TokenKind.Bar =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Bar
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Bar
-    else ok false
-  | token.TokenKind.Caret =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Caret
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Caret
-    else ok false
-  | token.TokenKind.Bang =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Bang
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Bang
-    else ok false
-  | token.TokenKind.Tilde =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Tilde
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Tilde
-    else ok false
-  | token.TokenKind.LogicalAnd =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.LogicalAnd
-    if b
-    then parser.primary.permits_reference context token.TokenKind.LogicalAnd
-    else ok false
-  | token.TokenKind.LogicalOr =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.LogicalOr
-    if b
-    then parser.primary.permits_reference context token.TokenKind.LogicalOr
-    else ok false
-  | token.TokenKind.Nullish =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Nullish
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Nullish
-    else ok false
-  | token.TokenKind.Equal =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.Equal
-    if b
-    then parser.primary.permits_reference context token.TokenKind.Equal
-    else ok false
-  | token.TokenKind.PlusAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.PlusAssign
-    if b
-    then parser.primary.permits_reference context token.TokenKind.PlusAssign
-    else ok false
-  | token.TokenKind.MinusAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.MinusAssign
-    if b
-    then parser.primary.permits_reference context token.TokenKind.MinusAssign
-    else ok false
-  | token.TokenKind.StarAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.StarAssign
-    if b
-    then parser.primary.permits_reference context token.TokenKind.StarAssign
-    else ok false
-  | token.TokenKind.PowerAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.PowerAssign
-    if b
-    then parser.primary.permits_reference context token.TokenKind.PowerAssign
-    else ok false
-  | token.TokenKind.SlashAssign => ok true
-  | token.TokenKind.PercentAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.PercentAssign
-    if b
-    then parser.primary.permits_reference context token.TokenKind.PercentAssign
-    else ok false
-  | token.TokenKind.LeftShiftAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.LeftShiftAssign
-    if b
-    then
-      parser.primary.permits_reference context token.TokenKind.LeftShiftAssign
-    else ok false
-  | token.TokenKind.RightShiftAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.RightShiftAssign
-    if b
-    then
-      parser.primary.permits_reference context token.TokenKind.RightShiftAssign
-    else ok false
-  | token.TokenKind.UnsignedRightShiftAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.UnsignedRightShiftAssign
-    if b
-    then
-      parser.primary.permits_reference context
-        token.TokenKind.UnsignedRightShiftAssign
-    else ok false
-  | token.TokenKind.AmpersandAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.AmpersandAssign
-    if b
-    then
-      parser.primary.permits_reference context token.TokenKind.AmpersandAssign
-    else ok false
-  | token.TokenKind.BarAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.BarAssign
-    if b
-    then parser.primary.permits_reference context token.TokenKind.BarAssign
-    else ok false
-  | token.TokenKind.CaretAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.CaretAssign
-    if b
-    then parser.primary.permits_reference context token.TokenKind.CaretAssign
-    else ok false
-  | token.TokenKind.LogicalAndAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.LogicalAndAssign
-    if b
-    then
-      parser.primary.permits_reference context token.TokenKind.LogicalAndAssign
-    else ok false
-  | token.TokenKind.LogicalOrAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.LogicalOrAssign
-    if b
-    then
-      parser.primary.permits_reference context token.TokenKind.LogicalOrAssign
-    else ok false
-  | token.TokenKind.NullishAssign =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.NullishAssign
-    if b
-    then parser.primary.permits_reference context token.TokenKind.NullishAssign
-    else ok false
-  | token.TokenKind.NoSubstitutionTemplateLiteral => ok true
-  | token.TokenKind.TemplateHead => ok true
-  | token.TokenKind.TemplateMiddle =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.TemplateMiddle
-    if b
-    then
-      parser.primary.permits_reference context token.TokenKind.TemplateMiddle
-    else ok false
-  | token.TokenKind.TemplateTail =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.TemplateTail
-    if b
-    then parser.primary.permits_reference context token.TokenKind.TemplateTail
-    else ok false
-  | token.TokenKind.JsxText =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.JsxText
-    if b
-    then parser.primary.permits_reference context token.TokenKind.JsxText
-    else ok false
-  | token.TokenKind.JsxTextAllWhiteSpaces =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.JsxTextAllWhiteSpaces
-    if b
-    then
-      parser.primary.permits_reference context
-        token.TokenKind.JsxTextAllWhiteSpaces
-    else ok false
-  | token.TokenKind.JsdocNamepath =>
-    let b ←
-      name_role.NameRole.accepts name_role.NameRole.Ordinary
-        token.TokenKind.JsdocNamepath
-    if b
-    then parser.primary.permits_reference context token.TokenKind.JsdocNamepath
-    else ok false
-  | token.TokenKind.Eof => ok true
 
 /-- [seedbed_typescript::parser::driver::constructor::start]:
     Source: 'crates/seedbed_typescript/src/parser/driver/constructor.rs', lines 37:0-63:1 -/
