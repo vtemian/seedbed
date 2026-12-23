@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, compilerRules, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, updateCases } from './compiler.mjs'
+import { awaitBarrier, compilerRules, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -243,6 +243,27 @@ test('public contracts are unconditional and refer to the promised relations and
   assert.throws(change('spans.source source.now result ≡ source.now', 'source.now ≡ source.now'), /tokenize rebuild/)
   assert.throws(change('    ensures verified', '    requires { tsx ≡ true }\n    ensures verified'), /Conditional/)
   assert.throws(change('#[total]\npub fn parse(', 'pub fn parse('), /Missing total/)
+})
+
+test('yield lookahead checks compiler operands, import followers and the no-in guard', () => {
+  const parser = parserFunctions()
+  const k = ts.SyntaxKind
+  const { ordinary, afterImport } = yieldCases(parser)
+  assert.deepEqual(afterImport, [k.OpenParenToken, k.LessThanToken, k.DotToken])
+  for (const token of [k.InKeyword, k.AsteriskToken, k.AwaitKeyword, k.YieldKeyword,
+    k.DeferKeyword, k.SlashEqualsToken, k.PrivateIdentifier, k.AtToken]) assert.ok(ordinary.includes(token))
+  for (const token of [k.ImportKeyword, k.QuestionToken, k.DotDotDotToken, k.WithKeyword,
+    k.EqualsToken, k.CloseBraceToken]) assert.ok(!ordinary.includes(token))
+  const change = (name, a, b) => () => {
+    const changed = ts.createSourceFile('yield.js',
+      parser.get(name).getText().replace(a, b), ts.ScriptTarget.Latest, true)
+    yieldCases(new Map(parser).set(name, changed.statements[0]))
+  }
+  assert.throws(change('parseYieldExpression', '!scanner2', 'scanner2'), /yield operand/)
+  assert.throws(change('isBinaryOperator2', '&&', '||'), /binary expression start/)
+  assert.throws(change('isIdentifier2', '> 118', '>= 118'), /identifier start/)
+  assert.throws(change('nextTokenIsOpenParenOrLessThanOrDot', 'return true;', 'return false;'), /expression case/)
+  assert.throws(change('isStartOfExpression', 'case 135', 'case 137'), /context override/)
 })
 
 test('exponentiation starts with an update expression in the active dialect', () => {

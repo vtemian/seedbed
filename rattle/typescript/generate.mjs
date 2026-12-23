@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, updateCases } from './compiler.mjs'
+import { awaitBarrier, declarationCases, expressionFields, nonArrayCases, parserFunctions, primaryCases, statementCases, statementFields, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -35,6 +35,7 @@ kinds.push('        _ => IDENTIFIER,', '    }', '}')
 save('kind', kinds)
 
 const parser = parserFunctions()
+const yields = yieldCases(parser)
 const update = updateCases(parser.get('isUpdateExpression'))
 const kindsInCompiler = Array.from({ length: ts.SyntaxKind.Count }, (_, k) => k)
 const levels = new Map()
@@ -59,7 +60,7 @@ function alternatives(kinds, variable = 'k') {
 const levelTests = [...levels].sort(([a], [b]) => b - a).map(([rank, kinds]) =>
   `    (cond (${kinds.map(k => `eqb k ${k}`).join(' || ')}) ${rank}`)
 output('specs/CompilerOperators.antt', [
-  'from RattleGenerated.Prelude use ℕ, Bool, true, cond, eqb, ◌||◌, ◌≡◌, ◌⊎◌, ◌<◌', '',
+  'from RattleGenerated.Prelude use ℕ, Bool, true, cond, eqb, ◌||◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌', '',
   'abbrev pub rank : ℕ → ℕ', 'rank k =',
   ...levelTests, '    0' + ')'.repeat(levelTests.length), '',
   'abbrev pub Right : ℕ → Type 0', 'Right k = ' + alternatives(right), '',
@@ -70,12 +71,16 @@ output('specs/CompilerOperators.antt', [
   'abbrev pub UpdateHead : Bool → ℕ → Type 0',
   'UpdateHead tsx k =',
   '    ¬ (' + alternatives(update.excluded) + ') ×',
-  `    (k ≡ ${update.jsx} → tsx ≡ true)`
+  `    (k ≡ ${update.jsx} → tsx ≡ true)`, '',
+  'abbrev pub YieldToken : Bool → ℕ → Type 0',
+  'YieldToken no-in k =',
+  `    ¬ (no-in ≡ true × k ≡ ${ts.SyntaxKind.InKeyword}) ×`,
+  '    (' + rangesOf(yields.ordinary) + ')', '',
+  'abbrev pub YieldImport : ℕ → Type 0',
+  'YieldImport k = ' + alternatives(yields.afterImport)
 ])
 
-function kindPredicate(name, accepts) {
-  const values = kindsInCompiler.filter(kind =>
-    kind <= ts.SyntaxKind.JSDocNamepathType && accepts({ kind }))
+function rangesOf(values) {
   const ranges = []
   for (const kind of values) {
     const last = ranges.at(-1)
@@ -84,7 +89,13 @@ function kindPredicate(name, accepts) {
   }
   const tests = ranges.map(([lo, hi]) =>
     lo === hi ? `(k ≡ ${lo})` : `(${lo} ≤ k × k ≤ ${hi})`)
-  return ['', `abbrev pub ${name} : ℕ → Type 0`, `${name} k =`, '    ' + tests.join(' ⊎ ')]
+  return tests.join(' ⊎ ')
+}
+
+function kindPredicate(name, accepts) {
+  const values = kindsInCompiler.filter(kind =>
+    kind <= ts.SyntaxKind.JSDocNamepathType && accepts({ kind }))
+  return ['', `abbrev pub ${name} : ℕ → Type 0`, `${name} k =`, '    ' + rangesOf(values)]
 }
 
 function rootCases(name, cases) {

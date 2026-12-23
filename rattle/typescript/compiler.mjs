@@ -147,8 +147,8 @@ export function primaryCases(fn) {
   return cases
 }
 
-function tokenSwitch(node) {
-  if (!ts.isSwitchStatement(node) || node.expression.getText() !== 'token()') {
+function tokenSwitch(node, dispatch = 'token()', fallback = true) {
+  if (!ts.isSwitchStatement(node) || node.expression.getText() !== dispatch) {
     throw Error('Expected declaration token switch')
   }
   const arms = new Map()
@@ -169,7 +169,7 @@ function tokenSwitch(node) {
     }
     pending.length = 0
   }
-  if (pending.length || !arms.has(null)) throw Error('Incomplete declaration switch')
+  if (pending.length || arms.has(null) !== fallback) throw Error('Incomplete declaration switch')
   return arms
 }
 
@@ -215,6 +215,53 @@ function typeRoots(token, action) {
   const root = k[name.replace(/^parse/, '').replace(/Node$/, '')]
   if (!Number.isInteger(root) || !ts.isTypeNode({ kind: root })) throw Error('Unknown type action ' + name)
   return [root]
+}
+
+export function yieldCases(parser) {
+  const k = ts.SyntaxKind
+  const body = name => parser.get(name).body.statements
+  const printer = ts.createPrinter({ removeComments: true })
+  const code = node => printer.printNode(ts.EmitHint.Unspecified, node, node.getSourceFile()).replace(/\s+/g, '')
+  function check(name, nodes, expected) {
+    if (nodes.map(code).join('') !== expected.replace(/\s+/g, '')) throw Error('Unexpected ' + name)
+  }
+  check('yield operand', [body('parseYieldExpression')[2].expression],
+    `!scanner2.hasPrecedingLineBreak() && (token() === ${k.AsteriskToken} || isStartOfExpression())`)
+  check('binary expression start', body('isBinaryOperator2'), `
+    if (inDisallowInContext() && token() === ${k.InKeyword}) { return false; }
+    return getBinaryOperatorPrecedence(token()) > 0;`)
+  check('identifier start', body('isIdentifier2'), `
+    if (token() === ${k.Identifier}) { return true; }
+    if (token() === ${k.YieldKeyword} && inYieldContext()) { return false; }
+    if (token() === ${k.AwaitKeyword} && inAwaitContext()) { return false; }
+    return token() > ${k.LastReservedWord};`)
+  const left = body('isStartOfLeftHandSideExpression')
+  const unary = body('isStartOfExpression')
+  const follower = body('nextTokenIsOpenParenOrLessThanOrDot')
+  if (left.length !== 1 || unary.length !== 2 || follower.length !== 2) throw Error('Unexpected expression start')
+  check('expression prefix', [unary[0]], 'if (isStartOfLeftHandSideExpression()) { return true; }')
+  const starts = tokenSwitch(left[0])
+  const prefixes = tokenSwitch(unary[1])
+  const afterImport = tokenSwitch(follower[0], 'nextToken()', false)
+  check('import fallback', [follower[1]], 'return false;')
+  check('import lookahead', starts.get(k.ImportKeyword), 'return lookAhead(nextTokenIsOpenParenOrLessThanOrDot);')
+  check('left fallback', starts.get(null), 'return isIdentifier2();')
+  check('unary fallback', prefixes.get(null), 'if (isBinaryOperator2()) { return true; } return isIdentifier2();')
+  starts.delete(null)
+  starts.delete(k.ImportKeyword)
+  prefixes.delete(null)
+  for (const arms of [starts, prefixes, afterImport]) {
+    for (const branch of arms.values()) check('expression case', branch, 'return true;')
+  }
+  if (!prefixes.has(k.YieldKeyword) || !prefixes.has(k.AwaitKeyword)) throw Error('Missing context override')
+  const ordinary = []
+  for (let t = 0; t <= k.LastToken; t++) {
+    if (starts.has(t) || prefixes.has(t) || t === k.Identifier || t > k.LastReservedWord ||
+        t === k.AsteriskToken || ts.getBinaryOperatorPrecedence(t) > 0) ordinary.push(t)
+  }
+  if (ordinary.includes(k.ImportKeyword) || !ordinary.includes(k.InKeyword) ||
+      starts.has(k.InKeyword) || prefixes.has(k.InKeyword)) throw Error('Unexpected context-sensitive start')
+  return { ordinary, afterImport: [...afterImport.keys()] }
 }
 
 export function updateCases(fn) {
