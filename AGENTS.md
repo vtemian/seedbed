@@ -1068,6 +1068,21 @@ including on a path that consumed an equals sign. In a type probe, a missing
 initializer before a comma or closing delimiter can succeed with a zero-width
 identifier immediately after the equals sign.
 
+Binary levels and comma expressions reuse the same depth for each operand.
+The comma loop can finish with yield operands. The other levels still
+depend on exponentiation or relational expressions. Template substitutions
+use the expression entry or the type entry according to the enclosing rule.
+Tagged substitutions use their own continuation goal. Each additional span
+reuses the depth of the first span.
+
+An omitted array element ends where it starts, before the comma's trivia.
+Its separate cursor advances past the comma. An argument allows `in`,
+clears the decorator flag and cannot be an elision. The array list calls
+the element rule at the closing bracket. Until assignment can miss there,
+the incremental list returns the pending arrow rule and rewinds its tokens.
+Keep the direct comparisons with the complete Lean tree and the Rust tests
+that supply a final miss to exercise closing brackets and trailing commas.
+
 For an object binding, try a shorthand name after the optional spread.
 If a colon follows, restore the token prefix and read the property key
 from the start of the name. The colon commits the binding target. A
