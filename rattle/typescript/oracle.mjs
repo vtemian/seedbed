@@ -85,8 +85,7 @@ function tree(root, byte) {
   return rows
 }
 
-function reference(path, mode) {
-  const source = readFileSync(path, 'utf8')
+export function reference(path, mode, source = readFileSync(path, 'utf8')) {
   const byte = offsets(source)
   if (mode === 'tokens') return { status: 0, rows: scan(source, byte) }
   const root = parse(path, source)

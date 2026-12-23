@@ -2,11 +2,24 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
+import { reference } from './oracle.mjs'
 import { compilerRules, declarationCases, parserFunctions, statementCases, statementFields } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
 const file = table.split('\n').find(row => row.startsWith('file\t'))
+
+test('in-memory compiler examples use byte offsets for tokens, trees and diagnostics', () => {
+  for (const path of ['example.ts', 'example.tsx']) {
+    assert.deepEqual(reference(path, 'tokens', 'π;'), {
+      status: 0, rows: ['80 0 2', '27 2 3', '1 3 3']
+    })
+    assert.deepEqual(reference(path, 'tree', 'type π = 1;'), {
+      status: 0, rows: ['80 5 7 0', '9 10 11 1', '202 10 11 1', '266 0 12 0', '1 12 12 4', '308 0 12 0']
+    })
+    assert.deepEqual(reference(path, 'tree', 'π;}'), { status: 1, rows: ['error 1128 3'] })
+  }
+})
 
 test('each grammar obligation occurs once', () => {
   assert.throws(() => inventory(table.replace(file + '\n', '')), /Unlisted rules file/)
