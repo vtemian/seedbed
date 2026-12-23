@@ -10,11 +10,12 @@ pub(super) enum Mode {
     Token,
     Required,
     Word(Context),
+    RequiredWord(Context),
 }
 
 fn escaped(mode: Mode, flags: TokenFlags) -> bool {
     match mode {
-        Mode::Word(context) => invalid_escape(context, flags),
+        Mode::Word(context) | Mode::RequiredWord(context) => invalid_escape(context, flags),
         Mode::Token | Mode::Required => false,
     }
 }
@@ -33,7 +34,9 @@ pub(super) fn take(
     let span = item.span;
     if item.kind != kind {
         return match mode {
-            Mode::Required => Err(ParseError::SyntaxError { offset: span.start }),
+            Mode::Required | Mode::RequiredWord(_) => {
+                Err(ParseError::SyntaxError { offset: span.start })
+            }
             Mode::Token | Mode::Word(_) => Err(ParseError::Miss),
         };
     }

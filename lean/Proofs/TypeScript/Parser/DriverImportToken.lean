@@ -2,6 +2,7 @@ import Proofs.TypeScript.Parser.DriverTypeClose
 import Proofs.TypeScript.Parser.FullTypeWord
 import Proofs.TypeScript.Parser.DriverCut
 import Spec.TypeScript.Full.ImportTokenRun
+import Spec.TypeScript.Full.ExportNamespaceRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.import_token
@@ -14,12 +15,13 @@ def Rel (src : Source) (pos : Nat) (_ : full.Parser) (span : text.Span) (t : Tok
     pos ≤ span.stop.val ∧ span.stop.val ≤ src.length
 
 def Mode.Valid (ctx : Initial.Context) : Mode → Prop
-  | .Word context => context = full.project ctx
+  | .Word context | .RequiredWord context => context = full.project ctx
   | _ => True
 
 def Mode.read (src : Source) (ctx : Initial.Context) (pos : Nat) (k : TokenKind) :
     Mode → Initial.Reply Spec.TypeScript.Token
   | .Word _ => Full.importWord src ctx pos k
+  | .RequiredWord _ => Full.exportKeywordReply src ctx pos k true
   | .Token => Full.importToken src ctx pos k
   | .Required => Full.typeCloseRequired src ctx pos k
 
@@ -35,7 +37,8 @@ theorem take_spec (src : Slice U8) (s : full.Parser) (pos : Usize)
   cases item with
   | Err =>
     erw [WP.spec_ok]
-    cases m <;> simp only [Mode.read, Full.importToken, Full.importWord, Full.typeCloseRequired,
+    cases m <;> simp only [Mode.read, Full.importToken, Full.importWord, Full.exportKeywordReply,
+        Full.typeCloseRequired,
       ← hi, specScan] <;> exact ⟨.refl h, rfl⟩
   | Ok x =>
     have bounds := (Initial.scan_valid (t := specToken x) hi.symm).1.1.bounds
@@ -43,7 +46,8 @@ theorem take_spec (src : Slice U8) (s : full.Parser) (pos : Usize)
     simp only [kind_ne, Std.bind_ok, show specTokenKind x.kind = (specToken x).kind by rfl]
     by_cases hk : (specToken x).kind = specTokenKind kind
     case neg =>
-      cases m <;> simp only [Mode.read, Full.importToken, Full.importWord, Full.typeCloseRequired,
+      cases m <;> simp only [Mode.read, Full.importToken, Full.importWord, Full.exportKeywordReply,
+        Full.typeCloseRequired,
         ← hi, specScan, ite_eq_right hk, ↓reduceIte, WP.spec_ok]
       all_goals first | exact ⟨.refl h, rfl⟩ | exact ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
@@ -53,13 +57,13 @@ theorem take_spec (src : Slice U8) (s : full.Parser) (pos : Usize)
           else .hit (specToken x) x.span.stop.val {tokens := [specToken x]} := by
       intro b he
       cases m with
-      | Word context =>
+      | Word context | RequiredWord context =>
         change context = _ at valid
         subst context
         rw [escaped, type_word.invalid_escape_eq] at he
         simp only [Result.ok.injEq] at he
         subst b
-        simp only [Mode.read, Full.importWord, ← hi, specScan, ite_eq_left hk]
+        simp only [Mode.read, Full.importWord, Full.exportKeywordReply, ← hi, specScan, ite_eq_left hk]
         rfl
       | Token | Required =>
         rw [escaped] at he
@@ -70,7 +74,7 @@ theorem take_spec (src : Slice U8) (s : full.Parser) (pos : Usize)
         rfl
     have existsFlag : ∃ b, escaped m x.flags = ok b := by
       cases m with
-      | Word context =>
+      | Word context | RequiredWord context =>
         change context = _ at valid
         subst context
         exact ⟨_, type_word.invalid_escape_eq ctx x⟩
