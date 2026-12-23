@@ -66,6 +66,13 @@ Start source tsx p state =
 abbrev pub Seed : List ℕ → Bool → Parser → Type 0
 Seed source tsx p = Start source tsx p (Empty p)
 
+abbrev pub Started : List ℕ → Bool → List (ℕ × Bool) → Parser → Type 0
+Started source tsx entries p = Start source tsx p
+    (p.schedule.now ≡ entries × p.left ≡ length entries × p.reparsing ≡ false)
+
+abbrev pub Attempt : List ℕ → Bool → List (ℕ × Bool) → Parser → Step → Type 0
+Attempt source tsx entries p r = (a : Parser) × Started source tsx entries a × File a p r
+
 abbrev pub Preview : List ℕ → Parser → Type 0
 Preview source p =
     (b : Parser) × (r : Step) × File (seed p) b r × Choice source b.nodes r p.schedule.now ×

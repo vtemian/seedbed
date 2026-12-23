@@ -647,6 +647,36 @@ fn file(p: &mut Parser) -> Step
 }
 
 #[total]
+fn pass<'a>(source: &'a [u8], tsx: bool, entries: &'a [(usize, bool)]) -> (Parser<'a>, Step)
+    ensures run { program.Attempt source.now tsx entries.now result.0 result.1 }
+    ensures depth { result.0.depth ≤ 256 }
+    ensures roots { result.1 ≡ Ok tt → program.Roots result.0.nodes 0 }
+    ensures source_tree { result.1 ≡ Ok tt → tree.Source result.0.nodes (length source.now) }
+    ensures restored { result.1 ≡ Ok tt → result.0.depth ≡ 0 }
+{
+    let (token, newline) = significant(source, 0);
+    let mut p = Parser {
+        source,
+        token,
+        end: 0,
+        line: newline,
+        nodes: Vec::new(),
+        depth: 0,
+        tsx,
+        error: None,
+        generator: false,
+        no_in: false,
+        in_async: false,
+        decorator_await: false,
+        schedule: entries,
+        left: entries.len(),
+        reparsing: false,
+    };
+    let result = file(&mut p);
+    (p, result)
+}
+
+#[total]
 pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures run { program.Parse source.now tsx result }
     ensures exhaustion { budget.Limit source.now result }
@@ -666,25 +696,7 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
         (nodes : List types.parser-Node) → result ≡ Ok nodes → tree.Source nodes (length source.now)
     }
 {
-    let (token, newline) = significant(source, 0);
-    let mut p = Parser {
-        source,
-        token,
-        end: 0,
-        line: newline,
-        nodes: Vec::new(),
-        depth: 0,
-        tsx,
-        error: None,
-        generator: false,
-        no_in: false,
-        in_async: false,
-        decorator_await: false,
-        schedule: &[],
-        left: 0,
-        reparsing: false,
-    };
-    let result = file(&mut p);
+    let (p, result) = pass(source, tsx, &[]);
     let pending = if let Err(d) = result {
         if d.code == 2321 {
             None
@@ -707,20 +719,15 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
 mod tests {
     use super::{
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
-        FUNCTION_TYPE, SOURCE_FILE, Node, Parser, append_nodes, file, parse, significant,
+        FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass,
     };
 
     #[test]
     fn file_leaves_await_context_at_the_next_unmarked_statement() {
         let source = b"await(p); await(q);";
         let entries = [(9, false), (0, true)];
-        let (token, line) = significant(source, 0);
-        let mut p = Parser {
-            source, token, end: 0, line, nodes: Vec::new(), depth: 0, tsx: false,
-            error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
-            schedule: &entries, left: 2, reparsing: false,
-        };
-        assert!(file(&mut p).is_ok());
+        let (p, status) = pass(source, false, &entries);
+        assert!(status.is_ok());
         assert_eq!(p.nodes.len(), 10);
         assert_eq!(p.nodes[2].kind, AWAIT_EXPRESSION);
         assert_eq!(p.nodes[6].kind, CALL_EXPRESSION);
