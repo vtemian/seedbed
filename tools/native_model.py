@@ -2357,6 +2357,22 @@ def simple_gathered(target):
               witnesses=witnesses, label=label)
 
 
+def batch_action(target, signature, name, first, contract, fallback):
+    cases = {
+        "-in_err-found": "inl (known.in_err-found.field-0, grind default_tactic, refl, known.end-state)",
+        "-in-Some": "inr (inr (known.in-Some.field-0, grind default_tactic, "
+                    "(known.end-state, known.matched.ensures.value)))",
+    }
+    for suffix, term in fallback.items():
+        cases[suffix] = f"inr (inl (grind only (known.in_ok-found.is, known.in-None.is), {term}))"
+    branches = native_choices.descending({
+        key: f"(known.borrow-{first}.new, known.{first}-found.result, {contract}, {term})"
+        for key, term in cases.items()
+    })
+    paths(target, "parser/statement", name + "_batch", signature, "BatchEntry", name.title(), name + "_action",
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, evidence=branches, label="action")
+
+
 def simple_batch(target):
     child = """(λ t line deep. (known.in_ok-budget.field-0, grind default_tactic,
         known.borrow-simple_stmts_single.new, known.simple_stmts_single-found.result,
@@ -2381,6 +2397,10 @@ def simple_batch(target):
         branches[suffix] = first.format(later.format(term))
     paths(target, "parser/statement", "simple_batch", signature, "OneBatch", "Keywords", "keyword_batch_model",
           tuple(key for key in branches if key), MEMO_ARGS[:-1], recursive=True, evidence=branches, label="keywords")
+    grouped = {k: f"(known.simple_stmts_gathered-found.result, known.simple_stmts_gathered-found.ensures.action, {v})"
+               for k, v in hit_outcomes("known.matched-2.ensures.value", repeat=True).items()}
+    batch_action(target, signature, "simple", "simple_stmts_single",
+                 "known.simple_stmts_single-found.ensures.action", grouped)
 
 
 def statement_lists(target):
@@ -2399,6 +2419,10 @@ def statement_lists(target):
               model.lower() + "_keywords_model", (), MEMO_ARGS[:-1], recursive=True,
               witnesses=(child + ".result", child + ".ensures.keywords"),
               evidence="known.statement_list.ensures.model", label="keywords")
+        paths(target, "parser/statement", fn, signature, "BatchEntry", model + "List",
+              model.lower() + "_nodes", (), MEMO_ARGS[:-1], recursive=True,
+              witnesses=(child + ".result", child + ".ensures.action"),
+              evidence="known.statement_list.ensures.model", label="action")
 
 
 def statement_batch(target):
@@ -2416,6 +2440,9 @@ def statement_batch(target):
         }
         paths(target, "parser/statement", "statement_batch", signature, "BatchChoice", model, proof,
               tuple(key for key in evidence if key), MEMO_ARGS[:-1], recursive=True, evidence=evidence, label=label)
+    batch_action(target, signature, "statement", "parse_compound_stmt",
+                 "(λ ready. (known.parse_compound_stmt-found.ensures.model ready).0)",
+                 {"": "known.simple_batch.ensures.action"})
 
 
 def lookahead_rules(target):
@@ -4813,7 +4840,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
-               "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice", "StatementList",
+               "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
+               "StatementList", "BatchEntry",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",

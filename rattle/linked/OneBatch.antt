@@ -49,7 +49,7 @@ abbrev pub emit : Matches → model.Parser → Run matches
 emit v s = bind ⦃cα = code matches⦄ ⦃cβ = state_code (code matches)⦄
     (returned ⦃cα = code matches⦄ (success v)) (λ x. returned ⦃cα = state_code (code matches)⦄ (x, s))
 
-abbrev gather : Nodes → model.Parser → Run matches
+abbrev pub gather : Nodes → model.Parser → Run matches
 gather found s = elim found [
   | none ↦ emit none s
   | some z ↦ emit (some record { value = model.Statements-many-con z.value; end = z.end }) s
@@ -121,18 +121,18 @@ abbrev pub Keywords : List ℕ → Parser → Parser → ℕ → ℕ → Out →
 Keywords xs old new i d r = Allowed 34 old i d → Exact simple_batch xs old new i d r × Ended new r ×
     (Basic old.tokens → Flat old.arena → Flat new.arena)
 
-abbrev Many : Out → Option (rt.parser-Hit (List rt.tree-NodeId)) → Type 0
+abbrev pub Many : Out → Option (rt.parser-Hit (List rt.tree-NodeId)) → Type 0
 Many r None = r ≡ Ok None
 Many r (Some z) = r ≡ Ok (Some record { value = rt.parser-statement-Statements.Many z.value; end = z.end })
 
-returned_batch : (v : Matches) (s : model.Parser) (new : Parser) (r : Out) → r ≡ Ok (view v) →
+pub returned_batch : (v : Matches) (s : model.Parser) (new : Parser) (r : Out) → r ≡ Ok (view v) →
     new ≡ project.parser-Parser s → Agrees matches view (emit v s) r new
 returned_batch v s new r ok same =
     let c = state_code (code matches) in
     ((success v, s), bind_tc_ok Step (code matches) (Step × model.Parser) c (success v)
         (λ x. returned ⦃cα = c⦄ (x, s)), λ j. (ok j, same j))
 
-many : (new : Parser) (r : Out) (x : Nodes) (s : model.Parser) → new ≡ project.parser-Parser s →
+pub many : (new : Parser) (r : Out) (x : Nodes) (s : model.Parser) → new ≡ project.parser-Parser s →
     Many r (nodes.view x) → Agrees matches view (gather x s) r new
 many new r none s same ok = returned_batch none s new r ok same
 many new r (some z) s same ok =

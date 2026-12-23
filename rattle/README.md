@@ -2398,7 +2398,17 @@ An unlinked child gives the parent only the zero-budget case.
 every error and miss, wraps one ID in a singleton and keeps a batch's
 whole vector and end position. Both `parse_statement` and
 `parse_simple_stmts` compose the conversion with their batch parser
-under its current single-`pass` line conditions.
+under the single-`pass` line conditions.
+
+`linked/BatchEntry.antt` proves both batch choices with one rule.
+At zero depth each returns the depth error without changing the state.
+Otherwise the first child can fail, yield one node or miss. Only a
+miss enables the fallback, at the same token in the returned state.
+For `simple_batch` the first child reads a single line and the fallback
+uses `StatementItems` to gather a vector. For `statement_batch` the
+first child still requires `CompoundOrder.Ready`, which excludes
+compound hits. Its fallback calls `simple_batch`. Both public list
+readers preserve these conditions and the final parser state.
 
 `linked/LambdaParam.antt` checks `parse_lambda_param` through the
 depth test and name lookup. A name gives `add_arg` room to advance

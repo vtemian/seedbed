@@ -84,7 +84,7 @@ abbrev Linked : batch.Rule → List ℕ → Parser → Parser → ℕ → ℕ �
 Linked f xs old new i d v r = batch.Exact f xs old new i d v →
     Model vec_code values (convert_after f) xs old new i d r
 
-compose : (f : batch.Rule) (xs : List ℕ) (old new : Parser) (i d : ℕ) (v : batch.Out) (r : Out) →
+pub compose : (f : batch.Rule) (xs : List ℕ) (old new : Parser) (i d : ℕ) (v : batch.Out) (r : Out) →
     Convert v r → Linked f xs old new i d v r
 compose f xs old new i d v r h called src s p b bytes same pos depth =
     let a = called src s p b bytes same pos depth in
