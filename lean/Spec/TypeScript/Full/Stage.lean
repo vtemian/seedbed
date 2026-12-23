@@ -15,6 +15,7 @@ def available : Rule → Bool
   | .do_while_terminator | .type_member_terminator => true
   | .module_export_name | .namespace_segment | .single_parameter | .property_access => true
   | .this_type | .async_arrow_head | .keyword_type | .namespace_import | .namespace_export => true
+  | .readonly_modifier | .optional_modifier | .jsdoc_namepath_type => true
   | _ => false
 
 def stage : Initial.Grammar Value := Initial.Graph.restrict grammar available

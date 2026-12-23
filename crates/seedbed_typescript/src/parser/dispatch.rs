@@ -1,5 +1,6 @@
 use crate::error::ParseError;
 use crate::parser::full::{Parsed, Parser, Request};
+use crate::parser::jsdoc_path::parse_jsdoc_namepath_type;
 use crate::parser::keyword_head::{
     parse_identifier_or_keyword, parse_import_head, parse_meta_property, parse_super_expression,
 };
@@ -17,6 +18,7 @@ use crate::parser::punctuation::{
     parse_jsdoc_all_type, parse_rest_binding, parse_rest_parameter, parse_semicolon_element,
 };
 use crate::parser::rule::{NodeRule, Rule, TerminatorRule};
+use crate::parser::signed::{parse_optional_modifier, parse_readonly_modifier};
 use crate::parser::terminator::{
     Terminator, parse_automatic_semicolon, parse_do_while_terminator, parse_for_separator,
     parse_terminator, parse_type_member_terminator,
@@ -37,6 +39,13 @@ pub enum Value {
 fn node_result(result: Result<Parsed, ParseError>) -> Result<Value, StageError> {
     match result {
         Ok(node) => Ok(Value::Node(node)),
+        Err(error) => Err(StageError::Parse(error)),
+    }
+}
+
+fn at_result(result: Result<(Parsed, usize), ParseError>) -> Result<Value, StageError> {
+    match result {
+        Ok((node, stop)) => Ok(Value::At(node, stop)),
         Err(error) => Err(StageError::Parse(error)),
     }
 }
@@ -152,6 +161,15 @@ pub fn parse_rule(
         }
         Rule::Node(NodeRule::NamespaceExport) => {
             node_result(parse_namespace_export(src, state, request))
+        }
+        Rule::Node(NodeRule::ReadonlyModifier) => {
+            at_result(parse_readonly_modifier(src, state, request))
+        }
+        Rule::Node(NodeRule::OptionalModifier) => {
+            at_result(parse_optional_modifier(src, state, request))
+        }
+        Rule::Node(NodeRule::JsdocNamepathType) => {
+            node_result(parse_jsdoc_namepath_type(src, state, request))
         }
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Access(_) | Rule::Chain(_) => {
             unavailable(rule, request.depth)
