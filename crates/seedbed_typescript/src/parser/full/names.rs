@@ -296,6 +296,16 @@ fn callable(t: &Table, kind: &K) -> Status {
 }
 
 fn declaration(t: &Table, n: &Node) -> Summary {
+    if let K::InterfaceDeclaration(id, ts, cs, ms) = &n.kind {
+        let rest = join(t.optional_items(cs), t.items(ms));
+        return plain(join(t.child(*id), join(t.optional_items(ts), rest)));
+    }
+    if let K::TypeAliasDeclaration(id, ts, body) = &n.kind {
+        return plain(join(
+            t.child(*id),
+            join(t.optional_items(ts), t.child(*body)),
+        ));
+    }
     if let K::VariableDeclaration {
         name,
         bang,
@@ -390,6 +400,29 @@ fn signature(t: &Table, kind: &K) -> Status {
     Status::Missing
 }
 
+fn statement(t: &Table, kind: &K) -> Status {
+    if let K::IfStatement(test, yes, no) = kind {
+        return join(t.child(*test), join(t.child(*yes), t.optional(*no)));
+    }
+    if let K::ForStatement(init, test, step, body) = kind {
+        let tail = join(t.optional(*step), t.child(*body));
+        return join(t.optional(*init), join(t.optional(*test), tail));
+    }
+    if let K::ForInStatement(init, expr, body) | K::ForOfStatement(_, init, expr, body) = kind {
+        return join(t.child(*init), join(t.child(*expr), t.child(*body)));
+    }
+    if let K::TryStatement(block, caught, last) = kind {
+        return join(
+            t.child(*block),
+            join(t.optional(*caught), t.optional(*last)),
+        );
+    }
+    if let K::CatchClause(decl, block) = kind {
+        return join(t.optional(*decl), t.child(*block));
+    }
+    Status::Missing
+}
+
 fn inspect(t: &Table, n: &Node) -> Summary {
     let all = match &n.kind {
         K::Identifier | K::MissingTypeReference | K::JsDocFunctionReference => {
@@ -413,9 +446,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         #[rustfmt::skip]
         K::LiteralType(i) | K::InferType(i) | K::AwaitExpression(i)
         | K::DeleteExpression(i) | K::TypeOfExpression(i) | K::TypeOfImport(i)
-        | K::ThrowStatement(i)
-        | K::ExpressionStatement(i)
-        | K::LoopDeclarations(i)
+        | K::ThrowStatement(i) | K::ExpressionStatement(i) | K::LoopDeclarations(i)
         | K::VoidExpression(i) | K::SpreadElement(i) | K::SpreadAssignment(i)
         | K::ComputedPropertyName(i) | K::ParenthesizedExpression(i)
         | K::ParenthesizedType(i) | K::NonNullExpression(i) | K::ArrayType(i)
@@ -428,13 +459,10 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::PostfixUnaryExpression { operand: i, .. } | K::MetaProperty { name: i, .. } => t.child(*i),
         #[rustfmt::skip]
         K::TemplateSpan(a, b) | K::TemplateLiteralTypeSpan(a, b)
-        | K::WhileStatement(a, b)
-        | K::DoStatement(a, b)
+        | K::WhileStatement(a, b) | K::DoStatement(a, b)
         | K::TypeAssertionExpression(a, b) | K::AsExpression(a, b)
-        | K::SwitchStatement(a, b)
-        | K::SatisfiesExpression(a, b) | K::ElementAccessExpression(a, b)
-        | K::WithStatement(a, b)
-        | K::LabeledStatement(a, b)
+        | K::SwitchStatement(a, b) | K::SatisfiesExpression(a, b) | K::ElementAccessExpression(a, b)
+        | K::WithStatement(a, b) | K::LabeledStatement(a, b)
         | K::IndexedAccessType(a, b) | K::ImportAttribute(a, b)
         | K::TaggedTemplateExpression(a, b)
         | K::QualifiedName { left: a, right: b } => join(t.child(*a), t.child(*b)),
@@ -442,57 +470,33 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::ArrayBindingPattern(xs) | K::ObjectBindingPattern(xs)
         | K::VariableDeclarationList(_, xs, _)
         | K::HeritageClause(_, xs) | K::ImportAttributes(_, xs, _)
-        | K::CaseBlock(xs)
-        | K::DefaultClause(xs)
-        | K::NamedImports(xs) | K::NamedExports(xs) | K::TypeLiteral(xs)
+        | K::CaseBlock(xs) | K::DefaultClause(xs) | K::NamedImports(xs) | K::NamedExports(xs) | K::TypeLiteral(xs)
         | K::TupleType(xs) | K::IntersectionType(xs) | K::UnionType(xs)
         | K::Block(xs, _)
         | K::ArrayLiteralExpression(xs, _) | K::ObjectLiteralExpression(xs, _) => t.items(xs),
-        K::InterfaceDeclaration(id, ts, cs, ms) => join(
-            t.child(*id),
-            join(
-                t.optional_items(ts),
-                join(t.optional_items(cs), t.items(ms)),
-            ),
-        ),
-        K::IfStatement(test, yes, no) => join(t.child(*test), join(t.child(*yes), t.optional(*no))),
         K::BreakStatement(i) | K::ContinueStatement(i) | K::ReturnStatement(i) => t.optional(*i),
         K::YieldExpression(a, b) => join(t.optional(*a), t.optional(*b)),
-        K::TemplateExpression(i, xs)
-        | K::CaseClause(i, xs)
-        | K::TemplateLiteralType(i, xs)
-        | K::ExpressionWithTypeArguments(i, xs)
-        | K::EnumDeclaration(i, xs)
+        #[rustfmt::skip]
+        K::TemplateExpression(i, xs) | K::CaseClause(i, xs) | K::TemplateLiteralType(i, xs)
+        | K::ExpressionWithTypeArguments(i, xs) | K::EnumDeclaration(i, xs)
         | K::CallExpression(i, xs) => join(t.child(*i), t.items(xs)),
         K::EnumMember(id, value) => join(t.child(*id), t.optional(*value)),
         K::NewExpression(i, xs) | K::TypeReference(i, xs) | K::TypeQuery(i, xs) => {
             join(t.child(*i), t.optional_items(xs))
         }
         K::ModifiedTypeMember(mods, i) => join(t.items(mods), t.child(*i)),
-        K::ForStatement(init, test, step, body) => join(
-            t.optional(*init),
-            join(t.optional(*test), join(t.optional(*step), t.child(*body))),
-        ),
-        K::ForInStatement(init, expr, body) | K::ForOfStatement(_, init, expr, body) => {
-            join(t.child(*init), join(t.child(*expr), t.child(*body)))
-        }
-        K::TryStatement(block, caught, last) => join(
-            t.child(*block),
-            join(t.optional(*caught), t.optional(*last)),
-        ),
-        K::CatchClause(decl, block) => join(t.optional(*decl), t.child(*block)),
+        #[rustfmt::skip]
+        K::IfStatement(..) | K::ForStatement(..) | K::ForInStatement(..)
+        | K::ForOfStatement(..) | K::TryStatement(..) | K::CatchClause(..) => statement(t, &n.kind),
         K::BinaryExpression(lhs, op, rhs) => join(t.child(*lhs), join(t.child(*op), t.child(*rhs))),
         K::JsxNamespacedName { .. }
         | K::PropertyAccessExpression { .. }
         | K::ImportClause { .. }
         | K::ImportSpecifier { .. }
         | K::ExportSpecifier { .. } => named(t, &n.kind),
-        K::ImportType { .. }
-        | K::MappedType { .. }
-        | K::NamedTupleMember { .. }
-        | K::TypePredicate { .. }
-        | K::BindingElement { .. }
-        | K::ConditionalExpression(..)
+        #[rustfmt::skip]
+        K::ImportType { .. } | K::MappedType { .. } | K::NamedTupleMember { .. }
+        | K::TypePredicate { .. } | K::BindingElement { .. } | K::ConditionalExpression(..)
         | K::ConditionalType(..) => compound(t, &n.kind),
         K::SimpleArrow { .. } | K::ParenArrow { .. } => arrow(t, &n.kind),
         K::MethodSignature(..)
@@ -502,12 +506,10 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ConstructSignature(..)
         | K::GetAccessor(..)
         | K::SetAccessor(..) => signature(t, &n.kind),
-        K::TypeAliasDeclaration(ident, types, body) => join(
-            t.child(*ident),
-            join(t.optional_items(types), t.child(*body)),
-        ),
         K::FunctionType { .. } | K::ConstructorType { .. } => callable(t, &n.kind),
-        K::ThisParameter { .. }
+        K::InterfaceDeclaration(..)
+        | K::TypeAliasDeclaration(..)
+        | K::ThisParameter { .. }
         | K::VariableDeclaration { .. }
         | K::Parameter { .. }
         | K::ModifiedParameter { .. }
