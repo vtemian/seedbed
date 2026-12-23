@@ -78,6 +78,8 @@ def accept (src : Slice U8) (head : Head) (phase : Phase)
       | .Delimited _ _ => ok (k, u)
       | .At _ _ => ok (k, u)
       | .Terminator _ => ok (k, u)
+      | .Access _ => ok (k, u)
+      | .Chain _ => ok (k, u)
     | .Err _ => ok (k, u)
 
 def NextProof (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
