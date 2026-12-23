@@ -1020,6 +1020,12 @@ A miss preserves the positional end and returns an empty keyword
 list. Only a miss on the first item retries the keyword parser at
 the original position.
 
+`linked/CallArguments.antt` compares `parse_arguments`. An immediate
+`)` skips the child only above depth 32. Otherwise a successful
+`parse_args` may consume one trailing comma and must see `)` at the
+resulting position. The caller still owns that delimiter. The proof
+retains the child parser on a missing delimiter and preserves errors.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

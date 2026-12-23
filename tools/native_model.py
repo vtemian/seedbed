@@ -666,6 +666,18 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
+def call_arguments(target):
+    tail = dict.fromkeys(("-then-not-at", ""), """(λ x eq. (known.optional-end.result,
+        known.optional-end.ensures.model, known.end-state, grind default_tactic, grind default_tactic))""")
+    child = child_call("parse_args", tail, "known.parse_args-found.ensures.model f")
+    cases = {"-then-at": "inl (grind default_tactic)"}
+    for path, term in native_choices.descending(child).items():
+        cases[path] = f"inr (grind default_tactic, {term})"
+    paths(target, "parser/expression", "parse_arguments", argument_signature("parse_arguments"),
+          "CallArguments", "Parse", "call_arguments_model", tuple(k for k in cases if k), MEMO_ARGS[:-1],
+          recursive=True, evidence=expression_depth(cases))
+
+
 def positional_arguments(target):
     lib = target / "proofs/Lib.antt"
     use = """from ml.SeedbedPython.Types use Separated-comma_argument-con as arg_tag
@@ -5744,7 +5756,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
                "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
-               "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice", "PositionalArguments",
+               "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
+               "PositionalArguments", "CallArguments",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -5874,6 +5887,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     keyword_tail(target)
     keyword_choice(target)
     positional_arguments(target)
+    call_arguments(target)
     augassign(target)
     single_node(target)
     constants(target)
