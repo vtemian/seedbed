@@ -1375,14 +1375,16 @@ fn parse_signature(p: &mut Parser, mark: Mark, kind: usize) -> Step
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
-    let outer = (p.in_async, p.generator);
+    let outer = (p.in_async, p.generator, p.decorator_await);
     let accessor = matches!(kind, GET_ACCESSOR | SET_ACCESSOR);
     parse_type_parameters(p, true)?;
     p.in_async = false;
     p.generator = false;
+    p.decorator_await = outer.0;
     parse_parameters(p, false, true)?;
     p.in_async = outer.0;
     p.generator = outer.1;
+    p.decorator_await = outer.2;
     if !accessor && p.at(EQUALS_GREATER_THAN) {
         return Err(p.fail(1005));
     }

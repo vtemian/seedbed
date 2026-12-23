@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, Expect, Take, Rejec
 from Rattle.seedbed_typescript.specs.StatementRules cap use Derive
 from Rattle.seedbed_typescript.specs.StatementForms use block
 from Rattle.seedbed_typescript.specs.MethodRules cap use Accessor
-from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore, SignatureHeader
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore, local-params, local-result, SignatureHeader
 from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
 from Rattle.seedbed_typescript.specs.ParameterLists cap use Parameters, Index, IndexSignatureCalls
 from Rattle.seedbed_typescript.specs.PropertyRules cap use Initializer, PropertyName
@@ -19,18 +19,18 @@ abbrev pub AccessorKind : ℕ → Type 0
 AccessorKind k = (k ≡ 178) ⊎ (k ≡ 179)
 
 abbrev pub Params : Parser → Parser → Type 0
-Params a p = (q : Parser) × Generics a q (Ok tt) × Parameters false (context false false q) p (Ok tt)
+Params a p = (q : Parser) × Generics a q (Ok tt) × Parameters false (local-params false a q) p (Ok tt)
 
 abbrev pub Annotated : ℕ → Parser → Parser → Parser → Step → Type 0
 Annotated k a p x r = Params a p × ¬ (¬ (AccessorKind k) × p.token.kind ≡ 39) ×
-    Annotation true (restore a p) x r
+    Annotation true (local-result a p) x r
 
 pub data TypeSignature (m : Mark) (k : ℕ) (a : Parser) : Parser → Step → Type 0 where
     signature-generic : {b : Parser} {e : Diagnostic} → Generics a b (Err e) → TypeSignature m k a b (Err e)
     signature-parameter : {q b : Parser} {e : Diagnostic} → Generics a q (Ok tt) →
-        Parameters false (context false false q) b (Err e) → TypeSignature m k a b (Err e)
+        Parameters false (local-params false a q) b (Err e) → TypeSignature m k a b (Err e)
     signature-arrow : {p b : Parser} {e : Diagnostic} → Params a p → ¬ (AccessorKind k) →
-        p.token.kind ≡ 39 → Reject 1005 (restore a p) b e → TypeSignature m k a b (Err e)
+        p.token.kind ≡ 39 → Reject 1005 (local-result a p) b e → TypeSignature m k a b (Err e)
     signature-return : {p b : Parser} {e : Diagnostic} → Annotated k a p b (Err e) → TypeSignature m k a b (Err e)
     signature-body : {p x y b : Parser} {r : Step} → Annotated k a p x (Ok tt) →
         AccessorKind k × x.token.kind ≡ 19 → Derive block (context false false x) y r →
@@ -99,16 +99,16 @@ pub data TypeBody (a : Parser) : Parser → Step → Type 0 where
 abbrev pub SignatureCalls : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → TypeSignature m k a b r → Calls
 SignatureCalls {a} (signature-generic {b} {e} _) = one (type-parameters true a b (Err e))
 SignatureCalls {a} (signature-parameter {q} {b} {e} _ _) =
-    both (one (type-parameters true a q (Ok tt))) (one (parameters false true (context false false q) b (Err e)))
+    both (one (type-parameters true a q (Ok tt))) (one (parameters false true (local-params false a q) b (Err e)))
 SignatureCalls {a} (signature-arrow {p} h _ _ _) =
-    both (one (type-parameters true a h.0 (Ok tt))) (one (parameters false true (context false false h.0) p (Ok tt)))
+    both (one (type-parameters true a h.0 (Ok tt))) (one (parameters false true (local-params false a h.0) p (Ok tt)))
 SignatureCalls {a} (signature-return {p} {b} {e} h) =
-    SignatureHeader a h.0.0 (context false false h.0.0) p (restore a p) b (Err e)
+    SignatureHeader a h.0.0 (local-params false a h.0.0) p (local-result a p) b (Err e)
 SignatureCalls {a} (signature-body {p} {x} {y} {r} h _ _ _) =
-    both (SignatureHeader a h.0.0 (context false false h.0.0) p (restore a p) x (Ok tt))
+    both (SignatureHeader a h.0.0 (local-params false a h.0.0) p (local-result a p) x (Ok tt))
         (one (body (context false false x) y r))
 SignatureCalls {a} (signature-end {p} {x} h _ _) =
-    SignatureHeader a h.0.0 (context false false h.0.0) p (restore a p) x (Ok tt)
+    SignatureHeader a h.0.0 (local-params false a h.0.0) p (local-result a p) x (Ok tt)
 
 abbrev pub TypeMemberCalls : {a b : Parser} {r : Step} → TypeMember a b r → Calls
 TypeMemberCalls (bad-start _ _) = empty

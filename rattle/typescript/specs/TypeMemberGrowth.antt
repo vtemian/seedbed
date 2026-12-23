@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.Grammar use mark
 from Rattle.seedbed_typescript.specs.Goals use type-parameters, parameters, annotation, block, property-name, initialize
 from Rattle.seedbed_typescript.specs.GrowthAt enabled use Grows, All, Across, identity, compose
 from Rattle.seedbed_typescript.specs.MethodGrowth enabled use index, member-end
-from Rattle.seedbed_typescript.specs.HeaderRules use context, restore, SignatureHeader
+from Rattle.seedbed_typescript.specs.HeaderRules use context, restore, local-params, local-result, SignatureHeader
 use Rattle.seedbed_typescript.specs.Prediction as pred
 use Rattle.seedbed_typescript.specs.TypeMembers as r
 
@@ -26,11 +26,11 @@ name _ a q k h =
     compose (mods h.1.3.1) acc
 
 header : (cap : ℕ) (a q p x : Parser) →
-    All (SignatureHeader cap a q (context cap false false q) p (restore cap a p) x (Ok tt)) → Grows a x
+    All (SignatureHeader cap a q (local-params cap false a q) p (local-result cap a p) x (Ok tt)) → Grows a x
 header cap a q p x next =
     let types = next (type-parameters true a q (Ok tt)) (inl refl) in
-    let args = next (parameters false true (context cap false false q) p (Ok tt)) (inr (inl refl)) in
-    let ret = next (annotation true true (restore cap a p) x (Ok tt)) (inr (inr refl)) in
+    let args = next (parameters false true (local-params cap false a q) p (Ok tt)) (inr (inl refl)) in
+    let ret = next (annotation true true (local-result cap a p) x (Ok tt)) (inr (inr refl)) in
     compose (compose types args) ret
 
 signature : {cap : ℕ} {m : Mark} {k : ℕ} {a b : Parser} → (d : r.TypeSignature cap m k a b (Ok tt)) →
