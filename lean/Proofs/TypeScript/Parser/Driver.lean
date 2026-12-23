@@ -72,6 +72,7 @@ import Proofs.TypeScript.Parser.DriverTypeReference
 import Proofs.TypeScript.Parser.DriverConstructor
 import Proofs.TypeScript.Parser.DriverMapped
 import Proofs.TypeScript.Parser.DriverMappedParameter
+import Proofs.TypeScript.Parser.DriverDeclarationList
 import Proofs.TypeScript.Parser.DriverVariable
 import Proofs.TypeScript.Parser.DriverCommaStart
 import Spec.TypeScript.Full.IncrementalGrowth
@@ -112,6 +113,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .tuple_element => do
     let next ← tuple_label.element src s q
     ok (next, s)
+  | .declaration_list => declarations.start src s q
+  | .using_declaration => declarations.using_declaration src s q
+  | .await_using_declaration => declarations.await_using src s q
   | .variable_declaration => do
     let next ← variable.start s q
     ok (next, s)
@@ -374,6 +378,9 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | tuple_element =>
     apply keep_parser (s := s) (entry := tuple_label.element src s q)
     exact tuple_label.element_spec src s q ctx hm hc h ih
+  | declaration_list => exact declarations.start_spec src s q ctx hm hc h h32 ih
+  | using_declaration => exact declarations.using_spec src s q ctx hm hc h h32 ih
+  | await_using_declaration => exact declarations.await_using_spec src s q ctx hm hc h h32 ih
   | variable_declaration =>
     apply keep_parser (s := s) (entry := variable.start s q)
     exact variable.start_spec src s q ctx hm hc h h32 ih

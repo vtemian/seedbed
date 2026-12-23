@@ -10,6 +10,7 @@ def driverRules : Rule → Bool
   | .binding_name | .statement | .function_body | .auto_accessor | .iteration_statement
   | .module_declaration | .tuple_element_type => true
   | .optional_type | .rest_type | .named_tuple_member | .tuple_element => true
+  | .declaration_list | .using_declaration | .await_using_declaration => true
   | .variable_declaration => true
   | .binding_element => true
   | .array_binding_pattern | .object_binding_pattern => true
