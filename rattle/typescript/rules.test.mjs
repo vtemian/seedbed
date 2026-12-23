@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, checkLayouts, compilerRules, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, checkLayouts, compilerRules, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -487,6 +487,27 @@ test('statement dispatch follows compiler cases, arguments and fallthrough', () 
   const truncated = fn.getText().replace(/case 85 [^:]+:/, '')
   const changed = ts.createSourceFile('truncated.js', truncated, ts.ScriptTarget.Latest, true)
   assert.throws(() => statementCases(changed.statements[0]), /Incomplete statement switch/)
+})
+
+test('invalid declaration names use the compiler diagnostic and blank-token tables', () => {
+  const parser = parserFunctions()
+  assert.deepEqual(invalidNames(parser), [
+    { head: 120, blank: 19, invalid: 2427, missing: 1438 },
+    { head: 144, blank: 19, invalid: 2819, missing: 1437 },
+    { head: 145, blank: 19, invalid: 2819, missing: 1437 },
+    { head: 156, blank: 64, invalid: 2457, missing: 1439 }
+  ])
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    const file = ts.createSourceFile('change.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return invalidNames(new Map(parser).set(name, file.statements[0]))
+  }
+  const caller = 'parseErrorForMissingSemicolonAfter'
+  assert.throws(() => change('parseErrorForInvalidName', '===', '!=='), /invalid name diagnostic/)
+  assert.throws(() => change(caller, 'case "module":', ''), /Incomplete invalid name switch/)
+  assert.throws(() => change(caller, 'case "type":', 'case "interface":'), /Invalid declaration label/)
+  assert.throws(() => change(caller, 'Interface_name_cannot_be_0', 'UnknownDiagnostic'), /Unknown name diagnostic/)
 })
 
 test('compiler checks speculative parameter names after rest and handles this separately', () => {

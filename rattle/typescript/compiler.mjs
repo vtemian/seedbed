@@ -533,6 +533,63 @@ function checkCompilerCode(name, nodes, expected) {
   if (nodes.map(code).join('') !== expected.replace(/\s+/g, '')) throw Error('Unexpected ' + name)
 }
 
+export function invalidNames(parser) {
+  const name = 'parseErrorForInvalidName'
+  const helper = parser.get(name)
+  checkCompilerCode('invalid name parameters', helper.parameters, 'nameDiagnostic blankDiagnostic tokenIfBlankName')
+  checkCompilerCode('invalid name diagnostic', helper.body.statements, `
+    if (token() === tokenIfBlankName) {
+      parseErrorAtCurrentToken(blankDiagnostic);
+    } else {
+      parseErrorAtCurrentToken(nameDiagnostic, scanner2.getTokenValue());
+    }`)
+  const parent = parser.get('parseErrorForMissingSemicolonAfter')
+  const switches = parent.body.statements.filter(ts.isSwitchStatement)
+  if (switches.length !== 1 || switches[0].expression.getText() !== 'expressionText') {
+    throw Error('Expected the missing semicolon name switch')
+  }
+  const diagnostic = node => {
+    if (!ts.isPropertyAccessExpression(node) || node.expression.getText() !== 'Diagnostics') {
+      throw Error('Expected a name diagnostic')
+    }
+    const code = ts.Diagnostics[node.name.text]?.code
+    if (!Number.isInteger(code)) throw Error('Unknown name diagnostic')
+    return code
+  }
+  const calls = new Set()
+  const labels = []
+  const rows = []
+  for (const clause of switches[0].caseBlock.clauses) {
+    if (!ts.isCaseClause(clause) || !ts.isStringLiteral(clause.expression)) throw Error('Expected name label')
+    labels.push(clause.expression.text)
+    if (!clause.statements.length) continue
+    const [stmt, end] = clause.statements
+    if (ts.isExpressionStatement(stmt) && ts.isCallExpression(stmt.expression) &&
+        stmt.expression.expression.getText() === name) {
+      const call = stmt.expression
+      const [invalid, missing, token] = call.arguments
+      if (clause.statements.length !== 2 || !ts.isReturnStatement(end) || end.expression ||
+          call.arguments.length !== 3 || !ts.isNumericLiteral(token)) throw Error('Unexpected invalid name call')
+      calls.add(call)
+      for (const label of labels) {
+        const head = ts.stringToToken(label)
+        if (!Number.isInteger(head) || rows.some(row => row.head === head)) throw Error('Invalid declaration label')
+        rows.push({ head, blank: Number(token.text), invalid: diagnostic(invalid), missing: diagnostic(missing) })
+      }
+    }
+    labels.length = 0
+  }
+  function visit(node) {
+    if (ts.isCallExpression(node) && node.expression.getText() === name && !calls.delete(node)) {
+      throw Error('Unclassified invalid name call')
+    }
+    ts.forEachChild(node, visit)
+  }
+  for (const fn of parser.values()) visit(fn)
+  if (calls.size || rows.length !== 4) throw Error('Incomplete invalid name switch')
+  return rows
+}
+
 export function parameterGuard(parser) {
   const k = ts.SyntaxKind
   const body = name => parser.get(name).body.statements
