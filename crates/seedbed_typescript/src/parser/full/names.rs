@@ -82,6 +82,7 @@ impl Table {
         Status::Present
     }
 
+    #[expect(clippy::ref_option, reason = "Aeneas does not model Option::as_ref")]
     fn optional_items(&self, xs: &Option<Items>) -> Status {
         match xs {
             Some(items) => self.items(items),
@@ -335,7 +336,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
             join(t.child(*i), t.items(xs))
         }
         K::NewExpression(i, xs) => join(t.child(*i), t.optional_items(xs)),
-        K::BinaryExpression(a, b, c) => join(t.child(*a), join(t.child(*b), t.child(*c))),
+        K::BinaryExpression(lhs, op, rhs) => join(t.child(*lhs), join(t.child(*op), t.child(*rhs))),
         K::JsxNamespacedName { .. }
         | K::PropertyAccessExpression { .. }
         | K::ImportClause { .. }
@@ -389,45 +390,31 @@ mod tests {
     use crate::text::Span;
     use alloc::vec;
 
+    fn push(s: &mut Parser, span: Span, kind: Kind) -> NodeId {
+        let Ok(value) = s.push(Node {
+            span,
+            context: Context::root(),
+            kind,
+        }) else {
+            panic!("expected a free arena slot");
+        };
+        value.id
+    }
+
     #[test]
     fn only_reachable_holes_reject_a_parameter_name() {
         let mut s = Parser::empty(Mode::Ts);
-        let context = Context::root();
-        let missing = s
-            .push(Node {
-                span: Span { start: 1, stop: 1 },
-                context,
-                kind: Kind::Identifier,
-            })
-            .unwrap();
+        let missing = push(&mut s, Span { start: 1, stop: 1 }, Kind::Identifier);
         let base = checkpoint(&s);
         let span = Span { start: 1, stop: 3 };
-        let good = s
-            .push(Node {
-                span,
-                context,
-                kind: Kind::Identifier,
-            })
-            .unwrap();
-        let body = s
-            .push(Node {
-                span,
-                context,
-                kind: Kind::ParenthesizedExpression(good.id),
-            })
-            .unwrap();
-        assert!(complete(&s, 0, body.id));
-        assert!(complete(&s, base, body.id));
-        assert!(complete(&s, checkpoint(&s), body.id));
-        let bad = s
-            .push(Node {
-                span,
-                context,
-                kind: Kind::TemplateSpan(body.id, missing.id),
-            })
-            .unwrap();
-        assert!(!complete(&s, base, bad.id));
-        assert!(!complete(&s, 0, bad.id));
+        let good = push(&mut s, span, Kind::Identifier);
+        let body = push(&mut s, span, Kind::ParenthesizedExpression(good));
+        assert!(complete(&s, 0, body));
+        assert!(complete(&s, base, body));
+        assert!(complete(&s, checkpoint(&s), body));
+        let bad = push(&mut s, span, Kind::TemplateSpan(body, missing));
+        assert!(!complete(&s, base, bad));
+        assert!(!complete(&s, 0, bad));
         assert!(!complete(&s, 0, NodeId(9)));
     }
 
