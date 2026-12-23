@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 
 import native_actions
+import native_binary
 import native_bytes
 import native_check
 import native_choices
@@ -551,6 +552,28 @@ class ImplementationLinks(unittest.TestCase):
             body = proof.split(clause, 1)[1].split("\n\n", 1)[0]
             self.assertEqual("parse_bitwise_or-found.ensures.lookup" in body, end in {"-in_err-found", "-else-found", ""})
             self.assertEqual("known.compare_operator.ensures.value" in body, not end)
+
+    def test_binary_levels_share_one_loop_without_spending_depth_on_each_operator(self):
+        base = native_model.link.RATTLE
+        source = self.root / "src/parser/expression.rt"
+        original = (base / "src/parser/expression.rt").read_text()
+        source.write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((base / "proofs/Invariants.antt").read_text())
+        (self.root / "specs").mkdir()
+        native_binary.attach(self.root, native_model.paths, native_model.ensure_model, native_model.pattern_signature)
+        self.assertEqual(port_runtime.erase("parser/expression", original).split(),
+                         port_runtime.erase("parser/expression", source.read_text()).split())
+        self.assertIn("BinaryTrack now.args.source.now", inv.read_text())
+        self.assertEqual(source.read_text().count("ensures binary"), 8)
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.binary_more.ensures.binary f"), 6)
+        self.assertEqual(proof.count("known.binary_right.ensures.binary f"), 5)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 3)
+        for tag, _, name, _, _ in native_binary.LEVELS:
+            self.assertIn(f"way.in-{tag}.is", proof)
+            prefix = f"{name}-returns-in_err-budget-clause-binary"
+            self.assertEqual(prefix in proof, name != "bitwise_or_raw")
 
     def test_unary_recursion_reuses_the_previous_depth(self):
         source = self.root / "src/parser/expression.rt"

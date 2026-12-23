@@ -1649,6 +1649,13 @@ operand keeps the left operand in the state returned by the attempt.
 `linked/BinaryStart.antt` composes that proof with the first operand.
 Only an advancing first hit starts the loop.
 
+`tools/native_binary.py` connects the native `binary_right` dispatch
+and `binary_more` loop to those proofs. The six contracts cover terms,
+sums, shifts, bitwise AND, XOR and the raw OR rule. Each level inherits
+the conditions on its tighter operand, down to `parse_factor`. The
+five public rules spend depth on entry. The raw OR rule runs inside
+the memoized call after depth has already been spent.
+
 `linked/Comparison.antt` proves the operand offset for all ten
 comparison operators, including a missing second token in `not in`
 and a failed attempt at `is not`. The proof of `compare_pair` checks

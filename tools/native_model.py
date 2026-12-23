@@ -9,6 +9,7 @@ from pathlib import Path
 
 import link_rattle as link
 import native_actions
+import native_binary
 import native_bytes
 import native_cases
 import native_check
@@ -3337,7 +3338,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     imports = "".join(f"pub mod {module}\n" for module in
                       ("Projection", "Kinds", "KeywordTable", "QuietTable", *modules, "Guards", "ExpressionTable", "Cases", "ListActions",
                        "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "ComparisonCalls",
-                       "NodeCalls", "RuleCalls"))
+                       "NodeCalls", "BinaryLevels", "RuleCalls"))
     root.write_text(imports + root.read_text())
     contract(target, "parser/action", "widen", "value", "result ≡ value", "Widen", "widen")
     contract(target, "parser", "memo_found", "entry", "result ≡ Ok (memo.found entry)", "MemoFound", "memo_found")
@@ -3400,6 +3401,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     statement_lists(target)
     lookahead_rules(target)
     binary_operator(target)
+    native_binary.attach(target, paths, ensure_model, pattern_signature)
     unary(target, select_sign=select_sign)
     power(target)
     comparisons(target)
