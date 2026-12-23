@@ -48,6 +48,7 @@ mod type_parameter_name;
 mod type_postfix;
 mod type_predicate;
 mod type_primary;
+mod type_reference;
 mod type_series;
 mod unary;
 mod yield_expression;
@@ -103,6 +104,7 @@ enum Next {
 }
 
 enum TypeFrame {
+    Attached(type_reference::Head),
     Angle(angle::Site, list::Head),
     MemberPreview(member::Prefix, usize),
     MemberStrict(member::Prefix, usize),
@@ -572,6 +574,7 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::PrimaryExpression) => atom::start(src, state, inner),
         Rule::Node(NodeRule::ParenthesizedType) => type_group::start(src, state, inner),
         Rule::Node(NodeRule::PrimaryType) => type_primary::start(inner),
+        Rule::Node(NodeRule::TypeReference) => type_reference::start(src, state, inner),
         Rule::Node(_)
         | Rule::Items(_)
         | Rule::Delimited(_)
@@ -633,6 +636,7 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 
 fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
+        TypeFrame::Attached(head) => type_reference::after_arguments(state, head, reply),
         TypeFrame::Check(saved, q) => conditional_type::after_check(src, state, saved, q, reply),
         TypeFrame::Conditional(head, phase) => {
             conditional_type::resume(src, state, head, phase, reply)

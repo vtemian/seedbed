@@ -40,6 +40,7 @@ def driverRules : Rule → Bool
   | .primary_expression => true
   | .parenthesized_type => true
   | .primary_type => true
+  | .type_reference => true
   | .property => true
   | .property_list => true
   | .arguments => true
