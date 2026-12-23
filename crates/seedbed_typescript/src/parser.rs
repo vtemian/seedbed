@@ -1,5 +1,6 @@
 pub(crate) mod atom;
 pub(crate) mod binary;
+mod clause;
 mod dispatch;
 mod entity;
 mod export_namespace;

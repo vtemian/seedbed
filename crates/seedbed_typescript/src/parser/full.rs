@@ -1,6 +1,7 @@
 use alloc::vec::Vec;
 
 use crate::error::ParseError;
+pub use crate::parser::clause::{parse_export_clause, parse_named_bindings};
 pub use crate::parser::dispatch::{
     StageError, Value, parse_choice, parse_negative, parse_optional, parse_rule,
 };
