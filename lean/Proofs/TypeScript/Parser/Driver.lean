@@ -15,6 +15,7 @@ import Proofs.TypeScript.Parser.DriverPower
 import Proofs.TypeScript.Parser.DriverConditional
 import Proofs.TypeScript.Parser.DriverArrowStart
 import Proofs.TypeScript.Parser.DriverConcise
+import Proofs.TypeScript.Parser.DriverProbeStart
 import Proofs.TypeScript.Parser.DriverDecorator
 import Proofs.TypeScript.Parser.DriverDecorators
 import Proofs.TypeScript.Parser.DriverAnnotation
@@ -162,6 +163,7 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .decorator_list => do
     let next ← decorators.start s q
     ok (next, s)
+  | .parameter_list => parameter_probe.start src s q
   | _ => fallback
 
 private theorem enter_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (k : rule.Rule) :
@@ -313,6 +315,7 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact result
   · exact decorator.start_spec src s q ctx hm hc h h32 ih
   · exact decorators.start_spec src s q ctx hm hc h ih
+  · exact parameter_probe.start_spec src s q ctx hm hc h h32 ih
   · contradiction
 
 theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Children src d := by
