@@ -30,8 +30,12 @@ theorem eval_initializerTarget_recover :
         (recoverExpression src ctx pos (call .assignment_expression ctx pos)) := by
   unfold initializerTargetReply recoverExpression missingExpressionReply
   cases hp : ctx.flags.typeProbe with
-  | false => simp [initializerTarget_strict hp, missingExpression_result]
-  | true => simp [initializerTarget_probe hp, missingExpression_result]
+  | false =>
+    simp [initializerTarget_strict hp, missingExpression_result]
+    rfl
+  | true =>
+    simp [initializerTarget_probe hp, missingExpression_result]
+    rfl
 
 private theorem cut_recovered_target {child : Reply Node} :
     cutReply pos (initializerTargetReply src ctx pos (recoverExpression src ctx pos child)) =
@@ -49,7 +53,9 @@ private theorem cut_recovered_target {child : Reply Node} :
   split
   · cases scan src pos .normal ctx.mode with
     | error => rfl
-    | ok t => split <;> first | rfl | exact keep
+    | ok t =>
+      dsimp only
+      split <;> first | rfl | exact keep
   · exact keep
 
 theorem eval_initializer_recover :

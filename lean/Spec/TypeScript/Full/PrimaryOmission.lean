@@ -35,6 +35,7 @@ private theorem class_nonElision : Produces classExpression NonElision := by
   obtain ⟨_, _, inner, _⟩ := eval_tag_hit.mp hit
   obtain ⟨⟨mods, n⟩, pair, rfl⟩ := eval_map_hit.mp inner
   obtain ⟨_, _, _, _, core, _⟩ := eval_scopedSeq_hit.mp pair
+  simp only [classCore] at core
   obtain ⟨⟨_, _, _, _, _, _, _⟩, _, rfl⟩ := eval_mapWithContext_hit.mp core
   cases mods <;> intro bad <;> cases bad
 
