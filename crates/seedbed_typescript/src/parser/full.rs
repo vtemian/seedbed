@@ -123,6 +123,7 @@ pub enum Kind {
     PrivateIdentifier,
     ThisKeyword,
     ThisType,
+    MissingTypeReference,
     AsyncKeyword,
     KeywordType(TokenKind),
     Modifier(TokenKind),

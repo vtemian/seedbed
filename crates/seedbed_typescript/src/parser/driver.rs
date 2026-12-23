@@ -1,4 +1,5 @@
 mod angle;
+mod annotation;
 mod array;
 mod array_binding;
 mod arrow;
@@ -71,6 +72,7 @@ enum Next {
 
 enum Frame {
     Forward,
+    Cut(usize, usize),
     Retry(Request, Next),
     BinaryFirst(binary::Head),
     BinaryRight(binary::Prefix),
@@ -381,6 +383,7 @@ fn enter_secondary(
         Rule::Node(NodeRule::ConciseBody) => concise::start(src, state.mode, inner),
         Rule::Node(NodeRule::YieldExpression) => yield_expression::start(src, state, inner),
         Rule::Node(NodeRule::Initializer) => initializer(src, state, inner),
+        Rule::Node(NodeRule::Annotation) => annotation::start(src, state, inner),
         Rule::Node(NodeRule::AssignmentExpression) => Step::Call(
             Rule::Node(NodeRule::YieldExpression),
             inner,
@@ -467,6 +470,13 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
 fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Forward => Step::Done(reply),
+        Frame::Cut(saved, pos) => match reply {
+            Err(StageError::Parse(ParseError::Miss)) => {
+                failed(ParseError::SyntaxError { offset: pos })
+            }
+            Err(StageError::Pending(target)) => pending(state, saved, target),
+            other => Step::Done(other),
+        },
         Frame::ArrowBody(head) => arrow::finish(src, state, &head, reply),
         Frame::Retry(q, next) => match reply {
             Err(StageError::Parse(ParseError::Miss)) => retry(q, next),

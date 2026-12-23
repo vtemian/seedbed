@@ -530,6 +530,18 @@ fn node_json(src: &[u8], state: &full::Parser, node: &full::Node) -> io::Result<
     ))
 }
 
+fn missing_type(node: &full::Node) -> io::Result<String> {
+    let pos = node.span.start;
+    if node.span.stop != pos || !node.context.type_probe {
+        return Err(io::Error::other("invalid missing type"));
+    }
+    let flags = flags(node.context);
+    let name = format!(
+        r#"{{"kind":"Identifier","span":[{pos},{pos}],"flags":{flags},"fields":[["escapedText",["",""]]]}}"#
+    );
+    Ok(format!(r#"["typeName",{name}],["typeArguments",null]"#))
+}
+
 fn literal_type_fields(
     src: &[u8],
     state: &full::Parser,
@@ -766,6 +778,7 @@ fn node_fields(
         full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
         full::Kind::ThisKeyword => ("ThisKeyword", String::new()),
         full::Kind::ThisType => ("ThisType", String::new()),
+        full::Kind::MissingTypeReference => ("TypeReference", missing_type(node)?),
         full::Kind::AsyncKeyword => ("AsyncKeyword", String::new()),
         full::Kind::KeywordType(k) => (keyword_kind(k)?, String::new()),
         full::Kind::Modifier(k) => (modifier_kind(k)?, String::new()),
