@@ -2061,6 +2061,13 @@ check and `else` test. A missing keyword leaves the parser unchanged.
 After the keyword, `forced` either returns the exact syntax error or
 consumes the colon. Only the latter path needs the block condition.
 
+`linked/IfChain.antt` compares `parse_if_stmt`, `parse_elif_stmt` and
+the shared `if_chain`. A successful `elif` becomes a one-element list
+before `finish_if`. Only a miss tries the optional `else` block.
+A separate index bounds the number of recursive `elif` calls covered
+by the input condition. The caller can supply any finite index.
+It does not consume the nesting index of the surrounding block.
+
 `linked/WhileLoop.antt` keeps the original statement position while
 `parse_while_stmt` reads the header and optional `else` block. On a
 miss, `finish_while` receives an empty list and the end of the header.

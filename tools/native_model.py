@@ -2289,21 +2289,53 @@ def compound_guards(target):
               ("-then-not-at",), MEMO_ARGS[:-1], recursive=True)
 
 
-def branch_ending(name, occurrence=2):
+def branch_ending(name, occurrence):
     suffix = f"-{occurrence}"
+    hit = "-2" if occurrence == 3 else ""
+    arm = "-in-Some" if occurrence == 3 else ""
     call = f"""(known.borrow-parse_else_block.new, known.parse_else_block-found.result,
             known.parse_else_block-found.ensures.action level, """
     error = f"in_err-found{suffix}"
     return {
         "-" + error: call + f"""inl (known.{error}.field-0, known.{error}.is, refl, known.end-state))""",
         "": call + f"""inr (elim known.match-found{suffix}.branch [
-              | inl way ↦ inr (way.in-Some-found.field-0, grind default_tactic,
-                  grind only (pos, same, way.value-is, way.deref.ensures.value, way.finish_{name}.ensures.model))
+              | inl way ↦ inr (way.in-Some-found{hit}.field-0, grind default_tactic,
+                  grind only (pos, same, way.value-is, way.deref{arm}.ensures.value,
+                      way.finish_{name}{arm}.ensures.model))
               | inr way ↦ inl (grind default_tactic,
                   grind only (pos, same, way.value-is, way.new.ensures.value, way.deref-in-None.ensures.value,
                       way.finish_{name}-in-None.ensures.model))
             ]))""",
     }
+
+
+def conditional_statements(target):
+    header = pattern_signature("if_chain").removeprefix("pub(super) ").replace(
+        ") -> Step<NodeId>", "    keyword: TokenKind,\n) -> Step<NodeId>")
+    child = """(λ head same. (known.borrow-parse_elif_stmt.new, known.parse_elif_stmt-found.result,
+        known.parse_elif_stmt-found.ensures.action level n, """
+    tail = {
+        "-in_err-found-2": child + """inl (known.in_err-found-2.field-0,
+            known.in_err-found-2.is, refl, known.end-state)))""",
+        "-in-Some": child + """inr (inr (known.in-Some-found.field-0, grind default_tactic,
+            (known.singleton_seq-orelse.result, known.singleton_seq-orelse.ensures.model,
+             grind only (pos, same, known.deref.ensures.value, known.finish_if.ensures.model))))))""",
+    }
+    for path, end in branch_ending("if", 3).items():
+        tail[path] = child + f"""inr (inl (grind only (known.in_ok-found-2.is, known.in-None-found.is),
+            {end}))))"""
+    check = "(λ x eq. known.branch-found.ensures.action level x (grind only (tag, eq)))"
+    cases = child_call("branch", tail, check)
+    branches = {k: f"(λ n k tag p pos. {v})" for k, v in cases.items()}
+    paths(target, "parser/compound", "if_chain", header, "IfChain", "Chain", "if_chain_model",
+          tuple(k for k in branches if k), MEMO_ARGS[:-1] + ("keyword",),
+          recursive=True, label="action", domain="lines", evidence=branches)
+    cases = depth_evidence("if_chain", "known.if_chain.ensures.action level n")
+    for name, result in (("if", "Parse"), ("elif", "Elif")):
+        rule = f"parse_{name}_stmt"
+        paths(target, "parser/compound", rule, pattern_signature(rule), "IfChain", result, f"{name}_model",
+              ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="action", domain="lines",
+              evidence={k: f"(λ n. {v})" for k, v in cases.items()})
 
 
 def compound_entry(target):
@@ -2328,7 +2360,7 @@ def compound_entry(target):
 
 
 def while_loop(target):
-    tail = {k: f"(λ head same. {v})" for k, v in branch_ending("while").items()}
+    tail = {k: f"(λ head same. {v})" for k, v in branch_ending("while", 2).items()}
     cases = child_call("branch", tail, "known.branch-found.ensures.action level")
     branches = native_choices.descending({k: f"(λ p pos. {v})" for k, v in cases.items()})
     paths(target, "parser/compound", "parse_while_stmt", pattern_signature("parse_while_stmt"),
@@ -4984,7 +5016,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
-               "ElseBlock", "WhileLoop", "CompoundEntry", "Nesting",
+               "ElseBlock", "WhileLoop", "IfChain", "CompoundEntry", "Nesting",
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
@@ -5115,6 +5147,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     branch_header(target)
     else_block(target)
     while_loop(target)
+    conditional_statements(target)
     compound_entry(target)
     name_actions(target)
     captures(target)

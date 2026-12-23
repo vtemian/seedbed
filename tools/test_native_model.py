@@ -1979,6 +1979,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
+    def test_if_chain_prefers_a_single_elif_and_falls_back_to_else_after_a_miss(self):
+        source = self.root / "src/parser/compound.rt"
+        original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
+        source.write_text(original)
+        native_model.conditional_statements(self.root)
+        proof = self.lib.read_text()
+        for path in ("-in_err-found", "-else-found", "-in_err-found-2", "-in-Some", "-in_err-found-3", ""):
+            key = f"if_chain-returns{path}-clause-action known = λ level. if_chain_model (layers.lines level)"
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.branch-found.ensures.action level", body)
+            self.assertEqual("known.parse_elif_stmt-found.ensures.action level n" in body,
+                             path not in ("-in_err-found", "-else-found"))
+            self.assertEqual("known.singleton_seq-orelse.ensures.model" in body, path == "-in-Some")
+            self.assertEqual("known.parse_else_block-found.ensures.action level" in body,
+                             path in ("-in_err-found-3", ""))
+        for name in ("if", "elif"):
+            key = f"parse_{name}_stmt-returns-clause-action known = λ level. {name}_model"
+            self.assertIn("known.if_chain.ensures.action level n", proof.split(key, 1)[1].split("\n\n", 1)[0])
+        self.assertEqual(port_runtime.erase("parser/compound", original).split(),
+                         port_runtime.erase("parser/compound", source.read_text()).split())
+
     def test_while_statement_preserves_the_header_and_both_else_outcomes(self):
         source = self.root / "src/parser/compound.rt"
         original = (native_model.link.RATTLE / "src/parser/compound.rt").read_text()
