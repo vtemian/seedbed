@@ -201,4 +201,10 @@ example : (match generatorAt .element_access "[yield  ]" 4, generatorAt .compute
       tr.marks.contains ⟨.element_access, "brackets", 0, 9⟩
     | _, _, _, _ => false) = true := by decide +kernel
 
+example : (match generatorAt .type_arguments "<T>" 2,
+    generatorAt .type_arguments_in_expression "<" 1,
+    generatorAt .type_arguments_in_expression "/*" 2 with
+    | .fail (.pending .type_argument), .fail .exhausted, .fail .miss => true
+    | _, _, _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.DriverExamples
