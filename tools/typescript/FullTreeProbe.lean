@@ -3212,7 +3212,7 @@ private def driverItemsReply (src : Source) (pos : Nat) (answer : Initial.Reply 
   match answer with
   | .fail why => driverNodeReply src (.fail why)
   | .hit xs stop tr =>
-    unless xs.span == ⟨pos, stop⟩ do throw (IO.userError "Invalid array list range")
+    unless xs.span == ⟨pos, stop⟩ do throw (IO.userError "Invalid list range")
     let items ← itemsJson xs fun n _ => treeJson src n
     let trace := tr.tokens.map fun t => (t.goal.name, t.row)
     return Json.mkObj [("tree", items), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
@@ -3251,14 +3251,76 @@ private def driverLiteralCases : IO (Array Json) := do
           ("items", items)])
   return cases
 
+private def driverDelimitedReply (src : Source) (answer : Initial.Reply Delimited) : IO Json := do
+  match answer with
+  | .fail why => driverNodeReply src (.fail why)
+  | .hit value stop tr =>
+    unless value.span.stop == stop do throw (IO.userError "Invalid delimited range")
+    let items ← itemsJson value.items fun n _ => treeJson src n
+    let tree := Json.mkObj [("span", rangeJson value.span), ("items", items)]
+    let trace := tr.tokens.map fun t => (t.goal.name, t.row)
+    return Json.mkObj [("tree", tree), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
+
+private def commaInputs (call generator : Bool) : List (String × Nat) :=
+  let plain := if call then ["()", "( /*π*/ )", "(x)", "(π,...xs,)", "(...yield)", "(yield, obj.x)"]
+    else ["{}", "{ /*π*/ }", "{x}", "{x = y}", "{[key]: v}", "{get x(){}}", "{set x(v){}}",
+      "{m(){}}", "{...xs}", "{...yield}", "{\n π: obj.x, ...xs,}"]
+  let nested := if call then ["(yield)", "(yield,)", "(yield, ...yield /*π*/ )", "(...yield* yield, yield yield)",
+      "(yield, yield yield yield yield)", "(yield, ...yield x)"]
+    else ["{...yield,}", "{\n ...yield /*π*/ , ...yield* yield /*🍐*/ }", "{...yield yield}",
+      "{...yield, x}", "{...yield, ...obj.x}", "{...yield yield yield yield}"]
+  let errors := if call then [("( /*", 1010), ("(... /*", 1010), ("(...)", 1109)]
+    else [("{ /*", 1010), ("{... /*", 1010), ("{...}", 1109), ("{ /*π*/ @d m(){}}", 1136)]
+  let late := if call then [("(yield, /*", 1010), ("(yield", 1005)]
+    else [("{...yield, /*", 1010), ("{...yield", 1005), ("{...yield, /*π*/ @d x:1}", 1136)]
+  ("+x" :: (plain ++ (if generator then nested else []))).map (·, 0) ++
+    [("/*", 1010)] ++ errors ++ (if generator then late else [])
+
+private def driverCommaCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions do
+      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      for call in [false, true] do
+        let before := head ++ " f(){return" ++ (if call then " g" else "")
+        let pos := before.toUTF8.size
+        let opening := before ++ " /*🍐*/ "
+        for (input, code) in commaInputs call ctx.flags.yieldContext do
+          let text := opening ++ input ++ (if code == 1010 || code == 1005 then "" else ";}")
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            if call then driverDelimitedReply src (Initial.run g src d .arguments ctx pos)
+            else driverNodeReply src (Initial.run g src d .object_literal ctx pos) (some .objectLiteralExpression)
+          let p := opening.toUTF8.size + 1
+          let items ← if input.startsWith "{" && code != 1005 then do
+            let list := fun (g : Initial.Grammar Value) (d : Nat) =>
+              driverItemsReply src p (Initial.run g src d .property_list ctx p)
+            pure (Json.mkObj [("pos", toJson p), ("full", ← list grammar (ranks.fuel src)),
+              ("driver", ← list (incremental driverRules) 9)])
+          else pure Json.null
+          let property ← if input.startsWith "{" && (code == 0 || code == 1109 || input == "{ /*") then do
+            let one := fun (g : Initial.Grammar Value) (d : Nat) =>
+              driverNodeReply src (Initial.run g src d .property ctx p)
+            pure (Json.mkObj [("pos", toJson p), ("full", ← one grammar (ranks.fuel src)),
+              ("driver", ← one (incremental driverRules) 8), ("shallow", ← one (incremental driverRules) 1)])
+          else pure Json.null
+          cases := cases.push (Json.mkObj [("name", .str s!"driverComma{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
+            ("call", .bool call), ("items", items), ("property", property), ("full", ← read grammar (ranks.fuel src)),
+            ("driver", ← read (incremental driverRules) (if call then 9 else 10))])
+  return cases
+
 private def driverPrimaryCases : IO (Array Json) := do
   let common := ["x", "π", "as", "this", "super.x", "#k in obj", "null", "true", "false",
     "0x1_F", "12n", "'\\u{1f350}'", "/=x/g", "+x", "yield", "async", "function(){}",
     "async function* f(){}", "class {}", "@d class C {}", "(x)", "( /*π*/ obj.value )",
     "`plain`", "`a${x}`", "[]", "[,,]", "{}", "{\n x: 1, ...xs,}", "{[key]: v}",
+    "{...xs}",
     "new.target", "new /*π*/ . target", "new C", "new C()", "new obj.C(x,...xs)",
     "new C<T>()", "new f().x", "new (C)", "new super", "new this", "new /r/", "new class {}", "new [x]", "new {}"]
   let nested := ["(yield)", "( /*π*/ yield, yield* yield )", "(yield, obj.x)",
+    "{...yield}", "{...yield, ...yield* yield}",
     "(yield yield yield yield yield)", "`${yield}${yield,yield}`", "`${yield}${x}`", "[yield]"]
   let errors := [("/*", 1010), ("( /*", 1010), ("()", 1109), ("{ /*", 1010), ("{a:}", 1109),
     ("new /*", 1010), ("new /*π*/ ;", 1109), ("new import.meta", 1109), ("new", 1109),
@@ -3318,6 +3380,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverArrays", driverArrayCases)],
   [("driverEntries", driverEntryCases)],
   [("driverLiterals", driverLiteralCases)],
+  [("driverCommas", driverCommaCases)],
   [("driverPrimaries", driverPrimaryCases)],
   [("driverObjects", driverObjectCases)],
   [("driverKeys", driverKeyCases)],

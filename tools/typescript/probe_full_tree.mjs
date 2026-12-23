@@ -51,6 +51,7 @@ const {
   driverArrays,
   driverEntries,
   driverLiterals,
+  driverCommas,
   driverPrimaries,
   driverObjects,
   driverKeys,
@@ -2275,14 +2276,16 @@ const fallbackDiagnostics = new Map([
 function compareDelimited(file, view, owner, pos, { args, stop, trace }) {
   const { text } = file
   const formal = ts.isFunctionDeclaration(owner)
+  const call = ts.isCallExpression(owner) && !owner.typeArguments
+  const parens = formal || call
   const alias = ts.isTypeAliasDeclaration(owner)
   const children = owner.getChildren(file)
   const index = formal || alias ? children.indexOf(owner.name) + 1 : 1
   const open = children[index]
   const gap = splitTypeOpen(open, index, children)
   const [list, close] = children.slice(gap ? index : index + 1)
-  assert.deepEqual([list.kind, close.kind], [k.SyntaxList, formal ? k.CloseParenToken : k.GreaterThanToken], text)
-  const values = formal ? owner.parameters : alias ? owner.typeParameters : owner.typeArguments
+  assert.deepEqual([list.kind, close.kind], [k.SyntaxList, parens ? k.CloseParenToken : k.GreaterThanToken], text)
+  const values = call ? owner.arguments : formal ? owner.parameters : alias ? owner.typeParameters : owner.typeArguments
   assert.deepEqual([values.pos, values.end], [list.pos, close.pos], text)
   let start
   if (gap) {
@@ -2293,7 +2296,7 @@ function compareDelimited(file, view, owner, pos, { args, stop, trace }) {
     assert.deepEqual(scan(pos, 'normal').split('\t').slice(0, 3), ['leftShift', String(start), String(start + 2)], text)
     assert.deepEqual(trace[0], ['typeDelimiter', scan(pos, 'typeDelimiter')], text)
   } else {
-    assert.equal(open.kind, formal ? k.OpenParenToken : k.LessThanToken, text)
+    assert.equal(open.kind, parens ? k.OpenParenToken : k.LessThanToken, text)
     assert.deepEqual([view.offset(open.pos), open.end], [pos, values.pos], text)
     start = view.span(open)[0]
     compareTrace(file, trace.slice(0, 1), open)
@@ -2304,7 +2307,7 @@ function compareDelimited(file, view, owner, pos, { args, stop, trace }) {
   assert.equal(stop, view.offset(close.end), text)
   compareTrace(file, trace.slice(1, -1), list)
   compareTrace(file, trace.slice(-1), close)
-  const first = formal || alias ? 'normal' : 'typeDelimiter'
+  const first = parens || alias ? 'normal' : 'typeDelimiter'
   const last = alias ? 'typeDelimiter' : 'normal'
   assert.deepEqual(trace.map(([goal]) => goal), [first, ...typeGoals(file, list), last], text)
   return close
@@ -4578,6 +4581,110 @@ for (const ext of ['ts', 'tsx']) {
   }
 }
 
+function propertyFailure(file, node) {
+  if (!node || !ts.isSpreadAssignment(node)) return { pending: 'get_accessor' }
+  const [value] = driverYield(file, node.expression, 'assignment_expression', 7)
+  return value.kind ? null : value
+}
+
+function commaFailure(file, list, call) {
+  const view = sourceView(file)
+  for (const n of list) {
+    const failure = call ? arrayEntry(file, view, n, 'argument').failure : propertyFailure(file, n)
+    if (failure) return failure
+  }
+  if (!list.length || list.hasTrailingComma) return { pending: call ? 'arrow_function' : 'get_accessor' }
+}
+
+const commaCoverage = new Map()
+for (const row of driverCommas) {
+  const { name, text, context, pos, code, call, items, property, full } = row
+  const rule = call ? 'arguments' : 'object_literal'
+  const key = [name.split('.').at(-1), context, rule].join('/')
+  if (!commaCoverage.has(key)) commaCoverage.set(key, new Set())
+  const seen = commaCoverage.get(key)
+  const file = parse(name, text)
+  if (property) {
+    const expected = code === 1010 ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }
+    assert.deepEqual(property.shallow, expected, text)
+    rustRule(file, 'property_shallow', property.pos, expected.tree, expected.trace, context)
+  }
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    const issue = code === 1109 ? { pending: 'arrow_function' } : null
+    compareDriverResult(file, row, rule, context, issue)
+    for (const [part, label] of [[items, 'property_list'], [property, 'property']]) {
+      if (!part) continue
+      assert.deepEqual(part.full, full, text)
+      compareDriverResult(file, part, label, context, issue)
+    }
+    seen.add(code)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const node = file.statements[0].body.statements[0].expression
+  if (!(call ? ts.isCallExpression(node) : ts.isObjectLiteralExpression(node))) {
+    assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
+    compareDriverResult(file, row, rule, context)
+    seen.add('miss')
+    continue
+  }
+  const view = sourceView(file)
+  const list = call ? node.arguments : node.properties
+  const expected = typeMarks(file, view, node, undefined, 'assignment')
+  const outer = call ? 'arguments.parentheses' : 'object_literal.braces'
+  const first = expected.findIndex(([id]) => id === outer)
+  assert.ok(first >= 0, text)
+  const marks = expected.slice(first)
+  assert.deepEqual(full.marks, marks, text)
+  const failure = commaFailure(file, list, call)
+  compareDriverResult(file, row, rule, context, failure)
+  if (call) {
+    compareDelimited(file, view, node, pos, { args: full.tree, stop: view.offset(node.end), trace: full.trace })
+  } else {
+    assert.deepEqual([pos, items.pos, property.pos], [node.pos, list.pos, list.pos].map(view.offset), text)
+    const tree = projectFull(file, layouts, node)
+    assert.deepEqual(full.tree, tree, text)
+    compareTrace(file, full.trace, node)
+    assert.deepEqual(full.trace.map(([goal]) => goal), typeGoals(file, node), text)
+    assert.deepEqual(items.full, { tree: tree.fields[0][1], trace: full.trace.slice(1, -1), marks: marks.slice(1) }, text)
+    compareDriverResult(file, items, 'property_list', context, failure)
+    const [entry] = list
+    if (entry) {
+      const stop = view.offset(entry.end)
+      assert.deepEqual(property.full.tree, projectFull(file, layouts, entry), text)
+      assert.deepEqual(property.full.marks, marks.slice(2).filter(([, , end]) => end <= stop), text)
+      compareTrace(file, property.full.trace, entry)
+      assert.deepEqual(property.full.trace.map(([goal]) => goal), typeGoals(file, entry), text)
+      seen.add(property.full.marks[0][0])
+    } else assert.deepEqual(property.full, { tree: null, trace: [], marks: [] }, text)
+    compareDriverResult(file, property, 'property', context, propertyFailure(file, entry))
+    if (node.multiLine) seen.add('multiLine')
+  }
+  seen.add(failure?.pending ?? failure?.error ?? 'hit')
+  if (!list.length) seen.add('empty')
+  if (list.hasTrailingComma) seen.add('trailing')
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const [context, flags] of functions) {
+    for (const rule of ['arguments', 'object_literal']) {
+      const expected = new Set([1010, 1109, 'miss', 'empty', 'trailing', 'arrow_function'])
+      if (rule === 'object_literal') {
+        for (const label of [1136, 'get_accessor', 'multiLine', 'property.spread', 'property.assignment',
+          'property.shorthand', 'property.default', 'property.getter', 'property.setter', 'property.method']) {
+          expected.add(label)
+        }
+      }
+      if (flags & YieldContext) {
+        for (const label of [1005, 'hit', 'exhausted']) expected.add(label)
+      }
+      const key = [ext, context, rule].join('/')
+      assert.deepEqual(commaCoverage.get(key), expected, key)
+    }
+  }
+}
+
 function primaryBranch(node) {
   if (ts.isParenthesizedExpression(node)) return 'group'
   if (ts.isArrayLiteralExpression(node)) return 'array'
@@ -4596,7 +4703,7 @@ function primaryBranch(node) {
 }
 
 function primaryFailure(file, node, branch) {
-  if (branch === 'object') return { pending: 'property_list' }
+  if (branch === 'object') return commaFailure(file, node.properties, false)
   if (branch === 'new') return { pending: 'member_expression' }
   if (branch === 'class') return { pending: 'class_expression' }
   if (branch === 'function' || (branch === 'name' && node.text === 'async')) return { pending: 'function_expression' }
@@ -4654,7 +4761,7 @@ for (const row of driverPrimaries) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
     if (input === 'new' || code === 1209) failure = { pending: 'member_expression' }
-    if (input === '{a:}') failure = { pending: 'property_list' }
+    if (input === '{a:}') failure = { pending: 'get_accessor' }
     if (input === '()') failure = { pending: 'arrow_function' }
     seen.add(code)
   } else {
@@ -4691,21 +4798,22 @@ for (const row of driverPrimaries) {
     const expected = code && input !== 'new.' ? full : active ? { ...full, marks: full.marks.slice(1) } : primaryMiss
     assert.deepEqual(part.full, expected, text)
     compareDriverResult(file, part, part.rule, context, expected === primaryMiss ? null : failure)
-    seen.add(part.rule + (expected === primaryMiss ? '.miss' : failure ? '.pending' : '.error'))
+    seen.add(part.rule + (expected === primaryMiss ? '.miss' : failure ? '.pending' : code ? '.error' : '.hit'))
   }
 }
 for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
     const expected = new Set([1003, 1010, 1109, 1209, 1488, 'miss.done', 'literal.done', 'this.done',
       'private.done', 'name.done', 'super.done', 'template.done', 'new_target.done', 'group.arrow_function',
-      'array.arrow_function', 'template.arrow_function', 'new.member_expression', 'object.property_list',
+      'array.arrow_function', 'template.arrow_function', 'new.member_expression', 'object.get_accessor',
+      'object.arrow_function',
       'class.class_expression', 'function.function_expression', 'name.function_expression',
       'shallow.lexical', 'shallow.exhausted'])
     for (const rule of ['new_expression', 'object_literal']) {
       for (const label of ['miss', 'pending', 'error']) expected.add(rule + '.' + label)
     }
     if (flags & YieldContext) {
-      for (const label of [1005, 'group.done', 'group.exhausted']) expected.add(label)
+      for (const label of [1005, 'group.done', 'group.exhausted', 'object.done', 'object_literal.hit']) expected.add(label)
     }
     const key = [ext, context].join('/')
     assert.deepEqual(primaryCoverage.get(key), expected, key)

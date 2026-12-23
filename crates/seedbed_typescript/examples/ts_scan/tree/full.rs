@@ -6,7 +6,8 @@ use seedbed_typescript::full::Kind::{
     ParenthesizedExpression, SpreadAssignment, SpreadElement,
 };
 use seedbed_typescript::{
-    ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule, TokenKind, full, scan_bigint,
+    DelimitedRule, ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule, TokenKind,
+    full, scan_bigint,
 };
 
 use super::{identifier_value, numeric_flags, spelling, string_units};
@@ -758,6 +759,8 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "primary_expression_shallow" => (NodeRule::PrimaryExpression, 1),
         "new_expression" => (NodeRule::NewExpression, 10),
         "object_literal" => (NodeRule::ObjectLiteral, 10),
+        "property" => (NodeRule::Property, 8),
+        "property_shallow" => (NodeRule::Property, 1),
         "statement" => (NodeRule::Statement, 2),
         "property_identifier" => (NodeRule::PropertyIdentifier, 1),
         "identifier_reference" => (NodeRule::IdentifierReference, 1),
@@ -889,18 +892,19 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("class_expression")
     } else if matches!(target, Rule::Node(NodeRule::FunctionExpression)) {
         Ok("function_expression")
-    } else if matches!(target, Rule::Items(ItemsRule::PropertyList)) {
-        Ok("property_list")
+    } else if matches!(target, Rule::Node(NodeRule::GetAccessor)) {
+        Ok("get_accessor")
     } else {
         Err(io::Error::other("unexpected pending rule"))
     }
 }
 
-pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::Result<String> {
-    let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
-    let (rule, depth) = match name {
+fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
+    Ok(match name {
         "modifier_list" => (Rule::Items(ItemsRule::ModifierList), 2),
         "array_elements" => (Rule::Items(ItemsRule::ArrayElements), 9),
+        "property_list" => (Rule::Items(ItemsRule::PropertyList), 9),
+        "arguments" => (Rule::Delimited(DelimitedRule::Arguments), 9),
         "automatic_semicolon" => (Rule::Terminator(TerminatorRule::AutomaticSemicolon), 1),
         "for_separator" => (Rule::Terminator(TerminatorRule::ForSeparator), 1),
         "terminator" => (Rule::Terminator(TerminatorRule::Terminator), 2),
@@ -910,7 +914,12 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
             let (node, depth) = node_rule(name)?;
             (Rule::Node(node), depth)
         }
-    };
+    })
+}
+
+pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::Result<String> {
+    let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
+    let (rule, depth) = probe_rule(name)?;
     let request = full::Request {
         pos,
         depth,
@@ -952,8 +961,10 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
                 | NodeRule::PrimaryExpression
                 | NodeRule::NewExpression
                 | NodeRule::ObjectLiteral
+                | NodeRule::Property
                 | NodeRule::Statement
-        ) | Rule::Items(ItemsRule::ArrayElements)
+        ) | Rule::Items(ItemsRule::ArrayElements | ItemsRule::PropertyList)
+            | Rule::Delimited(DelimitedRule::Arguments)
     );
     let result = if incremental {
         full::probe_incremental(src, &mut state, request, rule)
