@@ -58,7 +58,7 @@ alias {v = v} d =
 
 pub elements : {s : List ℕ} {i j : ℕ} {v : View} → types.Series s i j v → Many ts.TypeElement v
 elements types.empty = schema.empty
-elements (types.snoc {k = k} xs _ h) = schema.append (elements xs) ((kinds.signature cap k).1 h)
+elements (types.snoc {k = k} xs _ h _) = schema.append (elements xs) ((kinds.signature cap k).1 h)
 
 abbrev pub Body : Parser → Parser → Type 0
 Body a b = Ready a → (v : View) × types.Shape a.source.now a.end b.end v × Layout 188 v × Output a b v

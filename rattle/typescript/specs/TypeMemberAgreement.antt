@@ -1,8 +1,8 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, inl, inr, refl, ◌≡◌
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, inl, inr, refl, ◌≡◌
 mod TypeMemberAgreement (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
-from Rattle.seedbed_typescript.specs.Fields use join, Output, before, merge, skip
+from Rattle.seedbed_typescript.specs.Fields use join, Output, before, merge, skip, agree
 from Rattle.seedbed_typescript.specs.TreeAction use Builds
 from Rattle.seedbed_typescript.specs.TreeEncoding use vacant
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
@@ -18,6 +18,7 @@ from Rattle.seedbed_typescript.specs.Transitions true use emit, take
 from Rattle.seedbed_typescript.specs.InitialFields cap use annotation-field, value-field
 from Rattle.seedbed_typescript.specs.TypeMembers cap use TypeMember, TypeMemberCalls, MemberKey
 use Rattle.seedbed_typescript.specs.TypeMembers cap as r
+use Rattle.seedbed_typescript.specs.TypeBodyFields cap as bodies
 use Rattle.seedbed_typescript.specs.CompilerFields as schema
 use Rattle.seedbed_typescript.specs.Prediction as pred
 use Rattle.seedbed_typescript.specs.TypeSignatureAgreement cap as sig
@@ -95,3 +96,16 @@ derive {a} {b} (r.property-signature {q} {x} {y} {z} {t} d _ _ end) next cur =
         grind only (assoc (join pre.0 pre.1) pre.2 tail, assoc pre.0 pre.1 (join pre.2 tail)) in
     let fields = schema.property-signature (vars.initializer init.1) pre.3 pre.4 pre.5 (vars.annotation ty.1) in
     (172, xs, grind, rw eq fields, props.final 172 a t b out end)
+
+pub data Checked : View → Type 0 where
+    empty : Checked nil
+    snoc : {pre kids : View} {k start stop : ℕ} → Checked pre → TypeElement k → Layout k kids →
+        Checked (add pre k start stop kids)
+
+pub rows : {s : List ℕ} {i j : ℕ} {xs : View} → bodies.Series s i j xs → Checked xs
+rows bodies.empty = empty
+rows (bodies.snoc {k = k} {kids = kids} pre _ kind d) =
+    let v = derive d.2 d.3 d.4 in
+    let eq = agree d.0 d.1 {x = add nil v.0 d.0.token.start d.1.end v.1}
+        {y = add nil k d.0.token.start d.1.end kids} v.4 d.5 in
+    snoc (rows pre) kind (grind only (eq, v.3))
