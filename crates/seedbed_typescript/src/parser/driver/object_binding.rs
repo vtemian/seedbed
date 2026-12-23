@@ -93,9 +93,9 @@ pub(super) fn after_property(src: &[u8], state: &mut Parser, head: Head, reply: 
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
-    use super::{NodeRule, Rule};
-    use crate::full::{Context, Parser, Request, StageError};
+    use super::super::{probe_incremental, resume};
+    use super::{NodeRule, Rule, Step, start};
+    use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, ParseError};
 
     const OBJECT: Rule = Rule::Node(NodeRule::ObjectBindingPattern);
@@ -139,6 +139,81 @@ mod tests {
                 LexError::UnterminatedComment { offset: 3 }
             )))
         ));
+        assert_eq!(state.log.checkpoint(), 0);
+    }
+
+    fn with_shorthand(src: &[u8], state: &mut Parser, count: usize) -> Step {
+        let mut inner = request(3);
+        inner.context.allow_in = false;
+        let mut step = start(src, state, inner);
+        for _ in 0..count {
+            let Step::Call(Rule::Node(NodeRule::BindingProperty), child, frame) = step else {
+                panic!("expected a property call")
+            };
+            assert_eq!(child.depth, inner.depth);
+            assert!(child.context.allow_in);
+            let target = Rule::Node(NodeRule::BindingElement);
+            let reply = probe_incremental(src, state, child, target);
+            step = resume(src, state, frame, reply);
+        }
+        step
+    }
+
+    #[test]
+    fn only_a_comma_requests_another_property() {
+        for (src, count, stop, trailing, tokens) in [
+            (" { }", 0, 2, false, 2),
+            (" { x }", 1, 4, false, 3),
+            (" { x, }", 1, 5, true, 4),
+            (" { x, y }", 2, 7, false, 5),
+        ] {
+            let mut state = Parser::empty(Mode::Tsx);
+            let src = src.as_bytes();
+            let mut step = with_shorthand(src, &mut state, count);
+            if count == 0 || trailing {
+                let Step::Call(Rule::Node(NodeRule::BindingProperty), child, frame) = step else {
+                    panic!("expected a final property attempt")
+                };
+                assert_eq!(child.pos, stop);
+                let miss = StageError::Parse(ParseError::Miss);
+                step = resume(src, &mut state, frame, Err(miss));
+            }
+            let Step::Done(Ok(Value::Node(value))) = step else {
+                panic!("expected a completed object pattern")
+            };
+            let parent = state.node(value.id).unwrap();
+            let Kind::ObjectBindingPattern(items) = &parent.kind else {
+                panic!("expected object items")
+            };
+            assert!(!parent.context.allow_in);
+            assert_eq!((parent.span.start, parent.span.stop), (1, src.len()));
+            assert_eq!((items.span.start, items.span.stop), (2, stop));
+            assert_eq!(items.values.len(), count);
+            assert_eq!(items.trailing_comma, trailing);
+            assert_eq!(state.log.checkpoint(), tokens);
+        }
+    }
+
+    #[test]
+    fn missing_close_and_pending_after_comma_keep_distinct_cursors() {
+        let mut state = Parser::empty(Mode::Ts);
+        assert!(matches!(
+            with_shorthand(b"{x  y}", &mut state, 1),
+            Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                offset: 2
+            })))
+        ));
+        let mut state = Parser::empty(Mode::Tsx);
+        let src = b"{x,}";
+        let Step::Call(target, child, frame) = with_shorthand(src, &mut state, 1) else {
+            panic!("expected a property after the comma")
+        };
+        let reply = probe_incremental(src, &mut state, child, target);
+        let Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::BindingProperty)))) =
+            resume(src, &mut state, frame, reply)
+        else {
+            panic!("expected pending property")
+        };
         assert_eq!(state.log.checkpoint(), 0);
     }
 }

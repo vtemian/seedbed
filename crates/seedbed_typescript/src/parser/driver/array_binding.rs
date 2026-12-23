@@ -166,6 +166,52 @@ mod tests {
     }
 
     #[test]
+    fn nested_patterns_close_with_elision_rest_and_yield_default() {
+        let src = b"[[x=yield],,...[y],]";
+        let mut state = Parser::empty(Mode::Tsx);
+        let mut q = request(8);
+        q.context.yield_context = true;
+        let Ok(Value::Node(root)) = probe_incremental(src, &mut state, q, ARRAY) else {
+            panic!("expected nested array bindings")
+        };
+        let Kind::ArrayBindingPattern(items) = &state.node(root.id).unwrap().kind else {
+            panic!("expected array items")
+        };
+        assert_eq!(items.values.len(), 3);
+        assert!(items.trailing_comma);
+        let first = state.node(items.values[0]).unwrap();
+        let Kind::BindingElement { name, .. } = first.kind else {
+            panic!("expected an array binding element")
+        };
+        let Kind::ArrayBindingPattern(inner) = &state.node(name).unwrap().kind else {
+            panic!("expected the first nested array")
+        };
+        let item = state.node(inner.values[0]).unwrap();
+        let Kind::BindingElement {
+            initializer: Some(id),
+            ..
+        } = item.kind
+        else {
+            panic!("expected a nested default")
+        };
+        assert!(matches!(
+            state.node(id).unwrap().kind,
+            Kind::YieldExpression(None, None)
+        ));
+        let hole = state.node(items.values[1]).unwrap();
+        assert!(matches!(hole.kind, Kind::OmittedExpression));
+        assert_eq!((hole.span.start, hole.span.stop), (11, 11));
+        assert!(matches!(
+            state.node(items.values[2]).unwrap().kind,
+            Kind::BindingElement {
+                dot_dot_dot_token: Some(_),
+                ..
+            }
+        ));
+        assert_eq!(state.log.checkpoint(), 14);
+    }
+
+    #[test]
     fn opener_misses_and_committed_errors_use_the_entry_cursors() {
         let mut state = Parser::empty(Mode::Ts);
         assert!(matches!(
