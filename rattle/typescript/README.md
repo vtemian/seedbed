@@ -261,6 +261,15 @@ the previous parse could not have stopped. This excludes a left-nested
 chain of exponentiations. Parentheses and type assertions can reset the
 left-edge constraint.
 
+[AssignmentFields](specs/AssignmentFields.antt) follows the recursive
+`parse_expr` calls, including the calls from expression-bodied arrows.
+Starting at a valid cursor with a well-formed preceding forest, success
+produces a binary tree as above, a yield with its optional star and
+operand, an assignment, a conditional or an arrow. A conditional has a
+test, a question mark, a true arm, a colon and a false arm. Swapping the
+arms failed verification. Arrows carry their signature and either an
+expression or a braced statement list.
+
 Paths through function and class expressions and other field roles
 remain open. Language coverage
 and contextual rescanning relative to TypeScript 5.9.3 remain separate

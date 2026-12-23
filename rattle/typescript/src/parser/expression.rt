@@ -11,6 +11,7 @@ ghost { use Rattle.seedbed_typescript.specs.Arrows as arrow };
 ghost { use Rattle.seedbed_typescript.specs.ArrowFields as arrow_fields };
 ghost { use Rattle.seedbed_typescript.specs.SignatureFields as signature };
 ghost { use Rattle.seedbed_typescript.specs.Assignments as assign };
+ghost { use Rattle.seedbed_typescript.specs.AssignmentFields as operand_fields };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
 ghost { use Rattle.seedbed_typescript.specs.Unary as unary };
@@ -43,6 +44,7 @@ pub(super) fn parse_sequence(p: &mut Parser) -> Step
 pub(super) fn parse_expr(p: &mut Parser, allow_return_type: bool) -> Step
     ensures derivation { assign.Derive (assign.assignment-in allow_return_type) p.old p.new result }
     ensures run { links.Run (links.operand-in allow_return_type p.old p.new result) }
+    ensures fields { result ≡ Ok tt → operand_fields.Meaning 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds expr.Expression p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

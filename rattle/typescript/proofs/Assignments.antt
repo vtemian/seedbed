@@ -2,6 +2,7 @@ from RattleGenerated.Prelude use ThisTarget
 mod Assignments {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Assignments as rule
+use Rattle.seedbed_typescript.specs.AssignmentFields 256 as fields
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from RattleGenerated.Prelude use inl, inr, Ok, Err, true, false
@@ -212,3 +213,8 @@ pub parser-expression-parse_expr-returns-clause-derivation :
     needs.parser-expression-parse_expr-returns-clause-derivation-goal
 parser-expression-parse_expr-returns-clause-derivation known =
     links.project (parser-expression-parse_expr-returns-clause-run known)
+
+pub parser-expression-parse_expr-returns-clause-fields :
+    needs.parser-expression-parse_expr-returns-clause-fields-goal
+parser-expression-parse_expr-returns-clause-fields known = λ _.
+    fields.derive (parser-expression-parse_expr-returns-clause-run known)
