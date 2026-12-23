@@ -5126,12 +5126,14 @@ for (const row of driverAngles) {
     const semicolon = view.offset(text.indexOf(';'))
     checkFirstError(file, 1005, semicolon, 'syntaxError')
     if (probe) {
-      const arg = file.statements[0].type.typeArguments[0]
+      const fixed = parse(name, text.replace(' ;', '>;'))
+      const arg = fixed.statements[0].type.typeArguments[0]
       const start = Number(first.split('\t')[1])
       const end = view.offset(arg.end)
-      const items = { span: [start + 1, end], values: [projectFull(file, layouts, arg)], trailingComma: false }
+      assert.equal(file.statements[0].type.typeArguments[0].end, arg.end, text)
+      const items = { span: [start + 1, end], values: [projectFull(fixed, layouts, arg)], trailingComma: false }
       const marks = [[rule + '.list', pos, end], ['type_argument.type', start + 1, end],
-        ...typeMarks(file, view, arg, undefined, false, true)]
+        ...typeMarks(fixed, sourceView(fixed), arg, undefined, false, true)]
       const trace = [['typeDelimiter', first], ['normal', scan(start + 1, 'normal')]]
       assert.deepEqual(full, { tree: { span: [start, end], items }, trace, marks }, text)
     } else assert.deepEqual(full, { tree: { error: 'syntaxError', offset: semicolon }, trace: [], marks: [] }, text)
