@@ -101,7 +101,7 @@ private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     route src s q d r ⦃ v out => StagePost (ValueRel (specSource src)) s v out
       (Initial.run Full.grammar (specSource src) q.depth.val r ctx q.pos.val) ⦄ := by
   unfold Full.available at ha
-  split at ha <;> subst_vars
+  split at ha
   · exact liftNode_spec (primary.parse_binding_identifier_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (primary.parse_property_identifier_spec src s q ctx hm hc h h32)
   · exact liftNode_spec (primary.parse_label_identifier_spec src s q ctx hm hc h h32)
