@@ -59,7 +59,8 @@ private theorem modifier_spec (pos : Nat) (h : Ready src s t lead ctx first)
       rw [Initial.bindReply_pure]
       exact opening_spec pos (stay h more post.1) start rfl
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨h.ext.trans more, ?_⟩
     case TooLarge => exact post
@@ -69,8 +70,9 @@ private theorem modifier_spec (pos : Nat) (h : Ready src s t lead ctx first)
     have ready := h.move span.stop more low high (tr := tr) seen
     have atWord : Full.forModifier (specSource src) ctx lead.q.pos.val =
         .hit (full.loopAwait (Full.Flags.ofContext ctx) (some span)) span.stop.val tr := by
-      rw [Full.forModifier, hit, eq]
-      simp [Initial.bindReply, Initial.optReply, Initial.Derivation.append, full.loopAwait] <;> rfl
+      rw [Full.forModifier, hit]
+      simp [eq, Initial.bindReply, Initial.optReply, Initial.Derivation.append, full.loopAwait]
+      rfl
     unfold Full.forModifier at atWord
     simp only [ForGoal, HeadResult, atWord, Full.import_bind_hit, Full.prependReply_append,
       advance_eq, Std.bind_ok]
@@ -89,7 +91,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [import_token.Mode.read, show specTokenKind .KwFor = .kwFor by rfl] at post
   cases r with
   | Err err =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases err

@@ -59,24 +59,27 @@ theorem emit_spec (h : Ready src s t lead ctx first) (start : head.keyword.span.
   unfold full.Means at body
   cases valid with
   | classic _ _ a b c =>
-    rw [emit]
+    simp only [emit, Std.bind_ok]
     apply loops.emit_spec h
     unfold Resolved at a b c
     rw [full.decodeNode, ite_eq_left ⟨h.lo, h.hi⟩]
-    simp [h.context, a, b, c, body, Full.ForHead.build, start, stop] <;> rfl
+    simp [h.context, a, b, c, body, Full.ForHead.build, start, stop]
+    rfl
   | keys _ _ present a b =>
-    rw [emit]
+    simp only [emit, Std.bind_ok]
     apply loops.emit_spec h
     unfold full.Means at a b
     rw [full.decodeNode, ite_eq_left ⟨h.lo, h.hi⟩]
-    simp [h.context, a, b, present, body, Full.ForHead.build, start, stop] <;> rfl
+    simp [h.context, a, b, present, body, Full.ForHead.build, start, stop]
+    rfl
   | values _ aw present a b =>
-    rw [emit]
+    simp only [emit, Std.bind_ok]
     apply loops.emit_spec h
     unfold full.Means at a b
     rw [full.decodeNode, ite_eq_left ⟨h.lo, h.hi⟩]
     simp [h.context, full.fullFlags_project, aw, a, b, present, body,
-      Full.ForHead.build, start, stop] <;> rfl
+      Full.ForHead.build, start, stop]
+    rfl
 
 theorem stay (h : Ready src s t lead ctx first) (more : full.Extends t u)
     (same : u.log.tokens = t.log.tokens) : Ready src s u lead ctx first :=

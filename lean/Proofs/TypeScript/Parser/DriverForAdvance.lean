@@ -76,7 +76,7 @@ theorem body_spec (h : Ready src s t lead ctx first)
     child lead (.Body tail) ⦃ next => Goal src s lead (Initial.prependReply first
       (Initial.bindReply (Full.branchBody (specSource src) ctx lead.q.pos.val (read src lead))
         (Full.forBuild ctx head partValue))) next t ⦄ := by
-  simp only [child, Std.bind_ok, WP.spec_ok]
+  simp only [child, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t lead.q (.Node .Statement) ctx rfl h.mode h.context h.ext.2.1)
   intro r u post
@@ -94,7 +94,7 @@ theorem body_spec (h : Ready src s t lead ctx first)
     have built := emit_spec ready start (valid.grow more) resolved last
     simpa [resume, cursor.unpack, advance_eq, hit, Full.recoverExpression, Initial.choiceReply,
       Initial.bindReply, Full.forBuild, valid.selected, Initial.prependReply, Initial.Derivation.append]
-        using built
+        using! built
 
 theorem close_spec (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (valid : tail.Valid src t ctx head partValue) :

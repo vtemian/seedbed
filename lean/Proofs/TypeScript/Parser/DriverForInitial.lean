@@ -68,7 +68,7 @@ theorem initial_spec (pos : Nat) (h : Ready src s t lead ctx first)
     (start : kw.span.start = lead.start.val) (awaited : full.loopAwait (.ofContext ctx) modifier = aw) :
     child lead (.Initial modifier) ⦃ next => ForGoal src s lead ctx pos first
       (Full.forInitial (specSource src) ctx (read src lead) kw aw lead.q.pos.val) next t ⦄ := by
-  simp only [child, Std.bind_ok, WP.spec_ok]
+  simp only [child, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t lead.q (.Node .ForInit) ctx rfl h.mode h.context h.ext.2.1)
   intro r u post
@@ -90,7 +90,7 @@ theorem initial_spec (pos : Nat) (h : Ready src s t lead ctx first)
     have ready := h.move item.stop more (valid.lo.trans valid.gap) valid.bound (tr := tr) seen
     have target : Resolved src u (some item.node.id) (some v) :=
       Option.map_eq_some_iff.mpr ⟨v, valid.node_rel.2.2, rfl⟩
-    simp only [ForGoal, HeadResult, resume, unpacked, advance_eq, Std.bind_ok, hit, valid.end_eq,
+    simp only [HeadResult, resume, unpacked, advance_eq, Std.bind_ok, hit, valid.end_eq,
       Initial.optReply, Full.import_bind_hit, Full.prependReply_append]
     exact part_spec pos ready start awaited target
 
