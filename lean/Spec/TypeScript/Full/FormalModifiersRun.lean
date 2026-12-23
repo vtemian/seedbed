@@ -26,8 +26,8 @@ theorem eval_formalModifiers :
     eval src call ctx pos formalModifiers =
       formalModifiersReply src ctx pos
         (eval src call (ctx.enter .parameterModifiers) pos (modifierGroups (r := .parameter))) := by
-  rw [formalModifiers, eval_tag, ite_eq_left (by rfl), eval, eval, eval_within,
-    formalModifiersReply]
+  unfold formalModifiersReply
+  rw [formalModifiers, eval_tag, ite_eq_left (by rfl), eval, eval, eval_within]
   cases eval src call (ctx.enter .parameterModifiers) pos (modifierGroups (r := .parameter)) with
   | fail => rfl
   | hit mods next first =>
@@ -35,11 +35,10 @@ theorem eval_formalModifiers :
     cases scan src next .normal ctx.mode with
     | error => rfl
     | ok t =>
-      by_cases accept : formalLead ctx t.kind = true
-      · unfold formalLead at accept
-        simp only [formalLead, if_pos accept, markReply, Derivation.append, List.append_nil]
-      · unfold formalLead at accept
-        simp only [formalLead, if_neg accept, markReply]
+      cases accept : formalLead ctx t.kind <;>
+        unfold formalLead at accept <;>
+        simp only [formalLead, accept, Bool.false_eq_true, ↓reduceIte, markReply, Derivation.append,
+          List.append_nil]
 
 theorem formalModifiersReply_scan {groups : Reply (Items Node)} {mods : Items Node} {t : Token}
     {first : Derivation} (hit : formalModifiersReply src ctx pos groups = .hit (mods, t) q first) :
