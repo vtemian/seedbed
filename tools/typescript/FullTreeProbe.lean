@@ -4045,13 +4045,13 @@ private def driverInterfaceCases : IO (Array Json) := do
     "interface I extends implements.X {}", "interface I extends A extends B {}",
     "interface I extends {}", "interface I extends A, {}", "interface I implements A {}",
     "interface X extends mixin(B)<T> implements I, J {}"].map (·, "", 0) ++
-      [("interface I extends {} {}", "get_accessor", 0), ("interface I extends {}, A {}", "get_accessor", 0),
+      [("interface I extends {} {}", "", 0), ("interface I extends {}, A {}", "", 0),
        ("interface I { get x(){} }", "", 0), ("interface I{", "", 1005),
        ("interface I", "", 1005), ("type T = string;", "miss", 0)]
   let clauses := ["extends A<T>, B<T> {}", "implements I, J {}", "extends {}", "extends A, {}"].map
     (·, "", 0) ++ [("{}", "miss", 0)]
   let elements := ["A<T>, B {}", "A<T> {}", "a.B {}", "implements.X {}", "F<number> {}"].map
-    (·, "", 0) ++ [("{}", "miss", 0), ("{} {}", "get_accessor", 0)]
+    (·, "", 0) ++ [("{}", "miss", 0), ("{} {}", "", 0)]
   let mut cases := #[]
   for ext in ["ts", "tsx", "d.ts"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)

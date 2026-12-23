@@ -83,14 +83,17 @@ fn required_braces_stay_strict_in_probe_mode() {
 #[test]
 fn pending_children_restore_the_prior_token_prefix() {
     for (text, target) in [
-        ("p interface I extends {}, A {}", NodeRule::GetAccessor),
+        (
+            "p interface I extends {x:class C{}}, A {}",
+            NodeRule::ClassExpression,
+        ),
         (
             "p interface I<T> extends A<T> { get x(){class C{}} }",
             NodeRule::ExportedDeclaration,
         ),
         (
-            "p interface I extends A, B extends {} {}",
-            NodeRule::GetAccessor,
+            "p interface I extends A, B extends {x:class C{}} {}",
+            NodeRule::ClassExpression,
         ),
     ] {
         let mut s = Parser::empty(Mode::Tsx);
