@@ -68,7 +68,7 @@ theorem variableLeadLook (hs : scan src pos .normal ctx.mode = .ok word) :
     have changeStart (a : Reply Token) (b : Bool)
         (eq : lookReply pos a = declarationCheck pos b) :
         lookReply start a = declarationCheck start b := by
-      cases a <;> cases b <;> simp [lookReply, declarationCheck] at eq ⊢ <;> exact eq
+      cases a <;> cases b <;> simp [lookReply, declarationCheck] at eq ⊢; exact eq
     apply changeStart
     rw [look, variableAhead, hs]
     simp only [hv]

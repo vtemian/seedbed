@@ -38,7 +38,7 @@ theorem control_opt (p : Nat) (a : Reply Node) (next : Option Node → Nat → R
   | fail why =>
     cases why <;> try rfl
     simp only [optReply, import_bind_hit]
-    cases next none p <;> simp [prependReply, Derivation.append]
+    cases next none p <;> simp [controlStep, prependReply, Derivation.append]
   | hit => exact import_bind_hit ..
 
 theorem control_cut (p : Nat) (a : Reply Node) (next : Node → Nat → Reply Node) :
