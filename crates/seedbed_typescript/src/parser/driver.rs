@@ -47,6 +47,10 @@ mod expression_cursor_tests;
 mod expression_statement;
 mod for_binding;
 mod for_loop;
+mod function_signature;
+mod functions;
+#[cfg(test)]
+mod functions_tests;
 mod generic_arrow_head;
 mod groups;
 mod groups_join;
@@ -243,6 +247,8 @@ enum SignatureFrame {
     MemberBody(Request, parameter::Front, type_member::Phase),
     Named(named_signature::Phase),
     Accessor(accessor_signature::Phase),
+    FunctionName(functions::Name),
+    Function(function_signature::Phase),
     IndexParameters(index_signature::Lead),
     IndexAnnotation(index_signature::Tail),
     Signature(signature::Phase),
@@ -712,6 +718,8 @@ fn enter_types(
         Rule::Node(NodeRule::IndexSignature) => index_signature::start(src, state, inner),
         Rule::Node(NodeRule::CallSignature) => signature::start(src, state, inner),
         Rule::Node(NodeRule::AccessorSignature) => accessor_signature::start(src, state, inner),
+        Rule::Node(NodeRule::FunctionDeclaration) => functions::start(src, state, inner, false),
+        Rule::Node(NodeRule::FunctionExpression) => functions::start(src, state, inner, true),
         Rule::Node(NodeRule::ConstructorType) => callable::construct(src, state, inner),
         Rule::Node(NodeRule::IntersectionType) => {
             type_series::start(src, state, inner, type_series::Level::Intersection)
@@ -908,6 +916,8 @@ fn resume_signature(src: &[u8], state: &mut Parser, frame: SignatureFrame, reply
             index_signature::after_annotation(src, state, tail, reply)
         }
         SignatureFrame::Accessor(phase) => accessor_signature::resume(src, state, phase, reply),
+        SignatureFrame::FunctionName(name) => functions::resume(state, name, reply),
+        SignatureFrame::Function(phase) => function_signature::resume(src, state, phase, reply),
         SignatureFrame::TypeMembers(head) => type_members::after_item(src, state, head, reply),
         SignatureFrame::Signature(phase) => signature::resume(src, state, phase, reply),
         SignatureFrame::MemberSignature(q) => type_member::after_signature(src, state, q, reply),

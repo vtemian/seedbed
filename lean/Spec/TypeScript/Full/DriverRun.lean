@@ -116,6 +116,7 @@ def driverRules : Rule → Bool
   | .index_parameters => true
   | .call_signature => true
   | .accessor_signature => true
+  | .function_expression | .function_declaration => true
   | .constructor_type => true
   | .conditional_type => true
   | .type => true

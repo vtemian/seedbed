@@ -394,8 +394,11 @@ mod tests {
             ("p new C(x=>{class C{}})", NodeRule::ExportedDeclaration),
             ("p class C {}", NodeRule::ClassExpression),
             ("p @d class C {}", NodeRule::ClassExpression),
-            ("p function(){}", NodeRule::FunctionExpression),
-            ("p async", NodeRule::FunctionExpression),
+            ("p function(){class C{}}", NodeRule::ExportedDeclaration),
+            (
+                "p async function*(){class C{}}",
+                NodeRule::ExportedDeclaration,
+            ),
         ] {
             let src = text.as_bytes();
             let mut state = Parser::empty(Mode::Tsx);
