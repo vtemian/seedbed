@@ -32,9 +32,14 @@ def driverRules : Rule → Bool
   | .argument => true
   | .array_elements => true
   | .array_literal => true
+  | .tuple_type => true
+  | .type_literal => true
   | .object_literal => true
   | .new_expression => true
+  | .mapped_type => true
   | .primary_expression => true
+  | .parenthesized_type => true
+  | .primary_type => true
   | .property => true
   | .property_list => true
   | .arguments => true

@@ -36,8 +36,12 @@ import Proofs.TypeScript.Parser.DriverTemplateSpan
 import Proofs.TypeScript.Parser.DriverArrayElement
 import Proofs.TypeScript.Parser.DriverArrayElements
 import Proofs.TypeScript.Parser.DriverArrayLiteral
+import Proofs.TypeScript.Parser.DriverCompound
 import Proofs.TypeScript.Parser.DriverPrimary
+import Proofs.TypeScript.Parser.DriverTypeGroup
+import Proofs.TypeScript.Parser.DriverTypePrimary
 import Proofs.TypeScript.Parser.DriverConstructor
+import Proofs.TypeScript.Parser.DriverMapped
 import Proofs.TypeScript.Parser.DriverCommaStart
 import Spec.TypeScript.Full.IncrementalGrowth
 open Aeneas Aeneas.Std Result
@@ -108,9 +112,16 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     let next ← array.elements s q
     ok (next, s)
   | .array_literal => array.literal src s q .Array
+  | .tuple_type => compound.start src s q .Tuple
+  | .type_literal => compound.start src s q .Literal
   | .object_literal => array.literal src s q .Object
   | .new_expression => constructor.start src s q
+  | .mapped_type => mapped.start src s q
   | .primary_expression => atom.start src s q
+  | .parenthesized_type => type_group.start src s q
+  | .primary_type => do
+    let next ← type_primary.start q
+    ok (next, s)
   | .property => array.spread src s q .Property
   | .property_list => do
     let step ← comma.properties src s q
@@ -268,9 +279,14 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact result
   · exact array.elements_spec src s q ctx hm hc h ih
   · exact array.literal_spec src s q .Array ctx hm hc h h32 ih
+  · exact compound.start_spec src s q .Tuple ctx hm hc h h32 ih
+  · exact compound.start_spec src s q .Literal ctx hm hc h h32 ih
   · exact array.literal_spec src s q .Object ctx hm hc h h32 ih
   · exact constructor.start_spec src s q ctx hm hc h h32 ih
+  · exact mapped.start_spec src s q ctx hm hc h h32 ih
   · exact atom.start_spec src s q ctx hm hc h h32 ih
+  · exact type_group.start_spec src s q ctx hm hc h h32 ih
+  · exact type_primary.start_spec src s q ctx hm hc h ih
   · exact array.spread_spec src s q .Property ctx hm hc h h32 ih
   · exact comma.properties_spec src s q ctx hm hc h ih
   · exact comma.arguments_spec src s q ctx hm hc h ih
