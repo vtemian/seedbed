@@ -23,7 +23,8 @@ theorem binaryOperator_progress (progress : ArrayProgress src child)
     (selected : ops.find? (fun x => t.kind == x.op.token) = some op)
     (hit : child t.span.stop = .hit value stop tr) :
     pos < stop ∧ stop ≤ src.length := by
-  have hk : t.kind = op.op.token := eq_of_beq (List.find?_some selected)
+  have picked := List.find?_some selected
+  have hk : t.kind = op.op.token := eq_of_beq picked
   have token := scan_progress hs (by rw [hk]; exact op.op.token_ne_eof)
   have right := progress token.2 hit
   exact ⟨Nat.lt_trans token.1 right.1, right.2⟩

@@ -47,8 +47,9 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
         simp [Initial.Derivation.append, ht]
       | some op =>
         simp only [Option.isSome, ↓reduceIte, hc]
+        have picked := List.find?_some selected
         step with record_operator_spec ctx op.op ext.2.1 h32 scan
-          (eq_of_beq (List.find?_some selected)) as ⟨r, u, answer⟩
+          (eq_of_beq picked) as ⟨r, u, answer⟩
         obtain ⟨more, post⟩ := answer
         have grow := ext.trans more
         cases r with
