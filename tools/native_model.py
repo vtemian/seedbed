@@ -661,6 +661,68 @@ def expression_entry(target):
           }))
 
 
+def keyword_loop(target):
+    add = """fn add_keyword_item(
+    state: &Parser,
+    sequence: KeywordGather,
+    item_pos: usize,
+    value: NodeId,
+    end: usize,
+) -> KeywordGather"""
+    paths(target, "parser/argument", "add_keyword_item", add, "KeywordLoop", "Add", "add_keyword_model",
+          (), ("state.now", "sequence", "item_pos", "value", "end"), evidence="(grind default_tactic)")
+    signature = """fn repeat_keywords(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    which: KeywordItem,
+    sequence: KeywordGather,
+) -> Result<KeywordGather, ParseError>"""
+    args = ("source.now", "state.old", "budget", "which", "sequence")
+    ensure_model(target, "parser/argument", signature, "KeywordLoop", "Repeat", (*args, "state.new"), recursive=True)
+    module = "Rattle.seedbed_python.specs.KeywordLoop"
+    inv = target / "proofs/Invariants.antt"
+    old = """parser-argument-repeat_keywords = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;"""
+    initial = " ".join(f"now.args.{arg}" for arg in args)
+    new = old[:-1] + f" ×\n      TrackWords {initial} now.state.old now.sequence;"
+    inv.write_text(f"from {module} use Track as TrackWords\n" + link.replace_once(inv.read_text(), old, new))
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    call = """known.loop-found.state known.loop-found.sequence
+    known.borrow-comma_keyword_item.new known.comma_keyword_item-found.result
+    known.loop-found.invariant.1 known.comma_keyword_item-found.ensures.argument"""
+    end = f"end_keywords {inputs} known.args.state.new _\n    {call}"
+    proofs = {
+        "loop-found-init": f"(grind default_tactic, begin_keywords {inputs})",
+        "loop-found-preserved": f"""(grind only (known.loop-found.invariant.0,
+    known.comma_keyword_item-found.ensures.frame), keep_keyword {inputs}
+    {call} known.in-Some.field-0 known.add_keyword_item-sequence.result
+    (grind only (known.in_ok-found.is, known.in-Some.is)) known.if-end-end.is
+    (grind only (known.if-end-end.is, known.ranges-found-field-0-end.value, known.wide_words.address_space))
+    known.add_keyword_item-sequence.ensures.progress
+    (grind only (known.item_pos.is, known.add_keyword_item-sequence.ensures.model)))""",
+        "returns-in_err-found-clause-model": f"""{end}
+    (λ _. inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))""",
+        "returns-clause-model": f"""{end}
+    (λ _. inr (elim known.after-match-found-2.branch [
+      | inl way ↦ inr (way.in-Some.field-0, grind default_tactic, inl (way.if-end-end.is, (refl, known.end-state)))
+      | inr way ↦ inl (grind default_tactic, (refl, known.end-state))
+    ]))""",
+    }
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    use = f"from {module} use begin_keywords, keep_keyword, end_keywords\n"
+    text = link.replace_once(lib.read_text(), needs, use + needs)
+    for ending, proof in proofs.items():
+        goal = f"parser-argument-repeat_keywords-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def keyword_arguments(target):
     header = "fn named_keyword(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
     finish = """(known.element-value.value, grind only (known.element-value.is, known.deref.ensures.value),
@@ -5555,7 +5617,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
-               "HandlerChoice", "GatherLoop", "TryStatement", "Decorators", "KeywordArgument",
+               "HandlerChoice", "GatherLoop", "TryStatement", "Decorators", "KeywordArgument", "KeywordLoop",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -5680,6 +5742,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     named_expressions(target)
     argument_items(target)
     keyword_arguments(target)
+    keyword_loop(target)
     augassign(target)
     single_node(target)
     constants(target)

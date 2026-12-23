@@ -398,6 +398,28 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_keyword_loop_extends_only_the_selected_list_on_an_advancing_hit(self):
+        source = self.root / "src/parser/argument.rt"
+        original = (native_model.link.RATTLE / "src/parser/argument.rt").read_text()
+        source.write_text(original)
+        inv = self.lib.with_name("Invariants.antt")
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.keyword_loop(self.root)
+        proof = self.lib.read_text()
+        self.assertIn("now.args.which now.args.sequence now.state.old now.sequence", inv.read_text())
+        self.assertIn("add_keyword_item-returns-clause-model known = add_keyword_model", proof)
+        for suffix, op in (("loop-found-init", "begin_keywords"), ("loop-found-preserved", "keep_keyword"),
+                           ("returns-in_err-found-clause-model", "end_keywords"), ("returns-clause-model", "end_keywords")):
+            key = f"parser-argument-repeat_keywords-{suffix} known = "
+            body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+            self.assertIn(f"{op} known.args.source.now known.args.state.old known.args.budget known.args.which", body)
+            self.assertEqual("known.comma_keyword_item-found.ensures.argument" in body, op != "begin_keywords")
+            self.assertEqual("known.add_keyword_item-sequence.ensures.model" in body, op == "keep_keyword")
+            self.assertEqual("known.item_pos.is" in body, op == "keep_keyword")
+            self.assertEqual("known.after-match-found-2.branch" in body, suffix == "returns-clause-model")
+        self.assertEqual(port_runtime.erase("parser/argument", original).split(),
+                         port_runtime.erase("parser/argument", source.read_text()).split())
+
     def test_keyword_arguments_select_the_spread_rule_only_after_a_named_miss(self):
         source = self.root / "src/parser/argument.rt"
         original = (native_model.link.RATTLE / "src/parser/argument.rt").read_text()

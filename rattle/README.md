@@ -986,6 +986,13 @@ On a miss the first mode permits a starred expression, the second
 a double star followed by an expression with no keyword name.
 A missing comma stops the separated rule before either mode runs.
 
+`linked/KeywordLoop.antt` compares `add_keyword_item` and
+`repeat_keywords`. After a comma, an advancing hit tests the first
+token of the item in the returned parser. A star appends to the
+starred list. Other tokens append to the keyword list. The proof
+tracks the order and capacity of the selected list, preserves the
+other list and propagates the final parser even on a miss or error.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the
