@@ -123,7 +123,7 @@ mapped_parameter	composition	derivation=Links.MappedParameter,compiler=MappedAgr
 parse_mapped	composition	derivation=Links.Mapped,compiler=MappedAgreement.Meaning	MappedDriver.total
 parse_type_body	composition	derivation=Links.TypeBody,compiler=SignatureAgreement.Body	TypeBodyDriver.total
 parse_members	composition	derivation=Links.Members	TypeBodyDriver.members
-parse_index_signature	composition	derivation=Links.IndexSignature	ParameterListDriver.index
+parse_index_signature	composition	derivation=Links.IndexSignature,compiler=MemberAgreement.Indexed	ParameterListDriver.index
 parse_member	composition	derivation=Links.TypeMember	TypeMemberDriver.total
-parse_signature	composition	derivation=Links.Signature	TypeSignatureDriver.total
+parse_signature	composition	derivation=Links.Signature,compiler=TypeSignatureAgreement.Meaning	TypeSignatureDriver.total
 member_end	terminal	transition=Grammar.MemberEnd	TerminalDriver.member

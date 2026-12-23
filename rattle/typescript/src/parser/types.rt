@@ -1,5 +1,7 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.MemberAgreement as checked_members };
+ghost { use Rattle.seedbed_typescript.specs.TypeSignatureAgreement as checked_signature };
 ghost { use Rattle.seedbed_typescript.specs.GenericAgreement as generic_schema };
 ghost { use Rattle.seedbed_typescript.specs.GenericTailAgreement as tail_schema };
 ghost { from native.List use get_or };
@@ -1371,6 +1373,7 @@ pub(super) fn is_index_signature(p: &Parser) -> bool
 pub(super) fn parse_index_signature(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { links.IndexSignature mark p.old p.new result }
     ensures fields { result ≡ Ok tt → properties.IndexField 256 mark p.old p.new }
+    ensures compiler { result ≡ Ok tt → checked_members.Indexed 256 mark p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark 182 p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
@@ -1463,6 +1466,7 @@ fn parse_member(p: &mut Parser) -> Step
 #[total]
 fn parse_signature(p: &mut Parser, mark: Mark, kind: usize) -> Step
     ensures derivation { links.Signature mark kind p.old p.new result }
+    ensures compiler { result ≡ Ok tt → checked_signature.Meaning 256 mark kind p.old p.new }
     ensures form { result ≡ Ok tt → forms.Root mark kind p.new × length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

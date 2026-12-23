@@ -85,12 +85,12 @@ abbrev pub IndexField : Mark → Parser → Parser → Type 0
 IndexField m a b = (first : Parser) (pre : View) → m ≡ mark first → Output first a pre → Ready a →
     (xs : View) × Indexed a.source.now xs × Builds first b 182 (join pre xs)
 
-final : (first x b : Parser) {v : View} → Output first x v → MemberEnd (mark first) 182 x b (Ok tt) →
-    Builds first b 182 v
-final first x b out (inl d) =
+pub final : (k : ℕ) (first x b : Parser) {v : View} → Output first x v → MemberEnd (mark first) k x b (Ok tt) →
+    Builds first b k v
+final k first x b out (inl d) =
     let y = skip x b.token b.line in
-    finish first y b 182 (before first x y out (d.1, refl)) d.2
-final first x b out (inr d) = finish first x b 182 out d.2
+    finish first y b k (before first x y out (d.1, refl)) d.2
+final k first x b out (inr d) = finish first x b k out d.2
 
 pub index : {m : Mark} {a b : Parser} {r : Step} → (d : Index m a b r) →
     ((g : Goal) → Need (IndexSignatureCalls d) g → Run g) → r ≡ Ok tt → IndexField m a b
@@ -102,4 +102,4 @@ index {m} {a} {b} {r = Ok _} (signature {q} {x} _ _ end) next _ first pre same p
     let ty = annotation-field (next (annotation true false (index-return a q) x (Ok tt)) (inr refl)) refl (advance a q cur moved) in
     let rows = merge first a x prior (merge a q x args.2 ty.2) in
     (join args.0 ty.0, (args.0, ty.0, q.end, x.end, args.1, grind only ((moved.1 cur.0).3, ty.1), refl),
-        final first x b rows (grind only (same, end)))
+        final 182 first x b rows (grind only (same, end)))

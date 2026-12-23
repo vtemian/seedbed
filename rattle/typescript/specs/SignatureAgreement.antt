@@ -153,7 +153,7 @@ function-name : {s : List ℕ} {i j : ℕ} {expr def : Bool} {v : View} →
 function-name (functions.anonymous _) = inl refl
 function-name (functions.named _ _) = inr (row refl)
 
-result : {v : View} → signatures.ResultType v → Optional ts.TypeNode v
+pub result : {v : View} → signatures.ResultType v → Optional ts.TypeNode v
 result signatures.absent = inl refl
 result (signatures.typed {k} h) = inr (row ((kinds.type-node cap k).1 (inl (inl h))))
 
@@ -162,7 +162,7 @@ Tail v = (ty args ret body : View) × Many schema.TypeParameterDeclaration ty ×
     Many schema.ParameterDeclaration args × Optional ts.TypeNode ret × Optional schema.FunctionBody body ×
     v ≡ join ty (join args (join ret body))
 
-signature : {xs body : View} → signatures.Shape xs → Optional schema.FunctionBody body → Tail (join xs body)
+pub signature : {xs body : View} → signatures.Shape xs → Optional schema.FunctionBody body → Tail (join xs body)
 signature {body = b} h d =
     (h.0, h.1, h.2, b, series schema.TypeParameterDeclaration refl h.3.0,
      series schema.ParameterDeclaration refl h.3.1, result h.3.2, d,

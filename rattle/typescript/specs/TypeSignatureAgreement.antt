@@ -1,0 +1,83 @@
+from RattleGenerated.Prelude use ℕ, false, Ok, Err, inl, inr, refl, true, ◌≡◌
+mod TypeSignatureAgreement (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark
+from Rattle.seedbed_typescript.specs.Forest use View, add, nil
+from Rattle.seedbed_typescript.specs.Fields use join, left, Output, merge, finish
+from Rattle.seedbed_typescript.specs.TreeAction use Builds
+from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance
+from Rattle.seedbed_typescript.specs.CompilerFields use Many, One, Layout, Optional
+from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row, assoc
+from Rattle.seedbed_typescript.specs.SignatureAgreement cap use series, result, signature, Tail
+from Rattle.seedbed_typescript.specs.SignatureFields cap use Shape, header
+from Rattle.seedbed_typescript.specs.Goals use type-parameters, parameters, annotation, block
+from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore, local-params, local-result, SignatureHeader
+from Rattle.seedbed_typescript.specs.TypeMembers cap use AccessorKind, TypeSignature, SignatureCalls, signature-body, signature-end
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.PropertyFields cap use final
+from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.GrowthAt true use compose
+use Rattle.seedbed_typescript.specs.CompilerFields as schema
+use Rattle.seedbed_typescript.specs.BlockFields cap as blocks
+use Rattle.seedbed_typescript.specs.MemberAgreement cap as members
+
+pub data Head : ℕ → View → Type 0 where
+    call : Head 180 nil
+    construct : Head 181 nil
+    method : {mods name opt : View} → Many schema.Modifier mods → One schema.PropertyName name →
+        Optional schema.QuestionToken opt → Head 174 (join (join mods name) opt)
+    accessor : {k : ℕ} {mods name : View} → AccessorKind k → Many schema.ModifierLike mods →
+        One schema.PropertyName name → Head k (join mods name)
+
+with-block : {k : ℕ} {pre xs : View} → Head k pre → AccessorKind k → Tail xs → Layout k (join pre xs)
+with-block call kind _ = absurd (grind only (kind))
+with-block construct kind _ = absurd (grind only (kind))
+with-block (method _ _ _) kind _ = absurd (grind only (kind))
+with-block (accessor k mods id) _ t = members.accessor k mods id t
+
+layout : {k : ℕ} {pre xs : View} → Head k pre → Shape xs → Layout k (join pre xs)
+unfolding join
+layout {xs = xs} call h =
+    let eq : join nil xs ≡ join h.0 (join h.1 h.2) = grind only (left xs, h.3.3, assoc h.0 h.1 h.2) in
+    rw eq (schema.call-signature (series schema.ParameterDeclaration refl h.3.1)
+        (result h.3.2) (series schema.TypeParameterDeclaration refl h.3.0))
+layout {xs = xs} construct h =
+    let eq : join nil xs ≡ join h.0 (join h.1 h.2) = grind only (left xs, h.3.3, assoc h.0 h.1 h.2) in
+    rw eq (schema.construct-signature (series schema.ParameterDeclaration refl h.3.1)
+        (result h.3.2) (series schema.TypeParameterDeclaration refl h.3.0))
+layout {xs = xs} (method {mods} {name} {opt} m n q) h =
+    let eq : join (join (join mods name) opt) xs ≡ join mods (join name (join opt (join h.0 (join h.1 h.2)))) =
+        grind only (h.3.3, assoc h.0 h.1 h.2, assoc (join mods name) opt xs, assoc mods name (join opt xs)) in
+    rw eq (schema.method-signature m n (series schema.ParameterDeclaration refl h.3.1) q
+        (result h.3.2) (series schema.TypeParameterDeclaration refl h.3.0))
+layout (accessor k mods id) h = members.accessor k mods id (signature {body = nil} h (inl refl))
+
+fields : (a q p x : Parser) →
+    Children (SignatureHeader a q (local-params false a q) p (local-result a p) x (Ok tt)) →
+    Ready a → (xs : View) × Shape xs × Output a x xs × Ready x
+fields a q p x next cur =
+    let types = next (type-parameters true a q (Ok tt)) (inl refl) in
+    let args = next (parameters false true (local-params false a q) p (Ok tt)) (inr (inl refl)) in
+    let ret = next (annotation true true (local-result a p) x (Ok tt)) (inr (inr refl)) in
+    let d = header false false a.in_async a.generator a.in_async a.decorator_await a q p x types args ret cur.1 in
+    (d.0, d.1, d.2, advance a x cur (compose (compose (run types) (run args)) (run ret)))
+
+abbrev pub Meaning : Mark → ℕ → Parser → Parser → Type 0
+Meaning m k a b = (first : Parser) (pre : View) → m ≡ mark first → Head k pre →
+    Output first a pre → Ready a → (kids : View) × Layout k kids × Builds first b k kids
+
+pub derive : {m : Mark} {k : ℕ} {a b : Parser} {r : Step} → (d : TypeSignature m k a b r) →
+    Children (SignatureCalls d) → r ≡ Ok tt → Meaning m k a b
+unfolding join
+derive {r = Err _} _ _ ok _ _ _ _ _ _ = absurd (grind only (ok))
+derive {k = k} {a} {b} {r = Ok _} (signature-end {p} {x} h _ end) next _ first pre same head prior cur =
+    let v = fields a h.0.0 p x next cur in
+    (join pre v.0, layout head v.1, final k first x b (merge first a x prior v.2) (grind only (same, end)))
+derive {k = k} {a} {b} {r = Ok _} (signature-body {p} {x} {y} h kind _ eq) next _ first pre same head prior cur =
+    let v = fields a h.0.0 p x (λ g n. next g (inl n)) cur in
+    let body = blocks.derive (next (block (context false false x) y (Ok tt)) (inr refl)) v.3.1 in
+    let xs = add v.0 242 x.token.start y.end body.0 in
+    let out : Output a y xs = merge a x y v.2 body.1.4 in
+    let t : Tail xs = signature {body = add nil 242 x.token.start y.end body.0} v.1 (inr (row refl)) in
+    (join pre xs, with-block head kind.0 t,
+        finish first (restore a y) b k (merge first a y prior out) (grind only (same, eq)))
