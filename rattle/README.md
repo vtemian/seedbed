@@ -1131,6 +1131,13 @@ and a missing equals sign return the previous sequence with the
 state left by the attempt. The entry condition covers the target
 calls reached along the chain.
 
+`linked/ChainedAssignment.antt` starts with an empty target list.
+If the loop advances, the right-hand side starts at its final cursor.
+A further `=` after the value causes a miss. Otherwise the parser
+stores the targets in source order and uses the end of the value for
+the `Assign` span. The proof requires the target and value entry
+conditions at their respective calls.
+
 `linked/StarredTarget.antt` consumes one star and rejects a second
 before calling the child. A hit builds a store node spanning from
 the first star to the child end. A miss retries the unstarred rule

@@ -3405,6 +3405,35 @@ def annotation_tail(finish):
     }
 
 
+def chained_assignment(target):
+    value = {"-then-at": """inl (grind only (known.at.ensures.value, known.if-at.is),
+            (known.no_match-then-at.ensures.value, known.end-state))"""}
+    for suffix, tag, branch, finish in (
+        ("-in_err-targets-2", "Err", "in_err-targets-2", "(refl, known.end-state)"),
+        ("", "Ok", "in_ok-targets-2", "known.finish.ensures.model"),
+    ):
+        result = f"{tag} known.{branch}.field-0"
+        value[suffix] = f"""inr (grind only (known.at.ensures.value, known.if-at.is),
+          (known.borrow-add_list.new, {result},
+            change_list known.borrow-parse_annotated_rhs.new known.borrow-add_list.new known.deref.result.now
+              known.in_ok-targets.field-0.items known.add_list-targets.result ({result})
+              known.add_list-targets.ensures.model known.deref.ensures.value known.{branch}.is, {finish}))"""
+    calls = child_call("parse_annotated_rhs", value, "known.parse_annotated_rhs-found.ensures.emission f ready")
+    after = {"-in_err-targets": "(refl, known.end-state)",
+             "-then-end-pos": "(inl (known.if-end-pos.is, (known.no_match.ensures.value, known.end-state)))"}
+    after.update({k: f"(inr (grind only known.if-end-pos.is, λ f ready. {v}))" for k, v in calls.items()})
+    cases = {}
+    for path, out in after.items():
+        tag, field = ("Err", "in_err-targets") if path == "-in_err-targets" else ("Ok", "in_ok-targets")
+        cases[path] = f"""known.borrow-repeat_assigned_target.new ({tag} known.{field}.field-0)
+    (grind only (known.new.ensures.value, known.{field}.is, known.repeat_assigned_target-targets.ensures.assigned))
+    {out}"""
+    name = "chained_assignment"
+    paths(target, "parser/statement", name, pattern_signature(name).removeprefix("pub(super) "),
+          "ChainedAssignment", "Chained", "chained_model", tuple(k for k in cases if k), MEMO_ARGS[:-1],
+          recursive=True, label="assignment", evidence=cases)
+
+
 def assigned_targets(target):
     args = ("source.now", "state.old", "budget", "sequence")
     signature = """fn repeat_assigned_target(
@@ -4649,7 +4678,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
                "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
                "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget",
-               "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented", "AssignmentScan", "AssignedTargets",
+               "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented", "AssignmentScan", "AssignedTargets", "ChainedAssignment",
                "SequenceFront", "LambdaSlash", "MemoSlots", "MemoRead",
                "MemoEncode", "MemoExtra", "MemoWrite", "Remember", "Cached", "StopGrowth", "GrowthStep", "Growth", "GuardedGrowth",
                "Dotted", "ColdMemo", "OperandMemo", "NodeText", "NodeShape", "DottedAlias", "ImportStatement", "ListToken",
@@ -4800,6 +4829,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     augmented_assignment(target)
     assignment_scan(target, labels)
     assigned_targets(target)
+    chained_assignment(target)
     sequence_front(target)
     import_names(target)
     import_statement(target)

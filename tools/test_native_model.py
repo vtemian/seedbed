@@ -489,6 +489,31 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertNotIn("ensures.target_atom", term)
                 self.assertIn("known.in_ok-budget.field-0", term)
 
+    def test_chained_assignment_checks_the_value_boundary_before_storing_the_targets(self):
+        path = "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.chained_assignment(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(suffix):
+            return proof.split(f"chained_assignment-returns{suffix}-clause-assignment known =", 1)[1].split("\n\n", 1)[0]
+
+        for suffix in ("-in_err-targets", "-then-end-pos"):
+            self.assertIn("known.repeat_assigned_target-targets.ensures.assigned", clause(suffix))
+            self.assertNotIn("parse_annotated_rhs", clause(suffix))
+        for suffix in ("-in_err-found", "-else-found", "-then-at"):
+            self.assertNotIn("add_list", clause(suffix))
+        self.assertNotIn("known.finish", clause("-in_err-targets-2"))
+        saved = clause("")
+        self.assertIn("known.parse_annotated_rhs-found.ensures.emission f ready", saved)
+        self.assertIn("known.in_ok-targets.field-0.items", saved)
+        self.assertIn("known.add_list-targets.ensures.model", saved)
+        self.assertIn("known.finish.ensures.model", saved)
+
     def test_assignment_loop_adds_a_target_only_after_equals(self):
         path = "src/parser/statement.rt"
         original = (native_model.link.RATTLE / path).read_text()
