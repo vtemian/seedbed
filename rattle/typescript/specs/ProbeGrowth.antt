@@ -12,7 +12,7 @@ from Rattle.seedbed_typescript.specs.GrowthAt enabled use Step as GoalStep, All,
 use Rattle.seedbed_typescript.specs.TypeArguments as args
 from Rattle.seedbed_typescript.specs.ArrowRules use ResultOfProbe
 use Rattle.seedbed_typescript.specs.ArrowRules as arrows
-from Rattle.seedbed_typescript.specs.HeaderRules use context, restore
+from Rattle.seedbed_typescript.specs.HeaderRules use local-params, local-result
 
 pub split : (a b : Parser) → Split a b → Grows a b
 split a b d =
@@ -48,8 +48,8 @@ pub signature : {cap : ℕ} {async : Bool} {a b : Parser} {r : Step} → GoalSte
 signature {r = Err _} _ _ = tt
 signature {cap} {async} {a} {b} {r = Ok _} (arrows.returned {p} {q} _ _ _) next =
     let types = next (type-parameters true a p (Ok tt)) (inl refl) in
-    let params = next (parameters false true (context cap async false p) q (Ok tt)) (inr (inl refl)) in
-    let result = next (annotation true true (restore cap a q) b (Ok tt)) (inr (inr refl)) in
+    let params = next (parameters false true (local-params cap async a p) q (Ok tt)) (inr (inl refl)) in
+    let result = next (annotation true true (local-result cap a q) b (Ok tt)) (inr (inr refl)) in
     compose (compose types params) result
 
 lead : (cap : ℕ) (async : Bool) (a p : Parser) → arrows.Prefix cap a p async → Grows a p

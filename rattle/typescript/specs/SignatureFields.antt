@@ -5,7 +5,7 @@ from Rattle.seedbed_typescript.specs.Grammar use mark, last, Span, Step
 from Rattle.seedbed_typescript.specs.Goals use annotation, type-parameters, parameters, arrow-signature
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
-from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore, scoped
+from Rattle.seedbed_typescript.specs.HeaderRules cap use local-params, local-result, scoped
 from Rattle.seedbed_typescript.specs.ArrowRules cap use returned
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Return, ordinary, predicate
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax, enter
@@ -106,7 +106,7 @@ pub arrow : {async : Bool} {a b : Parser} {r : Step} →
     Run (arrow-signature async a b r) → r ≡ Ok tt → Meaning a b
 arrow {r = Err _} _ ok = absurd (grind only (ok))
 arrow {async} {a} {b} {r = Ok _} (node (returned {p} {q} _ _ _) next) _ =
-    header async false a.in_async a.generator p.decorator_await q.decorator_await a p q b
+    header async false a.in_async a.generator a.in_async a.decorator_await a p q b
         (next (type-parameters true a p (Ok tt)) (inl refl))
-        (next (parameters false true (context async false p) q (Ok tt)) (inr (inl refl)))
-        (next (annotation true true (restore a q) b (Ok tt)) (inr (inr refl)))
+        (next (parameters false true (local-params async a p) q (Ok tt)) (inr (inl refl)))
+        (next (annotation true true (local-result a q) b (Ok tt)) (inr (inr refl)))

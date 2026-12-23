@@ -12,7 +12,7 @@ use Rattle.seedbed_typescript.specs.ParameterLists cap as lists
 from Rattle.seedbed_typescript.specs.ReturnDriver cap use same-line
 from Rattle.seedbed_typescript.specs.ArrowRules cap use Following, Brace, Required, Tentative, deferred, provisional
 from Rattle.seedbed_typescript.specs.ArrowReturn use decide as doc
-from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore
+from Rattle.seedbed_typescript.specs.HeaderRules cap use local-params, local-result
 from Rattle.seedbed_typescript.specs.ArrowRules cap use
     Signature, generic-error, parameter-error, returned, Prefix, Compound, Definite, Angle, Attempt, AttemptCalls,
     ResultOfProbe, head, absent, newline, jsx, rejected, rollback, missing, commit
@@ -49,9 +49,9 @@ parameters-move a b (node (lists.final {p} {x} pre _ _ token) next) cur =
 signed-move : (async : Bool) (a b : Parser) → Signed async a b (Ok tt) → Valid (point a) → a.end < b.end
 signed-move async a b (node (returned {p} {q} _ _ _) next) cur =
     let moved = (run (next (goals.type-parameters true a p (Ok tt)) (inl refl))).1 cur in
-    let args = next (goals.parameters false true (context async false p) q (Ok tt)) (inr (inl refl)) in
-    let lt = parameters-move (context async false p) q args moved.0 in
-    let ret = next (goals.annotation true true (restore a q) b (Ok tt)) (inr (inr refl)) in
+    let args = next (goals.parameters false true (local-params async a p) q (Ok tt)) (inr (inl refl)) in
+    let lt = parameters-move (local-params async a p) q args moved.0 in
+    let ret = next (goals.annotation true true (local-result a q) b (Ok tt)) (inr (inr refl)) in
     let stop = (run ret).1 ((run args).1 moved.0).0 in
     grind only (moved.2, lt, stop.2)
 
@@ -65,9 +65,9 @@ signature async a cur inputs =
         (λ p type-list pre.
             let g = generic.summary type-list pre in
             let ready : Ready cap 1 p = frame.after a p cur pre (grind only (cur.1)) in
-            let parameters = params.total false true (context async false p) ready
+            let parameters = params.total false true (local-params async a p) ready
                 (param.narrow (cost cap 5 a) (cost cap 4 p) (grind only ((pre.3 refl).0)) inputs.0) in
-            bind (context async false p) (params.ListRule false true) parameters
+            bind (local-params async a p) (params.ListRule false true) parameters
                 (λ b e bad done.
                     (b, Err e, node (parameter-error g (project bad))
                         (λ _ h. elim h [ | inl l ↦ rw l type-list.0 | inr r ↦ rw r bad ]),
@@ -75,7 +75,7 @@ signature async a cur inputs =
                 (λ q list mid.
                     let start = frame.compose a p q pre mid in
                     let now : Ready cap 0 q = frame.after a q cur start (grind only (cur.1)) in
-                    let d = annotate (restore a q) now (λ mode x r lt.
+                    let d = annotate (local-result a q) now (λ mode x r lt.
                         inputs.0.1 mode x r (grind only (lt, (start.3 refl).0))) in
                     (d.0, d.1, node (returned g (project list) (project d.2.0)) (λ _ h. elim h [
                       | inl l ↦ rw l type-list.0

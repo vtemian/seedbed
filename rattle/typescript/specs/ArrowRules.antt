@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.Prediction use Nth, Name, ModifierKind, Con
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation, SameLine
 from Rattle.seedbed_typescript.specs.GenericRules cap use Generics
 from Rattle.seedbed_typescript.specs.ParameterLists cap use Parameters
-from Rattle.seedbed_typescript.specs.HeaderRules cap use SignatureHeader, context, restore
+from Rattle.seedbed_typescript.specs.HeaderRules cap use SignatureHeader, local-params, local-result
 from Rattle.seedbed_typescript.specs.Goals use ArrowHead, Calls, both, one, provided, empty, type-parameters, parameters, arrow-signature
 
 abbrev pub Angle : Parser → Type 0
@@ -33,10 +33,10 @@ pub data Signature (async : Bool) (a : Parser) : Parser → Step → Type 0 wher
     generic-error : {b : Parser} {e : Diagnostic} →
         Generics a b (Err e) → Signature async a b (Err e)
     parameter-error : {p b : Parser} {e : Diagnostic} →
-        Generics a p (Ok tt) → Parameters false (context async false p) b (Err e) → Signature async a b (Err e)
+        Generics a p (Ok tt) → Parameters false (local-params async a p) b (Err e) → Signature async a b (Err e)
     returned : {p q b : Parser} {r : Step} →
-        Generics a p (Ok tt) → Parameters false (context async false p) q (Ok tt) →
-        Annotation true (restore a q) b r → Signature async a b r
+        Generics a p (Ok tt) → Parameters false (local-params async a p) q (Ok tt) →
+        Annotation true (local-result a q) b r → Signature async a b r
 
 abbrev pub Compound : ℕ → Type 0
 Compound k = (k ≡ 21) ⊎ (k ≡ 30)
@@ -141,9 +141,9 @@ pub data Probe (a : Parser) : Parser → ResultOfProbe → Type 0 where
 abbrev pub ArrowSignatureCalls : {async : Bool} {a b : Parser} {r : Step} → Signature async a b r → Calls
 ArrowSignatureCalls {async} {a} (generic-error {b} {e} _) = one (type-parameters true a b (Err e))
 ArrowSignatureCalls {async} {a} (parameter-error {p} {b} {e} _ _) =
-    both (one (type-parameters true a p (Ok tt))) (one (parameters false true (context async false p) b (Err e)))
+    both (one (type-parameters true a p (Ok tt))) (one (parameters false true (local-params async a p) b (Err e)))
 ArrowSignatureCalls {async} {a} (returned {p} {q} {b} {r} _ _ _) =
-    SignatureHeader a p (context async false p) q (restore a q) b r
+    SignatureHeader a p (local-params async a p) q (local-result a q) b r
 
 abbrev pub AttemptCalls : {a x : Parser} {async sure ok : Bool} → Attempt a x async sure ok → Calls
 AttemptCalls {x = x} {async = async} d =

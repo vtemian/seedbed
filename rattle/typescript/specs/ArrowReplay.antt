@@ -11,7 +11,7 @@ from Rattle.seedbed_typescript.specs.GenericReplay use generics
 from Rattle.seedbed_typescript.specs.ParameterListReplay use list
 from Rattle.seedbed_typescript.specs.AnnotationReplay use lift as annotation
 from Rattle.seedbed_typescript.specs.HeaderReplay use calls
-from Rattle.seedbed_typescript.specs.HeaderRules use context, restore
+from Rattle.seedbed_typescript.specs.HeaderRules use local-params, local-result
 
 signature : {lo hi : ℕ} {async : Bool} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : Signature lo async a b r) →
@@ -21,7 +21,7 @@ signature h clear (parameter-error pre d) =
     (parameter-error (generics h tt pre) (list h clear d).0, join (same tt) (same clear))
 signature {lo} {hi} {async} {a} h clear (returned {p} {q} pre args ret) =
     (returned (generics h tt pre) (list h tt args).0 (annotation {mode = true} {returned = true} h ret clear).0,
-        calls {lo = lo} {hi = hi} {q = context lo async false p} {restored = restore lo a q} clear)
+        calls {lo = lo} {hi = hi} {q = local-params lo async a p} {restored = local-result lo a q} clear)
 
 pub header : {lo hi : ℕ} {async : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
     Lift (arrow-signature async a b r)
