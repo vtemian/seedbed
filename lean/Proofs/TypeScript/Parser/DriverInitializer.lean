@@ -20,12 +20,12 @@ private theorem resume_initializer {src : Slice U8} {s t u : full.Parser} {depth
   | Err err =>
     cases err with
     | Pending d =>
-      simp only [Std.bind_ok, ↓reduceIte]
+      simp
       step with trace.Trace.rollback h grow.2.1 grow.2.2.2 as ⟨log, valid, _, tokens⟩
       apply Delivers.done
       exact ⟨⟨grow.1, valid, grow.2.2.1, by simp [tokens]⟩, tokens, by rw [post.2]; rfl⟩
     | Parse e =>
-      simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+      simp
       apply Delivers.done
       refine ⟨grow, ?_⟩
       cases e
@@ -33,7 +33,7 @@ private theorem resume_initializer {src : Slice U8} {s t u : full.Parser} {depth
       case TooLarge => exact post
       all_goals rw [post]; rfl
   | Ok p =>
-    simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
+    simp
     apply Delivers.done
     obtain ⟨v, stop, tr, rfl, rel, tokens⟩ := post
     exact ⟨grow, v, stop, ⟨specToken equal :: tr.tokens,

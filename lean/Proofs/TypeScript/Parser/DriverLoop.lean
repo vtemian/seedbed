@@ -62,8 +62,7 @@ theorem Delivers.run {q : full.Request} {k : rule.Rule}
   apply WP.spec_bind (Stack.pop_bounded rest suffix)
   rintro ⟨top, smaller⟩ ⟨eq, _⟩
   subst top
-  rw [WP.spec_ok]
-  exact result
+  simpa using result
 
 def Children (src : Slice U8) (d : Nat) : Prop :=
   ∀ (s : full.Parser) (q : full.Request) (k : rule.Rule) (ctx : Initial.Context),

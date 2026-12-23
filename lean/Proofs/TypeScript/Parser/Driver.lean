@@ -77,7 +77,7 @@ theorem enter_spec (src : Slice U8) (h32 : U32.max < Usize.max) (d : Nat) : Chil
     rw [ite_eq_right active, forward_answer _ _ _ _ _ active, forward]
     apply WP.spec_bind (dispatch.parse_rule_spec src s q k ctx hm hc h h32)
     rintro ⟨v, t⟩ result
-    rw [WP.spec_ok]
+    simp
     exact Delivers.done result
 
 theorem probe_incremental_spec (src : Slice U8) (s : full.Parser) (q : full.Request)

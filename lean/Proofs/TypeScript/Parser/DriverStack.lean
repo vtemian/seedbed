@@ -44,7 +44,7 @@ theorem push_spec (s : Stack) (frame : Frame) {xs : List Frame} (h : s.Holds xs)
     refine ⟨⟨by simp [hs, hi, he], ?_⟩, ?_⟩
     · rw [← old]
       simp [frames, hs, hi, he]
-    · simp [hs, he, Nat.max_eq_right (Nat.le_succ s.slots.val.length)]
+    · simp [hs, he]
 
 theorem pop_spec (s : Stack) {xs : List Frame} (h : s.Holds xs) :
     pop s ⦃ top out => top = xs.head? ∧ out.Holds xs.tail ∧ out.slots = s.slots ⦄ := by
@@ -68,7 +68,8 @@ theorem pop_spec (s : Stack) {xs : List Frame} (h : s.Holds xs) :
       List.reverse_append] at old
     obtain ⟨head, tail⟩ := List.cons.inj old
     step as ⟨x, hx⟩
-    simp [hx, head, Holds, frames, index.le, tail]
+    simp [hx, head, Holds, frames, index.le]
+    exact tail
 
 def Bounded (s : Stack) (xs : List Frame) (limit : Usize) : Prop :=
   s.Holds xs ∧ s.slots.val.length ≤ limit.val
