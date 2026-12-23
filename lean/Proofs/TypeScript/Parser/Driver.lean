@@ -15,6 +15,10 @@ import Proofs.TypeScript.Parser.DriverPower
 import Proofs.TypeScript.Parser.DriverConditional
 import Proofs.TypeScript.Parser.DriverArrowStart
 import Proofs.TypeScript.Parser.DriverConcise
+import Proofs.TypeScript.Parser.DriverAnnotation
+import Proofs.TypeScript.Parser.DriverThisParameter
+import Proofs.TypeScript.Parser.DriverPredicate
+import Proofs.TypeScript.Parser.DriverReturns
 import Proofs.TypeScript.Parser.DriverPropertyName
 import Proofs.TypeScript.Parser.DriverPropertyStart
 import Proofs.TypeScript.Parser.DriverBinaryStart
@@ -135,6 +139,15 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .arrow_function => arrow.start src s q
   | .concise_body => do
     let next ← concise.start src s.mode q
+    ok (next, s)
+  | .annotation => annotation.start src s q
+  | .this_parameter => this_parameter.start src s q
+  | .type_or_predicate => do
+    let next ← predicate.start src s q
+    ok (next, s)
+  | .signature_return => returns.signature src s q
+  | .return_annotation => do
+    let next ← returns.annotation src s.mode q
     ok (next, s)
   | _ => fallback
 
@@ -263,6 +276,19 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   · exact arrow.start_spec src s q ctx hm hc h h32 ih
   · rw [beginRule]
     apply WP.spec_bind (concise.start_spec src s q ctx hm hc h ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
+  · exact annotation.start_spec src s q ctx hm hc h h32 ih
+  · exact this_parameter.start_spec src s q ctx hm hc h h32 ih
+  · rw [beginRule]
+    apply WP.spec_bind (predicate.start_spec src s q ctx hm hc h ih)
+    intro next result
+    rw [WP.spec_ok]
+    exact result
+  · exact returns.signature_spec src s q ctx hm hc h ih
+  · rw [beginRule]
+    apply WP.spec_bind (returns.annotation_spec src s q ctx hm hc h ih)
     intro next result
     rw [WP.spec_ok]
     exact result
