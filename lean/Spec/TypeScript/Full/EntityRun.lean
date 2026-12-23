@@ -67,7 +67,10 @@ theorem entityRest_succ (fuel : Nat) :
     cases entityFinish src ctx pos head <;> rfl
   | hit right next first =>
     have progress := (entityPart_progress h).1
-    simp only [markReply, ite_eq_right (Nat.not_le_of_lt progress), entityRest]
+    have marked : markReply .entity_name "qualified" pos (.hit right next first) =
+        .hit right next { first with marks :=
+          ⟨.entity_name, "qualified", pos, next⟩ :: first.marks } := rfl
+    simp only [marked, ite_eq_right (Nat.not_le_of_lt progress), entityRest]
     cases gather (fun q => markReply .entity_name "qualified" q
         (run grammar src d .qualified_name ctx q)) next fuel with
     | fail => rfl
