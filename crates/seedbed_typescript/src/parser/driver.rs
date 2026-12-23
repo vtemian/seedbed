@@ -20,6 +20,7 @@ mod list;
 mod member;
 mod object_binding;
 mod power;
+mod predicate;
 mod template;
 mod unary;
 mod yield_expression;
@@ -384,6 +385,7 @@ fn enter_secondary(
         Rule::Node(NodeRule::YieldExpression) => yield_expression::start(src, state, inner),
         Rule::Node(NodeRule::Initializer) => initializer(src, state, inner),
         Rule::Node(NodeRule::Annotation) => annotation::start(src, state, inner),
+        Rule::Node(NodeRule::TypeOrPredicate) => predicate::start(src, state, inner),
         Rule::Node(NodeRule::AssignmentExpression) => Step::Call(
             Rule::Node(NodeRule::YieldExpression),
             inner,
