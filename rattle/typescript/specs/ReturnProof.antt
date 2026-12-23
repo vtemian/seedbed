@@ -108,28 +108,29 @@ optional m {p} x y =
       | inr h ↦ grind only (x.1 h, y.1 h)
     ]
 
-abbrev End : Mark → Bool → Clause
-End m variadic _ q b r =
-    (x : Parser) × (variadic ≡ true → x ≡ close m 319 q) × (variadic ≡ false → x ≡ q) × DocOptional m x b × r ≡ Ok tt
+abbrev End : Mark → Bool → ℕ → ℕ → Clause
+End m variadic n i _ q b r =
+    (x : Parser) × (variadic ≡ true → x ≡ close m 319 (docRules.anchored m n i q)) × (variadic ≡ false → x ≡ q) × DocOptional m x b × r ≡ Ok tt
 
-end : (m : Mark) (variadic : Bool) → Agrees (End m variadic)
-end m _ _ b c _ _ x y =
+end : (m : Mark) (variadic : Bool) (n i : ℕ) → Agrees (End m variadic n i)
+end m _ _ _ _ b c _ _ x y =
     let same : x.0 ≡ y.0 = grind only (x.1, x.2, y.1, y.2) in
     (optional m {p = x.0} {b = b} {c = c} x.3 (rw same y.3), grind only (x.4, y.4))
 
 abbrev Value : Clause
-Value mode a b r = (p : Parser) × (v : Bool) × DocRest a v p × Then Result (End (mark a) v) mode p b r
+Value mode a b r = (p : Parser) × (v : Bool) × (i : ℕ) × DocLead a v p i ×
+    Then Result (End (mark a) v p.token.start i) mode p b r
 
 value : (mode : Bool) {a b : Parser} {r : Step} → (d : DocValue a b r) →
     ((g : Goal) → Needs (links.doc-value a b r) d g → Evidence mode g) → Value mode a b r
-value mode (docRules.missing-value {variadic} {p} d x) child = (p, variadic, d, stop (plan mode x child))
-value mode (docRules.parameter-value {variadic} {p} {x = x} d y left right tail) child =
-    (p, variadic, d, next (plan mode y child) (x, left, right, tail, refl))
+value mode (docRules.missing-value {variadic} {display} {p} d x) child = (p, variadic, display, d, stop (plan mode x child))
+value mode (docRules.parameter-value {variadic} {display} {p} {x = x} d y left right tail) child =
+    (p, variadic, display, d, next (plan mode y child) (x, left, right, tail, refl))
 
 pub doc-value : (a b : Parser) (r : Step) → Advance (links.doc-value a b r)
 doc-value a b r d child _ c s (node u other) =
     let x = value true d child in
     let y = value false u other in
-    let same = rest {a = a} x.2 y.2 in
-    bind {f = Result} {g = End (mark a) x.1} agree (end (mark a) x.1)
-        x.0 b c r s x.3 (rw (same.0, same.1) y.3)
+    let same = lead {a = a} {p = x.0} {q = y.0} {v = x.1} {w = y.1} {i = x.2} {j = y.2} x.3 y.3 in
+    bind {f = Result} {g = End (mark a) x.1 x.0.token.start x.2} agree (end (mark a) x.1 x.0.token.start x.2)
+        x.0 b c r s x.4 (rw (same.0, same.1, same.2) y.4)

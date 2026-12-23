@@ -121,7 +121,7 @@ function generatedFixtures(test, recovery = false) {
       writeFileSync(path, source)
       test(path, status)
     }
-    if (recovery === 'doc-leading') {
+    if (!recovery || recovery === 'doc-leading') {
       const leading = [
         '...\n* number', '...\r  *string', '...\r\n* T', '...\u2028* T[]', '...\u2029* T.ext',
         '.../*\n*/ * T | U', '...// gap\n* "hello"', '...\n* (T)', '...\n* ?T',
@@ -143,7 +143,7 @@ function generatedFixtures(test, recovery = false) {
           }
         }
       }
-      return
+      if (recovery) return
     }
     if (recovery === 'contexts') {
       example('doc-variadic', 'type T = function(...\n* number): void', 0)

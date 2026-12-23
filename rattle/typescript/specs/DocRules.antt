@@ -43,10 +43,11 @@ DocOptional m x b =
     (¬ (x.token.kind ≡ 64) → b ≡ x)
 
 pub data DocValue (a : Parser) : Parser → Step → Type 0 where
-    missing-value : {variadic : Bool} {p b : Parser} {e : Diagnostic} → DocRest a variadic p →
+    missing-value : {variadic : Bool} {display : ℕ} {p b : Parser} {e : Diagnostic} →
+        DocLead a variadic p display →
         Return p b (Err e) → DocValue a b (Err e)
-    parameter-value : {variadic : Bool} {p q x b : Parser} → DocRest a variadic p →
-        Return p q (Ok tt) → (variadic ≡ true → x ≡ close (mark a) 319 q) →
+    parameter-value : {variadic : Bool} {display : ℕ} {p q x b : Parser} → DocLead a variadic p display →
+        Return p q (Ok tt) → (variadic ≡ true → x ≡ close (mark a) 319 (anchored (mark a) p.token.start display q)) →
         (variadic ≡ false → x ≡ q) → DocOptional (mark a) x b →
         DocValue a b (Ok tt)
 

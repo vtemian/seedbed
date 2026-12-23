@@ -36,11 +36,12 @@ anchored cap a q n i d =
 
 pub value : {cap : ℕ} {a b : Parser} {r : Step} → GoalStep cap (doc-value a b r)
 value {r = Err _} _ _ = tt
-value {a = a} {r = Ok _} (doc.parameter-value {variadic} {p} {q} {x} d t vari plain opt) next =
-    let body = compose (phase variadic a p d.1 d.2) (result t next) in
+value {cap} {a} {r = Ok _} (doc.parameter-value {variadic} {display} {p} {q} {x} d t vari plain opt) next =
+    let body = compose (lead {cap = cap} {a = a} {p = p} {v = variadic} {i = display} d) (result t next) in
     let rest : (variadic ≡ true) ⊎ (variadic ≡ false) = grind in
     let pre : Grows a x = elim rest [
-      | inl h ↦ root {a = a} {b = q} {k = 319} body (vari h)
+      | inl h ↦ root {a = a} {b = doc.anchored cap (mark a) p.token.start display q} {k = 319}
+          (anchored cap a q p.token.start display body) (vari h)
       | inr h ↦ rw (plain h) body
     ] in
     let cases : (x.token.kind ≡ 64) ⊎ ¬ (x.token.kind ≡ 64) = grind in
