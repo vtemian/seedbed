@@ -205,7 +205,7 @@ pub(super) fn after_span(
 #[cfg(test)]
 mod tests {
     use super::super::{Step, enter, probe_incremental, resume};
-    use crate::full::{Context, Kind, Parser, Request, StageError, Value};
+    use crate::full::{Context, Items, Kind, Parser, Request, StageError, Value};
     use crate::{Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
     use core::mem::discriminant;
 
@@ -258,6 +258,26 @@ mod tests {
         assert_eq!(state.log.checkpoint(), 0);
     }
 
+    fn check_template_spans(state: &Parser, spans: &Items) {
+        assert_eq!((spans.span.start, spans.span.stop), (5, 30));
+        assert!(!spans.trailing_comma);
+        assert_eq!(spans.values.len(), 2);
+        for (index, start, brace, stop) in [(0, 6, 12, 16), (1, 16, 27, 30)] {
+            let item = state.node(spans.values[index]).unwrap();
+            let Kind::TemplateSpan(child, text) = item.kind else {
+                panic!("expected a substitution")
+            };
+            assert_eq!((item.span.start, item.span.stop), (start, stop));
+            assert!(item.context.decorator && !item.context.allow_in);
+            let child = state.node(child).unwrap();
+            assert!(!child.context.decorator && child.context.allow_in);
+            let literal = state.node(text).unwrap();
+            assert_eq!((literal.span.start, literal.span.stop), (brace, stop));
+            assert!(literal.context.decorator && !literal.context.allow_in);
+            assert_eq!(matches!(literal.kind, Kind::TemplateTail), index == 1);
+        }
+    }
+
     #[test]
     fn substitutions_keep_inner_ranges_and_scoped_children() {
         let src = b" `a${ yield }b${yield,yield}c`;";
@@ -283,23 +303,7 @@ mod tests {
             let first = state.node(head).unwrap();
             assert!(matches!(first.kind, Kind::TemplateHead));
             assert_eq!((first.span.start, first.span.stop), (1, 5));
-            assert_eq!((spans.span.start, spans.span.stop), (5, 30));
-            assert!(!spans.trailing_comma);
-            assert_eq!(spans.values.len(), 2);
-            for (index, start, brace, stop) in [(0, 6, 12, 16), (1, 16, 27, 30)] {
-                let item = state.node(spans.values[index]).unwrap();
-                let Kind::TemplateSpan(child, text) = item.kind else {
-                    panic!("expected a substitution")
-                };
-                assert_eq!((item.span.start, item.span.stop), (start, stop));
-                assert!(item.context.decorator && !item.context.allow_in);
-                let child = state.node(child).unwrap();
-                assert!(!child.context.decorator && child.context.allow_in);
-                let literal = state.node(text).unwrap();
-                assert_eq!((literal.span.start, literal.span.stop), (brace, stop));
-                assert!(literal.context.decorator && !literal.context.allow_in);
-                assert_eq!(matches!(literal.kind, Kind::TemplateTail), index == 1);
-            }
+            check_template_spans(&state, spans);
             assert_eq!(state.log.checkpoint(), 7);
             for index in [2, 6] {
                 let token = state.log.token(index).unwrap();
