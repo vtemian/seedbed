@@ -1087,6 +1087,17 @@ After a dot, a property starting on a new line needs another lookahead.
 If another property name follows on that line, `property_access` misses
 and leaves both tokens untouched. This includes private names.
 
+The primitive type reader leaves a dotted name like `number.X` for a type
+reference. It checks for the dot before validating keyword escapes.
+`void` and `this` need no lookahead. An async arrow head checks the escape
+before looking for a line break. A speculative type probe defers the escape
+error. The committed scan still keeps both escape flags.
+
+After a star, a missing `as` lets a namespace export fall back to a bare
+star export. A namespace import requires `as` there. The import name is an
+identifier reference. An export also accepts quoted names, private names
+and reserved words. Both rules record the star, keyword and name in order.
+
 `make ts-tree-probes` also compares the 17 file operations in both modes and
 the whole-file witnesses in `crates/seedbed_typescript/resources/full/`.
 Each row of `full/cases.tsv` names a committed alternative and its UTF-8 byte
