@@ -1,9 +1,11 @@
-use super::{Frame, Step, arrow_probe, failed};
+use super::{Frame, Reply, Step, TypeFrame, arrow_probe, failed, mapped_body};
 use crate::error::ParseError;
-use crate::parser::full::{Context, Parser, Request};
+use crate::parser::dispatch::{StageError, Value};
+use crate::parser::full::{Context, NodeId, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::signed::parse_readonly_modifier;
 use crate::scanner::scan;
+use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
 fn check(src: &[u8], mode: Mode, pos: usize, kind: TokenKind) -> bool {
@@ -51,8 +53,16 @@ fn opening(src: &[u8], mode: Mode, q: Request) -> Option<Token> {
     }
 }
 
-fn binder(src: &[u8], state: &mut Parser, q: Request, saved: usize) -> Step {
-    let bracket = match scan(src, q.pos, Goal::Normal, state.mode) {
+#[derive(Clone, Copy)]
+pub(super) struct Opening {
+    pub(super) q: Request,
+    pub(super) left: Span,
+    pub(super) saved: usize,
+    pub(super) readonly: Option<NodeId>,
+}
+
+fn binder(src: &[u8], state: &mut Parser, lead: Opening, pos: usize) -> Step {
+    let bracket = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
@@ -67,26 +77,42 @@ fn binder(src: &[u8], state: &mut Parser, q: Request, saved: usize) -> Step {
     }
     Step::Call(
         Rule::Node(NodeRule::MappedTypeParameter),
-        Request { pos, ..q },
-        Frame::Cut(saved, pos),
+        Request { pos, ..lead.q },
+        Frame::Types(TypeFrame::MappedKey(lead, pos)),
     )
 }
 
-fn front(src: &[u8], state: &mut Parser, q: Request, saved: usize) -> Step {
+fn front(src: &[u8], state: &mut Parser, lead: Opening) -> Step {
+    let q = Request {
+        pos: lead.left.stop,
+        ..lead.q
+    };
     match parse_readonly_modifier(src, state, q) {
-        Ok((_, pos)) => binder(src, state, Request { pos, ..q }, saved),
-        Err(ParseError::Miss) => binder(src, state, q, saved),
+        Ok((n, pos)) => binder(
+            src,
+            state,
+            Opening {
+                readonly: Some(n.id),
+                ..lead
+            },
+            pos,
+        ),
+        Err(ParseError::Miss) => binder(src, state, lead, q.pos),
         Err(e) => failed(e),
     }
 }
 
 fn start_body(src: &[u8], state: &mut Parser, q: Request, left: Token) -> Step {
-    let saved = state.log.checkpoint();
-    let pos = left.span.stop;
+    let lead = Opening {
+        q,
+        left: left.span,
+        saved: state.log.checkpoint(),
+        readonly: None,
+    };
     if let Err(e) = state.log.push(left) {
         return failed(e);
     }
-    front(src, state, Request { pos, ..q }, saved)
+    front(src, state, lead)
 }
 
 pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
@@ -96,10 +122,19 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
+pub(super) fn after_parameter(state: &mut Parser, lead: Opening, pos: usize, reply: Reply) -> Step {
+    match reply {
+        Ok(Value::Node(n)) => mapped_body::remap(lead, n),
+        Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError { offset: pos }),
+        Err(StageError::Pending(target)) => super::pending(state, lead.saved, target),
+        other => Step::Done(other),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{Step, enter, probe_incremental, resume};
-    use crate::full::{Context, Parser, Request, StageError};
+    use crate::full::{Context, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule};
 
     const MAPPED: Rule = Rule::Node(NodeRule::MappedType);
@@ -167,7 +202,7 @@ mod tests {
             assert!(child.context.await_context && child.context.yield_context);
             assert!(!child.context.allow_in);
             assert_eq!(s.log.checkpoint(), count);
-            let reply = probe_incremental(src, &mut s, child, target);
+            let reply = Err(StageError::Pending(target));
             assert!(matches!(
                 resume(src, &mut s, frame, reply),
                 Step::Done(Err(StageError::Pending(Rule::Node(
@@ -220,13 +255,150 @@ mod tests {
         ));
         let mut probe = q;
         probe.context.type_probe = true;
-        let before = s.log.checkpoint();
+        probe.depth = 64;
+        let mut s = Parser::empty(Mode::Ts);
         assert!(matches!(
             probe_incremental(escaped, &mut s, probe, MAPPED),
-            Err(StageError::Pending(Rule::Node(
-                NodeRule::MappedTypeParameter
-            )))
+            Ok(Value::Node(n)) if n.span.stop == escaped.len()
         ));
-        assert_eq!(s.log.checkpoint(), before);
+        assert_eq!(s.log.checkpoint(), 9);
+    }
+}
+
+#[cfg(test)]
+mod tail_tests {
+    use super::super::probe_incremental;
+    use crate::full::{Context, Kind, Parser, Request, StageError, Value};
+    use crate::{Mode, NodeRule, ParseError, Rule};
+
+    const MAPPED: Rule = Rule::Node(NodeRule::MappedType);
+
+    fn request(type_probe: bool) -> Request {
+        Request {
+            pos: 0,
+            depth: 64,
+            context: Context {
+                type_probe,
+                ..Context::root()
+            },
+        }
+    }
+
+    fn with_empty_members<'a>(s: &'a mut Parser, text: &str, probe: bool) -> &'a Kind {
+        let Ok(Value::Node(n)) = probe_incremental(text.as_bytes(), s, request(probe), MAPPED)
+        else {
+            panic!("expected a mapped type for {text}")
+        };
+        assert_eq!((n.span.start, n.span.stop), (1, text.len()));
+        let kind = &s.node(n.id).unwrap().kind;
+        let Kind::MappedType { members, .. } = kind else {
+            panic!("wrong mapped type")
+        };
+        let pos = text.find(" }").unwrap();
+        assert_eq!((members.span.start, members.span.stop), (pos, pos));
+        assert!(members.values.is_empty() && !members.trailing_comma);
+        kind
+    }
+
+    #[test]
+    fn mapped_member_ranges_follow_the_semicolon() {
+        let text = " { [K in T]: U; readonly x: T; y? }";
+        let mut s = Parser::empty(Mode::Tsx);
+        let Ok(Value::Node(n)) = probe_incremental(text.as_bytes(), &mut s, request(false), MAPPED)
+        else {
+            panic!("expected a mapped type")
+        };
+        let Kind::MappedType { members, .. } = &s.node(n.id).unwrap().kind else {
+            panic!("expected two members")
+        };
+        assert_eq!(members.span.start, text.find(';').unwrap() + 1);
+        assert_eq!(members.span.stop, text.find(" }").unwrap());
+        assert_eq!(members.values.len(), 2);
+        assert_eq!(n.span.stop, text.len());
+    }
+
+    #[test]
+    fn signs_and_the_semicolon_own_distinct_boundaries() {
+        let mut s = Parser::empty(Mode::Ts);
+        let text = " { -readonly [K in keyof T as U]+?: V; }";
+        let Kind::MappedType {
+            readonly: Some(ro),
+            parameter,
+            name: Some(name),
+            question: Some(marker),
+            ty: Some(ty),
+            ref members,
+        } = *with_empty_members(&mut s, text, false)
+        else {
+            panic!("missing mapped fields")
+        };
+        let end = members.span.stop;
+        for (id, part) in [
+            (ro, "-"),
+            (parameter, "K in keyof T"),
+            (name, "U"),
+            (marker, "+"),
+            (ty, "V"),
+        ] {
+            let span = s.node(id).unwrap().span;
+            assert_eq!(&text[span.start..span.stop], part);
+        }
+        assert_eq!(end, text.find(';').unwrap() + 1);
+    }
+
+    #[test]
+    fn missing_type_names_preserve_both_cursor_and_span() {
+        let mut s = Parser::empty(Mode::Tsx);
+        let text = " { [K in .X as .Y]?: .Z }";
+        let Kind::MappedType {
+            parameter,
+            name: Some(name),
+            ty: Some(ty),
+            ..
+        } = *with_empty_members(&mut s, text, true)
+        else {
+            panic!("expected the recovered fields")
+        };
+        assert_eq!(
+            s.node(parameter).unwrap().span.stop,
+            text.find(" as").unwrap()
+        );
+        for (id, tail) in [(name, " .Y"), (ty, " .Z")] {
+            let at = text.find(tail).unwrap();
+            let span = s.node(id).unwrap().span;
+            assert_eq!((span.start, span.stop), (at, at));
+        }
+    }
+
+    #[test]
+    fn committed_errors_precede_the_member_request() {
+        for (text, marker) in [
+            ("{ [K in T as U : X }", ':'),
+            ("{ [K in T] + x }", 'x'),
+            ("{ [K in T]: U x }", 'x'),
+        ] {
+            let mut s = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                probe_incremental(text.as_bytes(), &mut s, request(false), MAPPED),
+                Err(StageError::Parse(ParseError::SyntaxError { offset }))
+                    if offset == text.find(marker).unwrap()
+            ));
+        }
+    }
+
+    #[test]
+    fn pending_members_rewind_through_the_annotation_and_constraint() {
+        let src = b"p {+readonly [K in T as U]-?: V; x: string; get y(){}}";
+        let mut s = Parser::empty(Mode::Tsx);
+        let mut q = request(false);
+        let id = Rule::Node(NodeRule::IdentifierReference);
+        assert!(probe_incremental(src, &mut s, q, id).is_ok());
+        q.pos = 1;
+        assert!(matches!(
+            probe_incremental(src, &mut s, q, MAPPED),
+            Err(StageError::Pending(Rule::Node(NodeRule::Block)))
+        ));
+        assert_eq!(s.log.checkpoint(), 1);
+        assert!(s.log.token(1).is_none());
     }
 }

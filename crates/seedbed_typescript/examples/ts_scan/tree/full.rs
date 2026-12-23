@@ -1541,6 +1541,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "type_predicate" => NodeRule::TypePredicate,
         "asserts_predicate" => NodeRule::AssertsPredicate,
         "mapped_type" => NodeRule::MappedType,
+        "mapped_type_parameter" => NodeRule::MappedTypeParameter,
+        "remap" => NodeRule::Remap,
         "function_type" => NodeRule::FunctionType,
         "type_operator" => NodeRule::TypeOperator,
         "constructor_type" => NodeRule::ConstructorType,
@@ -1733,8 +1735,6 @@ fn pending_name(target: Rule) -> io::Result<&'static str> {
         Ok("jsdoc_parameter_type")
     } else if matches!(target, Rule::Node(NodeRule::Block)) {
         Ok("block")
-    } else if matches!(target, Rule::Node(NodeRule::MappedTypeParameter)) {
-        Ok("mapped_type_parameter")
     } else if matches!(target, Rule::Items(ItemsRule::TypeMemberList)) {
         Ok("type_member_list")
     } else if matches!(target, Rule::Node(NodeRule::ClassExpression)) {
@@ -1883,6 +1883,8 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::PrimaryExpression
                 | NodeRule::NewExpression
                 | NodeRule::MappedType
+                | NodeRule::MappedTypeParameter
+                | NodeRule::Remap
                 | NodeRule::ObjectLiteral
                 | NodeRule::Property
                 | NodeRule::Decorator

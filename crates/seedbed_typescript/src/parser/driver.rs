@@ -45,6 +45,8 @@ mod jsdoc;
 mod key;
 mod list;
 mod mapped;
+mod mapped_body;
+mod mapped_parameter;
 mod member;
 mod object_binding;
 mod optional;
@@ -153,6 +155,11 @@ enum TypeFrame {
     Check(usize, Request),
     Conditional(conditional_type::Head, conditional_type::Phase),
     Group(type_group::Head),
+    MappedConstraint(mapped_parameter::Head),
+    MappedKey(mapped::Opening, usize),
+    MappedName(mapped_body::Key, usize),
+    MappedAnnotation(mapped_body::Body, usize),
+    MappedMembers(mapped_body::Tail),
     DocOperand(type_doc::Head, bool),
     Keyword(Request),
     PrimaryReference(Request),
@@ -580,6 +587,8 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::NewExpression) => constructor::start(src, state, inner),
         Rule::Node(NodeRule::PostfixType) => type_postfix::start(state, inner),
         Rule::Node(NodeRule::MappedType) => mapped::start(src, state, inner),
+        Rule::Node(NodeRule::MappedTypeParameter) => mapped_parameter::start(src, state, inner),
+        Rule::Node(NodeRule::Remap) => mapped_parameter::remap(src, state, inner),
         Rule::Node(NodeRule::MemberExpression) => {
             member::start(state, inner, member::Owner::Member)
         }
@@ -736,6 +745,13 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
         TypeFrame::MemberStrict(prefix, saved) => member::after_strict(state, prefix, saved, reply),
         TypeFrame::Angle(site, head) => angle::after_item(src, state, site, head, reply),
         TypeFrame::Group(head) => type_group::finish(src, state, &head, reply),
+        TypeFrame::MappedConstraint(head) => mapped_parameter::finish(state, head, reply),
+        TypeFrame::MappedKey(lead, pos) => mapped::after_parameter(state, lead, pos, reply),
+        TypeFrame::MappedName(key, pos) => mapped_body::after_name(src, state, key, pos, reply),
+        TypeFrame::MappedAnnotation(body, pos) => {
+            mapped_body::after_annotation(src, state, body, pos, reply)
+        }
+        TypeFrame::MappedMembers(tail) => mapped_body::after_members(src, state, tail, reply),
         TypeFrame::PrimaryReference(q) => type_fallback::after_function(src, state, q, reply),
         TypeFrame::AbsentName(head) => type_fallback::after_name(src, state, head, reply),
         TypeFrame::AbsentArgs(head) => type_fallback::after_arguments(src, state, head, reply),
