@@ -2265,6 +2265,12 @@ visits every node of such an arena and returns false. Both complex
 number checks succeed before allocating marks. The proof covers
 unreachable nodes and does not assume a valid module root.
 
+`linked/QuietFuture.antt` compares the future-import checks under
+the same arena condition. The extracted reader tests the root,
+skips a possible docstring, and stops at the first missing item
+or statement other than a from-import. The proof covers missing
+nodes and lists whose declared range extends beyond the arena.
+
 `linked/CheckEmpty.antt` links this success to the extracted `check`
 when filtering the token stream leaves exactly one end marker. The
 proof recovers the meaning of the empty module from its concrete arena,
