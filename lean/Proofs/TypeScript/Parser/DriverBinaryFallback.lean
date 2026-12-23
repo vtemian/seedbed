@@ -26,7 +26,9 @@ theorem escaped_eq (l : Level) (x : token.Token) (op : Full.BinaryOp)
       show (specToken x).flags.fixed = x.flags.fixed by rfl,
       show (specToken x).flags.braced = x.flags.braced by rfl, is_in, is_instanceof]
     cases (op == .kwIn) <;> cases (op == .kwInstanceof) <;> cases x.flags.fixed <;> rfl
-  all_goals rfl
+  all_goals
+    simp only [escaped, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
+    rfl
 
 private theorem assertion_eq (k : token.TokenKind) :
     assertion k = ok (if specTokenKind k = .kwAs ∨ specTokenKind k = .kwSatisfies then true else false) := by
@@ -57,8 +59,11 @@ private theorem fallback_eq (head : Head) (left : full.Parsed) (x : token.Token)
     by_cases key : specTokenKind x.kind = .kwAs ∨ specTokenKind x.kind = .kwSatisfies
     · simp only [ite_eq_left key]
       cases (specToken x).precedingLineBreak <;> cases x.flags.fixed <;> cases x.flags.braced <;> rfl
-    · simp only [ite_eq_right key] <;> rfl
-  all_goals rfl
+    · simp only [ite_eq_right key]
+      rfl
+  all_goals
+    simp only [fallback, Std.bind_ok, Bool.false_eq_true, ↓reduceIte]
+    rfl
 
 private theorem request_type (src : Slice U8) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (depth : Nat) (h : s.log.Valid) (ih : Children src depth)

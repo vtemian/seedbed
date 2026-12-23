@@ -91,10 +91,8 @@ theorem accepts_eq (l : Level) (k : token.TokenKind) (ctx : Initial.Context) :
       Full.logicalOrOps, Full.expressionOps] <;>
     repeat' first | exact accepts_single rfl | refine accepts_cons rfl ?_
   cases ctx.flags.allowIn <;>
-    simp only [Full.relationalOps, Full.relationalOthers, Full.relationalKeywords,
-      Bool.false_eq_true, ↓reduceIte,
-      List.cons_append, List.nil_append] <;>
-    repeat' first | exact accepts_single rfl | refine accepts_cons rfl ?_ | rfl
+    simp only [Bool.false_eq_true, ↓reduceIte] <;>
+    first | exact accepts_single rfl | rfl
 
 variable {src : Source} {d pos : Nat} {ctx : Initial.Context}
   {s t : full.Parser} {v : Reply}
