@@ -99,7 +99,7 @@ mod _ (g : Spec) where
   program = (read_item.0, g.2, g.3, g.4, g.5 ∙ (λ j src s d q.
       let a = probe s q.end comma in align g.0 g.3 src s d q g.1 a.0 a.2 j))
 
-  abbrev Tail : ℕ → Domain
+  abbrev pub Tail : ℕ → Domain
   Tail zero xs old i d = Unit {0}
   Tail (suc n) xs old i d = read_item.1 xs old i d × ((mid : Parser) (h : Hit) →
       Exact read_item.0 xs old mid i d (Ok (Some h)) → i < h.end → Tail n xs mid h.end d)

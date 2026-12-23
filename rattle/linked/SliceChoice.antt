@@ -54,7 +54,7 @@ Solo n = (single n).1
 abbrev pub Item : ℕ → Domain
 Item n = (alternative n).1
 
-named : (n : ℕ) (xs : List ℕ) (old : rt.parser-Parser) (i d : ℕ) →
+pub named : (n : ℕ) (xs : List ℕ) (old : rt.parser-Parser) (i d : ℕ) →
     IndexedNamed (roll n) xs old i d → Named xs old i d
 named n xs old i d h m eq =
     let a = h m eq in

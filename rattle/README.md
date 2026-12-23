@@ -1081,6 +1081,14 @@ conditions for tuples, groups and lists. Induction on the remaining
 rounds proves that the earlier restriction to non-delimiters suffices
 for this broader comparison as well.
 
+`linked/DisplayInput.antt` gives the expression shortcut a recursive
+condition for ordinary tuples, lists and groups. Their elements and
+slice bounds can themselves contain displays. Each descent into an
+element uses the previous expression index. The comma loop retains
+that index while advancing through the remaining elements. A group
+tries `yield from` and ordinary `yield` before a named expression,
+using the parser state after each miss.
+
 `linked/PrimaryEntry.antt` connects `parse_primary` to that loop.
 Only a fresh entry after descent requires the growth condition.
 Saved matches, cached misses and depth exhaustion retain the previous
