@@ -119,8 +119,8 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -
 
 #[cfg(test)]
 mod tests {
-    use super::super::probe_incremental;
-    use super::{NodeRule, Rule};
+    use super::super::{probe_incremental, resume};
+    use super::{NodeRule, Rule, Step, computed_name};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, ParseError, TokenKind};
     use core::mem::discriminant;
@@ -246,6 +246,52 @@ mod tests {
                 ));
                 assert!(state.log.token(1).is_none());
             }
+        }
+    }
+
+    fn with_identifier(src: &[u8], state: &mut Parser) -> Step {
+        let mut inner = request(1);
+        inner.context.allow_in = false;
+        let Step::Call(Rule::Node(NodeRule::Expression), child, frame) =
+            computed_name(src, state, inner)
+        else {
+            panic!("expected an expression call")
+        };
+        assert_eq!(child.depth, inner.depth);
+        assert!(child.context.allow_in);
+        let target = Rule::Node(NodeRule::IdentifierReference);
+        let reply = probe_incremental(src, state, child, target);
+        resume(src, state, frame, reply)
+    }
+
+    #[test]
+    fn computed_parent_restores_the_original_context() {
+        let mut state = Parser::empty(Mode::Tsx);
+        let Step::Done(Ok(Value::Node(p))) = with_identifier(b" [ x ]:", &mut state) else {
+            panic!("expected a computed name")
+        };
+        let node = state.node(p.id).unwrap();
+        assert_eq!((node.span.start, node.span.stop), (1, 6));
+        assert!(!node.context.allow_in);
+        let Kind::ComputedPropertyName(id) = node.kind else {
+            panic!("expected the expression child")
+        };
+        let child = state.node(id).unwrap();
+        assert!(child.context.allow_in);
+        assert_eq!((child.span.start, child.span.stop), (3, 4));
+        assert_eq!(state.log.checkpoint(), 3);
+    }
+
+    #[test]
+    fn bracket_cuts_report_the_cursor_before_trivia() {
+        for (src, expected) in [("[  ]", 1), ("[x  }", 2)] {
+            let mut state = Parser::empty(Mode::Ts);
+            let Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset }))) =
+                with_identifier(src.as_bytes(), &mut state)
+            else {
+                panic!("expected a committed syntax error")
+            };
+            assert_eq!(offset, expected);
         }
     }
 }
