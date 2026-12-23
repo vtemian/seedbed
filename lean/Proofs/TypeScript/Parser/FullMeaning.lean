@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Parser.FullArena
 import Spec.TypeScript.Full.ModifierEval
 import Spec.TypeScript.Full.Operator
+import Spec.TypeScript.Full.Rules.ImportClause
 import Spec.TypeScript.Full.TypeKeywordEval
 open Aeneas Aeneas.Std
 
@@ -25,11 +26,32 @@ def resolveOptional (t : Table) : Option NodeId → Option (Option Full.Node)
   | none => some none
   | some i => (resolve t i).map some
 
+abbrev resolveMany (t : Table) (ids : List NodeId) : Option (List Full.Node) :=
+  ids.mapM (resolve t)
+
+def resolveItems (src : Source) (t : Table) (xs : Items) : Option (Initial.Items Full.Node) :=
+  if xs.span.start.val ≤ xs.span.stop.val ∧ xs.span.stop.val ≤ src.length then
+    (resolveMany t xs.values.val).map fun vs => ⟨specSpan xs.span, vs, xs.trailing_comma⟩
+  else none
+
 def decodeUnary (key : token.TokenKind) (child : Full.Node) (span : Span) (flags : Full.Flags) :
     Option Full.Node :=
   if specTokenKind key = .minus then
     some (.mk span .prefixUnaryExpression (.token .minus (by decide) (.child child .nil)) flags)
   else none
+
+def projectPhase : Full.ImportPhase → ImportPhase
+  | .ordinary => .Ordinary
+  | .typeOnly => .TypeOnly
+  | .deferred => .Deferred
+
+def decodePhase : ImportPhase → Full.ImportPhase
+  | .Ordinary => .ordinary
+  | .TypeOnly => .typeOnly
+  | .Deferred => .deferred
+
+theorem decode_projectPhase (p : Full.ImportPhase) : decodePhase (projectPhase p) = p := by
+  cases p <;> rfl
 
 def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
   if n.span.start.val ≤ n.span.stop.val ∧ n.span.stop.val ≤ src.length then
@@ -98,6 +120,16 @@ def decodeNode (src : Source) (t : Table) (n : Node) : Option Full.Node :=
     | .ExportSpecifier typed property i =>
       (resolveOptional t property).bind fun key => (resolve t i).map fun child =>
         .mk span .exportSpecifier (.flag typed (.optional key (.child child .nil))) flags
+    | .NamedImports xs =>
+      (resolveItems src t xs).map fun items => .mk span .namedImports (.many items .nil) flags
+    | .NamedExports xs =>
+      (resolveItems src t xs).map fun items => .mk span .namedExports (.many items .nil) flags
+    | .ImportClause p i j =>
+      (resolveOptional t i).bind fun key => (resolveOptional t j).map fun group =>
+        let phase := decodePhase p
+        .mk span .importClause
+          (.flag (phase == .typeOnly) (.optionalToken phase.token phase.token_allowed
+            (.optional key (.optional group .nil)))) flags
     | .NamespaceImport i =>
       (resolve t i).map fun child => .mk span .namespaceImport (.child child .nil) flags
     | .NamespaceExport i =>
