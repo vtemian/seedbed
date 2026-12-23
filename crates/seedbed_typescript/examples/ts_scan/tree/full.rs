@@ -1,7 +1,7 @@
 use std::io;
 
 use seedbed_typescript::DelimitedRule::{
-    Arguments, GenericArrowHead, ParameterList, ParenthesizedHead, TypeArguments,
+    Arguments, GenericArrowHead, JsdocParameters, ParameterList, ParenthesizedHead, TypeArguments,
     TypeArgumentsInExpression, TypeParameters,
 };
 use seedbed_typescript::full::Kind::{
@@ -894,6 +894,31 @@ fn empty_identifier(pos: usize, context: full::Context) -> String {
     )
 }
 
+fn jsdoc_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    if let full::Kind::JsDocFunctionType(ref xs, result) = node.kind {
+        let params = items_json(src, state, xs)?;
+        let ty = optional_node(src, state, result)?;
+        return Ok((
+            "JSDocFunctionType",
+            format!(r#"["parameters",{params}],["type",{ty}],["typeArguments",null]"#),
+        ));
+    }
+    let id = full::Node {
+        span: node.span,
+        context: node.context,
+        kind: full::Kind::Identifier,
+    };
+    let name = node_json(src, state, &id)?;
+    Ok((
+        "TypeReference",
+        format!(r#"["typeName",{name}],["typeArguments",null]"#),
+    ))
+}
+
 fn missing_type(node: &full::Node) -> io::Result<String> {
     let pos = node.span.start;
     if node.span.stop != pos || !node.context.type_probe {
@@ -1352,6 +1377,9 @@ fn node_fields(
         full::Kind::Identifier => ("Identifier", escaped_text(src, node.span)?),
         full::Kind::PrivateIdentifier => ("PrivateIdentifier", escaped_text(src, node.span)?),
         full::Kind::MissingTypeReference => ("TypeReference", missing_type(node)?),
+        full::Kind::JsDocFunctionReference | full::Kind::JsDocFunctionType(..) => {
+            jsdoc_fields(src, state, node)?
+        }
         full::Kind::TypeReference(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), false)?,
         full::Kind::TypeQuery(i, ref xs) => named_type_fields(src, state, i, xs.as_ref(), true)?,
         full::Kind::ImportAttribute(..)
@@ -1478,6 +1506,8 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "type_reference" => NodeRule::TypeReference,
         "type_query" => NodeRule::TypeQuery,
         "tuple_type" => NodeRule::TupleType,
+        "jsdoc_function_type" => NodeRule::JsdocFunctionType,
+        "jsdoc_parameter" => NodeRule::JsdocParameter,
         "tuple_element" => NodeRule::TupleElement,
         "tuple_element_type" => NodeRule::TupleElementType,
         "named_tuple_member" => NodeRule::NamedTupleMember,
@@ -1686,6 +1716,8 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
 fn pending_name(target: Rule) -> io::Result<&'static str> {
     if matches!(target, Rule::Node(NodeRule::JsxFragment)) {
         Ok("jsx_fragment")
+    } else if matches!(target, Rule::Node(NodeRule::JsdocParameterType)) {
+        Ok("jsdoc_parameter_type")
     } else if matches!(target, Rule::Node(NodeRule::JsdocQuestionType)) {
         Ok("jsdoc_question_type")
     } else if matches!(target, Rule::Node(NodeRule::Block)) {
@@ -1715,6 +1747,8 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
         "arguments" => (Rule::Delimited(Arguments), 64),
         "type_parameters" => (Rule::Delimited(TypeParameters), 64),
         "type_parameters_shallow" => (Rule::Delimited(TypeParameters), 1),
+        "jsdoc_parameters" => (Rule::Delimited(JsdocParameters), 64),
+        "jsdoc_parameters_shallow" => (Rule::Delimited(JsdocParameters), 1),
         "parameter_list" => (Rule::Delimited(ParameterList), 64),
         "parameter_list_shallow" => (Rule::Delimited(ParameterList), 1),
         "parenthesized_head" => (Rule::Delimited(ParenthesizedHead), 64),
@@ -1790,6 +1824,8 @@ fn incremental_rule(rule: Rule) -> bool {
                 | NodeRule::NamedTupleMember
                 | NodeRule::OptionalType
                 | NodeRule::RestType
+                | NodeRule::JsdocFunctionType
+                | NodeRule::JsdocParameter
                 | NodeRule::TypeLiteral
                 | NodeRule::Parameter
                 | NodeRule::ThisParameter
@@ -1845,6 +1881,7 @@ fn incremental_rule(rule: Rule) -> bool {
             | Rule::Chain(ChainRule::OptionalChain)
             | Rule::Delimited(
                 Arguments
+                    | JsdocParameters
                     | ParameterList
                     | ParenthesizedHead
                     | GenericArrowHead

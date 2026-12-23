@@ -357,7 +357,10 @@ macro_rules! name_free_leaf {
 
 fn inspect(t: &Table, n: &Node) -> Summary {
     let all = match &n.kind {
-        K::Identifier | K::MissingTypeReference => name(n.span.start, n.span.stop),
+        K::Identifier | K::MissingTypeReference | K::JsDocFunctionReference => {
+            name(n.span.start, n.span.stop)
+        }
+        K::JsDocFunctionType(xs, result) => join(t.items(xs), t.optional(*result)),
         name_free_leaf!() => Status::Present,
         K::Optional(left, q, part) => join(t.child(*left), action(t, *q, part)),
         K::LiteralType(i)
