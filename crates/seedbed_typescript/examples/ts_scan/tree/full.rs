@@ -1929,6 +1929,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "return_statement" => NodeRule::ReturnStatement,
         "throw_statement" => NodeRule::ThrowStatement,
         "expression_statement" => NodeRule::ExpressionStatement,
+        "if_statement" => NodeRule::IfStatement,
         "infer_type" => NodeRule::InferType,
         "decorator" => NodeRule::Decorator,
         "decorator_expression" => NodeRule::DecoratorExpression,
@@ -2255,6 +2256,7 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::ReturnStatement
                 | NodeRule::ThrowStatement
                 | NodeRule::ExpressionStatement
+                | NodeRule::IfStatement
                 | NodeRule::InferType
                 | NodeRule::MappedType
                 | NodeRule::MappedTypeParameter

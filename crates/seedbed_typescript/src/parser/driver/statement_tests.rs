@@ -1,4 +1,4 @@
-use super::probe_incremental;
+use super::{Step, enter, probe_incremental, resume};
 use crate::full::{Context, Kind, Parser, Request, StageError, Value};
 use crate::{Mode, NodeRule, ParseError, Rule};
 
@@ -60,6 +60,63 @@ fn empty_debugger_and_labelled_jumps_keep_their_own_terminators() {
 }
 
 #[test]
+fn expressions_restore_in_then_publish_in_the_original_context() {
+    for (text, rule) in [
+        ("return x in y;", NodeRule::ReturnStatement),
+        ("throw x in y;", NodeRule::ThrowStatement),
+        ("x in y;", NodeRule::ExpressionStatement),
+        ("if (x in y) ; else ;", NodeRule::IfStatement),
+    ] {
+        let mut s = Parser::empty(Mode::Tsx);
+        let mut q = request(64);
+        q.context.allow_in = false;
+        let Ok(Value::Node(n)) = probe_incremental(text.as_bytes(), &mut s, q, Rule::Node(rule))
+        else {
+            panic!("expected {text}")
+        };
+        assert_eq!(n.span.stop, text.len());
+        let outer = s.node(n.id).unwrap();
+        assert!(!outer.context.allow_in);
+        let child = if let Kind::IfStatement(test, yes, Some(no)) = outer.kind {
+            assert!(matches!(s.node(yes).unwrap().kind, Kind::EmptyStatement));
+            assert!(matches!(s.node(no).unwrap().kind, Kind::EmptyStatement));
+            test
+        } else {
+            let (Kind::ReturnStatement(Some(id))
+            | Kind::ThrowStatement(id)
+            | Kind::ExpressionStatement(id)) = outer.kind
+            else {
+                panic!("expected statement expression")
+            };
+            id
+        };
+        assert!(s.node(child).unwrap().context.allow_in);
+    }
+}
+
+#[test]
+fn no_same_line_operand_is_an_error_for_throw() {
+    for (text, rule, offset) in [
+        ("throw", NodeRule::ThrowStatement, 5),
+        ("throw ;", NodeRule::ThrowStatement, 6),
+        ("return )", NodeRule::ReturnStatement, 7),
+        ("if  x", NodeRule::IfStatement, 4),
+        ("if (x {}", NodeRule::IfStatement, 6),
+        ("r\\u0065turn;", NodeRule::ReturnStatement, 0),
+        ("if(x); el\\u0073e;", NodeRule::IfStatement, 7),
+    ] {
+        let mut s = Parser::empty(Mode::Ts);
+        assert!(
+            matches!(
+                read(text, &mut s, rule),
+                Err(StageError::Parse(ParseError::SyntaxError { offset: at })) if at == offset
+            ),
+            "{text}"
+        );
+    }
+}
+
+#[test]
 fn rejected_prefixes_and_labels_leave_all_input_untouched() {
     let mut s = Parser::empty(Mode::Ts);
     for input in [
@@ -76,6 +133,31 @@ fn rejected_prefixes_and_labels_leave_all_input_untouched() {
         ));
     }
     assert_eq!(s.log.checkpoint(), 0);
+}
+
+#[test]
+fn first_failed_child_rolls_back_over_the_keyword_and_parentheses() {
+    for (src, rule) in [
+        ("return x;", NodeRule::ReturnStatement),
+        ("throw x;", NodeRule::ThrowStatement),
+        ("if (x);", NodeRule::IfStatement),
+    ] {
+        let mut s = Parser::empty(Mode::Tsx);
+        let _ = read(";", &mut s, NodeRule::EmptyStatement).unwrap();
+        let Step::Call(Rule::Node(NodeRule::Expression), q, frame) =
+            enter(src.as_bytes(), &mut s, request(2), Rule::Node(rule))
+        else {
+            panic!("expected expression request")
+        };
+        assert_eq!(q.depth, 1);
+        assert!(q.context.allow_in);
+        let pending = Err(StageError::Pending(Rule::Node(NodeRule::JsxFragment)));
+        assert!(matches!(
+            resume(src.as_bytes(), &mut s, frame, pending),
+            Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::JsxFragment))))
+        ));
+        assert_eq!(s.log.checkpoint(), 1);
+    }
 }
 
 #[test]
