@@ -58,6 +58,9 @@ def driverRules : Rule → Bool
   | .type_or_predicate => true
   | .signature_return => true
   | .return_annotation => true
+  | .decorator_expression => true
+  | .decorator => true
+  | .decorator_list => true
   | _ => false
 
 variable {extra : Rule → Bool} {src : Source} {ctx : Context} {pos d : Nat}
