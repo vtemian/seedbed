@@ -13,6 +13,7 @@ pub(crate) mod primary;
 mod punctuation;
 pub(crate) mod rule;
 pub(crate) mod statement;
+mod terminator;
 pub(crate) mod types;
 pub(crate) mod variable;
 
