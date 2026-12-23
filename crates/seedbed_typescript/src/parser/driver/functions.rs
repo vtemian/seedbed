@@ -182,7 +182,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request, expression: bool
         TokenKind::KwFunction,
         Read::Word(q.context),
     ) {
-        Ok(span) => span,
+        Ok(function_keyword) => function_keyword,
         Err(ParseError::Miss) => {
             if expression {
                 return asynchronous(src, state, q, saved);
