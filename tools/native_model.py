@@ -681,6 +681,50 @@ def parameter_calls(field, label, paths, facts, names, *, final=False, transport
     return result
 
 
+def parameter_tail(target):
+    file = "parser/parameter"
+    module = "ParameterTail"
+    args = MEMO_ARGS[:-1]
+    lib = target / "proofs/Lib.antt"
+    lib.write_text("use Rattle.seedbed_python.specs.ParameterTail as parameterend\n" + lib.read_text())
+
+    def attempt(child, retry):
+        if child == "bare":
+            return choice_evidence("star_without_name", retry)
+        occurrence = 1 if child == "plain" else 2
+        field = "star_with_name-found" if occurrence == 1 else "star_with_name-found-2"
+        proof = f"(known.{field}.ensures.model model.Annotation-{child}-con refl)"
+        return choice_evidence("star_with_name", retry, proof, occurrence=occurrence)
+
+    arms = native_choices.ordered(("plain", "star", "bare", "kwds"), attempt, "LAST")
+    retry = arms.pop("")
+    last = """(known.args.state.new, known.parse_kwds-found.result, known.parse_kwds-found.ensures.model, """
+    build = """(λ x same. (known.star_etc.result, grind only (same, parameterend.empty,
+        known.new.ensures.value, known.star_etc.ensures.model), λ u value. (grind default_tactic)))"""
+    for path, tail in hit_outcomes(build, hit="in-Some-found-3").items():
+        arms[path.replace("in_err-found", "in_err-found-4")] = retry.replace(
+            "LAST", last + tail.replace("known.in_err-found.", "known.in_err-found-4.") + ")")
+    branches = native_choices.descending(arms)
+    header = pattern_signature("parse_star_etc").replace("NodeId", "StarEtc")
+    paths(target, file, "parse_star_etc", header, module, "Star", "star_etc_rule",
+          tuple(k for k in branches if k), args, recursive=True, evidence=branches)
+
+    def signature(name, result):
+        return pattern_signature(name).removeprefix("pub(super) ").replace("Step<NodeId>", f"Result<{result}, ParseError>")
+
+    paths(target, file, "optional_star_etc", signature("optional_star_etc", "StarTail"), module, "Optional",
+          "optional_star_model", ("-in_err-found",), args, recursive=True,
+          witnesses=("parse_star_etc-found.result", "parse_star_etc-found.ensures.model"))
+    start = "(grind only (known.new.ensures.value, known.repeat_param_with_default-defaulted.ensures.model)) "
+    end = """(inr (known.in_ok-defaulted.field-0, known.in_ok-defaulted.is,
+        (known.optional_star_etc-star.result, known.optional_star_etc-star.ensures.model, grind default_tactic)))"""
+    paths(target, file, "parameters_tail", signature("parameters_tail", "ParametersTail"), module, "Parameters",
+          "parameters_tail_model", ("-in_err-defaulted", "-in_err-star"), args, recursive=True,
+          witnesses=("borrow-repeat_param_with_default.new", "repeat_param_with_default-defaulted.result"),
+          evidence={"-in_err-defaulted": start + "(inl (known.in_err-defaulted.field-0, known.in_err-defaulted.is, refl, known.end-state))",
+                    "-in_err-star": start + end, "": start + end})
+
+
 def parameter_star(target):
     file = "parser/parameter"
     module = "ParameterStar"
@@ -6131,7 +6175,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash", "ParameterStar",
+               "ParameterName", "ParameterFollow", "ParameterDefault", "ParameterRun", "DefaultRun", "ParameterSlash", "ParameterStar", "ParameterTail",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -6274,6 +6318,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     default_runs(target)
     parameter_slash(target)
     parameter_star(target)
+    parameter_tail(target)
     augassign(target)
     single_node(target)
     constants(target)

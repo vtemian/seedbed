@@ -1100,6 +1100,11 @@ After a named argument the keyword-only group may be empty.
 After `*,` it must advance. The optional double-star argument
 preserves the current offset on a miss.
 
+`linked/ParameterTail.antt` compares the ordered star alternatives,
+the optional star group and the full tail of defaulted and
+keyword-only parameters. Each retry starts at the same token
+with the state returned by the preceding attempt.
+
 `linked/YieldExpr.antt` uses the same two-token test as assignment
 expressions. Only `yield from` starts the required expression two
 tokens later. A miss retries the optional yield value at the

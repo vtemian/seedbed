@@ -398,6 +398,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 2)
         self.assertEqual(proof.count("known.finish.ensures.model"), 1)
 
+    def test_parameter_tail_tries_named_bare_and_double_stars_in_order(self):
+        source = self.root / "src/parser/parameter.rt"
+        original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
+        source.write_text(original)
+        native_model.parameter_tail(self.root)
+        proof = self.lib.read_text()
+        body = proof.split("parser-parameter-parse_star_etc-returns-clause-model known =", 1)[1].split("\n\n", 1)[0]
+        order = [body.index(key) for key in ("model.Annotation-plain-con", "model.Annotation-star-con",
+                                             "known.star_without_name-found.ensures", "known.parse_kwds-found.ensures")]
+        self.assertEqual(order, sorted(order))
+        tail = proof.split("parser-parameter-parameters_tail-returns-clause-model known =", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("known.repeat_param_with_default-defaulted.ensures.model", tail)
+        self.assertIn("known.optional_star_etc-star.ensures.model", tail)
+        self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
+                         port_runtime.erase("parser/parameter", source.read_text()).split())
+
     def test_bare_star_requires_a_keyword_only_parameter(self):
         source = self.root / "src/parser/parameter.rt"
         original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()
