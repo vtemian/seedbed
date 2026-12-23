@@ -94,7 +94,10 @@ def driverRules : Rule → Bool
   | .type_operator => true
   | .jsdoc_question_type => true
   | .jsdoc_non_nullable_type => true
+  | .index_signature => true
+  | .index_parameters => true
   | .call_signature => true
+  | .accessor_signature => true
   | .constructor_type => true
   | .conditional_type => true
   | .type => true

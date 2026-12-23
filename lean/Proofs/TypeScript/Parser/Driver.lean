@@ -1,4 +1,6 @@
+import Proofs.TypeScript.Parser.DriverIndexSignature
 import Proofs.TypeScript.Parser.DriverSignatureStart
+import Proofs.TypeScript.Parser.DriverAccessorStart
 import Proofs.TypeScript.Parser.DriverInitializer
 import Proofs.TypeScript.Parser.DriverAssignment
 import Proofs.TypeScript.Parser.DriverYieldStart
@@ -236,7 +238,12 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .type_operator => type_operator.start src s q
   | .jsdoc_question_type => type_doc.start src s q true
   | .jsdoc_non_nullable_type => type_doc.start src s q false
+  | .index_signature => do
+    let next ← index_signature.start src s q
+    ok (next, s)
+  | .index_parameters => comma.index_parameters src s q
   | .call_signature => signature.start src s q
+  | .accessor_signature => accessor_signature.start src s q
   | .constructor_type => callable.construct src s q
   | .conditional_type => do
     let next ← conditional_type.start s q
@@ -450,7 +457,12 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | jsdoc_non_nullable_type =>
     rw [Full.run_incremental_jsdoc_non_nullable_type _ rfl]
     exact type_doc.start_spec src s q false ctx hm hc h h32 ih
+  | index_signature =>
+    apply keep_parser (s := s) (entry := index_signature.start src s q)
+    exact index_signature.start_spec src s q ctx hm hc h h32 ih
+  | index_parameters => exact comma.index_parameters_spec src s q ctx hm hc h ih
   | call_signature => exact signature.start_spec src s q ctx hm hc h h32 ih
+  | accessor_signature => exact accessor_signature.start_spec src s q ctx hm hc h h32 ih
   | constructor_type => exact callable.construct_spec src s q ctx hm hc h h32 ih
   | conditional_type => exact conditional_type.start_spec src s q ctx hm hc h h32 ih
   | type => exact conditional_type.entry_spec src s q ctx hm hc h ih
