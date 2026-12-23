@@ -60,21 +60,16 @@ fn request(site: Site, head: Head) -> Step {
 
 fn hole(state: &mut Parser, head: Head, comma: Token) -> Result<Head, ParseError> {
     let pos = head.items.span.stop;
-    let item = match state.push(Node {
+    let item = state.push(Node {
         span: Span {
             start: pos,
             stop: pos,
         },
         context: head.context,
         kind: Kind::MissingTypeReference,
-    }) {
-        Ok(item) => item,
-        Err(e) => return Err(e),
-    };
+    })?;
     let stop = comma.span.stop;
-    if let Err(e) = state.log.push(comma) {
-        return Err(e);
-    }
+    state.log.push(comma)?;
     Ok(list::append(head, item, stop, true))
 }
 
