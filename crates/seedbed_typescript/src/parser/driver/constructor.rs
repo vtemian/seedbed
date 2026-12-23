@@ -298,7 +298,7 @@ mod tests {
     fn pending_members_and_arguments_rewind_the_keyword() {
         for (text, expected) in [
             ("p new class {}", NodeRule::ClassExpression),
-            ("p new C<T>", NodeRule::TypeQuery),
+            ("p new C<T>", NodeRule::ImportType),
             ("p new C.x(x=>{})", NodeRule::Block),
             ("p new C({})", NodeRule::GetAccessor),
         ] {

@@ -245,7 +245,7 @@ mod tests {
         assert!(probe_incremental(src, &mut state, request(0), name).is_ok());
         assert!(matches!(
             probe_incremental(src, &mut state, request(1), ASSIGNMENT),
-            Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)))
+            Err(StageError::Pending(Rule::Node(NodeRule::ImportType)))
         ));
         assert_eq!(state.log.checkpoint(), 1);
         assert_eq!(state.log.token(0).unwrap().span.stop, 1);

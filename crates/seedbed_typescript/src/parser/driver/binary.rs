@@ -687,7 +687,7 @@ mod tests {
         let mut s = Parser::empty(Mode::Tsx);
         assert!(matches!(
             keyword_assertions(src, &mut s, 0),
-            Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery))))
+            Step::Done(Err(StageError::Pending(Rule::Node(NodeRule::ImportType))))
         ));
         assert_eq!(s.log.checkpoint(), 0);
     }
@@ -742,7 +742,7 @@ mod tests {
             let rule = Rule::Node(NodeRule::LogicalOr);
             assert!(matches!(
                 probe_incremental(src, &mut state, q, rule),
-                Err(StageError::Pending(Rule::Node(NodeRule::TypeQuery)))
+                Err(StageError::Pending(Rule::Node(NodeRule::ImportType)))
             ));
             assert_eq!(state.log.checkpoint(), 1);
             assert!(state.log.token(1).is_none());
