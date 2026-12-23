@@ -158,6 +158,7 @@ pub enum Kind {
     SemicolonClassElement,
     OmittedExpression,
     SpreadElement(NodeId),
+    SpreadAssignment(NodeId),
     ArrayLiteralExpression(Items, bool),
     ObjectLiteralExpression(Items, bool),
     ArrayBindingPattern(Items),

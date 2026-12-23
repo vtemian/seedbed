@@ -2,28 +2,52 @@ use super::list::{self, Head};
 use super::{Frame, Reply, Step, elision, failed, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Context, Items, Kind, Node, Parser, Request};
+use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parser, Request};
 use crate::parser::rule::{ItemsRule, NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
 #[derive(Clone, Copy)]
+pub(super) enum SpreadForm {
+    Element,
+    Property,
+}
+
+fn spread_fallback(form: SpreadForm, inner: Request) -> Step {
+    match form {
+        SpreadForm::Element => failed(ParseError::Miss),
+        SpreadForm::Property => {
+            Step::Call(Rule::Node(NodeRule::GetAccessor), inner, Frame::Forward)
+        }
+    }
+}
+
+fn spread_kind(form: SpreadForm, child: NodeId) -> Kind {
+    match form {
+        SpreadForm::Element => Kind::SpreadElement(child),
+        SpreadForm::Property => Kind::SpreadAssignment(child),
+    }
+}
+
+#[derive(Clone, Copy)]
 pub(super) struct Spread {
+    form: SpreadForm,
     saved: usize,
     dots: Span,
     context: Context,
 }
 
-pub(super) fn spread(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+pub(super) fn spread(src: &[u8], state: &mut Parser, inner: Request, form: SpreadForm) -> Step {
     let token = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
     };
     if token.kind != TokenKind::Ellipsis {
-        return failed(ParseError::Miss);
+        return spread_fallback(form, inner);
     }
     let head = Spread {
+        form,
         saved: state.log.checkpoint(),
         dots: token.span,
         context: inner.context,
@@ -51,7 +75,7 @@ pub(super) fn after_spread(state: &mut Parser, head: Spread, reply: Reply) -> St
                     stop: child.span.stop,
                 },
                 context: head.context,
-                kind: Kind::SpreadElement(child.id),
+                kind: spread_kind(head.form, child.id),
             },
         ),
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
@@ -240,6 +264,7 @@ mod tests {
     use crate::{ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, Span, TokenKind};
 
     const SPREAD: Rule = Rule::Node(NodeRule::SpreadElement);
+    const PROPERTY: Rule = Rule::Node(NodeRule::Property);
     const ARGUMENT: Rule = Rule::Node(NodeRule::Argument);
     const ELEMENT: Rule = Rule::Node(NodeRule::ArrayElement);
     const ELEMENTS: Rule = Rule::Items(ItemsRule::ArrayElements);
@@ -309,6 +334,43 @@ mod tests {
     }
 
     #[test]
+    fn property_spreads_keep_the_context_and_other_heads_retry_before_trivia() {
+        let mut state = Parser::empty(Mode::Tsx);
+        let src = b" ... yield,";
+        let Ok(Value::Node(p)) = probe_incremental(src, &mut state, request(3), PROPERTY) else {
+            panic!("expected a spread assignment")
+        };
+        let node = state.node(p.id).unwrap();
+        let Kind::SpreadAssignment(id) = node.kind else {
+            panic!("expected the assignment child")
+        };
+        let child = state.node(id).unwrap();
+        assert!(matches!(child.kind, Kind::YieldExpression(None, None)));
+        assert_eq!((node.span.start, node.span.stop), (1, 10));
+        for item in [node, child] {
+            assert!(item.context.yield_context && item.context.decorator && !item.context.allow_in);
+        }
+        let mut state = Parser::empty(Mode::Ts);
+        let src = b" /*x*/ name: 1";
+        let Step::Call(Rule::Node(NodeRule::GetAccessor), inner, _) =
+            enter(src, &mut state, request(2), PROPERTY)
+        else {
+            panic!("expected a getter probe")
+        };
+        assert_eq!((inner.depth, inner.pos), (1, 0));
+        assert!(inner.context.yield_context && inner.context.decorator && !inner.context.allow_in);
+        assert!(matches!(
+            probe_incremental(src, &mut state, request(1), PROPERTY),
+            Err(StageError::Parse(ParseError::Exhausted))
+        ));
+        assert!(matches!(
+            probe_incremental(src, &mut state, request(2), PROPERTY),
+            Err(StageError::Pending(Rule::Node(NodeRule::GetAccessor)))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
+    }
+
+    #[test]
     fn elision_keeps_the_pre_trivia_position_and_commits_the_comma() {
         let src = b" /*x*/ ,y";
         let mut state = Parser::empty(Mode::Ts);
@@ -337,6 +399,7 @@ mod tests {
     fn spread_and_list_pending_restore_the_original_prefix() {
         for (src, rule, depth) in [
             ("p ...x", SPREAD, 3),
+            ("p ...x", PROPERTY, 3),
             ("p ...x", ARGUMENT, 4),
             ("p ...x", ELEMENT, 4),
             ("p ,yield, ...yield, ]", ELEMENTS, 5),

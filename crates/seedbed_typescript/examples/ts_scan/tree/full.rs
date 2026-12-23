@@ -3,7 +3,7 @@ use std::io;
 use seedbed_typescript::full::Kind::{
     ArrayBindingPattern, ArrayLiteralExpression, BinaryExpression, ComputedPropertyName,
     NamedExports, NamedImports, ObjectBindingPattern, ObjectLiteralExpression,
-    ParenthesizedExpression, SpreadElement,
+    ParenthesizedExpression, SpreadAssignment, SpreadElement,
 };
 use seedbed_typescript::{
     ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule, TokenKind, full, scan_bigint,
@@ -642,6 +642,7 @@ fn node_fields(
             expression_fields(src, state, "ParenthesizedExpression", id)?
         }
         SpreadElement(id) => expression_fields(src, state, "SpreadElement", id)?,
+        SpreadAssignment(id) => expression_fields(src, state, "SpreadAssignment", id)?,
         ArrayLiteralExpression(ref xs, flag) => {
             collection_fields(src, state, ["ArrayLiteralExpression", "elements"], xs, flag)?
         }

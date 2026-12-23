@@ -287,7 +287,12 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::LogicalOr) => binary::start(state, inner, Level::LogicalOr),
         Rule::Node(NodeRule::Expression) => binary::start(state, inner, Level::Expression),
         Rule::Node(NodeRule::NewExpression) => constructor::start(src, state, inner),
-        Rule::Node(NodeRule::SpreadElement) => array::spread(src, state, inner),
+        Rule::Node(NodeRule::SpreadElement) => {
+            array::spread(src, state, inner, array::SpreadForm::Element)
+        }
+        Rule::Node(NodeRule::Property) => {
+            array::spread(src, state, inner, array::SpreadForm::Property)
+        }
         Rule::Node(NodeRule::Argument) => array::argument(inner),
         Rule::Node(NodeRule::ArrayElement) => array::element(src, state, inner),
         Rule::Items(ItemsRule::ArrayElements) => array::elements(state, inner),
