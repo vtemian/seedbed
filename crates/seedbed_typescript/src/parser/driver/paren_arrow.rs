@@ -44,8 +44,8 @@ fn rollback(state: &mut Parser, saved: usize) -> Step {
     failed(ParseError::Miss)
 }
 
-fn reject(state: &mut Parser, lead: Lead, error: &StageError) -> Step {
-    match *error {
+fn reject(state: &mut Parser, lead: Lead, err: &StageError) -> Step {
+    match *err {
         StageError::Pending(target) => pending(state, lead.saved, target),
         StageError::Parse(ParseError::Miss) => {
             if lead.definite {
