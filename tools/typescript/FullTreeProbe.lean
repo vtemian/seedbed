@@ -4228,6 +4228,46 @@ private def driverLoopCases : IO (Array Json) := do
           ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverControlCases : IO (Array Json) := do
+  let groups : List (Rule × String × String × List String) :=
+    [(.switch_statement, "", "", ["switch (x) {}", "switch (x in y) { case 1: ; default: break; }",
+        "switch(x) { default: case 2: case 3: x++; }", "switch(x){case 0: class C{}}",
+        "x;", "switch (x) ;", "switch /*"]),
+     (.case_block, "switch (x)", "", ["{ /*π*/ }", "{ case x: default: ; }",
+        "{ case 1: ; case 2: break; default: }", "{default: class C{}}"]),
+     (.case_clause, "switch (x) {", " /*π*/ }", ["case x:", "case x in y: ;",
+        "case x, y: throw z;", "case 1: class C{}"]),
+     (.default_clause, "switch (x) {", " /*π*/ }", ["default:", "default: break;"]),
+     (.try_statement, "", "", ["try {} catch {}", "try { throw x; } finally { ; }",
+        "try {} catch (e: number) {} finally {}", "try { switch(x) {} } catch({x}) { throw x; }",
+        "try {} catch {} finally {class C{}}", "try {} ;", "try {} catch {} /*", "x;"]),
+     (.catch_clause, "try{}", "", ["catch {}", "catch(e) { throw e; }",
+        "catch ({x}) {}", "catch(e: number) {}", "catch /*"]),
+     (.finally_clause, "try{}", "", ["finally {}", "finally /*π*/ {\n ; }", "finally {class C{}}"])]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := Initial.Context.forFile kind false
+    for (rule, before, after, samples) in groups do
+      let pos := before.toUTF8.size
+      for input in samples do
+        let text := before ++ " /*🍐*/ " ++ input ++ after
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          match rule with
+          | .case_clause => driverNodeReply src (Initial.run g src d .case_clause ctx pos)
+          | .default_clause => driverNodeReply src (Initial.run g src d .default_clause ctx pos)
+          | .case_block => driverNodeReply src (Initial.run g src d .case_block ctx pos)
+          | .switch_statement => driverNodeReply src (Initial.run g src d .switch_statement ctx pos)
+          | .catch_clause => driverNodeReply src (Initial.run g src d .catch_clause ctx pos)
+          | .finally_clause => driverNodeReply src (Initial.run g src d .finally_clause ctx pos)
+          | _ => driverNodeReply src (Initial.run g src d .try_statement ctx pos)
+        cases := cases.push (Json.mkObj [("name", .str s!"driverControl{cases.size}.{ext}"),
+          ("text", .str text), ("input", .str input), ("pos", toJson pos), ("rule", .str rule.name),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+          ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverTypeQueryCases : IO (Array Json) := do
   let ordinary := ["typeof f", "typeof f<>", "typeof A.B<string,>", "typeof A\n.<number>",
       "typeof this", "typeof if", "typeof #lead.class", "typeof t\\u0068is.\\u0069f",
@@ -5046,6 +5086,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverEnums", driverEnumCases)],
   [("driverStatements", driverStatementCases)],
   [("driverLoops", driverLoopCases)],
+  [("driverControls", driverControlCases)],
   [("driverTypeQueries", driverTypeQueryCases)],
   [("driverTupleElements", driverTupleElementCases)],
   [("driverMappedParts", driverMappedPartCases)],

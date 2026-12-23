@@ -66,6 +66,7 @@ const {
   driverEnums,
   driverStatements,
   driverLoops,
+  driverControls,
   driverTypeQueries,
   driverTupleElements,
   driverMappedParts,
@@ -6697,6 +6698,54 @@ for (const ext of ['ts', 'tsx', 'd.ts']) {
     'iteration_statement.miss', 'early', 'late', 'await']) {
     assert.ok(loopCoverage.get(ext)?.has(id), 'Missing ' + ext + ' loop case ' + id)
   }
+}
+
+const controlCoverage = new Set()
+for (const row of driverControls) {
+  const { name, text, input, pos, rule, full, shallow } = row
+  const file = parse(name, text)
+  const pending = input.includes('class C') ? { pending: 'exported_declaration' } : undefined
+  compareDriverResult(file, row, rule, undefined, pending)
+  const miss = input === 'x;'
+  const early = miss || input === 'switch /*' || input === 'catch /*'
+  assert.deepEqual(shallow, early ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace)
+  const code = input.endsWith('/*') ? 1010 : input === 'try {} ;' ? 1472 : input === 'switch (x) ;' ? 1005 : 0
+  if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  if (miss) {
+    assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
+    continue
+  }
+  const [outer] = file.statements
+  const view = sourceView(file)
+  const all = typeMarks(file, view, outer, undefined, 'statement')
+  const index = all.findIndex(([label]) => label.startsWith(rule + '.'))
+  assert.ok(index >= 0, text)
+  const marks = all.slice(index)
+  if (rule === 'finally_clause') {
+    const token = outer.getChildren(file).at(-2)
+    const node = outer.finallyBlock
+    assert.equal(view.offset(token.pos), pos, text)
+    assert.deepEqual(full.tree, projectFull(file, layouts, node), text)
+    assert.deepEqual(full.marks, marks, text)
+    compareTrace(file, full.trace.slice(0, 1), token)
+    compareTrace(file, full.trace.slice(1), node)
+    assert.deepEqual(full.trace.map(([goal]) => goal), ['normal', ...typeGoals(file, node)], text)
+  } else {
+    const node = rule === 'case_block' ? outer.caseBlock : rule === 'catch_clause' ? outer.catchClause :
+      rule === 'case_clause' || rule === 'default_clause' ? outer.caseBlock.clauses[0] : outer
+    templateValue(file, row, node, marks, typeGoals(file, node))
+  }
+  for (const [label] of marks) controlCoverage.add(label)
+}
+for (const id of ['case_clause.case', 'default_clause.default', 'case_block.braces', 'switch_statement.switch',
+  'catch_clause.binding', 'catch_clause.bare', 'finally_clause.finally', 'try_statement.try']) {
+  assert.ok(controlCoverage.has(id), 'Missing control case ' + id)
 }
 
 for (const row of driverTypeQueries) {
