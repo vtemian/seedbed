@@ -37,10 +37,10 @@ def recordFragment (t : full.Parser) (f : Flavor) (ctx : Initial.Context)
     (p : full.Parsed) (x : token.Token) (k : full.Kind) : Result (Step × full.Parser) := do
   let (r, u) ← primary.record t (full.project ctx) x k
   match r with
+  | .Ok l => publish u (joined f ctx p l)
   | .Err e => do
     let next ← failed e
     ok (next, u)
-  | .Ok l => publish u (joined f ctx p l)
 
 theorem recordFragment_spec {src : Slice U8} {s t : full.Parser} {f : Flavor} {ctx : Initial.Context}
     {p : full.Parsed} {x : token.Token} {k : full.Kind} {depth : Nat} {value lit : Full.Node}
@@ -60,7 +60,9 @@ theorem recordFragment_spec {src : Slice U8} {s t : full.Parser} {f : Flavor} {c
   have grow := ext.trans more
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    change ok (Step.Done (.Err (.Parse e)), u) ⦃ next out => _ ⦄
+    rw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow, ?_⟩
     cases e

@@ -28,12 +28,10 @@ private theorem continuation_eq (src : Slice U8) (t : full.Parser) (f : Flavor)
   cases item with
   | Err e =>
     cases f <;> simp only [Flavor.continuationGoal] at hs <;>
-      simp only [continuation, hs, Std.bind_ok, scanned] <;> rfl
+      simp only [continuation, hs, Std.bind_ok, scanned]
   | Ok x =>
-    by_cases mid : specTokenKind x.kind = .templateMiddle <;>
-      by_cases last : specTokenKind x.kind = .templateTail <;>
-      cases f <;> simp only [Flavor.continuationGoal] at hs <;>
-      simp only [continuation, *, kind_eq, Std.bind_ok, decide_eq_true_eq, scanned, ↓reduceIte,
+    cases f <;> simp only [Flavor.continuationGoal] at hs <;>
+      simp only [continuation, hs, kind_eq, Std.bind_ok, decide_eq_true_eq, scanned, recordFragment,
         show specTokenKind .TemplateMiddle = .templateMiddle by rfl,
         show specTokenKind .TemplateTail = .templateTail by rfl] <;> rfl
 

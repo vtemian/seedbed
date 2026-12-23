@@ -47,7 +47,7 @@ theorem span_rule_eq (f : Flavor) : span_rule f = ok f.spanRule := by
 theorem next_span_eq (f : Flavor) (head : full.NodeId) (spans : list.Head) :
     next_span f head spans = ok (.Call (.Node f.spanRule)
       ⟨spans.items.span.stop, spans.depth, spans.context⟩ (.TemplateSpans f head spans)) := by
-  cases f <;> rfl
+  rw [next_span, span_rule_eq, Std.bind_ok]
 
 theorem span_eq (f : Flavor) (inner : full.Request) (ctx : Initial.Context)
     (hc : inner.context = full.project ctx) :
@@ -56,7 +56,7 @@ theorem span_eq (f : Flavor) (inner : full.Request) (ctx : Initial.Context)
   obtain ⟨pos, depth, context⟩ := inner
   change context = full.project ctx at hc
   subst context
-  cases f <;> rfl
+  cases f <;> simp only [span, Std.bind_ok] <;> rfl
 
 variable {src : Source} {d pos : Nat} {ctx : Initial.Context} {s t : full.Parser} {v : Reply}
 
