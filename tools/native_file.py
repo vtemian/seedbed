@@ -109,6 +109,37 @@ def pass_file(target, paths, signature, args):
     lib.write_text(link.replace_once(lib.read_text(), anchor, anchor + ", selected"))
 
 
+def batch_file(target, paths, signature, args):
+    child = """(λ _. (known.in_ok-budget.field-0, grind default_tactic,
+    known.borrow-parse_statements.new, known.parse_statements-found.result,
+    known.parse_statements-found.ensures.keywords, {}))"""
+    evidence = {
+        "-in_err-budget": "(λ deep. absurd (grind default_tactic))",
+        "-in_err-found": child.format("inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state)"),
+    }
+    test = "grind only (known.at.ensures.value, known.if-not-at.is)"
+    for branch in (None, "body", "type_ignores", ""):
+        if branch is None:
+            path = "-then-not-at"
+            items = "known.match-found.value-field-0"
+            read = ""
+            case = f"inr ({test}, known.no_match.ensures.value, known.end-state)"
+        else:
+            path = f"-in_err-{branch}" if branch else ""
+            items = "known.deref.result.now"
+            read = ", known.deref.ensures.value"
+            case = f"inl ({test}, {allocations(branch)})"
+        def finish(extra):
+            return f"""({items}, known.match-found.value-field-1,
+        grind only (way.value-field-0-is{read}{extra}), way.value-field-1-is, {case})"""
+        evidence[path] = child.format(f"""inr (elim known.match-found.branch [
+      | inl way ↦ inr (way.in-Some.field-0, grind only (known.in_ok-found.is, way.in-Some.is), {finish("")})
+      | inr way ↦ inl (grind only (known.in_ok-found.is, way.in-None.is), {finish(", way.new.ensures.value")})
+    ])""")
+    paths(target, "parser/statement", "parse_file", signature, "BatchFile", "File", "batch_file_model",
+          tuple(key for key in evidence if key), args, recursive=True, label="keywords", evidence=evidence)
+
+
 def pass_tree(target, paths, signature, args):
     child = """(λ _. (known.in_ok-budget.field-0, grind default_tactic,
     known.borrow-parse_statements.new, known.parse_statements-found.result,

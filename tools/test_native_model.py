@@ -3129,6 +3129,8 @@ class ImplementationLinks(unittest.TestCase):
         for suffix in ("-in_err-budget", "-in_err-sequence", "-then-end-pos", ""):
             self.assertIn(f"parse_statements-returns{suffix}-clause-line known = pass_statements_model", proof)
         self.assertEqual(proof.count("known.repeat_statement-sequence.ensures.line"), 3)
+        self.assertEqual(proof.count("known.repeat_statement-sequence.ensures.keywords"), 3)
+        self.assertIn("passstatements.Keywords source.now state.old state.new pos budget result", source.read_text())
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 
@@ -3164,6 +3166,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.parse_statements-found.ensures.line"), 5)
         self.assertEqual(proof.count("selected known.args.state.old known.borrow-parse_statements.new"), 3)
         self.assertEqual(proof.count("known.finish.ensures.model"), 2)
+        self.assertEqual(port_runtime.erase("parser/statement", original).split(),
+                         port_runtime.erase("parser/statement", source.read_text()).split())
+
+    def test_file_uses_the_keyword_loop_and_both_alternatives_before_allocating(self):
+        source = self.root / "src/parser/statement.rt"
+        original = (native_model.link.RATTLE / "src/parser/statement.rt").read_text()
+        source.write_text(original)
+        native_file.batch_file(self.root, native_model.paths, native_model.pattern_signature("parse_file"),
+                               native_model.MEMO_ARGS[:-1])
+        proof = self.lib.read_text()
+        for path in ("-in_err-budget", "-in_err-found", "-then-not-at", "-in_err-body", "-in_err-type_ignores", ""):
+            marker = f"parse_file-returns{path}-clause-keywords known = batch_file_model"
+            body = proof.split(marker, 1)[1].split("\n\n", 1)[0]
+            self.assertEqual("known.parse_statements-found.ensures.keywords" in body, path != "-in_err-budget")
+            self.assertEqual("known.match-found.branch" in body, path not in ("-in_err-budget", "-in_err-found"))
+            self.assertEqual("known.finish.ensures.model" in body, not path)
         self.assertEqual(port_runtime.erase("parser/statement", original).split(),
                          port_runtime.erase("parser/statement", source.read_text()).split())
 

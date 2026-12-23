@@ -754,6 +754,18 @@ def statement_line(target):
     evidence["-in_err-budget"] = "(λ deep. absurd (grind default_tactic))"
     paths(target, "parser/statement", "parse_statements", signature, "PassStatements", "Statements",
           "pass_statements_model", branches, MEMO_ARGS[:-1], recursive=True, label="line", evidence=evidence)
+    batch = """(λ _. (known.in_ok-budget.field-0, grind default_tactic,
+        known.new.result, known.new.ensures.value, known.repeat_statement-sequence.result,
+        known.repeat_statement-sequence.ensures.keywords, {}))"""
+    result = "inr (known.in_ok-sequence.field-0, known.in_ok-sequence.is, grind default_tactic)"
+    evidence = {
+        "-in_err-budget": "(λ deep. absurd (grind default_tactic))",
+        "-in_err-sequence": batch.format("inl (known.in_err-sequence.field-0, known.in_err-sequence.is, refl)"),
+        "-then-end-pos": batch.format(result),
+        "": batch.format(result),
+    }
+    paths(target, "parser/statement", "parse_statements", signature, "PassStatements", "Keywords",
+          "keyword_statements_model", branches, MEMO_ARGS[:-1], recursive=True, label="keywords", evidence=evidence)
 
 
 def repeat_line(target):
@@ -3151,7 +3163,7 @@ def prepare(folder, result, target, *, keyword_table=False):
                "SingleNode", "Constants", "SoftWords",
                "Wildcard", "MatchStart", "CompoundGuard", "CompoundOrder", "NameActions", "Capture", "ChildNode",
                "PatternNodes", "Choices", "PassStep", "PassLoop", "BatchStep", "BatchLoop",
-               "PassStatements", "PassFile", "PassTree", "PassParse",
+               "PassStatements", "PassFile", "BatchFile", "PassTree", "PassParse",
                "FloatMark", "OperatorTail", "BracketMatch", "Brackets", "FieldChange", "FieldClose", "Colon", "Exclamation", "OperatorScan",
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
@@ -3220,6 +3232,7 @@ def prepare(folder, result, target, *, keyword_table=False):
     native_actions.make_arguments(target, paths)
     native_actions.finish_parameters(target, paths)
     native_file.pass_file(target, paths, pattern_signature("parse_file"), MEMO_ARGS[:-1])
+    native_file.batch_file(target, paths, pattern_signature("parse_file"), MEMO_ARGS[:-1])
     native_file.public(target)
     if not keyword_table:
         keyword_lookup(target)

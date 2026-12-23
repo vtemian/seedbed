@@ -2166,6 +2166,14 @@ entire group in order, and keeps the parser returned by a failed,
 missing or nonadvancing batch. There is no limit on the number of
 lines in the proof.
 
+`parse_statements` uses that loop from an empty vector, reports
+a miss if its cursor did not move, and otherwise returns the
+whole vector at the final cursor. `linked/BatchFile.antt` follows
+both outcomes through the EOF test and both list allocations
+before constructing the module. At depth 67 or greater the file
+comparison covers all three outcomes, including the final parser
+state on a miss or error, under the same token conditions.
+
 `linked/PassLoop.antt` checks the native loop for a fresh `pass` and
 newline followed by a dedent or end marker, with budget at least 65
 and room for one more node and one more sequence item. The invariant
