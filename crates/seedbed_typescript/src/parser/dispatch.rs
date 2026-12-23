@@ -139,6 +139,22 @@ pub fn parse_rule(
         Rule::Node(NodeRule::AssignmentOperator) => {
             node_result(parse_assignment_operator(src, state, request))
         }
+        Rule::Node(_)
+        | Rule::Items(_)
+        | Rule::Delimited(_)
+        | Rule::Access(_)
+        | Rule::Chain(_)
+        | Rule::Terminator(_) => secondary_rule(src, state, request, rule),
+    }
+}
+
+fn secondary_rule(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    rule: Rule,
+) -> Result<Value, StageError> {
+    match rule {
         Rule::Terminator(kind) => terminator_rule(src, state, request, kind),
         Rule::Node(NodeRule::ModuleExportName) => {
             node_result(parse_module_export_name(src, state, request))
