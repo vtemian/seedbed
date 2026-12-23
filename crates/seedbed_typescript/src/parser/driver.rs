@@ -557,6 +557,17 @@ fn after_arrow(state: &Parser, child: Request, reply: Reply) -> Step {
     }
 }
 
+fn after_spread_choice(inner: Request, reply: Reply) -> Step {
+    match reply {
+        Err(StageError::Parse(ParseError::Miss)) => Step::Call(
+            Rule::Node(NodeRule::AssignmentExpression),
+            inner,
+            Frame::Forward,
+        ),
+        other => Step::Done(other),
+    }
+}
+
 fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Forward => Step::Done(reply),
@@ -617,14 +628,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::Decorators(head) => decorators::after_item(state, head, reply),
         Frame::Comma(owner, head) => comma::after_item(src, state, owner, head, reply),
         Frame::SpreadOperand(head) => array::after_spread(state, head, reply),
-        Frame::AfterSpread(inner) => match reply {
-            Err(StageError::Parse(ParseError::Miss)) => Step::Call(
-                Rule::Node(NodeRule::AssignmentExpression),
-                inner,
-                Frame::Forward,
-            ),
-            other => Step::Done(other),
-        },
+        Frame::AfterSpread(inner) => after_spread_choice(inner, reply),
         Frame::ObjectBinding(head) => object_binding::after_property(src, state, head, reply),
         Frame::BindingRest(q, saved) => binding_element::after_rest(q, saved, reply),
         Frame::BindingName(q, saved, dots) => {

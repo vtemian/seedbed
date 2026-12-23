@@ -35,7 +35,7 @@ private theorem choice_spec (src : Slice U8) (s : full.Parser) (q : full.Request
   by_cases miss : r = .Err (.Parse .Miss)
   · subst r
     obtain ⟨ext, tokens, failed⟩ := post
-    rw [resume, WP.spec_ok, Full.spreadChoice, failed]
+    simp only [resume, after_spread_choice, Std.bind_ok, WP.spec_ok, Full.spreadChoice, failed]
     apply Delivers.call (Nat.lt_succ_self _)
       (ih t (q.freshAt q.pos) (.Node .AssignmentExpression) other rfl
         (by rw [ext.1, mode]) context ext.2.1)
