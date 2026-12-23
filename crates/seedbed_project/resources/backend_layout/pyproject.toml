@@ -1,0 +1,40 @@
+[project]
+name = "backend"
+requires-python = ">=3.14,<3.15"
+
+[tool.ruff]
+line-length = 120
+
+[tool.seedbed]
+source = ["src/backend"]
+tests = ["tests"]
+scripts = ["scripts", "tools"]
+exclude = ["vendor"]
+
+[tool.seedbed.owners]
+sql = ["src/backend/kernel/data/db.py", "**/migrations/**"]
+processes = ["src/backend/kernel/tools/shell.py"]
+shared = ["src/backend/kernel", "src/backend/job"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Kernel layers"
+type = "layers"
+containers = ["backend.kernel"]
+layers = ["web", "states | paths", "config"]
+
+[[tool.seedbed.imports.contracts]]
+name = "Features never import each other"
+type = "independence"
+modules = ["backend.features.*"]
+ignore_imports = ["backend.features.jobs -> backend.features.auth"]
+
+[[tool.seedbed.imports.contracts]]
+name = "The api never loads the worker"
+type = "forbidden"
+source_modules = ["backend.api"]
+forbidden_modules = ["backend.worker"]
+allow_indirect_imports = true
+
+[tool.seedbed.allow.classes]
+"src/backend/runtime/sandbox.py::Sandboxes" = "adapter over the docker daemon"
+"src/backend/runtime/paper.py::Paper" = ""

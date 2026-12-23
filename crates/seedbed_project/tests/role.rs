@@ -1,0 +1,67 @@
+#[cfg(test)]
+mod tests {
+    use seedbed_project::{Config, Role};
+
+    fn config(body: &str) -> Config {
+        Config::parse(&format!("[tool.seedbed]\n{body}")).expect("the config is valid")
+    }
+
+    #[test]
+    fn each_root_gives_its_role() {
+        let config = config(
+            "source = [\"src/backend\"]\ntests = [\"tests\"]\nscripts = [\"tools\", \"manage.py\"]\n",
+        );
+        assert_eq!(
+            Role::of(&config, "src/backend/main.py"),
+            Some(Role::Production)
+        );
+        assert_eq!(Role::of(&config, "tests/test_main.py"), Some(Role::Test));
+        assert_eq!(Role::of(&config, "tools/scan.py"), Some(Role::Script));
+        assert_eq!(Role::of(&config, "manage.py"), Some(Role::Script));
+    }
+
+    #[test]
+    fn a_file_outside_every_root_has_no_role() {
+        let config = config("source = [\"apps\"]\n");
+        assert_eq!(Role::of(&config, "apps/models.py"), Some(Role::Production));
+        assert_eq!(Role::of(&config, "apps_old/models.py"), None);
+        assert_eq!(Role::of(&config, "hub/migrations/0001.py"), None);
+    }
+
+    #[test]
+    fn the_deepest_root_decides_whatever_the_order() {
+        let config = config(
+            "source = [\".\", \"apps/web/tests/site\"]\ntests = [\"apps/web/tests\", \"t\"]\n",
+        );
+        assert_eq!(
+            Role::of(&config, "apps/web/urls.py"),
+            Some(Role::Production)
+        );
+        assert_eq!(
+            Role::of(&config, "apps/web/tests/test_urls.py"),
+            Some(Role::Test)
+        );
+        assert_eq!(
+            Role::of(&config, "apps/web/tests/site/urls.py"),
+            Some(Role::Production)
+        );
+        assert_eq!(Role::of(&config, "t/test_one.py"), Some(Role::Test));
+    }
+
+    #[test]
+    fn a_file_under_a_migrations_folder_is_a_migration() {
+        let config = config("source = [\"apps\"]\ntests = [\"tests\"]\n");
+        assert_eq!(
+            Role::of(&config, "apps/web/migrations/0001_initial.py"),
+            Some(Role::Migration)
+        );
+        assert_eq!(
+            Role::of(&config, "tests/migrations/old/test_0001.py"),
+            Some(Role::Migration)
+        );
+        assert_eq!(
+            Role::of(&config, "apps/web/migrations.py"),
+            Some(Role::Production)
+        );
+    }
+}
