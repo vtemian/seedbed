@@ -126,6 +126,11 @@ impl Ast {
     }
 
     #[must_use]
+    pub fn position(&self, id: NodeId) -> Option<usize> {
+        self.index.position_of(id)
+    }
+
+    #[must_use]
     pub fn contains(&self, id: NodeId) -> bool {
         self.index.entry(id).is_some()
     }

@@ -110,6 +110,21 @@ mod tests {
     }
 
     #[test]
+    fn what_is_written_on_a_definition_belongs_to_it() {
+        let ast = read(
+            "class K:\n    @deco(S.A)\n    def m(self, x=S.B) -> S.C: pass\nclass D(S.D, k=S.E): pass\n",
+        );
+        let method = "def m(self, x=S.B) -> S.C: pass";
+        for written in ["S.A", "S.B", "S.C"] {
+            assert_eq!(enclosing(&ast, written), row(method, method, "class K:"));
+        }
+        let class = "class D(S.D, k=S.E): pass";
+        for written in ["S.D", "S.E"] {
+            assert_eq!(enclosing(&ast, written), row(class, "-", class));
+        }
+    }
+
+    #[test]
     fn a_node_the_walk_does_not_reach_does_not_exist() {
         let ast = read("a[0].b = 1\n(yield) if x else y\n");
         let reached: Vec<u32> = ast.nodes().map(|id| id.0).collect();
@@ -124,6 +139,21 @@ mod tests {
             assert!(ast.parent(id).is_none());
             assert_eq!(ast.children(id).count(), 0);
         }
+    }
+
+    #[test]
+    fn a_reached_node_has_its_depth_first_position() {
+        let ast = read("a[0].b = 1\n(yield) if x else y\n");
+        let found: Vec<Option<usize>> = ast.nodes().map(|id| ast.position(id)).collect();
+        let expected: Vec<Option<usize>> = (0..ast.nodes().count()).map(Some).collect();
+        assert_eq!(found, expected);
+        let arena = u32::try_from(ast.tree().nodes.len()).unwrap();
+        assert!(
+            (0..=arena)
+                .map(NodeId)
+                .filter(|id| !ast.contains(*id))
+                .all(|id| ast.position(id).is_none())
+        );
     }
 
     #[test]
