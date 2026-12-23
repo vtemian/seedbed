@@ -87,8 +87,8 @@ theorem read_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : I
     read src s q ⦃ r t => full.Post (Valid (specSource src)) s r t
       (Full.typeParamLead (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
   unfold read Full.typeParamLead
-  apply WP.spec_bind (type_parameter_modifiers.read_spec src s q ctx hm hc h h32)
-  rintro ⟨r, t⟩ ⟨ext, post⟩
+  step with type_parameter_modifiers.read_spec src s q ctx hm hc h h32 as ⟨r, t, answer⟩
+  obtain ⟨ext, post⟩ := answer
   cases r with
   | Err e =>
     simp [core.result.Result.Insts.CoreOpsTry.branch,
@@ -103,9 +103,8 @@ theorem read_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : I
     obtain ⟨values, _, tr, first, ⟨rfl, parts⟩, tokens⟩ := post
     have mode := hm.trans (congrArg specMode ext.1.symm)
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, first, Initial.bindReply]
-    apply WP.spec_bind (primary.parse_identifier_reference_spec src t { q with pos }
-      ctx mode hc ext.2.1 h32)
-    rintro ⟨r, u⟩ answer
+    step with primary.parse_identifier_reference_spec src t { q with pos }
+      ctx mode hc ext.2.1 h32 as ⟨r, u, answer⟩
     change full.NodePost (specSource src) t r u
       (Initial.run Full.grammar (specSource src) q.depth.val .identifier_reference ctx pos.val) at answer
     obtain ⟨more, result⟩ := answer

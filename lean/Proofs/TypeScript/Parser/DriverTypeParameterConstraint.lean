@@ -52,7 +52,9 @@ theorem constraint_spec (src : Slice U8) (s t : full.Parser) (head : Head)
         exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩
       simp only [WP.spec_ok]
       have more := full.Extends.append_log (s := t) hv pushed
-      exact call_operand src s { t with log } head ctx front first keyword look hm hc h h32 ih
+      have child := call_operand src s { t with log } head ctx front first keyword look hm hc h h32 ih
         (ext.trans more) saved (valid.grow more.2.2.1) (by simp [pushed, ht]) hs seen
+      simp only [hc] at child
+      exact child
 
 end seedbed_typescript.parser.driver.type_parameter

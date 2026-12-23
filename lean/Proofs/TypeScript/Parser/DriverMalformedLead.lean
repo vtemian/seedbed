@@ -16,9 +16,8 @@ private theorem recognized_eq {src : Source} {pos : Nat} {first : source.ByteSte
   obtain ⟨byte, atStart, step⟩ := Option.map_eq_some_iff.mp read
   have same : byte = first.value.val := congrArg ByteStep.value step
   subst byte
-  cases e <;> try rfl
-  by_cases hash : first.value.val = 35 <;>
-    simp [recognized, Initial.recognizedTokenError, specLexError, atStart, scanner.u8_eq_iff, hash]
+  cases e <;> simp [recognized, Initial.recognizedTokenError, specLexError, atStart, scanner.u8_eq_iff]
+  by_cases hash : first.value.val = 35 <;> simp [hash]
 
 private theorem malformed_lead_eq (src : Slice U8) (first : source.ByteStep)
     (e : error.LexError) (grouped : Bool) {pos : Nat}
@@ -36,7 +35,7 @@ private theorem malformed_lead_eq (src : Slice U8) (first : source.ByteStep)
       else if Initial.stringLead first.value.val then some .string
       else if Initial.templateLead first.value.val .normal then some .template
       else if Initial.numberLead (specSource src) (specByteStep first) then some .number
-      else none := by rw [Initial.malformedKind, read] <;> rfl
+      else none := by rw [Initial.malformedKind, read]; rfl
   simp only [malformed_lead, recognized_eq e read, hn, hs, ht, hd, Std.bind_ok, specGoal,
     scanner.u8_eq_iff, UScalar.ofNatCore_val_eq, branch]
   cases Initial.recognizedTokenError (specSource src) pos (specLexError e).kind with
@@ -92,6 +91,6 @@ theorem malformed_spec (src : Slice U8) (pos : Usize) (e : error.LexError) (grou
       rw [WP.spec_ok]
       cases grouped <;> simp [Initial.malformedKind, ← hb, acceptMalformed]
     | some first =>
-      rw [malformed_lead_eq src first e grouped hb.symm, WP.spec_ok]
+      simp only [malformed_lead_eq src first e grouped hb.symm, WP.spec_ok]
 
 end seedbed_typescript.parser.driver.type_ahead

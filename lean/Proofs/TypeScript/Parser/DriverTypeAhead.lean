@@ -89,7 +89,7 @@ theorem constraint_route_spec (src : Slice U8) (mode : token.Mode) (ctx : Initia
     change test = (Initial.malformedToken (specSource src) pos.val ctx.mode).any
       (· != .privateName) at ht
     simp only [specScan, ← ht]
-    cases test <;> rw [WP.spec_ok] <;> rfl
+    cases test <;> erw [WP.spec_ok] <;> rfl
   | Ok first =>
     have seen : Initial.scan (specSource src) pos.val .normal ctx.mode =
         .ok (specToken first) := hs.symm
@@ -99,6 +99,6 @@ theorem constraint_route_spec (src : Slice U8) (mode : token.Mode) (ctx : Initia
     simp only [specScan, show (full.project ctx).allow_in = ctx.flags.allowIn by rfl,
       expr, Std.bind_ok, ← ht]
     cases test <;> cases Full.startsExpressionAt (specSource src) ctx (specToken first) <;>
-      rw [WP.spec_ok] <;> rfl
+      erw [WP.spec_ok] <;> rfl
 
 end seedbed_typescript.parser.driver.type_ahead

@@ -55,6 +55,7 @@ private theorem finish_hit (src : Slice U8) (s t : full.Parser) (head : Head)
     cases allowed : Full.allowsPower ctx.mode (specTokenKind look.kind) with
     | true =>
       simp [op, Full.prependReply_append]
+      rw [op] at done
       exact done
     | false =>
       simp [op, failed]

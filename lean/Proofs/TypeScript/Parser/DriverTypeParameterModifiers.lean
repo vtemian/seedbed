@@ -56,7 +56,7 @@ theorem read_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : I
       cases e <;> erw [WP.spec_ok] <;> refine ⟨ext, ?_⟩
       case Miss =>
         refine ⟨none, q.pos.val, {}, ?_, ⟨rfl, rfl⟩, by simp [reply.1]⟩
-        rw [reply.2]
+        rw [reply.2]; rfl
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
     | Ok items =>

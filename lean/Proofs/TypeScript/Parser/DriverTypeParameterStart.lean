@@ -51,8 +51,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
   unfold start
   step as ⟨saved, eq⟩
   subst saved
-  apply WP.spec_bind (type_parameter_name.read_spec src s q ctx hm hc h h32)
-  rintro ⟨r, t⟩ ⟨ext, post⟩
+  step with type_parameter_name.read_spec src s q ctx hm hc h h32 as ⟨r, t, answer⟩
+  obtain ⟨ext, post⟩ := answer
   cases r with
   | Err e =>
     simp only [failed, Std.bind_ok, WP.spec_ok]
@@ -64,7 +64,9 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
     all_goals rw [post]; rfl
   | Ok lead =>
     obtain ⟨front, stop, first, hit, valid, ht⟩ := post
-    rw [hit, bind_front, Full.typeParamTail_eq front rfl, valid.cursor]
+    have stopEq := valid.cursor
+    subst stop
+    rw [hit, bind_front, Full.typeParamTail_eq front rfl]
     exact bound_spec src s t ⟨s.log.live, q, lead⟩ ctx front first
       (hm.trans (congrArg specMode ext.1.symm)) hc h h32 ih ext rfl valid ht
 
