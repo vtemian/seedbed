@@ -408,32 +408,23 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ParenthesizedType(i) | K::NonNullExpression(i) | K::ArrayType(i)
         | K::JsDocNullableType(i, _) | K::OptionalType(i) | K::RestType(i)
         | K::JsDocNonNullableType(i, _) | K::JsxClosingElement(i)
-        | K::NamespaceImport(i) | K::NamespaceExport(i)
+        | K::NamespaceImport(i) | K::NamespaceExport(i) | K::HeritageBase(i)
         | K::NamespaceExportDeclaration(i) | K::SingleParameter(i) | K::Decorator(i)
         | K::TypeOperator(_, i) | K::PrefixUnaryExpression { operand: i, .. }
         | K::PostfixUnaryExpression { operand: i, .. } | K::MetaProperty { name: i, .. } => t.child(*i),
-        K::TemplateSpan(a, b)
-        | K::TemplateLiteralTypeSpan(a, b)
-        | K::TypeAssertionExpression(a, b)
-        | K::AsExpression(a, b)
-        | K::SatisfiesExpression(a, b)
-        | K::ElementAccessExpression(a, b)
-        | K::IndexedAccessType(a, b)
-        | K::ImportAttribute(a, b)
+        #[rustfmt::skip]
+        K::TemplateSpan(a, b) | K::TemplateLiteralTypeSpan(a, b)
+        | K::TypeAssertionExpression(a, b) | K::AsExpression(a, b)
+        | K::SatisfiesExpression(a, b) | K::ElementAccessExpression(a, b)
+        | K::IndexedAccessType(a, b) | K::ImportAttribute(a, b)
         | K::TaggedTemplateExpression(a, b)
         | K::QualifiedName { left: a, right: b } => join(t.child(*a), t.child(*b)),
-        K::ArrayBindingPattern(xs)
-        | K::HeritageClause(_, xs)
-        | K::ImportAttributes(_, xs, _)
-        | K::ObjectBindingPattern(xs)
-        | K::NamedImports(xs)
-        | K::NamedExports(xs)
-        | K::TypeLiteral(xs)
-        | K::TupleType(xs)
-        | K::IntersectionType(xs)
-        | K::UnionType(xs)
-        | K::ArrayLiteralExpression(xs, _)
-        | K::ObjectLiteralExpression(xs, _) => t.items(xs),
+        #[rustfmt::skip]
+        K::ArrayBindingPattern(xs) | K::ObjectBindingPattern(xs)
+        | K::HeritageClause(_, xs) | K::ImportAttributes(_, xs, _)
+        | K::NamedImports(xs) | K::NamedExports(xs) | K::TypeLiteral(xs)
+        | K::TupleType(xs) | K::IntersectionType(xs) | K::UnionType(xs)
+        | K::ArrayLiteralExpression(xs, _) | K::ObjectLiteralExpression(xs, _) => t.items(xs),
         K::InterfaceDeclaration(id, ts, cs, ms) => join(
             t.child(*id),
             join(
@@ -441,14 +432,13 @@ fn inspect(t: &Table, n: &Node) -> Summary {
                 join(t.optional_items(cs), t.items(ms)),
             ),
         ),
-        K::HeritageBase(i) => t.child(*i),
         K::BreakStatement(i) | K::ContinueStatement(i) => t.optional(*i),
         K::YieldExpression(a, b) => join(t.optional(*a), t.optional(*b)),
         K::TemplateExpression(i, xs)
         | K::TemplateLiteralType(i, xs)
         | K::ExpressionWithTypeArguments(i, xs)
+        | K::EnumDeclaration(i, xs)
         | K::CallExpression(i, xs) => join(t.child(*i), t.items(xs)),
-        K::EnumDeclaration(id, xs) => join(t.child(*id), t.items(xs)),
         K::EnumMember(id, value) => join(t.child(*id), t.optional(*value)),
         K::NewExpression(i, xs) | K::TypeReference(i, xs) | K::TypeQuery(i, xs) => {
             join(t.child(*i), t.optional_items(xs))
