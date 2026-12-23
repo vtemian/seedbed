@@ -60,12 +60,12 @@ theorem parse_keyword_type_spec (src : Slice U8) (s : full.Parser) (q : full.Req
         exact ⟨.refl h, rfl, rfl⟩
       | some entry =>
         simp only [Option.isSome_some, ↓reduceIte, Full.Leaf.keywordReply,
-          core.cmp.PartialEq.ne.trait_default, core.cmp.PartialEq.ne.default,
-          kind_eq, show specTokenKind .KwVoid = .kwVoid by rfl, invalid_escape_eq, Std.bind_ok]
+          kind_ne, show specTokenKind .KwVoid = .kwVoid by rfl, invalid_escape_eq, Std.bind_ok,
+          bne_iff_ne]
         by_cases hv : specTokenKind x.kind = .kwVoid
-        · simp [hv]
-          exact finish_primitive hs hb h h32
-        simp [hv]
+        · simp only [ite_eq_left hv, Bool.false_eq_true, ite_eq_right (not_not.mpr hv), ↓reduceIte]
+          exact finish_primitive (ctx := ctx) (pos := q.pos.val) (x := x) hs hb h h32
+        simp only [ite_eq_right hv, ite_eq_left hv, ↓reduceIte]
         step as ⟨peek, hn⟩
         simp only [specGoal] at hn
         rw [hm, show (specToken x).span.stop = x.span.stop.val by rfl, ← hn]
@@ -81,6 +81,6 @@ theorem parse_keyword_type_spec (src : Slice U8) (s : full.Parser) (q : full.Req
           · simp only [ite_eq_left hy, WP.spec_ok]
             exact ⟨.refl h, rfl, rfl⟩
           · simp only [ite_eq_right hy]
-            exact finish_primitive hs hb h h32
+            exact finish_primitive (ctx := ctx) (pos := q.pos.val) (x := x) hs hb h h32
 
 end seedbed_typescript.parser.type_word
