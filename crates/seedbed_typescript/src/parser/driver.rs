@@ -1,6 +1,7 @@
 mod angle;
 mod array;
 mod array_binding;
+mod assignment;
 mod atom;
 mod binary;
 mod binding_element;
@@ -103,6 +104,9 @@ enum Frame {
     TemplateChild(Flavor, Context),
     TemplateSpans(Flavor, NodeId, list::Head),
     AfterYield(Request),
+    AfterArrow(Request),
+    AssignmentHead(usize, Request),
+    AssignmentOperator(assignment::Head),
     Initializer(usize),
     YieldOperand(yield_expression::Head),
 }
@@ -508,11 +512,19 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         }
         Frame::YieldOperand(head) => yield_expression::finish(state, head, reply),
         Frame::AfterYield(child) => match reply {
-            Err(StageError::Parse(ParseError::Miss)) => {
-                Step::Call(Rule::Node(NodeRule::ArrowFunction), child, Frame::Forward)
-            }
+            Err(StageError::Parse(ParseError::Miss)) => Step::Call(
+                Rule::Node(NodeRule::ArrowFunction),
+                child,
+                Frame::AfterArrow(child),
+            ),
             other => Step::Done(other),
         },
+        Frame::AfterArrow(child) => match reply {
+            Err(StageError::Parse(ParseError::Miss)) => assignment::fallback(state, child),
+            other => Step::Done(other),
+        },
+        Frame::AssignmentHead(saved, inner) => assignment::after_head(state, saved, inner, reply),
+        Frame::AssignmentOperator(head) => assignment::after_operator(state, &head, reply),
         Frame::Initializer(saved) => {
             if matches!(reply, Err(StageError::Pending(_))) {
                 state.log.rewind(saved);

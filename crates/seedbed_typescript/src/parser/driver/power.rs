@@ -17,10 +17,10 @@ pub(super) struct Base {
 }
 
 pub(super) struct Prefix {
-    saved: usize,
-    context: Context,
-    left: Parsed,
-    operator: Parsed,
+    pub(super) saved: usize,
+    pub(super) context: Context,
+    pub(super) left: Parsed,
+    pub(super) operator: Parsed,
 }
 
 fn allows(mode: Mode, kind: TokenKind) -> bool {
