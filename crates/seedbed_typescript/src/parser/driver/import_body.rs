@@ -1,8 +1,8 @@
 use super::import_token::{Mode, take};
-use super::{Frame, Reply, Step, TypeFrame, failed, import_tail, pending, type_close};
+use super::{Frame, Reply, Step, TypeFrame, cursor, failed, import_tail, pending, type_close};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{NodeId, Parsed, Parser, Request};
+use crate::parser::full::{NodeId, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::token::TokenKind;
 
@@ -43,14 +43,17 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
 
 pub(super) fn after_operand(state: &mut Parser, lead: Lead, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(arg)) => Step::Call(
-            Rule::Node(NodeRule::ImportTypeAttributes),
-            Request {
-                pos: arg.span.stop,
-                ..lead.q
-            },
-            Frame::Types(TypeFrame::ImportOptions(lead, arg)),
-        ),
+        Ok(x) => match cursor::unpack(&x) {
+            Some(arg) => Step::Call(
+                Rule::Node(NodeRule::ImportTypeAttributes),
+                Request {
+                    pos: arg.stop,
+                    ..lead.q
+                },
+                Frame::Types(TypeFrame::ImportOptions(lead, arg)),
+            ),
+            None => Step::Done(Ok(x)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => {
             failed(ParseError::SyntaxError { offset: lead.q.pos })
         }
@@ -90,13 +93,13 @@ pub(super) fn after_options(
     src: &[u8],
     state: &mut Parser,
     lead: Lead,
-    arg: Parsed,
+    arg: cursor::Read,
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::At(attrs, stop)) => close(src, state, lead, (arg.id, Some(attrs.id)), stop),
+        Ok(Value::At(attrs, stop)) => close(src, state, lead, (arg.node.id, Some(attrs.id)), stop),
         Err(StageError::Parse(ParseError::Miss)) => {
-            close(src, state, lead, (arg.id, None), arg.span.stop)
+            close(src, state, lead, (arg.node.id, None), arg.stop)
         }
         Err(StageError::Pending(target)) => pending(state, lead.saved, target),
         other => Step::Done(other),

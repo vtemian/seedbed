@@ -1,5 +1,5 @@
 use super::{
-    Frame, Reply, Step, TypeFrame, failed, list, pending, publish, type_ahead, type_close,
+    Frame, Reply, Step, TypeFrame, cursor, failed, list, pending, publish, type_ahead, type_close,
 };
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
@@ -200,7 +200,10 @@ pub(super) fn after_result(
     reply: Reply,
 ) -> Step {
     match reply {
-        Ok(Value::Node(n)) => finish(state, lead, items, n.span.stop, Some(n.id)),
+        Ok(x) => match cursor::unpack(&x) {
+            Some(item) => finish(state, lead, items, item.stop, Some(item.node.id)),
+            None => Step::Done(Ok(x)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => finish(state, lead, items, stop, None),
         Err(StageError::Pending(target)) => pending(state, lead.saved, target),
         other => Step::Done(other),

@@ -132,7 +132,7 @@ enum TypeFrame {
     ImportPlain(Request),
     ImportOf(usize, usize, Context),
     ImportOperand(import_body::Lead),
-    ImportOptions(import_body::Lead, Parsed),
+    ImportOptions(import_body::Lead, cursor::Read),
     ImportArguments(import_tail::Head, Option<NodeId>),
     Options(usize, usize, bool),
     Attribute(attribute_entry::Head),

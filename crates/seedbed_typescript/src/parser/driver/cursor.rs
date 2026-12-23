@@ -125,6 +125,23 @@ mod tests {
     }
 
     #[test]
+    fn imports_and_jsdoc_returns_resume_after_the_child() {
+        for (text, rule) in [
+            ("import(number ~)", NodeRule::ImportTypeBody),
+            ("function(): number ~", NodeRule::JsdocFunctionType),
+        ] {
+            let mut s = Parser::empty(Mode::Tsx);
+            let Step::Done(Ok(Value::Node(n))) = with_gap(text, rule, &mut s) else {
+                panic!("expected a completed type in {text}")
+            };
+            assert_eq!(n.span.stop, text.len(), "{text}");
+            if let Kind::JsDocFunctionType(_, Some(child)) = s.node(n.id).unwrap().kind {
+                assert_eq!(s.node(child).unwrap().span.stop, text.len() - 2);
+            }
+        }
+    }
+
+    #[test]
     fn carrying_a_cursor_preserves_errors_and_existing_cursors() {
         let failure = Step::Done(Err(StageError::Parse(ParseError::TooLarge)));
         assert!(matches!(
