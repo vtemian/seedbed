@@ -5,6 +5,7 @@ use crate::parser::type_word::invalid_escape;
 use crate::scanner::scan;
 use crate::token::{Goal, Token, TokenKind};
 
+#[derive(Clone, Copy)]
 pub(super) struct Lead {
     pub(super) q: Request,
     pub(super) saved: usize,

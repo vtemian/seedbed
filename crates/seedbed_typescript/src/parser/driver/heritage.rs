@@ -7,6 +7,7 @@ use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
+#[derive(Clone, Copy)]
 pub(super) enum Phase {
     Head(Request, usize),
     Types(Request, usize, Parsed),

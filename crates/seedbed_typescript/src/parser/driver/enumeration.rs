@@ -9,6 +9,7 @@ use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
 
+#[derive(Clone, Copy)]
 pub(super) struct Key {
     saved: usize,
     context: Context,
