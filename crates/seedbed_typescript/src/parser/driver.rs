@@ -48,6 +48,7 @@ mod mapped;
 mod mapped_body;
 mod mapped_parameter;
 mod member;
+mod member_look;
 mod object_binding;
 mod optional;
 mod parameter;
