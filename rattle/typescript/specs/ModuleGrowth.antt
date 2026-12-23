@@ -31,7 +31,7 @@ load {m = m} {a} {b} {r = Ok _} (alias {x = x} d _ _ (terminate {p} {q} h token 
 load {m = m} {a} {b} {r = Ok _} (imported {p} {x} {y} d h token eq) next = λ xs start pre.
     finish m 273 y b start (compose (compose pre (import-head a p d)) (compose (source h next) (semi x y token))) eq
 
-outgoing : {cap : ℕ} {a : Parser} {k : ℕ} {b : Parser} → (d : ExportHead cap a k b) →
+pub outgoing : {cap : ℕ} {a : Parser} {k : ℕ} {b : Parser} → (d : ExportHead cap a k b) →
     All (ExportHeadCalls cap d) → Grows a b
 outgoing {a = a} {b = b} (assigned {x} d _) next =
     let lead = compose (skip a d.0 d.1.1) (skip d.0 x d.3) in

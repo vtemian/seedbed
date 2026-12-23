@@ -6,6 +6,7 @@ ghost { use Rattle.seedbed_typescript.specs.PredictionProof as predictions };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Links as links };
 ghost { use Rattle.seedbed_typescript.specs.SourceFields as source_fields };
+ghost { use Rattle.seedbed_typescript.specs.ExportFields as export_fields };
 ghost { use Rattle.seedbed_typescript.specs.LoopAction as loopAction };
 ghost { use Rattle.seedbed_typescript.specs.VariableFields as variable_fields };
 ghost { use Rattle.seedbed_typescript.specs.VariableListFields as variable_lists };
@@ -965,6 +966,7 @@ fn export_bindings(p: &mut Parser) -> Step
 #[total]
 pub(super) fn parse_export(p: &mut Parser, mark: Mark) -> Step
     ensures derivation { links.Export mark p.old p.new result }
+    ensures fields { result ≡ Ok tt → export_fields.Meaning 256 mark p.old p.new }
     ensures context { result ≡ Ok tt → p.new.in_async ≡ p.old.in_async }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
