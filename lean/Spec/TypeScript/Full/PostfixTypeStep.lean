@@ -81,6 +81,7 @@ private theorem index_decision :
   | error => simp [typeStart, groupedTypeStart, eval, tok, hs, Failure.speculate]
   | ok t =>
     rw [typeStart_result hs]
+    dsimp only
     cases typeAheadAt src ctx t <;> rfl
 
 private theorem bracket_step (hs : scan src pos .normal ctx.mode = .ok t)
@@ -136,6 +137,7 @@ private theorem question_step (hs : scan src pos .normal ctx.mode = .ok t)
     cases (malformedToken src t.span.stop ctx.mode).any (· != .privateName) <;> rfl
   | ok next =>
     rw [typeAhead_result he]
+    dsimp only
     cases typeAheadAt src ctx next <;> rfl
 
 theorem eval_postfixStep : eval src call ctx pos postfixTypeTail = postfixStep src ctx call pos := by

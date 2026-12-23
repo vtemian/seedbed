@@ -103,7 +103,8 @@ theorem eval_tupleItem (blocked : ∀ q, call .tuple_element ctx q = .fail (tupl
       | true =>
         simp only [ite_eq_left hk, ↓reduceIte, choiceReply]
         rw [eval_many, gather]
-        simp only [tupleAdjacent_miss hs hk hp] <;> rfl
+        simp only [tupleAdjacent_miss hs hk hp]
+        rfl
     · have act : eval src call ctx pos tupleActual =
           if typeAheadAt src ctx t then .fail (tuplePending d) else .fail .miss := by
         rw [tupleActual, eval, eval, tupleStart_other hs hk]

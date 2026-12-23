@@ -116,13 +116,15 @@ private theorem eval_tupleGather
       | zero => exact False.elim (Nat.not_lt_zero _ remaining)
       | succ fuel =>
         rw [tupleList]
-        simp only [pushArray, next, collectTuple, namedCommaToken, hs, ite_eq_left hk] <;> rfl
+        simp only [pushArray, next, collectTuple, namedCommaToken, hs, ite_eq_left hk]
+        rfl
     | _ =>
       cases fuel with
       | zero => exact False.elim (Nat.not_lt_zero _ remaining)
       | succ fuel =>
         rw [tupleList]
-        simp only [pushArray, next] <;> cases d <;> rfl
+        simp only [pushArray, next]
+        cases d <;> rfl
 
 theorem eval_tupleList (blocked : ∀ q, call .tuple_element ctx q = .fail (tuplePending d)) :
     compoundItems flattenTuple (eval src call ctx pos (.commaItems tupleItem true true)) =
