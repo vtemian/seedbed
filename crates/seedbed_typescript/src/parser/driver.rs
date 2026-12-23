@@ -72,7 +72,7 @@ enum Frame {
     BindingRest(Request, usize),
     BindingName(Request, usize, Option<Parsed>),
     BindingInit(binding_element::Head),
-    ComputedName(key::Head),
+    Bracket(key::Head),
     Group(atom::Head),
     PropertyRest(Request, usize),
     Shorthand(binding_property::Head, usize),
@@ -383,7 +383,8 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::BindingElement) => binding_element::start(src, state, inner),
         Rule::Node(NodeRule::BindingProperty) => binding_property::start(state, inner),
         Rule::Node(NodeRule::PropertyName) => key::property_name(src, state, inner),
-        Rule::Node(NodeRule::ComputedName) => key::computed_name(src, state, inner),
+        Rule::Node(NodeRule::ComputedName) => key::bracket(src, state, inner, key::Form::Computed),
+        Rule::Node(NodeRule::ElementAccess) => key::bracket(src, state, inner, key::Form::Element),
         Rule::Node(NodeRule::PrimaryExpression) => atom::start(src, state, inner),
         Rule::Node(_)
         | Rule::Items(_)
@@ -432,7 +433,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::PropertyTarget(head, key, pos) => {
             binding_property::target(state, &head, key, pos, reply)
         }
-        Frame::ComputedName(head) => key::finish(src, state, &head, reply),
+        Frame::Bracket(head) => key::finish(src, state, &head, reply),
         Frame::Group(head) => atom::finish(src, state, &head, reply),
         Frame::TemplateChild(flavor, context) => {
             template::after_child(src, state, flavor, context, reply)

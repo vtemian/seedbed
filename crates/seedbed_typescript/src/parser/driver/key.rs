@@ -8,10 +8,17 @@ use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
+#[derive(Clone, Copy)]
+pub(super) enum Form {
+    Computed,
+    Element,
+}
+
 pub(super) struct Head {
     saved: usize,
     context: Context,
     left: Span,
+    form: Form,
 }
 
 fn property_literal(kind: TokenKind, braced: bool) -> Option<Kind> {
@@ -46,7 +53,7 @@ pub(super) fn property_name(src: &[u8], state: &mut Parser, inner: Request) -> S
     }
 }
 
-pub(super) fn computed_name(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+pub(super) fn bracket(src: &[u8], state: &mut Parser, inner: Request, form: Form) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -58,6 +65,7 @@ pub(super) fn computed_name(src: &[u8], state: &mut Parser, inner: Request) -> S
         saved: state.log.checkpoint(),
         context: inner.context,
         left: left.span,
+        form,
     };
     let child = Request {
         pos: left.span.stop,
@@ -73,7 +81,7 @@ pub(super) fn computed_name(src: &[u8], state: &mut Parser, inner: Request) -> S
     Step::Call(
         Rule::Node(NodeRule::Expression),
         child,
-        Frame::ComputedName(head),
+        Frame::Bracket(head),
     )
 }
 
@@ -84,6 +92,10 @@ fn close(src: &[u8], state: &mut Parser, head: &Head, child: Parsed) -> Step {
         Err(e) => return failed(ParseError::Lexical(e)),
     };
     if right.kind != TokenKind::RightBracket {
+        let offset = match head.form {
+            Form::Computed => offset,
+            Form::Element => right.span.start,
+        };
         return failed(ParseError::SyntaxError { offset });
     }
     let span = Span {
@@ -93,14 +105,17 @@ fn close(src: &[u8], state: &mut Parser, head: &Head, child: Parsed) -> Step {
     if let Err(e) = state.log.push(right) {
         return failed(e);
     }
-    publish(
-        state,
-        Node {
-            span,
-            context: head.context,
-            kind: Kind::ComputedPropertyName(child.id),
-        },
-    )
+    match head.form {
+        Form::Computed => publish(
+            state,
+            Node {
+                span,
+                context: head.context,
+                kind: Kind::ComputedPropertyName(child.id),
+            },
+        ),
+        Form::Element => Step::Done(Ok(Value::At(child, span.stop))),
+    }
 }
 
 pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) -> Step {
@@ -120,13 +135,14 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) 
 #[cfg(test)]
 mod tests {
     use super::super::{probe_incremental, resume};
-    use super::{NodeRule, Rule, Step, computed_name};
+    use super::{Form, NodeRule, Rule, Step, bracket};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, ParseError, TokenKind};
     use core::mem::discriminant;
 
     const PROPERTY: Rule = Rule::Node(NodeRule::PropertyName);
     const COMPUTED: Rule = Rule::Node(NodeRule::ComputedName);
+    const ELEMENT: Rule = Rule::Node(NodeRule::ElementAccess);
 
     fn request(depth: usize) -> Request {
         Request {
@@ -198,7 +214,7 @@ mod tests {
 
     #[test]
     fn lexical_errors_precede_child_calls_and_plain_misses_keep_the_cursor() {
-        for rule in [COMPUTED, PROPERTY] {
+        for rule in [COMPUTED, ELEMENT, PROPERTY] {
             let mut state = Parser::empty(Mode::Tsx);
             assert!(matches!(
                 probe_incremental(b"/*", &mut state, request(0), rule),
@@ -220,7 +236,7 @@ mod tests {
 
     #[test]
     fn pending_expression_rewinds_the_bracket_without_retrying() {
-        for (rule, depth) in [(COMPUTED, 4), (PROPERTY, 5)] {
+        for (rule, depth) in [(COMPUTED, 4), (ELEMENT, 4), (PROPERTY, 5)] {
             let mut short = Parser::empty(Mode::Ts);
             assert!(matches!(
                 probe_incremental(b"[x]", &mut short, request(depth - 1), rule),
@@ -281,11 +297,51 @@ mod tests {
         }
     }
 
-    fn with_identifier(src: &[u8], state: &mut Parser) -> Step {
+    #[test]
+    fn element_access_keeps_the_inner_span_and_returns_the_closing_cursor() {
+        let mut state = Parser::empty(Mode::Tsx);
+        let mut q = request(4);
+        q.context.allow_in = false;
+        q.context.decorator = true;
+        q.context.yield_context = true;
+        let src = b" [ yield,yield /*end*/ ]!";
+        let Ok(Value::At(index, cursor)) = probe_incremental(src, &mut state, q, ELEMENT) else {
+            panic!("expected an element index")
+        };
+        assert_eq!((index.span.start, index.span.stop), (3, 14));
+        assert_eq!(cursor, src.len() - 1);
+        let expression = state.node(index.id).unwrap();
+        assert!(matches!(expression.kind, Kind::BinaryExpression(..)));
+        assert!(expression.context.allow_in && !expression.context.decorator);
+        assert_eq!((expression.span.start, expression.span.stop), (3, 14));
+        assert_eq!(state.log.checkpoint(), 5);
+        let right = state.log.token(4).unwrap();
+        assert!(matches!(right.kind, TokenKind::RightBracket));
+        assert_eq!(right.span.stop, cursor);
+    }
+
+    #[test]
+    fn element_access_blames_the_unexpected_token_after_trivia() {
+        for (text, at) in [("[yield /*π*/ }", 14), ("[yield   ", 9), ("[yield\n)", 7)] {
+            let src = text.as_bytes();
+            for (rule, expected) in [(COMPUTED, 6), (ELEMENT, at)] {
+                let mut state = Parser::empty(Mode::Ts);
+                let mut q = request(4);
+                q.context.yield_context = true;
+                assert!(matches!(
+                    probe_incremental(src, &mut state, q, rule),
+                    Err(StageError::Parse(ParseError::SyntaxError { offset })) if offset == expected
+                ));
+                assert_eq!(state.log.checkpoint(), 2);
+            }
+        }
+    }
+
+    fn with_identifier(src: &[u8], state: &mut Parser, form: Form) -> Step {
         let mut inner = request(1);
         inner.context.allow_in = false;
         let Step::Call(Rule::Node(NodeRule::Expression), child, frame) =
-            computed_name(src, state, inner)
+            bracket(src, state, inner, form)
         else {
             panic!("expected an expression call")
         };
@@ -299,7 +355,9 @@ mod tests {
     #[test]
     fn computed_parent_restores_the_original_context() {
         let mut state = Parser::empty(Mode::Tsx);
-        let Step::Done(Ok(Value::Node(p))) = with_identifier(b" [ x ]:", &mut state) else {
+        let Step::Done(Ok(Value::Node(p))) =
+            with_identifier(b" [ x ]:", &mut state, Form::Computed)
+        else {
             panic!("expected a computed name")
         };
         let node = state.node(p.id).unwrap();
@@ -315,15 +373,23 @@ mod tests {
     }
 
     #[test]
-    fn bracket_cuts_report_the_cursor_before_trivia() {
-        for (src, expected) in [("[  ]", 1), ("[x  }", 2)] {
+    fn both_bracket_forms_cut_the_child_and_preserve_closing_lexical_errors() {
+        for form in [Form::Computed, Form::Element] {
             let mut state = Parser::empty(Mode::Ts);
-            let Step::Done(Err(StageError::Parse(ParseError::SyntaxError { offset }))) =
-                with_identifier(src.as_bytes(), &mut state)
-            else {
-                panic!("expected a committed syntax error")
-            };
-            assert_eq!(offset, expected);
+            assert!(matches!(
+                with_identifier(b"[  ]", &mut state, form),
+                Step::Done(Err(StageError::Parse(ParseError::SyntaxError {
+                    offset: 1
+                })))
+            ));
+            let mut state = Parser::empty(Mode::Ts);
+            assert!(matches!(
+                with_identifier(b"[x /*", &mut state, form),
+                Step::Done(Err(StageError::Parse(ParseError::Lexical(
+                    LexError::UnterminatedComment { offset: 5 }
+                ))))
+            ));
+            assert_eq!(state.log.checkpoint(), 2);
         }
     }
 }
