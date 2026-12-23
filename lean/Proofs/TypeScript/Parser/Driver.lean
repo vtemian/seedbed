@@ -58,6 +58,7 @@ import Proofs.TypeScript.Parser.DriverTypeQuery
 import Proofs.TypeScript.Parser.DriverTypeReference
 import Proofs.TypeScript.Parser.DriverConstructor
 import Proofs.TypeScript.Parser.DriverMapped
+import Proofs.TypeScript.Parser.DriverMappedParameter
 import Proofs.TypeScript.Parser.DriverCommaStart
 import Spec.TypeScript.Full.IncrementalGrowth
 open Aeneas Aeneas.Std Result
@@ -146,6 +147,8 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .object_literal => array.literal src s q .Object
   | .new_expression => constructor.start src s q
   | .mapped_type => mapped.start src s q
+  | .mapped_type_parameter => mapped_parameter.start src s q
+  | .remap => mapped_parameter.remap src s q
   | .primary_expression => atom.start src s q
   | .parenthesized_type => type_group.start src s q
   | .primary_type => do
@@ -364,6 +367,8 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | object_literal => exact array.literal_spec src s q .Object ctx hm hc h h32 ih
   | new_expression => exact constructor.start_spec src s q ctx hm hc h h32 ih
   | mapped_type => exact mapped.start_spec src s q ctx hm hc h h32 ih
+  | mapped_type_parameter => exact mapped_parameter.start_spec src s q ctx hm hc h h32 ih
+  | remap => exact mapped_parameter.remap_spec src s q ctx hm hc h ih
   | primary_expression => exact atom.start_spec src s q ctx hm hc h h32 ih
   | parenthesized_type => exact type_group.start_spec src s q ctx hm hc h h32 ih
   | primary_type => exact type_primary.start_spec src s q ctx hm hc h h32 ih
