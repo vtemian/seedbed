@@ -41,7 +41,7 @@ private theorem bang_child_spec (a : Prefix src s t q ctx x) :
       simp only [specScan, reference_eq, Std.bind_ok,
         show (specToken first).kind = specTokenKind first.kind by rfl]
       cases Full.bangReferenceName (specTokenKind first.kind)
-      · simp only [↓reduceIte, request, WP.spec_ok]
+      · simp only [Bool.false_eq_true, ↓reduceIte, request, WP.spec_ok]
         exact request_spec a false .PrimaryType rfl rfl
       · simp only [↓reduceIte, request, WP.spec_ok]
         exact reference_spec a
@@ -89,7 +89,7 @@ private theorem nullable_child_spec (a : Prefix src s t q ctx x) :
     rfl
   rw [nullable_child, Full.docQuestionChild, probe]
   cases ctx.flags.typeProbe
-  · simp only [↓reduceIte, request, Std.bind_ok, WP.spec_ok]
+  · simp only [Bool.false_eq_true, ↓reduceIte, request, Std.bind_ok, WP.spec_ok]
     exact request_spec a true .«Type» rfl rfl
   simp only [↓reduceIte]
   apply WP.spec_bind (scanner.scan_correct src x.span.stop .Normal t.mode)
@@ -104,7 +104,7 @@ private theorem nullable_child_spec (a : Prefix src s t q ctx x) :
     simp only [specScan, question_hole_eq, Std.bind_ok,
       show (specToken next).kind = specTokenKind next.kind by rfl]
     cases Full.docQuestionHole (specTokenKind next.kind)
-    · simp only [↓reduceIte, request, Std.bind_ok, WP.spec_ok]
+    · simp only [Bool.false_eq_true, ↓reduceIte, request, Std.bind_ok, WP.spec_ok]
       exact request_spec a true .«Type» rfl rfl
     · exact missing_spec a true
 

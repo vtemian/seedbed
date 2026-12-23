@@ -42,13 +42,14 @@ private theorem published (a : Prefix src s t q ctx x) (nullable : Bool)
   have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val) node =
       some value' := by
     rw [full.decodeNode, ite_eq_left bounds]
-    cases nullable <;>
-      simp only [node, kind, value', Full.Node.jsdocPrefix, ↓reduceIte, a.context, means, rel.2.1] <;> rfl
+    simp only [node, kind, value', Full.Node.jsdocPrefix, a.context, rel.2.1]
+    cases nullable <;> simp only [Bool.false_eq_true, ↓reduceIte, means] <;> rfl
   have span : value'.span = specSpan node.span := by
     cases nullable <;> simp only [value', Full.Node.jsdocPrefix, rel.2.1, ↓reduceIte] <;> rfl
   have ready := publish_spec (s := u) more.2.1 a.wide hd span
   have finish_eq : finish u (header s q x nullable) item = publish u node := by
-    cases nullable <;> rfl
+    simp only [finish, header, node, kind]
+    cases nullable <;> simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_ok]
   rw [finish_eq]
   exact ready
 
@@ -72,9 +73,9 @@ private theorem finish_at_spec (a : Prefix src s t q ctx x) (nullable : Bool)
       item.span.stop.val := by cases nullable <;> simp only [Full.Node.jsdocPrefix, ↓reduceIte, rel.2.1] <;> rfl
   refine ⟨(a.ext.trans more).trans grow, _, _, _, rfl, Or.inr
     ⟨⟨p, cursor, rfl, rfl, rfl, built.2⟩, ?_, ?_, limit⟩, ?_⟩
-  · rw [stop]
+  · erw [stop]
     exact a.lower.trans advance
-  · rw [stop]
+  · erw [stop]
     exact gap
   · simp [same, tokens, a.tokens]
 
@@ -137,7 +138,7 @@ private theorem call_spec (a : Prefix src s t q ctx x) (nullable : Bool)
       case Miss =>
         rw [reply.2]
         cases retry
-        · simp only [↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
+        · simp only [Bool.false_eq_true, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
           exact Delivers.done ⟨grow, rfl⟩
         · simp only [↓reduceIte, request, Std.bind_ok, WP.spec_ok]
           exact again rfl u ⟨a.mode.trans (congrArg specMode more.1.symm), a.context, a.valid,
