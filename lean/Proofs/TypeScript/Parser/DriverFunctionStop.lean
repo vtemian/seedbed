@@ -29,7 +29,7 @@ theorem stop_spec (h : Ready src s t tail.head ctx scope kind pos first)
     (valid : tail.Valid (specSource src) t ctx build types ps)
     (ht : full.resolveOptional (full.decode (specSource src) t.nodes.val) ty = some v)
     (hi : pos.val ≤ (specSource src).length) :
-    after_body src t tail ty pos (.Err (.Parse .Miss)) ⦃ next u => delivers src s tail.head.key.q
+    after_body src t tail (ty, pos) (.Err (.Parse .Miss)) ⦃ next u => delivers src s tail.head.key.q
       (Initial.prependReply first (endReply src tail.head.key.q scope pos.val tail.head.anchor.val
         (.fail .miss) (build types ps v))) next u ⦄ := by
   rw [after_body, expression_eq, valid.head.own.target types ps v]

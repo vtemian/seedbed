@@ -17,7 +17,7 @@ theorem body_spec (h : Ready src s t tail.head ctx scope kind pos first)
     (answer : dispatch.StagePost (dispatch.NodeValue (specSource src)) t r u
       (calls src tail.head.key.q .function_body (scope.enter (.functionBody kind)) pos.val)) :
     let head := tail.head
-    after_body src u tail ty pos r ⦃ next out => delivers src s head.key.q
+    after_body src u tail (ty, pos) r ⦃ next out => delivers src s head.key.q
       (Initial.prependReply first (endReply src head.key.q scope pos.val head.anchor.val
         (calls src head.key.q .function_body (scope.enter (.functionBody kind)) pos.val)
         (build types ps v))) next out ⦄ := by
