@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Spec.TypeScript.Full.Checks
+import Spec.TypeScript.Full.CheckSuite
 import Spec.TypeScript.Full.DriverRun
 import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Full.ModuleIndicator
