@@ -1378,11 +1378,10 @@ mod tests {
     use super::rule_context;
 
     #[test]
-    fn arrow_return_scope_preserves_independent_context_flags() -> std::io::Result<()> {
-        assert!(rule_context("ordinary")?.allow_arrow_return);
-        let ctx = rule_context("asyncGeneratorOuterAwaitNoInNoArrowReturn")?;
+    fn arrow_return_scope_preserves_independent_context_flags() {
+        assert!(rule_context("ordinary").unwrap().allow_arrow_return);
+        let ctx = rule_context("asyncGeneratorOuterAwaitNoInNoArrowReturn").unwrap();
         assert!(!ctx.allow_arrow_return && !ctx.allow_in);
         assert!(ctx.yield_context && ctx.await_context && ctx.parameter_outer_await);
-        Ok(())
     }
 }
