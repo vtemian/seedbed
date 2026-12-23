@@ -55,6 +55,7 @@ const {
   driverAccess,
   driverAngles,
   driverMembers,
+  driverUnaries,
   driverPrimaries,
   driverObjects,
   driverKeys,
@@ -2532,6 +2533,8 @@ function parameterExpression(view, root, assignmentRoot = false, callable, expec
     assignment(n)
   }
   if (assignmentRoot === 'lhs') leftHandSide(root)
+  else if (assignmentRoot === 'exponentiation_expression') binary(root, levels.length)
+  else if (levels.includes(assignmentRoot)) binary(root, levels.indexOf(assignmentRoot))
   else if (assignmentRoot === 'expression') expression(root)
   else if (assignmentRoot) assignment(root)
   else unary(root)
@@ -4168,10 +4171,9 @@ for (const { name, text, context, pos, full, driver, levels } of driverExpressio
   assert.deepEqual(driver, failure ? { tree: failure, trace: [], marks: [] } : full, text)
   rustRule(file, 'expression', pos, driver.tree, driver.trace, context)
   if (levels.length) {
-    assert.deepEqual(levels.map(([rule]) => rule), [...lowerLevels, ...upperLevels], text)
+    assert.deepEqual(levels.map(([rule]) => rule), upperLevels, text)
     for (const [rule, reply] of levels) {
-      const pending = lowerLevels.includes(rule) ? 'exponentiation_expression' : 'relational'
-      assert.deepEqual(reply, { tree: { pending }, trace: [], marks: [] }, text)
+      assert.deepEqual(reply, { tree: { pending: 'relational' }, trace: [], marks: [] }, text)
       rustRule(file, rule, pos, reply.tree, reply.trace, context)
     }
     seen.add('levels')
@@ -4943,6 +4945,120 @@ for (const ext of ['ts', 'tsx']) {
         expected.add('exhausted')
       }
       assert.deepEqual(memberCoverage.get(key), expected, key)
+    }
+  }
+}
+
+function unaryFailure(file, node) {
+  if (ts.isBinaryExpression(node)) {
+    const left = unaryFailure(file, node.left)
+    if (left) return left
+    if (node.operatorToken.kind === k.LessThanLessThanToken) return { pending: 'type_argument' }
+    return unaryFailure(file, node.right)
+  }
+  if (ts.isTypeAssertionExpression(node)) return { pending: 'type' }
+  if (jsxRoot(node)) return { pending: 'jsx_fragment' }
+  if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) return unaryFailure(file, node.operand)
+  if (ts.isAwaitExpression(node) || ts.isTypeOfExpression(node) ||
+      ts.isVoidExpression(node) || ts.isDeleteExpression(node)) return unaryFailure(file, node.expression)
+  return memberFailure(file, node)
+}
+
+function unaryShape(file, node, rule, full) {
+  const view = sourceView(file)
+  assert.deepEqual(full.tree, projectFull(file, layouts, node), file.text)
+  compareTrace(file, full.trace, node)
+  if (ts.isTypeAssertionExpression(node) || (ts.isBinaryExpression(node) && ts.isTypeAssertionExpression(node.right))) {
+    const marks = [...full.marks]
+    if (rule === 'type_assertion') {
+      assert.deepEqual(marks[0], ['type_assertion.angle', view.offset(node.pos), view.offset(node.end)], file.text)
+      marks.unshift(['unary_expression.assertion', view.offset(node.pos), view.offset(node.end)])
+    }
+    compareExpressionShape(file, node, full.trace, marks)
+    return
+  }
+  const expected = []
+  const range = (id, from, to) => expected.push([id, view.offset(from), view.offset(to)])
+  const jsx = n => jsxMarks(file, n, range, assert.fail, assert.fail)
+  const root = lowerLevels.includes(rule) || rule === 'exponentiation_expression' ? rule : false
+  parameterExpression(view, node, root, jsx, expected)
+  if (rule === 'update_expression' || rule === 'await_expression') expected.shift()
+  assert.deepEqual(full.marks, expected, file.text)
+  assert.deepEqual(full.trace.map(([goal]) => goal), typeGoals(file, node), file.text)
+}
+
+const unaryCoverage = new Map()
+for (const row of driverUnaries) {
+  const { name, text, context, pos, rule, input, code, full, shallow } = row
+  const key = [name.split('.').at(-1), context, rule].join('/')
+  if (!unaryCoverage.has(key)) unaryCoverage.set(key, new Set())
+  const seen = unaryCoverage.get(key)
+  const file = parse(name, text)
+  const disabled = rule === 'type_assertion' && file.scriptKind === ts.ScriptKind.TSX
+  let failure
+  if (disabled) {
+    if (code) checkFirstError(file, code, sourceView(file).offset(text.length), scannerDiagnostics[code])
+    else assert.deepEqual(file.parseDiagnostics, [], text)
+    assert.deepEqual(full, emptyAccess, text)
+    seen.add('disabled')
+  } else if (code) {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    if (code === 17007 || input === '<T>') failure = { pending: 'type' }
+    if (code === 2657) failure = { pending: 'jsx_fragment' }
+    seen.add(code)
+  } else {
+    assert.deepEqual(file.parseDiagnostics, [], text)
+    const node = file.statements[0].body.statements[0].expression
+    if (!node || (rule === 'await_expression' && !ts.isAwaitExpression(node)) ||
+        (rule === 'type_assertion' && !ts.isTypeAssertionExpression(node))) {
+      assert.deepEqual(full, emptyAccess, text)
+      seen.add('miss')
+    } else {
+      assert.equal(sourceView(file).offset(node.pos), pos, text)
+      unaryShape(file, node, rule, full)
+      failure = unaryFailure(file, node)
+      seen.add(failure?.pending ?? 'hit')
+    }
+  }
+  compareDriverResult(file, row, rule, context, failure)
+  if (shallow) {
+    const expected = disabled ? emptyAccess : { tree: { error: 'exhausted' }, trace: [], marks: [] }
+    assert.deepEqual(shallow, expected, text)
+    rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+    seen.add(disabled ? 'shallow.miss' : 'exhausted')
+  }
+}
+for (const ext of ['ts', 'tsx']) {
+  for (const [context, flags] of functions) {
+    for (const rule of ['update_expression', 'await_expression', 'unary_expression', 'type_assertion',
+      'exponentiation_expression', ...lowerLevels]) {
+      const expected = new Set([1010, 'miss', 'exhausted'])
+      if (rule !== 'await_expression' || flags & AwaitContext) expected.add(1109)
+      if (rule === 'type_assertion') {
+        if (ext === 'tsx') {
+          expected.clear()
+          expected.add('disabled')
+          expected.add('shallow.miss')
+        } else expected.add('type')
+      } else {
+        expected.add('hit')
+        expected.add('arrow_function')
+      }
+      if (rule === 'update_expression' && ext === 'tsx') {
+        expected.add(2657)
+        expected.add('jsx_fragment')
+      }
+      if (rule === 'unary_expression' || rule === 'exponentiation_expression') {
+        expected.add(ext === 'ts' ? 'type' : 'jsx_fragment')
+      }
+      if (rule === 'exponentiation_expression') {
+        expected.add(17006)
+        if (ext === 'ts') expected.add(17007)
+      }
+      if (rule === 'shift') expected.add('type_argument')
+      const key = [ext, context, rule].join('/')
+      assert.deepEqual(unaryCoverage.get(key), expected, key)
     }
   }
 }

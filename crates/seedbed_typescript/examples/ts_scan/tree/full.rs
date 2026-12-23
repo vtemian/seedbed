@@ -819,6 +819,25 @@ fn terminator_json(value: full::Terminator) -> String {
     }
 }
 
+fn operator_rule(name: &str) -> io::Result<(NodeRule, usize)> {
+    let (name, depth) = match name.strip_suffix("_shallow") {
+        Some(base) => (base, 1),
+        None => (name, 16),
+    };
+    let rule = match name {
+        "update_expression" => NodeRule::UpdateExpression,
+        "await_expression" => NodeRule::AwaitExpression,
+        "unary_expression" => NodeRule::UnaryExpression,
+        "type_assertion" => NodeRule::TypeAssertion,
+        "exponentiation_expression" => NodeRule::ExponentiationExpression,
+        "multiplicative" => NodeRule::Multiplicative,
+        "additive" => NodeRule::Additive,
+        "shift" => NodeRule::Shift,
+        _ => return Err(io::Error::other("unknown full rule")),
+    };
+    Ok((rule, depth))
+}
+
 fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
     Ok(match name {
         "binding_identifier" => (NodeRule::BindingIdentifier, 1),
@@ -879,9 +898,6 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "assignment_expression" => (NodeRule::AssignmentExpression, 6),
         "yield_expression" => (NodeRule::YieldExpression, 6),
         "expression" => (NodeRule::Expression, 7),
-        "multiplicative" => (NodeRule::Multiplicative, 7),
-        "additive" => (NodeRule::Additive, 7),
-        "shift" => (NodeRule::Shift, 7),
         "equality" => (NodeRule::Equality, 7),
         "bitwise_and" => (NodeRule::BitwiseAnd, 7),
         "bitwise_xor" => (NodeRule::BitwiseXor, 7),
@@ -914,7 +930,7 @@ fn node_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "property_access" => (NodeRule::PropertyAccess, 2),
         "qualified_name" => (NodeRule::QualifiedName, 3),
         "entity_name" => (NodeRule::EntityName, 4),
-        _ => return Err(io::Error::other("unknown full rule")),
+        _ => return operator_rule(name),
     })
 }
 
@@ -965,8 +981,8 @@ fn rule_context(scope: &str) -> io::Result<full::Context> {
 fn pending_name(target: Rule) -> io::Result<&'static str> {
     if matches!(target, Rule::Node(NodeRule::ArrowFunction)) {
         Ok("arrow_function")
-    } else if matches!(target, Rule::Node(NodeRule::ExponentiationExpression)) {
-        Ok("exponentiation_expression")
+    } else if matches!(target, Rule::Node(NodeRule::JsxFragment)) {
+        Ok("jsx_fragment")
     } else if matches!(target, Rule::Node(NodeRule::Relational)) {
         Ok("relational")
     } else if matches!(target, Rule::Node(NodeRule::Type)) {
@@ -1012,21 +1028,18 @@ fn probe_rule(name: &str) -> io::Result<(Rule, usize)> {
     })
 }
 
-pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::Result<String> {
-    let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
-    let (rule, depth) = probe_rule(name)?;
-    let request = full::Request {
-        pos,
-        depth,
-        context: rule_context(scope)?,
-    };
-    let mut state = full::Parser::empty(mode);
-    let incremental = matches!(
+fn incremental_rule(rule: Rule) -> bool {
+    matches!(
         rule,
         Rule::Node(
             NodeRule::AssignmentExpression
                 | NodeRule::YieldExpression
                 | NodeRule::Expression
+                | NodeRule::UpdateExpression
+                | NodeRule::AwaitExpression
+                | NodeRule::UnaryExpression
+                | NodeRule::TypeAssertion
+                | NodeRule::ExponentiationExpression
                 | NodeRule::Multiplicative
                 | NodeRule::Additive
                 | NodeRule::Shift
@@ -1064,7 +1077,19 @@ pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::R
         ) | Rule::Items(ItemsRule::ArrayElements | ItemsRule::PropertyList)
             | Rule::Chain(ChainRule::OptionalChain)
             | Rule::Delimited(Arguments | TypeArguments | TypeArgumentsInExpression)
-    );
+    )
+}
+
+pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::Result<String> {
+    let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
+    let (rule, depth) = probe_rule(name)?;
+    let request = full::Request {
+        pos,
+        depth,
+        context: rule_context(scope)?,
+    };
+    let mut state = full::Parser::empty(mode);
+    let incremental = incremental_rule(rule);
     let result = if incremental {
         full::probe_incremental(src, &mut state, request, rule)
     } else {

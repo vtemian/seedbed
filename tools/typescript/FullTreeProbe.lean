@@ -3093,9 +3093,6 @@ private def driverExpressionCases : IO (Array Json) := do
         let mut levels := #[]
         if input == "x" then
           let replies : List (Rule × Initial.Reply Node) := [
-            (.multiplicative, read .multiplicative ctx pos),
-            (.additive, read .additive ctx pos),
-            (.shift, read .shift ctx pos),
             (.equality, read .equality ctx pos),
             (.bitwise_and, read .bitwise_and ctx pos),
             (.bitwise_xor, read .bitwise_xor ctx pos),
@@ -3428,6 +3425,69 @@ private def driverMemberCases : IO (Array Json) := do
             ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 10)])
   return cases
 
+private def driverUnaryInputs (ctx : Initial.Context) (rule : Rule) : List (String × Nat) :=
+  let tsx := ctx.mode == .tsx
+  let nested := ctx.flags.yieldContext
+  let examples : List String × List (String × Nat) := match rule with
+    | .update_expression =>
+      (["++x", "--obj.π", "x++", "x /*π*/ --", "x!\n++y", "x", "g(x)++"] ++
+        (if nested then ["g[yield]++"] else []) ++ (if tsx then ["<A/>", "<></>"] else []),
+       [("++", 1109), ("x /*", 1010)] ++ (if tsx then [("<A/><B/>", 2657)] else []))
+    | .await_expression =>
+      (["await x", "await /*π*/ typeof obj", "await 0x10", "await 1n", "await 'x'", "await\nx",
+        "await /x/g", "await +x", "await(x)", "await g(x)", "x"],
+       [("await /*", 1010)] ++ (if ctx.flags.awaitContext then [("await", 1109)] else []))
+    | .type_assertion =>
+      if tsx then (["<A/>", "x"], [])
+      else (["<T>x", "<A<B>>x", "<T>!x", "x"], [("<T>", 1109)])
+    | .unary_expression =>
+      (["delete typeof void +-!~x", "!++x", "typeof obj.x", "void 0", "await x", "g(x)", "x"] ++
+        (if tsx then ["!<A/>", "<></>"] else ["<T>x"]),
+       [("!", 1109), ("typeof", 1109), ("void /*", 1010)])
+    | .exponentiation_expression =>
+      (["x ** y ** z", "x ** -y", "x++ ** --y", "x ** g(y)", "x"] ++
+        (if nested then ["x ** (yield, yield)"] else []) ++
+        (if tsx then ["<></> ** x"] else ["x ** <T>y"]),
+       [("x **", 1109), ("x ** /*", 1010), ("-x ** y", 17006), ("x ** -y ** z", 17006)] ++
+        (if tsx then [] else [("<T>x ** y", 17007)]))
+    | .multiplicative => (["x ** y * z / π % n", "x * g(y)"], [("x *", 1109)])
+    | .additive => (["x + y * z - π ** 2", "x - g(y)"], [("x +", 1109)])
+    | _ => (["x >> y >>> z", "x + y << z", "x >> g(y)"], [("x >>", 1109)])
+  examples.1.map (·, 0) ++ examples.2 ++ [("", 0), ("/*", 1010)]
+
+private def driverUnaryCases : IO (Array Json) := do
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    for (fn, context, head) in functions do
+      let ctx := (Initial.Context.forFile kind false).enter (.functionBody fn)
+      let before := head ++ " f(){return"
+      let pos := before.toUTF8.size
+      for rule in [Rule.update_expression, .await_expression, .type_assertion, .unary_expression,
+          .exponentiation_expression, .multiplicative, .additive, .shift] do
+        let mut first := true
+        for (input, code) in driverUnaryInputs ctx rule do
+          let text := before ++ " /*🍐*/ " ++ input ++ (if code == 1010 then "" else ";}")
+          let src := Spec.Lexical.utf8_text text
+          let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+            let run := Initial.run g src d
+            driverNodeReply src (match rule with
+              | .update_expression => run .update_expression ctx pos
+              | .await_expression => run .await_expression ctx pos
+              | .type_assertion => run .type_assertion ctx pos
+              | .unary_expression => run .unary_expression ctx pos
+              | .exponentiation_expression => run .exponentiation_expression ctx pos
+              | .multiplicative => run .multiplicative ctx pos
+              | .additive => run .additive ctx pos
+              | _ => run .shift ctx pos)
+          let shallow ← if first then read (incremental driverRules) 1 else pure Json.null
+          first := false
+          cases := cases.push (Json.mkObj [("name", .str s!"driverUnary{cases.size}.{ext}"),
+            ("text", .str text), ("context", .str context), ("pos", toJson pos), ("code", toJson code),
+            ("input", .str input), ("rule", .str rule.name), ("shallow", shallow),
+            ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 16)])
+  return cases
+
 private def driverPrimaryCases : IO (Array Json) := do
   let common := ["x", "π", "as", "this", "super.x", "#k in obj", "null", "true", "false",
     "0x1_F", "12n", "'\\u{1f350}'", "/=x/g", "+x", "yield", "async", "function(){}",
@@ -3502,6 +3562,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverAccess", driverAccessCases)],
   [("driverAngles", driverAngleCases)],
   [("driverMembers", driverMemberCases)],
+  [("driverUnaries", driverUnaryCases)],
   [("driverPrimaries", driverPrimaryCases)],
   [("driverObjects", driverObjectCases)],
   [("driverKeys", driverKeyCases)],
