@@ -56,6 +56,8 @@ import Proofs.TypeScript.Parser.Expressions
 import Proofs.TypeScript.Parser.FullNames
 import Proofs.TypeScript.Parser.FullTypeWord
 import Proofs.TypeScript.Parser.FullPrimitive
+import Proofs.TypeScript.Parser.FullJump
+import Proofs.TypeScript.Parser.FullExportNamespace
 import Proofs.TypeScript.Parser.FullModifierWord
 import Proofs.TypeScript.Parser.FullQualified
 import Proofs.TypeScript.Parser.FullJsxDelimiter
@@ -713,6 +715,42 @@ theorem coverage.parse_label_identifier : ∀ (src : Slice U8) (s : parser.full.
       parser.full.NodePost (specSource src) s r out
         (Initial.run Full.grammar (specSource src) q.depth.val .label_identifier ctx q.pos.val) ⦄ :=
   @parser.primary.parse_label_identifier_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_break_statement : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.jump.parse_break_statement src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .break_statement ctx q.pos.val) ⦄ :=
+  @parser.jump.parse_break_statement_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_continue_statement : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.jump.parse_continue_statement src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .continue_statement ctx q.pos.val) ⦄ :=
+  @parser.jump.parse_continue_statement_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_debugger_statement : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.jump.parse_debugger_statement src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .debugger_statement ctx q.pos.val) ⦄ :=
+  @parser.jump.parse_debugger_statement_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_namespace_export_declaration : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.export_namespace.parse_namespace_export_declaration src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .namespace_export_declaration ctx q.pos.val) ⦄ :=
+  @parser.export_namespace.parse_namespace_export_declaration_spec
 
 open Spec.TypeScript in
 theorem coverage.parse_modifier : ∀ (src : Slice U8) (s : parser.full.Parser)

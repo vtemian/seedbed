@@ -91,7 +91,6 @@ bitwise_or.or
 bitwise_xor.operand
 bitwise_xor.xor
 block.braces
-break_statement.jump
 call_signature.call
 call_signature.construct
 case_block.braces
@@ -127,14 +126,12 @@ constructor_declaration.keyword
 constructor_declaration.quoted
 constructor_type.abstract
 constructor_type.new
-continue_statement.jump
 control_flow.cross_function
 control_flow.return_outside
 control_flow.setter_value
 control_flow.static_return
 control_flow.unbound_break
 control_flow.unbound_continue
-debugger_statement.debugger
 declaration.statement
 declaration_list.await_using
 declaration_list.const
@@ -478,7 +475,6 @@ namespace_check.local_export
 namespace_check.nested
 namespace_check.reexport
 namespace_check.script
-namespace_export_declaration.namespace
 new_expression.arguments
 new_expression.constructor
 object_binding_pattern.braces
