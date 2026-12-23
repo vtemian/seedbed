@@ -5,13 +5,13 @@ from Rattle.seedbed_typescript.specs.Grammar use mark, Step, Skip
 from Rattle.seedbed_typescript.specs.Goals use class-member, modifiers, method, field, property-name, block
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
+from Rattle.seedbed_typescript.specs.ObjectFields cap use access
 from Rattle.seedbed_typescript.specs.LoopSlots use Ready, advance, pass
 from Rattle.seedbed_typescript.specs.Forest use View, add, nil
 from Rattle.seedbed_typescript.specs.TreeAction use Builds
 from Rattle.seedbed_typescript.specs.Fields use Output, join, merge, before, finish, skip
 from Rattle.seedbed_typescript.specs.Cursor use ordinary
 from Rattle.seedbed_typescript.specs.HeaderRules cap use context, restore
-from Rattle.seedbed_typescript.specs.MethodRules cap use Accessor
 from Rattle.seedbed_typescript.specs.MethodFields cap use Braces, Layout, derive as routine
 from Rattle.seedbed_typescript.specs.MemberHead cap use Mods, Property, Shape as Header, scan, build
 from Rattle.seedbed_typescript.specs.KeyFields cap use derive as key
@@ -40,11 +40,6 @@ pub data Shape (s : List ℕ) (stop : ℕ) : ℕ → View → Type 0 where
 
 abbrev pub Meaning : Parser → Parser → Type 0
 Meaning a b = Ready a → (k : ℕ) × (v : View) × Kind k × Shape a.source.now b.end k v × Builds a b k v
-
-access : {k : ℕ} {p q : Parser} → Accessor 175 p q k → ¬ (k ≡ 175) → (k ≡ 178) ⊎ (k ≡ 179)
-access {k} {p} d ne =
-    let word : (p.token.kind ≡ 139) ⊎ (p.token.kind ≡ 153) = grind only (d.0, ne) in
-    grind only (word, (d.1 word).2, ne)
 
 call : (a x b : Parser) (k : ℕ) (async gen : Bool) (pre : View) → Head a.source.now k pre → Kind k →
     Output a x pre → Ready x → x.source.now ≡ a.source.now →

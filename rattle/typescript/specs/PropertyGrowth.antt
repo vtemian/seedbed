@@ -31,7 +31,7 @@ name {a = a} {b} {r = Ok _} (literal _ d) _ = leaf a b d
 name {a = a} {r = Ok _} (computed {q} {x} token d end) next =
     root {a = a} {b = x} {k = 168} (compose (skip a q token.1) (group d next)) end
 
-key : (cap : ℕ) (a : Parser) (async gen short : Bool) (x : Parser) →
+pub key : (cap : ℕ) (a : Parser) (async gen short : Bool) (x : Parser) →
     (d : o.Key cap a async gen short x) → All (o.KeyCalls cap {a = a} d) → Grows a x
 key _ a async _ _ x d next =
     let lead = d.3.1 in
