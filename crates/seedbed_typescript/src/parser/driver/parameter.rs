@@ -39,7 +39,7 @@ fn request(q: Request, front: Front) -> Step {
     )
 }
 
-pub(super) fn after_groups(src: &[u8], state: &Parser, head: Head, mods: Option<Items>) -> Step {
+pub(super) fn after_groups(src: &[u8], state: &Parser, head: &Head, mods: Option<Items>) -> Step {
     let saved = head.saved;
     let q = head.inner;
     let Some(items) = mods else {

@@ -46,7 +46,7 @@ pub(super) fn begin(head: Head) -> Step {
 fn complete(src: &[u8], state: &mut Parser, head: Head, mods: Option<Items>) -> Step {
     match head.probe {
         Some(list) => parameter_probe::after_groups(src, state, list, mods),
-        None => parameter::after_groups(src, state, head, mods),
+        None => parameter::after_groups(src, state, &head, mods),
     }
 }
 

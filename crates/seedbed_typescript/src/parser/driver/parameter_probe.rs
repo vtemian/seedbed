@@ -10,6 +10,7 @@ use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
+#[derive(Clone, Copy)]
 pub(super) enum Action {
     Parameter,
     Annotation(usize),
