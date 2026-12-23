@@ -1,5 +1,7 @@
 use super::list::{self, Head};
-use super::{Frame, Reply, Step, TypeFrame, failed, pending, publish, type_ahead, type_close};
+use super::{
+    Frame, Reply, Step, TypeFrame, cursor, failed, pending, publish, type_ahead, type_close,
+};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, Parser, Request};
@@ -122,7 +124,10 @@ fn tuple(src: &[u8], state: &mut Parser, mut head: Head) -> Step {
 
 pub(super) fn after_item(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
     let value = match reply {
-        Ok(Value::Node(n)) => n,
+        Ok(x) => match cursor::unpack(&x) {
+            Some(item) => item,
+            None => return Step::Done(Ok(x)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => {
             return close(
                 src,
@@ -135,7 +140,7 @@ pub(super) fn after_item(src: &[u8], state: &mut Parser, head: Head, reply: Repl
         Err(StageError::Pending(target)) => return pending(state, head.saved, target),
         other => return Step::Done(other),
     };
-    let next = match list::comma(src, state, head, value) {
+    let next = match list::comma_at(src, state, head, value.node, value.stop) {
         Ok(next) => next,
         Err(e) => return failed(e),
     };

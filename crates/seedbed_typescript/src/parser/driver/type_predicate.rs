@@ -1,5 +1,5 @@
 use super::arrow_probe::name;
-use super::{Frame, Reply, Step, TypeFrame, annotation, failed, pending, publish};
+use super::{Frame, Reply, Step, TypeFrame, annotation, cursor, failed, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{
@@ -112,7 +112,10 @@ fn finish(state: &mut Parser, head: Head, ty: Option<Parsed>) -> Step {
 
 pub(super) fn after_type(state: &mut Parser, head: Head, pos: usize, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(n)) => finish(state, head, Some(n)),
+        Ok(value) => match cursor::unpack(&value) {
+            Some(item) => cursor::carry(finish(state, head, Some(item.node)), item.stop),
+            None => Step::Done(Ok(value)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError { offset: pos }),
         Err(StageError::Pending(target)) => pending(state, head.seed.saved, target),
         other => Step::Done(other),

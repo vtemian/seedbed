@@ -1,7 +1,7 @@
-use super::{Frame, Reply, Step, TypeFrame, failed, pending, publish, type_close};
+use super::{Frame, Reply, Step, TypeFrame, cursor, failed, pending, publish, type_close};
 use crate::error::ParseError;
-use crate::parser::dispatch::{StageError, Value};
-use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
+use crate::parser::dispatch::StageError;
+use crate::parser::full::{Context, Kind, Node, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
 use crate::text::Span;
@@ -45,11 +45,11 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     }
 }
 
-fn close(src: &[u8], state: &mut Parser, head: &Head, child: Parsed) -> Step {
+fn close(src: &[u8], state: &mut Parser, head: &Head, child: cursor::Read) -> Step {
     let stop = match type_close::read(
         src,
         state,
-        child.span.stop,
+        child.stop,
         TokenKind::RightParen,
         head.context.type_probe,
     ) {
@@ -64,14 +64,17 @@ fn close(src: &[u8], state: &mut Parser, head: &Head, child: Parsed) -> Step {
                 stop,
             },
             context: head.context,
-            kind: Kind::ParenthesizedType(child.id),
+            kind: Kind::ParenthesizedType(child.node.id),
         },
     )
 }
 
 pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(child)) => close(src, state, head, child),
+        Ok(value) => match cursor::unpack(&value) {
+            Some(child) => close(src, state, head, child),
+            None => Step::Done(Ok(value)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
             offset: head.left.stop,
         }),

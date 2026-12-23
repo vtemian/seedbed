@@ -224,6 +224,28 @@ mod tests {
     }
 
     #[test]
+    fn signatures_and_tuple_entries_propagate_the_type_cursor() {
+        assert_gap("x is number ~", NodeRule::TypePredicate);
+        assert_gap("asserts x is number ~", NodeRule::AssertsPredicate);
+        assert_gap("() => number ~", NodeRule::FunctionType);
+        assert_gap("new () => number ~", NodeRule::ConstructorType);
+        assert_gap("...number ~", NodeRule::RestType);
+        assert_gap("x: number ~", NodeRule::NamedTupleMember);
+    }
+
+    #[test]
+    fn tuple_and_group_closing_tokens_extend_the_enclosing_range() {
+        for (text, rule) in [
+            ("(number ~)", NodeRule::ParenthesizedType),
+            ("[number ~, string ~]", NodeRule::TupleType),
+        ] {
+            let mut s = Parser::empty(Mode::Ts);
+            assert!(matches!(with_gap(text, rule, &mut s),
+                Step::Done(Ok(Value::Node(n))) if n.span.stop == text.len()));
+        }
+    }
+
+    #[test]
     fn carrying_a_cursor_preserves_errors_and_existing_cursors() {
         let failure = Step::Done(Err(StageError::Parse(ParseError::TooLarge)));
         assert!(matches!(

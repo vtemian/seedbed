@@ -1,6 +1,6 @@
 use alloc::vec::Vec;
 
-use super::{Frame, Reply, Step, annotation, failed, pending, publish};
+use super::{Frame, Reply, Step, annotation, cursor, failed, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::names;
@@ -407,7 +407,10 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
         },
         Phase::Parameters(head) => after_parameters(src, state, head, reply),
         Phase::Result(tail, anchor) => match reply {
-            Ok(Value::Node(n)) => publish_result(state, tail, n),
+            Ok(value) => match cursor::unpack(&value) {
+                Some(item) => cursor::carry(publish_result(state, tail, item.node), item.stop),
+                None => Step::Done(Ok(value)),
+            },
             Err(StageError::Parse(ParseError::Miss)) => {
                 failed(ParseError::SyntaxError { offset: anchor })
             }

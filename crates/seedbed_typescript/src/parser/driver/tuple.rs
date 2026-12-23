@@ -1,6 +1,6 @@
-use super::{Frame, Reply, Step, TypeFrame, failed, pending, publish};
+use super::{Frame, Reply, Step, TypeFrame, cursor, failed, pending, publish};
 use crate::error::ParseError;
-use crate::parser::dispatch::{StageError, Value};
+use crate::parser::dispatch::StageError;
 use crate::parser::full::{Kind, Node, NodeId, Parsed, Parser, Request};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::scanner::scan;
@@ -46,7 +46,10 @@ fn finish(state: &mut Parser, head: Head, value: Parsed) -> Step {
 
 pub(super) fn after_operand(state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
-        Ok(Value::Node(n)) => finish(state, head, n),
+        Ok(value) => match cursor::unpack(&value) {
+            Some(item) => cursor::carry(finish(state, head, item.node), item.stop),
+            None => Step::Done(Ok(value)),
+        },
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
             offset: head.inner.pos,
         }),
@@ -141,15 +144,18 @@ fn optional_node(state: &Parser, id: NodeId) -> Option<Node> {
 
 pub(super) fn after_optional(src: &[u8], state: &mut Parser, reply: Reply) -> Step {
     let value = match reply {
-        Ok(Value::Node(n)) => n,
+        Ok(x) => match cursor::unpack(&x) {
+            Some(item) => item,
+            None => return Step::Done(Ok(x)),
+        },
         other => return Step::Done(other),
     };
-    let Some(node) = optional_node(state, value.id) else {
-        return Step::Done(Ok(Value::Node(value)));
+    let Some(node) = optional_node(state, value.node.id) else {
+        return cursor::done(value);
     };
-    match scan(src, value.span.stop, Goal::Normal, state.mode) {
+    match scan(src, value.stop, Goal::Normal, state.mode) {
         Err(e) => failed(ParseError::Lexical(e)),
-        Ok(_) => publish(state, node),
+        Ok(_) => cursor::publish(state, node, value.stop),
     }
 }
 
