@@ -1,0 +1,74 @@
+0 root -
+1 body import os
+2 names os
+1 body class Shelf(Base):
+2 bases Base
+2 body size: int = 3
+3 target size
+3 annotation int
+3 value 3
+2 body def total(self, *items, scale=2):
+3 args -
+4 args self
+4 vararg items
+4 kwonlyargs scale
+4 kw_defaults 2
+3 body if not items:
+4 test not items
+5 operand items
+4 body return self.size
+5 value self.size
+6 value self
+4 orelse elif scale == 1:
+5 test scale == 1
+6 left scale
+6 comparators 1
+5 body raise ValueError(f"bad {scale!r}")
+6 exc ValueError(f"bad {scale!r}")
+7 func ValueError
+7 args f"bad {scale!r}"
+8 values bad 
+8 values {scale!r}
+9 value scale
+3 body return sum(item * scale for item in items if item > 0)
+4 value sum(item * scale for item in items if item > 0)
+5 func sum
+5 args (item * scale for item in items if item > 0)
+6 elt item * scale
+7 left item
+7 right scale
+6 generators -
+7 target item
+7 iter items
+7 ifs item > 0
+8 left item
+8 comparators 0
+2 decorator_list register
+1 body async def load(source):
+2 args -
+3 args source
+2 body try:
+3 body return await source()
+4 value await source()
+5 value source()
+6 func source
+3 handlers except* OSError as error:
+4 type OSError
+4 body print({"path": os.name, **error.args})
+5 value print({"path": os.name, **error.args})
+6 func print
+6 args {"path": os.name, **error.args}
+7 keys "path"
+7 values os.name
+8 value os
+7 values error.args
+8 value error
+2 body match source:
+3 subject source
+3 cases -
+4 pattern [1, *rest]
+5 patterns 1
+6 value 1
+5 patterns *rest
+4 guard rest
+4 body pass
