@@ -56,6 +56,8 @@ import Proofs.TypeScript.Parser.Expressions
 import Proofs.TypeScript.Parser.FullNames
 import Proofs.TypeScript.Parser.FullTypeWord
 import Proofs.TypeScript.Parser.FullPrimitive
+import Proofs.TypeScript.Parser.FullModifierWord
+import Proofs.TypeScript.Parser.FullQualified
 import Proofs.TypeScript.Parser.FullJsxDelimiter
 import Proofs.TypeScript.Parser.FullJsxWord
 import Proofs.TypeScript.Parser.FullJsxAttributeName
@@ -711,6 +713,24 @@ theorem coverage.parse_label_identifier : ∀ (src : Slice U8) (s : parser.full.
       parser.full.NodePost (specSource src) s r out
         (Initial.run Full.grammar (specSource src) q.depth.val .label_identifier ctx q.pos.val) ⦄ :=
   @parser.primary.parse_label_identifier_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_modifier : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.modifier.parse_modifier src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .modifier ctx q.pos.val) ⦄ :=
+  @parser.modifier.parse_modifier_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_qualified_name : ∀ (src : Slice U8) (s : parser.full.Parser)
+    (q : parser.full.Request) (ctx : Initial.Context) (_ : ctx.mode = specMode s.mode)
+    (_ : q.context = parser.full.project ctx) (_ : s.log.Valid) (_ : U32.max < Usize.max),
+    parser.qualified.parse_qualified_name src s q ⦃ r out =>
+      parser.full.NodePost (specSource src) s r out
+        (Initial.run Full.grammar (specSource src) q.depth.val .qualified_name ctx q.pos.val) ⦄ :=
+  @parser.qualified.parse_qualified_name_spec
 
 open Spec.TypeScript in
 theorem coverage.parse_jsx_opening_fragment : ∀ (src : Slice U8) (s : parser.full.Parser)
