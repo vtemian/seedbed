@@ -22,6 +22,7 @@ ghost { use Rattle.seedbed_typescript.specs.Modules as modules };
 ghost { use Rattle.seedbed_typescript.specs.EntityFields as entity_fields };
 ghost { use Rattle.seedbed_typescript.specs.Unions as joins };
 ghost { use Rattle.seedbed_typescript.specs.UnionAgreement as union_fields };
+ghost { use Rattle.seedbed_typescript.specs.TypeResult as type_result };
 
 #[total]
 pub(super) fn parse_annotation(p: &mut Parser, conditional: bool) -> Step
@@ -380,6 +381,7 @@ pub(super) fn parse_type(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { ty.EntryMode conditional p.old p.new result }
     ensures grammar { joins.Derive links.BaseType (joins.entry conditional) p.old p.new result }
     ensures run { links.Run (links.typed conditional p.old p.new result) }
+    ensures compiler { result ≡ Ok tt → type_result.Meaning 256 p.old p.new }
     ensures context { p.new.generator ≡ p.old.generator × p.new.in_async ≡ p.old.in_async }
     ensures decoration { p.new.decorator_await ≡ p.old.decorator_await }
     ensures form { result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new }
@@ -402,6 +404,7 @@ pub(super) fn parse_type(p: &mut Parser, conditional: bool) -> Step
 fn type_expression(p: &mut Parser, conditional: bool) -> Step
     ensures start { ty.Dispatch p.old p.new result }
     ensures derivation { joins.Derive links.BaseType (joins.body conditional) p.old p.new result }
+    ensures compiler { result ≡ Ok tt → type_result.Body 256 p.old p.new }
     ensures form {
         result ≡ Ok tt → expr.Builds ty.Syntax p.old p.new ×
           (conditional ≡ false → ¬ ((forms.last p.new).kind ≡ 195))

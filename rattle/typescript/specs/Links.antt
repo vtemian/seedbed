@@ -1388,6 +1388,12 @@ type-children (joins.else-type h d _ t _ f) =
 type-children (joins.conditional h d _ t _ f _) =
     (head-children h.1, (type-children d, (type-children t, type-children f)))
 
+pub expression-run : {mode : Bool} {a b : Parser} {r : Step} →
+    joins.Derive BaseType (joins.body mode) a b r →
+    (d : joins.Derive BaseSyntax (joins.body mode) a b r) × ((g : Goal) → Need (TypeCalls d) g → Run g)
+expression-run d =
+    (type-syntax d, supply (TypeCalls (type-syntax d)) (type-children d))
+
 pub checked-constraint : {a b : Parser} {r : Step} →
     joins.Derive BaseType (joins.body false) a b r → Run (constraint-body a b r)
 checked-constraint d = node (type-syntax d) (supply (TypeCalls (type-syntax d)) (type-children d))

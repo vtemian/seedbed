@@ -3,6 +3,7 @@ mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Signatures as rule
 use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as schema
+use Rattle.seedbed_typescript.specs.TypeResult 256 as type-result
 from Rattle.seedbed_typescript.specs.ModifierRules 256 use parameter-resume
 use Rattle.seedbed_typescript.specs.CopyProof as copies
 use Rattle.seedbed_typescript.specs.CopyDriver as driver
@@ -1025,6 +1026,29 @@ pub parser-types-type_expression-returns-clause-derivation :
     needs.parser-types-type_expression-returns-clause-derivation-goal
 parser-types-type_expression-returns-clause-derivation known =
     joins.plain known.prove-else-function_type (grind) (grind)
+
+pub parser-types-parse_type-returns-clause-compiler :
+    needs.parser-types-parse_type-returns-clause-compiler-goal
+parser-types-parse_type-returns-clause-compiler known =
+    type-result.actual (parser-types-parse_type-returns-clause-run known)
+
+pub parser-types-type_expression-returns-then-function_type-clause-compiler :
+    needs.parser-types-type_expression-returns-then-function_type-clause-compiler-goal
+parser-types-type_expression-returns-then-function_type-clause-compiler known = λ _.
+    let d = links.expression-run (parser-types-type_expression-returns-then-function_type-clause-derivation known) in
+    type-result.derive d.0 d.1
+
+pub parser-types-type_expression-returns-then-eat-clause-compiler :
+    needs.parser-types-type_expression-returns-then-eat-clause-compiler-goal
+parser-types-type_expression-returns-then-eat-clause-compiler known = λ _.
+    let d = links.expression-run (parser-types-type_expression-returns-then-eat-clause-derivation known) in
+    type-result.derive d.0 d.1
+
+pub parser-types-type_expression-returns-clause-compiler :
+    needs.parser-types-type_expression-returns-clause-compiler-goal
+parser-types-type_expression-returns-clause-compiler known = λ _.
+    let d = links.expression-run (parser-types-type_expression-returns-clause-derivation known) in
+    type-result.derive d.0 d.1
 
 pub parser-declaration-parse_modifiers-returns-clause-derivation :
     needs.parser-declaration-parse_modifiers-returns-clause-derivation-goal

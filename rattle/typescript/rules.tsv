@@ -95,8 +95,8 @@ parse_type_parameters	composition	derivation=Links.GenericList	GenericDriver.tot
 parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	TypeArgumentDriver.total
 function_type	composition	derivation=Links.FunctionProbe	CallablePrediction.total
 alias_type	composition	derivation=Links.AliasType	TypeDriver.alias
-parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run	TypeDriver.total
-type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive	TypeExpressionDriver.total
+parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run,compiler=TypeResult.Meaning	TypeDriver.total
+type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive,compiler=TypeResult.Body	TypeExpressionDriver.total
 parse_union	composition	derivation=Unions.Union,compiler=UnionAgreement.Disjunction	UnionDriver.total
 parse_intersection	composition	derivation=Unions.Intersection,compiler=UnionAgreement.Conjunction	UnionDriver.intersection
 parse_constituent	composition	derivation=Unions.Constituent	UnionDriver.constituent

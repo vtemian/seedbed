@@ -28,7 +28,7 @@ use Rattle.seedbed_typescript.specs.FunctionPath cap as procedures
 use Rattle.seedbed_typescript.specs.ClassFields cap as classes
 use Rattle.seedbed_typescript.specs.ClassPath cap as objects
 
-series : {k : ℕ} {v : View} (p : ℕ → Type 0) → p k → lists.Series k v → Many p v
+pub series : {k : ℕ} {v : View} (p : ℕ → Type 0) → p k → lists.Series k v → Many p v
 series _ _ lists.empty = schema.empty
 series p h (lists.snoc xs) = schema.append (series p h xs) h
 
