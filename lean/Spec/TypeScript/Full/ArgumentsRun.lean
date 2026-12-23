@@ -120,8 +120,10 @@ theorem eval_arguments :
     eval src call ctx pos arguments =
       argumentsReply src ctx pos (call .argument ctx) := by
   rw [arguments, eval_tag, ite_eq_left (by rfl)]
-  simpa only [eval_ref] using
-    (eval_paren (src := src) (call := call) (ctx := ctx) (pos := pos) .arguments (.ref .argument))
+  have eq := eval_paren (src := src) (call := call) (ctx := ctx) (pos := pos)
+    .arguments (.ref .argument)
+  simp only [eval_ref] at eq
+  exact eq
 
 theorem run_incremental_arguments (d : Nat)
     (he : extra .arguments = true) :

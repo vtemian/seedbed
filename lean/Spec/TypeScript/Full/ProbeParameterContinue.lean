@@ -36,7 +36,8 @@ theorem probeParameterNext_prepend (first : Derivation) (committed : entry ≠ .
       prependReply first (probeParameterNext src d extra ctx start items fuel entry) := by
   cases entry with
   | fail why => cases why <;> first | contradiction | rfl
-  | hit => simp only [prependReply, probeParameterNext, prependReply_append]
+  | hit part q tr => exact (prependReply_append first tr
+      (probeParameterTail src d extra ctx start (pushProbeParameter items part q) fuel)).symm
 
 theorem probeParameterNext_comma :
     probeParameterNext src d extra ctx start items fuel

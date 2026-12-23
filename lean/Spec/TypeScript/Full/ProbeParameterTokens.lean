@@ -110,6 +110,7 @@ theorem eval_missingParameterPrefix (hs : scan src pos .normal ctx.mode = .ok t)
   | hit => rfl
   | fail why =>
     cases why <;> try rfl
+    rw [probeParameterPrefix]
     cases probeParameterReserved t.kind <;> rfl
 
 end Spec.TypeScript.Full

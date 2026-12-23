@@ -27,7 +27,7 @@ private theorem eval_probeAfterPrefix {tr : Derivation} {q : Nat}
   rw [eval_namelessParameter, namelessParameterHead, eval_choice, eval, tok, eval,
     hs, eval, eval, hit]
   simp only [hk, false_and, ↓reduceIte, choiceReply, probeParameterQuestion]
-  rw [eval_probeOptionalToken (kind := .question) (by decide)]
+  erw [eval_probeOptionalToken (kind := .question) (by decide)]
   cases optional : probeOptionalToken src ctx q .question with
   | fail why =>
     cases why
