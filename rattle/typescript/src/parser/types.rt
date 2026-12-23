@@ -1,6 +1,8 @@
 use super::*;
 
+ghost { from native.List use get_or };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
+ghost { use Rattle.seedbed_typescript.specs.DocAnchor as anchors };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.Expressions as expr };
 ghost { use Rattle.seedbed_typescript.specs.Types as ty };
@@ -804,6 +806,26 @@ fn starts_doc_parameter(p: &Parser) -> bool
 }
 
 #[total]
+fn anchor_doc(out: &mut Vec<Node>, first: usize, physical: usize, display: usize)
+    ensures positions { out.new ≡ anchors.adjusted out.old first physical display }
+    ensures size { length out.new ≡ length out.old }
+    ensures prefix {
+        (i : ℕ) (d : types.parser-Node) → i < first → i < length out.old →
+            get_or out.new i d ≡ get_or out.old i d
+    }
+{
+    let mut i = first;
+    while i < out.len() {
+        let mut node = out[i];
+        if node.kind != IDENTIFIER && node.start == physical {
+            node.start = display;
+        }
+        out[i] = node;
+        i += 1;
+    }
+}
+
+#[total]
 fn parse_doc_value(p: &mut Parser) -> Step
     ensures derivation { links.DocValue p.old p.new result }
     ensures frame { grammar.Frame p.old p.new }
@@ -1416,4 +1438,31 @@ fn member_end(p: &mut Parser, mark: Mark, kind: usize) -> Step
     }
     p.finish(mark, kind);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Node, anchor_doc};
+
+    #[test]
+    fn variadic_starts_keep_identifiers_and_earlier_rows() {
+        let mut nodes = Vec::new();
+        nodes.push(Node { kind: 150, start: 24, end: 30, first: 0 });
+        nodes.push(Node { kind: 80, start: 24, end: 25, first: 1 });
+        nodes.push(Node { kind: 184, start: 24, end: 25, first: 1 });
+        nodes.push(Node { kind: 189, start: 24, end: 27, first: 1 });
+        nodes.push(Node { kind: 154, start: 30, end: 36, first: 4 });
+        nodes.push(Node { kind: 193, start: 24, end: 36, first: 1 });
+        anchor_doc(&mut nodes, 1, 24, 22);
+        anchor_doc(&mut nodes, 10, 22, 21);
+        assert_eq!(nodes.len(), 6);
+        assert_eq!(nodes[0].start, 24);
+        assert_eq!(nodes[1].start, 24);
+        assert_eq!(nodes[2].start, 22);
+        assert_eq!(nodes[3].start, 22);
+        assert_eq!(nodes[4].start, 30);
+        assert_eq!(nodes[5].start, 22);
+        assert_eq!(nodes[5].end, 36);
+        assert_eq!(nodes[5].first, 1);
+    }
 }

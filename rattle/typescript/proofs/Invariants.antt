@@ -19,6 +19,8 @@ from Rattle.seedbed_typescript.crate.given use check-spans-given, check-children
 from Rattle.seedbed_typescript.specs.ForestCheck use Remaining
 from Rattle.seedbed_typescript.crate.given use parser-expression-optional_receiver-given, parser-expression-doc_return-given
 use Rattle.seedbed_typescript.specs.ArrowReturn as returned
+from Rattle.seedbed_typescript.crate.given use parser-types-anchor_doc-given
+use Rattle.seedbed_typescript.specs.DocAnchor as anchors
 use Rattle.seedbed_typescript.specs.OptionalChain as chain
 from Rattle.seedbed_typescript.specs.Tree use Prefix as TreePrefix, Copied
 from Rattle.seedbed_typescript.specs.File use Prefix as StatementPrefix
@@ -338,6 +340,12 @@ parser-types-type_parameter_head = record {
   loop-p = λ now. now.p.old.depth ≡ now.args.p.old.depth × Frame now.args.p.old now.p.old ×
       GenericPrefix now.args.p.old now.p.old now.seen;
   loop-p-measure = λ now. 18446744073709551616 - now.p.token.start;
+}
+
+abbrev pub parser-types-anchor_doc {𝓁} : parser-types-anchor_doc-given {𝓁, _}
+parser-types-anchor_doc = record {
+  loop-i = λ now. anchors.Prefix now.args.out.old now.first now.physical now.display now.i now.out.old;
+  loop-i-measure = λ now. length now.out - now.i;
 }
 
 abbrev pub parser-append_nodes {𝓁} : parser-append_nodes-given {𝓁, _}

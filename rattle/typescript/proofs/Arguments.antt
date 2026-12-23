@@ -3,6 +3,7 @@ mod Arguments {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.Types as rule
 use Rattle.seedbed_typescript.specs.Grammar as gram
+use Rattle.seedbed_typescript.specs.DocAnchor as anchors
 use Rattle.seedbed_typescript.specs.Links as links
 use Rattle.seedbed_typescript.specs.InitialFields 256 as initial
 from Rattle.seedbed_typescript.specs.TypeStart use missing-result
@@ -344,6 +345,22 @@ pub parser-types-parse_base-returns-in_58-clause-rescan :
 parser-types-parse_base-returns-in_58-clause-rescan known =
     (grind, λ _. (rule.nullable-type {p = known.borrow-reset.new} {x = known.borrow-parse_type.new}
         (grind) (grind) (grind) (grind), grind))
+
+pub parser-types-anchor_doc-loop-i-init : needs.parser-types-anchor_doc-loop-i-init-goal
+parser-types-anchor_doc-loop-i-init known =
+    anchors.begin known.args.out.old known.args.first known.args.physical known.args.display
+
+pub parser-types-anchor_doc-loop-i-preserved : needs.parser-types-anchor_doc-loop-i-preserved-goal
+parser-types-anchor_doc-loop-i-preserved known =
+    let step : known.borrow-deref_mut.new ≡ anchors.step known.loop-i.out known.args.physical
+        known.args.display known.loop-i.i = grind with_elements in
+    rw step (rw known.i.is (anchors.advance known.loop-i.invariant (grind)))
+
+pub parser-types-anchor_doc-returns-clause-prefix : needs.parser-types-anchor_doc-returns-clause-prefix-goal
+parser-types-anchor_doc-returns-clause-prefix known i d before lt =
+    let eq = anchors.finish known.loop-i.invariant (grind) in
+    let h = anchors.precise known.args.out.old known.args.first known.args.physical known.args.display in
+    grind only (known.end-out, eq, (h.1 i d lt).1 before)
 
 pub parser-types-parse_doc_value-returns-in_err-parse_return_type-clause-derivation :
     needs.parser-types-parse_doc_value-returns-in_err-parse_return_type-clause-derivation-goal
