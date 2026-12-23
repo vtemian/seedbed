@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Control {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.InvalidNameAgreement 256 as name-test
 use Rattle.seedbed_typescript.specs.Statements as rules
 use Rattle.seedbed_typescript.specs.Links as links
 from Rattle.core.specs.Lemmas.Auto use with_elements
@@ -491,3 +492,33 @@ pub parser-statement-parse_statement-returns-in_err-expression_statement-clause-
 parser-statement-parse_statement-returns-in_err-expression_statement-clause-choice known =
     links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
         (grind) (grind with_elements)
+
+pub parser-statement-expression_statement-returns-in_err-parse_sequence-clause-compiler :
+    needs.parser-statement-expression_statement-returns-in_err-parse_sequence-clause-compiler-goal
+parser-statement-expression_statement-returns-in_err-parse_sequence-clause-compiler known =
+    name-test.result (parser-statement-expression_statement-returns-in_err-parse_sequence-clause-derivation known)
+
+pub parser-statement-expression_statement-returns-in_err-required_statement-clause-compiler :
+    needs.parser-statement-expression_statement-returns-in_err-required_statement-clause-compiler-goal
+parser-statement-expression_statement-returns-in_err-required_statement-clause-compiler known =
+    name-test.result (parser-statement-expression_statement-returns-in_err-required_statement-clause-derivation known)
+
+pub parser-statement-expression_statement-returns-then-head-eq138-clause-compiler :
+    needs.parser-statement-expression_statement-returns-then-head-eq138-clause-compiler-goal
+parser-statement-expression_statement-returns-then-head-eq138-clause-compiler known =
+    name-test.result (parser-statement-expression_statement-returns-then-head-eq138-clause-derivation known)
+
+pub parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-compiler :
+    needs.parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-compiler-goal
+parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-compiler known =
+    name-test.result (parser-statement-expression_statement-returns-then-not-insert_semicolon-clause-derivation known)
+
+pub parser-statement-expression_statement-returns-in_err-semi-clause-compiler :
+    needs.parser-statement-expression_statement-returns-in_err-semi-clause-compiler-goal
+parser-statement-expression_statement-returns-in_err-semi-clause-compiler known =
+    name-test.result (parser-statement-expression_statement-returns-in_err-semi-clause-derivation known)
+
+pub parser-statement-expression_statement-returns-clause-compiler :
+    needs.parser-statement-expression_statement-returns-clause-compiler-goal
+parser-statement-expression_statement-returns-clause-compiler known =
+    name-test.result (parser-statement-expression_statement-returns-clause-derivation known)

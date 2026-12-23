@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.InvalidNameAgreement as name_test };
 ghost { use Rattle.seedbed_typescript.specs.VariableAgreement as var_schema };
 ghost { use Rattle.seedbed_typescript.specs.Grammar as grammar };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
@@ -117,6 +118,7 @@ fn contextual_declaration(k: usize) -> bool
 #[total]
 fn expression_statement(p: &mut Parser) -> Step
     ensures derivation { forms.Derive forms.expression p.old p.new result }
+    ensures compiler { name_test.Meaning 256 p.old p.new result }
     ensures run { links.Run (links.expression p.old p.new result) }
     ensures added { result ≡ Ok tt → length p.old.nodes < length p.new.nodes }
     ensures frame { grammar.Frame p.old p.new }
