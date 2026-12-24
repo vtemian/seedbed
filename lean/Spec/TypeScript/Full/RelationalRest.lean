@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Full.RelationalProgress
 
 namespace Spec.TypeScript.Full
@@ -7,9 +8,9 @@ open Initial
 def operatorEscaped (r : Rule) (op : BinaryOp) (t : Token) : Bool :=
   if r = .relational then op.escaped t else false
 
-def operatorStep {r : Rule} (src : Source) (ctx : Context) (call : Call Value)
+def operatorStep {r : Rule} (src : Read.Input) (ctx : Context) (call : Call Value)
     (ops : List (Infix r)) (child : Nat → Reply Node) (pos : Nat) : Reply (Node → Node) :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     match ops.find? (fun x => t.kind == x.op.token) with
@@ -18,29 +19,29 @@ def operatorStep {r : Rule} (src : Source) (ctx : Context) (call : Call Value)
       if operatorEscaped r op.op t then .fail (.syntaxError t.span.start)
       else binaryRight ctx pos op t (child t.span.stop)
 
-def operatorRest {r : Rule} (src : Source) (ctx : Context) (d : Nat) (ops : List (Infix r))
+def operatorRest {r : Rule} (src : Read.Input) (ctx : Context) (d : Nat) (ops : List (Infix r))
     (child : Nat → Reply Node) (left : Node) (pos fuel : Nat)
     (extra : Rule → Bool := driverRules) : Reply Node :=
-  foldBuilders (operatorStep src ctx (run (incremental extra) src d) ops child) left pos fuel
+  foldBuilders (operatorStep src ctx (Read.run (incremental extra) src d) ops child) left pos fuel
     (fun v q => .hit v q {})
 
-def operatorReply {r : Rule} (src : Source) (ctx : Context) (pos d : Nat)
+def operatorReply {r : Rule} (src : Read.Input) (ctx : Context) (pos d : Nat)
     (label : Alternative r) (ops : List (Infix r)) (child : Nat → Reply Node)
     (extra : Rule → Bool := driverRules) : Reply Node :=
   bindReply (markReply r label.val pos (child pos)) (fun left q =>
-    operatorRest src ctx d ops child left q (src.length - q + 1) extra)
+    operatorRest src ctx d ops child left q (src.bytes.length - q + 1) extra)
 
-variable {r : Rule} {src : Source} {ctx : Context} {pos d fuel : Nat} {extra : Rule → Bool}
+variable {r : Rule} {src : Read.Input} {ctx : Context} {pos d fuel : Nat} {extra : Rule → Bool}
   {ops : List (Infix r)} {child : Nat → Reply Node} {left : Node} {label : Alternative r}
 
 theorem operatorRest_plain (other : r ≠ .relational) :
     operatorRest src ctx d ops child left pos fuel extra =
       binaryRest src ctx ops child left pos fuel := by
-  have step : operatorStep src ctx (run (incremental extra) src d) ops child =
+  have step : operatorStep src ctx (Read.run (incremental extra) src d) ops child =
       binaryStep src ctx ops child := by
     funext p
     rw [operatorStep, binaryStep]
-    cases scan src p .normal ctx.mode with
+    cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes p .normal with
     | error => rfl
     | ok t =>
       dsimp only
@@ -56,12 +57,12 @@ theorem operatorReply_plain (other : r ≠ .relational) :
 
 theorem operatorRest_succ (progress : ArrayProgress src child) (fuel : Nat) :
     operatorRest src ctx d ops child left pos (fuel + 1) extra =
-      match scan src pos .normal ctx.mode with
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
       | .error e => .fail (.lexical e)
       | .ok t =>
         match ops.find? (fun x => t.kind == x.op.token) with
         | none =>
-          operatorFallback r src ctx (run (incremental extra) src d) left pos t
+          operatorFallback r src ctx (Read.run (incremental extra) src d) left pos t
             (fun v q => operatorRest src ctx d ops child v q fuel extra)
         | some op =>
           if operatorEscaped r op.op t then .fail (.syntaxError t.span.start)
@@ -72,7 +73,7 @@ theorem operatorRest_succ (progress : ArrayProgress src child) (fuel : Nat) :
               prependReply ⟨t :: first.tokens, ⟨r, op.label.val, pos, q⟩ :: first.marks⟩
                 (operatorRest src ctx d ops child (Node.binary ctx left op.op t.span v) q fuel extra) := by
   rw [operatorRest, foldBuilders_succ, operatorStep]
-  cases hs : scan src pos .normal ctx.mode with
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     dsimp only
