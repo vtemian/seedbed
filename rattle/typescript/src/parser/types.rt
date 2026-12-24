@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.MappedDecision as mapped_test };
 ghost { use Rattle.seedbed_typescript.specs.OperandResult as operand_result };
 ghost { use Rattle.seedbed_typescript.specs.InferBoundResult as infer_bound_result };
 ghost { use Rattle.seedbed_typescript.specs.InferResult as infer_result };
@@ -1293,6 +1294,7 @@ fn parse_tuple_type(p: &mut Parser) -> Step
 #[total]
 fn mapped(p: &Parser) -> bool
     ensures prediction { predict.Mapped p.now result }
+    ensures decision { mapped_test.Test p.now result }
 {
     let first = p.scan_at(p.token.end).0;
     if matches!(first.kind, PLUS | MINUS) {
@@ -1307,6 +1309,7 @@ fn mapped(p: &Parser) -> bool
 #[total]
 fn mapped_key(p: &Parser, bracket: Token) -> bool
     ensures prediction { predict.MappedKey p.now bracket result }
+    ensures decision { mapped_test.Key p.now bracket result }
 {
     if bracket.kind != OPEN_BRACKET {
         return false;

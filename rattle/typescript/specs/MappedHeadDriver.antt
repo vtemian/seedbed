@@ -14,7 +14,7 @@ from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind, expect, na
 from Rattle.seedbed_typescript.specs.TypeDriver cap use Entry, Entries
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
 
-key : (a : Parser) (t : Token) → (b : Bool) × MappedKey a t b
+pub key : (a : Parser) (t : Token) → (b : Bool) × MappedKey a t b
 key a t =
     let cases : (t.kind ≡ 23) ⊎ ¬ (t.kind ≡ 23) = grind in
     elim cases [

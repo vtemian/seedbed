@@ -1,58 +1,19 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, ◌≡◌, ◌⊎◌
 mod ObjectTypeProof (cap : ℕ) where
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, lexer-Token as Token
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, close
-from Rattle.seedbed_typescript.specs.Prediction use Mapped, MappedKey, ContextName
+from Rattle.seedbed_typescript.specs.Prediction use Mapped
 from Rattle.seedbed_typescript.specs.TypeMembers cap use TypeBody
 from Rattle.seedbed_typescript.specs.Derivations cap use Goal, Need, ObjectLayer, ObjectCalls
 from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evidence
 from Rattle.seedbed_typescript.specs.ArgumentsAt cap use bit
 use Rattle.seedbed_typescript.specs.TypeDeclarations cap as forms
-use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.specs.MappedDecision use forward
 use Rattle.seedbed_typescript.specs.MappedProof cap as mapped
 use Rattle.seedbed_typescript.specs.TypeBodyProof cap as bodies
 
-valid : (a : Parser) (t : Token) → ContextName a t.kind ⊎ ¬ (ContextName a t.kind)
-valid _ _ = grind
-
-key : (a : Parser) (t : Token) {x y : Bool} → MappedKey a t x → MappedKey a t y → x ≡ y
-key a t {y = y} l u =
-    let cases : (t.kind ≡ 23) ⊎ ¬ (t.kind ≡ 23) = grind in
-    elim cases [
-      | inr n ↦ grind only (l.0 n, u.0 n)
-      | inl h ↦
-          let p = l.1 h in
-          let q = u.1 h in
-          let eq = (doc.agree p.2 q.2).0 in
-          elim (valid a p.0) [
-            | inr n ↦ grind only (p.3 n, q.3 (rw (← eq) n))
-            | inl k ↦
-                let t = p.4 k in
-                let v = q.4 (rw (← eq) k) in
-                let same = (doc.agree {u = v.0} {b = v.1} t.2 (rw eq v.2)).0 in
-                bit {y = y} t.3 (rw same v.3)
-          ]
-    ]
-
 prediction : (a : Parser) {x y : Bool} → Mapped a x → Mapped a y → x ≡ y
-prediction a {y = y} l u =
-    let eq = (doc.agree l.2 u.2).0 in
-    let sign = (l.0.kind ≡ 40) ⊎ (l.0.kind ≡ 41) in
-    let cases : sign ⊎ (l.0.kind ≡ 148) ⊎ (¬ sign × ¬ (l.0.kind ≡ 148)) = grind in
-    elim cases [
-      | inl h ↦
-          let p = l.3.0 h in
-          let q = u.3.0 (rw (← eq) h) in
-          let same = (doc.agree {u = q.0} {b = q.1} p.2 (rw eq q.2)).0 in
-          bit {y = y} p.3 (rw same q.3)
-      | inr (inl h) ↦
-          let p = l.3.1 h in
-          let q = u.3.1 (rw (← eq) h) in
-          let same = (doc.agree {u = q.0} {b = q.1} p.2 (rw eq q.2)).0 in
-          key a p.0 {y = y} p.3 (rw same q.3)
-      | inr (inr n) ↦ key a l.0 {y = y} (l.3.2 n.0 n.1)
-          (rw eq (u.3.2 (rw (← eq) n.0) (rw (← eq) n.1)))
-    ]
+prediction a {x} {y} l u = bit {x = x} {y = y} (forward {p = a} l) (forward {p = a} u)
 
 abbrev Plan : Mark → Clause
 Plan m mode a b r =

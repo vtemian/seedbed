@@ -578,6 +578,7 @@ pub mod OperandDriver
 pub mod TupleValueDriver
 pub mod TupleDriver
 pub mod MappedHeadDriver
+pub mod MappedDecision
 pub mod MappedDriver
 pub mod DocValueDriver
 pub mod DocFunctionDriver
