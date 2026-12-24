@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.FullDeclarationShape
 import Proofs.TypeScript.Parser.FullMemberShape
 import Spec.TypeScript.Full.Rules.Expression
 open Aeneas Aeneas.Std Result
@@ -44,6 +45,8 @@ theorem left_hand_side_spec {id : full.NodeId} (h : full.Means src s id v) :
     cases kind <;> rw [WP.spec_ok]
     case ModifiedClassMember =>
       cases full.resolveModifiedClass_shape hd <;> rfl
+    case ModifiedDeclaration =>
+      cases full.resolveModifiedDeclaration_shape hd <;> rfl
     case ModifiedTypeMember =>
       cases full.resolveModifiedMember_shape hd <;> rfl
     case Optional =>

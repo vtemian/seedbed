@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.FullDeclarationShape
 import Proofs.TypeScript.Parser.FullMemberShape
 import Proofs.TypeScript.Parser.FullItems
 import Proofs.TypeScript.Parser.Parse
@@ -121,6 +122,8 @@ theorem selected_spec (a : Query) {id : full.NodeId} {v : Full.Node} (h : full.M
       · cases hc
     case ModifiedClassMember =>
       cases full.resolveModifiedClass_shape hd <;> rfl
+    case ModifiedDeclaration =>
+      cases full.resolveModifiedDeclaration_shape hd <;> rfl
     case ModifiedTypeMember =>
       cases full.resolveModifiedMember_shape hd <;> rfl
     case MetaProperty =>

@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.FullDeclarationShape
 import Proofs.TypeScript.Parser.FullMemberShape
 import Proofs.TypeScript.Parser.DriverList
 import Proofs.TypeScript.Parser.DriverPublish
@@ -83,6 +84,8 @@ private theorem decode_tail {n : full.Node} (hd : full.decodeNode src t n = some
       · cases hc
     case ModifiedClassMember =>
       cases full.resolveModifiedClass_shape hd <;> exact ⟨rfl, rfl⟩
+    case ModifiedDeclaration =>
+      cases full.resolveModifiedDeclaration_shape hd <;> exact ⟨rfl, rfl⟩
     case ModifiedTypeMember =>
       cases full.resolveModifiedMember_shape hd <;> exact ⟨rfl, rfl⟩
     case MetaProperty =>
