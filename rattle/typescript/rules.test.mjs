@@ -332,6 +332,22 @@ test('public contracts are unconditional and refer to the promised relations and
   assert.throws(change('#[total]\npub fn parse(', 'pub fn parse('), /Missing total/)
 })
 
+test('parser method contracts use the original receiver and cannot borrow neighboring clauses', () => {
+  const change = (pattern, replacement) => () => entryPoints(path =>
+    readFileSync(path, 'utf8').replace(pattern, replacement))
+  assert.throws(change("impl<'a> Parser<'a>", "impl<'a> Other<'a>"), /Parser implementation/)
+  assert.throws(change('fn kind(&self)', 'fn kind(&mut self)'), /Changed parser method kind/)
+  assert.throws(change('fn take(&mut self, kind: usize)', 'fn take(&mut self, kind: u8)'), /Changed parser method take/)
+  assert.throws(change('fn leaf(&mut self)', 'fn leaf(&mut self)\n        requires { self.old.line ≡ true }'),
+    /Conditional entry point leaf/)
+  assert.throws(change('    #[total]\n    fn expect(', '    fn expect('), /Missing total entry point expect/)
+  assert.throws(change('token_site.Node self.old self.new', 'token_site.Node self.new self.old'), /leaf decision/)
+  assert.throws(change('token_site.Optional kind', 'terminal.Optional kind'), /take decision/)
+  assert.throws(change('terminal.Optional kind', 'token_site.Optional kind'), /eat decision/)
+  assert.throws(change('terminal.Finish self.old self.new', 'terminal.Finish self.old self.old'), /semi decision/)
+  assert.throws(change('angles.Rescan self.old self.new', 'angles.Rescan self.new self.old'), /split_less decision/)
+})
+
 test('yield lookahead checks compiler operands, import followers and the no-in guard', () => {
   const parser = parserFunctions()
   const k = ts.SyntaxKind

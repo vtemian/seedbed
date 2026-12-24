@@ -276,7 +276,35 @@ const required = {
   }]
 }
 
-function requireContract(name, source, expected, requires = '', visibility = 'pub') {
+const methods = {
+  kind: ['(&self) -> usize', { decision: 'TokenSite.Current self.now result' }],
+  leaf: ['(&mut self)', {
+    transition: 'Grammar.Emit self.old.token.kind self.old self.new',
+    decision: 'TokenSite.Node self.old self.new'
+  }],
+  take: ['(&mut self, kind: usize) -> bool', {
+    transition: 'result ≡ true → Grammar.Emit kind self.old self.new',
+    decision: 'TokenSite.Optional kind self.old self.new result'
+  }],
+  eat: ['(&mut self, kind: usize) -> bool', {
+    transition: 'result ≡ true → Grammar.Skip self.old self.new',
+    decision: 'TerminalDecision.Optional kind self.old self.new result'
+  }],
+  expect: ['(&mut self, kind: usize) -> Step', {
+    transition: 'Grammar.Expect kind self.old self.new result',
+    decision: 'TerminalDecision.Expected kind self.old self.new result'
+  }],
+  semi: ['(&mut self) -> Step', {
+    transition: 'Grammar.Semicolon self.old self.new result',
+    decision: 'TerminalDecision.Finish self.old self.new result'
+  }],
+  split_less: ['(&mut self)', {
+    transition: 'Grammar.Split self.old self.new',
+    decision: 'ArgumentDecision.Rescan self.old self.new'
+  }]
+}
+
+function requireContract(name, source, expected, requires = '', visibility = 'pub', signature = '') {
   const imports = new Map([...source.matchAll(/^ghost \{ use Rattle\.seedbed_typescript\.specs\.(\w+) as (\w+) \};$/gm)]
     .map(([, spec, alias]) => [alias, spec]))
   const heads = /^#\[total\]\n(?:pub(?:\(super\))? )?fn (\w+)\([^\n]*\n((?: +[^\n]*\n)*)^\{$/gm
@@ -284,6 +312,9 @@ function requireContract(name, source, expected, requires = '', visibility = 'pu
   const prefix = '#[total]\n' + (visibility ? visibility + ' ' : '') + 'fn '
   if (found.length !== 1 || !found[0][0].startsWith(prefix)) {
     throw Error('Missing total entry point ' + name)
+  }
+  if (signature && found[0][0].split('\n')[1] !== 'fn ' + name + signature) {
+    throw Error('Changed parser method ' + name)
   }
   const head = found[0][2].replace(/\b(\w+)\./g,
     (original, alias) => imports.has(alias) ? imports.get(alias) + '.' : original)
@@ -301,7 +332,19 @@ function requireContract(name, source, expected, requires = '', visibility = 'pu
   }
 }
 
+function parserMethods(load) {
+  const source = load('src/parser.rt').split('#[cfg(test)]')[0]
+  const blocks = [...source.matchAll(/^impl<'a> Parser<'a> \{\n([\s\S]*?)^\}$/gm)]
+  if (blocks.length !== 1) throw Error('Missing unique Parser implementation')
+  const body = blocks[0][1].replace(/^    /gm, '')
+  const imports = source.match(/^ghost \{ use .*$/gm).join('\n')
+  for (const [name, [signature, clauses]] of Object.entries(methods)) {
+    requireContract(name, imports + '\n' + body, clauses, '', '', signature)
+  }
+}
+
 export function entryPoints(load = read) {
+  parserMethods(load)
   for (const [name, [module, expected]] of Object.entries(required)) {
     const source = load('src/' + module + '.rt').split('#[cfg(test)]')[0]
     requireContract(name, source, expected)
