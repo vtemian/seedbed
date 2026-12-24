@@ -73660,7 +73660,7 @@ def parser.full.file_text.units
   parser.full.file_text.decode s range.start path
 
 /-- [seedbed_typescript::parser::full::file_name::of_name]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 98:0-110:1
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 98:0-108:1
     Visibility: public -/
 def parser.full.file_name.of_name
   (path : Slice Std.U8) : Result (Option parser.full.file.FileKind) := do
@@ -73853,14 +73853,14 @@ def parser.full.pragma.project
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 34:4-41:1 -/
 @[rust_loop]
 def parser.full.pragma.lexeme.closed_loop
-  (text : Slice parser.full.file_text.Glyph) : Result Bool := do
-  let o ← parser.full.file_text.split text
+  (glyphs : Slice parser.full.file_text.Glyph) : Result Bool := do
+  let o ← parser.full.file_text.split glyphs
   match o with
   | none => ok false
   | some p =>
     let (_, tail) := p
     let s ← lift (Array.to_slice (Array.make 2#usize [ 47#u8, 62#u8 ]))
-    let b ← parser.full.file_text.prefix text s false
+    let b ← parser.full.file_text.prefix glyphs s false
     if b
     then ok true
     else parser.full.pragma.lexeme.closed_loop tail
@@ -73870,8 +73870,8 @@ partial_fixpoint
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 33:0-41:1 -/
 @[reducible]
 def parser.full.pragma.lexeme.closed
-  (text : Slice parser.full.file_text.Glyph) : Result Bool := do
-  parser.full.pragma.lexeme.closed_loop text
+  (glyphs : Slice parser.full.file_text.Glyph) : Result Bool := do
+  parser.full.pragma.lexeme.closed_loop glyphs
 
 /-- [seedbed_typescript::parser::full::pragma::lexeme::space]:
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 12:0-16:1 -/
@@ -73897,17 +73897,17 @@ def parser.full.pragma.lexeme.space (code : Std.U32) : Result Bool := do
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 19:4-24:5 -/
 @[rust_loop]
 def parser.full.pragma.lexeme.skip_loop
-  (text : Slice parser.full.file_text.Glyph) (spaces : Bool) :
+  (glyphs : Slice parser.full.file_text.Glyph) (spaces : Bool) :
   Result (Slice parser.full.file_text.Glyph)
   := do
-  let o ← parser.full.file_text.split text
+  let o ← parser.full.file_text.split glyphs
   match o with
-  | none => ok text
+  | none => ok glyphs
   | some p =>
     let (head, tail) := p
     let b ← parser.full.pragma.lexeme.space head.code
     if b != spaces
-    then ok text
+    then ok glyphs
     else parser.full.pragma.lexeme.skip_loop tail spaces
 partial_fixpoint
 
@@ -73915,35 +73915,35 @@ partial_fixpoint
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 18:0-26:1 -/
 @[reducible]
 def parser.full.pragma.lexeme.skip
-  (text : Slice parser.full.file_text.Glyph) (spaces : Bool) :
+  (glyphs : Slice parser.full.file_text.Glyph) (spaces : Bool) :
   Result (Slice parser.full.file_text.Glyph)
   := do
-  parser.full.pragma.lexeme.skip_loop text spaces
+  parser.full.pragma.lexeme.skip_loop glyphs spaces
 
 /-- [seedbed_typescript::parser::full::pragma::lexeme::label]:
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 28:0-31:1 -/
 def parser.full.pragma.lexeme.label
-  (text : Slice parser.full.file_text.Glyph) :
+  (glyphs : Slice parser.full.file_text.Glyph) :
   Result (Slice parser.full.file_text.Glyph)
   := do
-  let tail ← parser.full.pragma.lexeme.skip text false
-  let i := Slice.len text
+  let tail ← parser.full.pragma.lexeme.skip glyphs false
+  let i := Slice.len glyphs
   let i1 := Slice.len tail
   let i2 ← i - i1
   core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
-    parser.full.file_text.Glyph) text { start := 0#usize, «end» := i2 }
+    parser.full.file_text.Glyph) glyphs { start := 0#usize, «end» := i2 }
 
 /-- [seedbed_typescript::parser::full::pragma::lexeme::directive]:
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 44:0-69:1 -/
 def parser.full.pragma.lexeme.directive
-  (text : Slice parser.full.file_text.Glyph) :
+  (glyphs : Slice parser.full.file_text.Glyph) :
   Result (Option parser.full.pragma.lexeme.Name)
   := do
   let s ← lift (Array.to_slice (Array.make 3#usize [ 47#u8, 47#u8, 47#u8 ]))
-  let b ← parser.full.file_text.prefix text s false
+  let b ← parser.full.file_text.prefix glyphs s false
   if b
   then
-    let s1 ← parser.full.file_text.drop_units text 3#usize
+    let s1 ← parser.full.file_text.drop_units glyphs 3#usize
     let s2 ← parser.full.pragma.lexeme.skip s1 true
     let o ← parser.full.file_text.split s2
     match o with
@@ -74031,14 +74031,14 @@ def parser.full.pragma.lexeme.quoted
 /-- [seedbed_typescript::parser::full::pragma::lexeme::argument_at]:
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 85:0-103:1 -/
 def parser.full.pragma.lexeme.argument_at
-  (text : Slice parser.full.file_text.Glyph) (key : Slice Std.U8) :
+  (glyphs : Slice parser.full.file_text.Glyph) (key : Slice Std.U8) :
   Result (Option text.Span)
   := do
-  let b ← parser.full.file_text.prefix text key true
+  let b ← parser.full.file_text.prefix glyphs key true
   if b
   then
     let i := Slice.len key
-    let s ← parser.full.file_text.drop_units text i
+    let s ← parser.full.file_text.drop_units glyphs i
     let s1 ← parser.full.pragma.lexeme.skip s true
     let o ← parser.full.file_text.split s1
     match o with
@@ -74066,10 +74066,10 @@ def parser.full.pragma.lexeme.argument_at
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 106:4-116:1 -/
 @[rust_loop]
 def parser.full.pragma.lexeme.find_loop
-  (text : Slice parser.full.file_text.Glyph) (key : Slice Std.U8) :
+  (glyphs : Slice parser.full.file_text.Glyph) (key : Slice Std.U8) :
   Result (Option text.Span)
   := do
-  let o ← parser.full.file_text.split text
+  let o ← parser.full.file_text.split glyphs
   match o with
   | none => ok none
   | some p =>
@@ -74089,19 +74089,19 @@ partial_fixpoint
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 105:0-116:1 -/
 @[reducible]
 def parser.full.pragma.lexeme.find
-  (text : Slice parser.full.file_text.Glyph) (key : Slice Std.U8) :
+  (glyphs : Slice parser.full.file_text.Glyph) (key : Slice Std.U8) :
   Result (Option text.Span)
   := do
-  parser.full.pragma.lexeme.find_loop text key
+  parser.full.pragma.lexeme.find_loop glyphs key
 
 /-- [seedbed_typescript::parser::full::pragma::lexeme::argument]:
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 119:0-128:1 -/
 def parser.full.pragma.lexeme.argument
-  (text : Slice parser.full.file_text.Glyph) (range : text.Span)
+  (glyphs : Slice parser.full.file_text.Glyph) (range : text.Span)
   (key : Slice Std.U8) :
   Result (Option text.Span)
   := do
-  let o ← parser.full.pragma.lexeme.find text key
+  let o ← parser.full.pragma.lexeme.find glyphs key
   match o with
   | none => ok none
   | some span =>
@@ -74117,33 +74117,33 @@ def parser.full.pragma.lexeme.argument
 /-- [seedbed_typescript::parser::full::pragma::entry::amd_dependency]:
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 81:0-87:1 -/
 def parser.full.pragma.entry.amd_dependency
-  (text : Slice parser.full.file_text.Glyph) (range : text.Span) :
+  (glyphs : Slice parser.full.file_text.Glyph) (range : text.Span) :
   Result (Option parser.full.pragma.entry.Pragma)
   := do
   let s ←
     lift (Array.to_slice
       (Array.make 4#usize [ 112#u8, 97#u8, 116#u8, 104#u8 ]))
-  let o ← parser.full.pragma.lexeme.argument text range s
+  let o ← parser.full.pragma.lexeme.argument glyphs range s
   match o with
   | none => ok none
   | some path =>
     let s1 ←
       lift (Array.to_slice
         (Array.make 4#usize [ 110#u8, 97#u8, 109#u8, 101#u8 ]))
-    let «name» ← parser.full.pragma.lexeme.argument text range s1
+    let «name» ← parser.full.pragma.lexeme.argument glyphs range s1
     ok (some (parser.full.pragma.entry.Pragma.Amd range
       (parser.full.pragma.entry.Amd.Dependency path «name»)))
 
 /-- [seedbed_typescript::parser::full::pragma::entry::amd_module]:
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 73:0-78:1 -/
 def parser.full.pragma.entry.amd_module
-  (text : Slice parser.full.file_text.Glyph) (range : text.Span) :
+  (glyphs : Slice parser.full.file_text.Glyph) (range : text.Span) :
   Result (Option parser.full.pragma.entry.Pragma)
   := do
   let s ←
     lift (Array.to_slice
       (Array.make 4#usize [ 110#u8, 97#u8, 109#u8, 101#u8 ]))
-  let o ← parser.full.pragma.lexeme.argument text range s
+  let o ← parser.full.pragma.lexeme.argument glyphs range s
   match o with
   | none => ok none
   | some value =>
@@ -74201,7 +74201,7 @@ def parser.full.pragma.entry.resolution
 /-- [seedbed_typescript::parser::full::pragma::entry::reference]:
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 55:0-70:1 -/
 def parser.full.pragma.entry.reference
-  (src : Slice Std.U8) (text : Slice parser.full.file_text.Glyph)
+  (src : Slice Std.U8) (glyphs : Slice parser.full.file_text.Glyph)
   (range : text.Span) :
   Result parser.full.pragma.entry.Reference
   := do
@@ -74211,7 +74211,7 @@ def parser.full.pragma.entry.reference
         110#u8, 111#u8, 45#u8, 100#u8, 101#u8, 102#u8, 97#u8, 117#u8, 108#u8,
         116#u8, 45#u8, 108#u8, 105#u8, 98#u8
         ]))
-  let o ← parser.full.pragma.lexeme.argument text range s
+  let o ← parser.full.pragma.lexeme.argument glyphs range s
   let s1 ←
     lift (Array.to_slice
       (Array.make 4#usize [ 116#u8, 114#u8, 117#u8, 101#u8 ]))
@@ -74224,7 +74224,7 @@ def parser.full.pragma.entry.reference
         (Array.make 8#usize [
           112#u8, 114#u8, 101#u8, 115#u8, 101#u8, 114#u8, 118#u8, 101#u8
           ]))
-    let o1 ← parser.full.pragma.lexeme.argument text range s2
+    let o1 ← parser.full.pragma.lexeme.argument glyphs range s2
     let s3 ←
       lift (Array.to_slice
         (Array.make 4#usize [ 116#u8, 114#u8, 117#u8, 101#u8 ]))
@@ -74232,18 +74232,18 @@ def parser.full.pragma.entry.reference
     let s4 ←
       lift (Array.to_slice
         (Array.make 5#usize [ 116#u8, 121#u8, 112#u8, 101#u8, 115#u8 ]))
-    let o2 ← parser.full.pragma.lexeme.argument text range s4
+    let o2 ← parser.full.pragma.lexeme.argument glyphs range s4
     match o2 with
     | none =>
       let s5 ←
         lift (Array.to_slice (Array.make 3#usize [ 108#u8, 105#u8, 98#u8 ]))
-      let o3 ← parser.full.pragma.lexeme.argument text range s5
+      let o3 ← parser.full.pragma.lexeme.argument glyphs range s5
       match o3 with
       | none =>
         let s6 ←
           lift (Array.to_slice
             (Array.make 4#usize [ 112#u8, 97#u8, 116#u8, 104#u8 ]))
-        let o4 ← parser.full.pragma.lexeme.argument text range s6
+        let o4 ← parser.full.pragma.lexeme.argument glyphs range s6
         match o4 with
         | none => ok parser.full.pragma.entry.Reference.Invalid
         | some span => ok (parser.full.pragma.entry.Reference.Path span keep)
@@ -74255,7 +74255,7 @@ def parser.full.pragma.entry.reference
             114#u8, 101#u8, 115#u8, 111#u8, 108#u8, 117#u8, 116#u8, 105#u8,
             111#u8, 110#u8, 45#u8, 109#u8, 111#u8, 100#u8, 101#u8
             ]))
-      let o3 ← parser.full.pragma.lexeme.argument text range s5
+      let o3 ← parser.full.pragma.lexeme.argument glyphs range s5
       let mode ← parser.full.pragma.entry.resolution src o3
       ok (parser.full.pragma.entry.Reference.Types span mode keep)
 
@@ -74274,22 +74274,22 @@ def parser.full.pragma.entry.one
     | token.TriviaKind.Hashbang => ok false
   if b
   then
-    let text ← parser.full.file_text.units src item.span false
-    let s := alloc.vec.Vec.deref text
+    let glyphs ← parser.full.file_text.units src item.span false
+    let s := alloc.vec.Vec.deref glyphs
     let o ← parser.full.pragma.lexeme.directive s
     match o with
     | none => ok none
     | some n =>
       match n with
       | parser.full.pragma.lexeme.Name.Reference =>
-        let s1 := alloc.vec.Vec.deref text
+        let s1 := alloc.vec.Vec.deref glyphs
         let value ← parser.full.pragma.entry.reference src s1 item.span
         ok (some (parser.full.pragma.entry.Pragma.Reference item.span value))
       | parser.full.pragma.lexeme.Name.Module =>
-        let s1 := alloc.vec.Vec.deref text
+        let s1 := alloc.vec.Vec.deref glyphs
         parser.full.pragma.entry.amd_module s1 item.span
       | parser.full.pragma.lexeme.Name.Dependency =>
-        let s1 := alloc.vec.Vec.deref text
+        let s1 := alloc.vec.Vec.deref glyphs
         parser.full.pragma.entry.amd_dependency s1 item.span
   else ok none
 
