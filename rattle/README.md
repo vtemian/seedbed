@@ -2957,6 +2957,11 @@ A group uses the preceding index for its inner pattern. This proof
 index does not change the parser's runtime budget. The sequence,
 mapping and class children still use the base index.
 
+The pair reader takes a nesting index for its first pattern and
+reuses it after every comma. Each loop step retains both columns
+and checks the next child in the state returned by the previous one.
+This applies to both mapping entries and class keywords.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

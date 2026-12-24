@@ -32,6 +32,7 @@ from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.PatternClass use Class, Args
 from Rattle.seedbed_python.specs.PatternEnd use Node, trailing
 from Rattle.seedbed_python.specs.PatternGather use Input as Pairs
+from Rattle.seedbed_python.specs.PatternOr use Closed
 from Rattle.seedbed_python.specs.Results use Word
 from Rattle.seedbed_python.specs.Series use capture, followed, prefix
 from Rattle.seedbed_python.specs.SingleNode use Cases, select
@@ -70,7 +71,7 @@ mod _ (p : Count) (x : Word) where
 
     abbrev named : Node
     named = followed word_code project.tree-NodeId both keys
-        (leaf both keys parse-keyword-patterns (Pairs keyword))
+        (leaf both keys parse-keyword-patterns (Pairs Closed keyword))
         (λ ks. trailing (prefix word_code project.tree-NodeId right (store ks)))
 
     abbrev finish : model.Parser → Count → Keys → Run match_code

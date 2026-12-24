@@ -22,7 +22,6 @@ from Rattle.seedbed_python.specs.LiteralChoice use ExprInput
 from Rattle.seedbed_python.specs.NameActions use Add
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.PatternAs use Input as Single
-from Rattle.seedbed_python.specs.PatternOr use Closed
 from Rattle.seedbed_python.specs.Results use Word
 from Rattle.seedbed_python.specs.Series use capture, done, prefix, paired, followed, matches, view, emit, give
 from Rattle.seedbed_python.specs.Steps use Run, Passed, attempt, chain
@@ -111,48 +110,49 @@ abbrev pub Input : Domain → PairItem → Domain
 Input F mapping = (entry F).1
 Input F keyword = (attribute F).1
 
-abbrev pub Field : Proof
-Field = Claim pair ids parse_key_value-pattern (Input (Single Closed) mapping)
-
-abbrev pub Keyword : Proof
-Keyword = Claim pair ids parse-keyword-pattern (Input (Single Closed) keyword)
-
-pub key_value_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    (entry (Single Closed)).2 xs old new i d r → Field xs old new i d r
-key_value_pattern_model = prove pair ids parse_key_value-pattern (entry (Single Closed))
-    (λ j src s p d. parse_key_value-pattern-eq_def src s p d j)
-
-pub keyword_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    (attribute (Single Closed)).2 xs old new i d r → Keyword xs old new i d r
-unfolding Add
-keyword_pattern_model = prove pair ids parse-keyword-pattern (attribute (Single Closed))
-    (λ j src s p d. parse-keyword-pattern-eq_def src s p d j)
-
 abbrev pub Mode : Type 0
 Mode = rt.parser-pattern-PairItem
 
 abbrev pub rule : PairItem → Rule
 rule k src s p d = parse-pair_item src s p d k
 
-abbrev Chosen : Mode → Proof
-Chosen rt.parser-pattern-PairItem.KeyValue = Field
-Chosen rt.parser-pattern-PairItem.Keyword = Keyword
+mod _ (C : Domain) where
+  abbrev pub Field : Proof
+  Field = Claim pair ids parse_key_value-pattern (Input (Single C) mapping)
 
-dispatch : (k : PairItem) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
-    Chosen (project.parser-pattern-PairItem k) xs old new i d r →
-    Claim pair ids (rule k) (Input (Single Closed) k) xs old new i d r
-dispatch mapping = prove pair ids (rule mapping)
-    (leaf pair ids parse_key_value-pattern (Input (Single Closed) mapping))
-    (λ j src s p b. parse-pair_item-eq_def src s p b mapping j)
-dispatch keyword = prove pair ids (rule keyword)
-    (leaf pair ids parse-keyword-pattern (Input (Single Closed) keyword))
-    (λ j src s p b. parse-pair_item-eq_def src s p b keyword j)
+  abbrev pub Keyword : Proof
+  Keyword = Claim pair ids parse-keyword-pattern (Input (Single C) keyword)
 
-mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Mode) (r : Out) where
-  abbrev pub Item : Type 0
-  Item = (k : PairItem) → w ≡ project.parser-pattern-PairItem k →
-      Claim pair ids (rule k) (Input (Single Closed) k) xs old new i d r
+  pub key_value_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      (entry (Single C)).2 xs old new i d r → Field xs old new i d r
+  key_value_pattern_model = prove pair ids parse_key_value-pattern (entry (Single C))
+      (λ j src s p d. parse_key_value-pattern-eq_def src s p d j)
 
-  pub pair_item_model : ((arm : Mode) × (v : Out) × (w ≡ arm) × (r ≡ v) × Chosen arm xs old new i d v) → Item
-  pair_item_model a k tag = dispatch k xs old new i d r
-      (subst (λ P. P) (λ j. Chosen ((sym a.2 ∙ tag) j) xs old new i d (sym a.3 j)) a.4)
+  pub keyword_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      (attribute (Single C)).2 xs old new i d r → Keyword xs old new i d r
+  unfolding Add
+  keyword_pattern_model = prove pair ids parse-keyword-pattern (attribute (Single C))
+      (λ j src s p d. parse-keyword-pattern-eq_def src s p d j)
+
+  abbrev Chosen : Mode → Proof
+  Chosen rt.parser-pattern-PairItem.KeyValue = Field
+  Chosen rt.parser-pattern-PairItem.Keyword = Keyword
+
+  dispatch : (k : PairItem) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Out) →
+      Chosen (project.parser-pattern-PairItem k) xs old new i d r →
+      Claim pair ids (rule k) (Input (Single C) k) xs old new i d r
+  dispatch mapping = prove pair ids (rule mapping)
+      (leaf pair ids parse_key_value-pattern (Input (Single C) mapping))
+      (λ j src s p b. parse-pair_item-eq_def src s p b mapping j)
+  dispatch keyword = prove pair ids (rule keyword)
+      (leaf pair ids parse-keyword-pattern (Input (Single C) keyword))
+      (λ j src s p b. parse-pair_item-eq_def src s p b keyword j)
+
+  mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Mode) (r : Out) where
+    abbrev pub Item : Type 0
+    Item = (k : PairItem) → w ≡ project.parser-pattern-PairItem k →
+        Claim pair ids (rule k) (Input (Single C) k) xs old new i d r
+
+    pub pair_item_model : ((arm : Mode) × (v : Out) × (w ≡ arm) × (r ≡ v) × Chosen arm xs old new i d v) → Item
+    pair_item_model a k tag = dispatch k xs old new i d r
+        (subst (λ P. P) (λ j. Chosen ((sym a.2 ∙ tag) j) xs old new i d (sym a.3 j)) a.4)

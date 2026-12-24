@@ -20,6 +20,7 @@ from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, prove
 from Rattle.seedbed_python.specs.Lookahead use Optional
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.PatternGather use Input as Pairs
+from Rattle.seedbed_python.specs.PatternOr use Closed
 from Rattle.seedbed_python.specs.PatternMapping use Mapping
 from Rattle.seedbed_python.specs.Series use capture, followed, prefix
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
@@ -72,7 +73,7 @@ store p v = ((λ _ s e _. mapping_node s p e v none), (λ _ _ _ _. Unit {0}),
 abbrev pub items : (Count → Keys → Node) → Node
 items tail = capture word_code project.tree-NodeId (λ p.
     advance (followed word_code project.tree-NodeId both keys
-        (leaf both keys parse-items-pattern (Pairs mapping)) (tail p)))
+        (leaf both keys parse-items-pattern (Pairs Closed mapping)) (tail p)))
 
 abbrev plan : Node
 plan = items (λ p v. trailing (prefix word_code project.tree-NodeId brace (store p v)))

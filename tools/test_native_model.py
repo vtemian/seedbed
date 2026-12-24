@@ -3922,13 +3922,13 @@ class ImplementationLinks(unittest.TestCase):
 
         for suffix in ("-in_err-found", "-else-found", "-in_err-sequence", ""):
             term = clause("gather_pairs", suffix)
-            self.assertIn("known.parse_pair_item-found.ensures.model k tag", term)
+            self.assertIn("known.parse_pair_item-found.ensures.model level k tag", term)
             for op in ("singleton_optional", "singleton_seq", "repeat_pair_item-sequence"):
                 self.assertEqual(f"known.{op}.ensures.model" in term, suffix in ("-in_err-sequence", ""))
             self.assertEqual("known.matched.ensures.value" in term, not suffix)
         for rule, tag in (("parse_items_pattern", "key_value"), ("parse_keyword_patterns", "Keyword")):
             self.assertNotIn("known.gather_pairs", clause(rule, "-in_err-budget"))
-            self.assertIn(f"known.gather_pairs.ensures.model model.PairItem-{tag}-con refl", clause(rule, ""))
+            self.assertIn(f"known.gather_pairs.ensures.model level model.PairItem-{tag}-con refl", clause(rule, ""))
 
     def test_pair_loop_appends_both_columns_only_on_progress(self):
         path = "src/parser/pattern.rt"
@@ -3941,6 +3941,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
                          port_runtime.erase("parser/pattern", linked).split())
         self.assertIn("now.args.which now.args.sequence now.state.old now.sequence", inv.read_text())
+        self.assertIn("((level : ℕ) → TrackPatterns (patternentry.layer level)", inv.read_text())
         proof = self.lib.read_text()
         for suffix, op in (("loop-state-init", "begin_pattern_pairs"), ("loop-state-preserved", "keep_pattern_pair"),
                            ("returns-then-not-at-clause-model", "end_pattern_pairs"),
@@ -3948,9 +3949,9 @@ class ImplementationLinks(unittest.TestCase):
                            ("returns-clause-model", "end_pattern_pairs")):
             key = f"parser-pattern-repeat_pair_item-{suffix} known = "
             body = proof.split(key, 1)[1].split("\n\n", 1)[0]
-            self.assertIn(f"{op} known.args.source.now known.args.state.old known.args.budget known.args.which", body)
+            self.assertIn(f"{op} (patternentry.layer level) known.args.source.now known.args.state.old known.args.budget known.args.which", body)
             child = op != "begin_pattern_pairs" and "not-at" not in suffix
-            self.assertEqual("known.parse_pair_item-found.ensures.model" in body, child)
+            self.assertEqual("known.parse_pair_item-found.ensures.model level" in body, child)
             for column in ("keys", "values"):
                 self.assertEqual(f"sequence-{column}-facts" in body, op == "keep_pattern_pair")
             self.assertEqual("known.after-match-found-2.branch" in body, suffix == "returns-clause-model")
@@ -3972,9 +3973,9 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.parse_literal_expr-found.ensures.literal", clause("key_literal_or_attr"))
         self.assertIn("known.parse_attr.ensures.model", clause("key_literal_or_attr"))
         for rule in ("parse_key_value_pattern", "parse_keyword_pattern"):
-            self.assertIn(f"way.{rule}.ensures.model", clause("parse_pair_item"))
+            self.assertIn(f"way.{rule}.ensures.model level", clause("parse_pair_item"))
             self.assertNotIn("known.parse_pattern-found", clause(rule, "-then-not-at"))
-            self.assertIn("known.parse_pattern-found.ensures.model", clause(rule))
+            self.assertIn("known.parse_pattern-found.ensures.model level", clause(rule))
         for suffix in ("-in_err-found", "-else-found", "-in_err-name", ""):
             term = clause("parse_keyword_pattern", suffix)
             self.assertEqual("known.add_name-name.ensures.model" in term, suffix in ("-in_err-name", ""))

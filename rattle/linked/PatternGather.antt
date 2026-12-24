@@ -25,7 +25,6 @@ from Rattle.seedbed_python.specs.FileTail use values
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, prove
 from Rattle.seedbed_python.specs.PatternAs use Input as Single
 from Rattle.seedbed_python.specs.PatternLoop use Seq, Repeat, Remaining
-from Rattle.seedbed_python.specs.PatternOr use Closed
 use Rattle.seedbed_python.specs.PatternPair as item
 from Rattle.seedbed_python.specs.Series use followed, give, emit, matches, view
 from Rattle.seedbed_python.specs.Singletons use Keys as StartKey, Nodes as StartValue
@@ -45,7 +44,7 @@ close q = give both keys (some record { value = (q.keys, q.values); end = q.end 
 abbrev Hit : Output → Seq → Type 0
 Hit r z = r ≡ Ok (Some record { value = (z.keys, z.values); end = z.end })
 
-mod _ (k : PairItem) where
+mod _ (C : Domain) (k : PairItem) where
   abbrev pub gather : PairFnT Keys ⦃cT = both⦄
   gather src s p d = gather-pairs src s p d k
 
@@ -61,11 +60,11 @@ mod _ (k : PairItem) where
     abbrev Call : List ℕ → Parser → Parser → ℕ → ℕ → Output → Type 0
     Call xs old new i d r = (ks : List (Option rt.tree-NodeId)) × (vs : Nodes) × (out : Answer) ×
         StartKey (item.ids x).0 ks × StartValue (item.ids x).1 vs ×
-        Repeat xs old d (mode k) record { keys = ks; values = vs; end = i } new out ×
+        Repeat C xs old d (mode k) record { keys = ks; values = vs; end = i } new out ×
         Passed (Hit r) r new new out
 
     pub rest_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Output) →
-        Call xs old new i d r → Claim both keys run (Remaining k (Single Closed)) xs old new i d r
+        Call xs old new i d r → Claim both keys run (Remaining k (Single C)) xs old new i d r
     rest_model xs old new i d r h ready src s p b bytes same pos budget =
         let kc = Vec-coded ⦃cα = optional⦄ in
         let ks = vector optional (project.optional project.tree-NodeId) in
@@ -80,11 +79,11 @@ mod _ (k : PairItem) where
                 (λ z t st ok. emit both keys (some record { value = (z.keys, z.values); end = z.end }) t new r ok st)))
 
     abbrev rest : Plan both keys
-    rest = (run, Remaining k (Single Closed), Call, rest_model)
+    rest = (run, Remaining k (Single C), Call, rest_model)
 
   abbrev plan : Plan both keys
   plan = followed both keys item.pair item.ids
-      (leaf item.pair item.ids (item.rule k) (item.Input (Single Closed) k)) rest
+      (leaf item.pair item.ids (item.rule k) (item.Input (Single C) k)) rest
 
   abbrev parse : Plan both keys
   parse = depth both keys (leaf both keys gather plan.1)
@@ -92,25 +91,25 @@ mod _ (k : PairItem) where
   abbrev pub Input : Domain
   Input = parse.1
 
-mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) where
+mod _ (C : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) where
   abbrev pub Read : item.Mode → Output → Type 0
-  Read w r = (k : PairItem) → w ≡ mode k → Claim both keys (gather k) (plan k).1 xs old new i d r
+  Read w r = (k : PairItem) → w ≡ mode k → Claim both keys (gather C k) (plan C k).1 xs old new i d r
 
   pub pattern_gather_model : (w : item.Mode) (r : Output) →
-      ((k : PairItem) → w ≡ mode k → (plan k).2 xs old new i d r) → Read w r
-  pattern_gather_model w r h k tag = prove both keys (gather k) (plan k)
+      ((k : PairItem) → w ≡ mode k → (plan C k).2 xs old new i d r) → Read w r
+  pattern_gather_model w r h k tag = prove both keys (gather C k) (plan C k)
       (λ j src s p b. gather-pairs-eq_def src s p b k j) xs old new i d r (h k tag)
 
   abbrev pub Items : Output → Type 0
-  Items = Claim both keys parse-items-pattern (Input mapping) xs old new i d
+  Items = Claim both keys parse-items-pattern (Input C mapping) xs old new i d
 
   abbrev pub Keywords : Output → Type 0
-  Keywords = Claim both keys parse-keyword-patterns (Input keyword) xs old new i d
+  Keywords = Claim both keys parse-keyword-patterns (Input C keyword) xs old new i d
 
-  pub pattern_items_model : (r : Output) → (parse mapping).2 xs old new i d r → Items r
-  pattern_items_model = prove both keys parse-items-pattern (parse mapping)
+  pub pattern_items_model : (r : Output) → (parse C mapping).2 xs old new i d r → Items r
+  pattern_items_model = prove both keys parse-items-pattern (parse C mapping)
       (λ j src s p b. parse-items-pattern-eq_def src s p b j) xs old new i d
 
-  pub pattern_keywords_model : (r : Output) → (parse keyword).2 xs old new i d r → Keywords r
-  pattern_keywords_model = prove both keys parse-keyword-patterns (parse keyword)
+  pub pattern_keywords_model : (r : Output) → (parse C keyword).2 xs old new i d r → Keywords r
+  pattern_keywords_model = prove both keys parse-keyword-patterns (parse C keyword)
       (λ j src s p b. parse-keyword-patterns-eq_def src s p b j) xs old new i d

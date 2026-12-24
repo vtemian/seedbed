@@ -4928,10 +4928,10 @@ def class_patterns(target):
     head(rules[1], "Plain", child("parse_positional_patterns", "gather", 2, plain))
     named = close("w keys", """grind only (pos, cls, keys, known.new.ensures.value, no_class_patterns,
             known.class_node.ensures.model)""")
-    head(rules[2], "Keywords", child("parse_keyword_patterns", "model", 2, named))
+    head(rules[2], "Keywords", child("parse_keyword_patterns", "model 0", 2, named))
     last = close("w keys", "grind only (pos, cls, pats, keys, known.class_node.ensures.model)", "-2")
     mixed = {k: f"(λ v pats. inl (grind default_tactic, {v}))"
-             for k, v in child("parse_keyword_patterns", "model", 3, last).items()}
+             for k, v in child("parse_keyword_patterns", "model 0", 3, last).items()}
     mixed["-then-not-at"] = "(λ v pats. inr (grind default_tactic))"
     head(rules[3], "Mixed", child("parse_positional_patterns", "gather", 2, mixed))
     name = "parse_class_pattern"
@@ -5056,7 +5056,7 @@ def pattern_rest(target):
         if mixed:
             tail = {k: f"(λ v items. inl (grind default_tactic, {term}))" for k, term in calls.items()}
             tail["-then-not-at"] = "(λ v items. inr (grind default_tactic))"
-            calls = child_call("parse_items_pattern", tail)
+            calls = child_call("parse_items_pattern", tail, "known.parse_items_pattern-found.ensures.model 0")
             name, result, proof = "mapping_items_rest", "Mixed", "mapping_mixed_model"
             header = pattern_signature(name).removeprefix("pub(super) ")
         else:
@@ -5074,7 +5074,7 @@ def pattern_end(target):
         "": optional + """inl (grind default_tactic,
             grind only (pos, items, known.mapping_node.ensures.model))))""",
     }
-    calls = child_call("parse_items_pattern", finish)
+    calls = child_call("parse_items_pattern", finish, "known.parse_items_pattern-found.ensures.model 0")
     name = "mapping_items_only"
     paths(target, "parser/pattern", name, pattern_signature(name).removeprefix("pub(super) "),
           "PatternEnd", "Only", "mapping_items_model", tuple(k for k in calls if k), MEMO_ARGS[:-1],
@@ -5120,16 +5120,17 @@ def pattern_gather(target):
         finish[branch] = f"""(λ x eq. (known.singleton_optional.result, known.singleton_seq.result,
             {result}, grind only (eq, known.singleton_optional.ensures.model),
             grind only (eq, known.singleton_seq.ensures.model),
-            grind only (tag, known.in_{status}-sequence.is, known.repeat_pair_item-sequence.ensures.model), {end}))"""
-    calls = child_call("parse_pair_item", finish, "known.parse_pair_item-found.ensures.model k tag")
+            grind only (tag, known.in_{status}-sequence.is, known.repeat_pair_item-sequence.ensures.model level), {end}))"""
+    calls = child_call("parse_pair_item", finish, "known.parse_pair_item-found.ensures.model level k tag")
     paths(target, "parser/pattern", "gather_pairs", header, "PatternGather", "Read", "pattern_gather_model",
           tuple(k for k in calls if k), (*MEMO_ARGS[:-1], "which"), recursive=True,
-          evidence={k: f"(λ k tag. {v})" for k, v in calls.items()})
+          evidence={k: f"(λ k tag. {v})" for k, v in calls.items()}, domain=native_edges.PATTERN_LEVEL)
     for name, result, tag in (("parse_items_pattern", "Items", "key_value"),
                               ("parse_keyword_patterns", "Keywords", "Keyword")):
-        evidence = depth_evidence("gather_pairs", f"known.gather_pairs.ensures.model model.PairItem-{tag}-con refl")
+        evidence = depth_evidence("gather_pairs", f"known.gather_pairs.ensures.model level model.PairItem-{tag}-con refl")
         paths(target, "parser/pattern", name, signature(name), "PatternGather", result,
-              f"pattern_{result.lower()}_model", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, evidence=evidence)
+              f"pattern_{result.lower()}_model", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True,
+              evidence=evidence, domain=native_edges.PATTERN_LEVEL)
 
 
 def pattern_loop(target):
@@ -5141,26 +5142,28 @@ def pattern_loop(target):
     sequence: PairSequence,
 ) -> Result<PairSequence, ParseError>"""
     args = ("source.now", "state.old", "budget", "which", "sequence")
-    ensure_model(target, "parser/pattern", header, "PatternLoop", "Repeat", (*args, "state.new"), recursive=True)
+    ensure_model(target, "parser/pattern", header, "PatternLoop", "Repeat", (*args, "state.new"),
+                 recursive=True, domain=native_edges.PATTERN_LEVEL)
     module = "Rattle.seedbed_python.specs.PatternLoop"
     inv = target / "proofs/Invariants.antt"
     old = """parser-pattern-repeat_pair_item = record {
   loop-state = λ now. Preserves now.args.state.old now.state.old;"""
     initial = " ".join(f"now.args.{arg}" for arg in args)
-    new = old[:-1] + f" ×\n      TrackPatterns {initial} now.state.old now.sequence;"
-    inv.write_text(f"from {module} use Track as TrackPatterns\n" + link.replace_once(inv.read_text(), old, new))
-    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    layers = "use Rattle.seedbed_python.specs.PatternEntry as patternentry\n"
+    new = old[:-1] + f" ×\n      ((level : ℕ) → TrackPatterns (patternentry.layer level) {initial} now.state.old now.sequence);"
+    inv.write_text(layers + f"from {module} use Track as TrackPatterns\n" + link.replace_once(inv.read_text(), old, new))
+    inputs = "(patternentry.layer level) " + " ".join(f"known.args.{arg}" for arg in args)
     current = """known.loop-state.state
     (record { keys = known.loop-state.sequence-keys; values = known.loop-state.sequence-values;
               end = known.loop-state.sequence-end })"""
     call = f"""{current} known.borrow-parse_pair_item.new known.parse_pair_item-found.result
-    known.loop-state.invariant.1 (inl (grind only (known.at.ensures.value, known.if-not-at.is),
-        known.parse_pair_item-found.ensures.model))"""
-    end = f"end_pattern_pairs {inputs} known.args.state.new _\n    "
+    (known.loop-state.invariant.1 level) (inl (grind only (known.at.ensures.value, known.if-not-at.is),
+        known.parse_pair_item-found.ensures.model level))"""
+    end = f"λ level. end_pattern_pairs {inputs} known.args.state.new _\n    "
     proofs = {
-        "loop-state-init": f"(grind default_tactic, begin_pattern_pairs {inputs})",
+        "loop-state-init": f"(grind default_tactic, λ level. begin_pattern_pairs {inputs})",
         "loop-state-preserved": f"""(grind only (known.loop-state.invariant.0,
-    known.parse_pair_item-found.ensures.frame), keep_pattern_pair {inputs}
+    known.parse_pair_item-found.ensures.frame), λ level. keep_pattern_pair {inputs}
     {call} known.in-Some.field-0 (record {{ keys = known.borrow-push.new;
         values = known.borrow-push-then-end-end.new; end = known.in-Some.field-0.end }})
     (grind only (known.in_ok-found.is, known.in-Some.is)) known.if-end-end.is
@@ -5168,7 +5171,7 @@ def pattern_loop(target):
      grind only (known.ranges-loop-state.sequence-keys-facts.0, known.wide_words.address_space),
      grind only (known.ranges-loop-state.sequence-values-facts.0, known.wide_words.address_space)))""",
         "returns-then-not-at-clause-model": f"""{end}{current} known.loop-state.state (Ok None)
-    known.loop-state.invariant.1 (inr (grind only (known.at.ensures.value, known.if-not-at.is), (refl, refl)))
+    (known.loop-state.invariant.1 level) (inr (grind only (known.at.ensures.value, known.if-not-at.is), (refl, refl)))
     (λ _. inr (inl (refl, (refl, known.end-state))))""",
         "returns-in_err-found-clause-model": f"""{end}{call}
     (λ _. inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))""",
@@ -5181,6 +5184,8 @@ def pattern_loop(target):
     lib = target / "proofs/Lib.antt"
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     use = f"from {module} use begin_pattern_pairs, keep_pattern_pair, end_pattern_pairs\n"
+    if layers not in lib.read_text():
+        use += layers
     text = link.replace_once(lib.read_text(), needs, use + needs)
     for ending, proof in proofs.items():
         goal = f"parser-pattern-repeat_pair_item-{ending}"
@@ -5201,7 +5206,7 @@ def pattern_pairs(target):
         if suffix == "-else-found":
             suffix += "-2"
         tail[suffix] = f"""(λ k key. inl (grind default_tactic, (known.args.state.new,
-            known.parse_pattern-found.result, known.parse_pattern-found.ensures.model 0, {term})))"""
+            known.parse_pattern-found.result, known.parse_pattern-found.ensures.model level, {term})))"""
     entry = native_choices.descending(child_call("key_literal_or_attr", tail))
     named = {}
     for branch in ("-in_err-name", ""):
@@ -5210,7 +5215,7 @@ def pattern_pairs(target):
         named[branch] = f"""(λ v value. (known.args.state.new, {result}, grind default_tactic,
             grind only (known.in_{status}-name.is, pos, known.add_name-name.ensures.model), grind default_tactic))"""
     attribute = {"-then-not-at": "(λ p pos. grind default_tactic)"}
-    for path, term in child_call("parse_pattern", named, "known.parse_pattern-found.ensures.model 0").items():
+    for path, term in child_call("parse_pattern", named, "known.parse_pattern-found.ensures.model level").items():
         attribute[path] = f"(λ p pos. ((λ starts. {term}), grind default_tactic))"
 
     def signature(name):
@@ -5225,12 +5230,14 @@ def pattern_pairs(target):
         if name == "key_literal_or_attr":
             header = pattern_signature(name).removeprefix("pub(super) ")
         paths(target, "parser/pattern", name, header, "PatternPair", result, proof,
-              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts)
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts,
+              domain=None if name == "key_literal_or_attr" else native_edges.PATTERN_LEVEL)
     header = signature("parse_pair_item").removeprefix("pub(super) ").replace(") ->", "    which: PairItem,\n) ->")
-    arms = [f"(_, _, way.in-{arm}.is, way.value-is, way.parse_{rule}_pattern.ensures.model)"
+    arms = [f"(_, _, way.in-{arm}.is, way.value-is, way.parse_{rule}_pattern.ensures.model level)"
             for arm, rule in (("KeyValue", "key_value"), ("Keyword", "keyword"))]
     paths(target, "parser/pattern", "parse_pair_item", header, "PatternPair", "Item", "pair_item_model",
-          (), (*MEMO_ARGS[:-1], "which"), recursive=True, evidence=native_rules.branches(arms, "which"))
+          (), (*MEMO_ARGS[:-1], "which"), recursive=True, evidence=native_rules.branches(arms, "which"),
+          domain=native_edges.PATTERN_LEVEL)
 
 
 def pattern_sequence(target):
