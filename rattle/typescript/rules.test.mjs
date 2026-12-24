@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, checkLayouts, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, checkLayouts, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -511,6 +511,29 @@ test('invalid declaration names use the compiler diagnostic and blank-token tabl
   assert.throws(() => change(caller, 'case "module":', ''), /Incomplete invalid name switch/)
   assert.throws(() => change(caller, 'case "type":', 'case "interface":'), /Invalid declaration label/)
   assert.throws(() => change(caller, 'Interface_name_cannot_be_0', 'UnknownDiagnostic'), /Unknown name diagnostic/)
+})
+
+test('type operators use the compiler precedence, leading separator and ordered factory operands', () => {
+  const parser = parserFunctions()
+  assert.deepEqual(typeSeries(parser), { union: { op: 52, kind: 193 }, intersection: { op: 51, kind: 194 } })
+  function change(from, to, name = 'parseUnionOrIntersectionType') {
+    const source = parser.get(name).getText().replace(from, to)
+    const file = ts.createSourceFile('change.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return typeSeries(new Map(parser).set(name, file.statements[0]))
+  }
+  const union = 'parseUnionTypeOrHigher'
+  const intersection = 'parseIntersectionTypeOrHigher'
+  assert.throws(() => change(intersection, 'parseTypeOperatorOrHigher', union), /operand or factory/)
+  assert.throws(() => change('parseTypeOperatorOrHigher', union, intersection), /operand or factory/)
+  assert.throws(() => change('52', '53', union), /type list loop/)
+  assert.throws(() => change('|| hasLeadingOperator', ''), /type list loop/)
+  assert.throws(() => change('hasLeadingOperator &&', ''), /type list loop/)
+  assert.throws(() => change('types.push', 'types.unshift'), /type list loop/)
+  assert.throws(() => change('while', 'if'), /type list loop/)
+  assert.throws(() => change('nextToken();', '', 'parseOptional'), /optional operator/)
+  assert.equal(change('51', '50', intersection).intersection.op, 50)
+  assert.equal(change('createUnionTypeNode', 'createIntersectionTypeNode', union).union.kind, 194)
 })
 
 test('conditional types follow a same-line union and scope their three operands independently', () => {

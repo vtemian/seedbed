@@ -590,6 +590,55 @@ export function invalidNames(parser) {
   return rows
 }
 
+export function typeSeries(parser) {
+  function production(name, expected) {
+    const statements = parser.get(name).body.statements
+    const [op, item, factory] = statements[0].expression.arguments
+    if (!ts.isNumericLiteral(op) || !ts.isIdentifier(item) || item.text !== expected ||
+        !ts.isPropertyAccessExpression(factory) ||
+        !['createUnionTypeNode', 'createIntersectionTypeNode'].includes(factory.name.text)) {
+      throw Error('Unexpected operand or factory for ' + name)
+    }
+    const make = factory.name.text
+    checkCompilerCode(name, statements, `
+      return parseUnionOrIntersectionType(${op.text}, ${expected}, factory2.${make});`)
+    const left = ts.factory.createKeywordTypeNode(ts.SyntaxKind.UnknownKeyword)
+    const right = ts.factory.createKeywordTypeNode(ts.SyntaxKind.NeverKeyword)
+    const one = ts.factory[make]([left])
+    const two = ts.factory[make]([left, right])
+    if (one.kind !== two.kind || one.types.length !== 1 || one.types[0] !== left ||
+        two.types.length !== 2 || two.types[0] !== left || two.types[1] !== right) {
+      throw Error('Unexpected type sequence for ' + make)
+    }
+    return { op: Number(op.text), kind: one.kind }
+  }
+  const union = production('parseUnionTypeOrHigher', 'parseIntersectionTypeOrHigher')
+  const intersection = production('parseIntersectionTypeOrHigher', 'parseTypeOperatorOrHigher')
+  if (intersection.op === union.op) throw Error('Duplicate type operator')
+  const series = parser.get('parseUnionOrIntersectionType')
+  checkCompilerCode('type list parameters', series.parameters, 'operator parseConstituentType createTypeNode')
+  checkCompilerCode('type list loop', series.body.statements, `
+    const pos = getNodePos();
+    const isUnionType = operator === ${union.op};
+    const hasLeadingOperator = parseOptional(operator);
+    let type = hasLeadingOperator && parseFunctionOrConstructorTypeToError(isUnionType) || parseConstituentType();
+    if (token() === operator || hasLeadingOperator) {
+      const types = [type];
+      while (parseOptional(operator)) {
+        types.push(parseFunctionOrConstructorTypeToError(isUnionType) || parseConstituentType());
+      }
+      type = finishNode(createTypeNode(createNodeArray(types, pos)), pos);
+    }
+    return type;`)
+  checkCompilerCode('optional operator', parser.get('parseOptional').body.statements, `
+    if (token() === t) {
+      nextToken();
+      return true;
+    }
+    return false;`)
+  return { union, intersection }
+}
+
 export function conditionalProduction(parser) {
   const body = name => parser.get(name).body.statements
   const type = body('parseType')
