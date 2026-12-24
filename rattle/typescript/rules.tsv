@@ -92,7 +92,7 @@ constraint_value	composition	derivation=Links.ConstraintValue,compiler=Constrain
 expression_constraint	composition	derivation=Links.ExpressionConstraint,compiler=GenericTailAgreement.Fallback,choice=GenericFallback.Meaning	DefaultDriver.total
 type_parameter_tail	composition	derivation=Links.GenericTail,compiler=GenericTailAgreement.Meaning,choice=GenericParameter.Meaning	DefaultDriver.parameter
 parse_type_parameters	composition	derivation=Links.GenericList,compiler=GenericAgreement.Meaning,choice=GenericResult.Result	GenericDriver.total
-parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run	TypeArgumentDriver.total
+parse_type_arguments	composition	derivation=Types.Arguments,run=Links.Run,choice=ArgumentResult.Result	TypeArgumentDriver.total
 function_type	composition	derivation=Links.FunctionProbe	CallablePrediction.total
 alias_type	composition	derivation=Links.AliasType	TypeDriver.alias
 parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Links.Run,compiler=TypeResult.Meaning,choice=TypeProduction.Verified	TypeDriver.total

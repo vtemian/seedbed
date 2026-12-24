@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.ArgumentResult as argument_result };
 ghost { use Rattle.seedbed_typescript.specs.GenericResult as generic_result };
 ghost { use Rattle.seedbed_typescript.specs.GenericParameter as generic_parameter };
 ghost { use Rattle.seedbed_typescript.specs.GenericFallback as generic_fallback };
@@ -284,6 +285,7 @@ pub(super) fn parse_type_parameters(p: &mut Parser, conditional: bool) -> Step
 #[total]
 pub(super) fn parse_type_arguments(p: &mut Parser) -> Step
     ensures derivation { ty.Arguments p.old p.new result }
+    ensures choice { argument_result.Result 256 p.old p.new result }
     ensures run { links.Run (links.type-arguments p.old p.new result) }
     ensures fields { result ≡ Ok tt → argument_fields.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }

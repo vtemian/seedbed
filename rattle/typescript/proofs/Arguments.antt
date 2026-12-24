@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Arguments {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.ArgumentResult as argument-result
 use Rattle.seedbed_typescript.specs.TypeLookahead as type-test
 use Rattle.seedbed_typescript.specs.AnnotationProduction as typed-annotation
 use Rattle.seedbed_typescript.specs.DocFunctionAgreement 256 as doc-functions
@@ -798,3 +799,23 @@ pub parser-types-starts_argument-returns-clause-decision :
     needs.parser-types-starts_argument-returns-clause-decision-goal
 parser-types-starts_argument-returns-clause-decision known =
     type-test.argument (grind with_elements)
+
+pub parser-types-parse_type_arguments-returns-in_err-expect-clause-choice :
+    needs.parser-types-parse_type_arguments-returns-in_err-expect-clause-choice-goal
+parser-types-parse_type_arguments-returns-in_err-expect-clause-choice known =
+    argument-result.result (parser-types-parse_type_arguments-returns-in_err-expect-clause-run known)
+
+pub parser-types-parse_type_arguments-returns-in_err-parse_type-clause-choice :
+    needs.parser-types-parse_type_arguments-returns-in_err-parse_type-clause-choice-goal
+parser-types-parse_type_arguments-returns-in_err-parse_type-clause-choice known =
+    argument-result.result (parser-types-parse_type_arguments-returns-in_err-parse_type-clause-run known)
+
+pub parser-types-parse_type_arguments-returns-in_err-progress-clause-choice :
+    needs.parser-types-parse_type_arguments-returns-in_err-progress-clause-choice-goal
+parser-types-parse_type_arguments-returns-in_err-progress-clause-choice known =
+    argument-result.result (parser-types-parse_type_arguments-returns-in_err-progress-clause-run known)
+
+pub parser-types-parse_type_arguments-returns-clause-choice :
+    needs.parser-types-parse_type_arguments-returns-clause-choice-goal
+parser-types-parse_type_arguments-returns-clause-choice known =
+    argument-result.result (parser-types-parse_type_arguments-returns-clause-run known)

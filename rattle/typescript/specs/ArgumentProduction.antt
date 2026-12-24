@@ -1,0 +1,94 @@
+from RattleGenerated.Prelude use ℕ, true, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌
+mod ArgumentProduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, issue
+from Rattle.seedbed_typescript.specs.Derivations cap use Run, type-arguments, typed, node
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry
+from Rattle.seedbed_typescript.specs.TypeArguments cap use TypeItemCalls
+from Rattle.seedbed_typescript.specs.CompilerLists use StopTypeArguments
+from Rattle.seedbed_typescript.specs.ListAgreement cap use after-type
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, expect
+from Rattle.seedbed_typescript.specs.ArgumentDecision use Rescan, Start, split, take, stop as ending
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.ConditionalAgreement cap as ty
+use Rattle.seedbed_typescript.specs.TypeArguments cap as impl
+
+abbrev pub Parsed : Parser → Parser → Step → Type 0
+Parsed p x r = Start p × Entry p x r × ty.Meaning true p x r
+
+pub data Walk (a : Parser) : Parser → Type 0 where
+    begin : {q p : Parser} → Rescan a q → Expected ts.genericOpen q p (Ok tt) → Walk a p
+    more : {p x q : Parser} → Walk a p → Parsed p x (Ok tt) →
+        Expected ts.argumentComma x q (Ok tt) → p.token.start < q.token.start → Walk a q
+
+abbrev Prefix : Parser → Parser → Type 0
+Prefix a p = (d : impl.Prefix a p) × Children (TypeItemCalls d)
+
+walk : {a p : Parser} → Prefix a p → Walk a p
+walk {a} {p} (impl.angle {q} d left, _) = begin {q = q} ((split {a = a} {b = q}).0 d)
+    ((expect {k = 30} {a = q} {b = p} {r = Ok tt}).0 left)
+walk {p = q} (impl.item {x = x} pre h entry sep lt, sub) =
+    more (walk (pre, λ g k. sub g (inl k))) ((take pre).0 h, entry, ty.agreement.0 (sub _ (inr refl)))
+        ((expect {k = 28} {a = x} {b = q} {r = Ok tt}).0 sep) lt
+
+prefix : {a p : Parser} → Walk a p → Prefix a p
+prefix {a} {p} (begin {q} d left) =
+    (impl.angle {q = q} ((split {a = a} {b = q}).1 d) ((expect {k = 30} {a = q} {b = p} {r = Ok tt}).1 left),
+        λ _ h. absurd h)
+prefix {p = q} (more {x = x} w d sep lt) =
+    let pre = prefix w in
+    (impl.item pre.0 ((take pre.0).1 d.0) d.1 ((expect {k = 28} {a = x} {b = q} {r = Ok tt}).1 sep) lt,
+        λ g h. elim h [ | inl l ↦ pre.1 g l | inr eq ↦ rw eq (ty.agreement.1 d.2) ])
+
+pub data Meaning (a : Parser) : Parser → Step → Type 0 where
+    left-error : {q b : Parser} {e : Diagnostic} → Rescan a q → Expected ts.genericOpen q b (Err e) →
+        Meaning a b (Err e)
+    type-error : {p b : Parser} {e : Diagnostic} → Walk a p → Parsed p b (Err e) → Meaning a b (Err e)
+    stalled : {p x b : Parser} {e : Diagnostic} → Walk a p → Parsed p x (Ok tt) →
+        Expected ts.argumentComma x b (Ok tt) → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 →
+        Meaning a b (Err e)
+    stop : {p b : Parser} {r : Step} → Walk a p → ¬ (Start p) → StopTypeArguments p.token.kind →
+        Expected ts.argumentClose p b r → Meaning a b r
+    final : {p x b : Parser} {r : Step} → Walk a p → Parsed p x (Ok tt) → StopTypeArguments x.token.kind →
+        Expected ts.argumentClose x b r → Meaning a b r
+
+pub forward : {a b : Parser} {r : Step} → Run (type-arguments a b r) → Meaning a b r
+forward {a} {b} (node (impl.left-error {q} {e = e} d left) _) =
+    left-error {q = q} ((split {a = a} {b = q}).0 d) ((expect {k = 30} {a = q} {b = b} {r = Err e}).0 left)
+forward (node (impl.type-error pre h entry) sub) =
+    type-error (walk (pre, λ g k. sub g (inl k))) ((take pre).0 h, entry, ty.agreement.0 (sub _ (inr refl)))
+forward {b = b} (node (impl.stalled {x = x} pre h entry sep le eq) sub) =
+    stalled (walk (pre, λ g k. sub g (inl k))) ((take pre).0 h, entry, ty.agreement.0 (sub _ (inr refl)))
+        ((expect {k = 28} {a = x} {b = b} {r = Ok tt}).0 sep) le eq
+forward {b = b} {r} (node (impl.stop {p} pre n close) sub) =
+    let end = (ending pre).0 n in
+    stop (walk (pre, sub)) end.0 end.1 ((expect {k = 32} {a = p} {b = b} {r = r}).0 close)
+forward {b = b} {r} (node (impl.final {x = x} pre h entry n close) sub) =
+    final (walk (pre, λ g k. sub g (inl k))) ((take pre).0 h, entry, ty.agreement.0 (sub _ (inr refl)))
+        ((after-type x.token.kind).0 n) ((expect {k = 32} {a = x} {b = b} {r = r}).0 close)
+
+pub reverse : {a b : Parser} {r : Step} → Meaning a b r → Run (type-arguments a b r)
+reverse {a} {b} (left-error {q} {e = e} d left) =
+    node (impl.left-error {q = q} ((split {a = a} {b = q}).1 d)
+        ((expect {k = 30} {a = q} {b = b} {r = Err e}).1 left)) (λ _ h. absurd h)
+reverse (type-error w d) =
+    let pre = prefix w in
+    node (impl.type-error pre.0 ((take pre.0).1 d.0) d.1)
+        (λ g h. elim h [ | inl l ↦ pre.1 g l | inr eq ↦ rw eq (ty.agreement.1 d.2) ])
+reverse {b = b} (stalled {x = x} w d sep le eq) =
+    let pre = prefix w in
+    let comma = (expect {k = 28} {a = x} {b = b} {r = Ok tt}).1 sep in
+    node (impl.stalled pre.0 ((take pre.0).1 d.0) d.1 comma le eq)
+        (λ g h. elim h [ | inl l ↦ pre.1 g l | inr same ↦ rw same (ty.agreement.1 d.2) ])
+reverse {b = b} {r} (stop {p} w n end close) =
+    let pre = prefix w in
+    node (impl.stop pre.0 ((ending pre.0).1 (n, end)) ((expect {k = 32} {a = p} {b = b} {r = r}).1 close)) pre.1
+reverse {b = b} {r} (final {x = x} w d end close) =
+    let pre = prefix w in
+    node (impl.final pre.0 ((take pre.0).1 d.0) d.1 ((after-type x.token.kind).1 end)
+        ((expect {k = 32} {a = x} {b = b} {r = r}).1 close))
+        (λ g h. elim h [ | inl l ↦ pre.1 g l | inr eq ↦ rw eq (ty.agreement.1 d.2) ])
+
+pub agreement : {a b : Parser} {r : Step} → (Run (type-arguments a b r) ↔ Meaning a b r)
+agreement = (forward, reverse)
