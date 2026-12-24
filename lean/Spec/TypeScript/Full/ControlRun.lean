@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.StatementConditionRun
 import Spec.TypeScript.Full.StatementListRun
 import Spec.TypeScript.Full.ControlEval
@@ -12,18 +14,18 @@ def controlStep (a : Reply Node) (miss : Reply Node) (next : Node → Nat → Re
   | .fail why => .fail why
   | .hit value q tr => prependReply tr (next value q)
 
-def controlCheck (src : Source) (ctx : Context) (p : Nat) (allow : TokenKind → Bool) : Reply Unit :=
-  match scan src p .normal ctx.mode with
+def controlCheck (src : Read.Input) (ctx : Context) (p : Nat) (allow : TokenKind → Bool) : Reply Unit :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes p .normal with
   | .error e => .fail (.lexical e)
   | .ok t => if allow t.kind then .hit () p {} else .fail (.syntaxError t.span.start)
 
-def controlBrace (src : Source) (ctx : Context) (p : Nat) : Reply Unit :=
+def controlBrace (src : Read.Input) (ctx : Context) (p : Nat) : Reply Unit :=
   controlCheck src ctx p (· == .leftBrace)
 
-def controlBlock (src : Source) (ctx : Context) (call : Call Value) (p : Nat) : Reply Node :=
+def controlBlock (src : Read.Input) (ctx : Context) (call : Call Value) (p : Nat) : Reply Node :=
   bindReply (controlBrace src ctx p) fun _ q => cutReply q (call .block ctx q)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos start : Nat} {r : Rule}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos start : Nat} {r : Rule}
 
 theorem control_bind (a : Reply Node) (next : Node → Nat → Reply Node) :
     bindReply a next = controlStep a (.fail .miss) next := by
@@ -61,31 +63,31 @@ theorem control_pure (a : Reply Node) : bindReply a (fun v q => .hit v q {}) = a
   cases a <;> simp [bindReply, Derivation.append]
 
 theorem control_checked {α : Type} (allow : TokenKind → Bool) (next : Nat → Reply α) :
-    bindReply (eval (owner := r) src call ctx pos
+    bindReply (Doc.eval (owner := r) src.entry src.bytes call ctx pos
       (.validate (fun _ t => if allow t.kind then none else some t.span.start) (.peek .normal)))
       (fun _ p => next p) =
       bindReply (controlCheck src ctx pos allow) (fun _ p => next p) := by
-  rw [eval, eval, controlCheck]
-  cases scan src pos .normal ctx.mode with
+  rw [Doc.eval, Doc.eval, controlCheck]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t => cases h : allow t.kind <;> simp [h, bindReply]
 
 theorem eval_controlGate {α : Type} (allow : TokenKind → Bool) (a : Body r α) :
-    eval src call ctx pos (.map Prod.snd (.seq
+    Doc.eval src.entry src.bytes call ctx pos (.map Prod.snd (.seq
       (.validate (fun _ t => if allow t.kind then none else some t.span.start) (.peek .normal)) a)) =
-      bindReply (controlCheck src ctx pos allow) (fun _ q => eval src call ctx q a) := by
-  rw [eval, eval, eval, eval, controlCheck]
-  cases scan src pos .normal ctx.mode with
+      bindReply (controlCheck src ctx pos allow) (fun _ q => Doc.eval src.entry src.bytes call ctx q a) := by
+  rw [Doc.eval, Doc.eval, Doc.eval, Doc.eval, controlCheck]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     cases h : allow t.kind
     · simp [h, bindReply]
-    · cases h' : eval src call ctx pos a <;> simp [h, h', bindReply, Derivation.append]
+    · cases h' : Doc.eval src.entry src.bytes call ctx pos a <;> simp [h, h', bindReply, Derivation.append]
 
 theorem eval_statementBlock :
-    eval (owner := r) src call ctx pos statementBlock = controlBlock src ctx call pos := by
-  rw [statementBlock, signatureDelimiter, eval_controlGate (· == .leftBrace)]
-  simp only [eval_cut, eval_ref, controlBlock, controlBrace]
+    Doc.eval (owner := r) src.entry src.bytes call ctx pos statementBlock = controlBlock src ctx call pos := by
+  rw [statementBlock, signatureDelimiter, eval_controlGate (src := src) (· == .leftBrace)]
+  simp only [Doc.eval_cut, Doc.eval_ref, controlBlock, controlBrace]
 
 theorem controlBlock_noMiss : controlBlock src ctx call pos ≠ .fail .miss := by
   unfold controlBlock controlBrace controlCheck
