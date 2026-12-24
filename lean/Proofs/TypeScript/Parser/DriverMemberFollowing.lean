@@ -12,12 +12,12 @@ def Following.check : Following → Except Initial.Failure Unit
   | .Property => .ok ()
   | .Exhausted => .error .exhausted
 
-private theorem property_ahead_spec (src : Slice U8) (mode : token.Mode)
+private theorem property_ahead_spec (src : reader.Input) (mode : token.Mode)
     (depth pos : Usize) (ctx : Initial.Context) (question : Bool)
     (hm : ctx.mode = specMode mode) :
     property_ahead src mode depth pos question ⦃ r => r.check =
-      Full.instantiationName question (Initial.run (Full.incremental Full.driverRules)
-        (specSource src) depth.val .property_access ctx pos.val) ⦄ := by
+      Full.instantiationName question (Full.Read.run (Full.incremental Full.driverRules)
+        src.spec depth.val .property_access ctx pos.val) ⦄ := by
   rw [Full.instantiationName_run]
   unfold property_ahead
   split
@@ -26,8 +26,8 @@ private theorem property_ahead_spec (src : Slice U8) (mode : token.Mode)
     rfl
   next =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show depth.val ≠ 0 by scalar_tac)
-    rw [hd, Full.run_property_access, Full.propertyAccessReply, hm]
-    apply WP.spec_bind (scanner.scan_correct src pos .Normal mode)
+    rw [hd, Full.Read.run_property_access, Full.Read.propertyAccessReply, hm]
+    apply WP.spec_bind (reader.scan_doc_spec src pos .Normal mode)
     intro item hi
     simp only [specGoal] at hi
     rw [← hi]
@@ -45,7 +45,7 @@ private theorem property_ahead_spec (src : Slice U8) (mode : token.Mode)
         simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
         rfl
       | true =>
-        simp only [↓reduceIte, Full.propertyLook,
+        simp only [↓reduceIte, Full.Read.propertyLook,
           yield_expression.preceding_line_break_eq, Std.bind_ok]
         cases (specToken x).precedingLineBreak with
         | false =>
@@ -56,7 +56,7 @@ private theorem property_ahead_spec (src : Slice U8) (mode : token.Mode)
             simp [hp, Following.check]
         | true =>
           simp only [↓reduceIte]
-          apply WP.spec_bind (scanner.scan_correct src x.span.stop .Normal mode)
+          apply WP.spec_bind (reader.scan_doc_spec src x.span.stop .Normal mode)
           intro peek hn
           simp only [specGoal] at hn
           rw [hm, show (specToken x).span.stop = x.span.stop.val by rfl, ← hn]
@@ -76,7 +76,7 @@ theorem Path.following_spec (p : Path) (mode : token.Mode) (pos : Usize)
     following p.src mode p.head.inner.depth p.head.owner pos ⦃ r => r.check =
       Full.instantiationCheck p.source p.ctx p.read p.site.optional pos.val ⦄ := by
   unfold following Full.instantiationCheck
-  apply WP.spec_bind (scanner.scan_correct p.src pos .Normal mode)
+  apply WP.spec_bind (reader.scan_doc_spec p.src pos .Normal mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]

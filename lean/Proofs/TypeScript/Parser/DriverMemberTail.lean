@@ -42,7 +42,7 @@ theorem Ready.call_spec (h : p.Ready t) (recur : p.Recur) :
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨value, stop, tr, hit, ⟨span, items, rfl, rel⟩, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .arguments) rfl h.bounds.2 hit
+    have progress := Full.Read.incremental_progress (r := .arguments) rfl h.bounds.2 hit
     rw [rel.cursor] at progress
     rw [hit, rel.cursor]
     simp only [after_call, Full.accessChild, Initial.choiceReply]
@@ -69,17 +69,17 @@ namespace seedbed_typescript.parser.driver.member
 
 open Spec.TypeScript
 
-private theorem run_tail (src : Slice U8) (s t : full.Parser) (head : Head)
+private theorem run_tail (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (left : full.Parsed) (a : Full.Node) (first : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.inner.depth.val)
     (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
-    (rel : full.NodeRel (specSource src) t left a left.span.stop.val)
+    (rel : full.NodeRel src.spec t left a left.span.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (fuel : Nat) (enough : (specSource src).length - left.span.stop.val < fuel) :
+    (fuel : Nat) (enough : src.spec.bytes.length - left.span.stop.val < fuel) :
     tail src t ⟨head, left⟩ ⦃ next u => Delivers src (head.inner.depth.val + 1) (nodePost src s
-      (Initial.prependReply first (Full.accessRest (specSource src) ctx head.owner.site
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) head.inner.depth.val)
+      (Initial.prependReply first (Full.accessRest src.spec ctx head.owner.site
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec head.inner.depth.val)
         a left.span.stop.val fuel))) next u ⦄ := by
   induction fuel generalizing t left a first with
   | zero => exact False.elim (Nat.not_lt_zero _ enough)
@@ -92,17 +92,17 @@ private theorem run_tail (src : Slice U8) (s t : full.Parser) (head : Head)
     rw [Full.accessRest_succ]
     exact ready.tail_step next
 
-theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
+theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (left : full.Parsed) (a : Full.Node) (first : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.inner.depth.val)
     (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
-    (rel : full.NodeRel (specSource src) t left a left.span.stop.val)
+    (rel : full.NodeRel src.spec t left a left.span.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     tail src t ⟨head, left⟩ ⦃ next u => Delivers src (head.inner.depth.val + 1) (nodePost src s
-      (Initial.prependReply first (Full.accessRest (specSource src) ctx head.owner.site
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) head.inner.depth.val)
-        a left.span.stop.val ((specSource src).length - left.span.stop.val + 1)))) next u ⦄ := by
+      (Initial.prependReply first (Full.accessRest src.spec ctx head.owner.site
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec head.inner.depth.val)
+        a left.span.stop.val (src.spec.bytes.length - left.span.stop.val + 1)))) next u ⦄ := by
   exact run_tail src s t head ctx left a first h h32 ih hm hc saved ext rel ht _ (Nat.lt_succ_self _)
 
 end seedbed_typescript.parser.driver.member

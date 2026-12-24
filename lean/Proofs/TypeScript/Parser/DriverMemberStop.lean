@@ -18,13 +18,13 @@ theorem ahead_eq (k : token.TokenKind) : ahead k = ok (Full.signatureAhead (spec
   by_cases left : specTokenKind k = .leftParen <;>
     by_cases angle : specTokenKind k = .less <;> simp [left, angle]
 
-theorem stop_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem stop_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx) (h : s.log.Valid) :
-    stop src s q ⦃ r out => full.Post (StopRel (specSource src) q.pos.val) s r out
-      (Full.memberStopReply (specSource src) ctx q.pos.val
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)) ⦄ := by
+    stop src s q ⦃ r out => full.Post (StopRel src.spec q.pos.val) s r out
+      (Full.memberStopReply src.spec ctx q.pos.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)) ⦄ := by
   rw [stop, Full.memberStopReply]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -33,20 +33,20 @@ theorem stop_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : I
     rw [WP.spec_ok]
     exact ⟨.refl h, rfl⟩
   | Ok x =>
-    have scan : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken x) := hs.symm
-    have le := (Initial.scan_valid scan).1.1.bounds
+    have scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken x) := hs.symm
+    have le := (reader.scan_valid scan).1.1.bounds
     have bound := le.1.trans le.2
-    have eq : Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
-        .type_member_terminator = Initial.run Full.grammar (specSource src) q.depth.val
-          .type_member_terminator := Full.incremental_available rfl
+    have eq : Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
+        .type_member_terminator = Full.Read.run Full.grammar src.spec q.depth.val
+          .type_member_terminator := Full.Read.incremental_available rfl
     simp only [specScan, eq]
-    apply WP.spec_bind (terminator.parse_type_member_terminator_spec src s q ctx hm h)
+    apply WP.spec_bind (terminator.read_type_member_terminator_spec src s q ctx hm h)
     rintro ⟨r, t⟩ ⟨ext, post⟩
     cases r with
     | Ok value =>
       obtain ⟨v, last, tr, hit, ⟨rfl, rfl⟩, seen⟩ := post
-      have limits := (Initial.run_safe Full.grammar (specSource src) q.depth.val
-        .type_member_terminator ctx q.pos.val bound _ _ _ hit).bounds
+      have limits := (Initial.runFrom_safe Full.grammar src.spec.bytes q.depth.val src.spec.entry
+        .type_member_terminator ctx q.pos.val bound _ _ _ (Full.Read.run_hit hit)).bounds
       rw [hit]
       cases value <;> erw [WP.spec_ok] <;> exact ⟨ext, _, _, tr, rfl, ⟨rfl, rfl, limits⟩, seen⟩
     | Err e =>

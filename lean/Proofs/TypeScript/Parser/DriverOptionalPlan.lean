@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.optional
 
 open Spec.TypeScript
 
-theorem pending_post {B : Type} {src : Slice U8} {s t : full.Parser} {target : rule.Rule}
+theorem pending_post {B : Type} {src : reader.Input} {s t : full.Parser} {target : rule.Rule}
     {d : Nat} {answer : Initial.Reply B} {rel : full.Parser → dispatch.Value → B → Nat → Prop}
     (h : s.log.Valid) (ext : full.Extends s t) (eq : answer = .fail (.pending (rule.decode target))) :
     pending t s.log.live target ⦃ next u => Delivers src d (relatedPost rel s answer) next u ⦄ := by
@@ -18,7 +18,7 @@ theorem pending_post {B : Type} {src : Slice U8} {s t : full.Parser} {target : r
   exact ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, tokens, eq⟩
 
 structure Plan where
-  src : Slice U8
+  src : reader.Input
   work : chain.Work
   ctx : Initial.Context
   s : full.Parser
@@ -30,10 +30,10 @@ structure Plan where
 
 namespace Plan
 
-abbrev source (p : Plan) := specSource p.src
+abbrev source (p : Plan) := p.src.spec
 abbrev q (p : Plan) := p.work.q
 abbrev pos (p : Plan) := p.q.pos.val
-abbrev read (p : Plan) := Initial.run (Full.incremental Full.driverRules) p.source p.q.depth.val
+abbrev read (p : Plan) := Full.Read.run (Full.incremental Full.driverRules) p.source p.q.depth.val
 abbrev child (p : Plan) (pos : Usize) := { p.q with pos }
 abbrev send (p : Plan) (post : Post) := Delivers p.src (p.q.depth.val + 1) post
 

@@ -20,28 +20,28 @@ private def Choice.label : Choice → String
   | .Meta => "import_meta"
   | .Primary => "primary"
 
-private def Choice.entry (c : Choice) (src : Slice U8) (head : Head) (ctx : Initial.Context) :
+private def Choice.entry (c : Choice) (src : reader.Input) (head : Head) (ctx : Initial.Context) :
     Initial.Reply Full.Node :=
   Initial.markReply head.owner.site.rule c.label head.inner.pos.val
-    (nodeRun (specSource src) head.inner.depth.val c.target ctx head.inner.pos.val)
+    (nodeRun src.spec head.inner.depth.val c.target ctx head.inner.pos.val)
 
-private abbrev Head.post (head : Head) (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)
+private abbrev Head.post (head : Head) (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
     (first : Initial.Reply Full.Node) : Post :=
-  nodePost src s (Full.accessReply (specSource src) ctx head.owner.site
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) head.inner.depth.val) first)
+  nodePost src s (Full.accessReply src.spec ctx head.owner.site
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec head.inner.depth.val) first)
 
 private theorem candidate_eq (head : Head) (c : Choice) :
     candidate head c = ok (.Call (.Node c.target) head.inner (.Members (.Head head c))) := by
   cases c <;> rfl
 
-private theorem resume_error (src : Slice U8) (t : full.Parser) (head : Head) (c : Choice)
+private theorem resume_error (src : reader.Input) (t : full.Parser) (head : Head) (c : Choice)
     (e : dispatch.StageError) (keep : (.Err e : Reply) ≠ .Err (.Parse .Miss)) :
     resume src t (.Members (.Head head c)) (.Err e) = ok (.Done (.Err e), t) := by
   cases e with
   | Pending => rfl
   | Parse why => cases why <;> first | rfl | exact False.elim (keep rfl)
 
-private theorem candidate_spec (src : Slice U8) (s t : full.Parser) (head : Head) (c : Choice)
+private theorem candidate_spec (src : reader.Input) (s t : full.Parser) (head : Head) (c : Choice)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.inner.depth.val)
     (saved : head.saved = s.log.live) (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens)
@@ -95,7 +95,7 @@ private theorem choice_end (a : Initial.Reply Full.Node) :
   | hit => rfl
   | fail why => cases why <;> rfl
 
-private theorem primary_spec (src : Slice U8) (s t : full.Parser) (head : Head)
+private theorem primary_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.inner.depth.val)
     (saved : head.saved = s.log.live) (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens) :
@@ -107,19 +107,19 @@ private theorem primary_spec (src : Slice U8) (s t : full.Parser) (head : Head)
   simp only [member.retry, failed, WP.spec_ok]
   exact Delivers.done ⟨more, kept, rfl⟩
 
-private theorem import_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem import_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens) :
     member.retry src t.mode ⟨.Left, s.log.live, q⟩ .Import ⦃ step =>
       Delivers src (q.depth.val + 1) (Head.post ⟨.Left, s.log.live, q⟩ src s ctx
-        (Initial.choiceReply (Full.leftImport (specSource src)
-          (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val) ctx q.pos.val)
+        (Initial.choiceReply (Full.leftImport src.spec
+          (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val) ctx q.pos.val)
           (Choice.Primary.entry src ⟨.Left, s.log.live, q⟩ ctx))) step t ⦄ := by
   let head : Head := ⟨.Left, s.log.live, q⟩
   have mode := hm.trans (congrArg specMode ext.1.symm)
   unfold member.retry Full.leftImport
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← mode] at hs
   rw [← hs]
@@ -140,7 +140,7 @@ private theorem import_spec (src : Slice U8) (s t : full.Parser) (q : full.Reque
     · simp only [ite_eq_right key]
       exact primary_spec src s t head ctx hm hc h h32 ih rfl ext ht
 
-private theorem pair_start {src : Slice U8} {s : full.Parser} {q : full.Request} {owner : Owner}
+private theorem pair_start {src : reader.Input} {s : full.Parser} {q : full.Request} {owner : Owner}
     {Q : Post}
     (step : start s q owner ⦃ next => Delivers src (q.depth.val + 1) Q next s ⦄) :
     (do let next ← start s q owner; ok (next, s)) ⦃ next t =>
@@ -150,12 +150,12 @@ private theorem pair_start {src : Slice U8} {s : full.Parser} {q : full.Request}
   rw [WP.spec_ok]
   exact result
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (owner : Owner)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (owner : Owner)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let next ← start s q owner; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)
-      (fun v out => dispatch.StagePost (EntryRel (specSource src) q.pos.val owner.site.rule) s v out
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
+      (fun v out => dispatch.StagePost (EntryRel src.spec q.pos.val owner.site.rule) s v out
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec (q.depth.val + 1)
           owner.site.rule ctx q.pos.val)) next t ⦄ := by
   apply pair_start
   cases owner with
@@ -163,7 +163,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (owner 
     let head : Head := ⟨.Member, s.log.live, q⟩
     simp only [start, trace.Trace.checkpoint, Std.bind_ok]
     change candidate head .Primary ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec (q.depth.val + 1)
         .member_expression ctx q.pos.val)) next s ⦄
     rw [Full.run_incremental_member_expression _ rfl]
     exact primary_spec src s s head ctx hm hc h h32 ih rfl (.refl h) rfl
@@ -171,9 +171,9 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (owner 
     let head : Head := ⟨.Left, s.log.live, q⟩
     simp only [start, trace.Trace.checkpoint, Std.bind_ok]
     change candidate head .Super ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) (q.depth.val + 1)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec (q.depth.val + 1)
         .left_hand_side ctx q.pos.val)) next s ⦄
-    rw [Full.run_incremental_left_hand_side _ rfl, Full.eval_leftHead, Full.leftInitial]
+    rw [Full.run_incremental_left_hand_side _ rfl, Full.eval_leftHead (src := src.spec), Full.leftInitial]
     refine candidate_spec src s s head .Super ctx hm hc h h32 ih rfl (.refl h) rfl _ ?_
     intro t ext ht
     rw [member.retry]

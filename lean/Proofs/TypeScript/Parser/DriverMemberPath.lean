@@ -14,7 +14,7 @@ def Owner.site : Owner → Full.AccessSite
   | .Left => .left
 
 structure Path where
-  src : Slice U8
+  src : reader.Input
   s : full.Parser
   head : Head
   ctx : Initial.Context
@@ -28,17 +28,17 @@ structure Path where
   mode : ctx.mode = specMode s.mode
   context : head.inner.context = full.project ctx
   saved : head.saved = s.log.live
-  enough : (specSource src).length - left.span.stop.val < fuel + 1
+  enough : src.spec.bytes.length - left.span.stop.val < fuel + 1
 
 namespace Path
 
-abbrev source (p : Path) := specSource p.src
+abbrev source (p : Path) := p.src.spec
 abbrev depth (p : Path) := p.head.inner.depth.val
 abbrev site (p : Path) := p.head.owner.site
 abbrev cursor (p : Path) := p.left.span.stop.val
 abbrev input (p : Path) : Prefix := ⟨p.head, p.left⟩
 abbrev child (p : Path) : full.Request := { p.head.inner with pos := p.left.span.stop }
-abbrev read (p : Path) := Initial.run (Full.incremental Full.driverRules) p.source p.depth
+abbrev read (p : Path) := Full.Read.run (Full.incremental Full.driverRules) p.source p.depth
 
 structure Ready (p : Path) (t : full.Parser) : Prop where
   ext : full.Extends p.s t

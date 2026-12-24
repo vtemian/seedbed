@@ -98,7 +98,7 @@ theorem required_spec (x : Types p t u) (site : p.site = .first)
     required p.src u p.work ⟨t.log.live, x.ids, x.pos⟩ ⦃ next => p.send post next u ⦄ := by
   have ext := x.start.ext.trans x.more
   unfold required
-  apply WP.spec_bind (scanner.scan_correct p.src x.pos .Normal u.mode)
+  apply WP.spec_bind (reader.scan_doc_spec p.src x.pos .Normal u.mode)
   intro item hs
   simp only [specGoal, ← p.mode_at ext] at hs
   rw [requiredAnswer, Full.optionalArgs, ← hs] at go

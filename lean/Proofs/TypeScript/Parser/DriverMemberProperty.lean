@@ -14,13 +14,13 @@ private theorem Ready.after_dot (h : p.Ready t) (recur : p.Recur)
     property p.src u p.input dot.span.stop ⦃ next =>
       p.sends (Full.accessProperty p.source p.ctx p.site p.read p.cursor (specToken dot)) next u ⦄ := by
   have mode := h.mode.trans (congrArg specMode ext.1.symm)
-  rw [Full.accessProperty, Full.requiredPropertyReply]
+  rw [Full.accessProperty, Full.Read.requiredPropertyReply]
   simp only [show (specToken dot).span.stop = dot.span.stop.val by rfl]
   unfold property
-  apply WP.spec_bind (scanner.scan_correct p.src dot.span.stop .Normal u.mode)
+  apply WP.spec_bind (reader.scan_doc_spec p.src dot.span.stop .Normal u.mode)
   intro item hs
   simp only [specGoal, ← mode] at hs
-  change specScan item = Initial.scan p.source dot.span.stop.val .normal p.ctx.mode at hs
+  change specScan item = Initial.Doc.Reader.scan ⟨p.ctx.mode, p.source.entry⟩ p.source.bytes dot.span.stop.val .normal at hs
   rw [← hs]
   cases item with
   | Err =>
@@ -58,7 +58,7 @@ private theorem Ready.after_dot (h : p.Ready t) (recur : p.Recur)
         all_goals rw [reply]; rfl
     | Ok value =>
       obtain ⟨node, q, tr, hit, ⟨item, rfl, rel⟩, tokens⟩ := reply
-      have advance := Full.incremental_progress (r := .property_access) rfl step.2 hit
+      have advance := Full.Read.incremental_progress (r := .property_access) rfl step.2 hit
       have progress := And.intro (Nat.lt_trans step.1 advance.1) advance.2
       rw [rel.1] at progress
       rw [hit, rel.1]
@@ -73,10 +73,10 @@ theorem Ready.common_spec (h : p.Ready t) (recur : p.Recur) :
       p.sends (Full.accessMember p.source p.ctx p.site p.read p.cursor) next u ⦄ := by
   rw [Full.accessMember]
   unfold common
-  apply WP.spec_bind (scanner.scan_correct p.src p.left.span.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec p.src p.left.span.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
-  change specScan item = Initial.scan p.source p.cursor .normal p.ctx.mode at hs
+  change specScan item = Initial.Doc.Reader.scan ⟨p.ctx.mode, p.source.entry⟩ p.source.bytes p.cursor .normal at hs
   rw [← hs]
   cases item with
   | Err =>
@@ -97,7 +97,7 @@ theorem Ready.common_spec (h : p.Ready t) (recur : p.Recur) :
         exact h.tag_spec recur
       · simp only [ite_eq_right dec, WP.spec_ok]
         exact h.element_spec recur
-    have scan : Initial.scan p.source p.cursor .normal p.ctx.mode = .ok (specToken dot) := hs.symm
+    have scan : Initial.Doc.Reader.scan ⟨p.ctx.mode, p.source.entry⟩ p.source.bytes p.cursor .normal = .ok (specToken dot) := hs.symm
     have ne : (specToken dot).kind ≠ .eof := by
       change specTokenKind dot.kind ≠ .eof
       rw [hd]
@@ -108,7 +108,7 @@ theorem Ready.common_spec (h : p.Ready t) (recur : p.Recur) :
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
       exact ⟨h.ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from h.ext.2.1))⟩
-    apply WP.spec_bind (h.after_dot recur dot (Initial.scan_progress scan ne)
+    apply WP.spec_bind (h.after_dot recur dot (reader.scan_progress scan ne)
       (u := { t with log }) (full.Extends.append_log hv ht) ht)
     intro next ans
     rw [WP.spec_ok]
