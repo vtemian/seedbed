@@ -21,6 +21,7 @@ mod branch;
 mod callable;
 mod case_list;
 mod chain;
+mod class_element;
 mod class_field;
 mod class_special;
 #[cfg(test)]
@@ -301,6 +302,8 @@ enum StatementFrame {
 }
 
 enum ClassFrame {
+    Empty(Request),
+    Member(Request, parameter::Front, class_element::Phase),
     Static(class_special::Static),
     FieldName(usize, Request),
     Field(class_field::Head, class_field::Phase),
@@ -748,6 +751,7 @@ fn enter_types(
             class_special::constructor(src, state, inner)
         }
         Rule::Node(NodeRule::PropertyDeclaration) => class_field::start(state, inner),
+        Rule::Node(NodeRule::ClassElement) => class_element::start(inner),
         Rule::Node(NodeRule::GetAccessor) => object_entry::accessor(src, state, inner, true),
         Rule::Node(NodeRule::SetAccessor) => object_entry::accessor(src, state, inner, false),
         Rule::Node(NodeRule::MethodDeclaration) => object_entry::method(src, state, inner),
@@ -942,6 +946,10 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
 
 fn resume_class(src: &[u8], state: &mut Parser, frame: ClassFrame, reply: Reply) -> Step {
     match frame {
+        ClassFrame::Empty(q) => class_element::after_empty(state, q, reply),
+        ClassFrame::Member(q, front, phase) => {
+            class_element::after_body(state, q, front, phase, reply)
+        }
         ClassFrame::Static(head) => class_special::after_block(state, head, reply),
         ClassFrame::FieldName(saved, q) => class_field::after_name(src, state, saved, q, reply),
         ClassFrame::Field(head, phase) => class_field::after_field(src, state, head, phase, reply),
