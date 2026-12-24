@@ -30,11 +30,24 @@ private theorem bare_spec (h : Ready src s t lead ctx pos first) (typed : Bool) 
     bare src t lead typed x ⦃ next u => delivers src s lead.q
       (Full.reExportStar (specSource src) ctx lead.q.pos.val lead.q.depth.val (calls src lead.q)
         lead.start.val typed first (specToken x)) next u ⦄ := by
-  simp only [bare, followed_by_as_eq, Std.bind_ok, Full.reExportStar,
-    show (specToken x).span.stop = x.span.stop.val by rfl, Initial.Context.enter_mode, h.mode]
-  split
-  · rw [h.saved]
+  let hit := match Initial.scan (specSource src) x.span.stop.val .normal (specMode t.mode)
+      with | .ok token => token.kind == TokenKind.kwAs | .error _ => false
+  have check : followed_by_as src t.mode x.span.stop = ok hit := followed_by_as_eq _ _ _
+  have star : Full.reExportStar (specSource src) ctx lead.q.pos.val lead.q.depth.val
+      (calls src lead.q) lead.start.val typed first (specToken x) =
+      if hit then .fail .miss else Initial.markReply .export_declaration "star" lead.q.pos.val
+        (Initial.prependReply (first.append {tokens := [specToken x]})
+          (Full.sourceFrom (specSource src) ctx lead.start.val x.span.stop.val lead.q.depth.val
+            (.exporting typed none) true (calls src lead.q))) := by
+    unfold hit
+    rw [← h.mode]
+    rfl
+  rw [bare, check, Std.bind_ok, star]
+  cases hit
+  case true =>
+    simp only [↓reduceIte, h.saved]
     exact rollback_spec h.log h.ext
+  simp only [Bool.false_eq_true, ↓reduceIte]
   step with trace.Trace.trace_push_spec t.log x h.ext.2.1 as ⟨r, log, post⟩
   rcases post with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
@@ -55,7 +68,19 @@ theorem names_spec (h : Ready src s t lead ctx pos first) (typed : Bool) (x : to
         lead.start.val pos.val typed first (specToken x) star) next u ⦄ := by
   let c := ctx.enter .exportBody
   let q := {lead.q with pos, context := full.project c}
-  simp only [names, h.context, scope_eq, Std.bind_ok, Full.reExportNames]
+  change (do
+    let context ← scope lead.q.context true
+    let (r, u) ← clause.parse_export_clause src t ⟨pos, lead.q.depth, context⟩
+    match r with
+    | .Ok n => module_source.«from» src u ⟨lead, .Export typed (some n.id)⟩ n.span.stop star
+    | .Err pe =>
+      match pe with
+      | .Miss => if star then bare src u lead typed x else rollback u lead.saved
+      | .Lexical _ => do let k ← failed pe; ok (k, u)
+      | .SyntaxError _ => do let k ← failed pe; ok (k, u)
+      | .Exhausted => do let k ← failed .Exhausted; ok (k, u)
+      | .TooLarge => do let k ← failed .TooLarge; ok (k, u)) ⦃ _ => _ ⦄
+  simp only [h.context, scope_eq, Std.bind_ok, Full.reExportNames]
   apply WP.spec_bind (clause.parse_export_clause_spec src t q c h.mode rfl h.ext.2.1 h.width)
   rintro ⟨r, u⟩ ⟨more, post⟩
   simp only [q, c] at post
@@ -69,7 +94,8 @@ theorem names_spec (h : Ready src s t lead ctx pos first) (typed : Bool) (x : to
         exact rollback_spec h.log (h.ext.trans more)
       · exact bare_spec (h.move more post.1) typed x hs
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨h.ext.trans more, ?_⟩
     case TooLarge => exact post

@@ -56,7 +56,8 @@ private theorem phase_spec (h : Ready src s t lead ctx pos first) :
       rw [post.2]
       exact route_spec (h.move more post.1) false
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨h.ext.trans more, ?_⟩
     case TooLarge => exact post
@@ -79,16 +80,15 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [import_token.Mode.read, show specTokenKind .KwExport = .kwExport by rfl] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
-    apply Delivers.done
-    refine ⟨ext, ?_⟩
-    cases e
+    cases e <;> simp only [failed, Std.bind_ok] <;> erw [WP.spec_ok] <;>
+      apply Delivers.done <;> refine ⟨ext, ?_⟩
     case Miss => exact ⟨post.1, by rw [post.2]⟩
     case TooLarge => exact post
     all_goals rw [post]; rfl
   | Ok span =>
     obtain ⟨_, _, tr, hit, ⟨eq, rfl, lo, _, hi⟩, tokens⟩ := post
-    rw [hit, eq]
+    rw [hit]
+    simp only [eq]
     have ready : Ready src s t ⟨q, s.log.live, span.start⟩ ctx span.stop tr :=
       ⟨hm.trans (congrArg specMode ext.1.symm), hc, h, h32, ih, rfl, ext, lo, hi, tokens⟩
     exact phase_spec ready
