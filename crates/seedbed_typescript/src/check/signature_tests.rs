@@ -1,4 +1,5 @@
 use crate::check::parameter_check::marks as param;
+use crate::check::receiver_check::marks as receiver;
 use crate::full::FileKind;
 use crate::full::check_stack::Issue;
 use crate::full::checked::{Error, read};
@@ -67,4 +68,42 @@ fn binding_owner_consumes_only_adjacent_pattern_and_name_pairs() {
     accept("declare function f({x}?:T):void;");
     accept("function f([{x=1}]){}");
     accept("function f(){const [{x=0}]=list}");
+}
+
+#[test]
+fn receiver_placement_precedes_restricted_owner() {
+    rejection("function f(x,this:T){}", "this:T", receiver::emit_placement);
+    rejection(
+        "class C{constructor(v,this:T){}}",
+        "this:T",
+        receiver::emit_placement,
+    );
+    rejection(
+        "class C{constructor(this:T){}}",
+        "this:T",
+        receiver::emit_constructor,
+    );
+    rejection(
+        "interface F{new(this:T):F}",
+        "this:T",
+        receiver::emit_constructor,
+    );
+    rejection(
+        "type F=new(this:T)=>T",
+        "this:T",
+        receiver::emit_constructor,
+    );
+    rejection("const f=(this:T)=>0", "this:T", receiver::emit_arrow);
+    rejection(
+        "class C{get x(this:C){}}",
+        "this:C",
+        receiver::emit_accessor,
+    );
+    rejection(
+        "class C{set x(this:C,v:T){}}",
+        "this:C",
+        receiver::emit_accessor,
+    );
+    accept("function f(this:T,y){}");
+    accept("type F=(this:T)=>T");
 }

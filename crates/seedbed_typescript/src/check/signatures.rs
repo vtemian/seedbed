@@ -1,6 +1,7 @@
 use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Stack};
-use crate::parser::full::check_view::Tag;
+use crate::parser::full::check_view::{Header, Tag};
+use crate::parser::full::file_module::{Word, spells};
 use crate::parser::full::roles::first;
 
 pub(super) fn parameters(tag: Tag) -> Option<usize> {
@@ -41,6 +42,14 @@ pub(super) fn parent(path: &Stack, distance: usize) -> Option<Handle> {
 
 pub(super) fn has(file: &SourceFile, node: Handle, key: usize) -> bool {
     first(file, node, key).is_some()
+}
+
+fn identifier_tag(tag: Tag) -> bool {
+    matches!(tag, Tag::Identifier)
+}
+
+pub(super) fn identifier(src: &[u8], info: &Header, word: Word) -> bool {
+    identifier_tag(info.tag) && spells(src, info.span, word)
 }
 
 #[cfg(test)]

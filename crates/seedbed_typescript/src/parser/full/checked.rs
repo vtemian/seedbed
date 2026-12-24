@@ -6,6 +6,7 @@ use crate::check::index::check_index_check;
 pub use crate::check::operator::Slots as OperatorSlots;
 use crate::check::operator::check_operator_check;
 use crate::check::parameter_check::check_parameter_check;
+use crate::check::receiver_check::check_receiver_check;
 pub use crate::check::tuple::Hits as TupleHits;
 use crate::check::tuple::check_tuple_check;
 use crate::text::Span;
@@ -35,6 +36,7 @@ pub struct Pair {
 pub struct Candidates {
     pub operators: OperatorSlots,
     pub parameters: Option<Issue>,
+    pub receiver: Option<Issue>,
     pub tuples: TupleHits,
     pub indices: Pair,
     pub dialect: Option<Issue>,
@@ -55,12 +57,14 @@ impl<'a> Suite<'a> {
     pub fn candidates(&self, node: Handle, path: &Stack) -> Candidates {
         let operators = check_operator_check(self.src, self.file, node, path);
         let parameters = check_parameter_check(self.src, self.file, node, path);
+        let receiver = check_receiver_check(self.src, self.file, node, path);
         let tuples = check_tuple_check(self.file, node);
         let indices = index_candidates(self.file, node, path);
         let dialect = evaluate(self.src, self.file, node, None);
         Candidates {
             operators,
             parameters,
+            receiver,
             tuples,
             indices,
             dialect,
@@ -140,6 +144,7 @@ fn indices(hits: &Pair, best: Option<Issue>) -> Option<Issue> {
 pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = operators(&hits.operators, best);
     let best = earlier(best, hits.parameters);
+    let best = earlier(best, hits.receiver);
     let best = tuples(&hits.tuples, best);
     let best = indices(&hits.indices, best);
     earlier(best, hits.dialect)
