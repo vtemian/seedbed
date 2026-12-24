@@ -83,6 +83,10 @@ accessor/accessor_check__33.ts	ts	get_accessor.getter	accessor_check.abstract_bo
 accessor/accessor_check__34.ts	ts	get_accessor.getter	accessor_check.abstract_body	pass
 accessor/accessor_check__35.tsx	tsx	get_accessor.getter	accessor_check.abstract_body	32:33
 accessor/accessor_check__36.tsx	tsx	get_accessor.getter	accessor_check.abstract_body	pass
+accessor/accessor_check__37.ts	ts	get_accessor.getter	accessor_check.constructor_name	14:25
+accessor/accessor_check__38.ts	ts	get_accessor.getter	accessor_check.constructor_name	pass
+accessor/accessor_check__39.tsx	tsx	get_accessor.getter	accessor_check.constructor_name	14:25
+accessor/accessor_check__40.tsx	tsx	get_accessor.getter	accessor_check.constructor_name	pass
 jsx/duplicate_jsx_attribute__1.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	9:10
 jsx/duplicate_jsx_attribute__2.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	pass
 jsx/duplicate_jsx_attribute__3.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	29:35
