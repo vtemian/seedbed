@@ -26,7 +26,9 @@ private theorem lastScalar_eq (src : Source) (stop : Nat) (ws : List Nat) :
   | cons w ws ih =>
     rw [lastScalar, ending, List.find?_cons]
     cases sourceCharacter src (stop - w) with
-    | scalar _ next => cases next == stop <;> first | rfl | exact ih
+    | scalar _ next =>
+      dsimp only
+      cases next == stop <;> first | rfl | exact ih
     | eof | error => exact ih
 
 theorem final_eq (src : Source) (n : Node) :
@@ -85,20 +87,11 @@ theorem arity_eq (src : Source) (n key : Node) (ps : List Node) (ok : n.kind.acc
     simpa [Kind.accessor] using ok
   match ps with
   | [] => rcases kinds with k | k <;> rw [originalArity, arity, k] <;> rfl
-  | [p] =>
-    rcases kinds with k | k <;>
-      simp only [originalArity, arity, k, endSetter, isThis, List.head?_cons, Option.any] <;>
-      cases p.atRole "name" with
-      | none => cases n.hasRole "type" <;> rfl
-      | some key =>
-        cases key.identifierIs src "this" <;> cases n.hasRole "type" <;> rfl
-  | [p, _q] =>
-    rcases kinds with k | k <;>
-      simp only [originalArity, arity, k, endSetter, isThis, List.head?_cons, Option.any] <;>
-      cases p.atRole "name" with
-      | none => cases n.hasRole "type" <;> rfl
-      | some key =>
-        cases key.identifierIs src "this" <;> cases n.hasRole "type" <;> rfl
+  | [p] | [p, _] =>
+    cases t : isThis src p <;> cases b : n.hasRole "type" <;>
+      rcases kinds with k | k <;>
+      simp only [originalArity, arity, k, endSetter, List.head?_cons, Option.any_some,
+        isThis] at t ⊢ <;> simp only [t, b] <;> rfl
   | _ :: _ :: _ :: rest =>
     rcases kinds with k | k <;> simp [originalArity, arity, k]
 

@@ -64,7 +64,7 @@ theorem method_eq (env : CheckEnv) (v : Visit) :
         (owner v).bind fun enclosing => memberOf env.src v.node enclosing.kind
       else none := by
   change (do
-    guard (v.node.kind == .methodDeclaration)
+    guard (v.node.kind == Kind.methodDeclaration)
     let a ← v.path.head?
     originalMember env.src v.node a.parent.kind) = _
   unfold owner
@@ -122,8 +122,9 @@ private theorem after_eq (env : CheckEnv) (v : Visit) (anchor : Span) :
     cases v.node.flags.ambient <;> cases v.node.hasRole "body" <;> rfl
   | true =>
     rw [object_report env v ho]
-    simp only [bne]
-    cases v.node.kind == .methodDeclaration <;> cases objectMethodIssue env.src v.node <;>
+    rcases Bool.eq_false_or_eq_true (v.node.kind == Kind.methodDeclaration) with h | h <;>
+      cases objectMethodIssue env.src v.node <;>
+      simp only [bne, h, ↓reduceIte] <;>
       first | rfl | (cases v.node.flags.ambient <;> cases v.node.hasRole "body" <;> rfl)
 
 theorem generator_eq (env : CheckEnv) (v : Visit) :
