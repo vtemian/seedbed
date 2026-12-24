@@ -1,4 +1,5 @@
 use std::io;
+use std::mem::discriminant;
 
 use seedbed_typescript::DelimitedRule::{
     Arguments, GenericArrowHead, JsdocParameters, ParameterList, ParenthesizedHead, TypeArguments,
@@ -9,6 +10,7 @@ use seedbed_typescript::full::Kind::{
     MetaProperty, NamespaceExport, NamespaceImport, ObjectLiteralExpression, ParenArrow,
     QualifiedName, SimpleArrow,
 };
+use seedbed_typescript::full::file::{FileKind, first_pass};
 use seedbed_typescript::{
     AccessRule, ChainRule, ItemsRule, Mode, NodeRule, ParseError, Rule, Span, TerminatorRule,
     TokenKind, full, scan_bigint,
@@ -3182,8 +3184,71 @@ fn incremental_rule(rule: Rule) -> bool {
     )
 }
 
+fn first_diagnostic(reason: ParseError) -> io::Result<String> {
+    let (kind, offset) = match reason {
+        ParseError::Miss => return Ok(String::from(r#"{"error":"miss"}"#)),
+        ParseError::Lexical(error) => crate::lex_error(error),
+        ParseError::SyntaxError { offset } => ("syntaxError", offset),
+        ParseError::Exhausted | ParseError::TooLarge => {
+            return Err(io::Error::other("first pass exceeded resource limit"));
+        }
+    };
+    Ok(format!(r#"{{"error":"{kind}","offset":{offset}}}"#))
+}
+
+fn first_pass_row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
+    let kind = match ext {
+        "ts" => FileKind::Ts,
+        "tsx" => FileKind::Tsx,
+        "mts" => FileKind::Mts,
+        "cts" => FileKind::Cts,
+        "d.ts" => FileKind::Dts,
+        "d.mts" => FileKind::Dmts,
+        "d.cts" => FileKind::Dcts,
+        _ => return Err(io::ErrorKind::InvalidInput.into()),
+    };
+    let pass = match first_pass(src, kind, 256) {
+        Ok(pass) => pass,
+        Err(full::StageError::Parse(reason)) => return first_diagnostic(reason),
+        Err(full::StageError::Pending(_)) => return Err(io::Error::other("pending first pass")),
+    };
+    if discriminant(&pass.kind) != discriminant(&kind)
+        || discriminant(&pass.state.mode) != discriminant(&mode)
+    {
+        return Err(io::Error::other("first pass changed file kind or mode"));
+    }
+    let mut entries = Vec::with_capacity(pass.entries.len());
+    for entry in pass.entries {
+        let start = entry.start;
+        let stop = entry.item.span.stop;
+        let lo = entry.tokens.start;
+        let hi = entry.tokens.stop;
+        let diagnostic = match entry.diagnostic {
+            Some(reason) => first_diagnostic(reason)?,
+            None => String::from("null"),
+        };
+        let node = parsed_json(src, &pass.state, &entry.item)?;
+        entries.push(format!(
+            "{{\"span\":[{start},{stop}],\"tokens\":[{lo},{hi}],\
+             \"diagnostic\":{diagnostic},\"node\":{node}}}"
+        ));
+    }
+    let mut row = format!(
+        r#"{{"entries":[{}],"stop":{},"eof":[{},{}]}}"#,
+        entries.join(","),
+        pass.stop,
+        pass.eof.start,
+        pass.eof.stop
+    );
+    super::append_trace(&mut row, &pass.state.log)?;
+    Ok(row)
+}
+
 pub(super) fn rule_row(src: &[u8], pos: usize, mode: Mode, input: &str) -> io::Result<String> {
     let (name, scope) = input.split_once('/').ok_or(io::ErrorKind::InvalidInput)?;
+    if name == "first_pass" && pos == 0 {
+        return first_pass_row(src, mode, scope);
+    }
     let (rule, depth) = probe_rule(name)?;
     let request = full::Request {
         pos,

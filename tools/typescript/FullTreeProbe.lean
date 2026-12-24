@@ -2171,10 +2171,63 @@ private def sourceTexts : List String :=
    "await(x); class C{ p=await(x); } export {}", "const obj={await:x}; export {};",
    "function f(){await(x);} export {};", "async function f(){await(x);} export {};"]
 
-private def sourceCase (name text : String) : IO Json := do
+private def firstDiagnostic : Initial.Failure → IO Json
+  | .miss => pure (.mkObj [("error", .str "miss")])
+  | .syntaxError p => pure (.mkObj [("error", .str "syntaxError"), ("offset", toJson p)])
+  | .lexical d => pure (.mkObj [("error", .str d.kind.name), ("offset", toJson d.offset)])
+  | _ => throw (IO.userError "Unexpected first-pass failure")
+
+private def firstJson (src : Source) (kind : FileKind)
+    (first : List (FirstElement src kind)) : IO Json := do
+  let mut stop := 0
+  let mut entries := #[]
+  let mut trace := #[]
+  for e in first do
+    let start := trace.size
+    for t in e.item.trace.tokens do
+      trace := trace.push (t.goal.name, t.row)
+    let diagnostic ← e.diagnostic.mapM firstDiagnostic
+    entries := entries.push (Json.mkObj [("span", toJson (e.item.start, e.item.stop)),
+      ("tokens", toJson (start, trace.size)), ("diagnostic", toJson diagnostic),
+      ("node", ← treeJson src e.item.node)])
+    stop := e.item.stop
+  let .ok eof := Initial.scan src stop .normal kind.mode | throw (IO.userError "Missing first EOF")
+  unless eof.kind == .eof do throw (IO.userError "Incomplete first pass")
+  let result := Json.mkObj [("entries", .arr entries), ("stop", toJson stop), ("eof", rangeJson eof.span)]
+  return .mkObj [("tree", result), ("trace", toJson (trace.push (eof.goal.name, eof.row)))]
+
+private def firstEdges : IO (Array Json) := do
+  let saved := "await /x/; await /y/;"
+  let bytes := Spec.Lexical.utf8_text
+  let mut cases := #[]
+  for (label, ext, src) in [
+      ("saved", "ts", bytes saved),
+      ("savedScan", "tsx", bytes "await /'/;"),
+      ("bothFail", "ts", bytes "await /"),
+      ("laterSyntax", "ts", bytes (saved ++ " }")),
+      ("laterScan", "tsx", bytes (saved ++ " /*")),
+      ("ambient", "d.cts", bytes saved),
+      ("miss", "cts", bytes "; /*x*/ }"),
+      ("scan", "mts", bytes "; /*"),
+      ("pragma", "d.ts", bytes "/// <reference />\n"),
+      ("utf8", "tsx", [125, 32, 255])] do
+    let some kind := FileKind.ofName ("edge." ++ ext) | throw (IO.userError ext)
+    let answer : Except Initial.Failure (List (FirstElement src kind)) := match validateUtf8 src 0 with
+      | some d => .error (.lexical d)
+      | none => firstPass src kind 0 (Nat.zero_le _)
+    let result ← match answer with
+      | .ok entries => firstJson src kind entries
+      | .error e => do
+        pure (Json.mkObj [("tree", ← firstDiagnostic e), ("trace", .arr #[])])
+    cases := cases.push (Json.mkObj [("label", .str label), ("ext", .str ext),
+      ("bytes", toJson src), ("pass", result)])
+  return cases
+
+private def sourceCase (name text : String) (withPass := false) : IO Json := do
   let src := Spec.Lexical.utf8_text text
   let some kind := FileKind.ofName name | throw (IO.userError name)
   let .ok file := parseFile src kind | throw (IO.userError s!"Source file failed in {name} {text}")
+  let pass ← if withPass then firstJson src kind file.first else pure Json.null
   let before := if file.first.any (·.diagnostic.isSome) then Json.null else
     toJson (file.first.map fun x => Json.arr #[toJson x.item.start, toJson x.item.stop,
       toJson x.mark.possible, toJson x.mark.active])
@@ -2183,7 +2236,7 @@ private def sourceCase (name text : String) : IO Json := do
   let trace := file.trace.tokens.map fun t => (t.goal.name, t.row)
   return .mkObj [("name", .str name), ("text", .str text), ("tree", ← treeJson src file.tree),
     ("trace", toJson trace), ("marks", toJson (file.trace.marks.map markJson)),
-    ("first", before), ("reparsed", toJson (needsReparse file.first)), ("selected", toJson selected),
+    ("first", before), ("pass", pass), ("reparsed", toJson (needsReparse file.first)), ("selected", toJson selected),
     ("moduleName", toJson (← (pragmaFields (filePragmas src)).moduleName.mapM (spelling src))),
     ("indicator", indicatorJson src file.statements)]
 
@@ -2195,7 +2248,7 @@ private def sourceCases : IO (Array Json) := do
     let jsx := if kind.mode == .tsx then ["<await/>;", "<A await={x}/>;", "<A>{await(x)}</A>; export {};"]
       else []
     for text in sourceTexts ++ retry ++ jsx do
-      cases := cases.push (← sourceCase s!"source{cases.size}.{ext}" text)
+      cases := cases.push (← sourceCase s!"source{cases.size}.{ext}" text true)
   return cases
 
 private def directSelfClosing : IO Json := do
@@ -5480,7 +5533,7 @@ private def probeGroups : List ProbeGroup := [
   [("pairs", binaryPairs false)],
   [("expressionErrors", expressionErrors)],
   [("expressionTypes", expressionTypeCases)],
-  [("sources", sourceCases)],
+  [("sources", sourceCases), ("firstEdges", firstEdges)],
   [("names", nameCases)],
   [("jsxParts", jsxPartCases)],
   [("jsxMembers", jsxMemberCases)],
@@ -5592,7 +5645,8 @@ def main (args : List String) : IO Unit := do
       ("self", ← directSelfClosing)]).compress
     return
   if args == ["files"] then
-    IO.println (Json.mkObj [("schema", toJson schema), ("sources", .arr (← sourceCases))]).compress
+    IO.println (Json.mkObj [("schema", toJson schema), ("sources", .arr (← sourceCases)),
+      ("firstEdges", .arr (← firstEdges))]).compress
     return
   unless args.isEmpty do throw (IO.userError "Expected no arguments or files")
   let tasks ← probeGroups.mapM fun group => IO.asTask (runGroup group)

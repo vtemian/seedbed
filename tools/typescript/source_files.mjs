@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { projectFull } from './full_tree.mjs'
 import { parse, ts } from './oracle.mjs'
+import { compareRows } from './rules.mjs'
 import { compareTrace } from './scanner.mjs'
 import { sourceView } from './source.mjs'
 
@@ -47,17 +48,50 @@ export function compareSourceFile(sample, layouts) {
   return { recovered, changed }
 }
 
-export function compareSourceFiles(cases, layouts) {
+function firstRow(label, ext, bytes, { tree, trace }) {
+  const mode = ext === 'tsx' ? 'tsx' : 'ts'
+  const input = [mode, `full/first_pass/${ext}`, 0, ...bytes].join(' ')
+  return { label: 'first pass ' + label, input, tree, trace }
+}
+
+function firstFailures(edges) {
+  const results = new Map(edges.map(({ label, pass }) => [label, pass.tree]))
+  const entries = results.get('saved').entries
+  assert.equal(entries.length, 2)
+  const first = entries[0].diagnostic
+  assert.equal(first.error, 'syntaxError')
+  assert.ok(entries[1].diagnostic.offset > first.offset)
+  assert.equal(results.get('savedScan').entries[0].diagnostic.error, 'unterminatedString')
+  assert.deepEqual(results.get('bothFail'), { error: 'syntaxError', offset: 7 })
+  for (const label of ['laterSyntax', 'laterScan', 'ambient']) {
+    assert.deepEqual(results.get(label), first, label)
+  }
+  assert.deepEqual(results.get('miss'), { error: 'syntaxError', offset: 8 })
+  assert.deepEqual(results.get('scan'), { error: 'unterminatedComment', offset: 4 })
+  assert.deepEqual(results.get('utf8'), { error: 'invalidUtf8', offset: 2 })
+  assert.deepEqual(results.get('pragma').entries, [])
+}
+
+export function compareSourceFiles(cases, layouts, edges) {
   const missing = new Set(['.ts', '.tsx', '.mts', '.cts', '.d.ts', '.d.mts', '.d.cts'])
+  const rows = []
   let recovered = false
   let changed = false
   for (const sample of cases) {
-    missing.delete(sample.name.match(/\.(?:d\.)?[mc]?tsx?$/)?.[0])
+    const [suffix] = sample.name.match(/\.(?:d\.)?[mc]?tsx?$/)
+    missing.delete(suffix)
     const result = compareSourceFile(sample, layouts)
+    const entries = sample.pass.tree.entries
+    assert.equal(entries.some(e => e.diagnostic !== null), result.recovered, sample.name)
+    rows.push(firstRow(sample.name, suffix.slice(1), Buffer.from(sample.text), sample.pass))
     recovered ||= result.recovered
     changed ||= result.changed
   }
   assert.deepEqual([...missing], [], 'Missing source file suffixes')
   assert.ok(recovered, 'Missing first-pass diagnostics')
   assert.ok(changed, 'Missing await context change')
+  firstFailures(edges)
+  for (const { label, ext, bytes, pass } of edges) rows.push(firstRow(label, ext, bytes, pass))
+  compareRows(rows)
+  console.log(`Matched ${rows.length} first passes across Rust and Lean`)
 }

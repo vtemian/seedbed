@@ -32,7 +32,7 @@ const output = spawn('env', [
 const [[status, signal], raw] = await Promise.all([once(output, 'close'), readText(output.stdout)])
 assert.deepEqual([status, signal], [0, null], raw.slice(0, 2048))
 const {
-  schema, cases, sources, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
+  schema, cases, sources, firstEdges, contexts, literals, names, keywords, atoms, operators, pairs, expressions, assignments, leftHandSides,
   expressionErrors, awaits, yields, yieldChains, bindings, types, expressionTypes, typeStarts, inferRollbacks,
   jsdocChecks, declarations, modules, pragmas, arrows, callables, classes, jsx, angles,
   returns, signatureReturns, callSignatures, namedSignatures, indexSignatures, accessorSignatures,
@@ -115,7 +115,7 @@ const {
   namedLists,
 } = JSON.parse(raw)
 const layouts = new Map(schema)
-compareSourceFiles(sources, layouts)
+compareSourceFiles(sources, layouts, firstEdges)
 if (selection.length) {
   assert.deepEqual(selection, ['files'])
   console.log(`Matched ${sources.length} whole files across seven TypeScript suffixes`)
