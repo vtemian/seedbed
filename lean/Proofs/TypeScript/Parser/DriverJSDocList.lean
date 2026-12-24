@@ -42,7 +42,7 @@ private theorem loop_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.
       cases err with
       | Pending target =>
         simp only [after_item, saved, pending]
-        apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+        apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
         rintro log ⟨ok, _, tokens⟩
         rw [WP.spec_ok]
         apply Delivers.done
@@ -68,7 +68,7 @@ private theorem loop_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.
       rw [hit]
       simp only [Full.prependReply_append]
       exact consumed src s u head ctx items (first.append tr) depth fuel mode' hc hd saved grow
-        (valid.grow more) (by simp [tokens, ht, Initial.Derivation.append]) bound recur arg advance
+        (valid.grow more) (by simp [tokens, ht]) bound recur arg advance
 
 theorem parameters_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -98,7 +98,7 @@ theorem parameters_spec (src : reader.Input) (s : full.Parser) (q : full.Request
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte, trace.Trace.checkpoint,
       list.begin_eq, Std.bind_ok]
-    step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log left h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩

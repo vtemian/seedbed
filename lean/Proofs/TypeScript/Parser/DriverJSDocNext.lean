@@ -23,7 +23,7 @@ def Loop (src : reader.Input) (s : full.Parser) (ctx : Initial.Context) (depth f
   ∀ (t : full.Parser) (head : list.Head) (items : Initial.Items Full.Node)
     (first : Initial.Derivation), head.context = full.project ctx → head.depth.val = depth →
     head.saved = s.log.live → full.Extends s t → head.Valid src.spec t items →
-    t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens →
+    trace.view t.log.entries = trace.view s.log.entries ++ first.observed →
     (items.values = [] ∨ items.trailingComma = true) →
     src.spec.bytes.length - items.span.stop < fuel →
     Delivers src (depth + 1) (listPost src s first
@@ -35,7 +35,7 @@ theorem consumed (src : reader.Input) (s t : full.Parser) (head : list.Head)
     (depth fuel : Nat) (hm : ctx.mode = specMode t.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live) (ext : full.Extends s t)
     (valid : head.Valid src.spec t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (bound : src.spec.bytes.length - items.span.stop < fuel + 1)
     (recur : Loop src s ctx depth fuel) {x : dispatch.Value} {value : Full.Node} {stop : Nat}
     (arg : dispatch.DocParameterValue src.spec head.items.span.stop.val t x value stop)
@@ -88,9 +88,9 @@ theorem consumed (src : reader.Input) (s t : full.Parser) (head : list.Head)
       obtain ⟨ys, last, marks, hit, comma, seen⟩ := reply
       have related := comma
       obtain ⟨saved', start', depth', context', trailing, cursor, ok⟩ := comma
-      have history : w.log.tokens.map specToken =
-          s.log.tokens.map specToken ++ ((first.append tr).append marks).tokens := by
-        simp [seen, tokens, ht, Initial.Derivation.append]
+      have history : trace.view w.log.entries =
+          trace.view s.log.entries ++ ((first.append tr).append marks).observed := by
+        simp [seen, tokens, ht]
       rw [hit, Full.import_bind_hit, Full.prependReply_append]
       simp only [trailing]
       rw [← start']

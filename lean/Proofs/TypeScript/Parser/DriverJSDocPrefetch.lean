@@ -52,7 +52,7 @@ theorem prefetch_spec (src : reader.Input) (s : full.Parser) (context : full.Con
       exact ⟨.refl h, _, _, _, rfl, ⟨rfl, rfl⟩, by simp⟩
     | true =>
       simp only [↓reduceIte]
-      step with trace.Trace.trace_push_spec s.log next h as ⟨r, log, hp⟩
+      step with trace.Trace.push_entries s.log next h as ⟨r, log, hp⟩
       rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
       · simp [core.result.Result.Insts.CoreOpsTry.branch,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]

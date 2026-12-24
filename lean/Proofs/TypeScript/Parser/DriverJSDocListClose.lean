@@ -16,7 +16,7 @@ theorem close_spec (src : reader.Input) (s t : full.Parser) (head : list.Head) (
     (depth : Nat) (hm : ctx.mode = specMode t.mode) (hc : head.context = full.project ctx)
     (ext : full.Extends s t) (valid : head.Valid src.spec t items)
     (ready : Closing src.spec t head items endPos)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     close src t head endPos ⦃ next u => Delivers src (depth + 1)
       (listPost src s first (Full.jsdocListClose src.spec ctx head.start.val items)) next u ⦄ := by
   have cursor : items.span.stop = head.items.span.stop.val := congrArg Span.stop valid.rel.span
@@ -45,6 +45,6 @@ theorem close_spec (src : reader.Input) (s t : full.Parser) (head : list.Head) (
     apply Delivers.done
     refine ⟨grow, _, _, _, rfl, ⟨_, _, rfl, ?_⟩, ?_⟩
     · exact Closing.result (src := src.spec) ready more le bound
-    · simp [seen, ht, Initial.Derivation.append]
+    · simp [seen, ht]
 
 end seedbed_typescript.parser.driver.jsdoc_parameters

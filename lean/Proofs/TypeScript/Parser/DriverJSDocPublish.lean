@@ -48,7 +48,7 @@ theorem published {src : reader.Input} {s u : full.Parser} {q : full.Request}
     (hk : OptionalNode src.spec u key id) (prior : q.pos.val ≤ start)
     (before : ∀ p, key = some p → p.span.stop.val ≤ start)
     (valid : ty.Valid src.spec start u v ty.stop.val)
-    (tokens : u.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view s.log.entries ++ tr.observed) :
     cursor.publish u (wrap q key ty.node) ty.stop ⦃ next out =>
       Delivers src (q.depth.val + 1) (result src q s
         (.hit (Full.Node.jsdocParameter ctx id v) ty.stop.val tr)) next out ⦄ := by
