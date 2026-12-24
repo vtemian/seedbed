@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadProbe
+import Spec.TypeScript.Full.ReadStructural
+import Spec.TypeScript.Full.ReadValidity
 import Spec.TypeScript.EvalMalformedToken
 import Spec.TypeScript.Full.PostfixTypeEval
 import Spec.TypeScript.Lexical.Trace
@@ -6,37 +9,41 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def typeLeadAt (src : Source) (ctx : Context) (grouped : Bool) (t : Token) : Bool :=
+def typeLeadAt (src : Read.Input) (ctx : Context) (grouped : Bool) (t : Token) : Bool :=
   (if grouped then parenthesizedTypeLead ctx t.kind else typeArgumentLead ctx t.kind) ||
-    (t.kind == .minus && numberAhead src t.span.stop)
+    (t.kind == .minus && numberAhead src.bytes (Doc.Reader.probe ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop))
 
-def groupedLeadAt (src : Source) (ctx : Context) (pos : Nat) : Nat → Bool
+def groupedLeadAt (src : Read.Input) (ctx : Context) (pos : Nat) : Nat → Bool
   | 0 => false
   | fuel + 1 =>
-    match scan src pos .normal ctx.mode with
-    | .error _ => (malformedToken src pos ctx.mode).isSome
+    match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
+    | .error _ =>
+      (malformedToken src.bytes (Doc.Reader.probe ⟨ctx.mode, src.entry⟩ src.bytes pos) ctx.mode).isSome
     | .ok t =>
       if t.kind = .leftParen then groupedLeadAt src ctx t.span.stop fuel
       else typeLeadAt src ctx true t
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos fuel : Nat} {t : Token}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos fuel : Nat} {t : Token}
   {r : Rule}
 
-theorem groupedLead_remaining (hs : scan src pos .normal ctx.mode = .ok t)
-    (hp : t.kind = .leftParen) (enough : src.length - pos < fuel + 1) :
-    src.length - t.span.stop < fuel := by
-  obtain ⟨step, hi⟩ := scan_progress hs (by rw [hp]; decide)
+theorem groupedLead_remaining (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t)
+    (hp : t.kind = .leftParen) (enough : src.bytes.length - pos < fuel + 1) :
+    src.bytes.length - t.span.stop < fuel := by
+  obtain ⟨step, hi⟩ := Read.scan_progress (src := src) hs (by rw [hp]; decide)
   exact Nat.lt_of_lt_of_le (Nat.sub_lt_sub_left (Nat.lt_of_lt_of_le step hi) step)
     (Nat.le_of_lt_succ enough)
 
-theorem malformedToken_none (hs : scan src pos .normal ctx.mode = .ok t) :
-    malformedToken src pos ctx.mode = none := by
-  obtain ⟨lo, hi⟩ := (scan_valid hs).1.1.bounds
-  cases h : malformedToken src pos ctx.mode with
+theorem malformedToken_none (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t) :
+    malformedToken src.bytes (Doc.Reader.probe ⟨ctx.mode, src.entry⟩ src.bytes pos) ctx.mode = none := by
+  obtain ⟨_, raw, _⟩ := Read.scan_probed (src := src) (goal := .normal)
+    (mode := ctx.mode) (by decide) hs
+  unfold Read.probe at raw
+  obtain ⟨lo, hi⟩ := (Initial.scan_valid raw).1.1.bounds
+  cases h : malformedToken src.bytes (Doc.Reader.probe ⟨ctx.mode, src.entry⟩ src.bytes pos) ctx.mode with
   | none => rfl
   | some k =>
     obtain ⟨_, _, _, he, _⟩ := (malformedToken_iff (Nat.le_trans lo hi)).mp h
-    rw [hs] at he
+    rw [raw] at he
     contradiction
 
 private def groupTail {r : Rule} : Body r Unit :=
@@ -45,71 +52,73 @@ private def groupTail {r : Rule} : Body r Unit :=
     signedTypeStart
   .choice (.attempt inner) (.map (fun _ => ()) .malformedToken)
 
-private theorem groupTail_ok (hs : scan src pos .normal ctx.mode = .ok t) :
-    eval src call ctx pos (groupTail (r := r)) =
+private theorem groupTail_ok (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t) :
+    Doc.eval src.entry src.bytes call ctx pos (groupTail (r := r)) =
       if typeLeadAt src ctx true t then .hit () pos {} else .fail .miss := by
-  have clean := malformedToken_none hs
+  have clean := malformedToken_none (src := src) hs
   by_cases hm : t.kind = .minus
-  · cases hn : numberAhead src t.span.stop <;> cases hl : parenthesizedTypeLead ctx .minus <;>
-      simp [groupTail, typeLeadAt, signedTypeStart, tok, eval, hs, clean, hm, hn, hl,
-        Failure.speculate] <;> rfl
+  · cases hn : numberAhead src.bytes (Doc.Reader.probe ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop) <;>
+      cases hl : parenthesizedTypeLead ctx .minus <;>
+        simp [groupTail, typeLeadAt, signedTypeStart, tok, Doc.eval, hs, clean, hm, hn, hl,
+          Failure.speculate] <;> rfl
   cases hl : parenthesizedTypeLead ctx t.kind <;>
-    simp [groupTail, typeLeadAt, signedTypeStart, tok, eval, hs, clean, hm, hl,
+    simp [groupTail, typeLeadAt, signedTypeStart, tok, Doc.eval, hs, clean, hm, hl,
       Failure.speculate] <;> rfl
 
 private theorem groupTail_error {e : Diagnostic}
-    (hs : scan src pos .normal ctx.mode = .error e) :
-    eval src call ctx pos (groupTail (r := r)) =
-      if (malformedToken src pos ctx.mode).isSome then .hit () pos {} else .fail .miss := by
-  cases he : malformedToken src pos ctx.mode <;>
-    simp [groupTail, eval, hs, he, Failure.speculate]
+    (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .error e) :
+    Doc.eval src.entry src.bytes call ctx pos (groupTail (r := r)) =
+      if (malformedToken src.bytes (Doc.Reader.probe ⟨ctx.mode, src.entry⟩ src.bytes pos) ctx.mode).isSome then
+        .hit () pos {} else .fail .miss := by
+  cases he : malformedToken src.bytes (Doc.Reader.probe ⟨ctx.mode, src.entry⟩ src.bytes pos) ctx.mode <;>
+    simp [groupTail, Doc.eval, hs, he, Failure.speculate]
 
-private theorem gather_parens (enough : src.length - pos < fuel) :
-    ∃ opens q tr, gather (fun p => eval (owner := r) src call ctx p
+private theorem gather_parens (enough : src.bytes.length - pos < fuel) :
+    ∃ opens q tr, gather (fun p => Doc.eval (owner := r) src.entry src.bytes call ctx p
       (.attempt (tok .leftParen))) pos fuel = .hit opens q tr ∧
-        eval src call ctx q (groupTail (r := r)) =
+        Doc.eval src.entry src.bytes call ctx q (groupTail (r := r)) =
           if groupedLeadAt src ctx pos fuel then .hit () q {} else .fail .miss := by
   induction fuel generalizing pos with
   | zero => exact False.elim (Nat.not_lt_zero _ enough)
   | succ fuel ih =>
-    cases hs : scan src pos .normal ctx.mode with
+    cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
     | error e =>
       refine ⟨[], pos, {}, ?_, ?_⟩
-      · simp [gather, tok, eval, hs, Failure.speculate]
+      · simp [gather, tok, Doc.eval, hs, Failure.speculate]
       · rw [groupedLeadAt, hs]
-        exact groupTail_error hs
+        exact groupTail_error (src := src) hs
     | ok t =>
       by_cases hp : t.kind = .leftParen
       case neg =>
         refine ⟨[], pos, {}, ?_, ?_⟩
-        · simp [gather, tok, eval, hs, hp, Failure.speculate]
+        · simp [gather, tok, Doc.eval, hs, hp, Failure.speculate]
         · simp only [groupedLeadAt, hs, ite_eq_right hp]
-          exact groupTail_ok hs
-      obtain ⟨xs, q, tr, rest, result⟩ := ih (groupedLead_remaining hs hp enough)
-      have step := (scan_progress hs (by rw [hp]; decide)).1
-      have read : eval (owner := r) src call ctx pos (.attempt (tok .leftParen)) =
-          .hit t t.span.stop {tokens := [t]} := by simp [tok, eval, hs, hp]
+          exact groupTail_ok (src := src) hs
+      obtain ⟨xs, q, tr, rest, result⟩ := ih (groupedLead_remaining (src := src) hs hp enough)
+      have step := (Read.scan_progress (src := src) hs (by rw [hp]; decide)).1
+      have read : Doc.eval (owner := r) src.entry src.bytes call ctx pos (.attempt (tok .leftParen)) =
+          .hit t t.span.stop {tokens := [t]} := by simp [tok, Doc.eval, hs, hp]
       refine ⟨t :: xs, q, Derivation.append {tokens := [t]} tr, ?_, ?_⟩
       · simp only [gather, read, ite_eq_right (Nat.not_le.mpr step), rest]
       · simp only [groupedLeadAt, hs, ite_eq_left hp]
         exact result
 
-theorem groupedTypeStart_result (hs : scan src pos .normal ctx.mode = .ok t)
+theorem groupedTypeStart_result (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t)
     (hp : t.kind = .leftParen) :
-    eval src call ctx pos (groupedTypeStart (r := r)) =
-      if groupedLeadAt src ctx t.span.stop (src.length - t.span.stop + 1)
+    Doc.eval src.entry src.bytes call ctx pos (groupedTypeStart (r := r)) =
+      if groupedLeadAt src ctx t.span.stop (src.bytes.length - t.span.stop + 1)
       then .hit () pos {} else .fail .miss := by
   obtain ⟨xs, q, tr, rest, result⟩ := gather_parens (r := r) (ctx := ctx) (call := call)
     (src := src) (pos := t.span.stop) (Nat.lt_succ_self _)
-  have read : eval (owner := r) src call ctx pos (tok .leftParen) =
-      .hit t t.span.stop {tokens := [t]} := by simp [tok, eval, hs, hp]
-  change eval (owner := r) src call ctx pos (.look (.seq (tok .leftParen)
+  have read : Doc.eval (owner := r) src.entry src.bytes call ctx pos (tok .leftParen) =
+      .hit t t.span.stop {tokens := [t]} := by simp [tok, Doc.eval, hs, hp]
+  change Doc.eval (owner := r) src.entry src.bytes call ctx pos (.look (.seq (tok .leftParen)
     (.seq (.many (.attempt (tok .leftParen))) groupTail))) = _
-  rw [eval, eval, read]
+  rw [Doc.eval, Doc.eval, read]
   dsimp only
-  rw [eval, eval_many, rest]
+  rw [Doc.eval, Doc.eval_many, rest]
   dsimp only
   rw [result]
-  cases groupedLeadAt src ctx t.span.stop (src.length - t.span.stop + 1) <;> rfl
+  cases groupedLeadAt src ctx t.span.stop (src.bytes.length - t.span.stop + 1) <;> rfl
 
 end Spec.TypeScript.Full
