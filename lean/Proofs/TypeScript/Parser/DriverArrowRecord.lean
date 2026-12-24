@@ -15,7 +15,7 @@ theorem record_at {x : token.Token} {v : Full.Node} {k : full.Kind}
     primary.record s (full.project ctx) x k ⦃ r t => full.Extends s t ∧
       ((r = .Err .TooLarge ∧ (U32.max < t.nodes.val.length ∨ Usize.max ≤ t.log.slots.val.length)) ∨
         ∃ p, r = .Ok p ∧ full.NodeRel src t p v x.span.stop.val ∧
-          t.log.tokens.map specToken = s.log.tokens.map specToken ++ [specToken x]) ⦄ := by
+          trace.view t.log.entries = trace.view s.log.entries ++ Full.HintReport.bare [specToken x]) ⦄ := by
   apply WP.spec_mono (primary.record_spec (x := x) (marks := []) h h32 decode span)
   rintro ⟨r, t⟩ ⟨ext, result⟩
   refine ⟨ext, ?_⟩
@@ -35,7 +35,7 @@ theorem commit_modifier_spec {src : Full.Read.Input} (q : full.Request) (hc : q.
       ((r = .Err .TooLarge ∧ (U32.max < t.nodes.val.length ∨ Usize.max ≤ t.log.slots.val.length)) ∨
         ∃ id, r = .Ok (lead.start, id, lead.parameterStart q.pos) ∧
           ModifierRel src t ctx lead id ∧
-          t.log.tokens.map specToken = s.log.tokens.map specToken ++ lead.modifier.toList.map specToken) ⦄ := by
+          trace.view t.log.entries = trace.view s.log.entries ++ Full.HintReport.bare (lead.modifier.toList.map specToken)) ⦄ := by
   cases hm : lead.modifier with
   | none =>
     rw [commit_modifier, WP.spec_ok]
