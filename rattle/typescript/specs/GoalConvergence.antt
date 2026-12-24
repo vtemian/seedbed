@@ -1,0 +1,29 @@
+from RattleGenerated.Prelude use ℕ, true, inl, inr, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.specs.Goals use Goal
+from Rattle.seedbed_typescript.specs.Derivations use Run
+from Rattle.seedbed_typescript.specs.ObligationsAt use Contract
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.Replay use Ordinary
+from Rattle.seedbed_typescript.specs.RuleBudget use Stable, stable
+from Rattle.seedbed_typescript.specs.GoalEntry use SameEntry, unique
+
+abbrev pub Consistent : ℕ → Goal → Type 0
+Consistent cap g = (lo : ℕ) → (lo ≤ cap) ⊎ Ordinary g → (h : Goal) →
+    SameEntry g h → Run lo h → Ordinary h → g ≡ h
+
+pub consistent : {cap : ℕ} {g : Goal} → Run cap g → Consistent cap g
+consistent {cap} d _ (inl le) _ same other ok =
+    unique same (agreement cap d) ((stable other ok).1 cap le).0
+consistent {cap} d lo (inr clear) _ same other ok =
+    let both = cap + lo in
+    unique same ((stable d clear).1 both (grind)).1 ((stable other ok).1 both (grind)).0
+
+pub exhausted : {cap lo : ℕ} {g h : Goal} → Run cap g → ¬ (Ordinary g) → lo ≤ cap → SameEntry g h →
+    Run lo h → ¬ (Ordinary h)
+exhausted {lo = lo} d bad le same other ok = bad (rw (consistent d lo (inl le) _ same other ok) ok)
+
+abbrev pub Verified : ℕ → Goal → Type 0
+Verified cap g = Run cap g × Contract cap g true × (Ordinary g → Stable cap g) × Consistent cap g
+
+pub verified : {cap : ℕ} {g : Goal} → Run cap g → Verified cap g
+verified {cap} d = (d, agreement cap d, stable d, consistent d)

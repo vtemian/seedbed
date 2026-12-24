@@ -558,6 +558,8 @@ pub mod TypeBudget
 pub mod BindingBudget
 pub mod MemberBudget
 pub mod ProductionBudget
+pub mod GoalEntry
+pub mod GoalConvergence
 pub mod NestedCursor
 pub mod BlockFields
 pub mod ClauseFields
