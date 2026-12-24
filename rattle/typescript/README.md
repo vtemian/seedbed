@@ -886,17 +886,17 @@ inside a speculative decorator survives only when the parser commits to
 that path. Replacing the enclosing context with the inner one in the
 specification broke both success and failure proofs.
 
-The full differential run below is at `4903e180`. Bazel executed the unit
-test target and all 82 Rattle tests passed. The benchmark section records
+The full differential run below is at `c472109a`. Bazel executed the unit
+test target and all 84 Rattle tests passed. The benchmark section records
 the hashes of the executables used for these comparisons.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 11,694 | 9,727 | 21,421/21,421 | 21,421/21,421 |
+| Fixtures and generated cases | 11,754 | 9,771 | 21,525/21,525 | 21,525/21,525 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 12,121 | 10,336 | 22,457/22,457 | 22,457/22,457 |
+| Total | 12,181 | 10,380 | 22,561/22,561 | 22,561/22,561 |
 
 The 38 object cases in `for` initializers test where an unparenthesized
 `in` is allowed. A property initializer resets this restriction. Method
@@ -3039,23 +3039,24 @@ the missing name and reports 1128 at byte 17. This parser stops at
 TypeScript includes them. In `type T = /*c*/ *;` the star node starts
 at byte 15 here and at byte 9 in TypeScript.
 
-At `4903e180` all 52 raw scans in the three additional recovery groups
-below matched. Of the 19 other mismatches, 15 were first diagnostics,
-two were accepted trees and two were acceptance decisions.
+At `c472109a` all 52 raw scans in the three additional recovery groups
+below matched. The remaining 17 differences were 15 first diagnostics
+and two accepted trees.
 
 Run `node oracle.mjs tree contexts ../bazel-bin/typescript/tree`
-to compare six additional cases. At `4903e180` all six raw scans and
+to compare six additional cases. At `c472109a` all six raw scans and
 all six trees or first diagnostics matched. This includes the await
 expression in `await(p); export {};`.
 
 Run `node oracle.mjs tree await-recovery ../bazel-bin/typescript/tree`
-for four additional cases outside the table. At `4903e180` all four raw
-scans matched and all four tree or first diagnostic comparisons differed.
+for four additional cases outside the table. At `c472109a` all four raw
+scans matched. Two first diagnostics matched and two trees differed.
 For `await {}; export {};`, TypeScript returns the export twice with the
 same byte range 10..20. This parser emits one export. Duplicating the
 statement would violate the statement order theorem. For
 `await!x; import await from "m";`, TypeScript reports 1005 at byte 27.
 The build at `4903e180` accepted the import in both TS and TSX.
+The build at `c472109a` reports 1005 at byte 27 in both.
 [AwaitBoundary](specs/AwaitBoundary.antt) now identifies an interior
 script boundary in a marked probe statement with a single identifier or
 simple literal after `await` and `!`, `++`, `--` or `~`. For `await!x;`
@@ -3074,14 +3075,14 @@ The termination proof gives no polynomial time bound.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `4903e180` matched 10 of 18, outside the table above.
+The verified build at `c472109a` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `4903e180` matched 23 of 30, including all
+The verified build at `c472109a` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -3095,7 +3096,7 @@ The verified build at `acee380c` matched 216 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. That build stopped at
 1003 at byte 15. At `de9a68177` all 224 passed the Spark smoke comparison.
-At `4903e180` the verified binary matched all 224 in the main suite.
+At `c472109a` the verified binary matched all 224 in the main suite.
 [JsxOpeningError](specs/JsxOpeningError.antt)
 specifies the limited diagnostic change. The attribute error must be 1003
 at `</`. After the slash, a `>` must occur before another slash and
@@ -4151,19 +4152,19 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.657 | 21.495 | 1.164 | 22.580 | 39.461 | 311.578 |
-| 2 | 8.664 | 21.487 | 1.167 | 22.791 | 38.853 | 296.935 |
+| 1 | 8.653 | 21.385 | 1.147 | 22.574 | 38.822 | 286.603 |
+| 2 | 8.606 | 21.336 | 1.142 | 22.582 | 39.310 | 286.448 |
 
-For `4903e180` the first run varied from 289.571 to 323.038 ms for
-TypeScript and 22.338 to 22.985 ms for Rattle checked parsing. Both
+For `c472109a` the first run varied from 267.656 to 314.006 ms for
+TypeScript and 22.502 to 22.657 ms for Rattle checked parsing. Both
 runs used the same three optimized binaries on the shared host.
 The SHA-256 digests below identify the binaries.
 
 | Binary | SHA-256 |
 | --- | --- |
 | tokens | `73dfa52647d82f44b2e5b9d5d33bb00bd6eb65e67b6819d9296cd6f15d17b4fd` |
-| tree | `d1c1a7c2e4d81acc8cf32058db29e1ac839de4a9fd8ef744398f8eb8c661d2bc` |
-| bench | `9d28dd3cea7dbc31054e35635dfa4ad1bc05a84838c8ad9a96e6d9f592aa770f` |
+| tree | `c0948ef9b6d27f69ffa947da294c1944d39793dafdf933b2f55fa27adb8d797b` |
+| bench | `6412cd0af386069162bd98603fd152ddaa70ef923fdbd6e748db78ac736e7512` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
