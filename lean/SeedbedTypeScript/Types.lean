@@ -1932,7 +1932,7 @@ structure check.heritage_check.Prior where
   repeated : Bool
 
 /-- [seedbed_typescript::check::heritage_check::Stage]
-    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 84:0-91:1 -/
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 85:0-92:1 -/
 @[discriminant isize]
 inductive check.heritage_check.Stage where
 | RepeatExtends : check.heritage_check.Stage
@@ -1943,7 +1943,7 @@ inductive check.heritage_check.Stage where
 | Common : check.heritage_check.Stage
 
 /-- [seedbed_typescript::check::heritage_check::Lead]
-    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 144:0-148:1 -/
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 146:0-150:1 -/
 structure check.heritage_check.Lead where
   node : parser.full.check_stack.Handle
   start : Std.Usize
@@ -2036,7 +2036,7 @@ structure check.parameter_check.Tail where
   key : text.Span
 
 /-- [seedbed_typescript::check::predicate_check::State]
-    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 14:0-18:1 -/
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 15:0-19:1 -/
 @[discriminant isize]
 inductive check.predicate_check.State where
 | Looking : Bool → check.predicate_check.State

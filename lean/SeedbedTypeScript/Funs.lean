@@ -50921,8 +50921,31 @@ def check.heritage_check.earlier_clauses
     check.heritage_check.earlier_clauses_loop 0#usize file owner start word
       { any := false, repeated := false } slot
 
+/-- [seedbed_typescript::check::heritage_check::{impl core::clone::Clone for seedbed_typescript::check::heritage_check::Stage}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 84:9-84:14
+    Visibility: public -/
+def check.heritage_check.Stage.Insts.CoreCloneClone.clone
+  (self : check.heritage_check.Stage) : Result check.heritage_check.Stage := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::heritage_check::{impl core::clone::Clone for seedbed_typescript::check::heritage_check::Stage}]
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 84:9-84:14 -/
+@[reducible]
+def check.heritage_check.Stage.Insts.CoreCloneClone : core.clone.Clone
+  check.heritage_check.Stage := {
+  clone := check.heritage_check.Stage.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::heritage_check::{impl core::marker::Copy for seedbed_typescript::check::heritage_check::Stage}]
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 84:16-84:20 -/
+@[reducible]
+def check.heritage_check.Stage.Insts.CoreMarkerCopy : core.marker.Copy
+  check.heritage_check.Stage := {
+  cloneInst := check.heritage_check.Stage.Insts.CoreCloneClone
+}
+
 /-- [seedbed_typescript::check::heritage_check::stage]:
-    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 93:0-113:1 -/
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 94:0-114:1 -/
 def check.heritage_check.stage
   (tag : parser.full.check_view.Tag) (word : Bool)
   (seen : check.heritage_check.Prior) :
@@ -50950,7 +50973,7 @@ def check.heritage_check.stage
       else ok check.heritage_check.Stage.Common
 
 /-- [seedbed_typescript::check::heritage_check::common]:
-    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 115:0-130:1 -/
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 116:0-131:1 -/
 def check.heritage_check.common
   (xs : parser.full.check_view.ListMeta) :
   Result (Option parser.full.check_stack.Issue)
@@ -50972,7 +50995,7 @@ def check.heritage_check.common
     else ok none
 
 /-- [seedbed_typescript::check::heritage_check::one_base]:
-    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 132:0-142:1 -/
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 133:0-143:1 -/
 def check.heritage_check.one_base
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -50994,8 +51017,31 @@ def check.heritage_check.one_base
         let i ← check.heritage_check.marks.emit_multiple_bases range
         ok (some i)
 
+/-- [seedbed_typescript::check::heritage_check::{impl core::clone::Clone for seedbed_typescript::check::heritage_check::Lead}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 145:9-145:14
+    Visibility: public -/
+def check.heritage_check.Lead.Insts.CoreCloneClone.clone
+  (self : check.heritage_check.Lead) : Result check.heritage_check.Lead := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::heritage_check::{impl core::clone::Clone for seedbed_typescript::check::heritage_check::Lead}]
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 145:9-145:14 -/
+@[reducible]
+def check.heritage_check.Lead.Insts.CoreCloneClone : core.clone.Clone
+  check.heritage_check.Lead := {
+  clone := check.heritage_check.Lead.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::heritage_check::{impl core::marker::Copy for seedbed_typescript::check::heritage_check::Lead}]
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 145:16-145:20 -/
+@[reducible]
+def check.heritage_check.Lead.Insts.CoreMarkerCopy : core.marker.Copy
+  check.heritage_check.Lead := {
+  cloneInst := check.heritage_check.Lead.Insts.CoreCloneClone
+}
+
 /-- [seedbed_typescript::check::heritage_check::finish]:
-    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 150:0-169:1 -/
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 152:0-171:1 -/
 def check.heritage_check.finish
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (lead : check.heritage_check.Lead) (xs : parser.full.check_view.ListMeta)
@@ -51028,7 +51074,7 @@ def check.heritage_check.finish
   | check.heritage_check.Stage.Common => check.heritage_check.common xs
 
 /-- [seedbed_typescript::check::heritage_check::clause]:
-    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 171:0-180:1 -/
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 173:0-182:1 -/
 def check.heritage_check.clause
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (lead : check.heritage_check.Lead) (outer : parser.full.check_stack.Handle) :
@@ -51048,7 +51094,7 @@ def check.heritage_check.clause
       check.heritage_check.finish src file lead xs action
 
 /-- [seedbed_typescript::check::heritage_check::policy]:
-    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 182:0-190:1 -/
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 184:0-192:1 -/
 def check.heritage_check.policy
   (tag : parser.full.check_view.Tag) (word : Bool) : Result (Option Bool) := do
   if word
@@ -51074,7 +51120,7 @@ def check.heritage_check.policy
       else ok none
 
 /-- [seedbed_typescript::check::heritage_check::context]:
-    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 192:0-202:1 -/
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 194:0-204:1 -/
 def check.heritage_check.context
   (file : parser.full.source_file.SourceFile)
   (path : parser.full.check_stack.Stack) :
@@ -51102,7 +51148,7 @@ def check.heritage_check.context
           | some owner => check.heritage_check.policy owner.tag word
 
 /-- [seedbed_typescript::check::heritage_check::report]:
-    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 204:0-220:1 -/
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 206:0-222:1 -/
 def check.heritage_check.report
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (expr : parser.full.check_stack.Handle) (optional : Bool)
@@ -51140,7 +51186,7 @@ def check.heritage_check.report
           ok (some i)
 
 /-- [seedbed_typescript::check::heritage_check::element]:
-    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 222:0-240:1 -/
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 224:0-242:1 -/
 def check.heritage_check.element
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -51180,7 +51226,7 @@ def check.heritage_check.element
             implementation
 
 /-- [seedbed_typescript::check::heritage_check::check_heritage_check]:
-    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 242:0-271:1 -/
+    Source: 'crates/seedbed_typescript/src/check/heritage_check.rs', lines 244:0-273:1 -/
 def check.heritage_check.check_heritage_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -62224,8 +62270,33 @@ def check.predicate_check.marks.emit_missing
   (span : text.Span) : Result parser.full.check_stack.Issue := do
   ok { priority := 199#usize, span }
 
+/-- [seedbed_typescript::check::predicate_check::{impl core::clone::Clone for seedbed_typescript::check::predicate_check::State}::clone]:
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 14:9-14:14
+    Visibility: public -/
+def check.predicate_check.State.Insts.CoreCloneClone.clone
+  (self : check.predicate_check.State) :
+  Result check.predicate_check.State
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::check::predicate_check::{impl core::clone::Clone for seedbed_typescript::check::predicate_check::State}]
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 14:9-14:14 -/
+@[reducible]
+def check.predicate_check.State.Insts.CoreCloneClone : core.clone.Clone
+  check.predicate_check.State := {
+  clone := check.predicate_check.State.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::check::predicate_check::{impl core::marker::Copy for seedbed_typescript::check::predicate_check::State}]
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 14:16-14:20 -/
+@[reducible]
+def check.predicate_check.State.Insts.CoreMarkerCopy : core.marker.Copy
+  check.predicate_check.State := {
+  cloneInst := check.predicate_check.State.Insts.CoreCloneClone
+}
+
 /-- [seedbed_typescript::check::predicate_check::stop]:
-    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 20:0-27:1 -/
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 21:0-28:1 -/
 def check.predicate_check.stop
   (span : text.Span) (state : check.predicate_check.State) :
   Result (Option parser.full.check_stack.Issue)
@@ -62245,7 +62316,7 @@ def check.predicate_check.stop
     else ok none
 
 /-- [seedbed_typescript::check::predicate_check::direct]:
-    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 29:0-34:1 -/
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 30:0-35:1 -/
 def check.predicate_check.direct
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (key : parser.full.check_keys.Key) (param : parser.full.check_stack.Handle) :
@@ -62412,7 +62483,7 @@ def check.predicate_walk.binding
       else ok false
 
 /-- [seedbed_typescript::check::predicate_check::advance]:
-    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 36:0-57:1 -/
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 37:0-58:1 -/
 def check.predicate_check.advance
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (key : parser.full.check_keys.Key) (state : check.predicate_check.State)
@@ -62448,7 +62519,7 @@ def check.predicate_check.advance
       ok (check.predicate_check.State.Rest span b)
 
 /-- [seedbed_typescript::check::predicate_check::resolve]: loop 0:
-    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 63:8-66:9 -/
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 64:8-67:9 -/
 @[rust_loop]
 def check.predicate_check.resolve_loop
   (i : Std.Usize) (src : Slice Std.U8)
@@ -62467,7 +62538,7 @@ def check.predicate_check.resolve_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::check::predicate_check::resolve]:
-    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 59:0-69:1 -/
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 60:0-70:1 -/
 def check.predicate_check.resolve
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (key : parser.full.check_keys.Key) (owner : parser.full.check_stack.Handle) :
@@ -62481,7 +62552,7 @@ def check.predicate_check.resolve
       (check.predicate_check.State.Looking false) slot
 
 /-- [seedbed_typescript::check::predicate_check::subject]:
-    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 71:0-78:1 -/
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 72:0-79:1 -/
 def check.predicate_check.subject
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
@@ -62500,7 +62571,7 @@ def check.predicate_check.subject
       check.predicate_check.stop info.span s
 
 /-- [seedbed_typescript::check::predicate_check::valid_owner]:
-    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 80:0-91:1 -/
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 81:0-92:1 -/
 def check.predicate_check.valid_owner
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -62749,7 +62820,7 @@ def check.predicate_check.valid_owner
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::predicate_check::predicate]:
-    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 93:0-95:1 -/
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 94:0-96:1 -/
 def check.predicate_check.predicate
   (tag : parser.full.check_view.Tag) : Result Bool := do
   match tag with
@@ -62998,7 +63069,7 @@ def check.predicate_check.predicate
   | parser.full.check_view.Tag.QuestionQuestionEqualsToken => ok false
 
 /-- [seedbed_typescript::check::predicate_check::check_predicate_check]:
-    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 97:0-114:1 -/
+    Source: 'crates/seedbed_typescript/src/check/predicate_check.rs', lines 98:0-115:1 -/
 def check.predicate_check.check_predicate_check
   (src : Slice Std.U8) (file : parser.full.source_file.SourceFile)
   (node : parser.full.check_stack.Handle)
