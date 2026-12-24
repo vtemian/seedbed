@@ -630,6 +630,342 @@ def future_scan(target, paths):
         | inr way ↦ inl ({grind}, {grind}) ])""", label="exact")
 
 
+def complex_values(target, paths):
+    tree = "source: &[u8], arena: &Tree"
+    seen = ("source.now", "arena.now", "id")
+    grind = "grind default_tactic"
+    viewed = "(known.expr_view.result, known.expr_view.ensures.model, elim known.match-expr_view.branch ["
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    lib.write_text(link.replace_once(lib.read_text(), needs,
+                                     f"from Rattle.seedbed_python.specs.ComplexValue use NumberWith as NumberIs\n{needs}"))
+    paths(target, "check", "is_number_kind", "fn is_number_kind(kind: LiteralKind) -> bool",
+          "ComplexValue", "Numeric", "numeric_model", (), ("kind",))
+    paths(target, "check", "range_at", "fn range_at(arena: &Tree, id: NodeId) -> TextRange",
+          "TreeReads", "RangeSeen", "range_seen_model", (), ("arena.now", "id"))
+    paths(target, "check", "is_imaginary", "fn is_imaginary(source: &[u8], range: TextRange) -> bool",
+          "ComplexValue", "Imaginary", "complex_imaginary_model", (), ("source.now", "range"))
+    paths(target, "check", "is_number_with", f"fn is_number_with({tree}, id: NodeId, imaginary: bool) -> bool",
+          "ComplexValue", "NumberWith", "number_with_model", (), (*seen, "imaginary"), evidence=f"""{viewed}
+        inl way ↦ inr (way.in-Constant.field-0.kind, {grind}, way.is_number_kind.result,
+            way.is_number_kind.ensures.model, elim way.after-if-is_number_kind.branch [
+                inl hit ↦ inr (hit.if-is_number_kind.is, hit.range_at.result, hit.range_at.ensures.model,
+                    hit.is_imaginary.result, hit.is_imaginary.ensures.model, {grind})
+                | inr off ↦ elim off.not-then-is_number_kind.branch [
+                    inl a ↦ inl (a.if-is_number_kind.is, {grind})
+                    | inr b ↦ inr (b.if-is_number_kind.is, b.range_at.result, b.range_at.ensures.model,
+                        b.is_imaginary.result, b.is_imaginary.ensures.model, {grind}) ] ])
+        | inr way ↦ inl (elim way.in-Negated.is [ inl a ↦ {grind} | inr b ↦
+            elim b [ inl c ↦ {grind} | inr d ↦ {grind} ] ], {grind}) ])""")
+    paths(target, "check", "is_real_part", f"fn is_real_part({tree}, id: NodeId) -> bool",
+          "ComplexValue", "RealPart", "real_part_model", (), seen, evidence=f"""{viewed}
+        inl way ↦ inr (way.in-Negated.field-0, {grind}, subst (NumberIs known.args.source.now known.args.arena.now
+            way.in-Negated.field-0 false) ({grind}) way.is_number_with.ensures.model)
+        | inr rest ↦ elim rest [
+            inl way ↦ inr (known.args.id, {grind}, subst (NumberIs known.args.source.now known.args.arena.now
+                known.args.id false) ({grind}) way.is_number_with-in-Constant.ensures.model)
+            | inr way ↦ inl (elim way.in-Sum.is [ inl a ↦ {grind} | inr b ↦ {grind} ], {grind}) ] ])""")
+    paths(target, "check", "check_complex_value", f"fn check_complex_value({tree}, id: NodeId) -> Result<(), ParseError>",
+          "ComplexValue", "ComplexAt", "complex_value_model", (), seen, evidence=f"""{viewed}
+        inl way ↦ inr ((way.in-Sum.left, (way.in-Sum.right, way.in-Sum.start)), {grind}, way.is_real_part.result,
+            way.is_real_part.ensures.model, elim way.after-if-is_real_part.branch [
+                inl hit ↦ inr (hit.if-is_real_part.is, hit.is_number_with.result, hit.is_number_with.ensures.model,
+                    {grind})
+                | inr off ↦ elim off.not-then-is_real_part.branch [
+                    inl a ↦ inl (a.if-is_real_part.is, {grind})
+                    | inr b ↦ inr (b.if-is_real_part.is, b.is_number_with.result, b.is_number_with.ensures.model,
+                        {grind}) ] ])
+        | inr way ↦ inl (elim way.in-Constant.is [ inl a ↦ {grind} | inr b ↦
+            elim b [ inl c ↦ {grind} | inr d ↦ {grind} ] ], {grind}) ])""")
+
+
+def mark_steps(target, paths):
+    grind = "grind default_tactic"
+    marks = ("marks.old", "marks.new")
+    paths(target, "check", "mark", "fn mark(marks: &mut [bool], id: NodeId)",
+          "MarkOps", "Marked", "marked_model", (), ("marks.old", "id", "marks.new"), unit=True)
+    paths(target, "check", "mark_optional", "fn mark_optional(marks: &mut [bool], id: Option<NodeId>)",
+          "MarkOps", "Optional", "mark_optional_model", (), ("marks.old", "id", "marks.new"), unit=True,
+          evidence=f"""(elim known.after-match-id.branch [
+        inl way ↦ inr (way.in-Some.field-0, way.in-Some.is, subst (MarkedAs known.args.marks.old way.in-Some.field-0)
+            ({grind}) way.mark.ensures.model)
+        | inr way ↦ inl ({grind}, {grind}) ])""")
+    keys = "known.args.source.now known.args.arena.now known.args.keys"
+    offset = "known.loop-offset.offset"
+    loop_steps(target, "check_complex_keys", ("loop-offset = λ _. Unit {0};", """loop-offset = λ now.
+      WalkKeysAt now.source.now now.arena.now now.keys now.offset;"""),
+               ("from Rattle.seedbed_python.specs.VisitOps use WalkKeys as WalkKeysAt",
+                "from Rattle.seedbed_python.specs.VisitOps use begin_keys, more_keys",
+                "from Rattle.seedbed_python.specs.ComplexValue use ComplexAt as ComplexIs",
+                "from Rattle.seedbed_python.specs.MarkOps use Marked as MarkedAs"),
+               (("loop-offset-init", f"begin_keys {keys}"),
+                ("loop-offset-preserved", f"""more_keys {keys} {offset} known.offset.result
+        known.list_item.result known.loop-offset.invariant
+        ({grind}, known.list_item.ensures.value, elim known.after-match-list_item.branch [
+            inl way ↦ inr (way.in-Some.field-0, way.in-Some.is, subst (ComplexIs known.args.source.now
+                known.args.arena.now way.in-Some.field-0) way.in_ok-check_complex_value.is
+                way.check_complex_value.ensures.model)
+            | inr way ↦ inl ({grind}, refl) ]) known.offset.is""")))
+    paths(target, "check", "check_complex_keys",
+          "fn check_complex_keys(source: &[u8], arena: &Tree, keys: NodeList) -> Result<(), ParseError>",
+          "VisitOps", "Keys", "end_keys", ("-in_err-check_complex_value",), ("source.now", "arena.now", "keys"),
+          witnesses=("loop-offset.offset", "loop-offset.invariant"), evidence={
+              "-in_err-check_complex_value": f"""(inr ({grind}, known.in-Some.field-0, {grind},
+        known.in_err-check_complex_value.field-0, subst (ComplexIs known.args.source.now known.args.arena.now
+            known.in-Some.field-0) known.in_err-check_complex_value.is known.check_complex_value.ensures.model, refl))""",
+              "": f"(inl ({grind}, refl))"})
+    listed = "known.args.arena.now known.args.list known.args.marks.old"
+    loop_steps(target, "mark_list", ("loop-offset = λ now. Keeps now.args.marks.old now.marks.old;",
+                                     """loop-offset = λ now. Keeps now.args.marks.old now.marks.old ×
+      WalkMarksAt now.arena.now now.list now.args.marks.old now.offset now.marks.old;"""),
+               ("from Rattle.seedbed_python.specs.MarkOps use WalkMarks as WalkMarksAt",
+                "from Rattle.seedbed_python.specs.MarkOps use begin_marks, more_marks"),
+               (("loop-offset-init", f"({grind}, begin_marks {listed})"),
+                ("loop-offset-preserved", f"""({grind}, more_marks {listed} {offset} known.offset.result
+        known.loop-offset.marks known.after-match-list_item.marks known.list_item.result known.loop-offset.invariant.1
+        ({grind}) known.list_item.ensures.value (elim known.after-match-list_item.branch [
+            inl way ↦ inr (way.in-Some.field-0, way.in-Some.is, subst (MarkedAs known.loop-offset.marks
+                way.in-Some.field-0) ({grind}) way.mark.ensures.model)
+            | inr way ↦ inl ({grind}, {grind}) ]) known.offset.is)""")))
+    paths(target, "check", "mark_list", "fn mark_list(arena: &Tree, marks: &mut [bool], list: NodeList)",
+          "MarkOps", "Listed", "end_marks", (), ("arena.now", "list", *marks), unit=True,
+          witnesses=("loop-offset.offset", "loop-offset.marks", "loop-offset.invariant.1"), evidence=f"({grind}) ({grind})")
+
+
+def branches(at, arms, depth=0):
+    name, body = arms[0]
+    if len(arms) == 1:
+        return f"(let {name} = {at} in {body})"
+    rest = f"rest{depth}"
+    if len(arms) == 2:
+        name, last = arms[1]
+        return f"(elim {at} [\n        inl {name} ↦ {body}\n        | inr {name} ↦ {last} ])"
+    return f"(elim {at} [\n        inl {name} ↦ {body}\n        | inr {rest} ↦ {branches(rest, arms[1:], depth + 1)} ])"
+
+
+def visit_steps(target, paths):
+    grind = "grind default_tactic"
+    marks = ("marks.old", "marks.new")
+    seen = "arena: &Tree, marks: &mut [bool]"
+    whole = "\n    source: &[u8],\n    arena: &Tree,\n    marks: &mut [bool],\n"
+    refused = "Result<(), ParseError>"
+    inputs = "known.args.source.now known.args.arena.now"
+    old = "known.args.marks.old"
+    last = "known.end-marks"
+
+    def listed(call, same, there, last=last):
+        return f"(listed_to known.args.arena.now _ _ {old} _ _ _ ({same}) {last} ({there}) {call}.ensures.model)"
+
+    def carried(shape, there, body):
+        return (f"(_, {shape}, sequence_to known.args.arena.now _ _ {old} _ _ _ ({body[0]}) {last} {there}\n"
+                f"            {body[1]})")
+
+    row = {1: "just_one", 2: "both_lists", 4: "four_lists"}
+
+    def unmoved(at, variants):
+        return branches(f"{at}.branch", [("arm", f"(_, arm.in-{name}.is, joined {last} way.marks-is)")
+                                         for name in variants])
+
+    def grouped(at, variants, fields, body, there):
+        arms = []
+        for name in variants:
+            lists = " ".join(f"(arm.{field}-is i).now" for field in fields)
+            arms.append(("arm", carried(f"arm.in-{name}.is", there, (f"λ i. {row[len(fields)]} {lists}", body))))
+        return branches(f"{at}.branch", arms)
+
+    module = branches("known.after-match-module.branch", [
+        ("way", grouped("way.after-match-module-3", ("Module", "Interactive"), ("body",),
+                        "way.mark_list.ensures.model", "way.marks-is")),
+        ("way", unmoved("way.after-match-module-2", ("Expression", "FunctionType")))])
+    quiet = ("Return", "Delete", "Assign", "TypeAlias", "AugAssign", "AnnAssign", "Raise", "Assert", "Import",
+             "ImportFrom", "Global", "Nonlocal", "Expr", "Pass", "Break", "Continue")
+    tried = "(_, way.mark_list-3.ensures.model, (_, way.mark_list-4.ensures.model," \
+            " (_, way.mark_list-5.ensures.model, way.mark_list-6.ensures.model)))"
+    statement = branches("known.after-match-stmt.branch", [
+        ("way", carried("way.in-Match.is", "way.marks-is", ("λ _. just_one way.in-Match.cases",
+                                                              "way.mark_list.ensures.model"))),
+        ("way", grouped("way.after-match-stmt-5", ("FunctionDef", "AsyncFunctionDef", "ClassDef", "With", "AsyncWith"),
+                        ("body",), "way.mark_list-2.ensures.model", "way.marks-is")),
+        ("way", grouped("way.after-match-stmt-4", ("For", "AsyncFor", "While", "If"), ("body", "orelse"),
+                        "way.mark_branches.ensures.model.1", "way.marks-is")),
+        ("way", grouped("way.after-match-stmt-3", ("Try", "TryStar"), ("body", "handlers", "orelse", "finalbody"),
+                        tried, "way.marks-is")),
+        ("way", unmoved("way.after-match-stmt-2", quiet))])
+
+    def worked(shape, body):
+        return (f"(work_to {inputs} _ {old} _ _ _ _ _ _ {shape} {last} way.marks-is way.value-is\n"
+                f"            ({body}))")
+
+    several = [("arm", worked(f"arm.in-{name}.is",
+                              f"{listed('way.mark_list-2', 'λ i. (arm.patterns-is i).now', 'refl', 'refl')}, refl"))
+               for name in ("MatchSequence", "MatchOr")]
+    pattern = branches("known.after-match-pattern.branch", [
+        ("way", worked("way.in-MatchValue.is", "way.check_complex_value.ensures.model, refl")),
+        ("way", worked("way.in-MatchMapping.is",
+                       "way.mark_list.ensures.model, way.check_complex_keys.ensures.model")),
+        ("way", worked("way.in-MatchClass.is", "_, way.mark_list-in-MatchClass.ensures.model,"
+                       " way.mark_list-in-MatchClass-2.ensures.model, refl")),
+        ("way", worked("way.in-MatchAs.is", "way.mark_optional.ensures.model, refl")),
+        ("way", branches("way.after-match-pattern-3.branch", several)),
+        ("way", branches("way.after-match-pattern-2.branch", [("arm", worked(f"arm.in-{name}.is", "refl, refl"))
+                                                              for name in ("MatchSingleton", "MatchStar")]))])
+
+    def kinded(shape, body):
+        return f"(kind_to {inputs} _ {old} _ _ _ _ {shape} {last} way.marks-is ({body}))"
+
+    kind = branches("known.match-kind.branch", [
+        *(("way", kinded(f"way.in-{name}.is", f"way.{call}.ensures.model, refl"))
+          for name, call in (("Mod", "mark_module"), ("Stmt", "mark_statement"), ("MatchCase", "mark_case"),
+                             ("ExceptHandler", "mark_handler"))),
+        ("way", branches("way.in-Expr.is", [("arm", kinded("arm.is", "refl, refl"))] * 9))])
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    lib.write_text(link.replace_once(lib.read_text(), needs, f"""from Rattle.seedbed_python.specs.MarkOps use Listed as ListedAt
+from Rattle.seedbed_python.specs.VisitOps use PatternAt as PatternIs, listed_to, sequence_to, work_to, kind_to,
+    seen_kind, shown_none, joined, just_one, both_lists, four_lists
+{needs}"""))
+    paths(target, "check", "mark_module", f"fn mark_module({seen}, module: &Mod)",
+          "VisitOps", "Module", "visit_module_model", (), ("arena.now", "module.now", *marks), unit=True,
+          evidence=module)
+    paths(target, "check", "mark_branches", f"fn mark_branches({seen}, body: NodeList, orelse: NodeList)",
+          "VisitOps", "Branches", "visit_branches_model", (), ("arena.now", "body", "orelse", *marks), unit=True,
+          evidence=f"""(known.borrow-mark_list.new, known.mark_list.ensures.model,
+        subst (ListedAt known.args.arena.now known.args.orelse known.borrow-mark_list.new) ({grind})
+            known.mark_list-2.ensures.model)""")
+    paths(target, "check", "mark_statement", f"fn mark_statement({seen}, stmt: &Stmt)",
+          "VisitOps", "Statement", "visit_statement_model", (), ("arena.now", "stmt.now", *marks), unit=True,
+          evidence=statement)
+    paths(target, "check", "mark_case", f"fn mark_case({seen}, case: &MatchCase)",
+          "VisitOps", "Case", "visit_case_model", (), ("arena.now", "case.now", *marks), unit=True,
+          evidence=f"""(known.borrow-mark.new, known.mark.ensures.model,
+        subst (ListedAt known.args.arena.now known.args.case.now.body known.borrow-mark.new) ({grind})
+            known.mark_list.ensures.model)""")
+    paths(target, "check", "mark_handler", f"fn mark_handler({seen}, handler: &ExceptHandler)",
+          "VisitOps", "Handler", "visit_handler_model", (), ("arena.now", "handler.now", *marks), unit=True,
+          evidence=f"""(known.fields_of-handler.type_, known.fields_of-handler.name,
+        known.fields_of-handler.body, known.fields_of-handler.is, {listed("known.mark_list", "refl", "refl")})""")
+    paths(target, "check", "visit_pattern", f"fn visit_pattern({whole}    pattern: &Pattern,\n) -> {refused}",
+          "VisitOps", "PatternAt", "visit_pattern_model", (), ("source.now", "arena.now", "pattern.now", *marks),
+          evidence=pattern)
+    paths(target, "check", "visit_kind", f"fn visit_kind({whole}    kind: &NodeKind,\n) -> {refused}",
+          "VisitOps", "KindAt", "visit_kind_model", ("-in-Pattern",), ("source.now", "arena.now", "kind.now", *marks),
+          evidence={
+              "-in-Pattern": f"""(_, known.in-Pattern.is, subst (λ new. PatternIs known.args.source.now
+        known.args.arena.now known.in-Pattern.field-0 known.args.marks.old new known.visit_pattern.result) ({grind})
+            known.visit_pattern.ensures.model)""",
+              "": kind})
+    paths(target, "check", "visit_marked", f"fn visit_marked({whole}    index: usize,\n) -> {refused}",
+          "VisitOps", "VisitAt", "visit_model", (), ("source.now", "arena.now", "marks.old", "index", "marks.new"),
+          evidence=f"""(elim known.match-kind_at_index.branch [
+        inl way ↦ seen_kind {inputs} {old} known.args.index _ _ _ _ _ _ way.in-Some.field-0
+            known.kind_at_index.ensures.value way.in-Some.is {last} way.marks-is way.value-is
+            way.visit_kind.ensures.model
+        | inr way ↦ inl (shown_none _ _ known.kind_at_index.ensures.value way.in-None.is,
+            joined {last} way.marks-is, way.value-is) ])""")
+
+
+def mark_loops(target, paths):
+    grind = "grind default_tactic"
+    inputs = "known.args.source.now known.args.arena.now"
+    old = "known.args.marks.old"
+    changes = ("source.now", "arena.now", "marks.old", "marks.new")
+    seen = "source: &[u8], arena: &Tree"
+    refused = "Result<(), ParseError>"
+    parts = "Rattle.seedbed_python.specs.ComplexParts"
+    scans = "Rattle.seedbed_python.specs.MarkScan"
+    loop_steps(target, "fresh_marks", ("× Empty now.marks;", """× Empty now.marks ×
+      WalkFreshMarks now.args.count now.index now.marks;"""),
+               (f"from {parts} use WalkFresh as WalkFreshMarks", f"from {parts} use begin_fresh, more_fresh, blank_push"),
+               (("loop-index-init", f"""({grind}, {grind}, {grind},
+        begin_fresh known.args.count known.new-marks.result ({grind}))"""),
+                ("loop-index-preserved", f"""({grind}, {grind},
+        blank_push known.loop-index.marks known.borrow-push.new known.loop-index.invariant.2 ({grind}),
+        more_fresh known.args.count known.loop-index.index known.index.result known.loop-index.marks
+            known.borrow-push.new known.loop-index.invariant.3 known.loop-index-test.is
+            (grind only (known.ranges.count, known.wide_words.address_space)) known.loop-index.invariant.1
+            ({grind}) known.index.is)""")))
+    paths(target, "check", "fresh_marks", "fn fresh_marks(count: usize) -> Vec<bool>",
+          "ComplexParts", "Fresh", "end_fresh", (), ("count",),
+          witnesses=("loop-index.index", "loop-index.invariant.3"))
+    paths(target, "check", "count_marked", "fn count_marked(marks: &[bool]) -> usize",
+          "MarkCount", "Counted", "count_model", (), ("marks.now",))
+    spot = f"({grind}, known.index.is, {grind}, {grind})"
+    visiting = f"{inputs} known.loop-index.marks known.index.result"
+    scanning = f"{inputs} known.loop-changed.marks"
+    scanned = "known.borrow-scan_marked.new"
+    loop_steps(target, "scan_marked", ("× Keeps now.args.marks.old now.marks.old;", """× Keeps now.args.marks.old now.marks.old ×
+      WalkScanAt now.source.now now.arena.now now.args.marks.old now.index now.marks.old;"""),
+               (f"from {scans} use WalkScan as WalkScanAt", f"from {scans} use begin_scan_marks, skip_scan_marks, more_scan_marks,\n    ScanAt as ScannedMarks, WalkScan as WalkScanAt",
+                "from Rattle.seedbed_python.specs.VisitOps use VisitAt as VisitedAt"),
+               (("loop-index-init", f"""({grind}, {grind},
+        begin_scan_marks {inputs} {old} known.len-index.result ({grind}))"""),
+                ("loop-index-preserved", f"""({grind}, {grind}, elim known.if-marks.branch [
+        inl way ↦ more_scan_marks {inputs} {old} known.loop-index.index known.index.result known.loop-index.marks
+            known.if-marks.marks known.loop-index.invariant.2 {spot}
+            (subst (λ new. VisitedAt {visiting} new (Ok tt)) ({grind})
+                (subst (VisitedAt {visiting} way.borrow-visit_marked.new) way.in_ok-visit_marked.is
+                    way.visit_marked.ensures.model))
+        | inr way ↦ subst (WalkScanAt {inputs} {old} known.index.result) ({grind})
+            (skip_scan_marks {inputs} {old} known.loop-index.index known.index.result known.loop-index.marks
+                known.loop-index.invariant.2 {spot}) ])""")))
+    paths(target, "check", "scan_marked", f"fn scan_marked({seen}, marks: &mut [bool]) -> {refused}",
+          "MarkScan", "ScanAt", "end_scan_marks", ("-in_err-visit_marked",), changes,
+          witnesses=("loop-index.index", "loop-index.marks", "loop-index.invariant.2"), evidence={
+              "-in_err-visit_marked": f"""(inr (known.index.result, {spot}, known.in_err-visit_marked.field-0,
+        subst (λ new. VisitedAt {visiting} new (Err known.in_err-visit_marked.field-0)) ({grind})
+            (subst (VisitedAt {visiting} known.borrow-visit_marked.new) known.in_err-visit_marked.is
+                known.visit_marked.ensures.model), refl))""",
+              "": f"(inl ({grind}, {grind}, refl))"})
+    loop_steps(target, "grow_marks", ("× now.before ≤ length now.marks.old;", """× now.before ≤ length now.marks.old ×
+      WalkGrowAt now.source.now now.arena.now now.args.marks.old now.marks.old now.before now.changed;"""),
+               (f"from {scans} use WalkGrow as WalkGrowAt", f"from {scans} use begin_grow, more_grow"),
+               (("loop-changed-init", f"""({grind}, {grind}, {grind},
+        begin_grow {inputs} {old} known.count_marked-before.result known.count_marked-before.ensures.model)"""),
+                ("loop-changed-preserved", f"""({grind}, {grind}, {grind},
+        more_grow {inputs} {old} known.loop-changed.marks {scanned} known.loop-changed.before
+            known.count_marked-after.result known.loop-changed.changed _ known.loop-changed.invariant.3
+            known.loop-changed-test.is (subst (ScannedMarks {scanning} {scanned}) known.in_ok-scan_marked.is
+                known.scan_marked.ensures.model) known.count_marked-after.ensures.model ({grind}))""")))
+    paths(target, "check", "grow_marks", f"fn grow_marks({seen}, marks: &mut [bool]) -> {refused}",
+          "MarkScan", "GrowAt", "end_grow", ("-in_err-scan_marked",), changes,
+          witnesses=("loop-changed.marks", "loop-changed.before", "loop-changed.changed", "loop-changed.invariant.3"),
+          evidence={
+              "-in_err-scan_marked": f"""(inr (known.loop-changed-test.is, known.in_err-scan_marked.field-0,
+        subst (λ new. ScannedMarks {scanning} new (Err known.in_err-scan_marked.field-0)) ({grind})
+            (subst (ScannedMarks {scanning} {scanned}) known.in_err-scan_marked.is known.scan_marked.ensures.model),
+        refl))""",
+              "": f"(inl ({grind}, {grind}, refl))"})
+    looked = "known.kind_at_index.ensures.value"
+    others = branches("way.in_default.is", [
+        ("arm", f"pattern_absent _ _ way.in-Some.field-0 _ {looked} way.in-Some.is arm.is refl")] * 13)
+    missed = branches("known.not-in-Some.branch", [
+        ("way", f"pattern_none _ _ {looked} way.in-None.is"), ("way", others)])
+    loop_steps(target, "has_pattern", ("loop-index = λ _. Unit {0};", """loop-index = λ now.
+      WalkPatternsAt now.arena.now now.index;"""),
+               (f"from {parts} use WalkPatterns as WalkPatternsAt", f"from {parts} use begin_patterns, more_patterns, pattern_here, pattern_absent,\n    pattern_none, Fresh as FreshMarks",
+                f"from {scans} use GrowAt as GrownAt"),
+               (("loop-index-init", "begin_patterns known.args.arena.now"),
+                ("loop-index-preserved", f"""more_patterns known.args.arena.now known.loop-index.index known.index.result
+        known.loop-index.invariant ({grind}) {missed} known.index.is""")))
+    paths(target, "check", "has_pattern", "fn has_pattern(arena: &Tree) -> bool",
+          "ComplexParts", "Patterned", "end_patterns", ("-in-Pattern",), ("arena.now",),
+          witnesses=("loop-index.index", "loop-index.invariant"), evidence={
+              "-in-Pattern": f"""(inr ({grind}, pattern_here _ _ known.in-Some.field-0 known.in-Pattern.field-0
+        known.kind_at_index.ensures.value known.in-Some.is known.in-Pattern.is, refl))""",
+              "": f"(inl ({grind}, refl))"})
+    found = "known.has_pattern.result, known.has_pattern.ensures.model"
+    planted = f"""{found}, inr (known.if-not-has_pattern.is, known.fresh_marks-marks.result,
+        subst (λ count. FreshMarks count known.fresh_marks-marks.result) ({grind}) known.fresh_marks-marks.ensures.model"""
+    grown = "known.deref_mut-2.result.new"
+    paths(target, "check", "check_complex_parts", f"fn check_complex_parts({seen}) -> {refused}",
+          "ComplexParts", "Complex", "complex_parts_model", ("-then-not-has_pattern", "-then-root-len"),
+          ("source.now", "arena.now"), evidence={
+              "-then-not-has_pattern": f"({found}, inl (known.if-not-has_pattern.is, refl))",
+              "-then-root-len": f"({planted}, inl ({grind}, refl)))",
+              "": f"""({planted}, inr ({grind}, {grown}, subst (λ old. GrownAt {inputs} old {grown}
+        known.grow_marks.result) ({grind}) known.grow_marks.ensures.model)))"""}, label="exact")
+
+
 def digit_loop(target, paths):
     home = "Rattle.seedbed_python.specs.DigitLoop"
     invariant = target / "proofs/Invariants.antt"
@@ -704,7 +1040,7 @@ def checked_pass(target, paths):
     parser = "known.parse-arena.result known.parse-arena.ensures.line"
     success = """(λ a ok. (known.check.result,
     subst (λ tree. Check known.args.tokens.now tree known.check.result)
-        (grind only (ok, known.in_ok-arena.is)) known.check.ensures.model, λ yes. grind default_tactic))"""
+        (grind only (ok, known.in_ok-arena.is)) known.check.ensures.model, λ hit. grind default_tactic))"""
     evidence = {
         "-in_err-arena": parser + " (λ a ok. absurd (grind only (ok, known.in_err-arena.is)))",
         "-in_err-check": f"{parser} {success}",
@@ -725,7 +1061,7 @@ def checked_batches(target, paths):
           ("tokens.now", "arena.now"), label="plain")
     passed = """((λ e err. absurd (grind only (err, known.in_ok-arena.is))), λ a ok.
     (known.check.result, subst (λ tree. BatchCheck known.args.tokens.now tree known.check.result)
-        (grind only (ok, known.in_ok-arena.is)) known.check.ensures.plain, λ yes. grind default_tactic))"""
+        (grind only (ok, known.in_ok-arena.is)) known.check.ensures.plain, λ hit. grind default_tactic))"""
     failed = """((λ e err. grind only (err, known.in_err-arena.is)),
     λ a ok. absurd (grind only (ok, known.in_err-arena.is)))"""
     signature = "pub fn parse_checked(source: &[u8], tokens: &[Token]) -> Result<Tree, ParseError>"

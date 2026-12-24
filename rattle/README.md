@@ -3863,7 +3863,16 @@ trees with list items or a root outside the arena. `linked/TreeViews.antt`
 states what each tree lookup reads, and `linked/TreeReads.antt` proves
 that the extracted lookups read the same. `linked/FutureScan.antt`
 follows the statements after the docstring up to the first one that is
-no future import. The complex part check remains open for general input.
+no future import.
+
+`check_complex_parts` matches on every source and tree, including cyclic
+trees, unreachable patterns and a root outside the arena.
+`linked/ComplexValue.antt` covers the value and key checks.
+`linked/VisitOps.antt` gives the marks and the verdict of one visit, for
+every kind of node. `linked/MarkScan.antt` follows the descending scan and
+its repetition until the number of marks stops changing, and
+`linked/ComplexParts.antt` composes them. The contracts of `check` and
+`parse_checked` do not use these results for general input yet.
 
 ## Comparing the two Rattle builds
 

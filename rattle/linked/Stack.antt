@@ -39,7 +39,7 @@ set_path a f (cons y ys) zero x = refl
 set_path a f (cons y ys) (suc i) x = ap (λ rest. f y ∷ rest) (set_path a f ys i x)
 
 mod _ {A : Type 0} (a : Coded A) where
-  abbrev vec : Coded (Vec A)
+  abbrev pub vec : Coded (Vec A)
   vec = Vec-coded ⦃cα = a⦄
 
   abbrev back : Coded (A → Vec A)
