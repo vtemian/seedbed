@@ -119,6 +119,10 @@ method/method_check__21.ts	ts	class_body.braces	method_check.generator_name	11:2
 method/method_check__22.ts	ts	class_body.braces	method_check.generator_name	pass
 method/method_check__23.tsx	tsx	class_body.braces	method_check.generator_name	11:22
 method/method_check__24.tsx	tsx	class_body.braces	method_check.generator_name	pass
+generator/generator_check__1.ts	ts	class_body.braces	generator_check.ambient	18:19
+generator/generator_check__2.ts	ts	class_body.braces	generator_check.ambient	pass
+generator/generator_check__3.tsx	tsx	class_body.braces	generator_check.ambient	18:19
+generator/generator_check__4.tsx	tsx	class_body.braces	generator_check.ambient	pass
 jsx/duplicate_jsx_attribute__1.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	9:10
 jsx/duplicate_jsx_attribute__2.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	pass
 jsx/duplicate_jsx_attribute__3.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	29:35
