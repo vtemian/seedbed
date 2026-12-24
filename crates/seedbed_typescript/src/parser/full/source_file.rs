@@ -10,7 +10,6 @@ use crate::trace::Trace;
 pub struct SourceFile {
     source_kind: FileKind,
     range: Span,
-    parser: Parser,
     list: Items,
     last: Span,
     hints: Hints,
@@ -18,6 +17,7 @@ pub struct SourceFile {
     module_kind: Indicator,
     decision: Option<Reparse>,
     again: bool,
+    parser: Parser,
 }
 
 impl SourceFile {
@@ -97,7 +97,6 @@ fn finish(src: &[u8], table: &Table, selected: Selected, hints: Hints) -> Source
             start: 0,
             stop: src.len(),
         },
-        parser: selected.state,
         list: selected.statements,
         last: selected.eof,
         hints,
@@ -105,6 +104,7 @@ fn finish(src: &[u8], table: &Table, selected: Selected, hints: Hints) -> Source
         module_kind,
         decision,
         again,
+        parser: selected.state,
     }
 }
 
