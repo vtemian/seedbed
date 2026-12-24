@@ -26,7 +26,7 @@ theorem fold_spec
     (path : (projection (specSource src) file).Path s fs) :
     Implements f.env ⟨n, Full.CheckCursor.path fs⟩ Full.ChoiceParameterCheck.group.entries (fun best => do
       let hit ← check.parameter_check.check_parameter_check src file h s
-      earlier best hit) := by
+      check_stack.earlier best hit) := by
   intro best answer prior
   exact Reports.implements Full.ChoiceParameterCheck.registered (check_parameter_check_using valid incoming path) prior
 

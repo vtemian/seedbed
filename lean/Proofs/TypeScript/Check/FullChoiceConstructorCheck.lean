@@ -29,12 +29,12 @@ theorem check_constructor_check_using
     exact (WP.spec_ok _).mpr .none
   simp only [on, ↓reduceIte]
   apply observe.arm_spec (priority := 102#usize)
-    (read := observe.inner_range file h 1#usize)
+    (g := Full.ChoiceConstructorCheck.group) (n := n) (read := observe.inner_range file h 1#usize)
   · decide
   · exact observe.inner_range_spec (slot := 1#usize) (role := "typeParameters") all incoming
       (by rw [on]; decide)
   apply observe.arm_spec (priority := 103#usize)
-    (read := observe.child_span file h 3#usize)
+    (g := Full.ChoiceConstructorCheck.group) (n := n) (read := observe.child_span file h 3#usize)
   · decide
   · exact observe.child_span_spec (slot := 3#usize) (role := "type") all incoming
       (by rw [on]; rfl)
@@ -56,7 +56,7 @@ theorem fold_spec
     (path : List Full.Ancestor) :
     Implements env ⟨n, path⟩ Full.ChoiceConstructorCheck.group.entries (fun best => do
       let hit ← check_constructor_check file h
-      earlier best hit) := by
+      check_stack.earlier best hit) := by
   intro best answer prior
   exact Reports.implements Full.ChoiceConstructorCheck.registered (check_constructor_check_using all incoming env path) prior
 
