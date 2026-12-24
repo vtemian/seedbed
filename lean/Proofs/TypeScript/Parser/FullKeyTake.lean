@@ -33,8 +33,9 @@ private theorem pop_spec (src : Slice U8) (p : Piece) :
         obtain ⟨byte, advance⟩ := eq
         have width : s.stop.val - s.start.val = s.stop.val - b.next.val + 1 := by scalar_tac
         have cast := core.convert.num.FromU32U8.from_val_eq b.value
-        simp [Part, Piece.view, lift, cast, specSpan, Span.bytes, List.drop_eq_getElem_cons lt,
-          width, byte, advance]
+        simp only [Part, Piece.view, lift, Std.bind_ok, WP.spec_ok, cast, specSpan, Span.bytes, width]
+        rw [List.drop_eq_getElem_cons lt, List.take_succ_cons]
+        rw [← byte, advance]
     · simp [Part, Piece.view, specSpan, Span.bytes,
         show s.stop.val - s.start.val = 0 by scalar_tac]
 

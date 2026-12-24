@@ -73,7 +73,9 @@ theorem scalar_spec (src : Slice U8) (pos stop : Usize) :
   generalize replayName (specSource src) pos.val stop.val = xs at h ⊢
   cases h with
   | none => exact (WP.spec_ok _).mpr .none
-  | some h _ => exact (WP.spec_ok _).mpr (.some ⟨_, h, rfl⟩)
+  | some h _ =>
+    simp only [initial, ↓reduceIte, Std.bind_ok, WP.spec_ok]
+    exact Valid.some ⟨_, h, rfl⟩
 
 theorem identifier_spec (src : Slice U8) (pos stop : Usize) :
     validated src .Identifier pos stop ⦃ r => Valid src r
@@ -84,6 +86,8 @@ theorem identifier_spec (src : Slice U8) (pos stop : Usize) :
   generalize replayName (specSource src) pos.val stop.val = xs at h ⊢
   cases h with
   | none => exact (WP.spec_ok _).mpr .none
-  | some _ h => exact (WP.spec_ok _).mpr (.some ⟨_, h, rfl⟩)
+  | some _ h =>
+    simp only [initial, ↓reduceIte, Std.bind_ok, WP.spec_ok]
+    exact Valid.some ⟨_, h, rfl⟩
 
 end seedbed_typescript.parser.full.check_keys

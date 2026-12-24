@@ -41,7 +41,7 @@ theorem template_spec (src : Slice U8) (s : text.Span) :
         obtain ⟨_, ⟨first, last, hf, hl, hr⟩, _⟩ := replay actual literal rfl hs
         simp only [same_span_eq, span, Std.bind_ok]
         by_cases hit : literal.span = specSpan s
-        · simp only [hit, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+        · simp only [hit, decide_true, ↓reduceIte]
           rw [span, hit] at hf hl
           apply WP.spec_bind (width_eq actual.delimiter)
           intro count hc
@@ -58,8 +58,9 @@ theorem template_spec (src : Slice U8) (s : text.Span) :
           step as ⟨a, ha⟩
           step as ⟨b, hb⟩
           rw [show a = first by scalar_tac, show b = last by scalar_tac]
-          exact (WP.spec_ok _).mpr (.some ⟨_, steps, rfl⟩)
-        · simp only [hit, decide_false, Bool.not_false, ↓reduceIte]
+          simp only [initial, Std.bind_ok, WP.spec_ok]
+          exact Valid.some ⟨_, steps, rfl⟩
+        · simp only [hit, decide_false, ↓reduceIte]
           exact (WP.spec_ok _).mpr .none
       · contradiction
 

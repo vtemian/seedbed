@@ -8,10 +8,9 @@ open Spec.TypeScript
 theorem same_span_eq (a b : text.Span) :
     same_span a b = ok (decide (specSpan a = specSpan b)) := by
   by_cases first : a.start = b.start
-  · have eq : a.start.val = b.start.val := by rw [first]
-    simp [same_span, specSpan, first, eq, UScalar.eq_equiv]
+  · simp [same_span, specSpan, first, UScalar.eq_equiv]
   · have ne : a.start.val ≠ b.start.val := by scalar_tac
-    simp [same_span, specSpan, first, ne, UScalar.eq_equiv]
+    simp [same_span, specSpan, first, ne]
 
 theorem quoted_spec (src : Slice U8) (s : text.Span) :
     quoted src s ⦃ r => Valid src r
@@ -44,15 +43,16 @@ theorem quoted_spec (src : Slice U8) (s : text.Span) :
         obtain ⟨_, first, last, hf, hl, hr⟩ := replay actual literal rfl hs
         simp only [same_span_eq, span, Std.bind_ok]
         by_cases hit : literal.span = specSpan s
-        · simp only [hit, decide_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+        · simp only [hit, decide_true, ↓reduceIte]
           have bounds := span.trans hit
           simp only [specSpan, Span.mk.injEq] at bounds
           have max := first.hmax
           step as ⟨a, ha⟩
           step as ⟨b, hb⟩
           rw [show a = first by scalar_tac, show b = last by scalar_tac]
-          exact (WP.spec_ok _).mpr (.some ⟨_, Steps.quoted hr, rfl⟩)
-        · simp only [hit, decide_false, Bool.not_false, ↓reduceIte]
+          simp only [initial, Std.bind_ok, WP.spec_ok]
+          exact Valid.some ⟨_, Steps.quoted hr, rfl⟩
+        · simp only [hit, decide_false, ↓reduceIte]
           exact (WP.spec_ok _).mpr .none
       · contradiction
 
@@ -67,7 +67,10 @@ theorem continuation_eq (src : Slice U8) (pos : Usize) :
     | none => contradiction
     | some v =>
       have byte : v.value.val = _ := congrArg ByteStep.value (Option.some.inj hb)
-      simp [← byte, UScalar.eq_equiv]
+      simp [UScalar.eq_equiv]
+      apply Bool.eq_iff_iff.mpr
+      simp only [decide_eq_true_eq, beq_iff_eq]
+      rw [byte]
 
 theorem width_eq (d : scanner.template.TemplateDelimiter) :
     width d ⦃ n => n.val = (scanner.template.specDelimiter d).bytes.length ⦄ := by
