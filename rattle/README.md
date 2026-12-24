@@ -2806,6 +2806,13 @@ leave the cursor unchanged. In the latter case the template loop
 starts at that cursor with the state returned by the first loop.
 A missing template opener also prevents concatenation.
 
+`linked/StringEntry.antt` compares `parse_strings` through descent,
+lookup, dispatch and the memo write. A saved result needs no token
+condition. An unknown entry accepts an isolated plain string or
+the fallback above. The fast path checks the next token for both
+`String` and `FstringStart`. A following `TstringStart` does not
+disable the fast path.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current

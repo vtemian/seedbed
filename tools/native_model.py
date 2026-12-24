@@ -4587,6 +4587,33 @@ def name_actions(target):
           evidence={**skip, "-in_err-name": called, "": called})
 
 
+def string_entry(target):
+    header = "fn single_string(state: &Parser, pos: usize) -> bool"
+    paths(target, "parser/string", "single_string", header, "StringEntry", "Single", "single_string_model",
+          (), ("state.now", "pos"))
+    calls = {
+        "-then-single_string": "(inl (grind default_tactic, known.parse_string.ensures.model))",
+        "": "(inr (grind default_tactic, known.strings_full.ensures.model))",
+    }
+    paths(target, "parser/string", "strings_raw", pattern_signature("strings_raw"), "StringEntry", "Raw",
+          "strings_raw_model", ("-then-single_string",), MEMO_ARGS[:-1], recursive=True, evidence=calls,
+          witnesses=("single_string.result", "single_string.ensures.model"))
+    header = memo_signature("memo_dispatch")
+    block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
+    arms = re.findall(r"(Memoized::\w+) =>", block)
+    if len(arms) != 14 or arms.count("Memoized::Strings") != 1:
+        raise ValueError("unexpected string dispatch")
+    child = dispatch_proof(arms, "Strings", "strings_raw")
+    paths(target, "parser", "memo_dispatch", header, "StringEntry", "Dispatch", "dispatch_strings",
+          (), MEMO_ARGS, recursive=True, label="strings", evidence=f"({child})")
+    paths(target, "parser", "memoized", memo_signature("memoized"), "StringEntry", "Lookup", "lookup_strings",
+          ("-in_err-found",), MEMO_ARGS, recursive=True, label="strings", evidence=memo_evidence("strings"),
+          witnesses=("memo_get.result", "memo_get.ensures.model"))
+    paths(target, "parser/string", "parse_strings", pattern_signature("parse_strings"),
+          "StringEntry", "Strings", "strings_entry_model", ("-in_err-budget",), MEMO_ARGS[:-1],
+          recursive=True, label="strings", evidence=depth_evidence("memoized", "known.memoized.ensures.strings refl"))
+
+
 def string_fallback(target):
     failed = "inl (known.in_err-sequence.field-0, known.in_err-sequence.is, refl, known.end-state)"
     matched = "inr (known.in_ok-sequence.field-0, known.in_ok-sequence.is, λ eq. {})"
@@ -6445,7 +6472,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
-               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback",
+               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
@@ -6624,6 +6651,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     string_start(target)
     string_runs(target)
     string_fallback(target)
+    string_entry(target)
     numeric_kind(target)
     numbers(target)
     signed_numbers(target)

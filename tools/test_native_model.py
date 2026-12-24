@@ -3459,6 +3459,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("unicode_marker-returns-clause-model known = marker_model known.args.source.now known.args.range _",
                       self.lib.read_text())
 
+    def test_string_entry_uses_the_single_token_gate_after_a_cold_lookup(self):
+        for name in ("parser", "parser/string"):
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.string_entry(self.root)
+        for name in ("parser", "parser/string"):
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        for suffix in ("-then-single_string", ""):
+            body = proof.split(f"strings_raw-returns{suffix}-clause-model known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.single_string.ensures.model", body)
+            self.assertEqual("known.parse_string.ensures.model" in body, bool(suffix))
+            self.assertEqual("known.strings_full.ensures.model" in body, not suffix)
+        self.assertIn("way.strings_raw.ensures.model", proof)
+        self.assertIn("way.memo_dispatch-found.ensures.strings", proof)
+        self.assertIn("known.memoized.ensures.strings refl", proof)
+
     def test_string_fallback_restarts_templates_only_when_the_first_loop_stalls(self):
         path = "src/parser/string.rt"
         original = (native_model.link.RATTLE / path).read_text()
