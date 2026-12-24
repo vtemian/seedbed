@@ -1,3 +1,5 @@
+import Proofs.TypeScript.Parser.ParserLogical
+import Spec.TypeScript.Full.ReadPrimaries
 import Proofs.TypeScript.Parser.FullLeaves
 open Aeneas Aeneas.Std Result
 
@@ -45,30 +47,30 @@ private theorem either_slash {α : Type} (p q : Prop) [Decidable p] [Decidable q
     (if p then a else if q then a else b) = if p ∨ q then a else b := by
   by_cases hp : p <;> simp [hp]
 
-theorem parse_literal_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem read_literal_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_literal src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .literal ctx q.pos.val) ⦄ := by
-  unfold parse_literal
+    read_literal src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .literal ctx q.pos.val) ⦄ := by
+  unfold read_literal
   split
   next he =>
     have zero : q.depth.val = 0 := by scalar_tac
-    rw [zero, Initial.run, Initial.runFrom_zero, WP.spec_ok]
+    rw [zero, WP.spec_ok]
     exact ⟨.refl h, rfl⟩
   next he =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show q.depth.val ≠ 0 by scalar_tac)
-    rw [hd, Full.run_literal, Full.literalReply, hm, hc]
+    rw [hd, Full.Read.run_literal, Full.Read.literalReply, hm, hc]
     step as ⟨item, hi⟩
-    simp only [specGoal] at hi
+    simp only [specGoal, Full.Read.scan] at hi
     rw [← hi]
     cases item with
     | Err e =>
       rw [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok x =>
-      have hb := scanned_bounds (x := x) hi.symm
-      have lookup := ordinary_literal_spec x ctx _ (full.decode (specSource src) s.nodes.val) hb
+      have hb := reader.scanned_bounds (x := x) hi.symm
+      have lookup := ordinary_literal_spec x ctx _ (full.decode (specSource src.src) s.nodes.val) hb
       cases hl : Full.ordinaryLiterals.find? (fun leaf => (specToken x).kind == leaf.token) with
       | some leaf =>
         rw [hl] at lookup
@@ -88,7 +90,7 @@ theorem parse_literal_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         by_cases hs : (specToken x).kind = .slash ∨ (specToken x).kind = .slashAssign
         · simp only [ite_eq_left hs]
           step as ⟨item, hi⟩
-          simp only [specGoal] at hi
+          simp only [specGoal, Full.Read.scan] at hi
           rw [← hi]
           cases item with
           | Err e =>
@@ -102,11 +104,20 @@ theorem parse_literal_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
             · simp only [ite_eq_left hit, Full.Leaf.hit]
               refine record_spec (v := .inContext ctx (specSpan y.span)
                 .regularExpressionLiteral (.derived .nil)) h h32 ?_ rfl
-              rw [full.decodeNode, ite_eq_left (scanned_bounds (x := y) hi.symm)]
+              rw [full.decodeNode, ite_eq_left (reader.scanned_bounds (x := y) hi.symm)]
               rfl
             · simp only [ite_eq_right hit, WP.spec_ok]
               exact ⟨.refl h, rfl, rfl⟩
         · simp only [ite_eq_right hs, WP.spec_ok]
           exact ⟨.refl h, rfl, rfl⟩
+
+theorem parse_literal_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    parse_literal src s q ⦃ r out => full.NodePost (specSource src) s r out
+      (Initial.run Full.grammar (specSource src) q.depth.val .literal ctx q.pos.val) ⦄ := by
+  rw [parse_literal]
+  simpa only [reader.Input.run_plain] using
+    read_literal_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.primary
