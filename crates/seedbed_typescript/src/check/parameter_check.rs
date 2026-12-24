@@ -84,7 +84,7 @@ fn scan(file: &SourceFile, node: Handle, slot: usize, list: &ListMeta) -> Option
     None
 }
 
-fn pattern(tag: Tag) -> bool {
+pub(super) fn pattern(tag: Tag) -> bool {
     matches!(tag, Tag::ArrayBindingPattern | Tag::ObjectBindingPattern)
 }
 
@@ -92,7 +92,7 @@ fn parameter(tag: Tag) -> bool {
     matches!(tag, Tag::Parameter)
 }
 
-fn element(tag: Tag) -> bool {
+pub(super) fn element(tag: Tag) -> bool {
     matches!(tag, Tag::BindingElement)
 }
 

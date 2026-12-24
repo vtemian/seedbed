@@ -44,7 +44,7 @@ pub(super) fn has(file: &SourceFile, node: Handle, key: usize) -> bool {
     first(file, node, key).is_some()
 }
 
-fn identifier_tag(tag: Tag) -> bool {
+pub(super) fn identifier_tag(tag: Tag) -> bool {
     matches!(tag, Tag::Identifier)
 }
 

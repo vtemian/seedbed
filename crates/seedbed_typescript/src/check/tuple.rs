@@ -6,7 +6,7 @@ use crate::parser::full::check_view::{Tag, Value, child, field, header, next};
 use crate::text::Span;
 use crate::token::TokenKind;
 
-fn tuple(tag: Tag) -> bool {
+pub(super) fn tuple(tag: Tag) -> bool {
     matches!(tag, Tag::TupleType)
 }
 
@@ -22,19 +22,19 @@ fn optional(tag: Tag) -> bool {
     matches!(tag, Tag::OptionalType)
 }
 
-fn array(tag: Tag) -> bool {
+pub(super) fn array(tag: Tag) -> bool {
     matches!(tag, Tag::ArrayType)
 }
 
-fn grouped(tag: Tag) -> bool {
+pub(super) fn grouped(tag: Tag) -> bool {
     matches!(tag, Tag::ParenthesizedType)
 }
 
-fn operator(tag: Tag) -> bool {
+pub(super) fn operator(tag: Tag) -> bool {
     matches!(tag, Tag::TypeOperator)
 }
 
-fn readonly_token(kind: TokenKind) -> bool {
+pub(super) fn readonly_token(kind: TokenKind) -> bool {
     matches!(kind, TokenKind::KwReadonly)
 }
 
@@ -73,13 +73,13 @@ fn eligible(file: &SourceFile, node: Handle, only_rest: bool) -> bool {
     }
 }
 
-enum Work {
+pub(super) enum Work {
     End,
     Visit(Handle, Box<Self>),
     Children(Handle, Cursor, bool, Box<Self>),
 }
 
-fn release(mut work: Work) {
+pub(super) fn release(mut work: Work) {
     loop {
         work = match work {
             Work::End => return,

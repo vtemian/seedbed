@@ -24,7 +24,7 @@ fn restricted(tag: Tag, span: Span) -> Option<Issue> {
     None
 }
 
-fn placed(a: Span, b: Span) -> bool {
+pub(super) fn placed(a: Span, b: Span) -> bool {
     a.start == b.start && a.stop == b.stop
 }
 
