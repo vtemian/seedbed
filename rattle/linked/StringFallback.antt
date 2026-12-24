@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌
 from ml.Aeneas.Std.Alloc.Vec.Root use Vec-deref
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded
 from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-eq_of_val_eq, inst_decidable_eq_u_scalar_1
@@ -7,8 +7,8 @@ from ml.Init.Core use ite-eq_left, ite-eq_right
 from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt
 from ml.Proofs.Parser.TotalA use strings_full-eq_def, template-strings-eq_def
 from ml.SeedbedPython.FunsPart001 use concatenate_strings, concatenate_tstrings
-from ml.SeedbedPython.FunsPart024 use parse-fstring, parse-tstring, strings_full, template-strings
-from ml.SeedbedPython.Types use TokenKind-fstring_start-con as fs, TokenKind-tstring_start-con as ts
+from ml.SeedbedPython.FunsPart024 use parse-tstring, strings_full, template-strings
+from ml.SeedbedPython.Types use TokenKind-tstring_start-con as ts
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -16,20 +16,22 @@ from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, match_code, NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
+from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact
-from Rattle.seedbed_python.specs.FileTail use empty, empty_eq, hit
+from Rattle.seedbed_python.specs.FileTail use empty, empty_eq, hit, deref
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+from Rattle.seedbed_python.specs.JoinedParts use Concat
 from Rattle.seedbed_python.specs.KeywordRules use miss
 from Rattle.seedbed_python.specs.Opening use Condition
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.PassStatements use start
 from Rattle.seedbed_python.specs.Repeat use Compare
 from Rattle.seedbed_python.specs.RepeatStep use Program
-from Rattle.seedbed_python.specs.Setup use from_lt
-from Rattle.seedbed_python.specs.Steps use Run, Passed, attempt, chain
+from Rattle.seedbed_python.specs.Setup use from_lt, to_lt
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
-from Rattle.seedbed_python.specs.StringRuns use parts, templates, Plain, RepeatParts, RepeatTemplates
+from Rattle.seedbed_python.specs.StringRuns use parts, templates, Parts, RepeatParts, RepeatTemplates
 from Rattle.seedbed_python.specs.Wildcard use Miss, absent
 from RattleGenerated.Prelude use Ok, Err, List, [], ◌⊎◌, inl, inr
 from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
@@ -37,40 +39,35 @@ from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
 abbrev Tail : Type 0
 Tail = Bytes → Count → Count → model.Sequence → model.Parser → Run match_code
 
-mod _ (k : Program) (next : Rule) where
-  abbrev Result : Evidence
-  Result xs old new i d r = (mid : Parser) × (out : Answer) ×
-      Compare k xs old d (start i) mid out × ((q : Seq) → out ≡ Ok q → q.end ≡ i) ×
-      (((e : rt.error-ParseError) × (out ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
-       ((q : Seq) × (out ≡ Ok q) × (q.end ≡ i → Exact next xs mid new i d r)))
+abbrev After : Parser → Parser → Answer → NativeStep → (Seq → Type 0) → Type 0
+After mid new out r P =
+    ((e : rt.error-ParseError) × (out ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+    ((q : Seq) × (out ≡ Ok q) × P q)
 
+mod _ (k : Program) where
   abbrev run : Tail → Rule
   run tail src s p d = attempt model.Sequence-coded match_code (tail src p d)
       (k.1 src s d record { items = empty; end = p })
 
-  pub compare : (f : Rule) (tail : Tail) → f ≡ run tail →
-      ((src : Bytes) (p d : Count) (q : model.Sequence) (s : model.Parser) →
-          count q.end ≡ count p → tail src p d q s ≡ next src s p d) →
-      (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) → Result xs old new i d r →
+  compare : (f : Rule) (tail : Tail) → f ≡ run tail →
+      (xs : List ℕ) (old mid new : Parser) (i d : ℕ) (r : NativeStep) (out : Answer) →
+      Compare k xs old d (start i) mid out → (P : Seq → Type 0) → After mid new out r P →
+      ((src : Bytes) (s : model.Parser) (p b : Count) (z : model.Sequence) → xs ≡ source src →
+          mid ≡ project.parser-Parser s → i ≡ count p → d ≡ count b → out ≡ Ok (project.parser-Sequence z) →
+          P (project.parser-Sequence z) → Agrees match_code hit (tail src p b z s) r new) →
       Exact f xs old new i d r
-  compare f tail eq same_end xs old new i d r h src s p b bytes same pos budget =
+  compare f tail eq xs old mid new i d r out loop P after next src s p b bytes same pos budget =
       let q : model.Sequence = record { items = empty; end = p } in
       let seed : start i ≡ project.parser-Sequence q = λ j. record { items = empty_eq j; end = pos j } in
-      let P = λ (z : Seq). (z.end ≡ i) × Exact next xs h.0 new i d r in
-      let post : Passed P r new h.0 h.1 = elim h.4 [
-        | inl bad ↦ subst (Passed P r new h.0) (sym bad.1) (bad.2, bad.3)
-        | inr ok ↦
-            let stop = h.3 ok.0 ok.1 in
-            subst (Passed P r new h.0) (sym ok.1) (stop, ok.2 stop)
+      let Q = λ (z : Seq). (out ≡ Ok z) × P z in
+      let post : Passed Q r new mid out = elim after [
+        | inl bad ↦ subst (Passed Q r new mid) (sym bad.1) (bad.2, bad.3)
+        | inr ok ↦ subst (Passed Q r new mid) (sym ok.1) (ok.1, ok.2)
       ] in
-      let a = chain model.Sequence-coded match_code (tail src p b) project.parser-Sequence hit h.0 new r P
-          (k.1 src s b q) h.1 (h.2 src s b q bytes same budget seed) post (λ z t st done.
-            let c = done.1 src t p b bytes st pos budget in
-            (c.0, same_end src p b z t (done.0 ∙ pos) ∙ c.1, c.2)) in
+      let a = chain model.Sequence-coded match_code (tail src p b) project.parser-Sequence hit mid new r Q
+          (k.1 src s b q) out (loop src s b q bytes same budget seed) post
+          (λ z t st done. next src t p b z bytes st pos budget done.0 done.1) in
       (a.0, (λ j. eq j src s p b) ∙ a.1, a.2)
-
-abbrev stop : Rule
-stop src s p d = miss s
 
 abbrev templates_end : Tail
 templates_end src p b q s =
@@ -83,22 +80,20 @@ Template = Claim word_code project.tree-NodeId template-strings (Condition parse
 pub template_fallback : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     (items : Nodes) → items ≡ [] → (mid : Parser) (out : Answer) →
     RepeatTemplates xs old d record { items = items; end = i } mid out →
-    (((e : rt.error-ParseError) × (out ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
-     ((q : Seq) × (out ≡ Ok q) × (q.end ≡ i → Miss mid new r))) → Template xs old new i d r
+    After mid new out r (λ q. q.end ≡ i → Miss mid new r) → Template xs old new i d r
 template_fallback xs old new i d r items empty_items mid out loop after ready =
     let a = subst (λ v. RepeatTemplates xs old d record { items = v; end = i } mid out)
         empty_items loop (inl (ready, tt)) in
-    let h : Result templates stop xs old new i d r =
-        (mid, out, a.0, (λ q ok j. (a.1 tt q ok j).end), elim after [
-          | inl bad ↦ inl bad
-          | inr ok ↦ inr (ok.0, ok.1, λ at src s p b bytes same pos budget.
-              let m = ok.2 at in absent s new r (m.0, m.1 ∙ same))
-        ]) in
-    compare templates stop template-strings templates_end (λ j src s p b. template-strings-eq_def src s p b j)
-        (λ src p b q s eq. ite-eq_left (Eqᵖ Count q.end p) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end p)
-            (≡ᵖ_intro Count q.end p (UScalar-eq_of_val_eq UScalarTy-Usize-con q.end p eq))
-            (Run match_code) (Aeneas-Std-Result-coded ⦃cα = state_code step_code⦄) (miss s) _)
-        xs old new i d r h
+    compare templates template-strings templates_end (λ j src s p b. template-strings-eq_def src s p b j)
+        xs old mid new i d r out a.0 (λ q. q.end ≡ i → Miss mid new r) after
+        (λ src s p b q bytes same pos budget ok found.
+          let at : count q.end ≡ i = λ j. (a.1 tt (project.parser-Sequence q) ok j).end in
+          let m = found at in
+          let z = absent s new r (m.0, m.1 ∙ same) in
+          let eq = UScalar-eq_of_val_eq UScalarTy-Usize-con q.end p (at ∙ pos) in
+          (z.0, ite-eq_left (Eqᵖ Count q.end p) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con q.end p)
+              (≡ᵖ_intro Count q.end p eq) (Run match_code) (Aeneas-Std-Result-coded ⦃cα = state_code step_code⦄)
+              (miss s) _ ∙ z.1, z.2))
 
 abbrev parts_end : Tail
 parts_end src p b q s =
@@ -107,26 +102,40 @@ parts_end src p b q s =
         (template-strings src s p b)
 
 abbrev pub Input : Domain
-Input xs old i d = Condition parse-fstring fs xs old i d × Plain old i × Condition parse-tstring ts xs old i d
+Input xs old i d = Parts xs old i d × Condition parse-tstring ts xs old i d
 
 abbrev pub Full : Evidence
 Full = Claim word_code project.tree-NodeId strings_full Input
 
+abbrev Next : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Seq → Type 0
+Next xs mid new i d r q = ((i < q.end) × Concat xs mid new q.items i q.end r) ⊎
+    ((q.end ≤ i) × Template xs mid new i d r)
+
 pub strings_fallback : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     (items : Nodes) → items ≡ [] → (mid : Parser) (out : Answer) →
     RepeatParts xs old d record { items = items; end = i } mid out → mid.tokens ≡ old.tokens →
-    (((e : rt.error-ParseError) × (out ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
-     ((q : Seq) × (out ≡ Ok q) × (q.end ≡ i → Template xs mid new i d r))) → Full xs old new i d r
+    After mid new out r (Next xs mid new i d r) → Full xs old new i d r
 strings_fallback xs old new i d r items empty_items mid out loop tokens after ready =
     let a = subst (λ v. RepeatParts xs old d record { items = v; end = i } mid out)
-        empty_items loop (inl (ready.0, ready.1)) in
-    let h : Result parts template-strings xs old new i d r =
-        (mid, out, a.0, (λ q ok j. (a.1 ready.1 q ok j).end), elim after [
-          | inl bad ↦ inl bad
-          | inr ok ↦ inr (ok.0, ok.1, λ at. ok.2 at (λ deep bad. ready.2 deep (grind only (tokens, bad))))
-        ]) in
-    compare parts template-strings strings_full parts_end (λ j src s p b. strings_full-eq_def src s p b j)
-        (λ src p b q s eq. ite-eq_right (Nat-Ltᵖ (count p) (count q.end)) (Nat-dec_lt (count p) (count q.end))
-            (λ lt. absurd (grind only (from_lt (count p) (count q.end) lt, eq)))
-            (Run match_code) (Aeneas-Std-Result-coded ⦃cα = state_code step_code⦄) _ (template-strings src s p b))
-        xs old new i d r h
+        empty_items loop ready.0 in
+    compare parts strings_full parts_end (λ j src s p b. strings_full-eq_def src s p b j)
+        xs old mid new i d r out a.0 (Next xs mid new i d r) after
+        (λ src s p b q bytes same pos budget ok found.
+          let test = Nat-Ltᵖ (count p) (count q.end) in
+          let dec = Nat-dec_lt (count p) (count q.end) in
+          let code = Aeneas-Std-Result-coded ⦃cα = state_code step_code⦄ in
+          let v = Vec-deref ⦃cT = word_code⦄ q.items in
+          let left = concatenate_strings src s v p q.end in
+          let right = template-strings src s p b in
+          elim found [
+            | inl more ↦
+                let clear = a.2 refl (project.parser-Sequence q) ok in
+                let z = more.1 clear src s v p q.end bytes same (deref q.items) pos refl in
+                let yes = to_lt (count p) (count q.end) (grind only (more.0, pos)) in
+                (z.0, ite-eq_left test dec yes (Run match_code) code left right ∙ z.1, z.2)
+            | inr stop ↦
+                let z = stop.1 (λ deep bad. ready.1 deep (grind only (tokens, bad)))
+                    src s p b bytes same pos budget in
+                (z.0, ite-eq_right test dec (λ lt. absurd (grind only (from_lt (count p) (count q.end) lt, pos, stop.0)))
+                    (Run match_code) code left right ∙ z.1, z.2)
+          ])

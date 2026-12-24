@@ -3620,7 +3620,10 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"known.{child}-sequence.ensures.model", body)
                 self.assertEqual("known.template_strings.ensures.model" in body, not path and rule == "strings_full")
                 self.assertEqual("known.in_err-sequence.is" in body, path == "-in_err-sequence")
-                self.assertEqual("absurd" in body, path == ("-then-end-pos" if rule == "strings_full" else ""))
+                self.assertEqual("absurd" in body, not path and rule == "template_strings")
+                joins = path == "-then-end-pos" and rule == "strings_full"
+                self.assertEqual("known.concatenate_strings.ensures.model" in body, joins)
+                self.assertEqual("known.deref.ensures.value" in body, joins)
 
     def test_string_runs_keep_the_child_comparison_on_push_and_both_exits(self):
         path = "src/parser/string.rt"

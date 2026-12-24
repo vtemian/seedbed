@@ -2895,11 +2895,12 @@ shape lookup at each of these IDs rules out a joined string.
 When no first part is possible, either loop must return the original
 sequence on success. A child error preserves the state at failure.
 
-`linked/StringFallback.antt` follows `strings_full` when the initial
-token cannot begin a string. The plain loop can fail on depth or
-leave the cursor unchanged. In the latter case the template loop
-starts at that cursor with the state returned by the first loop.
-A missing template opener also prevents concatenation.
+`linked/StringFallback.antt` follows `strings_full` through the end
+of an ordinary string run. An advancing run passes the collected IDs
+and both token positions to `concatenate_strings`. Otherwise the
+template loop starts at the original cursor in the returned state.
+This case requires the template opener to be absent when there is
+depth to read it. Both loops propagate errors.
 
 `linked/StringEntry.antt` compares `parse_strings` through descent,
 lookup, dispatch and the memo write. A saved result needs no token
