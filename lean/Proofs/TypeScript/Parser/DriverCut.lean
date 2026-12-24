@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver
 open Spec.TypeScript
 
 variable {B : Type} {rel : full.Parser → dispatch.Value → B → Nat → Prop}
-  {src : Slice U8} {s t : full.Parser} {q : full.Request} {k : rule.Rule}
+  {src : reader.Input} {s t : full.Parser} {q : full.Request} {k : rule.Rule}
   {a : Initial.Reply B} {d : Nat} {next : Step}
 
 theorem Delivers.tagged (owner : Rule) (label : String) (pos : Nat)

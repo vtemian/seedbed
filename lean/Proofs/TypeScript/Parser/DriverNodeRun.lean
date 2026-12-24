@@ -12,12 +12,12 @@ private theorem nodeType (k : rule.NodeRule) :
   congrArg (fun kind => Initial.Reply (Initial.ResultKind.interpret Full.Node Full.Delimited kind))
     (rule.decode_result (.Node k))
 
-def nodeRun (src : Source) (d : Nat) (k : rule.NodeRule) (ctx : Initial.Context) (pos : Nat) :
+def nodeRun (src : Full.Read.Input) (d : Nat) (k : rule.NodeRule) (ctx : Initial.Context) (pos : Nat) :
     Initial.Reply Full.Node :=
-  cast (nodeType k) (Initial.run (Full.incremental Full.driverRules) src d
+  cast (nodeType k) (Full.Read.run (Full.incremental Full.driverRules) src d
     (rule.decode (.Node k)) ctx pos)
 
-variable {src : Source} {d pos : Nat} {ctx : Initial.Context}
+variable {src : Full.Read.Input} {d pos : Nat} {ctx : Initial.Context}
   {s t : full.Parser} {v : Reply}
 
 def nodeLike : rule.NodeRule → Bool
@@ -52,7 +52,7 @@ def plainNode : rule.NodeRule → Bool
 
 theorem post_node (k : rule.NodeRule) (plain : plainNode k = true) :
     dispatch.StagePost (EntryRel src pos (rule.decode (.Node k))) s v t
-      (Initial.run (Full.incremental Full.driverRules) src d (rule.decode (.Node k)) ctx pos) ↔
+      (Full.Read.run (Full.incremental Full.driverRules) src d (rule.decode (.Node k)) ctx pos) ↔
     dispatch.StagePost (NodeValue src) s v t (nodeRun src d k ctx pos) := by
   cases k <;> first | rfl | contradiction
 
@@ -68,17 +68,17 @@ theorem nodeRun_le {k : rule.NodeRule} {value : Full.Node} {stop : Nat}
     pos ≤ stop := by
   have node : Full.Value (rule.decode (.Node k)) = Full.Node :=
     congrArg (Initial.ResultKind.interpret Full.Node Full.Delimited) (rule.decode_result (.Node k))
-  obtain ⟨_, entry⟩ := cast_hit (a := Initial.run (Full.incremental Full.driverRules)
+  obtain ⟨_, entry⟩ := cast_hit (a := Full.Read.run (Full.incremental Full.driverRules)
     src d (rule.decode (.Node k)) ctx pos) node hit
-  exact Initial.run_hit_le entry
+  exact Full.Read.run_hit_le entry
 
 theorem nodeProgress (k : rule.NodeRule) (strict : Full.ranks.strict (rule.decode (.Node k)) = true) :
     Full.ArrayProgress src (nodeRun src d k ctx) := by
   intro p value q tr valid hit
   have node : Full.Value (rule.decode (.Node k)) = Full.Node :=
     congrArg (Initial.ResultKind.interpret Full.Node Full.Delimited) (rule.decode_result (.Node k))
-  obtain ⟨_, entry⟩ := cast_hit (a := Initial.run (Full.incremental Full.driverRules)
+  obtain ⟨_, entry⟩ := cast_hit (a := Full.Read.run (Full.incremental Full.driverRules)
     src d (rule.decode (.Node k)) ctx p) node hit
-  exact Full.incremental_progress strict valid entry
+  exact Full.Read.incremental_progress strict valid entry
 
 end seedbed_typescript.parser.driver

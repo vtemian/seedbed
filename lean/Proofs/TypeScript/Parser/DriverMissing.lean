@@ -6,12 +6,12 @@ namespace seedbed_typescript.parser.driver
 
 open Spec.TypeScript
 
-theorem missing_expression_spec (src : Slice U8) (s t : full.Parser) (ctx : Initial.Context)
+theorem missing_expression_spec (src : reader.Input) (s t : full.Parser) (ctx : Initial.Context)
     (pos : Usize) (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t) {depth : Nat} :
     missing_expression src t pos ⦃ next => Delivers src depth (nodePost src s
-      (Full.missingExpressionReply (specSource src) ctx pos.val)) next t ⦄ := by
+      (Full.missingExpressionReply src.spec ctx pos.val)) next t ⦄ := by
   unfold missing_expression Full.missingExpressionReply
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hi
   simp only [specGoal, ← hm] at hi
   rw [← hi]

@@ -28,12 +28,12 @@ theorem dispatch.StagePost.cast_failure {A B : Type} {s t : full.Parser} {v : dr
 
 namespace driver
 
-theorem Delivers.forward_failure {B : Type} {src : Slice U8} {s : full.Parser}
+theorem Delivers.forward_failure {B : Type} {src : reader.Input} {s : full.Parser}
     {q : full.Request} {ctx : Initial.Context} {k : rule.Rule}
     {rel : full.Parser → dispatch.Value → B → Nat → Prop} {why : Initial.Failure}
     (ih : Children src q.depth.val) (hm : ctx.mode = specMode s.mode)
-    (hc : EntryContext (specSource src) s (rule.decode k) q.context ctx) (h : s.log.Valid)
-    (eq : Initial.run (Full.incremental Full.driverRules) (specSource src)
+    (hc : EntryContext src.spec s (rule.decode k) q.context ctx) (h : s.log.Valid)
+    (eq : Full.Read.run (Full.incremental Full.driverRules) src.spec
       q.depth.val (rule.decode k) ctx q.pos.val = .fail why) :
     Delivers src (q.depth.val + 1) (relatedPost rel s (.fail why)) (.Call k q .Forward) s := by
   apply Delivers.call (Nat.lt_succ_self _) (ih s q k ctx rfl hm hc h)

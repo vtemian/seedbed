@@ -53,12 +53,12 @@ abbrev relatedPost {B : Type} (rel : full.Parser → dispatch.Value → B → Na
     (s : full.Parser) (a : Initial.Reply B) : Post :=
   fun r out => dispatch.StagePost rel s r out a
 
-abbrev valuePost {B : Type} (src : Slice U8) :=
-  relatedPost (B := B) (dispatch.ValueRel (specSource src))
+abbrev valuePost {B : Type} (src : reader.Input) :=
+  relatedPost (B := B) (dispatch.ValueRel src.spec)
 
-abbrev nodePost (src : Slice U8) := relatedPost (NodeValue (specSource src))
+abbrev nodePost (src : reader.Input) := relatedPost (NodeValue src.spec)
 
-variable {src : Slice U8} {s : full.Parser} {depth : Nat} {step : Step}
+variable {src : reader.Input} {s : full.Parser} {depth : Nat} {step : Step}
   {q : full.Request} {k : rule.Rule} {owner : Rule} {label : String}
   {B : Type} {a b : Initial.Reply B} {rel : full.Parser → dispatch.Value → B → Nat → Prop}
 
@@ -70,9 +70,9 @@ theorem Delivers.mono {Q R : Post} (h : Delivers src depth Q step s)
 
 theorem Children.value (ih : Children src depth) (s : full.Parser) (q : full.Request)
     (k : rule.Rule) (ctx : Initial.Context) (hd : q.depth.val = depth)
-    (hm : ctx.mode = specMode s.mode) (hc : EntryContext (specSource src) s (rule.decode k) q.context ctx) (h : s.log.Valid) :
+    (hm : ctx.mode = specMode s.mode) (hc : EntryContext src.spec s (rule.decode k) q.context ctx) (h : s.log.Valid) :
     enter src s q k ⦃ next t => Delivers src q.depth.val (valuePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
         (rule.decode k) ctx q.pos.val)) next t ⦄ := by
   apply WP.spec_mono (ih s q k ctx hd hm hc h)
   rintro ⟨next, t⟩ start

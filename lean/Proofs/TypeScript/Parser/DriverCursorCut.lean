@@ -30,7 +30,7 @@ end dispatch
 
 namespace driver
 
-variable {src : Slice U8} {pos start d : Nat} {s t : full.Parser}
+variable {src : reader.Input} {pos start d : Nat} {s t : full.Parser}
   {q : full.Request} {k : rule.Rule} {a : Initial.Reply Full.Node} {next : Step}
 
 theorem Delivers.weaken_cursor (le : pos ≤ start)
