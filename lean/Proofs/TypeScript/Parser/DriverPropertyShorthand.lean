@@ -6,29 +6,29 @@ namespace seedbed_typescript.parser.driver.binding_property
 open Spec.TypeScript
 open binding_element (OptionalNode)
 
-theorem call_shorthand (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem call_shorthand (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (savedDots : Option full.Parsed) (dots : Option Full.Node)
     (first : Initial.Derivation) (pos : Nat)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (hd : OptionalNode (specSource src) t savedDots dots)
-    (lo : ∀ v, dots = some v → v.span.start ≤ q.pos.val ∧ q.pos.val ≤ (specSource src).length)
+    (hd : OptionalNode src.spec t savedDots dots)
+    (lo : ∀ v, dots = some v → v.span.start ≤ q.pos.val ∧ q.pos.val ≤ src.spec.bytes.length)
     (prior : pos ≤ q.pos.val) (plain : dots = none → t.log.tokens = s.log.tokens) :
-    let child := Initial.run (Full.incremental Full.driverRules) (specSource src)
+    let child := Full.Read.run (Full.incremental Full.driverRules) src.spec
       q.depth.val .property_name ctx q.pos.val
-    let ident := Initial.run (Full.incremental Full.driverRules) (specSource src)
+    let ident := Full.Read.run (Full.incremental Full.driverRules) src.spec
       q.depth.val .binding_identifier ctx q.pos.val
-    Delivers src (q.depth.val + 1) (cursorPost src pos s (Full.propertyChoice (specSource src) ctx pos dots
+    Delivers src (q.depth.val + 1) (cursorPost src pos s (Full.propertyChoice src.spec ctx pos dots
       first ident (if dots.isSome then Initial.cutReply q.pos.val child else child)
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .binding_name ctx)
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val .initializer ctx)))
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val .binding_name ctx)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val .initializer ctx)))
       (.Call (.Node .BindingIdentifier) q (.Bindings (.Shorthand ⟨q, s.log.live, savedDots⟩ t.log.live))) t := by
   intro child ident
   apply Delivers.call (Nat.lt_succ_self _) (ih t q (.Node .BindingIdentifier) ctx rfl hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u ident at post
+  change dispatch.StagePost (NodeValue src.spec) t r u ident at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
   have mode := hm.trans (congrArg specMode more.1.symm)
@@ -64,14 +64,14 @@ theorem call_shorthand (src : Slice U8) (s t : full.Parser) (q : full.Request)
       | none => exact bounds.1
       | some rest =>
         have range := lo rest rfl
-        have progress := Full.incremental_progress (r := .binding_identifier) rfl range.2 hit
+        have progress := Full.Read.incremental_progress (r := .binding_identifier) rfl range.2 hit
         exact range.1.trans (rel.1 ▸ progress.1.le)
     have finish := call_init src s u q ctx savedDots dots none none p v (first.append tr) pos
       mode hc h h32 ih grow (by simp [tokens, ht, Initial.Derivation.append]) (hd.grow more)
-      OptionalNode.none ⟨rfl, rel.2⟩ start ((prior.trans (Initial.run_hit_le hit)).trans rel.1.le) bounds.2
+      OptionalNode.none ⟨rfl, rel.2⟩ start ((prior.trans (Full.Read.run_hit_le hit)).trans rel.1.le) bounds.2
     rw [hit, rel.1, Full.propertyChoice, Full.hasPropertyColon]
     simp only [resume, resume_binding, shorthand]
-    apply WP.spec_bind (scanner.scan_correct src p.span.stop .Normal u.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src p.span.stop .Normal u.mode)
     intro item hi
     simp only [specGoal, ← mode] at hi
     rw [← hi]

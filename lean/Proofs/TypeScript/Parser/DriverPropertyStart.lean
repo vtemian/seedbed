@@ -6,18 +6,18 @@ namespace seedbed_typescript.parser.driver.binding_property
 open Spec.TypeScript
 open binding_element (OptionalNode)
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start s q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .binding_property ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_binding_property _ rfl]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _) (ih s q (.Node .RestBinding) ctx rfl hm hc h)
   intro r t answer
-  change dispatch.StagePost (NodeValue (specSource src)) s r t
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (NodeValue src.spec) s r t
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .rest_binding ctx q.pos.val) at answer
   obtain ⟨ext, post⟩ := answer
   have mode := hm.trans (congrArg specMode ext.1.symm)
@@ -30,7 +30,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [resume, resume_binding, after_rest, trace.Trace.checkpoint, Std.bind_ok, WP.spec_ok, hit, rel.1]
     refine call_shorthand src s t { q with pos := p.span.stop } ctx (some p) (some v) tr
       q.pos.val mode hc h h32 ih ext tokens (OptionalNode.some rel) ?_
-      ((Initial.run_hit_le hit).trans rel.1.le) (by simp)
+      ((Full.Read.run_hit_le hit).trans rel.1.le) (by simp)
     rintro _ eq
     cases eq
     exact bounds

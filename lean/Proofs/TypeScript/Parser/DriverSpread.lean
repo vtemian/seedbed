@@ -30,17 +30,17 @@ private theorem spread_span (f : SpreadForm) (ctx : Initial.Context) (span : Spa
     (f.target.build ctx span v).span = span := by
   cases f <;> rfl
 
-private def fallback (f : SpreadForm) (src : Source) (d : Nat) (ctx : Initial.Context)
+private def fallback (f : SpreadForm) (src : Full.Read.Input) (d : Nat) (ctx : Initial.Context)
     (pos : Nat) : Initial.Reply Full.Node :=
   match f with
   | .Element => .fail .miss
   | .Property => Full.propertyFallback src ctx pos d Full.driverRules
 
-private theorem run_spread (f : SpreadForm) (d : Nat) {src : Source} {ctx : Initial.Context}
+private theorem run_spread (f : SpreadForm) (d : Nat) {src : Full.Read.Input} {ctx : Initial.Context}
     {pos : Nat} :
     nodeRun src (d + 1) f.rule ctx pos =
       Full.spreadReply f.target src ctx pos
-        (Initial.run (Full.incremental Full.driverRules) src d .assignment_expression
+        (Full.Read.run (Full.incremental Full.driverRules) src d .assignment_expression
           (ctx.enter .freshAssignment))
         (fallback f src d ctx pos) := by
   cases f with
@@ -49,29 +49,29 @@ private theorem run_spread (f : SpreadForm) (d : Nat) {src : Source} {ctx : Init
   | Property =>
     exact Full.run_incremental_property_complete (extra := Full.driverRules) (ctx := ctx) d rfl
 
-abbrev PropertyFallback (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context) :=
+abbrev PropertyFallback (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context) :=
   object_entry.fallback q ⦃ next => Delivers src (q.depth.val + 1)
-    (cursorPost src q.pos.val s (Full.propertyFallback (specSource src) ctx q.pos.val
+    (cursorPost src q.pos.val s (Full.propertyFallback src.spec ctx q.pos.val
       q.depth.val Full.driverRules)) next s ⦄
 
-private theorem fallback_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem fallback_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (f : SpreadForm) (ctx : Initial.Context) (h : s.log.Valid)
     (rest : PropertyFallback src s q ctx) :
     spread_fallback f q ⦃ next => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (fallback f (specSource src) q.depth.val ctx q.pos.val)) next s ⦄ := by
+      (fallback f src.spec q.depth.val ctx q.pos.val)) next s ⦄ := by
   cases f with
   | Element =>
     simp only [spread_fallback, failed, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
   | Property => exact rest
 
-private theorem publish_spread (src : Slice U8) (s t : full.Parser) (f : SpreadForm)
+private theorem publish_spread (src : reader.Input) (s t : full.Parser) (f : SpreadForm)
     (ctx : Initial.Context)
     (pos depth : Nat) (dots : token.Token) (x : dispatch.Value) (item : cursor.Read) (v : Full.Node)
     (tr : Initial.Derivation) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (lo : dots.span.start.val ≤ item.node.span.stop.val)
     (unpack : cursor.unpack x = ok (some item))
-    (valid : item.Valid (specSource src) pos t v item.stop.val)
+    (valid : item.Valid src.spec pos t v item.stop.val)
     (tokens : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ (specToken dots :: tr.tokens)) :
     after_spread t ⟨f, s.log.live, dots.span, full.project ctx⟩ (.Ok x) ⦃ next out =>
@@ -82,10 +82,10 @@ private theorem publish_spread (src : Slice U8) (s t : full.Parser) (f : SpreadF
   let node : full.Node :=
     ⟨⟨dots.span.start, item.node.span.stop⟩, full.project ctx, spreadKind f item.node.id⟩
   let value := f.target.build ctx (specSpan node.span) v
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+  have hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       node = some value := by
     have bounds : node.span.start.val ≤ node.span.stop.val ∧
-        node.span.stop.val ≤ (specSource src).length := ⟨lo, valid.gap.trans valid.bound⟩
+        node.span.stop.val ≤ src.spec.bytes.length := ⟨lo, valid.gap.trans valid.bound⟩
     unfold full.Means at means
     rw [full.decodeNode, ite_eq_left bounds]
     dsimp only [node, value]
@@ -102,15 +102,15 @@ private theorem publish_spread (src : Slice U8) (s t : full.Parser) (f : SpreadF
     rw [same]
     exact tokens
 
-private theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem call_operand (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (f : SpreadForm) (ctx : Initial.Context) (dots : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ [dots])
-    (hs : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken dots)) :
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken dots)) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (f.target.finish ctx q.pos.val (specToken dots)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .assignment_expression (ctx.enter .freshAssignment) dots.span.stop.val)))
       (.Call (.Node .AssignmentExpression) (q.freshAt dots.span.stop)
         (.SpreadOperand ⟨f, s.log.live, dots.span, q.context⟩)) t := by
@@ -119,8 +119,8 @@ private theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Requ
     (ih.cursorNode (q := q.freshAt dots.span.stop) (ctx := ctx.enter .freshAssignment)
       .AssignmentExpression rfl mode (q.freshAt_project dots.span.stop hc) ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) dots.span.stop.val) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (dispatch.CursorValue src.spec dots.span.stop.val) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .assignment_expression (ctx.enter .freshAssignment) dots.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -142,23 +142,23 @@ private theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Requ
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨v, stop, tr, hit, rel, tokens⟩ := reply
-    have bounds := primary.scanned_bounds (x := dots) hs
-    have progress := Full.incremental_progress (r := .assignment_expression) rfl bounds.2 hit
+    have bounds := reader.scanned_bounds (x := dots) hs
+    have progress := Full.Read.incremental_progress (r := .assignment_expression) rfl bounds.2 hit
     obtain ⟨item, unpack, valid⟩ := cursor.unpack_spec rel progress.1.le
     rw [hit, valid.end_eq, hc]
     exact publish_spread src s u f ctx q.pos.val (q.depth.val + 1) dots x item v tr h32 grow
-      (bounds.1.trans valid.lo) unpack (valid.normalized.weaken (Initial.scan_valid hs).1.1.bounds.1)
+      (bounds.1.trans valid.lo) unpack (valid.normalized.weaken (reader.scan_valid hs).1.1.bounds.1)
       (by simp [tokens, ht])
 
-theorem spread_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : SpreadForm)
+theorem spread_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f : SpreadForm)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (rest : PropertyFallback src s q ctx) :
     spread src s q f ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (nodeRun (specSource src) (q.depth.val + 1) f.rule ctx q.pos.val)) next t ⦄ := by
+      (nodeRun src.spec (q.depth.val + 1) f.rule ctx q.pos.val)) next t ⦄ := by
   rw [run_spread f q.depth.val, Full.spreadReply]
   unfold spread
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hi
   simp only [specGoal, ← hm] at hi
   rw [← hi]

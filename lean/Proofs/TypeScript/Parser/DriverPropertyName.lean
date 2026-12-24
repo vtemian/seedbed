@@ -32,15 +32,15 @@ theorem property_literal_spec (x : token.Token) (ctx : Initial.Context) (src : S
   simp [Full.propertyLiterals, Full.numericLeaf, Full.bigintLeaf, Full.stringLeaf,
     hd, hb', hs]
 
-theorem property_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem property_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     property_name src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .property_name ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_property_name _ rfl, Full.propertyNameReply]
   unfold property_name
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hi
   simp only [specGoal, ← hm] at hi
   rw [← hi]
@@ -50,8 +50,8 @@ theorem property_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     apply Delivers.done
     exact ⟨.refl h, rfl⟩
   | Ok x =>
-    have hb := primary.scanned_bounds (x := x) hi.symm
-    have lookup := property_literal_spec x ctx _ (full.decode (specSource src) s.nodes.val) hb
+    have hb := reader.scanned_bounds (x := x) hi.symm
+    have lookup := property_literal_spec x ctx _ (full.decode src.spec s.nodes.val) hb
     cases hl : Full.propertyLiterals.find? (fun leaf => (specToken x).kind == leaf.token) with
     | some leaf =>
       rw [hl] at lookup
