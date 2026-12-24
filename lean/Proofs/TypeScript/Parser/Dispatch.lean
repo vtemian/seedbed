@@ -156,10 +156,19 @@ theorem Listed.bounded {src : Source} {out : full.Parser} {items : full.Items}
   · exact normal
   · exact False.elim (Nat.not_lt_of_ge bound past)
 
+def DocParameterValue (src : Source) (pos : Nat) (out : full.Parser) (x : Value)
+    (v : Full.Node) (stop : Nat) : Prop :=
+  CursorValue src pos out x v stop ∧
+    ∃ (p : full.Parsed) (node : full.Node) («name» : Option full.NodeId) (ty : full.NodeId),
+      (x = .Node p ∨ ∃ atPos, x = .At p atPos) ∧
+      out.nodes.val[p.id.val]? = some node ∧ node.kind = .JsDocParameter «name» ty
+
 def EntryRel (src : Source) (pos : Nat) :
     (owner : Rule) → full.Parser → Value → Full.Value owner → Nat → Prop
   | .module_specifier => CursorValue src pos
   | .module_reference => CursorValue src pos
+  | .jsdoc_parameter => DocParameterValue src pos
+  | .jsdoc_parameter_type => CursorValue src pos
   | .attribute_entry => CursorValue src pos
   | .binding_property => CursorValue src pos
   | .spread_element | .property | .argument => CursorValue src pos
@@ -214,6 +223,7 @@ theorem EntryRel.value {src : Source} {pos : Nat} {owner : Rule} {out : full.Par
     | exact ChainValue.value h
     | exact ElementValue.value h
     | exact MembersValue.value h
+    | exact CursorValue.value h.1
     | exact CursorValue.value h
     | exact result_value h
 

@@ -21,12 +21,14 @@ variable {src : Full.Read.Input} {d pos : Nat} {ctx : Initial.Context}
   {s t : full.Parser} {v : Reply}
 
 def nodeLike : rule.NodeRule → Bool
+  | .JsdocParameter => false
   | .JsxElement | .JsxChild | .JsxAttributeValue => false
   | .ReadonlyModifier | .OptionalModifier | .EntityName | .BindingElement | .ArrayElement
   | .ElementAccess | .ImportTypeAttributes => false
   | _ => true
 
 def plainNode : rule.NodeRule → Bool
+  | .JsdocParameterType => false
   | .TypeAliasBody => false
   | .Remap => false
   | .TupleElement | .TupleElementType | .NamedTupleMember | .RestType | .OptionalType
