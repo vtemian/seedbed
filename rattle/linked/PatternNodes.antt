@@ -78,25 +78,31 @@ prefix f act P xs old new i d r h good src s p depth bytes same pos budget =
         (λ child j start. apply_call f (act p) P xs old new (i + 1) d r child (good p pos)
             src s j depth bytes same start budget)
 
-abbrev name : Count → Act
-name p s z = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
-    (UScalar-sub {ty = UScalarTy-Usize-con} z.end one) (λ j. named star_name p j s z)
+abbrev pub name : (model.TextRange → model.NodeKind) → Count → Act
+name k p s z = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+    (UScalar-sub {ty = UScalarTy-Usize-con} z.end one) (λ j. named k p j s z)
 
-abbrev StarName : Parser → ℕ → NativeStep → Post
-StarName new i r mid z = (0 < z.end) × Named star_kind new i (z.end - 1) r mid z
+abbrev pub LastName : (rt.text-TextRange → rt.tree-NodeKind) → Parser → ℕ → NativeStep → Post
+LastName make new i r mid z = (0 < z.end) × Named make new i (z.end - 1) r mid z
+
+pub name_good : (k : model.TextRange → model.NodeKind) (make : rt.text-TextRange → rt.tree-NodeKind)
+    (p : Count) (i : ℕ) (new : Parser) (r : NativeStep) → i ≡ count p →
+    ((x : model.TextRange) → make (project.text-TextRange x) ≡ project.tree-NodeKind (k x)) →
+    Good (name k p) (LastName make new i r) new r
+name_good k make p i new r pos tag mid s z same a =
+    let j = decrement z.end a.0 in
+    let b = named_good k make p j.0 i _ new r pos j.2 tag mid s z same a.1 in
+    (b.0, follow index_code (state_code step_code) _ j.0 _ b.0 j.1 b.1, b.2)
 
 abbrev pub Star : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
 Star = Exact star_capture
 
 pub star_node : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    Cases old new i rt.Star r (Call parse-pattern_capture_target xs old new (i + 1) d r (StarName new i r)) →
+    Cases old new i rt.Star r (Call parse-pattern_capture_target xs old new (i + 1) d r (LastName star_kind new i r)) →
     Star xs old new i d r
 star_node xs old new i d r h =
-    prefix parse-pattern_capture_target name (StarName new i r) xs old new i d r h
-        (λ p pos mid s z same a.
-          let j = decrement z.end a.0 in
-          let b = named_good star_name star_kind p j.0 i _ new r pos j.2 (λ _. refl) mid s z same a.1 in
-          (b.0, follow index_code (state_code step_code) _ j.0 _ b.0 j.1 b.1, b.2))
+    prefix parse-pattern_capture_target (name star_name) (LastName star_kind new i r) xs old new i d r h
+        (λ p pos. name_good star_name star_kind p i new r pos (λ _. refl))
 
 abbrev empty : model.NodeKind
 empty = model.NodeKind-Pattern-con (model.Pattern-match_star-con Option-none-con)

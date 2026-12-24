@@ -3728,6 +3728,31 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_as_pattern_wraps_the_actual_hit_and_retries_only_on_miss(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.pattern_as(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(rule, suffix):
+            key = f"parse_{rule}-returns{suffix}-clause-model known ="
+            return proof.split(key, 1)[1].split("\n\n", 1)[0]
+
+        for suffix in ("-in_err-found", "-else-found", "-then-not-at"):
+            self.assertNotIn("parse_pattern_capture_target", clause("as_pattern", suffix))
+        for suffix in ("-in_err-found-2", "-else-found-2", ""):
+            term = clause("as_pattern", suffix)
+            self.assertIn("known.parse_pattern_capture_target-found.ensures.model", term)
+            self.assertEqual("known.node_range-name.ensures.model" in term, not suffix)
+            self.assertEqual("known.finish.ensures.model" in term, not suffix)
+        for rule, fallback in (("pattern", "or_pattern"), ("maybe_star_pattern", "pattern")):
+            for suffix in ("-in_err-budget", "-in_err-found", "-in-Some", ""):
+                self.assertEqual(f"known.parse_{fallback}.ensures.model" in clause(rule, suffix), not suffix)
+
     def test_or_pattern_keeps_the_first_hit_unless_the_separator_loop_advances(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()

@@ -2868,6 +2868,12 @@ depth. When the loop does not advance, the parser keeps the first hit
 and the state after the loop. Otherwise it stores the alternatives in
 order and finishes a `MatchOr` node.
 
+`linked/PatternAs.antt` follows a successful `or_pattern` through
+`as` and the capture target. It builds `MatchAs` from the first
+node and the range of the last token consumed by the target.
+A miss retries `or_pattern` in the resulting state. The same
+pattern comparison supplies the fallback of `maybe_star_pattern`.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

@@ -4841,6 +4841,31 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def pattern_as(target):
+    finish = """(grind default_tactic, (known.node_range-name.result, known.node_range-name.ensures.model,
+            grind only (pos, same, known.finish.ensures.model)))"""
+    after = {"-then-not-at": "(λ v same. inr (grind default_tactic))"}
+    for suffix, term in hit_outcomes(finish, repeat=True).items():
+        if suffix == "-else-found":
+            suffix += "-2"
+        after[suffix] = f"""(λ v same. inl (grind default_tactic, (known.borrow-parse_pattern_capture_target.new,
+            known.parse_pattern_capture_target-found.result, known.parse_pattern_capture_target-found.ensures.model,
+            {term})))"""
+    calls = child_call("parse_or_pattern", after)
+    capture = {key: f"(λ p pos. {term})" for key, term in calls.items()}
+    choice = choice_evidence("parse_as_pattern", "known.parse_or_pattern.ensures.model")
+    maybe = choice_evidence("parse_star_pattern", "known.parse_pattern.ensures.model",
+                            "(λ _. known.parse_star_pattern-found.ensures.model)")
+    for name, result, proof, branches in (
+        ("parse_as_pattern", "As", "as_pattern_model", capture),
+        ("parse_pattern", "Pattern", "pattern_choice_model", choice),
+        ("parse_maybe_star_pattern", "Item", "maybe_star_pattern_model", maybe),
+    ):
+        facts = native_choices.descending(branches)
+        paths(target, "parser/pattern", name, pattern_signature(name), "PatternAs", result, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts)
+
+
 def pattern_or(target):
     finish = {}
     for branch in ("-in_err-sequence", "-then-end-end", "-in_err-patterns", ""):
@@ -6546,7 +6571,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
-               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "RadixDigits", "NumberGroups", "NumberWords",
+               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "PatternAs", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -6732,6 +6757,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     complex_numbers(target)
     literal_choices(target)
     pattern_or(target)
+    pattern_as(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)
