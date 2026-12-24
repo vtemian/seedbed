@@ -84,14 +84,14 @@ theorem parser.full.checked.full_check_run_spec (src : Slice U8) (x : source_fil
     (parsed : Full.parseFile (specSource src) kind.spec = .ok f)
     (valid : x.Valid (specSource src) kind f) :
     checked.run src x limit ⦃ r => check_stack.CheckedPost limit.val f
-      (Full.parseCheckedActive Full.JoinedCheck.active (specSource src) kind.spec) r ⦄ :=
+      (Full.parseCheckedActive Full.MethodCheck.active (specSource src) kind.spec) r ⦄ :=
   checked.run_using src x limit (check_view.complete_file valid) parsed valid
 
 theorem parser.full.checked.full_check_limit (src : Slice U8) (x : source_file.SourceFile)
     (limit : Usize) {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (valid : x.Valid (specSource src) kind f) :
     checked.run src x limit ⦃ r =>
-      (∃ best, r = .Ok best ∧ check_stack.Winner best (Full.checkActive Full.JoinedCheck.active
+      (∃ best, r = .Ok best ∧ check_stack.Winner best (Full.checkActive Full.MethodCheck.active
         f.env f.tree)) ↔ ∀ v ∈ f.tree.visits [], v.path.length ≤ limit.val ⦄ := by
   obtain ⟨loop, unroll, eq⟩ := checked.run_generates src x limit
   rw [eq]

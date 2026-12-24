@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Check.FullMethodHits
 import Proofs.TypeScript.Parser.FullCheckOperator
 import Proofs.TypeScript.Parser.FullCheckTuples
 import Proofs.TypeScript.Parser.FullCheckIndexGroup
@@ -11,6 +12,8 @@ open Spec.TypeScript check_stack source_file
 
 structure Candidates.Rel (hits : Candidates) (env : Full.CheckEnv) (v : Full.Visit) : Prop where
   operators : hits.operators.Rel env v
+  signatures : SignatureHits env v hits.parameters hits.receiver hits.accessor
+  methods : MethodHits env v hits.ctor hits.method hits.generator
   tuples : hits.tuples.Rel env v
   indices : hits.indices.Exact (Full.IndexCheck.ranks.filterMap (Full.SyntaxCheck.issue env v))
   dialect : Winner hits.dialect (Full.firstIssue
@@ -24,7 +27,7 @@ theorem Candidates.Rel.suffix {hits : Candidates} {env : Full.CheckEnv} {v : Ful
 
 theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Visit}
     (rel : hits.Rel env v) :
-    Implements env v (Full.rankedChecks Full.JoinedCheck.active) (merge_local hits) := by
+    Implements env v (Full.rankedChecks Full.MethodCheck.active) (merge_local hits) := by
   have tail : Implements env v (Full.rankedChecks Full.DialectCheck.active)
       (fun best => earlier best hits.dialect) := by
     intro b a previous
@@ -33,10 +36,20 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
   have op := @operators_spec env v _ rel.operators
   have tuple := @tuples_spec env v _ rel.tuples
   have idx := @indices_spec env v _ rel.indices
-  simp only [Full.JoinedCheck.ranked, List.append_assoc]
+  have signatureGroup : Implements env v Full.SignatureCheck.signatures.entries
+      (signatures hits) := by
+    intro b a previous
+    rw [signatures]
+    exact rel.signatures.append previous
+  have methodGroup : Implements env v Full.MethodCheck.methods.entries (methods hits) := by
+    intro b a previous
+    rw [methods]
+    exact rel.methods.apply previous
+  rw [Full.MethodCheck.ranked, Full.IndexCheck.ranked]
   intro b a previous
   rw [merge_local]
-  exact (op.append (tuple.append (idx.append tail))) previous
+  exact (op.append (signatureGroup.append (methodGroup.append
+    (tuple.append (idx.append tail))))) previous
 
 variable {src : Slice U8} {x : SourceFile}
 
@@ -50,6 +63,27 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   rw [Suite.candidates]
   apply WP.spec_bind (check.operator.check_operator_check_using src all node path env bytes kind)
   intro op opHit
+  apply WP.spec_bind (check.parameter_check.check_parameter_check_ready all node path env)
+  intro parameters hp
+  apply WP.spec_bind (check.receiver_check.check_receiver_check_ready all node path env bytes)
+  intro receiver hr
+  apply WP.spec_bind (check.accessor_check.check_accessor_check_ready all node path env bytes)
+  intro accessor ha
+  have signatures : SignatureHits env ⟨n, Full.CheckCursor.path fs⟩ parameters receiver accessor :=
+    ⟨Reports.exact_hits Full.ChoiceParameterCheck.registered hp,
+     Reports.exact_hits Full.ChoiceReceiverCheck.registered hr,
+     Reports.exact_hits Full.ChoiceAccessorCheck.registered ha⟩
+  apply WP.spec_bind (check.constructor_check.plan.check_constructor_check_using all node env
+    (Full.CheckCursor.path fs))
+  intro ctor hc
+  apply WP.spec_bind (check.method_check.check_method_check_ready all node path env bytes)
+  intro method hm
+  apply WP.spec_bind (check.generator_check.check_generator_check_ready all node path env hm)
+  intro generator hg
+  have methods : MethodHits env ⟨n, Full.CheckCursor.path fs⟩ ctor method generator :=
+    ⟨Reports.exact_hits Full.ChoiceConstructorCheck.registered hc,
+     Reports.exact_hits Full.ChoiceMethodCheck.registered hm,
+     Reports.exact_hits Full.ChoiceGeneratorCheck.registered hg⟩
   apply WP.spec_bind (check.tuple.check_tuple_check_using all node env (Full.CheckCursor.path fs))
   intro tuple tupleHit
   apply WP.spec_bind (index_candidates_spec all node path env)
@@ -57,7 +91,7 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   apply WP.spec_bind (evaluate_spec all node env bytes kind (Full.CheckCursor.path fs) Winner.none)
   intro last lastHit
   rw [Full.runRanked_eq] at lastHit
-  exact (WP.spec_ok _).mpr ⟨opHit, tupleHit, idxHit, lastHit⟩
+  exact (WP.spec_ok _).mpr ⟨opHit, signatures, methods, tupleHit, idxHit, lastHit⟩
 
 def grouped (src : Slice U8) (x : SourceFile) : Operations :=
   ⟨check_view.next x, fun h s =>
@@ -67,13 +101,13 @@ theorem group_sound (all : check_view.Complete (specSource src) x)
     (env : Full.CheckEnv) (bytes : env.src = specSource src)
     (kind : x.source_kind.spec = env.kind) :
     Sound (grouped src x) (check_view.projection (specSource src) x)
-      (Full.visitBest (Full.rankedChecks Full.JoinedCheck.active) env) := by
-  refine Sound.independent ?_ Full.JoinedCheck.independent ?_
+      (Full.visitBest (Full.rankedChecks Full.MethodCheck.active) env) := by
+  refine Sound.independent ?_ Full.MethodCheck.independent ?_
   · intro h n c edges node suffix
     exact check_view.next_spec all node suffix
   · intro h n s fs node path
     have ready : Prepared env ⟨n, Full.CheckCursor.path fs⟩
-        (Full.rankedChecks Full.JoinedCheck.active) (Suite.candidates ⟨src, x⟩ h s)
+        (Full.rankedChecks Full.MethodCheck.active) (Suite.candidates ⟨src, x⟩ h s)
         merge_local := by
       apply WP.spec_mono (candidates_spec all node path env bytes kind)
       exact fun _ valid => merge_local_spec valid
