@@ -27,7 +27,7 @@ private theorem targets_spec (h : Rows src s ids flags.val i.val es) :
     cases flag : e.mark.candidate
     · simp [List.dropWhile, flag, WP.spec_ok]
       exact h
-    · simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    · simp only [↓reduceIte]
       step as ⟨j, hj⟩
       have rest : Rows src s ids flags.val j.val tail := by rw [hj]; exact h.next
       simpa only [targets, List.dropWhile, flag, ↓reduceIte] using ih rest
@@ -63,7 +63,7 @@ theorem advance_spec {entries : Slice file.FirstElement} {previous : Cursor}
     (h : Valid src s entries.val flags.val previous cursor) (stop : Usize) :
     advance entries flags previous stop ⦃ k =>
       Valid src s entries.val flags.val k (Full.nextCursor true cursor stop.val) ⦄ := by
-  rw [advance]
+  rw [advance.eq_def]
   cases h with
   | done =>
     rw [WP.spec_ok]
@@ -74,6 +74,7 @@ theorem advance_spec {entries : Slice file.FirstElement} {previous : Cursor}
     exact begin_spec regular (i := j) (flags := flags)
       (by rw [hj]; exact rows.next)
   | @reparse i xs rows =>
+    dsimp only
     cases xs with
     | nil =>
       have hi := rows.end_index.trans rows.size.symm
