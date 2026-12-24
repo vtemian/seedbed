@@ -77,6 +77,7 @@ mod heritage_look;
 mod heritage_tests;
 mod import_attributes;
 mod import_body;
+mod import_equals;
 mod import_options;
 mod import_tail;
 #[cfg(test)]
@@ -130,6 +131,7 @@ mod signature_tests;
 #[cfg(test)]
 mod statement_tests;
 mod statements;
+mod static_import;
 mod switch;
 mod template;
 mod this_parameter;
@@ -217,6 +219,7 @@ enum Next {
 }
 
 enum ModuleFrame {
+    ImportEquals(import_equals::Target),
     Reference(Request),
     External(module_statement::Lead, usize),
     ExportValue(module_statement::Lead, bool, usize),
@@ -810,6 +813,7 @@ fn enter_types(
         Rule::Node(NodeRule::ExportDefault) => export_value::start(src, state, inner, false),
         Rule::Node(NodeRule::ExternalModuleReference) => external::start(src, state, inner),
         Rule::Node(NodeRule::ModuleReference) => module_path::start(inner),
+        Rule::Node(NodeRule::ImportEqualsDeclaration) => import_equals::start(src, state, inner),
         Rule::Node(NodeRule::AttributeEntry) => attribute_entry::start(src, state, inner),
         Rule::Node(NodeRule::ImportAttributes) => import_attributes::start(src, state, inner),
         Rule::Node(NodeRule::ImportTypeAttributes) => import_options::start(src, state, inner),
@@ -1155,6 +1159,7 @@ fn resume_member(src: &[u8], state: &mut Parser, frame: MemberFrame, reply: Repl
 
 fn resume_module(src: &[u8], state: &mut Parser, frame: ModuleFrame, reply: Reply) -> Step {
     match frame {
+        ModuleFrame::ImportEquals(target) => import_equals::resume(src, state, target, reply),
         ModuleFrame::Reference(q) => module_path::resume(src, state, q, reply),
         ModuleFrame::External(lead, pos) => external::resume(src, state, lead, pos, reply),
         ModuleFrame::ExportValue(lead, equals, pos) => {
