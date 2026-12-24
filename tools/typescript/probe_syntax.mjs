@@ -223,7 +223,7 @@ export function probeSyntax(fixtures, enabled, all) {
   assert.equal(errors.length, 0, errors.join('\n'))
   assert.deepEqual([...reversed], [])
   rows.compare()
-  console.log(`Matched ${enabled.length} active Rust checks on ${samples.length} full files`)
+  console.log(`Matched ${enabled.length} active Rust check${enabled.length === 1 ? '' : 's'} on ${samples.length} full files`)
   if (all) console.log(`Matched ${modes.size} Lean checks on ${pairs.length} pairs in ${size} files and ${cases.length - size} suppression probes`)
 }
 

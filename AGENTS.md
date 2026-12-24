@@ -147,6 +147,13 @@ separate. As Rust checks land, register each implementation and add matching
 fixtures to `checks/cases.tsv`. The unfiltered Rust comparison requires a pair
 per registered alternative and mode.
 
+Use `make ts-checks ONLY=enum` for the full parser's private enum member check.
+With no filter, compare every full file against both Lean's complete list of
+checks and the subset enabled in Rust. Keep the original priorities when
+filtering. For example, `enum_member_check.private_name` has priority 328
+even when it is the only enabled check. The initial JSX fixtures use the
+initial parser and its separate check.
+
 `make ts-limits ONLY=jsx` tests both sides of the JSX nesting limit. Each row of
 `limits/cases.tsv` names a pair of valid programs with N and N + 1 nested occurrences of
 one grammar alternative. Selecting either file runs the pair. Both programs must match
@@ -442,6 +449,21 @@ grammar call. `SourcePost.enough` excludes depth exhaustion at the Lean fuel
 bound. Arena and token limits still apply. The differential probes in
 `make ts-tree-probes` compare the root, statements, EOF, import flags,
 indicator, reparse decision and token trace for all seven suffixes.
+
+For the full parser, `full::checked::read(src, kind, depth, limit)` first calls
+`parse_source_file` and preserves any file error. The check walks the selected
+tree in preorder, including the root and EOF. It reads children through
+`check_view`, which also reconstructs fields that share an arena entry.
+The extra `limit` bounds the number of enclosing nodes on the traversal stack.
+An exhausted stack returns `Error::Capacity`. A violation carries the priority
+and UTF-8 byte range. Success returns the same source file.
+`full_check_read_spec` uses `Full.parseCheckedActive` with the enabled checks.
+
+The field order comes from Lean. Run `make ts-generate` after changing the
+layout or the correspondence in `tools/typescript/check_layouts/variants.map`.
+The generator writes the Rust tags and ordinary field readers, the Lean role
+list, and the proofs for ordinary fields. Keep the custom readers and proofs
+for forwarded fields, absorbed type arguments and synthetic children in sync.
 
 For the initial grammar, `parse(src, mode)` returns a tree through EOF or a parser
 error. `parse_checked(src, mode)`
