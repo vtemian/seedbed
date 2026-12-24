@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.OptionalContinuationRun
 import Spec.TypeScript.EvalScope
 
@@ -5,7 +8,7 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def chainRest (src : Source) (ctx : Context) (call : Call Value) (c : Chain Node) (pos : Nat)
+def chainRest (src : Read.Input) (ctx : Context) (call : Call Value) (c : Chain Node) (pos : Nat)
     (fuel : Nat) : Reply (Chain Node) :=
   match gather (optionalContinuation src ctx call) pos fuel with
   | .fail why => .fail why
@@ -17,19 +20,19 @@ def chainLead (ctx : Context) (t : Token) (a : Access) (q : Nat) : Chain Node :=
 def chainTrace (pos : Nat) (t : Token) (q : Nat) (tr : Derivation) : Derivation :=
   ⟨t :: tr.tokens, ⟨.optional_chain, "start", pos, q⟩ :: tr.marks⟩
 
-def chainBody (src : Source) (ctx : Context) (call : Call Value) (pos : Nat) (t : Token) :
+def chainBody (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat) (t : Token) :
     Reply (Chain Node) :=
   match cutReply t.span.stop (call .optional_suffix ctx t.span.stop) with
   | .fail why => .fail why
   | .hit a q tr => prependReply (chainTrace pos t q tr)
-    (chainRest src ctx call (chainLead ctx t a q) q (src.length - q + 1))
+    (chainRest src ctx call (chainLead ctx t a q) q (src.bytes.length - q + 1))
 
-def chainEntry (src : Source) (ctx : Context) (call : Call Value) (pos : Nat) : Reply (Chain Node) :=
-  match scan src pos .normal ctx.mode with
+def chainEntry (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat) : Reply (Chain Node) :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t => if t.kind = .questionDot then chainBody src ctx call pos t else .fail .miss
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos q fuel : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos q fuel : Nat}
   {extra : Rule → Bool} {c : Chain Node} {tr : Derivation} {xs : List Suffix} {why : Failure}
 
 theorem chainRest_fail
@@ -47,14 +50,14 @@ theorem chainRest_hit
     simp [prependReply, List.append_assoc]
 
 theorem run_incremental_optional_chain (d : Nat) (on : extra .optional_chain = true) :
-    run (incremental extra) src (d + 1) .optional_chain ctx pos =
-      chainEntry src ctx (run (incremental extra) src d) pos := by
-  rw [run, incremental_step (body := optionalChain) on rfl]
-  let read := run (incremental extra) src d
-  change eval src read ctx pos optionalChain = chainEntry src ctx read pos
-  rw [optionalChain, eval, eval, chainStart, eval_tag, ite_eq_left (by rfl), eval_mapWithContext,
-    eval, tok, eval, chainEntry]
-  cases scan src pos .normal ctx.mode with
+    Read.run (incremental extra) src (d + 1) .optional_chain ctx pos =
+      chainEntry src ctx (Read.run (incremental extra) src d) pos := by
+  rw [Read.incremental_step (body := optionalChain) on rfl (by decide), Read.eval]
+  let read := Read.run (incremental extra) src d
+  change Doc.eval src.entry src.bytes read ctx pos optionalChain = chainEntry src ctx read pos
+  rw [optionalChain, Doc.eval, Doc.eval, chainStart, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_mapWithContext,
+    Doc.eval, tok, Doc.eval, chainEntry]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases start : t.kind = .questionDot
@@ -62,12 +65,12 @@ theorem run_incremental_optional_chain (d : Nat) (on : extra .optional_chain = t
     have ne : t.kind ≠ .eof := by rw [start]; decide
     simp only [ite_eq_left (And.intro start ne), ite_eq_left start, takenSuffix,
       chainBody]
-    rw [eval, eval, eval_cut, eval_ref]
+    rw [Doc.eval, Doc.eval, Doc.eval_cut, Doc.eval_ref]
     cases cutReply t.span.stop (read .optional_suffix ctx t.span.stop) with
     | fail => rfl
     | hit a q last =>
-      simp only [eval_here, markReply, eval_many, eval_chainContinuation, chainRest]
-      cases gather (optionalContinuation src ctx read) q (src.length - q + 1) <;>
+      simp only [Doc.eval_here, markReply, Doc.eval_many, eval_chainContinuation (src := src), chainRest]
+      cases gather (optionalContinuation src ctx read) q (src.bytes.length - q + 1) <;>
         simp [chainLead, chainTrace, Derivation.append, prependReply]
 
 end Spec.TypeScript.Full

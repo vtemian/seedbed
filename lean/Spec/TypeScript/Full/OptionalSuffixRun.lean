@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.OptionalActionRun
 
 namespace Spec.TypeScript.Full
@@ -12,13 +15,13 @@ def OptionalSite.rule : OptionalSite → Rule
   | .first => .optional_suffix
   | .tagged | .member => .optional_chain
 
-def optionalProperty (src : Source) (ctx : Context) (call : Call Value) (pos : Nat)
+def optionalProperty (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat)
     (site : OptionalSite) : Reply Access :=
   match site with
   | .first => markReply .optional_suffix "property" pos (optionalName src ctx call pos true)
   | .tagged => .fail .miss
   | .member =>
-    match scan src pos .normal ctx.mode with
+    match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
     | .error e => .fail (.lexical e)
     | .ok t =>
       if t.kind = .dot then markReply .optional_chain "property" pos
@@ -29,18 +32,18 @@ def optionalChild {α : Type} (site : OptionalSite) (label : String) (pos : Nat)
     (view : α → Access) (child : Reply α) (fallback : Reply Access) : Reply Access :=
   choiceReply (markReply site.rule label pos (optionalMap view child)) fallback
 
-def optionalMemberEnd (src : Source) (ctx : Context) (call : Call Value) (pos : Nat) : Reply Access :=
+def optionalMemberEnd (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat) : Reply Access :=
   let property := optionalProperty src ctx call pos .member
   if ctx.flags.decorator then property
   else optionalChild .member "element" pos .element (call .element_access ctx pos) property
 
-def optionalFallback (src : Source) (ctx : Context) (call : Call Value) (pos : Nat)
+def optionalFallback (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat)
     (site : OptionalSite) : Reply Access :=
   match site with
   | .member => optionalMemberEnd src ctx call pos
   | _ => optionalProperty src ctx call pos site
 
-def optionalTyped (src : Source) (ctx : Context) (call : Call Value) (pos : Nat)
+def optionalTyped (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat)
     (site : OptionalSite) : Reply Access :=
   let rest := optionalFallback src ctx call pos site
   let tag := optionalGeneric src ctx call pos true false
@@ -51,12 +54,12 @@ def optionalTyped (src : Source) (ctx : Context) (call : Call Value) (pos : Nat)
   | .tagged => markReply .optional_chain "tagged" pos tag
   | .member => choiceReply (markReply .optional_chain "call" pos (args false)) rest
 
-def optionalTag (src : Source) (ctx : Context) (call : Call Value) (pos : Nat)
+def optionalTag (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat)
     (site : OptionalSite) :=
   optionalChild site "tagged" pos .tagged (call .tagged_template ctx pos)
     (optionalTyped src ctx call pos site)
 
-def optionalElement (src : Source) (ctx : Context) (call : Call Value) (pos : Nat) :=
+def optionalElement (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat) :=
   optionalChild .first "element" pos .element (call .element_access ctx pos)
     (optionalTag src ctx call pos .first)
 
@@ -65,13 +68,13 @@ def optionalCall (ctx : Context) (call : Call Value) (pos : Nat) (site : Optiona
   optionalChild site "call" pos (fun args : Delimited => .call args.items)
     (call .arguments ctx pos) rest
 
-def optionalAction (src : Source) (ctx : Context) (call : Call Value) (pos : Nat) :
+def optionalAction (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat) :
     OptionalSite → Reply Access
   | .first => optionalCall ctx call pos .first (optionalElement src ctx call pos)
   | .tagged => optionalTag src ctx call pos .tagged
   | .member => optionalCall ctx call pos .member (optionalTyped src ctx call pos .member)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
 
 theorem optionalTyped_fail {why : Failure} (site : OptionalSite)
     (miss : optionalAngles ctx call pos = .fail why) :
@@ -95,7 +98,7 @@ theorem optionalTyped_hit {types : Delimited} {q : Nat} {tr : Derivation} (site 
       | .member => choiceReply (markReply .optional_chain "call" pos (args false)) rest := by
   cases site <;> simp only [optionalTyped, optionalGeneric, hit, bindReply, ↓reduceIte]
   · unfold optionalArgs
-    cases scan src q .normal ctx.mode with
+    cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal with
     | error => cases call .tagged_template ctx q <;> rfl
     | ok t =>
       by_cases hk : t.kind = .leftParen <;> simp only [hk, ↓reduceIte]
@@ -108,12 +111,12 @@ theorem optionalTyped_hit {types : Delimited} {q : Nat} {tr : Derivation} (site 
     cases call .arguments ctx q <;> rfl
 
 theorem run_incremental_optional_suffix (d : Nat) (on : extra .optional_suffix = true) :
-    run (incremental extra) src (d + 1) .optional_suffix ctx pos =
-      optionalAction src ctx (run (incremental extra) src d) pos .first := by
-  rw [run, incremental_step (body := optionalSuffix) on rfl]
-  change eval src (run (incremental extra) src d) ctx pos optionalSuffix = _
-  simp only [optionalSuffix, taggedSuffix, plainCall, eval_choice, eval_tag, eval_optionalMap,
-    eval_ref, eval_genericTag, eval_genericCall, eval_optionalName]
+    Read.run (incremental extra) src (d + 1) .optional_suffix ctx pos =
+      optionalAction src ctx (Read.run (incremental extra) src d) pos .first := by
+  rw [Read.incremental_step (body := optionalSuffix) on rfl (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos optionalSuffix = _
+  simp only [optionalSuffix, taggedSuffix, plainCall, Doc.eval_choice, Doc.eval_tag, eval_optionalMap (src := src),
+    Doc.eval_ref, eval_genericTag (src := src), eval_genericCall (src := src), eval_optionalName (src := src)]
   rfl
 
 end Spec.TypeScript.Full

@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.AccessFollowRun
 import Spec.TypeScript.Full.Rules.Chain
 import Spec.TypeScript.Full.MetaEval
@@ -23,25 +25,25 @@ def optionalAngles (ctx : Context) (call : Call Value) (pos : Nat) : Reply Delim
   choiceReply (call .type_arguments_in_expression ctx pos)
     (.fail (optionalDiagnostic ctx call pos))
 
-def optionalArgs (src : Source) (ctx : Context) (call : Call Value) (pos : Nat) (required : Bool) :
+def optionalArgs (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat) (required : Bool) :
     Reply Delimited :=
   if required then
-    match scan src pos .normal ctx.mode with
+    match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
     | .error e => .fail (.lexical e)
     | .ok t => if t.kind = .leftParen then cutReply pos (call .arguments ctx pos)
       else .fail (.syntaxError t.span.start)
   else call .arguments ctx pos
 
-def optionalGeneric (src : Source) (ctx : Context) (call : Call Value) (pos : Nat)
+def optionalGeneric (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat)
     (tag required : Bool) : Reply Access :=
   bindReply (optionalAngles ctx call pos) fun types q =>
     if tag then optionalMap (.genericTagged types.items) (call .tagged_template ctx q)
     else optionalMap (fun args : Delimited => .genericCall types.items args.items)
       (optionalArgs src ctx call q required)
 
-def optionalName (src : Source) (ctx : Context) (call : Call Value) (pos : Nat) (first : Bool) :
+def optionalName (src : Read.Input) (ctx : Context) (call : Call Value) (pos : Nat) (first : Bool) :
     Reply Access :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if (if first then propertyWord t else propertyWord t || t.kind == .eof) then
@@ -51,53 +53,53 @@ def optionalName (src : Source) (ctx : Context) (call : Call Value) (pos : Nat) 
         else .hit (.property n) stop tr
     else .fail (.syntaxError t.span.start)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {r : Rule}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {r : Rule}
 
 theorem eval_optionalAngles :
-    eval src call ctx pos (expressionArguments (r := r)) = optionalAngles ctx call pos := by
-  rw [expressionArguments, eval_choice, eval_ref, typeArgumentDiagnostic_result]
+    Doc.eval src.entry src.bytes call ctx pos (expressionArguments (r := r)) = optionalAngles ctx call pos := by
+  rw [expressionArguments, Doc.eval_choice, Doc.eval_ref, typeArgumentDiagnostic_result]
   rfl
 
 theorem eval_optionalMap {α : Type} (f : α → Access) (a : Body r α) :
-    eval src call ctx pos (.map f a) = optionalMap f (eval src call ctx pos a) := by
-  rw [eval]
-  cases eval src call ctx pos a <;> rfl
+    Doc.eval src.entry src.bytes call ctx pos (.map f a) = optionalMap f (Doc.eval src.entry src.bytes call ctx pos a) := by
+  rw [Doc.eval]
+  cases Doc.eval src.entry src.bytes call ctx pos a <;> rfl
 
 theorem eval_genericTag :
-    eval src call ctx pos (genericTag (r := r)) =
+    Doc.eval src.entry src.bytes call ctx pos (genericTag (r := r)) =
       optionalGeneric src ctx call pos true false := by
-  rw [genericTag, eval, eval, eval_optionalAngles, optionalGeneric]
+  rw [genericTag, Doc.eval, Doc.eval, eval_optionalAngles (src := src), optionalGeneric]
   cases optionalAngles ctx call pos with
   | fail => rfl
   | hit types q =>
     dsimp only
-    rw [eval_ref]
+    rw [Doc.eval_ref]
     simp only [bindReply, ↓reduceIte]
     cases call .tagged_template ctx q <;> rfl
 
 private theorem requiredArgs :
-    eval src call ctx pos (owner := r) (.map Prod.snd (.seq (.validate (fun _ t =>
+    Doc.eval src.entry src.bytes call ctx pos (owner := r) (.map Prod.snd (.seq (.validate (fun _ t =>
         if t.kind == .leftParen then none else some t.span.start) (.peek .normal))
         (.cut (.ref .arguments)))) = optionalArgs src ctx call pos true := by
-  rw [eval, eval, eval, eval, optionalArgs]
-  cases scan src pos .normal ctx.mode with
+  rw [Doc.eval, Doc.eval, Doc.eval, Doc.eval, optionalArgs]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases hk : t.kind = .leftParen
-    · simp [hk, eval_cut, eval_ref, Derivation.append]
+    · simp [hk, Doc.eval_cut, Doc.eval_ref, Derivation.append]
       cases cutReply pos (call .arguments ctx pos) <;> simp
     · simp [hk]
 
 theorem eval_genericCall (required : Bool) :
-    eval src call ctx pos (genericCall (r := r) required) =
+    Doc.eval src.entry src.bytes call ctx pos (genericCall (r := r) required) =
       optionalGeneric src ctx call pos false required := by
-  rw [genericCall, eval, eval, eval_optionalAngles, optionalGeneric]
+  rw [genericCall, Doc.eval, Doc.eval, eval_optionalAngles (src := src), optionalGeneric]
   cases optionalAngles ctx call pos with
   | fail => rfl
   | hit types q =>
     cases required with
     | false =>
-      simp only [Bool.false_eq_true, ↓reduceIte, eval_ref, optionalArgs, bindReply]
+      simp only [Bool.false_eq_true, ↓reduceIte, Doc.eval_ref, optionalArgs, bindReply]
       cases call .arguments ctx q <;> rfl
     | true =>
       simp only [↓reduceIte]
@@ -106,23 +108,23 @@ theorem eval_genericCall (required : Bool) :
       cases optionalArgs src ctx call q true <;> rfl
 
 theorem eval_optionalName (first : Bool) :
-    eval src call ctx pos (chainProperty (r := r) first) =
+    Doc.eval src.entry src.bytes call ctx pos (chainProperty (r := r) first) =
       optionalName src ctx call pos first := by
-  cases hs : scan src pos .normal ctx.mode with
-  | error => cases first <;> simp [chainProperty, requiredProperty, eval, optionalName, hs]
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
+  | error => cases first <;> simp [chainProperty, requiredProperty, Doc.eval, optionalName, hs]
   | ok t =>
     cases first
     · by_cases ok : propertyWord t = true ∨ t.kind = .eof
-      · simp [chainProperty, requiredProperty, eval, optionalName, hs, ok, Derivation.append]
+      · simp [chainProperty, requiredProperty, Doc.eval, optionalName, hs, ok, Derivation.append]
         cases call .property_access ctx pos with
         | fail why => cases why <;> rfl
         | hit n => by_cases hp : n.kind = .privateIdentifier <;> simp [hp, cutReply]
-      · simp [chainProperty, requiredProperty, eval, optionalName, hs, ok]
+      · simp [chainProperty, requiredProperty, Doc.eval, optionalName, hs, ok]
     · by_cases ok : propertyWord t = true
-      · simp [chainProperty, eval, optionalName, hs, ok, Derivation.append]
+      · simp [chainProperty, Doc.eval, optionalName, hs, ok, Derivation.append]
         cases call .property_access ctx pos with
         | fail why => cases why <;> rfl
         | hit n => by_cases hp : n.kind = .privateIdentifier <;> simp [hp, cutReply]
-      · simp [chainProperty, eval, optionalName, hs, ok]
+      · simp [chainProperty, Doc.eval, optionalName, hs, ok]
 
 end Spec.TypeScript.Full
