@@ -8,16 +8,16 @@ namespace seedbed_typescript.parser.driver.compound
 
 open Spec.TypeScript
 
-theorem tuple_spec (src : Slice U8) (s t : full.Parser) (head : list.Head) (ctx : Initial.Context)
+theorem tuple_spec (src : reader.Input) (s t : full.Parser) (head : list.Head) (ctx : Initial.Context)
     (items : Initial.Items Full.Node) (first : Initial.Derivation) (depth fuel : Nat)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src depth)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) t items)
+    (valid : head.Valid src.spec t items)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (bound : (specSource src).length - items.span.stop < fuel) :
+    (bound : src.spec.bytes.length - items.span.stop < fuel) :
     tuple src t head ⦃ next u => Delivers src (depth + 1) (nodePost src s
-      (Initial.prependReply first (Full.tupleTail (specSource src) ctx (tupleChild src ctx depth)
+      (Initial.prependReply first (Full.tupleTail src.spec ctx (tupleChild src ctx depth)
         head.start.val items))) next u ⦄ := by
   induction fuel generalizing t head items first with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
@@ -25,9 +25,9 @@ theorem tuple_spec (src : Slice U8) (s t : full.Parser) (head : list.Head) (ctx 
     have mode := hm.trans (congrArg specMode ext.1.symm)
     have cursor : items.span.stop = head.items.span.stop.val := congrArg Span.stop valid.rel.span
     rw [cursor] at bound
-    have hi : items.span.stop ≤ (specSource src).length := by rw [cursor]; exact valid.rel.bounds.2
+    have hi : items.span.stop ≤ src.spec.bytes.length := by rw [cursor]; exact valid.rel.bounds.2
     rw [tuple, tuple_loop, Full.tupleTail_succ Full.tupleElementProgress hi, Full.tupleSlot, cursor]
-    apply WP.spec_bind (scanner.scan_correct src head.items.span.stop .Normal t.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src head.items.span.stop .Normal t.mode)
     intro item hs
     simp only [specGoal, ← mode] at hs
     rw [← hs]
@@ -36,7 +36,7 @@ theorem tuple_spec (src : Slice U8) (s t : full.Parser) (head : list.Head) (ctx 
       simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨ext, rfl⟩
     | Ok x =>
-      have scan : Initial.scan (specSource src) head.items.span.stop.val .normal ctx.mode =
+      have scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.items.span.stop.val .normal =
           .ok (specToken x) := hs.symm
       simp only [specScan, kind_ne, Std.bind_ok,
         show (specToken x).kind = specTokenKind x.kind by rfl,
@@ -44,11 +44,11 @@ theorem tuple_spec (src : Slice U8) (s t : full.Parser) (head : list.Head) (ctx 
       by_cases hk : specTokenKind x.kind = .comma
       case neg =>
         simp only [ite_eq_right hk, ↓reduceIte]
-        have look := type_ahead.ahead_spec src t.mode ctx x mode (Initial.scan_valid scan).1.1.bounds.2
+        have look := type_ahead.ahead_spec src t.mode ctx x mode (reader.scan_valid scan).1.1.bounds.2
         rw [← hc] at look
         apply WP.spec_bind look
         rintro ahead rfl
-        cases Full.typeAheadAt (specSource src) ctx (specToken x) with
+        cases Full.typeAheadAt src.spec ctx (specToken x) with
         | true =>
           simp only [↓reduceIte, WP.spec_ok]
           exact element_spec src s t head ctx items first depth fuel h h32 ih mode hc hd saved
@@ -69,7 +69,7 @@ theorem tuple_spec (src : Slice U8) (s t : full.Parser) (head : list.Head) (ctx 
         exact Delivers.done ⟨ext, rfl⟩
       | true =>
         simp only [↓reduceIte, Full.prependReply_append]
-        have advance := Initial.scan_progress scan (by
+        have advance := reader.scan_progress scan (by
           change specTokenKind x.kind ≠ .eof
           rw [hk]
           decide)
@@ -78,7 +78,7 @@ theorem tuple_spec (src : Slice U8) (s t : full.Parser) (head : list.Head) (ctx 
           (Nat.le_of_lt_succ bound)
         let pos := head.items.span.stop
         let hole : full.Node := ⟨⟨pos, pos⟩, head.context, .MissingTypeReference⟩
-        have decode : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+        have decode : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
             hole = some (Full.Node.missingType ctx pos.val) := by
           rw [full.decodeNode, ite_eq_left (And.intro (Nat.le_refl _) valid.rel.bounds.2)]
           simp only [hole, hc]
