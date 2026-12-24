@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, variableStatement, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, variableStatement, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -255,6 +255,14 @@ function listItemPredicates(items) {
   ]
 }
 
+function genericPredicates({ open, close, constraint, fallback, comma, kind, diagnostic }) {
+  const values = { genericOpen: open, genericClose: close, genericExtends: constraint, genericDefault: fallback,
+    genericComma: comma, typeParameter: kind, typeParameterError: diagnostic }
+  return Object.entries(values).flatMap(([name, value]) => [
+    'abbrev pub ' + name + ' : ℕ', name + ' = ' + value, ''
+  ])
+}
+
 const optional = optionalProductions(parser)
 const statement = variableStatement(parser)
 output('specs/CompilerLookahead.antt', [
@@ -263,6 +271,7 @@ output('specs/CompilerLookahead.antt', [
   ...conditionalPredicates(conditionalProduction(parser)), '',
   ...variablePredicates(lists.get('VariableDeclarations').binding), '',
   ...listItemPredicates(listItemGuards(parser)),
+  ...genericPredicates(genericProduction(parser)),
   'abbrev pub ExplicitSemicolon : ℕ → Type 0',
   `ExplicitSemicolon k = k ≡ ${statement.explicit}`, '',
   'abbrev pub CanInsert : ℕ → Bool → Type 0',

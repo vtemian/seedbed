@@ -355,14 +355,16 @@ function semicolonGuard(parser) {
   return { explicit: testToken(trueGuard(explicit)), implicit: tokenAlternatives(test.left) }
 }
 
+function checkProduction(parser, name, parameters, body) {
+  const fn = parser.get(name)
+  checkCompilerCode(name + ' parameters', fn.parameters, parameters)
+  checkCompilerCode(name, fn.body.statements, body)
+}
+
 export function variableStatement(parser) {
   const { explicit, implicit } = semicolonGuard(parser)
   const enumeration = listCases(parser).get('EnumMembers')
-  function check(name, parameters, body) {
-    const fn = parser.get(name)
-    checkCompilerCode(name + ' parameters', fn.parameters, parameters)
-    checkCompilerCode(name, fn.body.statements, body)
-  }
+  const check = (name, parameters, body) => checkProduction(parser, name, parameters, body)
   check('token', '', 'return currentToken;')
   check('parseExpected', 'kind diagnosticMessage shouldAdvance = true', `
     if (token() === kind) {
@@ -437,6 +439,51 @@ export function optionalProductions(parser) {
     colon: token('parseTypeAnnotation', 'parseType()'),
     equals: token('parseInitializer', 'parseAssignmentExpressionOrHigher(true)')
   }
+}
+
+export function genericProduction(parser) {
+  const { id } = listCases(parser).get('TypeParameters')
+  const k = ts.SyntaxKind
+  const open = k.LessThanToken
+  const close = k.GreaterThanToken
+  const constraint = k.ExtendsKeyword
+  const fallback = k.EqualsToken
+  const check = (name, parameters, body) => checkProduction(parser, name, parameters, body)
+  check('parseTypeParameters', '', `
+    if (token() === ${open}) {
+      return parseBracketedList(${id}, parseTypeParameter, ${open}, ${close});
+    }`)
+  check('parseBracketedList', 'kind parseElement open close', `
+    if (parseExpected(open)) {
+      const result = parseDelimitedList(kind, parseElement);
+      parseExpected(close);
+      return result;
+    }
+    return createMissingList();`)
+  check('parseTypeParameter', '', `
+    const pos = getNodePos();
+    const modifiers = parseModifiers(false, true);
+    const name = parseIdentifier();
+    let constraint;
+    let expression;
+    if (parseOptional(${constraint})) {
+      if (isStartOfType() || !isStartOfExpression()) {
+        constraint = parseType();
+      } else {
+        expression = parseUnaryExpressionOrHigher();
+      }
+    }
+    const defaultType = parseOptional(${fallback}) ? parseType() : void 0;
+    const node = factory2.createTypeParameterDeclaration(modifiers, name, constraint, defaultType);
+    node.expression = expression;
+    return finishNode(node, pos);`)
+  const errors = tokenSwitch(parser.get('parsingContextErrors').body.statements[0], 'context')
+  checkCompilerCode('type parameter diagnostic', errors.get(id),
+    'return parseErrorAtCurrentToken(Diagnostics.Type_parameter_declaration_expected);')
+  const kind = ts.factory.createTypeParameterDeclaration(undefined, 'T').kind
+  const diagnostic = ts.Diagnostics.Type_parameter_declaration_expected.code
+  if (kind !== k.TypeParameter || !Number.isInteger(diagnostic)) throw Error('Expected type parameter and diagnostic')
+  return { open, close, constraint, fallback, comma: k.CommaToken, kind, diagnostic }
 }
 
 function variableProduction(parser, id, list) {

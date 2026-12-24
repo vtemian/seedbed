@@ -173,6 +173,27 @@ StartImportAttributes k = (80 ≤ k) ⊎ (k ≡ 11)
 abbrev pub StartJsxAttributes : ℕ → Type 0
 StartJsxAttributes k = (80 ≤ k) ⊎ (k ≡ 19)
 
+abbrev pub genericOpen : ℕ
+genericOpen = 30
+
+abbrev pub genericClose : ℕ
+genericClose = 32
+
+abbrev pub genericExtends : ℕ
+genericExtends = 96
+
+abbrev pub genericDefault : ℕ
+genericDefault = 64
+
+abbrev pub genericComma : ℕ
+genericComma = 28
+
+abbrev pub typeParameter : ℕ
+typeParameter = 169
+
+abbrev pub typeParameterError : ℕ
+typeParameterError = 1139
+
 abbrev pub ExplicitSemicolon : ℕ → Type 0
 ExplicitSemicolon k = k ≡ 27
 
