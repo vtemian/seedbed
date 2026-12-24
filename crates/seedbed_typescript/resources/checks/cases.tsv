@@ -71,6 +71,10 @@ accessor/accessor_check__21.ts	ts	set_accessor.setter	accessor_check.setter_opti
 accessor/accessor_check__22.ts	ts	set_accessor.setter	accessor_check.setter_optional	pass
 accessor/accessor_check__23.tsx	tsx	set_accessor.setter	accessor_check.setter_optional	17:18
 accessor/accessor_check__24.tsx	tsx	set_accessor.setter	accessor_check.setter_optional	pass
+accessor/accessor_check__25.ts	ts	set_accessor.setter	accessor_check.setter_default	14:15
+accessor/accessor_check__26.ts	ts	set_accessor.setter	accessor_check.setter_default	pass
+accessor/accessor_check__27.tsx	tsx	set_accessor.setter	accessor_check.setter_default	14:15
+accessor/accessor_check__28.tsx	tsx	set_accessor.setter	accessor_check.setter_default	pass
 jsx/duplicate_jsx_attribute__1.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	9:10
 jsx/duplicate_jsx_attribute__2.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	pass
 jsx/duplicate_jsx_attribute__3.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	29:35
