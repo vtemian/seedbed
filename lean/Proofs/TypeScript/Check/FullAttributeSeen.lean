@@ -13,7 +13,7 @@ private theorem plain_spec (src : Slice U8) (k : Key) :
     plain src k ⦃ r => r = true ↔ Plain (specSource src) k ⦄ := by
   obtain ⟨first, tail⟩ := k
   cases tail <;> simp [plain, Plain, core.option.Option.is_none, specSource, WP.spec_ok]
-  all_goals split <;> simp <;> scalar_tac
+  split <;> simp <;> scalar_tac
 
 private theorem flat (src : Slice U8) (a b : Key)
     (left : Plain (specSource src) a) (right : Plain (specSource src) b) :
@@ -61,7 +61,9 @@ private theorem search (src : Slice U8) (xs : Slice Key) (k : Key) (i : Usize) :
         (same || (visible (specSource src) (xs.val.drop (i.val + 1))).contains
           (k.bytes (specSource src))) := by
       apply Bool.eq_iff_iff.mpr
-      simp [hit, visible, eq_comm]
+      simp [hit, visible]
+      rw [or_comm]
+      exact or_congr eq_comm Iff.rfl
     rw [test]
     cases same
     · simp only [Bool.false_eq_true, ↓reduceIte, Bool.false_or]
@@ -78,7 +80,10 @@ decreasing_by scalar_decr_tac
 theorem contains_spec (src : Slice U8) (xs : alloc.vec.Vec Key) (k : Key) :
     contains src (alloc.vec.Vec.deref xs) k ⦃ r =>
       r = (visible (specSource src) xs.val).contains (k.bytes (specSource src)) ⦄ := by
-  simpa only [contains, alloc.vec.Vec.deref, List.drop_zero] using
-    search src (alloc.vec.Vec.deref xs) k 0#usize
+  have h := search src (alloc.vec.Vec.deref xs) k 0#usize
+  rw [show (0#usize).val = 0 from rfl, List.drop_zero] at h
+  have deref : (alloc.vec.Vec.deref xs).val = xs.val := by simp [alloc.vec.Vec.deref]
+  rw [deref] at h
+  exact h
 
 end seedbed_typescript.check.attribute.key

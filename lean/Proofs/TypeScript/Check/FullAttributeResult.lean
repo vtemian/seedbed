@@ -34,11 +34,19 @@ theorem check_jsx_check_using (src : Slice U8) {x : SourceFile} {h : Handle} {n 
     rw [bytes]
     exact valid
   obtain ⟨dup, empty⟩ := from_problem env ⟨n, path⟩ p matched
-  rcases p with _ | ⟨_ | _, s⟩
-  all_goals simp only [Std.bind_ok]
-  all_goals
+  have finish (a b : Option text.Span)
+      (ha : a.map specSpan = Full.DialectCheck.duplicate.run env ⟨n, path⟩)
+      (hb : b.map specSpan = Full.DialectCheck.empty.run env ⟨n, path⟩) :
+      (do let (d, e) ← ok (a, b)
+          let c ← comma x h
+          ok (Jsx.mk d e c)) ⦃ r => r.Rel env ⟨n, path⟩ ⦄ := by
+    rw [Std.bind_ok]
     apply WP.spec_bind (comma_spec all incoming env path)
     intro span correct
-    exact (WP.spec_ok _).mpr ⟨dup, empty, correct⟩
+    exact (WP.spec_ok _).mpr ⟨ha, hb, correct⟩
+  rcases p with _ | ⟨_ | _, s⟩
+  · exact finish none none dup empty
+  · exact finish none (some s) dup empty
+  · exact finish (some s) none dup empty
 
 end seedbed_typescript.check.dialect

@@ -50,8 +50,10 @@ private theorem one_value {xs : List Full.Node} (size : xs.length = 1) :
 
 private theorem list_skip (vs : Initial.Items Full.Node) (ne : vs.values.length ≠ 1) :
     Full.DialectCheck.arrowList (some vs) = none := by
-  unfold Full.DialectCheck.arrowList
-  split
+  obtain ⟨_, values, _⟩ := vs
+  change values.length ≠ 1 at ne
+  rcases values with _ | ⟨_, _ | ⟨_, _⟩⟩
+  · rfl
   · exact False.elim (ne rfl)
   · rfl
 
@@ -76,18 +78,18 @@ theorem arrow_spec (all : Complete src x) (incoming : At src x h n)
     dsimp only
     by_cases one : m.count = 1#usize
     · have length : vs.values.length = 1 := by rw [← count, one]; rfl
-      obtain ⟨p, only⟩ := one_value length
+      obtain ⟨p, single⟩ := one_value length
       cases last : m.trailing_comma
       · have clean : vs.trailingComma = false := trailing.symm.trans last
         simp only [one, Bool.false_eq_true, ↓reduceIte]
-        apply WP.spec_bind (arrow_child all incoming on hit only)
+        apply WP.spec_bind (arrow_child all incoming on hit single)
         intro param hp
         cases hp with
         | some present =>
           have selected : Full.DialectCheck.arrowList (some vs) =
               Full.DialectCheck.unconstrained p := by
             obtain ⟨start, values, tail⟩ := vs
-            change values = [p] at only
+            change values = [p] at single
             change tail = false at clean
             subst values tail
             rfl

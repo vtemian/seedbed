@@ -78,7 +78,9 @@ private theorem stream_steps (src : Slice U8) (a b : Key) (fuel : Nat)
     · exact (WP.spec_ok _).mpr rfl
     · exact (WP.spec_ok _).mpr rfl
     · exact (WP.spec_ok _).mpr rfl
-    · split
+    · change (if u != v then ok false else stream_loop src l r) ⦃ z => z =
+        (u.val :: l.bytes (specSource src) == v.val :: r.bytes (specSource src)) ⦄
+      split
       · apply (WP.spec_ok _).mpr
         have ne : u.val ≠ v.val := by scalar_tac
         apply Bool.eq_iff_iff.mpr
