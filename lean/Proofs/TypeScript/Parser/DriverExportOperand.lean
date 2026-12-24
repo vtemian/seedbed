@@ -46,7 +46,8 @@ private theorem resume_spec (h : Ready src s t lead ctx pos first) (equals : Boo
         rw [WP.spec_ok]
         exact done
       all_goals
-        simp only [resume, WP.spec_ok]
+        simp only [resume]
+        erw [WP.spec_ok]
         apply Delivers.done
         refine ⟨grow, ?_⟩
       case TooLarge => exact post

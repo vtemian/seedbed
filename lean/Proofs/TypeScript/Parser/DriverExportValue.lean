@@ -19,9 +19,9 @@ private theorem marker_spec (h : Ready src s t lead ctx pos first) (equals : Boo
   let m := if equals then import_token.Mode.Token else .Word lead.q.context
   have valid : m.Valid ctx := by cases equals <;> first | exact h.context | trivial
   rw [marker, Full.exportValueTail, Full.exportMarker]
-  have parts : (if equals then (token.TokenKind.Equal, import_token.Mode.Token)
-      else (.KwDefault, .Word lead.q.context)) = (k, m) := by cases equals <;> rfl
-  simp only [parts]
+  have parts : (if equals then ok (lead, token.TokenKind.Equal, import_token.Mode.Token)
+      else ok (lead, .KwDefault, .Word lead.q.context)) = ok (lead, k, m) := by cases equals <;> rfl
+  rw [parts, Std.bind_ok]
   apply WP.spec_bind (import_token.take_spec src t pos k m ctx h.mode h.ext.2.1 valid)
   rintro ⟨r, u⟩ ⟨more, post⟩
   have grow := h.ext.trans more
@@ -42,7 +42,8 @@ private theorem marker_spec (h : Ready src s t lead ctx pos first) (equals : Boo
         rw [h.saved]
         exact rollback_spec h.log grow
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨grow, ?_⟩
     case TooLarge => exact post
@@ -62,19 +63,23 @@ private theorem marker_spec (h : Ready src s t lead ctx pos first) (equals : Boo
     have ready := h.push (tr := tr) more le hi seen
     cases equals with
     | true =>
-      rw [if_pos rfl, show Full.importToken (specSource src) (ctx.enter .exportBody)
+      rw [ite_eq_left rfl, show Full.importToken (specSource src) (ctx.enter .exportBody)
         pos.val .equal = .hit word span.stop.val tr from hit, Full.import_bind_hit,
         Full.prependReply_append]
-      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, Std.bind_ok]
+      simp only [↓reduceIte]
       apply WP.spec_bind (operand_spec ready true)
       intro next done
       rw [WP.spec_ok]
       exact done
     | false =>
-      rw [if_neg Bool.false_ne_true, show Full.importWord (specSource src) (ctx.enter .exportBody)
+      rw [ite_eq_right Bool.false_ne_true, show Full.importWord (specSource src) (ctx.enter .exportBody)
         pos.val .kwDefault = .hit word span.stop.val tr from hit, Full.import_bind_hit]
-      simp only [Bool.not_false, ↓reduceIte, modifier.default_follows_eq, Std.bind_ok,
-        Initial.Context.enter_mode, ready.mode]
+      change (do
+        let follows ← modifier.default_follows src span.stop u.mode
+        if follows then rollback u lead.saved else
+          let step ← operand lead false span.stop
+          ok (step, u)) ⦃ next out => delivers src s lead.q _ next out ⦄
+      simp only [modifier.default_follows_eq, Std.bind_ok, Initial.Context.enter_mode, ready.mode]
       cases Full.defaultAhead (specSource src) span.stop.val (specMode u.mode) with
       | true =>
         simp only [↓reduceIte, h.saved]
@@ -100,7 +105,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [import_token.Mode.read, show specTokenKind .KwExport = .kwExport by rfl] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
