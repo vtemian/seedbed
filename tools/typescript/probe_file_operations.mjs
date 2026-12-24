@@ -70,6 +70,7 @@ for (const row of rows) {
   assert.equal(choices[rule], label, key)
   const single = pragmas.length === 1 ? choices.pragma : null
   const operations = {
+    source_file: diagnostics.length ? null : choices.source_file,
     pragma: single,
     reference_directive: single === 'reference' ? choices.reference_directive : null,
     amd_directive: single === 'amd_module' || single === 'amd_dependency' ? choices.amd_directive : null,

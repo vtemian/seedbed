@@ -38,6 +38,7 @@ private def sample (body : FileBody) (choice : Alternative body.rule) (text suff
   let selected := file.selected.items.map fun e =>
     Json.arr #[toJson e.start, toJson e.stop, toJson (e.pass == .reparse)]
   let operations := Json.mkObj [
+    ("source_file", toJson ((sourceBody.run kind src).map (·.val))),
     ("pragma", toJson ((pragmaBody.run kind src).map (·.val))),
     ("reference_directive", toJson ((referenceBody.run kind src).map (·.val))),
     ("amd_directive", toJson ((amdBody.run kind src).map (·.val))),

@@ -3227,26 +3227,34 @@ fn file_kind(ext: &str) -> io::Result<FileKind> {
     })
 }
 
-fn module_choices(src: &[u8], kind: FileKind) -> io::Result<(&'static str, &'static str)> {
+fn module_choices(
+    src: &[u8],
+    kind: FileKind,
+) -> io::Result<(&'static str, &'static str, &'static str)> {
     use full::file_module::Indicator;
-    use full::file_operation::{Failure, Reparse, read_choices};
+    use full::file_operation::{Failure, Reparse};
 
-    let (marker, decision) = match read_choices(src, kind, 256) {
-        Ok(labels) => labels,
-        Err(Failure::Pragma(_)) => return Ok(("null", "null")),
+    let file = match full::parse_source_file(src, kind, 256) {
+        Ok(file) => file,
+        Err(Failure::Pragma(_)) => return Ok(("null", "null", "null")),
         Err(Failure::Parse(_)) => return Err(io::Error::other("file operation failed")),
     };
-    let indicator = match marker {
+    let indicator = match file.module() {
         Indicator::Script => r#""script""#,
         Indicator::Explicit => r#""explicit""#,
         Indicator::ImportMeta => r#""import_meta""#,
     };
-    let reparse = match decision {
+    let reparse = match file.reparse() {
         None => "null",
         Some(Reparse::Retain) => r#""retain""#,
         Some(Reparse::Replace) => r#""replace""#,
     };
-    Ok((indicator, reparse))
+    let source = if file.reparsed() {
+        r#""reparsed""#
+    } else {
+        r#""single""#
+    };
+    Ok((indicator, reparse, source))
 }
 
 fn pragma_choices(src: &[u8]) -> (&'static str, &'static str, &'static str) {
@@ -3278,10 +3286,11 @@ fn pragma_choices(src: &[u8]) -> (&'static str, &'static str, &'static str) {
 }
 
 fn file_operations_row(src: &[u8], kind: FileKind) -> io::Result<String> {
-    let (indicator, reparse) = module_choices(src, kind)?;
+    let (indicator, reparse, source) = module_choices(src, kind)?;
     let (pragma, reference, amd) = pragma_choices(src);
     Ok(format!(
-        "{{\"pragma\":{pragma},\"reference_directive\":{reference},\"amd_directive\":{amd},\
+        "{{\"source_file\":{source},\"pragma\":{pragma},\
+         \"reference_directive\":{reference},\"amd_directive\":{amd},\
          \"external_module_indicator\":{indicator},\"reparse_module\":{reparse}}}"
     ))
 }

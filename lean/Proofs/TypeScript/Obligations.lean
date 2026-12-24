@@ -322,6 +322,8 @@ def implementations : List Implementation :=
     `seedbed_typescript.parser.full.pragma.entry.parse_reference_directive⟩,
    ⟨.amd_directive, Spec.TypeScript.Rule.choices .amd_directive,
     `seedbed_typescript.parser.full.pragma.entry.parse_amd_directive⟩,
+   ⟨.source_file, Spec.TypeScript.Rule.choices .source_file,
+    `seedbed_typescript.parser.full.source_file.parse_source_file⟩,
    ⟨.duplicate_jsx_attribute, [⟨"repeated_name", by decide⟩],
     `seedbed_typescript.check.check_duplicate_jsx_attribute⟩]
 
@@ -577,6 +579,10 @@ def obligations : List Obligation :=
    ⟨some (.whole .amd_directive),
     `seedbed_typescript.parser.full.pragma.entry.parse_amd_directive_spec,
     `Proofs.TypeScript.Parser.FullPragmaEntry, `seedbed_typescript.coverage.parse_amd_directive⟩,
+   ⟨none, `seedbed_typescript.parser.full.file_hints.source_hints_spec,
+    `Proofs.TypeScript.Parser.FullSourceFile, `seedbed_typescript.coverage.source_hints⟩,
+   ⟨some (.whole .source_file), `seedbed_typescript.parser.full.source_file.parse_source_file_spec,
+    `Proofs.TypeScript.Parser.FullSourceFile, `seedbed_typescript.coverage.parse_source_file⟩,
    ⟨none, `seedbed_typescript.parser.dispatch.parse_negative_spec, `Proofs.TypeScript.Parser.StageNegative,
     `seedbed_typescript.coverage.parse_negative⟩,
    ⟨none, `seedbed_typescript.parser.dispatch.parse_optional_spec, `Proofs.TypeScript.Parser.StageChoice,

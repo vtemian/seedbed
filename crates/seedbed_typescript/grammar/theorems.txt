@@ -106,6 +106,8 @@ reparse_module	seedbed_typescript.parser.full.file_operation.parse_reparse_modul
 pragma	seedbed_typescript.parser.full.pragma.entry.parse_pragma_spec	Proofs.TypeScript.Parser.FullPragmaEntry	seedbed_typescript.coverage.parse_pragma
 reference_directive	seedbed_typescript.parser.full.pragma.entry.parse_reference_directive_spec	Proofs.TypeScript.Parser.FullPragmaEntry	seedbed_typescript.coverage.parse_reference_directive
 amd_directive	seedbed_typescript.parser.full.pragma.entry.parse_amd_directive_spec	Proofs.TypeScript.Parser.FullPragmaEntry	seedbed_typescript.coverage.parse_amd_directive
+-	seedbed_typescript.parser.full.file_hints.source_hints_spec	Proofs.TypeScript.Parser.FullSourceFile	seedbed_typescript.coverage.source_hints
+source_file	seedbed_typescript.parser.full.source_file.parse_source_file_spec	Proofs.TypeScript.Parser.FullSourceFile	seedbed_typescript.coverage.parse_source_file
 -	seedbed_typescript.parser.dispatch.parse_negative_spec	Proofs.TypeScript.Parser.StageNegative	seedbed_typescript.coverage.parse_negative
 -	seedbed_typescript.parser.dispatch.parse_optional_spec	Proofs.TypeScript.Parser.StageChoice	seedbed_typescript.coverage.parse_optional
 -	seedbed_typescript.parser.dispatch.parse_choice_spec	Proofs.TypeScript.Parser.StageChoice	seedbed_typescript.coverage.parse_choice

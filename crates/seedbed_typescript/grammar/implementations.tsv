@@ -766,6 +766,8 @@ signature_return.colon	seedbed_typescript.parser.recursive.parse_signature_retur
 single_line_comment.slashes	seedbed_typescript.scanner.trivia.scan_single_line_comment
 single_parameter.identifier	seedbed_typescript.parser.named.parse_single_parameter
 source_character.scalar	seedbed_typescript.scanner.utf8.scan_source_character
+source_file.reparsed	seedbed_typescript.parser.full.source_file.parse_source_file
+source_file.single	seedbed_typescript.parser.full.source_file.parse_source_file
 source_start.bom	seedbed_typescript.scanner.trivia.scan_source_start
 source_start.hashbang	seedbed_typescript.scanner.trivia.scan_source_start
 spread_element.dots	seedbed_typescript.parser.recursive.parse_spread_element

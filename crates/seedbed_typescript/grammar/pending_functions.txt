@@ -277,8 +277,6 @@ rest_pattern.comma
 rest_pattern.initializer
 rest_pattern.last
 rest_pattern.renamed
-source_file.reparsed
-source_file.single
 spread_pattern.initializer
 spread_pattern.last_array
 spread_pattern.last_object

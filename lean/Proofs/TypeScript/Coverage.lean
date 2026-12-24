@@ -61,6 +61,7 @@ import Proofs.TypeScript.Parser.FullFileModule
 import Proofs.TypeScript.Parser.FullFileReadSelected
 import Proofs.TypeScript.Parser.FullFileChoices
 import Proofs.TypeScript.Parser.FullPragmaEntry
+import Proofs.TypeScript.Parser.FullSourceFile
 import Proofs.TypeScript.Parser.StageNegative
 import Proofs.TypeScript.Parser.StageChoice
 import Proofs.TypeScript.Parser.Expressions
@@ -775,6 +776,20 @@ theorem coverage.parse_amd_directive : ∀ (src : Slice U8) (kind : FileKind)
       Full.amdBody.run kind (specSource src) =
         (r.map parser.full.pragma.entry.Amd.view).map Full.AmdDirective.choice ⦄ :=
   @parser.full.pragma.entry.parse_amd_directive_spec
+
+open Spec.TypeScript in
+theorem coverage.source_hints : ∀ (src : Slice U8) (pass : parser.full.file.FirstPass)
+    (d : Usize) {first : Full.FirstRows (specSource src) pass.kind.spec}
+    (_ : pass.Valid (specSource src) first) (_ : U32.max < Usize.max),
+    parser.full.file_hints.source_hints src pass d ⦃ r =>
+      parser.full.file_hints.HintPost (specSource src) d.val (Full.sourceHints first) r ⦄ :=
+  @parser.full.file_hints.source_hints_spec
+
+theorem coverage.parse_source_file : ∀ (src : Slice U8) (kind : parser.full.file.FileKind)
+    (depth : Usize) (_ : U32.max < Usize.max),
+    parser.full.source_file.parse_source_file src kind depth ⦃ r =>
+      parser.full.source_file.SourcePost (specSource src) kind depth.val r ⦄ :=
+  @parser.full.source_file.parse_source_file_spec
 
 open Spec.TypeScript in
 theorem coverage.parse_negative : ∀ (src : Slice U8) (s : parser.full.Parser)
