@@ -78,7 +78,6 @@ private theorem spelling_eq (src : Slice U8) (i j : text.Span)
   have uj := hj.2
   simp only [specSource, List.length_map] at ui uj
   simp [spelling, eq, li, lj, ui, uj]
-  all_goals scalar_tac
 
 private theorem step_ne_base (ns word : Bool) : JoinKind ns ≠ BaseKind word := by
   cases ns <;> cases word <;> decide
@@ -98,6 +97,7 @@ private theorem loop_spec (src : Slice U8) (s : full.Parser) (i j : full.NodeId)
       obtain ⟨limit, sy⟩ := valid
       have es := spelling_eq src sp sq bound limit
       cases word <;> cases other <;> simp [es, Full.jsxNamesMatch, sx, sy, BaseKind]
+      all_goals exact Bool.eq_iff_iff.mpr (by simp)
     | Step ns left sq =>
       obtain ⟨_, _, _, _, _, sy⟩ := valid
       simp [Full.jsxNamesMatch, sx, sy, Ne.symm (step_ne_base ns word)]

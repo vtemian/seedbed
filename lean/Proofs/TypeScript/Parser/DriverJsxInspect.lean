@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Parser.DriverJsxContext
 import Proofs.TypeScript.Parser.FullDeclarationShape
 import Proofs.TypeScript.Parser.FullMemberShape
+import Proofs.TypeScript.Parser.Parse
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.jsx_key
@@ -154,9 +155,11 @@ theorem part_node {ctx : Initial.Context} {span : Span} {base tail : Full.Node} 
     unfold full.decodeNode at dec
     split at dec
     next =>
-      obtain ⟨_, lhs, rest⟩ := Option.bind_eq_some_iff.mp dec
-      obtain ⟨_, rhs, pair⟩ := Option.map_eq_some_iff.mp rest
-      cases pair
+      obtain ⟨x, lhs, rest⟩ := Option.bind_eq_some_iff.mp dec
+      obtain ⟨y, rhs, pair⟩ := Option.map_eq_some_iff.mp rest
+      have children : [x, y] = [base, tail] := congrArg Full.Node.children pair
+      obtain ⟨rfl, last⟩ := List.cons.inj children
+      obtain ⟨rfl, _⟩ := List.cons.inj last
       exact ⟨_, _, _, eq.trans (congrArg ok (same.trans found)), rfl, (full.resolve_child lhs).1,
         (full.resolve_child lhs).2, (full.resolve_child rhs).2⟩
     next => contradiction

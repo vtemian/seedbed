@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Parser.Dispatch
+import Proofs.TypeScript.Parser.FullPost
 import Spec.TypeScript.Full.DriverRun
 import Spec.TypeScript.Full.JsxNameShape
 open Aeneas Aeneas.Std Result

@@ -68,10 +68,9 @@ private theorem parent_eq (link : Linked (specSource src) s head.lead.q.context 
   | plain hc external =>
     rw [hc]
     cases e : ctx.flags.jsxEntry <;> simp only [full.project, e, full.projectEntry]
-    all_goals first | rfl | skip
     next key =>
       rw [external key e]
-      simp [Ne.symm (shape.key_nonempty (specSource src))]
+      simp [shape.key_nonempty (specSource src)]
   | parent hc entry parent form =>
     rw [hc, entry]
     exact jsx_key.equal_parent parent hm form shape
