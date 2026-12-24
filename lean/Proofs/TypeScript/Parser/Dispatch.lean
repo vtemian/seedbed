@@ -37,7 +37,8 @@ import Proofs.TypeScript.Parser.FullNamedList
 import Proofs.TypeScript.Parser.FullModuleChoice
 import Proofs.TypeScript.Parser.FullImportClause
 import Proofs.TypeScript.Parser.FullModifierList
-import Spec.TypeScript.Full.Stage
+import Proofs.TypeScript.Parser.ParserInput
+import Spec.TypeScript.Full.ReadStage
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.dispatch
@@ -297,12 +298,12 @@ private def deferred (s : full.Parser) (q : full.Request) (d : rule.Rule) : Stag
   let r ← unavailable d q.depth
   ok (r, s)
 
-private theorem deferred_spec (src : Source) (s : full.Parser) (q : full.Request)
+private theorem deferred_spec (src : Full.Read.Input) (s : full.Parser) (q : full.Request)
     (d : rule.Rule) (ctx : Initial.Context) (h : s.log.Valid)
     (off : Full.available (rule.decode d) ≠ true) :
-    deferred s q d ⦃ r out => StagePost (EntryRel src q.pos.val (rule.decode d)) s r out
-      (Initial.run Full.stage src q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
-  rw [Full.run_stage, ite_eq_right off]
+    deferred s q d ⦃ r out => StagePost (EntryRel src.bytes q.pos.val (rule.decode d)) s r out
+      (Full.Read.run Full.stage src q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
+  rw [Full.Read.run_stage, ite_eq_right off]
   unfold deferred unavailable
   by_cases hz : q.depth = 0#usize
   · have zero : q.depth.val = 0 := by scalar_tac
@@ -312,153 +313,171 @@ private theorem deferred_spec (src : Source) (s : full.Parser) (q : full.Request
     simp only [ite_eq_right hz, ite_eq_right positive, Std.bind_ok, WP.spec_ok]
     exact ⟨full.Extends.refl h, rfl, rfl⟩
 
-private def route (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
+private def route (src : reader.Input) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
     Rule → StageResult
-  | .binding_identifier => liftNode (primary.parse_binding_identifier src s q)
-  | .property_identifier => liftNode (primary.parse_property_identifier src s q)
-  | .label_identifier => liftNode (primary.parse_label_identifier src s q)
-  | .identifier_reference => liftNode (primary.parse_identifier_reference src s q)
-  | .this_expression => liftNode (primary.parse_this_expression src s q)
-  | .super_keyword => liftNode (primary.parse_super_keyword src s q)
-  | .private_name => liftNode (primary.parse_private_name src s q)
-  | .literal => liftNode (primary.parse_literal src s q)
-  | .super_expression => liftNode (keyword_head.parse_super_expression src s q)
-  | .import_head => liftNode (keyword_head.parse_import_head src s q)
-  | .identifier_or_keyword => liftNode (keyword_head.parse_identifier_or_keyword src s q)
-  | .meta_property => liftNode (keyword_head.parse_meta_property src s q)
-  | .empty_statement => liftNode (punctuation.parse_empty_statement src s q)
-  | .semicolon_element => liftNode (punctuation.parse_semicolon_element src s q)
-  | .rest_binding => liftNode (punctuation.parse_rest_binding src s q)
-  | .rest_parameter => liftNode (punctuation.parse_rest_parameter src s q)
-  | .jsdoc_all_type => liftNode (punctuation.parse_jsdoc_all_type src s q)
-  | .definite_assignment => liftNode (punctuation.parse_definite_assignment src s q)
-  | .assignment_operator => liftNode (punctuation.parse_assignment_operator src s q)
-  | .automatic_semicolon => liftTerminator (terminator.parse_automatic_semicolon src s q)
-  | .for_separator => liftTerminator (terminator.parse_for_separator src s q)
-  | .terminator => liftTerminator (terminator.parse_terminator src s q)
-  | .do_while_terminator => liftTerminator (terminator.parse_do_while_terminator src s q)
-  | .type_member_terminator => liftTerminator (terminator.parse_type_member_terminator src s q)
-  | .module_export_name => liftNode (named.parse_module_export_name src s q)
-  | .namespace_segment => liftNode (named.parse_namespace_segment src s q)
-  | .single_parameter => liftNode (named.parse_single_parameter src s q)
-  | .property_access => liftNode (named.parse_property_access src s q)
-  | .this_type => liftNode (type_word.parse_this_type src s q)
-  | .async_arrow_head => liftNode (type_word.parse_async_arrow_head src s q)
-  | .keyword_type => liftNode (type_word.parse_keyword_type src s q)
-  | .namespace_import => liftNode (namespace_word.parse_namespace_import src s q)
-  | .namespace_export => liftNode (namespace_word.parse_namespace_export src s q)
-  | .readonly_modifier => liftAt (signed.parse_readonly_modifier src s q)
-  | .optional_modifier => liftAt (signed.parse_optional_modifier src s q)
-  | .jsdoc_namepath_type => liftNode (jsdoc_path.parse_jsdoc_namepath_type src s q)
-  | .literal_type => liftNode (literal_type.parse_literal_type src s q)
-  | .jsx_opening_fragment => liftNode (jsx_delimiter.parse_jsx_opening_fragment src s q)
-  | .jsx_closing_fragment => liftNode (jsx_delimiter.parse_jsx_closing_fragment src s q)
-  | .jsx_namespaced_name => liftNode (jsx_word.parse_jsx_namespaced_name src s q)
-  | .jsx_attribute_name => liftNode (jsx_word.parse_jsx_attribute_name src s q)
-  | .modifier => liftNode (modifier.parse_modifier src s q)
-  | .qualified_name => liftNode (qualified.parse_qualified_name src s q)
-  | .break_statement => liftNode (jump.parse_break_statement src s q)
-  | .continue_statement => liftNode (jump.parse_continue_statement src s q)
-  | .debugger_statement => liftNode (jump.parse_debugger_statement src s q)
-  | .namespace_export_declaration => liftNode (export_namespace.parse_namespace_export_declaration src s q)
-  | .jsx_member_name => liftNode (jsx_member.parse_jsx_member_name src s q)
-  | .jsx_tag_name => liftNode (jsx_member.parse_jsx_tag_name src s q)
-  | .jsx_closing_element => liftNode (jsx_member.parse_jsx_closing_element src s q)
-  | .entity_name => liftAt (entity.parse_entity_name src s q)
-  | .import_specifier => liftNode (specifier.parse_import_specifier src s q)
-  | .export_specifier => liftNode (specifier.parse_export_specifier src s q)
-  | .named_imports => liftNode (named_list.parse_named_imports src s q)
-  | .named_exports => liftNode (named_list.parse_named_exports src s q)
-  | .named_bindings => liftNode (clause.parse_named_bindings src s q)
-  | .export_clause => liftNode (clause.parse_export_clause src s q)
-  | .import_clause => liftNode (clause.parse_import_clause src s q)
-  | .modifier_list => liftItems (modifier_list.parse_modifier_list src s q)
+  | .binding_identifier => liftNode (primary.read_binding_identifier src s q)
+  | .property_identifier => liftNode (primary.read_property_identifier src s q)
+  | .label_identifier => liftNode (primary.read_label_identifier src s q)
+  | .identifier_reference => liftNode (primary.read_identifier_reference src s q)
+  | .this_expression => liftNode (primary.read_this_expression src s q)
+  | .super_keyword => liftNode (primary.read_super_keyword src s q)
+  | .private_name => liftNode (primary.read_private_name src s q)
+  | .literal => liftNode (primary.read_literal src s q)
+  | .super_expression => liftNode (keyword_head.read_super_expression src s q)
+  | .import_head => liftNode (keyword_head.read_import_head src s q)
+  | .identifier_or_keyword => liftNode (keyword_head.read_identifier_or_keyword src s q)
+  | .meta_property => liftNode (keyword_head.read_meta_property src s q)
+  | .empty_statement => liftNode (punctuation.read_empty_statement src s q)
+  | .semicolon_element => liftNode (punctuation.read_semicolon_element src s q)
+  | .rest_binding => liftNode (punctuation.read_rest_binding src s q)
+  | .rest_parameter => liftNode (punctuation.read_rest_parameter src s q)
+  | .jsdoc_all_type => liftNode (punctuation.read_jsdoc_all_type src s q)
+  | .definite_assignment => liftNode (punctuation.read_definite_assignment src s q)
+  | .assignment_operator => liftNode (punctuation.read_assignment_operator src s q)
+  | .automatic_semicolon => liftTerminator (terminator.read_automatic_semicolon src s q)
+  | .for_separator => liftTerminator (terminator.read_for_separator src s q)
+  | .terminator => liftTerminator (terminator.read_terminator src s q)
+  | .do_while_terminator => liftTerminator (terminator.read_do_while_terminator src s q)
+  | .type_member_terminator => liftTerminator (terminator.read_type_member_terminator src s q)
+  | .module_export_name => liftNode (named.read_module_export_name src s q)
+  | .namespace_segment => liftNode (named.read_namespace_segment src s q)
+  | .single_parameter => liftNode (named.read_single_parameter src s q)
+  | .property_access => liftNode (named.read_property_access src s q)
+  | .this_type => liftNode (type_word.read_this_type src s q)
+  | .async_arrow_head => liftNode (type_word.read_async_arrow_head src s q)
+  | .keyword_type => liftNode (type_word.read_keyword_type src s q)
+  | .namespace_import => liftNode (namespace_word.read_namespace_import src s q)
+  | .namespace_export => liftNode (namespace_word.read_namespace_export src s q)
+  | .readonly_modifier => liftAt (signed.read_readonly_modifier src s q)
+  | .optional_modifier => liftAt (signed.read_optional_modifier src s q)
+  | .jsdoc_namepath_type => liftNode (jsdoc_path.read_jsdoc_namepath_type src s q)
+  | .literal_type => liftNode (literal_type.read_literal_type src s q)
+  | .jsx_opening_fragment => liftNode (jsx_delimiter.read_jsx_opening_fragment src s q)
+  | .jsx_closing_fragment => liftNode (jsx_delimiter.read_jsx_closing_fragment src s q)
+  | .jsx_namespaced_name => liftNode (jsx_word.read_jsx_namespaced_name src s q)
+  | .jsx_attribute_name => liftNode (jsx_word.read_jsx_attribute_name src s q)
+  | .modifier => liftNode (modifier.read_modifier src s q)
+  | .qualified_name => liftNode (qualified.read_qualified_name src s q)
+  | .break_statement => liftNode (jump.read_break_statement src s q)
+  | .continue_statement => liftNode (jump.read_continue_statement src s q)
+  | .debugger_statement => liftNode (jump.read_debugger_statement src s q)
+  | .namespace_export_declaration => liftNode (export_namespace.read_namespace_export_declaration src s q)
+  | .jsx_member_name => liftNode (jsx_member.read_jsx_member_name src s q)
+  | .jsx_tag_name => liftNode (jsx_member.read_jsx_tag_name src s q)
+  | .jsx_closing_element => liftNode (jsx_member.read_jsx_closing_element src s q)
+  | .entity_name => liftAt (entity.read_entity_name src s q)
+  | .import_specifier => liftNode (specifier.read_import_specifier src s q)
+  | .export_specifier => liftNode (specifier.read_export_specifier src s q)
+  | .named_imports => liftNode (named_list.read_named_imports src s q)
+  | .named_exports => liftNode (named_list.read_named_exports src s q)
+  | .named_bindings => liftNode (clause.read_named_bindings src s q)
+  | .export_clause => liftNode (clause.read_export_clause src s q)
+  | .import_clause => liftNode (clause.read_import_clause src s q)
+  | .modifier_list => liftItems (modifier_list.read_modifier_list src s q)
   | _ => deferred s q d
 
-private theorem parse_rule_eq (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
-    parse_rule src s q d =
+private theorem read_rule_eq (src : reader.Input) (s : full.Parser) (q : full.Request) (d : rule.Rule) :
+    read_rule src s q d =
       if Full.available (rule.decode d) then route src s q d (rule.decode d) else deferred s q d := by
   cases d <;> rename_i x <;> cases x <;> rfl
 
-private theorem route_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
+private theorem route_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (d : rule.Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (r : Rule) (ha : Full.available r = true) :
-    route src s q d r ⦃ v out => StagePost (EntryRel (specSource src) q.pos.val r) s v out
-      (Initial.run Full.grammar (specSource src) q.depth.val r ctx q.pos.val) ⦄ := by
+    route src s q d r ⦃ v out => StagePost (EntryRel (specSource src.src) q.pos.val r) s v out
+      (Full.Read.run Full.grammar src.spec q.depth.val r ctx q.pos.val) ⦄ := by
   unfold Full.available at ha
   split at ha
-  · exact liftNode_spec (primary.parse_binding_identifier_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (primary.parse_property_identifier_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (primary.parse_label_identifier_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (primary.parse_identifier_reference_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (primary.parse_private_name_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (primary.parse_this_expression_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (primary.parse_super_keyword_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (primary.parse_literal_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (keyword_head.parse_super_expression_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (keyword_head.parse_import_head_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (keyword_head.parse_identifier_or_keyword_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (keyword_head.parse_meta_property_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (punctuation.parse_empty_statement_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (punctuation.parse_semicolon_element_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (punctuation.parse_rest_binding_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (punctuation.parse_rest_parameter_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (punctuation.parse_definite_assignment_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (punctuation.parse_jsdoc_all_type_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (punctuation.parse_assignment_operator_spec src s q ctx hm hc h h32)
-  · exact liftTerminator_spec (terminator.parse_automatic_semicolon_spec src s q ctx hm h)
-  · exact liftTerminator_spec (terminator.parse_for_separator_spec src s q ctx hm h)
-  · exact liftTerminator_spec (terminator.parse_terminator_spec src s q ctx hm h)
-  · exact liftTerminator_spec (terminator.parse_do_while_terminator_spec src s q ctx hm h)
-  · exact liftTerminator_spec (terminator.parse_type_member_terminator_spec src s q ctx hm h)
-  · exact liftNode_spec (named.parse_module_export_name_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (named.parse_namespace_segment_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (named.parse_single_parameter_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (named.parse_property_access_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (type_word.parse_this_type_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (type_word.parse_async_arrow_head_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (type_word.parse_keyword_type_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (namespace_word.parse_namespace_import_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (namespace_word.parse_namespace_export_spec src s q ctx hm hc h h32)
-  · exact liftAt_spec (signed.parse_readonly_modifier_spec src s q ctx hm hc h h32)
-  · exact liftAt_spec (signed.parse_optional_modifier_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (jsdoc_path.parse_jsdoc_namepath_type_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (literal_type.parse_literal_type_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (jsx_delimiter.parse_jsx_opening_fragment_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (jsx_delimiter.parse_jsx_closing_fragment_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (jsx_word.parse_jsx_namespaced_name_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (jsx_word.parse_jsx_attribute_name_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (modifier.parse_modifier_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (qualified.parse_qualified_name_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (jump.parse_break_statement_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (jump.parse_continue_statement_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (jump.parse_debugger_statement_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (export_namespace.parse_namespace_export_declaration_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (jsx_member.parse_jsx_member_name_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (jsx_member.parse_jsx_tag_name_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (jsx_member.parse_jsx_closing_element_spec src s q ctx hm hc h h32)
-  · exact liftAt_spec (entity.parse_entity_name_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (specifier.parse_import_specifier_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (specifier.parse_export_specifier_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (named_list.parse_named_imports_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (named_list.parse_named_exports_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (clause.parse_named_bindings_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (clause.parse_export_clause_spec src s q ctx hm hc h h32)
-  · exact liftNode_spec (clause.parse_import_clause_spec src s q ctx hm hc h h32)
-  · exact liftItems_spec (modifier_list.parse_modifier_list_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.read_binding_identifier_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.read_property_identifier_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.read_label_identifier_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.read_identifier_reference_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.read_private_name_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.read_this_expression_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.read_super_keyword_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (primary.read_literal_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (keyword_head.read_super_expression_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (keyword_head.read_import_head_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (keyword_head.read_identifier_or_keyword_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (keyword_head.read_meta_property_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.read_empty_statement_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.read_semicolon_element_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.read_rest_binding_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.read_rest_parameter_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.read_definite_assignment_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.read_jsdoc_all_type_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (punctuation.read_assignment_operator_spec src s q ctx hm hc h h32)
+  · exact liftTerminator_spec (terminator.read_automatic_semicolon_spec src s q ctx hm h)
+  · exact liftTerminator_spec (terminator.read_for_separator_spec src s q ctx hm h)
+  · exact liftTerminator_spec (terminator.read_terminator_spec src s q ctx hm h)
+  · exact liftTerminator_spec (terminator.read_do_while_terminator_spec src s q ctx hm h)
+  · exact liftTerminator_spec (terminator.read_type_member_terminator_spec src s q ctx hm h)
+  · exact liftNode_spec (named.read_module_export_name_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (named.read_namespace_segment_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (named.read_single_parameter_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (named.read_property_access_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (type_word.read_this_type_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (type_word.read_async_arrow_head_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (type_word.read_keyword_type_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (namespace_word.read_namespace_import_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (namespace_word.read_namespace_export_spec src s q ctx hm hc h h32)
+  · exact liftAt_spec (signed.read_readonly_modifier_spec src s q ctx hm hc h h32)
+  · exact liftAt_spec (signed.read_optional_modifier_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jsdoc_path.read_jsdoc_namepath_type_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (literal_type.read_literal_type_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jsx_delimiter.read_jsx_opening_fragment_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jsx_delimiter.read_jsx_closing_fragment_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jsx_word.read_jsx_namespaced_name_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jsx_word.read_jsx_attribute_name_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (modifier.read_modifier_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (qualified.read_qualified_name_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jump.read_break_statement_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jump.read_continue_statement_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jump.read_debugger_statement_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (export_namespace.read_namespace_export_declaration_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jsx_member.read_jsx_member_name_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jsx_member.read_jsx_tag_name_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (jsx_member.read_jsx_closing_element_spec src s q ctx hm hc h h32)
+  · exact liftAt_spec (entity.read_entity_name_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (specifier.read_import_specifier_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (specifier.read_export_specifier_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (named_list.read_named_imports_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (named_list.read_named_exports_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (clause.read_named_bindings_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (clause.read_export_clause_spec src s q ctx hm hc h h32)
+  · exact liftNode_spec (clause.read_import_clause_spec src s q ctx hm hc h h32)
+  · exact liftItems_spec (modifier_list.read_modifier_list_spec src s q ctx hm hc h h32)
   · contradiction
+
+theorem read_rule_entry_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (d : rule.Rule)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    read_rule src s q d ⦃ r out => StagePost (EntryRel (specSource src.src) q.pos.val (rule.decode d)) s r out
+      (Full.Read.run Full.stage src.spec q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
+  rw [read_rule_eq]
+  by_cases ha : Full.available (rule.decode d) = true
+  · rw [ite_eq_left ha, Full.Read.run_stage_available _ _ _ ha]
+    exact route_spec src s q d ctx hm hc h h32 _ ha
+  · rw [ite_eq_right ha]
+    exact deferred_spec src.spec s q d ctx h ha
+
+theorem read_rule_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (d : rule.Rule)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    read_rule src s q d ⦃ r out => StagePost (ValueRel (specSource src.src)) s r out
+      (Full.Read.run Full.stage src.spec q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
+  apply WP.spec_mono (read_rule_entry_spec src s q d ctx hm hc h h32)
+  rintro ⟨r, out⟩ post
+  exact post.value
 
 theorem parse_rule_entry_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     parse_rule src s q d ⦃ r out => StagePost (EntryRel (specSource src) q.pos.val (rule.decode d)) s r out
       (Initial.run Full.stage (specSource src) q.depth.val (rule.decode d) ctx q.pos.val) ⦄ := by
-  rw [parse_rule_eq]
-  by_cases ha : Full.available (rule.decode d) = true
-  · rw [ite_eq_left ha, Full.run_stage_available _ _ _ ha]
-    exact route_spec src s q d ctx hm hc h h32 _ ha
-  · rw [ite_eq_right ha]
-    exact deferred_spec (specSource src) s q d ctx h ha
+  rw [parse_rule]
+  simpa only [reader.Input.run_plain] using
+    read_rule_entry_spec ⟨src, none⟩ s q d ctx hm hc h h32
 
 theorem parse_rule_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (d : rule.Rule)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
