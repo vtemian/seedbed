@@ -298,7 +298,7 @@ pub data MemberScan (a : Parser) : Token → Bool → Bool → Type 0 where
     first-member : MemberScan a a.token a.line false
     skip-modifier : {t u : Token} {line seen newline : Bool} →
         MemberScan a t line seen → ModifierKind t.kind → ¬ (ClassModifier t.kind) →
-        Look a.source.now t.end u newline → MemberScan a u newline true
+        doc.Ahead a t.end u newline → MemberScan a u newline true
 
 abbrev pub ClassStart : Parser → Bool → Type 0
 ClassStart a answer =
@@ -312,7 +312,7 @@ ClassStart a answer =
         ¬ (ModifierKind k × ¬ (ClassModifier k)) ×
         (forced → answer ≡ true) ×
         (¬ forced → name → ¬ check → answer ≡ true) ×
-        (¬ forced → name → check → (u : Token) × (nl : Bool) × Look a.source.now t.end u nl ×
+        (¬ forced → name → check → (u : Token) × (nl : Bool) × doc.Ahead a t.end u nl ×
             ((answer ≡ true) ↔ ClassFollower u.kind nl)) ×
         (¬ forced → ¬ name → ((answer ≡ true) ↔ ((k ≡ 23) ⊎ (seen ≡ true × ClassFollower k line)))))
 
@@ -325,7 +325,7 @@ pub data TypeScan (a : Parser) : Token → Bool → Bool → Type 0 where
     first-type : TypeScan a a.token a.line false
     type-modifier : {t u : Token} {line seen newline : Bool} →
         TypeScan a t line seen → ModifierKind t.kind →
-        Look a.source.now t.end u newline → TypeScan a u newline true
+        doc.Ahead a t.end u newline → TypeScan a u newline true
 
 abbrev pub TypeStart : Parser → Bool → Type 0
 TypeStart a answer =
@@ -337,7 +337,7 @@ TypeStart a answer =
         let n = t.kind in
         let name = (80 ≤ n) ⊎ (9 ≤ n × n ≤ 11) in
         ¬ (ModifierKind n) × (n ≡ 23 → answer ≡ true) ×
-        (name → (u : Token) × (nl : Bool) × Look a.source.now t.end u nl ×
+        (name → (u : Token) × (nl : Bool) × doc.Ahead a t.end u nl ×
             ((answer ≡ true) ↔ TypeFollower u.kind nl)) ×
         (¬ (n ≡ 23) → ¬ name → ((answer ≡ true) ↔ (seen ≡ true × TypeFollower n line))))
 

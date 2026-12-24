@@ -1432,7 +1432,7 @@ fn type_member_start(p: &Parser) -> bool
     let mut line = p.line;
     let mut seen = false;
     while modifier_kind(token.kind) {
-        let next = significant(p.source, token.end);
+        let next = p.scan_at(token.end);
         token = next.0;
         line = next.1;
         seen = true;
@@ -1441,7 +1441,7 @@ fn type_member_start(p: &Parser) -> bool
         return true;
     }
     if token.kind >= IDENTIFIER || matches!(token.kind, NUMERIC_LITERAL..=STRING_LITERAL) {
-        let next = significant(p.source, token.end);
+        let next = p.scan_at(token.end);
         return type_follower(next.0.kind, next.1);
     }
     seen && type_follower(token.kind, line)
@@ -1605,6 +1605,23 @@ mod tests {
             p.doc = true;
             assert!(super::is_index_signature(&p));
         }
+    }
+
+    #[test]
+    fn member_prediction_peels_modifiers_in_doc_mode() {
+        let mut p = parser(b"abstract\n* if x");
+        assert!(super::type_member_start(&p));
+        p.doc = true;
+        assert!(!super::type_member_start(&p));
+        let mut p = parser(b"class C { abstract\n* if x }");
+        p.doc = true;
+        let mark = p.mark();
+        let Err(error) = super::parse_class(&mut p, mark, false, false) else {
+            assert!(false);
+            return;
+        };
+        assert_eq!(error.code, 1068);
+        assert_eq!(error.offset, 10);
     }
 
     #[test]

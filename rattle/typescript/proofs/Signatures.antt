@@ -625,7 +625,7 @@ parser-types-type_member_start-loop-token-init known =
 pub parser-types-type_member_start-loop-token-preserved :
     needs.parser-types-type_member_start-loop-token-preserved-goal
 parser-types-type_member_start-loop-token-preserved known =
-    predict.type-modifier known.loop-token.invariant (grind) known.significant-next.ensures.trace.0
+    predict.type-modifier known.loop-token.invariant (grind) known.scan_at-next.ensures.trace
 
 pub parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-derivation :
     needs.parser-types-parse_signature-returns-in_err-parse_type_parameters-clause-derivation-goal

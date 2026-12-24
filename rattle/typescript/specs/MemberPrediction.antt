@@ -5,8 +5,7 @@ from Rattle.seedbed_typescript.specs.Prediction use ModifierKind, ClassModifier,
     skip-modifier, ClassStart, ClassFollower, TypeScan, first-type, type-modifier, TypeStart, TypeFollower
 from Rattle.seedbed_typescript.specs.PredictionDriver use flag
 from Rattle.seedbed_typescript.specs.DepthRoom use State
-from Rattle.seedbed_typescript.specs.RawDriver use look
-from Rattle.seedbed_typescript.specs.LookProof use significant
+use Rattle.seedbed_typescript.specs.DocScan as doc
 
 abbrev Trace : Bool → Parser → Token → Bool → Bool → Type 0
 Trace cls a t line seen =
@@ -29,8 +28,8 @@ scan (suc n) cls a t line seen pre room bound =
     elim cases [
       | inr stop ↦ (t, line, seen, pre, stop)
       | inl more ↦
-          let d = look a.source.now t.end in
-          let sig = significant d.2 in
+          let d = doc.ahead a t.end in
+          let sig = (doc.bounds d.2.1).0 in
           let next : Trace cls a d.0 d.1 true =
               (λ h. skip-modifier (pre.0 h) more.0 (more.1 h) d.2, λ h. type-modifier (pre.1 h) more.0 d.2) in
           let inside : Bounded a d.0 =
@@ -73,7 +72,7 @@ class-start a cur =
                 (true, (λ _. refl, λ _. (d.0, d.1, d.2, pre, (end, λ _. refl,
                     λ _ _ _. refl, λ _ _ h. absurd (plain.2 h), λ _ h. absurd (h plain.1)))))
             | inr (inr (inr kw)) ↦
-                let u = look a.source.now d.0.end in
+                let u = doc.ahead a d.0.end in
                 let v = flag (ClassFollower u.0.kind u.1) (grind only (kw.1)) in
                 (v.0, (λ h. absurd (regular h), λ _. (d.0, d.1, d.2, pre, (end, λ h. absurd (kw.0 h),
                     λ _ _ h. absurd (h kw.2), λ _ _ _. (u.0, u.1, u.2, v.1), λ _ h. absurd (h kw.1)))))
@@ -100,7 +99,7 @@ type-start a cur =
                 (true, (λ h. absurd (regular.0 h), λ _. refl, λ _ _. (d.0, d.1, d.2, pre, (end, λ _. refl,
                     λ h. absurd (grind only (h, left)), λ h. absurd (h left)))))
             | inr (inl name) ↦
-                let u = look a.source.now d.0.end in
+                let u = doc.ahead a d.0.end in
                 let v = flag (TypeFollower u.0.kind u.1) (grind only (name)) in
                 (v.0, (λ h. absurd (regular.0 h), λ h. absurd (regular.1 h), λ _ _.
                     (d.0, d.1, d.2, pre, (end, grind only (name), λ _. (u.0, u.1, u.2, v.1), λ _ h. absurd (h name)))))

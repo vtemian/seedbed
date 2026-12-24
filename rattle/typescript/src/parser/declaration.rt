@@ -900,7 +900,7 @@ fn class_start(p: &Parser) -> bool
     let mut line = p.line;
     let mut seen = false;
     while modifier_kind(token.kind) && !class_modifier(token.kind) {
-        let next = significant(p.source, token.end);
+        let next = p.scan_at(token.end);
         token = next.0;
         line = next.1;
         seen = true;
@@ -913,7 +913,7 @@ fn class_start(p: &Parser) -> bool
         if !matches!(k, BREAK_KW..=DEFER_KW) || matches!(k, GET_KW | SET_KW) {
             return true;
         }
-        let next = significant(p.source, token.end);
+        let next = p.scan_at(token.end);
         return class_follower(next.0.kind, next.1);
     }
     k == OPEN_BRACKET || (seen && class_follower(k, line))
