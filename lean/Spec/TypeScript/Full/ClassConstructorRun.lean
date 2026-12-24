@@ -59,12 +59,12 @@ private theorem scannedString (hs : scan src pos .normal ctx.mode = .ok kw) :
     split at hs
     · contradiction
     cases hs
-    rw [stringAhead, leading, quotedName]
+    simp only [stringAhead, leading, quotedName]
     cases stringLiteral src start with
     | error => rfl
     | ok x => cases x <;> rfl
 
-private theorem constructorPart (label : Alternative .constructor_declaration)
+private theorem evalClassConstructorPart (label : Alternative .constructor_declaration)
     (head : Body .constructor_declaration Token)
     (enabled' : enabled .constructor_declaration label ctx = true) :
     eval src (run (incremental extra) src d) ctx pos (constructorDeclarationPart label head) =
@@ -83,20 +83,20 @@ private theorem quotedPart (hs : scan src pos .normal ctx.mode = .ok kw) :
       (constructorDeclarationPart ⟨"quoted", by decide⟩ quotedConstructor) =
       if kw.kind = .stringLiteral then quotedHead src ctx pos d (run (incremental extra) src d) kw
       else .fail .miss := by
-  rw [constructorPart _ _ rfl, quotedHead, ← scannedString hs, quotedConstructor, eval, eval, eval,
-    eval, eval, tok, eval, hs]
+  rw [evalClassConstructorPart _ _ rfl, quotedHead, ← scannedString hs, quotedConstructor]
+  simp only [eval, tok]
   cases stringAhead src pos with
-  | none => split <;> rfl
+  | none => by_cases h : kw.kind = .stringLiteral <;> simp only [h, ↓reduceIte] <;> rfl
   | some units =>
     by_cases h : kw.kind = .stringLiteral
-    case neg => simp [h, bindReply, markReply]
+    case neg => simp [hs, h, bindReply, markReply]
     have ne : kw.kind ≠ .eof := by rw [h]; decide
-    simp only [ite_eq_left h, ite_eq_left (And.intro h ne), eval, Option.map_some]
+    simp only [hs, ite_eq_left h, ite_eq_left (And.intro h ne), Option.map_some]
     cases scan src kw.span.stop .normal ctx.mode with
     | error => rfl
     | ok next =>
-      cases (units == ascii "constructor" && next.kind == .leftParen) <;>
-        simp [import_bind_hit, constructorTail, Derivation.append] <;> rfl
+      cases hguard : (units == ascii "constructor" && next.kind == .leftParen) <;>
+        simp only [hguard, Bool.false_eq_true, ↓reduceIte, import_bind_hit, constructorTail] <;> rfl
 
 private theorem noAlternative (answer : Reply Node) : choiceReply answer (.fail .miss) = answer := by
   cases answer with
@@ -109,8 +109,9 @@ theorem run_incremental_constructor_declaration (d : Nat)
       classConstructorReply src ctx pos d (run (incremental extra) src d) := by
   rw [run, incremental_step (body := constructorDeclaration) on rfl]
   change eval src (run (incremental extra) src d) ctx pos constructorDeclaration = _
-  rw [constructorDeclaration, eval_choice, constructorPart _ _ rfl, eval_typeKeyword _ (by decide),
-    classConstructorReply]
+  rw [constructorDeclaration, eval_choice, evalClassConstructorPart _ _ rfl, classConstructorReply]
+  dsimp only
+  rw [eval_typeKeyword _ (by decide)]
   cases hs : scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
