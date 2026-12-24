@@ -133,7 +133,7 @@ pub(super) fn after_arguments(state: &mut Parser, head: Head, ctor: Parsed, repl
 mod tests {
     use core::mem::discriminant;
 
-    use super::super::{Step, enter, probe_incremental};
+    use super::super::{Step, enter, probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -310,7 +310,7 @@ mod tests {
             let mut q = request(64);
             q.pos = 1;
             let Err(StageError::Pending(Rule::Node(target))) =
-                probe_incremental(src, &mut state, q, NEW)
+                suspend_declaration(src, &mut state, q, NEW)
             else {
                 panic!("expected a pending constructor child")
             };

@@ -164,7 +164,7 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) 
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
     use core::mem::discriminant;
@@ -408,7 +408,7 @@ mod tests {
             q.pos = 1;
             q.context.yield_context = true;
             let Err(StageError::Pending(Rule::Node(target))) =
-                probe_incremental(src, &mut state, q, PRIMARY)
+                suspend_declaration(src, &mut state, q, PRIMARY)
             else {
                 panic!("expected a pending primary child")
             };

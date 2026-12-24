@@ -425,7 +425,7 @@ pub(super) fn after_chain(src: &[u8], state: &mut Parser, prefix: Prefix, reply:
 mod tests {
     use core::mem::discriminant;
 
-    use super::super::{Step, enter, probe_incremental};
+    use super::super::{Step, enter, probe_incremental, suspend_declaration};
     use crate::full::{Context, JsxEntry, Kind, Node, Parser, Request, StageError, Value};
     use crate::{
         AccessRule, ChainRule, Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind,
@@ -835,7 +835,7 @@ mod tests {
             let mut q = request(64);
             q.pos = 1;
             let Err(StageError::Pending(Rule::Node(target))) =
-                probe_incremental(src, &mut state, q, rule)
+                suspend_declaration(src, &mut state, q, rule)
             else {
                 panic!("expected an incomplete suffix")
             };
@@ -850,7 +850,7 @@ mod tests {
         let mut q = request(64);
         q.pos = 1;
         assert!(matches!(
-            probe_incremental(src, &mut state, q, LEFT),
+            suspend_declaration(src, &mut state, q, LEFT),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))

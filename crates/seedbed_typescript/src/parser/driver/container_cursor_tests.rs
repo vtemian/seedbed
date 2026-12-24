@@ -1,17 +1,20 @@
-use super::probe_incremental;
+use super::{probe_incremental, suspend_declaration};
 use crate::full::{Access, Context, Kind, Parser, Request, StageError, Value};
 use crate::{DelimitedRule, Mode, NodeRule, ParseError, Rule};
 
-fn read(src: &str, state: &mut Parser, rule: Rule) -> Result<Value, StageError> {
-    let q = Request {
+fn request() -> Request {
+    Request {
         pos: "π".len(),
         depth: 64,
         context: Context {
             type_probe: true,
             ..Context::root()
         },
-    };
-    probe_incremental(src.as_bytes(), state, q, rule)
+    }
+}
+
+fn read(src: &str, state: &mut Parser, rule: Rule) -> Result<Value, StageError> {
+    probe_incremental(src.as_bytes(), state, request(), rule)
 }
 
 #[test]
@@ -176,7 +179,12 @@ fn optional_indexes_and_calls_keep_their_own_closing_positions() {
         assert_eq!(s.node(index).unwrap().span.stop, src.find(" .y").unwrap());
         let saved = s.log.checkpoint();
         assert!(matches!(
-            read("π f?.[x as .y](z=>{class C{}})", &mut s, left),
+            suspend_declaration(
+                "π f?.[x as .y](z=>{class C{}})".as_bytes(),
+                &mut s,
+                request(),
+                left,
+            ),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))
@@ -214,7 +222,12 @@ fn later_failure_uses_the_cursor_and_pending_restores_the_prefix() {
     ));
     let saved = s.log.checkpoint();
     assert!(matches!(
-        read("π [x as .y, z=>{class C{}}]", &mut s, array),
+        suspend_declaration(
+            "π [x as .y, z=>{class C{}}]".as_bytes(),
+            &mut s,
+            request(),
+            array,
+        ),
         Err(StageError::Pending(Rule::Node(
             NodeRule::ExportedDeclaration
         )))

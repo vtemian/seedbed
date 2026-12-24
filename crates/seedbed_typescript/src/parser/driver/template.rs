@@ -208,7 +208,7 @@ pub(super) fn after_span(
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, Items, Kind, Parser, Request, StageError, Value};
     use crate::{Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
     use core::mem::discriminant;
@@ -372,7 +372,7 @@ mod tests {
             let mut q = request(depth);
             q.pos = 1;
             let Err(StageError::Pending(Rule::Node(target))) =
-                probe_incremental(src, &mut state, q, rule)
+                suspend_declaration(src, &mut state, q, rule)
             else {
                 panic!("expected an unavailable child")
             };

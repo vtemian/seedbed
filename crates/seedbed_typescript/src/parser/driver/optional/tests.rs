@@ -1,4 +1,4 @@
-use super::super::probe_incremental;
+use super::super::{probe_incremental, suspend_declaration};
 use crate::full::{Access, Context, Kind, Parser, Request, StageError, Value};
 use crate::{AccessRule, ChainRule, Mode, NodeRule, ParseError, Rule};
 
@@ -128,7 +128,7 @@ fn pending_after_committed_links_rewinds_the_entire_prefix() {
     assert!(probe_incremental(src, &mut s, q, id).is_ok());
     q.pos = 1;
     assert!(matches!(
-        probe_incremental(src, &mut s, q, LEFT),
+        suspend_declaration(src, &mut s, q, LEFT),
         Err(StageError::Pending(Rule::Node(
             NodeRule::ExportedDeclaration
         )))
