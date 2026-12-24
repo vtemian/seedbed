@@ -4230,9 +4230,7 @@ function driverAssignmentFailure(file, node, depth = 64) {
         if (failure) return failure
       }
     }
-    if (ts.isBlock(node.body)) {
-      return node.body.statements.some(ts.isClassDeclaration) ? { pending: 'exported_declaration' } : null
-    }
+    if (ts.isBlock(node.body)) return null
     return driverAssignmentFailure(file, node.body, depth - 3)
   }
   if (ts.isConditionalExpression(node)) {
@@ -4270,23 +4268,26 @@ for (const { name, text, context, pos, rule, tree, trace, marks } of driverYield
   const seen = driverYieldCoverage.get(key)
   if (rule === 'assignment_expression' && ts.isBinaryExpression(node) &&
       ts.isAssignmentOperator(node.operatorToken.kind)) {
-    if (tree?.kind) {
-      seen.add('assign.' + ts.tokenToString(node.operatorToken.kind))
-      const rhs = node.right
-      if (ts.isBinaryExpression(rhs) && ts.isAssignmentOperator(rhs.operatorToken.kind)) seen.add('rhs.assignment')
-      if (ts.isConditionalExpression(rhs)) seen.add('rhs.conditional')
-      if (ts.isArrowFunction(rhs) && rhs.parameters.some(p => p.type)) seen.add('rhs.typed')
-      if (ts.isArrowFunction(rhs) && ts.isArrowFunction(rhs.body)) seen.add('rhs.nestedArrow')
-      if (ts.isArrowFunction(rhs) && marks.some(([id]) => id === 'parenthesized_head.parameters')) {
-        seen.add(rhs.typeParameters ? 'rhs.generic' : 'rhs.parenthesized')
-      }
-    } else seen.add('rhs.' + tree?.pending)
+    assert.ok(tree?.kind, text)
+    seen.add('assign.' + ts.tokenToString(node.operatorToken.kind))
+    const rhs = node.right
+    if (ts.isBinaryExpression(rhs) && ts.isAssignmentOperator(rhs.operatorToken.kind)) seen.add('rhs.assignment')
+    if (ts.isConditionalExpression(rhs)) seen.add('rhs.conditional')
+    if (ts.isArrowFunction(rhs) && rhs.parameters.some(p => p.type)) seen.add('rhs.typed')
+    if (ts.isArrowFunction(rhs) && ts.isArrowFunction(rhs.body)) seen.add('rhs.nestedArrow')
+    if (ts.isArrowFunction(rhs) && marks.some(([id]) => id === 'class_declaration.class')) {
+      seen.add('rhs.class_declaration.class')
+    }
+    if (ts.isArrowFunction(rhs) && marks.some(([id]) => id === 'parenthesized_head.parameters')) {
+      seen.add(rhs.typeParameters ? 'rhs.generic' : 'rhs.parenthesized')
+    }
   }
   if (tree?.kind) {
     if (ts.isYieldExpression(node)) seen.add(yieldLabel(node))
     else if (ts.isArrowFunction(node)) {
       seen.add(marks[1][0].split('.')[1])
       if (node.parameters.some(p => p.type)) seen.add('typed')
+      if (marks.some(([id]) => id === 'class_declaration.class')) seen.add('class_declaration.class')
     }
     else if (ts.isParenthesizedExpression(node)) seen.add('group')
     else seen.add('fallback')
@@ -4295,7 +4296,7 @@ for (const { name, text, context, pos, rule, tree, trace, marks } of driverYield
     assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, node), text)
   } else {
     assert.deepEqual(trace, [], text)
-    seen.add(tree?.pending ?? tree?.error ?? 'miss')
+    seen.add(tree?.error ?? 'miss')
   }
 }
 for (const ext of ['ts', 'tsx']) {
@@ -4305,7 +4306,7 @@ for (const ext of ['ts', 'tsx']) {
       if (rule === 'yield_expression') expected.add('miss')
       else {
         for (const label of ['fallback', 'group', 'simple', 'async_simple', 'parenthesized', 'async_parenthesized',
-          'generic', 'async_generic', 'typed', 'optional_suffix', 'exported_declaration']) {
+          'generic', 'async_generic', 'typed', 'optional_suffix', 'class_declaration.class']) {
           expected.add(label)
         }
       }
@@ -4314,7 +4315,7 @@ for (const ext of ['ts', 'tsx']) {
       }
       if (rule === 'assignment_expression') {
         for (const op of assignmentOps) expected.add('assign.' + op)
-        for (const label of ['assignment', 'conditional', 'nestedArrow', 'exported_declaration', 'parenthesized',
+        for (const label of ['assignment', 'conditional', 'nestedArrow', 'class_declaration.class', 'parenthesized',
           'typed', 'generic']) expected.add('rhs.' + label)
       }
       const key = [ext, context, rule].join('/')
@@ -5005,10 +5006,11 @@ for (const { name, text, context, pos, tree, trace, marks } of driverElements) {
     const [value, childMarks] = driverYield(file, node.initializer, 'assignment_expression', 62)
     if (!value.kind) {
       assert.deepEqual([tree, trace, marks], [value, [], []], text)
-      seen.add(prefix + (value.pending ?? value.error))
+      seen.add(prefix + value.error)
       continue
     }
     expected.push(...childMarks)
+    if (childMarks.some(([id]) => id === 'class_declaration.class')) seen.add(prefix + 'class_declaration.class')
     const label = ts.isYieldExpression(node.initializer) ? yieldLabel(node.initializer)
       : ts.isArrowFunction(node.initializer) ? 'arrow'
         : ts.isParenthesizedExpression(node.initializer) ? 'group' : 'initializer'
@@ -5021,7 +5023,7 @@ for (const { name, text, context, pos, tree, trace, marks } of driverElements) {
 for (const ext of ['ts', 'tsx']) {
   for (const [context, flags] of functions) {
     const key = [ext, context].join('/')
-    const expected = new Set([1010, 'elision', 'exported_declaration'])
+    const expected = new Set([1010, 'elision', 'class_declaration.class'])
     for (const prefix of ['', 'rest.']) {
       for (const label of ['name', 'ArrayBindingPattern', 'ObjectBindingPattern', 'initializer',
         'arrow', 'group']) {
@@ -5704,7 +5706,7 @@ function speculativeParameter(file, { pos, input }) {
 
 const driverParameterCoverage = new Map()
 for (const row of driverParameters) {
-  const { name, text, context, input, pos, code, target, full, shallow } = row
+  const { name, text, context, input, pos, code, full, shallow } = row
   const ext = name.split('.').at(-1)
   if (!driverParameterCoverage.has(ext)) driverParameterCoverage.set(ext, new Set())
   const seen = driverParameterCoverage.get(ext)
@@ -5712,8 +5714,7 @@ for (const row of driverParameters) {
   const view = sourceView(file)
   assert.deepEqual(shallow, { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
   rustRule(file, 'parameter_shallow', pos, shallow.tree, shallow.trace, context)
-  compareDriverResult(file, row, 'parameter', context, target && { pending: target })
-  if (target) seen.add(target)
+  compareDriverResult(file, row, 'parameter', context)
   if (context === 'typeProbe') {
     assert.deepEqual(full, speculativeParameter(file, row), text)
     seen.add('probe ' + input)
@@ -5735,11 +5736,8 @@ for (const row of driverParameters) {
     assert.deepEqual(full.tree, projectFull(file, layouts, p), text)
     compareTrace(file, full.trace, p)
     const flags = functions.get(context.replace(/OuterAwait$/, ''))
-    const expected = parameterMarks(file, view, p, flags, false, id => seen.add(id), !target)
-    const selected = rows => target ? rows.filter(([id, start]) =>
-      (!p.initializer || start < view.offset(p.initializer.pos)) &&
-      (parameterIds.includes(id) || bindingIds.has(id) || id.startsWith('modifier.'))) : rows
-    assert.deepEqual(selected(full.marks), selected(expected), text)
+    const expected = parameterMarks(file, view, p, flags, false, id => seen.add(id), true)
+    assert.deepEqual(full.marks, expected, text)
     seen.add(context)
   }
 }
@@ -5747,7 +5745,8 @@ for (const ext of ['ts', 'tsx']) {
   const seen = driverParameterCoverage.get(ext)
   for (const label of [...functions.keys(), ...Array.from(functions.keys(), s => s + 'OuterAwait'),
     ...parameterIds, 'await', 'yield', 'staticName', 'secondKeywords', 'miss', 'annotation.colon',
-    'optional_suffix', 'arrow_function.parenthesized', 'exported_declaration', 'probe ...', 'probe ...#p', 'probe ... /*π*/ ? : =',
+    'optional_suffix', 'arrow_function.parenthesized', 'class_declaration.class', 'probe ...', 'probe ...#p',
+    'probe ... /*π*/ ? : =',
     'probe public this', 1003, 1010, 1109, 1110, 1260, 1359, 1433, 18009]) {
     assert.ok(seen?.has(label), ext + ' parameter ' + label)
   }
@@ -6928,8 +6927,7 @@ const controlCoverage = new Set()
 for (const row of driverControls) {
   const { name, text, input, pos, rule, full, shallow } = row
   const file = parse(name, text)
-  const pending = input.includes('class C') ? { pending: 'exported_declaration' } : undefined
-  compareDriverResult(file, row, rule, undefined, pending)
+  compareDriverResult(file, row, rule)
   const miss = input === 'x;'
   const early = miss || input === 'switch /*' || input === 'catch /*'
   assert.deepEqual(shallow, early ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
@@ -6968,7 +6966,8 @@ for (const row of driverControls) {
   for (const [label] of marks) controlCoverage.add(label)
 }
 for (const id of ['case_clause.case', 'default_clause.default', 'case_block.braces', 'switch_statement.switch',
-  'catch_clause.binding', 'catch_clause.bare', 'finally_clause.finally', 'try_statement.try']) {
+  'catch_clause.binding', 'catch_clause.bare', 'finally_clause.finally', 'try_statement.try',
+  'class_declaration.class']) {
   assert.ok(controlCoverage.has(id), 'Missing control case ' + id)
 }
 
@@ -6979,9 +6978,7 @@ for (const row of driverBlocks) {
   const target = rule === 'statement' ? 'statement_deep' : rule
   const lexical = input.endsWith('/*')
   const miss = input === 'x;'
-  const suspended = !miss && (rule === 'declaration' || input.includes('class C'))
-  const pending = suspended ? { pending: 'exported_declaration' } : undefined
-  compareDriverResult(file, row, target, undefined, pending)
+  compareDriverResult(file, row, target)
   const short = miss || input === '{/*'
   assert.deepEqual(shallow, short ? full : { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
   rustRule(file, target + '_shallow', pos, shallow.tree, shallow.trace)
@@ -7013,7 +7010,10 @@ for (const row of driverBlocks) {
 }
 for (const id of ['block.braces', 'statement_list.items', 'statement_list_item.statement',
   'statement.block', 'statement.expression', 'statement.variable', 'statement.declaration',
-  'declaration.statement']) assert.ok(blockCoverage.has(id), 'Missing block case ' + id)
+  'declaration.statement', 'class_declaration.class', 'interface_declaration.interface',
+  'type_alias_declaration.alias', 'enum_declaration.enum']) {
+  assert.ok(blockCoverage.has(id), 'Missing block case ' + id)
+}
 
 const directModuleCoverage = new Map()
 const shallowModule = { tree: { error: 'exhausted' }, trace: [], marks: [] }
@@ -7430,7 +7430,7 @@ for (const ext of ['ts', 'tsx']) {
 
 const driverListCoverage = new Map()
 for (const row of driverParameterLists) {
-  const { name, text, context, input, pos, code, target, full, shallow } = row
+  const { name, text, context, input, pos, code, full, shallow } = row
   const ext = name.split('.').at(-1)
   if (!driverListCoverage.has(ext)) driverListCoverage.set(ext, new Set())
   const seen = driverListCoverage.get(ext)
@@ -7439,7 +7439,7 @@ for (const row of driverParameterLists) {
   const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
   assert.deepEqual(shallow, input.startsWith('(') ? exhausted : full, text)
   rustRule(file, 'parameter_list_shallow', pos, shallow.tree, shallow.trace, context)
-  compareDriverResult(file, row, 'parameter_list', context, target && { pending: target })
+  compareDriverResult(file, row, 'parameter_list', context)
   const { head, headShallow, driver } = row
   const headed = driver.tree?.span ? { ...driver, marks: [
     ['parenthesized_head.parameters', pos, driver.tree.span[1]], ...driver.marks,
@@ -7475,7 +7475,7 @@ for (const row of driverParameterLists) {
       expected.push(...parameterMarks(file, view, p, flags, false, id => seen.add(id), true))
     }
     assert.deepEqual(full.marks, expected, text)
-    seen.add(target || context)
+    seen.add(context)
     if (!owner.parameters.length) seen.add('empty')
     if (owner.parameters.hasTrailingComma) seen.add('trailing')
   }
@@ -7484,7 +7484,8 @@ for (const ext of ['ts', 'tsx']) {
   const seen = driverListCoverage.get(ext)
   for (const label of [...functions.keys(), 'ordinaryOuterAwait', 'miss', 'empty', 'trailing',
     'secondKeywords', 'parameter.this', 'binding_name.array', 'binding_name.object', 'rest_parameter.dots',
-    'annotation.colon', 'optional_suffix', 'exported_declaration', 'probeChild', 'missingClose', 'missing.colon', 'missing.equal',
+    'annotation.colon', 'optional_suffix', 'class_declaration.class', 'probeChild', 'missingClose',
+    'missing.colon', 'missing.equal',
     'missing.decorator', 'missing.keyword', 'kwConst', 'kwDefault', 'kwExport', 'kwIn', ...stalledParameters,
     1003, 1005, 1010, 1109, 1138, 1390, 1433, 18009]) assert.ok(seen?.has(label), ext + ' parameter list ' + label)
 }
@@ -7498,7 +7499,6 @@ for (const row of driverArrows) {
   const file = parse(name, text)
   assert.deepEqual(shallow, { tree: { error: 'exhausted' }, trace: [], marks: [] }, text)
   rustRule(file, 'arrow_function_shallow', pos, shallow.tree, shallow.trace, context)
-  let failure
   if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
@@ -7515,27 +7515,26 @@ for (const row of driverArrows) {
       assert.deepEqual(full.trace.map(([goal]) => goal), typeGoals(file, node), text)
       const marks = typeMarks(file, view, node, undefined, 'assignment').slice(1)
       assert.deepEqual(full.marks, marks, text)
-      failure = driverAssignmentFailure(file, node, 65)
-      if (failure) seen.add((node.parameters.some(p => p.initializer) ? 'initializer.' : '') + failure.pending)
-      else {
-        seen.add(context + '.' + marks[0][0])
-        if (node.parameters.some(p => p.type)) seen.add('typed')
-        if (node.typeParameters?.some(p => p.expression)) seen.add('expressionConstraint')
-        if (node.typeParameters?.some(p => p.modifiers?.some(m => m.kind === k.InKeyword))) seen.add('variance')
-        if (ts.isArrowFunction(node.body)) seen.add('nested')
-        if (node.parameters.hasTrailingComma) seen.add('trailing')
-        if (!node.parameters.length) seen.add('empty')
+      seen.add(context + '.' + marks[0][0])
+      if (node.parameters.some(p => p.type)) seen.add('typed')
+      if (node.typeParameters?.some(p => p.expression)) seen.add('expressionConstraint')
+      if (node.typeParameters?.some(p => p.modifiers?.some(m => m.kind === k.InKeyword))) seen.add('variance')
+      if (ts.isArrowFunction(node.body)) seen.add('nested')
+      if (node.parameters.hasTrailingComma) seen.add('trailing')
+      if (!node.parameters.length) seen.add('empty')
+      if (marks.some(([id]) => id === 'class_declaration.class')) {
+        seen.add(ts.isBlock(node.body) ? 'class_declaration.class' : 'initializer.class_declaration.class')
       }
     } else {
       assert.deepEqual(full, emptyAccess, text)
       seen.add(ts.isCallExpression(node) ? 'asyncRollback' : 'rollback')
     }
   }
-  compareDriverResult(file, row, 'arrow_function', context, failure)
+  compareDriverResult(file, row, 'arrow_function', context)
 }
 for (const ext of ['ts', 'tsx']) {
   const expected = new Set([1005, 1010, 1109, 'rollback', 'asyncRollback', 'empty', 'nested', 'trailing',
-    'expressionConstraint', 'variance', 'typed', 'exported_declaration', 'initializer.exported_declaration'])
+    'expressionConstraint', 'variance', 'typed', 'class_declaration.class', 'initializer.class_declaration.class'])
   for (const context of functions.keys()) {
     expected.add(context + '.arrow_function.parenthesized')
     expected.add(context + '.arrow_function.async_parenthesized')
@@ -7963,8 +7962,7 @@ for (const row of driverFunctions) {
   const ext = name.slice(name.indexOf('.') + 1)
   if (!directFunctionCoverage.has(ext)) directFunctionCoverage.set(ext, new Set())
   const seen = directFunctionCoverage.get(ext)
-  const failure = outcome === 'pending' ? { pending: 'exported_declaration' } : undefined
-  compareDriverResult(file, row, rule, context, failure)
+  compareDriverResult(file, row, rule, context)
   const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
   assert.deepEqual(shallow, ['miss', 'early'].includes(outcome) ? full : exhausted, text)
   rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
@@ -7988,6 +7986,7 @@ for (const row of driverFunctions) {
   const expected = typeMarks(file, view, node, undefined, 'function')
   assert.deepEqual(full.marks, expected, text)
   for (const [label] of expected) seen.add(label)
+  if (expected.some(([id]) => id === 'class_declaration.class')) seen.add(rule + '.classBody')
   const tree = projectFull(file, layouts, node)
   const pre = []
   if (!expr && node.modifiers) {
@@ -8007,7 +8006,7 @@ for (const row of driverFunctions) {
 for (const ext of ['ts', 'tsx', 'd.ts']) {
   const seen = directFunctionCoverage.get(ext)
   for (const rule of ['function_expression', 'function_declaration']) {
-    for (const label of ['ordinary', 'generator', 'async', 'async_generator', 'miss']) {
+    for (const label of ['ordinary', 'generator', 'async', 'async_generator', 'miss', 'classBody']) {
       assert.ok(seen.has(rule + '.' + label), ext + ' ' + rule + ' ' + label)
     }
   }

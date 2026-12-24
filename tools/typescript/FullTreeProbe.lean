@@ -2905,7 +2905,6 @@ private def driverYieldCases : IO (Array Json) := do
               unless n.span.stop == stop do throw (IO.userError s!"Bad yield range in {text}")
               pure (← treeJson src n, tr.tokens.map fun t => (t.goal.name, t.row), tr.marks.map markJson)
             | .fail .miss => pure (Json.null, [], [])
-            | .fail (.pending r) => pure (Json.mkObj [("pending", .str r.name)], [], [])
             | .fail .exhausted => pure (Json.mkObj [("error", .str "exhausted")], [], [])
             | _ => throw (IO.userError s!"Unexpected {rule.name} failure in {text}")
           cases := cases.push (Json.mkObj [("name", .str s!"driverYield{cases.size}.{ext}"),
@@ -2980,7 +2979,6 @@ private def driverElementCases : IO (Array Json) := do
               unless n.kind == .bindingElement && n.span.stop == stop do throw (IO.userError text)
             let tree := if omitted then Json.arr #[value, toJson stop] else value
             pure (tree, tr.tokens.map fun t => (t.goal.name, t.row), tr.marks.map markJson)
-          | .fail (.pending r) => pure (Json.mkObj [("pending", .str r.name)], [], [])
           | .fail .exhausted => pure (Json.mkObj [("error", .str "exhausted")], [], [])
           | .fail (.lexical d) =>
             pure (Json.mkObj [("error", .str d.kind.name), ("offset", toJson d.offset)], [], [])
@@ -3202,10 +3200,9 @@ private def driverParameterCases : IO (Array Json) := do
   let errors := [("...this", 1359), ("...#x", 18009), ("... /*🍐*/", 1003), ("public this", 1433),
     ("public #p", 18009), ("@d /*🍐*/", 1003), ("publ\\u0069c x", 1260), ("x = /*🍐*/", 1109),
     ("/*", 1010), ("... /*", 1010), ("x = /*", 1010)]
-  let pending := [("this: T", 0, ""), ("public this: T", 1433, ""), ("@d this:", 1110, ""),
-    ("public x?: T = 1", 0, ""), ("@a @d?.[x] y", 0, ""),
-    ("public x = f<T>()", 0, ""),
-    ("x = x => {class C{}}", 0, "exported_declaration")]
+  let annotated := [("this: T", 0), ("public this: T", 1433), ("@d this:", 1110),
+    ("public x?: T = 1", 0), ("@a @d?.[x] y", 0), ("public x = f<T>()", 0),
+    ("x = x => {class C{}}", 0)]
   let probe := ["...", "...#p", "... /*π*/ ? : =", "public this"]
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
@@ -3217,15 +3214,14 @@ private def driverParameterCases : IO (Array Json) := do
         let params := parent.enter (.parameters fn)
         let before := (if outer then "async function outer(){" else "") ++ head ++ " f("
         let pos := before.toUTF8.size
-        let common := [("@d public x = await +y", 0, ""), ("@d x = yield +y", 0, ""),
-          ("@await x", if outer then 1109 else 0, "")]
+        let common := [("@d public x = await +y", 0), ("@d x = yield +y", 0),
+          ("@await x", if outer then 1109 else 0)]
         let base := !outer && context == "ordinary"
-        let all := if base then common ++ valid.map (·, 0, "") ++
-          errors.map (fun (s, n) => (s, n, "")) ++ pending else common
-        let more := if base then [("typeProbe", params.enter .typeProbe, probe.map (·, 0, ""))] else []
+        let all := if base then common ++ valid.map (·, 0) ++ errors ++ annotated else common
+        let more := if base then [("typeProbe", params.enter .typeProbe, probe.map (·, 0))] else []
         let scope := context ++ (if outer then "OuterAwait" else "")
         for (label, ctx, inputs) in (scope, params, all) :: more do
-          for (input, code, target) in inputs do
+          for (input, code) in inputs do
             let after := if input.endsWith "/*" then "" else if outer then ");}" else ");"
             let text := before ++ " /*🍐*/ " ++ input ++ after
             let src := Spec.Lexical.utf8_text text
@@ -3233,7 +3229,7 @@ private def driverParameterCases : IO (Array Json) := do
               driverNodeReply src (Initial.run g src d .parameter ctx pos) (some .parameter) ctx.flags.typeProbe
             cases := cases.push (Json.mkObj [("name", .str s!"driverParameter{cases.size}.{ext}"),
               ("text", .str text), ("context", .str label), ("pos", toJson pos), ("input", .str input),
-              ("code", toJson code), ("target", .str target), ("full", ← read grammar (ranks.fuel src)),
+              ("code", toJson code), ("full", ← read grammar (ranks.fuel src)),
               ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
@@ -4820,8 +4816,7 @@ private def driverParameterListCases : IO (Array Json) := do
   let errors := [("(,x)", 1138), ("(x, /*π*/ ,)", 1138), ("(x y)", 1005), ("(if)", 1390),
     ("(x, ...#p)", 18009), ("(x, ...)", 1003), ("(x, public this)", 1433), ("(x = )", 1109),
     ("/*", 1010), ("(x, /*", 1010)]
-  let pending := [("(x, y?: T, z)", 0, ""), ("(x, @d?.[y] z)", 0, ""),
-    ("(x, y = z => {class C{}})", 0, "exported_declaration")]
+  let additional := ["(x, y?: T, z)", "(x, @d?.[y] z)", "(x, y = z => {class C{}})"]
   let stalled := ["void", "null", "typeof", "new", "true", "false", "import", "|", "&",
     "'s'", "12", "34n", "*", "!", "`a`", "`a${", "<"]
   let probes := ["(", "(if)", "(x, /*π*/ ]", "(x y)", "(?, x, ? : =, y,)", "(x, ?,)",
@@ -4833,16 +4828,16 @@ private def driverParameterListCases : IO (Array Json) := do
     let root := Initial.Context.forFile kind false
     for (fn, context, head) in functions do
       let params := root.enter (.parameters fn)
-      let common := [("(x = await +y, z = yield +w)", 0, "")]
-      let standard := if context == "ordinary" then common ++ valid.map (·, 0, "") ++
-        errors.map (fun (s, n) => (s, n, "")) ++ pending else common
+      let common := [("(x = await +y, z = yield +w)", 0)]
+      let standard := if context == "ordinary" then
+        common ++ valid.map (·, 0) ++ errors ++ additional.map (·, 0) else common
       let extra := if context == "ordinary" then [
-          ("typeProbe", params.enter .typeProbe, probes.map (·, 0, "") ++ [("(x, ? /*", 1010, "")]),
+          ("typeProbe", params.enter .typeProbe, probes.map (·, 0) ++ [("(x, ? /*", 1010)]),
           ("ordinaryOuterAwait", (root.enter (.functionBody .asyncFunction)).enter (.parameters fn),
-            [("(@d public x, y = await +z)", 0, ""), ("(x, @await y)", 1109, "")])]
+            [("(@d public x, y = await +z)", 0), ("(x, @await y)", 1109)])]
         else []
       for (label, ctx, inputs) in (context, params, standard) :: extra do
-        for (input, code, target) in inputs do
+        for (input, code) in inputs do
           let nested := label == "ordinaryOuterAwait"
           let before := if input == "x => x" then "const f ="
             else (if nested then "async function outer(){" else "") ++ head ++ " f"
@@ -4856,7 +4851,7 @@ private def driverParameterListCases : IO (Array Json) := do
             (Initial.run (incremental driverRules) src d .parenthesized_head ctx pos) ctx.flags.typeProbe
           cases := cases.push (Json.mkObj [("name", .str s!"driverParameterList{cases.size}.{ext}"),
             ("text", .str text), ("context", .str label), ("pos", toJson pos), ("input", .str input),
-            ("code", toJson code), ("target", .str target), ("full", ← read grammar (ranks.fuel src)),
+            ("code", toJson code), ("full", ← read grammar (ranks.fuel src)),
             ("head", ← headAt 64), ("headShallow", ← headAt 1),
             ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
   return cases
@@ -5304,10 +5299,10 @@ private def driverFunctionCases : IO (Array Json) := do
        ("function f();", "late", 1005), ("function /*", "late", 1010),
        ("function(){} = x", "late", 2809),
        ("as\\u0079nc function(){}", "early", 1260), ("async funct\\u0069on(){}", "early", 1260),
-       ("function(){class C{}}", "pending", 0)]),
+       ("function(){class C{}}", "tree", 0)]),
      (false, "", none, false, decl.map (·, "tree", 0) ++
       [("async function f(){}", "miss", 0), ("function(){}", "early", 1003),
-       ("function /*", "early", 1010), ("function f(){class C{}}", "pending", 0)]),
+       ("function /*", "early", 1010), ("function f(){class C{}}", "tree", 0)]),
      (false, "async", none, true, [("function f(){}", "tree", 0), ("function* f(){}", "tree", 0)]),
      (false, "export", some false, false, [("function f<T>(x:T):T;", "tree", 0)]),
      (false, "export default", some true, false, [("function(){}", "tree", 0)]),
