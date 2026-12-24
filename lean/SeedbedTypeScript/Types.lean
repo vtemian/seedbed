@@ -21,7 +21,7 @@ set_option maxRecDepth 2048
 namespace seedbed_typescript
 
 /-- [seedbed_typescript::check::CheckError]
-    Source: 'crates/seedbed_typescript/src/check.rs', lines 6:0-10:1
+    Source: 'crates/seedbed_typescript/src/check.rs', lines 9:0-13:1
     Visibility: public -/
 @[discriminant isize]
 inductive check.CheckError where
@@ -288,6 +288,253 @@ structure tree.Node where
 structure tree.Arena where
   nodes : alloc.vec.Vec tree.Node
 
+/-- [seedbed_typescript::parser::full::check_view::Tag]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 12:0-254:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.full.check_view.Tag where
+| SourceFile : parser.full.check_view.Tag
+| EndOfFileToken : parser.full.check_view.Tag
+| ExpressionStatement : parser.full.check_view.Tag
+| Block : parser.full.check_view.Tag
+| EmptyStatement : parser.full.check_view.Tag
+| ModuleBlock : parser.full.check_view.Tag
+| ModuleDeclaration : parser.full.check_view.Tag
+| EnumDeclaration : parser.full.check_view.Tag
+| EnumMember : parser.full.check_view.Tag
+| VariableStatement : parser.full.check_view.Tag
+| VariableDeclarationList : parser.full.check_view.Tag
+| VariableDeclaration : parser.full.check_view.Tag
+| IfStatement : parser.full.check_view.Tag
+| LabeledStatement : parser.full.check_view.Tag
+| BreakStatement : parser.full.check_view.Tag
+| ContinueStatement : parser.full.check_view.Tag
+| ReturnStatement : parser.full.check_view.Tag
+| ThrowStatement : parser.full.check_view.Tag
+| WithStatement : parser.full.check_view.Tag
+| DebuggerStatement : parser.full.check_view.Tag
+| WhileStatement : parser.full.check_view.Tag
+| DoStatement : parser.full.check_view.Tag
+| ForStatement : parser.full.check_view.Tag
+| ForInStatement : parser.full.check_view.Tag
+| ForOfStatement : parser.full.check_view.Tag
+| AwaitKeyword : parser.full.check_view.Tag
+| SwitchStatement : parser.full.check_view.Tag
+| CaseBlock : parser.full.check_view.Tag
+| CaseClause : parser.full.check_view.Tag
+| DefaultClause : parser.full.check_view.Tag
+| TryStatement : parser.full.check_view.Tag
+| CatchClause : parser.full.check_view.Tag
+| ImportSpecifier : parser.full.check_view.Tag
+| ExportSpecifier : parser.full.check_view.Tag
+| NamedImports : parser.full.check_view.Tag
+| NamedExports : parser.full.check_view.Tag
+| NamespaceImport : parser.full.check_view.Tag
+| NamespaceExport : parser.full.check_view.Tag
+| ImportClause : parser.full.check_view.Tag
+| ImportDeclaration : parser.full.check_view.Tag
+| ImportEqualsDeclaration : parser.full.check_view.Tag
+| ExternalModuleReference : parser.full.check_view.Tag
+| ExportDeclaration : parser.full.check_view.Tag
+| NamespaceExportDeclaration : parser.full.check_view.Tag
+| ExportAssignment : parser.full.check_view.Tag
+| Identifier : parser.full.check_view.Tag
+| PrivateIdentifier : parser.full.check_view.Tag
+| QuestionDotToken : parser.full.check_view.Tag
+| QuestionToken : parser.full.check_view.Tag
+| StringKeyword : parser.full.check_view.Tag
+| VoidKeyword : parser.full.check_view.Tag
+| DeclareKeyword : parser.full.check_view.Tag
+| AbstractKeyword : parser.full.check_view.Tag
+| AccessorKeyword : parser.full.check_view.Tag
+| AsyncKeyword : parser.full.check_view.Tag
+| ConstKeyword : parser.full.check_view.Tag
+| DefaultKeyword : parser.full.check_view.Tag
+| ExportKeyword : parser.full.check_view.Tag
+| OutKeyword : parser.full.check_view.Tag
+| OverrideKeyword : parser.full.check_view.Tag
+| PrivateKeyword : parser.full.check_view.Tag
+| ProtectedKeyword : parser.full.check_view.Tag
+| PublicKeyword : parser.full.check_view.Tag
+| ReadonlyKeyword : parser.full.check_view.Tag
+| StaticKeyword : parser.full.check_view.Tag
+| NullKeyword : parser.full.check_view.Tag
+| TrueKeyword : parser.full.check_view.Tag
+| FalseKeyword : parser.full.check_view.Tag
+| ThisKeyword : parser.full.check_view.Tag
+| SuperKeyword : parser.full.check_view.Tag
+| ImportKeyword : parser.full.check_view.Tag
+| MetaProperty : parser.full.check_view.Tag
+| NumericLiteral : parser.full.check_view.Tag
+| BigIntLiteral : parser.full.check_view.Tag
+| StringLiteral : parser.full.check_view.Tag
+| RegularExpressionLiteral : parser.full.check_view.Tag
+| NoSubstitutionTemplateLiteral : parser.full.check_view.Tag
+| TemplateHead : parser.full.check_view.Tag
+| TemplateMiddle : parser.full.check_view.Tag
+| TemplateTail : parser.full.check_view.Tag
+| TemplateExpression : parser.full.check_view.Tag
+| TemplateSpan : parser.full.check_view.Tag
+| TaggedTemplateExpression : parser.full.check_view.Tag
+| TemplateLiteralType : parser.full.check_view.Tag
+| TemplateLiteralTypeSpan : parser.full.check_view.Tag
+| ElementAccessExpression : parser.full.check_view.Tag
+| CallExpression : parser.full.check_view.Tag
+| NewExpression : parser.full.check_view.Tag
+| ExpressionWithTypeArguments : parser.full.check_view.Tag
+| PropertyAccessExpression : parser.full.check_view.Tag
+| NonNullExpression : parser.full.check_view.Tag
+| ArrayLiteralExpression : parser.full.check_view.Tag
+| OmittedExpression : parser.full.check_view.Tag
+| TypeAliasDeclaration : parser.full.check_view.Tag
+| TupleType : parser.full.check_view.Tag
+| NamedTupleMember : parser.full.check_view.Tag
+| OptionalType : parser.full.check_view.Tag
+| RestType : parser.full.check_view.Tag
+| IntrinsicKeyword : parser.full.check_view.Tag
+| InterfaceDeclaration : parser.full.check_view.Tag
+| HeritageClause : parser.full.check_view.Tag
+| ClassDeclaration : parser.full.check_view.Tag
+| ClassExpression : parser.full.check_view.Tag
+| ClassStaticBlockDeclaration : parser.full.check_view.Tag
+| SemicolonClassElement : parser.full.check_view.Tag
+| Constructor : parser.full.check_view.Tag
+| PropertyDeclaration : parser.full.check_view.Tag
+| AnyKeyword : parser.full.check_view.Tag
+| UnknownKeyword : parser.full.check_view.Tag
+| NumberKeyword : parser.full.check_view.Tag
+| BigIntKeyword : parser.full.check_view.Tag
+| SymbolKeyword : parser.full.check_view.Tag
+| BooleanKeyword : parser.full.check_view.Tag
+| UndefinedKeyword : parser.full.check_view.Tag
+| NeverKeyword : parser.full.check_view.Tag
+| ObjectKeyword : parser.full.check_view.Tag
+| ThisType : parser.full.check_view.Tag
+| LiteralType : parser.full.check_view.Tag
+| ParenthesizedType : parser.full.check_view.Tag
+| TypePredicate : parser.full.check_view.Tag
+| AssertsKeyword : parser.full.check_view.Tag
+| TypeReference : parser.full.check_view.Tag
+| QualifiedName : parser.full.check_view.Tag
+| TypeQuery : parser.full.check_view.Tag
+| ImportType : parser.full.check_view.Tag
+| ImportAttribute : parser.full.check_view.Tag
+| ImportAttributes : parser.full.check_view.Tag
+| UnionType : parser.full.check_view.Tag
+| IntersectionType : parser.full.check_view.Tag
+| ConditionalType : parser.full.check_view.Tag
+| InferType : parser.full.check_view.Tag
+| TypeParameter : parser.full.check_view.Tag
+| FunctionType : parser.full.check_view.Tag
+| ConstructorType : parser.full.check_view.Tag
+| ArrayType : parser.full.check_view.Tag
+| IndexedAccessType : parser.full.check_view.Tag
+| TypeOperator : parser.full.check_view.Tag
+| JSDocNullableType : parser.full.check_view.Tag
+| JSDocNonNullableType : parser.full.check_view.Tag
+| JSDocAllType : parser.full.check_view.Tag
+| JSDocUnknownType : parser.full.check_view.Tag
+| JSDocOptionalType : parser.full.check_view.Tag
+| JSDocVariadicType : parser.full.check_view.Tag
+| JSDocFunctionType : parser.full.check_view.Tag
+| JSDocNamepathType : parser.full.check_view.Tag
+| FunctionDeclaration : parser.full.check_view.Tag
+| FunctionExpression : parser.full.check_view.Tag
+| MethodDeclaration : parser.full.check_view.Tag
+| ArrowFunction : parser.full.check_view.Tag
+| EqualsGreaterThanToken : parser.full.check_view.Tag
+| Parameter : parser.full.check_view.Tag
+| Decorator : parser.full.check_view.Tag
+| CallSignature : parser.full.check_view.Tag
+| ConstructSignature : parser.full.check_view.Tag
+| PropertySignature : parser.full.check_view.Tag
+| MethodSignature : parser.full.check_view.Tag
+| IndexSignature : parser.full.check_view.Tag
+| GetAccessor : parser.full.check_view.Tag
+| SetAccessor : parser.full.check_view.Tag
+| TypeLiteral : parser.full.check_view.Tag
+| MappedType : parser.full.check_view.Tag
+| JsxElement : parser.full.check_view.Tag
+| JsxSelfClosingElement : parser.full.check_view.Tag
+| JsxOpeningElement : parser.full.check_view.Tag
+| JsxClosingElement : parser.full.check_view.Tag
+| JsxAttributes : parser.full.check_view.Tag
+| JsxText : parser.full.check_view.Tag
+| JsxNamespacedName : parser.full.check_view.Tag
+| JsxAttribute : parser.full.check_view.Tag
+| JsxSpreadAttribute : parser.full.check_view.Tag
+| JsxExpression : parser.full.check_view.Tag
+| JsxFragment : parser.full.check_view.Tag
+| JsxOpeningFragment : parser.full.check_view.Tag
+| JsxClosingFragment : parser.full.check_view.Tag
+| ParenthesizedExpression : parser.full.check_view.Tag
+| BinaryExpression : parser.full.check_view.Tag
+| ConditionalExpression : parser.full.check_view.Tag
+| ColonToken : parser.full.check_view.Tag
+| PrefixUnaryExpression : parser.full.check_view.Tag
+| PostfixUnaryExpression : parser.full.check_view.Tag
+| TypeAssertionExpression : parser.full.check_view.Tag
+| AsExpression : parser.full.check_view.Tag
+| SatisfiesExpression : parser.full.check_view.Tag
+| DeleteExpression : parser.full.check_view.Tag
+| TypeOfExpression : parser.full.check_view.Tag
+| VoidExpression : parser.full.check_view.Tag
+| AwaitExpression : parser.full.check_view.Tag
+| YieldExpression : parser.full.check_view.Tag
+| SpreadElement : parser.full.check_view.Tag
+| ObjectLiteralExpression : parser.full.check_view.Tag
+| ComputedPropertyName : parser.full.check_view.Tag
+| PropertyAssignment : parser.full.check_view.Tag
+| ShorthandPropertyAssignment : parser.full.check_view.Tag
+| SpreadAssignment : parser.full.check_view.Tag
+| ExclamationToken : parser.full.check_view.Tag
+| ArrayBindingPattern : parser.full.check_view.Tag
+| ObjectBindingPattern : parser.full.check_view.Tag
+| BindingElement : parser.full.check_view.Tag
+| DotDotDotToken : parser.full.check_view.Tag
+| AsteriskAsteriskToken : parser.full.check_view.Tag
+| AsteriskToken : parser.full.check_view.Tag
+| SlashToken : parser.full.check_view.Tag
+| PercentToken : parser.full.check_view.Tag
+| PlusToken : parser.full.check_view.Tag
+| MinusToken : parser.full.check_view.Tag
+| LessThanLessThanToken : parser.full.check_view.Tag
+| GreaterThanGreaterThanToken : parser.full.check_view.Tag
+| GreaterThanGreaterThanGreaterThanToken : parser.full.check_view.Tag
+| LessThanToken : parser.full.check_view.Tag
+| GreaterThanToken : parser.full.check_view.Tag
+| LessThanEqualsToken : parser.full.check_view.Tag
+| GreaterThanEqualsToken : parser.full.check_view.Tag
+| InstanceOfKeyword : parser.full.check_view.Tag
+| InKeyword : parser.full.check_view.Tag
+| EqualsEqualsToken : parser.full.check_view.Tag
+| ExclamationEqualsToken : parser.full.check_view.Tag
+| EqualsEqualsEqualsToken : parser.full.check_view.Tag
+| ExclamationEqualsEqualsToken : parser.full.check_view.Tag
+| AmpersandToken : parser.full.check_view.Tag
+| CaretToken : parser.full.check_view.Tag
+| BarToken : parser.full.check_view.Tag
+| AmpersandAmpersandToken : parser.full.check_view.Tag
+| BarBarToken : parser.full.check_view.Tag
+| QuestionQuestionToken : parser.full.check_view.Tag
+| CommaToken : parser.full.check_view.Tag
+| EqualsToken : parser.full.check_view.Tag
+| PlusEqualsToken : parser.full.check_view.Tag
+| MinusEqualsToken : parser.full.check_view.Tag
+| AsteriskEqualsToken : parser.full.check_view.Tag
+| AsteriskAsteriskEqualsToken : parser.full.check_view.Tag
+| SlashEqualsToken : parser.full.check_view.Tag
+| PercentEqualsToken : parser.full.check_view.Tag
+| LessThanLessThanEqualsToken : parser.full.check_view.Tag
+| GreaterThanGreaterThanEqualsToken : parser.full.check_view.Tag
+| GreaterThanGreaterThanGreaterThanEqualsToken : parser.full.check_view.Tag
+| AmpersandEqualsToken : parser.full.check_view.Tag
+| BarEqualsToken : parser.full.check_view.Tag
+| CaretEqualsToken : parser.full.check_view.Tag
+| AmpersandAmpersandEqualsToken : parser.full.check_view.Tag
+| BarBarEqualsToken : parser.full.check_view.Tag
+| QuestionQuestionEqualsToken : parser.full.check_view.Tag
+
 /-- [seedbed_typescript::token::TokenFlags]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 204:0-207:1
     Visibility: public -/
@@ -354,107 +601,6 @@ structure trace.Trace where
   slots : alloc.vec.Vec trace.Slot
   live : Std.Usize
 
-/-- [seedbed_typescript::tree::Tree]
-    Source: 'crates/seedbed_typescript/src/tree.rs', lines 11:0-15:1
-    Visibility: public -/
-structure tree.Tree where
-  root : tree.NodeId
-  arena : tree.Arena
-  log : trace.Trace
-
-/-- [seedbed_typescript::tree::children::Children]
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 4:0-8:1
-    Visibility: public -/
-structure tree.children.Children where
-  parent : tree.NodeId
-  field : Std.U8
-  index : Std.Usize
-
-/-- [seedbed_typescript::tree::walk::Walk]
-    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 12:0-16:1
-    Visibility: public -/
-structure tree.walk.Walk where
-  start : Option tree.NodeId
-  path : alloc.vec.Vec tree.children.Children
-  live : Std.Usize
-
-/-- [seedbed_typescript::tree::walk::Event]
-    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 7:0-10:1
-    Visibility: public -/
-@[discriminant isize]
-inductive tree.walk.Event where
-| Enter : tree.NodeId → tree.walk.Event
-| Leave : tree.NodeId → tree.walk.Event
-
-/-- [seedbed_typescript::tree::children::Slot]
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 16:0-20:1 -/
-@[discriminant isize]
-inductive tree.children.Slot where
-| Child : tree.NodeId → tree.children.Slot
-| Skip : tree.children.Slot
-| End : tree.children.Slot
-
-/-- [seedbed_typescript::tree::children::WalkError]
-    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 11:0-14:1
-    Visibility: public -/
-@[discriminant isize]
-inductive tree.children.WalkError where
-| InvalidNode : tree.children.WalkError
-| InvalidChild : tree.children.WalkError
-
-/-- [seedbed_typescript::error::LexError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-31:1
-    Visibility: public -/
-@[discriminant isize]
-inductive error.LexError where
-| InvalidPosition : Std.Usize → error.LexError
-| InvalidUtf8 : Std.Usize → error.LexError
-| UnexpectedByte : Std.Usize → error.LexError
-| UnterminatedComment : Std.Usize → error.LexError
-| UnterminatedRegex : Std.Usize → error.LexError
-| LeadingZero : Std.Usize → error.LexError
-| MisplacedHashbang : Std.Usize → error.LexError
-| ConflictMarker : Std.Usize → error.LexError
-| UnexpectedEndOfText : Std.Usize → error.LexError
-| UnterminatedUnicodeEscape : Std.Usize → error.LexError
-| NumericSeparator : Std.Usize → error.LexError
-| ConsecutiveNumericSeparators : Std.Usize → error.LexError
-| DigitExpected : Std.Usize → error.LexError
-| BinaryDigitExpected : Std.Usize → error.LexError
-| OctalDigitExpected : Std.Usize → error.LexError
-| HexDigitExpected : Std.Usize → error.LexError
-| LegacyOctal : Std.Usize → error.LexError
-| IdentifierAfterNumber : Std.Usize → error.LexError
-| BigintExponent : Std.Usize → error.LexError
-| BigintFraction : Std.Usize → error.LexError
-| UnterminatedString : Std.Usize → error.LexError
-| UnicodeOutOfRange : Std.Usize → error.LexError
-| LegacyOctalEscape : Std.Usize → error.LexError
-| NonOctalDecimalEscape : Std.Usize → error.LexError
-| UnterminatedTemplate : Std.Usize → error.LexError
-| UnexpectedJsxRightBrace : Std.Usize → error.LexError
-| UnexpectedJsxGreater : Std.Usize → error.LexError
-| NonTextFile : error.LexError
-
-/-- [seedbed_typescript::error::ParseError]
-    Source: 'crates/seedbed_typescript/src/error.rs', lines 34:0-40:1
-    Visibility: public -/
-@[discriminant isize]
-inductive error.ParseError where
-| Miss : error.ParseError
-| Lexical : error.LexError → error.ParseError
-| SyntaxError : Std.Usize → error.ParseError
-| Exhausted : error.ParseError
-| TooLarge : error.ParseError
-
-/-- [seedbed_typescript::checked::CheckedError]
-    Source: 'crates/seedbed_typescript/src/checked.rs', lines 7:0-10:1
-    Visibility: public -/
-@[discriminant isize]
-inductive checked.CheckedError where
-| Parse : error.ParseError → checked.CheckedError
-| Check : check.CheckError → checked.CheckedError
-
 /-- [seedbed_typescript::token::Mode]
     Source: 'crates/seedbed_typescript/src/token.rs', lines 21:0-24:1
     Visibility: public -/
@@ -463,409 +609,14 @@ inductive token.Mode where
 | Ts : token.Mode
 | Tsx : token.Mode
 
-/-- [seedbed_typescript::parser::Parser]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 129:0-133:1
-    Visibility: public -/
-structure parser.Parser where
-  mode : token.Mode
-  log : trace.Trace
-  arena : tree.Arena
-
-/-- [seedbed_typescript::parser::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 94:0-97:1
-    Visibility: public -/
-structure parser.Parsed where
-  id : tree.NodeId
-  span : text.Span
-
-/-- [seedbed_typescript::source::ByteStep]
-    Source: 'crates/seedbed_typescript/src/source.rs', lines 1:0-4:1
-    Visibility: public -/
-structure source.ByteStep where
-  value : Std.U8
-  next : Std.Usize
-
-/-- [seedbed_typescript::scanner::utf8::ScalarStep]
-    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 4:0-7:1
-    Visibility: public -/
-structure scanner.utf8.ScalarStep where
-  value : Std.U32
-  next : Std.Usize
-
-/-- [seedbed_typescript::scanner::run::Run]
-    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-9:1 -/
-@[discriminant isize]
-inductive scanner.run.Run where
-| LineText : scanner.run.Run
-| BeforeBreak : scanner.run.Run
-| BeforeClose : scanner.run.Run
-
-/-- [seedbed_typescript::scanner::jsx::JsxText]
-    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 102:0-105:1
-    Visibility: public -/
-structure scanner.jsx.JsxText where
-  span : text.Span
-  all_white_spaces : Bool
-
-/-- [seedbed_typescript::scanner::jsx::JsxSpace]
-    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 52:0-56:1 -/
-@[discriminant isize]
-inductive scanner.jsx.JsxSpace where
-| Horizontal : scanner.jsx.JsxSpace
-| Multiline : scanner.jsx.JsxSpace
-| Text : scanner.jsx.JsxSpace
-
-/-- [seedbed_typescript::scanner::regexp::RegexpLiteral]
-    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 7:0-10:1
-    Visibility: public -/
-structure scanner.regexp.RegexpLiteral where
-  span : text.Span
-  close : Std.Usize
-
-/-- [seedbed_typescript::scanner::identifier::Place]
-    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 50:0-53:1 -/
-@[discriminant isize]
-inductive scanner.identifier.Place where
-| Start : scanner.identifier.Place
-| Part : scanner.identifier.Place
-
-/-- [seedbed_typescript::scanner::escape::EscapeForm]
-    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 6:0-9:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.escape.EscapeForm where
-| Fixed : scanner.escape.EscapeForm
-| Braced : scanner.escape.EscapeForm
-
-/-- [seedbed_typescript::scanner::identifier::IdentifierUnit]
-    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 43:0-47:1
-    Visibility: public -/
-structure scanner.identifier.IdentifierUnit where
-  value : Std.U32
-  next : Std.Usize
-  escape : Option scanner.escape.EscapeForm
-
-/-- [seedbed_typescript::scanner::escape::HexRun]
-    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 17:0-20:1 -/
-structure scanner.escape.HexRun where
-  value : Std.U32
-  next : Std.Usize
-
-/-- [seedbed_typescript::scanner::escape::UnicodeEscape]
-    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 11:0-15:1
-    Visibility: public -/
-structure scanner.escape.UnicodeEscape where
-  value : Std.U32
-  next : Std.Usize
-  form : scanner.escape.EscapeForm
-
-/-- [seedbed_typescript::scanner::name::NameInfo]
-    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 8:0-12:1
-    Visibility: public -/
-structure scanner.name.NameInfo where
-  key : Std.U64
-  fixed : Bool
-  braced : Bool
-
-/-- [seedbed_typescript::scanner::name::IdentifierName]
-    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 14:0-17:1
-    Visibility: public -/
-structure scanner.name.IdentifierName where
-  span : text.Span
-  info : scanner.name.NameInfo
-
-/-- [seedbed_typescript::scanner::digits::Radix]
-    Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 6:0-11:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.digits.Radix where
-| Binary : scanner.digits.Radix
-| Octal : scanner.digits.Radix
-| Decimal : scanner.digits.Radix
-| Hex : scanner.digits.Radix
-
-/-- [seedbed_typescript::scanner::decimal::ExponentSign]
-    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 41:0-45:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.decimal.ExponentSign where
-| Unsigned : scanner.decimal.ExponentSign
-| Plus : scanner.decimal.ExponentSign
-| Minus : scanner.decimal.ExponentSign
-
-/-- [seedbed_typescript::scanner::number::NumericLiteral]
-    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 71:0-78:1
-    Visibility: public -/
-structure scanner.number.NumericLiteral where
-  stop : Std.Usize
-  radix : scanner.digits.Radix
-  separated : Bool
-  fraction : Bool
-  exponent : Option scanner.decimal.ExponentSign
-  bigint : Bool
-
-/-- [seedbed_typescript::scanner::decimal::DecimalBody]
-    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 114:0-119:1 -/
-structure scanner.decimal.DecimalBody where
-  stop : Std.Usize
-  separated : Bool
-  fraction : Bool
-  exponent : Option scanner.decimal.ExponentSign
-
-/-- [seedbed_typescript::scanner::digits::DigitRun]
-    Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 28:0-31:1
-    Visibility: public -/
-structure scanner.digits.DigitRun where
-  stop : Std.Usize
-  separated : Bool
-
-/-- [seedbed_typescript::scanner::decimal::Exponent]
-    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 47:0-51:1
-    Visibility: public -/
-structure scanner.decimal.Exponent where
-  stop : Std.Usize
-  separated : Bool
-  sign : scanner.decimal.ExponentSign
-
-/-- [seedbed_typescript::scanner::decimal::LegacyInteger]
-    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 82:0-85:1
-    Visibility: public -/
-structure scanner.decimal.LegacyInteger where
-  stop : Std.Usize
-  octal : Bool
-
-/-- [seedbed_typescript::scanner::template::TemplateDelimiter]
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 76:0-79:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.template.TemplateDelimiter where
-| Backtick : scanner.template.TemplateDelimiter
-| Substitution : scanner.template.TemplateDelimiter
-
-/-- [seedbed_typescript::scanner::string::StringFlags]
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 50:0-54:1
-    Visibility: public -/
-structure scanner.string.StringFlags where
-  fixed : Bool
-  braced : Bool
-  hex : Bool
-
-/-- [seedbed_typescript::scanner::template::TemplateFlags]
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 168:0-171:1
-    Visibility: public -/
-structure scanner.template.TemplateFlags where
-  escapes : scanner.string.StringFlags
-  issue : Option error.LexError
-
-/-- [seedbed_typescript::scanner::string_escape::StringUnitKind]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 77:0-85:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.string_escape.StringUnitKind where
-| Raw : scanner.string_escape.StringUnitKind
-| Simple : scanner.string_escape.StringUnitKind
-| Identity : scanner.string_escape.StringUnitKind
-| Hex : scanner.string_escape.StringUnitKind
-| Fixed : scanner.string_escape.StringUnitKind
-| Braced : scanner.string_escape.StringUnitKind
-| Continuation : scanner.string_escape.StringUnitKind
-
-/-- [seedbed_typescript::scanner::string_escape::StringUnit]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 87:0-91:1
-    Visibility: public -/
-structure scanner.string_escape.StringUnit where
-  value : Option Std.U32
-  next : Std.Usize
-  kind : scanner.string_escape.StringUnitKind
-
-/-- [seedbed_typescript::scanner::template::TemplateUnit]
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 11:0-14:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.template.TemplateUnit where
-| Decoded : scanner.string_escape.StringUnit → scanner.template.TemplateUnit
-| Invalid : text.Span → error.LexError → scanner.template.TemplateUnit
-
-/-- [seedbed_typescript::scanner::template::TemplateStep]
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 81:0-87:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.template.TemplateStep where
-| Finish :
-  scanner.template.TemplateDelimiter →
-  Std.Usize →
-  scanner.template.TemplateStep
-| Unit : scanner.template.TemplateUnit → scanner.template.TemplateStep
-
-/-- [seedbed_typescript::scanner::string_escape::LegacyEscapeKind]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 17:0-20:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.string_escape.LegacyEscapeKind where
-| Octal : scanner.string_escape.LegacyEscapeKind
-| NonOctalDecimal : scanner.string_escape.LegacyEscapeKind
-
-/-- [seedbed_typescript::scanner::string_escape::LegacyEscape]
-    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 22:0-25:1
-    Visibility: public -/
-structure scanner.string_escape.LegacyEscape where
-  kind : scanner.string_escape.LegacyEscapeKind
-  next : Std.Usize
-
-/-- [seedbed_typescript::scanner::template::TemplateLiteral]
-    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 173:0-178:1
-    Visibility: public -/
-structure scanner.template.TemplateLiteral where
-  span : text.Span
-  continuation : Bool
-  delimiter : scanner.template.TemplateDelimiter
-  flags : scanner.template.TemplateFlags
-
-/-- [seedbed_typescript::scanner::string::StringQuote]
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 8:0-11:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.string.StringQuote where
-| Single : scanner.string.StringQuote
-| Double : scanner.string.StringQuote
-
-/-- [seedbed_typescript::scanner::string::StringLiteral]
-    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 56:0-60:1
-    Visibility: public -/
-structure scanner.string.StringLiteral where
-  span : text.Span
-  quote : scanner.string.StringQuote
-  flags : scanner.string.StringFlags
-
-/-- [seedbed_typescript::scanner::keyword::WordClass]
-    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 7:0-11:1
-    Visibility: public -/
-@[discriminant isize]
-inductive scanner.keyword.WordClass where
-| Reserved : scanner.keyword.WordClass
-| FutureReserved : scanner.keyword.WordClass
-| Contextual : scanner.keyword.WordClass
-
-/-- [seedbed_typescript::scanner::jsdoc::PathName]
-    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 10:0-14:1 -/
-@[discriminant isize]
-inductive scanner.jsdoc.PathName where
-| Outside : scanner.jsdoc.PathName
-| Literal : scanner.jsdoc.PathName
-| Escaped : scanner.jsdoc.PathName
-
-/-- [seedbed_typescript::parser::Terminal]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 54:0-57:1
-    Visibility: public -/
-structure parser.Terminal where
-  goal : token.Goal
-  kind : token.TokenKind
-
-/-- [seedbed_typescript::name_role::NameRole]
-    Source: 'crates/seedbed_typescript/src/name_role.rs', lines 218:0-222:1
-    Visibility: public -/
-@[discriminant isize]
-inductive name_role.NameRole where
-| Ordinary : name_role.NameRole
-| Property : name_role.NameRole
-| GenericType : name_role.NameRole
-
-/-- [seedbed_typescript::parser::Delimited]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 99:0-102:1
-    Visibility: public -/
-structure parser.Delimited where
-  span : text.Span
-  items : tree.Items
-
-/-- [seedbed_typescript::parser::head::CallHead]
-    Source: 'crates/seedbed_typescript/src/parser/head.rs', lines 54:0-57:1
-    Visibility: public -/
-structure parser.head.CallHead where
-  types : Option tree.Items
-  left : text.Span
-
-/-- [seedbed_typescript::parser::head::ArrowHead]
-    Source: 'crates/seedbed_typescript/src/parser/head.rs', lines 8:0-12:1
-    Visibility: public -/
-structure parser.head.ArrowHead where
-  types : parser.Delimited
-  params : parser.Delimited
-  arrow : text.Span
-
-/-- [seedbed_typescript::parser::binary::Level]
-    Source: 'crates/seedbed_typescript/src/parser/binary.rs', lines 9:0-12:1 -/
-@[discriminant isize]
-inductive parser.binary.Level where
-| Shift : parser.binary.Level
-| Multiplicative : parser.binary.Level
-
-/-- [seedbed_typescript::parser::reader::Input]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 9:0-12:1 -/
-structure parser.reader.Input where
-  src : Slice Std.U8
-  entry : Option Std.Usize
-
 /-- [seedbed_typescript::parser::full::NodeId]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 154:0-154:25
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 157:0-157:25
     Visibility: public -/
 @[reducible]
 def parser.full.NodeId := Std.Usize
 
-/-- [seedbed_typescript::parser::full::JsxEntry]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 79:0-85:1
-    Visibility: public -/
-@[discriminant isize]
-inductive parser.full.JsxEntry where
-| Expression : parser.full.JsxEntry
-| Unary : parser.full.JsxEntry
-| Attribute : parser.full.JsxEntry
-| Child : parser.full.JsxEntry
-| Parent : parser.full.NodeId → parser.full.JsxEntry
-
-/-- [seedbed_typescript::parser::full::ClassMemberFlags]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 72:0-76:1
-    Visibility: public -/
-structure parser.full.ClassMemberFlags where
-  is_async : Bool
-  declared : Bool
-  accessor : Bool
-
-/-- [seedbed_typescript::parser::full::Context]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 92:0-110:1
-    Visibility: public -/
-structure parser.full.Context where
-  ambient : Bool
-  allow_in : Bool
-  yield_context : Bool
-  await_context : Bool
-  parameter_outer_await : Bool
-  allow_arrow_return : Bool
-  decorator : Bool
-  allow_conditional_type : Bool
-  in_with_statement : Bool
-  type_probe : Bool
-  in_jsdoc : Bool
-  permit_const_modifier : Bool
-  stop_at_static_block : Bool
-  jsx_entry : parser.full.JsxEntry
-  declaration_export : Option Bool
-  async_modifier : Bool
-  class_member : Option parser.full.ClassMemberFlags
-
-/-- [seedbed_typescript::parser::reader::Packet]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 20:0-23:1 -/
-structure parser.reader.Packet where
-  star : Option token.Token
-  raw : token.Token
-
-/-- [seedbed_typescript::parser::reader::Reader]
-    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 15:0-18:1 -/
-structure parser.reader.Reader where
-  mode : token.Mode
-  entry : Option Std.Usize
-
 /-- [seedbed_typescript::parser::full::Items]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 162:0-166:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 165:0-169:1
     Visibility: public -/
 structure parser.full.Items where
   span : text.Span
@@ -873,7 +624,7 @@ structure parser.full.Items where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::parser::full::ObjectBody]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 225:0-230:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 228:0-233:1
     Visibility: public -/
 structure parser.full.ObjectBody where
   types : Option parser.full.Items
@@ -882,7 +633,7 @@ structure parser.full.ObjectBody where
   body : Option parser.full.NodeId
 
 /-- [seedbed_typescript::parser::full::ObjectField]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 219:0-223:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 222:0-226:1
     Visibility: public -/
 structure parser.full.ObjectField where
   «name» : parser.full.NodeId
@@ -890,7 +641,7 @@ structure parser.full.ObjectField where
   bang : Option text.Span
 
 /-- [seedbed_typescript::parser::full::FunctionFields]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 211:0-217:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 214:0-220:1
     Visibility: public -/
 structure parser.full.FunctionFields where
   star : Option text.Span
@@ -900,7 +651,7 @@ structure parser.full.FunctionFields where
   result : Option parser.full.NodeId
 
 /-- [seedbed_typescript::parser::full::DeclarationKind]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 203:0-209:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 206:0-212:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.DeclarationKind where
@@ -911,7 +662,7 @@ inductive parser.full.DeclarationKind where
 | AwaitUsing : parser.full.DeclarationKind
 
 /-- [seedbed_typescript::parser::full::Access]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 182:0-188:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 185:0-191:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.Access where
@@ -925,7 +676,7 @@ inductive parser.full.Access where
 | NonNull : parser.full.Access
 
 /-- [seedbed_typescript::parser::full::TypeOperator]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 176:0-180:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 179:0-183:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.TypeOperator where
@@ -934,7 +685,7 @@ inductive parser.full.TypeOperator where
 | Readonly : parser.full.TypeOperator
 
 /-- [seedbed_typescript::parser::full::ImportPhase]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 169:0-173:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 172:0-176:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.ImportPhase where
@@ -943,7 +694,7 @@ inductive parser.full.ImportPhase where
 | Deferred : parser.full.ImportPhase
 
 /-- [seedbed_typescript::parser::full::Kind]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 232:0-552:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 235:0-555:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.Kind where
@@ -1502,8 +1253,49 @@ inductive parser.full.Kind where
   Option parser.full.NodeId →
   parser.full.Kind
 
+/-- [seedbed_typescript::parser::full::JsxEntry]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 82:0-88:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.full.JsxEntry where
+| Expression : parser.full.JsxEntry
+| Unary : parser.full.JsxEntry
+| Attribute : parser.full.JsxEntry
+| Child : parser.full.JsxEntry
+| Parent : parser.full.NodeId → parser.full.JsxEntry
+
+/-- [seedbed_typescript::parser::full::ClassMemberFlags]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 75:0-79:1
+    Visibility: public -/
+structure parser.full.ClassMemberFlags where
+  is_async : Bool
+  declared : Bool
+  accessor : Bool
+
+/-- [seedbed_typescript::parser::full::Context]
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 95:0-113:1
+    Visibility: public -/
+structure parser.full.Context where
+  ambient : Bool
+  allow_in : Bool
+  yield_context : Bool
+  await_context : Bool
+  parameter_outer_await : Bool
+  allow_arrow_return : Bool
+  decorator : Bool
+  allow_conditional_type : Bool
+  in_with_statement : Bool
+  type_probe : Bool
+  in_jsdoc : Bool
+  permit_const_modifier : Bool
+  stop_at_static_block : Bool
+  jsx_entry : parser.full.JsxEntry
+  declaration_export : Option Bool
+  async_modifier : Bool
+  class_member : Option parser.full.ClassMemberFlags
+
 /-- [seedbed_typescript::parser::full::Node]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 554:0-558:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 557:0-561:1
     Visibility: public -/
 structure parser.full.Node where
   span : text.Span
@@ -1511,22 +1303,596 @@ structure parser.full.Node where
   kind : parser.full.Kind
 
 /-- [seedbed_typescript::parser::full::Parser]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 566:0-570:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 569:0-573:1
     Visibility: public -/
 structure parser.full.Parser where
   mode : token.Mode
   log : trace.Trace
   nodes : alloc.vec.Vec parser.full.Node
 
+/-- [seedbed_typescript::parser::full::file_operation::Reparse]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_operation.rs', lines 8:0-11:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.full.file_operation.Reparse where
+| Retain : parser.full.file_operation.Reparse
+| Replace : parser.full.file_operation.Reparse
+
+/-- [seedbed_typescript::parser::full::file_module::Indicator]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1012:0-1016:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.full.file_module.Indicator where
+| Explicit : parser.full.file_module.Indicator
+| ImportMeta : parser.full.file_module.Indicator
+| Script : parser.full.file_module.Indicator
+
+/-- [seedbed_typescript::parser::full::file_hints::Hints]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_hints.rs', lines 12:0-15:1
+    Visibility: public -/
+structure parser.full.file_hints.Hints where
+  dynamic : Bool
+  import_meta : Bool
+
+/-- [seedbed_typescript::parser::full::file::FileKind]
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 12:0-20:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.full.file.FileKind where
+| Ts : parser.full.file.FileKind
+| Tsx : parser.full.file.FileKind
+| Mts : parser.full.file.FileKind
+| Cts : parser.full.file.FileKind
+| Dts : parser.full.file.FileKind
+| Dmts : parser.full.file.FileKind
+| Dcts : parser.full.file.FileKind
+
+/-- [seedbed_typescript::parser::full::source_file::SourceFile]
+    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 10:0-21:1
+    Visibility: public -/
+structure parser.full.source_file.SourceFile where
+  source_kind : parser.full.file.FileKind
+  range : text.Span
+  list : parser.full.Items
+  last : text.Span
+  hints : parser.full.file_hints.Hints
+  external : Option parser.full.NodeId
+  module_kind : parser.full.file_module.Indicator
+  decision : Option parser.full.file_operation.Reparse
+  again : Bool
+  parser : parser.full.Parser
+
+/-- [seedbed_typescript::parser::full::check_stack::Handle]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 7:0-12:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.full.check_stack.Handle where
+| Source : parser.full.check_stack.Handle
+| Eof : parser.full.check_stack.Handle
+| Arena : parser.full.NodeId → parser.full.check_stack.Handle
+| Virtual : parser.full.NodeId → Std.Usize → parser.full.check_stack.Handle
+
+/-- [seedbed_typescript::parser::full::check_view::Value]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 339:0-347:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.full.check_view.Value where
+| One : Option parser.full.check_stack.Handle → parser.full.check_view.Value
+| Many : Option parser.full.Items → parser.full.check_view.Value
+| Ambient : parser.full.Items → parser.full.check_view.Value
+| Singleton :
+  text.Span →
+  parser.full.check_stack.Handle →
+  parser.full.check_view.Value
+| Token : Option token.TokenKind → parser.full.check_view.Value
+| Flag : Bool → parser.full.check_view.Value
+| Derived : parser.full.check_view.Value
+
+/-- [seedbed_typescript::parser::full::check_stack::Role]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 15:0-15:27
+    Visibility: public -/
+@[reducible]
+def parser.full.check_stack.Role := Std.Usize
+
+/-- [seedbed_typescript::parser::full::check_view::Field]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 349:0-352:1
+    Visibility: public -/
+structure parser.full.check_view.Field where
+  role : parser.full.check_stack.Role
+  value : parser.full.check_view.Value
+
+/-- [seedbed_typescript::parser::full::check_view::Flags]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 260:0-276:1
+    Visibility: public -/
+structure parser.full.check_view.Flags where
+  ambient : Bool
+  optional_chain : Bool
+  disallow_in : Bool
+  yield_context : Bool
+  decorator : Bool
+  await_context : Bool
+  disallow_conditional : Bool
+  in_with : Bool
+  dynamic : Bool
+  import_meta : Bool
+  namespace_keyword : Bool
+  nested : Bool
+  global : Bool
+  declaration : Option parser.full.DeclarationKind
+  missing : Bool
+
+/-- [seedbed_typescript::parser::full::check_view::Header]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 278:0-282:1
+    Visibility: public -/
+structure parser.full.check_view.Header where
+  tag : parser.full.check_view.Tag
+  span : text.Span
+  flags : parser.full.check_view.Flags
+
+/-- [seedbed_typescript::tree::Tree]
+    Source: 'crates/seedbed_typescript/src/tree.rs', lines 11:0-15:1
+    Visibility: public -/
+structure tree.Tree where
+  root : tree.NodeId
+  arena : tree.Arena
+  log : trace.Trace
+
+/-- [seedbed_typescript::tree::children::Children]
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 4:0-8:1
+    Visibility: public -/
+structure tree.children.Children where
+  parent : tree.NodeId
+  field : Std.U8
+  index : Std.Usize
+
+/-- [seedbed_typescript::tree::walk::Walk]
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 12:0-16:1
+    Visibility: public -/
+structure tree.walk.Walk where
+  start : Option tree.NodeId
+  path : alloc.vec.Vec tree.children.Children
+  live : Std.Usize
+
+/-- [seedbed_typescript::tree::walk::Event]
+    Source: 'crates/seedbed_typescript/src/tree/walk.rs', lines 7:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.walk.Event where
+| Enter : tree.NodeId → tree.walk.Event
+| Leave : tree.NodeId → tree.walk.Event
+
+/-- [seedbed_typescript::tree::children::Slot]
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 16:0-20:1 -/
+@[discriminant isize]
+inductive tree.children.Slot where
+| Child : tree.NodeId → tree.children.Slot
+| Skip : tree.children.Slot
+| End : tree.children.Slot
+
+/-- [seedbed_typescript::tree::children::WalkError]
+    Source: 'crates/seedbed_typescript/src/tree/children.rs', lines 11:0-14:1
+    Visibility: public -/
+@[discriminant isize]
+inductive tree.children.WalkError where
+| InvalidNode : tree.children.WalkError
+| InvalidChild : tree.children.WalkError
+
+/-- [seedbed_typescript::error::LexError]
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 2:0-31:1
+    Visibility: public -/
+@[discriminant isize]
+inductive error.LexError where
+| InvalidPosition : Std.Usize → error.LexError
+| InvalidUtf8 : Std.Usize → error.LexError
+| UnexpectedByte : Std.Usize → error.LexError
+| UnterminatedComment : Std.Usize → error.LexError
+| UnterminatedRegex : Std.Usize → error.LexError
+| LeadingZero : Std.Usize → error.LexError
+| MisplacedHashbang : Std.Usize → error.LexError
+| ConflictMarker : Std.Usize → error.LexError
+| UnexpectedEndOfText : Std.Usize → error.LexError
+| UnterminatedUnicodeEscape : Std.Usize → error.LexError
+| NumericSeparator : Std.Usize → error.LexError
+| ConsecutiveNumericSeparators : Std.Usize → error.LexError
+| DigitExpected : Std.Usize → error.LexError
+| BinaryDigitExpected : Std.Usize → error.LexError
+| OctalDigitExpected : Std.Usize → error.LexError
+| HexDigitExpected : Std.Usize → error.LexError
+| LegacyOctal : Std.Usize → error.LexError
+| IdentifierAfterNumber : Std.Usize → error.LexError
+| BigintExponent : Std.Usize → error.LexError
+| BigintFraction : Std.Usize → error.LexError
+| UnterminatedString : Std.Usize → error.LexError
+| UnicodeOutOfRange : Std.Usize → error.LexError
+| LegacyOctalEscape : Std.Usize → error.LexError
+| NonOctalDecimalEscape : Std.Usize → error.LexError
+| UnterminatedTemplate : Std.Usize → error.LexError
+| UnexpectedJsxRightBrace : Std.Usize → error.LexError
+| UnexpectedJsxGreater : Std.Usize → error.LexError
+| NonTextFile : error.LexError
+
+/-- [seedbed_typescript::error::ParseError]
+    Source: 'crates/seedbed_typescript/src/error.rs', lines 34:0-40:1
+    Visibility: public -/
+@[discriminant isize]
+inductive error.ParseError where
+| Miss : error.ParseError
+| Lexical : error.LexError → error.ParseError
+| SyntaxError : Std.Usize → error.ParseError
+| Exhausted : error.ParseError
+| TooLarge : error.ParseError
+
+/-- [seedbed_typescript::checked::CheckedError]
+    Source: 'crates/seedbed_typescript/src/checked.rs', lines 7:0-10:1
+    Visibility: public -/
+@[discriminant isize]
+inductive checked.CheckedError where
+| Parse : error.ParseError → checked.CheckedError
+| Check : check.CheckError → checked.CheckedError
+
+/-- [seedbed_typescript::parser::Parser]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 129:0-133:1
+    Visibility: public -/
+structure parser.Parser where
+  mode : token.Mode
+  log : trace.Trace
+  arena : tree.Arena
+
+/-- [seedbed_typescript::parser::Parsed]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 94:0-97:1
+    Visibility: public -/
+structure parser.Parsed where
+  id : tree.NodeId
+  span : text.Span
+
+/-- [seedbed_typescript::source::ByteStep]
+    Source: 'crates/seedbed_typescript/src/source.rs', lines 1:0-4:1
+    Visibility: public -/
+structure source.ByteStep where
+  value : Std.U8
+  next : Std.Usize
+
+/-- [seedbed_typescript::scanner::utf8::ScalarStep]
+    Source: 'crates/seedbed_typescript/src/scanner/utf8.rs', lines 4:0-7:1
+    Visibility: public -/
+structure scanner.utf8.ScalarStep where
+  value : Std.U32
+  next : Std.Usize
+
+/-- [seedbed_typescript::scanner::run::Run]
+    Source: 'crates/seedbed_typescript/src/scanner/run.rs', lines 5:0-9:1 -/
+@[discriminant isize]
+inductive scanner.run.Run where
+| LineText : scanner.run.Run
+| BeforeBreak : scanner.run.Run
+| BeforeClose : scanner.run.Run
+
+/-- [seedbed_typescript::scanner::jsx::JsxText]
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 102:0-105:1
+    Visibility: public -/
+structure scanner.jsx.JsxText where
+  span : text.Span
+  all_white_spaces : Bool
+
+/-- [seedbed_typescript::scanner::jsx::JsxSpace]
+    Source: 'crates/seedbed_typescript/src/scanner/jsx.rs', lines 52:0-56:1 -/
+@[discriminant isize]
+inductive scanner.jsx.JsxSpace where
+| Horizontal : scanner.jsx.JsxSpace
+| Multiline : scanner.jsx.JsxSpace
+| Text : scanner.jsx.JsxSpace
+
+/-- [seedbed_typescript::scanner::regexp::RegexpLiteral]
+    Source: 'crates/seedbed_typescript/src/scanner/regexp.rs', lines 7:0-10:1
+    Visibility: public -/
+structure scanner.regexp.RegexpLiteral where
+  span : text.Span
+  close : Std.Usize
+
+/-- [seedbed_typescript::scanner::identifier::Place]
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 50:0-53:1 -/
+@[discriminant isize]
+inductive scanner.identifier.Place where
+| Start : scanner.identifier.Place
+| Part : scanner.identifier.Place
+
+/-- [seedbed_typescript::scanner::escape::EscapeForm]
+    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 6:0-9:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.escape.EscapeForm where
+| Fixed : scanner.escape.EscapeForm
+| Braced : scanner.escape.EscapeForm
+
+/-- [seedbed_typescript::scanner::identifier::IdentifierUnit]
+    Source: 'crates/seedbed_typescript/src/scanner/identifier.rs', lines 43:0-47:1
+    Visibility: public -/
+structure scanner.identifier.IdentifierUnit where
+  value : Std.U32
+  next : Std.Usize
+  escape : Option scanner.escape.EscapeForm
+
+/-- [seedbed_typescript::scanner::escape::HexRun]
+    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 17:0-20:1 -/
+structure scanner.escape.HexRun where
+  value : Std.U32
+  next : Std.Usize
+
+/-- [seedbed_typescript::scanner::escape::UnicodeEscape]
+    Source: 'crates/seedbed_typescript/src/scanner/escape.rs', lines 11:0-15:1
+    Visibility: public -/
+structure scanner.escape.UnicodeEscape where
+  value : Std.U32
+  next : Std.Usize
+  form : scanner.escape.EscapeForm
+
+/-- [seedbed_typescript::scanner::name::NameInfo]
+    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 8:0-12:1
+    Visibility: public -/
+structure scanner.name.NameInfo where
+  key : Std.U64
+  fixed : Bool
+  braced : Bool
+
+/-- [seedbed_typescript::scanner::name::IdentifierName]
+    Source: 'crates/seedbed_typescript/src/scanner/name.rs', lines 14:0-17:1
+    Visibility: public -/
+structure scanner.name.IdentifierName where
+  span : text.Span
+  info : scanner.name.NameInfo
+
+/-- [seedbed_typescript::scanner::digits::Radix]
+    Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 6:0-11:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.digits.Radix where
+| Binary : scanner.digits.Radix
+| Octal : scanner.digits.Radix
+| Decimal : scanner.digits.Radix
+| Hex : scanner.digits.Radix
+
+/-- [seedbed_typescript::scanner::decimal::ExponentSign]
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 41:0-45:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.decimal.ExponentSign where
+| Unsigned : scanner.decimal.ExponentSign
+| Plus : scanner.decimal.ExponentSign
+| Minus : scanner.decimal.ExponentSign
+
+/-- [seedbed_typescript::scanner::number::NumericLiteral]
+    Source: 'crates/seedbed_typescript/src/scanner/number.rs', lines 71:0-78:1
+    Visibility: public -/
+structure scanner.number.NumericLiteral where
+  stop : Std.Usize
+  radix : scanner.digits.Radix
+  separated : Bool
+  fraction : Bool
+  exponent : Option scanner.decimal.ExponentSign
+  bigint : Bool
+
+/-- [seedbed_typescript::scanner::decimal::DecimalBody]
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 114:0-119:1 -/
+structure scanner.decimal.DecimalBody where
+  stop : Std.Usize
+  separated : Bool
+  fraction : Bool
+  exponent : Option scanner.decimal.ExponentSign
+
+/-- [seedbed_typescript::scanner::digits::DigitRun]
+    Source: 'crates/seedbed_typescript/src/scanner/digits.rs', lines 28:0-31:1
+    Visibility: public -/
+structure scanner.digits.DigitRun where
+  stop : Std.Usize
+  separated : Bool
+
+/-- [seedbed_typescript::scanner::decimal::Exponent]
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 47:0-51:1
+    Visibility: public -/
+structure scanner.decimal.Exponent where
+  stop : Std.Usize
+  separated : Bool
+  sign : scanner.decimal.ExponentSign
+
+/-- [seedbed_typescript::scanner::decimal::LegacyInteger]
+    Source: 'crates/seedbed_typescript/src/scanner/decimal.rs', lines 82:0-85:1
+    Visibility: public -/
+structure scanner.decimal.LegacyInteger where
+  stop : Std.Usize
+  octal : Bool
+
+/-- [seedbed_typescript::scanner::template::TemplateDelimiter]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 76:0-79:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.template.TemplateDelimiter where
+| Backtick : scanner.template.TemplateDelimiter
+| Substitution : scanner.template.TemplateDelimiter
+
+/-- [seedbed_typescript::scanner::string::StringFlags]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 50:0-54:1
+    Visibility: public -/
+structure scanner.string.StringFlags where
+  fixed : Bool
+  braced : Bool
+  hex : Bool
+
+/-- [seedbed_typescript::scanner::template::TemplateFlags]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 168:0-171:1
+    Visibility: public -/
+structure scanner.template.TemplateFlags where
+  escapes : scanner.string.StringFlags
+  issue : Option error.LexError
+
+/-- [seedbed_typescript::scanner::string_escape::StringUnitKind]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 77:0-85:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.string_escape.StringUnitKind where
+| Raw : scanner.string_escape.StringUnitKind
+| Simple : scanner.string_escape.StringUnitKind
+| Identity : scanner.string_escape.StringUnitKind
+| Hex : scanner.string_escape.StringUnitKind
+| Fixed : scanner.string_escape.StringUnitKind
+| Braced : scanner.string_escape.StringUnitKind
+| Continuation : scanner.string_escape.StringUnitKind
+
+/-- [seedbed_typescript::scanner::string_escape::StringUnit]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 87:0-91:1
+    Visibility: public -/
+structure scanner.string_escape.StringUnit where
+  value : Option Std.U32
+  next : Std.Usize
+  kind : scanner.string_escape.StringUnitKind
+
+/-- [seedbed_typescript::scanner::template::TemplateUnit]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 11:0-14:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.template.TemplateUnit where
+| Decoded : scanner.string_escape.StringUnit → scanner.template.TemplateUnit
+| Invalid : text.Span → error.LexError → scanner.template.TemplateUnit
+
+/-- [seedbed_typescript::scanner::template::TemplateStep]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 81:0-87:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.template.TemplateStep where
+| Finish :
+  scanner.template.TemplateDelimiter →
+  Std.Usize →
+  scanner.template.TemplateStep
+| Unit : scanner.template.TemplateUnit → scanner.template.TemplateStep
+
+/-- [seedbed_typescript::scanner::string_escape::LegacyEscapeKind]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 17:0-20:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.string_escape.LegacyEscapeKind where
+| Octal : scanner.string_escape.LegacyEscapeKind
+| NonOctalDecimal : scanner.string_escape.LegacyEscapeKind
+
+/-- [seedbed_typescript::scanner::string_escape::LegacyEscape]
+    Source: 'crates/seedbed_typescript/src/scanner/string_escape.rs', lines 22:0-25:1
+    Visibility: public -/
+structure scanner.string_escape.LegacyEscape where
+  kind : scanner.string_escape.LegacyEscapeKind
+  next : Std.Usize
+
+/-- [seedbed_typescript::scanner::template::TemplateLiteral]
+    Source: 'crates/seedbed_typescript/src/scanner/template.rs', lines 173:0-178:1
+    Visibility: public -/
+structure scanner.template.TemplateLiteral where
+  span : text.Span
+  continuation : Bool
+  delimiter : scanner.template.TemplateDelimiter
+  flags : scanner.template.TemplateFlags
+
+/-- [seedbed_typescript::scanner::string::StringQuote]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 8:0-11:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.string.StringQuote where
+| Single : scanner.string.StringQuote
+| Double : scanner.string.StringQuote
+
+/-- [seedbed_typescript::scanner::string::StringLiteral]
+    Source: 'crates/seedbed_typescript/src/scanner/string.rs', lines 56:0-60:1
+    Visibility: public -/
+structure scanner.string.StringLiteral where
+  span : text.Span
+  quote : scanner.string.StringQuote
+  flags : scanner.string.StringFlags
+
+/-- [seedbed_typescript::scanner::keyword::WordClass]
+    Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 7:0-11:1
+    Visibility: public -/
+@[discriminant isize]
+inductive scanner.keyword.WordClass where
+| Reserved : scanner.keyword.WordClass
+| FutureReserved : scanner.keyword.WordClass
+| Contextual : scanner.keyword.WordClass
+
+/-- [seedbed_typescript::scanner::jsdoc::PathName]
+    Source: 'crates/seedbed_typescript/src/scanner/jsdoc.rs', lines 10:0-14:1 -/
+@[discriminant isize]
+inductive scanner.jsdoc.PathName where
+| Outside : scanner.jsdoc.PathName
+| Literal : scanner.jsdoc.PathName
+| Escaped : scanner.jsdoc.PathName
+
+/-- [seedbed_typescript::parser::Terminal]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 54:0-57:1
+    Visibility: public -/
+structure parser.Terminal where
+  goal : token.Goal
+  kind : token.TokenKind
+
+/-- [seedbed_typescript::name_role::NameRole]
+    Source: 'crates/seedbed_typescript/src/name_role.rs', lines 218:0-222:1
+    Visibility: public -/
+@[discriminant isize]
+inductive name_role.NameRole where
+| Ordinary : name_role.NameRole
+| Property : name_role.NameRole
+| GenericType : name_role.NameRole
+
+/-- [seedbed_typescript::parser::Delimited]
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 99:0-102:1
+    Visibility: public -/
+structure parser.Delimited where
+  span : text.Span
+  items : tree.Items
+
+/-- [seedbed_typescript::parser::head::CallHead]
+    Source: 'crates/seedbed_typescript/src/parser/head.rs', lines 54:0-57:1
+    Visibility: public -/
+structure parser.head.CallHead where
+  types : Option tree.Items
+  left : text.Span
+
+/-- [seedbed_typescript::parser::head::ArrowHead]
+    Source: 'crates/seedbed_typescript/src/parser/head.rs', lines 8:0-12:1
+    Visibility: public -/
+structure parser.head.ArrowHead where
+  types : parser.Delimited
+  params : parser.Delimited
+  arrow : text.Span
+
+/-- [seedbed_typescript::parser::binary::Level]
+    Source: 'crates/seedbed_typescript/src/parser/binary.rs', lines 9:0-12:1 -/
+@[discriminant isize]
+inductive parser.binary.Level where
+| Shift : parser.binary.Level
+| Multiplicative : parser.binary.Level
+
+/-- [seedbed_typescript::parser::reader::Input]
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 9:0-12:1 -/
+structure parser.reader.Input where
+  src : Slice Std.U8
+  entry : Option Std.Usize
+
+/-- [seedbed_typescript::parser::reader::Packet]
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 20:0-23:1 -/
+structure parser.reader.Packet where
+  star : Option token.Token
+  raw : token.Token
+
+/-- [seedbed_typescript::parser::reader::Reader]
+    Source: 'crates/seedbed_typescript/src/parser/reader.rs', lines 15:0-18:1 -/
+structure parser.reader.Reader where
+  mode : token.Mode
+  entry : Option Std.Usize
+
 /-- [seedbed_typescript::parser::full::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 561:0-564:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 564:0-567:1
     Visibility: public -/
 structure parser.full.Parsed where
   id : parser.full.NodeId
   span : text.Span
 
 /-- [seedbed_typescript::parser::full::Request]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 138:0-142:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 141:0-145:1
     Visibility: public -/
 structure parser.full.Request where
   pos : Std.Usize
@@ -1876,14 +2242,14 @@ inductive parser.terminator.Terminator where
   parser.terminator.Terminator
 
 /-- [seedbed_typescript::parser::full::Suffix]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 190:0-193:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 193:0-196:1
     Visibility: public -/
 structure parser.full.Suffix where
   action : parser.full.Access
   stop : Std.Usize
 
 /-- [seedbed_typescript::parser::full::Chain]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 195:0-200:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 198:0-203:1
     Visibility: public -/
 structure parser.full.Chain where
   question : parser.full.NodeId
@@ -4140,18 +4506,112 @@ structure parser.driver.Stack where
   slots : alloc.vec.Vec (parser.driver.Frame × (Option Std.Usize))
   live : Std.Usize
 
-/-- [seedbed_typescript::parser::full::file::FileKind]
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 12:0-20:1
+/-- [seedbed_typescript::parser::full::check_stack::Cursor]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 18:0-21:1
+    Visibility: public -/
+structure parser.full.check_stack.Cursor where
+  slot : Std.Usize
+  item : Std.Usize
+
+/-- [seedbed_typescript::parser::full::check_stack::Edge]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 24:0-28:1
+    Visibility: public -/
+structure parser.full.check_stack.Edge where
+  child : parser.full.check_stack.Handle
+  role : parser.full.check_stack.Role
+  rest : parser.full.check_stack.Cursor
+
+/-- [seedbed_typescript::parser::full::check_stack::Frame]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 31:0-35:1
+    Visibility: public -/
+structure parser.full.check_stack.Frame where
+  parent : parser.full.check_stack.Handle
+  role : parser.full.check_stack.Role
+  rest : parser.full.check_stack.Cursor
+
+/-- [seedbed_typescript::parser::full::check_stack::Stack]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 37:0-40:1
+    Visibility: public -/
+structure parser.full.check_stack.Stack where
+  slots : alloc.vec.Vec parser.full.check_stack.Frame
+  live : Std.Usize
+
+/-- [seedbed_typescript::parser::full::check_stack::Issue]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 75:0-78:1
+    Visibility: public -/
+structure parser.full.check_stack.Issue where
+  priority : Std.Usize
+  span : text.Span
+
+/-- Trait declaration: [seedbed_typescript::parser::full::check_stack::View]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 101:0-104:1
+    Visibility: public -/
+structure parser.full.check_stack.View (Self : Type _) where
+  next : Self → parser.full.check_stack.Handle →
+    parser.full.check_stack.Cursor → Result (Option
+    parser.full.check_stack.Edge)
+  visit : Self → parser.full.check_stack.Handle →
+    parser.full.check_stack.Stack → Option parser.full.check_stack.Issue →
+    Result (Option parser.full.check_stack.Issue)
+
+/-- [seedbed_typescript::parser::full::check_stack::Limit]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 106:0-108:1
     Visibility: public -/
 @[discriminant isize]
-inductive parser.full.file.FileKind where
-| Ts : parser.full.file.FileKind
-| Tsx : parser.full.file.FileKind
-| Mts : parser.full.file.FileKind
-| Cts : parser.full.file.FileKind
-| Dts : parser.full.file.FileKind
-| Dmts : parser.full.file.FileKind
-| Dcts : parser.full.file.FileKind
+inductive parser.full.check_stack.Limit where
+| Capacity : parser.full.check_stack.Limit
+
+/-- [seedbed_typescript::parser::full::check_stack::Task]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_stack.rs', lines 110:0-113:1 -/
+@[discriminant isize]
+inductive parser.full.check_stack.Task where
+| Enter : parser.full.check_stack.Handle → parser.full.check_stack.Task
+| Next :
+  parser.full.check_stack.Handle →
+  parser.full.check_stack.Cursor →
+  parser.full.check_stack.Task
+
+/-- [seedbed_typescript::parser::full::check_view::ListMeta]
+    Source: 'crates/seedbed_typescript/src/parser/full/check_view.rs', lines 464:0-468:1
+    Visibility: public -/
+structure parser.full.check_view.ListMeta where
+  span : text.Span
+  count : Std.Usize
+  trailing_comma : Bool
+
+/-- [seedbed_typescript::parser::full::checked::Suite]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 7:0-9:1
+    Visibility: public -/
+structure parser.full.checked.Suite where
+  file : parser.full.source_file.SourceFile
+
+/-- [seedbed_typescript::parser::full::pragma::PragmaIssue]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 12:0-16:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.full.pragma.PragmaIssue where
+| InvalidReference : text.Span → parser.full.pragma.PragmaIssue
+| InvalidMode : text.Span → parser.full.pragma.PragmaIssue
+| DuplicateModule : text.Span → parser.full.pragma.PragmaIssue
+
+/-- [seedbed_typescript::parser::full::file_operation::Failure]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_operation.rs', lines 22:0-25:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.full.file_operation.Failure where
+| Parse : parser.dispatch.StageError → parser.full.file_operation.Failure
+| Pragma :
+  parser.full.pragma.PragmaIssue →
+  parser.full.file_operation.Failure
+
+/-- [seedbed_typescript::parser::full::checked::Error]
+    Source: 'crates/seedbed_typescript/src/parser/full/checked.rs', lines 44:0-48:1
+    Visibility: public -/
+@[discriminant isize]
+inductive parser.full.checked.Error where
+| File : parser.full.file_operation.Failure → parser.full.checked.Error
+| Capacity : parser.full.checked.Error
+| Violation : parser.full.check_stack.Issue → parser.full.checked.Error
 
 /-- [seedbed_typescript::parser::full::file::FirstElement]
     Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 38:0-43:1
@@ -4162,53 +4622,16 @@ structure parser.full.file.FirstElement where
   tokens : text.Span
   diagnostic : Option error.ParseError
 
-/-- [seedbed_typescript::parser::full::file::FirstPass]
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 45:0-51:1
+/-- [seedbed_typescript::parser::full::file_reparse::Selected]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 12:0-19:1
     Visibility: public -/
-structure parser.full.file.FirstPass where
+structure parser.full.file_reparse.Selected where
   kind : parser.full.file.FileKind
   state : parser.full.Parser
-  entries : alloc.vec.Vec parser.full.file.FirstElement
-  stop : Std.Usize
+  statements : parser.full.Items
   eof : text.Span
-
-/-- [seedbed_typescript::parser::full::file::Cursor]
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 171:0-174:1 -/
-structure parser.full.file.Cursor where
-  pos : Std.Usize
-  prior : Option error.ParseError
-
-/-- [seedbed_typescript::parser::full::file::Next]
-    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 176:0-179:1 -/
-@[discriminant isize]
-inductive parser.full.file.Next where
-| More :
-  parser.full.file.FirstElement →
-  parser.full.file.Cursor →
-  parser.full.file.Next
-| End : text.Span → parser.full.file.Next
-
-/-- [seedbed_typescript::parser::full::file_cursor::Cursor]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_cursor.rs', lines 4:0-8:1 -/
-@[discriminant isize]
-inductive parser.full.file_cursor.Cursor where
-| Done : parser.full.file_cursor.Cursor
-| Retain : Std.Usize → parser.full.file_cursor.Cursor
-| Reparse : Std.Usize → parser.full.file_cursor.Cursor
-
-/-- [seedbed_typescript::parser::full::file_hints::Hints]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_hints.rs', lines 12:0-15:1
-    Visibility: public -/
-structure parser.full.file_hints.Hints where
-  dynamic : Bool
-  import_meta : Bool
-
-/-- [seedbed_typescript::parser::full::file_hints::Batch]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_hints.rs', lines 18:0-22:1 -/
-structure parser.full.file_hints.Batch where
-  kind : parser.full.file.FileKind
-  log : trace.Trace
-  entries : Slice parser.full.file.FirstElement
+  first : alloc.vec.Vec parser.full.file.FirstElement
+  prior : Option (trace.Trace × (Option Bool))
 
 /-- [seedbed_typescript::parser::full::file_module::Flow]
     Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 25:0-30:1 -/
@@ -4258,74 +4681,12 @@ inductive parser.full.file_module.Word where
 | Meta : parser.full.file_module.Word
 | This : parser.full.file_module.Word
 
-/-- [seedbed_typescript::parser::full::file_module::Selection]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 935:0-939:1
-    Visibility: public -/
-structure parser.full.file_module.Selection where
-  indicator : Option parser.full.NodeId
-  possible : Bool
-  candidates : alloc.vec.Vec Bool
-
-/-- [seedbed_typescript::parser::full::file_module::Accumulator]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 941:0-946:1 -/
-structure parser.full.file_module.Accumulator where
-  direct : Option parser.full.NodeId
-  «meta» : Option parser.full.NodeId
-  possible : Bool
-  candidates : alloc.vec.Vec Bool
-
-/-- [seedbed_typescript::parser::full::file_module::Indicator]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 1012:0-1016:1
-    Visibility: public -/
-@[discriminant isize]
-inductive parser.full.file_module.Indicator where
-| Explicit : parser.full.file_module.Indicator
-| ImportMeta : parser.full.file_module.Indicator
-| Script : parser.full.file_module.Indicator
-
-/-- [seedbed_typescript::parser::full::file_reparse::Selected]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 12:0-19:1
-    Visibility: public -/
-structure parser.full.file_reparse.Selected where
+/-- [seedbed_typescript::parser::full::file_hints::Batch]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_hints.rs', lines 18:0-22:1 -/
+structure parser.full.file_hints.Batch where
   kind : parser.full.file.FileKind
-  state : parser.full.Parser
-  statements : parser.full.Items
-  eof : text.Span
-  first : alloc.vec.Vec parser.full.file.FirstElement
-  prior : Option (trace.Trace × (Option Bool))
-
-/-- [seedbed_typescript::parser::full::file_text::Glyph]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 7:0-10:1 -/
-structure parser.full.file_text.Glyph where
-  code : Std.U32
-  start : Std.Usize
-
-/-- [seedbed_typescript::parser::full::file_operation::Reparse]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_operation.rs', lines 8:0-11:1
-    Visibility: public -/
-@[discriminant isize]
-inductive parser.full.file_operation.Reparse where
-| Retain : parser.full.file_operation.Reparse
-| Replace : parser.full.file_operation.Reparse
-
-/-- [seedbed_typescript::parser::full::pragma::PragmaIssue]
-    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 12:0-16:1
-    Visibility: public -/
-@[discriminant isize]
-inductive parser.full.pragma.PragmaIssue where
-| InvalidReference : text.Span → parser.full.pragma.PragmaIssue
-| InvalidMode : text.Span → parser.full.pragma.PragmaIssue
-| DuplicateModule : text.Span → parser.full.pragma.PragmaIssue
-
-/-- [seedbed_typescript::parser::full::file_operation::Failure]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_operation.rs', lines 22:0-25:1
-    Visibility: public -/
-@[discriminant isize]
-inductive parser.full.file_operation.Failure where
-| Parse : parser.dispatch.StageError → parser.full.file_operation.Failure
-| Pragma :
-  parser.full.pragma.PragmaIssue →
-  parser.full.file_operation.Failure
+  log : trace.Trace
+  entries : Slice parser.full.file.FirstElement
 
 /-- [seedbed_typescript::parser::full::pragma::Directive]
     Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 19:0-22:1 -/
@@ -4383,6 +4744,12 @@ inductive parser.full.pragma.entry.Pragma where
   parser.full.pragma.entry.Amd →
   parser.full.pragma.entry.Pragma
 
+/-- [seedbed_typescript::parser::full::file_text::Glyph]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 7:0-10:1 -/
+structure parser.full.file_text.Glyph where
+  code : Std.U32
+  start : Std.Usize
+
 /-- [seedbed_typescript::parser::full::pragma::lexeme::Name]
     Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 6:0-10:1 -/
 @[discriminant isize]
@@ -4390,6 +4757,16 @@ inductive parser.full.pragma.lexeme.Name where
 | Reference : parser.full.pragma.lexeme.Name
 | Module : parser.full.pragma.lexeme.Name
 | Dependency : parser.full.pragma.lexeme.Name
+
+/-- [seedbed_typescript::parser::full::file::FirstPass]
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 45:0-51:1
+    Visibility: public -/
+structure parser.full.file.FirstPass where
+  kind : parser.full.file.FileKind
+  state : parser.full.Parser
+  entries : alloc.vec.Vec parser.full.file.FirstElement
+  stop : Std.Usize
+  eof : text.Span
 
 /-- [seedbed_typescript::parser::full::file_reparse::Plan]
     Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 44:0-50:1 -/
@@ -4399,6 +4776,14 @@ structure parser.full.file_reparse.Plan where
   entries : alloc.vec.Vec parser.full.file.FirstElement
   candidates : alloc.vec.Vec Bool
   original : trace.Trace
+
+/-- [seedbed_typescript::parser::full::file_cursor::Cursor]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_cursor.rs', lines 4:0-8:1 -/
+@[discriminant isize]
+inductive parser.full.file_cursor.Cursor where
+| Done : parser.full.file_cursor.Cursor
+| Retain : Std.Usize → parser.full.file_cursor.Cursor
+| Reparse : Std.Usize → parser.full.file_cursor.Cursor
 
 /-- [seedbed_typescript::parser::full::file_reparse::Point]
     Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 63:0-66:1 -/
@@ -4416,20 +4801,37 @@ inductive parser.full.file_reparse.Step where
   parser.full.file_reparse.Step
 | Eof : text.Span → parser.full.file_reparse.Step
 
-/-- [seedbed_typescript::parser::full::source_file::SourceFile]
-    Source: 'crates/seedbed_typescript/src/parser/full/source_file.rs', lines 10:0-21:1
+/-- [seedbed_typescript::parser::full::file_module::Accumulator]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 941:0-946:1 -/
+structure parser.full.file_module.Accumulator where
+  direct : Option parser.full.NodeId
+  «meta» : Option parser.full.NodeId
+  possible : Bool
+  candidates : alloc.vec.Vec Bool
+
+/-- [seedbed_typescript::parser::full::file_module::Selection]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 935:0-939:1
     Visibility: public -/
-structure parser.full.source_file.SourceFile where
-  source_kind : parser.full.file.FileKind
-  range : text.Span
-  list : parser.full.Items
-  last : text.Span
-  hints : parser.full.file_hints.Hints
-  external : Option parser.full.NodeId
-  module_kind : parser.full.file_module.Indicator
-  decision : Option parser.full.file_operation.Reparse
-  again : Bool
-  parser : parser.full.Parser
+structure parser.full.file_module.Selection where
+  indicator : Option parser.full.NodeId
+  possible : Bool
+  candidates : alloc.vec.Vec Bool
+
+/-- [seedbed_typescript::parser::full::file::Cursor]
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 171:0-174:1 -/
+structure parser.full.file.Cursor where
+  pos : Std.Usize
+  prior : Option error.ParseError
+
+/-- [seedbed_typescript::parser::full::file::Next]
+    Source: 'crates/seedbed_typescript/src/parser/full/file.rs', lines 176:0-179:1 -/
+@[discriminant isize]
+inductive parser.full.file.Next where
+| More :
+  parser.full.file.FirstElement →
+  parser.full.file.Cursor →
+  parser.full.file.Next
+| End : text.Span → parser.full.file.Next
 
 /-- [seedbed_typescript::scanner::keyword::WordHit]
     Source: 'crates/seedbed_typescript/src/scanner/keyword.rs', lines 13:0-17:1
