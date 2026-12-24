@@ -589,6 +589,7 @@ pub mod LiteralProduction
 pub mod AtomicProduction
 pub mod BaseProduction
 pub mod AtomBranch
+pub mod ReceiverSite
 pub mod MappedDriver
 pub mod DocValueDriver
 pub mod DocFunctionDriver
