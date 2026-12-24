@@ -4007,6 +4007,19 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.if-is_string_end.branch", proof)
         self.assertIn("rest.if-is_string_start.branch", proof)
 
+    def test_string_escape_uses_the_range_limit_and_preserves_the_named_flag(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.escape_end(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("escapeend.Escape source.now index end raw named result", linked)
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.args.end known.args.raw known.args.named _ known.requires"), 4)
+        self.assertEqual(proof.count("known.element-source.value"), 3)
+        self.assertIn("escape_end-returns-then-source-eq123-clause-model", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

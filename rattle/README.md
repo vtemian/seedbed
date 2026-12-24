@@ -2966,6 +2966,10 @@ delimiter increases the nesting depth. An opener at positive depth consumes one 
 Only an opener at depth zero supplies the prefix tested for `r` or `R`. Running out of
 tokens or starting past the end returns false.
 
+`linked/EscapeEnd.antt` compares the next byte offset and named-escape flag within a
+string piece. A brace after a backslash stays available to the pair scanner. A non-raw
+`\N{` starts a named escape only when the opening brace lies inside the supplied range.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

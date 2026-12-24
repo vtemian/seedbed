@@ -5645,6 +5645,21 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def escape_end(target):
+    header = "fn escape_end(source: &[u8], index: usize, end: usize, raw: bool, named: bool) -> (usize, bool)"
+    read = "(inr (grind default_tactic, known.element-source.value, grind default_tactic, "
+    letter = read + "inr (grind default_tactic, "
+    cases = {
+        "-then-next-end": "(inl (grind default_tactic))",
+        "-then-escaped-eq125": read + "inl (grind default_tactic)))",
+        "-then-source-eq123": letter + "inl (grind default_tactic))))",
+        "": letter + "inr (grind default_tactic))))",
+    }
+    paths(target, "parser/string", "escape_end", header, "EscapeEnd", "Escape", "escape_end_model",
+          tuple(branch for branch in cases if branch), ("source.now", "index", "end", "raw", "named"),
+          witnesses=("requires",), evidence=cases)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8145,7 +8160,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
-               "PartItems", "StringEdges", "EnclosingRaw",
+               "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8347,6 +8362,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     part_items(target)
     string_edges(target)
     enclosing_raw(target)
+    escape_end(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)
