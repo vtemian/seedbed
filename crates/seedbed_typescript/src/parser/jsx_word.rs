@@ -2,12 +2,12 @@ use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
 use crate::parser::primary::record;
-use crate::scanner::scan;
+use crate::parser::reader::{Input, scan};
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
 pub(super) fn jsx_identifier(
-    src: &[u8],
+    src: Input<'_>,
     pos: usize,
     mode: Mode,
     required: bool,
@@ -55,8 +55,8 @@ fn namespace_pair(
     })
 }
 
-pub fn parse_jsx_namespaced_name(
-    src: &[u8],
+pub(super) fn read_jsx_namespaced_name(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -80,7 +80,7 @@ pub fn parse_jsx_namespaced_name(
 }
 
 fn attribute_identifier(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -88,8 +88,8 @@ fn attribute_identifier(
     record(state, request.context, item, Kind::Identifier)
 }
 
-pub fn parse_jsx_attribute_name(
-    src: &[u8],
+pub(super) fn read_jsx_attribute_name(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -103,10 +103,26 @@ pub fn parse_jsx_attribute_name(
         depth: request.depth - 1,
         ..request
     };
-    match parse_jsx_namespaced_name(src, state, inner) {
+    match read_jsx_namespaced_name(src, state, inner) {
         Err(ParseError::Miss) => attribute_identifier(src, state, request),
         result => result,
     }
+}
+
+pub fn parse_jsx_namespaced_name(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_jsx_namespaced_name(Input { src, entry: None }, state, request)
+}
+
+pub fn parse_jsx_attribute_name(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_jsx_attribute_name(Input { src, entry: None }, state, request)
 }
 
 #[cfg(test)]
@@ -199,5 +215,33 @@ mod tests {
             parse_jsx_namespaced_name(br" \u0061:b", &mut tsx, q),
             Err(ParseError::SyntaxError { offset: 1 })
         ));
+    }
+
+    #[test]
+    fn logical_namespaced_words_keep_the_colon_goal_and_reject_escapes() {
+        let src = super::Input {
+            src: b"T\n* ns\n* :\n* id=",
+            entry: Some(0),
+        };
+        let mut state = Parser::empty(Mode::Tsx);
+        let mut q = request(2);
+        q.pos = 1;
+        let Ok(pair) = super::read_jsx_attribute_name(src, &mut state, q) else {
+            panic!("expected logical JSX tokens")
+        };
+        assert_eq!((pair.span.start, pair.span.stop), (4, 15));
+        assert_eq!(state.log.checkpoint(), 3);
+        assert!(matches!(state.log.token(0).unwrap().goal, Goal::JsxTag));
+        assert!(matches!(state.log.token(1).unwrap().goal, Goal::Normal));
+        assert!(matches!(state.log.token(2).unwrap().goal, Goal::JsxTag));
+        let bad = super::Input {
+            src: b"Tns:\n* \\u0061",
+            entry: Some(0),
+        };
+        assert!(matches!(
+            super::read_jsx_attribute_name(bad, &mut state, q),
+            Err(ParseError::SyntaxError { offset: 7 })
+        ));
+        assert_eq!(state.log.checkpoint(), 3);
     }
 }

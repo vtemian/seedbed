@@ -1,13 +1,13 @@
 use crate::error::{ParseError, cut};
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
-use crate::parser::jsx_word::{jsx_identifier, parse_jsx_namespaced_name};
-use crate::parser::named::{parse_property_access, property_word};
+use crate::parser::jsx_word::{jsx_identifier, read_jsx_namespaced_name};
+use crate::parser::named::{property_word, read_property_access};
 use crate::parser::primary::record;
-use crate::scanner::scan;
+use crate::parser::reader::{Input, scan};
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
-fn member_dot(src: &[u8], pos: usize, mode: Mode) -> Result<Token, ParseError> {
+fn member_dot(src: Input<'_>, pos: usize, mode: Mode) -> Result<Token, ParseError> {
     let item = match scan(src, pos, Goal::Normal, mode) {
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -19,7 +19,7 @@ fn member_dot(src: &[u8], pos: usize, mode: Mode) -> Result<Token, ParseError> {
     }
 }
 
-fn member_name(src: &[u8], state: &mut Parser, request: Request) -> Result<Parsed, ParseError> {
+fn member_name(src: Input<'_>, state: &mut Parser, request: Request) -> Result<Parsed, ParseError> {
     let item = match scan(src, request.pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -29,7 +29,7 @@ fn member_name(src: &[u8], state: &mut Parser, request: Request) -> Result<Parse
             offset: item.span.start,
         });
     }
-    let name = cut(parse_property_access(src, state, request), request.pos)?;
+    let name = cut(read_property_access(src, state, request), request.pos)?;
     if item.kind == TokenKind::PrivateIdentifier {
         return Err(ParseError::SyntaxError {
             offset: name.span.stop,
@@ -48,7 +48,7 @@ fn record_base(state: &mut Parser, context: Context, first: Token) -> Result<Par
 }
 
 fn member_step(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     head: Parsed,
@@ -71,7 +71,7 @@ fn member_step(
 }
 
 fn member_rest(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     mut head: Parsed,
@@ -86,8 +86,8 @@ fn member_rest(
     }
 }
 
-pub fn parse_jsx_member_name(
-    src: &[u8],
+pub(super) fn read_jsx_member_name(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -108,13 +108,13 @@ pub fn parse_jsx_member_name(
     member_rest(src, state, inner, head)
 }
 
-fn tag_base(src: &[u8], state: &mut Parser, request: Request) -> Result<Parsed, ParseError> {
+fn tag_base(src: Input<'_>, state: &mut Parser, request: Request) -> Result<Parsed, ParseError> {
     let first = jsx_identifier(src, request.pos, state.mode, false)?;
     record_base(state, request.context, first)
 }
 
-pub fn parse_jsx_tag_name(
-    src: &[u8],
+pub(super) fn read_jsx_tag_name(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -128,18 +128,18 @@ pub fn parse_jsx_tag_name(
         depth: request.depth - 1,
         ..request
     };
-    match parse_jsx_namespaced_name(src, state, inner) {
+    match read_jsx_namespaced_name(src, state, inner) {
         Err(ParseError::Miss) => {}
         result => return result,
     }
-    match parse_jsx_member_name(src, state, inner) {
+    match read_jsx_member_name(src, state, inner) {
         Err(ParseError::Miss) => tag_base(src, state, request),
         result => result,
     }
 }
 
 fn finish_closing(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     start: usize,
@@ -163,8 +163,8 @@ fn finish_closing(
     })
 }
 
-pub fn parse_jsx_closing_element(
-    src: &[u8],
+pub(super) fn read_jsx_closing_element(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -188,8 +188,32 @@ pub fn parse_jsx_closing_element(
         ..request
     };
     state.log.push(left)?;
-    let name = cut(parse_jsx_tag_name(src, state, inner), inner.pos)?;
+    let name = cut(read_jsx_tag_name(src, state, inner), inner.pos)?;
     finish_closing(src, state, request, start, name)
+}
+
+pub fn parse_jsx_member_name(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_jsx_member_name(Input { src, entry: None }, state, request)
+}
+
+pub fn parse_jsx_tag_name(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_jsx_tag_name(Input { src, entry: None }, state, request)
+}
+
+pub fn parse_jsx_closing_element(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_jsx_closing_element(Input { src, entry: None }, state, request)
 }
 
 #[cfg(test)]
@@ -360,5 +384,27 @@ mod tests {
             ));
         }
         assert_eq!(state.log.checkpoint(), 0);
+    }
+
+    #[test]
+    fn logical_closing_element_preserves_reader_through_property_access() {
+        let src = super::Input {
+            src: b"T</A\n* .\n* B\n* >==",
+            entry: Some(0),
+        };
+        let mut state = Parser::empty(Mode::Tsx);
+        let mut q = request(5);
+        q.pos = 1;
+        let Ok(item) = super::read_jsx_closing_element(src, &mut state, q) else {
+            panic!("expected logical JSX tokens")
+        };
+        assert_eq!((item.span.start, item.span.stop), (1, 16));
+        assert_eq!(state.log.checkpoint(), 5);
+        assert!(matches!(state.log.token(0).unwrap().goal, Goal::JsxChild));
+        assert!(matches!(state.log.token(1).unwrap().goal, Goal::JsxTag));
+        assert!(matches!(state.log.token(2).unwrap().goal, Goal::Normal));
+        assert!(matches!(state.log.token(3).unwrap().goal, Goal::Normal));
+        assert!(matches!(state.log.token(4).unwrap().goal, Goal::JsxTag));
+        assert_eq!(state.log.token(3).unwrap().span.start, 11);
     }
 }
