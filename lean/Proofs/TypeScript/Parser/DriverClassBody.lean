@@ -67,6 +67,7 @@ private theorem member_spec (fuel : Nat) (h : s.log.Valid) (ih : Children src de
       intro node p trace hit
       exact (Full.incremental_progress (r := .class_element) rfl hi hit).1
     rw [Full.classMembersRest, Full.decoratorRest_succ _ _ _ _ _ progress, member, WP.spec_ok]
+    dsimp only [read]
     let child : full.Request := ⟨head.items.span.stop, head.depth, head.context⟩
     apply Delivers.call (show child.depth.val < depth + 1 by
       rw [show child.depth = head.depth from rfl, hd]; exact Nat.lt_succ_self _)
@@ -79,7 +80,7 @@ private theorem member_spec (fuel : Nat) (h : s.log.Valid) (ih : Children src de
     obtain ⟨more, reply⟩ := post
     have grow := ext.trans more
     have mode := hm.trans (congrArg specMode more.1.symm)
-    rw [driver.resume, resume_class, after_member.eq_def]
+    simp only [driver.resume.eq_def, resume_class, after_member.eq_def]
     cases r with
     | Err err =>
       cases err with
@@ -125,7 +126,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
         (Initial.run (Full.incremental Full.driverRules) (specSource src)
           (q.depth.val + 1) .class_body ctx q.pos.val)) next t ⦄ := by
   simp only [start, trace.Trace.checkpoint, Std.bind_ok,
-    Full.run_incremental_class_body _ rfl, Full.classBodyReply]
+    Full.run_incremental_class_body (extra := Full.driverRules) _ rfl, Full.classBodyReply]
   apply WP.spec_bind (import_token.take_spec src s q.pos .LeftBrace .Token ctx hm h trivial)
   rintro ⟨r, t⟩ ⟨ext, post⟩
   simp only [import_token.Mode.read, show specTokenKind .LeftBrace = .leftBrace by rfl] at post

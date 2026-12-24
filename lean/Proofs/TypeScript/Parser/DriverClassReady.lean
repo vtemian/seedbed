@@ -94,6 +94,6 @@ theorem body_context_eq (ctx : Initial.Context) :
     body_context (full.project ctx) = ok (full.project (Full.classScope ctx)) := by
   cases he : ctx.flags.declarationExport <;>
     simp only [body_context, Full.classScope, Initial.Context.enter,
-      Initial.ContextFlags.enter, full.project, core.option.Option.is_some, he, Std.bind_ok] <;> rfl
+      Initial.ContextFlags.enter, full.project, core.option.Option.is_some, he] <;> rfl
 
 end seedbed_typescript.parser.driver.class_definition
