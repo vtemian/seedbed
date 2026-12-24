@@ -57,6 +57,7 @@ import Proofs.TypeScript.Parser.DriverThisParameter
 import Proofs.TypeScript.Parser.DriverGroupsStart
 import Proofs.TypeScript.Parser.DriverPredicate
 import Proofs.TypeScript.Parser.DriverModuleSpecifier
+import Proofs.TypeScript.Parser.DriverExportValue
 import Proofs.TypeScript.Parser.DriverImportType
 import Proofs.TypeScript.Parser.DriverTypePredicate
 import Proofs.TypeScript.Parser.DriverReturns
@@ -297,6 +298,8 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .assert_clause => module_attributes.assertion src s q
   | .module_attributes => module_attributes.start src s q
   | .module_specifier => module_attributes.specifier src s q
+  | .export_assignment => export_value.start src s q true
+  | .export_default => export_value.start src s q false
   | .attribute_entry => attribute_entry.start src s q
   | .import_attributes => import_attributes.start src s q
   | .import_type_attributes => import_options.start src s q
@@ -596,6 +599,8 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | assert_clause => exact module_attributes.assertion_spec src s q ctx hm hc h h32 ih
   | module_attributes => exact module_attributes.start_spec src s q ctx hm hc h h32 ih
   | module_specifier => exact module_attributes.specifier_spec src s q ctx hm hc h h32 ih
+  | export_assignment => exact export_value.assignment_spec src s q ctx hm hc h h32 ih
+  | export_default => exact export_value.default_spec src s q ctx hm hc h h32 ih
   | attribute_entry => exact attribute_entry.start_spec src s q ctx hm hc h h32 ih
   | import_attributes => exact import_attributes.start_spec src s q ctx hm hc h h32 ih
   | import_type_attributes => exact import_options.start_spec src s q ctx hm hc h ih
