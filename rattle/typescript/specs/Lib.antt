@@ -142,6 +142,7 @@ pub mod ProductionLaw
 pub mod AnnotationProduction
 pub mod InitializerProduction
 pub mod VariableResult
+pub mod ModifiedVariable
 pub mod CompilerEvidence
 pub mod EnumRules
 pub mod Declarations
