@@ -50,7 +50,7 @@ def request (head : Head) (phase : Phase) : Step :=
   .Call (.Node phase.target) (phase.input head.q) (.Classes (.Field head phase))
 
 theorem field_eq (head : Head) (phase : Phase) : field head phase = ok (request head phase) := by
-  cases phase <;> rfl
+  cases phase <;> simp only [field, child, Bool.false_eq_true, ↓reduceIte, Std.bind_ok] <;> rfl
 
 def moved (head : Head) (stop : Usize) : Head := { head with q := { head.q with pos := stop } }
 
@@ -76,7 +76,7 @@ theorem Ready.field_spec (h : Ready src s t head ctx id bang ty first) (phase : 
         (request head phase) t := by
   have mode : (phase.scope ctx).mode = specMode t.mode := by cases phase <;> exact h.mode
   have context : (phase.input head.q).context = full.project (phase.scope ctx) := by
-    cases phase <;> simp only [Phase.input, Phase.scope, h.context] <;> rfl
+    cases phase <;> simp only [Phase.input, Phase.scope, h.context]; rfl
   have pos : (phase.input head.q).pos = head.q.pos := by cases phase <;> rfl
   have dep : (phase.input head.q).depth = head.q.depth := by cases phase <;> rfl
   have children : Children src (phase.input head.q).depth.val := by rw [dep]; exact h.children
