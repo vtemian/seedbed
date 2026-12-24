@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Parser.DriverLoop
 import Spec.TypeScript.Full.ArrayEntryRun
 import Spec.TypeScript.RunHitLe
+import Spec.TypeScript.JSDocHintSegment
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver
@@ -73,6 +74,16 @@ theorem nodeRun_le {k : rule.NodeRule} {value : Full.Node} {stop : Nat}
   obtain ⟨_, entry⟩ := cast_hit (a := Full.Read.run (Full.incremental Full.driverRules)
     src d (rule.decode (.Node k)) ctx pos) node hit
   exact Full.Read.run_hit_le entry
+
+theorem nodeSegment {k : rule.NodeRule} {value : Full.Node} {stop : Nat}
+    {tr : Initial.Derivation} (le : pos ≤ src.length)
+    (hit : nodeRun src d k ctx pos = .hit value stop tr) :
+    Initial.Doc.Logical src.bytes ctx.mode pos stop tr.tokens := by
+  have node : Full.Value (rule.decode (.Node k)) = Full.Node :=
+    congrArg (Initial.ResultKind.interpret Full.Node Full.Delimited) (rule.decode_result (.Node k))
+  obtain ⟨_, entry⟩ := cast_hit (a := Full.Read.run (Full.incremental Full.driverRules)
+    src d (rule.decode (.Node k)) ctx pos) node hit
+  exact Full.Read.run_logical (src := src) le entry
 
 theorem nodeProgress (k : rule.NodeRule) (strict : Full.ranks.strict (rule.decode (.Node k)) = true) :
     Full.ArrayProgress src (nodeRun src d k ctx) := by
