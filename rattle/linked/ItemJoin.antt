@@ -59,18 +59,22 @@ mod _ (k : Kind) (i j : ℕ) where
           (λ s. finish s kind p e, λ s old new r same h.
             h s kind p e same (ap rt.tree-NodeKind.Expr (k.2 x)) pos end))
 
-    abbrev fold : Vec Item → model.Parser → Run match_code
+    abbrev pub fold : Vec Item → model.Parser → Run match_code
     fold v s = attempt ids match_code (λ w. (save w).0) (fold-items s (Vec-deref ⦃cT = code⦄ v))
+
+    pub compare_fold : (mid new : Parser) (r : NativeStep) (v : Vec Item) (s : model.Parser) →
+        mid ≡ project.parser-Parser s → After mid new r (view v) → Agrees match_code hit (fold v s) r new
+    compare_fold mid new r v s same a =
+        let parts = Vec-deref ⦃cT = code⦄ v in
+        chain ids match_code (λ w. (save w).0) values hit a.0 new r (λ ys. Save ys a.0 new r)
+            (fold-items s parts) a.1 (a.2 s parts same (deref_items v)) a.3
+            (λ w b eq h. (save w).1 b a.0 new r eq h)
 
     pub compare : (mid new : Parser) (r : NativeStep) (op : Run vec) (out : Out) →
         Agrees vec view op out mid → Passed (After mid new r) r new mid out →
         Agrees match_code hit (attempt vec match_code fold op) r new
     compare mid new r op out call pass =
-        chain vec match_code fold view hit mid new r (After mid new r) op out call pass (λ v s same a.
-          let parts = Vec-deref ⦃cT = code⦄ v in
-          chain ids match_code (λ w. (save w).0) values hit a.0 new r (λ ys. Save ys a.0 new r)
-              (fold-items s parts) a.1 (a.2 s parts same (deref_items v)) a.3
-              (λ w b eq h. (save w).1 b a.0 new r eq h))
+        chain vec match_code fold view hit mid new r (After mid new r) op out call pass (compare_fold mid new r)
 
 abbrev pub Join : Parser → Parser → Nodes → ℕ → ℕ → NativeStep → Type 0
 Join old new xs i j r = (s : model.Parser) (v : Slice Word) (p e : Count) → old ≡ project.parser-Parser s →

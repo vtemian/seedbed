@@ -5944,6 +5944,56 @@ def string_display(target):
           evidence=depth_evidence("tstring_raw"))
 
 
+def full_format(target):
+    seen = "grind only (known.at.ensures.value, known.if-not-at.is)"
+    for kind, child, model in (
+        ("f", "repeat_format_spec", "Formatted"),
+        ("t", "repeat_tstring_format_spec", "Template"),
+    ):
+        def sequence(status, tag, tail):
+            field = f"known.in_{status}-sequence"
+            return f"""(λ ready. inl ({seen}, (known.borrow-{child}.new, ({tag} {field}.field-0),
+            grind only (known.new.ensures.value, {field}.is, known.{child}-sequence.ensures.model (ready ({seen}))),
+            {tail})))"""
+
+        def finish(branch):
+            return sequence("ok", "Ok", f"""(known.enclosing_raw-raw.result, known.enclosing_raw-raw.ensures.model,
+            known.text_pieces.result, grind only (known.deref.ensures.value, known.text_pieces.ensures.model),
+            {branch})""")
+
+        test = "grind only (known.if-text_pieces-ge2.is)"
+        literal = finish(f"""inl ({test}, (known.node_range-range.result, known.node_range-range.ensures.model,
+            known.add_literal-node.result, known.add_literal-node.ensures.model.0, grind default_tactic))""")
+        cases = {
+            "-then-not-at": f"(λ _. inr ({seen}, known.no_match.ensures.value, known.end-state))",
+            "-in_err-sequence": sequence("err", "Err", "(refl, known.end-state)"),
+            "-in_err-node": literal,
+            "-then-text_pieces-ge2": literal,
+        }
+
+        def call(index, fn, var, tail=None):
+            status, tag = ("err", "Err") if tail is None else ("ok", "Ok")
+            field = f"known.in_{status}-{var}"
+            return f"""known.borrow-{fn}.new, ({tag} {field}.field-0),
+            grind only (known.deref-{index}.ensures.value, {field}.is, known.{fn}-{var}.ensures.model),
+            {tail or "(refl, known.end-state)"}"""
+
+        def join(fold=None):
+            items = None if fold is None else f"""(known.nodes_items-items.result, grind only (known.new-2.ensures.value,
+            known.deref-3.ensures.value, known.nodes_items-items.ensures.model), ({fold}))"""
+            return finish(f"inr ({test}, {call(2, 'joined_values', 'nodes', items)})")
+
+        cases["-in_err-nodes"] = join()
+        cases["-in_err-values"] = join(call(4, "fold_items", "values"))
+        for key, end in (("-in_err-list", None), ("", "known.finish.ensures.model")):
+            store = call(5, "add_list", "list", end)
+            cases[key] = join(call(4, "fold_items", "values", f"({store})"))
+        cases = native_choices.descending(cases)
+        name = f"parse_{kind}string_full_format_spec"
+        paths(target, "parser/string", name, pattern_signature(name), "FullFormat", model, f"full_{kind}_model",
+              tuple(key for key in cases if key), MEMO_ARGS[:-1], recursive=True, evidence=cases)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8445,7 +8495,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
                "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan", "StringTrim",
-               "PieceCount", "TextPieces", "NodeValues", "StringDisplay",
+               "PieceCount", "TextPieces", "NodeValues", "StringDisplay", "FullFormat",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8654,6 +8704,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     text_pieces(target)
     node_values(target)
     string_display(target)
+    full_format(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

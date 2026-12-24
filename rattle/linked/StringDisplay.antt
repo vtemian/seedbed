@@ -106,29 +106,39 @@ mod _ (k : Kind) (stop : model.TokenKind) where
                       (ap rt.tree-NodeKind.Expr (k.2 l)) pos ((λ u. (seq u).end + 1) ∙ step.2) in
                   (z.0, follow index_code (state_code step_code) _ step.0 _ z.0 step.1 z.1, z.2))))))
 
-  mod _ (opening : model.TokenKind) (loop : Program) where
-    abbrev raw : Rule
-    raw src s p d = read s p opening (λ j. attempt model.Sequence-coded match_code (close src p)
-        (loop.1 src s d (record { items = empty; end = j })))
+abbrev pub Tail : Type 1
+Tail = (op : Bytes → Count → model.Sequence → model.Parser → Run match_code) ×
+    (P : List ℕ → Parser → Parser → ℕ → NativeStep → Seq → Type 0) ×
+    ((xs : List ℕ) (mid new : Parser) (i : ℕ) (r : NativeStep) (v : Seq) → P xs mid new i r v →
+        (src : Bytes) (p : Count) (q : model.Sequence) (s : model.Parser) → xs ≡ source src → i ≡ count p →
+        v ≡ project.parser-Sequence q → mid ≡ project.parser-Parser s → Agrees match_code hit (op src p q s) r new)
 
-    abbrev Need : Domain
-    Need xs old i d = Has old.tokens i (project.token-TokenKind opening) → run.Input loop Input xs old (i + 1) d
+mod _ (tail : Tail) (opening : model.TokenKind) (loop : Program) where
+  abbrev raw : Rule
+  raw src s p d = read s p opening (λ j. attempt model.Sequence-coded match_code (tail.0 src p)
+      (loop.1 src s d (record { items = empty; end = j })))
 
-    abbrev Branch : Evidence
-    Branch xs old new i d r = Need xs old i d → Cases old new i (project.token-TokenKind opening) r
-        ((mid : Parser) × (out : Answer) × Repeated loop xs old d (start (i + 1)) mid out ×
-            Passed (End xs mid new i r) r new mid out)
+  abbrev Need : Domain
+  Need xs old i d = Has old.tokens i (project.token-TokenKind opening) → run.Input loop Input xs old (i + 1) d
 
-    abbrev display : Node
-    display = (raw, Need, Branch, λ xs old new i d r h ready src s p b bytes same pos budget.
-        scan old new i _ r _ (h ready) s p opening (λ j. attempt model.Sequence-coded match_code (close src p)
-            (loop.1 src s b (record { items = empty; end = j }))) same pos refl (λ a j at.
-          let seed : model.Sequence = record { items = empty; end = j } in
-          let call = a.2 src s b seed bytes same budget
-              (λ u. record { items = empty_eq u; end = at u }) in
-          chain model.Sequence-coded match_code (close src p) project.parser-Sequence hit a.0 new r
-              (End xs a.0 new i r) (loop.1 src s b seed) a.1 call a.3
-              (λ q t state done. complete xs a.0 new i r _ done src p q t bytes pos refl state)))
+  abbrev Branch : Evidence
+  Branch xs old new i d r = Need xs old i d → Cases old new i (project.token-TokenKind opening) r
+      ((mid : Parser) × (out : Answer) × Repeated loop xs old d (start (i + 1)) mid out ×
+          Passed (tail.1 xs mid new i r) r new mid out)
+
+  abbrev pub sequence : Node
+  sequence = (raw, Need, Branch, λ xs old new i d r h ready src s p b bytes same pos budget.
+      scan old new i _ r _ (h ready) s p opening (λ j. attempt model.Sequence-coded match_code (tail.0 src p)
+          (loop.1 src s b (record { items = empty; end = j }))) same pos refl (λ a j at.
+        let seed : model.Sequence = record { items = empty; end = j } in
+        let call = a.2 src s b seed bytes same budget
+            (λ u. record { items = empty_eq u; end = at u }) in
+        chain model.Sequence-coded match_code (tail.0 src p) project.parser-Sequence hit a.0 new r
+            (tail.1 xs a.0 new i r) (loop.1 src s b seed) a.1 call a.3
+            (λ q t state done. tail.2 xs a.0 new i r _ done src p q t bytes pos refl state)))
+
+abbrev display : Kind → model.TokenKind → model.TokenKind → Program → Node
+display k stop = sequence (close k stop, End k stop, complete k stop)
 
 abbrev f : Node
 f = depth word_code project.tree-NodeId (display joined fe fs f_middle)

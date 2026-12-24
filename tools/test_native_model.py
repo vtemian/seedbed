@@ -4119,6 +4119,26 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.tstring_raw.ensures.model", proof)
 
 
+    def test_format_specs_share_the_piece_threshold_and_thread_the_folded_items(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.full_format(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        for kind in ("f", "t"):
+            prefix = f"parser-string-parse_{kind}string_full_format_spec-returns"
+            literal = proof.split(f"{prefix}-then-text_pieces-ge2-clause-model known = ")[1].split("\n\n")[0]
+            self.assertIn("known.node_range-range.ensures.model", literal)
+            self.assertIn("known.add_literal-node.ensures.model.0", literal)
+            self.assertNotIn("known.joined_values-nodes", literal)
+            joined = proof.split(f"{prefix}-clause-model known = ")[1].split("\n\n")[0]
+            for call in ("enclosing_raw-raw", "text_pieces", "joined_values-nodes", "nodes_items-items",
+                         "fold_items-values", "add_list-list", "finish"):
+                self.assertIn(f"known.{call}.ensures.model", joined)
+
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

@@ -3000,6 +3000,12 @@ token enables the prefix read on the returned parser state. The proof
 threads that flag through `joined_values`, stores the values, and advances
 past the closing token only after `add_list` succeeds.
 
+`linked/FullFormat.antt` compares both `parse_fstring_full_format_spec`
+and `parse_tstring_full_format_spec` after the colon and format loop.
+At least two text pieces produce a literal over the node range. The
+other path joins the values and folds them before storing the list.
+Both paths keep the end of the sequence and use the enclosing raw flag.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.
