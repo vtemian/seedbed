@@ -1,4 +1,4 @@
-use super::{Frame, Reply, Step, TypeFrame, chain, failed, pending};
+use super::{Frame, MemberFrame, Reply, Step, TypeFrame, chain, failed, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
@@ -46,7 +46,7 @@ fn candidate(head: Head, choice: Choice) -> Step {
     Step::Call(
         Rule::Node(target),
         head.inner,
-        Frame::MemberHead(head, choice),
+        Frame::Members(MemberFrame::Head(head, choice)),
     )
 }
 
@@ -92,7 +92,7 @@ fn tag(prefix: Prefix) -> Step {
     Step::Call(
         Rule::Node(NodeRule::TaggedTemplate),
         request(prefix),
-        Frame::MemberTag(prefix),
+        Frame::Members(MemberFrame::Tag(prefix)),
     )
 }
 
@@ -112,7 +112,7 @@ fn property(src: &[u8], state: &Parser, prefix: Prefix, pos: usize) -> Step {
             pos,
             ..prefix.head.inner
         },
-        Frame::MemberProperty(prefix, pos),
+        Frame::Members(MemberFrame::Property(prefix, pos)),
     )
 }
 
@@ -134,7 +134,7 @@ fn common(src: &[u8], state: &mut Parser, prefix: Prefix) -> Step {
     Step::Call(
         Rule::Node(NodeRule::ElementAccess),
         request(prefix),
-        Frame::MemberElement(prefix),
+        Frame::Members(MemberFrame::Element(prefix)),
     )
 }
 
@@ -144,7 +144,7 @@ fn tail(src: &[u8], state: &mut Parser, prefix: Prefix) -> Step {
         Owner::Left => Step::Call(
             Rule::Delimited(DelimitedRule::Arguments),
             request(prefix),
-            Frame::MemberCall(prefix),
+            Frame::Members(MemberFrame::Call(prefix)),
         ),
     }
 }
@@ -241,7 +241,7 @@ fn non_null(src: &[u8], state: &mut Parser, prefix: Prefix) -> Step {
         return Step::Call(
             Rule::Delimited(DelimitedRule::TypeArgumentsInExpression),
             request(prefix),
-            Frame::MemberAngle(prefix),
+            Frame::Members(MemberFrame::Angle(prefix)),
         );
     }
     let stop = item.span.stop;
@@ -324,7 +324,7 @@ fn suffix(prefix: Prefix) -> Step {
         Owner::Left => Step::Call(
             Rule::Chain(ChainRule::OptionalChain),
             request(prefix),
-            Frame::MemberChain(prefix),
+            Frame::Members(MemberFrame::Chain(prefix)),
         ),
     }
 }

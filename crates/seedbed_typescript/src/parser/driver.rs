@@ -315,7 +315,18 @@ enum ClassFrame {
     Field(class_field::Head, class_field::Phase),
 }
 
+enum MemberFrame {
+    Head(member::Head, member::Choice),
+    Call(member::Prefix),
+    Property(member::Prefix, usize),
+    Element(member::Prefix),
+    Tag(member::Prefix),
+    Angle(member::Prefix),
+    Chain(member::Prefix),
+}
+
 enum Frame {
+    Members(MemberFrame),
     Classes(ClassFrame),
     Parameters(ParameterFrame),
     Statements(StatementFrame),
@@ -337,13 +348,6 @@ enum Frame {
     AssertionType(unary::Assertion),
     AssertionOperand(unary::Assertion, NodeId),
     UpdateOperand(Context),
-    MemberHead(member::Head, member::Choice),
-    MemberCall(member::Prefix),
-    MemberProperty(member::Prefix, usize),
-    MemberElement(member::Prefix),
-    MemberTag(member::Prefix),
-    MemberAngle(member::Prefix),
-    MemberChain(member::Prefix),
     ChainStart(Request, usize, NodeId),
     Optional(chain::Work, optional::Branch),
     ConstructorMember(constructor::Head),
@@ -1117,6 +1121,18 @@ fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply
     }
 }
 
+fn resume_member(src: &[u8], state: &mut Parser, frame: MemberFrame, reply: Reply) -> Step {
+    match frame {
+        MemberFrame::Head(head, choice) => member::after_head(src, state, head, choice, reply),
+        MemberFrame::Call(prefix) => member::after_call(src, state, prefix, reply),
+        MemberFrame::Property(p, pos) => member::after_property(src, state, p, pos, reply),
+        MemberFrame::Element(prefix) => member::after_element(src, state, prefix, reply),
+        MemberFrame::Tag(prefix) => member::after_tag(src, state, prefix, reply),
+        MemberFrame::Angle(prefix) => member::after_angle(src, state, prefix, reply),
+        MemberFrame::Chain(prefix) => member::after_chain(src, state, prefix, reply),
+    }
+}
+
 fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Classes(kind) => resume_class(src, state, kind, reply),
@@ -1151,13 +1167,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::AssertionType(a) => unary::asserted_type(src, state, &a, reply),
         Frame::AssertionOperand(a, ty) => unary::asserted_operand(src, state, &a, ty, reply),
         Frame::UpdateOperand(ctx) => unary::postfix(src, state, ctx, reply),
-        Frame::MemberHead(head, choice) => member::after_head(src, state, head, choice, reply),
-        Frame::MemberCall(prefix) => member::after_call(src, state, prefix, reply),
-        Frame::MemberProperty(p, pos) => member::after_property(src, state, p, pos, reply),
-        Frame::MemberElement(prefix) => member::after_element(src, state, prefix, reply),
-        Frame::MemberTag(prefix) => member::after_tag(src, state, prefix, reply),
-        Frame::MemberAngle(prefix) => member::after_angle(src, state, prefix, reply),
-        Frame::MemberChain(prefix) => member::after_chain(src, state, prefix, reply),
+        Frame::Members(kind) => resume_member(src, state, kind, reply),
         Frame::ChainStart(q, saved, question) => {
             chain::after_first(state, q, saved, question, reply)
         }
