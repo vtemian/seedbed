@@ -43,7 +43,7 @@ private theorem publish_item {i : Option full.Parsed} {init : Option Full.Node}
     (hi : OptionalNode src.spec u i init)
     (lo : (dots.getD (key.getD binding)).span.start ≤ (init.getD binding).span.stop)
     (hit : a = .hit (Full.Node.binding ctx dots key binding init) (init.getD binding).span.stop tr)
-    (tokens : u.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view s.log.entries ++ tr.observed) :
     wrap u head i ⦃ next out =>
       Delivers src depth (relatedPost (bindingValue owner src.spec pos) s a) next out ⦄ := by
   apply WP.spec_mono (wrap_spec head i ctx ext.2.1 h32 hc hd hk hn hi lo)
@@ -57,13 +57,14 @@ private theorem publish_item {i : Option full.Parsed} {init : Option Full.Node}
 private theorem finish_at {a : Initial.Reply Full.Node} (owner : Rule) (label : String) (head : Head)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (hp : head.saved = s.log.live) (hc : head.context = full.project ctx)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hd : OptionalNode src.spec t head.dots dots)
     (hk : OptionalNode src.spec t head.property key)
     (hn : full.NodeRel src.spec t head.«name» binding next)
     (lo : (dots.getD (key.getD binding)).span.start ≤ next)
     (prior : pos ≤ next) (advance : ∀ v stop tr, a = .hit v stop tr → next ≤ stop)
-    (post : dispatch.StagePost (dispatch.CursorValue src.spec next) t r u a) :
+    (post : dispatch.StagePost (dispatch.CursorValue src.spec next) t r u a)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     finish u head r ⦃ nextStep out =>
       Delivers src depth (relatedPost (bindingValue owner src.spec pos) s
         (marked owner label ctx pos dots key binding next first a)) nextStep out ⦄ := by
@@ -76,7 +77,7 @@ private theorem finish_at {a : Initial.Reply Full.Node} (owner : Rule) (label : 
     cases err with
     | Pending d =>
       simp only [hp]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
@@ -90,7 +91,7 @@ private theorem finish_at {a : Initial.Reply Full.Node} (owner : Rule) (label : 
         · exact lo.trans endName.symm.le
         · rw [reply.2]
           simp [marked, Initial.optReply, Initial.markReply, Initial.Derivation.append, endName]
-        · rw [reply.1]
+        · rw [reply.1, Initial.Derivation.observed_clear _ _ _ _ _ _ quiet.1 quiet.2]
           exact ht
       all_goals
         rw [WP.spec_ok]
@@ -115,12 +116,12 @@ private theorem finish_at {a : Initial.Reply Full.Node} (owner : Rule) (label : 
     rw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow.trans bigger, _, _, _, rfl, published_value built, ?_⟩
-    simp [same, tokens, ht, Initial.Derivation.append]
+    simp [same, tokens, ht, quiet.1, quiet.2]
 
 theorem finish_spec {a : Initial.Reply Full.Node} (head : Head)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (hp : head.saved = s.log.live) (hc : head.context = full.project ctx)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hd : OptionalNode src.spec t head.dots dots)
     (hk : OptionalNode src.spec t head.property none)
     (hn : full.NodeRel src.spec t head.«name» binding next)
@@ -135,7 +136,7 @@ theorem finish_spec {a : Initial.Reply Full.Node} (head : Head)
 theorem property_finish_spec {a : Initial.Reply Full.Node} (head : Head)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (hp : head.saved = s.log.live) (hc : head.context = full.project ctx)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hd : OptionalNode src.spec t head.dots dots)
     (hk : OptionalNode src.spec t head.property key)
     (hn : full.NodeRel src.spec t head.«name» binding next)
