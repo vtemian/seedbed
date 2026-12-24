@@ -23,7 +23,8 @@ def TermRel (_ : full.Parser) (x : Terminator) (v : Initial.Terminator) (stop : 
 abbrev TermPost := full.Post TermRel
 
 theorem written_spec {s : full.Parser} {x : token.Token} {marks : List Initial.Mark}
-    (h : s.log.Valid) :
+    (h : s.log.Valid)
+    (quiet : Initial.Derivation.observed ⟨[], marks⟩ = Full.HintReport.empty := by rfl) :
     written s x ⦃ r out => TermPost s r out
       (.hit (.written (specSpan x.span)) x.span.stop.val ⟨[specToken x], marks⟩) ⦄ := by
   unfold written
@@ -37,7 +38,7 @@ theorem written_spec {s : full.Parser} {x : token.Token} {marks : List Initial.M
     · change s.log.entries <+: log.entries
       rw [ht]
       exact List.prefix_append ..
-    · simp [ht]
+    · simp [ht, quiet]
 
 end terminator
 end seedbed_typescript.parser

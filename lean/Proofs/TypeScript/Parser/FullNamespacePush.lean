@@ -20,9 +20,10 @@ theorem namespace_publish {s t : full.Parser} {src : Source} {ctx : Initial.Cont
   obtain ⟨rfl, hv, child⟩ := rel
   unfold full.Means at child
   rw [Full.namespaceWordFinish, show (specToken star).span.start = star.span.start.val by rfl, hv]
-  refine full.push_node_spec grow h32 ?_ ?_ tokens
+  refine full.push_node_spec grow h32 ?_ ?_ ?_
   · rw [full.decodeNode, ite_eq_left bounds]
     cases exporting <;> simp [child, Full.Node.inContext, full.fullFlags_project, specSpan]
   · cases exporting <;> rfl
+  · cases exporting <;> simpa using tokens
 
 end seedbed_typescript.parser.namespace_word
