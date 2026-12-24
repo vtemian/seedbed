@@ -4,9 +4,9 @@ use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Access, Items, Parser, Request};
 use crate::parser::keyword_head::property_or_eof;
-use crate::parser::named::{parse_property_access, property_word};
+use crate::parser::named::{property_word, read_property_access};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
-use crate::scanner::scan;
 use crate::token::{Goal, TokenKind};
 
 pub(super) struct Typed {
@@ -58,7 +58,7 @@ fn angle(state: &Parser, work: Work) -> Step {
     )
 }
 
-fn name(src: &[u8], state: &mut Parser, continuation: Work, pos: usize, first: bool) -> Step {
+fn name(src: Input<'_>, state: &mut Parser, continuation: Work, pos: usize, first: bool) -> Step {
     let item = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -77,7 +77,7 @@ fn name(src: &[u8], state: &mut Parser, continuation: Work, pos: usize, first: b
         pos,
         ..continuation.q
     };
-    let n = match parse_property_access(src, state, q) {
+    let n = match read_property_access(src, state, q) {
         Ok(n) => n,
         Err(ParseError::Miss) => return failed(ParseError::SyntaxError { offset: pos }),
         Err(e) => return failed(e),
@@ -88,7 +88,7 @@ fn name(src: &[u8], state: &mut Parser, continuation: Work, pos: usize, first: b
     chain::accept(continuation, Access::Property(n.id), n.span.stop)
 }
 
-fn property(src: &[u8], state: &mut Parser, work: Work) -> Step {
+fn property(src: Input<'_>, state: &mut Parser, work: Work) -> Step {
     let dot = match scan(src, work.q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -103,7 +103,7 @@ fn property(src: &[u8], state: &mut Parser, work: Work) -> Step {
     name(src, state, work, pos, false)
 }
 
-fn fallback(src: &[u8], state: &mut Parser, work: Work) -> Step {
+fn fallback(src: Input<'_>, state: &mut Parser, work: Work) -> Step {
     match work.phase {
         Phase::First => {
             let pos = work.q.pos;
@@ -120,7 +120,7 @@ fn fallback(src: &[u8], state: &mut Parser, work: Work) -> Step {
     }
 }
 
-fn probe(src: &[u8], state: &mut Parser, work: Work, saved: usize) -> Step {
+fn probe(src: Input<'_>, state: &mut Parser, work: Work, saved: usize) -> Step {
     if work.q.context.type_probe {
         return fallback(src, state, work);
     }
@@ -133,7 +133,7 @@ fn probe(src: &[u8], state: &mut Parser, work: Work, saved: usize) -> Step {
     )
 }
 
-fn after_probe(src: &[u8], state: &mut Parser, work: Work, saved: usize, reply: Reply) -> Step {
+fn after_probe(src: Input<'_>, state: &mut Parser, work: Work, saved: usize, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(..)) => {
             state.log.rewind(saved);
@@ -153,7 +153,13 @@ fn after_probe(src: &[u8], state: &mut Parser, work: Work, saved: usize, reply: 
     }
 }
 
-fn after_strict(src: &[u8], state: &mut Parser, work: Work, saved: usize, reply: Reply) -> Step {
+fn after_strict(
+    src: Input<'_>,
+    state: &mut Parser,
+    work: Work,
+    saved: usize,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::Delimited(..)) | Err(StageError::Parse(ParseError::Miss)) => {
             state.log.rewind(saved);
@@ -174,7 +180,7 @@ fn typed_call(work: Work, typed: Typed) -> Step {
     )
 }
 
-fn required(src: &[u8], state: &Parser, work: Work, typed: Typed) -> Step {
+fn required(src: Input<'_>, state: &Parser, work: Work, typed: Typed) -> Step {
     let item = match scan(src, typed.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -187,7 +193,7 @@ fn required(src: &[u8], state: &Parser, work: Work, typed: Typed) -> Step {
     typed_call(work, typed)
 }
 
-fn after_angle(src: &[u8], state: &mut Parser, work: Work, saved: usize, reply: Reply) -> Step {
+fn after_angle(src: Input<'_>, state: &mut Parser, work: Work, saved: usize, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(span, types)) => {
             let pos = span.stop;
@@ -206,7 +212,13 @@ fn after_angle(src: &[u8], state: &mut Parser, work: Work, saved: usize, reply: 
     }
 }
 
-fn after_typed_tag(src: &[u8], state: &mut Parser, work: Work, typed: Typed, reply: Reply) -> Step {
+fn after_typed_tag(
+    src: Input<'_>,
+    state: &mut Parser,
+    work: Work,
+    typed: Typed,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::Node(n)) => {
             chain::accept(work, Access::Tagged(Some(typed.types), n.id), n.span.stop)
@@ -224,7 +236,7 @@ fn after_typed_tag(src: &[u8], state: &mut Parser, work: Work, typed: Typed, rep
 }
 
 fn after_typed_call(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     work: Work,
     typed: Typed,
@@ -247,7 +259,7 @@ fn after_typed_call(
 }
 
 pub(super) fn resume(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     continuation: Work,
     branch: Branch,

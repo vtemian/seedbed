@@ -5,8 +5,8 @@ use crate::parser::full::{
     Access, Chain, Context, Kind, Node, NodeId, Parsed, Parser, Request, Suffix,
 };
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{AccessRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 use alloc::boxed::Box;
@@ -42,7 +42,7 @@ pub(super) fn reject(state: &mut Parser, work: &Work, reply: Reply) -> Step {
     }
 }
 
-fn member(src: &[u8], state: &mut Parser, mut q: Request, saved: usize, chain: Chain) -> Step {
+fn member(src: Input<'_>, state: &mut Parser, mut q: Request, saved: usize, chain: Chain) -> Step {
     let before = state.log.checkpoint();
     let mut bangs = Vec::new();
     loop {
@@ -65,7 +65,7 @@ fn member(src: &[u8], state: &mut Parser, mut q: Request, saved: usize, chain: C
     }
 }
 
-pub(super) fn miss(src: &[u8], state: &mut Parser, work: Work) -> Step {
+pub(super) fn miss(src: Input<'_>, state: &mut Parser, work: Work) -> Step {
     match work.phase {
         Phase::First => failed(ParseError::Miss),
         Phase::Tagged(chain) => member(src, state, work.q, work.saved, chain),
@@ -106,7 +106,7 @@ pub(super) fn accept(work: Work, action: Access, stop: usize) -> Step {
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let t = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

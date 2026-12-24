@@ -4,8 +4,8 @@ use crate::name_role::NameRole;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
 use crate::parser::primary::permits_reference;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -43,7 +43,7 @@ pub(super) fn lead(context: Context, kind: TokenKind) -> bool {
     ) || (NameRole::Ordinary.accepts(kind) && permits_reference(context, kind))
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
     let kw = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -79,7 +79,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
     )
 }
 
-pub(super) fn after_member(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_member(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     let ctor = match reply {
         Ok(Value::Node(ctor)) => ctor,
         Err(StageError::Parse(ParseError::Miss)) => {
@@ -133,7 +133,7 @@ pub(super) fn after_arguments(state: &mut Parser, head: Head, ctor: Parsed, repl
 mod tests {
     use core::mem::discriminant;
 
-    use super::super::{Step, enter, probe_incremental, suspend_declaration};
+    use super::super::{Step, enter_plain as enter, probe_incremental, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 

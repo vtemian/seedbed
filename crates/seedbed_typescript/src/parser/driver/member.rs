@@ -4,8 +4,8 @@ use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
 use crate::parser::keyword_head::property_or_eof;
 use crate::parser::named::property_word;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{ChainRule, DelimitedRule, NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 
@@ -62,7 +62,7 @@ pub(super) fn start(state: &Parser, inner: Request, owner: Owner) -> Step {
     }
 }
 
-fn retry(src: &[u8], mode: Mode, head: Head, choice: Choice) -> Step {
+fn retry(src: Input<'_>, mode: Mode, head: Head, choice: Choice) -> Step {
     match choice {
         Choice::Super => candidate(head, Choice::Import),
         Choice::Import => {
@@ -96,7 +96,7 @@ fn tag(prefix: Prefix) -> Step {
     )
 }
 
-fn property(src: &[u8], state: &Parser, prefix: Prefix, pos: usize) -> Step {
+fn property(src: Input<'_>, state: &Parser, prefix: Prefix, pos: usize) -> Step {
     let item = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -116,7 +116,7 @@ fn property(src: &[u8], state: &Parser, prefix: Prefix, pos: usize) -> Step {
     )
 }
 
-fn common(src: &[u8], state: &mut Parser, prefix: Prefix) -> Step {
+fn common(src: Input<'_>, state: &mut Parser, prefix: Prefix) -> Step {
     let item = match scan(src, prefix.left.span.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -138,7 +138,7 @@ fn common(src: &[u8], state: &mut Parser, prefix: Prefix) -> Step {
     )
 }
 
-fn tail(src: &[u8], state: &mut Parser, prefix: Prefix) -> Step {
+fn tail(src: Input<'_>, state: &mut Parser, prefix: Prefix) -> Step {
     match prefix.head.owner {
         Owner::Member => common(src, state, prefix),
         Owner::Left => Step::Call(
@@ -150,7 +150,7 @@ fn tail(src: &[u8], state: &mut Parser, prefix: Prefix) -> Step {
 }
 
 pub(super) fn after_head(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     head: Head,
     choice: Choice,
@@ -163,7 +163,7 @@ pub(super) fn after_head(
     }
 }
 
-fn append(src: &[u8], state: &mut Parser, prefix: Prefix, stop: usize, kind: Kind) -> Step {
+fn append(src: Input<'_>, state: &mut Parser, prefix: Prefix, stop: usize, kind: Kind) -> Step {
     let node = Node {
         span: Span {
             start: prefix.left.span.start,
@@ -178,7 +178,7 @@ fn append(src: &[u8], state: &mut Parser, prefix: Prefix, stop: usize, kind: Kin
     }
 }
 
-pub(super) fn after_call(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+pub(super) fn after_call(src: Input<'_>, state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(span, args)) => append(
             src,
@@ -194,7 +194,7 @@ pub(super) fn after_call(src: &[u8], state: &mut Parser, prefix: Prefix, reply: 
 }
 
 pub(super) fn after_property(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     prefix: Prefix,
     offset: usize,
@@ -217,7 +217,7 @@ pub(super) fn after_property(
     }
 }
 
-pub(super) fn after_element(src: &[u8], state: &mut Parser, p: Prefix, reply: Reply) -> Step {
+pub(super) fn after_element(src: Input<'_>, state: &mut Parser, p: Prefix, reply: Reply) -> Step {
     match reply {
         Ok(Value::At(index, stop)) => append(
             src,
@@ -232,7 +232,7 @@ pub(super) fn after_element(src: &[u8], state: &mut Parser, p: Prefix, reply: Re
     }
 }
 
-fn non_null(src: &[u8], state: &mut Parser, prefix: Prefix) -> Step {
+fn non_null(src: Input<'_>, state: &mut Parser, prefix: Prefix) -> Step {
     let item = match scan(src, prefix.left.span.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -257,7 +257,7 @@ fn non_null(src: &[u8], state: &mut Parser, prefix: Prefix) -> Step {
     )
 }
 
-pub(super) fn after_tag(src: &[u8], state: &mut Parser, p: Prefix, reply: Reply) -> Step {
+pub(super) fn after_tag(src: Input<'_>, state: &mut Parser, p: Prefix, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(tpl)) => append(
             src,
@@ -278,7 +278,13 @@ enum Following {
     Exhausted,
 }
 
-fn property_ahead(src: &[u8], mode: Mode, depth: usize, pos: usize, question: bool) -> Following {
+fn property_ahead(
+    src: Input<'_>,
+    mode: Mode,
+    depth: usize,
+    pos: usize,
+    question: bool,
+) -> Following {
     if depth == 0 {
         return Following::Exhausted;
     }
@@ -305,7 +311,7 @@ fn property_ahead(src: &[u8], mode: Mode, depth: usize, pos: usize, question: bo
     Following::Property
 }
 
-fn following(src: &[u8], mode: Mode, depth: usize, owner: Owner, pos: usize) -> Following {
+fn following(src: Input<'_>, mode: Mode, depth: usize, owner: Owner, pos: usize) -> Following {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return Following::Absent;
     };
@@ -379,7 +385,12 @@ pub(super) fn after_strict(state: &mut Parser, prefix: Prefix, saved: usize, rep
     }
 }
 
-pub(super) fn after_angle(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+pub(super) fn after_angle(
+    src: Input<'_>,
+    state: &mut Parser,
+    prefix: Prefix,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::Delimited(span, types)) => {
             let check = following(
@@ -407,7 +418,12 @@ pub(super) fn after_angle(src: &[u8], state: &mut Parser, prefix: Prefix, reply:
     }
 }
 
-pub(super) fn after_chain(src: &[u8], state: &mut Parser, prefix: Prefix, reply: Reply) -> Step {
+pub(super) fn after_chain(
+    src: Input<'_>,
+    state: &mut Parser,
+    prefix: Prefix,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::Chain(parts)) => {
             match chain::apply(state, prefix.head.inner.context, prefix.left, parts) {
@@ -425,7 +441,7 @@ pub(super) fn after_chain(src: &[u8], state: &mut Parser, prefix: Prefix, reply:
 mod tests {
     use core::mem::discriminant;
 
-    use super::super::{Step, enter, probe_incremental, suspend_declaration};
+    use super::super::{Step, enter_plain as enter, probe_incremental, suspend_declaration};
     use crate::full::{Context, JsxEntry, Kind, Node, Parser, Request, StageError, Value};
     use crate::{
         AccessRule, ChainRule, Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind,

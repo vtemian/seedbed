@@ -5,8 +5,8 @@ use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, NodeId, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -38,7 +38,7 @@ fn next_span(flavor: Flavor, head: NodeId, spans: Head) -> Step {
     )
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request, flavor: Flavor) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request, flavor: Flavor) -> Step {
     let goal = match flavor {
         Flavor::Ordinary | Flavor::Type => Goal::TemplateStart,
         Flavor::Tagged => Goal::Normal,
@@ -88,7 +88,7 @@ pub(super) fn span(inner: Request, flavor: Flavor) -> Step {
 }
 
 fn continuation(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     flavor: Flavor,
     context: Context,
@@ -132,7 +132,7 @@ fn continuation(
 }
 
 pub(super) fn after_child(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     flavor: Flavor,
     context: Context,
@@ -208,7 +208,9 @@ pub(super) fn after_span(
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
+    use super::super::{
+        Step, enter_plain as enter, probe_incremental, resume_plain as resume, suspend_declaration,
+    };
     use crate::full::{Context, Items, Kind, Parser, Request, StageError, Value};
     use crate::{Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
     use core::mem::discriminant;
