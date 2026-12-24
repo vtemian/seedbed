@@ -250,6 +250,7 @@ pub mod FunctionProbeProof
 pub mod CallableProof
 pub mod SeparatedProof
 pub mod UnionProof
+pub mod ConstituentAgreement
 pub mod SeriesAgreement
 pub mod InferProof
 pub mod TypeSuffixProof

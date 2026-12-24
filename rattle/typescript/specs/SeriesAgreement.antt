@@ -6,9 +6,10 @@ from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause
 from Rattle.seedbed_typescript.specs.UnionProof cap use Items, Parts, Plan
 use Rattle.seedbed_typescript.specs.SeparatedProof cap as lists
 use Rattle.seedbed_typescript.specs.CompilerTypeSeries cap as ts
+use Rattle.seedbed_typescript.specs.ConstituentAgreement cap as part
 
 abbrev Operand : Bool → Bool → Bool → Clause
-Operand flag outer = lists.Item (Items flag outer)
+Operand flag outer inner _ = part.Meaning flag outer inner
 
 abbrev pub Intersection : Bool → Bool → Parser → Parser → Step → Type 0
 Intersection flag outer = ts.Intersection (Operand flag) outer false
@@ -18,7 +19,12 @@ Union flag = ts.Union (Operand flag) false
 
 pub intersection : {flag outer : Bool} {a b : Parser} {r : Step} →
     lists.Run 51 194 (Items flag outer) false a b r ↔ Intersection flag outer a b r
-intersection {flag} {outer} = lists.agreement 51 194 (Items flag outer) false
+intersection {flag} {outer} =
+    let parse = lists.agreement 51 194 (Items flag outer) false in
+    (λ d. lists.map {left = lists.Item (Items flag outer)} {right = Operand flag outer}
+        (λ _ _ _ _ item. part.forward item) (parse.0 d),
+     λ d. parse.1 (lists.map {left = Operand flag outer} {right = lists.Item (Items flag outer)}
+        (λ _ _ _ _ item. part.reverse item) d))
 
 pub forward : {flag : Bool} {a b : Parser} {r : Step} → Plan flag false a b r → Union flag a b r
 forward {flag} d =
