@@ -91,6 +91,7 @@ const {
   driverLiterals,
   driverClassElements,
   driverCommas,
+  driverJsx,
   driverDecorators,
   driverAccess,
   driverAngles,
@@ -7687,6 +7688,80 @@ for (const ext of ['ts', 'tsx']) {
   }
 }
 
+const jsxEntries = new Map([['ts', new Set()], ['tsx', new Set()]])
+for (const row of driverJsx) {
+  const { name, text, context, pos, rule, input, code, full, baseline, shallow } = row
+  const file = parse(name, text)
+  const dialect = name.split('.').at(-1)
+  const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+  compareDriverResult(file, row, rule, context)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace, context)
+  if (dialect === 'ts') {
+    assert.deepEqual(full, emptyAccess, text)
+    assert.deepEqual(shallow, emptyAccess, text)
+    jsxEntries.get(dialect).add(rule)
+    continue
+  }
+  if (!baseline) {
+    assert.deepEqual(shallow, exhausted, text)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    if (code) checkFirstError(file, code, full.tree.offset, full.tree.error)
+    else {
+      assert.equal(input, '<C><B></A>')
+      assert.deepEqual(full.tree, { error: 'syntaxError', offset: pos + 8 })
+      assert.ok(file.parseDiagnostics.some(d => d.code === 17002 &&
+        sourceView(file).offset(d.start) === full.tree.offset), text)
+    }
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  const root = file.statements[0].declarationList.declarations[0].initializer
+  assert.deepEqual(baseline.tree, projectFull(file, layouts, root), text)
+  compareTrace(file, baseline.trace, root)
+  assert.deepEqual(baseline.trace.map(([goal]) => goal), typeGoals(file, root), text)
+  assert.deepEqual(baseline.marks, typeMarks(file, sourceView(file), root, undefined, 'assignment'), text)
+  const attrs = root.attributes
+  const fields = {
+    jsx_element: root,
+    jsx_fragment: root,
+    jsx_opening_element: root.openingElement,
+    jsx_self_closing_element: root,
+    jsx_attributes: attrs,
+    jsx_attribute: attrs?.properties[0],
+    jsx_attribute_value: attrs?.properties[0]?.initializer,
+    jsx_spread_attribute: attrs?.properties[0],
+    jsx_child: root.children?.[0],
+    jsx_expression: root.children?.[0],
+    jsx_spread_child: root.children?.[0],
+  }
+  const end = pos + Buffer.byteLength(input)
+  const expected = rule === 'jsx_children'
+    ? { span: [pos, end], values: root.children.map(n => projectFull(file, layouts, n)), trailingComma: false }
+    : projectFull(file, layouts, fields[rule])
+  assert.deepEqual(full.tree, expected, text)
+  const trace = baseline.trace.filter(([, token]) => {
+    const [, start, stop] = token.split('\t')
+    return Number(start) >= pos && Number(stop) <= end
+  })
+  assert.deepEqual(full.trace, trace, text)
+  const self = rule === 'jsx_self_closing_element'
+  const startRule = self ? 'jsx_opening_element' : rule
+  const index = baseline.marks.findIndex(([id, from]) => id.startsWith(startRule + '.') && from === pos)
+  assert.ok(index >= 0, text)
+  const marks = baseline.marks.slice(index).filter(([, from, to]) => from >= pos && to <= end)
+  if (self) marks.unshift(['jsx_self_closing_element.tag', pos, end])
+  assert.deepEqual(full.marks, marks, text)
+  const leaf = (rule === 'jsx_child' && ts.isJsxText(fields[rule])) ||
+    (rule === 'jsx_attribute_value' && ts.isStringLiteral(fields[rule]))
+  assert.deepEqual(shallow, leaf ? full : exhausted, text)
+  jsxEntries.get(dialect).add(rule)
+}
+for (const [dialect, rules] of jsxEntries) {
+  assert.deepEqual(rules, new Set(['jsx_element', 'jsx_fragment', 'jsx_opening_element',
+    'jsx_self_closing_element', 'jsx_attributes', 'jsx_attribute', 'jsx_attribute_value',
+    'jsx_spread_attribute', 'jsx_child', 'jsx_expression', 'jsx_spread_child', 'jsx_children']), dialect)
+}
+
 function unaryFailure(file, node) {
   if (ts.isBinaryExpression(node)) {
     const left = unaryFailure(file, node.left)
@@ -7696,7 +7771,7 @@ function unaryFailure(file, node) {
   if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isTypeAssertionExpression(node)) {
     return unaryFailure(file, node.expression)
   }
-  if (jsxRoot(node)) return { pending: 'jsx_fragment' }
+  if (jsxRoot(node)) return undefined
   if (ts.isPrefixUnaryExpression(node) || ts.isPostfixUnaryExpression(node)) return unaryFailure(file, node.operand)
   if (ts.isAwaitExpression(node) || ts.isTypeOfExpression(node) ||
       ts.isVoidExpression(node) || ts.isDeleteExpression(node)) return unaryFailure(file, node.expression)
@@ -7748,7 +7823,6 @@ for (const row of driverUnaries) {
   } else if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
-    if (code === 2657) failure = { pending: 'jsx_fragment' }
     seen.add(code)
   } else {
     assert.deepEqual(file.parseDiagnostics, [], text)
@@ -7763,6 +7837,10 @@ for (const row of driverUnaries) {
       assert.equal(sourceView(file).offset(node.pos), pos, text)
       unaryShape(file, node, rule, full)
       failure = unaryFailure(file, node)
+      for (const [id] of full.marks) {
+        if (id === 'jsx_element.tag' || id === 'jsx_fragment.fragment' ||
+            id === 'unary_expression.jsx' || id === 'update_expression.jsx') seen.add(id)
+      }
       if (!failure && input.includes('g(')) seen.add('call')
       seen.add(noIn ? 'noIn' : failure?.pending ?? 'hit')
     }
@@ -7791,12 +7869,12 @@ for (const ext of ['ts', 'tsx']) {
         expected.add('hit')
         expected.add('call')
       }
-      if (rule === 'update_expression' && ext === 'tsx') {
-        expected.add(2657)
-        expected.add('jsx_fragment')
-      }
-      if (ext === 'tsx' && (rule === 'unary_expression' || rule === 'exponentiation_expression')) {
-        expected.add('jsx_fragment')
+      if (rule === 'update_expression' && ext === 'tsx') expected.add(2657)
+      if (ext === 'tsx' && ['update_expression', 'unary_expression', 'exponentiation_expression'].includes(rule)) {
+        expected.add('jsx_fragment.fragment')
+        expected.add('update_expression.jsx')
+        if (rule !== 'exponentiation_expression') expected.add('jsx_element.tag')
+        if (rule === 'unary_expression') expected.add('unary_expression.jsx')
       }
       if (rule === 'exponentiation_expression') {
         expected.add(17006)

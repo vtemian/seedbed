@@ -2989,12 +2989,12 @@ private def driverElementCases : IO (Array Json) := do
   return cases
 
 private def driverNodeReply (src : Source) (answer : Initial.Reply Node)
-    (expected : Option Full.Kind := none) (typeProbe := false) : IO Json := do
+    (expected : Option Full.Kind := none) (typeProbe := false) (inAttribute := false) : IO Json := do
   let (tree, trace, marks) ← match answer with
     | .hit n stop tr => do
       if expected.any (· != n.kind) || n.span.stop != stop then
         throw (IO.userError "Invalid driver node span or kind")
-      let tree ← treeJsonAt src (fun _ => false) false typeProbe n
+      let tree ← treeJsonAt src (fun _ => false) inAttribute typeProbe n
       pure (tree, tr.tokens.map fun t => (t.goal.name, t.row), tr.marks.map markJson)
     | .fail .miss => pure (Json.null, [], [])
     | .fail (.pending r) => pure (Json.mkObj [("pending", .str r.name)], [], [])
@@ -3590,6 +3590,68 @@ private def driverItemsReply (src : Source) (pos : Nat) (answer : Initial.Reply 
     let items ← itemsJson xs fun n _ => treeJson src n
     let trace := tr.tokens.map fun t => (t.goal.name, t.row)
     return Json.mkObj [("tree", items), ("trace", toJson trace), ("marks", toJson (tr.marks.map markJson))]
+
+private def driverJsxCases : IO (Array Json) := do
+  let sites : List (Rule × String × String × String × List String) :=
+    [(.jsx_element, "ordinary", "", "", ["<A><A></A></A>", "<A><>text</></A>",
+       "<this.C></this.C>", "<C<T>></C>", "<A raw='\\u{41}' cooked= '\\u{41}'/>",
+       "<A p=<B/> q=<><C/></> r=<D></D>/>", "<A>\n \t<B/>\r\n</A>"]),
+     (.jsx_opening_element, "ordinary", "", "x</A>", ["<A>", "<A<number> π>"]),
+     (.jsx_self_closing_element, "ordinary", "", "", ["<UI.Form.Input/>", "<A/>", "<my-tag hidden />"]),
+     (.jsx_fragment, "ordinary", "", "", ["<></>", "<>🍐{x}<B/></>"]),
+     (.jsx_attribute, "ordinary", "<A", "/>", [" hidden", " xml:lang='en'", " raw='\\u{41}'"]),
+     (.jsx_attributes, "ordinary", "<A", "/>", ["", " a {...props} b={x}", " p=<B/>"]),
+     (.jsx_attribute_value, "jsxAttribute", "<A p=", "/>",
+       ["'v'", "'\\u{41}'", " '\\u{41}'", "'π🍐'", "{x}", "<B/>", "<>🍐</>"]),
+     (.jsx_spread_attribute, "ordinary", "<A", "/>", [" {...props}", " {...x,y}"]),
+     (.jsx_expression, "jsxChild", "<A>", "</A>", ["{}", "{/*π*/}", "{value}"]),
+     (.jsx_spread_child, "jsxChild", "<A>", "</A>", ["{...xs}"]),
+     (.jsx_child, "jsxChild", "<A>", "</A>", ["text", "\n ", "{x}", "{...x}", "<B/>", "<>π</>"]),
+     (.jsx_children, "jsxChild", "<A>", "</A>", ["", "text<B/>{...xs}{}<>🍐</>"])]
+  let failures := [("<A><B></A>", 17008), ("<C><B></A>", 0), ("<UI.A></UI.B>", 17002),
+    ("<A>", 17008), ("<A p=bad/>", 1145), ("<A>{...}</A>", 1109), ("<A>🍐}</A>", 1381)]
+  let mut cases := #[]
+  for ext in ["ts", "tsx"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let root := Initial.Context.forFile kind false
+    for (rule, context, before, suffix, values) in sites do
+      let ctx := match context with
+        | "jsxAttribute" => root.enter (.jsx .attribute)
+        | "jsxChild" => root.enter (.jsx (.child []))
+        | _ => root
+      let errors := if ext == "tsx" && rule == .jsx_element then failures else []
+      let inputs := if ext == "tsx" then values else values.take 1
+      for (input, code) in inputs.map (·, 0) ++ errors do
+        let outer := "const v ="
+        let pos := (outer ++ before).toUTF8.size
+        let text := outer ++ before ++ input ++ suffix
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          let run := Initial.run g src d
+          match rule with
+          | .jsx_element => driverNodeReply src (run .jsx_element ctx pos)
+          | .jsx_fragment => driverNodeReply src (run .jsx_fragment ctx pos)
+          | .jsx_opening_element => driverNodeReply src (run .jsx_opening_element ctx pos)
+          | .jsx_self_closing_element => driverNodeReply src (run .jsx_self_closing_element ctx pos)
+          | .jsx_child => driverNodeReply src (run .jsx_child ctx pos)
+          | .jsx_children => driverItemsReply src pos (run .jsx_children ctx pos)
+          | .jsx_attribute => driverNodeReply src (run .jsx_attribute ctx pos)
+          | .jsx_attributes => driverNodeReply src (run .jsx_attributes ctx pos)
+          | .jsx_attribute_value =>
+            driverNodeReply src (run .jsx_attribute_value ctx pos) (inAttribute := true)
+          | .jsx_expression => driverNodeReply src (run .jsx_expression ctx pos)
+          | .jsx_spread_attribute => driverNodeReply src (run .jsx_spread_attribute ctx pos)
+          | .jsx_spread_child => driverNodeReply src (run .jsx_spread_child ctx pos)
+          | _ => throw (IO.userError rule.name)
+        let baseline ← if ext == "tsx" && !(errors.any (·.1 == input)) then
+          driverNodeReply src (Initial.run grammar src (ranks.fuel src) .assignment_expression root outer.toUTF8.size)
+        else pure Json.null
+        cases := cases.push (Json.mkObj [("name", .str s!"driverJsx{cases.size}.{ext}"),
+          ("text", .str text), ("context", .str context), ("pos", toJson pos), ("rule", .str rule.name),
+          ("input", .str input), ("code", toJson code), ("baseline", baseline),
+          ("full", ← read grammar (ranks.fuel src)),
+          ("driver", ← read (incremental driverRules) 64), ("shallow", ← read (incremental driverRules) 1)])
+  return cases
 
 private def driverDecoratorCases : IO (Array Json) := do
   let common := ["@d", "@ /*π*/ ns.δ()", "@d(v[k])", "@(d[k])", "@(x + y * z)", "@d((x))",
@@ -5443,6 +5505,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverLiterals", driverLiteralCases)],
   [("driverClassElements", driverClassElementCases)],
   [("driverCommas", driverCommaCases)],
+  [("driverJsx", driverJsxCases)],
   [("driverDecorators", driverDecoratorCases)],
   [("driverAccess", driverAccessCases)],
   [("driverAngles", driverAngleCases)],
