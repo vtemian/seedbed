@@ -93,3 +93,15 @@ failure (stop (head.invalid n more d)) = unexpected n more d
 failure (stop (head.stalled pre d le eq)) = rejected (head.started pre) (stop (head.stalled pre d le eq))
 failure (stop (head.named pre end id)) = rejected (head.started pre) (stop (head.named pre end id))
 failure (next (head.named pre end id) tail) = rejected (head.started pre) (next (head.named pre end id) tail)
+
+abbrev Action : Parser → Clause
+Action a _ p b r = b ≡ close (mark a) 169 p × r ≡ Ok tt
+
+abbrev pub Contract : Bool → Parser → Parser → Step → Type 0
+Contract mode a = Then (λ _. head.Checked) (Then (λ _. Meaning mode) (Action a)) false a
+
+pub checked : {mode : Bool} {a b : Parser} {r : Step} →
+    head.Active a → Contract mode a b r → Item mode a b r
+checked h (stop d) = stop (d h)
+checked h (next d (stop tail)) = next (d h) (stop tail)
+checked h (next d (next tail end)) = next (d h) (next tail end)

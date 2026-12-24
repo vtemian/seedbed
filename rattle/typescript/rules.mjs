@@ -279,9 +279,10 @@ const required = {
 function requireContract(name, source, expected, requires = '', visibility = 'pub') {
   const imports = new Map([...source.matchAll(/^ghost \{ use Rattle\.seedbed_typescript\.specs\.(\w+) as (\w+) \};$/gm)]
     .map(([, spec, alias]) => [alias, spec]))
-  const heads = /^#\[total\]\npub(?:\(super\))? fn (\w+)\([^\n]*\n((?: +[^\n]*\n)*)^\{$/gm
+  const heads = /^#\[total\]\n(?:pub(?:\(super\))? )?fn (\w+)\([^\n]*\n((?: +[^\n]*\n)*)^\{$/gm
   const found = [...source.matchAll(heads)].filter(([, fn]) => fn === name)
-  if (found.length !== 1 || !found[0][0].startsWith('#[total]\n' + visibility + ' fn ')) {
+  const prefix = '#[total]\n' + (visibility ? visibility + ' ' : '') + 'fn '
+  if (found.length !== 1 || !found[0][0].startsWith(prefix)) {
     throw Error('Missing total entry point ' + name)
   }
   const head = found[0][2].replace(/\b(\w+)\./g,
@@ -333,7 +334,7 @@ export function evidenceInventory(graph, evidence, load = read) {
     for (const entry of entries) {
       if (!row.targets.includes(entry.production)) throw Error('Unmapped evidence ' + name)
       const code = load('src/parser/' + entry.source + '.rt').split('#[cfg(test)]')[0]
-      requireContract(entry.production, code, entry.clauses, entry.requires, 'pub(super)')
+      requireContract(entry.production, code, entry.clauses, entry.requires, entry.visibility ?? 'pub(super)')
     }
     local.add(name)
   }

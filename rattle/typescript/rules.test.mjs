@@ -1227,7 +1227,7 @@ test('typed production evidence requires the exact linked implementation clauses
   const { local, missing, closed } = evidenceInventory(graph, evidence)
   assert.deepEqual([...local], [
     'parseType', 'parseTypeAnnotation', 'parseInitializer', 'parseVariableDeclaration', 'parseVariableDeclarationList',
-    'parseVariableStatement'
+    'parseVariableStatement', 'parseTypeParameter', 'parseTypeParameters'
   ])
   assert.equal(closed.size, 0)
   assert.equal(missing.size, graph.size)
@@ -1236,6 +1236,14 @@ test('typed production evidence requires the exact linked implementation clauses
   assert.throws(change('pub mod CompilerEvidence', ''), /Missing evidence module/)
   assert.throws(change('pub parseType :', ''), /Missing typed evidence parseType/)
   assert.throws(change('pub parseVariableStatement :', ''), /Missing typed evidence parseVariableStatement/)
+  assert.throws(change('pub parseTypeParameter :', ''), /Missing typed evidence parseTypeParameter/)
+  assert.throws(change('fn type_parameter_head(', 'pub(super) fn type_parameter_head('), /Missing total entry point/)
+  assert.throws(change('generic_head.Checked 256 p.old', 'generic_head.Checked 256 p.new'), /type_parameter_head choice/)
+  assert.throws(change('links.GenericTail conditional', 'links.GenericTail true'), /type_parameter_tail derivation/)
+  assert.throws(change('generic_fallback.Meaning 256 conditional', ''), /expression_constraint choice/)
+  assert.throws(change('generic_result.Result 256 conditional', ''), /parse_type_parameters choice/)
+  assert.throws(change('expression_constraint,parse_type_parameters', 'expression_constraint'),
+    /Unmapped evidence parseTypeParameter/)
   assert.throws(change('parseVariableStatement\tmapped\tparse_statement,parse_declaration,',
     'parseVariableStatement\tmapped\tparse_statement,'), /Unmapped evidence parseVariableStatement/)
   assert.throws(change('modified.Whole 256 p.old p.new result', ''), /parse_declaration choice/)

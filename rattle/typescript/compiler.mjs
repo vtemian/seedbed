@@ -1614,6 +1614,12 @@ function nodeFields(include, visit) {
 export function productionEvidence(parser) {
   conditionalProduction(parser)
   variableStatement(parser)
+  genericProduction(parser)
+  typeStarts(parser)
+  const genericList = { source: 'types', production: 'parse_type_parameters', clauses: {
+    derivation: 'Links.GenericList conditional p.old p.new result',
+    choice: 'GenericResult.Result 256 conditional p.old p.new result'
+  } }
   return new Map([
     ['parseType', {
       source: 'types', production: 'parse_type', flag: 'conditional', goal: 'typed',
@@ -1653,6 +1659,31 @@ export function productionEvidence(parser) {
         } }
       ],
       predicates: ['ExplicitSemicolon', 'CanInsert', 'expectedError', 'variableStatement', 'VariableHead']
+    }],
+    ['parseTypeParameter', {
+      grammar: 'GenericParameter',
+      entries: [
+        { source: 'types', production: 'type_parameter_head', visibility: '', clauses: {
+          derivation: 'Signatures.TypeParameterHead p.old p.new result',
+          choice: 'GenericHead.Checked 256 p.old p.new result'
+        } },
+        { source: 'types', production: 'type_parameter_tail', visibility: '', clauses: {
+          derivation: 'Links.GenericTail conditional p.old p.new result',
+          choice: 'GenericParameter.Meaning 256 conditional p.old p.new result'
+        } },
+        { source: 'types', production: 'expression_constraint', visibility: '', clauses: {
+          derivation: 'Links.ExpressionConstraint conditional p.old p.new result',
+          choice: 'GenericFallback.Meaning 256 conditional p.old p.new result'
+        } },
+        genericList
+      ],
+      predicates: ['PlainType', 'ParenthesizedStart', 'NegativeLiteral', 'typeParen', 'StartTypeParameters',
+        'genericExtends', 'genericDefault', 'typeParameter']
+    }],
+    ['parseTypeParameters', {
+      entries: [genericList], flag: 'conditional', goal: 'type-parameters',
+      grammar: 'GenericProduction', contract: 'GenericResult.Result', projection: '0.0.0',
+      predicates: ['genericOpen', 'genericClose', 'genericComma', 'StartTypeParameters', 'typeParameterError']
     }]
   ])
 }

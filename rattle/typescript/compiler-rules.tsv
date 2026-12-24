@@ -213,7 +213,7 @@ parseTypeOfExpression	mapped	parse_unary	-
 parseTypeOperator	mapped	parse_operand	-
 parseTypeOperatorOrHigher	mapped	parse_operand	-
 parseTypeOrTypePredicate	mapped	parse_return_type	-
-parseTypeParameter	mapped	type_parameter_head,type_parameter_tail	-
+parseTypeParameter	mapped	type_parameter_head,type_parameter_tail,expression_constraint,parse_type_parameters	-
 parseTypeParameterOfInferType	mapped	parse_infer	-
 parseTypeParameters	mapped	parse_type_parameters	-
 parseTypePredicatePrefix	mapped	parse_return_type	-

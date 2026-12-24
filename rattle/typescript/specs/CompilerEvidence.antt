@@ -2,8 +2,9 @@ from RattleGenerated.Prelude use ℕ, Bool, false, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+from Rattle.seedbed_typescript.specs.ProductionLaw use Verified
 from Rattle.seedbed_typescript.specs.Derivations use Run
-from Rattle.seedbed_typescript.specs.Goals use typed, annotation, initialize, binding-variable, variables, variable-statement, statement, declaration
+from Rattle.seedbed_typescript.specs.Goals use typed, annotation, initialize, binding-variable, variables, variable-statement, statement, declaration, type-parameters
 use Rattle.seedbed_typescript.specs.ConditionalAgreement as ConditionalAgreement
 use Rattle.seedbed_typescript.specs.TypeProduction as TypeProduction
 use Rattle.seedbed_typescript.specs.AnnotationProduction as AnnotationProduction
@@ -16,6 +17,10 @@ use Rattle.seedbed_typescript.specs.DirectVariable as DirectVariable
 use Rattle.seedbed_typescript.specs.StatementLookahead as StatementLookahead
 use Rattle.seedbed_typescript.specs.ModifiedVariable as ModifiedVariable
 use Rattle.seedbed_typescript.specs.ModifiedResult as ModifiedResult
+use Rattle.seedbed_typescript.specs.GenericParameter as GenericParameter
+use Rattle.seedbed_typescript.specs.GenericItemResult as GenericItemResult
+use Rattle.seedbed_typescript.specs.GenericProduction as GenericProduction
+use Rattle.seedbed_typescript.specs.GenericResult as GenericResult
 
 pub parseType : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
     (Run cap (typed flag a b r) ↔ ConditionalAgreement.Meaning cap flag a b r) ×
@@ -55,3 +60,17 @@ parseVariableStatement {cap} =
     (VariableBoundary.agreement cap, λ d. d.0.0.0,
      λ file guard. (DirectVariable.agreement cap {file = file} guard, λ d. (d.2 guard).0.0),
      λ p f pre. (ModifiedVariable.agreement cap pre, λ d. (d.1 p f pre).0.0.0.1))
+
+pub parseTypeParameter : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    GenericItemResult.Domain a →
+    (GenericParameter.Execution cap mode a b r ↔ GenericParameter.Item cap mode a b r) ×
+    (GenericParameter.Contract cap mode a b r → GenericParameter.Item cap mode a b r) ×
+    (GenericParameter.Execution cap mode a b r →
+        Verified (GenericItemResult.Spec mode a) cap b r (Ready cap 6 a))
+parseTypeParameter {cap} h =
+    (GenericParameter.parameter cap h, GenericParameter.checked cap h, GenericItemResult.result h)
+
+pub parseTypeParameters : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
+    (Run cap (type-parameters flag a b r) ↔ GenericProduction.Meaning cap flag a b r) ×
+    (GenericResult.Result cap flag a b r → GenericProduction.Meaning cap flag a b r)
+parseTypeParameters {cap} = (GenericProduction.agreement cap, λ d. d.0.0.0)

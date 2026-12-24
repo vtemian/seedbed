@@ -308,6 +308,19 @@ function evidencePredicates(productions) {
   const proofs = []
   for (const [name, { grammar, contract, goal, projection, flag, fixed = [] }] of productions) {
     modules.add(grammar)
+    if (name === 'parseTypeParameter') {
+      modules.add('GenericItemResult')
+      proofs.push('',
+        'pub parseTypeParameter : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →',
+        '    GenericItemResult.Domain a →',
+        '    (GenericParameter.Execution cap mode a b r ↔ GenericParameter.Item cap mode a b r) ×',
+        '    (GenericParameter.Contract cap mode a b r → GenericParameter.Item cap mode a b r) ×',
+        '    (GenericParameter.Execution cap mode a b r →',
+        '        Verified (GenericItemResult.Spec mode a) cap b r (Ready cap 6 a))',
+        'parseTypeParameter {cap} h =',
+        '    (GenericParameter.parameter cap h, GenericParameter.checked cap h, GenericItemResult.result h)')
+      continue
+    }
     if (name === 'parseVariableStatement') {
       for (const mod of ['VariableResult', 'DirectVariable', 'StatementLookahead', 'ModifiedVariable', 'ModifiedResult']) {
         modules.add(mod)
@@ -345,6 +358,7 @@ function evidencePredicates(productions) {
     'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags',
     'from Rattle.seedbed_typescript.specs.Grammar use Step, enter',
     'from Rattle.seedbed_typescript.specs.DepthRoom use Ready',
+    'from Rattle.seedbed_typescript.specs.ProductionLaw use Verified',
     'from Rattle.seedbed_typescript.specs.Derivations use Run',
     'from Rattle.seedbed_typescript.specs.Goals use ' + [...goals].join(', '),
     ...[...modules].map(mod => `use Rattle.seedbed_typescript.specs.${mod} as ${mod}`),
