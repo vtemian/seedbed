@@ -49,8 +49,8 @@ fn push(s: &mut Parser, kind: K, span: Span, active: bool) -> Parsed {
     context.await_context = active;
     let Ok(item) = s.push(Node {
         span,
-        kind,
         context,
+        kind,
     }) else {
         panic!("expected an available slot");
     };

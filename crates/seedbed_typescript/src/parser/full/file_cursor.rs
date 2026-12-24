@@ -42,8 +42,9 @@ pub(super) fn advance(
             }
             let start = entries[i].start;
             if start == stop {
-                Cursor::Retain(i)
-            } else if stop > start {
+                return Cursor::Retain(i);
+            }
+            if stop > start {
                 Cursor::Reparse(targets(candidates, i + 1))
             } else {
                 cursor
