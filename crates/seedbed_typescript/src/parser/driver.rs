@@ -1363,7 +1363,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
         Frame::BindingName(q, saved, dots) => {
             binding_element::after_name(state, q, saved, dots, reply)
         }
-        Frame::BindingInit(head) => binding_element::finish(state, head, reply),
+        Frame::BindingInit(head) => binding_element::finish(state, &head, reply),
         Frame::PropertyRest(q, saved) => binding_property::after_rest(state, q, saved, reply),
         Frame::Shorthand(head, dots) => binding_property::shorthand(src, state, head, dots, reply),
         Frame::PropertyKey(head) => binding_property::key(src, state, head, reply),

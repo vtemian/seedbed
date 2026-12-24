@@ -84,7 +84,7 @@ pub(super) fn after_name(
     }
 }
 
-fn wrap(state: &mut Parser, head: Head, init: Option<Parsed>) -> Step {
+fn wrap(state: &mut Parser, head: &Head, init: Option<Parsed>) -> Step {
     let (begin, property_name) = match head.property {
         Some(key) => (key.span.start, Some(key.id)),
         None => (head.name.span.start, None),
@@ -110,7 +110,7 @@ fn wrap(state: &mut Parser, head: Head, init: Option<Parsed>) -> Step {
     publish(state, node)
 }
 
-pub(super) fn finish(state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn finish(state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
         Ok(value) => match cursor::unpack(&value) {
             Some(item) => cursor::carry(wrap(state, head, Some(item.node)), item.stop),

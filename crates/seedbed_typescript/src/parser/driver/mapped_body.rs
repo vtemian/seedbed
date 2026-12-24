@@ -15,7 +15,6 @@ pub(super) struct Key {
     parameter: NodeId,
 }
 
-#[derive(Clone, Copy)]
 pub(super) struct Body {
     key: Key,
     name: Option<NodeId>,
@@ -143,7 +142,7 @@ pub(super) fn after_annotation(
 }
 
 fn close(src: &[u8], state: &mut Parser, tail: &Tail, members: Items) -> Step {
-    let body = tail.body;
+    let body = &tail.body;
     let lead = body.key.lead;
     let context = lead.q.context;
     let stop = match type_close::read(
