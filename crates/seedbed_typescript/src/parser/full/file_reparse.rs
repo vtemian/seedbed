@@ -220,5 +220,5 @@ pub fn read_selected(src: &[u8], kind: FileKind, depth: usize) -> Result<Selecte
 }
 
 #[cfg(test)]
-#[path = "file_reparse_tests.rs"]
+#[path = "../../../tests/unit/parser/full/file_reparse_tests.rs"]
 mod tests;

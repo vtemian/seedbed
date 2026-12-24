@@ -115,6 +115,8 @@ pub fn first(src: &[u8]) -> Option<PragmaIssue> {
 }
 
 #[cfg(test)]
+#[path = "../../../tests/unit/parser/full/pragma/entry_tests.rs"]
 mod entry_tests;
 #[cfg(test)]
+#[path = "../../../tests/unit/parser/full/pragma/tests.rs"]
 mod tests;

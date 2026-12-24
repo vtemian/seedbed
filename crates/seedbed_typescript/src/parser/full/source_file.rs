@@ -129,5 +129,5 @@ pub fn parse_source_file(src: &[u8], kind: FileKind, depth: usize) -> Result<Sou
 }
 
 #[cfg(test)]
-#[path = "source_file_tests.rs"]
+#[path = "../../../tests/unit/parser/full/source_file_tests.rs"]
 mod tests;
