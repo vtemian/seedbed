@@ -219,12 +219,12 @@ fn decorator(p: &mut Parser) -> Step
 }
 
 #[total]
-fn default_modifier(s: &[u8], end: usize) -> bool
-    ensures prediction { predict.Default s.now end result }
+fn default_modifier(p: &Parser, end: usize) -> bool
+    ensures prediction { predict.Default p.now end result }
 {
-    let t = significant(s, end).0;
+    let t = p.scan_at(end).0;
     if matches!(t.kind, ABSTRACT_KW | ASYNC_KW) {
-        let (next, line) = significant(s, t.end);
+        let (next, line, _) = p.scan_at(t.end);
         let expected = if t.kind == ABSTRACT_KW { CLASS_KW } else { FUNCTION_KW };
         return !line && next.kind == expected;
     }
@@ -279,21 +279,21 @@ pub(super) fn modifier(p: &Parser) -> bool
 {
     let k = p.kind();
     if k == DEFAULT_KW {
-        return default_modifier(p.source, p.token.end);
+        return default_modifier(p, p.token.end);
     }
     if !modifier_kind(k) {
         return false;
     }
-    let (next, line) = significant(p.source, p.token.end);
+    let (next, line, _) = p.scan_at(p.token.end);
     if k == CONST_KW {
         return next.kind == ENUM_KW;
     }
     if k == EXPORT_KW {
         if next.kind == DEFAULT_KW {
-            return default_modifier(p.source, next.end);
+            return default_modifier(p, next.end);
         }
         if next.kind == TYPE_KW {
-            return export_target(significant(p.source, next.end).0.kind);
+            return export_target(p.scan_at(next.end).0.kind);
         }
         return export_target(next.kind);
     }

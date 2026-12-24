@@ -1,21 +1,22 @@
-from RattleGenerated.Prelude use ℕ, List, Bool, true, false, cond, inl, inr, refl, ◌≡◌, ◌⊎◌, ◌↔◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, cond, inl, inr, refl, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags,
     lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Prediction use Default, Export, ExportTarget, Target, ModifierKind, Modifier
 from Rattle.seedbed_typescript.specs.ModifierRules 256 use ModifierWithConst, InMode, flags, Noted
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.RawDriver use look
 from Rattle.seedbed_typescript.specs.MovementDriver use nth
 from Rattle.seedbed_typescript.specs.PredictionDriver use flag
 
-pub default-test : (s : List ℕ) (i : ℕ) → (b : Bool) × Default s i b
-default-test s i =
-    let t = look s i in
+pub default-test : (a : Parser) (i : ℕ) → (b : Bool) × Default a i b
+default-test a i =
+    let t = doc.ahead a i in
     let k = t.0.kind in
     let qualified = (k ≡ 128) ⊎ (k ≡ 134) in
     let cases : qualified ⊎ ¬ qualified = grind in
     elim cases [
       | inl hit ↦
-          let u = look s t.0.end in
+          let u = doc.ahead a t.0.end in
           let d = flag (u.1 ≡ false × ((k ≡ 128 × u.0.kind ≡ 86) ⊎ (k ≡ 134 × u.0.kind ≡ 100))) (grind only (hit)) in
           (d.0, (t.0, t.1, t.2, (λ _. (u.0, u.1, u.2, d.1), λ bad. absurd (bad hit))))
       | inr plain ↦
@@ -26,16 +27,16 @@ default-test s i =
 target : (k : ℕ) → (b : Bool) × ((b ≡ true) ↔ ExportTarget k)
 target k = flag (ExportTarget k) (grind)
 
-pub export-test : (s : List ℕ) (t : Token) → (b : Bool) × Export s t b
-export-test s t =
+pub export-test : (a : Parser) (t : Token) → (b : Bool) × Export a t b
+export-test a t =
     let k = t.kind in
     let cases : (k ≡ 90) ⊎ (k ≡ 156) ⊎ (¬ (k ≡ 90) × ¬ (k ≡ 156)) = grind in
     elim cases [
       | inl kw ↦
-          let d = default-test s t.end in
+          let d = default-test a t.end in
           (d.0, (λ _. d.1, λ bad. absurd (grind only (kw, bad)), λ bad. absurd (bad kw)))
       | inr (inl typed) ↦
-          let u = look s t.end in
+          let u = doc.ahead a t.end in
           let d = target u.0.kind in
           (d.0, (λ bad. absurd (grind only (typed, bad)), λ _. (u.0, u.1, u.2, d.1), λ _ bad. absurd (bad typed)))
       | inr (inr plain) ↦
@@ -50,12 +51,12 @@ modifier p =
     let cases : (k ≡ 90) ⊎ (¬ (k ≡ 90) × ¬ candidate) ⊎ candidate = grind in
     elim cases [
       | inl kw ↦
-          let d = default-test p.source.now p.token.end in
+          let d = default-test p p.token.end in
           (d.0, (λ _. d.1, λ bad. absurd (bad kw), λ h. absurd (h.1 kw)))
       | inr (inl other) ↦
           (false, (λ h. absurd (other.0 h), λ _ _. refl, λ h. absurd (other.1 h)))
       | inr (inr hit) ↦
-          let t = look p.source.now p.token.end in
+          let t = doc.ahead p p.token.end in
           let kinds : (k ≡ 87) ⊎ (k ≡ 95) ⊎ (¬ (k ≡ 87) × ¬ (k ≡ 95)) = grind only (hit.1) in
           elim kinds [
             | inl constant ↦
@@ -63,7 +64,7 @@ modifier p =
                 (d.0, (λ h. absurd (hit.1 h), λ _ bad. absurd (bad hit),
                     λ _. (t.0, t.1, t.2, λ _. d.1, λ h. absurd (grind only (h, constant)), λ h. absurd (h constant))))
             | inr (inl exported) ↦
-                let d = export-test p.source.now t.0 in
+                let d = export-test p t.0 in
                 (d.0, (λ h. absurd (hit.1 h), λ _ bad. absurd (bad hit),
                     λ _. (t.0, t.1, t.2, λ h. absurd (grind only (h, exported)), λ _. d.1, λ _ h. absurd (h exported))))
             | inr (inr ordinary) ↦

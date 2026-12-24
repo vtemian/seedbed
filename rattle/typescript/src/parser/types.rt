@@ -1608,6 +1608,23 @@ mod tests {
     }
 
     #[test]
+    fn modifier_lookahead_respects_doc_lines() {
+        fn check(s: &[u8], ordinary: bool, doc: bool) {
+            let mut p = parser(s);
+            assert_eq!(super::modifier(&p), ordinary);
+            p.doc = true;
+            assert_eq!(super::modifier(&p), doc);
+        }
+        check(b"default\n* class", false, true);
+        check(b"export default\n* abstract class", false, true);
+        check(b"export type\n* X", false, true);
+        check(b"const\n* enum", false, true);
+        check(b"static\n* ;", true, false);
+        check(b"abstract\n* class", false, false);
+        check(b"default async\n* function", false, false);
+    }
+
+    #[test]
     fn member_prediction_peels_modifiers_in_doc_mode() {
         let mut p = parser(b"abstract\n* if x");
         assert!(super::type_member_start(&p));

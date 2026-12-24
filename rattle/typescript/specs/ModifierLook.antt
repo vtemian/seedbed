@@ -1,35 +1,35 @@
-from RattleGenerated.Prelude use List, ℕ, Bool, true, false, inl, inr, refl, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, refl, ◌≡◌, ◌⊎◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Prediction use Default, Export, ModifierKind, Modifier
 from Rattle.seedbed_typescript.specs.Signatures use ModifierWithConst, InMode
 from Rattle.seedbed_typescript.specs.ArgumentProof use bit
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
-use Rattle.seedbed_typescript.specs.LookProof as look
+use Rattle.seedbed_typescript.specs.DocScan as doc
 use Rattle.seedbed_typescript.specs.Movement as move
 
-pub default : {s : List ℕ} {end : ℕ} {x y : Bool} → Default s end x → Default s end y → x ≡ y
+pub default : {a : Parser} {end : ℕ} {x y : Bool} → Default a end x → Default a end y → x ≡ y
 default {y = y} l r =
-    let same = (look.unique l.2 r.2).0 in
+    let same = (doc.agree l.2 r.2).0 in
     let qualified = (l.0.kind ≡ 128) ⊎ (l.0.kind ≡ 134) in
     let cases : qualified ⊎ ¬ qualified = grind in
     elim cases [
       | inl h ↦
           let p = l.3.0 h in
           let q = r.3.0 (rw (← same) h) in
-          let eq = look.unique {u = q.0} {b = q.1} p.2 (rw same q.2) in
+          let eq = doc.agree {u = q.0} {b = q.1} p.2 (rw same q.2) in
           bit {y = y} p.3 (rw (same, eq.0, eq.1) q.3)
       | inr h ↦ bit {y = y} (l.3.1 h) (rw same (r.3.1 (rw (← same) h)))
     ]
 
-pub export : {s : List ℕ} {t : Token} {x y : Bool} → Export s t x → Export s t y → x ≡ y
-export {t = t} {y = y} l r =
+pub export : {a : Parser} {t : Token} {x y : Bool} → Export a t x → Export a t y → x ≡ y
+export {a} {t = t} {y = y} l r =
     let cases : (t.kind ≡ 90) ⊎ (t.kind ≡ 156) ⊎ (¬ (t.kind ≡ 90) × ¬ (t.kind ≡ 156)) = grind in
     elim cases [
-      | inl h ↦ default (l.0 h) (r.0 h)
+      | inl h ↦ default {a = a} (l.0 h) (r.0 h)
       | inr (inl h) ↦
           let p = l.1 h in
           let q = r.1 h in
-          bit {y = y} p.3 (rw (look.unique p.2 q.2).0 q.3)
+          bit {y = y} p.3 (rw (doc.agree p.2 q.2).0 q.3)
       | inr (inr h) ↦ bit (l.2 h.0 h.1) (r.2 h.0 h.1)
     ]
 
@@ -39,16 +39,16 @@ modifier {a} {y = y} l r =
     let candidate = ModifierKind k × ¬ (k ≡ 90) in
     let cases : (k ≡ 90) ⊎ candidate ⊎ (¬ (k ≡ 90) × ¬ candidate) = grind in
     elim cases [
-      | inl h ↦ default (l.0 h) (r.0 h)
+      | inl h ↦ default {a = a} (l.0 h) (r.0 h)
       | inr (inr h) ↦ grind only (l.1 h.0 h.1, r.1 h.0 h.1)
       | inr (inl h) ↦
           let p = l.2 h in
           let q = r.2 h in
-          let same = look.unique p.2 q.2 in
+          let same = doc.agree p.2 q.2 in
           let words : (k ≡ 87) ⊎ (k ≡ 95) ⊎ (¬ (k ≡ 87) × ¬ (k ≡ 95)) = grind in
           elim words [
             | inl token ↦ bit {y = y} (p.3 token) (rw same.0 (q.3 token))
-            | inr (inl token) ↦ export {t = p.0} {y = y} (p.4 token) (rw same.0 (q.4 token))
+            | inr (inl token) ↦ export {a = a} {t = p.0} {y = y} (p.4 token) (rw same.0 (q.4 token))
             | inr (inr pair) ↦ bit {y = y} (p.5 pair.0 pair.1) (rw (same.0, same.1) (q.5 pair.0 pair.1))
           ]
     ]

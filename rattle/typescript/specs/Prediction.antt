@@ -4,7 +4,6 @@ from RattleGenerated.Prelude use
     Bool, true, false, List, [], ℕ, cond, eqb, Ok, Err, length, ◌<◌, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, lexer-Token as Token
-from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.Grammar use Skip, Span, mark, last, Step, Emit, Reject
 from Rattle.seedbed_typescript.specs.Operators use precedence
 from Rattle.seedbed_typescript.specs.Names use ModuleName
@@ -120,12 +119,12 @@ Argument a answer =
         ((a.token.kind ≡ 21 × parameter) ⊎ (a.token.kind ≡ 28) ⊎
             (TypeCandidate k × ¬ (k ≡ 87) × ¬ (k ≡ 61) × (reserved → a.token.kind ≡ 21)))))
 
-abbrev pub Default : List ℕ → ℕ → Bool → Type 0
-Default s end answer =
-    (t : Token) × (line : Bool) × Look s end t line ×
+abbrev pub Default : Parser → ℕ → Bool → Type 0
+Default a end answer =
+    (t : Token) × (line : Bool) × doc.Ahead a end t line ×
     let k = t.kind in
     let qualified = (k ≡ 128) ⊎ (k ≡ 134) in
-    (qualified → (u : Token) × (newline : Bool) × Look s t.end u newline ×
+    (qualified → (u : Token) × (newline : Bool) × doc.Ahead a t.end u newline ×
         ((answer ≡ true) ↔ (newline ≡ false × ((k ≡ 128 × u.kind ≡ 86) ⊎ (k ≡ 134 × u.kind ≡ 100))))) ×
     (¬ qualified → ((answer ≡ true) ↔ ((k ≡ 86) ⊎ (k ≡ 100) ⊎ (k ≡ 120) ⊎ (k ≡ 60))))
 
@@ -136,10 +135,10 @@ Target k =
 abbrev pub ExportTarget : ℕ → Type 0
 ExportTarget k = (k ≡ 60) ⊎ (Target k × ¬ (k ≡ 42) × ¬ (k ≡ 130) × ¬ (k ≡ 19))
 
-abbrev pub Export : List ℕ → Token → Bool → Type 0
-Export s t answer =
-    (t.kind ≡ 90 → Default s t.end answer) ×
-    (t.kind ≡ 156 → (u : Token) × (line : Bool) × Look s t.end u line ×
+abbrev pub Export : Parser → Token → Bool → Type 0
+Export a t answer =
+    (t.kind ≡ 90 → Default a t.end answer) ×
+    (t.kind ≡ 156 → (u : Token) × (line : Bool) × doc.Ahead a t.end u line ×
         ((answer ≡ true) ↔ ExportTarget u.kind)) ×
     (¬ (t.kind ≡ 90) → ¬ (t.kind ≡ 156) → ((answer ≡ true) ↔ ExportTarget t.kind))
 
@@ -150,13 +149,12 @@ ModifierKind k = (k ≡ 90) ⊎ (k ≡ 87) ⊎ (k ≡ 95) ⊎ (k ≡ 103) ⊎ (1
 abbrev pub Modifier : Parser → Bool → Type 0
 Modifier a answer =
     let k = a.token.kind in
-    let s = a.source.now in
     let candidate = ModifierKind k × ¬ (k ≡ 90) in
-    (k ≡ 90 → Default s a.token.end answer) ×
+    (k ≡ 90 → Default a a.token.end answer) ×
     (¬ (k ≡ 90) → ¬ candidate → answer ≡ false) ×
-    (candidate → (t : Token) × (line : Bool) × Look s a.token.end t line ×
+    (candidate → (t : Token) × (line : Bool) × doc.Ahead a a.token.end t line ×
         (k ≡ 87 → ((answer ≡ true) ↔ (t.kind ≡ 94))) ×
-        (k ≡ 95 → Export s t answer) ×
+        (k ≡ 95 → Export a t answer) ×
         (¬ (k ≡ 87) → ¬ (k ≡ 95) → ((answer ≡ true) ↔ (Target t.kind × ((k ≡ 126) ⊎ (line ≡ false))))))
 
 pub data ModifiersTo (emit : Bool) (a : Parser) : Parser → Bool → Type 0 where
