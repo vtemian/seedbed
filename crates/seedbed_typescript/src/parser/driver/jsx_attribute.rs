@@ -3,6 +3,7 @@ use super::{Frame, JsxFrame, Reply, Step, failed, missing_expression, pending, p
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, JsxEntry, Kind, Node, NodeId, Parsed, Parser, Request};
+use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 
@@ -31,7 +32,7 @@ fn finish(state: &mut Parser, head: Head, value: Option<NodeId>, stop: usize) ->
 }
 
 pub(super) fn after_name(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     saved: usize,
     q: Request,
@@ -76,7 +77,7 @@ pub(super) fn after_name(
     )
 }
 
-pub(super) fn after_value(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_value(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(v)) => finish(state, head, Some(v.id), v.span.stop),
         Err(StageError::Parse(ParseError::Miss)) => missing_expression(src, state, head.pos),

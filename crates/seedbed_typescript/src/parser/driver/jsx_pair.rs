@@ -3,6 +3,7 @@ use super::{Frame, JsxFrame, Reply, Step, failed, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, JsxEntry, Kind, Node, NodeId, Parsed, Parser, Request};
+use crate::parser::reader::Input;
 use crate::parser::rule::{ItemsRule, NodeRule, Rule};
 use crate::text::Span;
 
@@ -148,19 +149,19 @@ fn absent(s: &Parser, head: Open) -> Step {
     failed(ParseError::SyntaxError { offset })
 }
 
-fn parent_match(src: &[u8], s: &Parser, head: Open, other: NodeId) -> bool {
+fn parent_match(src: Input<'_>, s: &Parser, head: Open, other: NodeId) -> bool {
     if let JsxEntry::Parent(parent) = head.lead.q.context.jsx_entry {
-        jsx_key::equal(src, s, parent, other)
+        jsx_key::equal(src.src, s, parent, other)
     } else {
         false
     }
 }
 
-fn mismatch(src: &[u8], s: &Parser, head: Open, name: NodeId, close: Parsed) -> Option<usize> {
+fn mismatch(src: Input<'_>, s: &Parser, head: Open, name: NodeId, close: Parsed) -> Option<usize> {
     if let Some(node) = s.node(close.id)
         && let Kind::JsxClosingElement(other) = node.kind
     {
-        if jsx_key::equal(src, s, name, other) {
+        if jsx_key::equal(src.src, s, name, other) {
             return None;
         }
         if parent_match(src, s, head, other) {
@@ -170,7 +171,13 @@ fn mismatch(src: &[u8], s: &Parser, head: Open, name: NodeId, close: Parsed) -> 
     Some(close.span.start + 2)
 }
 
-pub(super) fn after_close(src: &[u8], s: &mut Parser, head: Open, xs: Items, reply: Reply) -> Step {
+pub(super) fn after_close(
+    src: Input<'_>,
+    s: &mut Parser,
+    head: Open,
+    xs: Items,
+    reply: Reply,
+) -> Step {
     let close = match reply {
         Ok(Value::Node(n)) => n,
         Err(StageError::Parse(ParseError::Miss)) => return absent(s, head),

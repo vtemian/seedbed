@@ -1,4 +1,4 @@
-use super::{Step, enter, probe_incremental, resume};
+use super::{Step, enter_plain as enter, probe_incremental, resume_plain as resume};
 use crate::full::{Context, JsxEntry, Kind, Parsed, Parser, Request, StageError, Value};
 use crate::{Goal, ItemsRule, Mode, NodeRule, ParseError, Rule};
 

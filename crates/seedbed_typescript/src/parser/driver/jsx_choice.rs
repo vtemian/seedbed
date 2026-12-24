@@ -4,8 +4,8 @@ use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{JsxEntry, Kind, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::token::{Goal, TokenKind};
 
 #[derive(Clone, Copy)]
@@ -41,7 +41,7 @@ fn leaf(state: &mut Parser, q: Request, t: crate::token::Token, kind: Kind) -> S
     }
 }
 
-pub(super) fn value(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn value(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     match scan(src, q.pos, Goal::JsxAttribute, state.mode) {
         Err(e) => failed(ParseError::Lexical(e)),
         Ok(t) if t.kind == TokenKind::StringLiteral => {
@@ -59,7 +59,7 @@ pub(super) fn value(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn child(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn child(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     if matches!(q.context.jsx_entry, JsxEntry::Child | JsxEntry::Parent(_)) {
         let t = match scan(src, q.pos, Goal::JsxChild, state.mode) {
             Ok(t) => t,
@@ -83,7 +83,7 @@ pub(super) fn root(q: Request, update: bool) -> Step {
     )
 }
 
-fn finish(src: &[u8], state: &Parser, q: Request, update: bool, reply: Reply) -> Step {
+fn finish(src: Input<'_>, state: &Parser, q: Request, update: bool, reply: Reply) -> Step {
     match reply {
         Err(StageError::Parse(ParseError::Miss)) => {
             failed(ParseError::SyntaxError { offset: q.pos })
@@ -100,7 +100,7 @@ fn finish(src: &[u8], state: &Parser, q: Request, update: bool, reply: Reply) ->
 }
 
 pub(super) fn root_result(
-    src: &[u8],
+    src: Input<'_>,
     state: &Parser,
     q: Request,
     phase: (bool, bool),
