@@ -1,14 +1,9 @@
 from Prim.Native.Nat use ℕ
-from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Vec-deref, Vec-new
-from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
 from ml.Proofs.Parser.Binary use parse_lr
 from ml.Proofs.Parser.PrimaryAlts use parse-primary-eq
 from ml.Proofs.Parser.PrimaryCallDef use call-eq, call_tail
-from ml.Proofs.Parser.PrimaryCalls use call_with_generator_eq, add_two
 from ml.Proofs.Parser.SeedAlt use seed_then
-from ml.SeedbedPython.FunsPart001 use singleton_seq, seedbed_python-parser-action-finish as finish
-from ml.SeedbedPython.FunsPart024 use parse-primary, parse-genexp, call_with_generator,
-    seedbed_python-parser-expression-call as invoke
+from ml.SeedbedPython.FunsPart024 use parse-primary, seedbed_python-parser-expression-call as invoke
 from ml.SeedbedPython.Types use Memoized-primary-con as primary
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
@@ -16,19 +11,17 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.ByteTests use source
-from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit, Found, Act, Post, Good, Call, Outcome, on_hit, wrap, apply_call
+from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit, Found, Post, Good, Call, wrap, apply_call
 from Rattle.seedbed_python.specs.ColdMemo use Ready
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim
 from Rattle.seedbed_python.specs.KeywordRules use miss
-from Rattle.seedbed_python.specs.Opening use Opening
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.ParserInput use Has
-from Rattle.seedbed_python.specs.Results use Word
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
 from Rattle.seedbed_python.specs.TokenChoice use Seen, rejected
 from Rattle.seedbed_python.specs.Wildcard use Miss, absent
-from RattleGenerated.Prelude use Ok, Some, List, inl, inr, ◌≢◌
+from RattleGenerated.Prelude use Ok, Some, List, inl, inr
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
 abbrev Parser : Type 0
@@ -117,43 +110,3 @@ pub invoke_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeSte
     CallRule xs old new i d r
 invoke_model = skip primary parse-primary parse-primary-eq Seed model.TokenKind-lpar-con invoke call_tail call-eq
     (λ z src s p b away. rejected (state_code step_code) s z.end model.TokenKind-lpar-con _ (miss s) away)
-
-abbrev Never : Post
-Never s h = ⊥
-
-abbrev pub Generator : List ℕ → ℕ → Parser → NativeStep → Post
-Generator xs d new r mid h = (last : Parser) × (v : NativeStep) ×
-    Opening parse-genexp model.TokenKind-lpar-con xs mid last h.end d v ×
-    (((z : Hit) → v ≢ Ok (Some z)) → Outcome Never last new r v)
-
-abbrev pub finish_call : Count → Found → Act
-finish_call p z s h = bind ⦃cα = Vec-coded ⦃cα = word_code⦄⦄ ⦃cβ = state_code step_code⦄ (singleton_seq h.value)
-    (λ v. add_two (Vec-deref ⦃cT = word_code⦄ v) (Vec-deref ⦃cT = word_code⦄ (Vec-new Word ⦃cα = word_code⦄))
-      (λ a k t. finish t (model.NodeKind-Expr-con (model.Expr-call-con z.value a k)) p h.end) s)
-
-pub generator_at : (w : model.Memoized) (base : Rule) → base ≡ parse_lr w → (F : Domain) (f : Rule)
-    (action : Bytes → Count → Count → Found → Act) →
-    f ≡ seed_then w (λ z src s p b. wrap parse-genexp (action src p b z) src s z.end b) →
-    (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (F xs old i d → Call base xs old new i d r
-      (Later (Away model.TokenKind-lpar-con) (Generator xs d new r) xs d)) →
-    Claim word_code project.tree-NodeId f (NextAt base F (Away model.TokenKind-lpar-con)) xs old new i d r
-generator_at w base base_eq F f action eq xs old new i d r calls ready =
-    let P = Away model.TokenKind-lpar-con in
-    seeded_at w base base_eq f (λ z src s p b. wrap parse-genexp (action src p b z) src s z.end b)
-        eq xs old new i d r
-        (λ mid h. P xs mid h.end d × Generator xs d new r mid h)
-        (child_at base F P (Generator xs d new r) xs old new i d r ready calls) (λ src p b bytes pos budget mid s z same a.
-          let h = a.1 in
-          let opened = h.2 (λ _. a.0) in
-          on_hit (action src p b z) Never h.0 new r h.1 (parse-genexp src s z.end b)
-              (opened.0 src s z.end b bytes same refl budget) (h.3 opened.1) (λ _ _ _ _ bad. absurd bad))
-
-abbrev pub GeneratorRule : Evidence
-GeneratorRule = Claim word_code project.tree-NodeId call_with_generator (Next (Away model.TokenKind-lpar-con))
-
-pub generator_rule_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (Seed xs old i d → Call parse-primary xs old new i d r
-      (Later (Away model.TokenKind-lpar-con) (Generator xs d new r) xs d)) → GeneratorRule xs old new i d r
-generator_rule_model = generator_at primary parse-primary parse-primary-eq Seed call_with_generator
-    (λ src p b. finish_call p) call_with_generator_eq

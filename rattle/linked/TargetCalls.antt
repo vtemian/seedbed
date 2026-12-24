@@ -1,11 +1,9 @@
 from Prim.Native.Nat use ℕ
-from ml.Base.Data use true
 from ml.Proofs.Parser.FirstRound use t_primary-raw-eq_def
 from ml.Proofs.Parser.TPrimaryBase use parse_tprimary_eq
 from ml.Proofs.Parser.TPrimaryCall use tp_call-eq, call_tail_p
-from ml.Proofs.Parser.TPrimaryGen use tp_generator_eq
 from ml.Proofs.Parser.TPrimaryStep use tp_dispatch_eq
-from ml.SeedbedPython.FunsPart024 use parse_t_primary, t_primary_generator, t_primary-call, t_primary-raw
+from ml.SeedbedPython.FunsPart024 use parse_t_primary, t_primary-call, t_primary-raw
 from ml.SeedbedPython.Types use Memoized-t_primary-con as key, TokenKind-lpar-con as lpar
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -18,9 +16,8 @@ use Rattle.seedbed_python.specs.FreshMemo as memo
 from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, prove
 from Rattle.seedbed_python.specs.KeywordRules use miss
 from Rattle.seedbed_python.specs.Ordered use Evidence
-from Rattle.seedbed_python.specs.PrimaryTail use Away, Later, Empty, Generator, finish_call, generator_at, skip
+from Rattle.seedbed_python.specs.PrimaryTail use Away, Later, Empty, skip
 from Rattle.seedbed_python.specs.Subscript use Open
-from Rattle.seedbed_python.specs.TargetLookahead use test
 from Rattle.seedbed_python.specs.TargetStart use Seed, Next
 use Rattle.seedbed_python.specs.TargetStart as start
 from Rattle.seedbed_python.specs.TokenChoice use rejected
@@ -35,15 +32,6 @@ pub target_call : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep
     Invoke xs old new i d r
 target_call = skip key parse_t_primary parse_tprimary_eq Seed lpar t_primary-call call_tail_p tp_call-eq
     (λ z src s p b away. rejected (state_code step_code) s z.end lpar _ (miss s) away)
-
-abbrev pub Generate : Evidence
-Generate = Claim word_code project.tree-NodeId t_primary_generator (Next (Away lpar))
-
-pub target_generator : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (Seed xs old i d → Call parse_t_primary xs old new i d r
-        (Later (Away lpar) (Generator xs d new r) xs d)) → Generate xs old new i d r
-target_generator = generator_at key parse_t_primary parse_tprimary_eq Seed t_primary_generator
-    (λ src p b z s h. test true (λ u. finish_call p z u h) src s h.end b) tp_generator_eq
 
 abbrev plan : ℕ → Plan word_code project.tree-NodeId
 plan n = start.plan Allowed (Open n)

@@ -263,11 +263,13 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
         proof = self.lib.read_text()
         self.assertEqual(proof.count("known.parse_primary-found.ensures.lookup ready"), 25)
-        self.assertEqual(proof.count("known.parse_genexp-found.ensures.opening"), 5)
+        self.assertEqual(proof.count("known.parse_genexp-found.ensures.comprehension"), 5)
         self.assertEqual(proof.count("known.parse_slices-found.ensures.tuple"), 4)
-        self.assertEqual(proof.count("known.finish.ensures.model"), 1)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 2)
         self.assertIn("known.in_err-found-2.field-0", proof)
-        self.assertEqual(proof.count("absurd (never known.in-Some-found.field-0"), 3)
+        self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 3)
+        self.assertEqual(proof.count("known.add_list-args.ensures.model"), 3)
+        self.assertEqual(proof.count("known.add_list-keywords.ensures.model"), 2)
 
     def test_slice_range_keeps_lower_upper_and_step_errors_separate(self):
         path = "src/parser/display.rt"
@@ -1350,7 +1352,10 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertIn("way.t_primary_raw.ensures.target_member n", proof)
         self.assertEqual(proof.count("known.parse_t_primary-found.ensures.lookup ready"), 19)
-        self.assertEqual(proof.count("known.parse_genexp-found.ensures.opening"), 7)
+        self.assertEqual(proof.count("known.parse_genexp-found.ensures.comprehension"), 7)
+        self.assertEqual(proof.count("known.followed_by_lookahead.ensures.model"), 5)
+        self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 3)
+        self.assertEqual(proof.count("known.add_list-keywords.ensures.model"), 2)
         for child, label, count in (("attribute", "target_attr", 9), ("subscript", "target_sub n", 7),
                                     ("generator", "target_call", 5), ("call", "target_call", 3)):
             self.assertEqual(proof.count(f"known.t_primary_{child}-found.ensures.{label}"), count)

@@ -1430,6 +1430,14 @@ the call rules require an absent opening parenthesis. The
 generator rule can still return a depth error. If every alternative
 misses, the fallback uses the atom condition in the last parser state.
 
+`linked/GeneratorCall.antt` compares `call_with_generator` and
+`t_primary_generator` at each comprehension level. After a match,
+the target version checks for another suffix before storing either
+list. Both versions store the singleton argument before the empty
+keywords, propagate each allocation failure and finish the call
+at the end returned by the generator. Index zero recovers the
+absent-parenthesis case used in the raw alternatives.
+
 `linked/Subscript.antt` follows a matching opening square bracket
 through `parse_slices` and checks the closing bracket in the
 resulting state. Only a hit followed by the closing bracket

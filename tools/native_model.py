@@ -1777,6 +1777,41 @@ def slice_tail(closed):
     return index
 
 
+def generator_lists():
+    result = {}
+    for branch in ("-in_err-args", "-in_err-keywords", ""):
+        tail = "known.finish.ensures.model"
+        for field, suffix in (("keywords", "-2"), ("args", "")):
+            if branch == "-in_err-args" and field == "keywords":
+                continue
+            failed = branch == f"-in_err-{field}"
+            status, tag = ("in_err", "Err") if failed else ("in_ok", "Ok")
+            value = f"known.{status}-{field}"
+            empty = "known.new.ensures.value, " if field == "keywords" else ""
+            rest = "(refl, known.end-state)" if failed else tail
+            tail = f"""(known.borrow-add_list{suffix}.new, {tag} {value}.field-0,
+            grind only ({empty}known.deref{suffix}.ensures.value, {value}.is, known.add_list-{field}.ensures.model),
+            {rest})"""
+        result[branch] = f"(known.singleton_seq.result, known.singleton_seq.ensures.model, {tail})"
+    return result
+
+
+def generator_tail(target_lookup):
+    lists = generator_lists()
+    if target_lookup:
+        finish = {}
+        for path, tail in lists.items():
+            branches = followed(True, "known.borrow-followed_by_lookahead.new", tail)
+            finish[path] = branches.pop("")
+            finish.update(branches)
+    else:
+        finish = lists
+    outcomes = hit_outcomes(finish, repeat=True)
+    outcomes["-else-found-2"] = outcomes.pop("-else-found")
+    return {key: f"""(λ _. (known.borrow-parse_genexp.new, known.parse_genexp-found.result,
+        known.parse_genexp-found.ensures.comprehension, {outcome}))""" for key, outcome in outcomes.items()}
+
+
 def call_tails(*, target_lookup=False):
     entered = "(λ away. absurd (away (grind only (known.at.ensures.value, known.if-not-at.is))))"
     after = ("-in_err-args", "-in_err-keywords")
@@ -1786,28 +1821,24 @@ def call_tails(*, target_lookup=False):
     if not target_lookup:
         invoke.update(dict.fromkeys(("-in-Some", "-in_err-args-2", "-in_err-keywords-2"), entered))
     invoke["-then-not-at"] = "(λ _. grind default_tactic)"
-    outcomes = hit_outcomes("(absurd (never known.in-Some-found.field-0 (grind default_tactic)))", repeat=True)
-    outcomes["-else-found-2"] = outcomes.pop("-else-found")
-    outcomes.update(dict.fromkeys(after, outcomes[""]))
-    generator = {key: f"""(λ _. (known.borrow-parse_genexp.new, known.parse_genexp-found.result,
-        known.parse_genexp-found.ensures.opening, λ never. {outcome}))""" for key, outcome in outcomes.items()}
-    return generator, invoke
+    return generator_tail(target_lookup), invoke
 
 
 def target_calls(target):
     generator, invoke = call_tails(target_lookup=True)
     for name, result, proof, tail in (
-        ("t_primary_generator", "Generate", "target_generator", generator),
+        ("t_primary_generator", "GenerateTarget", "target_generator", generator),
         ("t_primary_call", "Invoke", "target_call", invoke),
     ):
         header = (pattern_signature(name).removeprefix("pub(super) ") if name == "t_primary_generator"
                   else native_atoms.signature(name))
         body = child_call("parse_t_primary", tail, "known.parse_t_primary-found.ensures.lookup ready")
-        paths(target, "parser/target", name, header, "TargetCalls", result, proof, tuple(k for k in body if k),
+        module, bind = ("GeneratorCall", "n ready") if name == "t_primary_generator" else ("TargetCalls", "ready")
+        paths(target, "parser/target", name, header, module, result, proof, tuple(k for k in body if k),
               MEMO_ARGS[:-1], recursive=True, label="target_call",
-              evidence={k: f"(λ ready. {term})" for k, term in body.items()})
+              evidence={k: f"(λ {bind}. {term})" for k, term in body.items()})
     labels = {"t_primary_attribute": "target_attr", "t_primary_subscript": "target_sub n",
-              "t_primary_generator": "target_call", "t_primary_call": "target_call"}
+              "t_primary_generator": "target_call 0", "t_primary_call": "target_call"}
     facts = native_choices.ordered((*labels, "t_primary_atom"), lambda child, tail: choice_evidence(
         child, tail, f"known.{child}-found.ensures.{labels[child]}"), "known.t_primary_atom.ensures.target_base")
     paths(target, "parser/target", "t_primary_raw", pattern_signature("t_primary_raw"), "TargetCalls", "Raw",
@@ -1822,15 +1853,16 @@ def primary_tails(target):
               "": "inl (grind default_tactic, known.finish.ensures.model)"}
     index = slice_tail(closed)
     for name, result, proof, tail in (
-        ("call_with_generator", "GeneratorRule", "generator_rule_model", generator),
+        ("call_with_generator", "Generate", "generator_rule_model", generator),
         ("call", "CallRule", "invoke_model", invoke),
         ("subscript", "Index", "index_rule_model", index),
     ):
         header = (pattern_signature(name).removeprefix("pub(super) ") if name == "call_with_generator"
                   else native_atoms.signature(name))
         calls = child_call("parse_primary", tail, "known.parse_primary-found.ensures.lookup ready")
-        facts = {key: f"(λ ready. {term})" for key, term in calls.items()}
-        module = "Subscript" if name == "subscript" else "PrimaryTail"
+        bind = "n ready" if name == "call_with_generator" else "ready"
+        facts = {key: f"(λ {bind}. {term})" for key, term in calls.items()}
+        module = {"subscript": "Subscript", "call_with_generator": "GeneratorCall"}.get(name, "PrimaryTail")
         paths(target, "parser/expression", name, header, module, result, proof,
               tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="member")
 
@@ -1842,7 +1874,7 @@ def primary_raw(target):
           "attribute_model", tuple(k for k in member if k), MEMO_ARGS[:-1], recursive=True, evidence=member, label="member")
     actions = ("attribute", "call_with_generator", "call", "subscript", "parse_atom")
     facts = native_choices.ordered(actions, lambda child, tail: choice_evidence(
-        child, tail, f"known.{child}-found.ensures.member" + (" n" if child == "subscript" else "")),
+        child, tail, f"known.{child}-found.ensures.member" + {"subscript": " n", "call_with_generator": " 0"}.get(child, "")),
         "known.parse_atom.ensures.display")
     paths(target, "parser/expression", "primary_raw", pattern_signature("primary_raw"), "Subscript", "Primary",
           "primary_raw_model", tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, label="member",
@@ -7176,7 +7208,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "KeywordCases", "DeleteStmt", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
-               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "PrimaryRaw", "Subscript", "IndexGrowth",
+               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
