@@ -56,7 +56,7 @@ private theorem picked_candidate {first : List (FirstElement src kind)}
         rw [scan] at last
         cases last
         exact False.elim (ne endFile)
-      | cons _ _ taken _ _ =>
+      | cons taken _ _ =>
         cases flag : x.mark.candidate with
         | false =>
           simp [FileKind.reparseAwait, flag] at taken
@@ -73,16 +73,15 @@ theorem reparseBody_run (ok : parseFile src kind = .ok f) :
        else none).map replaceChoice := by
   change reparseLabel kind src = _
   simp only [reparseLabel, ok]
-  cases enabled : needsReparse f.first with
-  | false => rfl
-  | true =>
-    have choice := picked_candidate (firstPath_of_success _ f.original) enabled f.selected.valid
-    rw [← choice]
+  by_cases enabled : needsReparse f.first = true
+  · have choice := picked_candidate (firstPath_of_success _ f.original) enabled f.selected.valid
+    simp only [enabled, ↓reduceIte, ← choice]
     cases f.selected.items.head? with
     | none => rfl
     | some step =>
       obtain ⟨_, _, pass, _, _, _, _⟩ := step
       cases pass <;> rfl
+  · simp [enabled, guard]
 
 theorem module_operations_error {e : FileError} (failed : parseFile src kind = .error e) :
     indicatorBody.run kind src = none ∧ reparseBody.run kind src = none := by
