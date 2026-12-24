@@ -1,0 +1,20 @@
+[package]
+name = "seedbed_typescript"
+version = "0.0.0"
+description = "TypeScript and TSX scanner and parser verified in Lean"
+edition = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+publish = { workspace = true }
+
+[package.metadata.seedbed]
+verified = true
+
+[[example]]
+name = "ts_scan"
+test = true
+
+[dependencies]
+
+[lints]
+workspace = true

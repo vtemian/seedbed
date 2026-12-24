@@ -1,0 +1,1 @@
+let x:function(module:pkg.T, T);

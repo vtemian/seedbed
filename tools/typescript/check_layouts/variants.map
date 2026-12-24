@@ -1,0 +1,194 @@
+Identifier Identifier =
+PrivateIdentifier PrivateIdentifier =
+ThisKeyword ThisKeyword
+IntrinsicKeyword IntrinsicKeyword
+ThisType ThisType
+AssertsKeyword AssertsKeyword
+ImportAttribute ImportAttribute 0 1
+ImportAttributes ImportAttributes attribute:0 1 2
+ImportType ImportType argument attributes qualifier arguments false
+TypeOfImport ! ImportType
+MappedType MappedType readonly parameter name question ty members
+TypePredicate TypePredicate modifier subject ty
+MissingTypeReference ! TypeReference Identifier
+JsDocFunctionReference ! TypeReference Identifier
+JsDocFunctionType JSDocFunctionType 0 1 =
+JsDocParameter Parameter - - 0 - 1 -
+JsDocVariadicType JSDocVariadicType 0
+JsDocOptionalType JSDocOptionalType 0
+ModuleDeclaration ModuleDeclaration - name body
+ModuleBlock ModuleBlock 0
+EnumDeclaration EnumDeclaration - 0 1
+EnumMember EnumMember 0 1
+TypeReference TypeReference 0 1
+TypeQuery TypeQuery 0 1
+AsyncKeyword AsyncKeyword
+KeywordType @
+TypeOperator TypeOperator prefix:0 1
+Modifier @
+SuperKeyword SuperKeyword
+NullKeyword NullKeyword
+TrueKeyword TrueKeyword
+FalseKeyword FalseKeyword
+NoSubstitutionTemplateLiteral NoSubstitutionTemplateLiteral = = = =
+TemplateHead TemplateHead = = = =
+TemplateMiddle TemplateMiddle = = = =
+TemplateTail TemplateTail = = = =
+TemplateExpression TemplateExpression 0 1
+TemplateSpan TemplateSpan 0 1
+TemplateLiteralType TemplateLiteralType 0 1
+TemplateLiteralTypeSpan TemplateLiteralTypeSpan 0 1
+LiteralType LiteralType 0
+ArrayType ArrayType 0
+IndexedAccessType IndexedAccessType 0 1
+JsDocNullableType JSDocNullableType 0 1
+OptionalType OptionalType 0
+RestType RestType 0
+NamedTupleMember NamedTupleMember dots name question ty
+JsDocNonNullableType JSDocNonNullableType 0 1
+InferType InferType 0
+TypeAssertionExpression TypeAssertionExpression 0 1
+PrefixUnaryExpression PrefixUnaryExpression operator operand
+PostfixUnaryExpression PostfixUnaryExpression operator operand
+AwaitExpression AwaitExpression 0
+DeleteExpression DeleteExpression 0
+TypeOfExpression TypeOfExpression 0
+VoidExpression VoidExpression 0
+NumericLiteral NumericLiteral = =
+BigIntLiteral BigIntLiteral =
+StringLiteral StringLiteral = = extended_unicode_escape
+RegularExpressionLiteral RegularExpressionLiteral =
+EmptyStatement EmptyStatement
+ReturnStatement ReturnStatement 0
+ThrowStatement ThrowStatement 0
+ExpressionStatement ExpressionStatement 0
+IfStatement IfStatement 0 1 2
+WithStatement WithStatement 0 1
+LabeledStatement LabeledStatement 0 1
+WhileStatement WhileStatement 0 1
+DoStatement DoStatement 0 1
+ForStatement ForStatement 0 1 2 3
+ForInStatement ForInStatement 0 1 2
+ForOfStatement ! ForOfStatement AwaitKeyword
+SwitchStatement SwitchStatement 0 1 false
+CaseBlock CaseBlock 0
+CaseClause CaseClause 0 1
+DefaultClause DefaultClause 0
+TryStatement TryStatement 0 1 2
+CatchClause CatchClause 0 1
+BreakStatement BreakStatement 0
+ContinueStatement ContinueStatement 0
+DebuggerStatement DebuggerStatement
+YieldExpression YieldExpression 0 1
+BinaryExpression BinaryExpression 0 1 2
+AsExpression AsExpression 0 1
+SatisfiesExpression SatisfiesExpression 0 1
+ConditionalExpression ConditionalExpression 0 1 2 3 4 = =
+ConditionalType ConditionalType 0 1 2 3
+SimpleArrow ! ArrowFunction
+ParenArrow ! ArrowFunction
+EqualsGreaterThanToken EqualsGreaterThanToken
+IndexSignature IndexSignature - 0 1 =
+CallSignature CallSignature 0 1 2 =
+ConstructSignature ConstructSignature 0 1 2 =
+GetAccessor GetAccessor - 0 1 2 3 4 =
+SetAccessor SetAccessor - 0 1 2 3 4 =
+TypeAliasDeclaration TypeAliasDeclaration - 0 1 2
+FunctionDeclaration ! FunctionDeclaration AsteriskToken
+FunctionExpression ! FunctionExpression AsteriskToken AsyncKeyword
+FunctionType FunctionType type_parameters parameters result = =
+ConstructorType ! ConstructorType
+SemicolonClassElement SemicolonClassElement
+OmittedExpression OmittedExpression
+SpreadElement SpreadElement 0
+SpreadAssignment SpreadAssignment 0
+PropertyAssignment ! PropertyAssignment QuestionToken ExclamationToken
+ShorthandPropertyAssignment ! ShorthandPropertyAssignment QuestionToken ExclamationToken EqualsToken
+ValueGetter ! GetAccessor
+ValueSetter ! SetAccessor
+MethodDeclaration ! MethodDeclaration AsteriskToken QuestionToken ExclamationToken
+Block Block 0 1
+ArrayLiteralExpression ArrayLiteralExpression 0 1
+ObjectLiteralExpression ObjectLiteralExpression 0 1
+TupleType TupleType 0
+IntersectionType IntersectionType 0
+UnionType UnionType 0
+TypeLiteral TypeLiteral 0
+MethodSignature MethodSignature - 0 1 2 3 4 =
+PropertySignature PropertySignature - 0 1 2 3
+ArrayBindingPattern ArrayBindingPattern 0
+ObjectBindingPattern ObjectBindingPattern 0
+ComputedPropertyName ComputedPropertyName 0
+ParenthesizedExpression ParenthesizedExpression 0
+ParenthesizedType ParenthesizedType 0
+VariableStatement VariableStatement - 0
+LoopDeclarations ! VariableDeclarationList
+VariableDeclarationList VariableDeclarationList 1
+VariableDeclaration VariableDeclaration name bang ty init
+BindingElement BindingElement dot_dot_dot_token property_name name initializer
+DotDotDotToken DotDotDotToken
+ExclamationToken ExclamationToken
+QuestionToken QuestionToken
+ColonToken ColonToken
+ReadonlyKeyword ReadonlyKeyword
+PlusToken PlusToken
+MinusToken MinusToken
+JsDocAllType JSDocAllType
+JsDocUnknownType JSDocUnknownType
+JsDocNamepathType JSDocNamepathType =
+Operator @
+ImportKeyword ImportKeyword
+MetaProperty MetaProperty keyword name
+QualifiedName QualifiedName left right
+JsxOpeningElement JsxOpeningElement 0 1 2
+JsxSelfClosingElement JsxSelfClosingElement 0 1 2
+JsxElement JsxElement 0 1 2
+JsxFragment JsxFragment 0 1 2
+JsxExpression JsxExpression 0 1
+JsxAttributes JsxAttributes 0
+JsxAttribute JsxAttribute 0 1
+JsxSpreadAttribute JsxSpreadAttribute 0
+JsxText JsxText = 0
+JsxOpeningFragment JsxOpeningFragment
+JsxClosingFragment JsxClosingFragment
+JsxNamespacedName JsxNamespacedName namespace name
+PropertyAccessExpression PropertyAccessExpression expression - name
+ElementAccessExpression ElementAccessExpression 0 - 1
+QuestionDotToken QuestionDotToken
+Optional ! CallExpression TaggedTemplateExpression PropertyAccessExpression ElementAccessExpression NonNullExpression
+NonNullExpression NonNullExpression 0
+ClassDeclaration ClassDeclaration - 0 1 2 3
+ClassExpression ClassExpression 0 1 2 3 4
+InterfaceDeclaration InterfaceDeclaration - 0 1 2 3
+HeritageClause HeritageClause heritage:0 1
+HeritageBase ExpressionWithTypeArguments 0 -
+ExpressionWithTypeArguments ExpressionWithTypeArguments 0 1
+CallExpression ! CallExpression
+TaggedTemplateExpression ! TaggedTemplateExpression
+NewExpression ! NewExpression
+JsxClosingElement JsxClosingElement 0
+ImportSpecifier ImportSpecifier is_type_only property_name name
+ExportSpecifier ExportSpecifier is_type_only property_name name
+NamedImports NamedImports 0
+NamedExports NamedExports 0
+ImportClause ImportClause typed:phase phase:phase name named_bindings
+NamespaceImport NamespaceImport 0
+NamespaceExport NamespaceExport 0
+ExportAssignment ExportAssignment - 0 1
+ExternalModuleReference ExternalModuleReference 0
+ImportEqualsDeclaration ImportEqualsDeclaration - 0 1 2
+ImportDeclaration ImportDeclaration - 0 1 = 2
+ExportDeclaration ExportDeclaration - 0 1 2 = 3
+NamespaceExportDeclaration NamespaceExportDeclaration - 0
+SingleParameter Parameter - - 0 - - -
+Decorator Decorator 0
+ThisParameter ! Parameter Identifier
+Parameter Parameter modifiers dots name question ty init
+ModifiedClassMember ! forward
+ClassStaticBlockDeclaration ClassStaticBlockDeclaration - 0
+Constructor ! Constructor
+PropertyDeclaration ! PropertyDeclaration QuestionToken
+ModifiedDeclaration ! forward
+ModifiedTypeMember ! forward
+ModifiedParameter ! Parameter
+TypeParameter TypeParameter modifiers name constraint default_type expression

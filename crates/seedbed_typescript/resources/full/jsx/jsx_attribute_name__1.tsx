@@ -1,0 +1,1 @@
+let g = /*🍐*/ <svg:path xml:lang="en"/>;

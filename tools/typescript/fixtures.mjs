@@ -1,0 +1,701 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { readFileSync, readdirSync } from 'node:fs'
+import { join, relative, resolve, sep } from 'node:path'
+import { scannerDiagnostics, scannerGoals } from './scanner.mjs'
+
+const root = resolve(import.meta.dirname, '../../crates/seedbed_typescript')
+const fixture = /^([a-z][a-z0-9_]*)\/([a-z][a-z0-9_]*)__([1-9][0-9]*)\.(tsx?|[mc]ts|d\.[mc]?ts|d\.[a-z0-9_-]+\.ts)$/
+
+export function selected(path, only) {
+  const match = fixture.exec(path)
+  assert.ok(match, `Invalid fixture name ${path}`)
+  const [, group, rule, index] = match
+  const key = `${group}/${rule}`
+  return !only || only === group || only === key || only === `${key}__${index}`
+}
+
+export function scanCases(table, paths, alternatives, only = '') {
+  const files = new Map(paths.map(path => [path, []]))
+  const seen = new Set()
+  const lines = table.split('\n')
+  assert.equal(lines.shift(), 'path\tmode\tbyte\tgoal\talternative\texpected')
+  assert.equal(lines.pop(), '', 'Missing final newline in cases.tsv')
+  for (const line of lines) {
+    const fields = line.split('\t')
+    assert.equal(fields.length, 6, line)
+    const [path, mode, byte, goal, alternative, expected] = fields
+    assert.ok(files.has(path), `Missing scanner fixture ${path}`)
+    assert.equal(mode, path.endsWith('.tsx') ? 'tsx' : 'ts', path)
+    assert.ok(alternatives.get(alternative)?.includes(mode), `Unknown alternative for ${mode} in ${line}`)
+    assert.match(byte, /^(?:0|[1-9][0-9]*)$/)
+    assert.ok(Number.isSafeInteger(Number(byte)), line)
+    assert.ok(scannerGoals.includes(goal), line)
+    assert.match(expected, /^(?:[a-z][a-zA-Z]*@[0-9]+:[0-9]+|error:[a-z][a-zA-Z]*@[0-9]+)$/)
+    const key = `${path}:${byte}:${goal}`
+    assert.ok(!seen.has(key), `Duplicate scanner request ${key}`)
+    seen.add(key)
+    files.get(path).push([Number(byte), goal, expected])
+  }
+  for (const [path, requests] of files) {
+    assert.ok(requests.length, `Unlisted scanner fixture ${path}`)
+    if (!selected(path, only)) files.delete(path)
+  }
+  assert.ok(files.size, `Empty scanner selection ${only}`)
+  return files
+}
+
+function suitePaths(directory) {
+  const paths = []
+  for (const entry of readdirSync(directory, { recursive: true, withFileTypes: true })) {
+    if (entry.isDirectory()) continue
+    assert.ok(entry.isFile(), `Invalid fixture ${entry.name}`)
+    const path = relative(directory, join(entry.parentPath, entry.name)).split(sep).join('/')
+    paths.push(path)
+  }
+  const tracked = execFileSync('git', ['ls-files', '-z', '--', '.'], { cwd: directory, encoding: 'utf8' })
+  assert.deepEqual(paths.sort(), tracked.split('\0').filter(Boolean).sort(), 'Untracked or missing fixtures')
+  return paths
+}
+
+export function alternativesFor(catalog, ...bodies) {
+  const alternatives = new Map()
+  const stages = new Set(bodies)
+  if (stages.has('initial') || stages.has('full')) stages.add('shared')
+  for (const row of catalog.trimEnd().split('\n').slice(1)) {
+    const [id, modes, , body] = row.split('\t')
+    if (stages.has(body)) alternatives.set(id, modes.split(','))
+  }
+  return alternatives
+}
+
+export function inventory(...bodies) {
+  return alternativesFor(readFileSync(join(root, 'grammar/manifest.tsv'), 'utf8'), ...bodies)
+}
+
+export function scannerFixtures(only) {
+  const directory = join(root, 'resources/scan')
+  const paths = suitePaths(directory).filter(path => path !== 'cases.tsv')
+  const alternatives = inventory('lexical', 'initial', 'full', 'pending')
+  const cases = scanCases(readFileSync(join(directory, 'cases.tsv'), 'utf8'), paths, alternatives, only)
+  return Array.from(cases, ([path, requests]) => ({
+    path, bytes: readFileSync(join(directory, path)), requests,
+  }))
+}
+
+export function offset(text, bytes) {
+  assert.match(text, /^(0|[1-9][0-9]*)$/)
+  const pos = Number(text)
+  assert.ok(pos <= bytes.length && (pos === bytes.length || (bytes[pos] & 0xc0) !== 0x80),
+    `Invalid UTF-8 byte boundary ${text}`)
+  return pos
+}
+
+export function treeCases(table, sources, alternatives, only = '') {
+  const lines = table.split('\n')
+  assert.equal(lines.shift(), 'path\tmode\talternative\texpected\tdiagnostic')
+  assert.equal(lines.pop(), '', 'Missing final newline in trees.tsv')
+  const files = []
+  const suites = new Set()
+  const unseen = new Set(sources.keys())
+  for (const line of lines) {
+    const fields = line.split('\t')
+    assert.equal(fields.length, 5, line)
+    const [path, mode, alternative, expected, diagnostic] = fields
+    assert.ok(unseen.delete(path), `Missing or duplicate fixture ${path}`)
+    const bytes = sources.get(path)
+    const [suite, ...parts] = path.split('/')
+    assert.ok(suite === 'ast' || suite === 'reject', line)
+    suites.add(suite)
+    const name = parts.join('/')
+    const include = selected(name, only)
+    assert.equal(fixture.exec(name)[2], alternative.split('.')[0], line)
+    assert.equal(mode, path.endsWith('.tsx') ? 'tsx' : 'ts', line)
+    assert.ok(alternatives.get(alternative)?.includes(mode), line)
+    let code = null
+    if (suite === 'ast') {
+      assert.equal(diagnostic, '-', line)
+      const bounds = expected.split(':')
+      assert.equal(bounds.length, 2, line)
+      assert.ok(offset(bounds[0], bytes) <= offset(bounds[1], bytes), line)
+    } else {
+      const location = expected.split('@')
+      assert.equal(location.length, 2, line)
+      const [error, pos] = location
+      offset(pos, bytes)
+      assert.match(diagnostic, /^[1-9][0-9]*$/)
+      code = Number(diagnostic)
+      assert.ok(Number.isSafeInteger(code), line)
+      if (error !== 'syntaxError') assert.equal(scannerDiagnostics[code], error, line)
+    }
+    if (include) files.push({ path, mode, alternative, expected, code, bytes })
+  }
+  assert.equal(unseen.size, 0, `Unlisted tree fixtures ${[...unseen].join(', ')}`)
+  assert.equal(suites.size, 2, 'Expected both ast and reject fixtures')
+  assert.ok(files.length, `Empty tree selection ${only}`)
+  return files.sort((a, b) => a.path < b.path ? -1 : 1)
+}
+
+export function treeFixtures(only) {
+  const directory = join(root, 'resources')
+  execFileSync('git', ['ls-files', '--error-unmatch', '--', 'trees.tsv'], { cwd: directory })
+  const sources = new Map()
+  for (const suite of ['ast', 'reject']) {
+    const folder = join(directory, suite)
+    for (const path of suitePaths(folder)) sources.set(`${suite}/${path}`, readFileSync(join(folder, path)))
+  }
+  const alternatives = inventory('initial')
+  const files = treeCases(readFileSync(join(directory, 'trees.tsv'), 'utf8'), sources, alternatives, only)
+  return { files, alternatives }
+}
+
+export const checks = new Map([
+  ['type_context.mapped_member', {
+    id: 'type_context.mapped_member', mark: 'type_alias_declaration.alias', code: 7061,
+  }],
+  ['type_context.mapped_property', {
+    id: 'type_context.mapped_property', mark: 'interface_declaration.interface', code: 7061,
+  }],
+  ['type_context.infer', {
+    id: 'type_context.infer', mark: 'type_alias_declaration.alias', code: 1338,
+  }],
+  ['predicate_check.placement', {
+    id: 'predicate_check.placement', mark: 'type_predicate.this', code: 1228,
+  }],
+  ['predicate_check.rest', {
+    id: 'predicate_check.rest', mark: 'type_alias_declaration.alias', code: 1229,
+  }],
+  ['predicate_check.binding', {
+    id: 'predicate_check.binding', mark: 'interface_declaration.interface', code: 1230,
+  }],
+  ['predicate_check.missing', {
+    id: 'predicate_check.missing', mark: 'type_alias_declaration.alias', code: 1225,
+  }],
+  ['type_operator_check.readonly', {
+    id: 'type_operator_check.readonly', mark: 'type_alias_declaration.alias', code: 1354,
+  }],
+  ['type_operator_check.symbol', {
+    id: 'type_operator_check.symbol', mark: 'variable_declaration.binding', code: 1005,
+  }],
+  ['type_operator_check.binding', {
+    id: 'type_operator_check.binding', mark: 'variable_declaration.binding', code: 1333,
+  }],
+  ['type_operator_check.variable', {
+    id: 'type_operator_check.variable', mark: 'variable_declaration.binding', code: 1334,
+  }],
+  ['type_operator_check.constant', {
+    id: 'type_operator_check.constant', mark: 'variable_declaration.binding', code: 1332,
+  }],
+  ['type_operator_check.class_property', {
+    id: 'type_operator_check.class_property', mark: 'class_declaration.class', code: 1331,
+  }],
+  ['type_operator_check.property', {
+    id: 'type_operator_check.property', mark: 'interface_declaration.interface', code: 1330,
+  }],
+  ['type_operator_check.placement', {
+    id: 'type_operator_check.placement', mark: 'type_alias_declaration.alias', code: 1335,
+  }],
+  ['heritage_check.repeat_extends', {
+    id: 'heritage_check.repeat_extends', mark: 'class_declaration.class', code: 1172,
+  }],
+  ['heritage_check.late_extends', {
+    id: 'heritage_check.late_extends', mark: 'class_declaration.class', code: 1173,
+  }],
+  ['heritage_check.repeat_implements', {
+    id: 'heritage_check.repeat_implements', mark: 'class_declaration.class', code: 1175,
+  }],
+  ['heritage_check.interface_implements', {
+    id: 'heritage_check.interface_implements', mark: 'interface_declaration.interface', code: 1176,
+  }],
+  ['heritage_check.multiple_bases', {
+    id: 'heritage_check.multiple_bases', mark: 'class_declaration.class', code: 1174,
+  }],
+  ['heritage_check.empty', {
+    id: 'heritage_check.empty', mark: 'class_declaration.class', code: 1097, zeroWidth: true,
+  }],
+  ['heritage_check.trailing_comma', {
+    id: 'heritage_check.trailing_comma', mark: 'class_declaration.class', code: 1009,
+  }],
+  ['heritage_check.implements_name', {
+    id: 'heritage_check.implements_name', mark: 'class_declaration.class', code: 2500,
+  }],
+  ['heritage_check.extends_name', {
+    id: 'heritage_check.extends_name', mark: 'interface_declaration.interface', code: 2499,
+  }],
+  ['heritage_check.invalid_import', {
+    id: 'heritage_check.invalid_import', mark: 'class_declaration.class', code: 1326,
+  }],
+  ['decorator_check.placement', {
+    id: 'decorator_check.placement', mark: 'decorator.at', code: 1206,
+  }],
+  ['decorator_check.overload', {
+    id: 'decorator_check.overload', mark: 'decorator.at', code: 1249,
+  }],
+  ['decorator_check.export_sides', {
+    id: 'decorator_check.export_sides', mark: 'decorator.at', code: 8038,
+  }],
+  ['decorator_check.expression', {
+    id: 'decorator_check.expression', mark: 'decorator.at', code: 1497,
+  }],
+  ['generic_parameter.required', {
+    id: 'generic_parameter.required', mark: 'type_parameters.list', code: 2706,
+  }],
+  ['generic_parameter.constraint', {
+    id: 'generic_parameter.constraint', mark: 'type_parameters.list', code: 1110,
+  }],
+  ['generic_parameter.reserved', {
+    id: 'generic_parameter.reserved', mark: 'type_parameters.list', code: 2368,
+  }],
+  ['generic_parameter.duplicate', {
+    id: 'generic_parameter.duplicate', mark: 'type_parameters.list', code: 2300,
+  }],
+  ['generic_parameter.modifier', {
+    id: 'generic_parameter.modifier', mark: 'type_parameters.list', code: 1273,
+  }],
+  ['generic_parameter.variance', {
+    id: 'generic_parameter.variance', mark: 'type_parameters.list', code: 1274,
+  }],
+  ['generic_parameter.constant', {
+    id: 'generic_parameter.constant', mark: 'type_parameters.list', code: 1277,
+  }],
+  ['generic_parameter.repeated', {
+    id: 'generic_parameter.repeated', mark: 'type_parameters.list', code: 1030,
+  }],
+  ['generic_parameter.order', {
+    id: 'generic_parameter.order', mark: 'type_parameters.list', code: 1029,
+  }],
+  ['reserved_type_name.class', {
+    id: 'reserved_type_name.class', mark: 'class_declaration.class', code: 2414,
+  }],
+  ['reserved_type_name.enum', {
+    id: 'reserved_type_name.enum', mark: 'enum_declaration.enum', code: 2431,
+  }],
+  ['reserved_type_name.interface', {
+    id: 'reserved_type_name.interface', mark: 'interface_declaration.interface', code: 2427,
+  }],
+  ['reserved_type_name.alias', {
+    id: 'reserved_type_name.alias', mark: 'type_alias_declaration.alias', code: 2457,
+  }],
+  ['angle_list.empty_parameters', {
+    id: 'angle_list.empty_parameters', mark: 'type_parameters.list', code: 1098,
+  }],
+  ['angle_list.empty_arguments', {
+    id: 'angle_list.empty_arguments', mark: 'type_arguments_in_expression.list', code: 1099,
+  }],
+  ['angle_list.trailing_arguments', {
+    id: 'angle_list.trailing_arguments', mark: 'type_arguments_in_expression.list', code: 1009,
+  }],
+  ['parameter_check.rest_last', {
+    id: 'parameter_check.rest_last', mark: 'function_declaration.ordinary', code: 1014,
+  }],
+  ['parameter_check.rest_comma', {
+    id: 'parameter_check.rest_comma', mark: 'function_declaration.ordinary', code: 1013,
+  }],
+  ['parameter_check.rest_optional', {
+    id: 'parameter_check.rest_optional', mark: 'function_declaration.ordinary', code: 1047,
+  }],
+  ['parameter_check.rest_initializer', {
+    id: 'parameter_check.rest_initializer', mark: 'function_declaration.ordinary', code: 1048,
+  }],
+  ['parameter_check.optional_initializer', {
+    id: 'parameter_check.optional_initializer', mark: 'function_declaration.ordinary', code: 1015,
+  }],
+  ['parameter_check.required_after_optional', {
+    id: 'parameter_check.required_after_optional', mark: 'function_declaration.ordinary', code: 1016,
+  }],
+  ['parameter_check.binding_optional', {
+    id: 'parameter_check.binding_optional', mark: 'function_declaration.ordinary', code: 2463,
+  }],
+  ['parameter_check.bodyless_default', {
+    id: 'parameter_check.bodyless_default', mark: 'function_declaration.ordinary', code: 2371,
+  }],
+  ['receiver_check.placement', {
+    id: 'receiver_check.placement', mark: 'parameter_list.parameters', code: 2680,
+  }],
+  ['receiver_check.constructor', {
+    id: 'receiver_check.constructor', mark: 'parameter_list.parameters', code: 2681,
+  }],
+  ['receiver_check.arrow', {
+    id: 'receiver_check.arrow', mark: 'parameter_list.parameters', code: 2730,
+  }],
+  ['receiver_check.accessor', {
+    id: 'receiver_check.accessor', mark: 'parameter_list.parameters', code: 2784,
+  }],
+  ['accessor_check.type_parameters', {
+    id: 'accessor_check.type_parameters', mark: 'get_accessor.getter', code: 1094,
+  }],
+  ['accessor_check.getter_arity', {
+    id: 'accessor_check.getter_arity', mark: 'get_accessor.getter', code: 1054,
+  }],
+  ['accessor_check.setter_arity', {
+    id: 'accessor_check.setter_arity', mark: 'set_accessor.setter', code: 1049,
+  }],
+  ['accessor_check.setter_return', {
+    id: 'accessor_check.setter_return', mark: 'set_accessor.setter', code: 1095,
+  }],
+  ['accessor_check.setter_rest', {
+    id: 'accessor_check.setter_rest', mark: 'set_accessor.setter', code: 1053,
+  }],
+  ['accessor_check.setter_optional', {
+    id: 'accessor_check.setter_optional', mark: 'set_accessor.setter', code: 1051,
+  }],
+  ['accessor_check.setter_default', {
+    id: 'accessor_check.setter_default', mark: 'set_accessor.setter', code: 1052,
+  }],
+  ['accessor_check.missing_body', {
+    id: 'accessor_check.missing_body', mark: 'get_accessor.getter', code: 1005,
+  }],
+  ['accessor_check.abstract_body', {
+    id: 'accessor_check.abstract_body', mark: 'get_accessor.getter', code: 1318,
+  }],
+  ['accessor_check.constructor_name', {
+    id: 'accessor_check.constructor_name', mark: 'get_accessor.getter', code: 1341,
+  }],
+  ['constructor_check.type_parameters', {
+    id: 'constructor_check.type_parameters', mark: 'constructor_declaration.keyword', code: 1092,
+  }],
+  ['constructor_check.return_type', {
+    id: 'constructor_check.return_type', mark: 'constructor_declaration.keyword', code: 1093,
+  }],
+  ['method_check.object_modifiers', {
+    id: 'method_check.object_modifiers', mark: 'property.method', code: 1184,
+  }],
+  ['method_check.optional', {
+    id: 'method_check.optional', mark: 'property.method', code: 1162,
+  }],
+  ['method_check.definite', {
+    id: 'method_check.definite', mark: 'property.method', code: 1255,
+  }],
+  ['method_check.missing_body', {
+    id: 'method_check.missing_body', mark: 'property.method', code: 1005,
+  }],
+  ['method_check.abstract_body', {
+    id: 'method_check.abstract_body', mark: 'class_body.braces', code: 1245,
+  }],
+  ['method_check.generator_name', {
+    id: 'method_check.generator_name', mark: 'class_body.braces', code: 1368,
+  }],
+  ['generator_check.ambient', {
+    id: 'generator_check.ambient', mark: 'class_body.braces', code: 1221,
+  }],
+  ['generator_check.missing_body', {
+    id: 'generator_check.missing_body', mark: 'class_body.braces', code: 1222,
+  }],
+  ['duplicateJsxAttribute', {
+    id: 'duplicate_jsx_attribute.repeated_name', mark: 'jsx_attribute.expression', initial: true,
+  }],
+  ['control_flow.unbound_break', {
+    id: 'control_flow.unbound_break', mark: 'break_statement.jump', code: 1105,
+  }],
+  ['control_flow.unbound_continue', {
+    id: 'control_flow.unbound_continue', mark: 'continue_statement.jump', code: 1104,
+  }],
+  ['control_flow.cross_function', {
+    id: 'control_flow.cross_function', mark: 'break_statement.jump', code: 1107,
+  }],
+  ['labels.duplicate', {
+    id: 'labels.duplicate', mark: 'labelled_statement.label', code: 1114,
+  }],
+  ['labels.break_target', {
+    id: 'labels.break_target', mark: 'break_statement.jump', code: 1116,
+  }],
+  ['labels.continue_target', {
+    id: 'labels.continue_target', mark: 'continue_statement.jump', code: 1115,
+  }],
+  ['switch.duplicate_default', {
+    id: 'switch.duplicate_default', mark: 'switch_statement.switch', code: 1113,
+  }],
+  ['throw.line_break', {
+    id: 'throw.line_break', mark: 'statement.throw', code: 1142, zeroWidth: true,
+  }],
+  ['control_flow.return_outside', {
+    id: 'control_flow.return_outside', mark: 'return_statement.return', code: 1108,
+  }],
+  ['control_flow.static_return', {
+    id: 'control_flow.static_return', mark: 'return_statement.return', code: 18041,
+  }],
+  ['control_flow.setter_value', {
+    id: 'control_flow.setter_value', mark: 'return_statement.return', code: 2408,
+  }],
+  ['loop_head.multiple_declarations', {
+    id: 'loop_head.multiple_declarations', mark: 'for_statement.head', code: 1091,
+  }],
+  ['loop_head.initializer', {
+    id: 'loop_head.initializer', mark: 'for_statement.head', code: 1189,
+  }],
+  ['loop_head.annotation', {
+    id: 'loop_head.annotation', mark: 'for_statement.head', code: 2483,
+  }],
+  ['loop_head.async_name', {
+    id: 'loop_head.async_name', mark: 'for_statement.head', code: 1106,
+  }],
+  ['loop_head.await_context', {
+    id: 'loop_head.await_context', mark: 'for_statement.head', code: 1431,
+  }],
+  ['loop_head.static_await', {
+    id: 'loop_head.static_await', mark: 'for_statement.head', code: 18038,
+  }],
+  ['loop_head.destructured_in', {
+    id: 'loop_head.destructured_in', mark: 'for_statement.head', code: 2491,
+  }],
+  ['assignment_target.invalid', {
+    id: 'assignment_target.invalid', mark: 'expression_statement.value', code: 2364,
+  }],
+  ['assignment_target.optional', {
+    id: 'assignment_target.optional', mark: 'expression_statement.value', code: 2779,
+  }],
+  ['update_target.invalid', {
+    id: 'update_target.invalid', mark: 'expression_statement.value', code: 2357,
+  }],
+  ['update_target.optional', {
+    id: 'update_target.optional', mark: 'expression_statement.value', code: 2777,
+  }],
+  ['loop_target.invalid', {
+    id: 'loop_target.invalid', mark: 'for_statement.head', code: 2487,
+  }],
+  ['loop_target.optional', {
+    id: 'loop_target.optional', mark: 'for_statement.head', code: 2780,
+  }],
+  ['operator_check.coalescing', {
+    id: 'operator_check.coalescing', mark: 'expression_statement.value', code: 5076,
+  }],
+  ['operator_check.optional_tag', {
+    id: 'operator_check.optional_tag', mark: 'tagged_template.literal', code: 1358,
+  }],
+  ['operator_check.delete_operand', {
+    id: 'operator_check.delete_operand', mark: 'unary_expression.delete', code: 2703,
+  }],
+  ['operator_check.delete_private', {
+    id: 'operator_check.delete_private', mark: 'unary_expression.delete', code: 18011,
+  }],
+  ['meta_check.wrong_name', {
+    id: 'meta_check.wrong_name', mark: 'meta_property.new', code: 17012,
+  }],
+  ['meta_check.defer_call', {
+    id: 'meta_check.defer_call', mark: 'meta_property.import', code: 1005, zeroWidth: true,
+  }],
+  ['meta_check.new_target', {
+    id: 'meta_check.new_target', mark: 'meta_property.new', code: 17013,
+  }],
+  ['super_check.computed', {
+    id: 'super_check.computed', mark: 'class_declaration.class', code: 2466,
+  }],
+  ['super_check.call', {
+    id: 'super_check.call', mark: 'super_keyword.token', code: 2337,
+  }],
+  ['super_check.member', {
+    id: 'super_check.member', mark: 'super_keyword.token', code: 2660,
+  }],
+  ['super_check.base', {
+    id: 'super_check.base', mark: 'super_keyword.token', code: 2335,
+  }],
+  ['tuple_check.required', {
+    id: 'tuple_check.required', mark: 'tuple_type.brackets', code: 1257,
+  }],
+  ['tuple_check.repeated_rest', {
+    id: 'tuple_check.repeated_rest', mark: 'tuple_type.brackets', code: 1265,
+  }],
+  ['tuple_check.optional_after_rest', {
+    id: 'tuple_check.optional_after_rest', mark: 'tuple_type.brackets', code: 1266,
+  }],
+  ['tuple_check.optional_rest', {
+    id: 'tuple_check.optional_rest', mark: 'tuple_type.brackets', code: 5085,
+  }],
+  ['tuple_check.trailing_optional', {
+    id: 'tuple_check.trailing_optional', mark: 'tuple_type.brackets', code: 5086,
+  }],
+  ['tuple_check.misplaced_rest', {
+    id: 'tuple_check.misplaced_rest', mark: 'tuple_type.brackets', code: 5087,
+  }],
+  ['index_check.modifier', { id: 'index_check.modifier', mark: 'type_member.modifiers', code: 1071 }],
+  ['index_check.arity', { id: 'index_check.arity', mark: 'index_signature.brackets', code: 1096 }],
+  ['index_check.trailing_comma', {
+    id: 'index_check.trailing_comma', mark: 'index_signature.brackets', code: 1025,
+  }],
+  ['index_check.rest', { id: 'index_check.rest', mark: 'index_signature.brackets', code: 1017 }],
+  ['index_check.parameter_modifier', {
+    id: 'index_check.parameter_modifier', mark: 'index_signature.brackets', code: 1018,
+  }],
+  ['index_check.optional', { id: 'index_check.optional', mark: 'index_signature.brackets', code: 1019 }],
+  ['index_check.initializer', {
+    id: 'index_check.initializer', mark: 'index_signature.brackets', code: 1020,
+  }],
+  ['index_check.untyped', { id: 'index_check.untyped', mark: 'index_signature.brackets', code: 1022 }],
+  ['index_check.result', { id: 'index_check.result', mark: 'index_signature.brackets', code: 1021 }],
+  ['jsdoc_type_check.documentation_only', {
+    id: 'jsdoc_type_check.documentation_only', mark: 'variable_declaration.binding', code: 8020,
+  }],
+  ['jsdoc_type_check.prefix', {
+    id: 'jsdoc_type_check.prefix', mark: 'variable_declaration.binding', code: 17020,
+  }],
+  ['jsdoc_type_check.postfix', {
+    id: 'jsdoc_type_check.postfix', mark: 'variable_declaration.binding', code: 17019,
+  }],
+  ['jsdoc_type_check.dotted_arguments', {
+    id: 'jsdoc_type_check.dotted_arguments', mark: 'variable_declaration.binding', code: 8020,
+  }],
+  ['enum_member_check.private_name', {
+    id: 'enum_member_check.private_name', mark: 'enum_member.named', code: 18024,
+  }],
+  ['duplicate_jsx_attribute.repeated_name', {
+    id: 'duplicate_jsx_attribute.repeated_name', mark: 'jsx_attributes.list', code: 17001,
+  }],
+  ['jsx_check.empty_attribute', {
+    id: 'jsx_check.empty_attribute', mark: 'jsx_attribute.value', code: 17000,
+  }],
+  ['jsx_check.comma_expression', {
+    id: 'jsx_check.comma_expression', mark: 'jsx_expression.container', code: 18007,
+  }],
+  ['angle_check.assertion', {
+    id: 'angle_check.assertion', mark: 'type_assertion.angle', code: 7059,
+  }],
+  ['angle_check.arrow', {
+    id: 'angle_check.arrow', mark: 'arrow_function.generic', code: 7060,
+  }],
+])
+
+const initialChecks = new Set([...checks.values()].filter(x => x.initial).map(x => x.id))
+const repeated = 'duplicate_jsx_attribute.repeated_name'
+
+export function activeChecks(registered, proofs = '') {
+  const marker = ['-', 'seedbed_typescript.check.attribute.attribute_problem_spec',
+    'Proofs.TypeScript.Parser.FullCheckActive', 'seedbed_typescript.coverage.attribute_problem'].join('\t')
+  const capable = proofs.split('\n').includes(marker)
+  assert.equal(registered.has('jsx_check.empty_attribute'), capable, 'Full JSX attribute witness mismatch')
+  if (capable) assert.ok(registered.has(repeated), 'Missing initial JSX check')
+  return [...registered.keys()].filter(id => !initialChecks.has(id) || (id === repeated && capable))
+}
+
+export function implementedChecks(modes, ledger) {
+  const lines = ledger.trimEnd().split('\n')
+  assert.equal(lines.shift(), 'id\tfunction')
+  const active = new Map()
+  for (const row of lines) {
+    const [id, fn, ...tail] = row.split('\t')
+    if (!modes.has(id)) continue
+    assert.equal(tail.length, 0, row)
+    assert.match(fn, /^seedbed_typescript\.check\./, id)
+    assert.equal(fn.split('.').at(-1), 'check_' + id.split('.')[0], id)
+    assert.ok(!active.has(id), `Duplicate check in registry: ${id}`)
+    active.set(id, modes.get(id))
+  }
+  return active
+}
+
+export function checkCases(table, sources, alternatives, only, checkModes, enabled = activeChecks(checkModes)) {
+  const lines = table.split('\n')
+  assert.equal(lines.shift(), 'path\tmode\talternative\tcheck\texpected')
+  assert.equal(lines.pop(), '', 'Missing final newline in cases.tsv')
+  const unseen = new Set(sources.keys())
+  const outcomes = new Set()
+  const files = []
+  for (const line of lines) {
+    const fields = line.split('\t')
+    assert.equal(fields.length, 5, line)
+    const [path, mode, alternative, check, expected] = fields
+    assert.ok(unseen.delete(path), `Missing or duplicate fixture ${path}`)
+    const bytes = sources.get(path)
+    const include = selected(path, only)
+    assert.equal(mode, path.endsWith('.tsx') ? 'tsx' : 'ts', line)
+    assert.ok(alternatives.get(alternative)?.includes(mode), line)
+    const entry = checks.get(check)
+    assert.ok(entry && checkModes.get(entry.id)?.includes(mode), line)
+    if (!entry.initial) assert.ok(enabled.includes(entry.id), 'Inactive full check ' + entry.id)
+    assert.equal(fixture.exec(path)[2], entry.id.split('.')[0], line)
+    assert.equal(alternative, entry.mark, line)
+    if (expected !== 'pass') {
+      const bounds = expected.split(':')
+      assert.equal(bounds.length, 2, line)
+      const start = offset(bounds[0], bytes)
+      const stop = offset(bounds[1], bytes)
+      assert.ok(start < stop || (entry.zeroWidth && start === stop), line)
+    }
+    const scope = entry.initial ? 'initial/' : ''
+    outcomes.add(`${scope}${entry.id}:${mode}:${expected === 'pass' ? 'pass' : 'fail'}`)
+    if (include) files.push({ path, mode, alternative, check, expected, bytes })
+  }
+  assert.equal(unseen.size, 0, `Unlisted check fixtures ${[...unseen].join(', ')}`)
+  for (const [id, modes] of checkModes) {
+    const scopes = initialChecks.has(id) ? ['initial/'] : []
+    if (enabled.includes(id)) scopes.push('')
+    assert.ok(scopes.length, 'Missing pair for ' + id)
+    for (const scope of scopes) for (const mode of modes) {
+      const key = `${scope}${id}:${mode}`
+      assert.ok(outcomes.has(`${key}:pass`) && outcomes.has(`${key}:fail`), `Missing pair for ${key}`)
+    }
+  }
+  assert.ok(files.length, `Empty check selection ${only}`)
+  return files.sort((a, b) => a.path < b.path ? -1 : 1)
+}
+
+export function suiteCases(suite, stage = 'initial') {
+  const directory = join(root, 'resources', suite)
+  const sources = new Map()
+  for (const path of suitePaths(directory)) {
+    if (path !== 'cases.tsv') sources.set(path, readFileSync(join(directory, path)))
+  }
+  return { table: readFileSync(join(directory, 'cases.tsv'), 'utf8'), sources, alternatives: inventory(stage) }
+}
+
+export function checkFixtures(only) {
+  const { table, sources } = suiteCases('checks')
+  const alternatives = inventory('initial', 'full')
+  const ledger = readFileSync(join(root, 'grammar/implementations.tsv'), 'utf8')
+  const modes = implementedChecks(inventory('check'), ledger)
+  const proofs = readFileSync(join(root, 'grammar/theorems.txt'), 'utf8')
+  const enabled = activeChecks(modes, proofs)
+  const files = checkCases(table, sources, alternatives, only, modes, enabled)
+  return { files, alternatives, enabled }
+}
+
+export function limitCases(table, sources, alternatives, only = '') {
+  const lines = table.split('\n')
+  assert.equal(lines.shift(), 'pass\texhausted\tmode\talternative\tcount')
+  assert.equal(lines.pop(), '', 'Missing final newline in cases.tsv')
+  const unseen = new Set(sources.keys())
+  const files = []
+  for (const line of lines) {
+    const fields = line.split('\t')
+    assert.equal(fields.length, 5, line)
+    const [pass, exhausted, mode, alternative, text] = fields
+    assert.ok(alternatives.get(alternative)?.includes(mode), line)
+    assert.match(text, /^[1-9][0-9]*$/)
+    const count = Number(text)
+    assert.ok(Number.isSafeInteger(count + 1), line)
+    const paths = [pass, exhausted]
+    const [first, second] = paths.map(path => selected(path, only))
+    const [, group, rule, , suffix] = fixture.exec(pass)
+    const [, otherGroup, otherRule, , otherSuffix] = fixture.exec(exhausted)
+    assert.equal(rule, alternative.split('.')[0], line)
+    assert.equal(mode, suffix === 'tsx' ? 'tsx' : 'ts', line)
+    assert.deepEqual([otherGroup, otherRule, otherSuffix], [group, rule, suffix], line)
+    const pair = paths.map((path, i) => {
+      assert.ok(unseen.delete(path), `Missing or duplicate fixture ${path}`)
+      return { path, mode, alternative, count: count + i, exhausted: i === 1, bytes: sources.get(path) }
+    })
+    assert.notDeepEqual(pair[0].bytes, pair[1].bytes, `Identical limit fixtures ${line}`)
+    if (first || second) files.push(...pair)
+  }
+  assert.equal(unseen.size, 0, `Unlisted limit fixtures ${[...unseen].join(', ')}`)
+  assert.ok(files.length, `Empty limit selection ${only}`)
+  return files
+}
+
+export function limitFixtures(only) {
+  const { table, sources, alternatives } = suiteCases('limits')
+  return limitCases(table, sources, alternatives, only)
+}
+
+export function checkNesting({ path, alternative, count, bytes }, marks) {
+  const levels = marks.filter(([id]) => id === alternative)
+  assert.equal(levels.length, count, `${path} expected ${count} nested ${alternative} marks`)
+  let outerStart = -1
+  let outerEnd = bytes.length
+  for (const [, start, end] of levels) {
+    const nested = outerStart < start && start < end && end <= outerEnd
+    assert.ok(Number.isInteger(start) && Number.isInteger(end) && nested,
+      `${path} expected a nested ${alternative} at ${start}..${end}`)
+    outerStart = start
+    outerEnd = end
+  }
+}

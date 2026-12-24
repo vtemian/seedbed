@@ -8,6 +8,9 @@ package «seedbed» {}
 @[default_target] lean_lib SeedbedPython where
   globs := #[.submodules `SeedbedPython]
 
+@[default_target] lean_lib SeedbedTypeScript where
+  globs := #[.submodules `SeedbedTypeScript]
+
 @[default_target] lean_lib Proofs where
   globs := #[.submodules `Proofs]
   leanOptions := #[⟨`maxRecDepth, (1024 : Nat)⟩]

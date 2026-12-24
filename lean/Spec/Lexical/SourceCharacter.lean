@@ -1,5 +1,3 @@
-import Spec.Lexical.Basic
-
 namespace Spec.Lexical
 
 def scalar_value (c : Nat) : Bool := c ≤ 0x10FFFF && !(0xD800 ≤ c && c ≤ 0xDFFF)

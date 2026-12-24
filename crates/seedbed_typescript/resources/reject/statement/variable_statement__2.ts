@@ -1,0 +1,1 @@
+ /*α*/ const number: Box<number> = /*end*/ ;

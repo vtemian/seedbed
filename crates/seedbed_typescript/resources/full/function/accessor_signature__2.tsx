@@ -1,0 +1,1 @@
+ /*🍐*/ type A = {get x(){} set x(v){}};

@@ -1,0 +1,388 @@
+use std::io;
+use std::mem::discriminant;
+use std::sync::{Mutex, PoisonError};
+
+use seedbed_typescript::full;
+use seedbed_typescript::full::check_stack::{Cursor, Edge, Handle, Issue, Stack, View, walk};
+use seedbed_typescript::full::checked::{
+    ANGLE_ARROW, ANGLE_ASSERTION, ASSIGNMENT_INVALID, ASSIGNMENT_OPTIONAL, BREAK_TARGET,
+    CONTINUE_TARGET, CROSS_FUNCTION, Candidates, DUPLICATE_DEFAULT, DUPLICATE_LABEL,
+    ENUM_MEMBER_PRIVATE_NAME, JSX_COMMA_EXPRESSION, JSX_EMPTY_ATTRIBUTE, JSX_REPEATED_NAME,
+    LOOP_ANNOTATION, LOOP_ASYNC, LOOP_AWAIT, LOOP_DESTRUCTURED, LOOP_INITIALIZER, LOOP_INVALID,
+    LOOP_MULTIPLE, LOOP_OPTIONAL, LOOP_STATIC, META_DEFER, META_NEW_TARGET, META_WRONG,
+    OPERATOR_COALESCING, OPERATOR_DELETE_OPERAND, OPERATOR_DELETE_PRIVATE, OPERATOR_OPTIONAL_TAG,
+    RETURN_OUTSIDE, SETTER_VALUE, STATIC_RETURN, SUPER_BASE, SUPER_CALL, SUPER_COMPUTED,
+    SUPER_MEMBER, Suite, THROW_LINE_BREAK, TUPLE_MISPLACED_REST, TUPLE_OPTIONAL_AFTER_REST,
+    TUPLE_OPTIONAL_REST, TUPLE_REPEATED_REST, TUPLE_REQUIRED, TUPLE_TRAILING_OPTIONAL,
+    UNBOUND_BREAK, UNBOUND_CONTINUE, UPDATE_INVALID, UPDATE_OPTIONAL, merge_local,
+};
+use seedbed_typescript::{Mode, Span};
+
+const CHECKS: [(&str, usize); 137] = [
+    ("control_flow.unbound_break", UNBOUND_BREAK),
+    ("control_flow.unbound_continue", UNBOUND_CONTINUE),
+    ("control_flow.cross_function", CROSS_FUNCTION),
+    ("labels.duplicate", DUPLICATE_LABEL),
+    ("labels.break_target", BREAK_TARGET),
+    ("labels.continue_target", CONTINUE_TARGET),
+    ("switch.duplicate_default", DUPLICATE_DEFAULT),
+    ("throw.line_break", THROW_LINE_BREAK),
+    ("control_flow.return_outside", RETURN_OUTSIDE),
+    ("control_flow.static_return", STATIC_RETURN),
+    ("control_flow.setter_value", SETTER_VALUE),
+    ("loop_head.multiple_declarations", LOOP_MULTIPLE),
+    ("loop_head.initializer", LOOP_INITIALIZER),
+    ("loop_head.annotation", LOOP_ANNOTATION),
+    ("loop_head.async_name", LOOP_ASYNC),
+    ("loop_head.await_context", LOOP_AWAIT),
+    ("loop_head.static_await", LOOP_STATIC),
+    ("loop_head.destructured_in", LOOP_DESTRUCTURED),
+    ("assignment_target.invalid", ASSIGNMENT_INVALID),
+    ("assignment_target.optional", ASSIGNMENT_OPTIONAL),
+    ("update_target.invalid", UPDATE_INVALID),
+    ("update_target.optional", UPDATE_OPTIONAL),
+    ("loop_target.invalid", LOOP_INVALID),
+    ("loop_target.optional", LOOP_OPTIONAL),
+    ("operator_check.coalescing", OPERATOR_COALESCING),
+    ("operator_check.optional_tag", OPERATOR_OPTIONAL_TAG),
+    ("operator_check.delete_operand", OPERATOR_DELETE_OPERAND),
+    ("operator_check.delete_private", OPERATOR_DELETE_PRIVATE),
+    ("meta_check.wrong_name", META_WRONG),
+    ("meta_check.defer_call", META_DEFER),
+    ("meta_check.new_target", META_NEW_TARGET),
+    ("super_check.computed", SUPER_COMPUTED),
+    ("super_check.call", SUPER_CALL),
+    ("super_check.member", SUPER_MEMBER),
+    ("super_check.base", SUPER_BASE),
+    ("parameter_check.rest_last", 70),
+    ("parameter_check.rest_comma", 71),
+    ("parameter_check.rest_optional", 72),
+    ("parameter_check.rest_initializer", 73),
+    ("parameter_check.optional_initializer", 74),
+    ("parameter_check.required_after_optional", 75),
+    ("parameter_check.binding_optional", 76),
+    ("parameter_check.bodyless_default", 77),
+    ("receiver_check.placement", 78),
+    ("receiver_check.constructor", 79),
+    ("receiver_check.arrow", 80),
+    ("receiver_check.accessor", 81),
+    ("accessor_check.type_parameters", 92),
+    ("accessor_check.getter_arity", 93),
+    ("accessor_check.setter_arity", 94),
+    ("accessor_check.setter_return", 95),
+    ("accessor_check.setter_rest", 96),
+    ("accessor_check.setter_optional", 97),
+    ("accessor_check.setter_default", 98),
+    ("accessor_check.missing_body", 99),
+    ("accessor_check.abstract_body", 100),
+    ("accessor_check.constructor_name", 101),
+    ("constructor_check.type_parameters", 102),
+    ("constructor_check.return_type", 103),
+    ("method_check.object_modifiers", 104),
+    ("method_check.optional", 105),
+    ("method_check.definite", 106),
+    ("method_check.missing_body", 107),
+    ("method_check.abstract_body", 108),
+    ("method_check.generator_name", 109),
+    ("generator_check.ambient", 110),
+    ("generator_check.missing_body", 111),
+    ("heritage_check.repeat_extends", 112),
+    ("heritage_check.late_extends", 113),
+    ("heritage_check.repeat_implements", 114),
+    ("heritage_check.interface_implements", 115),
+    ("heritage_check.multiple_bases", 116),
+    ("heritage_check.empty", 117),
+    ("heritage_check.trailing_comma", 118),
+    ("heritage_check.implements_name", 119),
+    ("heritage_check.extends_name", 120),
+    ("heritage_check.invalid_import", 121),
+    ("decorator_check.placement", 132),
+    ("decorator_check.overload", 133),
+    ("decorator_check.export_sides", 134),
+    ("decorator_check.expression", 135),
+    ("generic_parameter.required", 171),
+    ("generic_parameter.constraint", 172),
+    ("generic_parameter.reserved", 173),
+    ("generic_parameter.duplicate", 174),
+    ("generic_parameter.modifier", 175),
+    ("generic_parameter.variance", 176),
+    ("generic_parameter.constant", 177),
+    ("generic_parameter.repeated", 178),
+    ("generic_parameter.order", 179),
+    ("reserved_type_name.class", 180),
+    ("reserved_type_name.enum", 181),
+    ("reserved_type_name.interface", 182),
+    ("reserved_type_name.alias", 183),
+    ("angle_list.empty_parameters", 184),
+    ("angle_list.empty_arguments", 185),
+    ("angle_list.trailing_arguments", 186),
+    ("tuple_check.required", TUPLE_REQUIRED),
+    ("tuple_check.repeated_rest", TUPLE_REPEATED_REST),
+    ("tuple_check.optional_after_rest", TUPLE_OPTIONAL_AFTER_REST),
+    ("tuple_check.optional_rest", TUPLE_OPTIONAL_REST),
+    ("tuple_check.trailing_optional", TUPLE_TRAILING_OPTIONAL),
+    ("tuple_check.misplaced_rest", TUPLE_MISPLACED_REST),
+    ("type_context.mapped_member", 193),
+    ("type_context.mapped_property", 194),
+    ("type_context.infer", 195),
+    ("predicate_check.placement", 196),
+    ("predicate_check.rest", 197),
+    ("predicate_check.binding", 198),
+    ("predicate_check.missing", 199),
+    ("index_check.modifier", 200),
+    ("index_check.arity", 201),
+    ("index_check.trailing_comma", 202),
+    ("index_check.rest", 203),
+    ("index_check.parameter_modifier", 204),
+    ("index_check.optional", 205),
+    ("index_check.initializer", 206),
+    ("index_check.untyped", 207),
+    ("index_check.result", 208),
+    ("type_operator_check.readonly", 209),
+    ("type_operator_check.symbol", 210),
+    ("type_operator_check.binding", 211),
+    ("type_operator_check.variable", 212),
+    ("type_operator_check.constant", 213),
+    ("type_operator_check.class_property", 214),
+    ("type_operator_check.property", 215),
+    ("type_operator_check.placement", 216),
+    ("jsdoc_type_check.documentation_only", 324),
+    ("jsdoc_type_check.prefix", 325),
+    ("jsdoc_type_check.postfix", 326),
+    ("jsdoc_type_check.dotted_arguments", 327),
+    ("enum_member_check.private_name", ENUM_MEMBER_PRIVATE_NAME),
+    ("duplicate_jsx_attribute.repeated_name", JSX_REPEATED_NAME),
+    ("jsx_check.empty_attribute", JSX_EMPTY_ATTRIBUTE),
+    ("jsx_check.comma_expression", JSX_COMMA_EXPRESSION),
+    ("angle_check.assertion", ANGLE_ASSERTION),
+    ("angle_check.arrow", ANGLE_ARROW),
+];
+
+pub(super) fn registry() -> String {
+    let rows = CHECKS
+        .iter()
+        .map(|(id, rank)| format!(r#"["{id}",{rank}]"#))
+        .collect::<Vec<_>>()
+        .join(",");
+    format!("[{rows}]")
+}
+
+fn issue(hit: Issue) -> io::Result<String> {
+    let Issue {
+        priority,
+        span: Span { start, stop },
+    } = hit;
+    let (id, _) = CHECKS
+        .iter()
+        .find(|(_, rank)| *rank == priority)
+        .ok_or_else(|| io::Error::other("unregistered syntax check priority"))?;
+    Ok(format!(r#"["{id}",[{start},{stop}],{priority}]"#))
+}
+
+fn span(file: &full::SourceFile, node: Handle) -> io::Result<String> {
+    let Span { start, stop } = full::check_view::header(file, node)
+        .ok_or(io::ErrorKind::InvalidData)?
+        .span;
+    Ok(format!("[{start},{stop}]"))
+}
+
+fn position(file: &full::SourceFile, node: Handle, path: &Stack) -> io::Result<String> {
+    let range = span(file, node)?;
+    let depth = path.depth();
+    let edge = if let Some(frame) = path.ancestor(0) {
+        let parent = span(file, frame.parent)?;
+        format!("[{parent},{},{}]", frame.rest.slot, frame.role.0)
+    } else {
+        String::from("null")
+    };
+    Ok(format!("[{range},{depth},{edge}]"))
+}
+
+#[derive(Default)]
+struct Log {
+    hits: Vec<Issue>,
+    groups: Vec<String>,
+    visits: Vec<io::Result<String>>,
+}
+
+impl Log {
+    fn record(&mut self, values: &Candidates) {
+        let before = self.hits.len();
+        let flow = &values.abrupt;
+        let jumps = &flow.control.jumps;
+        let returns = &flow.control.returns;
+        let head = &values.loop_head;
+        let target = &values.loop_target;
+        let op = &values.operators;
+        let tuple = &values.tuples;
+        for (priority, span) in [
+            (UNBOUND_BREAK, jumps.unbound_break),
+            (UNBOUND_CONTINUE, jumps.unbound_continue),
+            (CROSS_FUNCTION, jumps.crossing),
+            (DUPLICATE_LABEL, flow.labels.duplicate),
+            (BREAK_TARGET, flow.labels.break_target),
+            (CONTINUE_TARGET, flow.labels.continue_target),
+            (DUPLICATE_DEFAULT, flow.duplicate),
+            (THROW_LINE_BREAK, flow.line),
+            (RETURN_OUTSIDE, returns.outside),
+            (STATIC_RETURN, returns.in_static),
+            (SETTER_VALUE, returns.setter),
+            (LOOP_MULTIPLE, head.declarations.multiple),
+            (LOOP_INITIALIZER, head.declarations.initialized),
+            (LOOP_ANNOTATION, head.declarations.annotated),
+            (LOOP_ASYNC, head.async_name),
+            (LOOP_AWAIT, head.waiting.context),
+            (LOOP_STATIC, head.waiting.in_static),
+            (LOOP_DESTRUCTURED, head.destructured),
+            (ASSIGNMENT_INVALID, values.assignment_target.invalid),
+            (ASSIGNMENT_OPTIONAL, values.assignment_target.optional),
+            (UPDATE_INVALID, values.update_target.invalid),
+            (UPDATE_OPTIONAL, values.update_target.optional),
+            (LOOP_INVALID, target.invalid),
+            (LOOP_OPTIONAL, target.optional),
+            (OPERATOR_COALESCING, op.coalescing),
+            (OPERATOR_OPTIONAL_TAG, op.optional_tag),
+            (OPERATOR_DELETE_OPERAND, op.delete_operand),
+            (OPERATOR_DELETE_PRIVATE, op.delete_private),
+            (META_WRONG, values.meta.wrong),
+            (META_DEFER, values.meta.missing_call),
+            (META_NEW_TARGET, values.meta.new_target),
+            (SUPER_COMPUTED, values.super_use.computed),
+            (SUPER_CALL, values.super_use.call),
+            (SUPER_MEMBER, values.super_use.member),
+            (SUPER_BASE, values.super_use.base),
+        ] {
+            if let Some(span) = span {
+                self.hits.push(Issue { priority, span });
+            }
+        }
+        self.hits.extend(values.parameters);
+        self.hits.extend(values.receiver);
+        self.hits.extend(values.accessor);
+        self.hits.extend(values.ctor);
+        self.hits.extend(values.method);
+        self.hits.extend(values.generator);
+        self.hits.extend(values.heritage);
+        self.hits.extend(values.decorator);
+        self.hits.extend(values.generic_parameter);
+        self.hits.extend(values.reserved_name);
+        self.hits.extend(values.angles);
+        for (priority, span) in [
+            (TUPLE_REQUIRED, tuple.required),
+            (TUPLE_REPEATED_REST, tuple.repeated),
+            (TUPLE_OPTIONAL_AFTER_REST, tuple.after_rest),
+            (TUPLE_OPTIONAL_REST, tuple.optional_rest),
+            (TUPLE_TRAILING_OPTIONAL, tuple.trailing),
+            (TUPLE_MISPLACED_REST, tuple.misplaced),
+        ] {
+            if let Some(span) = span {
+                self.hits.push(Issue { priority, span });
+            }
+        }
+        self.hits.extend(values.type_context);
+        self.hits.extend(values.predicate);
+        self.hits.extend(values.indices.first);
+        self.hits.extend(values.indices.second);
+        self.hits.extend(values.type_operator);
+        self.hits.extend(values.jsdoc);
+        self.hits.extend(values.dialect);
+        let count = self.hits.len() - before;
+        if count != 0 {
+            self.groups.push(format!("[{},{count}]", self.visits.len()));
+        }
+    }
+}
+
+struct Recording<'a> {
+    file: &'a full::SourceFile,
+    suite: Suite<'a>,
+    log: Mutex<Log>,
+}
+
+impl View for Recording<'_> {
+    fn next(&self, parent: Handle, cursor: Cursor) -> Option<Edge> {
+        self.suite.next(parent, cursor)
+    }
+
+    fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
+        let hits = self.suite.candidates(node, path);
+        let mut log = self.log.lock().unwrap_or_else(PoisonError::into_inner);
+        log.record(&hits);
+        log.visits.push(position(self.file, node, path));
+        drop(log);
+        merge_local(&hits, best)
+    }
+}
+
+fn same_file(src: &[u8], raw: &full::SourceFile, checked: &full::SourceFile) -> io::Result<bool> {
+    Ok(discriminant(&raw.kind()) == discriminant(&checked.kind())
+        && discriminant(&raw.state().mode) == discriminant(&checked.state().mode)
+        && discriminant(&raw.module()) == discriminant(&checked.module())
+        && raw.reparse().as_ref().map(discriminant) == checked.reparse().as_ref().map(discriminant)
+        && super::source_snapshot(src, raw)? == super::source_snapshot(src, checked)?)
+}
+
+pub(super) fn row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
+    let kind = super::file_kind(ext)?;
+    let parsed = full::parse_source_file(src, kind, 256)
+        .map_err(|_| io::Error::other("expected raw source file for checked comparison"))?;
+    if discriminant(&parsed.kind()) != discriminant(&kind)
+        || discriminant(&parsed.state().mode) != discriminant(&mode)
+    {
+        return Err(io::Error::other("checked file changed suffix or mode"));
+    }
+    let probe = Recording {
+        file: &parsed,
+        suite: Suite::new(src, &parsed),
+        log: Mutex::default(),
+    };
+    let best = walk(&probe, usize::MAX)
+        .map_err(|_| io::Error::other("checked traversal capacity exceeded"))?;
+    let first = best
+        .map(issue)
+        .transpose()?
+        .unwrap_or_else(|| "null".into());
+    let published = match full::checked::read(src, kind, 256, usize::MAX) {
+        Ok(file) => {
+            if !same_file(src, &parsed, &file)? {
+                return Err(io::Error::other("checker changed the selected source file"));
+            }
+            String::from("null")
+        }
+        Err(full::checked::Error::Violation(hit)) => issue(hit)?,
+        Err(full::checked::Error::File(_) | full::checked::Error::Capacity) => {
+            return Err(io::Error::other("unexpected checked source failure"));
+        }
+    };
+    if first != published {
+        return Err(io::Error::other(
+            "published check differs from recorded traversal",
+        ));
+    }
+    let log = probe
+        .log
+        .into_inner()
+        .map_err(|_| io::Error::other("poisoned check log"))?;
+    let all = log
+        .hits
+        .into_iter()
+        .map(issue)
+        .collect::<io::Result<Vec<_>>>()?
+        .join(",");
+    let groups = log.groups.join(",");
+    let visits = log
+        .visits
+        .into_iter()
+        .collect::<io::Result<Vec<_>>>()?
+        .join(",");
+    let indicator = super::file_indicator(parsed.state(), parsed.indicator())?;
+    let reparsed = parsed.reparsed();
+    let dynamic = parsed.possibly_contains_dynamic_import();
+    let meta = parsed.possibly_contains_import_meta();
+    let mut row = format!(
+        "{{\"first\":{first},\"all\":[{all}],\"groups\":[{groups}],\"visits\":[{visits}],\
+         \"reparsed\":{reparsed},\"indicator\":{indicator},\"hints\":[{dynamic},{meta}]}}"
+    );
+    super::super::append_trace(&mut row, parsed.trace())?;
+    Ok(row)
+}

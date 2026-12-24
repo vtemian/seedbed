@@ -1,0 +1,1 @@
+let x: /*🍐*/ (this:T)=>this is T;

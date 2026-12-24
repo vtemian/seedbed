@@ -1,0 +1,1 @@
+ /*🍐*/ namespace N { await using x = open(); }

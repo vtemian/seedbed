@@ -1,0 +1,18 @@
+export const patternCases = [
+  ['rest_pattern.last', 2462, 'const [...rest, x] = xs;', 'rest', 'const [x, ...rest] = xs;'],
+  ['rest_pattern.last', 2462, 'const {...rest, x} = obj;', 'rest', 'const {x, ...rest} = obj;'],
+  ['rest_pattern.comma', 1013, 'let {...rest, /* end */} = obj;', ',', 'let {...rest} = obj;'],
+  ['rest_pattern.comma', 1013, '[...rest,] = [1];', ',', '[...rest] = [1];'],
+  ['rest_pattern.comma', 1013, '({...rest,} = {});', ',', '({...rest} = {});'],
+  ['rest_pattern.renamed', 2566, 'let {...x: rest} = obj;', 'rest', 'let {x: rest} = obj;'],
+  ['rest_pattern.initializer', 1186, 'function f([...rest = []]) {}', '=',
+    'function f([x = 0, ...rest]) {}'],
+  ['spread_pattern.last_array', 2462, '[...rest, x] = xs;', '...rest', '[x, ...rest] = xs;'],
+  ['spread_pattern.last_object', 2462, '({...rest, x} = obj);', '...rest', '({x, ...rest} = obj);'],
+  ['spread_pattern.initializer', 1186, 'for ([...rest = []] of rows) {}', '=',
+    'for ([x = 0, ...rest] of rows) {}'],
+  ['spread_pattern.nested', 2501, '({...{x}} = {x: 1});', '{x}', '({...rest} = {x: 1});'],
+  ['spread_pattern.target', 2701, '({...f()} = obj);', 'f()', '({...f().rest} = obj);'],
+  ['spread_pattern.optional', 2778, '({...out?.rest} = obj);', 'out?.rest',
+    '({...out.rest} = obj);'],
+]

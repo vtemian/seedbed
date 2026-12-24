@@ -1,0 +1,17 @@
+export const regexClassCases = [
+  ['regex_class.endpoint', 1516, '/[\\d-z]/u;', [2, 4], '/[\\d-z]/;'],
+  ['regex_class.endpoint', 1516, '/[a-\\w]/u;', [4, 6], '/[a\\-\\w]/u;'],
+  ['regex_class.endpoint', 1516, '/[[a]-z]/v;', [2, 5], '/[[a]--z]/v;'],
+  ['regex_class.reversed', 1517, '/[z-a]/;', [2, 5], '/[a-z]/;'],
+  ['regex_class.reversed', 1517, '/[\\x7A-\\x61]/v;', [2, 11], '/[\\x61-\\x7A]/v;'],
+  ['regex_class.complement', 1518, '/[^\\q{ab|cd}]/v;', [3, 12], '/[^\\q{a|b}]/v;'],
+  ['regex_class.complement', 1518, '/\\P{RGI_Emoji}/v;', [4, 13], '/\\p{RGI_Emoji}/v;'],
+  ['regex_class.mixed', 1519, '/[a&&b--c]/v;', [6, 8], '/[a&&[b--c]]/v;'],
+  ['regex_class.mixed', 1519, '/[[a]--[b]&&[c]]/v;', [10, 12], '/[[a]--[[b]&&[c]]]/v;'],
+  ['regex_class.operand', 1520, '/[a&&]/v;', [5, 5], '/[a&&b]/v;'],
+  ['regex_class.operand', 1520, '/[--a]/v;', [2, 2], '/[[a-z]--[aeiou]]/v;'],
+  ['regex_class.string_atom', 1511, '/\\q/v;', [1, 3], '/[\\q{ab|cd}]/v;'],
+  ['regex_class.string_brace', 1521, '/[\\q]/v;', [2, 4], '/[\\q{a}]/v;'],
+  ['regex_class.reserved', 1522, '/[!!]/v;', [2, 4], '/[\\!\\!]/v;'],
+  ['regex_class.reserved', 1522, '/[a##]/v;', [3, 5], '/[a##]/u;'],
+]

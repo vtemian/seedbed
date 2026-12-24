@@ -1,0 +1,1 @@
+let x: /*🍐*/ T extends [x: infer U extends string] ? U : never;

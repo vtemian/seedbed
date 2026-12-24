@@ -1,0 +1,1 @@
+enum Symbol { A }

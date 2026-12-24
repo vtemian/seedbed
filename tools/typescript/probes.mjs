@@ -1,5 +1,30 @@
 import assert from 'node:assert/strict'
+import { kindInfo, projectKind } from './kinds.mjs'
 import { diagnostics, parse, ts } from './oracle.mjs'
+import './probe_assertions.mjs'
+import './probe_conflict.mjs'
+import './probe_context.mjs'
+import './probe_directives.mjs'
+import './probe_identifier.mjs'
+import './probe_jsx_attributes.mjs'
+import './probe_jsx_names.mjs'
+import './probe_jsx_text.mjs'
+import './probe_mixed.mjs'
+import './probe_namepath.mjs'
+import './probe_nodes.mjs'
+import './probe_number.mjs'
+import './probe_number_suffix.mjs'
+import './probe_punctuation.mjs'
+import './probe_regex.mjs'
+import './probe_regex_checks.mjs'
+import './probe_source.mjs'
+import './probe_string.mjs'
+import './probe_string_errors.mjs'
+import './probe_template_escapes.mjs'
+import './probe_template_spans.mjs'
+import './probe_trivia.mjs'
+import './probe_type_context.mjs'
+import './probe_type_splits.mjs'
 
 function locations(diagnostics) {
   return diagnostics
@@ -17,9 +42,72 @@ function probe(name, text, syntax = [], later = []) {
   return file
 }
 
-const kinds = Object.values(ts.SyntaxKind)
-  .filter(value => Number.isInteger(value) && value !== ts.SyntaxKind.Count)
-assert.equal(new Set(kinds).size, 359)
+function statement(name, text) {
+  const file = parse(name, text)
+  assert.deepEqual(locations(file.parseDiagnostics), [], text)
+  assert.equal(file.statements.length, 1)
+  return file.statements[0]
+}
+
+function subtreeKinds(node) {
+  const result = []
+  function visit(child) {
+    result.push(child.kind)
+    ts.forEachChild(child, visit)
+  }
+  visit(node)
+  return result
+}
+
+const kind = ts.SyntaxKind
+for (let id = 0; id < kind.Count; id++) {
+  const { name, role, reason } = kindInfo(id)
+  assert.equal(ts.tokenToString(id) !== undefined, role === 'keyword' || role === 'punctuation', name)
+  if (role === 'diagnostic' || role === 'excluded') {
+    assert.ok(reason, name)
+    assert.throws(() => projectKind(id), TypeError)
+  } else if (id !== kind.JsxTextAllWhiteSpaces) {
+    assert.equal(kind[projectKind(id)], id)
+  }
+}
+for (const id of [-1, kind.Count, null, '1']) assert.throws(() => projectKind(id), RangeError)
+assert.equal(projectKind(statement('a.ts', 'let x').kind), 'VariableStatement')
+assert.deepEqual([kind.VariableStatement, kind.FirstStatement], [244, 244])
+
+const pathText = '`foo#bar`'
+const pathScanner = ts.createScanner(ts.ScriptTarget.ESNext, false, ts.LanguageVariant.Standard, pathText)
+assert.deepEqual(Array.from({ length: 5 }, () => pathScanner.scanJsDocToken()), [62, 80, 63, 80, 62])
+for (const [type, expected] of [
+  ['*', [313]], ['(?)', [314]], ['?string', [315]], ['string!', [316]],
+  ['function(string=):void', [318, 317]], ['function(...string):void', [318, 319]],
+  [`function(module:${pathText}, string):void`, [318, 320]],
+]) {
+  const node = statement('a.ts', `type T = ${type}`).type
+  const kinds = subtreeKinds(node).filter(k => k >= kind.FirstJSDocNode)
+  assert.deepEqual(kinds, expected, type)
+  for (const id of kinds) assert.equal(ts.SyntaxKind[projectKind(id)], id)
+}
+
+assert.throws(() => projectKind(kind.ImportTypeAssertionContainer))
+for (const keyword of ['assert', 'with']) {
+  const node = statement('a.ts', `type T = import("m", { ${keyword}: { type: "json" } }).X`).type
+  assert.equal(projectKind(node.attributes.kind), 'ImportAttributes')
+  assert.equal(projectKind(node.attributes.elements[0].kind), 'ImportAttribute')
+  assert.ok(!subtreeKinds(node).includes(kind.ImportTypeAssertionContainer))
+}
+
+for (const [text, token] of [[' ', kind.JsxText], [' \n ', kind.JsxTextAllWhiteSpaces]]) {
+  const jsx = `<a>${text}</a>`
+  const scanner = ts.createScanner(ts.ScriptTarget.ESNext, false, ts.LanguageVariant.JSX, jsx)
+  scanner.setTextPos(3)
+  assert.equal(scanner.scanJsxToken(), token)
+  assert.equal(projectKind(token), 'JsxText')
+  const child = statement('a.tsx', jsx).expression.children[0]
+  assert.equal(projectKind(child.kind), 'JsxText')
+  assert.equal(child.containsOnlyTriviaWhiteSpaces, token === kind.JsxTextAllWhiteSpaces)
+  assert.equal(jsx.slice(child.pos, child.end), text)
+}
+
 for (const name of ['x.js', 'x.jsx', 'x.ts.bak', 'x']) {
   assert.throws(() => parse(name, ''), /Unsupported TypeScript filename/)
 }

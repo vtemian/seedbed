@@ -1,0 +1,1 @@
+type A /*🍐*/ <const in out static readonly async declare public private protected accessor abstract override export default interface extends U = V>=T;

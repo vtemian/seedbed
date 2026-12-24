@@ -1,0 +1,98 @@
+import Proofs.TypeScript.Parser.DriverParameterFront
+import Proofs.TypeScript.Parser.DriverNodeRun
+import Proofs.TypeScript.Parser.DriverPending
+import Spec.TypeScript.Full.TypeMemberRun
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.type_member
+
+open Spec.TypeScript
+
+structure Plan where
+  src : reader.Input
+  s : full.Parser
+  q : full.Request
+  front : parameter.Front
+  ctx : Initial.Context
+  mods : Option (Initial.Items Full.Node)
+  first : Initial.Derivation
+  mode : ctx.mode = specMode s.mode
+  context : q.context = full.project ctx
+  valid : s.log.Valid
+  wide : U32.max < Usize.max
+  children : Children src q.depth.val
+  bound : ∀ v, mods = some v → q.pos.val ≤ src.spec.bytes.length
+
+namespace Plan
+
+abbrev source (p : Plan) := p.src.spec
+abbrev read (p : Plan) := Full.Read.run (Full.incremental Full.driverRules) p.source p.q.depth.val
+abbrev send (p : Plan) (a : Initial.Reply Full.Node) := Delivers p.src (p.q.depth.val + 1)
+  (nodePost p.src p.s (Initial.prependReply p.first (Full.modifiedMember p.mods a)))
+
+structure Ready (p : Plan) (t : full.Parser) : Prop where
+  ext : full.Extends p.s t
+  front : p.front.Valid p.source p.s t p.mods p.q.pos.val
+  tokens : trace.view t.log.entries = trace.view p.s.log.entries ++ p.first.observed
+
+variable {p : Plan} {t u : full.Parser} {item : full.Parsed} {v : Full.Node}
+
+theorem Ready.move (h : p.Ready t) (more : full.Extends t u) (same : u.log.entries = t.log.entries) :
+    p.Ready u := ⟨h.ext.trans more, h.front.grow more.2.2.1, by rw [same, h.tokens]⟩
+
+private theorem modified_span {ms : Initial.Items Full.Node} {pos : Nat}
+    (bare : Full.bareMember v = true) (first : ms.values.head?.map (·.span.start) = some pos)
+    (span : v.span = specSpan item.span) :
+    (Full.applyMemberModifiers ms v).span = ⟨pos, item.span.stop.val⟩ := by
+  rw [Full.bareMember_span bare, Full.modifiedSpan, first, span]
+  rfl
+
+
+theorem wrap_spec (p : Plan) (ext : full.Extends p.s t)
+    (front : p.front.Valid p.source p.s t p.mods p.q.pos.val)
+    (rel : full.NodeRel p.source t item v item.span.stop.val)
+    (bare : Full.bareMember v = true ∧ v.flags = Full.Flags.ofContext p.ctx)
+    (advance : p.q.pos.val ≤ p.source.length → p.q.pos.val < item.span.stop.val)
+    (last : Initial.Derivation) (seen : trace.view t.log.entries =
+      trace.view p.s.log.entries ++ (p.first.append last).observed) :
+    wrap t p.q p.front item ⦃ k u => p.send (.hit v item.span.stop.val last) k u ⦄ := by
+  have resolved := front.2.1
+  unfold wrap
+  cases hm : p.front.mods with
+  | none =>
+    rw [hm, full.resolveOptionalItems] at resolved
+    have empty := Option.some.inj resolved.symm
+    rw [WP.spec_ok]
+    apply Delivers.done
+    exact ⟨ext, v, _, p.first.append last, by rw [empty]; rfl, ⟨item, rfl, rel⟩, seen⟩
+  | some items =>
+    rw [hm, full.resolveOptionalItems] at resolved
+    obtain ⟨ms, ok, eq⟩ := Option.map_eq_some_iff.mp resolved
+    obtain ⟨first, lo⟩ := front.2.2 ms eq.symm
+    have le := lo.trans (advance (p.bound ms eq.symm)).le
+    have hi := rel.2.2.bounds.2
+    rw [rel.2.1] at hi
+    change item.span.stop.val ≤ p.source.bytes.length at hi
+    let n : full.Node := ⟨⟨p.front.first, item.span.stop⟩, p.q.context, .ModifiedTypeMember items item.id⟩
+    have span : (Full.applyMemberModifiers ms v).span = specSpan n.span :=
+      modified_span bare.1 first rel.2.1
+    have decode : full.decodeNode p.source (full.decode p.source t.nodes.val) n =
+        some (Full.applyMemberModifiers ms v) := by
+      have child := rel.2.2
+      unfold full.Means at child
+      rw [full.decodeNode, ite_eq_left (And.intro le hi)]
+      change full.resolveModifiedMember p.source _ (specSpan n.span)
+        (full.fullFlags p.q.context) items item.id = _
+      refine Option.bind_eq_some_iff.mpr ⟨ms, ok, ?_⟩
+      refine Option.bind_eq_some_iff.mpr ⟨v, child, ?_⟩
+      exact ite_eq_left ⟨bare.1, by rw [p.context, full.fullFlags_project]; exact bare.2, span⟩
+    apply WP.spec_mono (publish_spec ext.2.1 p.wide decode span)
+    rintro ⟨k, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨result, rfl, node⟩)⟩
+    · exact Delivers.done ⟨ext.trans more, Or.inl size⟩
+    apply Delivers.done
+    exact ⟨ext.trans more, Full.applyMemberModifiers ms v, _, p.first.append last,
+      by rw [← eq]; rfl, ⟨result, rfl, node⟩, by rw [same, seen]⟩
+
+end Plan
+
+end seedbed_typescript.parser.driver.type_member

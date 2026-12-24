@@ -1,0 +1,1 @@
+ /*🍐*/ module A. /*🍐*/ #𐐀.default { export {x} }

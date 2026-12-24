@@ -1,0 +1,1 @@
+x as typeof A.B<T> + y

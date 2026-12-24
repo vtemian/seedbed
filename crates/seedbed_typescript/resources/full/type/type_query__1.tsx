@@ -1,0 +1,1 @@
+for(let x: /*🍐*/ typeof A.B<T>[K];;);

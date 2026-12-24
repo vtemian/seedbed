@@ -1,6 +1,7 @@
 # seedbed
 
-A single Rust binary that checks code rules and guardrails as fast as possible. Python only for now.
+A single Rust binary that checks code rules and guardrails as fast as possible. Python is supported.
+TypeScript and TSX are in development.
 
 The foundation is our own Python tokenizer and parser, written in Rust and formally verified in
 Lean. Everything else is built on top of it. We do not depend on ruff, tree-sitter or any other
@@ -12,7 +13,7 @@ parser.
 turns it into pure Lean functions, and we prove theorems about those functions. The proofs are about
 the translated code, so the Rust in a verified crate must stay inside what Charon and Aeneas accept.
 
-The generated Lean under `lean/SeedbedPython/` (`Types.lean`, `Funs.lean`) is committed. Never edit
+The generated Lean under `lean/SeedbedPython/` and `lean/SeedbedTypeScript/` is committed. Never edit
 it by hand: change the Rust and run `make translate`. `make verify` fails when a fresh translation
 changes a committed file, adds a file git does not track, or no longer produces a committed
 file. Hand-written Lean lives in two places: the specification of the grammar in `lean/Spec/` (a
@@ -27,8 +28,7 @@ A crate is verified when its `Cargo.toml` has:
 verified = true
 ```
 
-`crates/seedbed_python` (tokenizer and parser) is the only verified crate. The five crates built on
-top of it are ordinary Rust (see Rules).
+`crates/seedbed_python` and `crates/seedbed_typescript` use this workflow.
 
 ## Commands
 
@@ -38,9 +38,30 @@ make fmt      # fix formatting
 make tools    # download the pinned Aeneas release (Aeneas, Charon, Lean library) into .tools/aeneas
 make ts-tools   # install the TypeScript compiler used by the comparison tools
 make ts-oracle  # exercise the compiler's parser and later diagnostic stages
-make translate  # Rust to LLBC with Charon, LLBC to lean/SeedbedPython with Aeneas
-make generate   # rewrite lexer/xid.rs (tools/gen_xid.py), tree.rs, examples/tree/fields.rs and
-                # seedbed_python_ast/src/children.rs (tools/gen_tree.py),
+make ts-grammar # check specification imports, compiler sources, inventory and pending alternatives
+make ts-generate # regenerate TypeScript grammar lists, token kinds and Unicode tables from Lean
+make ts-line     # compare line endings across Lean, Rust and TypeScript
+make ts-utf8     # compare raw byte reads and suffix validation against strict UTF-8 decoding
+make ts-unicode  # compare identifier starts and continuations over all Unicode code points
+make ts-words    # compare names and keywords across Lean, Rust and TypeScript
+make ts-numbers  # compare numeric literals and BigInt suffixes in Lean, Rust and TypeScript
+make ts-strings  # compare string spans, flags, UTF-16 values and errors in Lean, Rust and TypeScript
+make ts-punct    # compare punctuation spellings, adjacent pairs and contextual splits
+make ts-regex    # compare regular expression boundaries, classes, escapes and flags
+make ts-templates # compare template fragments, escape errors, raw spans and cooked values
+make ts-jsx       # compare JSX child delimiters, text, whitespace flags and raw attributes
+make ts-goals     # compare token boundaries under every lexical goal in TS and TSX
+make ts-scan-probes # compare scanner goals, trivia and errors in Lean, Rust and TypeScript
+make ts-scan      # compare scanner fixtures at the requested byte and lexical goal
+make ts-file-kinds # check suffixes, declaration files, angle restrictions and module reparse decisions
+make ts-tree-probes # exercise tree projection and committed token traces
+make ts-ast       # compare trees and parse errors across Rust, Lean and TypeScript
+make ts-checks    # compare checked files, near misses and diagnostic suppression
+make ts-limits    # compare valid files at and just beyond the Rust depth limit
+make translate  # Rust to LLBC with Charon, LLBC to Lean with Aeneas for both languages
+make translate-ts  # regenerate lean/SeedbedTypeScript only
+make verify-ts     # check the translation, specification and proofs for TypeScript
+make generate   # rewrite lexer/xid.rs (tools/gen_xid.py), tree.rs, examples/tree/fields.rs and seedbed_python_ast/src/children.rs (tools/gen_tree.py),
                 # lean/Spec/Grammar.lean (tools/gen_lean_grammar.py)
 make ast        # compare seedbed's trees with python3.14's ast.parse on the fixtures
 make ast ONLY=<group>/<rule>  # only that group, that rule's <rule>__<n>.py files, or the one file <rule>__<n>
@@ -66,12 +87,11 @@ with warnings denied, Rust tests and the release driver unit tests, `tools/check
 from the file in the index or is not tracked, `make tokens`, which compares our tokens with CPython's `tokenize` on the files in
 `crates/seedbed_python/resources/tokens/` and checks
 that both seedbed and CPython (`tokenize` or `compile`) refuse every file in
-`crates/seedbed_python/resources/tokens_reject/`, `make ast` (see Testing), `make rules`, which runs the tests of `seedbed_rules` and
-`tools/rules/check_rules.py` (see Rules), and `make verify`, which retranslates the
-crate, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit` or
-`native_decide` appears in `lean/Proofs`, `lean/Spec` or `lean/SeedbedPython`, or if `omega`,
-`set_option` or a comment appears in `lean/Proofs` or `lean/Spec`, and builds the three Lean
-libraries `SeedbedPython`, `Spec` and `Proofs` with `lake build --wfail`, warnings as errors. The
+`crates/seedbed_python/resources/tokens_reject/`, `make ast` (see Testing), `make rules` (tests of `seedbed_rules` and `tools/rules/check_rules.py`), and `make verify`, which retranslates the
+two crates, fails if the generated Lean changed, if the word `sorry`, `axiom`, `admit` or
+`native_decide` appears in `lean/Proofs`, `lean/Spec` or either translation, or if `omega`,
+`set_option` or a comment appears in `lean/Proofs` or `lean/Spec`, and builds the four Lean
+libraries `SeedbedPython`, `SeedbedTypeScript`, `Spec` and `Proofs` with warnings as errors. The
 pre-commit hook runs the same target (`git config core.hooksPath .githooks`).
 
 `make grammar` checks that every rule of `crates/seedbed_python/grammar/python.gram` reachable from
@@ -83,6 +103,10 @@ compare trees read `tools/python-oracle-version`. Review the grammar, proofs and
 updating the oracle. The benchmark and release packaging jobs only use
 Python as a build tool or corpus source and can follow the 3.14 series.
 
+If the system Python differs, install a local copy with
+`uv python install "$(cat tools/python-oracle-version)" --no-bin --install-dir .tools/python`.
+Make prefers that version when present and otherwise runs `python3.14` from `PATH`.
+
 The Makefile puts rustup's cargo first on `PATH`: only rustup honours `rust-toolchain.toml`.
 
 ## TypeScript and TSX
@@ -93,11 +117,2306 @@ is a test oracle. Use Node 26.13.1 and run `make ts-tools` before the first `mak
 after a lockfile change. The runtime pin and package version live in
 `tools/typescript/package.json`. The lockfile pins the package integrity.
 
-Use the real file suffix for each fixture. Read parse diagnostics even if the compiler
-returns a tree. Test later syntax restrictions separately on isolated inputs. Unresolved
-names and type mismatches alone do not make a file syntactically invalid.
+`make check` includes `ts-line`, `ts-utf8`, `ts-unicode`, `ts-words`, `ts-numbers`, `ts-strings`,
+`ts-punct`, `ts-regex`, `ts-templates`, `ts-jsx`, `ts-goals`, `ts-scan-probes`, `ts-scan`,
+`ts-file-kinds`, `ts-tree-probes`, `ts-ast`, `ts-checks` and `ts-limits`.
+Select a group, rule or numbered case with `make ts-scan ONLY=jsx`,
+`make ts-ast ONLY=arrow/arrow_function` or `make ts-ast ONLY=arrow/arrow_function__1`.
+The last command runs both the accepting and rejecting TSX files.
 
-## Architecture
+Use the real file suffix under `crates/seedbed_typescript/resources/`. Track scanner requests
+in `scan/cases.tsv` and every `ast/` and `reject/` fixture in `trees.tsv`. An accepted file must
+match the compiler's tree and token boundaries through EOF. Its named alternative and byte
+range must occur in Lean's committed derivation. That range starts before leading trivia.
+Unfiltered `make ts-ast` requires all 65 initial pairs of alternative and dialect across the
+accepting files. A rejection must match the recorded Lean error and byte offset and
+include the specified compiler parse diagnostic, even if the compiler returns a tree.
+For lexical errors the fixture must pair the scanner's error name with its compiler
+code and the first diagnostic of that code must start at the recorded byte. For TS1351
+convert only its start. The compiler can measure an identifier in decoded UTF-16 units
+and end inside the surrogate pair of the first character in `1𐐀\u{61}`.
+Test later syntax restrictions separately on isolated inputs. Unresolved names and
+type mismatches alone do not make a file syntactically invalid.
+
+`make ts-checks ONLY=jsx/duplicate_jsx_attribute` compares the raw tree and checked
+result with the cases in `checks/cases.tsv`. Each refusal records the UTF-8 byte range
+of the first duplicate name. The Rust error points to the start of that range.
+The unfiltered run also checks that compiler diagnostic suppression leaves our answer unchanged.
+
+The unfiltered `make ts-checks` also runs `tools/typescript/probe_syntax.mjs` on
+the full Lean grammar. Each check needs a failing example and a passing near miss
+in every listed mode. Both must parse. Compare the later diagnostic code and the
+exact UTF-8 byte range, including zero-length ranges. If a violation marks both
+declarations, list both ranges in source order. The probe checks every range in
+Lean and the compiler and checks which issue Lean selects first. Suppression examples are
+separate. As Rust checks land, register each implementation and add matching
+fixtures to `checks/cases.tsv`. The unfiltered Rust comparison requires a pair
+per registered alternative and mode.
+
+The full Rust parser runs 57 checks in `Full.MethodCheck.active`. Use
+`make ts-checks ONLY=parameter` to select the parameter fixtures. The other
+full groups are `receiver`, `accessor`, `constructor`, `method`, `generator`,
+`enum`, `operator`, `tuple`, `index`, `angle` and `jsx`. The initial and full parsers
+each need a separate pair for duplicate JSX attributes. The full parser also
+checks empty initializers, comma expressions and the two module angle restrictions.
+
+With no filter, compare every full file against both Lean's complete list of
+checks and the subset enabled in Rust. Keep the original priorities when
+filtering. For example, `enum_member_check.private_name` has priority 328.
+Compare all candidates at each visit before choosing a winner. For
+`type X={[k,]:T}` the trailing comma has the lower priority number, but the
+untyped parameter wins because it starts earlier. These 57 checks are
+independent of the current regex diagnostic. The probe repeats their results
+for each regex context when comparing with the complete Lean traversal.
+
+`make ts-limits ONLY=jsx` tests both sides of the JSX nesting limit. Each row of
+`limits/cases.tsv` names a pair of valid programs with N and N + 1 nested occurrences of
+one grammar alternative. Selecting either file runs the pair. Both programs must match
+the compiler's tree with full Lean fuel. At Rust's `MAX_DEPTH`, Lean and both Rust
+entry points must accept the smaller program and report exhaustion on the larger one.
+Keep resource failures out of `reject/`.
+
+Write the independent specification in `lean/Spec/TypeScript/` first. Bridge the generated
+Rust definitions to it in `lean/Proofs/TypeScript/`. The first operation, `read_byte`, returns
+the byte and next offset or `None` at and beyond EOF. A zero byte is data.
+
+`make grammar` checks the imports of every TypeScript specification module with Lean.
+Keep them within the specification and the Lean toolchain. The Python theorem check excludes
+TypeScript proofs. Record the required statement of each completed TypeScript operation in
+`lean/Proofs/TypeScript/Coverage.lean`. Lake checks the witness against the translated function,
+the defining module and the allowed assumptions.
+
+The initial parser inventory tracks 37 alternatives across 21 rules. Lean defines 34 in
+`Spec.TypeScript.Initial.grammar`, with Rust implementations and proofs for all 34.
+Angle assertions, constrained type parameters and block arrow bodies are defined only in
+the full specification. `Spec.TypeScript.Full.grammar` defines 623 alternatives.
+These cover semicolons, literals, names, modifier keywords, decorators, keyword expressions, meta-properties,
+primary expression atoms, ordinary and tagged templates, arrays, objects,
+spreads, calls, constructors, property and element access, optional chains, dynamic imports,
+computed property names, binding patterns, updates, non-null assertions, unary and binary expressions,
+grouping, comma expressions, assignments, conditionals, yield, arrow functions, function declarations
+and expressions, object methods and accessors, classes and their members, type atoms,
+qualified references, nested type arguments, type parameter lists, prefix type operators, type queries,
+template literal types, import types and their attribute lists,
+array and indexed access types, named and unnamed tuples, JSDoc-style function types,
+module namepaths, prefixes and suffixes,
+intersections, unions, conditional types, `infer`, function and constructor types, type predicates,
+return annotations, formal parameters, object types, mapped types, property, method, index,
+accessor, call and construct signatures, type member terminators, aliases, interfaces, heritage clauses,
+enums, namespaces, ambient modules, blocks and statement lists, variable and resource
+declarations, branches, jumps, loops, switch clauses, exception handling, static imports,
+exports, module attributes, import-equals declarations, export assignments,
+angle assertions, `as`, `satisfies`, instantiation expressions, JSX tags, attributes, children
+and fragments. Twenty-six alternatives have both initial and full bodies.
+The [generated manifest](crates/seedbed_typescript/grammar/manifest.tsv)
+tracks 1250 alternatives across 372 rules, including lexical and file operations
+and 334 later syntax checks.
+See the [specification coverage report](plans/2026-12-23-typescript-specification.md)
+for counts by group, phase boundaries and the grammar certificates.
+The operator inventory names both the operand and
+the suffixes at each binary level. Keep each suffix pending until its
+grammar consumes the operator and its right operand. The `assignment_operator`
+rule tracks all sixteen assignment tokens separately.
+An empty `pending_spec.txt` covers the current inventory, including file construction.
+`Full.checkAlternatives_exact` and `Full.checkAlternatives_unique` account for each
+inventoried syntax check exactly once. The Rust and proof lists track their own remaining work.
+
+`Full.parseChecked` first calls `Full.parseFile`. It preserves a parse failure or
+returns the same source file on success. A later error carries its rule, alternative,
+byte range and check priority. `Full.syntaxChecks` fixes priority by list position.
+The first issue has the smallest byte start, then the lowest priority number.
+Equal keys retain preorder. `SourceFile.checkWith_minimum` proves that the result
+comes from a reachable node and precedes or ties all other candidates.
+`Node.visits_siblings` proves that the next sibling sees its own field name
+and the original enclosing path after a subtree.
+
+`Full.Visit.reduce` uses an explicit stack and a running minimum. Each step
+consumes one node from the remaining preorder and pushes its children with
+their enclosing roles. `Full.parseCheckedStack_eq` proves that this gives
+the same result as collecting the candidates. `Full.parseChecked_outcome`
+identifies the winning check, priority and visit in the final tree, including
+the scope of any regex diagnostic. The tree consists of the root, the selected
+statements after any await reparse, and EOF.
+
+`make ts-checks` compares the two Lean algorithms on every full syntax case.
+In `tools/typescript/cases_order.mjs`, nested JSX expressions put the first
+source error inside a tag whose enclosing attributes fail earlier in preorder.
+Keep the assertion on both orders and the clean TSX case with speculative
+type argument lists, parenthesized expressions and a generic arrow.
+
+The current full checks cover directive prologues, strict and contextual names,
+control flow, active labels, loop heads, switch defaults, throw line breaks,
+variable lists and bindings, private enum names, JSDoc type forms, JSX attributes
+and comma expressions, and angle restrictions for module suffixes.
+Use the raw string spelling to enable strictness in a function body. The
+non-simple parameter check uses the decoded directive and reports both the
+parameter and the directive. The parameter comes first in source order.
+The JSX attribute check compares both parts of namespaced names, skips spread
+attributes and stops at the first duplicate or empty initializer in each tag.
+
+`Full.assignmentPath` follows a target through array and object patterns,
+parentheses and non-null assertions. `Full.Node.referenceBase` also unwraps
+type assertions and `satisfies` when testing a write target. A property access
+on a grouped optional chain can be assigned. An access still on the same
+optional chain cannot. `Full.nearestContainer` skips arrows for `new.target`
+and keeps them for top-level await checks. A `super` property access can
+cross an arrow. A `super()` call cannot.
+
+The object checks compare names only in literals. In a pattern, two properties
+can bind the same key to different targets. A getter and a setter may share a
+name. Compare decoded identifiers and quoted names in UTF-16. Computed keys
+include literal strings, templates without substitutions and signed numbers.
+Resolving an identifier's type to a singleton key requires semantic information.
+
+`Full.NumberKey.read` reuses the lexical number reader. It rounds an exact
+ratio to binary64 in units of 2⁻¹⁰⁷⁴ and searches for the shortest decimal
+that rounds to that value. It retains 1100 significant decimal digits and
+whether any discarded digit was nonzero. Even halfway points between
+subnormals need at most 1075 fractional digits. The domain theorem relates
+the reader to `replayNumber`. The conversion itself is tested against the
+compiler scanner and parsed property names by `probe_number_keys.mjs`.
+
+Use `Full.Node.itemsAt` when the distinction between absent and empty lists,
+inner byte ranges or trailing commas matters. In a parameter list, a question
+mark starts optional ordering. A default alone does not. In ambient signatures
+a final rest parameter may have a trailing comma. A nested function ends the
+search for an enclosing parameter initializer when checking `await` or `yield`.
+
+The class checks compare decoded private names within each class. Static and
+instance declarations share the private name space. A getter and a setter may
+share a private name on the same side. Check overloads among siblings with the
+same known spelling and staticness. Compare the signatures with the implementation
+when present, otherwise with the first signature. Tests cover gaps, changed names,
+multiple bodies, conflicting modifiers and missing implementations. Resolving
+computed names from types and checking signature compatibility require semantic data.
+
+The decorator checks use standard decorators. Parameter decorators from legacy
+mode fail. Decorators may precede `export` or follow `export default`. Placing
+them on both sides fails. Parentheses allow a decorator expression such as
+`@(make().member)`. Decorator signatures and override resolution require types.
+
+For type parameters, distinguish an absent list from an empty one and a default
+from a constraint. Use the enclosing declaration to check variance and `const`.
+The tuple checks track optional and rest elements across labels. The `readonly`
+operator requires an immediate array or tuple operand. For `unique symbol`,
+look through parentheses to find the enclosing declaration. Type predicates
+must name a parameter in the same signature or use `this`. Checking assignability
+of the asserted type requires type information.
+
+Declaration files require a top-level modifier on classes, functions, enums,
+namespaces and variables. In ambient contexts, a literal may initialize an
+unannotated constant or readonly property. Leave possible enum references for
+symbol resolution. For quoted modules, decode escapes before counting wildcards
+or checking relative paths. Use the file's external module indicator and the
+enclosing module to distinguish declarations from augmentations. Checking a
+merge with a module defined in another file requires symbol resolution.
+
+The import checks distinguish type-only clauses from individual type specifiers.
+A deferred clause accepts a namespace binding. Static imports and import types
+need string module names. A dynamic import accepts an expression and optional
+second argument. In a type-only clause a resolution override needs the single
+quoted key `"resolution-mode"` with value `"require"` or `"import"`.
+For an obsolete assertion in an import type the diagnostic starts at the
+inner opening brace. In a static import it starts at `assert`.
+
+The full JSX rules read an opening tag once. The head ends at the end of the attributes.
+The next alternative consumes `>` or `/>`. A closing angle always uses the JSX tag goal,
+so the first equals sign of `<A/>===x` remains available to the expression parser.
+The enclosing expression, child list or attribute selects the goal for the opening token.
+Child text keeps its raw spelling. A quote immediately after an attribute equals sign
+starts raw JSX text, while a quote after trivia starts an ordinary string.
+
+`jsxNamesMatch` compares the shape and case-sensitive spelling of each tag component.
+For `<A><B></A>` the missing closing tag points to B. The unary operand in `!<A/> < b`
+allows a following comparison. An ordinary JSX root followed by a second root fails.
+`make ts-tree-probes` compares the full tree, token goals, committed ranges and errors.
+It also runs the angle ambiguity cases through EOF in TS, TSX, MTS and CTS, separating
+later extension restrictions from parser diagnostics.
+
+After building the TypeScript grammar, run `lake env lean --run ../tools/typescript/AngleCost.lean`
+from `lean/` to measure the executable specification on repeated `<`, unclosed `<A>` tags and
+nested generic arrows. The last column is elapsed microseconds for one run. In a single
+ARM64 Spark run, 8, 16 and 32 nested arrows returning `<A/>` took 67, 133 and 276 ms
+respectively. The same depths of unclosed tags took 6, 11 and 21 ms. These measurements
+include interpreter overhead. Rust throughput is measured separately.
+
+Class declarations and expressions share the rules for names, type parameters, heritage
+and members. In `class implements {}`, the name is `implements`. In `class implements I {}`,
+the class is anonymous. An export enables await in the heritage clauses and body after
+the type parameters. `classModifiers_span` proves that the range starts at the first
+decorator or modifier when one is present.
+
+The class element rule reads modifiers once. It leaves `static` for a following block,
+even across a line break. The body of that block enables await and clears yield and return.
+A quoted constructor requires the decoded spelling `constructor` and a following opening
+parenthesis. A quoted name followed by type parameters belongs to a method.
+`run_property_name_word` distinguishes private names from ordinary names in both the
+syntax tree and the derivation. `make ts-tree-probes` compares classes in TS, TSX and
+declaration files, including inside async generators.
+
+Function declarations, expressions and methods share four kinds determined by `async`
+and `*`. A declaration keeps the enclosing context on its name. An expression name
+adds its own yield and await flags. Parameters, defaults and the nested body take
+their flags from the new function. Exported functions enter the await context after
+the type parameters, including for parameter modifiers and the return annotation.
+`functionEnd_hit` gives a block priority over automatic termination across a line break.
+An expression always requires a body. Run `make ts-tree-probes` for the trees, token
+goals, grammar marks and first parse errors in TS, TSX and declaration files.
+
+The full grammar reads simple, parenthesized and generic arrow functions with or without
+`async`. In TS, `<T>(x)=>x` is a possible arrow. In TSX the arrow probe declines that head
+and accepts `<T,>`, `<T = U>`, `<const T,>` and `<T extends {}>`. A line break after
+`async` disallows the modifier. The simple parameter keeps the outer context. Parenthesized
+parameters and the body clear the outer yield context and take their await context from
+the modifier. Run `make ts-tree-probes` for the trees, token goals and derivations.
+
+In the middle of a conditional, an ambiguous arrow that takes a return annotation
+must leave a colon after its body. `possibleArrow_rollback` restores the starting byte
+and empty trace if that colon is absent. Thus `c ? (x) : y => y` has the arrow on the
+right and `c ? (x): T => x : y` has the arrow in the middle. Definite heads such as
+`(x: T)` and independent assignments inside arguments start with return annotations enabled.
+
+The full statement grammar distinguishes `var`, `let`, `const`, `using` and `await using`.
+The required same-line binding follows `using`. A newline between `await` and `using` is legal.
+In `for (using of xs);`, `using` is the expression. In `for (using of=0;;);`, `of` is the binding.
+In `for (let of xs);`, the compiler produces an empty declaration list with `isMissingList`.
+Keep that case distinct from an ordinary empty list. `forHead_hit` locates the initializer
+boundary and `forStatement_hit` ties the resulting node kind to the separator at that byte.
+Only the declarators inherit the loop header's no-`in` context. Parentheses and the true
+branch of a conditional restore `in`.
+
+`ifStatement_nearest` rules out a following `else` when the current `if` has no else branch.
+A line break after `throw` creates an empty identifier at the end of the keyword.
+Keep this child in the raw tree and omit it from the scanner trace.
+`clauseStatements_hit` requires each switch clause to stop before the next clause or the
+closing brace. The compiler comparisons in `make ts-tree-probes` check statement derivations
+in namespace bodies for TS, TSX and declaration files. Context errors such as a misplaced
+return, duplicate defaults and multiple declarations in a for-of loop belong to later checks.
+
+The type inventory separates the initial `type.number` and `type.reference`
+from the full grammar's `type.conditional`, `type.function` and `type.constructor` entries.
+It tracks the eleven primitive keywords, signed and unsigned literal types, qualified names,
+type arguments and parameters, queries, prefix and postfix operators,
+intersections, unions, inference and conditional types. Distinguish the
+dot in `A.B` from the dot before type arguments in `A.<T>`. Only the
+first creates a `QualifiedName`.
+The inventory also covers tuples, callable and constructor types, predicates
+and JSDoc-style syntax reachable from ordinary type positions. Both named
+and unnamed tuple entries use `tuple_element_type`. Only a top-level
+postfix nullable node can become an optional tuple element. In `[A | B?]`
+the marker belongs to `B`. In `[(A | B)?]` it applies to the whole entry.
+The `signature_return` rule distinguishes the arrow of a function type
+from the colon of a return annotation. A bare name before `is` is a
+predicate only in a `type_or_predicate` position.
+
+The signature inventory reuses `parameter_list.parameters`, `annotation.colon`
+and `initializer.equal`. The `this` parameter has a separate route from a
+binding with optional rest, question mark, annotation and default.
+Call and construct signatures own their trailing comma or semicolon.
+An implicit terminator adds no bytes. Preserve all fifteen modifier
+keywords and the positions of decorator groups before checking which
+owners allow them. A constructor parameter property has the same tree
+shape as a modified parameter in another signature. In an await context,
+the compiler's special decorator branch for `@await` reports TS1109.
+Outside that context `await` can be the decorator's name.
+
+Tagged and ordinary templates have separate rules for their fragments.
+The constructor's `member_expression` can accept a tag but must leave
+the argument list for `new_expression`. The latter can omit its list.
+Array and binding elements can be
+elisions. Call arguments cannot. The `array_elements` and `property_list`
+results contain the inner list. The `arguments` result also retains the
+parentheses.
+The unfiltered `ts-ast` comparison runs the implemented Rust parser rules at their
+committed marks in every applicable dialect. It checks the reachable tree and the full
+token trace including goals and leading trivia. Delimited lists have an outer range
+including the delimiters and an inner range ending before trivia on the closing token.
+Each rule spends one unit of depth. A miss restores the live token prefix.
+See `pending_functions.txt` and `pending_proofs.txt` for the remaining syntax checks.
+The arena accepts IDs through `u32::MAX` and stores them as opaque `NodeId(usize)` so
+lookup needs no unmodeled conversion. The allocation proofs assume a wider `usize`.
+The token trace exposes only its live prefix. Rewinding never revives discarded slots.
+
+For the full grammar, select a `full::FileKind` with `full::file_name::of_name(path)`
+and call `full::parse_source_file(src, kind, depth)`. The returned `full::SourceFile`
+owns the arena, statement list and EOF. Start at `statements()` and follow node
+IDs with `node(id)`.
+The arena can also contain discarded alternatives and statements replaced during
+an await reparse. The list ends before EOF trivia. The live tokens of `trace()`
+include that trivia and reconstruct the original bytes. `full::FileError::Parse`
+preserves syntax, lexical and resource failures. Pragma diagnostics come after
+successful selection. Later syntax checks are a separate step.
+
+`indicator()` and `module()` describe the selected tree. The import flags
+come from the original pass. In a `.ts` file with
+`await /import.meta/ + x; await(y);` the first pass sees a module.
+Reparsing treats the apparent import as part of a regular
+expression, so the final tree has no module indicator and still carries the
+import-meta flag. A shared table summarizes each reachable subtree in both
+dialects. The original trace records committed left-hand-side stops, import
+types and statement ends. In `x < import.meta` a type-argument probe sets the
+dynamic-import flag. In `x++ < import.meta` the update ends after the last
+eligible stop, so that flag stays clear.
+
+`parse_source_file_spec` relates the translated entry to `Full.parseFile`
+under `U32.max < Usize.max`. `SourcePost.no_pending` rules out an unfinished
+grammar call. `SourcePost.enough` excludes depth exhaustion at the Lean fuel
+bound. Arena and token limits still apply. The differential probes in
+`make ts-tree-probes` compare the root, statements, EOF, import flags,
+indicator, reparse decision and token trace for all seven suffixes.
+
+For the full parser, `full::checked::read(src, kind, depth, limit)` first calls
+`parse_source_file` and preserves any file error. The check walks the selected
+tree in preorder, including the root and EOF. It reads children through
+`check_view`, which also reconstructs fields that share an arena entry.
+The extra `limit` bounds the number of enclosing nodes on the traversal stack.
+An exhausted stack returns `Error::Capacity`. A violation carries the priority
+and UTF-8 byte range. Success returns the same source file.
+`full_check_read_spec` uses `Full.parseCheckedActive` with the enabled checks.
+
+Use the original source bytes with `full::checked::run` and `Suite::new`.
+The file stores spans into that input. The `read` entry keeps them together.
+`Suite::candidates` collects operator, tuple and index signature issues,
+one possible issue for each of the six signature and method groups and
+at most one enum, JSX or angle issue at each node. `merge_local` compares
+them with the current minimum in registry order. The stack limit applies
+only to the traversal path. Looking for duplicate names in a long JSX
+attribute list or examining rest elements in nested tuples can take
+quadratic time.
+
+The field order comes from Lean. Run `make ts-generate` after changing the
+layout or the correspondence in `tools/typescript/check_layouts/variants.map`.
+The generator writes the Rust tags and ordinary field readers, the Lean role
+list, and the proofs for ordinary fields. Keep the custom readers and proofs
+for forwarded fields, absorbed type arguments and synthetic children in sync.
+
+`tools/typescript/check_choices/ChoiceCatalogue.lean` reads the priorities
+from `Full.syntaxChecks`. `make ts-generate` writes the Lean groups and
+registration proofs, Rust issue constructors and their witnesses. The
+constructor check also gets its Rust implementation from `ChoicePlan.ctorPlan`.
+The other five implementations and their `FullChoice*Body.lean` proofs are
+handwritten. `make ts-grammar` detects stale, missing and untracked outputs.
+
+An object method failure suppresses the generator diagnostic at that same
+node. A class method can report both issues. Keep both candidates even if
+the star wins by byte position. Likewise, a rest parameter in a setter can
+trigger both a parameter and an accessor diagnostic.
+
+For the initial grammar, `parse(src, mode)` returns a tree through EOF or a parser
+error. `parse_checked(src, mode)`
+adds the source-local checks on reachable nodes and preserves the exact tree on success.
+Both validate the entire source as UTF-8 once before parsing. The first malformed sequence
+is a lexical error at its leading byte, even after invalid syntax or inside a comment.
+The low-level scanner and individual grammar rules work on byte ranges without this pass.
+`CheckedError::Parse` preserves parser failures, including resource limits.
+`CheckedError::Check` carries a later violation. The first check compares JSX attribute
+spellings within each tag and reports the smallest byte offset across the file.
+`Initial.parseFile` and `Initial.parseChecked` use a proven fuel bound. Rust uses a provisional
+depth budget of 64. The file equivalence proofs assume sufficient room and no depth
+exhaustion. The totality proofs account for both limits under `U32.max < Usize.max`.
+See the [first slice measurements and proof templates](plans/2026-12-20-typescript-first-slice.md)
+for the exact scope, stack measurements and cost of speculative parsing.
+
+The translated Rust `scan` agrees with `Initial.scan` at every byte offset for both modes
+and all ten lexical goals. This covers leading trivia, Unicode names and escapes,
+all 84 words, private names, numeric literals, BigInts, ordinary quoted strings,
+template fragments, regular expression boundaries, punctuation, JSX text and raw
+attribute values, plus JSDoc module namepaths. The number scanner takes
+a leading dot only when the next byte is an ASCII digit. `numberLead_iff` proves
+that this dispatch test and the numeric grammar agree.
+The parser accepts `NumericLiteral` tokens
+under its original `primary_expression.integer` ID. The `primary_expression.bigint`
+alternative produces a separate `BigIntLiteral` leaf and preserves the raw spelling.
+
+`make ts-goals` checks the compiler comparison's goal list against Lean's
+`goalNames` and requires a sample for every kind in `tokenKinds`. The current
+ten goals return 157 kinds including EOF. The two remaining spellings,
+`#` and backtick, are tested as incomplete private names and templates.
+The comparison requests each sample at EOF, after trivia and next to a
+competing token. It also checks keyword extensions and every punctuation
+prefix pair. For JSX children it tests the same bytes from the start of
+the trivia and from the first byte after it.
+
+`make ts-scan ONLY=goals` exercises all ten goals in two TSX files and retries
+selected offsets under another goal. In the namepath file, scanning at byte 18
+returns either `module` or `module:pkg.T`. In the first file, at byte 19 ordinary scanning skips a line
+comment through EOF. The JSX child goal keeps the two slashes as text and
+stops at the expression brace. The requesting production selects each goal.
+The scanner carries no mode changes from the previous token. A lookahead
+never records tokens, and a failed speculative read leaves the same byte
+available for another goal. Only the file boundary commits EOF.
+
+`scan_correct` covers the token or diagnostic at every byte offset.
+`scan_valid` proves that trivia and the token cover consecutive ranges
+from the requested byte and that a non-EOF token advances. EOF has zero
+width at the source length and can own trailing trivia. `scan_at_end`
+proves that a read starting exactly there always succeeds with EOF,
+plain flags and no trivia, even for a template continuation or JSX child.
+
+The scanner handles malformed literals, escapes, delimiters and trivia
+under the requested goal. The following decisions belong to later
+productions and checks in the [plan](plans/2026-12-19-full-typescript-grammar.md).
+
+| Batch | Responsible stage | Decisions still needed for the full grammar |
+|---|---|---|
+| 18–19, 34, 59 | Parser | Module reparse, directive prologues, restricted line breaks and semicolon insertion |
+| 22–33, 43–51 | Parser | Identifier roles, regex or division, template escape policy, type splits and expression continuations |
+| 52 | Type parser | Audit the type grammar and all its callers |
+| 60–65 | TSX parser | Tag pairing, name restrictions, container boundaries and ambiguous generic heads |
+| 66–67 | File checks | First violation, strict names, labels, jumps and control flow |
+| 68–69 | Expression and declaration checks | Assignment targets, resource bindings, parameters, class members, modifiers and decorators |
+| 70 | Type, module and TSX checks | Type and declaration restrictions, file suffixes, attribute and container rules beyond duplicate names |
+| 71–73 | Regex checks | Pattern, groups, references, flags, escapes, classes and Unicode sets within the scanned literal |
+| 74–76 | File entry points and comparisons | Compose checks and repeat trace and tree comparisons on the expanded grammar |
+
+`tools/typescript/probe_namepath.mjs` exercises JSDoc-style syntax reachable
+in ordinary TS and TSX files. In `type T = function(module:pkg.T, number): void`
+the compiler's `JSDocNamepathType` has a range but no token children.
+The `jsdocNamepath` goal records a single token from the keyword through the path.
+The first token after `module` uses ordinary scanning with one leading
+asterisk skipped after a line break. A comma, closing brace or EOF here
+leaves the keyword alone. After any other token, `jsdocPathRun` takes
+raw text through the byte before a comma, closing brace, ASCII horizontal
+space or EOF. A closing parenthesis, hash or backtick can belong to the path.
+The parser rejects horizontal space at that boundary. JSDoc comments stay trivia.
+
+The compiler can skip one standalone `*` after a line break while reading
+a JSDoc parameter type. It has already scanned the first token when this
+mode begins. For example, `function(\n*)` has an all-type parameter and
+`function(T |\n* U)` has a union parameter. A nested parameter inherits
+the outermost entry position. After the optional `=`, the enclosing
+mode controls the next read. In `function(T\n* )` the closing parenthesis
+has already been scanned, so the star falls outside the parameter and list spans.
+
+`Form.jsdoc` retains both tokens in the trace and combines their leading
+trivia for line-break decisions. The original trace must replay on the
+original source. For tree comparison, `tools/typescript/jsdoc_trace.mjs`
+checks each skipped star with the compiler scanner, replaces it with one
+space and checks the compiler trees for matching ranges. If the next token
+is another standalone star, the comparison replaces the verified trivia
+before that token with same-width horizontal spaces so the second parse
+keeps the star. An identifier
+after a skipped star can have its full start moved to the token itself.
+
+The path reader distinguishes literal identifier parts from the parts after
+the first escape. Only the former can include hyphens. In `module:x\u{30}`
+the brace closes a valid identifier escape. In `module:\u{30}` the digit
+cannot start an identifier, so the brace ends the path. For a final hyphen
+the comparison scanner appends a comma outside the input to prevent the
+pinned compiler's identifier loop from stalling at EOF.
+The pinned compiler accepts `function(number): void` as a type. In
+`function(x: number): void` it reports TS1005 at the colon after `x`.
+Only `this` and `new` have a named parameter form in this syntax.
+
+Lean groups ordinary punctuation by its first byte in `punctuatorTails`. Each group
+has at most six tails in decreasing order of length, with ties allowed.
+`punctuatorCollisions` lists the 45 proper prefix pairs. The `type_open`, `type_close`
+and `type_prefix` alternatives name the full punctuation spelling before splitting.
+Each sample checks the consumed byte separately from its lookahead. The compiler probes in
+`tools/typescript/probe_punctuation.mjs` exercise all 61 fixed
+punctuation spellings. Ordinary scanning treats a backtick as a template opener and
+`#` as a private name prefix. In ordinary scanning only TSX joins `</`, and both modes leave
+the slash for a block comment in `</*`. A decimal digit immediately after `?.`
+leaves the dot for the number.
+
+`make ts-punct` generates all 58 × 58 ordinary pairs in TS and 59 × 59 in TSX from Lean.
+It compares Lean and Rust with the compiler at both the normal and type delimiter
+boundaries. `punctuator_suffix` proves that the two translated Rust readers agree
+on misses and that a split leaves the unconsumed bytes before the original suffix.
+The low-level punctuator rule sees a slash at the start of a comment. Outside
+JSX child text the scanner consumes that comment as leading trivia before trying punctuation.
+
+In a type, the compiler can take one byte of `<<`, `*=` or `??` and leave the rest
+for a fresh scan. The `*=` rescan reports `EqualsToken` for the raw `*` in
+`let x:*=1;`. The compiler's `getChildren()` can omit that byte and the first
+byte of the other two splits. `compareTrace` accepts a gap only at the corresponding
+type node or type argument list. The ordinary scan must straddle the gap's end
+with the exact two-byte spelling. The trace must still include the first byte
+under the type delimiter goal, with all its leading trivia. See
+`tools/typescript/probe_type_splits.mjs`. Each type close in
+`let x:A<B<C<T>>>=v;` consumes a single `>`. Expression lookahead can instead
+rescan a whole shift or comparison operator.
+`make ts-scan ONLY=punctuation` checks the same offsets under different goals,
+including the bytes that follow a split, JSX tag boundaries and division assignment.
+
+The compiler's regex rescan starts one byte after the opening slash, even in `/=x/`.
+It tracks a single character class. The first unescaped `]` ends that class even
+in a nested Unicode set. Flags extend through literal identifier parts. A Unicode
+escape after the closing slash starts a new token. `tools/typescript/probe_regex.mjs`
+checks those boundaries, including TS1161 at the opening slash on a line break or EOF.
+`probe_regex_checks.mjs` compares the same token before and after the compiler enables
+pattern and flag diagnostics. These later errors do not change the token's extent.
+
+Lean's `regexpLiteral` skips comment openers and records the closing slash separately
+from the end of the flags. `regexpLiteral_longest` bounds every run of body steps
+and flag characters. `regexpLiteral_rebuild` proves that the opening slash, body,
+closing slash and flag ranges reconstruct the original bytes.
+`regexp_literal_boundary` proves those same span, length and reconstruction
+properties for the translated Rust reader. `make ts-regex` compares the five
+Lean and Rust readers with the compiler in both dialects. It also tests misses,
+invalid positions, malformed byte sequences and errors deep inside a literal.
+The offset for an unterminated body, class or escape is the opening slash.
+After leading trivia, the `regex` goal uses this reader for both `/` and `/=`.
+`jsxChild` keeps those bytes in text. The remaining goals read them as punctuation.
+
+After parsing, `Regex.diagnostics` reads each reachable literal inside the two
+ranges determined by the scanner. `Regex.body_before_slash` bounds all body
+units by the closing slash. Both UTF-16 units of an astral scalar retain the
+same UTF-8 byte range. Legacy atoms consume one unit. Unicode atoms consume a
+scalar. When a compiler diagnostic ends inside a surrogate pair, the regex
+comparison includes the complete source character.
+
+Read flags first. The first accepted `u` or `v` selects the mode even when later
+flags conflict. Only `i`, `m` and `s` may change in a group. `Regex.step_progress`
+and `Regex.disjunction_stop` account for empty alternatives and nested groups.
+Legacy lookahead allows quantifiers. Lookbehind never does. Compare decimal
+counts after binary64 rounding. Check references after collecting all captures.
+The pattern checker does not run a regex engine or validate constructor strings.
+
+`make ts-checks` runs `probe_regex_properties.mjs` on all spellings in
+`Regex.PropertyData` and `probe_regex_patterns.mjs` on the scanner cases and
+pattern combinations. Compare the raw errors in scanner order, including
+repeated offsets. The later check suppresses consecutive errors at the same
+start. The file selects the earliest remaining byte across the body and flags.
+`Regex.diagnostics_bounds` proves that every such range stays inside the literal.
+
+The capture name `a\u0062c\u{64}` retains the literal `c` under the same decoding
+rule as identifier names. The pinned compiler sees `abd`. Both files under
+`resources/differences/regex` parse. The reference `\k<abcd>` passes in Lean and
+gets TS1532 in the compiler. The reference `\k<abd>` has the opposite result.
+
+`scan_normal_ne_regex` rules out a regex token on an ordinary scan.
+`scan_regex_miss` proves that after a successful ordinary scan, only a slash
+or slash assignment needs another scan to detect a regex or its lexical
+error. The token can still differ between goals. For example, the regex
+goal reads only the first `>` of `>>=`.
+
+The template probes in `tools/typescript/probe_template_spans.mjs` and
+`probe_template_escapes.mjs` use the pinned compiler. Its first scan at a
+backtick preserves malformed escape spellings and sets `ContainsInvalidEscape`.
+Untagged expressions rescan these escapes with diagnostics enabled. Tagged
+templates keep the spellings. A literal type with no substitutions also keeps
+them, while a template type with placeholders reports the errors.
+
+At the end of a substitution the compiler rescans the closing brace as the
+first byte of a middle or tail. A comment before that brace is leading trivia.
+The same text after it belongs to the literal. Each fragment keeps its raw
+line endings. The cooked value turns CR and CRLF into LF and removes escaped
+line endings.
+
+Lean's `templateLiteral` reads from a backtick or a continuation brace.
+The first scan at a backtick defers malformed escapes until a delimiter is found.
+An untagged continuation reports the first error immediately. In a tagged
+template, `templateEscape` keeps the offending bytes and `TemplateLiteral.flags`
+records the first issue. `templateLiteral_replay` reconstructs the cooked UTF-16
+units from the body range. `templateLiteral_braces` proves that each brace
+delimiting a substitution belongs to exactly one fragment when the surrounding
+ranges cover the rest of the source.
+
+Rust's `scan_template_literal` records the span, opening and closing delimiters,
+escape flags and first issue in one pass. `scan_template_literal_spec` and the
+four fragment proofs cover the raw bytes, brace ownership and the cooked
+UTF-16 value recovered by repeated calls to `replay_template_unit`.
+`make ts-templates` compares Lean and Rust with the compiler in both dialects,
+including all combinations of fixed, braced, hex and invalid escapes in each
+fragment kind. It checks the recovered byte range for each three-digit decimal
+escape prefix against the compiler's diagnostic span.
+
+At a backtick, `templateStart` reports invalid escapes. `jsxChild` reads a
+backtick as text. The other goals allow invalid escapes on the initial scan.
+At a closing brace, only `templateContinuation` and
+`taggedTemplateContinuation` resume a template. The latter preserves invalid
+escapes. Trivia before the brace belongs to the resumed token. If the brace
+is missing at EOF the scanner returns EOF and the parser must diagnose the
+missing delimiter. An unfinished tail of plain text gives TS1160 at EOF.
+Run `make ts-scan ONLY=template` for nested templates, type placeholders,
+competing goals and errors. The initial parser does not yet accept templates.
+
+Lean's `whiteSpaceCodes` covers ASCII and Unicode whitespace, including U+0085, U+200B
+and U+FEFF. `spaceRun` returns the exclusive byte end of the longest consecutive run.
+Lean's `spaceCursor` and Rust's `space_run` implement that same rule in leading trivia.
+U+0085 keeps type arguments on the same line. LS and PS break the line even inside a
+block comment. `make ts-ast ONLY=space` exercises these cases.
+`lineTerminatorCodes` lists the four single terminators LF, CR, LS and PS.
+`lineTerminatorSequence` also matches CRLF and takes
+the longest match, so CRLF counts as one sequence.
+
+Lean's `sourceStart` handles an initial UTF-8 BOM as the start of a whitespace run.
+A hashbang (`#!`) must start at byte zero. Its span ends before the first terminator
+or at EOF. After a BOM the hashbang is misplaced at byte 3, matching the compiler
+when the input text preserves the BOM.
+
+Lean's `conflictMarker` recognizes seven identical `<`, `|`, `=` or `>` bytes at the
+start of a line. A following byte is required and must be an ASCII space except
+after `=`. The diagnostic spans the seven marker bytes. Indentation, a BOM or U+0085
+immediately before a marker prevents a match. `make ts-ast ONLY=conflict` checks the
+first TS1185 diagnostic's exact byte range and markers inside comments or hashbangs.
+JSX text has its own scanning rules.
+
+`Initial.triviaStep` and the translated `scan_trivia` return one whitespace run, line
+terminator sequence, single-line comment, multi-line comment or initial hashbang.
+An initial BOM belongs to the whitespace run. A conflict marker, misplaced hashbang or
+unterminated block comment reports an error. A miss leaves the next token untouched.
+
+`singleLineComment` stops before a line terminator or at EOF. `multiLineComment`
+includes the first closing pair and reports an unterminated comment at EOF.
+Both allow NUL in their bodies. `scan_line_break_iff` proves that a scanned token's
+preceding-line-break flag exactly detects a complete line terminator in its leading
+trivia, including inside a block comment.
+
+The compiler accepts NUL in strings, comments and JSX text. An ordinary source NUL
+is `unexpectedByte` (TS1127). In both modes the scanner reads `<!--` as `<`, `!`, `--`
+and `-->` as `--`, `>`. At statement start `<!--x` gets TS1110 in TS and TS1109 in
+TSX. Both modes accept `x<!--y;` and `x-->y;` as expressions.
+`tools/typescript/probe_trivia.mjs` checks the compiler's answers.
+
+Lean's `jsxDelimiter` chooses between `</`, `<` and `{` in child position.
+It takes `</` even in `</*`. A conflict marker starting with `<` is TS1185
+when reached inside a text run. At the start of a child the delimiter wins.
+`jsxText` preserves spaces, line endings, entities and comment spellings.
+Raw `}` and `>` give TS1381 and TS1382 at the offending byte.
+
+After an opening tag or expression, `jsxText_whitespace` proves that the
+Lean flag is true exactly when the text consists entirely of whitespace
+and includes a line break. A direct scan at byte zero also models the
+compiler's use of UTF-16 position zero to mean no non-space seen yet.
+It flags `x\n` and `π\n` as whitespace and treats `🍐\n` as ordinary text.
+See `tools/typescript/probe_jsx_text.mjs` for both starting positions.
+
+Immediately after an attribute's equals sign, `jsxAttributeString` reads
+raw bytes through the first matching quote. Escapes and entities keep their
+spelling, and line breaks are legal. With a space or comment before the
+quote the compiler falls back to ordinary string scanning.
+`tools/typescript/probe_jsx_attributes.mjs` checks both values and spans.
+
+`make ts-jsx` compares Lean and Rust with the compiler in both dialects.
+Each request checks the delimiter kind and end, the raw quoted span,
+the child text span and whitespace flag, or the first error and byte offset.
+Malformed bytes and invalid positions go directly to Lean and Rust.
+`jsx_text_boundary` proves that a successful Rust read stops before the
+next child delimiter or at EOF. `jsx_text_error` identifies the first
+failing step after a sequence of valid characters.
+
+Run `make ts-scan ONLY=jsx` to compare lexical goals at tag, attribute,
+child and expression boundaries. Use `jsxTag` for hyphenated names.
+`jsxAttribute` uses raw string rules only for an immediate quote.
+`jsxChild` starts at the requested byte without scanning leading trivia.
+In `<A>{/*x*/} // </A>` the block comment belongs to the closing brace
+and the four bytes after the brace form a single `jsxText` token.
+`scan_jsx_resume` proves that every successful Rust child scan starts
+at the requested byte and has empty leading trivia. For any adjacent pair
+in a successfully parsed file, `trace_adjacent` proves that scanning at
+the first token's end under the second token's goal reproduces the second
+token exactly. The initial parser still accepts only self-closing JSX
+elements with expression-valued attributes.
+
+The independent identifier data in `Spec.TypeScript.Lexical.UnicodeData` comes from
+[Unicode 15.1.0 DerivedCoreProperties.txt](https://www.unicode.org/Public/15.1.0/ucd/DerivedCoreProperties.txt)
+under the [Unicode license](crates/seedbed_typescript/grammar/LICENSE-UNICODE).
+`ID_Start` and `ID_Continue` have 660 and 769 merged inclusive ranges. Keep these
+separate from Python's XID tables. Lean checks the bounds, ordering and scalar counts.
+To reproduce the import from the original file, run
+`python3.14 tools/typescript/import_unicode.py DerivedCoreProperties.txt | diff -u lean/Spec/TypeScript/Lexical/UnicodeData.lean -`.
+The importer checks the file's SHA-256 digest before emitting Lean. Normal builds use
+the committed Lean lists and need no copy of the upstream file.
+
+`identifierStartCode` adds `$` and `_` to `ID_Start`. `identifierPartCode` adds `$` to
+`ID_Continue`, which already includes `_`, ZWNJ and ZWJ. Lean proves the ASCII branches
+give the same answers as these definitions. `make ts-unicode` compares Lean, the two
+compiled Rust predicates and the compiler's ordinary ESNext identifier predicates
+at every code point. `is_identifier_part_of_start` proves that every start is a valid
+continuation in the translated Rust.
+Run `make ts-generate` to rewrite `crates/seedbed_typescript/src/scanner/unicode.rs`
+from Lean. The Rust lookup selects one slice of at most 100 ranges before searching
+it. This keeps the translated array length proofs within Lean's recursion limit.
+
+`unicodeEscape` takes exactly four hex digits after `\u` or a nonempty run in braces
+with value at most U+10FFFF. Leading zeros have no fixed limit. `identifierStart`
+and `identifierPart` distinguish literal and escaped characters and retain the escape form.
+Neither accepts a surrogate. A braced escape with no closing brace reports TS1126 at EOF
+or TS1199 before the next character only when the decoded value fits that position.
+Otherwise the identifier stops before the backslash.
+`make ts-unicode` also compares both single-character reads and the general escape
+reader at byte zero and after an astral character in a comment. The compiler scans
+escapes inside string literals to test values outside the identifier character classes.
+Malformed UTF-8 and offsets past EOF go directly to Lean and Rust.
+
+Preserve each literal character between escapes in identifier names, following
+[ECMAScript IdentifierCodePoints](https://tc39.es/ecma262/2025/multipage/ecmascript-language-lexical-grammar.html#sec-static-semantics-identifiercodepoints).
+The [TypeScript 6.0.3 scanner](https://github.com/microsoft/TypeScript/blob/v6.0.3/src/compiler/scanner.ts)
+drops the middle letter in `\u0061b\u{63}` and `\u0069z\u{66}`. We expect the identifiers
+`abc` and `izf`. The compiler sees `ac` and the keyword `if`, respectively.
+`tools/typescript/probe_mixed.mjs` checks the compiler results for both files in
+`resources/differences/identifier` and the intact values in string literals.
+
+`identifierName` reads one start and the longest run of continuations.
+`privateIdentifier` retains the initial hash in the decoded name. The JSX reader
+also accepts literal hyphens after the first character. Each unit keeps its decoded
+scalar, exclusive byte end and escape form.
+Rust's `scan_identifier_name`, `scan_private_identifier` and `scan_jsx_identifier`
+store the source span, escape flags and a compact keyword key. `replay_unit`
+recovers each unit in order from that span. `NamePost` proves exact agreement
+with Lean, including errors and misses. `Spells.unique` proves the source
+and span determine the entire sequence without allocating a decoded string.
+
+`Spec.TypeScript.wordTable` lists 36 reserved words, 9 future reserved words and
+39 contextual words. `keyword` covers the first two classes and `contextualWord`
+the third. Both look up the entire decoded name, preserving its span and escapes.
+Each spelling has its own grammar alternative and a checked lexical sample.
+Rust's `scan_keyword` and `scan_contextual_word` search the same table in
+`src/scanner/words.rs`, generated by `make ts-generate` from Lean. Keys encode
+up to eleven lowercase ASCII letters in base 32 with an initial digit of one.
+Any other name gets key zero. `wordKey_matches` proves that comparison with
+a keyword key is equivalent to comparing the full decoded name. `words_valid`
+checks the order and contents of the translated table. The reader proofs cover
+the token kind, word class, escape flags, source span and decoded sequence.
+`make ts-words` exercises the plain spelling and both escape forms on the first
+letter of every word. It compares all five readers on 456 inputs, including
+nonzero byte offsets, JSX hyphens, private names and near misses. The two
+mixed escape differences use the recorded decoded values. Malformed UTF-8
+and offsets beyond EOF go directly to Rust and Lean.
+
+`Initial.nameLexeme` and Rust's `name_lexeme` carry the fixed and braced escape flags
+through `scan` and the token trace. The ordinary goal reads `#if-x` as the private
+identifier `#if`. The JSX tag goal reads all five bytes as one identifier. Both
+report `#1` at the hash. `make ts-scan-probes` checks all 84 words in both dialects
+after a comment and a line break, including both escape forms.
+A JSX tag or attribute name containing an escape is a syntax error at the name's
+first byte (TS17021). In `<this this={1}/>` the tag is a `ThisKeyword` node and the
+attribute name is an `Identifier`. Both tokens keep the `kwThis` kind.
+
+`Initial.NameRole.accepts` distinguishes ordinary names, property names and
+generic type references. All three accept identifiers. They also accept 48,
+84 and 61 word tokens respectively. The grammar keeps the scanned token's
+original kind and flags. Run `make ts-generate` to update `src/name_role.rs`.
+`NameRole.accepts_spec` proves agreement for every translated role and token
+kind. `make ts-words` compares the roles with compiler parses of each word.
+The Rust generator and the tree comparison tools read the same role flags from
+`tools/typescript/Tokens.lean`.
+
+The full grammar's `identifier_reference` and `label_identifier` rules exclude
+`await` in async functions and `yield` in generators. Both exclusions apply in
+async generators. At parse time `binding_identifier` still accepts all 48
+ordinary word tokens. The parser's `property_identifier` accepts all 84 after
+a dot. The separate `private_name` rule keeps the leading hash in its decoded
+value. The lexical rules are `identifier_name` and `private_identifier`.
+`make ts-tree-probes` runs each parser rule at the byte before its leading
+trivia and compares the selected compiler subtree, flags and token trace in
+ordinary, generator, async and async generator functions in both dialects.
+
+A type annotation can use `if<T>` as a reference. At the start of each type
+argument, `Initial.typeArgument` excludes reserved words used as reference names.
+`Box<if<T>>` and `Box<T, class>` fail this check. `Box<type, as>` passes.
+`typeArgumentName` checks `await` and `yield` in the caller's context before
+`within .type` clears both restrictions. An async generator accepts
+`f<Box<await,yield>>(x)` but rejects `f<await>(x)` and `f<yield>(x)`.
+
+After parsing through EOF, `Initial.finishFile` checks reachable nodes in preorder.
+The first escaped syntax keyword (`const`, `if` or the primitive type `number`)
+produces `syntaxError` at the keyword's first byte (TS1260). The spelling
+`n\u0075mber` is legal as a binding or dotted property. Dotted properties also
+allow escaped reserved words such as `obj.\u0069f`. On well-formed trees,
+`first_keyword_escape_spec` proves that Rust reports the same optional byte
+offset as Lean's `firstKeywordEscape`. For a successful Rust parse,
+`syntax_keywords_plain` proves that when an identifier at a reachable node's
+start spells its syntax keyword, both escape flags are false.
+Run `make ts-ast ONLY=keyword` for the keyword escape fixtures.
+
+Lean defines 24 alternatives across ten numeric rules. `numericLiteral_none_iff`
+identifies the two starts, a decimal digit or a dot followed by a decimal digit.
+`numericLiteral_longest` proves that no successful scan of a source prefix at
+the same byte can reach farther. `numericLiteral_error` and the component theorems
+identify the first failing part. `digits_error` characterizes each separator error
+by the valid digits before it and the bytes at the first malformed separator.
+
+`scan_numeric_literal_spec` and `scan_bigint_spec` prove agreement on every input and
+byte offset. Every goal except `jsxChild` uses the same numeric rule.
+In `1..x` the first dot
+belongs to the number and the second starts property access. A dot followed by a
+decimal digit starts a fraction. Tree projection reads the original span to recover
+the radix, separator and exponent flags, preserving the spelling even if the compiler
+rounds the value.
+
+`make ts-numbers` compares Lean's `numericLiteral` and `bigint`, Rust's `scan_numeric_literal`
+and `scan_bigint`, and a fresh compiler scan at the requested byte. The comparison checks
+the end, radix, separators, fraction, exponent sign, BigInt suffix and first error.
+A leading sign belongs to the parser. After a minus the
+compiler can move TS1121 back one UTF-16 unit, even into trivia. The fresh scan starts
+at the zero. A leading zero followed by octal digits gives TS1121. A run containing
+8 or 9 gives TS1489 unless a malformed fraction or exponent reports an error first.
+At EOF `0x` gets TS1351 at the x. With a third byte in `0x;` the prefix commits and
+the missing digit gets TS1125 at the semicolon.
+
+All three scanners reject the files in `resources/differences/number`. In `1.0n\u{61}`
+and `1e0n\u{61}` Lean and Rust retain the full following identifier `na` and report
+`identifierAfterNumber` at byte 3. TypeScript 6.0.3 drops the initial n while
+decoding the name and treats the one-unit result as a BigInt suffix. It reports
+TS1353 and TS1352 respectively at byte zero. The probes check both answers.
+
+`make ts-oracle` exercises both quotes in ordinary string literals. The compiler
+accepts isolated surrogate escapes such as `\uD800` and keeps the UTF-16 code unit.
+Raw LS and PS remain in the value. A backslash followed by a line terminator
+sequence contributes no units. A raw CR or LF ends an unterminated string.
+
+Lean defines 19 alternatives across six ordinary string rules. The two
+`legacy_escape` alternatives identify the exact extent of an invalid escape.
+`escapeSequence` reports TS1487 for octal and TS1488 for a leading 8 or 9,
+both at the backslash. The escape `\0` is legal when no decimal digit follows.
+
+`make ts-strings` compares Lean's `stringLiteral`, Rust's `scan_string_literal` and
+the compiler in both dialects. Each successful read checks the byte range, delimiter,
+fixed and braced Unicode flags, hex escape flag and every decoded UTF-16 code unit.
+The Lean probe reconstructs the original spelling from both quotes and every
+character span. It also decodes the interior again with `replayString`. Rust stores
+the span, delimiter and flags. The probe calls `replay_string_unit` until it reaches
+the closing quote. `scan_string_literal_spec` proves that these calls recover the
+entire value and that the spans reconstruct the raw bytes. On failure the first
+diagnostic and its byte offset must agree. Malformed UTF-8 goes directly to both
+byte readers.
+
+Outside JSX child text and immediate quoted attribute values the scanner
+reads ordinary strings at a quote. A `StringLiteral` token
+keeps the fixed and braced Unicode escape flags. The full literal reader also
+reports hex escapes. A continued line inside a string does not count as a line
+break in its leading trivia.
+
+`primary_expression.string` produces a `StringLiteral` leaf in either dialect,
+including inside JSX expression braces. The tree comparison checks its raw spelling,
+the value as a list of UTF-16 code units, the absent `singleQuote` field and
+`hasExtendedUnicodeEscape`. Run `make ts-scan ONLY=string` for lexical goals and
+`make ts-ast ONLY=string` for complete files.
+
+Keep raw spelling and decoded value available for directives. In the compiler probes
+in `tools/typescript/probe_directives.mjs`, `"use strict"; let eval = 1;` gets TS1100
+and `"use \x73trict"; let eval = 1;` passes. Inside a function with a default parameter,
+both spellings give TS1346 and TS1347. All three diagnostics come after parsing.
+
+`Spec.TypeScript.lexicalBodies` projects alternative IDs and exclusive byte stops from
+the executable Lean scanner specification. The kernel checks each sample against both.
+Declare token kinds in `lean/Spec/TypeScript/Token.lean`. Run `make ts-generate`
+to update the Rust `TokenKind` enum in `src/token.rs` and the `name` function
+in `examples/ts_scan.rs`. Only these two declarations are generated in those files.
+The Lean bridge checks the translated constructors against the specification
+by name and order before building the mapping.
+
+Lean defines `source_character.scalar` and the `utf8_sequence` alternatives `ascii`,
+`two_byte`, `three_byte` and `four_byte`. The translated Rust `scan_utf8_sequence` returns the
+scalar and its width. `scan_source_character` returns the scalar and the next byte offset,
+with distinct results for EOF, an invalid offset and malformed UTF-8. `validate_utf8`
+checks the suffix from that offset. Its proof identifies the first malformed sequence
+after a valid prefix, including in comments.
+The compiler's `sys.ts#readFile` can replace malformed UTF-8 during decoding. Lean rejects
+it at the first malformed sequence. In-memory sources preserve the initial BOM for byte offsets.
+The valid UTF-8 sequence `EF BF BD` encodes U+FFFD. When this character starts an
+ordinary token the compiler reports TS1490 at byte zero, even after leading trivia.
+Lean and Rust return `nonTextFile` at zero. An escaped spelling or a failed private name
+still gives `unexpectedByte` at the backslash or hash. A literal U+FFFD is data in
+comments, strings, regex bodies, templates and JSX child text.
+Run `make ts-ast ONLY=replacement` for both accepting and rejecting files.
+`make ts-utf8` feeds decimal bytes directly to Lean and Rust and uses Python's strict decoder to check
+the first scalar, its byte width, the next offset and the first error in the whole suffix.
+It also tests malformed files in both modes through the raw and checked parsers.
+
+Keep rule and alternative IDs, dialects and batch owners in `Spec.TypeScript.Inventory`.
+The `ts` dialect includes declaration files, `.mts` and `.cts`. The `tsx` dialect enables JSX.
+`Spec.TypeScript.FileKind` distinguishes the seven file kinds used by the full grammar.
+`ofName` uses the adapter's lowercase suffixes. A `.ts` basename containing `.d.` is a
+declaration, including `style.d.css.ts`. For `.mts` and `.cts` only the exact suffixes
+`.d.mts` and `.d.cts` count. Both module suffixes retain the later restrictions on
+angle assertions and ambiguous generic arrows, including in declaration files.
+
+The compiler probes in `make ts-file-kinds` compare `await(x);` with
+`await(x); export {};`. The export makes the file an external module under the
+pinned profile. Only the nonambient files change from a call to an await expression.
+`reparseAwait` takes both the source's external module indicator and a possible
+top-level await. The initial Rust entry points still take the two scanner modes.
+
+`Context.root` is the script context used by the initial parser proofs.
+`Context.forFile` takes the external module indicator and starts with
+the await flag clear. Keep the original `FileKind` for later suffix checks.
+`Context.enter` changes the
+flags for a nested production and preserves the scanner mode and module
+indicator. The outer context remains available when the production returns.
+
+`Initial.AwaitCursor` retains original statements or selects a second pass in
+await context. In an external, nonambient file, a possible top-level await
+starts a reparse unless the statement already has await context. Resume
+at the next unflagged statement when a new statement ends at its start,
+including leading trivia. On overshoot advance the target once and continue
+reparsing. In `await(x);y;export {};` only the first statement changes context.
+In `await\nx;y;export {};` all three final statements do.
+
+`make ts-file-kinds` compares the cursor with two compiler parses per file.
+The first disables module detection. The second uses the pinned profile.
+The probe supplies the module indicator from the first tree, that pass's
+marks and the final statement ends in bytes. In `await /import.meta/ + x;`
+the first tree contains two divisions and a module indicator. A nonambient
+file gets a second pass in which the divisions and indicator become a
+single regex. The final tree is a script. No third pass follows.
+
+`Full.parseFile` computes the marks from the first tree, including identifier
+spellings, exclusions for names and nested scopes, and each statement's start
+before leading trivia. On a first-pass error in an ordinary file, the parser tries
+the statement with await enabled. If it succeeds, it keeps the original error
+until the module decision. A script still reports the error. A module can replace
+that statement. This covers `await /x/; export {};` without exposing a recovered
+tree. The parser stops at an error that neither interpretation resolves.
+
+`SourceFile.origin` identifies retained and replaced statements. The reachable
+nodes come from the selected statements and the file and EOF nodes.
+`SourceFile.rebuild` proves that replaying the committed tokens, including
+trivia before EOF, recovers the source. After building the full specification,
+run `node tools/typescript/probe_full_tree.mjs files` to compare the first-pass
+markers, selected ranges, final trees, module indicators and scanner traces in
+all seven file kinds.
+
+The compiler can also set an import hint during a failed lookahead.
+In `x < import.meta` both import flags are set even though the final tree
+has no dynamic import. `Full.moduleIndicator` takes the first explicit
+top-level indicator or, in its absence, the first reachable `import.meta`
+in preorder. It replays the identifier span, including escapes. The
+predicate `Full.Node.explicitModule` recognizes top-level static imports,
+export declarations and assignments, external import-equals references
+and declarations carrying the export modifier. An internal alias such as
+`import X = A.B` requires that modifier to count. Neither a dynamic import
+nor `export as namespace Lib` alone selects a module. `make ts-tree-probes`
+compares the statement trees and selected byte range across all seven suffixes.
+
+The `file` result kind records operations on a file's trivia or tree. Each
+`Full.FileBody` carries a sample for every alternative in inventory order.
+`Full.filePragmas` reads triple-slash references and AMD directives from the leading
+comments without removing them from the token trace or opening referenced paths.
+`pragmaPrefix_leading` identifies that prefix with the scanner's leading trivia
+on successful reads. A later trivia error preserves earlier directives.
+
+A reference with `no-default-lib="true"` contributes no file. Otherwise the first
+present attribute in the order `types`, `lib`, `path` supplies the file name.
+An invalid resolution mode reports TS1453 on the type name. A malformed reference
+reports TS1084 over the comment. Reassigning a nonempty AMD module name reports
+TS2458 on the new comment, which supplies the next name even when empty.
+The compiler appends these diagnostics after parser errors, by first occurrence
+of the directive kind and then by source order within that kind. Run
+`make ts-tree-probes` to compare byte ranges, names, flags and diagnostic order
+for TS, TSX and declaration files.
+
+The compiler probes in `tools/typescript/probe_context.mjs` exercise
+function signatures, arrow bodies, class members, conditional expressions
+and JSX containers. Use `await(x)` and `yield(x)` to distinguish a call
+from an operator. Even a plain function can parse `await x` as an operator.
+Type entry clears both flags. JSX containers inherit the restriction on
+`in` from a loop initializer. Parenthesizing the inner expression allows
+`in` there. A static block parses `await(1)` and `return;` with later
+diagnostics TS18037 and TS18041 respectively.
+
+In `crates/seedbed_typescript/grammar/`, `sources.tsv` independently maps compiler functions
+to these IDs. Register explicit alternative names and the translated function in
+`Proofs.TypeScript.implementations`. Run `make ts-generate` to update `manifest.tsv`,
+`results.tsv`, `implementations.tsv` and `theorems.txt`. The grammar check inspects tracked Rust sources
+and Lean checks that the function is defined in `SeedbedTypeScript.Funs`. Only register
+a whole rule in `Proofs.TypeScript.Obligations` once the proof covers all its alternatives.
+Use a helper entry for a theorem outside the grammar. When registering that theorem
+for a rule, keep its fully qualified name, defining module and witness. Keep each alternative in
+`pending_spec.txt`, `pending_functions.txt` and `pending_proofs.txt` until the corresponding
+body, implementation and typed proof are present. The comparison with HEAD detects dropped
+alternatives, removed modes, lost source mappings and previously completed work reopened as pending.
+
+The parser stages in `manifest.tsv` are `initial` for the first verified
+grammar, `full` for a body in the expanding specification, and `shared`
+when both grammars define the same alternative. A shared row separates
+the initial and full edge lists with `|`, in that order. Each grammar
+must resolve its own calls in every supported dialect. Adding a body to
+one grammar preserves the other's coverage. The `ts-ast` fixture suite
+selects the initial grammar, including shared alternatives. `ProofScope.initial`
+uses the alternative labels from `Initial.grammar` for the parser theorems.
+On a shared row, keep the original ID for the initial parser. Track the
+full parser separately as `full/<id>` in `pending_functions.txt` and
+`pending_proofs.txt`. A full-only row uses its plain ID. The specification
+and compiler source lists always use plain IDs.
+
+The full grammar has 623 alternatives across 249 rules. Rust has 59 direct
+rules and 190 recursive entries. The two pending lists now cover 17 file
+operations and 333 later syntax checks. The public file entry points
+`parse` and `parse_checked` still use the initial grammar.
+
+`make ts-generate` writes `src/parser/rule.rs` from the full grammar and
+its result kinds. `RecursiveObligations` derives the remaining rules and
+their exact labels from that same grammar. The generator writes their
+Rust wrappers in `src/parser/recursive.rs`, the proofs in
+`Parser/DriverEntries.lean` and their witnesses in `RecursiveCoverage.lean`.
+Keep all three in sync with the ledgers and the TypeScript translation.
+`Coverage.lean` checks the entry point, rule, labels and theorem statement
+for every recursive wrapper. For example, `file.elements` and
+`full/file.elements` require separate proofs. The two bodies of `type`
+have disjoint labels and keep plain IDs.
+
+`seedbed_typescript.parser.rule.decode_exact` checks that
+each full grammar body has exactly one translated Rust rule ID of its
+declared result kind. `Spec.TypeScript.Full.Stage` selects a closed subset
+for direct Rust calls. Extend `available` only when all calls in the rule,
+including probes, are implemented. Keep the full grammar unchanged when
+expanding this subset.
+
+`full::parse_rule` takes the source, a `full::Parser`, a request and a rule.
+Depth zero reports exhaustion. At positive depth, an unavailable rule
+returns `StageError::Pending` with its exact ID. Only a miss can select
+another alternative or become an absent optional value. Negative lookahead
+restores the live token prefix even on success.
+
+`full::probe_incremental` combines the direct stage with `Full.driverRules`.
+`Full.driver_grammar` proves that this combination is the full grammar.
+`probe_complete_spec` relates the translated Rust call to the Lean evaluator
+and excludes `StageError::Pending`. Use a valid token log, matching dialect,
+a context satisfying `EntryContext` and a machine with `U32.max < Usize.max`.
+A nested JSX entry may need a link to the enclosing tag in the arena.
+Depth exhaustion and capacity failures remain explicit. `callable_exact`
+gives the unique Rust rule ID for each grammar entry.
+
+`full::recursive::parse_file` reads raw elements. A closing brace can end
+the list. `Full.readSourceFile` handles UTF-8 validation, file-level retries
+and EOF. `Full.parseFile` also checks pragmas. `Full.parseChecked` adds the
+later syntax checks.
+
+In a type probe, a missing initializer before a comma or closing delimiter
+can succeed with a zero-width identifier immediately after the equals sign.
+
+Binary levels and comma expressions reuse the same depth for each operand.
+The comma loop can finish with yield operands. Multiplication, addition and
+shifts call the power rule. Relational operators feed equality, bitwise,
+logical and conditional expressions. A disallowed `in` stays unread, even
+when escaped. A selected escaped `in` or `instanceof` fails at its start.
+The same-line `as` and `satisfies` suffixes call the type rule.
+In a conditional, only the true branch restores `in` and clears
+the decorator flag.
+Both branches can finish with generator yields. Template substitutions
+use the expression entry or the type entry according to the enclosing rule.
+Tagged substitutions use their own continuation goal. Each additional span
+reuses the depth of the first span.
+
+The power rule reads its right operand recursively. In `x ** -y` the minus
+is valid. In `-x ** y` the error points to the minus. The first token decides
+whether a power is allowed even when the operand parses as an identifier.
+A prefix update calls the left-hand side directly. A postfix update stops
+at a line break. Await always peeks at the next token, even in an async body.
+
+The angle assertion entry misses in TSX before scanning. In TS, an opening
+angle calls the type rule. For JSX after a unary operator, the first angle
+is enough to try a fragment. At an ordinary update entry, look for a name
+or a closing angle first.
+
+An omitted array element ends where it starts, before the comma's trivia.
+Its separate cursor advances past the comma. An argument allows `in`,
+clears the decorator flag and cannot be an elision. The array list calls
+the element rule at the closing bracket. A miss there ends the list.
+Keep the direct comparisons with the complete Lean tree and the Rust tests
+for closing brackets and trailing commas.
+
+The primary expression reader tries a meta property before a constructor
+on `new`. Constructor lookahead leaves the dot for `new.target`. After a
+valid constructor lead, a missing member reports the end of `new`. A
+following `?.` reports its own start. Keep absent arguments distinct
+from an empty list in the arena and in the projected tree.
+Parentheses preserve their own tree node and enable `in` in the expression.
+
+Member expressions and left-hand sides share a loop over properties,
+bracketed indices, tagged templates, same-line non-null assertions and
+type argument probes. Only the left-hand side consumes calls and tries
+an optional chain. In `new C.x(yield).p`, the constructor owns the arguments
+and the outer left-hand side owns `.p`. The member loop reuses its depth
+for every suffix.
+
+An element access returns the inner expression with a separate cursor
+after `]`. A computed property name includes the brackets in its span.
+Both enable `in` in the expression. In a decorator, leave `[` for the
+enclosing production. A type argument list reads its opening angle with
+the type delimiter goal. In a type probe, each comma hole advances to the
+next item before calling the type argument rule. The expression
+site turns a lexical error into a miss and preserves depth exhaustion.
+
+Property lists and argument lists share one comma loop. A property list
+checks for `@` before every child, including the first. An argument list
+returns the outer parenthesis range and the inner item range separately.
+Spreads create `SpreadAssignment` in objects and `SpreadElement` in calls
+and arrays. In generators, `{...yield}` and `(yield, ...yield)` exercise
+successful lists. Empty and trailing lists still reach the getter or arrow
+rule at the closing delimiter.
+
+For an object binding, try a shorthand name after the optional spread.
+If a colon follows, restore the token prefix and read the property key
+from the start of the name. The colon commits the binding target. A
+computed key calls the expression rule inside its brackets. Probe both
+the property and the enclosing pattern to check the committed token prefix.
+
+The driver loops over a stack of saved continuations. Every child spends one
+depth unit. A sibling reuses the same depth and the same slot. The proof of
+`Delivers.call` works with any valid stack suffix and bounds the slot count by
+the initial depth. `Delivers.doc` saves the reader entry when parsing a
+JSDoc parameter type. Nested reads retain the outer entry. On success
+the outermost reader restores prefix stars in the physical token trace.
+`probe_full_fuel` relates a result other than depth exhaustion to the
+grammar's full fuel bound for an offset at or before EOF.
+
+The direct rule probes in `make ts-tree-probes` compare Rust with Lean and
+the compiler for bindings, references, labels, dotted property names,
+private names, literals, `this`, `super`, `import` and meta properties.
+For a regex the scanner starts again before leading trivia with the regex
+goal. Only the second read enters the token trace. The `import` head peeks
+at the following delimiter before committing. A `super` expression commits
+the keyword even if the delimiter is missing. In a meta property the dot
+commits the required name. A hash name there produces an Identifier node
+and keeps its PrivateIdentifier token.
+
+The direct punctuation probes run in TS, TSX and declaration files.
+The same semicolon produces an EmptyStatement at file scope and a
+SemicolonClassElement in a class. A rest binding and a rest parameter
+each commit a DotDotDotToken. A definite assignment assertion requires
+the exclamation mark to be on the same line, including through comments.
+The type delimiter goal takes only the star from `*=v` in a type.
+The normal goal consumes both bytes for the assignment operator.
+Lean's `assignmentEntries` supplies all 16 assignment spellings.
+
+For `module_export_name`, only a missed name permits a quoted string.
+The `namespace_segment` rule commits the dot and requires a name. The
+returned name excludes the dot, while the trace contains both tokens.
+The single arrow parameter wraps an identifier in the enclosing context.
+After a dot, a property starting on a new line needs another lookahead.
+If another property name follows on that line, `property_access` misses
+and leaves both tokens untouched. This includes private names.
+
+The primitive type reader leaves a dotted name like `number.X` for a type
+reference. It checks for the dot before validating keyword escapes.
+`void` and `this` need no lookahead. An async arrow head checks the escape
+before looking for a line break. A speculative type probe defers the escape
+error. The committed scan still keeps both escape flags.
+
+The `literal_type` reader wraps the literal in a LiteralType node. A minus
+commits only when the next nontrivia bytes start a number. The intervening
+PrefixUnaryExpression spans the minus and operand. The operand keeps its
+own span. A template with no substitutions retains its raw text, cooked
+UTF-16 and escape flags, including deferred escape errors.
+
+After a star, a missing `as` lets a namespace export fall back to a bare
+star export. A namespace import requires `as` there. The import name is an
+identifier reference. An export also accepts quoted names, private names
+and reserved words. Both rules record the star, keyword and name in order.
+
+The mapped type rules `readonly_modifier` and `optional_modifier` return
+`full::Value::At(node, stop)`. In `-readonly` and `+?` the sign is the
+entire node, while the cursor advances past both tokens. A missing second
+token is a syntax error. The unsigned forms consume one token.
+
+For `jsdoc_namepath_type`, the first scan checks the `module` keyword.
+Only the rescan under the `jsdocNamepath` goal enters the trace.
+An extended namepath requires an immediate token boundary. Leading trivia
+on the next token or a lexical error there fails this check at the path end.
+
+The `modifier` reader commits only the keyword. Lookahead checks the next
+tokens before validating escapes. For example, `export default async function`
+allows a line break after `default` and forbids one between `async` and
+`function`. The two context flags distinguish `const enum` from a type
+parameter modifier and keep a static block available to the class parser.
+
+The `qualified_name` rule reads a dot and the right side of a type name.
+A single `<` leaves the dot for the type arguments in `A.<T>`. A type probe
+can return a zero-width missing identifier at the end of the dot. It can
+also keep a private name that ordinary type parsing rejects at its end.
+
+JSX fragments use the entry context for the opening angle and the child
+goal for the closing `</`. Both read `>` under the tag goal. An opening
+angle can start an element instead, so a missing `>` commits only after
+`</`. In a JSX name the colon is ordinary punctuation. It requires a
+second tag identifier. With no colon, `jsx_attribute_name` retries the
+simple identifier and records only that token. Both parts of a namespaced
+name and plain attributes treat `this` as an identifier.
+
+The `jsx_tag_name` rule tries a namespaced name and a dotted name before
+accepting a bare name. In `this.A.this` only the first word is a
+`ThisKeyword`. The two property names use the ordinary scanner goal.
+Each dot commits to another public property. The member loop folds left
+and reuses the same child depth. Its proof bounds the number of remaining
+steps by the remaining byte count. The `jsx_closing_element` reader takes
+`</` under the child goal and one final `>` under the tag goal.
+
+The `break_statement` and `continue_statement` readers try a label only
+when the next token cannot end the statement. A line break inside a block
+comment can end it. The `debugger_statement` reader goes straight to the
+terminator. All three share the terminator check with `export as namespace`
+declarations. The latter can miss until `export as` matches. Only after the
+three keywords match does the reader add them to the trace.
+Direct error probes compare the kind and UTF-8 byte offset with Lean and
+check the specified parse diagnostic against the compiler.
+
+The `entity_name` reader folds qualified names from the left. In `A.B.<T>`
+the tree ends after `B` and the cursor advances past the second dot. This
+rule uses `full::Value::At` so both byte positions survive dispatch.
+
+Import and export specifiers try the type-only alias, value alias,
+type-only name and plain name in that order. In `type as X` the original
+name is `type`. In `type as as Y` the original name is `as` and the specifier is
+type-only. Each miss restores the live token prefix. The import reader
+checks the local binding after choosing a form. An export can use a
+quoted target where an import would report a syntax error.
+
+Named imports and exports store a `full::Items` list of node IDs. The list
+starts just after the opening brace and stops before trivia on the closing
+brace. A trailing comma belongs to the list. The outer node includes both
+braces. Every entry uses the same depth budget. A `from` followed by a
+string ends the list before either token is consumed.
+
+The import clause stores an ordinary, type-only or deferred phase and
+separate optional children for the default name and named bindings.
+In `import type from 'm'` the default name is `type`. A second `from` in
+`import type from from 'm'` makes the first one a type-only default name.
+For import-equals cases the compiler exposes only the binding and phase.
+The direct probes compare those fields and use a matching `from`
+declaration to check the standalone clause tree and trace.
+
+The `modifier_list` reader returns `full::Value::Items` with at least one
+modifier. Its span starts before leading trivia and ends on the last keyword.
+Each modifier uses the same child depth. A second `static` stays available
+as a member name. In class modifier context the reader also stops before a
+static block. Direct probes compare each group between decorators with the
+compiler's modifier array, including token flags and the list's byte range.
+
+`make ts-tree-probes` also compares the 17 file operations in both modes and
+the whole-file witnesses in `crates/seedbed_typescript/resources/full/`.
+Each row of `full/cases.tsv` names a committed alternative and its UTF-8 byte
+range. One file can witness many alternatives. The 348 files cover 587 TS and
+620 TSX pairs, including 24 zero-width matches. A separate TSX probe compares
+the direct self-closing entry with the selected opening tag in `<C<T>/>`.
+The 65 initial pairs remain covered by `make ts-ast`.
+
+After building the TypeScript probe dependencies, use
+`ONLY=jsx node tools/typescript/compare_witnesses.mjs` to select a group,
+rule or numbered case. To propose a new set of files, run
+`node tools/typescript/gen_witnesses.mjs target/new-full` with a fresh output
+directory. It uses compiler-accepted inputs from the comparison examples,
+collects marks from Lean's final file pass and favors inputs covering the most
+remaining pairs. Review changes to sources and ranges together before replacing
+the committed suite. The regular comparison always reads the committed files.
+
+`Spec.TypeScript.Initial.resultKind` assigns a result to each rule. Its
+`denote` function determines the return type of `Grammar.body Value r`.
+Use `action` to build a result from the typed children of an alternative.
+The file rule returns a statement list. The file entry point adds EOF
+and constructs the source file. Delimited lists retain both the outer
+and inner spans. Lexical rules and later checks have separate entry
+points and cannot return a parser value.
+
+The `access` result describes one operation on an expression. An
+`AccessStep` pairs that operation with its exclusive end. The `chain`
+result keeps a `?.` node, a required first step and a list of implicit
+continuations. The ordinary and constructor suffixes use the same
+step type. An empty chain cannot be constructed.
+
+`make ts-grammar` checks the result of every rule against the phase of
+each completed alternative. `make ts-ast` checks each projected rule
+result against `results.tsv` before comparing it with Rust. For a chain
+of suffixes the result belongs to the entire invocation.
+
+`Initial.Graph.describe` collects typed edges from each grammar body.
+`peek` returns the scanned token, including EOF and its leading trivia,
+without advancing the cursor or adding to the trace. It propagates lexical
+errors. Use `look` for positive lookahead and `negative` for its complement.
+Both discard any consumed tokens and marks. During speculation, a lexical
+or syntax error acts as a miss. Pending rules, exhausted depth and lack of
+progress propagate through both operators and through `attempt`.
+
+`Spec.TypeScript.Combinators` proves the shared evaluator laws used by
+the Rust bridge. `ReplayEval` proves that replay of a speculative parse
+at the same position and context recovers the raw reply, including the
+original diagnostic. A larger depth gives that same reply when the
+first probe did not exhaust its budget. The initial type argument rule
+uses negative lookahead to exclude reserved reference names.
+
+`Repeated` records each advancing step and the final miss. A run with
+`n` items consumes at least `n` bytes. `Form.foldLeft` combines these items
+with a required head in source order. `Form.separated1` keeps each paired
+separator and the optional trailing separator. `Form.commaItems` records
+the list's inner byte range and controls empty lists and trailing commas
+independently. `Form.delimited` commits after the opener. Wrap it in
+`attempt` when a failed list should allow another parse.
+
+`Form.through done item` consumes a nonempty sequence through the first
+item satisfying `done`. It never probes past that item. An earlier miss
+propagates, so use `cut` on the item to require a terminator after a
+committed opener. `Through.last_done` identifies the final item and
+`Through.segment` proves that the concatenated token trace covers the
+consumed bytes. `gatherThroughRequests_hit` counts exactly one step per
+item. The scanner cost of each step is tracked separately.
+
+`Form.suffix` parses the head once. A predicate on the context and head
+decides whether to try the tail. Skipping it costs no scanner requests.
+Skipping and an ordinary miss both preserve the head's cursor and trace.
+Other failures propagate. The grammar graph marks only the tail's edges
+with `suffix`. See `Spec.TypeScript.Suffix` for the evaluator laws.
+
+`Form.validate` checks a successfully parsed value in its context.
+Returning `some p` reports a syntax error at byte `p`. Returning `none`
+preserves the value, cursor and trace. Validation adds no scanner calls.
+An ordinary choice propagates the error. A surrounding `attempt` allows
+another alternative. Use `guard` when a failed condition means a miss.
+
+`Initial.Cost.fileRequests` models scanner requests for one evaluation
+of `runFile`, including probes, retries, the last failed repetition and
+the EOF check. It uses the evaluator's replies to select the same branches.
+The count excludes the work of computing the measurement itself. See
+`CostExamples.lean` for direct runs at depth 64. In the initial TSX grammar,
+`x;` makes 21 requests and commits three tokens including EOF.
+`f<A<B>>(x);` makes 45 and commits twelve.
+
+`Cost.fileRequests_bound` gives a conservative upper bound of
+`factor ^ depth + 1`. The factor is at least one. It bounds every rule's
+width by counting terminals and references on both branches of a choice
+and allowing one more repetition attempt than the source length in bytes.
+It doubles the resulting width to cover JSDoc parameter types. Each
+terminal there can make one extra request for a leading asterisk.
+Measure ambiguous prefixes separately as the grammar grows.
+
+`Graph.closed g keep` checks that each selected rule has a body with
+distinct labels and every call stays in the selection. This includes calls
+inside lookahead, optional branches and retries. `Graph.run_congr` proves
+that changing the remaining bodies preserves each selected rule's full
+reply at every depth. `GraphSlice.lean` checks the initial parser and
+proves that direct runs of its type grammar agree with that parser.
+
+`Spec.TypeScript.Full.Tree` defines the growing full grammar's node kinds.
+Each `Kind.layout` determines the types and order of its fields. A required
+child, an optional child, a list and an optional list are distinct. Store
+the list's inner byte range and trailing comma even when it contains holes.
+`Fields.child_lt` proves that every visited child is smaller than the fields
+that contain it, independently of the node kind.
+
+`Form.mapWithContext` passes the current scope to a tree action without
+changing the trace. `Node.inContext` stores the seven parser flags from
+`Flags.ofContext`. The `with` body sets `inWithStatement` even for nested
+functions. The operand of `with` keeps the enclosing scope. Optional
+chains have a separate flag and identifier escapes follow the source.
+
+`make ts-tree-probes` exports the layouts and 31 hand-built Lean trees
+to compare with the compiler. Check raw field keys as well as child order
+from `forEachChild`. Test mutations of both nodes and lists. These samples
+exercise the tree schema before the full grammar can parse the files.
+
+`Node.functionType` and `Node.constructorType` preserve the difference
+between an absent type parameter list and an empty `<>`. Both require
+a parameter list and a return type. The `abstract` token of a constructor
+is the single child in its modifier list. The list starts before leading
+trivia and the token starts after it. The `new` keyword has no child.
+Neither node carries type arguments.
+
+The tree for `f<T>` has an `ExpressionWithTypeArguments` wrapper.
+`Node.callTarget` moves the type list to an immediately following call,
+tag or constructor. An explicit `?.` keeps the inner wrapper, so the
+call in `f<T>?.(x)` has no type list of its own. In `f?.<T>(x)` the
+call owns the list and the question dot precedes it in child order.
+`Suffix.instantiation_eq_iff` recovers the base, type list, ending byte
+and flags from a standalone instantiation.
+
+Template fragments retain their complete spelling, the raw body without
+delimiters, the cooked UTF-16 units and the four template flag bits.
+`replayTemplateLiteral_of_scan` proves that replay of the exact span
+recovers the same fragment for tagged and untagged scans. A braced
+Unicode escape adds the field `hasExtendedUnicodeEscape` with value
+`true`. Otherwise the field is absent. The tree probes check the own
+keys and rescan each fragment in its enclosing template's lexical goal.
+
+`Full.templateExpression` reads an ordinary template under `templateStart`.
+Each substitution permits `in` and comma expressions. The following
+`templateContinuation` starts before any trivia on the closing brace.
+The brace belongs to the fragment. `templateExpression_hit` proves that
+the committed tree and trace of a substituted template contain a head,
+one expression for each middle and exactly one final expression and tail.
+Nested templates finish their own tails before the outer scan resumes.
+
+`Full.templateLiteralType` uses the same scanner goals for a head and
+its continuations. Each substitution calls the type grammar.
+`templateLiteralType_hit` proves that every type is followed by a
+middle or a tail and that the tail ends the list. A type with no
+substitution uses `literal_type.template` and keeps the ordinary
+scanner's deferred escape errors. The tree probes exercise nested
+templates, mapped key remapping and conditional types with `infer`.
+
+`Full.taggedTemplate` starts with the normal scanner and resumes with
+`taggedTemplateContinuation`. `taggedTemplate_hit` proves the same pairing
+of expressions and fragments under those goals. Invalid escapes survive
+in the tagged fragments. An untagged template inside a substitution
+still reports its own escape errors. A tag can follow a line break,
+another template, a call or a type argument list.
+
+`Full.typeRule` clears the enclosing await and yield flags. The eleven
+primitive keywords produce leaves. Ten of them defer to a
+qualified name when a dot follows, even across trivia. That decision
+precedes TS1260 for escaped syntax keywords. `void` always stays a
+keyword. `this` produces a `ThisType` leaf. Each literal type contains
+one child. For `-1n` that child is a prefix expression with a BigInt
+operand. Template literal types without substitutions keep invalid escapes.
+The type probes check complete subtrees, token traces and marks inside
+ordinary declarations, loops and async generators.
+
+`Full.functionType` accepts a leading type parameter list or a
+parenthesized signature. After `(`, either `)` or `...` commits to a
+signature. After `this` or a binding name, the deciding tokens are
+`:`, `,`, `?`, `=` or a closing parenthesis followed by `=>`.
+A line break before the arrow is allowed. The lookahead parses a
+binding pattern speculatively. In `([T?])` it fails and leaves the
+grouped tuple type intact. In `([x]) => T` only the committed parse
+contributes a binding pattern to the trace.
+In `f<<T>(x:T)=>T>(g)` the type argument list opens under the type
+delimiter goal and the inner type parameter list opens under the
+normal goal. The compiler can omit the first `<` in its children.
+Check the full `<<` spelling and require both tokens in the trace.
+
+`Full.constructorType` recognizes `new` and `abstract new` before the
+conditional type grammar. The two words may cross a line break.
+The lookahead checks for `new` before enforcing the spelling of
+`abstract`. An escaped `abstract` can still name a type.
+The parameter list uses an ordinary function context. The return
+type after `=>` permits a predicate or a nested conditional even
+when the constructor appears in the bound of another conditional.
+
+`run_keyword_type` reduces the eleven alternatives to one token lookup
+and at most one following scan. Outside diagnostic lookahead,
+`keywordType_hit` requires a plain spelling. `keywordType_dotted` proves that every token except
+`void` misses this rule before a dot. `run_literalType_negative`
+identifies the signed literal's two tokens and exact child, or the
+miss or lexical error after the minus. `parenthesizedType_hit` gives
+both directions of the grouping rule, including the inner trace.
+
+`Full.postfixType` folds same-line brackets, `!` and `?` over a primary type.
+`A[][T]` indexes the array and `A[T][]` forms an array of the indexed
+type. A line break before `[` ends the type. Line breaks inside the
+brackets are allowed. The index guard recognizes a type start, including
+a signed literal or a nested parenthesized type. In `A[-x]` and `A[(+1)]`
+the array rule expects a closing bracket at the first interior token.
+`indexTypeStart_hit` proves that the guard consumes no input or tokens.
+`postfixType_order` and `TypeSuffix.spans` give the increasing ends
+of all intermediate nodes. During diagnostic lookahead a missing `]`
+can be inserted before the next token, including a conditional separator.
+The strict rule always requires the real closing bracket.
+
+In `T![]?` the array contains a non-nullable type and the array itself
+is nullable. Both JSDoc nodes have `postfix` set to true. A single `?`
+stays available for a conditional when a type can follow. In
+`x as T? -1 : y` the expression branches on `x as T`. In `x as T? - y`
+the subtraction follows an assertion to `T?`. Neither `??` nor `!=`
+splits at a type suffix.
+
+For JSDoc type nodes the compiler's `getStart` stops at a leading
+comment. In `/*🍐*/ T![]` that places the child `T!` before its parent
+array. The full tree projection uses `skipTrivia` at the JSDoc node's
+`pos` to find the first syntax byte. For a suffix this must equal the
+operand's start. Marks and token trivia still cover the comment.
+
+`Full.jsdocAllType` consumes the star in `let x:*=1`. A prefix question
+mark also uses the type delimiter goal. In `??T` each `?` starts a
+separate nullable type. The combined assignment token `??=` stays intact.
+Before a comma, closing brace, closing parenthesis, closing angle,
+equals sign or single bar, `?` produces a `JSDocUnknownType` leaf.
+Otherwise it takes a complete type as its operand. A prefix `!` takes
+only a primary type, so `?T[]` wraps the array and `!T[]` wraps its
+element. In this position `keyof`, `readonly`, `unique`, `infer` and
+`new` can start ordinary references. Both prefix wrappers have
+`postfix` set to false.
+
+`Full.jsdocFunctionType` selects a signature when the token after
+`function` is an opening parenthesis, even across a line break.
+Otherwise the word forms a type reference on its own. In that case
+the parser leaves a following dot or argument list untouched.
+The signature can end after the closing parenthesis or continue
+with a colon and a return type or predicate.
+
+`Full.jsdocParameters` clears the yield and await flags for the list.
+Each parameter holds a type or type predicate. In `function(...T=)`
+the optional wrapper contains the variadic wrapper around `T`.
+The parameter's rest token, question token and initializer stay absent.
+In `function(this:T, new:U, V)` the first two names are identifiers,
+and the last parameter contains only the type `V`.
+
+`Full.firstJSDocIssue` checks the parsed tree in preorder.
+In ordinary TypeScript a JSDoc-only type gets TS8020. A dot before
+type reference arguments in `F.<T>` gets the same code at the dot.
+A prefix `?` or `!` gets TS17020 and a postfix one gets TS17019.
+The optional tuple member in `[number?]` is legal. The tree comparison
+checks the first such diagnostic after parsing. Unresolved names
+have no effect on this check.
+
+`make ts-tree-probes` requires a matching tree, token trace and derivation
+in both TS and TSX for all 24 regular type node kinds and eight JSDoc
+type node kinds reachable in source files. A type operator can take
+`new` as a reference name in `keyof new`. A standalone `new` in type
+position starts a constructor signature.
+
+`tools/typescript/type_callers.mjs` records 67 uses of eight type entry
+points in 47 compiler parser functions. Each row gives the caller, a
+Lean witness in `sources.tsv` and the uses in source order. Parentheses
+mark a direct call. A bare name is passed as a callback. A batch number
+marks a caller awaiting its full grammar body. Only the JSDoc comment
+parser's augmentation helper is excluded. `make ts-grammar` checks the
+calls against the pinned compiler and the witnesses against the manifest.
+
+`Full.declaration` recognizes type aliases, interfaces, enums, modules, static
+imports and exports. Bare `type`
+and `interface` require a name on the same line. `declaration_rollback`
+proves that a failed prefix leaves the cursor, token list and marks
+unchanged. After `declare type` the declaration has already committed.
+A line break before its name gets TS1142. A `declare` modifier sets the
+ambient flag on the declaration, its contents and each modifier root.
+
+`type X = intrinsic` has an `IntrinsicKeyword` body. In `type X = intrinsic.T`
+and `let x: intrinsic` the name belongs to a type reference. An interface
+stores its members directly. The shared heritage rules reuse an existing
+expression with type arguments in `extends A<T>, B`. Immediately before
+the opening brace in `extends A<T> {}`, the expression stops at `A` and
+the heritage rule reads the type arguments. The compiler comparison
+checks the different goals at the closing angle. It also checks that
+`interface I implements A {}` parses before getting TS1176.
+
+`Full.enumMembers` clears the yield and await contexts while reading
+the list between braces. The enum name retains its outer context.
+`enumMember_hit` proves that an initializer permits `in`. A trailing
+comma belongs to the member list. The parser preserves private names.
+The compiler reports TS18024 on the name in a later pass.
+`Full.Node.privateEnumNames` collects those name spans in preorder,
+including members of enums inside nested module blocks.
+
+`namespacePart_chain` describes each nested declaration in `namespace A.B.C {}`.
+The nested declarations start at `B` and `C` and end at the same closing
+brace. Only the outer declaration takes modifiers. The `Namespace` flag
+follows the keyword throughout the chain. Quoted modules and global
+augmentations can end at a terminator. Named modules require braces.
+
+Ordinary blocks and module blocks share `Full.statementList`. It currently
+accepts empty statements, nested blocks, declarations and expression
+statements. Only ordinary blocks record a line break after the opening
+brace. The compiler comparison checks nested declaration marks, list
+bounds and automatic semicolons in TS, TSX and declaration files.
+
+`Full.importPhase` reads an ordinary, type-only or deferred clause.
+`import type from 'm'` binds the name `type`. In `import type from from 'm'`
+the name is `from`. Within braces, `type as X` renames a value while
+`type as as X` renames a type. `clausePart_hit` and `specifierParts_mark`
+relate these decisions to the imported names and derivation.
+Keep `import defer 'm'` distinct in the trace even though the tree has no clause.
+`import('m')` and `import.meta` remain expressions.
+Before a single `<`, an internal import-equals reference consumes a final
+dot without extending the name. The dot in `import A = B.` belongs to the
+declaration if the next line starts with `<T>x` in TS or `<T/>` in TSX.
+
+`Full.exportValue` and `Full.exportPart` enable await while parsing the
+children and restore the original context on the parent. A default interface
+has export and default modifiers. A default expression has an `ExportAssignment`
+node whose `isExportEquals` field is `undefined`. Only `export = value` sets it to true.
+
+Static module attributes include the keyword in their range. The compiler
+fields `assertClause` and `attributes` refer to the same node. Traverse it once.
+The `with` clause on an import may follow a line break. An import's `assert`
+and both spellings on a re-export must start on the same line as the preceding
+token. `Node.reExport_attributes` requires a module specifier whenever a
+re-export carries attributes. The comparison in `tools/typescript/module_marks.mjs`
+checks the committed alternatives and byte ranges of these forms.
+
+`Full.typeOperator` nests `keyof`, `unique` and `readonly` from right to left.
+In `keyof T[K][] & C` both brackets belong to the operand of `keyof`.
+In `(keyof T)[K]` the index applies to the whole parenthesized type.
+`typeOperator_foldr` proves that each prefix consumes one level of depth
+and wraps the result of the remaining operators in source order.
+`typePrefix_hit` requires a plain spelling in the strict grammar.
+In `f<keyof .X<T>[]>(x)`, diagnostic lookahead can supply a missing name
+before the dot, then read the nested arguments and the array brackets.
+Strict replay reports TS1110 at the dot. `missingTypeName_strict` proves
+that a missing name can never enter a successful ordinary parse this way.
+
+`Full.typeSeries` groups intersections more tightly than unions.
+Each level produces one flat list. A leading separator creates a
+list even for one member. `TypeSeries.build_singleton` proves that
+the result equals its first member exactly when no separator occurred.
+The list starts before leading trivia. The node starts at the first
+separator or the first member. The `leading` mark includes the first
+member in place of a `first` mark. Each `more` mark starts before the
+next separator's trivia and includes the following member.
+
+After a leading or repeated separator, `Full.ungroupedCallable`
+parses a function or constructor type before reporting TS1385–1388.
+Errors inside the signature take precedence. In `A | /* */ () => T`
+the error starts at byte 3, before the comment. In `A | () => ;`
+the missing result is the first error, at the semicolon.
+Parentheses around the entire signature allow `A | (() => T)`.
+Diagnostic lookahead keeps the bare signature long enough to decide
+whether to commit to type arguments in an expression.
+
+In `f<A |>(x)` the type argument probe can insert a missing member
+at the closing angle. The strict replay reports TS1110 there.
+`missingConstituent_strict` excludes this insertion outside the probe.
+In `f<A | B>+x` the plus vetoes the type arguments. The ordinary
+expression keeps the bitwise operator. A doubled `||` or `&&` stays
+one token in either context.
+
+`Full.conditionalType` takes `extends` only on the same line as the
+preceding union. Its bound disallows another conditional at that level.
+Parentheses, type arguments and indices inside the bound re-enable
+conditionals, as do both branches. In `A extends keyof B | C ? X : Y`
+only the union and `keyof` nodes carry the restricted context flag.
+The `extends` mark starts at the end of the check type and includes
+both branches. In `A extends B ? C : D extends E ? F : G` the false
+branch contains the second conditional.
+
+`Full.inferType` binds one name. In `infer U extends A ? X : Y` the
+question mark makes the constraint probe rewind. The conditional then
+takes `extends A`. In `T extends infer U extends A ? U : never` the
+restricted context keeps the constraint on `U`. The `InferType`, its
+`TypeParameter` and the name carry that context. The parameter mark
+ends just after the name. The separate constraint mark includes the
+second `extends` and its type. A line break before `extends` permits
+an inference constraint but prevents a conditional.
+
+After a line break, the inference probe tries the bound with diagnostic
+recovery enabled. When a question mark follows that bound, the probe
+discards the constraint, including any diagnostics. For example, in
+`let x:infer U\nextends B. ? Y : N` the type stops at `U`. The compiler
+reports TS1128 at `extends`. Without `? Y : N` the strict parse reports a
+missing name after the dot. `inferConstraint_rollback` restores the byte
+offset and the empty trace. The probe cannot enter itself recursively.
+
+`Full.tupleType` preserves an empty list in `[]` and the final comma in `[T?, ...U?,]`.
+The first element becomes an `OptionalType`. The second is a `RestType` with
+a nullable child. Only an outer postfix nullable node becomes optional.
+`postfix_type.nullable` consumes the question mark. The zero-width
+`optional_type.question` records the conversion at the end of the element.
+`tupleItem_single` proves that a strict parse requires a comma between
+elements. The diagnostic probe can advance over a missing comma in
+`f<[T U]>(x)` so that strict replay reports TS1005 at `U`.
+
+The tuple label probe looks through optional dots, one identifier or
+keyword and an optional question mark to the colon. The surrounding
+list tests the first token as a type start. This admits `[...if:T]` and
+rejects `[if:T]`. In `[...x?: T?]` the dots and first question mark are
+children of the named member. Only the second question mark belongs to
+the type. The parser preserves misplaced markers for later checks.
+
+In an ordinary type, `this is T` requires `is` on the same line as `this`.
+The assertion form requires a name or `this` on the same line as `asserts`.
+The optional `is T` can start on the next line, even in `asserts this\nis T`.
+`asserts` alone and `asserts<T>` remain type references.
+`assertsAhead_hit` characterizes the two-token lookahead and its empty trace.
+The type grammar records these predicates wherever they parse. A later check
+can restrict their placement.
+
+`Full.typeOrPredicate` tests an identifier followed by a same-line `is`
+before parsing a general type. In a return annotation, `asserts is T` has
+the parameter name `asserts` and no assertion modifier. A nested function
+inside an async generator retains the outer yield and await flags on the
+named predicate and its parameter. Its target type clears both flags.
+`typeOrPredicate_result` proves that a failed guard parses a general type
+at the original byte, while a matched guard commits to the predicate.
+
+`Full.signatureReturn` includes the arrow or colon in its mark. Its result
+node starts after the delimiter and any leading trivia. `returnAfter` lets
+each caller require its own delimiter. Both forms enable conditional types
+without clearing yield or await before the predicate test. In
+`A extends () => T extends U ? X : Y ? B : C` the return type consumes
+the first pair of branches and leaves the second pair to the outer type.
+
+`Full.thisParameter` builds an `Identifier` from the `kwThis` token.
+Both fixed and braced escapes can spell this name. The parameter and its
+name inherit the function's yield and await flags. `Full.annotation`
+includes the colon in its mark and calls the type grammar directly.
+The type clears both flags and checks its own syntax keywords for escapes.
+In `function f(thi\u0073: thi\u0073);` only the second escape gets TS1260.
+
+The compiler uses the same `Parameter` shape for ordinary parameters
+and JSDoc-style function types. Only a JSDoc function type can omit
+the name. `Node.parameter` and `Node.thisParameter` always supply one,
+and `applyParameterModifiers` preserves it. The tree comparison rejects
+an absent name under any other parent.
+
+`Full.typeOperandBoundary` includes the initializer's `=` and the signature's
+`=>`. During type argument lookahead an omitted annotation target leaves
+these tokens available to their callers. The same applies inside a union,
+type operator, predicate, function result or conditional branch.
+In `f<(x:=1)=>T>(x)` the probe reads the initializer and the arrow, then
+strict replay reports TS1110 at the equals sign. `annotationTarget_probe`
+proves that the missing type has zero width and contributes no trace.
+`annotationTarget_strict` reduces the ordinary target to the type rule.
+
+`Full.parameter` reads any modifiers and decorators in source order before
+trying the `this` parameter. The node starts at the first decorator or
+modifier when present. Its modifier list starts before leading trivia.
+In `@d export @e readonly x` all four entries belong to that list.
+A second `static` ends the list even across a decorator group. For example,
+the final `static` names the parameter in `static export @d readonly static`.
+`modifierGroups_hit` records the full list span and proves the list is
+nonempty. Its `GroupOrder` witness bounds each entry within the list,
+keeps successive spans disjoint and limits the whole list to one `static`.
+A modified `this` reports TS1433 at the start of the list after parsing its
+annotation. In `function f(@d this:);` the missing type gets TS1110 first.
+
+The ordinary binding mark includes any rest token and ends at the name
+or binding pattern.
+The optional marker, annotation and default have separate marks.
+`...x?: T[] = a` parses with all five children. Later checks decide
+whether the combination is legal. When an initializer is missing,
+the error points past trivia at the next token, as in `x = /* */ )`.
+
+During type argument lookahead an initializer can have a missing expression
+before a comma or closing `)`, `]` or `}`. The inserted identifier has
+zero width just after `=`. A greater-than token can belong to a comparison
+inside the initializer, so it stays with the expression parser.
+In `f<new ([x=])=>T>(x)` the constructor already requires parameters and
+strict replay reports TS1109 at `]`. In `f<([x=])=>T>(x)` the parser must
+first decide whether the pattern starts a function type. During this
+lookahead `completeParameterName` rejects a binding tree containing a
+zero-width identifier. The generic call probe then fails.
+
+After `...` the probe can supply an empty name or consume a private name.
+An optional parameter with no name must consume its question mark.
+In `f<(x,?:T)=>T>(x)` strict replay reports TS1003 at the question mark.
+In `f<(x,:T)=>T>(x)` the probe stops before the colon and the call fails
+to match. A private name cannot start the first parameter during function
+type lookahead. In `f<new (#p)=>T>(x)` the constructor already requires
+parameters, so strict replay reports TS18009 at the hash.
+
+After a modifier or decorator the probe can keep the prefix and supply
+an empty name. In `f<new (@d?:T=1)=>T>(x)` it also consumes the optional
+marker, annotation and default. Strict replay reports TS1003 at `?`.
+With no prefix, a reserved modifier word that cannot name the parameter
+(`const`, `default`, `export` or `in`) consumes one token before the same
+suffix. An ordinary parameter always gets the first attempt.
+
+`Full.parameterList` takes the function's parameter context from its caller.
+Entering `.parameters` saves the enclosing await flag in `parameterOuterAwait`.
+The `.parameterModifiers` scope restores it and keeps the new function's
+yield flag. In `async function* f(@d x = y) {}` the decorator has only
+the yield flag. The binding and initializer have both flags. Entering
+`.parameterBinding` also clears the top-level flag. Each nested signature
+saves its own enclosing await flag.
+
+The outer span includes both parentheses. The inner span starts after the
+opening parenthesis and ends before trivia on the closing one. In `( /* */ )`
+both inner offsets are 1. A trailing comma belongs to the inner span.
+The parser preserves repeated `this` parameters and nonfinal rests.
+An extra comma in `(x, /* */ ,y)` reports a syntax error at byte 10.
+
+During type argument lookahead, `Full.probeParameterList` requires a real
+opening parenthesis. It can continue past a missing comma and supply a
+missing closing parenthesis before the arrow. In `f<(x:T y:U)=>T>(g)` the
+strict replay reports TS1005 at `y`. A token such as `1` can start a type
+but leave the parameter parser at the same byte. The probe consumes that
+token alone. In `f<(x,1)=>T>(g)` this reveals the closing parenthesis and
+the compiler reports TS1003 at `1`. In `f<(x,1,y)=>T>(g)` the second comma
+stays available to the outer list and the generic call probe fails.
+`probeParameterStep_hit` proves which tokens each step consumes.
+`parameterList_hit` still requires real separators and delimiters in strict mode.
+
+`Full.decoratorList` requires at least one decorator and keeps them in
+source order. Each decorator node starts at `@` and retains the caller's
+flags. Only its operand enters decorator context. In `@d[x]: T` the
+decorator ends after `d`, leaving an array binding for the parameter.
+In `@d?.[x] y: T` the optional access belongs to the decorator. In
+`@(d[x])` the parentheses clear decorator context for the inner expression.
+Call arguments also clear that context.
+
+`Full.modifier` reads one of fifteen keywords. By default `const` is a
+modifier only before `enum`, even across a line break. In `export const x = 1`
+the modifier list ends at `export`. The `.typeParameterModifiers` scope
+instead uses the same lookahead as `readonly`, so `<const T>` accepts
+`const` as a modifier only when `T` is on the same line. This scope ends
+before the name and constraint.
+Check the following tokens before reporting an escaped modifier. The
+spelling `o\u0075t` can name a parameter by itself. Before `T` it acts as
+a modifier and gets TS1260. Most modifiers require a same-line follower.
+`static`, `export` and `default` can cross line breaks. After `default`,
+the pairs `async function` and `abstract class` still need both words
+on the same line. `modifier_hit` proves that successful lookahead leaves
+only the keyword in the trace.
+
+`Full.typeParameters` opens with an ordinary `<` and closes with a single
+`>` under the type delimiter goal. In `type A<T extends F<B>=C>=T` the
+first equals sign starts the parameter default and the second starts the
+alias definition. A plain parameter mark covers just its name. The
+constraint and default have separate marks and separate optional fields.
+The parser keeps empty lists, trailing commas and required parameters
+after defaulted ones for the later grammar checks.
+
+The modifier list starts before the first keyword's leading trivia and
+ends before the name's leading trivia. The parameter node itself starts
+at the first keyword. In `<in out>`, `out` names the parameter. In
+`<in out T>`, both words are modifiers. A second `static` ends the list
+before the parser checks for an escape in that keyword. In
+`<static st\u0061tic extends T>` the escaped word is the name.
+
+After `extends`, `-1` is a literal type while `+1` and `-x` are unary
+expressions. In `<T extends +1 = X>` the compiler visits `X` before `+1`.
+The Lean tree follows this field order. The marks and tokens follow source
+order. TypeScript 6.0.3's `getChildren` throws on this combination.
+For token comparison only, `sourceChildren` gives the compiler a shallow
+copy with those two children in source order. The tree comparison still
+uses the original node.
+
+The diagnostic probe for a generic call can insert missing separators
+and operands. For `f<A extends B ? T>(x)` it reaches the closing angle,
+then strict replay reports a missing colon there. A plus following
+`f<A extends B ? T : U>` vetoes the entire type argument list.
+
+`Full.entityName` folds each dotted name into a `QualifiedName` with
+the preceding name on the left. A terminal dot before `<` has its own
+mark. In `F.\n<T>x` the type ends after the dot. `Full.typeReference`
+can attach arguments only on the same line. The list in `F< >` is
+present and empty. The inner list in `F<A<B,>>` keeps the trailing
+comma. Every opening and closing angle uses the type delimiter goal.
+The argument guard runs before the nested type clears await and yield.
+`entityName_hit` accounts for the complete fold, including the final
+dot when the next token is `<`. `typeReference_lineBreak` proves that
+the trace ends with the name when the next token starts on a new line.
+`Node.reference_eq_iff` distinguishes a missing list from an empty one.
+`typeArguments_hit` locates both delimiters and the inner range, which
+ends before any trivia on the closing angle.
+
+`Full.typeQuery` reads `typeof` and an entity name. It attaches arguments
+only when an ordinary scan sees a single `<` on the same line. In
+`x as typeof A << y` the shift belongs to the expression. In `typeof A.B<>`
+the empty list belongs to the query. A terminal dot in `typeof A.<T>`
+belongs to the name mark and leaves the name node unchanged. A query
+stops before a line break followed by `<`. `typeQueryArguments_miss`
+proves both the shift and line break cases.
+
+The query guard leaves `typeof import(...)` to `Full.importType`,
+even across a line break between the two keywords. The `ImportType`
+node records `isTypeOf` and starts at the first keyword. Its argument
+uses the full type grammar. The dotted qualifier and type arguments
+are independent. Both `import("m").A.B<T>` and `import(T)<U>` parse.
+The type arguments must start on the same line as the preceding token.
+
+`Full.importTypeAttributes` starts with the comma before the options
+object. The `ImportAttributes` node spans the inner braces only.
+It records the outer `with` or `assert` keyword and the line break
+flag of the first token after the inner opening brace, even when
+that token closes the list. An inner trailing comma belongs to
+`elements`. An outer trailing comma belongs only to the token trace.
+`attributePair_hit` locates the colon between the name and the
+assignment expression. A quoted name preserves its string flags.
+
+During diagnostic lookahead a missing name after a dot or `typeof`
+leaves the following separator in place. In
+`f<A extends B ? typeof X. : U>(x)` the probe can finish both branches.
+The strict parse reports TS1003 at the colon. For
+`f<A extends B ? ? : U>(x)` the second question mark needs an operand.
+The colon cannot make it a standalone unknown type. Strict replay
+reports TS1110 there.
+
+`Full.typeStart` uses the same lookahead for a type argument and an
+index. Inside one or more opening parentheses the next token can also
+start a parameter. This admits `(await)` and `(yield)` in an async
+generator even when the bare names would fail the argument guard.
+In `f<(-1)>(x)` the minus starts a literal type. In `f<(+1)>(x)` and
+`f<((-x))>(x)` the parser falls back to comparisons. Ordinary type
+grouping outside these lists still accepts `(if)`.
+
+`Form.malformedToken` recognizes an error inside a token after ordinary
+trivia. For example, the hash in `T<(#)>` starts a private name, so the
+group commits and reports TS1127 at the hash. In `T<(£)>` the currency
+sign starts no token. The first error is TS1005 at the opening parenthesis.
+The lookahead also recognizes malformed numbers, strings, templates and
+unfinished identifier escapes. It skips no invalid trivia.
+`malformedToken_replay` proves that peeking at the same byte reports
+the original scanner error.
+
+`Full.typeAhead` decides whether a type can start after a question mark.
+The compiler probes use the end of the declared type in `let x:T? ...`.
+When a type can start, the question mark stays outside `T`. Otherwise it
+becomes a nullable suffix. The lookahead distinguishes a broken private
+name from a broken literal. A bare `#1` fails the guard. Both `(#1)` and
+`0x` pass. `typeAhead_hit` proves that successful lookahead leaves the
+cursor and trace unchanged. `typeAhead_error` gives the decision for each
+class of malformed token.
+
+`Full.typeArgumentsInExpression` tentatively reads an argument list. Only
+the outer closing angle uses the ordinary scanner. A shift or comparison
+token there makes the probe miss. The following token can commit the
+list as a call, a template, a line break, a binary operator or a boundary
+where an expression cannot start. A single `<`, any token starting with
+`>`, and single `+` and `-` tokens veto the list even across a line break.
+The direct probes compare the list and the zero-width decision mark in
+both dialects. A miss restores the cursor and leaves no marks or tokens.
+`typeArgumentsInExpression_hit` proves that acceptance adds exactly the
+decision mark to the list trace. `typeArgumentsInExpression_replay` gives
+the original fallback result on a miss, including the trace and errors.
+`typeArgumentsInExpression_angles` relates the split and ordinary scans
+at the same position, including leading trivia. The follow test costs
+at most eight scanner requests beyond the list itself.
+
+`Full.expressionArguments` first tries the ordinary expression probe.
+On a miss it can repeat the probe under `Scope.typeProbe`, which defers
+errors on escaped type keywords. If the list and follow guard then
+succeed, it replays the strict type argument rule for the error only.
+The compiler reports TS1260 for `f<n\u0075mber>(x)` and accepts
+`f<n\u0075mber>+x` as a comparison. `expressionArguments_hit` proves that
+only the first attempt can contribute a successful tree and trace.
+`expressionArguments_typeProbe_requests` excludes recursive retries
+inside diagnostic lookahead.
+
+The same lookahead can pass a private name after a dot, insert an
+empty type reference at a comma and supply a missing `)`, `]` or inner
+`>`. These insertions consume no tokens. In `f<A extends B ? F<K : U>(x)`
+the probe closes `F<K` before the colon. The outer type argument list
+still requires its own closing angle and must pass the follow test.
+`typeClose_match` ensures a present closer always goes through its
+ordinary reader, even during the probe.
+Strict replay reports TS1003 after the private name, TS1110 at the
+comma or TS1005 at the missing closer. In `f<T.#x>+x` the plus vetoes
+the list, so the property access belongs to the comparison instead.
+`typeItems_strict` and `typeClose_strict` show that the ordinary
+rules still require the real items and delimiters.
+
+`Full.functionParameterStart` recognizes `)` or `...` immediately after
+the opening parenthesis. Otherwise it skips modifier keywords before
+testing a name, `this` or a binding pattern. It leaves decorators for
+signatures that already require parameters. In `(readonly T)` the keyword
+is a type operator. In `(readonly T)=>U` it modifies the parameter.
+An escaped modifier reports TS1260 only if the parser commits to the
+function type. The name test runs in the original context.
+
+`Full.callSignature` recognizes members beginning with `(` or `<`.
+It treats `new` as a construct signature only before either opener,
+even across a line break. This leaves `new: T` and `new?(): T` for the
+property and method rules. An optional return annotation uses a colon.
+An arrow in that position reports TS1005 even on the next line.
+The signature spans its written terminator. Only the parameter list
+enters ordinary function parameter context. The return predicate
+sees the surrounding context again.
+
+`Full.namedSignature` reads a property name and the optional question
+mark once. A following `(` or `<` selects the method tail, even after a
+line break. Otherwise the property tail retains its optional annotation
+and initializer. In `x?: T = v` the compiler stores `type` before
+`questionToken` in the property record and visits the question mark
+before the type. The Lean layout follows the visit order.
+
+`Full.indexAhead` distinguishes index signatures such as `[k: string]: T`
+and `[k?]: T` from computed properties such as `[k]: T`. Index bindings
+retain the surrounding yield and await contexts. Their modifiers always
+clear the outer await flag. An empty parameter list and a trailing comma
+survive parsing for later checks.
+
+`Full.accessorSignature` recognizes a getter or setter only before a
+property name, including across a line break. The method `get(): T`
+and the property `set?: T` still use `Full.namedSignature`. The grammar
+retains type parameters and setter return types. A following block selects
+`getter_body` or `setter_body`, even on the next line.
+
+`Full.typeMemberList` records each comma or semicolon on the member
+that consumed it. The list itself never has a trailing comma flag.
+The lookahead for a member permits `x?: T = value` and stops before
+`x = value`. A modifier list can precede a named, index or accessor
+signature. Call and construct signatures take precedence over names.
+
+`Full.mappedAhead` selects a mapped type before a type literal when
+it sees a signed `readonly` or a bracketed name followed by `in`,
+with or without `readonly`. A signed modifier stores the sign as a node.
+Its mark includes the following keyword or question mark. The binder
+ends at its constraint, before any `as` remap. A mapped value takes an
+ordinary semicolon or automatic insertion. A comma there is a syntax
+error. Additional members stay in the tree for later checks.
+
+In `f<(T,U>(x)` the probe starts a function type and strict replay
+reports TS1005 at the angle. In `f<(1,U>(x)` it starts a parenthesized
+literal type and reports TS1005 at the comma. Only a preceding `new`
+or type parameter list can supply a missing parameter list. A missing
+arrow still allows the probe to read the return type or predicate.
+In `f<new Foo>(x)` this reaches the angle, so the parser reports TS1005
+at `Foo`. In `f<new Foo()>(x)` the parentheses prevent the angle match
+and the expression stays a comparison. `missingParameters_result` proves
+that the insertion consumes no bytes or tokens. `callableTail_hit`
+requires actual parentheses and an arrow outside the probe.
+
+`Form.numberAhead` skips ordinary trivia and tests the numeric prefix
+without committing a token. It costs one scanner request and leaves
+both cursor and trace unchanged. `numberAhead_iff` covers valid and
+malformed numeric starts. `numberAhead_scan` proves that a normal scan
+there uses the numeric reader. In `T<-0x >` the minus starts a literal
+and the error is TS1125 immediately after the x. In `T<-# >` there
+is no numeric start and the first error is TS1005 at the minus.
+
+`Full.arrayLiteral` takes its `multiLine` flag from the token immediately
+after the opening bracket. In `[x,,]` the first comma separates entries.
+The second belongs to the elision and also sets the trailing comma flag.
+`elision_comma` proves that the node has zero width before any trivia
+while its mark and token trace extend through that comma. `arrayItems_order`
+proves that children occur in source order inside the list, provided each
+child's span lies within the bytes its rule consumed. Array members and
+spread operands inherit the enclosing restriction on `in`.
+
+`Full.arguments` accepts empty lists and trailing commas. An argument
+can be an assignment expression or a spread. Both clear decorator
+context and permit `in`, even in `for (f(x in y);;);`. The callee and
+call keep their original context. `arguments_hit` locates both
+parentheses and the inner list separately. In `f(x) (y)` the second
+suffix mark starts at the space. The second call contains the first
+call as its callee. `access_spans` and `accessSuffixes_order` prove that
+calls, tags, properties and bracket accesses keep the same starting
+byte and end at successive suffix boundaries.
+
+`Full.propertyAccess` accepts all word tokens and private names.
+After a dot and a line break, a name followed by another word on
+the same line causes TS1003 at the end of the dot. This includes
+`a.\nx in y` but excludes `a.\nx\nin y`. See `propertyPart_result`.
+When the name is missing at EOF, the error is before any trailing
+trivia. An unexpected token instead gets the error at its own start.
+The same missing-name rule applies after `new.` and `import.`.
+
+`elementAccess_hit` proves that the index permits `in`, both brackets
+belong to the trace and the closing bracket ends the suffix. An empty
+index gets TS1011 immediately after the opening bracket. A missing
+closing bracket gets TS1005 after trivia. Ordinary bracket access stops
+in decorator context, leaving the bracket for the enclosing rule.
+
+`Full.memberExpression` parses the constructor after `new`. It can
+take property, index, non-null, type argument and tagged template suffixes. The first ungrouped
+argument list belongs to `Full.newExpression`. In `new new F()` only
+the inner constructor has arguments. The outer list is absent, while
+the inner list is present and empty. Subsequent calls and accesses
+attach to the constructed value. The `new_expression.constructor`
+mark ends before any trivia on the opening parenthesis. A `?.` at
+that boundary reports TS1209 at the start of the token.
+
+`instantiationSuffix_hit` locates the committed list and its mark before
+the next suffix. A property immediately after an instantiation gives
+TS1477 at the opening angle in `f<T>.x` and `f<T>?.x`. Grouping the
+instantiation in `(f<T>).x` permits the property. A missing property
+name or a private name after `?.` has its own earlier diagnostic.
+In `new C<T>?.x` the constructor rule reports TS1209 first.
+
+`Full.optionalChain` starts with `?.` and one property, index, call
+or tag. Only that first node carries the question dot token. Later
+members retain the optional chain flag. In `a?.b!!.x` the two non-null
+assertions also carry the flag because the property continues the chain.
+In `a?.b!!`, `a?.b!!?.x` and `a?.b!!` followed by a tag, both assertions
+are ordinary suffixes. A new `?.` starts a separate group.
+`Suffix.steps` proves the span and flags of each node as the group is
+built. `optionalChain_order` proves that suffix ends strictly increase
+through the final byte boundary. `chainContinuation_rollback` shows
+how to replay the same tokens as ordinary non-null assertions when
+no member follows. After the property lookahead succeeds,
+`chainProperty_private_before` places TS18030 at the byte after the
+dot, before any leading trivia or a later malformed suffix.
+
+After `?.`, a committed type argument list needs a call or tagged
+template. The `optional_suffix.generic_call` and `generic_tagged` marks
+start before the opening angle's trivia and end after the entire suffix.
+In `f?.<T>` the missing parenthesis gives TS1005 at EOF. In `f?.<T>[i]`
+the list probe declines and the missing name gives TS1003 at `<`.
+In `a?.b!!<T>(x)` both assertions carry the optional chain flag.
+With a template in place of `(x)`, both assertions and the tag
+stay outside the chain. In `f<T>?.<U>(x)` the call has type argument
+`U` and its target is an instantiation with type argument `T`.
+
+`Full.objectLiteral` accepts property assignments, shorthand properties
+with or without defaults, and spreads. A shorthand key must be a valid
+identifier reference in the current scope. A computed key keeps the
+entire expression, including a comma in `[a,b]`. Both computed keys and
+property values allow `in`. Object spreads inherit the outer restriction.
+`propertyList_order` applies `commaItems_order` to show strict separation
+of member spans given containment of each member in its consumed range.
+The list rejects a leading decorator on any member. In `{get(){}, get x(){}}`
+the first member is a method and the second is a getter.
+
+`Full.bindingName` accepts binding identifiers and nested array or
+object patterns. In `{x, k: y}` the first element has no separate
+property name. The second keeps `k` and `y` as distinct children.
+`Node.binding_inj` shows that the rest token, property name, binding
+name and initializer can be recovered independently. Holes have no
+binding fields. Both patterns allow `in` within the list, even when
+the pattern itself occurs in a `for` initializer. A rest element
+can have a default or trailing comma in the raw tree. Restrictions
+on their use belong to the later checks.
+
+`Full.BinaryOp` pairs each of the 42 binary operator tokens with a
+distinct tree kind, including assignment and comma. The probe scans
+each operator between two identifier references and calls `Node.binary`
+directly. It compares all three children and their tokens in both modes.
+In `((a,b))?x:y` retain the two parenthesized expressions and the comma,
+question and colon tokens. The conditional's two flow fields are absent.
+
+`Full.updateExpression` takes one prefix or one same-line postfix
+operator. The prefix commits to a left-hand side and allows a line break.
+Both node kinds store the operator as a scalar and the operand as their
+only child. `updateOperand_lineBreak` proves that a preceding line break
+on the next token leaves it untouched, including after a block comment.
+In `x\n++y` the first update ends immediately after `x`.
+
+The same line-break guard applies to the non-null assertion in both
+a constructor and an ordinary expression. `nonNullSuffix_hit` proves
+that a successful suffix consumes exactly one same-line `!`.
+`nonNullSuffix_lineBreak` proves that after a line break the unary rule
+can read that same token at the original position. The probes compare
+both expressions and check that the inserted terminator consumes no
+bytes, including when a comment contains the line break.
+
+`Full.unaryExpression` recurses for `+`, `-`, `!`, `~`, `delete`, `typeof`
+and `void`. The first four use a scalar operator. Each keyword has a
+distinct node kind. `Full.powerBase` checks the first token of the
+operand when the next token is `**`. In `await++ ** y` the first token
+still rules out exponentiation even if `await` was an identifier.
+`exponentiation_error` proves that this error points to the first
+token after trivia, independently of the right operand. The probes
+compare the start of TS17006 in both dialects.
+
+`Full.typeAssertion` is available only in TS. It consumes an ordinary
+`<`, a type, a single `>` under the type delimiter goal, and a unary
+expression. In `<A<B>>x` the two closing angles belong to different
+rules. The type clears the enclosing await and yield flags and the
+operand restores them. The compiler stores the expression field first
+but visits the type first. In `<T>x ** y`, TS17007 points to the
+opening angle. Both `(<T>x) ** y` and `x ** <T>y` parse successfully.
+When the operand is missing, TS1109 points to the next token or, at
+EOF, the position before trailing trivia.
+
+`Full.awaitHead` accepts `await` in an await context. Outside it,
+`sameLineOperand` requires a following identifier, private name, keyword,
+number, BigInt or quoted string without a preceding line break.
+`awaitExpression_hit` proves that the following token is only a probe.
+The operand runs from the end of `await` and supplies the remaining trace.
+In an ordinary function `await /x/g` uses division twice. An async function
+reads the operand under the regex goal. `make ts-tree-probes` checks both
+forms inside ordinary, generator, async and async generator bodies.
+
+The direct `Full.yieldExpression` rule uses `sameLineOperand` outside
+generators. Inside a generator, a line break before the next token
+ends a bare yield. A same-line star commits to delegation and allows
+a line break before its operand. `yieldExpression_lineBreak` proves
+the bare node, end position, tokens and mark. `Kind.layout` gives
+traversal order, with the star before the operand. `Kind.fieldKeys`
+gives raw key order, with the operand first. `Kind.fieldKeys_perm`
+checks that the two orders describe the same fields for every kind.
+
+`Full.logicalOr` starts the precedence levels for the 25 binary
+operators with expression operands. Each level marks the head and each
+suffix separately. A suffix starts before the operator's leading trivia
+and ends after its right operand. Exponentiation recurses on the right.
+The other levels fold left, with `||` and `??` on the same level.
+The `in` suffix requires `allowIn`.
+`make ts-tree-probes` compares the trees, tokens and both
+suffix marks for all 25 × 25 ordered pairs in each dialect.
+
+The nine `relational.after_*` alternatives track the operators that can
+resume after a type operand. In `x as number + y` the assertion ends
+at `number` and the addition ends at `y`. In `x + y as number` the
+addition ends at `y` and the assertion ends at `number`. Keep both
+boundaries in the trace. The compiler probes in
+`tools/typescript/probe_assertions.mjs` exercise both orders.
+
+`Full.assertionSuffix` accepts `as` or `satisfies` without a preceding
+line break, then a type and any tighter operators. `Assertion.tail_hit`
+identifies the exact keyword and type ranges. A line break before
+the keyword leaves it available to start a statement. An escaped
+operator gives TS1260 at the keyword. `assertionSuffix_hit` proves
+that the tighter operators fold over the assertion. The right operand
+of `**` still recurses through exponentiation.
+
+The comparison tests both orders with all 25 expression operators
+in both dialects. A literal type keeps `<` and `<<` available after
+the type. Parenthesize the assertion before `&` and `|` to keep
+those operators outside the type. The ungrouped forms use the
+intersection and union rules.
+
+`Full.expression` clears decorator context and folds commas to the left.
+Each pair of parentheses builds its own node. Inside a `for` initializer,
+parentheses and the true arm of a conditional permit `in`. The false arm
+retains the outer restriction. Both arms call `assignment_expression`,
+so `a?b:c?d:e` nests the second conditional in the false arm.
+The direct probes compare these expressions in TS, TSX and declaration files.
+
+`Full.assignmentExpression` tries yield first. `assignment_hit` proves
+that only a miss permits the conditional and assignment alternatives.
+The operand of a yield is itself an assignment expression. In
+`yield x=y,z`, the comma belongs to the enclosing expression. In
+`x + yield in y` outside a generator, `yield` is an identifier.
+
+`Full.assignmentFallback` tries an assignment suffix only when the
+head's kind passes `Kind.isLeftHandSide`. This is a raw parse decision.
+For example, `1 = b` parses and needs a later target check. In `a+b=c`
+the expression ends before `=`. A recognized operator commits to a
+recursive assignment on the right. `assignmentFallback_hit` proves that a
+successful parse either stops on a disabled or absent operator or uses
+that recursive result as the right child. The tree probes compare all 16 × 16
+ordered pairs in each dialect and check the head predicate on every
+kind in the tree schema. Each suffix has its own mark through the right
+operand and a nested operator mark ending at the token boundary.
+
+`Full.expression_associativity` proves that every successful expression
+folds its comma operands to the left. Within each operand, assignments
+and conditional false arms fold to the right. `AssignmentChain` records
+the actual subparses and the context of each true arm. For example,
+`a=b?c:d=e,f,g` groups as `((a=(b?c:(d=e))),f),g`.
+
+The `keywordToken` field of a `MetaProperty` is a scalar constrained to
+`kwNew` or `kwImport`. The name is its only child. In `new.#x` the compiler
+constructs an `Identifier` node from a `PrivateIdentifier` token. A JSX tag
+or attribute starting with a hash has an identifier node and token.
+The source file's two import flags are parser hints. For example,
+`import.foo` sets `PossiblyContainsImportMeta` even in a script.
+
+`Full.superExpression` requires a following `(`, `.` or `[`. The direct
+`super_keyword` rule also handles the unrestricted primary in `new super`.
+`Full.importHead` accepts a following `(` or a single `<` even in
+`import < x`. The lookahead leaves the next token and its trivia for the
+enclosing rule. After `import.` or `new.` the grammar commits to an
+`identifier_or_keyword`. A private name here produces an identifier node.
+Validate the spelling of a meta-property separately after parsing.
+
+`Full.primaryExpression` delegates literals to the `literal` rule.
+`Full.propertyName` shares the numeric, BigInt and string actions and
+accepts all 84 word tokens as identifiers. The same `true` token gives
+a `TrueKeyword` in `return true` and an `Identifier` in `({true: 0})`.
+Only the primary rule tries the regex goal. The direct probes compare
+the selected subtree and its token with leading trivia.
+
+The literal array compares all seven leaf kinds in one file. Preserve the
+raw number and BigInt spellings. The compiler normalizes their text, so
+`literalChecker` verifies that value with an independent scan of the same
+source range. Strings also compare their decoded UTF-16 units, including
+isolated surrogates. The regular expression keeps its original spelling.
+
+The direct `literal` probes run the full grammar's literal and terminator
+rules in TS, TSX and declaration files. The test driver supplies the
+expression statement and file wrappers, checks the literal's mark and
+compares the complete tree and token trace through EOF. The raw literal
+rule preserves escape flags on keywords for the later file check.
+
+`Full.run_literal` proves that at any positive depth the ordered literal
+grammar gives the same answer as looking up one ordinary token and
+rescanning only `/` or `/=` under the regex goal. `Full.ordinaryLiterals`
+supplies both the grammar and the lookup. The proof covers lexical errors,
+misses, tree actions, token flags and the exact alternative mark.
+`Full.NameEval` gives the corresponding single-scan equations for ordinary
+names. `Full.run_private_name` covers the private identifier token.
+
+Run `make ts-tree-probes` for the semicolon comparison. Determine whether
+an expression continues before invoking `terminator`. A written semicolon
+owns its leading trivia. `automatic_semicolon` peeks at the next token
+and leaves its trivia untouched. It accepts EOF, a closing brace or a
+preceding line break, including one in a block comment. After `do … while`,
+`do_while_terminator` also allows a same-line omission. Both `for_separator`
+positions in a classic `for` header require a written semicolon.
+
+`type_member_terminator` takes a comma before trying `terminator`.
+In `type F = { ()\n, new(): F }` the first signature includes the comma
+and its leading line break. Without the comma the signature ends at
+the closing parenthesis and the next member owns the line break.
+`Full.typeMemberReply` records the token and the nested marks in each case.
+
+The comparison supplies the byte where the enclosing production finishes
+its operand. It compares Rust and Lean with the compiler's statement and
+delimiter boundaries, including the reason for insertion and every committed
+token. `Full.TerminatorStep` gives the decision at each depth. A type member
+can take a comma at depth one, a semicolon at depth two and an inserted
+separator at depth three. `Full.termination_exact` proves that every non-exhausted
+call agrees with `Initial.termination` and the expected token and rule traces,
+including on a miss or scanner failure. `Full.implicit_termination` proves
+that insertion leaves the cursor unchanged and contributes no tokens.
+The compiler parses a line break before `=>` and reports TS1200 later.
+After `throw`, a line break can leave a zero-width operand with later TS1142.
+
+## Python architecture
 
 The shape follows ruff's hand-written lexer and parser and ty's data conventions, except in the
 three places marked "differs from ruff", where a simpler design makes the proofs tractable.

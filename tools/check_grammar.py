@@ -102,10 +102,13 @@ def required(rules: list[Rule]) -> list[Rule]:
     return [rule for rule in rules if rule.name in seen]
 
 
-def sources(folder: Path, suffix: str) -> str:
-    if not folder.exists():
-        return ""
-    return "\n".join(path.read_text() for path in sorted(folder.rglob(f"*{suffix}")))
+def python_theorems(folder: Path) -> set[str]:
+    names = set()
+    for path in folder.rglob("*.lean"):
+        if path.relative_to(folder).parts[0] in {"TypeScript", "TypeScript.lean"}:
+            continue
+        names.update(re.findall(r"\btheorem (\w+)", path.read_text()))
+    return names
 
 
 def listed(path: Path) -> list[str]:
@@ -125,10 +128,10 @@ def check_functions(wanted: list[str], rust: str, waiting: set[str], shown: str)
     return rows
 
 
-def check_proofs(wanted: list[str], lean: str, waiting: set[str], shown: str) -> list[str]:
+def check_proofs(wanted: list[str], lean: set[str], waiting: set[str], shown: str) -> list[str]:
     rows = []
     for name in wanted:
-        proved = re.search(rf"\btheorem parse_{name}_spec\b", lean) is not None
+        proved = f"parse_{name}_spec" in lean
         if not proved and name not in waiting:
             rows.append(f"{shown}: grammar rule `{name}` has no theorem `parse_{name}_spec` and is not listed as pending")
         elif proved and name in waiting:
@@ -140,11 +143,11 @@ def check_listed(wanted: list[str], path: Path, shown: str) -> list[str]:
     return [f"{shown}: `{name}` is not a required grammar rule" for name in listed(path) if name not in wanted]
 
 
-def check_theorems(lean: str, path: Path, shown: str) -> list[str]:
+def check_theorems(lean: set[str], path: Path, shown: str) -> list[str]:
     return [
         f"{shown}: required theorem `{name}` is missing from lean/Proofs"
         for name in listed(path)
-        if re.search(rf"\btheorem {re.escape(name)}\b", lean) is None
+        if name not in lean
     ]
 
 
@@ -192,8 +195,8 @@ def main() -> int:
             print(f"{rule.section}\t{rule.name}\t{'memo' if rule.memo else ''}\t{rule.line}")
         return 0
     wanted = [rule.name for rule in rules]
-    rust = sources(PARSER, ".rs")
-    lean = sources(PROOFS, ".lean")
+    rust = "\n".join(path.read_text() for path in sorted(PARSER.rglob("*.rs")))
+    lean = python_theorems(PROOFS)
     functions = GRAMMAR / "pending_functions.txt"
     proofs = GRAMMAR / "pending_proofs.txt"
     theorems = GRAMMAR / "theorems.txt"

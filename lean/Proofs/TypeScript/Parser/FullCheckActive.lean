@@ -1,0 +1,202 @@
+import Proofs.TypeScript.Parser.FullCheckAdapter
+import Proofs.TypeScript.Parser.FullCheckComplete
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript
+
+open Spec.TypeScript
+open parser.full
+
+theorem check.check_enum_member_check_spec {src : Source} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
+    (valid : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At src x h n) :
+    check.check_enum_member_check x h ⦃ r => r.map specSpan = n.privateEnumName ⦄ :=
+  check.check_enum_member_check_using (check_view.complete_file valid) incoming
+
+theorem check.attribute.attribute_problem_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) :
+    check.attribute.attribute_problem src x h ⦃ r =>
+      check.attribute.report r = Full.AttributeCheck.result (specSource src) n ⦄ :=
+  check.attribute.attribute_problem_using src (check_view.complete_file valid) incoming
+
+theorem check.dialect.check_jsx_check_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) (path : List Full.Ancestor) :
+    check.dialect.check_jsx_check src x h ⦃ r =>
+      r.duplicate.map specSpan = Full.DialectCheck.duplicate.run f.env ⟨n, path⟩ ∧
+      r.empty.map specSpan = Full.DialectCheck.empty.run f.env ⟨n, path⟩ ∧
+      r.comma.map specSpan = Full.DialectCheck.comma.run f.env ⟨n, path⟩ ⦄ :=
+  check.dialect.check_jsx_check_using src (check_view.complete_file valid) incoming f.env rfl path
+
+theorem check.dialect.check_angle_check_spec {src : Source} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
+    (valid : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At src x h n) (path : List Full.Ancestor) (a : check.dialect.Angle) :
+    check.dialect.check_angle_check x h a ⦃ r => r.map specSpan = a.entry.run f.env ⟨n, path⟩ ⦄ :=
+  check.dialect.check_angle_check_using (check_view.complete_file valid) incoming f.env
+    (congrArg file.FileKind.spec valid.fileKind) path a
+
+theorem check.flow.check_switch_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) (path : List Full.Ancestor) :
+    check.flow.check_switch src x h ⦃ r =>
+      r.map specSpan = Full.AbruptCheck.duplicate.run f.env ⟨n, path⟩ ⦄ :=
+  check.flow.check_switch_using src (check_view.complete_file valid) incoming f.env rfl
+    (congrArg file.FileKind.spec valid.fileKind) path
+
+theorem check.flow.check_throw_spec {src : Source} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
+    (valid : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At src x h n) (path : List Full.Ancestor) :
+    check.flow.check_throw x h ⦃ r =>
+      r.map specSpan = Full.AbruptCheck.lineBreak.run f.env ⟨n, path⟩ ⦄ :=
+  check.flow.check_throw_using (check_view.complete_file valid) incoming f.env path
+
+theorem check.flow.check_control_flow_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.flow.check_control_flow src x h s ⦃ r => r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.flow.check_control_flow_using src (check_view.complete_file valid) incoming path f.env rfl
+    (congrArg file.FileKind.spec valid.fileKind)
+
+theorem check.flow.check_labels_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) {control : check.flow.Control}
+    (seen : control.Rel f.env ⟨n, Full.CheckCursor.path fs⟩) :
+    check.flow.check_labels src x h s control ⦃ r => r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.flow.check_labels_using src (check_view.complete_file valid) incoming path f.env rfl seen
+
+theorem check.loop_head.check_loop_head_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.loop_head.check_loop_head src x h s ⦃ r => r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.loop_head.check_loop_head_using src (check_view.complete_file valid) incoming path f.env rfl
+    (congrArg file.FileKind.spec valid.fileKind) valid.external_eq
+
+theorem check.write.check_assignment_target_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.write.check_assignment_target src x h s ⦃ r => r.Rel
+      (Full.WriteCheck.invalid.run f.env ⟨n, Full.CheckCursor.path fs⟩)
+      (Full.WriteCheck.optional.run f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
+  check.write.check_assignment_target_using src (check_view.complete_file valid) incoming path
+    f.env rfl (congrArg file.FileKind.spec valid.fileKind)
+
+theorem check.write.check_update_target_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) (path : List Full.Ancestor) :
+    check.write.check_update_target src x h ⦃ r => r.Rel
+      (Full.WriteCheck.badUpdate.run f.env ⟨n, path⟩)
+      (Full.WriteCheck.optionalUpdate.run f.env ⟨n, path⟩) ⦄ :=
+  check.write.check_update_target_using src (check_view.complete_file valid) incoming f.env rfl
+    (congrArg file.FileKind.spec valid.fileKind) path
+
+theorem check.reference.check_loop_target_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) (path : List Full.Ancestor) :
+    check.reference.check_loop_target src x h ⦃ r => r.Rel
+      (Full.LoopCheck.invalid.run f.env ⟨n, path⟩) (Full.LoopCheck.optional.run f.env ⟨n, path⟩) ⦄ :=
+  check.reference.check_loop_target_using src (check_view.complete_file valid) incoming f.env rfl
+    (congrArg file.FileKind.spec valid.fileKind) path
+
+theorem check.operator.check_operator_check_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.operator.check_operator_check src x h s ⦃ r =>
+      r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.operator.check_operator_check_using src (check_view.complete_file valid)
+    incoming path f.env rfl (congrArg file.FileKind.spec valid.fileKind)
+
+theorem check.meta.check_meta_check_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.meta.check_meta_check src x h s ⦃ r =>
+      r.view = Full.MetaCheck.result f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.meta.check_meta_check_using src (check_view.complete_file valid) incoming path f.env rfl
+
+theorem check.super_check.check_super_check_spec {src : Source} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
+    (valid : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At src x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection src x).Path s fs) :
+    check.super_check.check_super_check x h s ⦃ r =>
+      r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.super_check.check_super_check_using (check_view.complete_file valid) incoming path f.env
+
+theorem check.tuple.check_tuple_check_spec {src : Source} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
+    (valid : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At src x h n) (path : List Full.Ancestor) :
+    check.tuple.check_tuple_check x h ⦃ r =>
+      r.required.map specSpan = Full.TupleCheck.required.run f.env ⟨n, path⟩ ∧
+      r.repeated.map specSpan = Full.TupleCheck.repeated.run f.env ⟨n, path⟩ ∧
+      r.after_rest.map specSpan = Full.TupleCheck.afterRest.run f.env ⟨n, path⟩ ∧
+      r.optional_rest.map specSpan = Full.TupleCheck.optional.run f.env ⟨n, path⟩ ∧
+      r.trailing.map specSpan = Full.TupleCheck.trailing.run f.env ⟨n, path⟩ ∧
+      r.misplaced.map specSpan = Full.TupleCheck.misplaced.run f.env ⟨n, path⟩ ⦄ :=
+  check.tuple.check_tuple_check_using (check_view.complete_file valid) incoming f.env path
+
+theorem parser.full.checked.full_check_candidates_spec (src : Slice U8)
+    {x : source_file.SourceFile} {kind : file.FileKind}
+    {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
+    {h : check_stack.Handle} {n : Full.Node} (incoming : check_view.At (specSource src) x h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    checked.Suite.candidates ⟨src, x⟩ h s ⦃ r =>
+      r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ∧
+      ∃ tail, check_stack.Winner r.dialect tail ∧ tail.toList =
+        (Full.rankedChecks Full.DialectCheck.active).filterMap
+          (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ := by
+  apply WP.spec_mono (checked.candidates_spec (check_view.complete_file valid) incoming path f.env
+    rfl (congrArg file.FileKind.spec valid.fileKind) valid.external_eq)
+  exact fun _ rel => ⟨rel, rel.suffix⟩
+
+theorem parser.full.checked.full_check_run_spec (src : Slice U8) (x : source_file.SourceFile) (limit : Usize)
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (parsed : Full.parseFile (specSource src) kind.spec = .ok f)
+    (valid : x.Valid (specSource src) kind f) :
+    checked.run src x limit ⦃ r => check_stack.CheckedPost limit.val f
+      (Full.parseCheckedActive Full.FlowCheck.active (specSource src) kind.spec) r ⦄ :=
+  checked.run_using src x limit (check_view.complete_file valid) parsed valid
+
+theorem parser.full.checked.full_check_limit (src : Slice U8) (x : source_file.SourceFile)
+    (limit : Usize) {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) :
+    checked.run src x limit ⦃ r =>
+      (∃ best, r = .Ok best ∧ check_stack.Winner best (Full.checkActive Full.FlowCheck.active
+        f.env f.tree)) ↔ ∀ v ∈ f.tree.visits [], v.path.length ≤ limit.val ⦄ := by
+  obtain ⟨loop, unroll, eq⟩ := checked.run_generates src x limit
+  rw [eq]
+  have result := check_stack.walk_spec unroll
+    (checked.group_sound (check_view.complete_file valid) f.env rfl
+      (congrArg file.FileKind.spec valid.fileKind) valid.external_eq)
+    (check_view.root valid)
+  exact WP.spec_mono result fun _ post => post.bounded
+
+end seedbed_typescript

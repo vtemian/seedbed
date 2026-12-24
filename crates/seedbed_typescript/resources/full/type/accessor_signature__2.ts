@@ -1,0 +1,1 @@
+let x: /*🍐*/ { get x():T; set x(v:T), };

@@ -1,0 +1,1 @@
+ /*🍐*/ namespace N { do {} while (p)x; }

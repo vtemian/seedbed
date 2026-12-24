@@ -1,0 +1,1 @@
+ /*🍐*/ module A. /*🍐*/ B.def\u0061ult { type T = number }

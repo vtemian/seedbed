@@ -200,6 +200,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "seedbed_typescript"
+version = "0.0.0"
+
+[[package]]
 name = "serde_core"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
