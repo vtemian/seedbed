@@ -5,17 +5,17 @@ namespace seedbed_typescript.parser.driver.callable
 
 open Spec.TypeScript
 
-theorem look_spec (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
+theorem look_spec (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (hm : ctx.mode = specMode t.mode) (hc : lead.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src lead.q.depth.val)
     (saved : lead.saved = s.log.live) (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens) :
-    let call := Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val
+    let call := Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val
     look src t lead ⦃ next u => Delivers src (lead.q.depth.val + 1) (cursorPost src lead.q.pos.val s
-      (Full.functionAfterLook (specSource src) ctx lead.q.pos.val call
-        (Full.functionTypeIssue (specSource src) ctx lead.q.pos.val call))) next u ⦄ := by
+      (Full.functionAfterLook src.spec ctx lead.q.pos.val call
+        (Full.functionTypeIssue src.spec ctx lead.q.pos.val call))) next u ⦄ := by
   intro call
   rw [look, Full.functionTypeIssue]
-  apply WP.spec_bind (scanner.scan_correct src lead.q.pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src lead.q.pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -35,7 +35,7 @@ theorem look_spec (src : Slice U8) (s t : full.Parser) (lead : Lead) (ctx : Init
     have ready : Looking src s t lead ctx :=
       ⟨hm, hc, h, h32, ih, saved, ext, specToken left, hs.symm, opening⟩
     simp only [ite_eq_left opening, Bool.false_eq_true, ↓reduceIte, Full.functionFirstIssue]
-    apply WP.spec_bind (scanner.scan_correct src left.span.stop .Normal t.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src left.span.stop .Normal t.mode)
     intro item hn
     simp only [specGoal, ← hm] at hn
     rw [← hn]

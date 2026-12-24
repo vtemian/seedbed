@@ -81,7 +81,7 @@ theorem Head.Valid.parameters {span : text.Span} {items : full.Items} {ps : Full
   · split <;> first | exact lower | exact rel.bounds.1
   all_goals exact lower
 
-theorem after_parameters_ok (src : Slice U8) (s : full.Parser) (head : Head) (span : text.Span)
+theorem after_parameters_ok (src : reader.Input) (s : full.Parser) (head : Head) (span : text.Span)
     (items : full.Items) :
     after_parameters src s head (.Ok (.Delimited span items)) =
       (do let next ← result src s ⟨head, items, head.aligned span, span.stop⟩; ok (next, s)) := by
@@ -92,7 +92,7 @@ theorem after_parameters_ok (src : Slice U8) (s : full.Parser) (head : Head) (sp
       cases owner <;> cases types <;>
         simp [after_parameters, Head.aligned, core.option.Option.is_none]
 
-theorem after_types_ok (src : Slice U8) (s : full.Parser) (lead : Lead) (span : text.Span)
+theorem after_types_ok (src : reader.Input) (s : full.Parser) (lead : Lead) (span : text.Span)
     (items : full.Items) :
     after_types src s lead (.Ok (.Delimited span items)) =
       (do let next ← parameters src s (lead.generic span items) span.stop; ok (next, s)) := by

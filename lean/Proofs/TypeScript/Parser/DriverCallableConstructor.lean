@@ -7,21 +7,21 @@ namespace seedbed_typescript.parser.driver.callable
 
 open Spec.TypeScript
 
-theorem constructor_keyword_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem constructor_keyword_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (id : Option full.NodeId) (start : Usize)
     (modifier : Option Token) (kw : token.Token)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
-    (site : Origin.Rel (specSource src) t ctx (.Constructor id)
+    (site : Origin.Rel src.spec t ctx (.Constructor id)
       (.construct modifier (specToken kw)))
     (hs : start.val = (modifier.getD (specToken kw)).span.start)
     (lower : q.pos.val ≤ kw.span.stop.val)
-    (lo : start.val ≤ kw.span.stop.val) (hi : kw.span.stop.val ≤ (specSource src).length)
+    (lo : start.val ≤ kw.span.stop.val) (hi : kw.span.stop.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ modifier.toList) :
     constructor_keyword t ⟨q, s.log.live⟩ id start kw ⦃ next u => Delivers src (q.depth.val + 1)
-      (cursorPost src q.pos.val s (Full.constructorKeyword (specSource src) ctx q.pos.val
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
+      (cursorPost src q.pos.val s (Full.constructorKeyword src.spec ctx q.pos.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)
         modifier (specToken kw))) next u ⦄ := by
   simp only [constructor_keyword, Full.constructorKeyword, hc, type_word.invalid_escape_eq, Std.bind_ok]
   by_cases escaped : (!ctx.flags.typeProbe &&
@@ -42,14 +42,14 @@ theorem constructor_keyword_spec (src : Slice U8) (s t : full.Parser) (q : full.
   rw [WP.spec_ok]
   exact done
 
-theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem construct_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     construct src s q ⦃ next t => Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .constructor_type ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_constructor_type _ rfl, Full.constructorTypeReply, construct]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -58,8 +58,8 @@ theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok first =>
-    have lower : q.pos.val ≤ first.span.stop.val := (Initial.scan_valid hs.symm).1.1.bounds.1
-    have bounds := primary.scanned_bounds (x := first) hs.symm
+    have lower : q.pos.val ≤ first.span.stop.val := (reader.scan_valid hs.symm).1.1.bounds.1
+    have bounds := reader.scanned_bounds (x := first) hs.symm
     simp only [specScan, trace.Trace.checkpoint, kind_eq, kind_ne, Std.bind_ok, decide_eq_true_eq,
       show (specToken first).kind = specTokenKind first.kind by rfl,
       show specTokenKind .KwNew = .kwNew by rfl, show specTokenKind .KwAbstract = .kwAbstract by rfl]
@@ -74,7 +74,7 @@ theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left modifier, Bool.false_eq_true, ↓reduceIte, Full.abstractConstructor,
       show (specToken first).span.stop = first.span.stop.val by rfl]
-    apply WP.spec_bind (scanner.scan_correct src first.span.stop .Normal s.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src first.span.stop .Normal s.mode)
     intro next hn
     simp only [specGoal, ← hm] at hn
     rw [← hn]
@@ -83,7 +83,7 @@ theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     | Ok kw =>
-      have scan : Initial.scan (specSource src) first.span.stop.val .normal ctx.mode =
+      have scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes first.span.stop.val .normal =
           .ok (specToken kw) := hn.symm
       simp only [specScan, show (specToken kw).kind = specTokenKind kw.kind by rfl]
       by_cases newKey : specTokenKind kw.kind = .kwNew
@@ -97,7 +97,7 @@ theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       · simp only [ite_eq_left escaped, failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨.refl h, rfl⟩
       simp only [ite_eq_right escaped]
-      have decode : full.decodeNode (specSource src) (full.decode (specSource src) s.nodes.val)
+      have decode : full.decodeNode src.spec (full.decode src.spec s.nodes.val)
           ⟨first.span, full.project ctx, .Modifier .KwAbstract⟩ =
           some (Full.Node.inContext ctx (specSpan first.span) .abstractKeyword .nil) := by
         rw [full.decodeNode, ite_eq_left bounds]
@@ -106,11 +106,11 @@ theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       rcases result with ⟨rfl, size⟩ | ⟨p, rfl, rel, tokens⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨ext, size⟩
-      have advance := Initial.scan_progress scan (by
+      have advance := reader.scan_progress scan (by
         change specTokenKind kw.kind ≠ .eof
         rw [newKey]
         decide)
-      have site : Origin.Rel (specSource src) t ctx (.Constructor (some p.id))
+      have site : Origin.Rel src.spec t ctx (.Constructor (some p.id))
           (.construct (some (specToken first)) (specToken kw)) :=
         Option.map_eq_some_iff.mpr ⟨_, rel.2.2, rfl⟩
       exact constructor_keyword_spec src s t q ctx (some p.id) first.span.start

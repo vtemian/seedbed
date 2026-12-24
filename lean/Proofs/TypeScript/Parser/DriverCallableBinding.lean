@@ -7,13 +7,13 @@ namespace seedbed_typescript.parser.driver.callable
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
 
 private theorem binding_eq (h : Looking src s t lead ctx) (base : Usize)
-    (n : full.Parsed) (v : Full.Node) (good : full.Means (specSource src) t n.id v) :
+    (n : full.Parsed) (v : Full.Node) (good : full.Means src.spec t n.id v) :
     resume src t (.Binding lead base) (.Ok (.Node n)) =
       selected t lead (Full.completeParameterName ctx v &&
-        Full.functionSuffixAhead (specSource src) ctx n.span.stop.val) := by
+        Full.functionSuffixAhead src.spec ctx n.span.stop.val) := by
   have probe : lead.q.context.type_probe = ctx.flags.typeProbe := by rw [h.context]; rfl
   obtain ⟨_, checked, rfl⟩ := file.result_of_spec (full.names.complete_spec
     @full.names.inspect_spec full.names.inspect_total base good)
@@ -25,14 +25,14 @@ private theorem Looking.binding_error (h : Looking src s t lead ctx) (base : Usi
     {e : dispatch.StageError} {why : Initial.Failure} (agree : StageFailure e why) :
     resume src t (.Binding lead base) (.Err e) ⦃ next out =>
       Delivers src (lead.q.depth.val + 1) (cursorPost src lead.q.pos.val s (afterLook src lead ctx
-        (Full.functionAfterBinding (specSource src) ctx (.fail why)))) next out ⦄ :=
+        (Full.functionAfterBinding src.spec ctx (.fail why)))) next out ⦄ :=
   h.speculative_spec agree
 
 private theorem Looking.binding_spec (h : Looking src s t lead ctx) (base : Usize)
     {r : Reply} {child : Initial.Reply Full.Node} (post : nodePost src t child r u) :
     resume src u (.Binding lead base) r ⦃ next out =>
       Delivers src (lead.q.depth.val + 1) (cursorPost src lead.q.pos.val s (afterLook src lead ctx
-        (Full.functionAfterBinding (specSource src) ctx child))) next out ⦄ := by
+        (Full.functionAfterBinding src.spec ctx child))) next out ⦄ := by
   obtain ⟨ext, answer⟩ := post
   have more := h.grow ext
   cases r with
@@ -65,10 +65,10 @@ private theorem Looking.binding_spec (h : Looking src s t lead ctx) (base : Usiz
 
 theorem Looking.name_spec (h : Looking src s t lead ctx) (pos : Usize) :
     «name» src t lead pos ⦃ next u => Delivers src (lead.q.depth.val + 1)
-      (cursorPost src lead.q.pos.val s (afterLook src lead ctx (Full.functionNameIssue (specSource src) ctx pos.val
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val)))) next u ⦄ := by
+      (cursorPost src lead.q.pos.val s (afterLook src lead ctx (Full.functionNameIssue src.spec ctx pos.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val)))) next u ⦄ := by
   unfold «name» Full.functionNameIssue
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]

@@ -5,12 +5,12 @@ namespace seedbed_typescript.parser.driver.callable
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
 
 theorem Looking.modifiers_spec (h : Looking src s t lead ctx) (pos : Usize) :
-    let call := Initial.run (Full.incremental Full.driverRules) (specSource src) lead.q.depth.val
+    let call := Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val
     Delivers src (lead.q.depth.val + 1) (cursorPost src lead.q.pos.val s (afterLook src lead ctx
-      (Full.functionAfterModifiers (specSource src) ctx pos.val call
+      (Full.functionAfterModifiers src.spec ctx pos.val call
         (call .modifier_list (ctx.enter .typeProbe) pos.val))))
       (.Call (.Items .ModifierList) {lead.q with pos, context := {lead.q.context with type_probe := true}}
         (.Callable (.Modifiers lead pos))) t := by
@@ -23,7 +23,7 @@ theorem Looking.modifiers_spec (h : Looking src s t lead ctx) (pos : Usize) :
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t child (.Items .ModifierList) (ctx.enter .typeProbe) rfl mode hc h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.ItemsValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.ItemsValue src.spec) t r u
     (call .modifier_list (ctx.enter .typeProbe) pos.val) at post
   obtain ⟨more, reply⟩ := post
   have ready := h.grow more

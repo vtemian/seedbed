@@ -18,20 +18,20 @@ theorem prepend_pure {α : Type} (first : Initial.Derivation) (v : α) (pos : Na
     Initial.prependReply first (Initial.bindReply (.hit v pos {}) k) =
       Initial.prependReply first (k v pos) := by rw [Initial.bindReply_pure]
 
-abbrev calls (src : Slice U8) (depth : Usize) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) depth.val
+abbrev calls (src : reader.Input) (depth : Usize) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec depth.val
 
-theorem finish_spec (src : Slice U8) (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
+theorem finish_spec (src : reader.Input) (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
     (build : Full.SignatureBuilder) (types : Option Full.Delimited) (ps : Full.Delimited)
     (first : Initial.Derivation) (ty : Option full.NodeId) (v : Option Full.Node) (pos : Usize)
     (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (valid : tail.Valid (specSource src) t ctx build types ps)
-    (value : full.resolveOptional (full.decode (specSource src) t.nodes.val) ty = some v)
+    (valid : tail.Valid src.spec t ctx build types ps)
+    (value : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)
     (lo : tail.pos.val ≤ pos.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     finish src t tail ty pos ⦃ next u => Delivers src (tail.head.lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
-        (Full.signatureFinish (specSource src) ctx pos.val (calls src tail.head.lead.q.depth)
+        (Full.signatureFinish src.spec ctx pos.val (calls src tail.head.lead.q.depth)
           (build types ps v)))) next u ⦄ := by
   let q := {tail.head.lead.q with pos}
   rw [finish, Full.signatureFinish]
