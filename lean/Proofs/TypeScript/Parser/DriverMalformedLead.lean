@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.Parse
 import Proofs.TypeScript.Lexical.Scan
+import Proofs.TypeScript.Parser.ReaderProbeError
 import Spec.TypeScript.Full.TypeAheadRun
 open Aeneas Aeneas.Std Result
 
@@ -71,13 +72,13 @@ private theorem malformed_error {src : Source} {pos : Nat} {mode : Mode} {e : Di
       rw [hg] at hs
       contradiction
 
-theorem malformed_spec (src : Slice U8) (pos : Usize) (e : error.LexError) (grouped : Bool)
+private theorem malformed_raw_spec (src : Slice U8) (pos : Usize) (e : error.LexError) (grouped : Bool)
     {mode : Mode} (hp : pos.val ≤ (specSource src).length)
     (hs : Initial.scan (specSource src) pos.val .normal mode = .error (specLexError e)) :
-    malformed src pos e grouped ⦃ r => r = acceptMalformed grouped
+    malformed_raw src pos e grouped ⦃ r => r = acceptMalformed grouped
       (Initial.malformedToken (specSource src) pos.val mode) ⦄ := by
   rw [malformed_error hp hs]
-  unfold malformed
+  unfold malformed_raw
   step as ⟨leading, hl⟩
   simp only [Initial.scanLeading, show Goal.normal ≠ .jsxChild by decide, ↓reduceIte, ← hl]
   cases leading with
@@ -92,5 +93,16 @@ theorem malformed_spec (src : Slice U8) (pos : Usize) (e : error.LexError) (grou
       cases grouped <;> simp [Initial.malformedKind, ← hb, acceptMalformed]
     | some first =>
       simp only [malformed_lead_eq src first e grouped hb.symm, WP.spec_ok]
+
+theorem malformed_spec (src : reader.Input) (mode : token.Mode) (pos : Usize)
+    (e : error.LexError) (grouped : Bool) {m : Mode} (hm : m = specMode mode)
+    (hp : pos.val ≤ (specSource src.src).length)
+    (hs : Full.Read.scan src.spec pos.val .normal m = .error (specLexError e)) :
+    malformed src mode pos e grouped ⦃ r => r = acceptMalformed grouped
+      (Initial.malformedToken src.spec.bytes (Full.Read.probe src.spec pos.val m) m) ⦄ := by
+  unfold malformed
+  step with reader.probe_error_spec src pos mode hm hp hs as ⟨next, eq, bound, err⟩
+  rw [← eq]
+  exact malformed_raw_spec src.src next e grouped bound err
 
 end seedbed_typescript.parser.driver.type_ahead
