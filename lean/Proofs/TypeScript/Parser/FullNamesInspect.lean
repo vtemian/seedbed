@@ -1,6 +1,7 @@
 import Proofs.TypeScript.Parser.FullNamesAction
 import Proofs.TypeScript.Parser.FullNamesLeaves
 import Proofs.TypeScript.Parser.FullNamesFunction
+import Proofs.TypeScript.Parser.FullNamesClass
 import Proofs.TypeScript.Parser.FullNamesObject
 import Proofs.TypeScript.Parser.FullNamesFunctions
 import Proofs.TypeScript.Parser.FullCallTarget
@@ -48,11 +49,14 @@ private theorem loopAwait_complete (flags : Full.Flags) (aw : Option text.Span) 
   rfl
 
 private inductive Family where
+  | classes
   | signature
   | statement
   | other
 
 private def family : full.Kind → Family
+  | .ClassDeclaration .. | .ClassExpression .. | .ModifiedClassMember .. |
+    .ClassStaticBlockDeclaration .. | .Constructor .. | .PropertyDeclaration .. => .classes
   | .ModifiedTypeMember .. | .SimpleArrow .. | .ParenArrow .. | .IndexSignature .. |
     .CallSignature .. | .ConstructSignature .. | .GetAccessor .. | .SetAccessor .. |
     .TypeAliasDeclaration .. | .InterfaceDeclaration .. | .FunctionType .. |
@@ -73,6 +77,69 @@ private def family : full.Kind → Family
     .HeritageClause .. | .CaseClause .. | .TemplateExpression .. |
     .TemplateLiteralType .. | .ExpressionWithTypeArguments .. => .statement
   | _ => .other
+
+private theorem inspect_classes {src : Source} {t : Table} {table : full.Table} {n : full.Node} {v : Full.Node}
+    (h : Valid t table) (hd : decodeNode src table n = some v)
+    (group : family n.kind = .classes) :
+    inspect t n ⦃ s => Matches t.base.val s v ⦄ := by
+  obtain ⟨span, ctx, kind⟩ := n
+  unfold decodeNode at hd
+  split at hd
+  next =>
+    cases kind <;> try contradiction
+    all_goals simp only [inspect, declaration, object_status, optional_eq, items_eq,
+      optional_items_eq, child_eq, join_eq, plain_eq, Std.bind_ok, WP.spec_ok]
+    case ModifiedClassMember =>
+      obtain ⟨_, ⟨_, kind, fields, _⟩, hm, hi, bare, _, rfl⟩ := resolveModifiedClass_some hd
+      cases kind <;> try contradiction
+      all_goals
+        cases fields with
+        | optionalMany mods rest =>
+          cases mods <;> try contradiction
+          apply matches_plain rfl
+          erw [Full.Node.completeNames_mk]
+          have names := (h.items hm).combine (h.child hi)
+          erw [Full.Node.completeNames_mk] at names
+          simpa [Full.Fields.children, classNamed_complete] using! names
+    case ClassStaticBlockDeclaration =>
+      obtain ⟨_, hb, rfl⟩ := Option.map_eq_some_iff.mp hd
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! h.child hb
+    case Constructor =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.classConstructor hf
+    case PropertyDeclaration =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      exact h.classField hf
+    case ClassDeclaration =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      obtain ⟨_, hm, rest⟩ := Option.bind_eq_some_iff.mp hf
+      rw [resolveOptionalItems] at hm
+      cases hm
+      obtain ⟨_, hi, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hp, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hc, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hm, last⟩ := Option.bind_eq_some_iff.mp rest
+      cases last
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.optional hi).combine
+        ((h.optionalItems hp).combine ((h.optionalItems hc).combine (h.items hm)))
+    case ClassExpression =>
+      obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
+      obtain ⟨_, hd, rest⟩ := Option.bind_eq_some_iff.mp hf
+      obtain ⟨_, hi, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hp, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hc, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hm, last⟩ := Option.bind_eq_some_iff.mp rest
+      cases last
+      apply matches_plain rfl
+      erw [Full.Node.completeNames_mk]
+      simpa [Full.Fields.children] using! (h.optionalItems hd).combine
+        ((h.optional hi).combine
+        ((h.optionalItems hp).combine ((h.optionalItems hc).combine (h.items hm))))
+  next => contradiction
 
 private theorem inspect_signature {src : Source} {t : Table} {table : full.Table} {n : full.Node} {v : Full.Node}
     (h : Valid t table) (hd : decodeNode src table n = some v)
@@ -534,6 +601,7 @@ theorem inspect_spec {src : Source} {t : Table} {table : full.Table} {n : full.N
     (h : Valid t table) (hd : decodeNode src table n = some v) :
     inspect t n ⦃ s => Matches t.base.val s v ⦄ := by
   cases eq : family n.kind with
+  | classes => exact inspect_classes h hd eq
   | signature => exact inspect_signature h hd eq
   | statement => exact inspect_statement h hd eq
   | other => exact inspect_other h hd eq
