@@ -3728,6 +3728,30 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_closed_patterns_dispatch_only_after_a_fresh_lookup_and_retry_in_order(self):
+        for name in ("parser", "parser/pattern"):
+            path = f"src/{name}.rt"
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        native_model.pattern_entry(self.root)
+        for name in ("parser", "parser/pattern"):
+            path = f"src/{name}.rt"
+            original = (native_model.link.RATTLE / path).read_text()
+            linked = (self.root / path).read_text()
+            self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
+        proof = self.lib.read_text()
+        self.assertIn("way.closed_pattern_raw.ensures.model", proof)
+        self.assertEqual(proof.count("memo_dispatch-found.ensures.patterns"), 2)
+        self.assertIn("known.memoized.ensures.patterns refl", proof)
+        names = ("literal", "capture", "wildcard", "value", "group", "sequence", "mapping", "class")
+        for index in range(len(names)):
+            suffix = "" if index == 0 else f"-{index + 1}"
+            exits = ("",) if index == 7 else (f"-in_err-found{suffix}", f"-in-Some{suffix}")
+            for exit_name in exits:
+                key = f"closed_pattern_raw-returns{exit_name}-clause-model known ="
+                body = proof.split(key, 1)[1].split("\n\n", 1)[0]
+                self.assertEqual(re.findall(r"known\.parse_(\w+)_pattern(?:-found)?\.ensures", body),
+                                 list(names[:index + 1]))
+
     def test_class_patterns_distinguish_the_separator_from_the_trailing_comma(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()

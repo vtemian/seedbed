@@ -4841,6 +4841,40 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def pattern_entry(target):
+    labels = {
+        "literal": "literal", "capture": None, "wildcard": None, "value": None,
+        "group": "edge", "sequence": "display", "mapping": "model", "class": "model",
+    }
+    children = tuple(f"parse_{key}_pattern" for key in labels)
+
+    def alternative(name, fallback):
+        label = labels[name.split("_")[1]]
+        proof = f"known.{name}-found.ensures"
+        evidence = f"{proof}.{label}" if label else f"(λ _. {proof}.model)"
+        return choice_evidence(name, fallback, evidence)
+
+    cases = native_choices.ordered(children, alternative, "known.parse_class_pattern.ensures.model")
+    name = "closed_pattern_raw"
+    paths(target, "parser/pattern", name, pattern_signature(name), "PatternEntry", "Raw", "closed_raw_model",
+          tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases)
+    header = memo_signature("memo_dispatch")
+    block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
+    arms = re.findall(r"(Memoized::\w+) =>", block)
+    if len(arms) != 14 or arms.count("Memoized::ClosedPattern") != 1:
+        raise ValueError("unexpected closed pattern dispatch")
+    child = dispatch_proof(arms, "ClosedPattern", name)
+    paths(target, "parser", "memo_dispatch", header, "PatternEntry", "Dispatch", "dispatch_closed",
+          (), MEMO_ARGS, recursive=True, label="patterns", evidence=f"({child})")
+    paths(target, "parser", "memoized", memo_signature("memoized"), "PatternEntry", "Lookup", "lookup_closed",
+          ("-in_err-found",), MEMO_ARGS, recursive=True, label="patterns", evidence=memo_evidence("patterns"),
+          witnesses=("memo_get.result", "memo_get.ensures.model"))
+    name = "parse_closed_pattern"
+    paths(target, "parser/pattern", name, pattern_signature(name), "PatternEntry", "Closed", "closed_entry_model",
+          ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="patterns",
+          evidence=depth_evidence("memoized", "known.memoized.ensures.patterns refl"))
+
+
 def class_patterns(target):
     def child(rule, label, index, tail):
         suffix = "" if index == 1 else f"-{index}"
@@ -6940,7 +6974,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
-               "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass", "ClassPatterns",
+               "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
+               "ClassPatterns", "PatternEntry",
                "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
@@ -7139,6 +7174,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     keyword_ranges(target)
     pattern_class(target)
     class_patterns(target)
+    pattern_entry(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)

@@ -2937,6 +2937,13 @@ before the first keyword. All three nonempty forms accept a trailing
 comma before `)`. `parse_class_pattern` descends once and retries each
 form only when the previous one misses.
 
+`linked/PatternEntry.antt` follows `parse_closed_pattern` through
+its depth check, memo lookup, dispatch and save. On a fresh entry,
+`closed_pattern_raw` tries literal, capture, wildcard, value, group,
+sequence, mapping and class patterns in order. Only a miss can advance
+to the next alternative. The input conditions of the attempted child
+rules still apply.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public
