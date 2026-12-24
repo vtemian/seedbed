@@ -41,7 +41,7 @@ private def Finds (src : Slice U8) (x : SourceFile) (key : check_keys.Key)
   search_loop todo src x key ⦃ r => r = b ⦄
 
 private theorem children_spec (all : Complete (specSource src) x)
-    (node : At (specSource src) x h n) (read : key.Reads src xs)
+    (node : At (specSource src) x h n)
     (ih : ∀ {i m}, m ∈ n.children → At (specSource src) x i m → ∀ {tail b},
       Finds src x key tail b →
       Finds src x key (.Visit i tail) (Full.Predicate.binds (specSource src) xs m || b))
@@ -85,7 +85,7 @@ private theorem visit_spec {h : Handle} {n : Full.Node}
   have children (elements : Bool) :
       Finds src x key (.Children h initial elements tail)
         (Full.Predicate.children (specSource src) xs elements n.childRoles || b) := by
-    refine children_spec all node read ?_ elements ((projection (specSource src) x).first node)
+    refine children_spec all node ?_ elements ((projection (specSource src) x).first node)
       ?_ resume
     · intro i m mem here ys ans next
       exact visit_spec all here read next

@@ -18,7 +18,8 @@ def Target.view : Target → Full.TypeContext.Target
   | .Other => .other
 
 theorem target_spec (t : Tag) : target t ⦃ r => r.view = Full.TypeContext.target t.view ⦄ := by
-  cases t <;> exact (WP.spec_ok _).mpr rfl
+  cases t <;> simp only [target, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
+    exact (WP.spec_ok _).mpr rfl
 
 private theorem named_eq (t : Tag) : named t = ok (Full.TypeContext.named t.view) := by
   cases t <;> rfl
@@ -59,8 +60,13 @@ private theorem member_spec (all : Complete (specSource src) x)
       apply WP.spec_bind (group_spec (k := 0#usize) (role := "modifiers")
         all incoming (by rw [ctor]; rfl))
       intro got found
-      let i := match got with | some m => m.span.stop | none => info.span.start
-      have pos : i.val = Full.TypeContext.ctorStart n := position hdr found
+      have start : (match got with
+          | none => ok info.span.start
+          | some mods => ok mods.span.stop) ⦃ i => i.val = Full.TypeContext.ctorStart n ⦄ := by
+        have pos := position hdr found
+        cases got <;> exact (WP.spec_ok _).mpr pos
+      apply WP.spec_bind start
+      intro i pos
       apply WP.spec_bind (operand.token_at_spec src x i env bytes kind)
       intro hit read
       rw [← pos, ← read, ← hdr.span]

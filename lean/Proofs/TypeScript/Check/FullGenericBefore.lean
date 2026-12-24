@@ -33,13 +33,16 @@ private theorem updated_spec (all : Complete (specSource src) x)
     | some hdr => exact reserved_type_name.decoded_spec hdr src
   cases duplicate with
   | true =>
-    simp only [eq, Std.bind_ok, Full.Generics.add, Totals.view, Bool.true_or]
-    cases defaulted <;> exact (WP.spec_ok _).mpr rfl
+    cases defaulted <;>
+      simp only [eq, Std.bind_ok, Full.Generics.add, Totals.view, Bool.true_or, Bool.false_or,
+        Bool.false_eq_true, ↓reduceIte] <;>
+      exact (WP.spec_ok _).mpr rfl
   | false =>
     obtain ⟨r, hr, good⟩ := parser.file.result_of_spec some_key
     obtain ⟨_, same, rfl⟩ := parser.file.result_of_spec (check_keys.present_equal_spec valid good)
     cases defaulted <;> simp only [eq, hr, same, Std.bind_ok, Full.Generics.add,
-      Full.Generics.matchesKey, Totals.view, Bool.false_or, Bool.true_or, ↓reduceIte] <;>
+      Full.Generics.matchesKey, Totals.view, Bool.false_or, Bool.true_or, Bool.false_eq_true,
+      ↓reduceIte] <;>
       exact (WP.spec_ok _).mpr rfl
 
 private def siblings (src : Slice U8) (x : SourceFile) (find : Search) (slot : Usize) :
@@ -47,17 +50,21 @@ private def siblings (src : Slice U8) (x : SourceFile) (find : Search) (slot : U
   run i st := before_loop i src x find.parent find.start find.key st slot
   done _ st := ok st
   body i st k := do
-    let some info ← header x k | ok st
-    if info.span.start ≥ find.start then ok st else
-      let next ← updated src x k find.key st
-      let j ← i + 1#usize
-      before_loop j src x find.parent find.start find.key next slot
+    let found ← header x k
+    match found with
+    | none => ok st
+    | some info =>
+      if info.span.start ≥ find.start then ok st else
+        let next ← updated src x k find.key st
+        let j ← i + 1#usize
+        before_loop j src x find.parent find.start find.key next slot
 
 private theorem siblings_eq (src : Slice U8) (x : SourceFile) (find : Search) (slot : Usize) :
     (siblings src x find slot).Unroll x find.parent slot := by
   intro i st
   simp only [siblings]
   rw [before_loop]
+  rfl
 
 private def pending (src : Source) (xs : Option (List Nat)) (pos : Nat)
     (all : List Full.Node) (_ : Usize) (st : Totals) (rest : List Full.Node) : Prop :=
@@ -96,11 +103,14 @@ theorem before_spec {find : Search} (all : Complete (specSource src) x)
       apply WP.spec_bind (all.header present)
       rintro _ ⟨info, rfl, hdr⟩
       have start : info.span.start.val = v.span.start := congrArg Span.start hdr.span
+      dsimp only
       split
-      · have ge : ¬ v.span.start < find.start.val := by scalar_tac
+      next stop =>
+        have ge : ¬ v.span.start < find.start.val := by rw [← start]; scalar_tac
         rw [ite_eq_right ge] at eq
         exact (WP.spec_ok _).mpr eq
-      · have lt : v.span.start < find.start.val := by scalar_tac
+      next early =>
+        have lt : v.span.start < find.start.val := by rw [← start]; scalar_tac
         rw [ite_eq_left lt] at eq
         apply WP.spec_bind (updated_spec all present valid st)
         intro next updatedView
@@ -118,9 +128,21 @@ theorem finish_spec {span nameSpan : text.Span} {v : Full.Node}
   rintro _ rfl
   obtain ⟨defaulted, duplicate⟩ := st
   rw [Full.Generics.finish]
-  cases n.hasRole "default" <;> cases defaulted <;> cases duplicate <;>
-    first | exact (WP.spec_ok _).mpr .none
-          | exact method_check.report_spec (marks.emit_required_spec span _ hp)
-          | exact method_check.report_spec (marks.emit_duplicate_spec nameSpan _ hk)
+  have second (issue : Full.Generics.Answer) (same : issue = do
+        guard duplicate
+        return (⟨"duplicate", by decide⟩, v.span)) :
+      (if duplicate then do
+        let i ← marks.emit_duplicate nameSpan
+        ok (some i)
+      else ok none) ⦃ r => Found r issue ⦄ := by
+    subst issue
+    cases duplicate
+    · exact (WP.spec_ok _).mpr .none
+    · exact method_check.report_spec (marks.emit_duplicate_spec nameSpan _ hk)
+  cases n.hasRole "default" <;> cases defaulted
+  · exact second _ rfl
+  · exact method_check.report_spec (marks.emit_required_spec span _ hp)
+  · exact second _ rfl
+  · exact second _ rfl
 
 end seedbed_typescript.check.generic_parameter

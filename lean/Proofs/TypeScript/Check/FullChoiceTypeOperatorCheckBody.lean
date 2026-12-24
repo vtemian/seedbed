@@ -23,13 +23,14 @@ private theorem immutable_spec {ty : Header} {operand : Full.Node} (hdr : Header
        else (Full.OperandCheck.tokenAt env start.val).map fun span =>
         (⟨"readonly", by decide⟩, span)) ⦄ := by
   simp only [immutable, tuple.array_eq, tuple.tuple_eq, hdr.tag, Std.bind_ok]
-  cases operand.kind == .arrayType with
-  | true => exact (WP.spec_ok _).mpr .none
-  | false =>
-    cases operand.kind == .tupleType with
-    | true => exact (WP.spec_ok _).mpr .none
-    | false =>
-      apply WP.spec_bind (operand.token_at_spec src x start env bytes kind)
+  by_cases a : (operand.kind == .arrayType) = true
+  · simp only [a, Bool.true_or, ↓reduceIte]
+    exact (WP.spec_ok _).mpr .none
+  · by_cases b : (operand.kind == .tupleType) = true
+    · simp only [a, b, Bool.false_eq_true, Bool.or_true, ↓reduceIte]
+      exact (WP.spec_ok _).mpr .none
+    · simp only [a, b, Bool.false_eq_true, Bool.or_false, ↓reduceIte]
+      apply WP.spec_bind (check.operand.token_at_spec src x start env bytes kind)
       intro got eq
       rw [← eq]
       cases got with

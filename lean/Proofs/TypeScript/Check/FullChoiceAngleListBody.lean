@@ -16,7 +16,7 @@ variable {src : Slice U8} {x : SourceFile} {h : Handle} {n : Full.Node}
   {m : ListMeta} {xs : Initial.Items Full.Node} {env : Full.CheckEnv}
 
 theorem previous_spec (i : Usize) : previous i ⦃ r => r.val = i.val - 1 ⦄ := by
-  rw [previous, lift]
+  rw [previous]
   apply (WP.spec_ok _).mpr
   change (BitVec.ofNat UScalarTy.Usize.numBits (max 0 (i.val - 1))).toNat = i.val - 1
   rw [BitVec.toNat_ofNat, Nat.zero_max]
@@ -37,13 +37,16 @@ private theorem empty_spec (bytes : env.src = specSource src)
       cases hxs : xs.values with
       | nil =>
         rw [hxs, List.length_nil] at count
-        exact False.elim (ne (by scalar_tac))
+        exact False.elim (bne_iff_ne.mp ne (by scalar_tac))
       | cons => rfl
     rw [off]
     exact (WP.spec_ok _).mpr rfl
   next eq =>
     have on : xs.values.isEmpty = true := by
-      have zero : xs.values.length = 0 := by scalar_tac
+      have none : m.count = 0#usize := by
+        by_contra other
+        exact eq (bne_iff_ne.mpr other)
+      have zero : xs.values.length = 0 := by rw [← count, none]; rfl
       rw [List.length_eq_zero_iff.mp zero]
       rfl
     rw [on, SourceFile.kind, Std.bind_ok]
@@ -73,13 +76,16 @@ private theorem diagnose_spec (bytes : env.src = specSource src)
     diagnose src x m params ⦃ r => Found r (Full.Angles.diagnose env params xs) ⦄ := by
   rw [diagnose, Full.Angles.diagnose, trailing]
   have next : (do
-      let some span ← empty src x m | ok none
-      if params then do
-        let hit ← marks.emit_empty_parameters span
-        ok (some hit)
-      else do
-        let hit ← marks.emit_empty_arguments span
-        ok (some hit)) ⦃ r => Found r (do
+      let found ← empty src x m
+      match found with
+      | none => ok none
+      | some span =>
+        if params then do
+          let hit ← marks.emit_empty_parameters span
+          ok (some hit)
+        else do
+          let hit ← marks.emit_empty_arguments span
+          ok (some hit)) ⦃ r => Found r (do
           let span ← Full.emptyAngles env xs
           if params then return (⟨"empty_parameters", by decide⟩, span)
           return (⟨"empty_arguments", by decide⟩, span)) ⦄ := by

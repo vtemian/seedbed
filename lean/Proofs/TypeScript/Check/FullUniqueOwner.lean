@@ -17,7 +17,8 @@ def Owner.view : Owner → Full.TypeOperator.Owner
   | .Other => .other
 
 private theorem owner_spec (t : Tag) : owner t ⦃ r => r.view = Full.TypeOperator.owner t.view ⦄ := by
-  cases t <;> exact (WP.spec_ok _).mpr rfl
+  cases t <;> simp only [owner, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
+    exact (WP.spec_ok _).mpr rfl
 
 private theorem list_eq (t : Tag) : declaration_list t = ok (t.view == .variableDeclarationList) := by
   cases t <;> rfl
@@ -54,6 +55,7 @@ private theorem list_spec (all : Complete src x) (path : (projection src x).Path
         cases xs <;> simp only [Full.TypeOperator.group, on, Bool.false_and] <;>
           exact (WP.spec_ok _).mpr rfl
       | true =>
+        simp only [↓reduceIte]
         have room := type_path.room path cut
         step as ⟨j, hj⟩
         have next := signatures.parent_spec path j
@@ -84,10 +86,10 @@ private theorem declarator_spec (all : Complete src x) (path : (projection src x
   cases found with
   | none => exact (WP.spec_ok _).mpr .none
   | @some info key hdr =>
-    simp only [signatures.identifier_tag_eq, hdr.tag, Std.bind_ok, Option.bind_some, bne]
-    cases key.kind == .identifier with
-    | false => exact method_check.report_spec (marks.emit_binding_spec span _ rfl)
-    | true =>
+    simp only [signatures.identifier_tag_eq, hdr.tag, Std.bind_ok, Option.bind_eq_bind, Option.bind_some,
+      Option.pure_def, bne]
+    by_cases on : (key.kind == .identifier) = true
+    · simp only [on, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
       apply WP.spec_bind (list_spec all path i)
       intro result eq
       rw [← eq]
@@ -97,6 +99,8 @@ private theorem declarator_spec (all : Complete src x) (path : (projection src x
         cases b
         · exact method_check.report_spec (marks.emit_constant_spec info.span _ hdr.span)
         · exact (WP.spec_ok _).mpr .none
+    · simp only [on, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
+      exact method_check.report_spec (marks.emit_binding_spec span _ rfl)
 
 private theorem outside_loop_spec (all : Complete src x)
     (path : (projection src x).Path s fs) (span : text.Span) (i : Usize) :

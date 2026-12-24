@@ -60,23 +60,28 @@ private theorem property_spec (all : Complete (specSource src) x)
   cases found with
   | none => exact (WP.spec_ok _).mpr .none
   | @some k v present =>
+    simp only [Option.bind_eq_bind, Option.bind_some]
     apply WP.spec_bind (mapped_name_spec all present)
     rintro _ rfl
-    cases v.mappedPropertyName with
-    | false => exact (WP.spec_ok _).mpr .none
-    | true =>
-      apply WP.spec_bind (signatures.owner_spec path)
+    by_cases mapped : v.mappedPropertyName = true
+    · simp only [mapped, ↓reduceIte]
+      apply WP.spec_bind (signatures.parent_spec path 0#usize)
       intro outer p
+      rw [show (0#usize).val = 0 from rfl, List.drop_zero] at p
       generalize (Full.CheckCursor.path fs).head?.map Full.Ancestor.parent = a at p ⊢
       cases p with
       | none => exact (WP.spec_ok _).mpr .none
       | @some parent owner atParent =>
         apply WP.spec_bind (all.header atParent)
         rintro _ ⟨info, rfl, hdr⟩
-        simp only [mapped_eq, hdr.tag, Std.bind_ok, bne]
-        rcases Bool.eq_false_or_eq_true (owner.kind == .mappedType) with ht | ht <;>
-          simp only [ht] <;> first | exact (WP.spec_ok _).mpr .none
-                                  | exact report_spec all atParent bytes kind false
+        simp only [mapped_eq, hdr.tag, Std.bind_ok, bne, Option.bind_some]
+        by_cases ht : (owner.kind == .mappedType) = true
+        · simp only [ht, Bool.not_true, ↓reduceIte]
+          exact (WP.spec_ok _).mpr .none
+        · simp only [ht, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
+          exact report_spec all atParent bytes kind false
+    · simp only [mapped, Bool.false_eq_true, ↓reduceIte]
+      exact (WP.spec_ok _).mpr .none
 
 private theorem permits_loop_spec {bytes : Source} (all : Complete bytes x)
     (path : (projection bytes x).Path s fs) (i : Usize) :

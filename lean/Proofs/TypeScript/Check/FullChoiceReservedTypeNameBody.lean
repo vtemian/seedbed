@@ -16,9 +16,9 @@ variable {src : Slice U8} {x : SourceFile} {h : Handle} {n : Full.Node}
 
 theorem decoded_spec {info : Header} (hdr : HeaderRel info n) (bytes : Slice U8) :
     decoded bytes info ⦃ r => check_keys.Valid bytes r (n.decodedName (specSource bytes)) ⦄ := by
-  rw [decoded, signatures.identifier_tag_eq, hdr.tag, Full.Node.decodedName]
+  simp only [decoded, signatures.identifier_tag_eq, hdr.tag, Std.bind_ok, Full.Node.decodedName]
   cases n.kind == .identifier with
-  | false => exact (WP.spec_ok _).mpr .none
+  | false => exact (WP.spec_ok _).mpr (check_keys.Valid.none)
   | true =>
     rw [← hdr.span]
     exact check_keys.read_spec bytes info.span .Scalar
@@ -39,7 +39,9 @@ theorem reserved_eq {r : Option check_keys.Key} {xs : Option (List Nat)}
   cases valid with
   | none => rfl
   | some h =>
-    simp only [reserved, word_eq h, Std.bind_ok, or_eq, Bool.or_assoc]
+    simp only [reserved, lift, word_eq h, Std.bind_ok, or_eq, ANY, UNKNOWN, NEVER, NUMBER, BIGINT,
+      BOOLEAN, STRING, SYMBOL, VOID, OBJECT, UNDEFINED, Option.any, Full.Generics.reserved,
+      List.any_cons, List.any_nil, Bool.or_false]
     rfl
 
 def Target.label : Target → Alternative .reserved_type_name
@@ -59,7 +61,8 @@ private theorem classify {tag : Tag} (ht : tag.view = n.kind)
     ∃ choice, target tag = ok choice ∧
       Full.reservedDeclaration env ⟨n, path⟩ = choice.bind (result env n) := by
   simp only [Full.reservedDeclaration, ← ht]
-  cases tag <;> exact ⟨_, rfl, rfl⟩
+  cases tag <;> simp only [target, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
+    exact ⟨_, rfl, rfl⟩
 
 theorem check_reserved_type_name_ready (all : Complete (specSource src) x)
     (incoming : At (specSource src) x h n)
@@ -72,7 +75,7 @@ theorem check_reserved_type_name_ready (all : Complete (specSource src) x)
   apply WP.spec_bind (all.header incoming)
   rintro _ ⟨info, rfl, hdr⟩
   obtain ⟨opt, htarget, eq⟩ := classify hdr.tag env (Full.CheckCursor.path fs)
-  rw [eq, htarget, Std.bind_ok]
+  simp only [eq, htarget, Std.bind_ok]
   cases opt with
   | none => exact (WP.spec_ok _).mpr .none
   | some owner =>
@@ -85,15 +88,16 @@ theorem check_reserved_type_name_ready (all : Complete (specSource src) x)
     | @some info v hdr =>
       apply WP.spec_bind (decoded_spec hdr src)
       intro value valid
-      simp only [reserved_eq valid, Option.bind_eq_bind, Option.bind_some, Full.Generics.reserved_eq, Std.bind_ok]
-      cases (v.decodedName (specSource src)).any Full.Generics.reserved with
-      | false => exact (WP.spec_ok _).mpr .none
-      | true =>
+      simp only [reserved_eq valid, Option.bind_some, Full.Generics.reserved_eq, Std.bind_ok]
+      by_cases hit : (v.decodedName (specSource src)).any Full.Generics.reserved = true
+      · simp only [hit, ↓reduceIte]
         cases owner with
         | Class => exact method_check.report_spec (marks.emit_class_spec info.span _ hdr.span)
         | Enum => exact method_check.report_spec (marks.emit_enum_spec info.span _ hdr.span)
         | Interface => exact method_check.report_spec (marks.emit_interface_spec info.span _ hdr.span)
         | Alias => exact method_check.report_spec (marks.emit_alias_spec info.span _ hdr.span)
+      · simp only [hit, Bool.false_eq_true, ↓reduceIte]
+        exact (WP.spec_ok _).mpr .none
 
 theorem check_reserved_type_name_using {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)

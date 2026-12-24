@@ -29,16 +29,20 @@ private def scanLoop (x : SourceFile) (h : Handle) (slot : Usize) : ListLoop Mod
   run i st := collect_loop i x h st slot
   done _ st := ok st
   body i st k := do
-    let some info ← header x k | ok st
-    let next ← add st info.tag
-    let j ← i + 1#usize
-    collect_loop j x h next slot
+    let found ← header x k
+    match found with
+    | none => ok st
+    | some info =>
+      let next ← add st info.tag
+      let j ← i + 1#usize
+      collect_loop j x h next slot
 
 private theorem unroll (x : SourceFile) (h : Handle) (slot : Usize) :
     (scanLoop x h slot).Unroll x h slot := by
   intro i st
   simp only [scanLoop]
   rw [collect_loop]
+  rfl
 
 variable {src : Source} {x : SourceFile} {h : Handle} {n : Full.Node}
 
@@ -69,7 +73,7 @@ private theorem collect_spec (all : Complete src x) (node : At src x h n) :
       apply WP.spec_bind (add_spec st hdr)
       intro next updated
       step as ⟨j, move⟩
-      exact again j next move (by rwa [updated])
+      exact again j next move (by change Full.TypeOperator.collect next.view vs = goal; rwa [updated])
 
 theorem property_spec (all : Complete src x) (node : At src x h n) (field : Bool) :
     property x h field ⦃ r => Found r (Full.TypeOperator.property n field) ⦄ := by
@@ -79,13 +83,16 @@ theorem property_spec (all : Complete src x) (node : At src x h n) (field : Bool
   rw [← eq]
   have report :
       (do
-        let some key ← roles.read x h 4#usize | ok none
-        if field then
-          let i ← marks.emit_class_property key.span
-          ok (some i)
-        else
-          let i ← marks.emit_property key.span
-          ok (some i))
+        let got ← roles.read x h 4#usize
+        match got with
+        | none => ok none
+        | some key =>
+          if field then
+            let i ← marks.emit_class_property key.span
+            ok (some i)
+          else
+            let i ← marks.emit_property key.span
+            ok (some i))
       ⦃ r => Found r ((n.atRole "name").map fun key =>
         if field then (⟨"class_property", by decide⟩, key.span)
         else (⟨"property", by decide⟩, key.span)) ⦄ := by
