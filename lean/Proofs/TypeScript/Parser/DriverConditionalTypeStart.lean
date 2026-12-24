@@ -12,7 +12,7 @@ open Spec.TypeScript
 private theorem keep_check {src : reader.Input} {s t : full.Parser} {check : cursor.Read}
     {a : Full.Node} {first : Initial.Derivation} {d pos : Nat} (ext : full.Extends s t)
     (rel : check.Valid src.spec pos t a check.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     (do let next ← cursor.done check; ok (next, t)) ⦃ next u =>
       Delivers src d (cursorPost src pos s (Initial.prependReply first (.hit a check.stop.val {})))
         next u ⦄ := by
@@ -21,7 +21,7 @@ private theorem keep_check {src : reader.Input} {s t : full.Parser} {check : cur
   rw [WP.spec_ok]
   apply Delivers.done
   refine ⟨ext, a, check.stop.val, first.append {}, rfl, result, ?_⟩
-  simp [ht, Initial.Derivation.append]
+  simp [ht]
 
 private theorem after_check_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (check : cursor.Read) (a : Full.Node) (first : Initial.Derivation)
@@ -30,7 +30,7 @@ private theorem after_check_spec (src : reader.Input) (s t : full.Parser) (q : f
     (ext : full.Extends s t)
     (x : dispatch.Value) (unpacked : cursor.unpack x = ok (some check))
     (rel : check.Valid src.spec q.pos.val t a check.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     after_check src t s.log.live q (.Ok x) ⦃ next u =>
       Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
         (Initial.prependReply first (Full.conditionalTypeRest src.spec ctx
@@ -77,7 +77,7 @@ private theorem after_check_spec (src : reader.Input) (s t : full.Parser) (q : f
         · simp only [ite_eq_left escaped, failed, Std.bind_ok, WP.spec_ok]
           exact Delivers.done ⟨ext, rfl⟩
         simp only [ite_eq_right escaped]
-        step with trace.Trace.trace_push_spec t.log kw ext.2.1 as ⟨r, log, hp⟩
+        step with trace.Trace.push_entries t.log kw ext.2.1 as ⟨r, log, hp⟩
         rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, pushed⟩
         · simp only [failed, Std.bind_ok, WP.spec_ok]
           exact Delivers.done ⟨ext,

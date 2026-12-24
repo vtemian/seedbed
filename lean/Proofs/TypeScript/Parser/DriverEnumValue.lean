@@ -16,7 +16,7 @@ theorem emit_spec (first : Initial.Derivation) (value : Option full.NodeId)
     (named : full.NodeRel src.spec t key.parsed v key.parsed.span.stop.val)
     (resolved : full.resolveOptional (full.decode src.spec t.nodes.val) value = some init)
     (lo : key.parsed.span.stop.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     emit t key value stop ⦃ next out => Delivers src d (nodePost src s
       (.hit (Full.enumMemberNode ctx v init stop.val) stop.val first)) next out ⦄ := by
   have limits := named.2.2.bounds
@@ -43,7 +43,7 @@ theorem after_value_spec (first : Initial.Derivation) (u : full.Parser) (r : Rep
     (hc : key.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (saved : key.saved = s.log.live) (ext : full.Extends s t)
     (named : full.NodeRel src.spec t key.parsed v key.parsed.span.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (answer : dispatch.StagePost (dispatch.CursorValue src.spec key.parsed.span.stop.val)
       t r u (Full.Read.run (Full.incremental Full.driverRules) src.spec d
         .initializer (ctx.enter .allowIn) key.parsed.span.stop.val)) :
@@ -84,6 +84,6 @@ theorem after_value_spec (first : Initial.Derivation) (u : full.Parser) (r : Rep
     simp only [after_value, unpacked, Std.bind_ok]
     exact emit_spec (first.append (tr.append {})) (some item.node.id) (some init) item.stop hc h32
       grow kept resolved (valid.lo.trans valid.gap) valid.bound
-      (by simp [tokens, ht, Initial.Derivation.append])
+      (by simp [tokens, ht])
 
 end seedbed_typescript.parser.driver.enumeration

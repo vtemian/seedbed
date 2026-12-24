@@ -57,7 +57,7 @@ theorem Ready.arm_spec (h : Ready src s t head ctx check first tail pos)
         simp only [↓reduceIte, Initial.bindReply_pure]
         exact h.operand_spec phase k after
     simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte, Std.bind_assoc]
-    apply WP.spec_bind (trace.Trace.trace_push_spec t.log x h.ext.2.1)
+    apply WP.spec_bind (trace.Trace.push_entries t.log x h.ext.2.1)
     rintro ⟨r, log⟩ hp
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok]

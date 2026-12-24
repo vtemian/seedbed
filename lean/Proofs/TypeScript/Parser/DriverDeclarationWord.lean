@@ -75,7 +75,7 @@ theorem await_using_spec (src : reader.Input) (s : full.Parser) (q : full.Reques
     | Err e =>
       cases e
       case Miss =>
-        apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+        apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
         rintro log ⟨valid, _, tokens⟩
         simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done

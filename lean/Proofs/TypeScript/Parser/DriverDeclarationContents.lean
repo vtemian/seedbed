@@ -66,7 +66,7 @@ theorem contents_spec (src : reader.Input) (s t : full.Parser) (q : full.Request
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (lo : first.start.val ≤ first.stop.val)
     (hi : first.stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     contents src t q (s.log.live, first) kind ⦃ k u => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply tr (Full.variableContents src.spec ctx
         (entries src ctx q.depth.val) kind.spec first.start.val first.stop.val))) k u ⦄ := by
