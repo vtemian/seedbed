@@ -36,7 +36,7 @@ last a cur =
           (λ _. (cur k).0) (grind only (cur k))
     ]
 
-test : (a : Parser) → Room a → (answer : Bool) × Argument a answer
+pub test : (a : Parser) → Room a → (answer : Bool) × Argument a answer
 test a cur =
     let t = last a cur in
     let k = t.0.kind in

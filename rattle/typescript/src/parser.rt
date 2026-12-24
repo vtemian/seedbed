@@ -35,6 +35,7 @@ ghost { use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Movement as movement };
 ghost { use Rattle.seedbed_typescript.specs.TerminalDecision as terminal };
+ghost { use Rattle.seedbed_typescript.specs.ArgumentDecision as angles };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationFile as ambient };
@@ -633,6 +634,7 @@ impl<'a> Parser<'a> {
     #[total]
     fn split_less(&mut self)
         ensures transition { grammar.Split self.old self.new }
+        ensures decision { angles.Rescan self.old self.new }
         ensures state { self.new.nodes ≡ self.old.nodes × self.new.end ≡ self.old.end }
         ensures frame { grammar.Frame self.old self.new }
         ensures depth { self.new.depth ≡ self.old.depth }

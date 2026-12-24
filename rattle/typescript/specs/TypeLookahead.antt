@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Prediction use Parentheses, start, peel, Ar
 from Rattle.seedbed_typescript.specs.TokenDomain use Kind, read, current, after
 from Rattle.seedbed_typescript.specs.DepthRoom use State
 from Rattle.seedbed_typescript.specs.ArgumentsAt 256 use argument as unique
-from Rattle.seedbed_typescript.specs.ArgumentPrediction use total, bound, Room, choose
+from Rattle.seedbed_typescript.specs.ArgumentPrediction use total, bound, Room, choose, test as predict
 from Rattle.seedbed_typescript.specs.Grammar use Skip
 from Rattle.seedbed_typescript.specs.ConstraintRules use ExpressionBound
 from Rattle.seedbed_typescript.specs.CompilerOperators use YieldToken, YieldImport
@@ -56,18 +56,20 @@ accept {a} h (inr d) =
      λ n. grind only (d.3, n, domain h d.1)))
 
 abbrev pub Test : Parser → Bool → Type 0
-Test a answer = (answer ≡ true) ↔ ((a.token.kind ≡ 28) ⊎ TypeStart a)
+Test a answer = (answer ≡ true) ↔ ts.TypeListItem a.token.kind (TypeStart a)
 
 pub argument : {a : Parser} {answer : Bool} → Argument a answer → Kind a.token.kind → Test a answer
 argument {a} d h = (λ eq. present (rw eq at d), λ yes-start. unique {a = a} d (accept h yes-start))
 
-pub agreement : {a : Parser} {answer : Bool} → State a → (Argument a answer ↔ Test a answer)
-agreement {a} {answer} s =
-    let d = total a s in
-    let h = current s.0 in
+tests : {a : Parser} {answer : Bool} → Kind a.token.kind → ((flag : Bool) × Argument a flag) →
+    (Argument a answer ↔ Test a answer)
+tests {answer = answer} h d =
     (λ arg. argument arg h, λ test.
         let same : d.0 ≡ answer = grind only (test, argument d.1 h) in
         rw (← same) d.1)
+
+pub agreement : {a : Parser} {answer : Bool} → State a → (Argument a answer ↔ Test a answer)
+agreement {a} s = tests (current s.0) (total a s)
 
 abbrev pub Branch : Parser → Bool → Type 0
 Branch a answer = (answer ≡ true) ↔ Fallback a
@@ -113,3 +115,6 @@ skipped d k = grind only (k, d.0.0, d.1)
 pub next : {cap : ℕ} {a b : Parser} {answer : Bool} →
     Skip a b → (ExpressionBound cap b answer ↔ Branch b answer)
 next {cap} {a} {b} s = branches {cap = cap} (after {a = a} s) (choose cap b (skipped {a = a} s))
+
+pub following : {a b : Parser} {answer : Bool} → Skip a b → (Argument b answer ↔ Test b answer)
+following {a} {b} s = tests (after {a = a} s) (predict b (skipped {a = a} s))
