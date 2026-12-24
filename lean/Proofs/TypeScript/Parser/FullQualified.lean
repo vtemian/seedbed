@@ -53,7 +53,7 @@ theorem read_qualified_name_spec (src : reader.Input) (s : full.Parser) (q : ful
         step as ⟨i, hi⟩
         have eq : d = i.val := by scalar_tac
         rw [eq]
-        step with trace.Trace.trace_push_spec s.log dot h as ⟨r, l, hl⟩
+        step with trace.Trace.push_entries s.log dot h as ⟨r, l, hl⟩
         rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, tokens⟩
         · simp [core.result.Result.Insts.CoreOpsTry.branch,
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]

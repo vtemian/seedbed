@@ -22,8 +22,8 @@ theorem export_namespace_tail_spec (src : reader.Input) (s t : full.Parser) (dep
     (ctx : Initial.Context) (pos : Nat) (kw marker ns : token.Token)
     (hm : ctx.mode = specMode t.mode) (grow : full.Extends s t) (h32 : U32.max < Usize.max)
     (bounds : kw.span.start.val ≤ ns.span.stop.val ∧ ns.span.stop.val ≤ src.spec.length)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++
-      [specToken kw, specToken marker, specToken ns]) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++
+      Full.HintReport.bare [specToken kw, specToken marker, specToken ns]) :
     export_namespace_tail src t ⟨ns.span.stop, depth, full.project ctx⟩ kw.span.start ⦃ r out =>
       full.NodePost (specSource src.src) s r out (Full.Read.exportNamespaceTail src.spec ctx pos
         depth.val (specToken kw) (specToken marker) (specToken ns)) ⦄ := by

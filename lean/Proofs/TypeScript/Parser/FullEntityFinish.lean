@@ -12,7 +12,7 @@ theorem qualify_spec {src : Source} {s t : full.Parser} {left right : full.Parse
     (ha : full.NodeRel src t left a left.span.stop.val)
     (hb : full.NodeRel src t right b right.span.stop.val)
     (le : left.span.stop.val ≤ right.span.stop.val)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     qualify t (full.project ctx) left right ⦃ r out => full.NodePost src s r out
       (.hit (Full.Node.qualify ctx a b) right.span.stop.val tr) ⦄ := by
   have lo : left.span.start.val ≤ left.span.stop.val := by
@@ -50,7 +50,7 @@ theorem read_finish_entity_spec (src : reader.Input) (s : full.Parser) (ctx : In
       simp only [ite_eq_right hd, WP.spec_ok]
       exact ⟨.refl h, _, _, _, rfl, ⟨rfl, rel⟩, by simp⟩
     simp only [ite_eq_left hd]
-    step with trace.Trace.trace_push_spec s.log x h as ⟨r, log, hl⟩
+    step with trace.Trace.push_entries s.log x h as ⟨r, log, hl⟩
     rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp [core.result.Result.Insts.CoreOpsTry.branch,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
