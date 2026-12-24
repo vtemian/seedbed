@@ -14,3 +14,7 @@ jsx/duplicate_jsx_attribute__6.tsx	tsx	jsx_attributes.list	duplicate_jsx_attribu
 jsx/duplicate_jsx_attribute__7.tsx	tsx	jsx_attributes.list	duplicate_jsx_attribute.repeated_name	pass
 jsx/jsx_check__3.tsx	tsx	jsx_attribute.value	jsx_check.empty_attribute	5:15
 jsx/jsx_check__4.tsx	tsx	jsx_attribute.value	jsx_check.empty_attribute	pass
+angle/angle_check__1.mts	ts	type_assertion.angle	angle_check.assertion	10:19
+angle/angle_check__2.ts	ts	type_assertion.angle	angle_check.assertion	pass
+angle/angle_check__3.cts	ts	arrow_function.generic	angle_check.arrow	11:12
+angle/angle_check__4.cts	ts	arrow_function.generic	angle_check.arrow	pass
