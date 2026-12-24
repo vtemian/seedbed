@@ -51,7 +51,8 @@ fn coalescing_observes_the_parent_and_the_shape_of_the_left_branch() {
 fn optional_template_marks_the_whole_literal() {
     rejects("obj?.tag`text`;", OPERATOR_OPTIONAL_TAG, "`text`");
     rejects("tag?.`a${x}`;", OPERATOR_OPTIONAL_TAG, "`a${x}`");
-    rejects("obj?.tag!`🍐`;", OPERATOR_OPTIONAL_TAG, "`🍐`");
+    rejects("obj?.tag!.x`🍐`;", OPERATOR_OPTIONAL_TAG, "`🍐`");
+    accepts("obj?.tag!`🍐`;");
     accepts("(obj?.tag)`text`;");
 }
 
