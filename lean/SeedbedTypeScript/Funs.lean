@@ -21,6 +21,18 @@ set_option maxRecDepth 2048
 
 namespace seedbed_typescript
 
+/-- Trait implementation: [core::slice::cmp::{impl core::cmp::PartialEq<[U]> for [T]}]
+    Source: '/rustc/library/core/src/slice/cmp.rs', lines 14:0-16:28
+    Name pattern: [core::cmp::PartialEq<[@T], [@U]>] -/
+@[reducible, rust_trait_impl "core::cmp::PartialEq<[@T], [@U]>"]
+impl_def Slice.Insts.CoreCmpPartialEqSlice {T : Type _} {U : Type _}
+  (cmpPartialEqInst : core.cmp.PartialEq T U) : core.cmp.PartialEq (Slice T)
+  (Slice U) := {
+  eq := core.slice.cmp.PartialEqSlice.eq cmpPartialEqInst
+  ne := core.cmp.PartialEq.ne.trait_default (Slice.Insts.CoreCmpPartialEqSlice
+    cmpPartialEqInst)
+}
+
 /-- [seedbed_typescript::check::{impl core::clone::Clone for seedbed_typescript::check::CheckError}::clone]:
     Source: 'crates/seedbed_typescript/src/check.rs', lines 5:9-5:14
     Visibility: public -/
@@ -9457,7 +9469,7 @@ def parser.primary.permits_reference
   ok (¬ b)
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::push]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 572:4-583:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 576:4-587:5
     Visibility: public -/
 def parser.full.Parser.push
   (self : parser.full.Parser) (node : parser.full.Node) :
@@ -20097,7 +20109,7 @@ def parser.driver.array.Spread.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Request}::fresh_assignment]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 136:4-140:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 140:4-144:5 -/
 def parser.full.Request.fresh_assignment
   (self : parser.full.Request) (pos : Std.Usize) :
   Result parser.full.Request
@@ -20618,7 +20630,7 @@ def parser.driver.array_binding.append
   | parser.driver.array_binding.Owner.Elements => parser.driver.array.next next
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 586:4-592:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 590:4-596:5
     Visibility: public -/
 def parser.full.Parser.node
   (self : parser.full.Parser) (id : parser.full.NodeId) :
@@ -46831,7 +46843,7 @@ def parser.driver.jsx_key.spelling
   else ok false
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::NodeId}::before]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 147:4-149:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 151:4-153:5 -/
 def parser.full.NodeId.before
   (self : parser.full.NodeId) (other : parser.full.NodeId) : Result Bool := do
   ok (self < other)
@@ -67604,7 +67616,7 @@ def parser.full.file.FirstElement.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Context}::root]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 104:4-124:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 108:4-128:5
     Visibility: public -/
 def parser.full.Context.root : Result parser.full.Context := do
   ok
@@ -67908,7 +67920,7 @@ def parser.full.file.gather
     state (alloc.vec.Vec.new parser.full.file.FirstElement)
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 564:4-570:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 568:4-574:5
     Visibility: public -/
 def parser.full.Parser.empty
   (mode : token.Mode) : Result parser.full.Parser := do
@@ -73200,12 +73212,492 @@ def parser.full.file_module.indicator
   let t ← parser.full.file_module.scan src state
   parser.full.file_module.roots t statements
 
-/-- [seedbed_typescript::parser::full::file_reparse::{seedbed_typescript::parser::full::file_reparse::Selected}::reparsed]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 23:4-25:5
+/-- [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Indicator}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 966:9-966:14
     Visibility: public -/
-def parser.full.file_reparse.Selected.reparsed
-  (self : parser.full.file_reparse.Selected) : Result Bool := do
-  ok (core.option.Option.is_some self.prior)
+def parser.full.file_module.Indicator.Insts.CoreCloneClone.clone
+  (self : parser.full.file_module.Indicator) :
+  Result parser.full.file_module.Indicator
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::clone::Clone for seedbed_typescript::parser::full::file_module::Indicator}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 966:9-966:14 -/
+@[reducible]
+def parser.full.file_module.Indicator.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.file_module.Indicator := {
+  clone := parser.full.file_module.Indicator.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_module::{impl core::marker::Copy for seedbed_typescript::parser::full::file_module::Indicator}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 966:16-966:20 -/
+@[reducible]
+def parser.full.file_module.Indicator.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.file_module.Indicator := {
+  cloneInst := parser.full.file_module.Indicator.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::file_module::classify]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 973:0-982:1 -/
+def parser.full.file_module.classify
+  (t : parser.full.file_module.Table) (id : Option parser.full.NodeId) :
+  Result parser.full.file_module.Indicator
+  := do
+  match id with
+  | none => ok parser.full.file_module.Indicator.Script
+  | some id1 =>
+    let r ← parser.full.file_module.Table.get t id1
+    if r.explicit
+    then ok parser.full.file_module.Indicator.Explicit
+    else ok parser.full.file_module.Indicator.ImportMeta
+
+/-- [seedbed_typescript::parser::full::file_module::parse_external_module_indicator]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_module.rs', lines 985:0-992:1
+    Visibility: public -/
+def parser.full.file_module.parse_external_module_indicator
+  (src : Slice Std.U8) (selected : parser.full.file_reparse.Selected) :
+  Result (parser.full.file_module.Indicator × (Option parser.full.NodeId))
+  := do
+  let t ← parser.full.file_module.scan src selected.state
+  let id ← parser.full.file_module.roots t selected.statements
+  let i ← parser.full.file_module.classify t id
+  ok (i, id)
+
+/-- [seedbed_typescript::parser::full::file_name::boundary]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 8:4-14:5 -/
+@[rust_loop]
+def parser.full.file_name.boundary_loop
+  (path : Slice parser.full.file_text.Glyph) (stop : Std.Usize) :
+  Result Std.Usize
+  := do
+  if stop > 0#usize
+  then
+    let i ← stop - 1#usize
+    let g ← Slice.index_usize path i
+    if g.code = 47#u32
+    then ok stop
+    else parser.full.file_name.boundary_loop path i
+  else ok stop
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_name::boundary]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 6:0-16:1 -/
+def parser.full.file_name.boundary
+  (path : Slice parser.full.file_text.Glyph) : Result Std.Usize := do
+  let stop := Slice.len path
+  parser.full.file_name.boundary_loop path stop
+
+/-- [seedbed_typescript::parser::full::file_text::drop_units]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 41:0-47:1 -/
+def parser.full.file_text.drop_units
+  (xs : Slice parser.full.file_text.Glyph) (count : Std.Usize) :
+  Result (Slice parser.full.file_text.Glyph)
+  := do
+  let i := Slice.len xs
+  if count > i
+  then
+    let i1 := Slice.len xs
+    let i2 := Slice.len xs
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      parser.full.file_text.Glyph) xs { start := i1, «end» := i2 }
+  else
+    let i1 := Slice.len xs
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      parser.full.file_text.Glyph) xs { start := count, «end» := i1 }
+
+/-- [seedbed_typescript::parser::full::file_name::basename]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 18:0-20:1 -/
+def parser.full.file_name.basename
+  (path : Slice parser.full.file_text.Glyph) :
+  Result (Slice parser.full.file_text.Glyph)
+  := do
+  let i ← parser.full.file_name.boundary path
+  parser.full.file_text.drop_units path i
+
+/-- [seedbed_typescript::parser::full::file_text::lower]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 49:0-55:1 -/
+def parser.full.file_text.lower
+  (value : Std.U32) (insensitive : Bool) : Result Std.U32 := do
+  if insensitive
+  then
+    let b ←
+      if 65#u32 <= value
+      then if value <= 90#u32
+           then ok true
+           else ok false
+      else ok false
+    if b
+    then value + 32#u32
+    else ok value
+  else ok value
+
+/-- [seedbed_typescript::parser::full::file_text::word]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 62:4-69:1 -/
+@[rust_loop]
+def parser.full.file_text.word_loop
+  (xs : Slice parser.full.file_text.Glyph) (key : Slice Std.U8)
+  (insensitive : Bool) (i : Std.Usize) :
+  Result Bool
+  := do
+  let i1 := Slice.len key
+  if i < i1
+  then
+    let g ← Slice.index_usize xs i
+    let i2 ← parser.full.file_text.lower g.code insensitive
+    let i3 ← Slice.index_usize key i
+    let i4 ← lift (core.convert.num.FromU32U8.from i3)
+    let i5 ← parser.full.file_text.lower i4 insensitive
+    if i2 != i5
+    then ok false
+    else
+      let i6 ← i + 1#usize
+      parser.full.file_text.word_loop xs key insensitive i6
+  else ok true
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_text::word]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 57:0-69:1 -/
+def parser.full.file_text.word
+  (xs : Slice parser.full.file_text.Glyph) (key : Slice Std.U8)
+  (insensitive : Bool) :
+  Result Bool
+  := do
+  let i := Slice.len xs
+  let i1 := Slice.len key
+  if i != i1
+  then ok false
+  else parser.full.file_text.word_loop xs key insensitive 0#usize
+
+/-- [seedbed_typescript::parser::full::file_name::suffix]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 22:0-27:1 -/
+def parser.full.file_name.suffix
+  (base : Slice parser.full.file_text.Glyph) (key : Slice Std.U8) :
+  Result Bool
+  := do
+  let i := Slice.len base
+  let i1 := Slice.len key
+  if i < i1
+  then ok false
+  else
+    let i2 := Slice.len base
+    let i3 := Slice.len key
+    let i4 ← i2 - i3
+    let s ← parser.full.file_text.drop_units base i4
+    parser.full.file_text.word s key false
+
+/-- [seedbed_typescript::parser::full::file_text::prefix]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 71:0-76:1 -/
+def parser.full.file_text.prefix
+  (xs : Slice parser.full.file_text.Glyph) (key : Slice Std.U8)
+  (insensitive : Bool) :
+  Result Bool
+  := do
+  let i := Slice.len xs
+  let i1 := Slice.len key
+  if i < i1
+  then ok false
+  else
+    let i2 := Slice.len key
+    let s ←
+      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+        parser.full.file_text.Glyph) xs { start := 0#usize, «end» := i2 }
+    parser.full.file_text.word s key insensitive
+
+/-- [seedbed_typescript::parser::full::file_text::split]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 33:0-39:1 -/
+def parser.full.file_text.split
+  (xs : Slice parser.full.file_text.Glyph) :
+  Result (Option (parser.full.file_text.Glyph × (Slice
+    parser.full.file_text.Glyph)))
+  := do
+  let b ← core.slice.Slice.is_empty xs
+  if b
+  then ok none
+  else
+    let g ← Slice.index_usize xs 0#usize
+    let i := Slice.len xs
+    let s ←
+      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+        parser.full.file_text.Glyph) xs { start := 1#usize, «end» := i }
+    ok (some (g, s))
+
+/-- [seedbed_typescript::parser::full::file_name::declaration]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 30:4-37:1 -/
+@[rust_loop]
+def parser.full.file_name.declaration_loop
+  (base : Slice parser.full.file_text.Glyph) : Result Bool := do
+  let o ← parser.full.file_text.split base
+  match o with
+  | none => ok false
+  | some p =>
+    let (_, tail) := p
+    let s ←
+      lift (Array.to_slice (Array.make 3#usize [ 46#u8, 100#u8, 46#u8 ]))
+    let b ← parser.full.file_text.prefix base s false
+    if b
+    then ok true
+    else parser.full.file_name.declaration_loop tail
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_name::declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 29:0-37:1 -/
+@[reducible]
+def parser.full.file_name.declaration
+  (base : Slice parser.full.file_text.Glyph) : Result Bool := do
+  parser.full.file_name.declaration_loop base
+
+/-- [seedbed_typescript::parser::full::file_name::slash]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 40:4-47:1 -/
+@[rust_loop]
+def parser.full.file_name.slash_loop
+  (path : Slice parser.full.file_text.Glyph) : Result Bool := do
+  let o ← parser.full.file_text.split path
+  match o with
+  | none => ok false
+  | some p =>
+    let (head, tail) := p
+    if head.code = 47#u32
+    then ok true
+    else parser.full.file_name.slash_loop tail
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_name::slash]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 39:0-47:1 -/
+@[reducible]
+def parser.full.file_name.slash
+  (path : Slice parser.full.file_text.Glyph) : Result Bool := do
+  parser.full.file_name.slash_loop path
+
+/-- [seedbed_typescript::parser::full::file_name::authority]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 50:4-57:1 -/
+@[rust_loop]
+def parser.full.file_name.authority_loop
+  (path : Slice parser.full.file_text.Glyph) : Result Bool := do
+  let o ← parser.full.file_text.split path
+  match o with
+  | none => ok false
+  | some p =>
+    let (_, tail) := p
+    let s ←
+      lift (Array.to_slice (Array.make 3#usize [ 58#u8, 47#u8, 47#u8 ]))
+    let b ← parser.full.file_text.prefix path s false
+    if b
+    then
+      let s1 ← parser.full.file_text.drop_units path 3#usize
+      let b1 ← parser.full.file_name.slash s1
+      ok (¬ b1)
+    else parser.full.file_name.authority_loop tail
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_name::authority]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 49:0-57:1 -/
+@[reducible]
+def parser.full.file_name.authority
+  (path : Slice parser.full.file_text.Glyph) : Result Bool := do
+  parser.full.file_name.authority_loop path
+
+/-- [seedbed_typescript::parser::full::file_name::root]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 59:0-70:1 -/
+def parser.full.file_name.root
+  (path : Slice parser.full.file_text.Glyph) : Result Bool := do
+  let o ← parser.full.file_text.split path
+  match o with
+  | none => ok false
+  | some p =>
+    let (head, tail) := p
+    if head.code = 47#u32
+    then
+      let s ← lift (Array.to_slice (Array.make 1#usize [ 47#u8 ]))
+      let b ← parser.full.file_text.prefix tail s false
+      if b
+      then
+        let s1 ← parser.full.file_text.drop_units tail 1#usize
+        let b1 ← parser.full.file_name.slash s1
+        ok (¬ b1)
+      else ok false
+    else
+      let b ←
+        if 65#u32 <= head.code
+        then
+          if head.code <= 90#u32
+          then ok true
+          else
+            if 97#u32 <= head.code
+            then if head.code <= 122#u32
+                 then ok true
+                 else ok false
+            else ok false
+        else
+          if 97#u32 <= head.code
+          then if head.code <= 122#u32
+               then ok true
+               else ok false
+          else ok false
+      if b
+      then
+        let s ← lift (Array.to_slice (Array.make 2#usize [ 58#u8, 47#u8 ]))
+        let b1 ← parser.full.file_text.prefix tail s false
+        if b1
+        then ok false
+        else parser.full.file_name.authority path
+      else parser.full.file_name.authority path
+
+/-- [seedbed_typescript::parser::full::file_name::classify]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 72:0-95:1 -/
+def parser.full.file_name.classify
+  (path : Slice parser.full.file_text.Glyph) :
+  Result (Option parser.full.file.FileKind)
+  := do
+  let base ← parser.full.file_name.basename path
+  let s ←
+    lift (Array.to_slice
+      (Array.make 6#usize [ 46#u8, 100#u8, 46#u8, 109#u8, 116#u8, 115#u8 ]))
+  let b ← parser.full.file_name.suffix base s
+  if b
+  then ok (some parser.full.file.FileKind.Dmts)
+  else
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 6#usize [ 46#u8, 100#u8, 46#u8, 99#u8, 116#u8, 115#u8 ]))
+    let b1 ← parser.full.file_name.suffix base s1
+    if b1
+    then ok (some parser.full.file.FileKind.Dcts)
+    else
+      let s2 ←
+        lift (Array.to_slice
+          (Array.make 5#usize [ 46#u8, 100#u8, 46#u8, 116#u8, 115#u8 ]))
+      let b2 ← parser.full.file_name.suffix base s2
+      if b2
+      then ok (some parser.full.file.FileKind.Dts)
+      else
+        let s3 ←
+          lift (Array.to_slice (Array.make 3#usize [ 46#u8, 116#u8, 115#u8 ]))
+        let b3 ← parser.full.file_name.suffix base s3
+        if b3
+        then
+          let b4 ← parser.full.file_name.declaration base
+          if b4
+          then
+            let b5 ← parser.full.file_name.root path
+            if b5
+            then ok (some parser.full.file.FileKind.Ts)
+            else ok (some parser.full.file.FileKind.Dts)
+          else ok (some parser.full.file.FileKind.Ts)
+        else
+          let s4 ←
+            lift (Array.to_slice
+              (Array.make 4#usize [ 46#u8, 116#u8, 115#u8, 120#u8 ]))
+          let b4 ← parser.full.file_name.suffix base s4
+          if b4
+          then ok (some parser.full.file.FileKind.Tsx)
+          else
+            let s5 ←
+              lift (Array.to_slice
+                (Array.make 4#usize [ 46#u8, 109#u8, 116#u8, 115#u8 ]))
+            let b5 ← parser.full.file_name.suffix base s5
+            if b5
+            then ok (some parser.full.file.FileKind.Mts)
+            else
+              let s6 ←
+                lift (Array.to_slice
+                  (Array.make 4#usize [ 46#u8, 99#u8, 116#u8, 115#u8 ]))
+              let b6 ← parser.full.file_name.suffix base s6
+              if b6
+              then ok (some parser.full.file.FileKind.Cts)
+              else ok none
+
+/-- [seedbed_typescript::parser::full::file_text::normal]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 12:0-14:1 -/
+def parser.full.file_text.normal
+  (code : Std.U32) (path : Bool) : Result Std.U32 := do
+  if path
+  then if code = 92#u32
+       then ok 47#u32
+       else ok code
+  else ok code
+
+/-- [seedbed_typescript::parser::full::file_text::decode]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 19:4-25:5 -/
+@[rust_loop]
+def parser.full.file_text.decode_loop
+  (pos : Std.Usize) (bytes : Slice Std.U8) (offset : Std.Usize) (path : Bool)
+  (out : alloc.vec.Vec parser.full.file_text.Glyph) :
+  Result (alloc.vec.Vec parser.full.file_text.Glyph)
+  := do
+  let o ← scanner.utf8.scan_utf8_sequence bytes pos
+  match o with
+  | none => ok out
+  | some p =>
+    let (code, width) := p
+    let i ← parser.full.file_text.normal code path
+    let i1 ← offset + pos
+    let out1 ←
+      alloc.vec.Vec.push out ({ code := i, start := i1 } :
+        parser.full.file_text.Glyph)
+    let pos1 ← pos + width
+    parser.full.file_text.decode_loop pos1 bytes offset path out1
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_text::decode]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 16:0-27:1 -/
+@[reducible]
+def parser.full.file_text.decode
+  (bytes : Slice Std.U8) (offset : Std.Usize) (path : Bool) :
+  Result (alloc.vec.Vec parser.full.file_text.Glyph)
+  := do
+  parser.full.file_text.decode_loop 0#usize bytes offset path
+    (alloc.vec.Vec.new parser.full.file_text.Glyph)
+
+/-- [seedbed_typescript::parser::full::file_text::units]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 29:0-31:1 -/
+def parser.full.file_text.units
+  (src : Slice Std.U8) (range : text.Span) (path : Bool) :
+  Result (alloc.vec.Vec parser.full.file_text.Glyph)
+  := do
+  let s ←
+    core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+      Std.U8) src { start := range.start, «end» := range.stop }
+  parser.full.file_text.decode s range.start path
+
+/-- [seedbed_typescript::parser::full::file_name::of_name]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_name.rs', lines 98:0-110:1
+    Visibility: public -/
+def parser.full.file_name.of_name
+  (path : Slice Std.U8) : Result (Option parser.full.file.FileKind) := do
+  let r ← scanner.utf8.validate_utf8 path 0#usize
+  match r with
+  | core.result.Result.Ok _ =>
+    let i := Slice.len path
+    let chars ←
+      parser.full.file_text.units path { start := 0#usize, stop := i } true
+    let s := alloc.vec.Vec.deref chars
+    parser.full.file_name.classify s
+  | core.result.Result.Err _ => ok none
+
+/-- [seedbed_typescript::parser::full::file_operation::{impl core::clone::Clone for seedbed_typescript::parser::full::file_operation::Reparse}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_operation.rs', lines 7:9-7:14
+    Visibility: public -/
+def parser.full.file_operation.Reparse.Insts.CoreCloneClone.clone
+  (self : parser.full.file_operation.Reparse) :
+  Result parser.full.file_operation.Reparse
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_operation::{impl core::clone::Clone for seedbed_typescript::parser::full::file_operation::Reparse}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_operation.rs', lines 7:9-7:14 -/
+@[reducible]
+def parser.full.file_operation.Reparse.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.file_operation.Reparse := {
+  clone := parser.full.file_operation.Reparse.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_operation::{impl core::marker::Copy for seedbed_typescript::parser::full::file_operation::Reparse}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_operation.rs', lines 7:16-7:20 -/
+@[reducible]
+def parser.full.file_operation.Reparse.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.file_operation.Reparse := {
+  cloneInst := parser.full.file_operation.Reparse.Insts.CoreCloneClone
+}
 
 /-- [seedbed_typescript::parser::full::file_reparse::{seedbed_typescript::parser::full::file_reparse::Selected}::first_replaced]:
     Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 28:4-33:5
@@ -73217,53 +73709,752 @@ def parser.full.file_reparse.Selected.first_replaced
   | some p => let (_, first) := p
               ok first
 
-/-- [seedbed_typescript::parser::full::file_reparse::{seedbed_typescript::parser::full::file_reparse::Selected}::first_trace]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 36:4-41:5
+/-- [seedbed_typescript::parser::full::file_operation::parse_reparse_module]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_operation.rs', lines 14:0-20:1
     Visibility: public -/
-def parser.full.file_reparse.Selected.first_trace
-  (self : parser.full.file_reparse.Selected) : Result trace.Trace := do
-  match self.prior with
-  | none => ok self.state.log
-  | some p => let (log, _) := p
-              ok log
+def parser.full.file_operation.parse_reparse_module
+  (selected : parser.full.file_reparse.Selected) :
+  Result (Option parser.full.file_operation.Reparse)
+  := do
+  let o ← parser.full.file_reparse.Selected.first_replaced selected
+  match o with
+  | none => ok none
+  | some b =>
+    if b
+    then ok (some parser.full.file_operation.Reparse.Replace)
+    else ok (some parser.full.file_operation.Reparse.Retain)
 
-/-- [seedbed_typescript::parser::full::file_reparse::{seedbed_typescript::parser::full::file_reparse::Plan}::first_candidate]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 53:4-59:5 -/
-def parser.full.file_reparse.Plan.first_candidate
-  (self : parser.full.file_reparse.Plan) : Result (Option Bool) := do
-  let b ← alloc.vec.Vec.is_empty self.candidates
+/-- [seedbed_typescript::parser::full::pragma::modules_first]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 97:0-99:1 -/
+def parser.full.pragma.modules_first
+  (entries : Slice parser.full.pragma.Directive) : Result Bool := do
+  let b ← core.slice.Slice.is_empty entries
+  if b
+  then ok false
+  else
+    let d ← Slice.index_usize entries 0#usize
+    match d with
+    | parser.full.pragma.Directive.Reference _ => ok false
+    | parser.full.pragma.Directive.ModuleName _ _ => ok true
+
+/-- [seedbed_typescript::parser::full::pragma::record]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 80:0-84:1 -/
+def parser.full.pragma.record
+  (out : alloc.vec.Vec parser.full.pragma.PragmaIssue)
+  (issue : Option parser.full.pragma.PragmaIssue) :
+  Result (alloc.vec.Vec parser.full.pragma.PragmaIssue)
+  := do
+  match issue with
+  | none => ok out
+  | some found => alloc.vec.Vec.push out found
+
+/-- [seedbed_typescript::parser::full::pragma::transition]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 67:0-78:1 -/
+def parser.full.pragma.transition
+  (entry : parser.full.pragma.Directive) (modules : Bool) (named : Bool) :
+  Result (Bool × (Option parser.full.pragma.PragmaIssue))
+  := do
+  match entry with
+  | parser.full.pragma.Directive.Reference issue =>
+    if modules
+    then ok (named, none)
+    else ok (named, issue)
+  | parser.full.pragma.Directive.ModuleName span value =>
+    if modules
+    then
+      if named
+      then
+        ok (value, some (parser.full.pragma.PragmaIssue.DuplicateModule span))
+      else ok (value, none)
+    else ok (value, none)
+
+/-- [seedbed_typescript::parser::full::pragma::emit]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 89:4-94:5 -/
+@[rust_loop]
+def parser.full.pragma.emit_loop
+  (entries : Slice parser.full.pragma.Directive) (modules : Bool)
+  (out : alloc.vec.Vec parser.full.pragma.PragmaIssue) (pos : Std.Usize)
+  (named : Bool) :
+  Result (alloc.vec.Vec parser.full.pragma.PragmaIssue)
+  := do
+  let i := Slice.len entries
+  if pos < i
+  then
+    let d ← Slice.index_usize entries pos
+    let (value, issue) ← parser.full.pragma.transition d modules named
+    let out1 ← parser.full.pragma.record out issue
+    let pos1 ← pos + 1#usize
+    parser.full.pragma.emit_loop entries modules out1 pos1 value
+  else ok out
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::pragma::emit]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 86:0-95:1 -/
+@[reducible]
+def parser.full.pragma.emit
+  (entries : Slice parser.full.pragma.Directive) (modules : Bool)
+  (out : alloc.vec.Vec parser.full.pragma.PragmaIssue) :
+  Result (alloc.vec.Vec parser.full.pragma.PragmaIssue)
+  := do
+  parser.full.pragma.emit_loop entries modules out 0#usize false
+
+/-- [seedbed_typescript::parser::full::pragma::remember]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 51:0-55:1 -/
+def parser.full.pragma.remember
+  (entries : alloc.vec.Vec parser.full.pragma.Directive)
+  (value : Option parser.full.pragma.Directive) :
+  Result (alloc.vec.Vec parser.full.pragma.Directive)
+  := do
+  match value with
+  | none => ok entries
+  | some entry => alloc.vec.Vec.push entries entry
+
+/-- [seedbed_typescript::parser::full::pragma::reference_issue]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 24:0-33:1 -/
+def parser.full.pragma.reference_issue
+  (range : text.Span) (value : parser.full.pragma.entry.Reference) :
+  Result (Option parser.full.pragma.PragmaIssue)
+  := do
+  match value with
+  | parser.full.pragma.entry.Reference.NoDefaultLib => ok none
+  | parser.full.pragma.entry.Reference.Types span r _ =>
+    match r with
+    | parser.full.pragma.entry.Resolution.Absent => ok none
+    | parser.full.pragma.entry.Resolution.Import => ok none
+    | parser.full.pragma.entry.Resolution.Require => ok none
+    | parser.full.pragma.entry.Resolution.Invalid =>
+      ok (some (parser.full.pragma.PragmaIssue.InvalidMode span))
+  | parser.full.pragma.entry.Reference.Lib _ _ => ok none
+  | parser.full.pragma.entry.Reference.Path _ _ => ok none
+  | parser.full.pragma.entry.Reference.Invalid =>
+    ok (some (parser.full.pragma.PragmaIssue.InvalidReference range))
+
+/-- [seedbed_typescript::parser::full::pragma::project]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 35:0-45:1 -/
+def parser.full.pragma.project
+  (item : Option parser.full.pragma.entry.Pragma) :
+  Result (Option parser.full.pragma.Directive)
+  := do
+  match item with
+  | none => ok none
+  | some p =>
+    match p with
+    | parser.full.pragma.entry.Pragma.Reference range value =>
+      let o ← parser.full.pragma.reference_issue range value
+      ok (some (parser.full.pragma.Directive.Reference o))
+    | parser.full.pragma.entry.Pragma.Amd range a =>
+      match a with
+      | parser.full.pragma.entry.Amd.Module «name» =>
+        ok (some (parser.full.pragma.Directive.ModuleName range («name».start
+          < «name».stop)))
+      | parser.full.pragma.entry.Amd.Dependency _ _ => ok none
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::closed]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 34:4-41:1 -/
+@[rust_loop]
+def parser.full.pragma.lexeme.closed_loop
+  (text : Slice parser.full.file_text.Glyph) : Result Bool := do
+  let o ← parser.full.file_text.split text
+  match o with
+  | none => ok false
+  | some p =>
+    let (_, tail) := p
+    let s ← lift (Array.to_slice (Array.make 2#usize [ 47#u8, 62#u8 ]))
+    let b ← parser.full.file_text.prefix text s false
+    if b
+    then ok true
+    else parser.full.pragma.lexeme.closed_loop tail
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::closed]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 33:0-41:1 -/
+@[reducible]
+def parser.full.pragma.lexeme.closed
+  (text : Slice parser.full.file_text.Glyph) : Result Bool := do
+  parser.full.pragma.lexeme.closed_loop text
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::space]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 12:0-16:1 -/
+def parser.full.pragma.lexeme.space (code : Std.U32) : Result Bool := do
+  if code != 133#u32
+  then
+    if code != 8203#u32
+    then
+      let b ← scanner.space.is_white_space code
+      if b
+      then ok true
+      else
+        match code with
+        | 10#uscalar => ok true
+        | 13#uscalar => ok true
+        | 8232#uscalar => ok true
+        | 8233#uscalar => ok true
+        | _ => ok false
+    else ok false
+  else ok false
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::skip]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 19:4-24:5 -/
+@[rust_loop]
+def parser.full.pragma.lexeme.skip_loop
+  (text : Slice parser.full.file_text.Glyph) (spaces : Bool) :
+  Result (Slice parser.full.file_text.Glyph)
+  := do
+  let o ← parser.full.file_text.split text
+  match o with
+  | none => ok text
+  | some p =>
+    let (head, tail) := p
+    let b ← parser.full.pragma.lexeme.space head.code
+    if b != spaces
+    then ok text
+    else parser.full.pragma.lexeme.skip_loop tail spaces
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::skip]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 18:0-26:1 -/
+@[reducible]
+def parser.full.pragma.lexeme.skip
+  (text : Slice parser.full.file_text.Glyph) (spaces : Bool) :
+  Result (Slice parser.full.file_text.Glyph)
+  := do
+  parser.full.pragma.lexeme.skip_loop text spaces
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::label]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 28:0-31:1 -/
+def parser.full.pragma.lexeme.label
+  (text : Slice parser.full.file_text.Glyph) :
+  Result (Slice parser.full.file_text.Glyph)
+  := do
+  let tail ← parser.full.pragma.lexeme.skip text false
+  let i := Slice.len text
+  let i1 := Slice.len tail
+  let i2 ← i - i1
+  core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+    parser.full.file_text.Glyph) text { start := 0#usize, «end» := i2 }
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::directive]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 44:0-69:1 -/
+def parser.full.pragma.lexeme.directive
+  (text : Slice parser.full.file_text.Glyph) :
+  Result (Option parser.full.pragma.lexeme.Name)
+  := do
+  let s ← lift (Array.to_slice (Array.make 3#usize [ 47#u8, 47#u8, 47#u8 ]))
+  let b ← parser.full.file_text.prefix text s false
+  if b
+  then
+    let s1 ← parser.full.file_text.drop_units text 3#usize
+    let s2 ← parser.full.pragma.lexeme.skip s1 true
+    let o ← parser.full.file_text.split s2
+    match o with
+    | none => ok none
+    | some p =>
+      let (left, body) := p
+      if left.code != 60#u32
+      then ok none
+      else
+        let key ← parser.full.pragma.lexeme.label body
+        let i := Slice.len key
+        let i1 := Slice.len body
+        if i = i1
+        then ok none
+        else
+          let i2 := Slice.len key
+          let i3 ← i2 + 1#usize
+          let s3 ← parser.full.file_text.drop_units body i3
+          let b1 ← parser.full.pragma.lexeme.closed s3
+          if b1
+          then
+            let s4 ←
+              lift (Array.to_slice
+                (Array.make 9#usize [
+                  114#u8, 101#u8, 102#u8, 101#u8, 114#u8, 101#u8, 110#u8,
+                  99#u8, 101#u8
+                  ]))
+            let b2 ← parser.full.file_text.word key s4 true
+            if b2
+            then ok (some parser.full.pragma.lexeme.Name.Reference)
+            else
+              let s5 ←
+                lift (Array.to_slice
+                  (Array.make 10#usize [
+                    97#u8, 109#u8, 100#u8, 45#u8, 109#u8, 111#u8, 100#u8,
+                    117#u8, 108#u8, 101#u8
+                    ]))
+              let b3 ← parser.full.file_text.word key s5 true
+              if b3
+              then ok (some parser.full.pragma.lexeme.Name.Module)
+              else
+                let s6 ←
+                  lift (Array.to_slice
+                    (Array.make 14#usize [
+                      97#u8, 109#u8, 100#u8, 45#u8, 100#u8, 101#u8, 112#u8,
+                      101#u8, 110#u8, 100#u8, 101#u8, 110#u8, 99#u8, 121#u8
+                      ]))
+                let b4 ← parser.full.file_text.word key s6 true
+                if b4
+                then ok (some parser.full.pragma.lexeme.Name.Dependency)
+                else ok none
+          else ok none
+  else ok none
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::quoted]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 72:4-82:1 -/
+@[rust_loop]
+def parser.full.pragma.lexeme.quoted_loop
+  (value : Slice parser.full.file_text.Glyph)
+  (quote : parser.full.file_text.Glyph) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.file_text.split value
+  match o with
+  | none => ok none
+  | some p =>
+    let (head, tail) := p
+    if head.code = quote.code
+    then
+      let i ← quote.start + 1#usize
+      ok (some { start := i, stop := head.start })
+    else parser.full.pragma.lexeme.quoted_loop tail quote
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::quoted]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 71:0-82:1 -/
+@[reducible]
+def parser.full.pragma.lexeme.quoted
+  (value : Slice parser.full.file_text.Glyph)
+  (quote : parser.full.file_text.Glyph) :
+  Result (Option text.Span)
+  := do
+  parser.full.pragma.lexeme.quoted_loop value quote
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::argument_at]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 85:0-103:1 -/
+def parser.full.pragma.lexeme.argument_at
+  (text : Slice parser.full.file_text.Glyph) (key : Slice Std.U8) :
+  Result (Option text.Span)
+  := do
+  let b ← parser.full.file_text.prefix text key true
+  if b
+  then
+    let i := Slice.len key
+    let s ← parser.full.file_text.drop_units text i
+    let s1 ← parser.full.pragma.lexeme.skip s true
+    let o ← parser.full.file_text.split s1
+    match o with
+    | none => ok none
+    | some p =>
+      let (equal, after) := p
+      if equal.code != 61#u32
+      then ok none
+      else
+        let s2 ← parser.full.pragma.lexeme.skip after true
+        let o1 ← parser.full.file_text.split s2
+        match o1 with
+        | none => ok none
+        | some p1 =>
+          let (quote, value) := p1
+          if quote.code = 34#u32
+          then parser.full.pragma.lexeme.quoted value quote
+          else
+            if quote.code = 39#u32
+            then parser.full.pragma.lexeme.quoted value quote
+            else ok none
+  else ok none
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::find]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 106:4-116:1 -/
+@[rust_loop]
+def parser.full.pragma.lexeme.find_loop
+  (text : Slice parser.full.file_text.Glyph) (key : Slice Std.U8) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.file_text.split text
+  match o with
+  | none => ok none
+  | some p =>
+    let (head, tail) := p
+    let b ← parser.full.pragma.lexeme.space head.code
+    if b
+    then
+      let item ← parser.full.pragma.lexeme.argument_at tail key
+      let b1 := core.option.Option.is_some item
+      if b1
+      then ok item
+      else parser.full.pragma.lexeme.find_loop tail key
+    else parser.full.pragma.lexeme.find_loop tail key
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::find]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 105:0-116:1 -/
+@[reducible]
+def parser.full.pragma.lexeme.find
+  (text : Slice parser.full.file_text.Glyph) (key : Slice Std.U8) :
+  Result (Option text.Span)
+  := do
+  parser.full.pragma.lexeme.find_loop text key
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::argument]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 119:0-128:1 -/
+def parser.full.pragma.lexeme.argument
+  (text : Slice parser.full.file_text.Glyph) (range : text.Span)
+  (key : Slice Std.U8) :
+  Result (Option text.Span)
+  := do
+  let o ← parser.full.pragma.lexeme.find text key
+  match o with
+  | none => ok none
+  | some span =>
+    if range.start < span.start
+    then
+      if span.start <= span.stop
+      then if span.stop < range.stop
+           then ok o
+           else ok none
+      else ok none
+    else ok none
+
+/-- [seedbed_typescript::parser::full::pragma::entry::amd_dependency]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 81:0-87:1 -/
+def parser.full.pragma.entry.amd_dependency
+  (text : Slice parser.full.file_text.Glyph) (range : text.Span) :
+  Result (Option parser.full.pragma.entry.Pragma)
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 112#u8, 97#u8, 116#u8, 104#u8 ]))
+  let o ← parser.full.pragma.lexeme.argument text range s
+  match o with
+  | none => ok none
+  | some path =>
+    let s1 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 110#u8, 97#u8, 109#u8, 101#u8 ]))
+    let «name» ← parser.full.pragma.lexeme.argument text range s1
+    ok (some (parser.full.pragma.entry.Pragma.Amd range
+      (parser.full.pragma.entry.Amd.Dependency path «name»)))
+
+/-- [seedbed_typescript::parser::full::pragma::entry::amd_module]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 73:0-78:1 -/
+def parser.full.pragma.entry.amd_module
+  (text : Slice parser.full.file_text.Glyph) (range : text.Span) :
+  Result (Option parser.full.pragma.entry.Pragma)
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 110#u8, 97#u8, 109#u8, 101#u8 ]))
+  let o ← parser.full.pragma.lexeme.argument text range s
+  match o with
+  | none => ok none
+  | some value =>
+    ok (some (parser.full.pragma.entry.Pragma.Amd range
+      (parser.full.pragma.entry.Amd.Module value)))
+
+/-- [seedbed_typescript::parser::full::pragma::entry::equals]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 36:0-41:1 -/
+def parser.full.pragma.entry.equals
+  (src : Slice Std.U8) (span : Option text.Span) (key : Slice Std.U8) :
+  Result Bool
+  := do
+  match span with
+  | none => ok false
+  | some s =>
+    let s1 ←
+      core.slice.index.Slice.index (core.slice.index.SliceIndexRangeUsizeSlice
+        Std.U8) src { start := s.start, «end» := s.stop }
+    core.slice.cmp.PartialEqSlice.eq core.cmp.PartialEqU8 s1 key
+
+/-- [seedbed_typescript::parser::full::pragma::entry::resolution]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 43:0-53:1 -/
+def parser.full.pragma.entry.resolution
+  (src : Slice Std.U8) (mode : Option text.Span) :
+  Result parser.full.pragma.entry.Resolution
+  := do
+  let b := core.option.Option.is_none mode
+  if b
+  then ok parser.full.pragma.entry.Resolution.Absent
+  else
+    let s ← lift (Array.to_slice (Std.Array.empty Std.U8))
+    let b1 ← parser.full.pragma.entry.equals src mode s
+    if b1
+    then ok parser.full.pragma.entry.Resolution.Absent
+    else
+      let s1 ←
+        lift (Array.to_slice
+          (Array.make 6#usize [
+            105#u8, 109#u8, 112#u8, 111#u8, 114#u8, 116#u8
+            ]))
+      let b2 ← parser.full.pragma.entry.equals src mode s1
+      if b2
+      then ok parser.full.pragma.entry.Resolution.Import
+      else
+        let s2 ←
+          lift (Array.to_slice
+            (Array.make 7#usize [
+              114#u8, 101#u8, 113#u8, 117#u8, 105#u8, 114#u8, 101#u8
+              ]))
+        let b3 ← parser.full.pragma.entry.equals src mode s2
+        if b3
+        then ok parser.full.pragma.entry.Resolution.Require
+        else ok parser.full.pragma.entry.Resolution.Invalid
+
+/-- [seedbed_typescript::parser::full::pragma::entry::reference]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 55:0-70:1 -/
+def parser.full.pragma.entry.reference
+  (src : Slice Std.U8) (text : Slice parser.full.file_text.Glyph)
+  (range : text.Span) :
+  Result parser.full.pragma.entry.Reference
+  := do
+  let s ←
+    lift (Array.to_slice
+      (Array.make 14#usize [
+        110#u8, 111#u8, 45#u8, 100#u8, 101#u8, 102#u8, 97#u8, 117#u8, 108#u8,
+        116#u8, 45#u8, 108#u8, 105#u8, 98#u8
+        ]))
+  let o ← parser.full.pragma.lexeme.argument text range s
+  let s1 ←
+    lift (Array.to_slice
+      (Array.make 4#usize [ 116#u8, 114#u8, 117#u8, 101#u8 ]))
+  let b ← parser.full.pragma.entry.equals src o s1
+  if b
+  then ok parser.full.pragma.entry.Reference.NoDefaultLib
+  else
+    let s2 ←
+      lift (Array.to_slice
+        (Array.make 8#usize [
+          112#u8, 114#u8, 101#u8, 115#u8, 101#u8, 114#u8, 118#u8, 101#u8
+          ]))
+    let o1 ← parser.full.pragma.lexeme.argument text range s2
+    let s3 ←
+      lift (Array.to_slice
+        (Array.make 4#usize [ 116#u8, 114#u8, 117#u8, 101#u8 ]))
+    let keep ← parser.full.pragma.entry.equals src o1 s3
+    let s4 ←
+      lift (Array.to_slice
+        (Array.make 5#usize [ 116#u8, 121#u8, 112#u8, 101#u8, 115#u8 ]))
+    let o2 ← parser.full.pragma.lexeme.argument text range s4
+    match o2 with
+    | none =>
+      let s5 ←
+        lift (Array.to_slice (Array.make 3#usize [ 108#u8, 105#u8, 98#u8 ]))
+      let o3 ← parser.full.pragma.lexeme.argument text range s5
+      match o3 with
+      | none =>
+        let s6 ←
+          lift (Array.to_slice
+            (Array.make 4#usize [ 112#u8, 97#u8, 116#u8, 104#u8 ]))
+        let o4 ← parser.full.pragma.lexeme.argument text range s6
+        match o4 with
+        | none => ok parser.full.pragma.entry.Reference.Invalid
+        | some span => ok (parser.full.pragma.entry.Reference.Path span keep)
+      | some span => ok (parser.full.pragma.entry.Reference.Lib span keep)
+    | some span =>
+      let s5 ←
+        lift (Array.to_slice
+          (Array.make 15#usize [
+            114#u8, 101#u8, 115#u8, 111#u8, 108#u8, 117#u8, 116#u8, 105#u8,
+            111#u8, 110#u8, 45#u8, 109#u8, 111#u8, 100#u8, 101#u8
+            ]))
+      let o3 ← parser.full.pragma.lexeme.argument text range s5
+      let mode ← parser.full.pragma.entry.resolution src o3
+      ok (parser.full.pragma.entry.Reference.Types span mode keep)
+
+/-- [seedbed_typescript::parser::full::pragma::entry::one]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 89:0-103:1 -/
+def parser.full.pragma.entry.one
+  (src : Slice Std.U8) (item : token.Trivia) :
+  Result (Option parser.full.pragma.entry.Pragma)
+  := do
+  let b ←
+    match item.kind with
+    | token.TriviaKind.Space => ok false
+    | token.TriviaKind.LineTerminator => ok false
+    | token.TriviaKind.LineComment => ok true
+    | token.TriviaKind.BlockComment _ => ok false
+    | token.TriviaKind.Hashbang => ok false
+  if b
+  then
+    let text ← parser.full.file_text.units src item.span false
+    let s := alloc.vec.Vec.deref text
+    let o ← parser.full.pragma.lexeme.directive s
+    match o with
+    | none => ok none
+    | some n =>
+      match n with
+      | parser.full.pragma.lexeme.Name.Reference =>
+        let s1 := alloc.vec.Vec.deref text
+        let value ← parser.full.pragma.entry.reference src s1 item.span
+        ok (some (parser.full.pragma.entry.Pragma.Reference item.span value))
+      | parser.full.pragma.lexeme.Name.Module =>
+        let s1 := alloc.vec.Vec.deref text
+        parser.full.pragma.entry.amd_module s1 item.span
+      | parser.full.pragma.lexeme.Name.Dependency =>
+        let s1 := alloc.vec.Vec.deref text
+        parser.full.pragma.entry.amd_dependency s1 item.span
+  else ok none
+
+/-- [seedbed_typescript::parser::full::pragma::read]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 47:0-49:1 -/
+def parser.full.pragma.read
+  (src : Slice Std.U8) (item : token.Trivia) :
+  Result (Option parser.full.pragma.Directive)
+  := do
+  let o ← parser.full.pragma.entry.one src item
+  parser.full.pragma.project o
+
+/-- [seedbed_typescript::parser::full::pragma::collect]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 60:4-63:5 -/
+@[rust_loop]
+def parser.full.pragma.collect_loop
+  (pos : Std.Usize) (src : Slice Std.U8)
+  (entries : alloc.vec.Vec parser.full.pragma.Directive) :
+  Result (alloc.vec.Vec parser.full.pragma.Directive)
+  := do
+  let r ← scanner.trivia.scan_trivia src pos
+  match r with
+  | core.result.Result.Ok o =>
+    match o with
+    | none => ok entries
+    | some item =>
+      let o1 ← parser.full.pragma.read src item
+      let entries1 ← parser.full.pragma.remember entries o1
+      parser.full.pragma.collect_loop item.span.stop src entries1
+  | core.result.Result.Err _ => ok entries
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::pragma::collect]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 57:0-65:1 -/
+@[reducible]
+def parser.full.pragma.collect
+  (src : Slice Std.U8) :
+  Result (alloc.vec.Vec parser.full.pragma.Directive)
+  := do
+  parser.full.pragma.collect_loop 0#usize src (alloc.vec.Vec.new
+    parser.full.pragma.Directive)
+
+/-- [seedbed_typescript::parser::full::pragma::issues]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 102:0-109:1
+    Visibility: public -/
+def parser.full.pragma.issues
+  (src : Slice Std.U8) :
+  Result (alloc.vec.Vec parser.full.pragma.PragmaIssue)
+  := do
+  let entries ← parser.full.pragma.collect src
+  let s := alloc.vec.Vec.deref entries
+  let modules ← parser.full.pragma.modules_first s
+  let s1 := alloc.vec.Vec.deref entries
+  let out ←
+    parser.full.pragma.emit s1 modules (alloc.vec.Vec.new
+      parser.full.pragma.PragmaIssue)
+  let s2 := alloc.vec.Vec.deref entries
+  parser.full.pragma.emit s2 (¬ modules) out
+
+/-- [seedbed_typescript::parser::full::pragma::first]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 112:0-115:1
+    Visibility: public -/
+def parser.full.pragma.first
+  (src : Slice Std.U8) : Result (Option parser.full.pragma.PragmaIssue) := do
+  let all ← parser.full.pragma.issues src
+  let b ← alloc.vec.Vec.is_empty all
   if b
   then ok none
   else
-    let b1 ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Bool)
-        self.candidates 0#usize
-    ok (some b1)
+    let pi ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        parser.full.pragma.PragmaIssue) all 0#usize
+    ok (some pi)
 
-/-- [seedbed_typescript::parser::full::file_reparse::{impl core::clone::Clone for seedbed_typescript::parser::full::file_reparse::Point}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 62:9-62:14
-    Visibility: public -/
-def parser.full.file_reparse.Point.Insts.CoreCloneClone.clone
-  (self : parser.full.file_reparse.Point) :
-  Result parser.full.file_reparse.Point
+/-- [seedbed_typescript::parser::full::file_reparse::needs_reparse]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 196:0-198:1 -/
+def parser.full.file_reparse.needs_reparse
+  (kind : parser.full.file.FileKind) (indicator : Option parser.full.NodeId)
+  (possible : Bool) :
+  Result Bool
   := do
-  ok self
+  let b ← parser.full.file.FileKind.ambient kind
+  if b
+  then ok false
+  else
+    let b1 := core.option.Option.is_some indicator
+    if b1
+    then ok possible
+    else ok false
 
-/-- Trait implementation: [seedbed_typescript::parser::full::file_reparse::{impl core::clone::Clone for seedbed_typescript::parser::full::file_reparse::Point}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 62:9-62:14 -/
-@[reducible]
-def parser.full.file_reparse.Point.Insts.CoreCloneClone : core.clone.Clone
-  parser.full.file_reparse.Point := {
-  clone := parser.full.file_reparse.Point.Insts.CoreCloneClone.clone
-}
+/-- [seedbed_typescript::parser::full::file_reparse::statements]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 123:0-129:1 -/
+def parser.full.file_reparse.statements
+  (values : alloc.vec.Vec parser.full.NodeId) (stop : Std.Usize) :
+  Result parser.full.Items
+  := do
+  ok { span := { start := 0#usize, stop }, values, trailing_comma := false }
 
-/-- Trait implementation: [seedbed_typescript::parser::full::file_reparse::{impl core::marker::Copy for seedbed_typescript::parser::full::file_reparse::Point}]
-    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 62:16-62:20 -/
+/-- [seedbed_typescript::parser::full::file_reparse::original_items]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 167:4-181:5 -/
+@[rust_loop]
+def parser.full.file_reparse.original_items_loop
+  (src : Slice Std.U8) (first : parser.full.file.FirstPass)
+  (values : alloc.vec.Vec parser.full.NodeId) (i : Std.Usize) :
+  Result (core.result.Result parser.full.Items parser.dispatch.StageError)
+  := do
+  let i1 := alloc.vec.Vec.len first.entries
+  if i = i1
+  then
+    let i2 ← parser.full.file_reparse.statements values first.stop
+    ok (core.result.Result.Ok i2)
+  else
+    let entry ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
+        parser.full.file.FirstElement) first.entries i
+    match entry.diagnostic with
+    | none =>
+      let values1 ← alloc.vec.Vec.push values entry.item.id
+      let i2 ← i + 1#usize
+      parser.full.file_reparse.original_items_loop src first values1 i2
+    | some reason =>
+      let r ← scanner.scan src entry.start token.Goal.Normal first.state.mode
+      match r with
+      | core.result.Result.Ok t =>
+        let failure ← parser.full.file.at_token reason t.span.start
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse failure))
+      | core.result.Result.Err e =>
+        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
+          (error.ParseError.Lexical e)))
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::file_reparse::original_items]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 164:0-182:1 -/
 @[reducible]
-def parser.full.file_reparse.Point.Insts.CoreMarkerCopy : core.marker.Copy
-  parser.full.file_reparse.Point := {
-  cloneInst := parser.full.file_reparse.Point.Insts.CoreCloneClone
-}
+def parser.full.file_reparse.original_items
+  (src : Slice Std.U8) (first : parser.full.file.FirstPass) :
+  Result (core.result.Result parser.full.Items parser.dispatch.StageError)
+  := do
+  parser.full.file_reparse.original_items_loop src first (alloc.vec.Vec.new
+    parser.full.NodeId) 0#usize
+
+/-- [seedbed_typescript::parser::full::file_reparse::retain]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 184:0-194:1 -/
+def parser.full.file_reparse.retain
+  (src : Slice Std.U8) (first : parser.full.file.FirstPass) :
+  Result (core.result.Result parser.full.file_reparse.Selected
+    parser.dispatch.StageError)
+  := do
+  let r ← parser.full.file_reparse.original_items src first
+  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
+  match cf with
+  | core.ops.control_flow.ControlFlow.Continue val =>
+    ok (core.result.Result.Ok
+      {
+        kind := first.kind,
+        state := first.state,
+        statements := val,
+        eof := first.eof,
+        first := first.entries,
+        prior := none
+      })
+  | core.ops.control_flow.ControlFlow.Break residual =>
+    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
+      parser.full.file_reparse.Selected (core.convert.FromSame
+      parser.dispatch.StageError) residual
 
 /-- [seedbed_typescript::parser::full::file_trace::duplicate]:
     Source: 'crates/seedbed_typescript/src/parser/full/file_trace.rs', lines 9:0-17:1 -/
@@ -73410,14 +74601,6 @@ def parser.full.file_reparse.advance
     ok (core.result.Result.Err (parser.dispatch.StageError.Parse
       (error.ParseError.Lexical e)), state)
 
-/-- [seedbed_typescript::parser::full::file_reparse::statements]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 123:0-129:1 -/
-def parser.full.file_reparse.statements
-  (values : alloc.vec.Vec parser.full.NodeId) (stop : Std.Usize) :
-  Result parser.full.Items
-  := do
-  ok { span := { start := 0#usize, stop }, values, trailing_comma := false }
-
 /-- [seedbed_typescript::parser::full::file_reparse::replay]: loop 0:
     Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 139:4-148:5 -/
 @[rust_loop]
@@ -73461,6 +74644,19 @@ def parser.full.file_reparse.replay
     plan.kind plan.depth plan.entries plan.candidates plan.original state
     (alloc.vec.Vec.new parser.full.NodeId)
 
+/-- [seedbed_typescript::parser::full::file_reparse::{seedbed_typescript::parser::full::file_reparse::Plan}::first_candidate]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 53:4-59:5 -/
+def parser.full.file_reparse.Plan.first_candidate
+  (self : parser.full.file_reparse.Plan) : Result (Option Bool) := do
+  let b ← alloc.vec.Vec.is_empty self.candidates
+  if b
+  then ok none
+  else
+    let b1 ←
+      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice Bool)
+        self.candidates 0#usize
+    ok (some b1)
+
 /-- [seedbed_typescript::parser::full::file_reparse::rebuild]:
     Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 151:0-162:1 -/
 def parser.full.file_reparse.rebuild
@@ -73488,90 +74684,6 @@ def parser.full.file_reparse.rebuild
     core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
       parser.full.file_reparse.Selected (core.convert.FromSame
       parser.dispatch.StageError) residual
-
-/-- [seedbed_typescript::parser::full::file_reparse::original_items]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 167:4-181:5 -/
-@[rust_loop]
-def parser.full.file_reparse.original_items_loop
-  (src : Slice Std.U8) (first : parser.full.file.FirstPass)
-  (values : alloc.vec.Vec parser.full.NodeId) (i : Std.Usize) :
-  Result (core.result.Result parser.full.Items parser.dispatch.StageError)
-  := do
-  let i1 := alloc.vec.Vec.len first.entries
-  if i = i1
-  then
-    let i2 ← parser.full.file_reparse.statements values first.stop
-    ok (core.result.Result.Ok i2)
-  else
-    let entry ←
-      alloc.vec.Vec.index (core.slice.index.SliceIndexUsizeSlice
-        parser.full.file.FirstElement) first.entries i
-    match entry.diagnostic with
-    | none =>
-      let values1 ← alloc.vec.Vec.push values entry.item.id
-      let i2 ← i + 1#usize
-      parser.full.file_reparse.original_items_loop src first values1 i2
-    | some reason =>
-      let r ← scanner.scan src entry.start token.Goal.Normal first.state.mode
-      match r with
-      | core.result.Result.Ok t =>
-        let failure ← parser.full.file.at_token reason t.span.start
-        ok (core.result.Result.Err (parser.dispatch.StageError.Parse failure))
-      | core.result.Result.Err e =>
-        ok (core.result.Result.Err (parser.dispatch.StageError.Parse
-          (error.ParseError.Lexical e)))
-partial_fixpoint
-
-/-- [seedbed_typescript::parser::full::file_reparse::original_items]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 164:0-182:1 -/
-@[reducible]
-def parser.full.file_reparse.original_items
-  (src : Slice Std.U8) (first : parser.full.file.FirstPass) :
-  Result (core.result.Result parser.full.Items parser.dispatch.StageError)
-  := do
-  parser.full.file_reparse.original_items_loop src first (alloc.vec.Vec.new
-    parser.full.NodeId) 0#usize
-
-/-- [seedbed_typescript::parser::full::file_reparse::retain]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 184:0-194:1 -/
-def parser.full.file_reparse.retain
-  (src : Slice Std.U8) (first : parser.full.file.FirstPass) :
-  Result (core.result.Result parser.full.file_reparse.Selected
-    parser.dispatch.StageError)
-  := do
-  let r ← parser.full.file_reparse.original_items src first
-  let cf ← core.result.Result.Insts.CoreOpsTry.branch r
-  match cf with
-  | core.ops.control_flow.ControlFlow.Continue val =>
-    ok (core.result.Result.Ok
-      {
-        kind := first.kind,
-        state := first.state,
-        statements := val,
-        eof := first.eof,
-        first := first.entries,
-        prior := none
-      })
-  | core.ops.control_flow.ControlFlow.Break residual =>
-    core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual
-      parser.full.file_reparse.Selected (core.convert.FromSame
-      parser.dispatch.StageError) residual
-
-/-- [seedbed_typescript::parser::full::file_reparse::needs_reparse]:
-    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 196:0-198:1 -/
-def parser.full.file_reparse.needs_reparse
-  (kind : parser.full.file.FileKind) (indicator : Option parser.full.NodeId)
-  (possible : Bool) :
-  Result Bool
-  := do
-  let b ← parser.full.file.FileKind.ambient kind
-  if b
-  then ok false
-  else
-    let b1 := core.option.Option.is_some indicator
-    if b1
-    then ok possible
-    else ok false
 
 /-- [seedbed_typescript::parser::full::file_reparse::select]:
     Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 200:0-213:1 -/
@@ -73613,6 +74725,98 @@ def parser.full.file_reparse.read_selected
   | core.result.Result.Ok first =>
     parser.full.file_reparse.select src first depth
   | core.result.Result.Err why => ok (core.result.Result.Err why)
+
+/-- [seedbed_typescript::parser::full::file_operation::read_choices]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_operation.rs', lines 27:0-41:1
+    Visibility: public -/
+def parser.full.file_operation.read_choices
+  (src : Slice Std.U8) (kind : parser.full.file.FileKind) (depth : Std.Usize) :
+  Result (core.result.Result (parser.full.file_module.Indicator × (Option
+    parser.full.file_operation.Reparse)) parser.full.file_operation.Failure)
+  := do
+  let r ← parser.full.file_reparse.read_selected src kind depth
+  match r with
+  | core.result.Result.Ok selected =>
+    let o ← parser.full.pragma.first src
+    match o with
+    | none =>
+      let (indicator, _) ←
+        parser.full.file_module.parse_external_module_indicator src selected
+      let o1 ← parser.full.file_operation.parse_reparse_module selected
+      ok (core.result.Result.Ok (indicator, o1))
+    | some issue =>
+      ok (core.result.Result.Err (parser.full.file_operation.Failure.Pragma
+        issue))
+  | core.result.Result.Err error =>
+    ok (core.result.Result.Err (parser.full.file_operation.Failure.Parse
+      error))
+
+/-- [seedbed_typescript::parser::full::file_reparse::{seedbed_typescript::parser::full::file_reparse::Selected}::reparsed]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 23:4-25:5
+    Visibility: public -/
+def parser.full.file_reparse.Selected.reparsed
+  (self : parser.full.file_reparse.Selected) : Result Bool := do
+  ok (core.option.Option.is_some self.prior)
+
+/-- [seedbed_typescript::parser::full::file_reparse::{seedbed_typescript::parser::full::file_reparse::Selected}::first_trace]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 36:4-41:5
+    Visibility: public -/
+def parser.full.file_reparse.Selected.first_trace
+  (self : parser.full.file_reparse.Selected) : Result trace.Trace := do
+  match self.prior with
+  | none => ok self.state.log
+  | some p => let (log, _) := p
+              ok log
+
+/-- [seedbed_typescript::parser::full::file_reparse::{impl core::clone::Clone for seedbed_typescript::parser::full::file_reparse::Point}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 62:9-62:14
+    Visibility: public -/
+def parser.full.file_reparse.Point.Insts.CoreCloneClone.clone
+  (self : parser.full.file_reparse.Point) :
+  Result parser.full.file_reparse.Point
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_reparse::{impl core::clone::Clone for seedbed_typescript::parser::full::file_reparse::Point}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 62:9-62:14 -/
+@[reducible]
+def parser.full.file_reparse.Point.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.file_reparse.Point := {
+  clone := parser.full.file_reparse.Point.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_reparse::{impl core::marker::Copy for seedbed_typescript::parser::full::file_reparse::Point}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_reparse.rs', lines 62:16-62:20 -/
+@[reducible]
+def parser.full.file_reparse.Point.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.file_reparse.Point := {
+  cloneInst := parser.full.file_reparse.Point.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::file_text::{impl core::clone::Clone for seedbed_typescript::parser::full::file_text::Glyph}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 6:9-6:14
+    Visibility: public -/
+def parser.full.file_text.Glyph.Insts.CoreCloneClone.clone
+  (self : parser.full.file_text.Glyph) :
+  Result parser.full.file_text.Glyph
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_text::{impl core::clone::Clone for seedbed_typescript::parser::full::file_text::Glyph}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 6:9-6:14 -/
+@[reducible]
+def parser.full.file_text.Glyph.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.file_text.Glyph := {
+  clone := parser.full.file_text.Glyph.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::file_text::{impl core::marker::Copy for seedbed_typescript::parser::full::file_text::Glyph}]
+    Source: 'crates/seedbed_typescript/src/parser/full/file_text.rs', lines 6:16-6:20 -/
+@[reducible]
+def parser.full.file_text.Glyph.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.file_text.Glyph := {
+  cloneInst := parser.full.file_text.Glyph.Insts.CoreCloneClone
+}
 
 /-- [seedbed_typescript::parser::full::names::{impl core::clone::Clone for seedbed_typescript::parser::full::names::Status}::clone]:
     Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 4:9-4:14
@@ -73660,8 +74864,246 @@ def parser.full.names.Summary.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := parser.full.names.Summary.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::parser::full::pragma::entry::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::entry::Resolution}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 7:9-7:14
+    Visibility: public -/
+def parser.full.pragma.entry.Resolution.Insts.CoreCloneClone.clone
+  (self : parser.full.pragma.entry.Resolution) :
+  Result parser.full.pragma.entry.Resolution
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::entry::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::entry::Resolution}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 7:9-7:14 -/
+@[reducible]
+def parser.full.pragma.entry.Resolution.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.pragma.entry.Resolution := {
+  clone := parser.full.pragma.entry.Resolution.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::entry::{impl core::marker::Copy for seedbed_typescript::parser::full::pragma::entry::Resolution}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 7:16-7:20 -/
+@[reducible]
+def parser.full.pragma.entry.Resolution.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.pragma.entry.Resolution := {
+  cloneInst := parser.full.pragma.entry.Resolution.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::pragma::entry::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::entry::Reference}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 15:9-15:14
+    Visibility: public -/
+def parser.full.pragma.entry.Reference.Insts.CoreCloneClone.clone
+  (self : parser.full.pragma.entry.Reference) :
+  Result parser.full.pragma.entry.Reference
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::entry::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::entry::Reference}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 15:9-15:14 -/
+@[reducible]
+def parser.full.pragma.entry.Reference.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.pragma.entry.Reference := {
+  clone := parser.full.pragma.entry.Reference.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::entry::{impl core::marker::Copy for seedbed_typescript::parser::full::pragma::entry::Reference}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 15:16-15:20 -/
+@[reducible]
+def parser.full.pragma.entry.Reference.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.pragma.entry.Reference := {
+  cloneInst := parser.full.pragma.entry.Reference.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::pragma::entry::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::entry::Amd}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 24:9-24:14
+    Visibility: public -/
+def parser.full.pragma.entry.Amd.Insts.CoreCloneClone.clone
+  (self : parser.full.pragma.entry.Amd) :
+  Result parser.full.pragma.entry.Amd
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::entry::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::entry::Amd}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 24:9-24:14 -/
+@[reducible]
+def parser.full.pragma.entry.Amd.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.pragma.entry.Amd := {
+  clone := parser.full.pragma.entry.Amd.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::entry::{impl core::marker::Copy for seedbed_typescript::parser::full::pragma::entry::Amd}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 24:16-24:20 -/
+@[reducible]
+def parser.full.pragma.entry.Amd.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.pragma.entry.Amd := {
+  cloneInst := parser.full.pragma.entry.Amd.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::pragma::entry::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::entry::Pragma}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 30:9-30:14
+    Visibility: public -/
+def parser.full.pragma.entry.Pragma.Insts.CoreCloneClone.clone
+  (self : parser.full.pragma.entry.Pragma) :
+  Result parser.full.pragma.entry.Pragma
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::entry::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::entry::Pragma}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 30:9-30:14 -/
+@[reducible]
+def parser.full.pragma.entry.Pragma.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.pragma.entry.Pragma := {
+  clone := parser.full.pragma.entry.Pragma.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::entry::{impl core::marker::Copy for seedbed_typescript::parser::full::pragma::entry::Pragma}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 30:16-30:20 -/
+@[reducible]
+def parser.full.pragma.entry.Pragma.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.pragma.entry.Pragma := {
+  cloneInst := parser.full.pragma.entry.Pragma.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::pragma::entry::parse_pragma]: loop 0:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 109:4-119:1
+    Visibility: public -/
+@[rust_loop]
+def parser.full.pragma.entry.parse_pragma_loop
+  (pos : Std.Usize) (src : Slice Std.U8)
+  (found : Option parser.full.pragma.entry.Pragma) :
+  Result (Option parser.full.pragma.entry.Pragma)
+  := do
+  let r ← scanner.trivia.scan_trivia src pos
+  match r with
+  | core.result.Result.Ok o =>
+    match o with
+    | none => ok found
+    | some item =>
+      let o1 ← parser.full.pragma.entry.one src item
+      match o1 with
+      | none =>
+        parser.full.pragma.entry.parse_pragma_loop item.span.stop src found
+      | some _ =>
+        let b := core.option.Option.is_some found
+        if b
+        then ok none
+        else parser.full.pragma.entry.parse_pragma_loop item.span.stop src o1
+  | core.result.Result.Err _ => ok found
+partial_fixpoint
+
+/-- [seedbed_typescript::parser::full::pragma::entry::parse_pragma]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 106:0-119:1
+    Visibility: public -/
+@[reducible]
+def parser.full.pragma.entry.parse_pragma
+  (src : Slice Std.U8) : Result (Option parser.full.pragma.entry.Pragma) := do
+  parser.full.pragma.entry.parse_pragma_loop 0#usize src none
+
+/-- [seedbed_typescript::parser::full::pragma::entry::parse_reference_directive]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 122:0-127:1
+    Visibility: public -/
+def parser.full.pragma.entry.parse_reference_directive
+  (item : Option parser.full.pragma.entry.Pragma) :
+  Result (Option parser.full.pragma.entry.Reference)
+  := do
+  match item with
+  | none => ok none
+  | some p =>
+    match p with
+    | parser.full.pragma.entry.Pragma.Reference _ value => ok (some value)
+    | parser.full.pragma.entry.Pragma.Amd _ _ => ok none
+
+/-- [seedbed_typescript::parser::full::pragma::entry::parse_amd_directive]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/entry.rs', lines 130:0-135:1
+    Visibility: public -/
+def parser.full.pragma.entry.parse_amd_directive
+  (item : Option parser.full.pragma.entry.Pragma) :
+  Result (Option parser.full.pragma.entry.Amd)
+  := do
+  match item with
+  | none => ok none
+  | some p =>
+    match p with
+    | parser.full.pragma.entry.Pragma.Reference _ _ => ok none
+    | parser.full.pragma.entry.Pragma.Amd _ value => ok (some value)
+
+/-- [seedbed_typescript::parser::full::pragma::lexeme::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::lexeme::Name}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 5:9-5:14
+    Visibility: public -/
+def parser.full.pragma.lexeme.Name.Insts.CoreCloneClone.clone
+  (self : parser.full.pragma.lexeme.Name) :
+  Result parser.full.pragma.lexeme.Name
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::lexeme::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::lexeme::Name}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 5:9-5:14 -/
+@[reducible]
+def parser.full.pragma.lexeme.Name.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.pragma.lexeme.Name := {
+  clone := parser.full.pragma.lexeme.Name.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::lexeme::{impl core::marker::Copy for seedbed_typescript::parser::full::pragma::lexeme::Name}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma/lexeme.rs', lines 5:16-5:20 -/
+@[reducible]
+def parser.full.pragma.lexeme.Name.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.pragma.lexeme.Name := {
+  cloneInst := parser.full.pragma.lexeme.Name.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::pragma::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::PragmaIssue}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 11:9-11:14
+    Visibility: public -/
+def parser.full.pragma.PragmaIssue.Insts.CoreCloneClone.clone
+  (self : parser.full.pragma.PragmaIssue) :
+  Result parser.full.pragma.PragmaIssue
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::PragmaIssue}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 11:9-11:14 -/
+@[reducible]
+def parser.full.pragma.PragmaIssue.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.pragma.PragmaIssue := {
+  clone := parser.full.pragma.PragmaIssue.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::{impl core::marker::Copy for seedbed_typescript::parser::full::pragma::PragmaIssue}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 11:16-11:20 -/
+@[reducible]
+def parser.full.pragma.PragmaIssue.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.pragma.PragmaIssue := {
+  cloneInst := parser.full.pragma.PragmaIssue.Insts.CoreCloneClone
+}
+
+/-- [seedbed_typescript::parser::full::pragma::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::Directive}::clone]:
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 18:9-18:14
+    Visibility: public -/
+def parser.full.pragma.Directive.Insts.CoreCloneClone.clone
+  (self : parser.full.pragma.Directive) :
+  Result parser.full.pragma.Directive
+  := do
+  ok self
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::{impl core::clone::Clone for seedbed_typescript::parser::full::pragma::Directive}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 18:9-18:14 -/
+@[reducible]
+def parser.full.pragma.Directive.Insts.CoreCloneClone : core.clone.Clone
+  parser.full.pragma.Directive := {
+  clone := parser.full.pragma.Directive.Insts.CoreCloneClone.clone
+}
+
+/-- Trait implementation: [seedbed_typescript::parser::full::pragma::{impl core::marker::Copy for seedbed_typescript::parser::full::pragma::Directive}]
+    Source: 'crates/seedbed_typescript/src/parser/full/pragma.rs', lines 18:16-18:20 -/
+@[reducible]
+def parser.full.pragma.Directive.Insts.CoreMarkerCopy : core.marker.Copy
+  parser.full.pragma.Directive := {
+  cloneInst := parser.full.pragma.Directive.Insts.CoreCloneClone
+}
+
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ClassMemberFlags}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 61:9-61:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 65:9-65:14
     Visibility: public -/
 def parser.full.ClassMemberFlags.Insts.CoreCloneClone.clone
   (self : parser.full.ClassMemberFlags) :
@@ -73670,7 +75112,7 @@ def parser.full.ClassMemberFlags.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ClassMemberFlags}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 61:9-61:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 65:9-65:14 -/
 @[reducible]
 def parser.full.ClassMemberFlags.Insts.CoreCloneClone : core.clone.Clone
   parser.full.ClassMemberFlags := {
@@ -73678,7 +75120,7 @@ def parser.full.ClassMemberFlags.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::ClassMemberFlags}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 61:16-61:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 65:16-65:20 -/
 @[reducible]
 def parser.full.ClassMemberFlags.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.ClassMemberFlags := {
@@ -73686,14 +75128,14 @@ def parser.full.ClassMemberFlags.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::JsxEntry}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 68:9-68:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 72:9-72:14
     Visibility: public -/
 def parser.full.JsxEntry.Insts.CoreCloneClone.clone
   (self : parser.full.JsxEntry) : Result parser.full.JsxEntry := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::JsxEntry}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 68:9-68:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 72:9-72:14 -/
 @[reducible]
 def parser.full.JsxEntry.Insts.CoreCloneClone : core.clone.Clone
   parser.full.JsxEntry := {
@@ -73701,7 +75143,7 @@ def parser.full.JsxEntry.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::JsxEntry}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 68:16-68:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 72:16-72:20 -/
 @[reducible]
 def parser.full.JsxEntry.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.JsxEntry := {
@@ -73709,14 +75151,14 @@ def parser.full.JsxEntry.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 77:9-77:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 81:9-81:14
     Visibility: public -/
 def parser.full.Context.Insts.CoreCloneClone.clone
   (self : parser.full.Context) : Result parser.full.Context := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 77:9-77:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 81:9-81:14 -/
 @[reducible]
 def parser.full.Context.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Context := {
@@ -73724,7 +75166,7 @@ def parser.full.Context.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Context}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 77:16-77:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 81:16-81:20 -/
 @[reducible]
 def parser.full.Context.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Context := {
@@ -73732,14 +75174,14 @@ def parser.full.Context.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 127:9-127:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 131:9-131:14
     Visibility: public -/
 def parser.full.Request.Insts.CoreCloneClone.clone
   (self : parser.full.Request) : Result parser.full.Request := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 127:9-127:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 131:9-131:14 -/
 @[reducible]
 def parser.full.Request.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Request := {
@@ -73747,7 +75189,7 @@ def parser.full.Request.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Request}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 127:16-127:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 131:16-131:20 -/
 @[reducible]
 def parser.full.Request.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Request := {
@@ -73755,14 +75197,14 @@ def parser.full.Request.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 143:9-143:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 147:9-147:14
     Visibility: public -/
 def parser.full.NodeId.Insts.CoreCloneClone.clone
   (self : parser.full.NodeId) : Result parser.full.NodeId := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 143:9-143:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 147:9-147:14 -/
 @[reducible]
 def parser.full.NodeId.Insts.CoreCloneClone : core.clone.Clone
   parser.full.NodeId := {
@@ -73770,7 +75212,7 @@ def parser.full.NodeId.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::NodeId}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 143:16-143:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 147:16-147:20 -/
 @[reducible]
 def parser.full.NodeId.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.NodeId := {
@@ -73778,14 +75220,14 @@ def parser.full.NodeId.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ImportPhase}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 158:9-158:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 162:9-162:14
     Visibility: public -/
 def parser.full.ImportPhase.Insts.CoreCloneClone.clone
   (self : parser.full.ImportPhase) : Result parser.full.ImportPhase := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ImportPhase}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 158:9-158:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 162:9-162:14 -/
 @[reducible]
 def parser.full.ImportPhase.Insts.CoreCloneClone : core.clone.Clone
   parser.full.ImportPhase := {
@@ -73793,7 +75235,7 @@ def parser.full.ImportPhase.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::ImportPhase}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 158:16-158:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 162:16-162:20 -/
 @[reducible]
 def parser.full.ImportPhase.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.ImportPhase := {
@@ -73801,14 +75243,14 @@ def parser.full.ImportPhase.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::TypeOperator}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 165:9-165:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 169:9-169:14
     Visibility: public -/
 def parser.full.TypeOperator.Insts.CoreCloneClone.clone
   (self : parser.full.TypeOperator) : Result parser.full.TypeOperator := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::TypeOperator}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 165:9-165:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 169:9-169:14 -/
 @[reducible]
 def parser.full.TypeOperator.Insts.CoreCloneClone : core.clone.Clone
   parser.full.TypeOperator := {
@@ -73816,7 +75258,7 @@ def parser.full.TypeOperator.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::TypeOperator}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 165:16-165:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 169:16-169:20 -/
 @[reducible]
 def parser.full.TypeOperator.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.TypeOperator := {
@@ -73824,7 +75266,7 @@ def parser.full.TypeOperator.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::DeclarationKind}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 192:9-192:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 196:9-196:14
     Visibility: public -/
 def parser.full.DeclarationKind.Insts.CoreCloneClone.clone
   (self : parser.full.DeclarationKind) :
@@ -73833,7 +75275,7 @@ def parser.full.DeclarationKind.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::DeclarationKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 192:9-192:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 196:9-196:14 -/
 @[reducible]
 def parser.full.DeclarationKind.Insts.CoreCloneClone : core.clone.Clone
   parser.full.DeclarationKind := {
@@ -73841,7 +75283,7 @@ def parser.full.DeclarationKind.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::DeclarationKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 192:16-192:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 196:16-196:20 -/
 @[reducible]
 def parser.full.DeclarationKind.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.DeclarationKind := {
@@ -73849,14 +75291,14 @@ def parser.full.DeclarationKind.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 550:9-550:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 554:9-554:14
     Visibility: public -/
 def parser.full.Parsed.Insts.CoreCloneClone.clone
   (self : parser.full.Parsed) : Result parser.full.Parsed := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 550:9-550:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 554:9-554:14 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Parsed := {
@@ -73864,7 +75306,7 @@ def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 550:16-550:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 554:16-554:20 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Parsed := {
