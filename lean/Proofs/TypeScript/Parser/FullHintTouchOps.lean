@@ -38,9 +38,7 @@ theorem left_spec (t : Trace) (h : t.Valid) : left t ⦃ u => Event.left.Touches
   split
   · have hi : t.live.val ≤ t.slots.val.length := h
     step as ⟨i, hi'⟩
-    step as ⟨p, hp, back⟩
-    rcases p with ⟨x, write⟩
-    simp only at back
+    step as ⟨x, write, hp, back⟩
     subst write
     apply update_last (write := Event.left.set) (i := i) (x := x) h (by scalar_tac)
     · rw [List.getElem?_eq_getElem (by scalar_tac)]
@@ -59,9 +57,7 @@ theorem imported_spec (t : Trace) (h : t.Valid) : imported t ⦃ u => Event.impo
   split
   · have hi : t.live.val ≤ t.slots.val.length := h
     step as ⟨i, hi'⟩
-    step as ⟨p, hp, back⟩
-    rcases p with ⟨x, write⟩
-    simp only at back
+    step as ⟨x, write, hp, back⟩
     subst write
     apply update_last (write := Event.imported.set) (i := i) (x := x) h (by scalar_tac)
     · rw [List.getElem?_eq_getElem (by scalar_tac)]
@@ -75,14 +71,12 @@ theorem imported_spec (t : Trace) (h : t.Valid) : imported t ⦃ u => Event.impo
     rw [entries_length h, List.length_append, List.length_singleton] at size
     scalar_tac
 
-theorem seal_spec (t : Trace) (h : t.Valid) : seal t ⦃ u => Changed sealed t u ⦄ := by
-  unfold seal
+theorem seal_spec (t : Trace) (h : t.Valid) : «seal» t ⦃ u => Changed sealed t u ⦄ := by
+  unfold «seal»
   split
   · have hi : t.live.val ≤ t.slots.val.length := h
     step as ⟨i, hi'⟩
-    step as ⟨p, hp, back⟩
-    rcases p with ⟨x, write⟩
-    simp only at back
+    step as ⟨x, write, hp, back⟩
     subst write
     apply update_last (write := sealed) (i := i) (x := x) h (by scalar_tac)
     · rw [List.getElem?_eq_getElem (by scalar_tac)]

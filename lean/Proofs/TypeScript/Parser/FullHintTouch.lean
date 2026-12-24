@@ -24,9 +24,9 @@ theorem Event.report_set (e : Event) (xs : List Slot) (x : Slot) :
   rw [report_append, report_append, Full.HintReport.mark_append]
   congr 1
   cases e <;> simp [report, Event.set, Event.owner, Full.HintReport.mark]
-  all_goals first
-    | funext p; cases h : x.token.span.stop.val == p <;> simp [h]
-    | cases h : x.imported <;> simp [h]
+  · funext p
+    cases h : x.token.span.stop.val == p <;> simp_all
+  · rfl
 
 def Event.Touches (e : Event) (before after : Trace) : Prop :=
   after.Valid ∧ after.live = before.live ∧
