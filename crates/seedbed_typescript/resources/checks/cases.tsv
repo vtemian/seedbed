@@ -167,6 +167,10 @@ type_name/reserved_type_name__13.ts	ts	type_alias_declaration.alias	reserved_typ
 type_name/reserved_type_name__14.ts	ts	type_alias_declaration.alias	reserved_type_name.alias	pass
 type_name/reserved_type_name__15.tsx	tsx	type_alias_declaration.alias	reserved_type_name.alias	5:10
 type_name/reserved_type_name__16.tsx	tsx	type_alias_declaration.alias	reserved_type_name.alias	pass
+angles/angle_list__1.ts	ts	type_parameters.list	angle_list.empty_parameters	7:19
+angles/angle_list__2.ts	ts	type_parameters.list	angle_list.empty_parameters	pass
+angles/angle_list__3.tsx	tsx	type_parameters.list	angle_list.empty_parameters	7:19
+angles/angle_list__4.tsx	tsx	type_parameters.list	angle_list.empty_parameters	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
