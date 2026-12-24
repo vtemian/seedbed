@@ -868,8 +868,9 @@ A full run collects a `FileFacts` per file on the worker threads and merges them
 
 ```text
 seedbed_project/src/
-  facts.rs    what one file says: imports, bindings, definitions, values, calls
+  facts.rs    what one file says: imports, bindings, definitions, variables, values, calls
   uses.rs     the names one file reads, as vulture counts them
+  spaces.rs   the names each module binds and passes on to the modules that star-import it
   names.rs    what a dotted name denotes, through re-exports and star imports
   graph.rs    ImportGraph
   index.rs    ProjectIndex, the merge and the queries
@@ -889,16 +890,28 @@ seedbed_project/src/
   the external imports in `to`: leave out of `to` the ones a contract ignores.
 - `definitions()`, `definitions_of(name)`: every function and class, with its decorators,
   its bases and the number of statements in its body, strings on their own left out. A name can have
-  several definitions: branches, redefinitions, a `.pyi` beside a `.py`. A `Decorator` has its
+  several definitions: branches, redefinitions, a `.pyi` beside a `.py`. `definitions_of` gives each
+  with its `DefinitionId` and its file. A `Decorator` has its
   `node`, the names it denotes (none for a parameter) and `written`, its dotted name in the source
   without the call: `app.get` for `@app.get("/")`, nothing for `@table["key"]`.
+- `variables_of(name)`: every statement that binds a module-level name to a value and is neither an
+  import nor a definition, such as a constant. An annotation alone and a class attribute do not count.
+- `resolve(name)`: what a dotted name from the config denotes. `Resolved::Names` holds the qualified
+  names, through re-exports, each a definition, a variable, a module or something from outside that the
+  project re-exports. `Missing` is a name in a project module that denotes none of these, which a rule
+  reports. `Outside` is a name that no project module holds, such as `time.sleep`: use it as written.
+- `is_ambiguous(name)`: definitions or variables of that name stand in different modules that share a
+  module name, such as `util` under two source roots. See below.
 - `importers_of(name)`: the files that take that name with `from ... import`, a star import included.
 - `is_value(name)`: the name is read somewhere other than as the callee of a call. A decorator without
-  a call, an annotation and the object of an attribute are such reads.
+  a call, an annotation and the object of an attribute are such reads. `value_sites(name)` lists them,
+  file by file in source order. For a name in a quoted annotation the node is the string.
 - `calls(name)`: the call sites, with the function each runs in (a default or a decorator belongs to
-  the scope around the function) and whether it is inside a `case` body.
+  the scope around the function) and whether it is inside a `case` body. `calls_below("requests")`
+  gives every callee below that prefix with its call sites, and reads no other callee. A call whose
+  callee denotes two such names is under both.
 - `kinds(class)`, `is_kind_of(class, kind)`: everything a class inherits from, through project
-  classes. A base that does not resolve has a `Base` with no names.
+  classes, all definitions of that name together. `kinds_of(id)` starts from one definition. A base that does not resolve has a `Base` with no names.
 - `is_name_read(name)`: a bare identifier or attribute name is read anywhere, by vulture's rules:
   `getattr` and `hasattr` with a literal, formatting with `locals()`, `__all__`, the original name of
   a renamed import and the keywords of a class pattern count, a keyword argument does not.
@@ -907,17 +920,27 @@ Names are qualified: `module.f`, `module.Class.method`, `module.f.<locals>.g`, `
 `subprocess.run`. Each is the name where the thing is defined: `pkg.f`, re-exported from `pkg.a`, is
 `pkg.a.f`. A name bound by several imports denotes all of them. `is_value`, `calls` and decorators
 also know `.attr`, for an attribute whose object is unknown, may be something else, or is a project
-name without a definition of that attribute, such as an inherited method. So a method is unused by
+name without a definition of that attribute, such as an inherited method. A name that may come from a
+star import of an outside module, directly or through project modules, may be something else. So a method is unused by
 name only when neither `module.Class.method` nor `.method` is found. A file with no module name is
-known by its path. Only the first 64 attributes of a chain are qualified, and a name denotes at most
+known by its path. A star import also binds the submodules that the package names in `__all__`, unless
+the package binds that name itself. Only the first 64 attributes of a chain are qualified, and a name denotes at most
 1024 others.
+
+Two source roots can each hold a module of the same name, such as `p/x/src/util.py` and
+`p/y/src/util.py`. The index cannot tell which one an import means, so it merges their calls, values and
+importers under one name. A rule that counts the uses of a definition, or says that it has none, must
+leave a name alone when `is_ambiguous(name)`. A rule about one definition uses its `DefinitionId`.
 
 `Names` settles each name of a module once. Names that re-export one another in a cycle are settled
 together, so the order of the files does not matter. An import that leads nowhere denotes the name
 as written. Which names a star import passes on is worked out only for modules that are
-star-imported, and `importers_of` follows star imports when it is asked. So the merge costs about as
+star-imported, and `importers_of` follows star imports when it is asked. Modules that star-import one
+another in a cycle, and whose `__all__` does not limit what they pass on, form one `Circle`: they share
+one set of public names, and a name that such a module does not bind denotes what every module of the
+circle that binds it means. So the merge costs about as
 much as the imports, plus the names each star-imported module really exposes. Keep it so: a chain of
-800 modules that star-import one another is a test.
+800 star imports and 200 modules that all star-import one another are tests.
 
 ### Config
 

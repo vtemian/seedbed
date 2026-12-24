@@ -41,6 +41,11 @@ impl Target {
         }
     }
 
+    pub(crate) fn attribute_name(&self) -> Option<String> {
+        let (_, last) = self.path.rsplit_once('.')?;
+        self.is_attribute.then(|| format!(".{last}"))
+    }
+
     fn attribute(&self, name: &str) -> Self {
         let is_unknown = self.path.is_empty() || self.path.starts_with('.');
         let path = if is_unknown { "" } else { &self.path };
@@ -87,6 +92,16 @@ pub(crate) struct CallFact {
     pub(crate) in_case: bool,
 }
 
+pub(crate) struct ValueFact {
+    pub(crate) node: NodeId,
+    pub(crate) target: usize,
+}
+
+pub(crate) struct VariableFact {
+    pub(crate) name: String,
+    pub(crate) node: NodeId,
+}
+
 pub struct FileFacts {
     pub(crate) path: String,
     pub(crate) role: Role,
@@ -96,7 +111,9 @@ pub struct FileFacts {
     pub(crate) exports: Option<FileExports>,
     pub(crate) bound: HashMap<String, Bound>,
     pub(crate) definitions: Vec<DefinitionFact>,
-    pub(crate) values: HashSet<Target>,
+    pub(crate) variables: Vec<VariableFact>,
+    pub(crate) values_read: Vec<Target>,
+    pub(crate) values: Vec<ValueFact>,
     pub(crate) calls: Vec<CallFact>,
     pub(crate) names: HashSet<String>,
 }
@@ -122,6 +139,7 @@ impl FileFacts {
         };
         let targets = reader.targets();
         let definitions = reader.definitions(&targets);
+        let (values_read, values) = reader.values(&targets);
         let exports = semantic.exports(ast).map(|exports| FileExports {
             names: exports.names.into_iter().map(|one| one.name).collect(),
             complete: exports.complete,
@@ -138,7 +156,9 @@ impl FileFacts {
             bound: reader.bound(),
             calls: reader.calls(&targets, &definitions),
             definitions,
-            values: reader.values(&targets),
+            variables: reader.variables(),
+            values_read,
+            values,
             names: names_read(ast, semantic),
             module: reader.module.name,
         }
@@ -313,11 +333,52 @@ impl Reader<'_> {
         })
     }
 
-    fn values(&self, targets: &Targets) -> HashSet<Target> {
-        let mut found = values_in(None, self.ast, targets);
+    fn values(&self, targets: &Targets) -> (Vec<Target>, Vec<ValueFact>) {
+        let mut places = values_in(None, self.ast, targets);
+        let quoted = self.semantic.quoted();
+        let outer: HashMap<QuotedId, Place> = quoted.map(|(id, one)| (id, one.place)).collect();
         for (id, quoted) in self.semantic.quoted() {
-            found.extend(values_in(Some(id), quoted.annotation.ast(), targets));
+            let mut place = quoted.place;
+            while let Some(around) = place.quoted.and_then(|id| outer.get(&id)) {
+                place = *around;
+            }
+            let inner = values_in(Some(id), quoted.annotation.ast(), targets);
+            places.extend(inner.into_iter().map(|(_, target)| (place.node, target)));
         }
+        places.sort_by_key(|(node, _)| self.ast.range(*node).start);
+        let mut known: HashMap<Target, usize> = HashMap::new();
+        let mut read = Vec::new();
+        let mut found = Vec::new();
+        for (node, target) in places {
+            let next = known.len();
+            let at = *known.entry(target).or_insert_with_key(|target| {
+                read.push(target.clone());
+                next
+            });
+            found.push(ValueFact { node, target: at });
+        }
+        (read, found)
+    }
+
+    fn variables(&self) -> Vec<VariableFact> {
+        let mut found = Vec::new();
+        for (_, binding) in self.semantic.bindings() {
+            let is_variable = binding.kind.holds_a_value()
+                && !matches!(
+                    binding.kind,
+                    BindingKind::Import(_) | BindingKind::Function | BindingKind::Class
+                );
+            if binding.scope != self.semantic.module_scope() || !is_variable {
+                continue;
+            }
+            let node = binding.place.node;
+            let name = self.semantic.name(binding.name);
+            found.push(VariableFact {
+                name: format!("{}.{name}", self.module.name),
+                node: self.ast.enclosing_statement(node).unwrap_or(node),
+            });
+        }
+        found.sort_by_key(|variable| self.ast.range(variable.node).start);
         found
     }
 
@@ -562,11 +623,12 @@ fn dotted(ast: &Ast, name: NodeId) -> Option<String> {
     Some(parts.join("."))
 }
 
-fn values_in(quoted: Option<QuotedId>, tree: &Ast, targets: &Targets) -> HashSet<Target> {
-    let mut found = HashSet::new();
+fn values_in(quoted: Option<QuotedId>, tree: &Ast, targets: &Targets) -> Vec<(NodeId, Target)> {
+    let mut found = Vec::new();
     for node in tree.nodes() {
         if is_loaded(tree, node) && !is_callee(tree, node) {
-            found.extend(denoted(tree, quoted, node, targets));
+            let targets = denoted(tree, quoted, node, targets).into_iter();
+            found.extend(targets.map(|target| (node, target)));
         }
     }
     found

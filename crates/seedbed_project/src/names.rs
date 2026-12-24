@@ -1,46 +1,24 @@
 use std::cmp::min;
 use std::collections::{HashMap, HashSet};
-use std::mem::{replace, take};
+use std::mem::replace;
 
-use crate::facts::{Bound, FileFacts, Origin, Target};
+use crate::facts::{FileFacts, Origin, Target};
 use crate::index::FileId;
+use crate::spaces::{Member, SpaceId, Spaces};
 
 const MOST_ENDS: usize = 1024;
 
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-struct SpaceId(usize);
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-struct NameId(usize);
-
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-struct Member {
-    space: SpaceId,
-    name: NameId,
-}
-
-#[derive(Default)]
-struct Namespace {
-    module: String,
-    bound: HashMap<NameId, Bound>,
-    stars: Vec<SpaceId>,
-    exports: Option<(HashSet<NameId>, bool)>,
-    starred: Option<HashSet<NameId>>,
-    importers: Vec<SpaceId>,
-    star_files: Vec<FileId>,
-}
-
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum EndKind {
+pub(crate) enum EndKind {
     Named,
     Module,
     Lost,
 }
 
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
-struct End {
-    path: String,
-    kind: EndKind,
+pub(crate) struct End {
+    pub(crate) path: String,
+    pub(crate) kind: EndKind,
 }
 
 struct Lead {
@@ -71,239 +49,125 @@ struct Search {
 }
 
 #[derive(Default)]
-pub(crate) struct Names {
-    spaces: Vec<Namespace>,
-    modules: HashMap<String, SpaceId>,
-    folders: HashSet<String>,
-    texts: Vec<String>,
-    ids: HashMap<String, NameId>,
-    settled: HashMap<Member, usize>,
+pub(crate) struct Settled {
+    members: HashMap<Member, usize>,
     groups: Vec<Vec<End>>,
 }
 
 #[derive(Default)]
-pub(crate) struct Stars {
-    spaces: Vec<StarSpace>,
+pub(crate) struct Names {
+    spaces: Spaces,
     denoting: HashMap<String, Vec<Member>>,
 }
 
-struct StarSpace {
-    bound: HashSet<NameId>,
-    starred: HashSet<NameId>,
-    importers: Vec<SpaceId>,
-    files: Vec<FileId>,
-}
-
 impl Names {
-    pub(crate) fn new(files: &mut [FileFacts]) -> Self {
-        let mut names = Self::default();
-        for file in files.iter() {
-            names.module(&file.module);
+    pub(crate) fn new(files: &mut [FileFacts], settled: &mut Settled) -> Self {
+        let mut names = Self {
+            spaces: Spaces::new(files),
+            denoting: HashMap::new(),
+        };
+        for member in names.spaces.passed_on() {
+            let ends = names.search(Lead::to(member), settled);
+            for name in written(ends, names.spaces.path(member)) {
+                names.denoting.entry(name).or_default().push(member);
+            }
         }
-        for (at, file) in files.iter_mut().enumerate() {
-            names.add(FileId(at), file);
-        }
-        names.star();
         names
     }
 
     pub(crate) fn is_module(&self, name: &str) -> bool {
-        self.modules.contains_key(name)
+        self.spaces.is_module(name)
     }
 
     pub(crate) fn is_folder(&self, path: &str) -> bool {
-        self.folders.contains(path)
+        self.spaces.is_folder(path)
     }
 
     pub(crate) fn is_in_project(&self, path: &str) -> bool {
-        self.split(path).is_some()
+        self.spaces.split(path).is_some()
     }
 
-    pub(crate) fn denoted(&mut self, target: &Target) -> Vec<String> {
+    pub(crate) fn star_importers(&self, name: &str) -> Vec<FileId> {
+        let members = self.denoting.get(name);
+        self.spaces
+            .star_importers(members.map_or(&[], Vec::as_slice))
+    }
+
+    pub(crate) fn denoted(&self, target: &Target, settled: &mut Settled) -> Vec<String> {
         let Some(module) = &target.module else {
-            return self.resolve(target.path.clone());
+            return self.resolve(target.path.clone(), settled);
         };
         let path = format!("{module}.{}", target.path);
         if target.origin == Origin::Known {
-            return self.resolve(path);
+            return self.resolve(path, settled);
         }
-        let lead = self.modules.get(module).and_then(|space| {
+        let space = self.spaces.space(module);
+        let lead = space.and_then(|space| {
             let (name, inner) = first(&path, module.len() + 1);
-            self.lead(*space, name, inner)
+            self.lead(space, name, inner)
         });
-        match lead {
-            Some(lead) => self.follow(path, lead),
+        let mut found = match lead {
+            Some(lead) => {
+                let ends = self.search(
+                    Lead {
+                        path: path.clone(),
+                        ..lead
+                    },
+                    settled,
+                );
+                written(ends, path)
+            }
             None if target.origin == Origin::StarOrBuiltin => {
                 vec![format!("builtins.{}", target.path)]
             }
             None => Vec::new(),
+        };
+        let is_unknown =
+            found.is_empty() || space.is_some_and(|space| self.spaces.has_outside_star(space));
+        if is_unknown {
+            found.extend(target.attribute_name());
         }
+        found
     }
 
-    pub(crate) fn resolve(&mut self, path: String) -> Vec<String> {
+    pub(crate) fn resolve(&self, path: String, settled: &mut Settled) -> Vec<String> {
         if path.starts_with('.') {
             return vec![path];
         }
         match self.enter(&path) {
-            Ok(lead) => self.follow(path, lead),
+            Ok(lead) => {
+                let ends = self.search(
+                    Lead {
+                        path: path.clone(),
+                        ..lead
+                    },
+                    settled,
+                );
+                written(ends, path)
+            }
             Err(_) => vec![path],
         }
     }
 
-    pub(crate) fn into_stars(mut self) -> Stars {
-        let mut denoting: HashMap<String, Vec<Member>> = HashMap::new();
-        for member in self.given() {
-            let names = self.search(Lead::to(member), self.path(member));
-            for name in names {
-                denoting.entry(name).or_default().push(member);
-            }
-        }
-        let spaces = self.spaces.into_iter().map(|space| StarSpace {
-            bound: space.bound.into_keys().collect(),
-            starred: space.starred.unwrap_or_default(),
-            importers: space.importers,
-            files: space.star_files,
-        });
-        Stars {
-            spaces: spaces.collect(),
-            denoting,
-        }
-    }
-
-    fn follow(&mut self, path: String, mut lead: Lead) -> Vec<String> {
-        lead.path.clone_from(&path);
-        self.search(lead, path)
-    }
-
-    fn given(&self) -> Vec<Member> {
-        let spaces = (0..).map(SpaceId).zip(&self.spaces);
-        let bound = spaces.flat_map(|(space, held)| {
-            let names = held.bound.keys();
-            names.map(move |name| Member { space, name: *name })
-        });
-        bound
-            .filter(|member| self.gives(member.space, member.name))
-            .collect()
-    }
-
-    fn module(&mut self, name: &str) {
-        if self.is_module(name) {
-            return;
-        }
-        self.modules
-            .insert(name.to_owned(), SpaceId(self.spaces.len()));
-        self.spaces.push(Namespace {
-            module: name.to_owned(),
-            ..Namespace::default()
-        });
-        let mut inner = name;
-        while let Some((folder, _)) = inner.rsplit_once('.')
-            && self.folders.insert(folder.to_owned())
-        {
-            inner = folder;
-        }
-    }
-
-    fn intern(&mut self, name: &str) -> NameId {
-        if let Some(id) = self.ids.get(name) {
-            return *id;
-        }
-        let id = NameId(self.texts.len());
-        self.ids.insert(name.to_owned(), id);
-        self.texts.push(name.to_owned());
-        id
-    }
-
-    fn add(&mut self, id: FileId, file: &mut FileFacts) {
-        let Some(at) = self.modules.get(&file.module).copied() else {
-            return;
-        };
-        for star in &file.stars {
-            if let Some(star) = self.modules.get(star) {
-                self.spaces[at.0].stars.push(*star);
-                self.spaces[star.0].star_files.push(id);
-            }
-        }
-        for (name, bound) in file.bound.drain() {
-            let name = self.intern(&name);
-            let known = self.spaces[at.0].bound.entry(name).or_default();
-            known.is_own |= bound.is_own;
-            known.aliases.extend(bound.aliases);
-        }
-        if self.spaces[at.0].exports.is_none()
-            && let Some(exports) = &file.exports
-        {
-            let names = exports.names.iter().map(|name| self.intern(name));
-            self.spaces[at.0].exports = Some((names.collect(), exports.complete));
-        }
-    }
-
-    fn star(&mut self) {
-        for at in 0..self.spaces.len() {
-            let mut stars = take(&mut self.spaces[at].stars);
-            stars.sort_unstable();
-            stars.dedup();
-            for star in &stars {
-                self.spaces[star.0].importers.push(SpaceId(at));
-            }
-            self.spaces[at].stars = stars;
-        }
-        let mut waiting = Vec::new();
-        for at in 0..self.spaces.len() {
-            if self.spaces[at].importers.is_empty() {
-                continue;
-            }
-            let space = SpaceId(at);
-            let bound = self.spaces[at].bound.keys().copied();
-            let exported = bound.filter(|name| self.exports(space, *name));
-            let exported: HashSet<NameId> = exported.collect();
-            waiting.extend(exported.iter().map(|name| Member { space, name: *name }));
-            self.spaces[at].starred = Some(exported);
-        }
-        while let Some(Member { space, name }) = waiting.pop() {
-            let importers = self.spaces[space.0].importers.iter().copied();
-            let passing = importers.filter(|importer| self.exports(*importer, name));
-            let mut passing: Vec<SpaceId> = passing.collect();
-            passing.retain(|space| {
-                let starred = self.spaces[space.0].starred.as_mut();
-                starred.is_some_and(|starred| starred.insert(name))
-            });
-            waiting.extend(passing.into_iter().map(|space| Member { space, name }));
-        }
-    }
-
-    fn exports(&self, space: SpaceId, name: NameId) -> bool {
-        let is_public = !self.texts[name.0].starts_with('_');
-        match &self.spaces[space.0].exports {
-            Some((names, complete)) => names.contains(&name) || (is_public && !complete),
-            None => is_public,
-        }
-    }
-
-    fn gives(&self, space: SpaceId, name: NameId) -> bool {
-        let starred = self.spaces[space.0].starred.as_ref();
-        starred.is_some_and(|starred| starred.contains(&name))
-    }
-
-    fn holds(&self, space: SpaceId, name: NameId) -> bool {
-        let held = &self.spaces[space.0];
-        held.bound.contains_key(&name) || held.stars.iter().any(|star| self.gives(*star, name))
-    }
-
-    fn split(&self, path: &str) -> Option<(SpaceId, usize)> {
-        let mut end = path.len();
-        loop {
-            if let Some(space) = self.modules.get(path.get(..end)?) {
-                return Some((*space, end));
-            }
-            end = path.get(..end)?.rfind('.')?;
+    pub(crate) fn ends(&self, name: &str) -> Vec<End> {
+        match self.enter(name) {
+            Ok(lead) => self.search(
+                Lead {
+                    path: name.to_owned(),
+                    ..lead
+                },
+                &mut Settled::default(),
+            ),
+            Err(kind) => vec![End {
+                path: name.to_owned(),
+                kind,
+            }],
         }
     }
 
     fn lead(&self, space: SpaceId, name: &str, inner: usize) -> Option<Lead> {
-        let name = *self.ids.get(name)?;
-        self.holds(space, name).then_some(Lead {
-            member: Member { space, name },
+        Some(Lead {
+            member: self.spaces.held(space, name)?,
             path: String::new(),
             inner,
             is_module: false,
@@ -311,7 +175,7 @@ impl Names {
     }
 
     fn enter(&self, path: &str) -> Result<Lead, EndKind> {
-        let Some((space, end)) = self.split(path) else {
+        let Some((space, end)) = self.spaces.split(path) else {
             return Err(if self.is_folder(path) {
                 EndKind::Module
             } else {
@@ -327,8 +191,8 @@ impl Names {
         }
         let module = path.get(..end).unwrap_or_default();
         if let Some((package, last)) = module.rsplit_once('.')
-            && let Some(package) = self.modules.get(package)
-            && let Some(lead) = self.lead(*package, last, end)
+            && let Some(package) = self.spaces.space(package)
+            && let Some(lead) = self.lead(package, last, end)
         {
             return Ok(Lead { is_module, ..lead });
         }
@@ -339,7 +203,7 @@ impl Names {
         })
     }
 
-    fn search(&mut self, first: Lead, written: String) -> Vec<String> {
+    fn search(&self, first: Lead, settled: &mut Settled) -> Vec<End> {
         let mut search = Search::default();
         let mut frame = Frame {
             index: 0,
@@ -351,29 +215,28 @@ impl Names {
         loop {
             let Some(work) = frame.work.pop() else {
                 match search.frames.pop() {
-                    Some(outer) => frame = self.close(frame, outer, &mut search),
+                    Some(outer) => frame = self.close(frame, outer, (&mut search, settled)),
                     None => break,
                 }
                 continue;
             };
-            if let Some(member) = self.advance(work, &mut frame, &search.open) {
+            if let Some(member) = self.advance(work, &mut frame, (&search.open, settled)) {
                 let next = self.frame(member, &mut search);
                 search.frames.push(replace(&mut frame, next));
             }
         }
-        if frame.ends.is_empty() {
-            return vec![written];
-        }
-        let ends = kept(frame.ends).into_iter();
-        let mut found: Vec<String> = ends.map(|end| end.path).collect();
-        found.dedup();
-        found
+        kept(frame.ends)
     }
 
-    fn close(&mut self, frame: Frame, mut outer: Frame, search: &mut Search) -> Frame {
+    fn close(
+        &self,
+        frame: Frame,
+        mut outer: Frame,
+        (search, settled): (&mut Search, &mut Settled),
+    ) -> Frame {
         search.unsettled[frame.index].1 = frame.ends;
         if frame.low == frame.index {
-            self.settle(search, frame.index);
+            self.settle(search, frame.index, settled);
         } else {
             outer.low = min(outer.low, frame.low);
         }
@@ -391,26 +254,20 @@ impl Names {
             followed: HashSet::new(),
             ends: Vec::new(),
         };
-        let space = &self.spaces[member.space.0];
-        if let Some(bound) = space.bound.get(&member.name) {
-            if bound.is_own {
-                frame.end(self.path(member), EndKind::Named);
-            }
-            let aliases = bound.aliases.iter();
-            let aliases = aliases.filter(|alias| frame.followed.insert((*alias).clone()));
-            frame
-                .work
-                .extend(aliases.map(|alias| Work::Path(alias.clone())));
+        let Some(bound) = self.spaces.bound(member) else {
+            let sources = self.spaces.sources(member).into_iter();
+            let leads = sources.map(|source| Work::Lead(Lead::to(source)));
+            frame.work.extend(leads);
             return frame;
+        };
+        if bound.is_own {
+            frame.end(self.spaces.path(member), EndKind::Named);
         }
-        let stars = space.stars.iter();
-        let stars = stars.filter(|star| self.gives(**star, member.name));
-        frame.work.extend(stars.map(|star| {
-            Work::Lead(Lead::to(Member {
-                space: *star,
-                name: member.name,
-            }))
-        }));
+        let aliases = bound.aliases.iter();
+        let aliases = aliases.filter(|alias| frame.followed.insert((*alias).clone()));
+        frame
+            .work
+            .extend(aliases.map(|alias| Work::Path(alias.clone())));
         frame
     }
 
@@ -418,7 +275,7 @@ impl Names {
         &self,
         work: Work,
         frame: &mut Frame,
-        open: &HashMap<Member, usize>,
+        (open, settled): (&HashMap<Member, usize>, &Settled),
     ) -> Option<Member> {
         let lead = match work {
             Work::Lead(lead) => lead,
@@ -431,8 +288,8 @@ impl Names {
             },
         };
         let inner = lead.path.get(lead.inner..).unwrap_or_default();
-        if let Some(group) = self.settled.get(&lead.member) {
-            frame.follow(&self.groups[*group], inner);
+        if let Some(group) = settled.members.get(&lead.member) {
+            frame.follow(&settled.groups[*group], inner);
             return None;
         }
         let member = lead.member;
@@ -447,7 +304,7 @@ impl Names {
         None
     }
 
-    fn settle(&mut self, search: &mut Search, from: usize) {
+    fn settle(&self, search: &mut Search, from: usize, settled: &mut Settled) {
         let mut members = Vec::new();
         let mut ends = Vec::new();
         for (member, found) in search.unsettled.drain(from..) {
@@ -455,41 +312,20 @@ impl Names {
             members.push(member);
             ends.extend(found);
         }
-        let group = self.groups.len();
-        self.groups.push(kept(ends));
-        let members = members.into_iter();
-        self.settled.extend(members.map(|member| (member, group)));
-    }
-
-    fn path(&self, member: Member) -> String {
-        let module = &self.spaces[member.space.0].module;
-        format!("{module}.{}", self.texts[member.name.0])
-    }
-}
-
-impl Stars {
-    pub(crate) fn importers_of(&self, name: &str) -> Vec<FileId> {
-        let mut found = Vec::new();
-        let mut seen = HashSet::new();
-        let denoting = self.denoting.get(name).into_iter().flatten();
-        let mut waiting: Vec<Member> = denoting.copied().collect();
-        while let Some(member) = waiting.pop() {
-            if !seen.insert(member) {
-                continue;
-            }
-            let Member { space, name } = member;
-            let space = &self.spaces[space.0];
-            found.extend(&space.files);
-            let passing = space.importers.iter().filter(|importer| {
-                let importer = &self.spaces[importer.0];
-                importer.starred.contains(&name) && !importer.bound.contains(&name)
-            });
-            waiting.extend(passing.map(|importer| Member {
-                space: *importer,
-                name,
+        if ends.is_empty() {
+            let members = members.iter();
+            let paths = members.flat_map(|member| self.spaces.submodules(*member));
+            ends.extend(paths.map(|path| End {
+                path: path.clone(),
+                kind: EndKind::Module,
             }));
         }
-        found
+        let group = settled.groups.len();
+        settled.groups.push(kept(ends));
+        let members = members.into_iter();
+        settled
+            .members
+            .extend(members.map(|member| (member, group)));
     }
 }
 
@@ -531,6 +367,15 @@ fn first(path: &str, start: usize) -> (&str, usize) {
     let rest = path.get(start..).unwrap_or_default();
     let name = rest.split('.').next().unwrap_or_default();
     (name, start + name.len())
+}
+
+fn written(ends: Vec<End>, path: String) -> Vec<String> {
+    if ends.is_empty() {
+        return vec![path];
+    }
+    let mut found: Vec<String> = ends.into_iter().map(|end| end.path).collect();
+    found.dedup();
+    found
 }
 
 fn kept(mut ends: Vec<End>) -> Vec<End> {

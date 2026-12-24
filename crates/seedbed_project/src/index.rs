@@ -1,10 +1,10 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use seedbed_python::NodeId;
 
-use crate::facts::{CallFact, DefinitionFact, FileFacts, ImportFact, Target};
+use crate::facts::{CallFact, DefinitionFact, FileFacts, ImportFact, Target, VariableFact};
 use crate::graph::{ExternalImport, ImportEdge, ImportGraph, ModuleId};
-use crate::names::{Names, Stars};
+use crate::names::{EndKind, Names, Settled};
 use crate::role::Role;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -68,6 +68,25 @@ pub struct CallSite {
     pub in_case: bool,
 }
 
+pub struct Variable {
+    pub name: String,
+    pub file: FileId,
+    pub node: NodeId,
+}
+
+#[derive(Clone, Copy)]
+pub struct ValueSite {
+    pub file: FileId,
+    pub node: NodeId,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Resolved {
+    Names(Vec<String>),
+    Outside,
+    Missing,
+}
+
 #[derive(Default)]
 pub struct ProjectIndex {
     files: Vec<ProjectFile>,
@@ -75,22 +94,26 @@ pub struct ProjectIndex {
     definitions: Vec<Definition>,
     named: HashMap<String, Vec<DefinitionId>>,
     importers: HashMap<String, Vec<FileId>>,
-    stars: Stars,
-    values: HashSet<String>,
-    calls: HashMap<String, Vec<CallSite>>,
-    names: HashSet<String>,
+    names: Names,
+    variables: HashMap<String, Vec<Variable>>,
+    values: HashMap<String, Vec<ValueSite>>,
+    calls: BTreeMap<String, Vec<CallSite>>,
+    names_read: HashSet<String>,
 }
 
 struct Merge {
     names: Names,
+    settled: Settled,
     index: ProjectIndex,
 }
 
 impl ProjectIndex {
     #[must_use]
     pub fn new(mut files: Vec<FileFacts>) -> Self {
+        let mut settled = Settled::default();
         let mut merge = Merge {
-            names: Names::new(&mut files),
+            names: Names::new(&mut files, &mut settled),
+            settled,
             index: Self::default(),
         };
         for file in &files {
@@ -104,12 +127,13 @@ impl ProjectIndex {
             merge.definitions(FileId(at), file);
         }
         for ((at, file), start) in files.into_iter().enumerate().zip(starts) {
-            merge.values(&file.values);
+            merge.values(FileId(at), &file);
+            merge.variables(FileId(at), file.variables);
             merge.calls(FileId(at), file.calls, start);
-            merge.index.names.extend(file.names);
+            merge.index.names_read.extend(file.names);
         }
         ProjectIndex {
-            stars: merge.names.into_stars(),
+            names: merge.names,
             ..merge.index
         }
     }
@@ -137,14 +161,54 @@ impl ProjectIndex {
         &self.definitions[id.0]
     }
 
-    pub fn definitions_of(&self, name: &str) -> impl Iterator<Item = &Definition> + '_ {
+    pub fn definitions_of(&self, name: &str) -> impl Iterator<Item = (DefinitionId, &Definition)> {
         let ids = self.named.get(name).into_iter().flatten();
-        ids.map(|id| self.definition(*id))
+        ids.map(|id| (*id, self.definition(*id)))
+    }
+
+    #[must_use]
+    pub fn variables_of(&self, name: &str) -> &[Variable] {
+        self.variables.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    #[must_use]
+    pub fn is_ambiguous(&self, name: &str) -> bool {
+        let definitions = self.definitions_of(name).map(|(_, one)| one.file);
+        let variables = self.variables_of(name).iter().map(|one| one.file);
+        let mut stems = definitions.chain(variables).map(|file| {
+            let path = self.file(file).path.as_str();
+            path.rsplit_once('.').map_or(path, |(stem, _)| stem)
+        });
+        let first = stems.next();
+        stems.any(|stem| Some(stem) != first)
+    }
+
+    #[must_use]
+    pub fn resolve(&self, name: &str) -> Resolved {
+        let mut names = Vec::new();
+        for end in self.names.ends(name) {
+            let is_found = match end.kind {
+                EndKind::Lost => false,
+                EndKind::Module => true,
+                EndKind::Named if self.names.is_in_project(&end.path) => {
+                    self.named.contains_key(&end.path) || self.variables.contains_key(&end.path)
+                }
+                EndKind::Named if end.path == name => return Resolved::Outside,
+                EndKind::Named => true,
+            };
+            if is_found {
+                names.push(end.path);
+            }
+        }
+        if names.is_empty() {
+            return Resolved::Missing;
+        }
+        Resolved::Names(names)
     }
 
     #[must_use]
     pub fn importers_of(&self, name: &str) -> Vec<FileId> {
-        let mut found = self.stars.importers_of(name);
+        let mut found = self.names.star_importers(name);
         found.extend(self.importers.get(name).into_iter().flatten());
         found.sort_unstable();
         found.dedup();
@@ -153,7 +217,23 @@ impl ProjectIndex {
 
     #[must_use]
     pub fn is_value(&self, name: &str) -> bool {
-        self.values.contains(name)
+        self.values.contains_key(name)
+    }
+
+    #[must_use]
+    pub fn value_sites(&self, name: &str) -> &[ValueSite] {
+        self.values.get(name).map_or(&[], Vec::as_slice)
+    }
+
+    fn add_value(&mut self, name: &str, site: ValueSite) {
+        let Some(sites) = self.values.get_mut(name) else {
+            self.values.insert(name.to_owned(), vec![site]);
+            return;
+        };
+        let last = sites.last().map(|last| (last.file, last.node.0));
+        if last != Some((site.file, site.node.0)) {
+            sites.push(site);
+        }
     }
 
     #[must_use]
@@ -162,19 +242,40 @@ impl ProjectIndex {
     }
 
     #[must_use]
+    pub fn calls_below(&self, prefix: &str) -> Vec<(&str, &[CallSite])> {
+        let prefix = format!("{prefix}.");
+        let found = self.calls.range(prefix.clone()..);
+        found
+            .take_while(|(name, _)| name.starts_with(&prefix))
+            .map(|(name, calls)| (name.as_str(), calls.as_slice()))
+            .collect()
+    }
+
+    #[must_use]
     pub fn kinds(&self, class: &str) -> Vec<&str> {
+        self.kinds_from(self.definitions_of(class).map(|(_, one)| one).collect())
+    }
+
+    #[must_use]
+    pub fn kinds_of(&self, class: DefinitionId) -> Vec<&str> {
+        self.kinds_from(vec![self.definition(class)])
+    }
+
+    fn kinds_from<'index>(&'index self, classes: Vec<&'index Definition>) -> Vec<&'index str> {
         let mut found: Vec<&str> = Vec::new();
         let mut seen: HashSet<&str> = HashSet::new();
-        let mut next = Some(class);
+        let mut classes = classes;
         let mut read = 0;
-        while let Some(class) = next {
-            let bases = self.definitions_of(class).flat_map(|one| &one.bases);
+        loop {
+            let bases = classes.iter().flat_map(|one| &one.bases);
             let names = bases.flat_map(|base| &base.names).map(String::as_str);
             found.extend(names.filter(|name| seen.insert(name)));
-            next = found.get(read).copied();
+            let Some(next) = found.get(read) else {
+                return found;
+            };
+            classes = self.definitions_of(next).map(|(_, one)| one).collect();
             read += 1;
         }
-        found
     }
 
     #[must_use]
@@ -184,7 +285,7 @@ impl ProjectIndex {
 
     #[must_use]
     pub fn is_name_read(&self, name: &str) -> bool {
-        self.names.contains(name)
+        self.names_read.contains(name)
     }
 }
 
@@ -230,7 +331,7 @@ impl Merge {
                 });
             }
             if import.member.is_some() {
-                taken.extend(self.names.resolve(name));
+                taken.extend(self.names.resolve(name, &mut self.settled));
             }
         }
         for name in taken {
@@ -261,7 +362,11 @@ impl Merge {
             let decorators = decorators.collect();
             let bases = bases.into_iter().map(|(node, targets)| Base {
                 node,
-                names: self.denoted(&targets),
+                names: {
+                    let mut names = self.denoted(&targets);
+                    names.retain(|name| !name.starts_with('.'));
+                    names
+                },
             });
             let bases = bases.collect();
             let id = DefinitionId(self.index.definitions.len());
@@ -281,7 +386,7 @@ impl Merge {
     fn denoted(&mut self, targets: &[Target]) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         for target in targets.iter().filter(|target| !target.path.is_empty()) {
-            let mut names = self.names.denoted(target);
+            let mut names = self.names.denoted(target, &mut self.settled);
             names.retain(|name| !found.contains(name));
             found.append(&mut names);
         }
@@ -292,25 +397,39 @@ impl Merge {
         if target.path.is_empty() {
             return Vec::new();
         }
-        let mut found = self.names.denoted(target);
+        let mut found = self.names.denoted(target, &mut self.settled);
         let is_loose = |name: &String| {
             !self.index.named.contains_key(name)
                 && !self.names.is_module(name)
                 && self.names.is_in_project(name)
         };
-        if target.is_attribute
-            && found.iter().any(is_loose)
-            && let Some((_, last)) = target.path.rsplit_once('.')
+        if found.iter().any(is_loose)
+            && let Some(attribute) = target.attribute_name()
+            && !found.contains(&attribute)
         {
-            found.push(format!(".{last}"));
+            found.push(attribute);
         }
         found
     }
 
-    fn values(&mut self, targets: &HashSet<Target>) {
-        for target in targets {
-            let names = self.reached(target);
-            self.index.values.extend(names);
+    fn values(&mut self, file: FileId, facts: &FileFacts) {
+        let targets = facts.values_read.iter();
+        let names: Vec<Vec<String>> = targets.map(|target| self.reached(target)).collect();
+        for value in &facts.values {
+            let site = ValueSite {
+                file,
+                node: value.node,
+            };
+            for name in &names[value.target] {
+                self.index.add_value(name, site);
+            }
+        }
+    }
+
+    fn variables(&mut self, file: FileId, variables: Vec<VariableFact>) {
+        for VariableFact { name, node } in variables {
+            let known = self.index.variables.entry(name.clone()).or_default();
+            known.push(Variable { name, file, node });
         }
     }
 

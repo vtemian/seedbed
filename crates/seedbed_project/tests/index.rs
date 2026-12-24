@@ -3,8 +3,10 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use seedbed_project::{
-        CallSite, Definition, DefinitionKind, FileFacts, Module, ProjectIndex, Role, SourceFile,
+        CallSite, Definition, DefinitionKind, FileFacts, FileId, Module, ProjectIndex, Resolved,
+        Role, SourceFile,
     };
+    use seedbed_python::NodeId;
     use seedbed_python_ast::{Ast, LineIndex};
     use seedbed_python_semantic::{Annotations, Semantic};
 
@@ -82,6 +84,25 @@ mod tests {
             format!("{path}:{line}{function}{case}")
         }
 
+        fn at(&self, file: FileId, node: NodeId) -> String {
+            let ast = &self.asts[file.at()];
+            let range = ast.range(node);
+            let lines = LineIndex::new(ast.source().as_bytes());
+            let line = lines.position(range.start).line;
+            let path = &self.index.file(file).path;
+            format!("{path}:{line} {}", ast.text(range))
+        }
+
+        fn values(&self, name: &str) -> Vec<String> {
+            let sites = self.index.value_sites(name).iter();
+            sites.map(|site| self.at(site.file, site.node)).collect()
+        }
+
+        fn variables(&self, name: &str) -> Vec<String> {
+            let found = self.index.variables_of(name).iter();
+            found.map(|one| self.at(one.file, one.node)).collect()
+        }
+
         fn importers(&self, name: &str) -> Vec<&str> {
             let files = self.index.importers_of(name).into_iter();
             files
@@ -91,7 +112,7 @@ mod tests {
 
         fn bases(&self, name: &str) -> Vec<Vec<&str>> {
             let definitions = self.index.definitions_of(name);
-            let bases = definitions.flat_map(|definition| &definition.bases);
+            let bases = definitions.flat_map(|(_, definition)| &definition.bases);
             bases
                 .map(|base| base.names.iter().map(String::as_str).collect())
                 .collect()
@@ -786,5 +807,292 @@ def plain(): pass
         assert_eq!(index.calls("c.m7.f7_7").len(), 600);
         assert_eq!(index.calls("builtins.len").len(), 600);
         assert!(index.is_value("c.m8.f8_8"));
+    }
+
+    #[test]
+    fn an_attribute_of_a_name_from_an_outside_star_is_read_by_its_attribute() {
+        let read = read(&[
+            (
+                "m.py",
+                "from numpy import *\nclass C:\n  def cb(self): pass\n  def meth(self): pass\nkeep(obj.cb)\nobj.meth()\nstr.join(x)\n@obj.deco\ndef f(): pass\nclass D(obj.Base): pass\n",
+            ),
+            (
+                "pkg.py",
+                "from numpy import *\ntool = make()\ndef run(): pass\n",
+            ),
+            (
+                "user.py",
+                "from pkg import *\ntool.go()\nother.stop()\nrun.now()\n",
+            ),
+            (
+                "shut.py",
+                "from numpy import *\n__all__ = ['g']\ndef g(): pass\n",
+            ),
+            ("reader.py", "from shut import *\nstr.split(x)\n"),
+        ]);
+        assert!(read.index.is_value(".cb"));
+        assert_eq!(read.calls(".meth"), ["m.py:6"]);
+        assert_eq!(read.calls("builtins.str.join"), ["m.py:7"]);
+        assert_eq!(read.calls(".join"), ["m.py:7"]);
+        assert_eq!(read.calls(".go"), ["user.py:2"]);
+        assert_eq!(read.calls(".stop"), ["user.py:3"]);
+        assert_eq!(read.calls("pkg.run.now"), ["user.py:4"]);
+        assert_eq!(read.calls(".now"), ["user.py:4"]);
+        assert_eq!(read.calls("builtins.str.split"), ["reader.py:2"]);
+        assert_eq!(read.calls(".split"), [""; 0]);
+        let decorated = read.index.definitions().find(|(_, one)| one.name == "m.f");
+        let names = decorated.map(|(_, one)| decorators(one));
+        assert_eq!(names.as_deref(), Some(".deco"));
+        assert_eq!(read.bases("m.D"), [[""; 0]]);
+    }
+
+    #[test]
+    fn a_star_import_passes_on_the_submodules_in_all() {
+        let read = read(&[
+            (
+                "pkg/__init__.py",
+                "from .hidden import *\n__all__ = ['sub', 'run', 'space', 'hidden', 'own', 'lost']\ndef run(): pass\nown = 1\n",
+            ),
+            ("pkg/sub.py", "def f(): pass\ndef g(): pass\n"),
+            ("pkg/own.py", "def f(): pass\n"),
+            ("pkg/other.py", "def f(): pass\n"),
+            ("pkg/hidden.py", "def hidden(): pass\n"),
+            ("pkg/space/deep.py", "def h(): pass\n"),
+            (
+                "user.py",
+                "from pkg import *\nsub.f()\nkeep(sub.g)\nrun()\nspace.deep.h()\nhidden()\nown.f()\nother.f()\n",
+            ),
+            ("again.py", "from user import *\nsub.f()\n"),
+        ]);
+        assert_eq!(read.calls("pkg.sub.f"), ["user.py:2", "again.py:2"]);
+        assert!(read.index.is_value("pkg.sub.g"));
+        assert_eq!(read.calls("pkg.run"), ["user.py:4"]);
+        assert_eq!(read.calls("pkg.space.deep.h"), ["user.py:5"]);
+        assert_eq!(read.calls("pkg.hidden.hidden"), ["user.py:6"]);
+        assert_eq!(read.calls("pkg.hidden"), [""; 0]);
+        assert_eq!(read.calls("pkg.own.f"), ["user.py:7"]);
+        assert_eq!(read.calls("pkg.other.f"), [""; 0]);
+        assert_eq!(read.importers("pkg.sub"), ["user.py", "again.py"]);
+    }
+
+    #[test]
+    fn modules_that_star_import_one_another_share_their_names() {
+        let mut files = vec![
+            ("p/__init__.py", "from .a import *\nfrom .b import *\n"),
+            (
+                "p/a.py",
+                "from p import *\ndef f(): pass\ndef both(): pass\ndef _own(): pass\n",
+            ),
+            (
+                "p/b.py",
+                "from p import *\nfrom q import *\ndef both(): pass\nf()\nboth()\nquiet()\n_own()\n",
+            ),
+            (
+                "q.py",
+                "__all__ = ['quiet']\ndef quiet(): pass\ndef loud(): pass\n",
+            ),
+            ("user.py", "from p import *\nf()\nboth()\nquiet()\nloud()\n"),
+            ("one.py", "from p.a import *\nboth()\n"),
+        ];
+        for _ in 0..files.len() {
+            files.rotate_left(1);
+            let read = read(&files);
+            let sorted = |mut found: Vec<String>| {
+                found.sort_unstable();
+                found
+            };
+            assert_eq!(sorted(read.calls("p.a.f")), ["p/b.py:4", "user.py:2"]);
+            assert_eq!(sorted(read.calls("p.a.both")), ["one.py:2", "user.py:3"]);
+            assert_eq!(sorted(read.calls("p.b.both")), ["p/b.py:5", "user.py:3"]);
+            assert_eq!(sorted(read.calls("q.quiet")), ["p/b.py:6", "user.py:4"]);
+            assert_eq!(read.calls("q.loud"), [""; 0]);
+            assert_eq!(read.calls("p.a._own"), [""; 0]);
+            let mut importers = read.importers("p.a.f");
+            importers.sort_unstable();
+            let all = ["one.py", "p/__init__.py", "p/a.py", "p/b.py", "user.py"];
+            assert_eq!(importers, all);
+            let mut importers = read.importers("q.quiet");
+            importers.sort_unstable();
+            assert_eq!(importers, all);
+        }
+    }
+
+    #[test]
+    fn modules_that_all_star_import_one_another_are_merged_quickly() {
+        let mut files = Vec::new();
+        for at in 0..200 {
+            let stars = (0..200).filter(|other| *other != at);
+            let stars = stars.map(|other| format!("from .m{other} import *\n"));
+            let names = (0..20).map(|name| format!("def f{at}_{name}(): pass\n"));
+            let calls = (0..200).map(|other| format!("f{other}_{}()\n", at % 20));
+            files.push((
+                format!("p/m{at}.py"),
+                stars.chain(names).chain(calls).collect(),
+            ));
+        }
+        let index = merged(&files);
+        assert_eq!(index.calls("p.m7.f7_7").len(), 10);
+        for (_, definition) in index.definitions() {
+            assert_eq!(index.importers_of(&definition.name).len(), 200);
+        }
+    }
+
+    #[test]
+    fn a_value_is_read_at_its_sites_through_reexports() {
+        let read = read(&[
+            ("pkg/__init__.py", "from .views import show\n"),
+            (
+                "pkg/views.py",
+                "def show(): pass\ndef other(): pass\nx = show\n",
+            ),
+            (
+                "pkg/routes.py",
+                "from pkg import show, views\nROUTES = [Route('/', show), Route('/x', views.show)]\nshow()\ny: 'list[show]' = show\nz: \"list['show']\"\n",
+            ),
+        ]);
+        assert_eq!(
+            read.values("pkg.views.show"),
+            [
+                "pkg/views.py:3 show",
+                "pkg/routes.py:2 show",
+                "pkg/routes.py:2 views.show",
+                "pkg/routes.py:4 'list[show]'",
+                "pkg/routes.py:4 show",
+                "pkg/routes.py:5 \"list['show']\"",
+            ]
+        );
+        assert_eq!(read.values("pkg.views.other"), [""; 0]);
+        assert_eq!(read.values("pkg.show"), [""; 0]);
+    }
+
+    #[test]
+    fn a_configured_name_is_resolved_or_said_to_be_missing() {
+        let read = read(&[
+            (
+                "pkg/__init__.py",
+                "from .a import run as go, LIMIT, gone\nfrom .a import *\nfrom time import sleep\n",
+            ),
+            (
+                "pkg/a.py",
+                "class C:\n  size = 1\n  def m(self): pass\ndef run(): pass\nif x:\n  LIMIT = 1\nelse:\n  LIMIT: int = 2\nDECLARED: int\nfor item in y: pass\ndef f():\n  global LATE\n  LATE = 3\n  local = 4\n",
+            ),
+            (
+                "either.py",
+                "try:\n  from pkg.a import run\nexcept ImportError:\n  def run(): pass\n",
+            ),
+            ("space/deep.py", ""),
+        ]);
+        let index = &read.index;
+        let found =
+            |names: &[&str]| Resolved::Names(names.iter().map(|name| (*name).to_owned()).collect());
+        for (name, names) in [
+            ("pkg.go", &["pkg.a.run"][..]),
+            ("pkg.LIMIT", &["pkg.a.LIMIT"]),
+            ("pkg.C.m", &["pkg.a.C.m"]),
+            ("pkg.item", &["pkg.a.item"]),
+            ("pkg.LATE", &["pkg.a.LATE"]),
+            ("pkg.sleep", &["time.sleep"]),
+            ("either.run", &["either.run", "pkg.a.run"]),
+            ("pkg.a", &["pkg.a"]),
+            ("space", &["space"]),
+        ] {
+            assert_eq!(index.resolve(name), found(names), "{name}");
+        }
+        for name in [
+            "pkg.gone",
+            "pkg.lost",
+            "pkg.a.C.lost",
+            "pkg.a.C.size",
+            "pkg.a.DECLARED",
+            "pkg.a.local",
+            "pkg.a.run.x",
+        ] {
+            assert_eq!(index.resolve(name), Resolved::Missing, "{name}");
+        }
+        for name in ["time.sleep", "open", "builtins.open", ".run", ""] {
+            assert_eq!(index.resolve(name), Resolved::Outside, "{name}");
+        }
+        assert_eq!(
+            read.variables("pkg.a.LIMIT"),
+            ["pkg/a.py:6 LIMIT = 1", "pkg/a.py:8 LIMIT: int = 2"]
+        );
+        assert_eq!(read.variables("pkg.a.LATE"), ["pkg/a.py:13 LATE = 3"]);
+        assert_eq!(read.variables("pkg.LIMIT"), [""; 0]);
+        assert_eq!(read.variables("pkg.a.run"), [""; 0]);
+    }
+
+    #[test]
+    fn the_calls_below_a_prefix_are_found_together() {
+        let read = read(&[
+            ("net.py", "from requests import get as fetch\n"),
+            (
+                "user.py",
+                "import requests, requests_mock, net\nrequests.post(x)\nnet.fetch(x)\nrequests.sessions.Session()\nrequests_mock.go()\nrequests()\nrequests.post(y)\n",
+            ),
+        ]);
+        let below = |prefix| -> Vec<(&str, usize)> {
+            let found = read.index.calls_below(prefix).into_iter();
+            found.map(|(name, calls)| (name, calls.len())).collect()
+        };
+        assert_eq!(
+            below("requests"),
+            [
+                ("requests.get", 1),
+                ("requests.post", 2),
+                ("requests.sessions.Session", 1),
+            ]
+        );
+        assert_eq!(below("requests.post"), [("", 0); 0]);
+    }
+
+    #[test]
+    fn one_definition_has_its_own_kinds() {
+        let read = read(&[(
+            "m.py",
+            "import enum\nclass Root(enum.Enum): pass\nif x:\n  class A(Root): pass\nelse:\n  class A(Exception): pass\nclass B(A): pass\n",
+        )]);
+        let index = &read.index;
+        let of = |name| -> Vec<Vec<&str>> {
+            let definitions = index.definitions_of(name);
+            definitions.map(|(id, _)| index.kinds_of(id)).collect()
+        };
+        assert_eq!(
+            of("m.A"),
+            [vec!["m.Root", "enum.Enum"], vec!["builtins.Exception"]]
+        );
+        let both = ["m.Root", "builtins.Exception", "enum.Enum"];
+        assert_eq!(index.kinds("m.A"), both);
+        assert_eq!(of("m.B"), [["m.A", both[0], both[1], both[2]]]);
+    }
+
+    #[test]
+    fn two_modules_of_one_name_make_their_names_ambiguous() {
+        let read_as = |path: &str, source: &str| {
+            let (_, ast) = facts(path, source);
+            let module = Module {
+                name: "util".to_owned(),
+                is_package: false,
+            };
+            let file = SourceFile {
+                path: path.to_owned(),
+                role: Role::Production,
+            };
+            let semantic = Semantic::new(&ast, Annotations::Deferred);
+            FileFacts::new(&file, Some(module), &ast, &semantic)
+        };
+        let index = ProjectIndex::new(vec![
+            read_as("p/x/src/util.py", "def f(): pass\ndef g(): pass\nV = 1\n"),
+            read_as("p/x/src/util.pyi", "def g() -> None: ...\n"),
+            read_as("p/y/src/util.py", "def f(): pass\nV = 2\n"),
+        ]);
+        let files = index.definitions_of("util.f");
+        let files: Vec<&str> = files
+            .map(|(_, one)| index.file(one.file).path.as_str())
+            .collect();
+        assert_eq!(files, ["p/x/src/util.py", "p/y/src/util.py"]);
+        assert!(index.is_ambiguous("util.f"));
+        assert!(index.is_ambiguous("util.V"));
+        assert!(!index.is_ambiguous("util.g"));
+        assert!(!index.is_ambiguous("util.lost"));
     }
 }
