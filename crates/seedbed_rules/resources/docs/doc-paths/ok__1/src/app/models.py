@@ -24,3 +24,14 @@ def helper():
 if LIMIT:
     TOGGLED = LIMIT
 type Alias = int
+try:
+    pass
+except ValueError as failure:
+    pass
+match LIMIT:
+    case [first, *others]:
+        pass
+    case {"a": 1, **extra}:
+        pass
+    case str() as whole:
+        pass

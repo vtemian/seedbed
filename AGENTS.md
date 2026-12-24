@@ -901,7 +901,13 @@ and `exclude` and skipping hidden names.
   looked up in the Python file: a definition, or a name bound outside every function.
 - `scripts-index` reads only the direct `.py` and `.sh` files of `scripts/`, and flags imports of
   `scripts` or of one of those files by name, outside `scripts/`.
-- `decision-records` asks plans to link a decision from the date of the earliest plan that links one.
+- A backtick span may cross a line end but not a blank line, a fence, a heading, a table row or the
+  start of a list item. A run of N backticks closes at the next run of N, else it is text, and an
+  escaped backtick opens nothing. A heading of `docs/architecture.md` that holds a backticked path is
+  judged by the span, not by the rest of its text.
+- `decision-records` numbers records from 0001. A link to a decision that does not exist is a finding
+  in a plan of any date. Plans must link a decision from the first one, which is the earliest plan
+  that links an existing record.
 
 ### Fixtures
 
@@ -974,7 +980,9 @@ and `{{ }}` as opaque, so their quotes do not split a tag.
 
 `template-markup` reports a `<script>` that has a body or no end tag, unless its `type` is
 `application/ld+json`, and every `style=` and `on<letters>=` attribute. Mail templates under an
-`email` folder are not judged. An allow entry names the template's path.
+`email` folder are not judged. An allow entry that names the template's path is for an embed: it
+excuses the inline script only. A `style=` or `on<letters>=` finding has the attribute's name as its
+subject, so only `"<path>::<attribute>"` excuses it.
 
 ### Command line
 

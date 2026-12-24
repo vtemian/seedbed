@@ -118,6 +118,10 @@ fn check_numbers(found: &mut ProjectDiagnostics, records: &[String]) {
     for number in records.iter().filter_map(|path| number_of(name_of(path))) {
         *used.entry(number).or_default() += 1;
     }
+    if used.contains_key(&0) {
+        let message = "number 0000 is used; numbers start at 0001".to_owned();
+        found.push_path(DECISIONS, WHOLE_FILE, message);
+    }
     let last = used.keys().next_back().copied().unwrap_or_default();
     for number in 1..=last {
         let fault = match used.get(&number) {
@@ -143,6 +147,9 @@ fn check_plans(context: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
         plans.push(Plan { path, date, links });
     }
     let folder = context.root.join(DECISIONS);
+    for plan in &plans {
+        check_links(&folder, found, plan);
+    }
     let first = plans
         .iter()
         .filter(|plan| {
@@ -150,21 +157,20 @@ fn check_plans(context: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
                 .keys()
                 .any(|(_, name)| folder.join(name).is_file())
         })
-        .map(|plan| plan.date.clone())
+        .map(|plan| plan.date.as_str())
         .min();
     let Some(first) = first else {
         return;
     };
-    for plan in plans.iter().filter(|plan| plan.date >= first) {
-        check_plan(&folder, found, plan);
+    let unlinked = plans
+        .iter()
+        .filter(|plan| plan.date.as_str() >= first && plan.links.is_empty());
+    for plan in unlinked {
+        found.push_path(&plan.path, FILE_START, UNLINKED.to_owned());
     }
 }
 
-fn check_plan(folder: &Path, found: &mut ProjectDiagnostics, plan: &Plan) {
-    if plan.links.is_empty() {
-        found.push_path(&plan.path, FILE_START, UNLINKED.to_owned());
-        return;
-    }
+fn check_links(folder: &Path, found: &mut ProjectDiagnostics, plan: &Plan) {
     let dead = plan
         .links
         .iter()

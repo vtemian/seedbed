@@ -1,3 +1,6 @@
 src/web/templates/x.html:1:13: inline event handler attribute; attach it from a bundle under assets/javascript
 templates/bare.html:0:0: allow entry `templates/bare.html` has no reason
+templates/bare.html:0:0: allow entry `templates/bare.html` matches no finding; delete it
+templates/bare.html:1:4: inline style attribute; use a class
 templates/clean.html:0:0: allow entry `templates/clean.html` matches no finding; delete it
+templates/embed.html:2:4: inline style attribute; use a class

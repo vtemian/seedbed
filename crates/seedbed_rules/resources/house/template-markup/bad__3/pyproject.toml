@@ -1,0 +1,7 @@
+[tool.seedbed]
+source = ["src"]
+
+[tool.seedbed.allow.template-markup]
+"templates/embed.html" = "the vendor bootstrap is inline by design"
+"templates/events.html::onclick" = "the vendor widget needs it"
+"templates/gone.html" = "the script has been moved out"

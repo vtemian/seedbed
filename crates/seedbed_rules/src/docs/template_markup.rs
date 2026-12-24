@@ -55,7 +55,8 @@ fn check_template(path: &str, source: &[u8], found: &mut ProjectDiagnostics) {
         }
         for attribute in &tag.attributes {
             if let Some(message) = fault_of(attribute) {
-                found.push_path(path, lines.position(attribute.at), message.to_owned());
+                let position = lines.position(attribute.at);
+                found.push_path_named(path, position, &attribute.name, message.to_owned());
             }
         }
     }

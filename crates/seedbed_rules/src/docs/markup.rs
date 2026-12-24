@@ -318,6 +318,9 @@ impl Reader<'_> {
         if closing.is_some() || element == SCRIPT {
             self.at = end;
         }
+        if element != SCRIPT {
+            return None;
+        }
         let body = self.uncommented.get(from..end).unwrap_or_default();
         Some(Content {
             blank: String::from_utf8_lossy(body).trim().is_empty(),
@@ -347,6 +350,8 @@ impl Reader<'_> {
 
 #[cfg(test)]
 mod tests {
+    use std::time::{Duration, Instant};
+
     use super::{Content, Tag, tags};
 
     fn told(tag: &Tag) -> String {
@@ -442,5 +447,21 @@ mod tests {
         assert_eq!(content("<script>{% a %}</script>"), told(false, true));
         assert_eq!(content("<script>"), told(true, false));
         assert_eq!(content("<p></p>"), None);
+    }
+
+    #[test]
+    fn reads_content_of_scripts_only() {
+        assert_eq!(content("<title>a</title>"), None);
+        assert_eq!(content("<style>a"), None);
+        assert_eq!(content("<textarea></textarea>"), None);
+    }
+
+    #[test]
+    fn reads_many_unclosed_raw_elements_in_linear_time() {
+        let began = Instant::now();
+        for element in ["<title>", "<style>", "<textarea>", "<script>"] {
+            tags(element.repeat(50_000).as_bytes());
+        }
+        assert!(began.elapsed() < Duration::from_secs(5));
     }
 }

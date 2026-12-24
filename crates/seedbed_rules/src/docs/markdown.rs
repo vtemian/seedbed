@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Line<'text> {
     pub(super) number: usize,
@@ -9,6 +11,14 @@ pub(super) struct Line<'text> {
 pub(super) struct Piece<'text> {
     pub(super) column: usize,
     pub(super) text: &'text str,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Span {
+    pub(super) number: usize,
+    pub(super) column: usize,
+    pub(super) ticks: usize,
+    pub(super) text: String,
 }
 
 const BYTE_ORDER_MARK: char = '\u{feff}';
@@ -77,39 +87,34 @@ impl<'text> Line<'text> {
         })
     }
 
-    pub(super) fn spans(&self) -> Vec<Piece<'text>> {
-        let mut found = Vec::new();
-        let mut at = 0;
-        while let Some(open) = self.ticks(at) {
-            let from = open.start + open.length;
-            let Some(close) = self.closing(from, open.length) else {
-                at = from;
-                continue;
-            };
-            found.push(Piece {
-                column: self.column_of(open.start),
-                text: self.text.get(from..close).unwrap_or_default(),
-            });
-            at = close + open.length;
-        }
-        found
+    fn runs_into(&self, next: &Line<'_>) -> bool {
+        !(self.fenced || next.fenced || self.is_blank() || next.is_blank())
+            && !(self.stands_alone() || next.stands_alone() || next.starts_an_item())
     }
 
-    fn ticks(&self, from: usize) -> Option<Ticks> {
-        let start = from + self.text.get(from..)?.find('`')?;
-        let length = run(self.text.get(start..)?, '`');
-        Some(Ticks { start, length })
+    fn is_blank(&self) -> bool {
+        self.text
+            .trim_start_matches([' ', '\t', '>'])
+            .trim()
+            .is_empty()
     }
 
-    fn closing(&self, from: usize, length: usize) -> Option<usize> {
-        let mut at = from;
-        while let Some(ticks) = self.ticks(at) {
-            if ticks.length == length {
-                return Some(ticks.start);
-            }
-            at = ticks.start + ticks.length;
-        }
-        None
+    fn stands_alone(&self) -> bool {
+        let text = self.text.trim_start();
+        let marks = run(text, '#');
+        let rest = text.get(marks..).unwrap_or_default();
+        let is_heading = (1..=6).contains(&marks) && (rest.is_empty() || rest.starts_with(' '));
+        is_heading || text.starts_with('|')
+    }
+
+    fn starts_an_item(&self) -> bool {
+        let text = self.text.trim_start();
+        let numbered = text.trim_start_matches(|found: char| found.is_ascii_digit());
+        let after_number = (numbered.len() < text.len())
+            .then(|| numbered.strip_prefix(['.', ')']))
+            .flatten();
+        let marker = text.strip_prefix(['-', '*', '+']).or(after_number);
+        marker.is_some_and(|rest| rest.starts_with(' '))
     }
 
     pub(super) fn links(&self) -> Vec<Piece<'text>> {
@@ -142,13 +147,106 @@ impl<'text> Line<'text> {
 
 #[derive(Clone, Copy)]
 struct Ticks {
+    line: usize,
+    number: usize,
     start: usize,
     length: usize,
+    opens: usize,
+    column: usize,
+}
+
+pub(super) fn spans(lines: &[Line<'_>]) -> Vec<Span> {
+    let mut found = Vec::new();
+    for block in lines.chunk_by(|previous, next| previous.runs_into(next)) {
+        pair(block, &ticks_of(block), &mut found);
+    }
+    found
+}
+
+fn ticks_of(block: &[Line<'_>]) -> Vec<Ticks> {
+    let mut found = Vec::new();
+    for (line, held) in block.iter().enumerate() {
+        let mut at = 0;
+        let mut column = 1;
+        while let Some(offset) = held.text.get(at..).and_then(|rest| rest.find('`')) {
+            let start = at + offset;
+            let before = held.text.get(..start).unwrap_or_default();
+            let slashes = before.len() - before.trim_end_matches('\\').len();
+            let length = run(held.text.get(start..).unwrap_or_default(), '`');
+            column += held.text.get(at..start).unwrap_or_default().chars().count();
+            found.push(Ticks {
+                line,
+                number: held.number,
+                start,
+                length,
+                opens: length - slashes % 2,
+                column,
+            });
+            column += length;
+            at = start + length;
+        }
+    }
+    found
+}
+
+fn pair(block: &[Line<'_>], ticks: &[Ticks], found: &mut Vec<Span>) {
+    let closers = closers(ticks);
+    let mut at = 0;
+    while let Some(open) = ticks.get(at) {
+        let closer = closers.get(at).copied().flatten();
+        let Some((last, close)) = closer.and_then(|last| Some((last, ticks.get(last)?))) else {
+            at += 1;
+            continue;
+        };
+        found.push(Span {
+            number: open.number,
+            column: open.column + open.length - open.opens,
+            ticks: open.opens,
+            text: between(block, *open, *close),
+        });
+        at = last + 1;
+    }
+}
+
+fn closers(ticks: &[Ticks]) -> Vec<Option<usize>> {
+    let mut later: BTreeMap<usize, usize> = BTreeMap::new();
+    let mut closers = vec![None; ticks.len()];
+    for (at, (run, closer)) in ticks.iter().zip(&mut closers).enumerate().rev() {
+        *closer = later.get(&run.opens).copied();
+        later.insert(run.length, at);
+    }
+    closers
+}
+
+fn between(block: &[Line<'_>], open: Ticks, close: Ticks) -> String {
+    let held = block
+        .iter()
+        .enumerate()
+        .take(close.line + 1)
+        .skip(open.line);
+    let parts: Vec<&str> = held
+        .map(|(at, line)| {
+            let from = if at == open.line {
+                open.start + open.length
+            } else {
+                0
+            };
+            let to = if at == close.line {
+                close.start
+            } else {
+                line.text.len()
+            };
+            line.text.get(from..to).unwrap_or_default()
+        })
+        .collect();
+    parts.join(" ")
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Line, Piece, lines};
+    use std::time::{Duration, Instant};
+
+    use super::{Line, Piece, Span, lines, spans};
 
     fn line(text: &str) -> Line<'_> {
         lines(text)[0]
@@ -196,13 +294,60 @@ mod tests {
         );
     }
 
+    fn spanned(text: &str) -> Vec<(usize, usize, String)> {
+        spans(&lines(text))
+            .into_iter()
+            .map(
+                |Span {
+                     number,
+                     column,
+                     text,
+                     ..
+                 }| (number, column, text),
+            )
+            .collect()
+    }
+
+    fn held(number: usize, column: usize, text: &str) -> (usize, usize, String) {
+        (number, column, text.to_owned())
+    }
+
+    #[test]
+    fn carries_a_span_across_a_line_end_but_not_a_blank_line() {
+        assert_eq!(
+            spanned("a `b\r\nc` `d`"),
+            [held(1, 3, "b c"), held(2, 4, "d")]
+        );
+        assert_eq!(spanned("a `\n\n`b`"), [held(3, 1, "b")]);
+        assert_eq!(spanned("> a `\n>\n> `b`"), [held(3, 3, "b")]);
+        assert_eq!(spanned("1. a `\n2. `b`"), [held(2, 4, "b")]);
+    }
+
+    #[test]
+    fn takes_an_escaped_backtick_as_text_outside_a_span() {
+        assert_eq!(spanned("\\` `a`"), [held(1, 4, "a")]);
+        assert_eq!(
+            spanned("\\`` x` `a\\`"),
+            [held(1, 3, " x"), held(1, 8, "a\\")]
+        );
+        assert_eq!(spanned("\\\\`a`"), [held(1, 3, "a")]);
+    }
+
     #[test]
     fn pairs_backtick_runs_of_the_same_length() {
         assert_eq!(
-            texts(&line("é `a` and ``b ` c`` `d").spans()),
-            [(3, "a"), (11, "b ` c")]
+            spanned("é `a` and ``b ` c`` `d"),
+            [held(1, 3, "a"), held(1, 11, "b ` c")]
         );
-        assert!(line("```").spans().is_empty());
+        assert!(spanned("```").is_empty());
+    }
+
+    #[test]
+    fn pairs_the_spans_of_a_long_line_in_linear_time() {
+        let text = "`a` ".repeat(300_000);
+        let began = Instant::now();
+        assert_eq!(spanned(&text).len(), 300_000);
+        assert!(began.elapsed() < Duration::from_secs(5));
     }
 
     #[test]

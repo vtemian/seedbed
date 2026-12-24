@@ -44,6 +44,20 @@ impl DerefMut for ProjectDiagnostics {
 }
 
 impl ProjectDiagnostics {
+    pub fn push_path_named(
+        &mut self,
+        path: &str,
+        position: Position,
+        subject: &str,
+        message: String,
+    ) {
+        let found = self.0.found.len();
+        self.push_path(path, position, message);
+        if let Some(pushed) = self.0.found.get_mut(found) {
+            pushed.subject = Some(subject.to_owned());
+        }
+    }
+
     pub fn push_path(&mut self, path: &str, position: Position, message: String) {
         let rule = self.0.rule.name;
         self.0.found.push(Diagnostic {

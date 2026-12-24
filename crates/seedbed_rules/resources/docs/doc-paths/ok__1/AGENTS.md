@@ -5,3 +5,5 @@
 `src/app/run.sh::main` `src/*.py` `src/<app>/x.py` `gone.py` `lib/gone.py`
 `make check` `./gone/path` bare src/app/gone.py
 `docs/../../nowhere.py` `src/../gone.py::Name`
+`src/app/models.py::failure` `src/app/models.py::first` `src/app/models.py::others`
+`src/app/models.py::extra` `src/app/models.py::whole`

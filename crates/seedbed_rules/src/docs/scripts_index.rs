@@ -4,7 +4,7 @@ use std::path::Path;
 use seedbed_python::{Alias, NodeId, NodeKind, Stmt};
 use seedbed_python_ast::Position;
 
-use super::markdown::lines;
+use super::markdown::{lines, spans};
 use super::{WHOLE_FILE, files_within, is_child_of, name_of, text_of};
 use crate::diagnostic::ProjectDiagnostics;
 use crate::rule::{Check, Origin, Rule};
@@ -67,14 +67,16 @@ fn named_scripts(
     let Some(text) = text_of(context, found, INDEX) else {
         return named;
     };
-    for line in lines(&text) {
-        for span in line.spans().iter().filter(|span| is_script_name(span.text)) {
-            let position = Position {
-                line: line.number,
-                column: span.column,
-            };
-            named.entry(span.text.to_owned()).or_insert(position);
-        }
+    let found_spans = spans(&lines(&text));
+    for span in found_spans
+        .into_iter()
+        .filter(|span| is_script_name(&span.text))
+    {
+        let position = Position {
+            line: span.number,
+            column: span.column,
+        };
+        named.entry(span.text).or_insert(position);
     }
     named
 }
