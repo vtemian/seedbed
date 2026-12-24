@@ -322,7 +322,11 @@ flow/meta_check__1.ts	ts	meta_property.new	meta_check.wrong_name	26:30
 flow/meta_check__2.ts	ts	meta_property.new	meta_check.wrong_name	pass
 flow/meta_check__3.ts	ts	meta_property.import	meta_check.defer_call	12:12
 flow/meta_check__4.ts	ts	meta_property.import	meta_check.defer_call	pass
+flow/meta_check__5.ts	ts	meta_property.new	meta_check.new_target	0:10
+flow/meta_check__6.ts	ts	meta_property.new	meta_check.new_target	pass
 flow/meta_check__1.tsx	tsx	meta_property.new	meta_check.wrong_name	26:30
 flow/meta_check__2.tsx	tsx	meta_property.new	meta_check.wrong_name	pass
 flow/meta_check__3.tsx	tsx	meta_property.import	meta_check.defer_call	12:12
 flow/meta_check__4.tsx	tsx	meta_property.import	meta_check.defer_call	pass
+flow/meta_check__5.tsx	tsx	meta_property.new	meta_check.new_target	0:10
+flow/meta_check__6.tsx	tsx	meta_property.new	meta_check.new_target	pass
