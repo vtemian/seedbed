@@ -14,9 +14,9 @@ from Rattle.seedbed_python.specs.ChildNode use Rule
 from Rattle.seedbed_python.specs.Edges use reject
 from Rattle.seedbed_python.specs.ExpressionEntry use roll
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, leaf, depth, prove
-from Rattle.seedbed_python.specs.NamedExpr use Enabled as Named
+from Rattle.seedbed_python.specs.NamedExpr use Enabled as Named, element as plain
 from Rattle.seedbed_python.specs.Ordered use Evidence
-from Rattle.seedbed_python.specs.SliceInput use Required, One, Named as IndexedNamed
+from Rattle.seedbed_python.specs.SliceInput use Required, One, Named as IndexedNamed, Element
 from RattleGenerated.Prelude use List
 from std.Path use ◌≡◌
 
@@ -54,11 +54,13 @@ Solo n = (single n).1
 abbrev pub Item : ℕ → Domain
 Item n = (alternative n).1
 
+pub element : (n : ℕ) (xs : List ℕ) (old : rt.parser-Parser) (i d : ℕ) →
+    Element (roll n) xs old i d → plain.1 xs old i d
+element n xs old i d h = (λ j e start. (n, h.0 j e start), λ mid miss. (n, h.1 mid miss))
+
 pub named : (n : ℕ) (xs : List ℕ) (old : rt.parser-Parser) (i d : ℕ) →
     IndexedNamed (roll n) xs old i d → Named xs old i d
-named n xs old i d h m eq =
-    let a = h m eq in
-    (λ j e start. (n, a.0 j e start), λ mid miss. (n, a.1 mid miss))
+named n xs old i d h m eq = element n xs old i m (h m eq)
 
 abbrev pub Slice : Evidence
 Slice xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId parse-slice (One (roll n)) xs old new i d r

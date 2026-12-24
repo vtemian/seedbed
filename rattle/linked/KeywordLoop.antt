@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌≤◌, ◌<◌
+from Prim.Native.Nat use ℕ, suc, ◌+◌, ◌≤◌, ◌<◌
 from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-push
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
 from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
@@ -19,12 +19,14 @@ from Rattle.seedbed_python.specs.Projection use parser-argument-KeywordGather as
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use match_code, NativeStep, Match, follow
 from Rattle.seedbed_python.specs.Arena use word_code, append_room, vector_size, max64
+from Rattle.seedbed_python.specs.ArgumentInput use Rest
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Found, Hit, Exact
+from Rattle.seedbed_python.specs.ExpressionEntry use roll
 from Rattle.seedbed_python.specs.Extend use code as vector
 from Rattle.seedbed_python.specs.FileTail use values, hit
 from Rattle.seedbed_python.specs.Guarded use Domain
-from Rattle.seedbed_python.specs.KeywordArgument use Mode, After as Need, Comma, comma
+from Rattle.seedbed_python.specs.KeywordArgument use Mode, Comma, comma
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Results use Returns, Word
 from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
@@ -137,14 +139,8 @@ mod _ (k : model.KeywordItem) where
           (call src s q.end b bytes st (λ i. (seed i).end) budget) p (next src b q xs mid new out bytes) in
       (z.0, start src s b k q ∙ unroll src s b k q ∙ z.1, z.2)
 
-  mod _ (f : ℕ) where
-    abbrev Tail : ℕ → Domain
-    Tail zero xs old i d = Unit {0}
-    Tail (suc n) xs old i d = Need k f xs old i d × ((mid : Parser) (h : Hit) →
-        Exact (comma k) xs old mid i d (Ok (Some h)) → i < h.end → Tail n xs mid h.end d)
-
-    abbrev pub Remaining : Domain
-    Remaining xs old i d = (n : ℕ) → Tail n xs old i d
+  abbrev pub Remaining : ℕ → Domain
+  Remaining f = Rest k (roll f)
 
 abbrev pub Repeat : List ℕ → Parser → ℕ → Mode → Seq → Parser → Answer → Type 0
 Repeat xs old d w q new out = (k : model.KeywordItem) → w ≡ mode k → (f : ℕ) →

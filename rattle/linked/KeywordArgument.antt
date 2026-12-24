@@ -5,16 +5,18 @@ from ml.Proofs.Parser.TotalB use named-keyword-eq_def, parse-kwarg_or_starred-eq
     parse-kwarg_or_double_starred-eq_def, keyword_item-eq_def, comma_keyword_item-eq_def
 from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-action-finish as finish
 from ml.SeedbedPython.FunsPart022 use parse-expression
-from ml.SeedbedPython.FunsPart023 use parse-kwarg_or_starred, comma_keyword_item
-from ml.SeedbedPython.FunsPart024 use named-keyword, parse-starred-expression, parse-kwarg_or_double_starred, keyword_item
+from ml.SeedbedPython.FunsPart023 use parse-kwarg_or_starred
+from ml.SeedbedPython.FunsPart024 use named-keyword, parse-starred-expression, parse-kwarg_or_double_starred
 from ml.SeedbedPython.Types use KeywordItem-or_starred-con as first, KeywordItem-or_double_starred-con as second
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use state_code, step_code, follow, match_code, NativeStep, Finish
 from Rattle.seedbed_python.specs.Arena use word_code
+use Rattle.seedbed_python.specs.ArgumentInput as arg
 from Rattle.seedbed_python.specs.BuildNode use Kind, prefix
 from Rattle.seedbed_python.specs.ChildNode use Rule, Found, Act, Post, Good
+from Rattle.seedbed_python.specs.ExpressionEntry use roll
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, leaf, depth, prove
 from Rattle.seedbed_python.specs.Items use access, vector_item
 from Rattle.seedbed_python.specs.NamedExpr use paired, Expr
@@ -100,11 +102,10 @@ abbrev pub Mode : Type 0
 Mode = rt.parser-argument-KeywordItem
 
 abbrev pub Input : model.KeywordItem → ℕ → Domain
-Input first n = (single n).1
-Input second n = double.1
+Input k n = arg.Input k (roll n)
 
 abbrev pub rule : model.KeywordItem → Rule
-rule k src s p d = keyword_item src s p d k
+rule = arg.rule
 
 abbrev Chosen : Mode → Evidence
 Chosen rt.parser-argument-KeywordItem.OrStarred = Single
@@ -115,10 +116,13 @@ dispatch : (k : model.KeywordItem) (n : ℕ) (xs : List ℕ) (old new : Parser) 
     Claim word_code project.tree-NodeId (rule k) (Input k n) xs old new i d r
 dispatch first n xs old new i d r h = prove word_code project.tree-NodeId (rule first)
     (leaf word_code project.tree-NodeId parse-kwarg_or_starred (Input first n))
-    (λ j src s p b. keyword_item-eq_def src s p b first j) xs old new i d r (h n)
+    (λ j src s p b. keyword_item-eq_def src s p b first j) xs old new i d r
+    (λ ready. h n (λ m eq. let a = ready m eq in (λ seen. (n, a.0 seen), a.1)))
 dispatch second n xs old new i d r h = prove word_code project.tree-NodeId (rule second)
     (leaf word_code project.tree-NodeId parse-kwarg_or_double_starred (Input second n))
-    (λ j src s p b. keyword_item-eq_def src s p b second j) xs old new i d r h
+    (λ j src s p b. keyword_item-eq_def src s p b second j) xs old new i d r
+    (λ ready. h (λ m eq. let a = ready m eq in
+        (λ seen. (n, a.0 seen), λ mid miss seen. (n, a.1 mid miss seen))))
 
 mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Mode) (r : NativeStep) where
   abbrev pub Item : Type 0
@@ -130,7 +134,7 @@ mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (w : Mode) (r : NativeStep)
       (subst (λ P. P) (λ j. Chosen ((sym a.2 ∙ tag) j) xs old new i d (sym a.3 j)) a.4)
 
 abbrev pub comma : model.KeywordItem → Rule
-comma k src s p d = comma_keyword_item src s p d k
+comma = arg.comma
 
 abbrev plan : model.KeywordItem → ℕ → Node
 plan k n = consume word_code project.tree-NodeId model.TokenKind-comma-con

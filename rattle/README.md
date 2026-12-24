@@ -973,6 +973,10 @@ the target allocation and named expression node. Generator elements
 and named expressions both retry the ordinary expression rule on a
 miss. Pattern guards and starred named expressions use this choice.
 
+`linked/ArgumentInput.antt` fixes the expression level for positional,
+named and unpacked arguments. The keyword loop uses the same level
+after each comma and follows the state of each advancing hit.
+
 `linked/ArgumentItem.antt` compares positional argument selection.
 The starred form has priority. On a miss, an assignment expression
 precedes a plain expression. The plain expression must not end just

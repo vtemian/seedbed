@@ -10,6 +10,7 @@ from Rattle.seedbed_python.specs.Guarded use Domain
 use Rattle.seedbed_python.specs.NamedExpr as expr
 use Rattle.seedbed_python.specs.NodeRun as run
 from Rattle.seedbed_python.specs.Repeat use Exit
+use Rattle.seedbed_python.specs.SliceChoice as choice
 from Rattle.seedbed_python.specs.SliceInput use Element, Named
 from Rattle.seedbed_python.specs.TargetList use Enabled
 from RattleGenerated.Prelude use Ok, Some, List, length, ◌++◌, ◌∷◌, []
@@ -20,11 +21,11 @@ inputs = shared
 
 pub element : (n : ℕ) (xs : List ℕ) (old : Parser) (i d : ℕ) →
     Element (roll n) xs old i d → expr.element.1 xs old i d
-element n xs old i d h = (λ j e start. (n, h.0 j e start), λ mid miss. (n, h.1 mid miss))
+element = choice.element
 
 pub named : (n : ℕ) (xs : List ℕ) (old : Parser) (i d : ℕ) →
     Named (roll n) xs old i d → expr.Enabled xs old i d
-named n xs old i d h m eq = element n xs old i m (h m eq)
+named = choice.named
 
 mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
   abbrev pub Track : Parser → Seq → Type 0

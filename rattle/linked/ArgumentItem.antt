@@ -8,11 +8,13 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ArgumentInput use Arg
 from Rattle.seedbed_python.specs.Edges use reject
+from Rattle.seedbed_python.specs.ExpressionEntry use roll
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, prove
 from Rattle.seedbed_python.specs.NamedExpr use Expr, assignment
 from Rattle.seedbed_python.specs.Ordered use Evidence
-from Rattle.seedbed_python.specs.SliceChoice use starred, Indexed, Paths, via
+from Rattle.seedbed_python.specs.SliceChoice use starred, element, Paths, via
 from RattleGenerated.Prelude use List
 
 abbrev plain : Plan word_code project.tree-NodeId
@@ -32,11 +34,13 @@ item n = alt word_code project.tree-NodeId parse-starred-expression (starred n).
     (reject model.TokenKind-equal-con named_or_plain-expression plain.1)
 
 abbrev pub Input : ℕ → Domain
-Input n = (item n).1
+Input n = Arg (roll n)
 
 abbrev pub Item : Evidence
-Item = Indexed argument_item item
+Item xs old new i d r = (n : ℕ) → Claim word_code project.tree-NodeId argument_item (Input n) xs old new i d r
 
 pub argument_item_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
     Paths argument_item item xs old new i d r → Item xs old new i d r
-argument_item_model = via argument_item item (λ n j src s p d. argument_item-eq_def src s p d j)
+argument_item_model xs old new i d r h n ready =
+    via argument_item item (λ m j src s p d. argument_item-eq_def src s p d j) xs old new i d r h n
+        (ready.0, λ mid miss. element n xs mid i d (ready.1 mid miss))
