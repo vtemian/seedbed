@@ -1,0 +1,223 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌*◌, ◌≤◌, ◌<◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use Usize-max, UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Aeneas.Std.Scalar.Ops.Mul use UScalar-mul, Usize-mul_spec
+from ml.Aeneas.Std.Slice use Slice-index_usize, Slice-len
+from ml.Base.Data use Bool, Bool-coded, true, false, ℕ_coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Nat use Nat-mul
+from ml.Base.NatLaws use Nat-mul_native, ble_of_le
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, inst_decidable_eq_bool, Nat-Leᵖ, Nat-dec_le, Nat-Ltᵖ, Nat-dec_lt, Nat-le_of_ble-eq_true
+from ml.SeedbedPython.FunsPart001 use content_range, prefix_end, closed-07836c1086ad as one,
+    closed-2b3e25d67008 as two, closed-e44edb300cb7 as three
+from ml.SeedbedPython.Types use TextRange as Range, TextRange-coded as code
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use max64
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use complete, advance
+from Rattle.seedbed_python.specs.FloatMark use select, select_eq
+from Rattle.seedbed_python.specs.Items use item, difference, slice_size
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.OperatorScan use plus
+from Rattle.seedbed_python.specs.PrefixEnd use End
+from Rattle.seedbed_python.specs.QuoteStart use equal, equal_eq
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.TripleQuote use pair
+from Rattle.seedbed_python.specs.Utf8Bytes use le
+from RattleGenerated.Prelude use List, length, Some, [], ◌∷◌, cond, ◌⊎◌, inl, inr
+from native.Decide use dec_le
+from native.List use get_elem?, get_or, get_elem?-eq-get_or
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Span : Type 0
+Span = rt.text-TextRange
+
+abbrev Op : Type 0
+Op = Run code
+
+abbrev read : Bytes → (Byte → Run Bool-coded) → Count → Run Bool-coded
+read src f p = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (Slice-index_usize ⦃cα = byte_code⦄ src p) f
+
+abbrev offset : Bytes → Count → Count → (Byte → Run Bool-coded) → Run Bool-coded
+offset src p w f = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} p w) (read src f)
+
+abbrev match_quote : Bytes → Count → Byte → Byte → Run Bool-coded
+match_quote src p a x = select Bool-coded x [ a ] (offset src p two (equal a)) (done false)
+
+abbrev triple_fn : Bytes → Count → Byte → Count → Run Bool-coded
+triple_fn src p a room = ite (Nat-Leᵖ 6 (count room)) ⦃h = Nat-dec_le 6 (count room)⦄
+    (offset src p one (match_quote src p a)) (done false)
+
+abbrev Triple : List ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+Triple xs i n quote b = (6 ≤ n → b ≡ pair xs i quote) × (n < 6 → b ≡ false)
+
+mod _ (xs : List ℕ) (i : ℕ) (src : Bytes) (p : Count) (same : xs ≡ source src)
+    (pos : i ≡ count p) (small : length xs < 18446744073709551616) where
+  probe : (w : Count) → i + count w < length xs →
+      (x : Byte) × (get_or xs (i + count w) 0 ≡ byte x) ×
+      ((f : Byte → Run Bool-coded) → offset src p w f ≡ f x)
+  probe w inside =
+      let bytes = same ∙ raw src in
+      let q = plus p w (grind only (pos, small, inside)) in
+      let a = item byte_code byte src q.0 (grind only (bytes, pos, q.2, inside)) in
+      (a.0, grind only (pos, bytes, q.2, a.2, get_elem?-eq-get_or xs 0 inside),
+        λ f. advance index_code Bool-coded _ q.0 (read src f) q.1 ∙ advance byte_code Bool-coded _ a.0 f a.1)
+
+  triple : (a : Byte) (room : Count) (b : Bool) → i + count room ≤ length xs →
+      Triple xs i (count room) (byte a) b → triple_fn src p a room ≡ done b
+  triple a room b bound h =
+      let n = count room in
+      let c = Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄ in
+      let check = offset src p one (match_quote src p a) in
+      elim (dec_le 6 n) [
+        | no short ↦ ite-eq_right (Nat-Leᵖ 6 n) (Nat-dec_le 6 n) (λ bad. short ((le 6 n).2.0 bad))
+            (Run Bool-coded) c check (done false) ∙ ap done (sym (h.1 (grind only short)))
+        | yes fits ↦
+            let x = probe one (grind only (fits, bound)) in
+            let y = probe two (grind only (fits, bound)) in
+            let eq = y.2 (equal a) ∙ equal_eq a y.0 in
+            ite-eq_left (Nat-Leᵖ 6 n) (Nat-dec_le 6 n) ((le 6 n).2.1 fits) (Run Bool-coded) c check (done false) ∙
+                x.2 (match_quote src p a) ∙ select_eq Bool-coded x.0 [ a ] (offset src p two (equal a)) (done false) ∙
+                (grind only (x.1, y.1, eq, h.0 fits))
+      ]
+
+abbrev width : Bool → Run index_code
+width b = ite (Eqᵖ Bool b true) ⦃h = inst_decidable_eq_bool b true⦄
+    (returned ⦃cα = index_code⦄ three) (returned ⦃cα = index_code⦄ one)
+
+width_eq : (b : Bool) → Returns index_code count (width b) (cond b 3 1)
+width_eq true = (three, refl, refl)
+width_eq false = (one, refl, refl)
+
+double : (w : Count) → count w ≤ 3 →
+    Returns index_code count (UScalar-mul {ty = UScalarTy-Usize-con} two w) (2 * count w)
+double w small =
+    let n = Nat-mul 2 (count w) in
+    let eq : n ≡ 2 * count w = grind only (Nat-mul_native 2 (count w)) in
+    let bound : n ≤ Usize-max = grind only (small, max64, eq) in
+    let p = complete index_code (UScalar-mul {ty = UScalarTy-Usize-con} two w)
+        (λ v. Eqᵖ ℕ (count v) n) (Usize-mul_spec two w (Nat-le_of_ble-eq_true n Usize-max (ble_of_le bound))) in
+    (p.0, p.1, sym eq ∙ sym (≡ᵖ_elim ℕ ℕ_coded (count p.0) n p.2))
+
+abbrev give : Count → Count → Op
+give p e = returned ⦃cα = code⦄ (record { start = p; end = e })
+
+abbrev Cut : ℕ → ℕ → ℕ → Span → Type 0
+Cut i j w r = ((j - i < 2 * w) × (r.start ≡ j) × (r.end ≡ j)) ⊎
+    ((2 * w ≤ j - i) × (r.start ≡ i + w) × (r.end ≡ j - w))
+
+mod _ (e p n : Count) where
+  abbrev close : Count → Count → Op
+  close w a = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-sub {ty = UScalarTy-Usize-con} e w) (give a)
+
+  abbrev trim : Count → Count → Op
+  trim w d = ite (Nat-Ltᵖ (count n) (count d)) ⦃h = Nat-dec_lt (count n) (count d)⦄ (give e e)
+      (bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} p w) (close w))
+
+  abbrev twice : Count → Op
+  twice w = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-mul {ty = UScalarTy-Usize-con} two w) (trim w)
+
+  abbrev strip : Bool → Op
+  strip b = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (width b) twice
+
+  cut : (i j : ℕ) (b : Bool) (r : Span) → i ≡ count p → j ≡ count e → i < j → j ≤ 18446744073709551615 →
+      j - i ≡ count n → Cut i j (cond b 3 1) r → Returns code project.text-TextRange (strip b) r
+  cut i j b r pos end inside bound size h =
+      let w = width_eq b in
+      let d = double w.0 (grind only w.2) in
+      let eq = advance index_code code _ w.0 twice w.1 ∙ advance index_code code _ d.0 (trim w.0) d.1 in
+      let u = count n in
+      let v = count d.0 in
+      let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+      let op = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} p w.0) (close w.0) in
+      elim h [
+        | inl short ↦
+            (record { start = e; end = e }, eq ∙ ite-eq_left (Nat-Ltᵖ u v) (Nat-dec_lt u v)
+                (to_lt u v (grind only (size, short.0, w.2, d.2))) Op c (give e e) op, grind only (short, end))
+        | inr long ↦
+            let a = plus p w.0 (grind only (bound, inside, pos, long.0, w.2)) in
+            let z = difference e w.0 (grind only (end, inside, long.0, w.2)) in
+            (record { start = a.0; end = z.0 }, eq ∙ ite-eq_right (Nat-Ltᵖ u v) (Nat-dec_lt u v)
+                (λ lt. absurd (grind only (size, long.0, w.2, d.2, from_lt u v lt))) Op c (give e e) op ∙
+                advance index_code code _ a.0 (close w.0) a.1 ∙ advance index_code code _ z.0 (give a.0) z.1,
+                grind only (long, pos, end, w.2, a.2, z.2))
+      ]
+
+mod _ (src : Bytes) (e p : Count) where
+  abbrev measure : Byte → Count → Op
+  measure a n = bind ⦃cα = Bool-coded⦄ ⦃cβ = code⦄ (triple_fn src p a n) (strip e p n)
+
+  abbrev quote : Byte → Op
+  quote a = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-sub {ty = UScalarTy-Usize-con} e p) (measure a)
+
+  abbrev open_quote : Op
+  open_quote = bind ⦃cα = byte_code⦄ ⦃cβ = code⦄ (Slice-index_usize ⦃cα = byte_code⦄ src p) quote
+
+  abbrev available : Op
+  available = ite (Nat-Leᵖ (count e) (count p)) ⦃h = Nat-dec_le (count e) (count p)⦄ (give e e) open_quote
+
+  abbrev inspect : Op
+  inspect =
+      let n = count (Slice-len ⦃cα = byte_code⦄ src) in
+      ite (Nat-Ltᵖ n (count e)) ⦃h = Nat-dec_lt n (count e)⦄ (give e e) available
+
+abbrev Cases : List ℕ → ℕ → ℕ → Span → Type 0
+Cases xs i j r = ((length xs < j) × (r.start ≡ j) × (r.end ≡ j)) ⊎
+    ((j ≤ length xs) × (((j ≤ i) × (r.start ≡ j) × (r.end ≡ j)) ⊎
+        ((i < j) × (x : ℕ) × (get_elem? xs i ≡ Some x) × (b : Bool) ×
+        Triple xs i (j - i) x b × Cut i j (cond b 3 1) r)))
+
+abbrev pub Content : List ℕ → Span → Span → Type 0
+Content xs span r = (src : Bytes) (q : Range) → xs ≡ source src → span ≡ project.text-TextRange q →
+    Returns code project.text-TextRange (content_range src q) r
+
+pub content_range_model : (xs : List ℕ) (span r : Span) (i : ℕ) → End xs span i →
+    length xs < 18446744073709551616 → Cases xs i span.end r → Content xs span r
+content_range_model xs span r i prefix small h src q same key =
+    let bytes = same ∙ raw src in
+    let t = prefix src q same key in
+    let p = t.0 in
+    let e = q.end in
+    let a = advance index_code code _ p (inspect src e) t.1 in
+    let c = Aeneas-Std-Result-coded ⦃cα = code⦄ in
+    let n = count (Slice-len ⦃cα = byte_code⦄ src) in
+    let size = ap length bytes ∙ slice_size byte_code byte src in
+    let end : span.end ≡ count e = λ u. (key u).end in
+    let blank : Range = record { start = e; end = e } in
+    elim h [
+      | inl bad ↦
+          (blank, a ∙ ite-eq_left (Nat-Ltᵖ n (count e)) (Nat-dec_lt n (count e))
+              (to_lt n (count e) (grind only (size, end, bad.0))) Op c (give e e) (available src e p), grind only (bad, end))
+      | inr ok ↦
+          let b = a ∙ ite-eq_right (Nat-Ltᵖ n (count e)) (Nat-dec_lt n (count e))
+              (λ lt. absurd (grind only (ok.0, size, end, from_lt n (count e) lt))) Op c (give e e) (available src e p) in
+          let u = count e in
+          let v = count p in
+          elim ok.1 [
+            | inl stop ↦ (blank, b ∙ ite-eq_left (Nat-Leᵖ u v) (Nat-dec_le u v)
+                ((le u v).2.1 (grind only (stop.0, end, t.2))) Op c (give e e) (open_quote src e p), grind only (stop, end))
+            | inr go ↦
+                let d = b ∙ ite-eq_right (Nat-Leᵖ u v) (Nat-dec_le u v)
+                    (λ bad. absurd (grind only (go.0, end, t.2, (le u v).2.0 bad))) Op c (give e e) (open_quote src e p) in
+                let x = item byte_code byte src p (grind only (go.0, ok.0, bytes, t.2)) in
+                let room = difference e p (grind only (end, t.2, go.0)) in
+                let len : span.end - i ≡ count room.0 = (λ m. end m - t.2 m) ∙ room.2 in
+                let eq : go.1 ≡ byte x.0 = grind only (bytes, t.2, go.2, x.2) in
+                let tri = triple xs i src p same t.2 small x.0 room.0 go.3 (grind only (go.0, ok.0, len))
+                    (grind only (go.4, eq, len)) in
+                let z = cut e p room.0 i span.end go.3 r t.2 end go.0 (grind only (ok.0, small)) len go.5 in
+                (z.0, d ∙ advance byte_code code _ x.0 (quote src e p) x.1 ∙
+                    advance index_code code _ room.0 (measure src e p x.0) room.1 ∙
+                    advance Bool-coded code _ go.3 (strip e p room.0) tri ∙ z.1, z.2)
+          ]
+    ]

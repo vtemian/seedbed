@@ -2946,6 +2946,12 @@ including one ending beyond the source. Raw mode compares the
 endpoints directly. Otherwise the loop consumes each continuation
 and stops on the first byte with zero continuation width.
 
+`linked/ContentRange.antt` compares the bounds of the literal
+body after the prefix scan. The triple-quote test needs room for
+both delimiters and checks the next two bytes against the first.
+Out-of-source and too-short spans yield an empty range at the
+original end offset.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

@@ -5486,6 +5486,27 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def content_range(target):
+    header = "fn content_range(source: &[u8], range: TextRange) -> TextRange"
+    room = "(grind only (known.ranges.source-length, known.wide_words.address_space))"
+    early = """(elim known.after-if-end-len-2.branch [
+      | inl way ↦ inl (grind default_tactic)
+      | inr way ↦ inr (grind default_tactic, inl (grind default_tactic))
+    ])"""
+    opening = """(inr (grind default_tactic, inr (grind default_tactic,
+        known.element-source.value, known.element-source.is, known.after-if-room-ge6.triple,
+        grind default_tactic, """
+    cases = {
+        "-then-open-end": early,
+        "-then-room-mul": opening + "inl (grind default_tactic))))",
+        "": opening + "inr (grind default_tactic))))",
+    }
+    paths(target, "parser/string", "content_range", header, "ContentRange", "Content", "content_range_model",
+          tuple(branch for branch in cases if branch), ("source.now", "range"),
+          witnesses=("prefix_end-open.result", "prefix_end-open.ensures.model"),
+          evidence={branch: f"{room} {proof}" for branch, proof in cases.items()})
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7985,7 +8006,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
-               "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText",
+               "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8183,6 +8204,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     template_join(target)
     continuation_width(target)
     text_is_empty(target)
+    content_range(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

@@ -3945,6 +3945,19 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("returns-then-raw-clause-model", proof)
         self.assertIn("emptytext.keep_text", proof)
 
+    def test_string_content_accounts_for_the_prefix_and_both_delimiters(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.content_range(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.prefix_end-open.ensures.model"), 3)
+        self.assertEqual(proof.count("known.element-source.is"), 2)
+        self.assertEqual(proof.count("known.after-if-room-ge6.triple"), 2)
+        self.assertIn("known.after-if-end-len-2.branch", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
