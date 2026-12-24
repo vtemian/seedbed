@@ -3,6 +3,7 @@ use crate::parser::full::check_view::{Tag, child, header, is_comma_token, items}
 use crate::parser::full::{FileKind, SourceFile};
 use crate::text::Span;
 
+#[derive(Clone, Copy)]
 pub(crate) enum Angle {
     Assertion,
     Arrow,

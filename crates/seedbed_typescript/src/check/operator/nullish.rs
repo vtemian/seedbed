@@ -3,6 +3,7 @@ use crate::parser::full::check_stack::{Handle, Stack};
 use crate::parser::full::check_view::{Tag, child, header};
 use crate::text::Span;
 
+#[derive(Clone, Copy)]
 enum Token {
     Question,
     Or,

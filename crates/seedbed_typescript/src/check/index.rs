@@ -9,6 +9,7 @@ pub(crate) struct Report {
     pub(crate) comma: Option<Issue>,
 }
 
+#[derive(Clone, Copy)]
 enum Policy {
     Owner(bool),
     Parameter,
@@ -38,7 +39,7 @@ fn decorator(tag: Tag) -> bool {
 fn rejected(tag: Tag, policy: &Policy) -> bool {
     match policy {
         Policy::Owner(class) => {
-            !matches!(tag, Tag::ReadonlyKeyword) && !(*class && matches!(tag, Tag::StaticKeyword))
+            !(matches!(tag, Tag::ReadonlyKeyword) || *class && matches!(tag, Tag::StaticKeyword))
         }
         Policy::Parameter => !decorator(tag),
     }

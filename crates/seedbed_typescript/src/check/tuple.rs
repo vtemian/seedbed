@@ -129,6 +129,7 @@ fn array_rest(file: &SourceFile, node: Handle) -> bool {
     search(file, Work::Visit(node, Box::new(Work::End)))
 }
 
+#[derive(Clone, Copy)]
 enum Problem {
     Required(Span),
     Repeated(Span),
@@ -226,7 +227,7 @@ fn optional_rest(file: &SourceFile, node: Handle, tag: Tag, span: Span) -> Optio
 }
 
 #[must_use]
-pub fn check_tuple_check(file: &SourceFile, node: Handle) -> Hits {
+pub(crate) fn check_tuple_check(file: &SourceFile, node: Handle) -> Hits {
     let Some(info) = header(file, node) else {
         return slots(None, None);
     };
