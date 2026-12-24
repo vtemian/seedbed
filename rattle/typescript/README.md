@@ -3356,6 +3356,20 @@ path of continuations ending at the first decision. It proves that
 yields the same Boolean. Changing the token skipped after `export` from
 `type` (156) to 155 broke the proof of the second lookahead.
 
+[CompilerTokens](specs/CompilerTokens.antt) holds 26 more token tests.
+The extractor runs each compiler helper symbolically over the next few
+tokens, their line breaks and the context flags. It follows `nextToken`,
+`lookAhead`, switches and calls to other helpers and refuses loops or
+any test it does not recognize. [TokenEvidence](specs/TokenEvidence.antt)
+compares each with the contracts of the functions that make the same
+decision here. For example, `modifier` accepts a keyword exactly when
+`nextTokenCanFollowModifier` does. Some results carry a side condition.
+`follows_instantiation` agrees with `canFollowTypeArgumentsInExpression`
+unless the closing angle was split from a longer operator, which the
+compiler rejects before that call. The [report](CONTRACTS.md#terminal-helper-proofs)
+gives each scope. Seven changes to the extracted tests each failed the
+trial, including dropping the line break after a modifier.
+
 [StatementLookahead](specs/StatementLookahead.antt) connects these tests
 to the child production in every statement run. The same verdict is a
 postcondition of `parse_statement`, including returns on child errors.

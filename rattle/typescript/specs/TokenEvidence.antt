@@ -1,0 +1,368 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌, ◌+◌, ◌<◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Names use LiteralProperty, ModuleName, Accessor
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind, read
+from Rattle.seedbed_typescript.specs.DocScan use ahead
+from Rattle.seedbed_typescript.specs.Movement use nth
+from Rattle.seedbed_typescript.specs.Operators use precedence
+from Rattle.seedbed_typescript.specs.VariableRules 256 use Start
+from Rattle.seedbed_typescript.specs.Modules use AttributeName
+from Rattle.seedbed_typescript.specs.AtomStart use ItemStart
+from Rattle.seedbed_typescript.specs.TupleRules 256 use TupleLabel
+from Rattle.seedbed_typescript.specs.ListDecision 256 use attribute
+from Rattle.seedbed_typescript.specs.Prediction use Nth, next, here, Bindable, Target, ExportTarget, ImportFollower,
+    BaseEnd, BaseStart, Default, Export, Modifier, ModifierKind, Index, Argument, Parentheses, start, peel,
+    Instantiation, OperandStart
+from Rattle.seedbed_typescript.specs.CompilerLookahead use Name
+use Rattle.seedbed_typescript.specs.CompilerTokens as ts
+
+pub isBindingIdentifier : {k : ℕ} → Kind k → (Bindable k ↔ ts.IsBindingIdentifier k)
+isBindingIdentifier h = grind only (h)
+
+pub isLiteralPropertyName : {k : ℕ} → Kind k → (LiteralProperty k ↔ ts.IsLiteralPropertyName k)
+isLiteralPropertyName h = grind only (h)
+
+pub canFollowModifier : {k : ℕ} → (Target k ↔ ts.CanFollowModifier k)
+canFollowModifier = grind
+
+pub canFollowExportModifier : {k : ℕ} → (ExportTarget k ↔ ts.CanFollowExportModifier k)
+canFollowExportModifier = grind
+
+pub canFollowGetOrSetKeyword : {k n d r : ℕ} → Kind n → Accessor k n d r →
+    (k ≡ 139 → ¬ (d ≡ 178) → (r ≡ 178 ↔ ts.CanFollowGetOrSetKeyword n)) ×
+    (k ≡ 153 → ¬ (d ≡ 179) → (r ≡ 179 ↔ ts.CanFollowGetOrSetKeyword n))
+canFollowGetOrSetKeyword h d = (λ eq no. grind only (h, d, eq, no), λ eq no. grind only (h, d, eq, no))
+
+pub canParseModuleExportName : {k : ℕ} → Kind k → (ModuleName k ↔ ts.CanParseModuleExportName k)
+canParseModuleExportName h = grind only (h)
+
+pub isImportAttributeName2 : {a b : Parser} {r : Step} → AttributeName a b r →
+    (r ≡ Ok tt ↔ ts.IsImportAttributeName2 a.token.kind)
+isImportAttributeName2 d = let h = attribute d in grind only (h)
+
+pub isBindingIdentifierOrPrivateIdentifierOrPattern : {a : Parser} → Kind a.token.kind →
+    (Start a ↔ ts.IsBindingIdentifierOrPrivateIdentifierOrPattern a.token.kind)
+isBindingIdentifierOrPrivateIdentifierOrPattern h = grind only (h)
+
+pub isHeritageClause2 : {k : ℕ} → (BaseEnd k ↔ ((k ≡ 1) ⊎ (k ≡ 19) ⊎ ts.IsHeritageClause2 k))
+isHeritageClause2 = grind
+
+pub nextTokenIsOpenParenOrLessThanOrDot : {k : ℕ} →
+    (ImportFollower k ↔ ts.NextTokenIsOpenParenOrLessThanOrDot k)
+nextTokenIsOpenParenOrLessThanOrDot = grind
+
+pub isBinaryOperator2 : {no_in : Bool} {k : ℕ} →
+    ((0 < precedence k × ¬ (no_in ≡ true × k ≡ 103)) ↔ ts.IsBinaryOperator2 no_in k)
+isBinaryOperator2 = grind
+
+abbrev pub scan : Parser → Token → Token
+scan p t = (ahead p t.end).0
+
+abbrev pub line : Parser → Token → Bool
+line p t = (ahead p t.end).1
+
+abbrev pub one : Parser → Token
+one p = scan p p.token
+
+abbrev pub two : Parser → Token
+two p = scan p (one p)
+
+abbrev pub three : Parser → Token
+three p = scan p (two p)
+
+pub first : {p : Parser} {k : ℕ} → Nth p 1 k → k ≡ (one p).kind
+first {p} d =
+    let a = ahead p p.token.end in
+    nth {p = p} d (a.0, next here a.2, refl)
+
+pub second : {p : Parser} {k : ℕ} → Nth p 2 k → k ≡ (two p).kind
+second {p} d =
+    let a = ahead p p.token.end in
+    let b = ahead p a.0.end in
+    nth {p = p} d (b.0, next (next here a.2) b.2, refl)
+
+pub third : {p : Parser} {k : ℕ} → Nth p 3 k → k ≡ (three p).kind
+third {p} d =
+    let a = ahead p p.token.end in
+    let b = ahead p a.0.end in
+    let c = ahead p b.0.end in
+    nth {p = p} d (c.0, next (next (next here a.2) b.2) c.2, refl)
+
+pub nextTokenCanFollowDefaultKeyword : {p : Parser} {t : Token} {answer : Bool} → Default p t.end answer →
+    (answer ≡ true ↔ ts.NextTokenCanFollowDefaultKeyword (scan p t).kind (scan p (scan p t)).kind (line p (scan p t)))
+nextTokenCanFollowDefaultKeyword {p} {t} d =
+    let u = d.0 in
+    let eq = ((ahead p t.end).3 u d.1 d.2).0 in
+    let cases : ((u.kind ≡ 128) ⊎ (u.kind ≡ 134)) ⊎ ¬ ((u.kind ≡ 128) ⊎ (u.kind ≡ 134)) = grind in
+    elim cases [
+      | inr n ↦ let v = d.3.1 n in grind only (eq, n, v)
+      | inl h ↦
+          let v = d.3.0 h in
+          let last = (ahead p u.end).3 v.0 v.1 v.2 in
+          grind only (eq, h, last, v.3)
+    ]
+
+pub nextTokenIsClassKeywordOnSameLine : {p : Parser} {t : Token} {answer : Bool} → Default p t.end answer →
+    (scan p t).kind ≡ 128 → (answer ≡ true ↔
+        ts.NextTokenIsClassKeywordOnSameLine (scan p (scan p t)).kind (line p (scan p t)))
+nextTokenIsClassKeywordOnSameLine {p} {t} d eq =
+    let h = nextTokenCanFollowDefaultKeyword {p = p} {t = t} d in grind only (h, eq)
+
+pub nextTokenIsFunctionKeywordOnSameLine : {p : Parser} {t : Token} {answer : Bool} → Default p t.end answer →
+    (scan p t).kind ≡ 134 → (answer ≡ true ↔
+        ts.NextTokenIsFunctionKeywordOnSameLine (scan p (scan p t)).kind (line p (scan p t)))
+nextTokenIsFunctionKeywordOnSameLine {p} {t} d eq =
+    let h = nextTokenCanFollowDefaultKeyword {p = p} {t = t} d in grind only (h, eq)
+
+pub nextTokenCanFollowExportModifier : {p : Parser} {t : Token} {answer : Bool} → Export p t answer →
+    t.kind ≡ 156 → (answer ≡ true ↔ ts.NextTokenCanFollowExportModifier (scan p t).kind)
+nextTokenCanFollowExportModifier {p} {t} d eq =
+    let v = d.1 eq in
+    let same = ((ahead p t.end).3 v.0 v.1 v.2).0 in
+    grind only (same, v.3)
+
+exported : {p : Parser} {t : Token} {answer : Bool} → Export p t answer →
+    (answer ≡ true ↔ ts.NextTokenCanFollowModifier 95 t.kind (scan p t).kind (scan p (scan p t)).kind
+        false (line p t) (line p (scan p t)))
+exported {p} {t} d =
+    let cases : (t.kind ≡ 90) ⊎ (t.kind ≡ 156) ⊎ (¬ (t.kind ≡ 90) × ¬ (t.kind ≡ 156)) = grind in
+    elim cases [
+      | inl eq ↦
+          let h = nextTokenCanFollowDefaultKeyword {p = p} {t = t} (d.0 eq) in grind only (eq, h)
+      | inr (inl eq) ↦
+          let h = nextTokenCanFollowExportModifier {p = p} {t = t} d eq in grind only (eq, h)
+      | inr (inr n) ↦
+          let h = d.2 n.0 n.1 in grind only (n, h)
+    ]
+
+pub nextTokenCanFollowModifier : {p : Parser} {answer : Bool} → ModifierKind p.token.kind → Modifier p answer →
+    (answer ≡ true ↔ ts.NextTokenCanFollowModifier p.token.kind (one p).kind (two p).kind (three p).kind
+        (line p p.token) (line p (one p)) (line p (two p)))
+nextTokenCanFollowModifier {p} {answer} hit d =
+    let k = p.token.kind in
+    let cases : (k ≡ 90) ⊎ (k ≡ 87) ⊎ (k ≡ 95) ⊎ (¬ (k ≡ 90) × ¬ (k ≡ 87) × ¬ (k ≡ 95)) = grind in
+    elim cases [
+      | inl eq ↦
+          let h = nextTokenCanFollowDefaultKeyword {p = p} {t = p.token} (d.0 eq) in grind only (eq, h)
+      | inr (inl eq) ↦
+          let v = d.2 (hit, grind only (eq)) in
+          let same = ((ahead p p.token.end).3 v.0 v.1 v.2).0 in
+          let h = v.3 eq in grind only (eq, same, h)
+      | inr (inr (inl eq)) ↦
+          let v = d.2 (hit, grind only (eq)) in
+          let same = ((ahead p p.token.end).3 v.0 v.1 v.2).0 in
+          let h = exported {p = p} {t = one p} {answer = answer} (rw (← same) at (v.4 eq)) in
+          grind only (eq, h)
+      | inr (inr (inr n)) ↦
+          let v = d.2 (hit, n.0) in
+          let same = (ahead p p.token.end).3 v.0 v.1 v.2 in
+          let h = v.5 n.1 n.2 in
+          grind only (hit, n, same, h)
+    ]
+
+pub nextTokenIsOnSameLineAndCanFollowModifier : {p : Parser} {answer : Bool} →
+    ModifierKind p.token.kind → Modifier p answer →
+    ¬ ((p.token.kind ≡ 87) ⊎ (p.token.kind ≡ 90) ⊎ (p.token.kind ≡ 95) ⊎ (p.token.kind ≡ 126)) →
+    (answer ≡ true ↔ ts.NextTokenIsOnSameLineAndCanFollowModifier (one p).kind (line p p.token))
+nextTokenIsOnSameLineAndCanFollowModifier {p} hit d n =
+    let h = nextTokenCanFollowModifier {p = p} hit d in grind only (hit, n, h)
+
+pub isUnambiguouslyIndexSignature : {p : Parser} {answer : Bool} → Index p answer → p.token.kind ≡ 23 →
+    (answer ≡ true ↔ ts.IsUnambiguouslyIndexSignature p.generator p.in_async (one p).kind (two p).kind (three p).kind)
+isUnambiguouslyIndexSignature {p} d eq =
+    let v = d.1 eq in
+    let t = v.0 in
+    let a = ((ahead p p.token.end).3 t v.1 v.2).0 in
+    let valid = read v.2 in
+    let candidate = ModifierKind t.kind ⊎ Name p.generator p.in_async t.kind in
+    let cases : candidate ⊎ ¬ candidate = grind in
+    elim cases [
+      | inr n ↦ let h = v.3.0 (grind only (n)) in grind only (a, valid, n, h)
+      | inl hit ↦
+          let w = v.3.1 (grind only (hit, valid)) in
+          let b = ((ahead p t.end).3 w.0 w.1 w.2).0 in
+          let known = read w.2 in
+          let mark : (w.0.kind ≡ 58) ⊎ ¬ (w.0.kind ≡ 58) = grind in
+          elim mark [
+            | inr n ↦ let h = w.3.0 n in grind only (a, b, valid, known, hit, n, h)
+            | inl question ↦
+                let x = w.3.1 question in
+                let c = ((ahead p w.0.end).3 x.0 x.1 x.2).0 in
+                grind only (a, b, c, valid, hit, question, x.3)
+          ]
+    ]
+
+pub isIndexSignature : {p : Parser} {answer : Bool} → Index p answer →
+    (answer ≡ true ↔ ts.IsIndexSignature p.generator p.in_async p.token.kind (one p).kind (two p).kind (three p).kind)
+isIndexSignature {p} d =
+    let cases : (p.token.kind ≡ 23) ⊎ ¬ (p.token.kind ≡ 23) = grind in
+    elim cases [
+      | inr n ↦ let h = d.0 n in grind only (n, h)
+      | inl eq ↦ let h = isUnambiguouslyIndexSignature {p = p} d eq in grind only (eq, h)
+    ]
+
+pub isTupleElementName : {p : Parser} {answer : Bool} → TupleLabel p answer →
+    (answer ≡ true ↔ ts.IsTupleElementName p.token.kind (one p).kind (two p).kind (three p).kind)
+isTupleElementName {p} d =
+    let cases : (p.token.kind ≡ 26) ⊎ ¬ (p.token.kind ≡ 26) = grind in
+    let words : (d.0 < 80) ⊎ (80 ≤ d.0) = grind in
+    elim cases [
+      | inl dots ↦
+          let offset : cond {A = ℕ} (eqb p.token.kind 26) 1 0 ≡ 1 = grind only (dots) in
+          let a = first {p = p} (rw offset at d.1) in
+          elim words [
+            | inl short ↦ let h = d.2 short in grind only (dots, a, short, h)
+            | inr word ↦
+                let v = d.3 word in
+                let b = second {p = p} (rw offset at v.1) in
+                let marks : (v.0 ≡ 58) ⊎ ¬ (v.0 ≡ 58) = grind in
+                elim marks [
+                  | inr n ↦ let h = v.2 n in grind only (dots, a, b, word, n, h)
+                  | inl question ↦
+                      let w = v.3 question in
+                      let c = third {p = p} (rw offset at w.1) in
+                      grind only (dots, a, b, c, word, question, w.2)
+                ]
+          ]
+      | inr plain ↦
+          let offset : cond {A = ℕ} (eqb p.token.kind 26) 1 0 ≡ 0 = grind only (plain) in
+          let a : d.0 ≡ p.token.kind = nth {p = p} (rw offset at d.1) (p.token, here, refl) in
+          elim words [
+            | inl short ↦ let h = d.2 short in grind only (plain, a, short, h)
+            | inr word ↦
+                let v = d.3 word in
+                let b = first {p = p} (rw offset at v.1) in
+                let marks : (v.0 ≡ 58) ⊎ ¬ (v.0 ≡ 58) = grind in
+                elim marks [
+                  | inr n ↦ let h = v.2 n in grind only (plain, a, b, word, n, h)
+                  | inl question ↦
+                      let w = v.3 question in
+                      let c = second {p = p} (rw offset at w.1) in
+                      grind only (plain, a, b, c, word, question, w.2)
+                ]
+          ]
+    ]
+
+pub isNextTokenColonOrQuestionColon : {p : Parser} {answer : Bool} → TupleLabel p answer →
+    ¬ (p.token.kind ≡ 26) → 80 ≤ p.token.kind →
+    (answer ≡ true ↔ ts.IsNextTokenColonOrQuestionColon (one p).kind (two p).kind)
+isNextTokenColonOrQuestionColon {p} d n word =
+    let h = isTupleElementName {p = p} d in grind only (n, word, h)
+
+pub isValidHeritageClauseObjectLiteral : {p : Parser} {answer : Bool} → BaseStart p answer → p.token.kind ≡ 19 →
+    (answer ≡ true ↔ ts.IsValidHeritageClauseObjectLiteral (one p).kind (two p).kind)
+isValidHeritageClauseObjectLiteral {p} d eq =
+    let v = d.0 eq in
+    let a = first {p = p} v.1 in
+    let cases : (v.0 ≡ 20) ⊎ ¬ (v.0 ≡ 20) = grind in
+    elim cases [
+      | inr n ↦ let h = v.2 n in grind only (a, n, h)
+      | inl close ↦
+          let w = v.3 close in
+          let b = second {p = p} w.1 in
+          grind only (a, b, close, w.2)
+    ]
+
+pub isStartOfLeftHandSideExpression : {p : Parser} {answer : Bool} → BaseStart p answer → Kind p.token.kind →
+    ¬ (p.token.kind ≡ 19) → ¬ (p.token.kind ≡ 119) →
+    (answer ≡ true ↔ ts.IsStartOfLeftHandSideExpression p.generator p.in_async p.token.kind (one p).kind)
+isStartOfLeftHandSideExpression {p} d valid brace implements =
+    let cases : (p.token.kind ≡ 102) ⊎ ¬ (p.token.kind ≡ 102) = grind in
+    elim cases [
+      | inr n ↦ let h = d.3 brace n implements in grind only (valid, brace, implements, n, h)
+      | inl eq ↦ let v = d.1 eq in let a = first {p = p} v.1 in grind only (eq, a, v.2)
+    ]
+
+pub isStartOfExpression : {p : Parser} {answer : Bool} → ItemStart 22 p answer → Kind p.token.kind →
+    (answer ≡ true ↔ ((p.token.kind ≡ 26) ⊎
+        ts.IsStartOfExpression p.generator p.in_async p.no_in p.token.kind (one p).kind))
+isStartOfExpression {p} d valid =
+    let cases : (p.token.kind ≡ 102) ⊎ ¬ (p.token.kind ≡ 102) = grind in
+    elim cases [
+      | inr n ↦ let h = d.2 (grind) n in grind only (valid, n, h)
+      | inl eq ↦ let v = d.1 (grind) eq in let a = first {p = p} v.1 in grind only (eq, a, v.2)
+    ]
+
+operand : {gen async no_in : Bool} {k n : ℕ} → Kind k → ¬ (k ≡ 102) → ¬ (0 < precedence k) →
+    ¬ ((k ≡ 15) ⊎ (k ≡ 16) ⊎ (k ≡ 21)) → (OperandStart k ↔ ts.IsStartOfExpression gen async no_in k n)
+operand {no_in} {k} valid n none call =
+    let binary = isBinaryOperator2 {no_in = no_in} {k = k} in
+    let plain : ¬ (ts.IsBinaryOperator2 no_in k) = grind only (none, binary) in
+    grind only (valid, n, call, plain, none)
+
+inside : {gen async : Bool} {n : ℕ} → ¬ (ts.IsStartOfExpression gen async true 103 n)
+inside = grind
+
+follows : {gen async no_in newline : Bool} {k n : ℕ} → Kind k → ¬ (k ≡ 102 × newline ≡ false) →
+    ((¬ ((k ≡ 30) ⊎ (k ≡ 32) ⊎ (k ≡ 40) ⊎ (k ≡ 41)) ×
+        ((newline ≡ true) ⊎ (0 < precedence k) ⊎ ¬ (OperandStart k))) ↔
+     ts.CanFollowTypeArgumentsInExpression gen async no_in k n newline)
+follows {gen} {async} {no_in} {newline} {k} {n} valid plain =
+    let ambiguous = (k ≡ 30) ⊎ (k ≡ 32) ⊎ (k ≡ 40) ⊎ (k ≡ 41) in
+    let call = (k ≡ 15) ⊎ (k ≡ 16) ⊎ (k ≡ 21) in
+    let cases : ambiguous ⊎ call ⊎ (¬ ambiguous × ¬ call) = grind in
+    elim cases [
+      | inl h ↦ grind only (h)
+      | inr (inl h) ↦ grind only (h)
+      | inr (inr m) ↦
+          let lines : (newline ≡ true) ⊎ (newline ≡ false) = grind in
+          elim lines [
+            | inl h ↦ (λ _. inr (m.0, inl h), λ _. (m.0, inl h))
+            | inr same ↦
+                let not : ¬ (k ≡ 102) = grind only (plain, same) in
+                let ranks : (0 < precedence k) ⊎ ¬ (0 < precedence k) = grind in
+                elim ranks [
+                  | inr none ↦
+                      let start = operand {gen = gen} {async = async} {no_in = no_in} {n = n} valid not none m.1 in
+                      let binary = isBinaryOperator2 {no_in = no_in} {k = k} in
+                      (λ h. elim h.1 [
+                          | inl l ↦ inr (m.0, inl l)
+                          | inr (inl r) ↦ absurd (none r)
+                          | inr (inr o) ↦ inr (m.0, inr (inr (λ x. o (start.1 x))))
+                        ],
+                       λ h. elim h [
+                          | inl c ↦ absurd (m.1 (grind only (c)))
+                          | inr (_, inl l) ↦ (m.0, inl l)
+                          | inr (_, inr (inl x)) ↦ absurd (none (binary.1 x).0)
+                          | inr (_, inr (inr o)) ↦ (m.0, inr (inr (λ x. o (start.0 x))))
+                        ])
+                  | inl some ↦
+                      let blocked : (no_in ≡ true × k ≡ 103) ⊎ ¬ (no_in ≡ true × k ≡ 103) = grind in
+                      let yes : ts.CanFollowTypeArgumentsInExpression gen async no_in k n newline =
+                        elim blocked [
+                          | inr free ↦ inr (m.0, inr (inl (isBinaryOperator2.0 (some, free))))
+                          | inl stop ↦ inr (m.0, inr (inr (λ x.
+                              inside {gen = gen} {async = async} {n = n} (rw (stop.0, stop.1) at x))))
+                        ] in
+                      (λ _. yes, λ _. (m.0, inr (inl some)))
+                ]
+          ]
+    ]
+
+pub canFollowTypeArgumentsInExpression : {p : Parser} {answer : Bool} → Instantiation p answer → Kind p.token.kind →
+    ¬ (p.token.start ≡ p.end) →
+    (answer ≡ true ↔ ts.CanFollowTypeArgumentsInExpression p.generator p.in_async p.no_in
+        p.token.kind (one p).kind p.line)
+canFollowTypeArgumentsInExpression {p} d valid apart =
+    let check = p.token.kind ≡ 102 × p.line ≡ false in
+    let cases : check ⊎ ¬ check = grind in
+    elim cases [
+      | inl h ↦ let v = d.0 h in let a = first {p = p} v.1 in grind only (h, a, v.2)
+      | inr n ↦
+          let h = d.1 n in
+          let f = follows {gen = p.generator} {async = p.in_async} {no_in = p.no_in} {n = (one p).kind} valid n in
+          (λ yes. let v = h.0 yes in f.0 (v.1, v.2), λ yes. let v = f.1 yes in h.1 ((λ x. apart x.0), v.0, v.1))
+    ]
+
+unwrapped : {p : Parser} {t : Token} → Parentheses p t → ¬ (p.token.kind ≡ 21) → t ≡ p.token
+unwrapped start _ = refl
+unwrapped (peel d open-kind _) n = let same = unwrapped d n in absurd (grind only (same, open-kind, n))
+
+pub nextTokenIsNumericOrBigIntLiteral : {p : Parser} {answer : Bool} → Argument p answer → p.token.kind ≡ 41 →
+    (answer ≡ true ↔ ts.NextTokenIsNumericOrBigIntLiteral (one p).kind)
+nextTokenIsNumericOrBigIntLiteral {p} d eq =
+    let same = unwrapped {p = p} d.1 (grind only (eq)) in
+    let v = d.2.1 (grind only (same, eq)) in
+    let a = ((ahead p d.0.end).3 v.0 v.1 v.2).0 in
+    grind only (same, a, v.3)

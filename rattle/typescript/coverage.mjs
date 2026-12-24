@@ -130,7 +130,9 @@ const report = [
   'alone cannot establish equivalence to TypeScript. The file entry currently has this path to a gap',
   'in the inventory — ' + pathToGap('parseSourceFileWorker') + '.', '',
   '## Terminal helper proofs', '',
-  '[TerminalEvidence](specs/TerminalEvidence.antt) covers ' + terminals.size + ' reachable helpers.',
+  '[TerminalEvidence](specs/TerminalEvidence.antt) and [TokenEvidence](specs/TokenEvidence.antt) cover ' +
+    terminals.size + ' reachable helpers.',
+  'The second compares contracts with [token tests](specs/CompilerTokens.antt) read from the compiler.',
   'The table states the result proved for each helper. The production counts above exclude these',
   'separate results. Token spans use significant bytes. Node flags, trivia ownership and compiler',
   'error recovery are outside this comparison. Lookahead uses the supplied context flags.', '',
