@@ -20,19 +20,22 @@ theorem specifier_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   | Err e =>
     cases e
     case Miss =>
-      rw [post.2, WP.spec_ok, Initial.markReply, Initial.choiceReply]
+      rw [post.2, Initial.markReply, Initial.choiceReply]
+      erw [WP.spec_ok]
       apply Delivers.mono (Delivers.forward (owner := .module_specifier) (label := "expression")
         (ih.cursorNode (q := q) .Expression rfl (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1))
       exact fun _ _ hp => dispatch.StagePost.retry ext post.1 hp
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨ext, ?_⟩
     case TooLarge => exact post
     all_goals rw [post]; rfl
   | Ok item =>
     obtain ⟨v, _, tr, hit, rel, tokens⟩ := post
-    rw [hit, WP.spec_ok]
+    rw [hit]
+    erw [WP.spec_ok]
     exact Delivers.done ⟨ext, v, _, _, rfl, Or.inl ⟨item, rfl, rel⟩, tokens⟩
 
 end seedbed_typescript.parser.driver.module_attributes

@@ -28,7 +28,8 @@ private theorem block_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
   have grow := ext.trans more
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow, ?_⟩
     cases e
@@ -58,7 +59,8 @@ theorem assertion_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     show specTokenKind .KwAssert = Full.attributeWord true by rfl] at post
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e
@@ -101,12 +103,14 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rw [Full.moduleAttributesReply, Full.moduleAttributeReply]
     cases e
     case Miss =>
-      rw [post.2, WP.spec_ok, Initial.bindReply, Initial.markReply, Initial.choiceReply]
+      rw [post.2, Initial.bindReply, Initial.markReply, Initial.choiceReply]
+      erw [WP.spec_ok]
       apply Delivers.mono (Delivers.forward (owner := .module_attributes) (label := "assert")
         (ih.node (q := q) .AssertClause rfl (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1))
       exact fun _ _ hp => dispatch.StagePost.retry ext post.1 hp
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨ext, ?_⟩
     case TooLarge => exact post
