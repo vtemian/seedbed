@@ -294,3 +294,7 @@ flow/loop_head__11.tsx	tsx	for_statement.head	loop_head.static_await	19:24
 flow/loop_head__12.tsx	tsx	for_statement.head	loop_head.static_await	pass
 flow/loop_head__13.tsx	tsx	for_statement.head	loop_head.destructured_in	8:11
 flow/loop_head__14.tsx	tsx	for_statement.head	loop_head.destructured_in	pass
+flow/loop_target__1.ts	ts	for_statement.head	loop_target.invalid	4:7
+flow/loop_target__2.ts	ts	for_statement.head	loop_target.invalid	pass
+flow/loop_target__1.tsx	tsx	for_statement.head	loop_target.invalid	4:7
+flow/loop_target__2.tsx	tsx	for_statement.head	loop_target.invalid	pass
