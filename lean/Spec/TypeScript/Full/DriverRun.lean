@@ -100,6 +100,7 @@ def driverRules : Rule → Bool
   | .export_assignment => true
   | .export_default => true
   | .external_module_reference => true
+  | .module_reference => true
   | .attribute_entry => true
   | .import_attributes => true
   | .import_type_attributes => true

@@ -103,6 +103,7 @@ mod mapped_parameter;
 mod member;
 mod member_look;
 mod module_attributes;
+mod module_path;
 mod module_statement;
 mod named_signature;
 mod object_binding;
@@ -216,6 +217,7 @@ enum Next {
 }
 
 enum ModuleFrame {
+    Reference(Request),
     External(module_statement::Lead, usize),
     ExportValue(module_statement::Lead, bool, usize),
 }
@@ -807,6 +809,7 @@ fn enter_types(
         Rule::Node(NodeRule::ExportAssignment) => export_value::start(src, state, inner, true),
         Rule::Node(NodeRule::ExportDefault) => export_value::start(src, state, inner, false),
         Rule::Node(NodeRule::ExternalModuleReference) => external::start(src, state, inner),
+        Rule::Node(NodeRule::ModuleReference) => module_path::start(inner),
         Rule::Node(NodeRule::AttributeEntry) => attribute_entry::start(src, state, inner),
         Rule::Node(NodeRule::ImportAttributes) => import_attributes::start(src, state, inner),
         Rule::Node(NodeRule::ImportTypeAttributes) => import_options::start(src, state, inner),
@@ -1152,6 +1155,7 @@ fn resume_member(src: &[u8], state: &mut Parser, frame: MemberFrame, reply: Repl
 
 fn resume_module(src: &[u8], state: &mut Parser, frame: ModuleFrame, reply: Reply) -> Step {
     match frame {
+        ModuleFrame::Reference(q) => module_path::resume(src, state, q, reply),
         ModuleFrame::External(lead, pos) => external::resume(src, state, lead, pos, reply),
         ModuleFrame::ExportValue(lead, equals, pos) => {
             export_value::resume(src, state, lead, (equals, pos), reply)
