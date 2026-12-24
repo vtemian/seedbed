@@ -32,7 +32,6 @@ theorem ranked : rankedChecks active = ranks ++ rankedChecks DialectCheck.active
       [200 + 0, 200 + 1, 200 + 2, 200 + 3, 200 + 4, 200 + 5, 200 + 6, 200 + 7, 200 + 8] ++
         (rankedChecks DialectCheck.active).map Prod.snd := by decide +kernel
   rw [ranked_at active positions, List.filterMap_append, ← ranked_at DialectCheck.active rfl]
-  congr 1
   simp only [List.filterMap_cons, List.filterMap_nil, indexed]
   rfl
 

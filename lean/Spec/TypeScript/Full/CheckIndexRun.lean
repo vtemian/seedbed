@@ -45,7 +45,7 @@ theorem parameter_bad (p : Node) : (bad p .parameter).isSome =
   | cons x xs ih =>
     cases h : x.kind != .decorator <;>
       simp only [List.find?_cons, List.any_cons, Policy.reject, h, Bool.false_or,
-        Bool.true_or, Bool.false_eq_true, ↓reduceIte] <;> first | exact ih | rfl
+        Bool.true_or] <;> first | exact ih | rfl
 
 def tail (n p : Node) (key : Span) : Problem := do
   if let some q := p.atRole "questionToken" then return (.optional, q.span)

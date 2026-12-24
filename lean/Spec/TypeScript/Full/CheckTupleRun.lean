@@ -32,7 +32,7 @@ theorem array_eq (n : Node) : arrayRest n =
   cases (n.kind == .arrayType)
   · cases (n.kind == .tupleType)
     · cases restWrapper n
-      · simp [Function.comp_def, List.any_eq_true]
+      · simp [Function.comp_def]
       · rfl
     · rfl
   · rfl
