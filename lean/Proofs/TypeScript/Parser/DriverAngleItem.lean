@@ -55,7 +55,7 @@ theorem request_spec (h : s.log.Valid) (ih : Children src depth)
     cases err with
     | Pending target =>
       simp only [resume, resume_type, after_item, ready.saved, reply.2, pending]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨ok, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
@@ -112,7 +112,7 @@ theorem request_spec (h : s.log.Valid) (ih : Children src depth)
       obtain ⟨done, last, marks, entry, rel, log⟩ := post
       have remaining := Full.commaEntry_remaining move ready.bound bound hit entry
       have saved := ready.advance (more.trans advanced) (more := tr.append marks) rel
-        (by simp [log, tokens, Initial.Derivation.append])
+        (by simp [log, tokens])
       rw [entry]
       simp only [Full.prependReply_append, rel.2.2.2.2.1]
       rw [← rel.2.1]

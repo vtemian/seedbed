@@ -35,7 +35,7 @@ private theorem hole_spec (ready : Ready src s t depth ctx head items first)
     exact ⟨ready.ext.trans more, Or.inl size⟩
   simp only [core.result.Result.Insts.CoreOpsTry.branch]
   have ext := ready.ext.trans more
-  step with trace.Trace.trace_push_spec u.log comma more.2.1 as ⟨r, log, push⟩
+  step with trace.Trace.push_entries u.log comma more.2.1 as ⟨r, log, push⟩
   rcases push with ⟨rfl, rfl, max⟩ | ⟨rfl, hv, _, ht⟩
   · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     exact ⟨ext, Or.inr (max ▸ (show u.log.live.val ≤ u.log.slots.val.length from more.2.1))⟩
