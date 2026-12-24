@@ -785,7 +785,7 @@ theorem coverage.parse_negative : ∀ (src : Slice U8) (s : parser.full.Parser)
       parser.dispatch.StagePost (parser.dispatch.UnitRel q.pos.val) s r out
         (Initial.negativeReply q.pos.val
           (Initial.run Full.stage (specSource src) q.depth.val (parser.rule.decode d) ctx q.pos.val)) ∧
-      out.log.tokens = s.log.tokens ∧ out.log.live = s.log.live ⦄ :=
+      out.log.entries = s.log.entries ∧ out.log.live = s.log.live ⦄ :=
   @parser.dispatch.parse_negative_spec
 
 open Spec.TypeScript in
