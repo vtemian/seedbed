@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -426,6 +426,25 @@ test('compiler list stops include EOF, fallthrough, inverted tests and lookahead
   assert.throws(() => listCases(replace('isListElement2', 'case 26 /* Count */', 'case 27 /* Count */')), /Incomplete parsing contexts/)
 })
 
+test('optional annotation and initializer require the exact compiler child calls', () => {
+  const parser = parserFunctions()
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    const file = ts.createSourceFile('changed.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return optionalProductions(new Map(parser).set(name, file.statements[0]))
+  }
+  const ty = 'parseTypeAnnotation'
+  const init = 'parseInitializer'
+  assert.deepEqual(optionalProductions(parser), { colon: 59, equals: 64 })
+  assert.equal(change(ty, '59', '60').colon, 60)
+  assert.equal(change(init, '64', '65').equals, 65)
+  assert.throws(() => change(ty, 'parseOptional', 'parseExpected'), /optional production/)
+  assert.throws(() => change(ty, 'parseType()', 'parseType(false)'), /optional production/)
+  assert.throws(() => change(init, 'true', 'false'), /optional production/)
+  assert.throws(() => change(init, 'void 0', 'parseType()'), /optional production/)
+})
+
 test('variable lists distinguish binding starts from contextual of lookahead', () => {
   const parser = parserFunctions()
   function change(name, from, to) {
@@ -454,7 +473,7 @@ test('variable lists distinguish binding starts from contextual of lookahead', (
   assert.equal(change('parseVariableDeclaration', '54', '55').declaration.bang, 55)
   assert.throws(() => change('parseVariableDeclaration', '!scanner2', 'scanner2'), /variable declaration/)
   assert.throws(() => change('parseIdentifierOrPattern', 'parseObjectBindingPattern', 'other'), /variable patterns/)
-  assert.throws(() => change('parseInitializer', 'true', 'false'), /variable initializer/)
+  assert.throws(() => change('parseInitializer', 'true', 'false'), /optional production parseInitializer/)
   assert.throws(() => change('parsingContextErrors', 'Variable_declaration_expected', 'other'), /variable list error/)
 })
 

@@ -379,6 +379,25 @@ function stopTest(parser, name, test) {
   return { tokens: tokenAlternatives(test) }
 }
 
+export function optionalProductions(parser) {
+  function token(name, call) {
+    const branch = singleReturn(parser.get(name).body.statements)
+    if (!ts.isConditionalExpression(branch) || !ts.isCallExpression(branch.condition) ||
+        branch.condition.expression.getText() !== 'parseOptional' || branch.condition.arguments.length !== 1 ||
+        !ts.isNumericLiteral(branch.condition.arguments[0]) || branch.whenFalse.getText() !== 'void 0') {
+      throw Error('Unexpected optional production ' + name)
+    }
+    checkCompilerCode('optional production ' + name, [branch.whenTrue], call)
+    const value = Number(branch.condition.arguments[0].text)
+    if (value > ts.SyntaxKind.LastToken) throw Error('Expected optional token')
+    return value
+  }
+  return {
+    colon: token('parseTypeAnnotation', 'parseType()'),
+    equals: token('parseInitializer', 'parseAssignmentExpressionOrHigher(true)')
+  }
+}
+
 function variableProduction(parser, id, list) {
   const k = ts.SyntaxKind
   const flags = ts.NodeFlags
@@ -427,10 +446,8 @@ function variableProduction(parser, id, list) {
     const initializer = isInOrOfKeyword(token()) ? void 0 : parseInitializer();
     const node = factoryCreateVariableDeclaration(name, exclamationToken, type, initializer);
     return withJSDoc(finishNode(node, pos), hasJSDoc);`)
-  checkCompilerCode('variable annotation', body('parseTypeAnnotation'),
-    `return parseOptional(${k.ColonToken}) ? parseType() : void 0;`)
-  checkCompilerCode('variable initializer', body('parseInitializer'),
-    `return parseOptional(${k.EqualsToken}) ? parseAssignmentExpressionOrHigher(true) : void 0;`)
+  const { colon, equals } = optionalProductions(parser)
+  if (colon !== k.ColonToken || equals !== k.EqualsToken) throw Error('Unexpected variable punctuation')
   const errors = tokenSwitch(body('parsingContextErrors')[0], 'context')
   checkCompilerCode('variable list error', errors.get(id), `
     return isKeyword(token()) ?

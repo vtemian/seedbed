@@ -143,5 +143,11 @@ abbrev pub VariableError : ℕ → ℕ → Type 0
 VariableError k code = let keyword = 83 ≤ k × k ≤ 166 in
     (keyword × code ≡ 1389) ⊎ (¬ keyword × code ≡ 1134)
 
+abbrev pub AnnotationStart : ℕ → Type 0
+AnnotationStart k = k ≡ 59
+
+abbrev pub InitializerStart : ℕ → Type 0
+InitializerStart k = k ≡ 64
+
 abbrev pub DocStar : Bool → Bool → ℕ → Type 0
 DocStar enabled line k = enabled ≡ true × line ≡ true × k ≡ 42
