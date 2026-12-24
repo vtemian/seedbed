@@ -43,9 +43,9 @@ theorem prefetch_spec (src : reader.Input) (s : full.Parser) (context : full.Con
       show specTokenKind .Star = .star by rfl]
     by_cases star : specTokenKind next.kind = .star
     case neg =>
-      simp only [star, Bool.false_eq_true, ↓reduceIte, false_and, Std.bind_ok, WP.spec_ok]
+      simp only [star, ↓reduceIte, false_and, WP.spec_ok]
       exact ⟨.refl h, _, _, _, rfl, ⟨rfl, rfl⟩, by simp⟩
-    simp only [star, true_and, ↓reduceIte, Std.bind_ok]
+    simp only [star, true_and, ↓reduceIte]
     cases (specToken next).precedingLineBreak with
     | false =>
       simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
