@@ -53,7 +53,8 @@ private theorem Ready.emit (h : Ready src s t head ctx id bang ty first)
         let node := output head i ending
         let value := Full.classFieldValue ctx id (head.questionNode ctx) bang ty v ending.val
         have span : value.span = specSpan node.span := by
-          simp only [value, Full.classFieldValue, Full.Node.inContext, Full.Node.span, h.binding.2.1]
+          change (⟨id.span.start, ending.val⟩ : Span) = _
+          rw [h.binding.2.1]
           rfl
         have decode : full.decodeNode (specSource src) (full.decode (specSource src) out.nodes.val)
             node = some value := by

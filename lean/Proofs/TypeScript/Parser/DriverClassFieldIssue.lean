@@ -38,17 +38,21 @@ theorem Ready.issue_spec (h : Ready src s t head ctx id bang ty first)
   have init := none_eq hi
   have ending := termination_eq id.span.stop (specToken x)
   simp only [issue, Full.fieldIssue, probe, selected, groups_static.Query.kind, check, init, line,
-    kind_eq, jump.ends_statement_eq, ending, Std.bind_ok, WP.spec_ok,
+    kind_eq, jump.ends_statement_eq, ending, Std.bind_ok,
     show (specToken x).kind = specTokenKind x.kind by rfl,
     show specTokenKind .LeftParen = .leftParen by rfl, show specTokenKind .At = .at by rfl]
+  have same (a b : TokenKind) : decide (a = b) = (a == b) :=
+    Bool.eq_iff_iff.mpr (decide_eq_true_iff.trans beq_iff_eq.symm)
+  rw [same, same]
+  have span : id.span.start = head.binding.span.start.val := by rw [h.binding.2.1]; rfl
+  rw [span, show (specToken x).span.start = x.span.start.val by rfl]
   cases ctx.flags.typeProbe
-  case true => rfl
-  by_cases paren : specTokenKind x.kind = .leftParen
-  · simp [paren]
-  by_cases atSign : specTokenKind x.kind = .at <;>
-    cases (specToken x).precedingLineBreak <;> simp [paren, atSign] <;>
-    cases (id.kind == .identifier) <;> cases ty.isNone <;> cases v.isNone <;>
-    cases (Initial.termination .statement 0 (specToken x)).isSome <;>
-    simp [h.binding.2.1, specSpan]
+  case true => erw [WP.spec_ok]; rfl
+  cases (specTokenKind x.kind == .leftParen)
+  case true => erw [WP.spec_ok]; rfl
+  cases (specTokenKind x.kind == .at) <;> cases (specToken x).precedingLineBreak
+  all_goals try (erw [WP.spec_ok]; rfl)
+  all_goals cases (id.kind == .identifier) <;> cases ty.isNone <;> cases v.isNone <;>
+    cases (Initial.termination .statement 0 (specToken x)).isSome <;> erw [WP.spec_ok] <;> rfl
 
 end seedbed_typescript.parser.driver.class_field
