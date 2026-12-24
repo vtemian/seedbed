@@ -21,9 +21,10 @@ private theorem publish_fresh {src : Source} {s : full.Parser} {n : full.Node} {
   unfold publish
   apply WP.spec_bind (full.Parser.push_spec s n h32)
   rintro ⟨r, out⟩ (⟨rfl, rfl, size⟩ | ⟨id, rfl, hi, _, hm, ht, hn⟩)
-  · simp only [failed, Std.bind_ok, WP.spec_ok]
+  · simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     exact ⟨.refl h, rfl, Or.inl ⟨rfl, size⟩⟩
-  rw [WP.spec_ok]
+  erw [WP.spec_ok]
   refine ⟨⟨hm, ht ▸ h, ?_, by simp [ht]⟩, ht, Or.inr ⟨_, rfl, ⟨rfl, span, ?_⟩, ?_⟩⟩
   · rw [hn]
     exact List.prefix_append ..
@@ -75,18 +76,18 @@ theorem published {src : reader.Input} {s u : full.Parser} {q : full.Request}
   unfold cursor.publish
   apply WP.spec_bind (publish_fresh ext.2.1 h32 decode span)
   rintro ⟨step, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, rel, found⟩)⟩
-  · simp only [cursor.carry, Std.bind_ok, WP.spec_ok]
-    exact Delivers.done ⟨ext.trans more, Or.inl size⟩
-  simp only [cursor.carry, cursor.done]
+  · simp [cursor.carry]
+    apply Delivers.done
+    exact ⟨ext.trans more, Or.inl size⟩
   by_cases eq : p.span.stop = ty.stop
-  · simp only [ite_eq_left eq, Std.bind_ok, WP.spec_ok]
+  · simp [cursor.carry, cursor.done, eq]
     apply Delivers.done
     refine ⟨ext.trans more, value, _, tr, rfl, ⟨Or.inl ⟨p, rfl, ?_, rel.2⟩,
       p, n, _, _, Or.inl rfl, found, rfl⟩, ?_⟩
     · rw [eq]
     · rw [same]
       exact tokens
-  simp only [ite_eq_right eq, Std.bind_ok, WP.spec_ok]
+  simp [cursor.carry, cursor.done, eq]
   apply Delivers.done
   refine ⟨ext.trans more, value, _, tr, rfl, ⟨Or.inr ⟨⟨p, ty.stop, rfl, rfl, rfl, rel.2⟩,
     ?_, ?_, valid.bound⟩, p, n, _, _, Or.inr ⟨_, rfl⟩, found, rfl⟩, ?_⟩
