@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, ◌+◌
+from Prim.Native.Nat use ℕ, suc, ◌+◌
 from ml.Base.Data use Bool, true, false
 from ml.Proofs.Parser.FirstRound use t_primary-subscript-eq_def
 from ml.Proofs.Parser.StarTargetTotal use subscript-target-eq_def
@@ -18,7 +18,7 @@ from Rattle.seedbed_python.specs.SingleNode use Cases, read, scan
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
 from Rattle.seedbed_python.specs.Subscript use Open, Body, bracket, sliced, slice_call
-from Rattle.seedbed_python.specs.TargetCalls use Seed, Next
+from Rattle.seedbed_python.specs.TargetStart use Seed, Next
 from Rattle.seedbed_python.specs.TargetGrowth use Input
 from Rattle.seedbed_python.specs.TargetLookahead use Check, test, check
 from RattleGenerated.Prelude use List
@@ -79,7 +79,7 @@ abbrev pub end_rule : model.ExprContext → Rule
 end_rule k src s p b = subscript-target src s p b k
 
 abbrev pub Required : ℕ → Domain
-Required n = NextAt parse_t_primary (Input n) (Open n)
+Required n = NextAt parse_t_primary (Input n) (Open (suc n))
 
 abbrev pub Target : List ℕ → Parser → Parser → ℕ → ℕ → rt.tree-ExprContext → NativeStep → Type 0
 Target xs old new i d ctx r = (k : model.ExprContext) → ctx ≡ project.tree-ExprContext k →
@@ -90,4 +90,4 @@ pub target_subscript : (xs : List ℕ) (old new : Parser) (i d : ℕ) (ctx : rt.
       (Body (Done false ctx new i d r) xs new d r)) →
     Target xs old new i d ctx r
 target_subscript xs old new i d ctx r h k context n = field false k ctx context (Input n) (end_rule k)
-    (λ l src s p b. subscript-target-eq_def src s p b k l) xs old new i d r (h n) n
+    (λ l src s p b. subscript-target-eq_def src s p b k l) xs old new i d r (h n) (suc n)

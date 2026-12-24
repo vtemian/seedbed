@@ -112,3 +112,20 @@ mod _ (key : Memoized) where
         end_loop choice new out state done tag ready src s p b bytes st pos budget =
             core.end_growth Only xs old i d name mid best j t (track tag ready).0 put test next v
                 (child choice tag ready) new out state done src s p b key refl bytes st pos budget tag
+
+mod _ (key : Memoized) (A B : Domain) (xs : List ℕ) (i d : ℕ) (name : Tag)
+    (C D : Domain) (first : (s : Parser) → A xs s i d → C xs s i d)
+    (later : (s : Parser) → B xs s i d → D xs s i d) where
+  pub map_tail : (fuel : ℕ) (mid : Parser) (best : Memo) (j : ℕ) →
+      Tail key A B xs i d name fuel mid best j → Tail key C D xs i d name fuel mid best j
+  map_tail zero mid best j h = h
+  map_tail (suc fuel) mid best j h = λ t put eq running.
+      let a = h t put eq running in
+      ((λ fresh.
+          let q = a.0 fresh in
+          (first t q.0, λ u z done more.
+              map_tail fuel u (rt.Matched z.value z.end) z.end (q.1 u z done more))),
+       (λ next.
+          let q = a.1 next in
+          (later t q.0, λ u z done more.
+              map_tail fuel u (rt.Matched z.value z.end) z.end (q.1 u z done more))))

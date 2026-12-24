@@ -14,7 +14,7 @@ from Rattle.seedbed_python.specs.SliceChoice use named
 from Rattle.seedbed_python.specs.ChildNode use Depth
 from Rattle.seedbed_python.specs.Dotted use Left
 from Rattle.seedbed_python.specs.Guarded use Domain
-from Rattle.seedbed_python.specs.GuardedGrowth use Track, Grow, Tail
+from Rattle.seedbed_python.specs.GuardedGrowth use Track, Grow, Tail, map_tail
 from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoRead use Get
 from Rattle.seedbed_python.specs.Ordered use Evidence
@@ -64,7 +64,7 @@ mod _ (n : ℕ) (xs : List ℕ) where
               let c = b.0 m eq opener in
               (n, (c.0, λ t miss. named n xs t (i + 1) m (c.1 t miss)))), b.1))
 
-  lift : (i d : ℕ) (s : Parser) → nested.Allowed (roll n) n xs s i d → Allowed xs s i d
+  pub lift : (i d : ℕ) (s : Parser) → nested.Allowed (roll n) n xs s i d → Allowed xs s i d
   lift i d s h b depth =
       let a = h b depth in
       (a.0, λ mid eq. parens mid i b (a.1 mid eq),
@@ -93,17 +93,7 @@ mod _ (xs : List ℕ) (i d : ℕ) where
     extend : (fuel : ℕ) (mid : Parser) (best : rt.parser-Memo) (j : ℕ) →
         Tail primary A (Progress A (Open n)) xs i d rt.Primary fuel mid best j →
         Tail primary Allowed (Later n) xs i d rt.Primary fuel mid best j
-    extend zero mid best j h = h
-    extend (suc fuel) mid best j h = λ t put eq running.
-        let a = h t put eq running in
-        ((λ fresh.
-            let q = a.0 fresh in
-            (to_atom t q.0, λ u z done more.
-                extend fuel u (rt.Matched z.value z.end) z.end (q.1 u z done more))),
-         (λ next.
-            let q = a.1 next in
-            (later t q.0, λ u z done more.
-                extend fuel u (rt.Matched z.value z.end) z.end (q.1 u z done more))))
+    extend = map_tail primary A (Progress A (Open n)) xs i d rt.Primary Allowed (Later n) to_atom later
 
 mod _ (w : Memoized) (P : ℕ → Domain) where
   abbrev pub ActiveAt : List ℕ → Parser → ℕ → ℕ → Tag → Parser → rt.parser-Memo → ℕ → Type 0

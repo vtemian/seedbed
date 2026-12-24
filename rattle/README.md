@@ -1238,9 +1238,11 @@ can still fail on depth before inspecting that token.
 `linked/TargetGrowth.antt` connects `parse_t_primary` to the same
 growth loop as expression primaries. A fresh entry starts with
 the target atom when the remaining budget is positive. Each later
-round uses the target dispatch with the same slice index. The
-condition on each round applies after writing the current best
-match and testing for an early stop. A cache hit skips the loop.
+round uses the target dispatch. `linked/TargetStart.antt` supplies
+the same expression index to displays, intermediate subscripts
+and the final subscript. `GuardedGrowth.map_tail` carries both
+entry and dispatch conditions through each advancing iteration
+after the memo write and early stop test. A cache hit skips the loop.
 
 `linked/TargetFinal.antt` uses that entry for both final suffixes.
 After an attribute miss it retries the subscript at the original
