@@ -1,3 +1,10 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadGrowth
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadPunctuation
+import Spec.TypeScript.Full.ReadStage
+import Spec.TypeScript.Full.ReadStructural
+import Spec.TypeScript.Full.ReadValidity
 import Spec.TypeScript.Full.StatementStartRun
 import Spec.TypeScript.Full.PunctuationEval
 import Spec.TypeScript.Full.DecoratorListRun
@@ -7,22 +14,22 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-variable {src : Source} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
 
 theorem incremental_statement_item_bound
-    (ready : run (incremental driverRules) src d .statement_list_item ctx pos ≠ .fail .exhausted)
-    (clean : ∀ e, run (incremental driverRules) src d .statement_list_item ctx pos ≠ .fail (.lexical e)) :
-    pos ≤ src.length := by
-  cases hs : scan src pos .normal ctx.mode with
+    (ready : Read.run (incremental driverRules) src d .statement_list_item ctx pos ≠ .fail .exhausted)
+    (clean : ∀ e, Read.run (incremental driverRules) src d .statement_list_item ctx pos ≠ .fail (.lexical e)) :
+    pos ≤ src.bytes.length := by
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | ok t =>
-    have bounds := (scan_valid hs).1.1.bounds
+    have bounds := (Read.scan_valid (src := src) hs).1.1.bounds
     exact Nat.le_trans bounds.1 bounds.2
   | error e =>
     specialize clean e
     cases d with
     | zero => exact False.elim (ready rfl)
     | succ d =>
-      have allowed : statementAllowed src ctx pos = true := by simp [statementAllowed, modifierPair, hs]
+      have allowed : statementAllowed src ctx pos = true := by simp [statementAllowed, Read.modifierPair, hs]
       rw [run_incremental_statement_list_item _ rfl, ite_eq_left allowed] at ready clean
       cases d with
       | zero => exact False.elim (ready rfl)
@@ -31,11 +38,11 @@ theorem incremental_statement_item_bound
         cases d with
         | zero => exact False.elim (ready rfl)
         | succ d =>
-          have empty : run (incremental driverRules) src (d + 1) .empty_statement ctx pos =
+          have empty : Read.run (incremental driverRules) src (d + 1) .empty_statement ctx pos =
               .fail (.lexical e) := by
-            have eq : run (incremental driverRules) src (d + 1) .empty_statement =
-                run grammar src (d + 1) .empty_statement := incremental_available rfl
-            rw [eq, run_empty_statement, hs]
+            have eq : Read.run (incremental driverRules) src (d + 1) .empty_statement =
+                Read.run grammar src (d + 1) .empty_statement := Read.incremental_available rfl
+            rw [eq, Read.run_empty_statement, hs]
             rfl
           apply False.elim
           apply clean
@@ -44,23 +51,23 @@ theorem incremental_statement_item_bound
           rfl
 
 theorem statementItem_progress {v : Node} {stop : Nat} {tr : Derivation}
-    (hit : run (incremental driverRules) src d .statement_list_item ctx pos = .hit v stop tr) :
-    pos < stop ∧ stop ≤ src.length :=
-  incremental_progress (r := .statement_list_item) rfl
+    (hit : Read.run (incremental driverRules) src d .statement_list_item ctx pos = .hit v stop tr) :
+    pos < stop ∧ stop ≤ src.bytes.length :=
+  Read.incremental_progress (r := .statement_list_item) rfl
     (incremental_statement_item_bound (ctx := ctx) (d := d)
       (by rw [hit]; simp) (by intro e; rw [hit]; simp)) hit
 
 theorem run_incremental_statement_list (d : Nat) (on : extra .statement_list = true) :
-    run (incremental extra) src (d + 1) .statement_list ctx pos =
+    Read.run (incremental extra) src (d + 1) .statement_list ctx pos =
       markReply .statement_list "items" pos
-        (decoratorRest (run (incremental extra) src d .statement_list_item ctx)
-          pos pos [] (src.length - pos + 1)) := by
-  rw [run, incremental_step (body := statementList) on rfl]
-  change eval src (run (incremental extra) src d) ctx pos statementList = _
-  rw [statementList, eval_tag, ite_eq_left (by rfl)]
-  simp only [eval_map, eval_seq, eval_ref, eval_here, eval_many, bindReply_assoc,
+        (decoratorRest (Read.run (incremental extra) src d .statement_list_item ctx)
+          pos pos [] (src.bytes.length - pos + 1)) := by
+  rw [Read.incremental_step (body := statementList) on rfl (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos statementList = _
+  rw [statementList, Doc.eval_tag, ite_eq_left (by rfl)]
+  simp only [Doc.eval_map, Doc.eval_seq, Doc.eval_ref, Doc.eval_here, Doc.eval_many, bindReply_assoc,
     bindReply_pure, decoratorRest]
-  cases gather (run (incremental extra) src d .statement_list_item ctx) pos (src.length - pos + 1) <;>
+  cases gather (Read.run (incremental extra) src d .statement_list_item ctx) pos (src.bytes.length - pos + 1) <;>
     simp [bindReply, Derivation.append]
 
 end Spec.TypeScript.Full
