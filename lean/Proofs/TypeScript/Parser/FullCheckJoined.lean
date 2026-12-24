@@ -30,12 +30,13 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
     intro b a previous
     rw [Full.runRanked_eq]
     exact earlier_spec previous rel.dialect
-  have joined := (operators_spec rel.operators).append ((tuples_spec rel.tuples).append
-    ((indices_spec (env := env) (v := v) rel.indices).append tail))
+  have op := @operators_spec env v _ rel.operators
+  have tuple := @tuples_spec env v _ rel.tuples
+  have idx := @indices_spec env v _ rel.indices
   simp only [Full.JoinedCheck.ranked, List.append_assoc]
   intro b a previous
   rw [merge_local]
-  exact joined previous
+  exact (op.append (tuple.append (idx.append tail))) previous
 
 variable {src : Slice U8} {x : SourceFile}
 
@@ -76,6 +77,7 @@ theorem group_sound (all : check_view.Complete (specSource src) x)
         merge_local := by
       apply WP.spec_mono (candidates_spec all node path env bytes kind)
       exact fun _ valid => merge_local_spec valid
-    exact ready.implements
+    intro b a previous
+    exact ready.implements previous
 
 end seedbed_typescript.parser.full.checked
