@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.GenericHead as generic_head };
 ghost { use Rattle.seedbed_typescript.specs.ListDecision as decisions };
 ghost { use Rattle.seedbed_typescript.specs.AnnotationProduction as typed_annotation };
 ghost { use Rattle.seedbed_typescript.specs.ConstituentAgreement as constituent_test };
@@ -138,6 +139,7 @@ fn parse_assertion(p: &mut Parser, mark: Mark) -> Step
 #[total]
 fn type_parameter_head(p: &mut Parser) -> Step
     ensures derivation { sigs.TypeParameterHead p.old p.new result }
+    ensures choice { generic_head.Checked 256 p.old p.new result }
     ensures compiler { result ≡ Ok tt → generic_schema.Head 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }

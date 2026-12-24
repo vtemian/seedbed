@@ -129,6 +129,7 @@ pub mod ParameterGuard
 pub mod ParameterLists
 pub mod ConstraintRules
 pub mod GenericRules
+pub mod GenericHead
 pub mod CallableRules
 pub mod HeaderRules
 pub mod Signatures

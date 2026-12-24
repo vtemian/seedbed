@@ -87,7 +87,7 @@ parse_annotation	composition	derivation=Types.AnnotationMode,run=Links.Run,choic
 parse_return_annotation	composition	derivation=Types.Annotation,run=Links.Run	ReturnDriver.annotate
 parse_return_type	composition	derivation=Links.Return,compiler=TypeAgreement.Returned	ReturnDriver.total
 parse_assertion	composition	derivation=Links.Assertion,compiler=TypeAgreement.AssertionType	ReturnDriver.assertion
-type_parameter_head	composition	derivation=Signatures.TypeParameterHead,compiler=GenericAgreement.Head	GenericHeadDriver.total
+type_parameter_head	composition	derivation=Signatures.TypeParameterHead,compiler=GenericAgreement.Head,choice=GenericHead.Checked	GenericHeadDriver.total
 constraint_value	composition	derivation=Links.ConstraintValue,compiler=ConstraintAgreement.Meaning	ConstraintDriver.total
 expression_constraint	composition	derivation=Links.ExpressionConstraint,compiler=GenericTailAgreement.Fallback	DefaultDriver.total
 type_parameter_tail	composition	derivation=Links.GenericTail,compiler=GenericTailAgreement.Meaning	DefaultDriver.parameter

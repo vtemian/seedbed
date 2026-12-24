@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.GenericHead 256 as generic-head
 use Rattle.seedbed_typescript.specs.InitializerProduction as assigned-value
 use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
 use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
@@ -1387,3 +1388,18 @@ pub parser-declaration-initializer-returns-clause-run :
     needs.parser-declaration-initializer-returns-clause-run-goal
 parser-declaration-initializer-returns-clause-run known =
     (parser-declaration-initializer-returns-clause-derivation known).1
+
+pub parser-types-type_parameter_head-returns-then-not-context_name-clause-choice :
+    needs.parser-types-type_parameter_head-returns-then-not-context_name-clause-choice-goal
+parser-types-type_parameter_head-returns-then-not-context_name-clause-choice known =
+    generic-head.actual (parser-types-type_parameter_head-returns-then-not-context_name-clause-derivation known)
+
+pub parser-types-type_parameter_head-returns-in_err-progress-clause-choice :
+    needs.parser-types-type_parameter_head-returns-in_err-progress-clause-choice-goal
+parser-types-type_parameter_head-returns-in_err-progress-clause-choice known =
+    generic-head.actual (parser-types-type_parameter_head-returns-in_err-progress-clause-derivation known)
+
+pub parser-types-type_parameter_head-returns-clause-choice :
+    needs.parser-types-type_parameter_head-returns-clause-choice-goal
+parser-types-type_parameter_head-returns-clause-choice known =
+    generic-head.actual (parser-types-type_parameter_head-returns-clause-derivation known)

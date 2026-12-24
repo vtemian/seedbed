@@ -82,7 +82,7 @@ look (found _ tok _) = raw tok
 pub read : {s : List ℕ} {i : ℕ} {t : Token} {mode line : Bool} → doc.Read s i mode t line → Kind t.kind
 read d = look (doc.physical d).3
 
-following : {s : List ℕ} {a b : Token} {mode line : Bool} → Following s a mode b line → Kind b.kind
+pub following : {s : List ℕ} {a b : Token} {mode line : Bool} → Following s a mode b line → Kind b.kind
 following (scanned d _) = read d
 following (octal d _ _ _ eq) = grind only (read d, eq)
 

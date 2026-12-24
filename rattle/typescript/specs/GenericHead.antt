@@ -1,0 +1,87 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, ◌↔◌, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+mod GenericHead (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Reject, Emit, issue
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind, following
+from Rattle.seedbed_typescript.specs.CompilerLists use StopTypeParameters
+from Rattle.seedbed_typescript.specs.ListDecision cap use Parameter
+from Rattle.seedbed_typescript.specs.ModifierRules cap use ModifierWithConst
+from Rattle.seedbed_typescript.specs.Prediction use ContextIdentifier
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+use Rattle.seedbed_typescript.specs.GenericRules cap as impl
+
+abbrev pub Active : Parser → Type 0
+Active a = Kind a.token.kind × ¬ (a.token.kind ≡ ts.genericClose)
+
+pub data Modifiers (a : Parser) : Parser → Bool → Type 0 where
+    first : Parameter a → Modifiers a a false
+    append : {p q : Parser} {seen next : Bool} →
+        Modifiers a p seen → ModifierWithConst p true → ¬ (seen ≡ true × p.token.kind ≡ 126) →
+        Emit p.token.kind p q → ((next ≡ true) ↔ ((seen ≡ true) ⊎ (p.token.kind ≡ 126))) →
+        p.token.start < q.token.start → Modifiers a q next
+
+pub started : {a p : Parser} {seen : Bool} → Modifiers a p seen → Parameter a
+started (first h) = h
+started (append pre _ _ _ _ _) = started pre
+
+name-kind : {a p : Parser} {seen : Bool} → Active a → Modifiers a p seen → Kind p.token.kind
+name-kind h (first _) = h.0
+name-kind _ (append _ _ _ d _ _) = following d.0.1
+
+abbrev pub Identifier : Parser → Parser → Step → Type 0
+Identifier p b r = ContextIdentifier p b r ×
+    ((r ≡ Ok tt) ↔ ts.Name p.generator p.in_async p.token.kind)
+
+identify : {a p b : Parser} {seen : Bool} {r : Step} →
+    Active a → Modifiers a p seen → ContextIdentifier p b r → Identifier p b r
+identify {r = Ok _} h pre d = (d, grind only (d.0, name-kind h pre))
+identify {r = Err _} h pre d = (d, grind only (d.0, name-kind h pre))
+
+pub data Meaning (a : Parser) : Parser → Step → Type 0 where
+    terminated : {b : Parser} {e : Diagnostic} → ¬ (Parameter a) → StopTypeParameters a.token.kind →
+        Reject ts.expectedError a b e → Meaning a b (Err e)
+    invalid : {b : Parser} {e : Diagnostic} → ¬ (Parameter a) → ¬ (StopTypeParameters a.token.kind) →
+        Reject ts.typeParameterError a b e → Meaning a b (Err e)
+    stalled : {p b : Parser} {seen : Bool} {e : Diagnostic} → Modifiers a p seen →
+        impl.GenericStep p seen b → b.token.start ≤ p.token.start → e ≡ issue b.token 1128 → Meaning a b (Err e)
+    named : {p b : Parser} {seen : Bool} {r : Step} → Modifiers a p seen →
+        ModifierWithConst p false ⊎ (seen ≡ true × p.token.kind ≡ 126) →
+        Identifier p b r → Meaning a b r
+
+modifiers : {a p : Parser} {seen : Bool} → Active a → impl.GenericPrefix a p seen → Modifiers a p seen
+modifiers h (impl.start-generic d) = first (grind only (h.0, d))
+modifiers h (impl.add-modifier pre d eq lt) = append (modifiers h pre) d.0 d.1 d.2 eq lt
+
+prefix : {a p : Parser} {seen : Bool} → Active a → Modifiers a p seen → impl.GenericPrefix a p seen
+prefix h (first d) = impl.start-generic (grind only (d, h.0))
+prefix h (append pre matched fresh token eq lt) = impl.add-modifier (prefix h pre) (matched, fresh, token) eq lt
+
+pub forward : {a b : Parser} {r : Step} → Active a → impl.TypeParameterHead a b r → Meaning a b r
+forward {a} h (impl.invalid-generic bad end other) =
+    let absent : ¬ (Parameter a) = grind only (bad, h.0) in
+    let cases : StopTypeParameters a.token.kind ⊎ ¬ (StopTypeParameters a.token.kind) = grind in
+    elim cases [
+      | inl stop ↦ terminated absent stop (end (grind only (absent, h.1, stop)))
+      | inr more ↦ invalid absent more (other (grind only (more)))
+    ]
+forward h (impl.stalled-generic pre d le e) = stalled (modifiers h pre) d le e
+forward h (impl.generic-name pre end id) =
+    let mods = modifiers h pre in
+    named mods end (identify h mods id)
+
+pub reverse : {a b : Parser} {r : Step} → Active a → Meaning a b r → impl.TypeParameterHead a b r
+reverse h (terminated absent stop d) =
+    impl.invalid-generic (grind only (absent, h.0)) (λ _. d) (λ bad. absurd (grind only (absent, stop, bad, h.1)))
+reverse h (invalid absent other d) =
+    impl.invalid-generic (grind only (absent, h.0)) (λ end. absurd (grind only (other, end))) (λ _. d)
+reverse h (stalled pre d le e) = impl.stalled-generic (prefix h pre) d le e
+reverse h (named pre end id) = impl.generic-name (prefix h pre) end id.0
+
+pub agreement : {a b : Parser} {r : Step} → Active a → (impl.TypeParameterHead a b r ↔ Meaning a b r)
+agreement h = (forward h, reverse h)
+
+abbrev pub Checked : Parser → Parser → Step → Type 0
+Checked a b r = Active a → Meaning a b r
+
+pub actual : {a b : Parser} {r : Step} → impl.TypeParameterHead a b r → Checked a b r
+actual d h = forward h d
