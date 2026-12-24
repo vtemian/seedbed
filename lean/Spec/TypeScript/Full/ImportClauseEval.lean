@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.CallEval
 
 namespace Spec.TypeScript.Full
@@ -17,37 +19,37 @@ theorem Node.importClause_fields (span : Span) :
         (.optional name (.optional names .nil)))) := by
   cases phase <;> rfl
 
-private theorem phaseNegative_hit {a : Body .import_clause Token}
-    (hit : eval src call ctx pos (.negative a) = .hit () stop tr) :
+private theorem phaseNegative_hit {src : Read.Input} {a : Body .import_clause Token}
+    (hit : Doc.eval src.entry src.bytes call ctx pos (.negative a) = .hit () stop tr) :
     stop = pos ∧ tr = {} := by
-  rw [eval_negative] at hit
+  rw [Doc.eval_negative] at hit
   simp only [negativeReply] at hit
   split at hit <;> grind
 
-theorem importPhase_hit {t : Token} (hs : scan src pos .normal ctx.mode = .ok t)
-    (hit : eval src call ctx pos (importPhase (r := .import_clause) phase) = .hit () stop tr) :
+theorem importPhase_hit {src : Read.Input} {t : Token} (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t)
+    (hit : Doc.eval src.entry src.bytes call ctx pos (importPhase (r := .import_clause) phase) = .hit () stop tr) :
     match phase.token with
     | none => stop = pos ∧ tr = {}
     | some kind => t.kind = kind ∧ stop = t.span.stop ∧ tr = { tokens := [t] } := by
   cases phase with
   | ordinary => exact phaseNegative_hit hit
   | typeOnly =>
-    obtain ⟨_, hm, _⟩ := eval_map_hit.mp hit
-    obtain ⟨⟨kw, ⟨⟩⟩, hp, _⟩ := eval_map_hit.mp hm
-    obtain ⟨_, _, _, hk, hl, rfl⟩ := eval_seq_hit.mp hp
-    obtain ⟨hkw, kind, rfl, rfl⟩ := normalToken_hit hk
+    obtain ⟨_, hm, _⟩ := Doc.eval_map_hit.mp hit
+    obtain ⟨⟨kw, ⟨⟩⟩, hp, _⟩ := Doc.eval_map_hit.mp hm
+    obtain ⟨_, _, _, hk, hl, rfl⟩ := Doc.eval_seq_hit.mp hp
+    obtain ⟨hkw, kind, rfl, rfl⟩ := Read.normalToken_hit hk
     rw [hs] at hkw
     cases hkw
-    rw [eval] at hl
+    rw [Doc.eval] at hl
     split at hl
     · contradiction
     · cases hl
       exact ⟨kind, rfl, rfl⟩
   | deferred =>
-    obtain ⟨_, hm, _⟩ := eval_map_hit.mp hit
-    obtain ⟨⟨kw, ⟨⟩⟩, hp, _⟩ := eval_map_hit.mp hm
-    obtain ⟨_, _, _, hk, hn, rfl⟩ := eval_seq_hit.mp hp
-    obtain ⟨hkw, kind, rfl, rfl⟩ := normalToken_hit hk
+    obtain ⟨_, hm, _⟩ := Doc.eval_map_hit.mp hit
+    obtain ⟨⟨kw, ⟨⟩⟩, hp, _⟩ := Doc.eval_map_hit.mp hm
+    obtain ⟨_, _, _, hk, hn, rfl⟩ := Doc.eval_seq_hit.mp hp
+    obtain ⟨hkw, kind, rfl, rfl⟩ := Read.normalToken_hit hk
     rw [hs] at hkw
     cases hkw
     obtain ⟨rfl, rfl⟩ := phaseNegative_hit hn
