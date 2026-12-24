@@ -2,31 +2,31 @@ import Spec.TypeScript.Full.CheckSuite
 
 namespace Spec.TypeScript.Full
 
-private def extendsClause : Node → Bool
+def extendsClause : Node → Bool
   | .mk _ .heritageClause (.token keyword _ _) _ => keyword == .kwExtends
   | _ => false
 
-private def hasBase (owner : Node) : Bool :=
+def hasBase (owner : Node) : Bool :=
   ((owner.childrenAt "heritageClauses").find? extendsClause).any fun clause =>
     (clause.atRole "types").isSome
 
-private def decoratorOwner : Kind → Bool
+def decoratorOwner : Kind → Bool
   | .«constructor» | .propertyDeclaration | .methodDeclaration | .getAccessor | .setAccessor
   | .indexSignature | .classStaticBlockDeclaration | .semicolonClassElement => true
   | _ => false
 
-private def decoratorSkip : List Ancestor → Nat
+def decoratorSkip : List Ancestor → Nat
   | p :: m :: _ =>
     if p.parent.kind == .parameter && decoratorOwner m.parent.kind then 2
     else if decoratorOwner p.parent.kind then 1 else 0
   | _ => 0
 
-private def illegalSuper (call computed : Bool) : Alternative .super_check :=
+def illegalSuper (call computed : Bool) : Alternative .super_check :=
   if computed then ⟨"computed", by decide⟩
   else if call then ⟨"call", by decide⟩
   else ⟨"member", by decide⟩
 
-private def superMember (call computed : Bool) (member : Node) (path : List Ancestor) :
+def superMember (call computed : Bool) (member : Node) (path : List Ancestor) :
     Option (Alternative .super_check) := do
   let invalid := some (illegalSuper call computed)
   let some owner := path.head? | invalid
@@ -39,7 +39,7 @@ private def superMember (call computed : Bool) (member : Node) (path : List Ance
   else if hasBase owner.parent then none
   else some ⟨"base", by decide⟩
 
-private def superPath (call : Bool) : Bool → Nat → List Ancestor → Option (Alternative .super_check)
+def superPath (call : Bool) : Bool → Nat → List Ancestor → Option (Alternative .super_check)
   | computed, _, [] => some (illegalSuper call computed)
   | computed, skip + 1, _ :: rest => superPath call computed skip rest
   | computed, 0, a :: rest =>
@@ -54,7 +54,7 @@ private def superPath (call : Bool) : Bool → Nat → List Ancestor → Option 
       superMember call computed a.parent rest
     | _ => superPath call computed 0 rest
 
-private def superCheck (label : Alternative .super_check) : SyntaxCheck :=
+def superCheck (label : Alternative .super_check) : SyntaxCheck :=
   ⟨.super_check, label, rfl, fun _ v => do
     guard (v.node.kind == .superKeyword)
     let call := v.path.head?.any fun a => a.parent.kind == .callExpression && a.role == "expression"
