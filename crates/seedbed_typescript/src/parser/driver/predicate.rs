@@ -1,11 +1,11 @@
 use super::arrow_probe::name;
 use super::{Frame, Step};
 use crate::parser::full::{Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::token::{Goal, Mode, TokenKind};
 
-fn ahead(src: &[u8], mode: Mode, inner: Request) -> bool {
+fn ahead(src: Input<'_>, mode: Mode, inner: Request) -> bool {
     let Ok(first) = scan(src, inner.pos, Goal::Normal, mode) else {
         return false;
     };
@@ -18,7 +18,7 @@ fn ahead(src: &[u8], mode: Mode, inner: Request) -> bool {
     next.kind == TokenKind::KwIs && !next.preceding_line_break()
 }
 
-pub(super) fn start(src: &[u8], state: &Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &Parser, inner: Request) -> Step {
     if ahead(src, state.mode, inner) {
         Step::Call(
             Rule::Node(NodeRule::TypePredicate),
@@ -32,7 +32,9 @@ pub(super) fn start(src: &[u8], state: &Parser, inner: Request) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Frame, Step, enter, probe_incremental, resume};
+    use super::super::{
+        Frame, Step, enter_plain as enter, probe_incremental, resume_plain as resume,
+    };
     use crate::full::{Context, Parser, Request, StageError};
     use crate::{Mode, NodeRule, ParseError, Rule};
 

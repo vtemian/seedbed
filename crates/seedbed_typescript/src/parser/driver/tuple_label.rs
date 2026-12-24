@@ -4,8 +4,8 @@ use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::full::{Context, Kind, NodeId, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
 struct Label {
@@ -16,7 +16,7 @@ struct Label {
 }
 
 fn colon(
-    src: &[u8],
+    src: Input<'_>,
     mode: Mode,
     dots: Option<Token>,
     name: Token,
@@ -37,7 +37,12 @@ fn colon(
     })
 }
 
-fn question(src: &[u8], mode: Mode, dots: Option<Token>, name: Token) -> Result<Label, ParseError> {
+fn question(
+    src: Input<'_>,
+    mode: Mode,
+    dots: Option<Token>,
+    name: Token,
+) -> Result<Label, ParseError> {
     let t = match scan(src, name.span.stop, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -56,7 +61,12 @@ fn question(src: &[u8], mode: Mode, dots: Option<Token>, name: Token) -> Result<
     })
 }
 
-fn label_at(src: &[u8], mode: Mode, dots: Option<Token>, name: Token) -> Result<Label, ParseError> {
+fn label_at(
+    src: Input<'_>,
+    mode: Mode,
+    dots: Option<Token>,
+    name: Token,
+) -> Result<Label, ParseError> {
     if NameRole::Property.accepts(name.kind) {
         question(src, mode, dots, name)
     } else {
@@ -64,7 +74,7 @@ fn label_at(src: &[u8], mode: Mode, dots: Option<Token>, name: Token) -> Result<
     }
 }
 
-fn read(src: &[u8], mode: Mode, pos: usize, active: bool) -> Result<Label, ParseError> {
+fn read(src: Input<'_>, mode: Mode, pos: usize, active: bool) -> Result<Label, ParseError> {
     let first = match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -122,7 +132,7 @@ fn prefix(state: &mut Parser, q: Request, label: Label) -> Result<Head, ParseErr
     })
 }
 
-pub(super) fn named(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn named(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let label = match read(src, state.mode, q.pos, q.depth != 0) {
         Ok(label) => label,
         Err(e) => return failed(e),
@@ -133,7 +143,7 @@ pub(super) fn named(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn element(src: &[u8], state: &Parser, q: Request) -> Step {
+pub(super) fn element(src: Input<'_>, state: &Parser, q: Request) -> Step {
     match read(src, state.mode, q.pos, true) {
         Ok(_) => Step::Call(
             Rule::Node(NodeRule::NamedTupleMember),

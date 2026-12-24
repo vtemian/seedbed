@@ -2,8 +2,8 @@ use super::{Frame, Reply, Step, TypeFrame, cursor, failed, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Kind, Node, NodeId, Parsed, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -90,7 +90,7 @@ fn boundary(kind: TokenKind) -> bool {
     kind == TokenKind::RightBracket || kind == TokenKind::Comma
 }
 
-pub(super) fn operand(src: &[u8], state: &mut Parser, head: Head) -> Step {
+pub(super) fn operand(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     if head.inner.context.type_probe {
         let item = match scan(src, head.inner.pos, Goal::Normal, state.mode) {
             Ok(t) => t,
@@ -103,7 +103,7 @@ pub(super) fn operand(src: &[u8], state: &mut Parser, head: Head) -> Step {
     request(head)
 }
 
-pub(super) fn rest(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+pub(super) fn rest(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
     let dots = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -142,7 +142,7 @@ fn optional_node(state: &Parser, id: NodeId) -> Option<Node> {
     })
 }
 
-pub(super) fn after_optional(src: &[u8], state: &mut Parser, reply: Reply) -> Step {
+pub(super) fn after_optional(src: Input<'_>, state: &mut Parser, reply: Reply) -> Step {
     let value = match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(item) => item,
@@ -169,7 +169,7 @@ pub(super) fn optional(inner: Request) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter_plain as enter, probe_incremental, resume_plain as resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule, TokenKind};
 

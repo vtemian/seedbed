@@ -1,8 +1,8 @@
 use super::{Frame, Step, failed, publish};
 use crate::error::ParseError;
 use crate::parser::full::{Kind, Node, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -34,7 +34,7 @@ pub(super) fn missing(state: &mut Parser, child: Request) -> Step {
     )
 }
 
-fn target(src: &[u8], state: &mut Parser, child: Request, saved: usize) -> Step {
+fn target(src: Input<'_>, state: &mut Parser, child: Request, saved: usize) -> Step {
     if child.context.type_probe {
         let next = match scan(src, child.pos, Goal::TypeDelimiter, state.mode) {
             Ok(t) => t,
@@ -51,7 +51,7 @@ fn target(src: &[u8], state: &mut Parser, child: Request, saved: usize) -> Step 
     )
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
     let colon = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -72,7 +72,9 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
+    use super::super::{
+        Step, enter_plain as enter, probe_incremental, resume_plain as resume, suspend_declaration,
+    };
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
