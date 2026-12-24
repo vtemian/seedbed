@@ -6,7 +6,7 @@ namespace seedbed_typescript.parser.driver.named_signature
 open Spec.TypeScript
 open signature (calls)
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {key : Full.Node} {question : Option Full.Node} {first : Initial.Derivation}
 
 private theorem selected {d : Nat} {answer : Initial.Reply Full.Node} {k : Step}
@@ -37,7 +37,7 @@ private theorem selected {d : Nat} {answer : Initial.Reply Full.Node} {k : Step}
 
 theorem select_spec (h : Ready src s t head ctx key question first) (kind : token.TokenKind) :
     select t head kind ⦃ next => Delivers src (head.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.namedSelect (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.namedSelect src.spec
         ctx head.q.pos.val (calls src head.q.depth) key question (specTokenKind kind)))) next t ⦄ := by
   simp only [select, Full.namedSelect, signature.ahead_eq, Std.bind_ok]
   cases Full.signatureAhead (specTokenKind kind) with

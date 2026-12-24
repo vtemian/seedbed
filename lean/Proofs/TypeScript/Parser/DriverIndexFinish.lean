@@ -35,17 +35,17 @@ theorem Tail.Valid.decode {ty : Option full.NodeId} {v : Option Full.Node} {endi
     Full.Node.indexSignature, h.outer]
   rfl
 
-theorem finish_spec (src : Slice U8) (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
+theorem finish_spec (src : reader.Input) (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
     (ps : Full.Delimited) (first : Initial.Derivation) (ty : Option full.NodeId)
     (v : Option Full.Node) (pos : Usize)
     (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (valid : tail.Valid (specSource src) t ctx ps)
-    (value : full.resolveOptional (full.decode (specSource src) t.nodes.val) ty = some v)
+    (valid : tail.Valid src.spec t ctx ps)
+    (value : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)
     (lo : tail.span.stop.val ≤ pos.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     finish src t tail ty pos ⦃ next u => Delivers src (tail.lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
-        (Full.signatureFinish (specSource src) ctx pos.val (calls src tail.lead.q.depth)
+        (Full.signatureFinish src.spec ctx pos.val (calls src tail.lead.q.depth)
           (Full.Node.indexSignature ctx ps v)))) next u ⦄ := by
   let q := {tail.lead.q with pos}
   rw [finish, Full.signatureFinish]

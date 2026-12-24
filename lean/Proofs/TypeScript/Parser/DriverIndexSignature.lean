@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.driver.index_signature
 open Spec.TypeScript
 open signature (calls)
 
-structure Returning (src : Slice U8) (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
+structure Returning (src : reader.Input) (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
     (ps : Full.Delimited) (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   log : s.log.Valid
@@ -16,21 +16,21 @@ structure Returning (src : Slice U8) (s t : full.Parser) (tail : Tail) (ctx : In
   children : Children src tail.lead.q.depth.val
   saved : tail.lead.saved = s.log.live
   ext : full.Extends s t
-  valid : tail.Valid (specSource src) t ctx ps
+  valid : tail.Valid src.spec t ctx ps
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-variable {src : Slice U8} {s t : full.Parser} {tail : Tail} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {tail : Tail} {ctx : Initial.Context}
     {ps : Full.Delimited} {first : Initial.Derivation}
 
 theorem after_annotation_spec (h : Returning src s t tail ctx ps first)
     (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.CursorValue (specSource src) tail.span.stop.val) t r u
+    (answer : dispatch.StagePost (dispatch.CursorValue src.spec tail.span.stop.val) t r u
       (calls src tail.lead.q.depth .annotation ctx tail.span.stop.val)) :
     let call := calls src tail.lead.q.depth
     after_annotation src u tail r ⦃ next out => Delivers src (tail.lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
         (Initial.bindReply (Initial.optReply tail.span.stop.val (call .annotation ctx tail.span.stop.val))
-          fun ty p => Full.signatureFinish (specSource src) ctx p call (Full.Node.indexSignature ctx ps ty))))
+          fun ty p => Full.signatureFinish src.spec ctx p call (Full.Node.indexSignature ctx ps ty))))
       next out ⦄ := by
   dsimp only
   obtain ⟨more, post⟩ := answer
@@ -57,8 +57,8 @@ theorem after_annotation_spec (h : Returning src s t tail ctx ps first)
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, rel, tokens⟩ := post
-    obtain ⟨item, unpacked, read⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
-    have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+    obtain ⟨item, unpacked, read⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
+    have resolved : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some item.node.id) = some (some v) :=
       Option.map_eq_some_iff.mpr ⟨v, read.node_rel.2.2, rfl⟩
     rw [hit, read.end_eq, Initial.optReply, signature.prepend_bind]
@@ -69,7 +69,7 @@ theorem after_annotation_spec (h : Returning src s t tail ctx ps first)
 
 theorem annotation_spec (h : Returning src s t tail ctx ps first) :
     Delivers src (tail.lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.indexAnnotation (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.indexAnnotation src.spec
         ctx tail.span.stop.val (calls src tail.lead.q.depth) ps)))
       (.Call (.Node .Annotation) {tail.lead.q with pos := tail.span.stop}
         (.Signatures (.IndexAnnotation tail))) t := by
@@ -80,15 +80,15 @@ theorem annotation_spec (h : Returning src s t tail ctx ps first) :
   simp only [driver.resume, resume_signature]
   exact after_annotation_spec h u r post
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .index_signature ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_index_signature _ rfl, start, Full.indexSignatureReply,
     ahead_eq src s.mode ctx q hm hc, Std.bind_ok]
-  cases Full.indexLook (specSource src) ctx q.pos.val with
+  cases Full.indexLook src.spec ctx q.pos.val with
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl, rfl⟩
@@ -98,8 +98,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     apply Delivers.call (Nat.lt_succ_self _)
       (ih s q (.Delimited .IndexParameters) ctx rfl hm hc h)
     intro r t answer
-    change dispatch.StagePost (dispatch.DelimitedValue (specSource src)) s r t
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+    change dispatch.StagePost (dispatch.DelimitedValue src.spec) s r t
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
         .index_parameters ctx q.pos.val) at answer
     obtain ⟨ext, post⟩ := answer
     cases r with

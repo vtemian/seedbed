@@ -6,15 +6,15 @@ namespace seedbed_typescript.parser.driver.comma
 open Spec.TypeScript
 open list (Head)
 
-theorem index_parameters_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem index_parameters_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     index_parameters src s q ⦃ k t => Delivers src (q.depth.val + 1)
-      (relatedPost (dispatch.DelimitedValue (specSource src)) s
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (relatedPost (dispatch.DelimitedValue src.spec) s
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           (q.depth.val + 1) .index_parameters ctx q.pos.val)) k t ⦄ := by
   rw [Full.run_incremental_index_parameters _ rfl, index_parameters, Full.indexParametersReply]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -24,7 +24,7 @@ theorem index_parameters_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
     apply Delivers.done
     exact ⟨.refl h, rfl⟩
   | Ok left =>
-    have bounds := primary.scanned_bounds (x := left) hs.symm
+    have bounds := reader.scanned_bounds (x := left) hs.symm
     simp only [specScan, Std.bind_ok, kind_ne,
       show specTokenKind .LeftBracket = .leftBracket by rfl,
       show (specToken left).kind = specTokenKind left.kind by rfl]
@@ -47,11 +47,11 @@ theorem index_parameters_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
     have project : context = full.project inner := by simp only [context, hc]; rfl
     let head : Head := ⟨s.log.live, left.span.start, q.depth, context,
       ⟨⟨left.span.stop, left.span.stop⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
-    have valid := Head.Valid.initial (specSource src) t s.log.live left.span.start q.depth
+    have valid := Head.Valid.initial src.spec t s.log.live left.span.start q.depth
       context left.span.stop bounds.1 bounds.2
     have tail := tail_spec src s t .Index head inner (Full.emptyArrayItems left.span.stop.val)
       {tokens := [specToken left]} q.depth.val
-      ((specSource src).length - left.span.stop.val + 1) h ih ((Initial.Context.enter_mode _ _).trans hm)
+      (src.spec.bytes.length - left.span.stop.val + 1) h ih ((Initial.Context.enter_mode _ _).trans hm)
       project rfl rfl ext valid
       (by simp [t, ht]) (Nat.lt_succ_self _)
     apply WP.spec_bind tail

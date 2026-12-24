@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.named_signature
 open Spec.TypeScript
 open signature (calls)
 
-structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (key : Full.Node) (question : Option Full.Node) (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : head.q.context = full.project ctx
@@ -16,12 +16,12 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initia
   children : Children src head.q.depth.val
   saved : head.saved = s.log.live
   ext : full.Extends s t
-  rel : full.NodeRel (specSource src) t head.key key head.key.span.stop.val
-  marker : full.resolveOptional (full.decode (specSource src) t.nodes.val) head.question = some question
+  rel : full.NodeRel src.spec t head.key key head.key.span.stop.val
+  marker : full.resolveOptional (full.decode src.spec t.nodes.val) head.question = some question
   lo : head.key.span.start.val ≤ head.q.pos.val
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {key : Full.Node} {question : Option Full.Node} {first : Initial.Derivation}
 
 theorem Ready.move (h : Ready src s t head ctx key question first) (more : full.Extends t u)
@@ -42,10 +42,10 @@ theorem Ready.advance (h : Ready src s t head ctx key question first) (more : fu
 
 theorem finish_spec (h : Ready src s t head ctx key question first)
     {ty init : Option full.NodeId} {annotation value : Option Full.Node}
-    (typeEq : full.resolveOptional (full.decode (specSource src) t.nodes.val) ty = some annotation)
-    (initEq : full.resolveOptional (full.decode (specSource src) t.nodes.val) init = some value) :
+    (typeEq : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some annotation)
+    (initEq : full.resolveOptional (full.decode src.spec t.nodes.val) init = some value) :
     finish src t head ty init ⦃ next out => Delivers src (head.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.signatureFinish (specSource src) ctx
+      (nodePost src s (Initial.prependReply first (Full.signatureFinish src.spec ctx
         head.q.pos.val (calls src head.q.depth)
         (fun p => Full.NamedTail.build ctx key question (.property annotation value p))))) next out ⦄ := by
   rw [finish, Full.signatureFinish]
@@ -71,7 +71,7 @@ theorem finish_spec (h : Ready src s t head ctx key question first)
       change (⟨key.span.start, ending.val⟩ : Span) = _
       rw [h.rel.2.1]
       rfl
-    have decode : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
+    have decode : full.decodeNode src.spec (full.decode src.spec u.nodes.val)
         node = some n := by
       have keyEq := (h.rel.grow more).2.2
       unfold full.Means at keyEq

@@ -7,20 +7,20 @@ namespace seedbed_typescript.parser.driver.named_signature
 open Spec.TypeScript
 open signature (calls prepend_pure prepend_bind)
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
   {key : Full.Node} {question : Option Full.Node} {first : Initial.Derivation}
 
 theorem initializer_spec (h : Ready src s t head ctx key question first)
     {ty : Option full.NodeId} {annotation : Option Full.Node}
-    (typeEq : full.resolveOptional (full.decode (specSource src) t.nodes.val) ty = some annotation) :
+    (typeEq : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some annotation) :
     initializer head ty ⦃ next => Delivers src (head.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.propertySignatureInit (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.propertySignatureInit src.spec
         ctx head.q.pos.val (calls src head.q.depth) key question annotation))) next t ⦄ := by
   rw [initializer, WP.spec_ok, Full.propertySignatureInit]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t head.q (.Node .Initializer) ctx rfl h.mode h.context h.ext.2.1)
   intro r u child
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) head.q.pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec head.q.pos.val) t r u
     (calls src head.q.depth .initializer ctx head.q.pos.val) at child
   obtain ⟨more, post⟩ := child
   have grow := h.ext.trans more
@@ -42,8 +42,8 @@ theorem initializer_spec (h : Ready src s t head ctx key question first)
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, rel, tokens⟩ := post
-    obtain ⟨item, unpacked, read⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
-    have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+    obtain ⟨item, unpacked, read⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
+    have resolved : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some item.node.id) = some (some v) :=
       Option.map_eq_some_iff.mpr ⟨v, read.node_rel.2.2, rfl⟩
     rw [hit, read.end_eq, Initial.optReply, prepend_bind]
@@ -53,14 +53,14 @@ theorem initializer_spec (h : Ready src s t head ctx key question first)
 
 theorem property_spec (h : Ready src s t head ctx key question first) :
     Delivers src (head.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.propertySignatureReply (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.propertySignatureReply src.spec
         ctx head.q.pos.val (calls src head.q.depth) key question)))
       (.Call (.Node .Annotation) head.q (.Signatures (.Named (.Annotation head)))) t := by
   rw [Full.propertySignatureReply]
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t head.q (.Node .Annotation) ctx rfl h.mode h.context h.ext.2.1)
   intro r u child
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) head.q.pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec head.q.pos.val) t r u
     (calls src head.q.depth .annotation ctx head.q.pos.val) at child
   obtain ⟨more, post⟩ := child
   have grow := h.ext.trans more
@@ -84,8 +84,8 @@ theorem property_spec (h : Ready src s t head ctx key question first) :
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, rel, tokens⟩ := post
-    obtain ⟨item, unpacked, read⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
-    have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+    obtain ⟨item, unpacked, read⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
+    have resolved : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some item.node.id) = some (some v) :=
       Option.map_eq_some_iff.mpr ⟨v, read.node_rel.2.2, rfl⟩
     rw [hit, read.end_eq, Initial.optReply, prepend_bind]

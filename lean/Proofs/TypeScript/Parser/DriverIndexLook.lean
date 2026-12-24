@@ -12,9 +12,9 @@ private theorem delimiter_eq (k : token.TokenKind) :
     show specTokenKind .Colon = .colon by rfl, show specTokenKind .Comma = .comma by rfl]
   by_cases c : specTokenKind k = .colon <;> by_cases m : specTokenKind k = .comma <;> simp [c, m]
 
-private theorem mark_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
+private theorem mark_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
     (hm : ctx.mode = specMode mode) (x : token.Token) :
-    mark src mode x = ok (Full.indexMark (specSource src) ctx (specToken x)) := by
+    mark src mode x = ok (Full.indexMark src.spec ctx (specToken x)) := by
   simp only [mark, Full.indexMark, delimiter_eq, Std.bind_ok,
     show (specToken x).kind = specTokenKind x.kind by rfl]
   cases Full.indexDelimiter (specTokenKind x.kind) with
@@ -24,7 +24,7 @@ private theorem mark_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Cont
       show specTokenKind .Question = .question by rfl]
     by_cases q : specTokenKind x.kind = .question
     case neg => simp [q]
-    obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src x.span.stop .Normal mode)
+    obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src x.span.stop .Normal mode)
     simp only [specGoal, ← hm] at hs
     simp only [ite_eq_left q, Bool.false_eq_true, ↓reduceIte, eq, Std.bind_ok,
       show (specToken x).span.stop = x.span.stop.val by rfl, ← hs]
@@ -37,11 +37,11 @@ private theorem mark_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Cont
       cases Full.indexDelimiter (specTokenKind value.kind) <;>
         by_cases right : specTokenKind value.kind = .rightBracket <;> simp [right]
 
-private theorem following_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
+private theorem following_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
     (hm : ctx.mode = specMode mode) (modded : Bool) (pos : Usize) :
     following src mode (full.project ctx) modded pos =
-      ok (Full.indexFollowing (specSource src) ctx modded pos.val) := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src pos .Normal mode)
+      ok (Full.indexFollowing src.spec ctx modded pos.val) := by
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
   simp only [specGoal, ← hm] at hs
   rw [following, eq, Std.bind_ok, Full.indexFollowing, ← hs]
   cases item with
@@ -51,10 +51,10 @@ private theorem following_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial
       show (specToken x).kind = specTokenKind x.kind by rfl]
     cases modded <;> cases Full.arrowName ctx (specTokenKind x.kind) <;> rfl
 
-private theorem first_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
+private theorem first_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
     (hm : ctx.mode = specMode mode) (pos : Usize) :
-    first src mode (full.project ctx) pos = ok (Full.indexFirst (specSource src) ctx pos.val) := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src pos .Normal mode)
+    first src mode (full.project ctx) pos = ok (Full.indexFirst src.spec ctx pos.val) := by
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src pos .Normal mode)
   simp only [specGoal, ← hm] at hs
   rw [first, eq, Std.bind_ok, Full.indexFirst, ← hs]
   cases item with
@@ -73,10 +73,10 @@ private theorem first_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Con
     cases (Full.modifierSelect (specTokenKind x.kind)).isSome <;>
       cases Full.arrowName ctx (specTokenKind x.kind) <;> simp [dots, right]
 
-theorem ahead_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
+theorem ahead_eq (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
     (q : full.Request) (hm : ctx.mode = specMode mode) (hc : q.context = full.project ctx) :
-    ahead src mode q = ok (Full.indexLook (specSource src) ctx q.pos.val) := by
-  obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src q.pos .Normal mode)
+    ahead src mode q = ok (Full.indexLook src.spec ctx q.pos.val) := by
+  obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src q.pos .Normal mode)
   simp only [specGoal, ← hm] at hs
   rw [ahead, eq, Std.bind_ok, Full.indexLook, ← hs]
   cases item with
