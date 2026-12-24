@@ -66,15 +66,17 @@ theorem recover_spec (src : Slice U8) (m : token.Mode) (t : token.Token) :
   next other => exact replay_spec src m t other
 
 theorem append_item_spec (src : Slice U8) (m : token.Mode) (log : trace.Trace)
-    (t : token.Token) (h : log.Valid) :
-    append_item src m log t ⦃ r out =>
-      Committed log (Initial.Doc.expandToken (specSource src) (specMode m) (specToken t)) r out ⦄ := by
+    (x : trace.Slot) (h : log.Valid) (openSlot : x.boundary = false)
+    (stable : Initial.Doc.Stable (specSource src) (specMode m) (specToken x.token)) :
+    append_item src m log x ⦃ r out =>
+      Committed log (trace.physical (specSource src) (specMode m) [x]) r out ⦄ := by
   unfold append_item
-  apply WP.spec_bind (recover_spec src m t)
+  apply WP.spec_bind (recover_spec src m x.token)
   intro packet he
-  rw [← he]
   cases packet with
-  | none => exact push_spec log t h
-  | some item => exact Packet.commit_spec item log h
+  | none =>
+    rw [trace.physical_raw he.symm]
+    exact push_slot log x h openSlot
+  | some item => exact Packet.commit_spec item log x h openSlot stable he
 
 end seedbed_typescript.parser.reader
