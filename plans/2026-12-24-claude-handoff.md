@@ -17,6 +17,14 @@ This is a work-in-progress integration checkpoint, not a release or a claim of f
 - Spark: 346 Python model unit tests passed (test_native_model.py) with pinned CPython 3.14.10.
 - Git diff whitespace check passed. Full combined make check, Lean proofs, AnTT proofs, corpus/benchmark verification and release checks are still pending. Merge commits were created as WIP without the full pre-commit suite; hook configuration was not changed.
 
+## TypeScript progress after the handoff
+
+- Verified baseline: `91a575241` on `claude/typescript-checks`, merged to main as `5164f560a`. It repairs the proofs that did not build at `4900a9967`. The full `make check` hook passed on that branch commit, not on the merge.
+- 39 more checks bring Rust to 176 of 334: `private_check`, `rest_pattern`, `spread_pattern`, `variable_context`, `parameter_property`, `await_check`, `yield_check`, `parameter_default`, `variable_list` and `variable_binding`. Each has a Rust function, a Lean proof and fixtures.
+- 158 checks remain, listed in `crates/seedbed_typescript/grammar/pending_functions.txt`. The largest groups are regex, modifiers, overloads and modules.
+- The proofs relate Rust to the Lean specification. Agreement of that specification with the TypeScript compiler is tested on fixtures and probes, not proved.
+- Corpus runs, stress tests and release benchmarks for TypeScript have not been done.
+
 ## Resume
 
 1. Confirm main's exact revision and read AGENTS.md, then run relevant checks using isolated Spark/Bastion workspaces. Avoid changing generated Lean manually.

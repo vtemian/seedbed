@@ -2,10 +2,10 @@ import Spec.TypeScript.Full.CheckParameter
 
 namespace Spec.TypeScript.Full
 
-private def functionBoundary (k : Kind) : Bool :=
+def functionBoundary (k : Kind) : Bool :=
   k.signature || k == .indexSignature || k == .jSDocFunctionType
 
-private def insideDefault : Bool → List Ancestor → Bool
+def insideDefault : Bool → List Ancestor → Bool
   | _, [] => false
   | binding, a :: rest =>
     let k := a.parent.kind

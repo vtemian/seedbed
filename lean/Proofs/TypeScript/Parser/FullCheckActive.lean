@@ -149,6 +149,102 @@ theorem check.super_check.check_super_check_spec {src : Source} {x : source_file
       r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
   check.super_check.check_super_check_using (check_view.complete_file valid) incoming path f.env
 
+theorem check.private_check.check_private_check_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.private_check.check_private_check src x h s ⦃ r =>
+      r.view = Full.PrivateCheck.result f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.private_check.check_private_check_using src (check_view.complete_file valid) incoming path f.env rfl
+
+theorem check.suspension.check_await_check_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.suspension.check_await_check src x h s ⦃ r =>
+      r.view = Full.SuspensionCheck.waitRuns f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.suspension.check_await_check_using src (check_view.complete_file valid) incoming
+    path f.env rfl (congrArg file.FileKind.spec valid.fileKind) valid.external_eq
+
+theorem check.suspension.check_yield_check_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) (path : List Full.Ancestor) :
+    check.suspension.check_yield_check src x h ⦃ r =>
+      r.map specSpan = Full.SuspensionCheck.yielded.run f.env ⟨n, path⟩ ⦄ :=
+  check.suspension.check_yield_check_using src (check_view.complete_file valid) incoming
+    f.env rfl (congrArg file.FileKind.spec valid.fileKind) path
+
+theorem check.suspension.check_parameter_default_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.suspension.check_parameter_default src x h s ⦃ r =>
+      r.view = Full.SuspensionCheck.defaultRuns f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.suspension.check_parameter_default_using src (check_view.complete_file valid) incoming
+    path f.env rfl (congrArg file.FileKind.spec valid.fileKind)
+
+theorem check.pattern.check_rest_pattern_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.pattern.check_rest_pattern src x h s ⦃ r =>
+      r.view = Full.PatternCheck.restRuns f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.pattern.check_rest_pattern_using src (check_view.complete_file valid) incoming
+    path f.env rfl (congrArg file.FileKind.spec valid.fileKind)
+
+theorem check.pattern.check_spread_pattern_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.pattern.check_spread_pattern src x h s ⦃ r =>
+      r.view = Full.PatternCheck.spreadRuns f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.pattern.check_spread_pattern_using src (check_view.complete_file valid) incoming
+    path f.env rfl (congrArg file.FileKind.spec valid.fileKind)
+
+theorem check.variable_context.check_variable_context_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.variable_context.check_variable_context src x h s ⦃ r =>
+      r.view = Full.ResourceCheck.result f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.variable_context.check_variable_context_using src (check_view.complete_file valid) incoming
+    path f.env rfl (congrArg file.FileKind.spec valid.fileKind) valid.external_eq
+
+theorem check.variable_list.check_variable_list_spec {src : Source} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
+    (valid : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At src x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection src x).Path s fs) :
+    check.variable_list.check_variable_list x h s ⦃ r =>
+      r.view = Full.VariableCheck.shapeRuns f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.variable_list.check_variable_list_using (check_view.complete_file valid) incoming
+    path f.env
+
+theorem check.variable_binding.check_variable_binding_spec (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.variable_binding.check_variable_binding src x h s ⦃ r =>
+      r.view = Full.VariableCheck.bindingRuns f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.variable_binding.check_variable_binding_using src (check_view.complete_file valid) incoming
+    path f.env rfl
+
 theorem check.tuple.check_tuple_check_spec {src : Source} {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
     (valid : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}

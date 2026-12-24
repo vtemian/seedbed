@@ -107,11 +107,11 @@ fn async_name(src: &[u8], file: &SourceFile, info: &Header, init: Option<Handle>
     None
 }
 
-fn static_block(scope: Option<Tag>) -> bool {
+pub(super) fn static_block(scope: Option<Tag>) -> bool {
     matches!(scope, Some(Tag::ClassStaticBlockDeclaration))
 }
 
-fn restricted(file: &SourceFile, path: &Stack, allowed: bool) -> bool {
+pub(super) fn restricted(file: &SourceFile, path: &Stack, allowed: bool) -> bool {
     if allowed {
         return false;
     }

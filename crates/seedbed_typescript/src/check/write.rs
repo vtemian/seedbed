@@ -4,7 +4,7 @@ use crate::parser::full::check_view::{Tag, header};
 use crate::parser::full::{SourceFile, roles};
 use crate::token::TokenKind;
 
-mod path;
+pub(super) mod path;
 
 fn binary(t: Tag) -> bool {
     matches!(t, Tag::BinaryExpression)
@@ -57,6 +57,10 @@ fn symbol(file: &SourceFile, node: Handle, test: Test) -> bool {
     false
 }
 
+pub(super) fn simple(file: &SourceFile, node: Handle, tag: Tag) -> bool {
+    binary(tag) && symbol(file, node, Test::Equal)
+}
+
 fn unary(tag: Tag) -> bool {
     matches!(tag, Tag::PrefixUnaryExpression)
 }
@@ -76,7 +80,7 @@ fn writes(file: &SourceFile, node: Handle, tag: Tag) -> bool {
     postfix(tag)
 }
 
-fn literal(tag: Tag) -> bool {
+pub(super) fn literal(tag: Tag) -> bool {
     matches!(
         tag,
         Tag::ArrayLiteralExpression | Tag::ObjectLiteralExpression
@@ -139,7 +143,7 @@ fn selected(file: &SourceFile, node: Handle, stack: &Stack) -> bool {
         && let Some(info) = header(file, node)
         && eligible(file, node, info.tag)
     {
-        return path::assigned(file, stack);
+        return path::assigned(file, stack, 0);
     }
     false
 }

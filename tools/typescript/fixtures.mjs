@@ -552,6 +552,123 @@ export const checks = new Map([
   ['angle_check.arrow', {
     id: 'angle_check.arrow', mark: 'arrow_function.generic', code: 7060,
   }],
+  ['parameter_default.await', {
+    id: 'parameter_default.await', mark: 'await_expression.operand', code: 2524,
+  }],
+  ['parameter_default.yield', {
+    id: 'parameter_default.yield', mark: 'yield_expression.value', code: 2523,
+  }],
+  ['await_check.context', {
+    id: 'await_check.context', mark: 'await_expression.operand', code: 1308,
+  }],
+  ['await_check.static', {
+    id: 'await_check.static', mark: 'await_expression.operand', code: 18037,
+  }],
+  ['await_check.script', {
+    id: 'await_check.script', mark: 'await_expression.operand', code: 1375,
+  }],
+  ['yield_check.context', {
+    id: 'yield_check.context', mark: 'yield_expression.value', code: 1163,
+  }],
+  ['parameter_property.owner', {
+    id: 'parameter_property.owner', mark: 'parameter_list.parameters', code: 2369,
+  }],
+  ['parameter_property.name', {
+    id: 'parameter_property.name', mark: 'parameter_list.parameters', code: 2398,
+  }],
+  ['parameter_property.pattern', {
+    id: 'parameter_property.pattern', mark: 'parameter_list.parameters', code: 1187,
+  }],
+  ['parameter_property.rest', {
+    id: 'parameter_property.rest', mark: 'parameter_list.parameters', code: 1317,
+  }],
+  ['rest_pattern.last', {
+    id: 'rest_pattern.last', mark: 'array_binding_pattern.brackets', code: 2462,
+  }],
+  ['rest_pattern.comma', {
+    id: 'rest_pattern.comma', mark: 'object_binding_pattern.braces', code: 1013,
+  }],
+  ['rest_pattern.renamed', {
+    id: 'rest_pattern.renamed', mark: 'object_binding_pattern.braces', code: 2566,
+  }],
+  ['rest_pattern.initializer', {
+    id: 'rest_pattern.initializer', mark: 'array_binding_pattern.brackets', code: 1186,
+  }],
+  ['spread_pattern.last_array', {
+    id: 'spread_pattern.last_array', mark: 'array_literal.brackets', code: 2462,
+  }],
+  ['spread_pattern.last_object', {
+    id: 'spread_pattern.last_object', mark: 'object_literal.braces', code: 2462,
+  }],
+  ['spread_pattern.initializer', {
+    id: 'spread_pattern.initializer', mark: 'array_literal.brackets', code: 1186,
+  }],
+  ['spread_pattern.nested', {
+    id: 'spread_pattern.nested', mark: 'object_literal.braces', code: 2501,
+  }],
+  ['spread_pattern.target', {
+    id: 'spread_pattern.target', mark: 'object_literal.braces', code: 2701,
+  }],
+  ['spread_pattern.optional', {
+    id: 'spread_pattern.optional', mark: 'object_literal.braces', code: 2778,
+  }],
+  ['variable_context.unblocked', {
+    id: 'variable_context.unblocked', mark: 'if_statement.then', code: 1156,
+  }],
+  ['variable_context.resource_modifiers', {
+    id: 'variable_context.resource_modifiers', mark: 'exported_declaration.named', code: 1491,
+  }],
+  ['variable_context.await_using', {
+    id: 'variable_context.await_using', mark: 'declaration_list.await_using', code: 2853,
+  }],
+  ['variable_context.static_resource', {
+    id: 'variable_context.static_resource', mark: 'static_block.block', code: 18054,
+  }],
+  ['variable_list.empty', {
+    id: 'variable_list.empty', mark: 'statement.variable', code: 1123, zeroWidth: true,
+  }],
+  ['variable_list.trailing_comma', {
+    id: 'variable_list.trailing_comma', mark: 'statement.variable', code: 1009,
+  }],
+  ['variable_list.resource_in', {
+    id: 'variable_list.resource_in', mark: 'for_statement.head', code: 1493,
+  }],
+  ['variable_list.ambient_resource', {
+    id: 'variable_list.ambient_resource', mark: 'module_block.braces', code: 1545,
+  }],
+  ['variable_list.case_resource', {
+    id: 'variable_list.case_resource', mark: 'case_block.braces', code: 1547,
+  }],
+  ['variable_binding.missing_initializer', {
+    id: 'variable_binding.missing_initializer', mark: 'declaration_list.const', code: 1155,
+  }],
+  ['variable_binding.destructuring', {
+    id: 'variable_binding.destructuring', mark: 'declaration_list.let', code: 1182,
+  }],
+  ['variable_binding.resource_pattern', {
+    id: 'variable_binding.resource_pattern', mark: 'declaration_list.using', code: 1492,
+  }],
+  ['variable_binding.definite_initializer', {
+    id: 'variable_binding.definite_initializer', mark: 'declaration_list.let', code: 1263,
+  }],
+  ['variable_binding.definite_type', {
+    id: 'variable_binding.definite_type', mark: 'declaration_list.let', code: 1264,
+  }],
+  ['variable_binding.definite_context', {
+    id: 'variable_binding.definite_context', mark: 'declaration_list.let', code: 1255,
+  }],
+  ['variable_binding.let_name', {
+    id: 'variable_binding.let_name', mark: 'declaration_list.const', code: 2480,
+  }],
+  ['private_check.constructor', {
+    id: 'private_check.constructor', mark: 'class_body.braces', code: 18012,
+  }],
+  ['private_check.outside_class', {
+    id: 'private_check.outside_class', mark: 'expression.assignment', code: 18016,
+  }],
+  ['private_check.position', {
+    id: 'private_check.position', mark: 'class_body.braces', code: 1451,
+  }],
 ])
 
 const initialChecks = new Set([...checks.values()].filter(x => x.initial).map(x => x.id))
