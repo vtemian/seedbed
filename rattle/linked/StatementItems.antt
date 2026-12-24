@@ -16,7 +16,7 @@ from Rattle.seedbed_python.specs.Gathered use LoopResult, resume, finish_line
 from Rattle.seedbed_python.specs.Guarded use Domain, Claim
 from Rattle.seedbed_python.specs.ImportNames use Out, view, returned_list
 from Rattle.seedbed_python.specs.OperandCursor use item, Need, Rest
-from Rattle.seedbed_python.specs.PatternEntry use Closed, Enabled as Pattern
+from Rattle.seedbed_python.specs.PatternEntry use Both, layer, select_closed
 from Rattle.seedbed_python.specs.Repeat use separated, Trace, begin, keep, stop, Compare, Exit
 from Rattle.seedbed_python.specs.Separated use Selected, run_item, next as step
 from Rattle.seedbed_python.specs.SingleNode use Cases
@@ -42,17 +42,17 @@ Answer = Result Seq rt.error-ParseError
 pub data Rule : model.Separated → Type 0 where
   line : Rule tag
   contexts : Rule model.Separated-comma_with_item-con
-  bar : Rule model.Separated-vbar_closed_pattern-con
+  bar : ℕ → Rule model.Separated-vbar_closed_pattern-con
 
 abbrev Required : (k : model.Separated) → Rule k → Domain
 Required _ line = Enabled
 Required _ contexts = Context
-Required _ bar = Pattern
+Required _ (bar n) = layer n
 
 abbrev Chosen : Kind → List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
 Chosen rt.parser-Separated.SemiSimpleStmt = Statement
 Chosen rt.parser-Separated.CommaWithItem = With
-Chosen rt.parser-Separated.VbarClosedPattern = Closed
+Chosen rt.parser-Separated.VbarClosedPattern = Both
 Chosen _ = λ _ _ _ _ _ _. Unit {0}
 
 invoke : (k : model.Separated) (u : Rule k) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
@@ -60,7 +60,7 @@ invoke : (k : model.Separated) (u : Rule k) (xs : List ℕ) (old new : Parser) (
     Exact (λ src s p b. step k src s b p) xs old new i d r
 invoke _ line xs old new i d r h = h
 invoke _ contexts xs old new i d r h = h
-invoke _ bar xs old new i d r h = h
+invoke _ (bar n) xs old new i d r h = select_closed xs old new i d r h n
 
 abbrev pub Item : List ℕ → Parser → Parser → ℕ → ℕ → Kind → NativeStep → Type 0
 Item xs old new i d w r = (k : model.Separated) → w ≡ project.parser-Separated k → (u : Rule k) →

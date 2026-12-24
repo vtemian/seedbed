@@ -150,9 +150,10 @@ mod _ (C : Domain) where
 abbrev pub Closed : Domain
 Closed = Input tag pattern
 
-abbrev pub Or : Evidence
-Or = Claim word_code project.tree-NodeId parse_or_pattern (Enabled Closed)
+mod _ (C : Domain) where
+  abbrev pub Or : Evidence
+  Or = Claim word_code project.tree-NodeId parse_or_pattern (Enabled C)
 
-pub or_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (plan Closed).2 xs old new i d r → Or xs old new i d r
-or_pattern_model = prove word_code project.tree-NodeId parse_or_pattern (plan Closed) parse_or_pattern-eq
+  pub or_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      (plan C).2 xs old new i d r → Or xs old new i d r
+  or_pattern_model = prove word_code project.tree-NodeId parse_or_pattern (plan C) parse_or_pattern-eq

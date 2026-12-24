@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ
+from Prim.Native.Nat use ℕ, zero, suc
 from ml.Proofs.Parser.PatternClosed use closed_pattern_dispatch_eq, closed_pattern-raw-eq, parse_closed_pattern-eq
 from ml.SeedbedPython.FunsPart001 use parse_capture_pattern, parse_wildcard_pattern
 from ml.SeedbedPython.FunsPart023 use parse-literal-pattern, parse_closed_pattern
@@ -22,6 +22,7 @@ from Rattle.seedbed_python.specs.Memo use found
 from Rattle.seedbed_python.specs.MemoRead use Get
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.PatternEnd use Node
+from Rattle.seedbed_python.specs.PatternOr use Closed as Base
 from Rattle.seedbed_python.specs.Steps use Passed
 from RattleGenerated.Prelude use List, Ok, ◌⊎◌
 from std.Path use ◌≡◌
@@ -41,43 +42,59 @@ alternatives group seq mapping cls =
                 (next parse_sequence_pattern seq
                   (next parse_mapping_pattern mapping last))))))
 
-abbrev plan : Node
-plan = alternatives parse_group_pattern-plan.1 sequence.1 Mapping Class
+mod _ (C : Domain) where
+  abbrev plan : Node
+  plan = alternatives (parse_group_pattern-plan C).1 sequence.1 Mapping Class
 
-abbrev pub Raw : Evidence
-Raw = Claim word_code project.tree-NodeId closed_pattern-raw plan.1
+  abbrev pub Raw : Evidence
+  Raw = Claim word_code project.tree-NodeId closed_pattern-raw plan.1
 
-pub closed_raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    plan.2 xs old new i d r → Raw xs old new i d r
-closed_raw_model = prove word_code project.tree-NodeId closed_pattern-raw plan closed_pattern-raw-eq
+  pub closed_raw_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plan.2 xs old new i d r → Raw xs old new i d r
+  closed_raw_model = prove word_code project.tree-NodeId closed_pattern-raw plan closed_pattern-raw-eq
 
-abbrev Tag : Type 0
-Tag = rt.parser-Memoized
+  abbrev Tag : Type 0
+  Tag = rt.parser-Memoized
 
-abbrev pub Dispatch : memo.Contract
-Dispatch = memo.Dispatch key plan.1
+  abbrev pub Dispatch : memo.Contract
+  Dispatch = memo.Dispatch key plan.1
 
-pub dispatch_closed : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
-    (r : NativeStep) → (name ≡ project.parser-Memoized key → Raw xs old new i d r) →
-    Dispatch xs old new i d name r
-dispatch_closed = memo.dispatch key plan.1 closed_pattern-raw (λ j src s p b. closed_pattern_dispatch_eq src s p b j)
+  pub dispatch_closed : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag)
+      (r : NativeStep) → (name ≡ project.parser-Memoized key → Raw xs old new i d r) →
+      Dispatch xs old new i d name r
+  dispatch_closed = memo.dispatch key plan.1 closed_pattern-raw (λ j src s p b. closed_pattern_dispatch_eq src s p b j)
 
-abbrev pub Lookup : memo.Contract
-Lookup = memo.Lookup key plan.1
+  abbrev pub Lookup : memo.Contract
+  Lookup = memo.Lookup key plan.1
 
-pub lookup_closed : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
-    (e : rt.parser-Memo) → Get old i name e →
-    ((e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))) →
-    (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
-        Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
-lookup_closed = memo.lookup key plan.1
+  pub lookup_closed : (xs : List ℕ) (old new : Parser) (i d : ℕ) (name : Tag) (r : NativeStep)
+      (e : rt.parser-Memo) → Get old i name e →
+      ((e ≡ rt.Unknown) ⊎ ((new ≡ old) × (r ≡ Ok (found e)))) →
+      (e ≡ rt.Unknown → (mid : Parser) × (v : NativeStep) × Dispatch xs old mid i d name v ×
+          Passed (Saved mid new i name r) r new mid v) → Lookup xs old new i d name r
+  lookup_closed = memo.lookup key plan.1
 
-abbrev pub Enabled : Domain
-Enabled = memo.Enabled key plan.1
+  abbrev pub Enabled : Domain
+  Enabled = memo.Enabled key plan.1
 
-abbrev pub Closed : Evidence
-Closed = memo.Parse key plan.1 parse_closed_pattern
+  abbrev pub Closed : Evidence
+  Closed = memo.Parse key plan.1 parse_closed_pattern
 
-pub closed_entry_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (memo.entry key plan.1).2 xs old new i d r → Closed xs old new i d r
-closed_entry_model = memo.parse key plan.1 parse_closed_pattern parse_closed_pattern-eq
+  pub closed_entry_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      (memo.entry key plan.1).2 xs old new i d r → Closed xs old new i d r
+  closed_entry_model = memo.parse key plan.1 parse_closed_pattern parse_closed_pattern-eq
+
+abbrev pub layer : ℕ → Domain
+layer zero = Base
+layer (suc n) = Enabled (layer n)
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) where
+  abbrev Call : Domain → Type 0
+  Call C = Claim word_code project.tree-NodeId parse_closed_pattern C xs old new i d r
+
+  abbrev pub Both : Type 0
+  Both = Call Base × ((n : ℕ) → Closed (layer n) xs old new i d r)
+
+  pub select_closed : Both → (n : ℕ) → Call (layer n)
+  select_closed h zero = h.0
+  select_closed h (suc n) = h.1 n

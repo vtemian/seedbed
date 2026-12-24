@@ -1,5 +1,9 @@
+from textwrap import indent
+
 import native_choices
 import native_wrappers
+
+PATTERN_LEVEL = ("PatternEntry", "layer")
 
 PREFIX = {
     "function_returns": ("definition", "rarrow", "parse_expression"),
@@ -38,7 +42,6 @@ from Rattle.seedbed_python.specs.Edges use prefix, reject, close
 from Rattle.seedbed_python.specs.NamedExpr use Expr, Enabled as Named
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, prove
 from Rattle.seedbed_python.specs.PatternAs use Input as Single
-from Rattle.seedbed_python.specs.PatternOr use Closed
 from Rattle.seedbed_python.specs.StarEntry use Enabled
 from Rattle.seedbed_python.specs.YieldExpr use group
 from Rattle.seedbed_python.specs.Ordered use Evidence
@@ -65,7 +68,7 @@ def condition(child, limits):
     if child == "group_inner":
         return "Group", "emission ready.0 ready.1"
     if child == "parse_pattern":
-        return "(Single Closed)", "model ready"
+        return "(Single C)", "model level ready"
     if child == "parse_name_or_attr":
         return "(λ _ _ _ _. Unit {0})", "model"
     return f"(λ xs old i d. d ≤ {limits[child]})", "ordered ready"
@@ -96,7 +99,7 @@ def render(rules, index, limits):
             plan = f"prefix {k} (leaf {ARGS} {arg})" if name in PREFIX else f"reject {k} {arg}"
         if name.startswith("parse_"):
             plan = f"depth {ARGS} ({plan})"
-        blocks.append(f"""
+        block = f"""
 abbrev pub {name}-plan : Plan {ARGS}
 {name}-plan = {plan}
 
@@ -106,7 +109,10 @@ abbrev pub {name} : Evidence
 pub edge_{name} : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
     {name}-plan.2 xs old new i d r → {name} xs old new i d r
 edge_{name} = prove {ARGS} {fn} {name}-plan {eq}
-""")
+"""
+        if child == "parse_pattern":
+            block = "\nmod _ (C : Domain) where" + indent(block, "  ")
+        blocks.append(block)
     return HEADER + "".join(f"use ml.{m} as {a}\n" for m, a in imports.items()) + DOMAINS + "".join(blocks)
 
 
@@ -150,4 +156,5 @@ def attach(target, draft, paths, signature, call):
             header = f"fn {name}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
         facts = evidence(name, child, limits, call)
         paths(target, f"parser/{module}", name, header, "EdgeRules", name, "edge_" + name,
-              tuple(k for k in facts if k), native_wrappers.ARGUMENTS, recursive=True, evidence=facts, label="edge")
+              tuple(k for k in facts if k), native_wrappers.ARGUMENTS, recursive=True, evidence=facts, label="edge",
+              domain=PATTERN_LEVEL if child == "parse_pattern" else None)

@@ -195,6 +195,13 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 """)
 
 
+def domain_source(domain):
+    if isinstance(domain, str):
+        return "Nesting", "layers", domain
+    module, field = domain
+    return module, module.lower(), field
+
+
 def ensure_model(target, file, signature, specs, model, args, *, owner=None, recursive=False, unit=False,
                  result="result", label="model", domain=None):
     module = f"Rattle.seedbed_python.specs.{specs}"
@@ -222,7 +229,9 @@ def ensure_model(target, file, signature, specs, model, args, *, owner=None, rec
                 break
     imports = [start]
     if domain:
-        imports.append("ghost { use Rattle.seedbed_python.specs.Nesting as layers };\n\n")
+        scope, binder, field = domain_source(domain)
+        if scope != specs:
+            imports.append(f"ghost {{ use Rattle.seedbed_python.specs.{scope} as {binder} }};\n\n")
     add = "".join(line for line in imports if line.rstrip() not in text)
     text = link.replace_once(text, anchor, add + anchor)
     marker = "    total_if {" if recursive else "{\n"
@@ -230,7 +239,7 @@ def ensure_model(target, file, signature, specs, model, args, *, owner=None, rec
     params = args if unit else (*args, result)
     contract = f"{alias}.{model}"
     if domain:
-        contract = f"(level : ℕ) → {contract} (layers.{domain} level)"
+        contract = f"(level : ℕ) → {contract} ({binder}.{field} level)"
     clause = f"\n{indent}    ensures {label} {{ {contract} {' '.join(params)} }}"
     source.write_text(text[:index] + clause + text[index:])
 
@@ -247,10 +256,11 @@ def paths(target, file, function, signature, specs, model, proof, branches, args
     needs = "from Rattle.seedbed_python.crate.needs use\n"
     text = link.replace_once(lib.read_text(), needs, f"from {module} use {proof}\n{needs}")
     if domain:
-        use = "use Rattle.seedbed_python.specs.Nesting as layers\n"
+        scope, binder, field = domain_source(domain)
+        use = f"use Rattle.seedbed_python.specs.{scope} as {binder}\n"
         if use not in text:
             text = link.replace_once(text, needs, use + needs)
-        proof = f"λ level. {proof} (layers.{domain} level)"
+        proof = f"λ level. {proof} ({binder}.{field} level)"
     inputs = " ".join(f"known.args.{arg}" for arg in args)
     if not unit:
         inputs += " _"
@@ -2036,7 +2046,7 @@ def separated_item(target):
                "CommaTypeParam": "way.parse_type_param.ensures.parameter"}
     lines = {"SemiSimpleStmt": "way.parse_simple_stmt.ensures.action",
              "CommaWithItem": "way.parse_with_item.ensures.action",
-             "VbarClosedPattern": "way.parse_closed_pattern.ensures.patterns"}
+             "VbarClosedPattern": "(way.parse_closed_pattern.ensures.lookup, way.parse_closed_pattern.ensures.patterns)"}
     if len(arms) != 12 or not (children.keys() | indexed.keys() | lines.keys()) <= set(arms):
         raise ValueError("unexpected separated item dispatch")
     lib = target / "proofs/Lib.antt"
@@ -2072,8 +2082,8 @@ COMMA_LOOPS = (
     ("target", "del_target", "parse_del_target", "lookup", "deleting"),
     ("target", "star_target", "parse_star_target", "lookup", "target"),
     ("expression", "star_named_expression", "parse_star_named_expression", "named", "named"),
-    ("pattern", "maybe_star_pattern", "parse_maybe_star_pattern", "model", "maybe"),
-    ("pattern", "positional_pattern", "parse_pattern", "model", "positional"),
+    ("pattern", "maybe_star_pattern", "parse_maybe_star_pattern", "model 0", "maybe"),
+    ("pattern", "positional_pattern", "parse_pattern", "model 0", "positional"),
 )
 
 
@@ -4843,6 +4853,7 @@ def signed_numbers(target):
 
 
 def pattern_entry(target):
+    domain = native_edges.PATTERN_LEVEL
     labels = {
         "literal": "literal", "capture": None, "wildcard": None, "value": None,
         "group": "edge", "sequence": "display", "mapping": "model", "class": "model",
@@ -4853,27 +4864,29 @@ def pattern_entry(target):
         label = labels[name.split("_")[1]]
         proof = f"known.{name}-found.ensures"
         evidence = f"{proof}.{label}" if label else f"(λ _. {proof}.model)"
+        if label == "edge":
+            evidence += " level"
         return choice_evidence(name, fallback, evidence)
 
     cases = native_choices.ordered(children, alternative, "known.parse_class_pattern.ensures.model")
     name = "closed_pattern_raw"
     paths(target, "parser/pattern", name, pattern_signature(name), "PatternEntry", "Raw", "closed_raw_model",
-          tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases)
+          tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases, domain=domain)
     header = memo_signature("memo_dispatch")
     block = (target / "src/parser.rt").read_text().split(header, 1)[1].split("\n}", 1)[0]
     arms = re.findall(r"(Memoized::\w+) =>", block)
     if len(arms) != 14 or arms.count("Memoized::ClosedPattern") != 1:
         raise ValueError("unexpected closed pattern dispatch")
-    child = dispatch_proof(arms, "ClosedPattern", name)
+    child = dispatch_proof(arms, "ClosedPattern", name, "model level")
     paths(target, "parser", "memo_dispatch", header, "PatternEntry", "Dispatch", "dispatch_closed",
-          (), MEMO_ARGS, recursive=True, label="patterns", evidence=f"({child})")
+          (), MEMO_ARGS, recursive=True, label="patterns", evidence=f"({child})", domain=domain)
     paths(target, "parser", "memoized", memo_signature("memoized"), "PatternEntry", "Lookup", "lookup_closed",
-          ("-in_err-found",), MEMO_ARGS, recursive=True, label="patterns", evidence=memo_evidence("patterns"),
+          ("-in_err-found",), MEMO_ARGS, recursive=True, label="patterns", evidence=memo_evidence("patterns level"), domain=domain,
           witnesses=("memo_get.result", "memo_get.ensures.model"))
     name = "parse_closed_pattern"
     paths(target, "parser/pattern", name, pattern_signature(name), "PatternEntry", "Closed", "closed_entry_model",
           ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="patterns",
-          evidence=depth_evidence("memoized", "known.memoized.ensures.patterns refl"))
+          evidence=depth_evidence("memoized", "known.memoized.ensures.patterns level refl"), domain=domain)
 
 
 def class_patterns(target):
@@ -5188,7 +5201,7 @@ def pattern_pairs(target):
         if suffix == "-else-found":
             suffix += "-2"
         tail[suffix] = f"""(λ k key. inl (grind default_tactic, (known.args.state.new,
-            known.parse_pattern-found.result, known.parse_pattern-found.ensures.model, {term})))"""
+            known.parse_pattern-found.result, known.parse_pattern-found.ensures.model 0, {term})))"""
     entry = native_choices.descending(child_call("key_literal_or_attr", tail))
     named = {}
     for branch in ("-in_err-name", ""):
@@ -5197,7 +5210,7 @@ def pattern_pairs(target):
         named[branch] = f"""(λ v value. (known.args.state.new, {result}, grind default_tactic,
             grind only (known.in_{status}-name.is, pos, known.add_name-name.ensures.model), grind default_tactic))"""
     attribute = {"-then-not-at": "(λ p pos. grind default_tactic)"}
-    for path, term in child_call("parse_pattern", named).items():
+    for path, term in child_call("parse_pattern", named, "known.parse_pattern-found.ensures.model 0").items():
         attribute[path] = f"(λ p pos. ((λ starts. {term}), grind default_tactic))"
 
     def signature(name):
@@ -5233,7 +5246,7 @@ def pattern_sequence(target):
     child = "parse_open_sequence_pattern"
     calls = child_call(child, finish, f"known.{child}-found.ensures.gather")
     sequence = {k: f"(λ p pos. {term})" for k, term in calls.items()}
-    choices = native_choices.descending(choice_evidence("patterns_sequence", "known.parse_pattern.ensures.model"))
+    choices = native_choices.descending(choice_evidence("patterns_sequence", "known.parse_pattern.ensures.model 0"))
     for name, signature, result, proof, facts in (
         ("patterns_sequence", native_atoms.signature("patterns_sequence"), "Sequence",
          "patterns_sequence_model", sequence),
@@ -5253,10 +5266,11 @@ def pattern_as(target):
         after[suffix] = f"""(λ v same. inl (grind default_tactic, (known.borrow-parse_pattern_capture_target.new,
             known.parse_pattern_capture_target-found.result, known.parse_pattern_capture_target-found.ensures.model,
             {term})))"""
-    calls = child_call("parse_or_pattern", after)
+    calls = child_call("parse_or_pattern", after, "known.parse_or_pattern-found.ensures.model level")
     capture = {key: f"(λ p pos. {term})" for key, term in calls.items()}
-    choice = choice_evidence("parse_as_pattern", "known.parse_or_pattern.ensures.model")
-    maybe = choice_evidence("parse_star_pattern", "known.parse_pattern.ensures.model",
+    choice = choice_evidence("parse_as_pattern", "known.parse_or_pattern.ensures.model level",
+                             "known.parse_as_pattern-found.ensures.model level")
+    maybe = choice_evidence("parse_star_pattern", "known.parse_pattern.ensures.model level",
                             "(λ _. known.parse_star_pattern-found.ensures.model)")
     for name, result, proof, branches in (
         ("parse_as_pattern", "As", "as_pattern_model", capture),
@@ -5265,7 +5279,8 @@ def pattern_as(target):
     ):
         facts = native_choices.descending(branches)
         paths(target, "parser/pattern", name, pattern_signature(name), "PatternAs", result, proof,
-              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts)
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts,
+              domain=native_edges.PATTERN_LEVEL)
 
 
 def pattern_or(target):
@@ -5286,15 +5301,20 @@ def pattern_or(target):
                     known.add_list-patterns.ensures.model), {node}))"""
         finish[branch] = f"""(known.first_item-start.result, known.borrow-repeat_separated.new, {result},
             known.first_item-start.ensures.model,
-            grind only (known.in_{status}-sequence.is, known.repeat_separated-sequence.ensures.model.2
-                model.Separated-vbar_closed_pattern-con refl closed_item), {post})"""
-    calls = child_call("parse_closed_pattern", finish, "known.parse_closed_pattern-found.ensures.lookup")
+            grind only (known.in_{status}-sequence.is, known.repeat_separated-sequence.ensures.lines
+                model.Separated-vbar_closed_pattern-con refl (closed_item level)), {post})"""
+    first = """patternentry.select_closed known.args.source.now known.args.state.old
+            known.borrow-parse_closed_pattern.new known.args.pos known.in_ok-budget.field-0
+            known.parse_closed_pattern-found.result (known.parse_closed_pattern-found.ensures.lookup,
+            known.parse_closed_pattern-found.ensures.patterns) level"""
+    calls = child_call("parse_closed_pattern", finish, first)
     facts = native_choices.descending(calls)
     name = "parse_or_pattern"
     paths(target, "parser/pattern", name, pattern_signature(name), "PatternOr", "Or", "or_pattern_model",
-          tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts)
+          tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts,
+          domain=native_edges.PATTERN_LEVEL)
     lib = target / "proofs/Lib.antt"
-    lib.write_text("from Rattle.seedbed_python.specs.OperandCursor use pattern as closed_item\n" + lib.read_text())
+    lib.write_text("from Rattle.seedbed_python.specs.StatementItems use bar as closed_item\n" + lib.read_text())
 
 
 def literal_choices(target):
@@ -5983,7 +6003,7 @@ def sequence_front(target):
     for module, name, first, label, rest, result, proof in (
         ("expression", "tuple_items", "parse_star_named_expression", "named",
          "parse_star_named_expressions", "Items", "tuple_front"),
-        ("pattern", "parse_open_sequence_pattern", "parse_maybe_star_pattern", "model",
+        ("pattern", "parse_open_sequence_pattern", "parse_maybe_star_pattern", "model 0",
          "parse_maybe_sequence_pattern", "Open", "pattern_front"),
     ):
         cases = front_calls(first, label, rest)

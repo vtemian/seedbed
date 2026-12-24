@@ -1826,7 +1826,8 @@ class ImplementationLinks(unittest.TestCase):
         lines = proof.split("separated_item-returns-clause-lines known =", 1)[1]
         self.assertIn("way.in-SemiSimpleStmt.is, way.value-is, way.parse_simple_stmt.ensures.action", lines)
         self.assertIn("way.in-CommaWithItem.is, way.value-is, way.parse_with_item.ensures.action", lines)
-        self.assertIn("way.in-VbarClosedPattern.is, way.value-is, way.parse_closed_pattern.ensures.patterns", lines)
+        self.assertIn("way.in-VbarClosedPattern.is, way.value-is, (way.parse_closed_pattern.ensures.lookup, "
+                      "way.parse_closed_pattern.ensures.patterns)", lines)
         self.assertEqual(lines.count("way.value-is"), 12)
         self.assertIn("way.slice_or_starred.ensures.slice", indexed)
         self.assertIn("way.parse_expression.ensures.expr", indexed)
@@ -3740,9 +3741,10 @@ class ImplementationLinks(unittest.TestCase):
             linked = (self.root / path).read_text()
             self.assertEqual(port_runtime.erase(name, original).split(), port_runtime.erase(name, linked).split())
         proof = self.lib.read_text()
-        self.assertIn("way.closed_pattern_raw.ensures.model", proof)
+        self.assertIn("way.closed_pattern_raw.ensures.model level", proof)
+        self.assertIn("known.parse_group_pattern-found.ensures.edge level", proof)
         self.assertEqual(proof.count("memo_dispatch-found.ensures.patterns"), 2)
-        self.assertIn("known.memoized.ensures.patterns refl", proof)
+        self.assertIn("known.memoized.ensures.patterns level refl", proof)
         names = ("literal", "capture", "wildcard", "value", "group", "sequence", "mapping", "class")
         for index in range(len(names)):
             suffix = "" if index == 0 else f"-{index + 1}"
@@ -4022,7 +4024,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual("known.finish.ensures.model" in term, not suffix)
         for rule, fallback in (("pattern", "or_pattern"), ("maybe_star_pattern", "pattern")):
             for suffix in ("-in_err-budget", "-in_err-found", "-in-Some", ""):
-                self.assertEqual(f"known.parse_{fallback}.ensures.model" in clause(rule, suffix), not suffix)
+                self.assertEqual(f"known.parse_{fallback}.ensures.model level" in clause(rule, suffix), not suffix)
 
     def test_or_pattern_keeps_the_first_hit_unless_the_separator_loop_advances(self):
         path = "src/parser/pattern.rt"
@@ -4041,9 +4043,11 @@ class ImplementationLinks(unittest.TestCase):
         self.assertNotIn("parse_closed_pattern", clause("-in_err-budget"))
         self.assertNotIn("first_item", clause("-else-found"))
         self.assertIn("known.parse_closed_pattern-found.ensures.lookup", clause("-in_err-found"))
+        self.assertIn("known.parse_closed_pattern-found.ensures.patterns) level", clause("-in_err-found"))
         for suffix in ("-in_err-sequence", "-then-end-end", "-in_err-patterns", ""):
             term = clause(suffix)
-            self.assertIn("model.Separated-vbar_closed_pattern-con", term)
+            self.assertIn("model.Separated-vbar_closed_pattern-con refl (closed_item level)", term)
+            self.assertIn("known.repeat_separated-sequence.ensures.lines", term)
             self.assertEqual("known.add_list-patterns.ensures.model" in term, suffix in ("-in_err-patterns", ""))
             self.assertEqual("known.finish.ensures.model" in term, not suffix)
 
