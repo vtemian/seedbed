@@ -1,0 +1,5 @@
+2:1: attribute docstring: a string under a constant or a field is still a docstring
+4:5: attribute docstring: a string under a constant or a field is still a docstring
+6:5: attribute docstring: a string under a constant or a field is still a docstring
+7:11: docstring on f
+9:24: docstring on g

@@ -1,0 +1,5 @@
+1:6: user words interpolated inside raw triple quotes
+2:6: user words interpolated inside raw triple quotes
+3:5: user words interpolated inside raw triple quotes
+4:7: user words interpolated inside raw triple quotes
+5:13: user words interpolated inside raw triple quotes

@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from corpus import CORPUS, HERE, ROOT, STDLIB, Library, export, pinned, projects, standard_library, tracked
-from expected import EXPECTED, Difference
+from expected import EXPECTED, REWORDED, Difference
 
 SEEDBED = ROOT / "target" / "debug" / "seedbed"
 LISTING = ROOT / "target" / "debug" / "examples" / "corpus"
@@ -193,7 +193,8 @@ def compare(rule: str, reference: Reference, tree: Tree) -> Result:
     files = [path for path in tree.roles if path not in refused]
     answered, unread = ask(reference, tree, files)
     skipped = tree.exempt[rule]
-    theirs = [row for row in answered if tree.roles.get(row[0]) not in skipped]
+    prefix = REWORDED.get(rule, "")
+    theirs = [(path, line, prefix + text) for path, line, text in answered if tree.roles.get(path) not in skipped]
     ours = [row for row in tree.found[rule] if row[0] not in unread and tree.roles.get(row[0]) not in skipped]
     sides = {"seedbed": Counter(ours) - Counter(theirs), "reference": Counter(theirs) - Counter(ours)}
     explained: Counter[str] = Counter()
