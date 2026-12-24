@@ -1,0 +1,106 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, ◌≡◌, ◌⊎◌, ◌<◌, ◌≤◌
+from Rattle.seedbed_typescript.specs.CompilerLookahead use Name
+
+abbrev pub IsBindingIdentifier : ℕ → Type 0
+IsBindingIdentifier k0 =
+    (k0 ≡ 80) ⊎ (118 < k0)
+
+abbrev pub IsLiteralPropertyName : ℕ → Type 0
+IsLiteralPropertyName k0 =
+    (80 ≤ k0) ⊎ ((k0 ≡ 11) ⊎ ((k0 ≡ 9) ⊎ (k0 ≡ 10)))
+
+abbrev pub CanFollowModifier : ℕ → Type 0
+CanFollowModifier k0 =
+    (k0 ≡ 23) ⊎ ((k0 ≡ 19) ⊎ ((k0 ≡ 42) ⊎ ((k0 ≡ 26) ⊎ (IsLiteralPropertyName k0))))
+
+abbrev pub CanFollowExportModifier : ℕ → Type 0
+CanFollowExportModifier k0 =
+    (k0 ≡ 60) ⊎ (¬ (k0 ≡ 42) × (¬ (k0 ≡ 130) × (¬ (k0 ≡ 19) × (CanFollowModifier k0))))
+
+abbrev pub CanFollowGetOrSetKeyword : ℕ → Type 0
+CanFollowGetOrSetKeyword k0 =
+    (k0 ≡ 23) ⊎ (IsLiteralPropertyName k0)
+
+abbrev pub CanParseModuleExportName : ℕ → Type 0
+CanParseModuleExportName k0 =
+    (80 ≤ k0) ⊎ (k0 ≡ 11)
+
+abbrev pub IsImportAttributeName2 : ℕ → Type 0
+IsImportAttributeName2 k0 =
+    (80 ≤ k0) ⊎ (k0 ≡ 11)
+
+abbrev pub IsBindingIdentifierOrPrivateIdentifierOrPattern : ℕ → Type 0
+IsBindingIdentifierOrPrivateIdentifierOrPattern k0 =
+    (k0 ≡ 19) ⊎ ((k0 ≡ 23) ⊎ ((k0 ≡ 81) ⊎ (IsBindingIdentifier k0)))
+
+abbrev pub IsHeritageClause2 : ℕ → Type 0
+IsHeritageClause2 k0 =
+    (k0 ≡ 96) ⊎ (k0 ≡ 119)
+
+abbrev pub NextTokenIsClassKeywordOnSameLine : ℕ → Bool → Type 0
+NextTokenIsClassKeywordOnSameLine k1 l1 =
+    (k1 ≡ 86) × (¬ (l1 ≡ true))
+
+abbrev pub NextTokenIsFunctionKeywordOnSameLine : ℕ → Bool → Type 0
+NextTokenIsFunctionKeywordOnSameLine k1 l1 =
+    (k1 ≡ 100) × (¬ (l1 ≡ true))
+
+abbrev pub NextTokenCanFollowDefaultKeyword : ℕ → ℕ → Bool → Type 0
+NextTokenCanFollowDefaultKeyword k1 k2 l2 =
+    (k1 ≡ 86) ⊎ ((k1 ≡ 100) ⊎ ((k1 ≡ 120) ⊎ ((k1 ≡ 60) ⊎ (((k1 ≡ 128) × ((NextTokenIsClassKeywordOnSameLine k2 l2) ⊎ ((k1 ≡ 134) × (NextTokenIsFunctionKeywordOnSameLine k2 l2)))) ⊎ (¬ (k1 ≡ 128) × ((k1 ≡ 134) × (NextTokenIsFunctionKeywordOnSameLine k2 l2)))))))
+
+abbrev pub NextTokenCanFollowExportModifier : ℕ → Type 0
+NextTokenCanFollowExportModifier k1 =
+    CanFollowExportModifier k1
+
+abbrev pub NextTokenIsOnSameLineAndCanFollowModifier : ℕ → Bool → Type 0
+NextTokenIsOnSameLineAndCanFollowModifier k1 l1 =
+    ¬ (l1 ≡ true) × (CanFollowModifier k1)
+
+abbrev pub NextTokenCanFollowModifier : ℕ → ℕ → ℕ → ℕ → Bool → Bool → Bool → Type 0
+NextTokenCanFollowModifier k0 k1 k2 k3 l1 l2 l3 =
+    ((k0 ≡ 87) × (k1 ≡ 94)) ⊎ (¬ (k0 ≡ 87) × (((k0 ≡ 95) × (((k1 ≡ 90) × (NextTokenCanFollowDefaultKeyword k2 k3 l3)) ⊎ (¬ (k1 ≡ 90) × (((k1 ≡ 156) × (NextTokenCanFollowExportModifier k2)) ⊎ (¬ (k1 ≡ 156) × (CanFollowExportModifier k1)))))) ⊎ (¬ (k0 ≡ 95) × (((k0 ≡ 90) × (NextTokenCanFollowDefaultKeyword k1 k2 l2)) ⊎ (¬ (k0 ≡ 90) × (((k0 ≡ 126) × (CanFollowModifier k1)) ⊎ (¬ (k0 ≡ 126) × ((((k0 ≡ 139) ⊎ (k0 ≡ 153)) × (CanFollowGetOrSetKeyword k1)) ⊎ (¬ ((k0 ≡ 139) ⊎ (k0 ≡ 153)) × (NextTokenIsOnSameLineAndCanFollowModifier k1 l1))))))))))
+
+abbrev pub IsUnambiguouslyIndexSignature : Bool → Bool → ℕ → ℕ → ℕ → Type 0
+IsUnambiguouslyIndexSignature gen async k1 k2 k3 =
+    (k1 ≡ 26) ⊎ ((k1 ≡ 24) ⊎ ((((k1 ≡ 128) ⊎ (k1 ≡ 129) ⊎ (k1 ≡ 134) ⊎ (k1 ≡ 87) ⊎ (k1 ≡ 138) ⊎ (k1 ≡ 90) ⊎ (k1 ≡ 95) ⊎ (k1 ≡ 103) ⊎ (k1 ≡ 125) ⊎ (k1 ≡ 123) ⊎ (k1 ≡ 124) ⊎ (k1 ≡ 148) ⊎ (k1 ≡ 126) ⊎ (k1 ≡ 147) ⊎ (k1 ≡ 164)) × ((Name gen async k2) ⊎ ((k2 ≡ 59) ⊎ ((k2 ≡ 28) ⊎ ((k2 ≡ 58) × ((k3 ≡ 59) ⊎ ((k3 ≡ 28) ⊎ (k3 ≡ 24)))))))) ⊎ (¬ ((k1 ≡ 128) ⊎ (k1 ≡ 129) ⊎ (k1 ≡ 134) ⊎ (k1 ≡ 87) ⊎ (k1 ≡ 138) ⊎ (k1 ≡ 90) ⊎ (k1 ≡ 95) ⊎ (k1 ≡ 103) ⊎ (k1 ≡ 125) ⊎ (k1 ≡ 123) ⊎ (k1 ≡ 124) ⊎ (k1 ≡ 148) ⊎ (k1 ≡ 126) ⊎ (k1 ≡ 147) ⊎ (k1 ≡ 164)) × ((Name gen async k1) × ((k2 ≡ 59) ⊎ ((k2 ≡ 28) ⊎ ((k2 ≡ 58) × ((k3 ≡ 59) ⊎ ((k3 ≡ 28) ⊎ (k3 ≡ 24))))))))))
+
+abbrev pub IsIndexSignature : Bool → Bool → ℕ → ℕ → ℕ → ℕ → Type 0
+IsIndexSignature gen async k0 k1 k2 k3 =
+    (k0 ≡ 23) × (IsUnambiguouslyIndexSignature gen async k1 k2 k3)
+
+abbrev pub IsNextTokenColonOrQuestionColon : ℕ → ℕ → Type 0
+IsNextTokenColonOrQuestionColon k1 k2 =
+    (k1 ≡ 59) ⊎ ((k1 ≡ 58) × (k2 ≡ 59))
+
+abbrev pub IsTupleElementName : ℕ → ℕ → ℕ → ℕ → Type 0
+IsTupleElementName k0 k1 k2 k3 =
+    ((k0 ≡ 26) × ((80 ≤ k1) × (IsNextTokenColonOrQuestionColon k2 k3))) ⊎ (¬ (k0 ≡ 26) × ((80 ≤ k0) × (IsNextTokenColonOrQuestionColon k1 k2)))
+
+abbrev pub IsValidHeritageClauseObjectLiteral : ℕ → ℕ → Type 0
+IsValidHeritageClauseObjectLiteral k1 k2 =
+    ¬ (k1 ≡ 20) ⊎ ((k2 ≡ 28) ⊎ ((k2 ≡ 19) ⊎ ((k2 ≡ 96) ⊎ (k2 ≡ 119))))
+
+abbrev pub NextTokenIsNumericOrBigIntLiteral : ℕ → Type 0
+NextTokenIsNumericOrBigIntLiteral k1 =
+    (k1 ≡ 9) ⊎ (k1 ≡ 10)
+
+abbrev pub IsBinaryOperator2 : Bool → ℕ → Type 0
+IsBinaryOperator2 no_in k0 =
+    ((no_in ≡ true) × (¬ (k0 ≡ 103) × ((k0 ≡ 61) ⊎ (k0 ≡ 57) ⊎ (k0 ≡ 56) ⊎ (k0 ≡ 52) ⊎ (k0 ≡ 53) ⊎ (k0 ≡ 51) ⊎ (k0 ≡ 35) ⊎ (k0 ≡ 36) ⊎ (k0 ≡ 37) ⊎ (k0 ≡ 38) ⊎ (k0 ≡ 30) ⊎ (k0 ≡ 32) ⊎ (k0 ≡ 33) ⊎ (k0 ≡ 34) ⊎ (k0 ≡ 104) ⊎ (k0 ≡ 103) ⊎ (k0 ≡ 130) ⊎ (k0 ≡ 152) ⊎ (k0 ≡ 48) ⊎ (k0 ≡ 49) ⊎ (k0 ≡ 50) ⊎ (k0 ≡ 40) ⊎ (k0 ≡ 41) ⊎ (k0 ≡ 42) ⊎ (k0 ≡ 44) ⊎ (k0 ≡ 45) ⊎ (k0 ≡ 43)))) ⊎ (¬ (no_in ≡ true) × ((k0 ≡ 61) ⊎ (k0 ≡ 57) ⊎ (k0 ≡ 56) ⊎ (k0 ≡ 52) ⊎ (k0 ≡ 53) ⊎ (k0 ≡ 51) ⊎ (k0 ≡ 35) ⊎ (k0 ≡ 36) ⊎ (k0 ≡ 37) ⊎ (k0 ≡ 38) ⊎ (k0 ≡ 30) ⊎ (k0 ≡ 32) ⊎ (k0 ≡ 33) ⊎ (k0 ≡ 34) ⊎ (k0 ≡ 104) ⊎ (k0 ≡ 103) ⊎ (k0 ≡ 130) ⊎ (k0 ≡ 152) ⊎ (k0 ≡ 48) ⊎ (k0 ≡ 49) ⊎ (k0 ≡ 50) ⊎ (k0 ≡ 40) ⊎ (k0 ≡ 41) ⊎ (k0 ≡ 42) ⊎ (k0 ≡ 44) ⊎ (k0 ≡ 45) ⊎ (k0 ≡ 43)))
+
+abbrev pub NextTokenIsOpenParenOrLessThanOrDot : ℕ → Type 0
+NextTokenIsOpenParenOrLessThanOrDot k1 =
+    (k1 ≡ 21) ⊎ (k1 ≡ 30) ⊎ (k1 ≡ 25)
+
+abbrev pub IsStartOfLeftHandSideExpression : Bool → Bool → ℕ → ℕ → Type 0
+IsStartOfLeftHandSideExpression gen async k0 k1 =
+    ((k0 ≡ 110) ⊎ (k0 ≡ 108) ⊎ (k0 ≡ 106) ⊎ (k0 ≡ 112) ⊎ (k0 ≡ 97) ⊎ (k0 ≡ 9) ⊎ (k0 ≡ 10) ⊎ (k0 ≡ 11) ⊎ (k0 ≡ 15) ⊎ (k0 ≡ 16) ⊎ (k0 ≡ 21) ⊎ (k0 ≡ 23) ⊎ (k0 ≡ 19) ⊎ (k0 ≡ 100) ⊎ (k0 ≡ 86) ⊎ (k0 ≡ 105) ⊎ (k0 ≡ 44) ⊎ (k0 ≡ 69) ⊎ (k0 ≡ 80)) ⊎ (((k0 ≡ 102) × (NextTokenIsOpenParenOrLessThanOrDot k1)) ⊎ (¬ (k0 ≡ 102) × (Name gen async k0)))
+
+abbrev pub IsStartOfExpression : Bool → Bool → Bool → ℕ → ℕ → Type 0
+IsStartOfExpression gen async no_in k0 k1 =
+    (IsStartOfLeftHandSideExpression gen async k0 k1) ⊎ (((k0 ≡ 40) ⊎ (k0 ≡ 41) ⊎ (k0 ≡ 55) ⊎ (k0 ≡ 54) ⊎ (k0 ≡ 91) ⊎ (k0 ≡ 114) ⊎ (k0 ≡ 116) ⊎ (k0 ≡ 46) ⊎ (k0 ≡ 47) ⊎ (k0 ≡ 30) ⊎ (k0 ≡ 135) ⊎ (k0 ≡ 127) ⊎ (k0 ≡ 81) ⊎ (k0 ≡ 60)) ⊎ ((IsBinaryOperator2 no_in k0) ⊎ (Name gen async k0)))
+
+abbrev pub CanFollowTypeArgumentsInExpression : Bool → Bool → Bool → ℕ → ℕ → Bool → Type 0
+CanFollowTypeArgumentsInExpression gen async no_in k0 k1 l0 =
+    ((k0 ≡ 21) ⊎ (k0 ≡ 15) ⊎ (k0 ≡ 16)) ⊎ (¬ ((k0 ≡ 30) ⊎ (k0 ≡ 32) ⊎ (k0 ≡ 40) ⊎ (k0 ≡ 41)) × ((l0 ≡ true) ⊎ ((IsBinaryOperator2 no_in k0) ⊎ (¬ (IsStartOfExpression gen async no_in k0 k1)))))

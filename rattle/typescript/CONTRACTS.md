@@ -113,7 +113,8 @@ in the inventory — `parseSourceFileWorker`.
 
 ## Terminal helper proofs
 
-[TerminalEvidence](specs/TerminalEvidence.antt) covers 11 reachable helpers.
+[TerminalEvidence](specs/TerminalEvidence.antt) and [TokenEvidence](specs/TokenEvidence.antt) cover 37 reachable helpers.
+The second compares contracts with [token tests](specs/CompilerTokens.antt) read from the compiler.
 The table states the result proved for each helper. The production counts above exclude these
 separate results. Token spans use significant bytes. Node flags, trivia ownership and compiler
 error recovery are outside this comparison. Lookahead uses the supplied context flags.
@@ -131,6 +132,32 @@ error recovery are outside this comparison. Lookahead uses the supplied context 
 | `isStartOfMappedType` | `mapped`, `mapped_key` | unique decision with signed readonly and contextual key |
 | `isIdentifier2` | `context_name` | identifier decision on scanner tokens under supplied context flags |
 | `nextTokenIsIdentifierOrKeywordOnSameLine` | `peek_same_line` | same-line test after one scan |
+| `isBindingIdentifier` | `binding_name` | decision on scanner tokens |
+| `isLiteralPropertyName` | `accessor` | property names after an accessor word |
+| `canFollowModifier` | `modifier_target` | decision on every token kind |
+| `canFollowExportModifier` | `export_target` | decision on every token kind |
+| `canFollowGetOrSetKeyword` | `accessor` | choice of getter or setter |
+| `canParseModuleExportName` | `module_name_kind` | decision on scanner tokens |
+| `isImportAttributeName2` | `attribute_name` | success exactly on this token set |
+| `isBindingIdentifierOrPrivateIdentifierOrPattern` | `variable_start` | decision on scanner tokens |
+| `isHeritageClause2` | `base_end` | heritage keywords among the tokens ending a base list |
+| `nextTokenIsOpenParenOrLessThanOrDot` | `import_follower` | decision on the token after import |
+| `isBinaryOperator2` | `precedence` | positive precedence under the supplied in flag |
+| `nextTokenCanFollowDefaultKeyword` | `default_modifier` | decision on two tokens and a line break |
+| `nextTokenIsClassKeywordOnSameLine` | `default_modifier` | decision after abstract |
+| `nextTokenIsFunctionKeywordOnSameLine` | `default_modifier` | decision after async |
+| `nextTokenCanFollowExportModifier` | `modifier` | decision after export type |
+| `nextTokenCanFollowModifier` | `modifier` | decision at any modifier keyword |
+| `nextTokenIsOnSameLineAndCanFollowModifier` | `modifier` | decision at modifiers bound to their line |
+| `isUnambiguouslyIndexSignature` | `is_index_signature` | decision after an opening bracket |
+| `isIndexSignature` | `is_index_signature` | decision on four tokens |
+| `isTupleElementName` | `tuple_label` | decision on four tokens |
+| `isNextTokenColonOrQuestionColon` | `tuple_label` | decision after a name without dots |
+| `isValidHeritageClauseObjectLiteral` | `base_start` | decision at an opening brace |
+| `isStartOfLeftHandSideExpression` | `base_start` | decision except at a brace or implements |
+| `isStartOfExpression` | `item_start` | argument start apart from a spread |
+| `canFollowTypeArgumentsInExpression` | `follows_instantiation` | decision unless the angle was split from a longer operator |
+| `nextTokenIsNumericOrBigIntLiteral` | `starts_argument` | decision after a minus sign |
 
 ## Compiler list calls
 
