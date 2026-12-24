@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.jsx_attribute
 
 open Spec.TypeScript
 
-open jsx
+open seedbed_typescript.parser.driver.jsx
 
 private theorem finish_spec {src : Slice U8} {s t : full.Parser} {depth : Nat}
     {head : Head} {ctx : Initial.Context} {first : Initial.Derivation} {«name» : Full.Node}
@@ -70,7 +70,7 @@ private theorem value_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
         apply missing (ctx := inner) (hm.trans (congrArg specMode grow.1.symm)) out
         rw [reply.2, Initial.choiceReply]
         unfold Full.missingExpressionReply
-        split <;> rfl
+        cases Initial.scan (specSource src) atPos.val .normal inner.mode <;> rfl
       all_goals rw [WP.spec_ok]; apply Delivers.done; refine ⟨out, ?_⟩
       case TooLarge => exact reply
       all_goals rw [reply]; rfl
@@ -79,7 +79,7 @@ private theorem value_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
     have order := le.trans (Initial.run_hit_le hit)
     have bound := valid.bounds
     rw [span] at bound
-    rw [hit, Initial.choiceReply]
+    rw [hit]
     refine finish_spec (ctx := ctx) (node := some value) (first := first.append
       { (eqTr.append tr) with marks := ⟨.jsx_attribute, "value", «name».span.stop.val, p.span.stop.val⟩ ::
         (eqTr.append tr).marks }) hc wide out ?_ (key.grow grow) ?_ ?_ order bound.2 rfl
@@ -98,6 +98,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   intro call
   apply Delivers.call (Nat.lt_succ_self _) (ih s q (.Node .JsxAttributeName) ctx rfl hm hc h)
   intro r t answer
+  change nodePost src s (call .jsx_attribute_name ctx q.pos.val) r t at answer
   have post := dispatch.StagePost.tagged answer .jsx_attribute "name" q.pos.val
   obtain ⟨ext, result⟩ := post
   cases r with
@@ -132,14 +133,20 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         · change «name».span.stop = _; rw [span]; rfl
         · rw [Full.jsxAfterName_none «name» result.2]
           simp [Initial.prependReply, Initial.Derivation.append]
-      all_goals simp only [failed, Std.bind_ok, WP.spec_ok]; apply Delivers.done; refine ⟨out, ?_⟩
+      all_goals
+        change (do let k ← failed _; ok (k, u)) ⦃_⦄
+        simp only [failed, Std.bind_ok, WP.spec_ok]
+        apply Delivers.done
+        refine ⟨out, ?_⟩
       case TooLarge => exact result
       all_goals
         simp only [import_token.Mode.read, show specTokenKind .Equal = .equal by rfl] at result
         rw [Full.jsxAfterName, Full.jsxAttributeInit, result]; rfl
     | Ok sp =>
       obtain ⟨tok, _, eqTr, eq, ⟨_, rfl, _, le, _⟩, tokens⟩ := result
-      rw [Full.jsxAfterName_some «name» tok sp.stop.val eqTr eq, WP.spec_ok, hc]
+      rw [Full.jsxAfterName_some «name» tok sp.stop.val eqTr eq]
+      erw [WP.spec_ok]
+      rw [hc]
       exact value_spec src s u { q with context := full.project ctx } ctx id «name» first eqTr sp.stop
         (mode.trans (congrArg specMode grow.1.symm)) rfl h wide ih out
         (concat (first := first) seen tokens) (key.grow grow) le
