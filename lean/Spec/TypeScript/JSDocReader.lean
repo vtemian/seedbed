@@ -109,6 +109,6 @@ theorem Reader.bounds {d : Reader} {src : Source} {pos : Nat} {goal : Goal} {x :
     | none => exact Nat.le_refl _
     | some t => exact (scan_valid (Reader.star_hit he).1).1.1.bounds.1
   obtain ⟨hv, _, advance⟩ := scan_valid hs
-  exact ⟨shift.trans hv.1.bounds.1, hv.1.bounds.2, fun hn => Nat.lt_of_le_of_lt shift (advance hn)⟩
+  exact ⟨Nat.le_trans shift hv.1.bounds.1, hv.1.bounds.2, fun hn => Nat.lt_of_le_of_lt shift (advance hn)⟩
 
 end Spec.TypeScript.Initial.Doc

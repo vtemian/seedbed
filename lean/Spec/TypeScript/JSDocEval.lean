@@ -119,6 +119,6 @@ def run {Out} (grammar : Grammar Out) (src : Source) : Nat → Option Nat → Ca
 theorem eval_plain {Out r α} (src : Source) (call : Call Out) (ctx : Context) (pos : Nat)
     (a : Form Out r α) : eval none src call ctx pos a = Initial.eval src call ctx pos a := by
   induction a generalizing ctx pos <;>
-    simp only [eval, Initial.eval, scan_plain, Reader.probe, Reader.star, shifted, *]
+    simp only [eval, Initial.eval, scan_plain, Reader.probe, Reader.star, shifted, *] <;> rfl
 
 end Spec.TypeScript.Initial.Doc

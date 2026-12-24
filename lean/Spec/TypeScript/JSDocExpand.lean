@@ -28,7 +28,7 @@ theorem same_start {src : Source} {pos : Nat} {a b : Token} {g : Goal} {m : Mode
   | error => rw [hl] at first; contradiction
   | ok pair =>
     obtain ⟨items, start⟩ := pair
-    rw [hl] at first other
+    simp only [hl] at first other
     split at first
     · contradiction
     cases first
@@ -67,7 +67,7 @@ private theorem start_ge {n pos : Nat} {t : Token} (hv : t.ValidAt n pos) : pos 
   clear hv
   induction ls generalizing pos with
   | nil => exact Nat.le_of_eq cov.1.symm
-  | cons _ _ ih => exact cov.2.1.trans (ih cov.2.2)
+  | cons _ _ ih => exact Nat.le_trans cov.2.1 (ih cov.2.2)
 
 private theorem origin_star {src : Source} {pos : Nat} {star t : Token}
     (hv : star.ValidAt src.length pos) (br : star.precedingLineBreak = true) :
