@@ -1,7 +1,8 @@
-from RattleGenerated.Prelude use ℕ, List, Bool, true, false, inl, inr, ◌≡◌, ◌≤◌, ◌⊎◌, ◌↔◌
+from RattleGenerated.Prelude use ℕ, Bool, true, false, inl, inr, ◌≡◌, ◌≤◌, ◌⊎◌, ◌↔◌
 mod VariableDecision (cap : ℕ) where
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, lexer-Token as Token, parser-Diagnostic as Diagnostic
-from Rattle.seedbed_typescript.specs.Grammar use Following, scanned, octal, Skip, Emit, issue
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Skip, Emit, issue
+from Rattle.seedbed_typescript.specs.TokenDomain use after
 from Rattle.seedbed_typescript.specs.Prediction use ContextName
 from Rattle.seedbed_typescript.specs.VariableRules cap use Omitted, Prefix, begin, append, Start, End, Intro, Head, Definite
 from Rattle.seedbed_typescript.specs.ListAgreement cap use variables-end
@@ -41,16 +42,9 @@ omitted {a} =
         (t.0, t.1, t.2, λ absent. grind only (names, absent, h), λ valid.
             (u.0, u.1, u.2, grind only (of, valid, h, names)))))
 
-following : {s : List ℕ} {a b : Token} {mode line : Bool} → Following s a mode b line → b.kind ≤ 166
-following (scanned d _) = (doc.bounds d.1).3
-following (octal d _ _ _ eq) = grind only ((doc.bounds d.1).3, eq)
-
-pub after : {a b : Parser} → Skip a b → b.token.kind ≤ 166
-after d = following d.0.1
-
 pub bound : {loop : Bool} {a p : Parser} → Prefix loop a p → p.token.kind ≤ 166
 bound (begin intro _ eq) = grind only (after {a = intro.0} intro.4, eq)
-bound (append {x = x} _ _ sep _) = after {a = x} sep.1
+bound (append {x = x} _ _ sep _) = (after {a = x} sep.1).0
 
 pub choose : {loop : Bool} {a p : Parser} → Prefix loop a p →
     (Start p ↔ ts.VariableItem p.token.kind) ×
