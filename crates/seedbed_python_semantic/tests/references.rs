@@ -438,4 +438,106 @@ mod tests {
             .collect();
         assert_eq!(quoted, ["C", "I", "J"]);
     }
+
+    fn quoted_in(source: &str) -> Vec<String> {
+        let file = read(source);
+        let quoted = file.semantic.quoted();
+        quoted
+            .map(|(_, quoted)| quoted.annotation.ast().source().to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn a_string_given_to_a_typing_call_as_a_type_is_quoted() {
+        let cases: [(&str, &[&str]); 22] = [
+            ("from .typing import cast\ncast('A', x)\n", &[]),
+            ("from typing import cast\ncast('A', 'B')\n", &["A"]),
+            (
+                "from typing import cast as c\nc(typ='A', val='B')\n",
+                &["A"],
+            ),
+            ("import typing\ntyping.cast(list['A'], x['B'])\n", &["A"]),
+            ("import typing_extensions as t\nt.cast('A', x)\n", &["A"]),
+            ("from typing import *\ncast('A', x)\n", &["A"]),
+            (
+                "from typing import TypeVar\nTypeVar('T', 'A', 'B')\n",
+                &["A", "B"],
+            ),
+            (
+                "from typing import TypeVar\nTypeVar('T', bound='A', default='B', name='C')\n",
+                &["A", "B"],
+            ),
+            (
+                "from typing import ParamSpec\nParamSpec('P', bound='A', default=['B'])\n",
+                &["A", "B"],
+            ),
+            (
+                "from typing import TypeVarTuple\nTypeVarTuple('Ts', default='A')\n",
+                &["A"],
+            ),
+            (
+                "from typing import NewType\nNewType('N', 'A')\nNewType(name='N', tp='B')\n",
+                &["A", "B"],
+            ),
+            (
+                "from typing import TypeAliasType as T\nT('N', 'A', type_params=('B',))\nT('N', value='C')\n",
+                &["A", "C"],
+            ),
+            (
+                "from typing import ForwardRef\nForwardRef('A', module='B')\nForwardRef(arg='C')\n",
+                &["A", "C"],
+            ),
+            (
+                "from annotationlib import ForwardRef\nForwardRef('A')\n",
+                &["A"],
+            ),
+            (
+                "from typing import cast, Literal, Annotated\ncast(Literal['A'], x)\ncast(Annotated['B', 'C'], x)\ncast(\"Literal['D']\", x)\n",
+                &["B", "Literal['D']"],
+            ),
+            ("from sqlalchemy import cast\ncast('A', x)\n", &[]),
+            (
+                "from typing import cast\nfrom sqlalchemy import cast\ncast('A', x)\n",
+                &[],
+            ),
+            ("def cast(a): pass\ncast('A')\n", &[]),
+            ("import typing\nother.cast('A', x)\n", &[]),
+            ("from typing import cast\ncast(*a, 'A')\n", &[]),
+            ("from typing import cast\ncast(f('A'), x)\n", &[]),
+            ("from typing import cast\ncast('not a type', x)\n", &[]),
+        ];
+        for (source, expected) in cases {
+            assert_eq!(quoted_in(source), expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_string_in_the_arguments_of_a_generic_base_is_quoted() {
+        let cases: [(&str, &[&str]); 6] = [
+            ("class C(Base['A']): pass\n", &["A"]),
+            ("class C(m.Base[int, list['A']]): pass\n", &["A"]),
+            ("class C[T](Base['T']): pass\n", &["T"]),
+            (
+                "from typing import Literal\nclass C(Base[Literal['A']]): pass\n",
+                &[],
+            ),
+            ("class C('A'): pass\n", &[]),
+            ("class C(make('A'), key='B', other=x['C']): pass\n", &[]),
+        ];
+        for (source, expected) in cases {
+            assert_eq!(quoted_in(source), expected, "{source}");
+        }
+    }
+
+    #[test]
+    fn a_name_quoted_in_a_typing_call_resolves_like_any_other() {
+        let source = "from typing import cast\ndef f(x):\n  return cast('Foo', x)\nclass Foo: pass\nclass Bar[T](Base['T']): pass\n";
+        let file = read(source);
+        let foo = last(&file, "Foo");
+        assert_eq!(describe(&file, foo.resolution), "Module");
+        assert_eq!(file.ast.text(foo.range), "Foo");
+        assert_eq!(lines(&file, &file.semantic.reaching(foo).bindings), [4]);
+        let parameter = last(&file, "T");
+        assert_eq!(describe(&file, parameter.resolution), "TypeParameters");
+    }
 }

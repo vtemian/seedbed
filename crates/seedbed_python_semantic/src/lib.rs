@@ -14,6 +14,7 @@ mod reference;
 mod resolve;
 mod scope;
 mod statement;
+mod typing;
 mod walk;
 
 use std::collections::HashMap;

@@ -1,0 +1,523 @@
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use seedbed_project::{
+        CallSite, Definition, DefinitionKind, FileFacts, Module, ProjectIndex, Role, SourceFile,
+    };
+    use seedbed_python_ast::{Ast, LineIndex};
+    use seedbed_python_semantic::{Annotations, Semantic};
+
+    struct Read {
+        index: ProjectIndex,
+        asts: Vec<Ast>,
+    }
+
+    fn module_of(path: &str) -> Option<Module> {
+        let stem = path
+            .strip_suffix(".pyi")
+            .or_else(|| path.strip_suffix(".py"))?;
+        if stem.contains('.') {
+            return None;
+        }
+        let package = stem.strip_suffix("/__init__");
+        Some(Module {
+            name: package.unwrap_or(stem).replace('/', "."),
+            is_package: package.is_some(),
+        })
+    }
+
+    fn read(files: &[(&str, &str)]) -> Read {
+        let mut facts = Vec::new();
+        let mut asts = Vec::new();
+        for (path, source) in files {
+            let Ok(ast) = Ast::read((*source).into()) else {
+                panic!("refused: {source}");
+            };
+            let semantic = Semantic::new(&ast, Annotations::Deferred);
+            let role = if path.starts_with("test") {
+                Role::Test
+            } else {
+                Role::Production
+            };
+            let file = SourceFile {
+                path: (*path).to_owned(),
+                role,
+            };
+            facts.push(FileFacts::new(&file, module_of(path), &ast, &semantic));
+            asts.push(ast);
+        }
+        Read {
+            index: ProjectIndex::new(facts),
+            asts,
+        }
+    }
+
+    impl Read {
+        fn line(&self, definition: &Definition) -> usize {
+            let ast = &self.asts[definition.file.at()];
+            let lines = LineIndex::new(ast.source().as_bytes());
+            lines.position(ast.range(definition.node).start).line
+        }
+
+        fn calls(&self, name: &str) -> Vec<String> {
+            let calls = self.index.calls(name).iter();
+            calls.map(|call| self.call(call)).collect()
+        }
+
+        fn call(&self, call: &CallSite) -> String {
+            let ast = &self.asts[call.file.at()];
+            let lines = LineIndex::new(ast.source().as_bytes());
+            let line = lines.position(ast.range(call.node).start).line;
+            let function = call.function.map(|id| &self.index.definition(id).name);
+            let path = &self.index.file(call.file).path;
+            let function = function.map_or(String::new(), |name| format!(" {name}"));
+            let case = if call.in_case { " case" } else { "" };
+            format!("{path}:{line}{function}{case}")
+        }
+
+        fn importers(&self, name: &str) -> Vec<&str> {
+            let files = self.index.importers_of(name).iter();
+            files
+                .map(|file| self.index.file(*file).path.as_str())
+                .collect()
+        }
+
+        fn bases(&self, name: &str) -> Vec<Vec<&str>> {
+            let definitions = self.index.definitions_of(name);
+            let bases = definitions.flat_map(|definition| &definition.bases);
+            bases
+                .map(|base| base.names.iter().map(String::as_str).collect())
+                .collect()
+        }
+    }
+
+    #[test]
+    fn a_file_has_its_module_role_stars_and_exports() {
+        let read = read(&[
+            (
+                "pkg/__init__.py",
+                "from .a import *\nfrom json import *\n__all__ = ['f', 'g']\n__all__ += ['h']\n",
+            ),
+            ("pkg/a.py", "def f(): pass\n"),
+            ("tests/a.b.py", "from pkg.a import *\n__all__ = names()\n"),
+        ]);
+        let index = &read.index;
+        let graph = index.graph();
+        let shown: Vec<_> = index
+            .files()
+            .map(|(_, file)| {
+                let stars: Vec<&str> = file.stars.iter().map(|id| graph.name(*id)).collect();
+                let exports = file.exports.as_ref();
+                let exports = exports.map(|found| (found.names.join(" "), found.complete));
+                (graph.name(file.module), file.role, stars, exports)
+            })
+            .collect();
+        let expected = [
+            (
+                "pkg",
+                Role::Production,
+                vec!["pkg.a"],
+                Some(("f g h".to_owned(), true)),
+            ),
+            ("pkg.a", Role::Production, vec![], None),
+            (
+                "tests/a.b.py",
+                Role::Test,
+                vec!["pkg.a"],
+                Some((String::new(), false)),
+            ),
+        ];
+        assert_eq!(shown, expected);
+    }
+
+    #[test]
+    fn a_from_import_takes_what_the_name_denotes() {
+        let read = read(&[
+            (
+                "pkg/__init__.py",
+                "from .a import f as g\nfrom .b import *\n",
+            ),
+            ("pkg/a.py", "def f(): pass\ndef _p(): pass\n"),
+            (
+                "pkg/b.py",
+                "from .c import *\n__all__ = ['one', 'two']\ndef one(): pass\ndef three(): pass\n",
+            ),
+            ("pkg/c.py", "def two(): pass\ndef four(): pass\n"),
+            (
+                "user.py",
+                "def main():\n  from pkg import g, two\n  from pkg.a import _p\n  from json import loads\n",
+            ),
+            ("star.py", "from pkg import *\n"),
+        ]);
+        let init = "pkg/__init__.py";
+        assert_eq!(read.importers("pkg.a.f"), [init, "user.py", "star.py"]);
+        assert_eq!(read.importers("pkg.a._p"), ["user.py"]);
+        assert_eq!(read.importers("pkg.b.one"), [init, "star.py"]);
+        assert_eq!(read.importers("pkg.b.three"), [""; 0]);
+        assert_eq!(
+            read.importers("pkg.c.two"),
+            [init, "pkg/b.py", "user.py", "star.py"]
+        );
+        assert_eq!(read.importers("pkg.c.four"), ["pkg/b.py"]);
+        assert_eq!(read.importers("json.loads"), ["user.py"]);
+        assert_eq!(read.importers("pkg.g"), [""; 0]);
+    }
+
+    #[test]
+    fn every_definition_has_a_qualified_name_decorators_and_a_size() {
+        let source = "import functools as ft
+from pkg.a import deco
+if x:
+  @deco
+  def f(): pass
+else:
+  @ft.lru_cache(None)
+  async def f():
+    'text'
+    a = 1
+    def g(): return a
+    class C: pass
+class D[T]:
+  @property
+  def m(self): pass
+  @m.setter
+  def m(self, v): pass
+  class E:
+    def n(self): pass
+  @router.get('/')
+  @make()()
+  def é(self): pass
+";
+        let read = read(&[("m.py", source), ("pkg/a.py", "def deco(f): return f\n")]);
+        let shown: Vec<String> = read
+            .index
+            .definitions()
+            .filter(|(_, definition)| definition.file.at() == 0)
+            .map(|(id, definition)| {
+                let kind = match definition.kind {
+                    DefinitionKind::Function => "def",
+                    DefinitionKind::Class => "class",
+                };
+                assert_eq!(
+                    read.index.definition(id).name,
+                    definition.name,
+                    "an id leads back to its definition"
+                );
+                format!(
+                    "{} {kind} {} {} {}",
+                    read.line(definition),
+                    definition.name,
+                    definition.statements,
+                    definition.decorators.join(",")
+                )
+            })
+            .collect();
+        let expected = [
+            "5 def m.f 1 pkg.a.deco",
+            "8 def m.f 3 functools.lru_cache",
+            "11 def m.f.<locals>.g 1 ",
+            "12 class m.f.<locals>.C 1 ",
+            "13 class m.D 4 ",
+            "15 def m.D.m 1 builtins.property",
+            "17 def m.D.m 1 m.D.m.setter",
+            "18 class m.D.E 1 ",
+            "19 def m.D.E.n 1 ",
+            "22 def m.D.é 1 .get",
+        ];
+        assert_eq!(shown, expected);
+        assert_eq!(read.index.definitions_of("m.f").count(), 2);
+        assert_eq!(read.index.definitions_of("m.g").count(), 0);
+    }
+
+    #[test]
+    fn a_name_that_is_not_called_is_a_value() {
+        let read = read(&[
+            ("pkg/__init__.py", "from .a import f\n"),
+            (
+                "pkg/a.py",
+                "def f(): pass\ndef g(): pass\ndef called(): pass\ndef typed(): pass\nclass C:\n  def m(self): pass\n  def n(self): pass\n",
+            ),
+            (
+                "user.py",
+                "import pkg\nfrom pkg import a as b, f\nfrom pkg.a import C, called, typed\nrows = [f, pkg.a.g]\ncalled()\nC.m\nx: 'list[typed]'\nrun(key=obj.other.last)\nobj.done()\nobj.set = 1\nclass D(C): pass\nD.n\nimport os\nos.path\n",
+            ),
+        ]);
+        let index = &read.index;
+        for name in [
+            "pkg.a.f",
+            "pkg.a.g",
+            "pkg.a.typed",
+            "pkg.a.C.m",
+            "pkg.a.C",
+            "user.D",
+            "user.D.n",
+            "os.path",
+            ".n",
+            ".other",
+            ".last",
+        ] {
+            assert!(index.is_value(name), "{name}");
+        }
+        for name in [
+            "pkg.a.called",
+            "pkg.f",
+            "user.f",
+            ".done",
+            ".set",
+            ".m",
+            ".path",
+            "user.run",
+        ] {
+            assert!(!index.is_value(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_call_site_names_its_callee_its_function_and_its_case() {
+        let read = read(&[
+            (
+                "pkg/a.py",
+                "import time\ndef f(): time.sleep(1)\nclass C:\n  async def m(self, x=f()):\n    return [f() for _ in x]\n  def n(self): self.m()\n",
+            ),
+            (
+                "user.py",
+                "from pkg.a import f as g, C\nmatch g():\n  case 1 if g():\n    g()\n    match x:\n      case 2: pass\n    g()\n  case _: pass\nh = lambda: g()\ndef k():\n  class L:\n    y = g()\n  @g()\n  def inner(): pass\nC.m(1)\nC().m()\n",
+            ),
+        ]);
+        assert_eq!(read.calls("time.sleep"), ["pkg/a.py:2 pkg.a.f"]);
+        assert_eq!(
+            read.calls("pkg.a.f"),
+            [
+                "pkg/a.py:4",
+                "pkg/a.py:5 pkg.a.C.m",
+                "user.py:2",
+                "user.py:3",
+                "user.py:4 case",
+                "user.py:7 case",
+                "user.py:9",
+                "user.py:12 user.k",
+                "user.py:13 user.k",
+            ]
+        );
+        assert_eq!(read.calls("pkg.a.C"), ["user.py:16"]);
+        assert_eq!(read.calls("pkg.a.C.m"), ["user.py:15"]);
+        assert_eq!(read.calls(".m"), ["pkg/a.py:6 pkg.a.C.n", "user.py:16"]);
+        assert_eq!(read.calls("user.g"), [""; 0]);
+    }
+
+    #[test]
+    fn a_class_is_a_kind_of_everything_its_bases_are() {
+        let read = read(&[
+            ("pkg/__init__.py", "from .base import Base as Root\n"),
+            (
+                "pkg/base.py",
+                "import enum\nfrom .loop import Loop\nclass Base(enum.StrEnum): pass\nclass Back(Loop, Exception): pass\n",
+            ),
+            (
+                "pkg/loop.py",
+                "from .base import Back\nclass Loop(Back): pass\n",
+            ),
+            (
+                "user.py",
+                "import pkg\nfrom pkg import base\nclass A(pkg.Root): pass\nclass B(A, make(), base.Loop, metaclass=M): pass\nclass G(list[int], pkg.base.Base): pass\nclass Plain: pass\n",
+            ),
+        ]);
+        assert_eq!(read.bases("user.A"), [["pkg.base.Base"]]);
+        assert_eq!(
+            read.bases("user.B"),
+            [vec!["user.A"], vec![], vec!["pkg.loop.Loop"]]
+        );
+        assert_eq!(read.bases("user.G"), [["builtins.list"], ["pkg.base.Base"]]);
+        let index = &read.index;
+        for class in ["user.A", "user.B", "user.G", "pkg.base.Base"] {
+            assert!(index.is_kind_of(class, "enum.StrEnum"), "{class}");
+        }
+        assert!(!index.is_kind_of("user.Plain", "enum.StrEnum"));
+        assert!(index.is_kind_of("user.B", "builtins.Exception"));
+        assert!(index.is_kind_of("pkg.loop.Loop", "pkg.loop.Loop"));
+        assert!(!index.is_kind_of("user.Plain", "user.Plain"));
+        assert_eq!(
+            index.kinds("user.B"),
+            [
+                "user.A",
+                "pkg.loop.Loop",
+                "pkg.base.Base",
+                "pkg.base.Back",
+                "enum.StrEnum",
+                "builtins.Exception",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_name_read_anywhere_is_used() {
+        let read = read(&[(
+            "m.py",
+            "import a
+from b import c as d, e
+import f.g as h
+i = j.k
+del l
+m += 1
+n.o = 1
+def p(q: 'r.s', t=u): pass
+getattr(v, 'w')
+hasattr(v, 'x', 1)
+match y:
+  case Z(z=1): pass
+'%(aa)s %(bb)d' % locals()
+'%(cc)s' % values
+'{dd.ee[0].ff!r:>{gg}} {{hh}} {}'.format(**locals())
+'{ii}'.format(ii=1)
+__all__ = ['jj']
+p(kk=1)
+",
+        )]);
+        let used = |name: &&str| read.index.is_name_read(name);
+        let names = [
+            "c", "f.g", "j", "k", "l", "n", "r", "s", "u", "v", "w", "y", "Z", "z", "aa", "bb",
+            "dd", "ee", "ff", "jj", "values", "p",
+        ];
+        let missed: Vec<&str> = names.into_iter().filter(|name| !used(name)).collect();
+        assert_eq!(missed, [""; 0]);
+        let names = [
+            "a", "b", "d", "e", "h", "i", "m", "o", "q", "t", "x", "cc", "hh", "ii", "kk",
+        ];
+        let extra: Vec<&str> = names.into_iter().filter(used).collect();
+        assert_eq!(extra, [""; 0]);
+    }
+
+    #[test]
+    fn a_reexport_is_followed_through_stars_cycles_and_submodules() {
+        let read = read(&[
+            (
+                "pkg/__init__.py",
+                "from .mail import mail\nfrom . import post\nfrom .loop import lost\n",
+            ),
+            ("pkg/mail.py", "def mail(): pass\ndef send(): pass\n"),
+            ("pkg/post.py", "def post(): pass\n"),
+            ("pkg/loop.py", "from .back import lost\n"),
+            (
+                "pkg/back.py",
+                "from .loop import lost\nfrom .stars import *\n",
+            ),
+            (
+                "pkg/stars.py",
+                "from .back import *\ndef star(): pass\ndef _own(): pass\n",
+            ),
+            (
+                "user.py",
+                "from pkg import mail, post, lost\nfrom pkg.mail import send\nfrom pkg.back import *\nmail()\npost.post()\nlost()\nsend()\nstar()\n_own()\nlen(x)\nunknown()\n",
+            ),
+            (
+                "either.py",
+                "try:\n  from pkg.mail import send\nexcept ImportError:\n  def send(): pass\nsend()\n",
+            ),
+            ("third.py", "from either import send\nsend()\n"),
+            (
+                "outside.py",
+                "from django.db import *\nCharField()\nlen(x)\n",
+            ),
+        ]);
+        assert_eq!(read.calls("pkg.mail.mail"), ["user.py:4"]);
+        assert_eq!(read.calls("pkg.post.post"), ["user.py:5"]);
+        assert_eq!(read.calls("pkg.lost"), ["user.py:6"]);
+        assert_eq!(
+            read.calls("pkg.mail.send"),
+            ["user.py:7", "either.py:5", "third.py:2"]
+        );
+        assert_eq!(read.calls("either.send"), ["either.py:5", "third.py:2"]);
+        assert_eq!(read.calls("pkg.stars.star"), ["user.py:8"]);
+        assert_eq!(read.calls("pkg.stars._own"), [""; 0]);
+        assert_eq!(read.calls("builtins.len"), ["user.py:10", "outside.py:3"]);
+        assert_eq!(read.calls("outside.CharField"), [""; 0]);
+    }
+
+    #[test]
+    fn a_name_that_its_module_does_not_bind_ends_the_search() {
+        let read = read(&[
+            (
+                "pkg/__init__.py",
+                "from .mail import mail\nfrom .c import *\n",
+            ),
+            ("pkg/mail.py", "from outside import *\n"),
+            ("pkg/c.py", "def two(): pass\n"),
+            (
+                "user.py",
+                "import pkg\nfrom pkg import mail\nmail()\npkg.two()\npkg.lost()\npkg.mail.send()\n",
+            ),
+        ]);
+        assert_eq!(read.calls("pkg.mail"), ["user.py:3"]);
+        assert_eq!(read.calls("pkg.c.two"), ["user.py:4"]);
+        assert_eq!(read.calls("pkg.two"), [""; 0]);
+        assert_eq!(read.calls("pkg.lost"), ["user.py:5"]);
+        assert_eq!(read.calls("pkg.mail.send"), ["user.py:6"]);
+        assert_eq!(read.calls(".send"), ["user.py:6"]);
+    }
+
+    #[test]
+    fn a_name_that_may_be_something_unknown_is_also_read_by_its_attribute() {
+        let read = read(&[
+            ("pkg.py", "def run(): pass\n"),
+            (
+                "user.py",
+                "def k(c, d):\n  if d:\n    import pkg as c\n  c.run()\n  return c.run\n",
+            ),
+        ]);
+        assert_eq!(read.calls("pkg.run"), ["user.py:4 user.k"]);
+        assert_eq!(read.calls(".run"), ["user.py:4 user.k"]);
+        assert!(read.index.is_value("pkg.run"));
+        assert!(read.index.is_value(".run"));
+        assert!(!read.index.is_value(""));
+    }
+
+    #[test]
+    fn a_star_import_can_hide_the_submodule_it_reads() {
+        let read = read(&[
+            (
+                "pkg/__init__.py",
+                "from .mail import *\nfrom .post import *\n",
+            ),
+            ("pkg/mail.py", "def mail(): pass\n"),
+            ("pkg/post.py", "from . import post\ndef send(): pass\n"),
+            (
+                "user.py",
+                "from pkg import mail, post\nmail()\npost.send()\npost()\n",
+            ),
+        ]);
+        assert_eq!(read.calls("pkg.mail.mail"), ["user.py:2"]);
+        assert_eq!(read.calls("pkg.post.send"), ["user.py:3"]);
+        assert_eq!(read.calls("pkg.post"), ["user.py:4"]);
+    }
+
+    #[test]
+    fn a_tree_fifty_thousand_nodes_deep_is_read_quickly() {
+        let calls = " + f()".repeat(50_000);
+        let attributes = ".next".repeat(50_000);
+        let source = format!("def f(): pass\nx = 0{calls}\ny = f{attributes}.last\n");
+        let started = Instant::now();
+        let read = read(&[("m.py", &source)]);
+        assert!(started.elapsed() < Duration::from_secs(20));
+        assert_eq!(read.index.calls("m.f").len(), 50_000);
+        assert!(read.index.is_value("m.f.next.next"));
+        assert!(read.index.is_value(".last"));
+    }
+
+    #[test]
+    fn a_stub_beside_a_module_adds_to_it() {
+        let read = read(&[
+            ("pkg/a.py", "def f(): pass\n"),
+            (
+                "pkg/a.pyi",
+                "def f() -> None: ...\ndef only() -> None: ...\n",
+            ),
+            ("user.py", "from pkg.a import f, only\nf()\nonly()\n"),
+        ]);
+        let index = &read.index;
+        assert_eq!(index.definitions_of("pkg.a.f").count(), 2);
+        assert_eq!(read.calls("pkg.a.f"), ["user.py:2"]);
+        assert_eq!(read.calls("pkg.a.only"), ["user.py:3"]);
+        assert_eq!(index.graph().modules().count(), 2);
+    }
+}

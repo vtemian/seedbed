@@ -1,0 +1,556 @@
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
+
+use seedbed_python::{Expr, ExprContext, NodeId, NodeKind, NodeList, Stmt, TextRange};
+use seedbed_python_ast::{Ast, Constant};
+use seedbed_python_semantic::{
+    BindingKind, Import, Place, QualifiedName, QuotedId, ReferenceKind, Resolution, Root,
+    ScopeKind, Semantic, StarImport,
+};
+
+use crate::discover::SourceFile;
+use crate::index::{DefinitionKind, FileExports};
+use crate::module::Module;
+use crate::role::Role;
+use crate::uses::names_read;
+
+const LONGEST_CHAIN: usize = 64;
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Origin {
+    Known,
+    Star,
+    StarOrBuiltin,
+}
+
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub(crate) struct Target {
+    pub(crate) origin: Origin,
+    pub(crate) module: Option<String>,
+    pub(crate) path: String,
+    pub(crate) is_attribute: bool,
+}
+
+impl Target {
+    fn unknown() -> Self {
+        Self {
+            origin: Origin::Known,
+            module: None,
+            path: String::new(),
+            is_attribute: false,
+        }
+    }
+
+    fn attribute(&self, name: &str) -> Self {
+        let is_unknown = self.path.is_empty() || self.path.starts_with('.');
+        let path = if is_unknown { "" } else { &self.path };
+        Self {
+            path: format!("{path}.{name}"),
+            is_attribute: true,
+            ..self.clone()
+        }
+    }
+}
+
+pub(crate) struct ImportFact {
+    pub(crate) module: String,
+    pub(crate) member: Option<String>,
+    pub(crate) node: NodeId,
+    pub(crate) at_module_level: bool,
+}
+
+#[derive(Default)]
+pub(crate) struct Bound {
+    pub(crate) is_own: bool,
+    pub(crate) aliases: Vec<String>,
+}
+
+pub(crate) struct DefinitionFact {
+    pub(crate) name: String,
+    pub(crate) kind: DefinitionKind,
+    pub(crate) node: NodeId,
+    pub(crate) statements: usize,
+    pub(crate) decorators: Vec<Target>,
+    pub(crate) bases: Vec<(NodeId, Vec<Target>)>,
+}
+
+pub(crate) struct CallFact {
+    pub(crate) callees: Vec<Target>,
+    pub(crate) node: NodeId,
+    pub(crate) function: Option<usize>,
+    pub(crate) in_case: bool,
+}
+
+pub struct FileFacts {
+    pub(crate) path: String,
+    pub(crate) role: Role,
+    pub(crate) module: String,
+    pub(crate) imports: Vec<ImportFact>,
+    pub(crate) stars: Vec<String>,
+    pub(crate) exports: Option<FileExports>,
+    pub(crate) bound: HashMap<String, Bound>,
+    pub(crate) definitions: Vec<DefinitionFact>,
+    pub(crate) values: HashSet<Target>,
+    pub(crate) calls: Vec<CallFact>,
+    pub(crate) names: HashSet<String>,
+}
+
+struct Reader<'file> {
+    ast: &'file Ast,
+    semantic: &'file Semantic,
+    module: Module,
+}
+
+type Targets = HashMap<(Option<QuotedId>, u32), Vec<Target>>;
+
+impl FileFacts {
+    #[must_use]
+    pub fn new(file: &SourceFile, module: Option<Module>, ast: &Ast, semantic: &Semantic) -> Self {
+        let reader = Reader {
+            ast,
+            semantic,
+            module: module.unwrap_or_else(|| Module {
+                name: file.path.clone(),
+                is_package: false,
+            }),
+        };
+        let targets = reader.targets();
+        let definitions = reader.definitions(&targets);
+        let exports = semantic.exports(ast).map(|exports| FileExports {
+            names: exports.names.into_iter().map(|one| one.name).collect(),
+            complete: exports.complete,
+        });
+        Self {
+            path: file.path.clone(),
+            role: file.role,
+            imports: reader.imports(),
+            stars: semantic
+                .star_imports()
+                .filter_map(|star| reader.star(star))
+                .collect(),
+            exports,
+            bound: reader.bound(),
+            calls: reader.calls(&targets, &definitions),
+            definitions,
+            values: reader.values(&targets),
+            names: names_read(ast, semantic),
+            module: reader.module.name,
+        }
+    }
+}
+
+impl Reader<'_> {
+    fn star(&self, star: &StarImport) -> Option<String> {
+        self.module.resolve(star.level, star.module.as_deref())
+    }
+
+    fn imports(&self) -> Vec<ImportFact> {
+        let mut found = Vec::new();
+        for (_, binding) in self.semantic.bindings() {
+            let BindingKind::Import(id) = binding.kind else {
+                continue;
+            };
+            let (module, member) = match self.semantic.import(id) {
+                Import::Module { path, .. } => (Some(path.clone()), None),
+                Import::Member {
+                    level,
+                    module,
+                    name,
+                } => (
+                    self.module.resolve(*level, module.as_deref()),
+                    Some(name.clone()),
+                ),
+            };
+            found.extend(self.import(module, member, binding.place.node));
+        }
+        for star in self.semantic.star_imports() {
+            found.extend(self.import(self.star(star), None, star.node));
+        }
+        found
+    }
+
+    fn import(
+        &self,
+        module: Option<String>,
+        member: Option<String>,
+        node: NodeId,
+    ) -> Option<ImportFact> {
+        Some(ImportFact {
+            module: module?,
+            member,
+            node: self.ast.enclosing_statement(node).unwrap_or(node),
+            at_module_level: self.semantic.runs_on_import(Place::file(node)),
+        })
+    }
+
+    fn bound(&self) -> HashMap<String, Bound> {
+        let mut found: HashMap<String, Bound> = HashMap::new();
+        for (_, binding) in self.semantic.bindings() {
+            if binding.scope != self.semantic.module_scope()
+                || matches!(
+                    binding.kind,
+                    BindingKind::Declaration | BindingKind::HandlerEnd | BindingKind::Deletion
+                )
+            {
+                continue;
+            }
+            let name = self.semantic.name(binding.name).to_owned();
+            let bound = found.entry(name).or_default();
+            let BindingKind::Import(id) = binding.kind else {
+                bound.is_own = true;
+                continue;
+            };
+            bound.aliases.extend(self.alias(self.semantic.import(id)));
+        }
+        found
+    }
+
+    fn alias(&self, import: &Import) -> Option<String> {
+        match import {
+            Import::Module {
+                path,
+                renamed: true,
+            } => Some(path.clone()),
+            Import::Module {
+                path,
+                renamed: false,
+            } => path.split('.').next().map(str::to_owned),
+            Import::Member {
+                level,
+                module,
+                name,
+            } => {
+                let module = self.module.resolve(*level, module.as_deref())?;
+                Some(format!("{module}.{name}"))
+            }
+        }
+    }
+
+    fn targets(&self) -> Targets {
+        let mut found = Targets::new();
+        for (_, reference) in self.semantic.references() {
+            if reference.kind != ReferenceKind::Load {
+                continue;
+            }
+            let place = reference.place;
+            let mut targets = self.of_name(reference.resolution, place);
+            if targets.is_empty() {
+                continue;
+            }
+            let tree = self.semantic.tree(self.ast, place);
+            let mut node = place.node;
+            let mut length = 0;
+            while length < LONGEST_CHAIN
+                && let Some((next, name)) = attribute_of(tree, node)
+            {
+                length += 1;
+                let longer = targets.iter().map(|target| target.attribute(&name));
+                let longer = longer.collect();
+                found.insert((place.quoted, node.0), targets);
+                targets = longer;
+                node = next;
+            }
+            found.insert((place.quoted, node.0), targets);
+        }
+        found
+    }
+
+    fn of_name(&self, resolution: Resolution, place: Place) -> Vec<Target> {
+        let origin = match resolution {
+            Resolution::StarImport => Origin::Star,
+            Resolution::BuiltinOrStar => Origin::StarOrBuiltin,
+            Resolution::Symbol(_)
+            | Resolution::ClassCell(_)
+            | Resolution::ClassAttribute
+            | Resolution::ModuleAttribute
+            | Resolution::Builtin
+            | Resolution::Unresolved => return self.known(place),
+        };
+        let tree = self.semantic.tree(self.ast, place);
+        let NodeKind::Expr(Expr::Name { id, .. }) = tree.kind(place.node) else {
+            return Vec::new();
+        };
+        vec![Target {
+            origin,
+            module: Some(self.module.name.clone()),
+            path: tree.identifier(*id).into_owned(),
+            is_attribute: false,
+        }]
+    }
+
+    fn known(&self, place: Place) -> Vec<Target> {
+        if let Some(name) = self.semantic.qualified_name(self.ast, place) {
+            return self.absolute(name).into_iter().collect();
+        }
+        let names = self.semantic.qualified_names(self.ast, place);
+        let mut found: Vec<Target> = names
+            .into_iter()
+            .filter_map(|name| self.absolute(name))
+            .collect();
+        if !found.is_empty() {
+            found.push(Target::unknown());
+        }
+        found
+    }
+
+    fn absolute(&self, name: QualifiedName) -> Option<Target> {
+        let (module, path) = match name.root {
+            Root::Absolute => (None, name.path),
+            Root::Local => (Some(self.module.name.clone()), name.path),
+            Root::Relative(level) => (None, self.module.resolve(level, Some(&name.path))?),
+        };
+        Some(Target {
+            origin: Origin::Known,
+            module,
+            path,
+            is_attribute: false,
+        })
+    }
+
+    fn values(&self, targets: &Targets) -> HashSet<Target> {
+        let mut found = values_in(None, self.ast, targets);
+        for (id, quoted) in self.semantic.quoted() {
+            found.extend(values_in(Some(id), quoted.annotation.ast(), targets));
+        }
+        found
+    }
+
+    fn definitions(&self, targets: &Targets) -> Vec<DefinitionFact> {
+        let ast = self.ast;
+        let mut names: HashMap<u32, String> = HashMap::new();
+        let mut found = Vec::new();
+        for node in ast.nodes() {
+            let NodeKind::Stmt(statement) = ast.kind(node) else {
+                continue;
+            };
+            let Some(definition) = Definition::of(statement) else {
+                continue;
+            };
+            let name = format!(
+                "{}{}",
+                self.container(node, &names),
+                ast.identifier(definition.name)
+            );
+            names.insert(node.0, name.clone());
+            let decorators = ast.list(definition.decorators).iter();
+            let bases = definition.bases.map_or(&[][..], |bases| ast.list(bases));
+            found.push(DefinitionFact {
+                name,
+                kind: definition.kind,
+                node,
+                statements: self.statements(definition.body),
+                decorators: decorators
+                    .flat_map(|decorator| denoted(ast, None, applied(ast, *decorator), targets))
+                    .collect(),
+                bases: bases
+                    .iter()
+                    .map(|base| (*base, self.base(*base, targets)))
+                    .collect(),
+            });
+        }
+        found.sort_by_key(|definition| ast.range(definition.node).start);
+        found
+    }
+
+    fn container(&self, node: NodeId, names: &HashMap<u32, String>) -> String {
+        let mut outer = self.ast.parent(node);
+        while let Some(parent) = outer {
+            if let NodeKind::Stmt(statement) = self.ast.kind(parent)
+                && let Some(definition) = Definition::of(statement)
+                && let Some(name) = names.get(&parent.0)
+            {
+                return match definition.kind {
+                    DefinitionKind::Class => format!("{name}."),
+                    DefinitionKind::Function => format!("{name}.<locals>."),
+                };
+            }
+            outer = self.ast.parent(parent);
+        }
+        format!("{}.", self.module.name)
+    }
+
+    fn statements(&self, body: NodeList) -> usize {
+        let is_text = |node: &&NodeId| {
+            matches!(self.ast.kind(**node), NodeKind::Stmt(Stmt::Expr { value })
+                if matches!(self.ast.constant(*value), Some(Constant::Text(_))))
+        };
+        let body = self.ast.list(body);
+        body.len() - body.iter().filter(is_text).count()
+    }
+
+    fn base(&self, base: NodeId, targets: &Targets) -> Vec<Target> {
+        let mut node = base;
+        while let NodeKind::Expr(Expr::Subscript { value, .. }) = self.ast.kind(node) {
+            node = *value;
+        }
+        targets.get(&(None, node.0)).cloned().unwrap_or_default()
+    }
+
+    fn calls(&self, targets: &Targets, definitions: &[DefinitionFact]) -> Vec<CallFact> {
+        let ast = self.ast;
+        let places = definitions.iter().enumerate();
+        let places: HashMap<u32, usize> = places.map(|(at, one)| (one.node.0, at)).collect();
+        let arms = self.case_bodies();
+        let mut found = Vec::new();
+        for node in ast.nodes() {
+            let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(node) else {
+                continue;
+            };
+            let callees = denoted(ast, None, *func, targets);
+            if callees.is_empty() {
+                continue;
+            }
+            let start = ast.range(node).start;
+            let after = arms.partition_point(|arm| arm.start <= start);
+            let arm = after.checked_sub(1).and_then(|at| arms.get(at));
+            let function = self.function_around(node);
+            found.push(CallFact {
+                callees,
+                node,
+                function: function.and_then(|function| places.get(&function.0).copied()),
+                in_case: arm.is_some_and(|arm| arm.contains(&start)),
+            });
+        }
+        found.sort_by_key(|call| ast.range(call.node).start);
+        found
+    }
+
+    fn function_around(&self, node: NodeId) -> Option<NodeId> {
+        let mut next = self.semantic.scope_of(Place::file(node));
+        while let Some(id) = next {
+            let scope = self.semantic.scope(id);
+            if scope.kind == ScopeKind::Function {
+                return Some(scope.place.node);
+            }
+            next = scope.parent;
+        }
+        None
+    }
+
+    fn case_bodies(&self) -> Vec<Range<usize>> {
+        let ast = self.ast;
+        let mut bodies: Vec<Range<usize>> = Vec::new();
+        for node in ast.nodes() {
+            if let NodeKind::MatchCase(case) = ast.kind(node)
+                && let [first, .., last] | [first @ last] = ast.list(case.body)
+            {
+                bodies.push(ast.statement_start(*first)..ast.range(*last).end);
+            }
+        }
+        bodies.sort_by_key(|body| body.start);
+        let mut merged: Vec<Range<usize>> = Vec::new();
+        for body in bodies {
+            match merged.last_mut() {
+                Some(last) if body.start < last.end => last.end = last.end.max(body.end),
+                Some(_) | None => merged.push(body),
+            }
+        }
+        merged
+    }
+}
+
+struct Definition {
+    kind: DefinitionKind,
+    name: TextRange,
+    body: NodeList,
+    decorators: NodeList,
+    bases: Option<NodeList>,
+}
+
+impl Definition {
+    fn of(statement: &Stmt) -> Option<Self> {
+        if let Stmt::ClassDef {
+            name,
+            bases,
+            body,
+            decorator_list,
+            ..
+        } = statement
+        {
+            return Some(Self {
+                kind: DefinitionKind::Class,
+                name: *name,
+                body: *body,
+                decorators: *decorator_list,
+                bases: Some(*bases),
+            });
+        }
+        if let Stmt::FunctionDef {
+            name,
+            body,
+            decorator_list,
+            ..
+        }
+        | Stmt::AsyncFunctionDef {
+            name,
+            body,
+            decorator_list,
+            ..
+        } = statement
+        {
+            return Some(Self {
+                kind: DefinitionKind::Function,
+                name: *name,
+                body: *body,
+                decorators: *decorator_list,
+                bases: None,
+            });
+        }
+        None
+    }
+}
+
+fn attribute_of(tree: &Ast, node: NodeId) -> Option<(NodeId, String)> {
+    let parent = tree.parent(node)?;
+    let NodeKind::Expr(Expr::Attribute { attr, .. }) = tree.kind(parent) else {
+        return None;
+    };
+    Some((parent, tree.identifier(*attr).into_owned()))
+}
+
+fn is_loaded(tree: &Ast, node: NodeId) -> bool {
+    matches!(
+        tree.kind(node),
+        NodeKind::Expr(
+            Expr::Name {
+                ctx: ExprContext::Load,
+                ..
+            } | Expr::Attribute {
+                ctx: ExprContext::Load,
+                ..
+            }
+        )
+    )
+}
+
+fn is_callee(tree: &Ast, node: NodeId) -> bool {
+    let parent = tree.parent(node).map(|parent| tree.kind(parent));
+    matches!(parent, Some(NodeKind::Expr(Expr::Call { func, .. })) if func.0 == node.0)
+}
+
+fn applied(ast: &Ast, decorator: NodeId) -> NodeId {
+    if let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(decorator) {
+        return *func;
+    }
+    decorator
+}
+
+fn values_in(quoted: Option<QuotedId>, tree: &Ast, targets: &Targets) -> HashSet<Target> {
+    let mut found = HashSet::new();
+    for node in tree.nodes() {
+        if is_loaded(tree, node) && !is_callee(tree, node) {
+            found.extend(denoted(tree, quoted, node, targets));
+        }
+    }
+    found
+}
+
+fn denoted(tree: &Ast, quoted: Option<QuotedId>, node: NodeId, targets: &Targets) -> Vec<Target> {
+    if let Some(targets) = targets.get(&(quoted, node.0)) {
+        return targets.clone();
+    }
+    let NodeKind::Expr(Expr::Attribute { attr, .. }) = tree.kind(node) else {
+        return Vec::new();
+    };
+    vec![Target::unknown().attribute(&tree.identifier(*attr))]
+}

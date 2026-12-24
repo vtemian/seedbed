@@ -29,6 +29,7 @@ mod tests {
 
     const CALLS: Rule = rule("calls", &[], Check::File(calls));
     const PROJECT_CALLS: Rule = rule("project-calls", &[], Check::Project(project_calls));
+    const CALLERS: Rule = rule("callers", &[], Check::Project(callers));
     const AT_IMPORT: Rule = rule("at-import", &[], Check::File(at_import));
     const RANGED: Rule = rule("ranged", &[], Check::File(ranged));
     const PATHS: Rule = rule("paths", &[Role::Test], Check::Project(paths));
@@ -88,6 +89,16 @@ mod tests {
     fn project_calls(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
         for file in &project.files {
             calls(file, found);
+        }
+    }
+
+    fn callers(project: &ProjectContext<'_>, found: &mut ProjectDiagnostics) {
+        for (_, definition) in project.index.definitions() {
+            for call in project.index.calls(&definition.name) {
+                let file = &project.files[call.file.at()];
+                assert_eq!(project.index.file(call.file).path, file.place.path);
+                found.push(file, call.node, definition.name.clone());
+            }
         }
     }
 
@@ -199,6 +210,33 @@ mod tests {
             let report = run(&root, &backwards, &[&UNORDERED, &FUNCTIONS, &FILES]);
             assert_eq!(rows(&report.expect("readable")), expected);
         }
+    }
+
+    #[test]
+    fn a_project_rule_reads_the_index_and_only_a_full_run_builds_it() {
+        let root = project(
+            "indexed",
+            &[
+                ("a.py", b"def f(): pass\n"),
+                ("b.py", b"import a as c\n\nc.f()\n"),
+                ("c.py", b"from a import f\nx = f()\n"),
+            ],
+        );
+        let files = ["c.py", "b.py", "a.py"].map(|path| (path, Role::Production));
+        let report = run(&root, &files, &[&CALLERS]).expect("readable");
+        assert_eq!(
+            rows(&report),
+            ["b.py:3:1: callers: a.f", "c.py:2:5: callers: a.f"]
+        );
+        assert!(report.timings.index > Duration::ZERO);
+        let runner = Runner {
+            root: &root,
+            config: &Config::parse("[tool.seedbed]\nsource = [\".\"]\n").expect("valid"),
+            rules: &[&CALLERS],
+        };
+        let part = runner.run_part(report.files).expect("readable");
+        assert_eq!(rows(&part), [""; 0]);
+        assert_eq!(part.timings.index, Duration::ZERO);
     }
 
     #[test]

@@ -54,6 +54,7 @@ make rules         # rule fixtures, and the inventory against the registered rul
 make rules-corpus  # rules against their references on sisif, kos, helmut and the python3.14 standard library
                    # (not part of make check: it needs the checkouts named in tools/rules/corpus.tsv)
 make rules-corpus ONLY=<rule>  # only that rule; SEEDBED_STDLIB=<folder> takes another standard library
+make rules-graph   # import edges against import-linter's graph on kos and helmut (part of a full rules-corpus)
 make rules-tools   # install the pinned ruff, pylint, vulture and import-linter into .tools/rules-venv
 make bench-rules   # time a release seedbed check on the three projects, best of 7 (not part of make check)
 ```
@@ -828,8 +829,8 @@ fn is_control(kind: &NodeKind) -> bool {
   (`seedbed check <path>`) skips them, and so does a run in which a file is refused. Such a run says
   so on the error stream, keeps their baseline counts and does not report their allow entries as
   stale. `baseline` does not record them then.
-- A `ProjectContext` holds the parsed `files`, the `config` and the project's `root`, from which
-  `ModuleRoots::new(root, config)` names modules.
+- A `ProjectContext` holds the parsed `files`, the cross-file `index`, the `config` and the
+  project's `root`, from which `ModuleRoots::new(root, config)` names modules.
 - `exempt_roles` is the only way to leave files out. `Diagnostics` drops a finding in such a file, so
   the check does not test the role.
 - `push` reports a node. `push_named` also gives the finding a subject, such as the name of a
@@ -854,6 +855,49 @@ fn is_control(kind: &NodeKind) -> bool {
 - `enclosing_function` and `enclosing_class` are lexical: the decorators, defaults and annotations
   of a function belong to that function, although they run outside it. Where code runs is a
   question for `seedbed_python_semantic`.
+
+### Cross-file index
+
+A full run collects a `FileFacts` per file on the worker threads and merges them into one
+`ProjectIndex`, which project rules read as `project.index`. A partial run builds neither.
+
+```text
+seedbed_project/src/
+  facts.rs    what one file says: imports, bindings, definitions, values, calls
+  uses.rs     the names one file reads, as vulture counts them
+  names.rs    what a dotted name denotes, through re-exports and star imports
+  graph.rs    ImportGraph
+  index.rs    ProjectIndex, the merge and the queries
+```
+
+- `files()` and `file(id)`: path, role, module, the project modules it star-imports and its `__all__`
+  (`complete` is false when part of it cannot be read). `project.files[id.at()]` is the parsed file.
+- `graph()`: an `ImportEdge` per import of a project module, with the importing statement, the file
+  and `at_module_level` (false inside a function, true in a class body). `from a import b` is an edge
+  to `a.b` when that is a module, otherwise to `a`. `imports` and `importers` list edges, `closure`
+  every module reached (itself only through a cycle), and `shortest_chain(from, to, allowed)` the
+  shortest chain over the edges `allowed` accepts, reading each edge at most once.
+- `definitions()`, `definitions_of(name)`: every function and class, with its decorators,
+  its bases and the number of statements in its body, strings on their own left out. A name can have
+  several definitions: branches, redefinitions, a `.pyi` beside a `.py`.
+- `importers_of(name)`: the files that take that name with `from ... import`, a star import included.
+- `is_value(name)`: the name is read somewhere other than as the callee of a call. A decorator without
+  a call, an annotation and the object of an attribute are such reads.
+- `calls(name)`: the call sites, with the function each runs in (a default or a decorator belongs to
+  the scope around the function) and whether it is inside a `case` body.
+- `kinds(class)`, `is_kind_of(class, kind)`: everything a class inherits from, through project
+  classes. A base that does not resolve has a `Base` with no names.
+- `is_name_read(name)`: a bare identifier or attribute name is read anywhere, by vulture's rules:
+  `getattr` and `hasattr` with a literal, formatting with `locals()`, `__all__`, the original name of
+  a renamed import and the keywords of a class pattern count, a keyword argument does not.
+
+Names are qualified: `module.f`, `module.Class.method`, `module.f.<locals>.g`, `builtins.len`,
+`subprocess.run`. Each is the name where the thing is defined: `pkg.f`, re-exported from `pkg.a`, is
+`pkg.a.f`. A name bound by several imports denotes all of them. `is_value`, `calls` and decorators
+also know `.attr`, for an attribute whose object is unknown, may be something else, or is a project
+name without a definition of that attribute, such as an inherited method. So a method is unused by
+name only when neither `module.Class.method` nor `.method` is found. A file with no module name is
+known by its path. Only the first 64 attributes of a chain are qualified.
 
 ### Config
 
@@ -938,6 +982,11 @@ which describes the format. A predicate that explains nothing in any tree fails 
 So do predicates of a rule that is not registered. Never narrow the corpus or a fixture to hide a
 difference.
 
+`tools/rules/diff_graph.py` (`make rules-graph`) compares the import edges between the modules of
+`src/backend` in kos and helmut with those of grimp, the graph behind import-linter. Any difference
+fails. grimp does not look into a folder without `__init__.py` inside a package, so the run lists the
+modules there and leaves them out.
+
 ### Command line
 
 `seedbed check [path...]`, `survey`, `baseline`, `list` and `explain <rule>`; `seedbed --help` lists the
@@ -960,7 +1009,8 @@ above the repository, no global ignore file and no `.git/info/exclude` is read.
 `seedbed check --timings` prints integer microseconds on the error stream. `discover` (the config and
 the walk) and `total` are wall time. `read`, `parse` (tokenize, parse, check and the `Ast` index),
 `analyse` (the semantic model, with annotations deferred when the lowest `requires-python` version is
-3.14 or later) and `rules` are summed over the workers, so together they exceed `total`.
+3.14 or later), `index` (the facts of each file and their merge, 0 in a partial run) and `rules` are
+summed over the workers, so together they exceed `total`.
 
 ## Rules for every crate
 

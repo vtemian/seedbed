@@ -1,4 +1,4 @@
-use seedbed_python::{Arguments, NodeId, NodeKind, NodeList, TextRange};
+use seedbed_python::{Arguments, Expr, NodeId, NodeKind, NodeList, TextRange};
 
 use crate::binding::BindingKind;
 use crate::scope::ScopeKind;
@@ -56,7 +56,13 @@ pub(crate) fn class(walker: &mut Walker<'_>, node: NodeId, class: &Class, contex
     if inner.scope != context.scope {
         walker.keep_private(inner.scope, class.name, true);
     }
-    walker.visit_all(class.bases, inner);
+    for base in walker.list(class.bases) {
+        let is_generic = matches!(
+            walker.ast.kind(*base),
+            NodeKind::Expr(Expr::Subscript { .. })
+        );
+        walker.visit(*base, inner.names_types(is_generic));
+    }
     walker.visit_all(class.keywords, inner);
     let body = walker.open(ScopeKind::Class, node, inner);
     walker.keep_private(body.scope, class.name, false);

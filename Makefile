@@ -6,7 +6,7 @@ PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
 
-.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline bench-compare rules rules-tools rules-corpus bench-rules fmt generate tools translate verify
+.PHONY: check toolchain format clippy test core grammar generated tokens ast corpus-tokens corpus-ast release bench bench-baseline bench-compare rules rules-tools rules-corpus rules-graph bench-rules fmt generate tools translate verify
 .PHONY: ts-tools ts-oracle
 
 check: toolchain ts-oracle format clippy test core grammar generated tokens ast rules verify
@@ -70,7 +70,11 @@ rules-tools:
 	$(PYTHON) -m venv --clear .tools/rules-venv
 	.tools/rules-venv/bin/python -m pip install --quiet --disable-pip-version-check --require-hashes --only-binary :all: --requirement tools/rules/requirements.txt
 
-rules-corpus:
+rules-graph:
+	cargo build --quiet --locked --package seedbed_project --example imports
+	$(PYTHON) tools/rules/diff_graph.py
+
+rules-corpus: $(if $(ONLY),,rules-graph)
 	cargo build --quiet --locked --package seedbed_cli --bin seedbed --example corpus
 	$(PYTHON) tools/rules/diff_house.py $(if $(ONLY),--only $(ONLY))
 	cargo test --quiet --locked --package seedbed_python_ast --test reachable -- --ignored

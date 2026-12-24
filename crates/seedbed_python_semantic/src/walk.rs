@@ -17,6 +17,7 @@ use crate::quoted::{Quoted, file_range};
 use crate::reference::{Reference, ReferenceKind, Resolution};
 use crate::scope::{Place, Private, Scope, ScopeKind};
 use crate::statement;
+use crate::typing::TypingNames;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Special {
@@ -50,6 +51,7 @@ pub(crate) struct Draft {
     pub(crate) quoted: Vec<Quoted>,
     pub(crate) trees: Vec<Vec<Facts>>,
     pub(crate) specials: HashMap<String, Special>,
+    pub(crate) typing: TypingNames,
     pub(crate) pending: VecDeque<Pending>,
 }
 
@@ -134,6 +136,7 @@ pub(crate) fn walk(ast: &Ast, deferred: bool) -> Draft {
         quoted: Vec::new(),
         trees: Vec::new(),
         specials: HashMap::new(),
+        typing: TypingNames::default(),
         pending: VecDeque::new(),
     };
     draft

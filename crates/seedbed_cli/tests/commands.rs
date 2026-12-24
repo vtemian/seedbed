@@ -373,11 +373,13 @@ mod tests {
         let stages: Vec<&str> = rows.iter().map(|(stage, _, _)| stage.as_str()).collect();
         assert_eq!(
             stages,
-            ["discover", "read", "parse", "analyse", "rules", "total"]
+            [
+                "discover", "read", "parse", "analyse", "index", "rules", "total"
+            ]
         );
         let labels: Vec<&str> = rows.iter().map(|(_, _, label)| label.as_str()).collect();
-        assert_eq!((labels[0], labels[5]), ("wall", "wall"));
-        for label in &labels[1..5] {
+        assert_eq!((labels[0], labels[6]), ("wall", "wall"));
+        for label in &labels[1..6] {
             let workers = label
                 .strip_prefix("summed over ")
                 .and_then(|rest| rest.split_once(' '))
@@ -387,9 +389,10 @@ mod tests {
                 "{label}"
             );
         }
-        assert!(rows[5].1 >= rows[0].1, "{rows:?}");
+        assert!(rows[6].1 >= rows[0].1, "{rows:?}");
         assert!(rows[2].1 > 0, "{rows:?}");
         assert!(rows[3].1 > 0, "{rows:?}");
+        assert!(rows[4].1 > 0, "{rows:?}");
         refused(
             &folder,
             &["survey", "--timings"],
