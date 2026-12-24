@@ -270,7 +270,11 @@ flow/loop_head__1.ts	ts	for_statement.head	loop_head.multiple_declarations	10:11
 flow/loop_head__2.ts	ts	for_statement.head	loop_head.multiple_declarations	pass
 flow/loop_head__3.ts	ts	for_statement.head	loop_head.initializer	8:11
 flow/loop_head__4.ts	ts	for_statement.head	loop_head.initializer	pass
+flow/loop_head__5.ts	ts	for_statement.head	loop_head.annotation	8:9
+flow/loop_head__6.ts	ts	for_statement.head	loop_head.annotation	pass
 flow/loop_head__1.tsx	tsx	for_statement.head	loop_head.multiple_declarations	10:11
 flow/loop_head__2.tsx	tsx	for_statement.head	loop_head.multiple_declarations	pass
 flow/loop_head__3.tsx	tsx	for_statement.head	loop_head.initializer	8:11
 flow/loop_head__4.tsx	tsx	for_statement.head	loop_head.initializer	pass
+flow/loop_head__5.tsx	tsx	for_statement.head	loop_head.annotation	8:9
+flow/loop_head__6.tsx	tsx	for_statement.head	loop_head.annotation	pass
