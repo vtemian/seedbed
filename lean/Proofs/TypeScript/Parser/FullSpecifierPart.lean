@@ -1,5 +1,5 @@
 import Proofs.TypeScript.Parser.FullSpecifierAlias
-import Spec.TypeScript.Full.SpecifierRun
+import Spec.TypeScript.Full.ReadSpecifierRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.specifier
@@ -20,13 +20,13 @@ private theorem required_eq (k : token.TokenKind) (typed : Bool) :
   rw [kind_ne, special]
   by_cases hk : specTokenKind k = (if typed then .kwAs else .kwType) <;> simp [hk]
 
-theorem part_body_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem part_body_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (start : Usize) (typed aliased : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
     part_body src s q start (typed, aliased) ⦃ r out =>
-      full.RawPost (PartRel (specSource src)) s r out
-        (Full.partBodyReply (specSource src) ctx q.pos.val q.depth.val start.val typed aliased) ⦄ := by
-  dsimp only [part_body, Full.partBodyReply]
+      full.RawPost (PartRel (specSource src.src)) s r out
+        (Full.Read.partBodyReply src.spec ctx q.pos.val q.depth.val start.val typed aliased) ⦄ := by
+  dsimp only [part_body, Full.Read.partBodyReply]
   cases aliased
   · simp only [Bool.false_eq_true, ↓reduceIte]
     apply WP.spec_bind (specifier_name_spec src s q false ctx hm hc h h32)
@@ -43,10 +43,10 @@ theorem part_body_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       obtain ⟨⟨word, node⟩, stop, tr, hit, rel, tokens⟩ := post
       simp [core.result.Result.Insts.CoreOpsTry.branch, hit]
       exact ⟨ext, _, stop, tr, rfl, ⟨rfl, rfl, rfl, rel⟩, tokens⟩
-  · simp only [↓reduceIte, Full.aliasChoiceReply]
-    apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  · simp only [↓reduceIte, Full.Read.aliasChoiceReply]
+    apply WP.spec_bind (reader.scan_spec src q.pos .Normal s.mode)
     intro item hi
-    simp only [specGoal] at hi
+    simp only [specGoal, Full.Read.scan] at hi
     rw [hm, ← hi]
     cases item with
     | Err e =>
@@ -76,14 +76,14 @@ theorem part_body_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
           ⟨rfl, rfl, ?_, rel.2⟩, tokens⟩
         exact congrArg (Option.map some) rel.1
 
-theorem part_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem part_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (typed aliased : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    part src s q typed aliased ⦃ r out => full.RawPost (PartRel (specSource src)) s r out
-      (Full.partReply (specSource src) ctx q.pos.val q.depth.val typed aliased) ⦄ := by
-  unfold part Full.partReply
+    part src s q typed aliased ⦃ r out => full.RawPost (PartRel (specSource src.src)) s r out
+      (Full.Read.partReply src.spec ctx q.pos.val q.depth.val typed aliased) ⦄ := by
+  unfold part Full.Read.partReply
   step as ⟨item, hi⟩
-  simp only [specGoal] at hi
+  simp only [specGoal, Full.Read.scan] at hi
   rw [hm, ← hi]
   cases item with
   | Err e =>

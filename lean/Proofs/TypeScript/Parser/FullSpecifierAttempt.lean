@@ -5,11 +5,11 @@ namespace seedbed_typescript.parser.specifier
 
 open Spec.TypeScript
 
-theorem attempt_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem attempt_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (typed aliased : Bool) (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    attempt src s q typed aliased ⦃ r out => full.Post (PartRel (specSource src)) s r out
-      (Full.partReply (specSource src) ctx q.pos.val q.depth.val typed aliased) ⦄ := by
+    attempt src s q typed aliased ⦃ r out => full.Post (PartRel (specSource src.src)) s r out
+      (Full.Read.partReply src.spec ctx q.pos.val q.depth.val typed aliased) ⦄ := by
   unfold attempt
   step as ⟨saved, hs⟩
   subst saved

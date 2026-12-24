@@ -1,5 +1,7 @@
 import Proofs.TypeScript.Parser.FullNamespaceName
-import Spec.TypeScript.Full.SpecifierNameRun
+import Proofs.TypeScript.Parser.FullExportName
+import Proofs.TypeScript.Parser.ParserLogical
+import Spec.TypeScript.Full.ReadSpecifierNameRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.specifier
@@ -10,14 +12,14 @@ def NameRel (src : Source) (out : full.Parser) (p : token.Token × full.Parsed)
     (v : Token × Full.Node) (stop : Nat) : Prop :=
   specToken p.1 = v.1 ∧ full.NodeRel src out p.2 v.2 stop
 
-theorem specifier_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (required : Bool)
+theorem specifier_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (required : Bool)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    specifier_name src s q required ⦃ r out => full.Post (NameRel (specSource src)) s r out
-      (Full.specifierNameReply (specSource src) ctx q.pos.val q.depth.val required) ⦄ := by
-  unfold specifier_name Full.specifierNameReply
+    specifier_name src s q required ⦃ r out => full.Post (NameRel (specSource src.src)) s r out
+      (Full.Read.specifierNameReply src.spec ctx q.pos.val q.depth.val required) ⦄ := by
+  unfold specifier_name Full.Read.specifierNameReply
   step as ⟨item, hi⟩
-  simp only [specGoal] at hi
+  simp only [specGoal, Full.Read.scan] at hi
   rw [hm, ← hi]
   cases item with
   | Err e =>
@@ -32,7 +34,7 @@ theorem specifier_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request
         exact ⟨.refl h, rfl⟩
       simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, error.cut]
     all_goals
-      apply WP.spec_bind (named.parse_module_export_name_spec src s q ctx hm hc h h32)
+      apply WP.spec_bind (named.read_module_export_name_spec src s q ctx hm hc h h32)
       rintro ⟨r, out⟩ ⟨ext, post⟩
       cases r with
       | Err e =>

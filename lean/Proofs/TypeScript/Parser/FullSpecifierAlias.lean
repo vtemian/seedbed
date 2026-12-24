@@ -11,13 +11,13 @@ def AliasRel (src : Source) (out : full.Parser) (p : full.Parsed × token.Token 
     (v : Full.Node × Token × Full.Node) (stop : Nat) : Prop :=
   full.Means src out p.1.id v.1 ∧ NameRel src out p.2 v.2 stop
 
-theorem alias_names_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (required : Bool)
+theorem alias_names_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (required : Bool)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    alias_names src s q required ⦃ r out => full.RawPost (AliasRel (specSource src)) s r out
-      (Full.aliasNamesReply (specSource src) ctx q.pos.val q.depth.val required) ⦄ := by
-  unfold alias_names Full.aliasNamesReply
-  apply WP.spec_bind (named.parse_module_export_name_spec src s q ctx hm hc h h32)
+    alias_names src s q required ⦃ r out => full.RawPost (AliasRel (specSource src.src)) s r out
+      (Full.Read.aliasNamesReply src.spec ctx q.pos.val q.depth.val required) ⦄ := by
+  unfold alias_names Full.Read.aliasNamesReply
+  apply WP.spec_bind (named.read_module_export_name_spec src s q ctx hm hc h h32)
   rintro ⟨r, t⟩ ⟨ext, post⟩
   cases r with
   | Err e =>
@@ -33,7 +33,7 @@ theorem alias_names_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (
     have mode : ctx.mode = specMode t.mode := by rw [ext.1, hm]
     simp only [core.result.Result.Insts.CoreOpsTry.branch, hit]
     step as ⟨item, hi⟩
-    simp only [specGoal] at hi
+    simp only [specGoal, Full.Read.scan] at hi
     rw [mode, ← hi]
     cases item with
     | Err e =>
