@@ -2,6 +2,7 @@ pub(crate) mod accessor_check;
 pub(crate) mod attribute;
 pub(crate) mod constructor_check;
 pub(crate) mod dialect;
+pub(crate) mod flow;
 pub(crate) mod generator_check;
 pub(crate) mod index;
 pub(crate) mod method_check;

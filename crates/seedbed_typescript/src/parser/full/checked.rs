@@ -4,6 +4,8 @@ use crate::check::accessor_check::check_accessor_check;
 use crate::check::check_enum_member_check;
 use crate::check::constructor_check::plan::check_constructor_check;
 use crate::check::dialect::{Angle, check_angle_check, check_jsx_check};
+pub use crate::check::flow::Returns;
+use crate::check::flow::{check_control_flow, check_switch, check_throw};
 use crate::check::generator_check::check_generator_check;
 use crate::check::index::check_index_check;
 use crate::check::method_check::check_method_check;
@@ -15,6 +17,11 @@ pub use crate::check::tuple::Hits as TupleHits;
 use crate::check::tuple::check_tuple_check;
 use crate::text::Span;
 
+pub const DUPLICATE_DEFAULT: usize = 14;
+pub const THROW_LINE_BREAK: usize = 15;
+pub const RETURN_OUTSIDE: usize = 16;
+pub const STATIC_RETURN: usize = 17;
+pub const SETTER_VALUE: usize = 18;
 pub const OPERATOR_COALESCING: usize = 32;
 pub const OPERATOR_OPTIONAL_TAG: usize = 33;
 pub const OPERATOR_DELETE_OPERAND: usize = 34;
@@ -37,7 +44,14 @@ pub struct Pair {
     pub second: Option<Issue>,
 }
 
+pub struct Abrupt {
+    pub duplicate: Option<Span>,
+    pub line: Option<Span>,
+    pub returns: Returns,
+}
+
 pub struct Candidates {
+    pub abrupt: Abrupt,
     pub operators: OperatorSlots,
     pub parameters: Option<Issue>,
     pub receiver: Option<Issue>,
@@ -63,6 +77,7 @@ impl<'a> Suite<'a> {
 
     #[must_use]
     pub fn candidates(&self, node: Handle, path: &Stack) -> Candidates {
+        let abrupt = abrupt_candidates(self.src, self.file, node, path);
         let operators = check_operator_check(self.src, self.file, node, path);
         let parameters = check_parameter_check(self.src, self.file, node, path);
         let receiver = check_receiver_check(self.src, self.file, node, path);
@@ -74,6 +89,7 @@ impl<'a> Suite<'a> {
         let indices = index_candidates(self.file, node, path);
         let dialect = evaluate(self.src, self.file, node, None);
         Candidates {
+            abrupt,
             operators,
             parameters,
             receiver,
@@ -135,6 +151,25 @@ fn index_candidates(file: &SourceFile, node: Handle, path: &Stack) -> Pair {
     pair(202, result.problem, result.comma)
 }
 
+fn abrupt_candidates(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) -> Abrupt {
+    let duplicate = check_switch(src, file, node);
+    let line = check_throw(file, node);
+    let returns = check_control_flow(src, file, node, path);
+    Abrupt {
+        duplicate,
+        line,
+        returns,
+    }
+}
+
+fn abrupt(hits: &Abrupt, best: Option<Issue>) -> Option<Issue> {
+    let best = record(best, DUPLICATE_DEFAULT, hits.duplicate);
+    let best = record(best, THROW_LINE_BREAK, hits.line);
+    let best = record(best, RETURN_OUTSIDE, hits.returns.outside);
+    let best = record(best, STATIC_RETURN, hits.returns.in_static);
+    record(best, SETTER_VALUE, hits.returns.setter)
+}
+
 fn operators(slots: &OperatorSlots, best: Option<Issue>) -> Option<Issue> {
     let best = record(best, OPERATOR_COALESCING, slots.coalescing);
     let best = record(best, OPERATOR_OPTIONAL_TAG, slots.optional_tag);
@@ -170,6 +205,7 @@ fn methods(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
 
 #[must_use]
 pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = abrupt(&hits.abrupt, best);
     let best = operators(&hits.operators, best);
     let best = signatures(hits, best);
     let best = methods(hits, best);
