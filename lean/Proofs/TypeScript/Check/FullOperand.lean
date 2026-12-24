@@ -8,8 +8,16 @@ open parser.full.check_stack parser.full.check_view parser.full.source_file
 
 open Full.OperandCheck hiding Route route named arrow
 
-private theorem route_eq (tag : Tag) : route tag = ok (Full.OperandCheck.route tag.view) := by
-  cases tag <;> rfl
+private def choose : Full.OperandCheck.Route → Route
+  | .function => .Function
+  | .klass => .Class
+  | .yieldValue => .Yield
+  | .satisfies => .Satisfies
+  | .arrow => .Arrow
+  | .whole => .Whole
+
+private theorem route_eq (tag : Tag) : route tag = ok (choose (Full.OperandCheck.route tag.view)) := by
+  cases tag <;> simp only [route, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;> rfl
 
 private theorem block_eq (tag : Tag) : block tag = ok (tag.view == .block) := by
   cases tag <;> rfl
@@ -99,9 +107,9 @@ theorem span_spec (src : Slice U8) (all : Complete (specSource src) x)
   cases r <;> simp only [Layout] at layout
   · exact named_spec (k := 2#usize) all incoming bytes kind (by rw [layout]; rfl) lo
   · exact named_spec (k := 1#usize) all incoming bytes kind (by rw [layout]; rfl) lo
-  · simpa only [lo] using token_at_spec src x info.span.start env bytes kind
+  · simpa only [lo] using! token_at_spec src x info.span.start env bytes kind
   · exact satisfies_spec all incoming bytes kind layout
-  · rw [read, bytes]
+  · rw [Full.OperandCheck.read, bytes]
     exact arrow_spec all incoming layout good.span
   · exact (WP.spec_ok _).mpr (congrArg some good.span)
 
