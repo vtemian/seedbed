@@ -2895,6 +2895,10 @@ The first item always advances the cursor. A literal also consumes
 the consecutive literal items that follow it. The loop can stop at
 the slice boundary or just before a nonliteral.
 
+`linked/EmptyItems.antt` compares `all_empty` up to the supplied
+end position. A nonempty item stops the scan immediately. A start
+at or beyond the end returns true without reading the slice.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

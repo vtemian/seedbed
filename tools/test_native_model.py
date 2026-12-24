@@ -3798,6 +3798,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("known.not-then-end-len.branch", proof)
         self.assertIn("way.run_end_loop.ensures.model", proof)
 
+    def test_all_empty_reads_the_flag_only_inside_the_supplied_range(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.empty_items(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("EmptyTrack now.args.items.now now.args.from now.args.to now.index", inv.read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.loop-index.invariant known.requires"), 3)
+        self.assertEqual(proof.count("known.if-not-empty.is"), 2)
+        self.assertIn("emptyitems.begin_empty known.args.items.now known.args.from known.args.to", proof)
+        self.assertIn("emptyitems.keep_empty", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

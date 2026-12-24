@@ -1,0 +1,83 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use all-empty, all-empty-loop, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart024 use all-empty-loop-eq_def
+from ml.SeedbedPython.Types use seedbed_python-parser-string-Item as Item, seedbed_python-parser-string-Item-coded as code
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use increment
+from Rattle.seedbed_python.specs.LiteralRun use items, read, read_eq
+from Rattle.seedbed_python.specs.Lookahead use done
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.StringItems use Entries
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use Some, length, cond, ◌⊎◌, inl, inr
+from native.List use get_elem?
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Op : Type 0
+Op = Run Bool-coded
+
+abbrev flag : Item → Bool
+flag x = x.empty
+
+abbrev more : Slice Item → Count → Count → Op
+more v t p = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+    (all-empty-loop v t)
+
+abbrev Seen : Entries → ℕ → ℕ → Bool → Type 0
+Seen xs end i b = (i < end) × (x : rt.parser-string-Item) × (get_elem? xs i ≡ Some x) × (x.empty ≡ b)
+
+step : (xs : Entries) (end i : ℕ) (b : Bool) (v : Slice Item) (t p : Count) →
+    xs ≡ items v → end ≡ count t → i ≡ count p → end ≤ length xs → Seen xs end i b →
+    all-empty-loop v t p ≡ cond b (more v t p) (done false)
+step xs end i b v t p same limit pos bound h =
+    let yes = more v t p in
+    let no = done false in
+    all-empty-loop-eq_def v t p ∙
+        ite-eq_left (Nat-Ltᵖ (count p) (count t)) (Nat-dec_lt (count p) (count t))
+            (to_lt (count p) (count t) (grind only (h.0, pos, limit))) Op
+            (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) (read Bool-coded flag v p yes no) (done true) ∙
+        read_eq Bool-coded flag v p yes no xs i h.1 b same pos (grind only (bound, h.0)) h.2
+            (λ y key. (λ j. (sym key j).empty) ∙ h.3)
+
+mod _ (xs : Entries) (start end : ℕ) where
+  abbrev pub Track : ℕ → Type 0
+  Track i = (v : Slice Item) (p t : Count) → xs ≡ items v → start ≡ count p → end ≡ count t →
+      (q : Count) × (i ≡ count q) × (all-empty v p t ≡ all-empty-loop v t q)
+
+  pub begin_empty : Track start
+  begin_empty v p t same pos limit = (p, pos, refl)
+
+  pub keep_empty : (i j : ℕ) → Track i → end ≤ length xs → Seen xs end i true → j ≡ i + 1 → Track j
+  keep_empty i j h bound seen moved v p t same pos limit =
+      let a = h v p t same pos limit in
+      let inc = increment code project.parser-string-Item v a.0 (grind only (a.1, same, seen.0, bound)) in
+      (inc.0, moved ∙ (λ u. a.1 u + 1) ∙ inc.2, a.2 ∙ step xs end i true v t a.0 same limit a.1 bound seen ∙
+          advance index_code Bool-coded _ inc.0 (all-empty-loop v t) inc.1)
+
+  abbrev pub Empty : Bool → Type 0
+  Empty b = (v : Slice Item) (p t : Count) → xs ≡ items v → start ≡ count p → end ≡ count t →
+      all-empty v p t ≡ done b
+
+  pub all_empty_model : (b : Bool) (i : ℕ) → Track i → end ≤ length xs →
+      ((end ≤ i) × (b ≡ true)) ⊎ (Seen xs end i false × (b ≡ false)) → Empty b
+  all_empty_model b i h bound out v p t same pos limit =
+      let a = h v p t same pos limit in
+      let j = count a.0 in
+      a.2 ∙ elim out [
+        | inl stop ↦
+            all-empty-loop-eq_def v t a.0 ∙ ite-eq_right (Nat-Ltᵖ j (count t)) (Nat-dec_lt j (count t))
+                (λ lt. absurd (grind only (stop.0, a.1, limit, from_lt j (count t) lt))) Op
+                (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄)
+                (read Bool-coded flag v a.0 (more v t a.0) (done false)) (done true) ∙ ap done (sym stop.1)
+        | inr found ↦ step xs end i false v t a.0 same limit a.1 bound found.0 ∙ ap done (sym found.1)
+      ]

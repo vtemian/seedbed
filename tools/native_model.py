@@ -5160,6 +5160,39 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def empty_items(target):
+    module = "Rattle.seedbed_python.specs.EmptyItems"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-string-all_empty = record {
+  loop-index = λ _. Unit {0};"""
+    new = """parser-string-all_empty = record {
+  loop-index = λ now. EmptyTrack now.args.items.now now.args.from now.args.to now.index;"""
+    file.write_text(f"from {module} use Track as EmptyTrack\n" + link.replace_once(file.read_text(), old, new))
+    args = ("items.now", "from", "to")
+    seen = """(grind default_tactic, known.element-items.value, known.element-items.is,
+        grind only known.if-not-empty.is)"""
+    header = "fn all_empty(items: &[Item], from: usize, to: usize) -> bool"
+    paths(target, "parser/string", "all_empty", header, "EmptyItems", "Empty", "all_empty_model",
+          ("-then-not-empty",), args, witnesses=("loop-index.index", "loop-index.invariant", "requires"),
+          evidence={"-then-not-empty": f"(inr ({seen}, refl))", "": "(inl (grind default_tactic))"})
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"use {module} as emptyitems\n{needs}")
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    for ending, proof in (
+        ("init", f"emptyitems.begin_empty {inputs}"),
+        ("preserved", f"""emptyitems.keep_empty {inputs} known.loop-index.index known.index.result
+    known.loop-index.invariant known.requires {seen} (grind default_tactic)"""),
+    ):
+        goal = f"parser-string-all_empty-loop-index-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7658,7 +7691,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
-               "LiteralRun",
+               "LiteralRun", "EmptyItems",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -7846,6 +7879,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     piece_runs(target)
     string_items(target)
     literal_run(target)
+    empty_items(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)
