@@ -324,6 +324,10 @@ jsdoc/jsdoc_type_check__9.ts	ts	variable_declaration.binding	jsdoc_type_check.po
 jsdoc/jsdoc_type_check__10.ts	ts	variable_declaration.binding	jsdoc_type_check.postfix	pass
 jsdoc/jsdoc_type_check__11.tsx	tsx	variable_declaration.binding	jsdoc_type_check.postfix	6:13
 jsdoc/jsdoc_type_check__12.tsx	tsx	variable_declaration.binding	jsdoc_type_check.postfix	pass
+jsdoc/jsdoc_type_check__13.ts	ts	variable_declaration.binding	jsdoc_type_check.dotted_arguments	7:8
+jsdoc/jsdoc_type_check__14.ts	ts	variable_declaration.binding	jsdoc_type_check.dotted_arguments	pass
+jsdoc/jsdoc_type_check__15.tsx	tsx	variable_declaration.binding	jsdoc_type_check.dotted_arguments	7:8
+jsdoc/jsdoc_type_check__16.tsx	tsx	variable_declaration.binding	jsdoc_type_check.dotted_arguments	pass
 enum/enum_member_check__1.ts	ts	enum_member.named	enum_member_check.private_name	9:11
 enum/enum_member_check__2.ts	ts	enum_member.named	enum_member_check.private_name	pass
 enum/enum_member_check__3.tsx	tsx	enum_member.named	enum_member_check.private_name	18:23
