@@ -7,18 +7,18 @@ open Spec.TypeScript
 
 open module_statement
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation}
 
 private def SepRel (src : Source) (p : Nat) (_ : full.Parser) (stop : Usize)
     (_ : Token) (q : Nat) := q = stop.val ∧ p ≤ stop.val ∧ stop.val ≤ src.length
 
-private theorem separator_spec (src : Slice U8) (s : full.Parser) (pos : Usize)
+private theorem separator_spec (src : reader.Input) (s : full.Parser) (pos : Usize)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) :
-    separator src s pos ⦃ r out => full.Post (SepRel (specSource src) pos.val) s r out
-      (Full.equalsMarker (specSource src) ctx pos.val) ⦄ := by
+    separator src s pos ⦃ r out => full.Post (SepRel src.spec pos.val) s r out
+      (Full.equalsMarker src.spec ctx pos.val) ⦄ := by
   rw [separator, Full.equalsMarker]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -49,14 +49,14 @@ private theorem separator_spec (src : Slice U8) (s : full.Parser) (pos : Usize)
       exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
     exact ⟨full.Extends.append_log hv ht, _, _, _, rfl,
-      ⟨rfl, (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds⟩, by simp [ht]⟩
+      ⟨rfl, (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds⟩, by simp [ht]⟩
 
 theorem binding_spec (h : Ready src s t lead ctx pos first) (typed : Bool) :
     binding src t lead typed pos ⦃ next u => delivers src s lead.q
-      (Initial.prependReply first (Full.equalsName (specSource src) ctx lead.start.val pos.val
+      (Initial.prependReply first (Full.equalsName src.spec ctx lead.start.val pos.val
         lead.q.depth.val typed (calls src lead.q))) next u ⦄ := by
   rw [binding, Full.equalsName]
-  apply WP.spec_bind (primary.parse_identifier_reference_spec src t {lead.q with pos}
+  apply WP.spec_bind (primary.read_identifier_reference_spec src t {lead.q with pos}
     ctx h.mode h.context h.ext.2.1 h.width)
   rintro ⟨r, u⟩ ⟨more, post⟩
   have grow := h.ext.trans more
@@ -75,7 +75,7 @@ theorem binding_spec (h : Ready src s t lead ctx pos first) (typed : Bool) :
     all_goals rw [post]; rfl
   | Ok key =>
     obtain ⟨v, _, tr, hit, rel, tokens⟩ := post
-    have advance := (Initial.run_hit_le hit).trans rel.1.le
+    have advance := (Full.Read.run_hit_le hit).trans rel.1.le
     have hi := rel.2.2.bounds
     rw [rel.2.1] at hi
     have ready := h.push (tr := tr) more advance hi.2 tokens

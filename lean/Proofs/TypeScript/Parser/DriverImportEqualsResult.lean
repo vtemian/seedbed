@@ -8,15 +8,15 @@ open Spec.TypeScript
 
 open module_statement
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation}
 
 private theorem resume_spec (h : Ready src s t lead ctx pos first) {key : full.NodeId}
-    {v : Full.Node} (named : full.Means (specSource src) t key v) (typed : Bool) (r : Reply)
-    (hp : dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
+    {v : Full.Node} (named : full.Means src.spec t key v) (typed : Bool) (r : Reply)
+    (hp : dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u
       (calls src lead.q .module_reference ctx pos.val)) :
     resume src u ⟨lead, key, typed⟩ r ⦃ next out => delivers src s lead.q
-      (Initial.prependReply first (Full.equalsOperand (specSource src) ctx lead.start.val
+      (Initial.prependReply first (Full.equalsOperand src.spec ctx lead.start.val
         lead.q.depth.val typed v (calls src lead.q .module_reference ctx pos.val))) next out ⦄ := by
   obtain ⟨more, post⟩ := hp
   have grow := h.ext.trans more
@@ -40,7 +40,7 @@ private theorem resume_spec (h : Ready src s t lead ctx pos first) {key : full.N
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨target, _, tr, hit, rel, tokens⟩ := post
-    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
     have ready := h.push (tr := tr) more (valid.lo.trans valid.gap) valid.bound tokens
     rw [hit, valid.end_eq, Full.import_bind_hit, Full.prependReply_append]
     simp only [resume, unpacked, Std.bind_ok]
@@ -56,9 +56,9 @@ private theorem resume_spec (h : Ready src s t lead ctx pos first) {key : full.N
     rfl
 
 theorem call_spec (h : Ready src s t lead ctx pos first) {key : full.NodeId}
-    {v : Full.Node} (named : full.Means (specSource src) t key v) (typed : Bool) :
+    {v : Full.Node} (named : full.Means src.spec t key v) (typed : Bool) :
     delivers src s lead.q (Initial.prependReply first
-      (Full.equalsOperand (specSource src) ctx lead.start.val lead.q.depth.val typed v
+      (Full.equalsOperand src.spec ctx lead.start.val lead.q.depth.val typed v
         (calls src lead.q .module_reference ctx pos.val)))
       (.Call (.Node .ModuleReference) {lead.q with pos}
         (.Modules (.ImportEquals ⟨lead, key, typed⟩))) t := by
