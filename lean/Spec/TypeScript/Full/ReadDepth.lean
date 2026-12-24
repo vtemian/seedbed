@@ -8,8 +8,8 @@ open Initial
 theorem eval_stable {Out owner α} (src : Input) {call call' : Call Out}
     (h : ∀ r ctx p, Stable (call r ctx p) (call' r ctx p))
     (ctx : Context) (pos : Nat) (term : Form Out owner α) :
-    Stable (Read.eval src call ctx pos term) (Read.eval src call' ctx pos term) := by
-  unfold Read.eval
+    Stable (Doc.eval src.entry src.bytes call ctx pos term)
+      (Doc.eval src.entry src.bytes call' ctx pos term) := by
   induction term generalizing ctx pos with
   | here | context | source | peek | numberAhead | stringAhead | malformedToken | tok | name => exact .inr rfl
   | ref r => exact h r ctx pos
@@ -95,5 +95,12 @@ theorem run_mono {Out} {grammar : Grammar Out} {src : Input} {depth more : Nat}
     | none => exact .inr rfl
     | some body =>
       exact eval_stable ⟨bytes, some start⟩ (fun r c p => ih (r := r) (ctx := c) (pos := p)) ctx pos body
+
+theorem depth_stable {Out} (g : Grammar Out) (src : Input) (depth extra : Nat)
+    (r : Rule) (ctx : Context) (pos : Nat) :
+    Stable (run g src depth r ctx pos) (run g src (depth + extra) r ctx pos) := by
+  by_cases h : run g src depth r ctx pos = .fail .exhausted
+  · exact .inl h
+  · exact .inr (run_mono (Nat.le_add_right _ _) h).symm
 
 end Spec.TypeScript.Full.Read

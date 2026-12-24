@@ -9,8 +9,8 @@ open Initial
 theorem eval_pendingStable {Out owner α} (src : Input) {call call' : Call Out}
     (h : ∀ r ctx p, PendingStable (call r ctx p) (call' r ctx p))
     (ctx : Context) (pos : Nat) (term : Form Out owner α) :
-    PendingStable (Read.eval src call ctx pos term) (Read.eval src call' ctx pos term) := by
-  unfold Read.eval
+    PendingStable (Doc.eval src.entry src.bytes call ctx pos term)
+      (Doc.eval src.entry src.bytes call' ctx pos term) := by
   induction term generalizing ctx pos with
   | here | context | source | peek | numberAhead | stringAhead | malformedToken | tok | name => exact .inr rfl
   | ref r => exact h r ctx pos
