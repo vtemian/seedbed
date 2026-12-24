@@ -63,7 +63,7 @@ theorem run_incremental_statement_list_item (d : Nat) (on : extra .statement_lis
   cases run (incremental extra) src d .statement ctx pos <;>
     simp [bindReply, Derivation.append]
 
-theorem run_incremental_declaration (d : Nat) (on : extra .declaration = true)
+theorem run_incremental_declaration_pending (d : Nat) (on : extra .declaration = true)
     (off : extra .exported_declaration = false) :
     run (incremental extra) src (d + 1) .declaration ctx pos =
       if declarationAhead src ctx pos then

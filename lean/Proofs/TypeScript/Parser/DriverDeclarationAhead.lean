@@ -103,7 +103,7 @@ theorem declaration_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     declaration src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .declaration ctx q.pos.val)) next s ⦄ := by
-  rw [Full.run_incremental_declaration _ rfl rfl]
+  rw [Full.run_incremental_declaration_pending _ rfl rfl]
   simp only [declaration, ahead_eq src s.mode q ctx hm hc, Std.bind_ok]
   cases Full.declarationAhead (specSource src) ctx q.pos.val <;>
     simp only [Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
