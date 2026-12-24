@@ -320,5 +320,9 @@ flow/update_target__3.tsx	tsx	expression_statement.value	update_target.optional	
 flow/update_target__4.tsx	tsx	expression_statement.value	update_target.optional	pass
 flow/meta_check__1.ts	ts	meta_property.new	meta_check.wrong_name	26:30
 flow/meta_check__2.ts	ts	meta_property.new	meta_check.wrong_name	pass
+flow/meta_check__3.ts	ts	meta_property.import	meta_check.defer_call	12:12
+flow/meta_check__4.ts	ts	meta_property.import	meta_check.defer_call	pass
 flow/meta_check__1.tsx	tsx	meta_property.new	meta_check.wrong_name	26:30
 flow/meta_check__2.tsx	tsx	meta_property.new	meta_check.wrong_name	pass
+flow/meta_check__3.tsx	tsx	meta_property.import	meta_check.defer_call	12:12
+flow/meta_check__4.tsx	tsx	meta_property.import	meta_check.defer_call	pass
