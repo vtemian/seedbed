@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Full.TypeParameterRun
 import Spec.TypeScript.Full.TypeBoundRun
 
@@ -12,19 +13,19 @@ def finishTypeParameter (ctx : Context) (front : TypeParamLead) (bound : Option 
       .hit (Node.typeParam ctx front.modifiers front.ident bound (some fallback) last) last {})
   else .hit (Node.typeParam ctx front.modifiers front.ident bound none stop) stop {}
 
-def typeParamAfterBound (src : Source) (ctx : Context) (front : TypeParamLead)
+def typeParamAfterBound (src : Read.Input) (ctx : Context) (front : TypeParamLead)
     (read : Nat → Reply Node) (bound : Option (Sum Node Node)) (stop : Nat) : Reply Node :=
-  match scan src stop .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes stop .normal with
   | .error e => .fail (.lexical e)
   | .ok next => finishTypeParameter ctx front bound stop next read
 
-def typeParamOperand (src : Source) (ctx : Context) (front : TypeParamLead) (pos : Nat)
+def typeParamOperand (src : Read.Input) (ctx : Context) (front : TypeParamLead) (pos : Nat)
     (keyword first : Token) (read : Nat → Reply Node) (child : Reply Node) : Reply Node :=
   match child with
   | .fail .miss => .fail (.syntaxError (if first.kind == .eof then keyword.span.stop else first.span.start))
   | .fail why => .fail why
   | .hit n stop tr =>
-    match scan src stop .normal ctx.mode with
+    match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes stop .normal with
     | .error e => .fail (.lexical e)
     | .ok next =>
       if next.kind = .power ∧ allowsPower ctx.mode first.kind = false
@@ -32,7 +33,7 @@ def typeParamOperand (src : Source) (ctx : Context) (front : TypeParamLead) (pos
       else prependReply (typeParamTrace "expression" pos keyword stop tr)
         (finishTypeParameter ctx front (some (.inr n)) stop next read)
 
-def typeParamConstraint (src : Source) (ctx : Context) (front : TypeParamLead) (pos : Nat)
+def typeParamConstraint (src : Read.Input) (ctx : Context) (front : TypeParamLead) (pos : Nat)
     (keyword : Token) (call : Call Value) : Reply Node :=
   if !ctx.flags.typeProbe && (keyword.flags.fixed || keyword.flags.braced) then
     .fail (.syntaxError keyword.span.start)
@@ -46,15 +47,15 @@ def typeParamConstraint (src : Source) (ctx : Context) (front : TypeParamLead) (
       typeParamOperand src ctx front pos keyword first (call .type ctx)
         (call .unary_expression ctx keyword.span.stop)
 
-def typeParamBound (src : Source) (ctx : Context) (front : TypeParamLead) (pos : Nat)
+def typeParamBound (src : Read.Input) (ctx : Context) (front : TypeParamLead) (pos : Nat)
     (call : Call Value) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok keyword =>
     if keyword.kind = .kwExtends then typeParamConstraint src ctx front pos keyword call
     else finishTypeParameter ctx front none pos keyword (call .type ctx)
 
-variable {src : Source} {ctx : Context} {pos : Nat} {call : Call Value}
+variable {src : Read.Input} {ctx : Context} {pos : Nat} {call : Call Value}
 
 private theorem default_tail (front : TypeParamLead) (read : Nat → Reply Node)
     (bound : Option (Sum Node Node)) (p : Nat) :
@@ -62,7 +63,7 @@ private theorem default_tail (front : TypeParamLead) (read : Nat → Reply Node)
       .hit (Node.typeParam ctx front.modifiers front.ident bound fallback stop) stop {}) =
       typeParamAfterBound src ctx front read bound p := by
   rw [parameterDefaultReply, typeParamAfterBound]
-  cases scan src p .normal ctx.mode with
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes p .normal with
   | error => rfl
   | ok t =>
     by_cases eq : t.kind = .equal
@@ -76,9 +77,9 @@ private theorem hit_tail {α : Type} (x : α) (p : Nat) (tr : Derivation)
 
 theorem typeParamTail_eq (front : TypeParamLead) :
     typeParamTail src ctx call front pos = typeParamBound src ctx front pos call := by
-  simp only [typeParamTail, eval_opt_typeBound, eval_opt_parameterDefault, default_tail,
+  simp only [typeParamTail, eval_opt_typeBound (src := src), eval_opt_parameterDefault (src := src), default_tail,
     typeBoundReply, typeParamBound]
-  cases hs : scan src pos .normal ctx.mode with
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok keyword =>
     by_cases hk : keyword.kind = .kwExtends
@@ -97,7 +98,7 @@ theorem typeParamTail_eq (front : TypeParamLead) :
         | fail why => cases why <;> rfl
         | hit n stop tr =>
           simp only [typeParamOperand, expressionBoundFinish, constraintOperand]
-          cases next : scan src stop .normal ctx.mode with
+          cases next : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes stop .normal with
           | error => rfl
           | ok t =>
             by_cases hp : t.kind = .power ∧ allowsPower ctx.mode first.kind = false

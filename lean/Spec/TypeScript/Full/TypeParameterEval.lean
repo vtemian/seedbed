@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.PostfixTypeEval
 import Spec.TypeScript.Full.TypeArgumentsEval
 import Spec.TypeScript.Full.TypeOperatorEval
@@ -9,78 +11,78 @@ open Initial
 variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
   {tr : Derivation} {value : Node}
 
-private theorem constraintStart_hit
-    (hit : eval (owner := .type_parameter) src call ctx pos
+private theorem constraintStart_hit {src : Read.Input}
+    (hit : Doc.eval (owner := .type_parameter) src.entry src.bytes call ctx pos
       (.choice typeAhead (.negative expressionStart)) = .hit () stop tr) :
     stop = pos ∧ tr = {} := by
-  rw [eval] at hit
+  rw [Doc.eval] at hit
   split at hit
-  · rw [eval_negative] at hit
+  · rw [Doc.eval_negative] at hit
     simp only [negativeReply] at hit
     split at hit <;> grind
-  · exact typeAhead_hit hit
+  · exact typeAhead_hit (src := src) hit
 
-theorem parameterConstraint_hit (strict : ctx.flags.typeProbe = false)
-    (hit : eval src call ctx pos parameterConstraint = .hit value stop tr) :
-    ∃ t inner, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .kwExtends ∧ t.flags = .plain ∧
+theorem parameterConstraint_hit {src : Read.Input} (strict : ctx.flags.typeProbe = false)
+    (hit : Doc.eval src.entry src.bytes call ctx pos parameterConstraint = .hit value stop tr) :
+    ∃ t inner, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t ∧ t.kind = .kwExtends ∧ t.flags = .plain ∧
       call .type ctx t.span.stop = .hit value stop inner ∧
       tr = ⟨t :: inner.tokens, ⟨.type_parameter, "constrained", pos, stop⟩ :: inner.marks⟩ := by
-  obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨t, ⟨⟩, _⟩, hp, rfl⟩ := eval_map_hit.mp hm
-  obtain ⟨_, _, _, hk, hc, rfl⟩ := eval_seq_hit.mp hp
-  obtain ⟨hs, ht, he, rfl, rfl⟩ := typeKeyword_hit strict hk
-  obtain ⟨_, _, inner, hg, ha, rfl⟩ := eval_seq_hit.mp (eval_cut_hit.mp hc)
-  obtain ⟨rfl, rfl⟩ := constraintStart_hit hg
+  obtain ⟨_, _, hm, rfl⟩ := Doc.eval_tag_hit.mp hit
+  obtain ⟨⟨t, ⟨⟩, _⟩, hp, rfl⟩ := Doc.eval_map_hit.mp hm
+  obtain ⟨_, _, _, hk, hc, rfl⟩ := Doc.eval_seq_hit.mp hp
+  obtain ⟨hs, ht, he, rfl, rfl⟩ := typeKeyword_hit (src := src) strict hk
+  obtain ⟨_, _, inner, hg, ha, rfl⟩ := Doc.eval_seq_hit.mp (Doc.eval_cut_hit.mp hc)
+  obtain ⟨rfl, rfl⟩ := constraintStart_hit (src := src) hg
   exact ⟨t, inner, hs, ht, he, ha, rfl⟩
 
-private theorem negativeTypeAhead_hit
-    (hit : eval (owner := .type_parameter) src call ctx pos (.negative typeAhead) = .hit () stop tr) :
-    eval src call ctx pos (typeAhead (r := .type_parameter)) = .fail .miss ∧ stop = pos ∧ tr = {} := by
-  rw [eval_negative] at hit
-  rw [typeAhead, eval_choice, eval_attempt] at hit ⊢
-  cases h : eval src call ctx pos (typeStart (r := .type_parameter) (.peek .normal)) with
+private theorem negativeTypeAhead_hit {src : Read.Input}
+    (hit : Doc.eval (owner := .type_parameter) src.entry src.bytes call ctx pos (.negative typeAhead) = .hit () stop tr) :
+    Doc.eval src.entry src.bytes call ctx pos (typeAhead (r := .type_parameter)) = .fail .miss ∧ stop = pos ∧ tr = {} := by
+  rw [Doc.eval_negative] at hit
+  rw [typeAhead, Doc.eval_choice, Doc.eval_attempt] at hit ⊢
+  cases h : Doc.eval src.entry src.bytes call ctx pos (typeStart (r := .type_parameter) (.peek .normal)) with
   | hit => simp [h, attemptReply, choiceReply, negativeReply] at hit
   | fail why =>
     cases why <;> simp [h, attemptReply, choiceReply, Failure.speculate, negativeReply] at hit ⊢
     all_goals
-      cases hm : malformedToken src pos ctx.mode with
-      | none => simp [eval, hm] at hit ⊢; grind
-      | some k => cases k <;> simp [eval, hm] at hit ⊢ <;> grind
+      cases hm : malformedToken src.bytes (Doc.Reader.probe ⟨ctx.mode, src.entry⟩ src.bytes pos) ctx.mode with
+      | none => simp [Doc.eval, hm] at hit ⊢; grind
+      | some k => cases k <;> simp [Doc.eval, hm] at hit ⊢ <;> grind
 
-private theorem constraintExpression_start
-    (hit : eval src call ctx pos (expressionStart (r := .type_parameter)) = .hit () stop tr) :
+private theorem constraintExpression_start {src : Read.Input}
+    (hit : Doc.eval src.entry src.bytes call ctx pos (expressionStart (r := .type_parameter)) = .hit () stop tr) :
     stop = pos ∧ tr = {} := by
-  rw [expressionStart, eval] at hit
+  rw [expressionStart, Doc.eval] at hit
   split at hit
-  · rw [eval] at hit
+  · rw [Doc.eval] at hit
     split at hit <;> grind
-  · obtain ⟨_, hg, _⟩ := eval_map_hit.mp hit
-    rw [eval, eval] at hg
+  · obtain ⟨_, hg, _⟩ := Doc.eval_map_hit.mp hit
+    rw [Doc.eval, Doc.eval] at hg
     split at hg <;> grind
 
-theorem expressionConstraint_hit (strict : ctx.flags.typeProbe = false)
-    (hit : eval src call ctx pos expressionConstraint = .hit value stop tr) :
-    ∃ t inner, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .kwExtends ∧ t.flags = .plain ∧
-      eval src call ctx t.span.stop (typeAhead (r := .type_parameter)) = .fail .miss ∧
-      eval src call ctx t.span.stop (expressionStart (r := .type_parameter)) = .hit () t.span.stop {} ∧
+theorem expressionConstraint_hit {src : Read.Input} (strict : ctx.flags.typeProbe = false)
+    (hit : Doc.eval src.entry src.bytes call ctx pos expressionConstraint = .hit value stop tr) :
+    ∃ t inner, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t ∧ t.kind = .kwExtends ∧ t.flags = .plain ∧
+      Doc.eval src.entry src.bytes call ctx t.span.stop (typeAhead (r := .type_parameter)) = .fail .miss ∧
+      Doc.eval src.entry src.bytes call ctx t.span.stop (expressionStart (r := .type_parameter)) = .hit () t.span.stop {} ∧
       call .unary_expression ctx t.span.stop = .hit value stop inner ∧
       tr = ⟨t :: inner.tokens, ⟨.type_parameter, "expression", pos, stop⟩ :: inner.marks⟩ := by
-  obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨t, ⟨⟩, ⟨⟩, _⟩, hp, rfl⟩ := eval_map_hit.mp hm
-  obtain ⟨_, _, _, hk, hc, rfl⟩ := eval_seq_hit.mp hp
-  obtain ⟨hs, ht, he, rfl, rfl⟩ := typeKeyword_hit strict hk
-  obtain ⟨_, _, _, hn, hg, rfl⟩ := eval_seq_hit.mp hc
-  obtain ⟨miss, rfl, rfl⟩ := negativeTypeAhead_hit hn
-  obtain ⟨_, _, _, ha, hv, rfl⟩ := eval_seq_hit.mp hg
-  obtain ⟨rfl, rfl⟩ := constraintExpression_start ha
-  obtain ⟨⟨_, _, _⟩, hi, rfl⟩ := eval_map_hit.mp (eval_cut_hit.mp hv)
-  obtain ⟨_, _, _, hfirst, htail, rfl⟩ := eval_seq_hit.mp (eval_validate_hit.mp hi).1
-  obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp hfirst
-  obtain ⟨_, inner, _, hu, hlast, rfl⟩ := eval_seq_hit.mp htail
-  obtain ⟨_, rfl, rfl⟩ := peek_hit_iff.mp hlast
-  rw [eval] at hu
+  obtain ⟨_, _, hm, rfl⟩ := Doc.eval_tag_hit.mp hit
+  obtain ⟨⟨t, ⟨⟩, ⟨⟩, _⟩, hp, rfl⟩ := Doc.eval_map_hit.mp hm
+  obtain ⟨_, _, _, hk, hc, rfl⟩ := Doc.eval_seq_hit.mp hp
+  obtain ⟨hs, ht, he, rfl, rfl⟩ := typeKeyword_hit (src := src) strict hk
+  obtain ⟨_, _, _, hn, hg, rfl⟩ := Doc.eval_seq_hit.mp hc
+  obtain ⟨miss, rfl, rfl⟩ := negativeTypeAhead_hit (src := src) hn
+  obtain ⟨_, _, _, ha, hv, rfl⟩ := Doc.eval_seq_hit.mp hg
+  obtain ⟨rfl, rfl⟩ := constraintExpression_start (src := src) ha
+  obtain ⟨⟨_, _, _⟩, hi, rfl⟩ := Doc.eval_map_hit.mp (Doc.eval_cut_hit.mp hv)
+  obtain ⟨_, _, _, hfirst, htail, rfl⟩ := Doc.eval_seq_hit.mp (Doc.eval_validate_hit.mp hi).1
+  obtain ⟨_, rfl, rfl⟩ := Doc.peek_hit_iff.mp hfirst
+  obtain ⟨_, inner, _, hu, hlast, rfl⟩ := Doc.eval_seq_hit.mp htail
+  obtain ⟨_, rfl, rfl⟩ := Doc.peek_hit_iff.mp hlast
+  rw [Doc.eval] at hu
   split at hu
-  · cases (eval_validate_hit.mp hu).2
+  · cases (Doc.eval_validate_hit.mp hu).2
   · exact ⟨t, inner, hs, ht, he, miss, ha, hu, by simp [Derivation.append]⟩
 
 theorem typeBound_hit {bound : Sum Node Node}
@@ -100,15 +102,15 @@ theorem typeBound_hit {bound : Sum Node Node}
     cases hit
     rfl
 
-theorem parameterDefault_hit (hit : eval src call ctx pos parameterDefault = .hit value stop tr) :
-    ∃ t inner, scan src pos .normal ctx.mode = .ok t ∧ t.kind = .equal ∧
+theorem parameterDefault_hit {src : Read.Input} (hit : Doc.eval src.entry src.bytes call ctx pos parameterDefault = .hit value stop tr) :
+    ∃ t inner, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t ∧ t.kind = .equal ∧
       call .type ctx t.span.stop = .hit value stop inner ∧
       tr = ⟨t :: inner.tokens, ⟨.type_parameter, "default", pos, stop⟩ :: inner.marks⟩ := by
-  obtain ⟨_, _, hm, rfl⟩ := eval_tag_hit.mp hit
-  obtain ⟨⟨t, _⟩, hp, rfl⟩ := eval_map_hit.mp hm
-  obtain ⟨_, _, inner, hk, hc, rfl⟩ := eval_seq_hit.mp hp
-  obtain ⟨hs, ht, rfl, rfl⟩ := normalToken_hit hk
-  exact ⟨t, inner, hs, ht, eval_cut_hit.mp hc, rfl⟩
+  obtain ⟨_, _, hm, rfl⟩ := Doc.eval_tag_hit.mp hit
+  obtain ⟨⟨t, _⟩, hp, rfl⟩ := Doc.eval_map_hit.mp hm
+  obtain ⟨_, _, inner, hk, hc, rfl⟩ := Doc.eval_seq_hit.mp hp
+  obtain ⟨hs, ht, rfl, rfl⟩ := Read.normalToken_hit (src := src) hk
+  exact ⟨t, inner, hs, ht, Doc.eval_cut_hit.mp hc, rfl⟩
 
 theorem parameterModifiers_hit {mods : Items Node}
     (hit : eval src call ctx pos parameterModifiers = .hit mods stop tr) :
@@ -158,17 +160,17 @@ theorem typeParameter_hit (hit : eval src call ctx pos typeParameter = .hit valu
     by simp [Derivation.append]⟩
   simp [Node.typeParam, Node.children, Node.inContext, Fields.children]
 
-theorem typeParameters_hit {args : Delimited}
-    (hit : eval src call ctx pos typeParameters = .hit args stop tr) :
+theorem typeParameters_hit {src : Read.Input} {args : Delimited}
+    (hit : Doc.eval src.entry src.bytes call ctx pos typeParameters = .hit args stop tr) :
     args.span.stop = stop ∧ ∃ left right inner,
-      scan src pos .normal ctx.mode = .ok left ∧ left.kind = .less ∧
-      scan src args.items.span.stop .typeDelimiter ctx.mode = .ok right ∧ right.kind = .greater ∧
+      Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok left ∧ left.kind = .less ∧
+      Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes args.items.span.stop .typeDelimiter = .ok right ∧ right.kind = .greater ∧
       args.span = ⟨left.span.start, right.span.stop⟩ ∧ args.items.span.start = left.span.stop ∧
-      eval src call ctx left.span.stop
+      Doc.eval src.entry src.bytes call ctx left.span.stop
         (.commaItems (r := .type_parameters) (.ref .type_parameter) true true) =
         .hit args.items args.items.span.stop inner ∧
       tr = ⟨left :: (inner.tokens ++ [right]), ⟨.type_parameters, "list", pos, stop⟩ :: inner.marks⟩ :=
-  delimitedItems_hit (r := .type_parameters) ⟨"list", by decide⟩ (.ref .type_parameter)
-    .less typeArgumentClose typeArgumentClose_hit hit
+  delimitedItems_hit (src := src) (r := .type_parameters) ⟨"list", by decide⟩ (.ref .type_parameter)
+    .less typeArgumentClose (typeArgumentClose_hit (src := src)) hit
 
 end Spec.TypeScript.Full
