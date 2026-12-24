@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ForDispatch
 
 namespace Spec.TypeScript.Full
@@ -10,16 +13,16 @@ def forBuild (ctx : Context) (h : ForHead) (tail : ForTail) (body : Node) (pos :
     .hit (h.build ctx tail body) pos {}
   else .fail .miss
 
-def forClose (src : Source) (ctx : Context) (call : Call Value) (h : ForHead)
+def forClose (src : Read.Input) (ctx : Context) (call : Call Value) (h : ForHead)
     (tail : ForTail) (pos : Nat) : Reply Node :=
   bindReply (typeCloseRequired src ctx pos .rightParen) fun _ p =>
     bindReply (branchBody src ctx p call) (forBuild ctx h tail)
 
-def forBranch (src : Source) (ctx : Context) (call : Call Value) (h : ForHead)
+def forBranch (src : Read.Input) (ctx : Context) (call : Call Value) (h : ForHead)
     (pos : Nat) (label : String) (arg : Reply ForTail) : Reply Node :=
   markReply .for_statement label pos (bindReply arg (forClose src ctx call h))
 
-def forNext (src : Source) (ctx : Context) (call : Call Value) (h : ForHead)
+def forNext (src : Read.Input) (ctx : Context) (call : Call Value) (h : ForHead)
     (pos : Nat) : Reply Node :=
   if h.boundary.kind = .semicolon then
     forBranch src ctx call h pos "classic" (forClassic src ctx pos call)
@@ -27,14 +30,14 @@ def forNext (src : Source) (ctx : Context) (call : Call Value) (h : ForHead)
     forBranch src ctx call h pos "in" (forKeys src ctx pos call)
   else forBranch src ctx call h pos "of" (forValues src ctx pos call)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
 
 private theorem forGuard (a : Body .for_statement (ForHead × ForTail × Node)) :
-    eval src call ctx pos (.mapWithContext (fun c (h, tail, body) => h.build c tail body)
+    Doc.eval src.entry src.bytes call ctx pos (.mapWithContext (fun c (h, tail, body) => h.build c tail body)
       (.guard (fun _ (h, tail, _) => forKind h.awaited.isSome h.boundary.kind == some tail.kind) a)) =
-      bindReply (eval src call ctx pos a) (fun v q => forBuild ctx v.1 v.2.1 v.2.2 q) := by
-  rw [eval_mapWithContext, eval]
-  cases eval src call ctx pos a with
+      bindReply (Doc.eval src.entry src.bytes call ctx pos a) (fun v q => forBuild ctx v.1 v.2.1 v.2.2 q) := by
+  rw [Doc.eval_mapWithContext, Doc.eval]
+  cases Doc.eval src.entry src.bytes call ctx pos a with
   | fail => rfl
   | hit v q tr =>
     rcases v with ⟨h, tail, body⟩
@@ -67,20 +70,20 @@ private theorem next_build (h : ForHead) :
   split <;> exact part_build _ _ _
 
 theorem run_incremental_for_statement (d : Nat) (on : extra .for_statement = true) :
-    let read := run (incremental extra) src d
-    run (incremental extra) src (d + 1) .for_statement ctx pos =
+    let read := Read.run (incremental extra) src d
+    Read.run (incremental extra) src (d + 1) .for_statement ctx pos =
       bindReply (forHeadReply src ctx pos read) (forNext src ctx read) := by
   dsimp only
-  rw [run, incremental_step (body := forStatement) on rfl]
-  change eval src (run (incremental extra) src d) ctx pos forStatement = _
-  rw [forStatement, forGuard, eval_seq, bindReply_assoc]
-  simp only [bindReply_assoc, bindReply_pure, ← eval_forHead]
-  cases hit : eval src (run (incremental extra) src d) ctx pos forHead with
+  rw [Read.incremental_step (body := forStatement) on rfl (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos forStatement = _
+  rw [forStatement, forGuard, Doc.eval_seq, bindReply_assoc]
+  simp only [bindReply_assoc, bindReply_pure, ← eval_forHead (src := src)]
+  cases hit : Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos forHead with
   | fail => rfl
   | hit h q tr =>
     cases d with
     | zero => exact False.elim (forHeadReply_zero hit)
     | succ d =>
-      rw [import_bind_hit, import_bind_hit, eval_forDispatch (forHead_hit hit).2.2.2.1, next_build]
+      rw [import_bind_hit, import_bind_hit, eval_forDispatch (src := src) (forHead_hit hit).2.2.2.1, next_build]
 
 end Spec.TypeScript.Full
