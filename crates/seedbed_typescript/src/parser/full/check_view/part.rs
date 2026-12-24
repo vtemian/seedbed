@@ -250,44 +250,59 @@ fn class_style(state: &Parser, n: &Node, base: NodeId) -> bool {
     clippy::wildcard_enum_match_arm,
     reason = "Only the delegated layout family is handled here"
 )]
-pub(super) fn arena(state: &Parser, mut id: NodeId, slot: usize) -> Option<Field<'_>> {
+fn owner(state: &Parser, mut id: NodeId, slot: usize) -> Option<NodeId> {
     loop {
         let Some(n) = state.node(id) else { return None };
         let base = match &n.kind {
-            Kind::ModifiedParameter { modifiers, value }
-            | Kind::ModifiedTypeMember(modifiers, value) => {
+            Kind::ModifiedParameter { value, .. }
+            | Kind::ModifiedTypeMember(_, value)
+            | Kind::ModifiedDeclaration(_, value, _)
+            | Kind::ModifiedClassMember(_, value) => {
                 if slot == 0 {
-                    return Some(many(2, Some(modifiers)));
-                }
-                *value
-            }
-            Kind::ModifiedDeclaration(modifiers, value, ambient) => {
-                if slot == 0 {
-                    return Some(styled(modifiers, *ambient));
-                }
-                *value
-            }
-            Kind::ModifiedClassMember(modifiers, value) => {
-                if slot == 0 {
-                    return Some(styled(modifiers, class_style(state, n, *value)));
+                    return Some(id);
                 }
                 *value
             }
             Kind::LoopDeclarations(value) => *value,
             Kind::TypeOfImport(value) => {
                 if slot == 4 {
-                    return Some(Field {
-                        role: Role(18),
-                        value: Value::Flag(true),
-                    });
+                    return Some(id);
                 }
                 *value
             }
-            _ => return inline_field(state, n, id, slot),
+            _ => return Some(id),
         };
         if base.0 >= id.0 {
             return None;
         }
         id = base;
+    }
+}
+
+#[expect(clippy::question_mark, reason = "Aeneas does not model ? on Option")]
+#[expect(
+    clippy::wildcard_enum_match_arm,
+    reason = "Only the delegated layout family is handled here"
+)]
+pub(super) fn arena(state: &Parser, id: NodeId, slot: usize) -> Option<Field<'_>> {
+    let Some(found) = owner(state, id, slot) else {
+        return None;
+    };
+    let Some(n) = state.node(found) else {
+        return None;
+    };
+    match &n.kind {
+        Kind::ModifiedParameter { modifiers, .. } | Kind::ModifiedTypeMember(modifiers, _) => {
+            Some(many(2, Some(modifiers)))
+        }
+        Kind::ModifiedDeclaration(modifiers, _, ambient) => Some(styled(modifiers, *ambient)),
+        Kind::ModifiedClassMember(modifiers, value) => {
+            Some(styled(modifiers, class_style(state, n, *value)))
+        }
+        Kind::TypeOfImport(_) => Some(Field {
+            role: Role(18),
+            value: Value::Flag(true),
+        }),
+        _ => inline_field(state, n, found, slot),
     }
 }
