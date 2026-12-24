@@ -5,13 +5,13 @@ namespace seedbed_typescript.parser.driver.«scoped»
 
 open Spec.TypeScript branch
 
-variable {src : Slice U8} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {lead : branch.Lead} {ctx : Initial.Context}
   {first : Initial.Derivation} {head : Full.Node} {headId : full.NodeId}
 
 private theorem close_spec (h : Ready src s t lead ctx first)
-    (testRel : full.Means (specSource src) t headId head) :
+    (testRel : full.Means src.spec t headId head) :
     close src t lead headId ⦃ next out => Goal src s lead
-      (Initial.prependReply first (Full.withClose (specSource src) ctx lead.start.val
+      (Initial.prependReply first (Full.withClose src.spec ctx lead.start.val
         lead.q.pos.val (read src lead) head)) next out ⦄ := by
   rw [close, Full.withClose]
   apply WP.spec_bind (import_token.take_spec src t lead.q.pos .RightParen .Required ctx
@@ -38,7 +38,7 @@ private theorem close_spec (h : Ready src s t lead ctx first)
 
 private theorem test_spec (h : Ready src s t lead ctx first) :
     test lead ⦃ next => Goal src s lead (Initial.prependReply first
-      (Full.withTest (specSource src) ctx lead.start.val lead.q.pos.val (read src lead))) next t ⦄ := by
+      (Full.withTest src.spec ctx lead.start.val lead.q.pos.val (read src lead))) next t ⦄ := by
   let request := {lead.q with context := {lead.q.context with allow_in := true}}
   have hc : request.context = full.project (ctx.enter .allowIn) := by
     simp only [request, h.context]
@@ -47,7 +47,7 @@ private theorem test_spec (h : Ready src s t lead ctx first) :
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t request (.Node .Expression) (ctx.enter .allowIn) rfl h.mode hc h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) lead.q.pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec lead.q.pos.val) t r u
     (read src lead .expression (ctx.enter .allowIn) lead.q.pos.val) at post
   simp only [driver.resume, resume_statement, after_test]
   cases r with
@@ -61,7 +61,7 @@ private theorem test_spec (h : Ready src s t lead ctx first) :
     split <;> rfl
   | Ok x =>
     obtain ⟨more, v, _, tr, hit, rel, seen⟩ := post
-    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
+    obtain ⟨item, unpacked, valid⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
     have ready := h.move item.stop more (valid.lo.trans valid.gap) valid.bound (tr := tr) seen
     simp only [unpacked, advance_eq, Std.bind_ok, Full.withTest,
       Full.statementRead, hit, valid.end_eq, Full.recoverExpression, Initial.choiceReply,
@@ -70,7 +70,7 @@ private theorem test_spec (h : Ready src s t lead ctx first) :
 
 private theorem opening_spec (h : Ready src s t lead ctx first) :
     opening src t lead ⦃ next out => Goal src s lead
-      (Initial.prependReply first (Full.withOpen (specSource src) ctx lead.start.val
+      (Initial.prependReply first (Full.withOpen src.spec ctx lead.start.val
         lead.q.pos.val (read src lead))) next out ⦄ := by
   rw [opening, Full.withOpen]
   apply WP.spec_bind (import_token.take_spec src t lead.q.pos .LeftParen .Required ctx
@@ -95,11 +95,11 @@ private theorem opening_spec (h : Ready src s t lead ctx first) :
     rw [WP.spec_ok]
     exact delivered
 
-theorem with_start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem with_start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     with_start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .with_statement ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_with_statement _ rfl, Full.withReply]
   simp only [with_start, trace.Trace.checkpoint, Std.bind_ok]
