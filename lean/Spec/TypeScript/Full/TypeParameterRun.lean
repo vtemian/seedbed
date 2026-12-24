@@ -36,7 +36,6 @@ theorem run_incremental_type_parameter (d : Nat) (on : extra .type_parameter = t
       Read.run (incremental extra) src d .identifier_reference ctx p =
         Read.run grammar src d .identifier_reference ctx p := by
     rw [Read.incremental_available rfl]
-    rfl
   have current : Doc.eval (owner := .type_parameter) src.entry src.bytes (Read.run (incremental extra) src d)
       ctx pos .context = .hit ctx pos {} := by rw [Doc.eval]
   simp only [typeParameter, Form.mapWithContext, Doc.eval_map, Doc.eval_seq, current,

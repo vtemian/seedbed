@@ -60,7 +60,6 @@ variable {src : Read.Input} {ctx : Context} {pos start d : Nat} {r : Rule} {extr
 theorem incremental_modifier_list (d : Nat) :
     Read.run (incremental extra) src d .modifier_list ctx pos = Read.run grammar src d .modifier_list ctx pos := by
   rw [Read.incremental_available rfl]
-  rfl
 
 private theorem eval_incremental_nonStatic :
     Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos (nonStaticModifier (r := r)) =

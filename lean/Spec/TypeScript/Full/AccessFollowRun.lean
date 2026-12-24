@@ -67,7 +67,6 @@ theorem instantiationName_run (d : Nat) (question : Bool) :
     instantiationName question (Read.run (incremental extra) src d .property_access ctx pos) =
       instantiationName question (Read.run grammar src d .property_access ctx pos) := by
   rw [Read.incremental_available rfl]
-  rfl
 
 theorem instantiationName_hit (ctx : Context) (pos : Nat) (question : Bool) (x : Token) :
     instantiationName question (propertyHit ctx pos x) =

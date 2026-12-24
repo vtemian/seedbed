@@ -76,7 +76,6 @@ theorem eval_arrowModifiers (d : Nat) (isAsync : Bool) :
   simp only [arrowModifiers, arrowModifiersReply, ↓reduceIte, Doc.eval_map, Doc.eval_seq, Doc.eval_ref, Doc.eval_here,
     bindReply_pure, bindReply_assoc]
   rw [Read.incremental_available (r := .async_arrow_head) rfl]
-  rfl
 
 theorem eval_simpleArrowRead (d : Nat) (isAsync : Bool) :
     Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos (simpleArrowHead isAsync) =
