@@ -3405,6 +3405,51 @@ flag and also covers failures after the delimiter. A missing delimiter
 gives diagnostic 1005 subject to the scanner error priority in `issue`.
 Reversing the await condition broke the header and error proofs.
 
+[TypeLookahead](specs/TypeLookahead.antt) relates `starts_argument` to
+the compiler's `isStartOfType()` on a valid cursor. The Rattle function
+also accepts a comma. The extra case cannot change `expression_bound`
+because a comma cannot start an expression. The fallback after `extends`
+requires an expression start and a failed type start. Negative literals
+need numeric or bigint lookahead. Inside parentheses the compiler also
+accepts a closing parenthesis, parameter names, modifiers and decorators.
+[ArgumentPrediction](specs/ArgumentPrediction.antt) proves termination
+of repeated lookahead using the source length. A scanner advance supplies
+both the width condition on opening parentheses and the token domain.
+
+[GenericParameter](specs/GenericParameter.antt) composes the two private
+Rattle functions with the caller's final node action. The entry condition
+is a scanner token other than `>`. [GenericHead](specs/GenericHead.antt)
+checks the start decision and contextual name after modifiers. Dropping
+the domain bound admitted token 167 in the proof search. [GenericClause](specs/GenericClause.antt)
+uses the conditional mode for each type constraint and default.
+[GenericFallback](specs/GenericFallback.antt) proves the copy succeeds
+after a successful expression and optional default. For
+`type X<T extends (+x) = Q> = T;` the tree visits `Q` before `(+x)`.
+Copying onto the rows from before the default broke the proof.
+
+[GenericProduction](specs/GenericProduction.antt) proves equivalence
+with the list run in both directions. The missing comma and missing
+closing angle have the same diagnostic code. The grammar distinguishes
+the expectations by the compiler's stop test. These probes used the
+pinned compiler and the tree dumper. Offsets count bytes from zero.
+
+| Source | Result | Compiler expectation on error |
+| --- | --- | --- |
+| `type T<implements> = T;` | Accepted | |
+| `type T<T implements> = T;` | 1005 at 9 | `>` |
+| `type T<T U> = T;` | 1005 at 9 | `,` |
+| `type T<extends> = T;` | 1005 at 7 | `>` |
+| `type T<?> = T;` | 1139 at 7 | Type parameter declaration |
+
+[GenericItemResult](specs/GenericItemResult.antt) and [GenericResult](specs/GenericResult.antt)
+prove a unique final state and step at a fixed depth limit. From a valid
+state in the entry domain the bound in `RuleBudget` suffices to avoid
+depth exhaustion. An ordinary result persists at higher limits. All five
+returns of `parse_type_parameters` carry the list result, including
+the successful field layout under the cursor premise. The proof uses
+the existing modifier, unary expression and scanner relations. The
+compiler inventory tracks the open dependencies separately.
+
 For non-array types, `parseNonArrayType` has 33 explicit token labels.
 [The compiler table](specs/CompilerKinds.antt) describes 50 successful
 token and root combinations. It tracks the shared branches for `*=` and
