@@ -27,7 +27,7 @@ private theorem matches_export_eq (style : Full.DeclarationStyle) (exported : Bo
 
 private theorem scoped_eq (q : full.Request) (pos : Usize) (style : Full.DeclarationStyle)
     (ctx : Initial.Context) (hc : q.context = full.project ctx) :
-    scoped q pos (project style) = ok ⟨pos, q.depth, full.project (style.scope ctx)⟩ := by
+    «scoped» q pos (project style) = ok ⟨pos, q.depth, full.project (style.scope ctx)⟩ := by
   obtain ⟨_, _, context⟩ := q
   change context = _ at hc
   subst context
@@ -46,9 +46,17 @@ private theorem accept_spec (src : Slice U8) (s t : full.Parser) (q : full.Reque
         (Full.declarationGroups (specSource src) (Initial.run (Full.incremental Full.driverRules)
           (specSource src) q.depth.val) ctx q.pos.val exported (.hit v a.span.stop.val tr))) next u ⦄ := by
   simp only [after_groups, style_eq rel, matches_export_eq, Std.bind_ok, Full.declarationGroups]
+  change (if ((Full.declarationStyle v).exported.isSome == exported) then do
+      let inside ← «scoped» q a.span.stop (project (Full.declarationStyle v))
+      let word ← parameter.start_byte t a
+      worker src t (modified inside s a word (project (Full.declarationStyle v)))
+    else do
+      let restored ← trace.Trace.rewind t.log s.log.live
+      let fail ← failed .Miss
+      ok (fail, { t with log := restored })) ⦃ next u => _ ⦄
   by_cases accept : (Full.declarationStyle v).exported.isSome = exported
-  · simp only [accept, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-      scoped_eq q a.span.stop _ ctx hc, Std.bind_ok]
+  · erw [ite_eq_left (beq_iff_eq.mpr accept), ite_eq_left accept]
+    rw [scoped_eq q a.span.stop _ ctx hc, Std.bind_ok]
     obtain ⟨_, heads, lo⟩ := Full.modifierGroupsReply_head hit
     apply WP.spec_bind (parameter.start_byte_spec rel heads)
     intro word eq
@@ -71,10 +79,11 @@ private theorem accept_spec (src : Slice U8) (s t : full.Parser) (q : full.Reque
       apply WP.spec_mono start
       rintro ⟨k, out⟩ result
       exact Delivers.tagged _ _ _ result
-  · simp only [beq_eq_false_iff_ne.mpr accept, Bool.not_false, ite_eq_right accept, ↓reduceIte]
+  · erw [ite_eq_right (mt beq_iff_eq.mp accept), ite_eq_right accept]
     apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
     rintro log ⟨valid, _, tokens⟩
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     exact ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, tokens, rfl⟩
 
@@ -90,10 +99,15 @@ theorem grouped_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   apply groups.begin_spec (q := q) (ctx := ctx)
   refine ⟨hm, ?_, h, h32, ih, rfl, ?_, ?_, ?_, ?_⟩
   · intro p
-    simp only [groups.Head.at, hc, groups.child]
+    simp only [groups.Head.at, hc, groups.child, Std.bind_ok]
+    change Std.bind (ok true) (fun b => if b then ok { q with pos := p, context := full.project ctx }
+      else ok { q with pos := p, context := { full.project ctx with
+        await_context := (full.project ctx).parameter_outer_await } }) = _
+    rw [Std.bind_ok]
     rfl
   · intro t ext ht miss
-    simp only [groups.complete, after_groups, failed, Std.bind_ok, WP.spec_ok, miss]
+    simp only [groups.complete, after_groups, failed, Std.bind_ok, miss]
+    erw [WP.spec_ok]
     exact Delivers.done ⟨ext, ht, rfl⟩
   · intro t a v tr ext ht rel hit
     rw [hit, groups.complete]

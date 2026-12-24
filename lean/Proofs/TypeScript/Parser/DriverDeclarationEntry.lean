@@ -29,7 +29,8 @@ private theorem local_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · subst r
     obtain ⟨ext, same, absent⟩ := answer
     rw [Full.localDeclarationReply]
-    erw [absent, Initial.choiceReply]
+    simp only [work, read, head, Style.spec] at absent
+    rw [absent, Initial.choiceReply]
     simp only [head, finish]
     apply WP.spec_mono (grouped_spec src t q ctx false
       (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1 h32 ih)
@@ -41,11 +42,12 @@ private theorem local_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
 private theorem keep_export (src : Slice U8) (state : full.Parser) (q : full.Request)
     (r : Reply) (ne : r ≠ .Err (.Parse .Miss)) : after_export src state q r = ok (.Done r, state) := by
   cases r with
-  | Ok => rfl
+  | Ok => simp only [after_export, Std.bind_ok]; rfl
   | Err err =>
     cases err with
-    | Pending => rfl
-    | Parse e => cases e <;> first | rfl | exact False.elim (ne rfl)
+    | Pending => simp only [after_export, Std.bind_ok]; erw [Std.bind_ok]; rfl
+    | Parse e =>
+      cases e <;> first | contradiction | (simp only [after_export, Std.bind_ok]; erw [Std.bind_ok]; rfl)
 
 theorem after_export_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -65,6 +67,7 @@ theorem after_export_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   · subst r
     obtain ⟨ext, same, absent⟩ := answer
     simp only [after_export, trace.Trace.checkpoint, Std.bind_ok, absent, Initial.choiceReply]
+    erw [Std.bind_ok]
     apply WP.spec_mono (local_spec src t q ctx
       (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1 h32 ih)
     rintro ⟨next, u⟩ result

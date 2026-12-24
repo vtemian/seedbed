@@ -67,7 +67,7 @@ theorem modified_complete (h : s.log.Valid) (wide : U32.max < Usize.max) (ext : 
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [head, modified, finish, Std.bind_ok]
+      simp only [head, modified, finish]
       exact pending_spec h grow (by rw [result.2]; rfl)
     | Parse e =>
       cases e <;> simp only [head, modified, finish, failed, Std.bind_ok, WP.spec_ok]
@@ -82,7 +82,7 @@ theorem modified_complete (h : s.log.Valid) (wide : U32.max < Usize.max) (ext : 
     have eq := rel.1
     subst stop
     rw [hit]
-    simp only [head, modified, finish, Std.bind_ok, Full.declarationApply, Initial.prependReply]
+    simp only [head, modified, finish, Full.declarationApply, Initial.prependReply]
     exact wrap_spec (q := q) (style := style) (tr := tr) item n last wide grow
       (mods.grow more.2.2.1) kinds first (low.trans advance) bare rel
       (by rw [tokens, ht]; simp [Initial.Derivation.append])

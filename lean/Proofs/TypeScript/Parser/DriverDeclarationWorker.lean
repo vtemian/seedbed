@@ -48,12 +48,13 @@ private theorem attempt_spec (hm : ctx.mode = specMode s.mode)
     erw [absent, Initial.choiceReply] at endStep
     obtain ⟨jump, rest⟩ := linked
     simp only [resume, jump, Std.bind_ok]
-  case nil =>
-    exact endStep _ t ⟨ext, same, rfl⟩
-  case cons a ps recur =>
-    apply recur (s := t) (p := a) (hm.trans (congrArg specMode ext.1.symm)) ext.2.1 rest
-    intro r u child
-    exact endStep r u (dispatch.StagePost.retry ext same child)
+    erw [Std.bind_ok]
+    first
+      | exact endStep (.Err (.Parse .Miss)) t ⟨ext, same, rfl⟩
+      | rename_i a ps recur
+        apply recur (s := t) (p := a) (hm.trans (congrArg specMode ext.1.symm)) ext.2.1 rest
+        intro r u child
+        exact endStep r u (dispatch.StagePost.retry ext same child)
 
 theorem worker_spec (hm : ctx.mode = specMode s.mode)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid)

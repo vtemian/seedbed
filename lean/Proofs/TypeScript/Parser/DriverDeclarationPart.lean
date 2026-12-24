@@ -56,8 +56,8 @@ def Linked : List Part → Prop
 theorem route_linked (k : TokenKind) : Linked ((route k).1 :: (route k).2) := by
   unfold route
   split
-  · exact ⟨rfl, by repeat' first | constructor | rfl⟩
-  split <;> repeat' first | constructor | rfl
+  · exact ⟨rfl, by repeat' constructor⟩
+  split <;> repeat' constructor
 
 theorem route_eq (k : TokenKind) :
     Full.DeclarationPart.route k = ((route k).1 :: (route k).2).map Part.spec := by
@@ -65,7 +65,10 @@ theorem route_eq (k : TokenKind) :
   split <;> first | rfl | split <;> rfl
 
 theorem first_eq (k : token.TokenKind) : first k = ok (route (specTokenKind k)).1 := by
-  cases k <;> rfl
+  simp only [first, kind_eq, Std.bind_ok, decide_eq_true_eq, route,
+    show specTokenKind .KwFunction = .kwFunction by rfl,
+    show specTokenKind .KwClass = .kwClass by rfl]
+  split <;> first | rfl | split <;> rfl
 
 theorem target_eq (p : Part) : target p = ok p.rule := by cases p <;> rfl
 
@@ -81,10 +84,11 @@ theorem child_eq (src : Source) (d : Nat) (p : Part) (ctx : Initial.Context) (po
 theorem resume_keep (s : full.Parser) (head : Head) (part : Part) (r : Reply)
     (ne : r ≠ .Err (.Parse .Miss)) : resume s head part r = finish s head r := by
   cases r with
-  | Ok => rfl
+  | Ok => simp only [resume, Std.bind_ok]; rfl
   | Err err =>
     cases err with
-    | Pending => rfl
-    | Parse e => cases e <;> first | rfl | exact False.elim (ne rfl)
+    | Pending => simp only [resume, Std.bind_ok]; erw [Std.bind_ok]; rfl
+    | Parse e =>
+      cases e <;> first | contradiction | (simp only [resume, Std.bind_ok]; erw [Std.bind_ok]; rfl)
 
 end seedbed_typescript.parser.driver.declaration
