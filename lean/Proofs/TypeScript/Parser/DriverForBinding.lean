@@ -72,7 +72,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       rintro ⟨next, out⟩ ⟨more, log, (⟨rfl, size⟩ | ⟨item, rfl, rel⟩)⟩
       · exact Delivers.done ⟨ext.trans more, Or.inl size⟩
       exact Delivers.done ⟨ext.trans more, _, _, _, rfl, ⟨item, rfl, rel⟩,
-        by simp [log, seen, Initial.Derivation.append]⟩
+        by simp [log, seen]⟩
 
 theorem initial_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

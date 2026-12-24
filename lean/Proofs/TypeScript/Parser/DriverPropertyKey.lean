@@ -12,7 +12,7 @@ private theorem colon_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ (first.append tr).tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ (first.append tr).observed)
     (hd : OptionalNode src.spec t savedDots dots)
     (hk : full.NodeRel src.spec t p v p.span.stop.val)
     (lo : (dots.getD v).span.start ≤ p.span.stop.val) (prior : pos ≤ p.span.stop.val) :
@@ -42,7 +42,7 @@ private theorem colon_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
       apply Delivers.done
       exact ⟨ext, rfl⟩
     simp only [ite_eq_left test, Bool.false_eq_true, ↓reduceIte, Initial.cutReply]
-    step with trace.Trace.trace_push_spec t.log colon ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log colon ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, tokens⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
@@ -53,7 +53,7 @@ private theorem colon_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
     refine call_target src s { t with log } q ctx savedDots dots p v
       ((first.append tr).append {tokens := [specToken colon]}) pos colon.span.stop hm hc h h32 ih
       (ext.trans grow) ?_ (hd.grow grow) (hk.grow grow) (lo.trans bounds.1) (prior.trans bounds.1) bounds.2
-    simp [tokens, ht, Initial.Derivation.append]
+    simp [tokens, ht]
 
 theorem call_key (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (savedDots : Option full.Parsed) (dots : Option Full.Node)
@@ -61,10 +61,10 @@ theorem call_key (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hd : OptionalNode src.spec t savedDots dots)
     (lo : ∀ v, dots = some v → v.span.start ≤ q.pos.val ∧ q.pos.val ≤ src.spec.bytes.length)
-    (prior : pos ≤ q.pos.val) (plain : dots = none → t.log.tokens = s.log.tokens) :
+    (prior : pos ≤ q.pos.val) (plain : dots = none → t.log.entries = s.log.entries) :
     let child := Full.Read.run (Full.incremental Full.driverRules) src.spec
       q.depth.val .property_name ctx q.pos.val
     Delivers src (q.depth.val + 1) (cursorPost src pos s (Full.renamedKey src.spec ctx pos dots first
@@ -83,7 +83,7 @@ theorem call_key (src : reader.Input) (s t : full.Parser) (q : full.Request)
     cases err with
     | Pending d =>
       simp only [resume, resume_binding, key]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
@@ -129,7 +129,7 @@ theorem call_key (src : reader.Input) (s t : full.Parser) (q : full.Request)
     simp only [resume, resume_binding]
     exact colon_spec src s u q ctx savedDots dots p v first tr pos
       (hm.trans (congrArg specMode more.1.symm)) hc h h32 ih grow
-      (by simp [tokens, ht, Initial.Derivation.append]) (hd.grow more) ⟨rfl, rel.2⟩ (rel.1 ▸ start)
+      (by simp [tokens, ht]) (hd.grow more) ⟨rfl, rel.2⟩ (rel.1 ▸ start)
       ((prior.trans (Full.Read.run_hit_le hit)).trans rel.1.le)
 
 end seedbed_typescript.parser.driver.binding_property

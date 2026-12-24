@@ -12,7 +12,7 @@ private theorem finish_spec (src : reader.Input) (s t : full.Parser) (q : full.R
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (rel : full.NodeRel src.spec t group decls group.span.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     finish src t q (.Ok (.Node group)) ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
         (Full.variableStatementFinish src.spec ctx q.depth.val decls group.span.stop.val)))
@@ -53,7 +53,7 @@ private theorem finish_spec (src : reader.Input) (s t : full.Parser) (q : full.R
     rw [hit, rel.2.1]
     apply Delivers.done
     exact ⟨grow.trans bigger, _, _, _, rfl, ⟨p, rfl, result⟩,
-      by simp [log, ht, seen, Initial.Derivation.append]⟩
+      by simp [log, ht, seen]⟩
 
 theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

@@ -12,10 +12,10 @@ theorem call_shorthand (src : reader.Input) (s t : full.Parser) (q : full.Reques
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hd : OptionalNode src.spec t savedDots dots)
     (lo : ∀ v, dots = some v → v.span.start ≤ q.pos.val ∧ q.pos.val ≤ src.spec.bytes.length)
-    (prior : pos ≤ q.pos.val) (plain : dots = none → t.log.tokens = s.log.tokens) :
+    (prior : pos ≤ q.pos.val) (plain : dots = none → t.log.entries = s.log.entries) :
     let child := Full.Read.run (Full.incremental Full.driverRules) src.spec
       q.depth.val .property_name ctx q.pos.val
     let ident := Full.Read.run (Full.incremental Full.driverRules) src.spec
@@ -37,7 +37,7 @@ theorem call_shorthand (src : reader.Input) (s t : full.Parser) (q : full.Reques
     cases err with
     | Pending d =>
       simp only [resume, resume_binding, shorthand]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
@@ -67,7 +67,7 @@ theorem call_shorthand (src : reader.Input) (s t : full.Parser) (q : full.Reques
         have progress := Full.Read.incremental_progress (r := .binding_identifier) rfl range.2 hit
         exact range.1.trans (rel.1 ▸ progress.1.le)
     have finish := call_init src s u q ctx savedDots dots none none p v (first.append tr) pos
-      mode hc h h32 ih grow (by simp [tokens, ht, Initial.Derivation.append]) (hd.grow more)
+      mode hc h h32 ih grow (by simp [tokens, ht]) (hd.grow more)
       OptionalNode.none ⟨rfl, rel.2⟩ start ((prior.trans (Full.Read.run_hit_le hit)).trans rel.1.le) bounds.2
     rw [hit, rel.1, Full.propertyChoice, Full.hasPropertyColon]
     simp only [resume, resume_binding, shorthand]
@@ -88,7 +88,7 @@ theorem call_shorthand (src : reader.Input) (s t : full.Parser) (q : full.Reques
         simp only [ite_eq_right test, init_eq, Std.bind_ok, WP.spec_ok]
         exact finish
       simp only [ite_eq_left test]
-      apply WP.spec_bind (trace.Trace.rollback ext.2.1 more.2.1 more.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries ext.2.1 more.2.1 more.2.2.2)
       rintro log ⟨valid, _, original⟩
       simp only [renamed, Std.bind_ok, WP.spec_ok]
       have back : full.Extends t { u with log } := ⟨more.1, valid, more.2.2.1, by simp [original]⟩
