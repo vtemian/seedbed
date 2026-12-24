@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 
-const categories = ['node', 'items', 'delimited', 'terminator', 'access', 'chain']
+export const categories = ['node', 'items', 'delimited', 'terminator', 'access', 'chain']
 
-function variant(rule) {
+export function variant(rule) {
   const name = rule.split('_').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join('')
   assert.match(name, /^[A-Z][a-zA-Z0-9]*$/)
   assert.notEqual(name, 'Self')

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { compilerAnchors } from './anchors.mjs'
+import { driverEntries } from './driver_entries.mjs'
 import { audit, auditResults } from './audit.mjs'
 import { ts } from './oracle.mjs'
 import { ruleIds } from './rule_ids.mjs'
@@ -14,6 +15,44 @@ import { typeCallers } from './type_callers.mjs'
   const results = new Map([['binding_identifier', 'node'], ['file', 'items'],
     ['pragma', 'file'], ['type', 'node']])
   const generated = ruleIds(catalog, results)
+  const entries = 'id\tfunction\n' +
+    'binding_identifier.name\tseedbed_typescript.parser.primary.parse_binding_identifier\n' +
+    'file.elements\tseedbed_typescript.parser.file.parse_file\n' +
+    'full/file.elements\tseedbed_typescript.parser.recursive.parse_file\n'
+  const generate = ledger => driverEntries(catalog, results, ledger)
+  const [[, rust], [, proofs], [, witnesses]] = generate(entries)
+  assert.match(rust, /Rule::Items\(ItemsRule::File\)/)
+  assert.doesNotMatch(rust, /parse_binding_identifier|parse_type|parse_pragma/)
+  assert.match(proofs, /probe_complete_spec src s q \(\.Items \.File\)/)
+  assert.match(proofs, /parser\.driver\.EntrySpec \.file parser\.recursive\.parse_file/)
+  assert.match(witnesses, /theorem coverage.recursive.parse_file :/)
+  assert.match(witnesses, /@parser.recursive.parse_file_spec/)
+  assert.throws(() => generate(entries.replace('full/file.', 'file.')), /Invalid or duplicated/)
+  assert.throws(() => generate(entries + entries.split('\n')[1] + '\n'), /Invalid or duplicated/)
+  assert.throws(() => generate(entries + 'full/file.elements\twrong\n'), /Invalid or duplicated/)
+  assert.throws(() => generate(entries.replace('recursive.parse_file', 'recursive.parse_other')))
+  assert.throws(() => generate(entries.replace('binding_identifier.name', 'binding_identifier.other')),
+    /Invalid or duplicated/)
+  assert.throws(() => generate(entries.replace('parse_binding_identifier', 'parse_file')), /Wrong leaf/)
+  const typeBody = catalog + 'type.conditional\tts,tsx\t43\tfull\tconditional_type\n'
+  const typeEntries = entries + 'type.number\tseedbed_typescript.parser.types.parse_type\n' +
+    'type.conditional\tseedbed_typescript.parser.recursive.parse_type\n'
+  const typed = driverEntries(typeBody, results, typeEntries)
+  assert.match(typed[0][1], /Rule::Node\(NodeRule::Type\)/)
+  assert.match(typed[1][1], /probe_complete_spec src s q \(\.Node \.«Type»\)/)
+  assert.throws(() => driverEntries(typeBody, results,
+    typeEntries.replace('recursive.parse_type', 'types.parse_type')), /separate/)
+  assert.throws(() => driverEntries(typeBody, results,
+    typeEntries.replace('type.number\tseedbed_typescript.parser.types.',
+      'type.number\tseedbed_typescript.parser.recursive.')), /Invalid or duplicated/)
+  const mixed = catalog + 'binding_identifier.extra\tts,tsx\t22\tfull\tnormal.ordinaryName\n'
+  assert.throws(() => driverEntries(mixed, results, entries +
+    'binding_identifier.extra\tseedbed_typescript.parser.recursive.parse_binding_identifier\n'),
+    /Mixed recursive/)
+  assert.throws(() => driverEntries(catalog, new Map([['file', 'check']]), entries), /Unknown parser result/)
+  assert.throws(() => generate(entries.replace('.recursive.', '.file.')), /Shared full label/)
+  assert.throws(() => generate(entries.replace('full/file.elements', 'full/type.number')), /Invalid/)
+  assert.throws(() => generate(entries.split('full/file.')[0]), /Missing full parser/)
   assert.match(generated, /pub enum NodeRule \{\n    BindingIdentifier,\n\}/)
   assert.match(generated, /pub enum ItemsRule \{\n    File,\n\}/)
   assert.doesNotMatch(generated, /Pragma|Type,/)
