@@ -21,12 +21,16 @@ mod branch;
 mod callable;
 mod case_list;
 mod chain;
+mod class_special;
+#[cfg(test)]
+mod class_tests;
 mod comma;
 mod compound;
 mod concise;
 mod conditional;
 mod conditional_type;
 mod constructor;
+mod constructor_word;
 #[cfg(test)]
 mod container_cursor_tests;
 mod control;
@@ -295,7 +299,12 @@ enum StatementFrame {
     VariableStatement(Request),
 }
 
+enum ClassFrame {
+    Static(class_special::Static),
+}
+
 enum Frame {
+    Classes(ClassFrame),
     Parameters(ParameterFrame),
     Statements(StatementFrame),
     Signatures(SignatureFrame),
@@ -731,6 +740,10 @@ fn enter_types(
         }
         Rule::Node(NodeRule::IndexSignature) => index_signature::start(src, state, inner),
         Rule::Node(NodeRule::CallSignature) => signature::start(src, state, inner),
+        Rule::Node(NodeRule::StaticBlock) => class_special::block(src, state, inner),
+        Rule::Node(NodeRule::ConstructorDeclaration) => {
+            class_special::constructor(src, state, inner)
+        }
         Rule::Node(NodeRule::GetAccessor) => object_entry::accessor(src, state, inner, true),
         Rule::Node(NodeRule::SetAccessor) => object_entry::accessor(src, state, inner, false),
         Rule::Node(NodeRule::MethodDeclaration) => object_entry::method(src, state, inner),
@@ -923,6 +936,12 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
     }
 }
 
+fn resume_class(_src: &[u8], state: &mut Parser, frame: ClassFrame, reply: Reply) -> Step {
+    match frame {
+        ClassFrame::Static(head) => class_special::after_block(state, head, reply),
+    }
+}
+
 fn resume_signature(src: &[u8], state: &mut Parser, frame: SignatureFrame, reply: Reply) -> Step {
     match frame {
         SignatureFrame::Named(phase) => named_signature::resume(src, state, phase, reply),
@@ -1075,6 +1094,7 @@ fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply
 
 fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
+        Frame::Classes(kind) => resume_class(src, state, kind, reply),
         Frame::Parameters(kind) => resume_parameter(src, state, kind, reply),
         Frame::Signatures(kind) => resume_signature(src, state, kind, reply),
         Frame::Types(kind) => resume_type(src, state, kind, reply),

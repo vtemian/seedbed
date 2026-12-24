@@ -12,6 +12,7 @@ use crate::token::{Goal, Mode, TokenKind};
 pub(super) enum Owner {
     Declaration(Option<Span>, Option<NodeId>),
     Expression(usize, Option<Span>, Option<Span>, Option<NodeId>),
+    Constructor,
     Accessor(bool, Option<Items>, NodeId),
     Method(
         Option<Items>,
@@ -75,6 +76,12 @@ fn emit(
             },
             body,
         ),
+        Owner::Constructor => Kind::Constructor(ObjectBody {
+            types: tail.head.types,
+            parameters: tail.parameters,
+            result,
+            body,
+        }),
         Owner::Accessor(getter, mods, key) => {
             let tail_fields = ObjectBody {
                 types: tail.head.types,
