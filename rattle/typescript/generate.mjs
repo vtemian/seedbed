@@ -81,9 +81,10 @@ function listPredicates([name, test]) {
   return result
 }
 
+const lists = listCases(parser)
 output('specs/CompilerLists.antt', [
   'from RattleGenerated.Prelude use ℕ, Bool, true, ◌≡◌, ◌⊎◌',
-  ...[...listCases(parser)].flatMap(listPredicates)
+  ...[...lists].flatMap(listPredicates)
 ])
 
 function statementPredicates(actions) {
@@ -206,10 +207,20 @@ function namePredicates(rows) {
   ]
 }
 
+function variablePredicates({ patterns, of, close }) {
+  return [
+    'abbrev pub VariableItem : ℕ → Type 0',
+    `VariableItem k = ${alternatives(patterns)} ⊎ Bindable k`, '',
+    'abbrev pub OmitVariables : ℕ → Bool → Bool → ℕ → ℕ → Type 0',
+    `OmitVariables k gen async name next = k ≡ ${of} × Name gen async name × next ≡ ${close}`
+  ]
+}
+
 output('specs/CompilerLookahead.antt', [
   ...declarationPredicates(declarationLookahead(parser)), ...parameterPredicates(parameterGuard(parser)),
   ...namePredicates(invalidNames(parser)), ...inferPredicates(inferGuard(parser)),
   ...conditionalPredicates(conditionalProduction(parser)), '',
+  ...variablePredicates(lists.get('VariableDeclarations').binding), '',
   'abbrev pub DocStar : Bool → Bool → ℕ → Type 0',
   `DocStar enabled line k = enabled ≡ true × line ≡ true × k ≡ ${docScan(parser).token}`
 ])
