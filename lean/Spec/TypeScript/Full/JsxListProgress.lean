@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadGrowth
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadValidity
 import Spec.TypeScript.Full.JsxListRun
 import Spec.TypeScript.Full.JsxSpreadRun
 
@@ -5,14 +8,14 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-variable {src : Source} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
 
-private theorem past_error (ctx : Context) (g : Goal) (past : src.length < pos) :
-    ∃ e, scan src pos g ctx.mode = .error e := by
-  cases h : scan src pos g ctx.mode with
+private theorem past_error (ctx : Context) (g : Goal) (past : src.bytes.length < pos) :
+    ∃ e, Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos g = .error e := by
+  cases h : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos g with
   | error e => exact ⟨_, rfl⟩
   | ok t =>
-    have bounds := (scan_valid h).1.1.bounds
+    have bounds := (Read.scan_valid (src := src) h).1.1.bounds
     exact False.elim (Nat.not_lt_of_ge (Nat.le_trans bounds.1 bounds.2) past)
 
 def jsxReadItem (attributes : Bool) (call : Call Value) (ctx : Context) (p : Nat) : Reply Node :=
@@ -21,9 +24,9 @@ def jsxReadItem (attributes : Bool) (call : Call Value) (ctx : Context) (p : Nat
 theorem jsxReadItem_bound (attributes : Bool) (tsx : ctx.mode = .tsx)
     (spread : extra .jsx_spread_attribute = true) (dots : extra .jsx_spread_child = true)
     (child : extra .jsx_child = true)
-    (passes : match jsxReadItem attributes (run (incremental extra) src d) ctx pos with
+    (passes : match jsxReadItem attributes (Read.run (incremental extra) src d) ctx pos with
       | .fail .miss | .hit .. => True
-      | _ => False) : pos ≤ src.length := by
+      | _ => False) : pos ≤ src.bytes.length := by
   apply Classical.byContradiction
   intro bad
   have past := Nat.lt_of_not_ge bad
@@ -51,12 +54,12 @@ theorem jsxReadItem_progress {v : Node} {stop : Nat} {tr : Derivation}
     (attributes : Bool) (tsx : ctx.mode = .tsx)
     (spread : extra .jsx_spread_attribute = true) (dots : extra .jsx_spread_child = true)
     (child : extra .jsx_child = true)
-    (hit : jsxReadItem attributes (run (incremental extra) src d) ctx pos = .hit v stop tr) :
-    pos < stop ∧ stop ≤ src.length := by
+    (hit : jsxReadItem attributes (Read.run (incremental extra) src d) ctx pos = .hit v stop tr) :
+    pos < stop ∧ stop ≤ src.bytes.length := by
   have limit := jsxReadItem_bound (src := src) (d := d) (pos := pos) attributes tsx spread dots child
     (by rw [hit]; trivial)
   cases attributes
-  · exact incremental_progress (r := .jsx_child) rfl limit hit
+  · exact Read.incremental_progress (r := .jsx_child) rfl limit hit
   · exact jsxAttributeItem_progress limit hit
 
 end Spec.TypeScript.Full
