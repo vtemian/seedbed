@@ -4023,6 +4023,34 @@ class ImplementationLinks(unittest.TestCase):
             term = clause("parse_keyword_pattern", suffix)
             self.assertEqual("known.add_name-name.ensures.model" in term, suffix in ("-in_err-name", ""))
 
+    def test_comprehensions_skip_the_async_prefix_and_attach_filters_to_the_current_clause(self):
+        path = "src/parser/comprehension.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.comprehension_clause(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/comprehension", original).split(),
+                         port_runtime.erase("parser/comprehension", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(name, suffix):
+            key = f"{name}-returns{suffix}-clause-model known ="
+            return proof.split(key, 1)[1].split("\n\n", 1)[0]
+
+        for path in ("-in_err-budget", "-then-not-at", "-then-not-at-2", "-then-at", ""):
+            term = clause("parse_for_if_clause", path)
+            self.assertEqual("known.clause_after_for.ensures.model level" in term, path == "-then-at")
+            self.assertEqual("known.clause_after_for-2.ensures.model level" in term, not path)
+        for i, path in enumerate(("-in_err-found", "-else-found", "-then-not-at", "-in_err-found-2", "-else-found-2",
+                                  "-in_err-conditions", "-in_err-ifs", "")):
+            term = clause("clause_after_for", path)
+            self.assertIn("known.if-is_async-eq1.branch", term)
+            self.assertIn("known.parse_star_targets-found.ensures.targets level", term)
+            self.assertEqual("known.parse_disjunction-found.ensures.logic" in term, i >= 3)
+            self.assertEqual("known.repeat_if_condition-conditions.ensures.comma" in term, i >= 5)
+            self.assertEqual("known.add_list-ifs.ensures.model" in term, i >= 6)
+            self.assertEqual("known.finish.ensures.model" in term, not path)
+
     def test_case_block_consumes_the_guard_before_reading_the_body(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()

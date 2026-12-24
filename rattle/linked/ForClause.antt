@@ -1,0 +1,196 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-coded, Aeneas-Std-Result as Computation
+from ml.Aeneas.Std.Scalar.Core use U32-of_nat, UScalarTy-U32-con, UScalarTy-Usize-con, UScalar-eq_of_val_eq,
+    inst_decidable_eq_u_scalar_1
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_intro, ≡ᵖ_elim
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite
+from ml.Proofs.Parser.CompForIfClause use cl_body-proof_1, cl_disp-proof_1, clause_after_for_eq, cl_loop_run, cl_tail
+from ml.Proofs.Parser.TotalB use parse_for_if_clause-eq_def
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-2b3e25d67008 as two,
+    seedbed_python-parser-action-finish as finish
+from ml.SeedbedPython.FunsPart022 use parse-star_targets
+from ml.SeedbedPython.FunsPart023 use parse-disjunction
+from ml.SeedbedPython.FunsPart024 use parse_for_if_clause, clause_after_for, repeat_if_condition
+from ml.SeedbedPython.Types use TokenKind-kw_for-con as kw, TokenKind-kw_async-con as async
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser, Goal, Store
+from Rattle.seedbed_python.specs.Actions use state_code, step_code, update, follow, step, match_code, NativeStep, Finish
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.CommaLoop use Repeat, Rest, conditions
+from Rattle.seedbed_python.specs.CompoundActions use vector
+from Rattle.seedbed_python.specs.Constants use offset
+from Rattle.seedbed_python.specs.Disjunction use Enabled as Test
+from Rattle.seedbed_python.specs.FileTail use empty, empty_eq, hit
+from Rattle.seedbed_python.specs.Guarded use Node, Claim, Domain, leaf, depth, prove
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Lookahead use consume
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.Results use Word, word, Returns
+from Rattle.seedbed_python.specs.Series use followed, prefix
+from Rattle.seedbed_python.specs.SingleNode use Cases, select
+from Rattle.seedbed_python.specs.Steps use Passed, chain, with_value
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TokenChoice use choose, pick
+from RattleGenerated.Prelude use List, length, [], Ok, Err, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev flag : Word
+flag = U32-of_nat 1 cl_body-proof_1
+
+abbrev plain : Word
+plain = U32-of_nat 0 cl_disp-proof_1
+
+mod _ (p : Count) (a x y : Word) where
+  abbrev node : ℕ → rt.tree-NodeList → Goal
+  node j ids old new r = Finish old new (rt.tree-NodeKind.Comprehension record {
+      target = project.tree-NodeId x; iter = project.tree-NodeId y; ifs = ids; is_async = word a }) (count p) j r
+
+  abbrev save : Parser → Parser → NativeStep → Seq → Type 0
+  save mid new r z = Store z.items (node z.end) mid new r
+
+  abbrev run : Rule
+  run src s e b = cl_loop_run a src s b x y e p
+
+  abbrev Calls : Evidence
+  Calls xs old new i d r = (mid : Parser) × (w : Answer) ×
+      Repeat conditions xs old d record { items = []; end = i } mid w ×
+      (((e : rt.error-ParseError) × (w ≡ Err e) × (r ≡ Err e) × (new ≡ mid)) ⊎
+       ((z : Seq) × (w ≡ Ok z) × save mid new r z))
+
+  pub conditions_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Claim word_code project.tree-NodeId run (Rest conditions) xs old new i d r
+  unfolding Add Finish
+  conditions_model xs old new i d r h ready src s e b bytes same pos budget =
+      let pass = Passed (save h.0 new r) r new h.0 in
+      let ok : pass h.1 = elim h.3 [
+        | inl bad ↦ subst pass (sym bad.1) (bad.2, bad.3)
+        | inr z ↦ subst pass (sym z.1) z.2
+      ] in
+      let start : model.Sequence = record { items = empty; end = e } in
+      chain model.Sequence-coded match_code (λ z t. cl_tail a t x y z.items p z.end)
+          project.parser-Sequence hit h.0 new r (save h.0 new r) (repeat_if_condition src s b start) h.1
+          (h.2 ready src s b start bytes same budget (λ j. record { items = empty_eq j; end = pos j })) ok
+          (λ z t at done.
+            let k = λ (ids : model.NodeList). model.NodeKind-Comprehension-con record {
+                target = x; iter = y; ifs = ids; is_async = a } in
+            let write = vector z.items (node (count z.end)) (λ ids.
+                (λ u. finish u (k ids) p z.end, λ u pre post out st f. f u (k ids) p z.end st refl refl refl)) in
+            write.1 t h.0 new r at done)
+
+  abbrev filters : Node
+  filters = (run, Rest conditions, Calls, conditions_model)
+
+abbrev Jump : ℕ → ℕ → ℕ → Type 0
+Jump i a j = ((a ≡ 1) × (j ≡ i + 2)) ⊎ ((¬ (a ≡ 1)) × (j ≡ i + 1))
+
+abbrev start : Count → Word → Computation Count ⦃cα = index_code⦄
+start p a = ite (Eqᵖ Word a flag) ⦃h = inst_decidable_eq_u_scalar_1 UScalarTy-U32-con a flag⦄
+    (UScalar-add {ty = UScalarTy-Usize-con} p two) (UScalar-add {ty = UScalarTy-Usize-con} p one)
+
+jump : (s : model.Parser) (p : Count) (a : Word) (j : ℕ) →
+    j ≤ length (project.parser-Parser s).tokens → Jump (count p) (word a) j → Returns index_code count (start p a) j
+jump s p a j room h =
+    let prop = Eqᵖ Word a flag in
+    let d = inst_decidable_eq_u_scalar_1 UScalarTy-U32-con a flag in
+    let code = Aeneas-Std-Result-coded ⦃cα = index_code⦄ in
+    let add = λ (n : Count). UScalar-add {ty = UScalarTy-Usize-con} p n in
+    elim h [
+      | inl ok ↦
+          let eq = UScalar-eq_of_val_eq UScalarTy-U32-con a flag ok.0 in
+          let q = offset s p two (grind only (room, ok.1)) in
+          (q.0, ite-eq_left prop d (≡ᵖ_intro Word a flag eq) _ code (add two) (add one) ∙ q.1, ok.1 ∙ q.2)
+      | inr other ↦
+          let q = offset s p one (grind only (room, other.1)) in
+          (q.0, ite-eq_right prop d (λ eq. other.0 (ap word (≡ᵖ_elim Word word_code a flag eq))) _ code
+              (add two) (add one) ∙ q.1, other.1 ∙ q.2)
+    ]
+
+mod _ (T : Domain) where
+  abbrev inner : Count → Word → Node
+  inner p a =
+      let f = project.tree-NodeId in
+      let target = leaf word_code f parse-star_targets T in
+      let iter = leaf word_code f parse-disjunction Test in
+      followed word_code f word_code f target (λ x. prefix word_code f model.TokenKind-kw_in-con
+          (followed word_code f word_code f iter (filters p a x)))
+
+  abbrev Need : Word → Domain
+  Need a xs old i d = (p : Count) → i ≡ count p → (j : ℕ) → Jump i (word a) j → (inner p a).1 xs old j d
+
+  abbrev body : Word → Rule
+  body a src s p d = clause_after_for src s p d a
+
+  abbrev pub Body : List ℕ → Parser → Parser → ℕ → ℕ → ℕ → NativeStep → Type 0
+  Body xs old new i d n r = (a : Word) → n ≡ word a →
+      Claim word_code project.tree-NodeId (body a) (Need a) xs old new i d r
+
+  pub clause_after_for_model : (xs : List ℕ) (old new : Parser) (i d n : ℕ) (r : NativeStep) →
+      ((j : ℕ) × Jump i n j × (j ≤ length old.tokens) × ((p : Count) → i ≡ count p →
+        (a : Word) → n ≡ word a → (inner p a).2 xs old new j d r)) → Body xs old new i d n r
+  clause_after_for_model xs old new i d n r h a eq ready src s p b bytes same pos budget =
+      let how = subst (λ u. Jump i u h.0) eq h.1 in
+      let call = (inner p a).3 xs old new h.0 d r (h.3 p pos a eq) (ready p pos h.0 how) in
+      let ok = with_value index_code count match_code hit (start p a) (λ q. (inner p a).0 src s q b) h.0 r new
+          (jump s p a h.0 (subst (λ t. h.0 ≤ length t.tokens) same h.2) (subst (λ k. Jump k (word a) h.0) pos how))
+          (λ q next. call src s q b bytes same next budget) in
+      (ok.0, (λ j. clause_after_for_eq a j src s p b) ∙ ok.1, ok.2)
+
+  abbrev dispatch : Rule
+  dispatch src s p b =
+      let c = state_code step_code in
+      let read = λ (q : Count). choose c s q kw (body flag src s p b) (miss s) in
+      choose c s p async (bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) read)
+          (choose c s p kw (body plain src s p b) (miss s))
+
+  abbrev Allowed : Domain
+  Allowed xs old i d = (Has old.tokens i rt.KwAsync → Has old.tokens (i + 1) rt.KwFor → Need flag xs old i d) ×
+      (¬ Has old.tokens i rt.KwAsync → Has old.tokens i rt.KwFor → Need plain xs old i d)
+
+  abbrev Branch : Evidence
+  Branch xs old new i d r =
+      (Has old.tokens i rt.KwAsync × Cases old new (i + 1) rt.KwFor r (Body xs old new i d 1 r)) ⊎
+      (¬ Has old.tokens i rt.KwAsync × Cases old new i rt.KwFor r (Body xs old new i d 0 r))
+
+  pub select_clause : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Branch xs old new i d r → Claim word_code project.tree-NodeId dispatch Allowed xs old new i d r
+  select_clause xs old new i d r h ready src s p b bytes same pos budget =
+      let c = state_code step_code in
+      let read = λ (q : Count). choose c s q kw (body flag src s p b) (miss s) in
+      pick c s p async _ _ (update step) (r, new)
+          (λ seen. elim h [
+            | inl matched ↦
+                let q = consume s p async seen in
+                let v = select old new (i + 1) rt.KwFor r (Body xs old new i d 1 r) matched.1 s q.0 kw
+                    (body flag src s p b) same (ap (λ n. n + 1) pos ∙ q.2) refl (λ call ok.
+                      call flag refl (ready.0 matched.0 (grind only (same, pos, ok, q.2))) src s p b bytes same pos budget) in
+                (v.0, follow index_code c _ q.0 read _ q.1 v.1, v.2)
+            | inr other ↦ absurd (other.0 (grind only (same, pos, seen)))
+          ])
+          (λ away. elim h [
+            | inl matched ↦ absurd (away (grind only (same, pos, matched.0)))
+            | inr other ↦ select old new i rt.KwFor r (Body xs old new i d 0 r) other.1 s p kw
+                (body plain src s p b) same pos refl (λ call ok.
+                  call plain refl (ready.1 other.0 (grind only (same, pos, ok))) src s p b bytes same pos budget)
+          ])
+
+  abbrev plan : Node
+  plan = depth word_code project.tree-NodeId (dispatch, Allowed, Branch, select_clause)
+
+  abbrev pub Input : Domain
+  Input = plan.1
+
+  abbrev pub Clause : Evidence
+  Clause = Claim word_code project.tree-NodeId parse_for_if_clause Input
+
+  pub for_if_clause_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plan.2 xs old new i d r → Clause xs old new i d r
+  for_if_clause_model = prove word_code project.tree-NodeId parse_for_if_clause plan
+      (λ j src s p b. parse_for_if_clause-eq_def src s p b j)

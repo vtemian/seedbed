@@ -5309,6 +5309,45 @@ def match_statement(target):
           recursive=True, label="action", domain="lines", evidence=facts)
 
 
+TARGET_LEVEL = ("TargetList", "Enabled")
+
+
+def comprehension_clause(target):
+    header = pattern_signature("clause_after_for").removeprefix("pub(super) ").replace(
+        "    budget: usize,", "    budget: usize,\n    is_async: u32,")
+    finish = "grind only (pos, target, iter, flag, known.finish.ensures.model)"
+    stores = native_actions.allocations((("ifs", "conditions.items"),), finish,
+                                        "known.borrow-repeat_if_condition.new",
+                                        sources={"conditions": "known.in_ok-conditions.field-0"})
+    start = """(λ y iter. (known.borrow-repeat_if_condition.new, known.repeat_if_condition-conditions.result,
+         grind only (known.repeat_if_condition-conditions.ensures.comma, known.new.ensures.value), """
+    tails = {"-in_err-conditions": start + """inl (known.in_err-conditions.field-0,
+        known.in_err-conditions.is, refl, known.end-state)))"""}
+    for path, term in stores.items():
+        tails[path] = start + f"inr (known.in_ok-conditions.field-0, known.in_ok-conditions.is, {term})))"
+    after = {"-then-not-at": "(λ x target. inr (grind default_tactic))"}
+    for path, outcome in hit_outcomes(tails, repeat=True).items():
+        suffix = "-else-found-2" if path == "-else-found" else path
+        after[suffix] = f"""(λ x target. inl (grind default_tactic, (known.borrow-parse_disjunction.new,
+            known.parse_disjunction-found.result, known.parse_disjunction-found.ensures.logic, {outcome})))"""
+    calls = child_call("parse_star_targets", after, "known.parse_star_targets-found.ensures.targets level")
+    body = {k: f"""(known.if-is_async-eq1.target_pos, elim known.if-is_async-eq1.branch [
+        | inl way ↦ inl (grind default_tactic)
+        | inr way ↦ inr (grind default_tactic)
+    ], grind only (known.requires, known.if-is_async-eq1.branch), λ p pos a flag. {v})""" for k, v in calls.items()}
+    paths(target, "parser/comprehension", "clause_after_for", header, "ForClause", "Body", "clause_after_for_model",
+          tuple(k for k in body if k), (*MEMO_ARGS[:-1], "is_async"), recursive=True, evidence=body, domain=TARGET_LEVEL)
+    branches = native_choices.descending({
+        "-then-not-at": "inl (grind default_tactic, inr (grind default_tactic))",
+        "-then-at": "inl (grind default_tactic, inl (grind default_tactic, known.clause_after_for.ensures.model level))",
+        "-then-not-at-2": "inr (grind default_tactic, inr (grind default_tactic))",
+        "": "inr (grind default_tactic, inl (grind default_tactic, known.clause_after_for-2.ensures.model level))",
+    })
+    name = "parse_for_if_clause"
+    paths(target, "parser/comprehension", name, pattern_signature(name), "ForClause", "Clause", "for_if_clause_model",
+          tuple(k for k in branches if k), MEMO_ARGS[:-1], recursive=True, evidence=branches, domain=TARGET_LEVEL)
+
+
 def case_block(target):
     stores = native_actions.allocations((("body_list", "body.value"),), initial="known.borrow-parse_block.new",
                                         sources={"body": "known.in-Some-found-2.field-0"})
@@ -7111,7 +7150,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
-               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
+               "LambdaParam", "LambdaFollow", "PlainParams", "CommaLoop", "CommaLists", "ForClause", "TargetList", "TargetSequence", "TargetAtom", "TargetLookahead", "TargetAttribute",
                "TargetSubscript", "TargetCalls", "TargetGrowth", "TargetFinal", "StarredTarget", "TargetMemo", "TargetLoop", "SingleTarget",
                "Annotation", "AnnotatedName", "AnnotatedTarget", "Augmented", "AssignmentScan",
                "AssignedTargets", "ChainedAssignment", "Assignment", "StarredParameter", "TypeVariable", "TypeParameters", "TypeAlias",
@@ -7296,6 +7335,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pattern_as(target)
     pattern_sequence(target)
     case_block(target)
+    comprehension_clause(target)
     match_statement(target)
     pattern_pairs(target)
     pattern_loop(target)

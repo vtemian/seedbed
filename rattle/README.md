@@ -2981,6 +2981,14 @@ A miss or a nonadvancing hit returns the accumulated cases with the
 parser state left by that attempt. The loop propagates a parser error
 without trying another case.
 
+`linked/ForClause.antt` follows both `for` and `async for` in a
+comprehension. The target starts one or two tokens after the
+original position. A successful target must reach `in` before the
+iterable parser runs. The filter loop starts at the iterable's end
+and its last position ends the comprehension node. The proof assumes
+the selected target input and the disjunction inputs for the
+iterable and any filters.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public
