@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.DriverTypeAttached
 import Proofs.TypeScript.Parser.FullEntity
+import Spec.TypeScript.Full.ReadEntityCursor
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.driver.type_reference
