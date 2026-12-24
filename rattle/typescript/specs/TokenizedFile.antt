@@ -13,7 +13,7 @@ abbrev pub Start : List ℕ → List Token → Bool → Parser → Type 0
 Start s ts tsx p =
     p.source.now ≡ s × p.tsx ≡ tsx × Select s ts false p.token p.line ×
     p.end ≡ 0 × p.depth ≡ 0 × p.nodes ≡ [] × p.error ≡ None ×
-    p.no_in ≡ false × p.generator ≡ false × p.in_async ≡ false × p.decorator_await ≡ false × Preview s p
+    p.no_in ≡ false × p.generator ≡ false × p.in_async ≡ false × (p.decorator_await ≡ false × p.doc ≡ false × p.doc_token ≡ false) × Preview s p
 
 pub initial : {s : List ℕ} {ts : List Token} {tsx : Bool} {p : Parser} →
     Tokens s ts → Initial s tsx p → Start s ts tsx p

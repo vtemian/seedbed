@@ -22,11 +22,11 @@ abbrev pub start : List ℕ → Bool → Token → Bool → Parser
 start s tsx t line =
     record { source = record { now = s }; token = t; end = 0; line = line; error = None;
         nodes = []; depth = 0; tsx = tsx; no_in = false; generator = false; in_async = false; decorator_await = false;
-        schedule = record { now = [] }; left = 0; reparsing = false }
+        schedule = record { now = [] }; left = 0; reparsing = false; doc = false; doc_token = false }
 
 pub begin : (cap : ℕ) (s : List ℕ) (tsx : Bool) (t : Token) (line : Bool) →
     Look s 0 t line → Seed cap s tsx (start s tsx t line)
-begin _ _ _ _ _ look = (refl, refl, significant look, look, refl, refl, refl, refl, refl, refl, refl, refl, (refl, refl, refl))
+begin _ _ _ _ _ look = (refl, refl, significant look, look, refl, refl, refl, refl, refl, refl, refl, (refl, refl, refl), (refl, refl, refl))
 
 abbrev pub eof : ℕ → Token
 eof n = record { kind = 1; start = n; end = n; code = 0; offset = 0 }

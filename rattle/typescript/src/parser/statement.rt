@@ -251,6 +251,8 @@ fn starts_declaration(p: &Parser) -> bool
         schedule: p.schedule,
         left: p.left,
         reparsing: p.reparsing,
+        doc: p.doc,
+        doc_token: p.doc_token,
     };
     loop {
         let action = declaration_step(&mut look);

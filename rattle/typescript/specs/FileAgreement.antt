@@ -109,7 +109,10 @@ same-state u v =
     check (λ p. p.schedule.now) (items same-entry u.schedule.now v.schedule.now) λ schedule.
     check (λ p. p.left) (same-nat u.left v.left) λ left.
     check (λ p. p.reparsing) (same-bool u.reparsing v.reparsing) λ active.
-    inl (grind only (source, nodes, token, issue, depth, pos, newline, tsx, gen, no-in, async, outer, schedule, left, active))
+    check (λ p. p.doc) (same-bool u.doc v.doc) λ doc.
+    check (λ p. p.doc_token) (same-bool u.doc_token v.doc_token) λ scanned.
+    inl (grind only (source, nodes, token, issue, depth, pos, newline, tsx, gen, no-in,
+        async, outer, schedule, left, active, doc, scanned))
 
 compare : {a b c x y : Parser} {r s : Step} {p : Parser} → Trace a b r x p → Trace a c s y p →
     Prefix a p → ¬ (b ≡ c × r ≡ s) → Conflict a

@@ -1140,6 +1140,7 @@ mod tests {
             schedule: &[],
             left: 0,
             reparsing: false,
+            doc: false, doc_token: false,
         }
     }
 

@@ -85,6 +85,8 @@ struct Checkpoint {
     generator: bool,
     in_async: bool,
     decorator_await: bool,
+    doc: bool,
+    doc_token: bool,
 }
 
 struct Parser<'a> {
@@ -103,6 +105,8 @@ struct Parser<'a> {
     schedule: &'a [(usize, bool)],
     left: usize,
     reparsing: bool,
+    doc: bool,
+    doc_token: bool,
 }
 
 #[total]
@@ -213,7 +217,8 @@ impl<'a> Parser<'a> {
             result.error ≡ self.now.error × result.depth ≡ self.now.depth ×
             result.count ≡ length self.now.nodes × result.no_in ≡ self.now.no_in ×
             result.generator ≡ self.now.generator × result.in_async ≡ self.now.in_async ×
-            result.decorator_await ≡ self.now.decorator_await
+            result.decorator_await ≡ self.now.decorator_await ×
+            result.doc ≡ self.now.doc × result.doc_token ≡ self.now.doc_token
         }
     {
         Checkpoint {
@@ -227,6 +232,8 @@ impl<'a> Parser<'a> {
             generator: self.generator,
             in_async: self.in_async,
             decorator_await: self.decorator_await,
+            doc: self.doc,
+            doc_token: self.doc_token,
         }
     }
 
@@ -240,7 +247,8 @@ impl<'a> Parser<'a> {
             self.new.decorator_await ≡ saved.decorator_await ×
             self.new.source ≡ self.old.source × self.new.tsx ≡ self.old.tsx ×
             self.new.schedule ≡ self.old.schedule × self.new.left ≡ self.old.left ×
-            self.new.reparsing ≡ self.old.reparsing
+            self.new.reparsing ≡ self.old.reparsing ×
+            self.new.doc ≡ saved.doc × self.new.doc_token ≡ saved.doc_token
         }
     {
         self.token = saved.token;
@@ -253,6 +261,8 @@ impl<'a> Parser<'a> {
         self.generator = saved.generator;
         self.in_async = saved.in_async;
         self.decorator_await = saved.decorator_await;
+        self.doc = saved.doc;
+        self.doc_token = saved.doc_token;
     }
 
     #[total]
@@ -697,6 +707,8 @@ fn pass<'a>(source: &'a [u8], tsx: bool, entries: &'a [(usize, bool)], probe: bo
         schedule: entries,
         left: entries.len(),
         reparsing: probe,
+        doc: false,
+        doc_token: false,
     };
     let result = file(&mut p);
     (p, result)
@@ -835,6 +847,21 @@ mod tests {
         ARROW_FUNCTION, AWAIT_EXPRESSION, BINARY_EXPRESSION, CALL_EXPRESSION, CONDITIONAL_EXPRESSION, END_OF_FILE,
         FUNCTION_TYPE, SOURCE_FILE, Node, append_nodes, parse, pass, prepare, reparse,
     };
+
+    #[test]
+    fn doc_modes_survive_rollback() {
+        let (mut p, _) = pass(b"", false, &[], false);
+        assert!(!p.doc && !p.doc_token);
+        p.doc = true;
+        let entering = p.save();
+        p.doc = false;
+        p.doc_token = true;
+        let leaving = p.save();
+        p.restore(entering);
+        assert!(p.doc && !p.doc_token);
+        p.restore(leaving);
+        assert!(!p.doc && p.doc_token);
+    }
 
     #[test]
     fn doc_scan_has_one_skip_and_distinct_starts() {

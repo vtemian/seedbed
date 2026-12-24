@@ -293,6 +293,7 @@ mod tests {
             source, token, end: 0, line, nodes: Vec::new(), depth: 0, tsx: true,
             error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
             schedule: &entries, left: 2, reparsing: false,
+            doc: false, doc_token: false,
         };
         activate(&mut p);
         assert!(p.in_async && p.reparsing);

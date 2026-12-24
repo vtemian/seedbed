@@ -197,6 +197,8 @@ fn expression_constraint(p: &mut Parser, conditional: bool) -> Step
         schedule: p.schedule,
         left: p.left,
         reparsing: p.reparsing,
+        doc: p.doc,
+        doc_token: p.doc_token,
     };
     let parsed = constraint_value(&mut value);
     p.token = value.token;
@@ -208,6 +210,8 @@ fn expression_constraint(p: &mut Parser, conditional: bool) -> Step
     p.generator = value.generator;
     p.in_async = value.in_async;
     p.decorator_await = value.decorator_await;
+    p.doc = value.doc;
+    p.doc_token = value.doc_token;
     parsed?;
     if p.eat(EQUALS) {
         parse_type(p, conditional)?;
@@ -1583,6 +1587,7 @@ mod tests {
                 source, token, end: 0, line: newline, nodes: Vec::new(), depth: 0, tsx: false,
                 error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
                 schedule: &[], left: 0, reparsing: false,
+                doc: false, doc_token: false,
             };
             let (variadic, pos) = doc_prefix(&mut p);
             assert_eq!(variadic, spread);

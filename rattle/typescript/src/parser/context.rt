@@ -674,6 +674,7 @@ mod tests {
                 source, token, end: 1, line, nodes: Vec::new(), depth: 0, tsx: true,
                 error: None, generator: false, no_in: false, in_async: false, decorator_await: false,
                 schedule: &[], left: 0, reparsing: false,
+                doc: false, doc_token: false,
             };
             let answer = jsx_attribute_error(&p, 0, Diagnostic { code, offset: 1 });
             assert_eq!(answer.code, expected);
