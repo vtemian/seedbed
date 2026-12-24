@@ -499,8 +499,7 @@ function variableItems(parser, id, arm) {
   return { patterns, of, close, declaration: variableProduction(parser, id, list) }
 }
 
-export function listCases(parser) {
-  listOrder(parser)
+function listDispatch(parser) {
   const [cached, reuse, starts, ...other] = parser.get('isListElement2').body.statements
   if (cached.getText() !== 'const node = currentNode(parsingContext2);' ||
       trueGuard(reuse).getText() !== 'node' || other.length) throw Error('Unexpected element context')
@@ -508,6 +507,57 @@ export function listCases(parser) {
   const names = contextNames(starts)
   const count = names.size - 1
   if (names.get(count) !== 'Count' || count !== 26) throw Error('Incomplete parsing contexts')
+  return { startArms, names, count }
+}
+
+export function listItemGuards(parser) {
+  const { startArms: arms, names } = listDispatch(parser)
+  function arm(name) {
+    const pair = [...names].find(([, label]) => label === name)
+    if (!pair) throw Error('Missing list context ' + name)
+    return arms.get(pair[0])
+  }
+  function before(name, call) {
+    const expr = singleReturn(arm(name))
+    if (!ts.isBinaryExpression(expr) || expr.operatorToken.kind !== ts.SyntaxKind.BarBarToken ||
+        expr.right.getText() !== call + '()') throw Error('Unexpected list item predicate ' + name)
+    return tokenAlternatives(expr.left)
+  }
+  function after(expr) {
+    const more = []
+    while (ts.isBinaryExpression(expr) && expr.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+      more.unshift(testToken(expr.right))
+      expr = expr.left
+    }
+    if (expr.getText() !== 'tokenIsIdentifierOrKeyword(token())') throw Error('Expected list identifier test')
+    return more
+  }
+  const [dispatch, ...extra] = arm('ObjectLiteralMembers')
+  if (extra.length) throw Error('Unexpected object member start')
+  const properties = tokenSwitch(dispatch)
+  checkCompilerCode('object literal default', properties.get(null), 'return isLiteralPropertyName();')
+  properties.delete(null)
+  for (const body of properties.values()) checkCompilerCode('object member token', body, 'return true;')
+  checkCompilerCode('rest properties', arm('RestProperties'), 'return isLiteralPropertyName();')
+  checkCompilerCode('import attribute name', arm('ImportAttributes'), 'return isImportAttributeName2();')
+  checkCompilerCode('heritage clause start', arm('HeritageClauses'), 'return isHeritageClause2();')
+  return {
+    identifier: declarationNames(parser).identifier,
+    literal: after(singleReturn(parser.get('isLiteralPropertyName').body.statements)),
+    EnumMembers: before('EnumMembers', 'isLiteralPropertyName'),
+    ObjectBindingElements: before('ObjectBindingElements', 'isLiteralPropertyName'),
+    ObjectLiteralMembers: [...properties.keys()],
+    ArrayBindingElements: before('ArrayBindingElements', 'isBindingIdentifierOrPrivateIdentifierOrPattern'),
+    TypeParameters: before('TypeParameters', 'isIdentifier2'),
+    HeritageClauses: tokenAlternatives(singleReturn(parser.get('isHeritageClause2').body.statements)),
+    ImportAttributes: after(singleReturn(parser.get('isImportAttributeName2').body.statements)),
+    JsxAttributes: after(singleReturn(arm('JsxAttributes')))
+  }
+}
+
+export function listCases(parser) {
+  listOrder(parser)
+  const { startArms, names, count } = listDispatch(parser)
   const [first, stops, ...extra] = parser.get('isListTerminator').body.statements
   const eof = testToken(trueGuard(first))
   if (extra.length || eof !== ts.SyntaxKind.EndOfFileToken) throw Error('Expected list EOF guard')

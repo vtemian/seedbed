@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -445,6 +445,31 @@ test('optional annotation and initializer require the exact compiler child calls
   assert.throws(() => change(ty, 'parseType()', 'parseType(false)'), /optional production/)
   assert.throws(() => change(init, 'true', 'false'), /optional production/)
   assert.throws(() => change(init, 'void 0', 'parseType()'), /optional production/)
+})
+
+test('compiler list item guards distinguish binding, contextual and property names', () => {
+  const parser = parserFunctions()
+  assert.deepEqual(listItemGuards(parser), {
+    identifier: 80, literal: [11, 9, 10],
+    EnumMembers: [23], ObjectBindingElements: [23, 26], ObjectLiteralMembers: [23, 42, 26, 25],
+    ArrayBindingElements: [28, 26], TypeParameters: [103, 87], HeritageClauses: [96, 119],
+    ImportAttributes: [11], JsxAttributes: [19]
+  })
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    assert.notEqual(source, parser.get(name).getText())
+    const file = ts.createSourceFile('guard.js', source, ts.ScriptTarget.Latest, true)
+    return listItemGuards(new Map(parser).set(name, file.statements[0]))
+  }
+  assert.deepEqual(change('isLiteralPropertyName', '=== 10', '=== 15').literal, [11, 9, 15])
+  assert.deepEqual(change('isHeritageClause2', '=== 119', '=== 120').HeritageClauses, [96, 120])
+  const element = 'isListElement2'
+  assert.deepEqual(change(element, 'case 25 /* DotToken */:', '').ObjectLiteralMembers, [23, 42, 26])
+  assert.throws(() => change(element, '|| isBindingIdentifierOrPrivateIdentifierOrPattern()',
+    '|| isIdentifier2()'), /ArrayBindingElements/)
+  assert.throws(() => change(element, '|| isIdentifier2()', '|| isBindingIdentifier()'), /TypeParameters/)
+  assert.throws(() => change(element, 'return isLiteralPropertyName();', 'return true;'), /object literal default/)
+  assert.throws(() => change('isImportAttributeName2', 'tokenIsIdentifierOrKeyword', 'unknown'), /identifier test/)
 })
 
 test('variable lists distinguish binding starts from contextual of lookahead', () => {

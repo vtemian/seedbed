@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -234,12 +234,34 @@ function variablePredicates({ patterns, of, close, declaration: d }) {
   ]
 }
 
+function listItemPredicates(items) {
+  function token(name, condition) {
+    return ['abbrev pub Start' + name + ' : ℕ → Type 0', 'Start' + name + ' k = ' + condition, '']
+  }
+  const identifier = '(' + items.identifier + ' ≤ k)'
+  const literal = 'LiteralProperty k'
+  return [
+    ...token('ArrayBindingElements', alternatives(items.ArrayBindingElements) + ' ⊎ VariableItem k'),
+    'abbrev pub StartTypeParameters : Bool → Bool → ℕ → Type 0',
+    'StartTypeParameters gen async k = ' + alternatives(items.TypeParameters) + ' ⊎ Name gen async k', '',
+    ...token('HeritageClauses', alternatives(items.HeritageClauses)),
+    'abbrev pub LiteralProperty : ℕ → Type 0',
+    literal + ' = ' + identifier + ' ⊎ ' + alternatives(items.literal), '',
+    ...['EnumMembers', 'ObjectBindingElements', 'ObjectLiteralMembers'].flatMap(name =>
+      token(name, alternatives(items[name]) + ' ⊎ ' + literal)),
+    ...token('RestProperties', literal),
+    ...['ImportAttributes', 'JsxAttributes'].flatMap(name =>
+      token(name, identifier + ' ⊎ ' + alternatives(items[name])))
+  ]
+}
+
 const optional = optionalProductions(parser)
 output('specs/CompilerLookahead.antt', [
   ...declarationPredicates(declarationLookahead(parser)), ...parameterPredicates(parameterGuard(parser)),
   ...namePredicates(invalidNames(parser)), ...inferPredicates(inferGuard(parser)),
   ...conditionalPredicates(conditionalProduction(parser)), '',
   ...variablePredicates(lists.get('VariableDeclarations').binding), '',
+  ...listItemPredicates(listItemGuards(parser)),
   'abbrev pub AnnotationStart : ℕ → Type 0',
   `AnnotationStart k = k ≡ ${optional.colon}`, '',
   'abbrev pub InitializerStart : ℕ → Type 0',

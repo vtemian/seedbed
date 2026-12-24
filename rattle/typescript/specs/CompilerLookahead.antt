@@ -143,6 +143,36 @@ abbrev pub VariableError : ℕ → ℕ → Type 0
 VariableError k code = let keyword = 83 ≤ k × k ≤ 166 in
     (keyword × code ≡ 1389) ⊎ (¬ keyword × code ≡ 1134)
 
+abbrev pub StartArrayBindingElements : ℕ → Type 0
+StartArrayBindingElements k = (k ≡ 28) ⊎ (k ≡ 26) ⊎ VariableItem k
+
+abbrev pub StartTypeParameters : Bool → Bool → ℕ → Type 0
+StartTypeParameters gen async k = (k ≡ 103) ⊎ (k ≡ 87) ⊎ Name gen async k
+
+abbrev pub StartHeritageClauses : ℕ → Type 0
+StartHeritageClauses k = (k ≡ 96) ⊎ (k ≡ 119)
+
+abbrev pub LiteralProperty : ℕ → Type 0
+LiteralProperty k = (80 ≤ k) ⊎ (k ≡ 11) ⊎ (k ≡ 9) ⊎ (k ≡ 10)
+
+abbrev pub StartEnumMembers : ℕ → Type 0
+StartEnumMembers k = (k ≡ 23) ⊎ LiteralProperty k
+
+abbrev pub StartObjectBindingElements : ℕ → Type 0
+StartObjectBindingElements k = (k ≡ 23) ⊎ (k ≡ 26) ⊎ LiteralProperty k
+
+abbrev pub StartObjectLiteralMembers : ℕ → Type 0
+StartObjectLiteralMembers k = (k ≡ 23) ⊎ (k ≡ 42) ⊎ (k ≡ 26) ⊎ (k ≡ 25) ⊎ LiteralProperty k
+
+abbrev pub StartRestProperties : ℕ → Type 0
+StartRestProperties k = LiteralProperty k
+
+abbrev pub StartImportAttributes : ℕ → Type 0
+StartImportAttributes k = (80 ≤ k) ⊎ (k ≡ 11)
+
+abbrev pub StartJsxAttributes : ℕ → Type 0
+StartJsxAttributes k = (80 ≤ k) ⊎ (k ≡ 19)
+
 abbrev pub AnnotationStart : ℕ → Type 0
 AnnotationStart k = k ≡ 59
 
