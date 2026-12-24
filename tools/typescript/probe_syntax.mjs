@@ -57,7 +57,7 @@ const sharedStart = 'delete (a||b??c);'
 const reversePriority = 'delete (a?.b`x`);'
 const regexOperand = 'delete (/a{3,2}/gg);'
 const tupleOverlap = 'type X=[...x?:T?];'
-const sharedSignature = 'class C{set x(...v?:T[]) {}}'
+const sharedSignature = 'class C{set x(...v:T[],) {}}'
 const sharedReceiver = 'class C{get x(this:C){return 0}}'
 const suppressedGenerator = '({*f();})'
 const joined = tupleOverlap + ' type Y={[k,]:T}; ' + sharedStart + ' enum E { #x }'
@@ -180,7 +180,8 @@ function enumDiagnostics(file, later, suite, suppressed) {
 function compareGroups({ id, text, range }, { groups, active }) {
   const names = groups.map(([, , hits]) => hits.map(hit => hit[0]))
   if (text === sharedSignature) {
-    assert.deepEqual(names, [['parameter_check.rest_optional', 'accessor_check.setter_rest']])
+    assert.deepEqual(names, [['parameter_check.rest_comma', 'accessor_check.setter_rest']])
+    assert.deepEqual(active.all[0][1], [22, 23])
     assert.deepEqual(active.first, active.all[1])
   }
   if (text === sharedReceiver) assert.deepEqual(names, [['receiver_check.accessor']])
@@ -226,6 +227,9 @@ function compareSample(sample, file, result, reversed, enabled) {
   const spans = later.filter(d => d.code === code).map(d => view.diagnostic(d))
   const { suite, active } = result
   enumDiagnostics(file, later, suite, suppressed)
+  if (text === sharedSignature) {
+    assert.deepEqual(later.filter(d => d.code === 1013).map(d => view.diagnostic(d)), [[22, 23]])
+  }
   if (fixture) {
     assert.deepEqual(spans, issueSpans(active.all, id))
     return
