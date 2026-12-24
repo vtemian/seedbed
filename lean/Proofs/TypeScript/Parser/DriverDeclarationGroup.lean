@@ -1,0 +1,110 @@
+import Proofs.TypeScript.Parser.DriverDeclarationWrap
+import Proofs.TypeScript.Parser.DriverGroupsStart
+import Proofs.TypeScript.Parser.DriverClassExport
+import Proofs.TypeScript.Parser.DriverCut
+import Spec.TypeScript.Full.DeclarationRun
+open Aeneas Aeneas.Std Result
+
+namespace seedbed_typescript.parser.driver.declaration
+
+open Spec.TypeScript
+
+private def project (style : Full.DeclarationStyle) : Style :=
+  ⟨style.exported, style.isAsync, style.ambient⟩
+
+private theorem style_eq {src : Source} {t : full.Parser} {a : full.Items}
+    {v : Initial.Items Full.Node} (rel : full.ItemsRel src t a v a.span.stop.val) :
+    style t a = ok (project (Full.declarationStyle v)) := by
+  simp only [style, class_definition.exported_spec rel, groups_static.any_spec _ rel,
+    groups_static.findKeyword_eq, Std.bind_ok]
+  rfl
+
+private theorem matches_export_eq (style : Full.DeclarationStyle) (exported : Bool) :
+    matches_export (project style) exported = ok (style.exported.isSome == exported) := by
+  obtain ⟨exportFlag, _, _⟩ := style
+  cases exportFlag <;> cases exported <;> rfl
+
+private theorem scoped_eq (q : full.Request) (pos : Usize) (style : Full.DeclarationStyle)
+    (ctx : Initial.Context) (hc : q.context = full.project ctx) :
+    scoped q pos (project style) = ok ⟨pos, q.depth, full.project (style.scope ctx)⟩ := by
+  obtain ⟨_, _, context⟩ := q
+  change context = _ at hc
+  subst context
+  obtain ⟨_, _, ambient⟩ := style
+  cases ambient <;> rfl
+
+private theorem accept_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (exported : Bool) (a : full.Items) (v : Initial.Items Full.Node)
+    (tr : Initial.Derivation) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
+    (ext : full.Extends s t) (ht : groups.recorded s t tr)
+    (rel : full.ItemsRel (specSource src) t a v a.span.stop.val)
+    (hit : groups.read src q ctx = .hit v a.span.stop.val tr) :
+    after_groups src t q (s.log.live, exported) (some a) ⦃ next u =>
+      Delivers src (q.depth.val + 1) (nodePost src s
+        (Full.declarationGroups (specSource src) (Initial.run (Full.incremental Full.driverRules)
+          (specSource src) q.depth.val) ctx q.pos.val exported (.hit v a.span.stop.val tr))) next u ⦄ := by
+  simp only [after_groups, style_eq rel, matches_export_eq, Std.bind_ok, Full.declarationGroups]
+  by_cases accept : (Full.declarationStyle v).exported.isSome = exported
+  · simp only [accept, beq_self_eq_true, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+      scoped_eq q a.span.stop _ ctx hc, Std.bind_ok]
+    obtain ⟨_, heads, lo⟩ := Full.modifierGroupsReply_head hit
+    apply WP.spec_bind (parameter.start_byte_spec rel heads)
+    intro word eq
+    let style := Full.declarationStyle v
+    let scope := style.scope ctx
+    let child : full.Request := ⟨a.span.stop, q.depth, full.project scope⟩
+    let head := modified child s a word (project style)
+    have mode : scope.mode = specMode t.mode := by
+      have m := hm.trans (congrArg specMode ext.1.symm)
+      unfold scope Full.DeclarationStyle.scope
+      split <;> exact m
+    have start := worker_spec (head := head) mode rfl ext.2.1 ih
+      (modified_complete (q := child) (style := project style) (ctx := scope)
+        (tr := tr) (word := word) h h32 ext rel (heads.trans (congrArg some eq.symm))
+        (eq.symm ▸ lo) ht)
+    cases (Full.declarationStyle v).exported with
+    | none => exact start
+    | some deflt =>
+      apply WP.spec_mono start
+      rintro ⟨k, out⟩ result
+      exact Delivers.tagged _ _ _ result
+  · simp only [beq_eq_false_iff_ne.mpr accept, Bool.not_false, ite_eq_right accept, ↓reduceIte]
+    apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+    rintro log ⟨valid, _, tokens⟩
+    simp only [failed, Std.bind_ok, WP.spec_ok]
+    apply Delivers.done
+    exact ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, tokens, rfl⟩
+
+theorem grouped_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (exported : Bool) (hm : ctx.mode = specMode s.mode)
+    (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
+    (ih : Children src q.depth.val) :
+    (do let k ← grouped s q exported; ok (k, s)) ⦃ next u => Delivers src (q.depth.val + 1)
+      (nodePost src s (Full.declarationGroups (specSource src)
+        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
+        ctx q.pos.val exported (groups.read src q ctx))) next u ⦄ := by
+  simp only [grouped, trace.Trace.checkpoint, Std.bind_ok]
+  apply groups.begin_spec (q := q) (ctx := ctx)
+  refine ⟨hm, ?_, h, h32, ih, rfl, ?_, ?_, ?_, ?_⟩
+  · intro p
+    simp only [groups.Head.at, hc, groups.child]
+    rfl
+  · intro t ext ht miss
+    simp only [groups.complete, after_groups, failed, Std.bind_ok, WP.spec_ok, miss]
+    exact Delivers.done ⟨ext, ht, rfl⟩
+  · intro t a v tr ext ht rel hit
+    rw [hit, groups.complete]
+    exact accept_spec src s t q ctx exported a v tr hm hc h h32 ih ext ht rel hit
+  · intro t e ext ne reply
+    apply Delivers.done
+    refine ⟨ext, ?_⟩
+    cases e
+    case Miss => contradiction
+    case TooLarge => exact reply
+    all_goals rw [reply]; rfl
+  · intro t target ext eq
+    rw [eq]
+    exact pending_spec h ext rfl
+
+end seedbed_typescript.parser.driver.declaration

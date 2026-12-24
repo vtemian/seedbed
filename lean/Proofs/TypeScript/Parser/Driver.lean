@@ -258,6 +258,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .statement_list_item => do
     let next ← declaration_ahead.item src s.mode q
     ok (next, s)
+  | .exported_declaration => do
+    let next ← declaration.grouped s q true
+    ok (next, s)
   | .declaration => do
     let next ← declaration_ahead.declaration src s.mode q
     ok (next, s)
@@ -580,9 +583,11 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | statement_list_item =>
     apply keep_parser (s := s) (entry := declaration_ahead.item src s.mode q)
     exact declaration_ahead.item_spec src s q ctx hm hc h ih
+  | exported_declaration =>
+    exact declaration.exported_spec src s q ctx hm hc h h32 ih
   | declaration =>
     apply keep_parser (s := s) (entry := declaration_ahead.declaration src s.mode q)
-    exact declaration_ahead.declaration_spec src s q ctx hm hc h ih
+    exact declaration_ahead.declaration_spec src s q ctx hm hc h h32 ih
   | type_reference => exact type_reference.start_spec src s q ctx hm hc h h32 ih
   | type_query => exact type_query.start_spec src s q ctx hm hc h h32 ih
   | property =>

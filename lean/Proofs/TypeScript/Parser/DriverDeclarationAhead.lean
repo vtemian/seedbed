@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverDeclarationEntry
 import Proofs.TypeScript.Parser.DriverDeclarationKinds
 import Proofs.TypeScript.Parser.DriverCut
 open Aeneas Aeneas.Std Result
@@ -99,15 +100,15 @@ theorem item_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
 
 theorem declaration_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
-    (h : s.log.Valid) (ih : Children src q.depth.val) :
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     declaration src s.mode q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .declaration ctx q.pos.val)) next s ⦄ := by
-  rw [Full.run_incremental_declaration_pending _ rfl rfl]
+  rw [Full.run_incremental_declaration _ rfl, Full.declarationReply]
   simp only [declaration, ahead_eq src s.mode q ctx hm hc, Std.bind_ok]
   cases Full.declarationAhead (specSource src) ctx q.pos.val <;>
     simp only [Bool.false_eq_true, ↓reduceIte, failed, WP.spec_ok]
   · exact Delivers.done ⟨.refl h, rfl, rfl⟩
-  · exact Delivers.forward (ih s q (.Node .ExportedDeclaration) ctx rfl hm hc h)
+  · exact Delivers.tagged _ _ _ (driver.declaration.after_export_spec src s q ctx hm hc h h32 ih)
 
 end seedbed_typescript.parser.driver.declaration_ahead
