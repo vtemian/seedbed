@@ -1,5 +1,8 @@
 import Proofs.TypeScript.Parser.DriverIndexSignature
 import Proofs.TypeScript.Parser.DriverSignatureStart
+import Proofs.TypeScript.Parser.DriverClassElement
+import Proofs.TypeScript.Parser.DriverClassField
+import Proofs.TypeScript.Parser.DriverClassSpecial
 import Proofs.TypeScript.Parser.DriverObjectFallback
 import Proofs.TypeScript.Parser.DriverAccessorStart
 import Proofs.TypeScript.Parser.DriverFunctionStart
@@ -331,6 +334,14 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
     ok (next, s)
   | .index_parameters => comma.index_parameters src s q
   | .call_signature => signature.start src s q
+  | .static_block => class_special.block src s q
+  | .constructor_declaration => class_special.constructor src s q
+  | .property_declaration => do
+    let k ← class_field.start s q
+    ok (k, s)
+  | .class_element => do
+    let k ← class_element.start q
+    ok (k, s)
   | .get_accessor => object_entry.accessor src s q true
   | .set_accessor => object_entry.accessor src s q false
   | .method_declaration => object_entry.method src s q
@@ -616,6 +627,14 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
     exact index_signature.start_spec src s q ctx hm hc h h32 ih
   | index_parameters => exact comma.index_parameters_spec src s q ctx hm hc h ih
   | call_signature => exact signature.start_spec src s q ctx hm hc h h32 ih
+  | static_block => exact class_special.block_spec src s q ctx hm hc h h32 ih
+  | constructor_declaration => exact class_special.constructor_spec src s q ctx hm hc h h32 ih
+  | property_declaration =>
+    apply keep_parser (s := s) (entry := class_field.start s q)
+    exact class_field.start_spec src s q ctx hm hc h h32 ih
+  | class_element =>
+    apply keep_parser (s := s) (entry := class_element.start q)
+    exact class_element.start_spec src s q ctx hm hc h h32 ih
   | get_accessor => exact object_entry.get_spec src s q ctx hm hc h h32 ih
   | set_accessor => exact object_entry.set_spec src s q ctx hm hc h h32 ih
   | method_declaration => exact object_entry.method_spec src s q ctx hm hc h h32 ih
