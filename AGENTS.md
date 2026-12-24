@@ -831,6 +831,11 @@ fn is_control(kind: &NodeKind) -> bool {
   so on the error stream, keeps their baseline counts and does not report their allow entries as
   stale. `baseline` does not record them then. A run over named paths that together name every
   root is a full run, not a partial one.
+- `Check::FileAndProject { file, project }` is one rule with a part for each, as `process-starts`.
+  The file part always runs. The project part runs when a `Check::Project` would, and reports only
+  with `push_path` on paths that are not Python files, such as `pyproject.toml`. When it is
+  skipped, the counts of those paths are kept, and only allow entries about a file that was read
+  are reported as stale. `baseline` records what the file part found.
 - A `ProjectContext` holds the parsed `files`, the cross-file `index`, the `config` and the
   project's `root`, from which `ModuleRoots::new(root, config)` names modules.
 - `exempt_roles` is the only way to leave files out. `Diagnostics` drops a finding in such a file, so
@@ -964,6 +969,10 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
 - Each folder a source pattern matches is an import root (`packages/*/src`). A trailing `**` adds
   nothing to a root's name. A file inside a source root keeps the name that root gives it, whatever
   test or script entry also covers it.
+- `settings` is the dotted name of the accessor of the project's settings, such as
+  `django.conf.settings` or `backend.kernel.settings.settings`. It is optional, and without it
+  `import-time-config` finds nothing. An attribute read or a `getattr` of the accessor and a call of
+  it are each told by the use.
 - Rules test the `owners` lists with `PathPattern::covers`: an entry without a wildcard covers that
   file or everything under that folder.
 - `guides` lists Markdown files, as paths without `*` or `?`, that `doc-paths` reads besides every
@@ -1031,7 +1040,9 @@ byte are exported empty. The projects have no `[tool.seedbed]` table of their ow
 `tools/rules/references.tsv` names the script each house rule replaces and the exported tree it is
 read from. `tools/rules/diff_house.py` gives that script every file seedbed checked, drops the
 findings of both sides in the rule's exempt roles, and compares path, line and message. It prints a
-line for every difference and fails on one that nobody explained. A rule with no script has a row
+line for every difference and fails on one that nobody explained. When seedbed refuses a file
+of a tree, it surveys that tree a second time with the refused files in `exclude`, because project
+rules do not run while a file is refused. A rule with no script has a row
 with `none` as its tree and the reason in the `module` column: the run lists it as not compared. A
 new house rule needs one of the two rows, and a registered rule without a row fails the run after
 the others are compared. A rule in `TEMPLATE_RULES` of `diff_house.py` gives its script every

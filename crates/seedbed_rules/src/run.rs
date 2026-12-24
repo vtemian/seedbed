@@ -273,17 +273,21 @@ impl Runner<'_> {
     }
 
     fn could_match(&self, report: &Report, entry: AllowEntry<'_>) -> bool {
-        let needs_every_file = self
-            .rules
-            .iter()
-            .any(|rule| rule.name == entry.rule && matches!(rule.check, Check::Project(_)));
-        if needs_every_file {
-            return report.refused.is_empty();
-        }
-        !report
+        let refused = report
             .refused
             .iter()
-            .any(|id| entry.is_about(report.path(*id)))
+            .any(|id| entry.is_about(report.path(*id)));
+        let looked_at = || report.files.iter().any(|file| entry.is_about(&file.path));
+        match self.rules.iter().find(|rule| rule.name == entry.rule) {
+            Some(rule) => match rule.check {
+                Check::Project(_) => report.refused.is_empty(),
+                Check::FileAndProject { .. } => {
+                    report.refused.is_empty() || !refused && looked_at()
+                }
+                Check::File(_) | Check::Refused(_) => !refused,
+            },
+            None => !refused,
+        }
     }
 
     fn fault(&self, report: &mut Report, entry: AllowEntry<'_>, fault: &str) {
@@ -400,7 +404,7 @@ impl Runner<'_> {
 
     fn check_file(&self, file: &FileContext<'_>) -> Vec<Diagnostic> {
         self.collect(|check, found| {
-            if let Check::File(check) = check {
+            if let Check::File(check) | Check::FileAndProject { file: check, .. } = check {
                 check(file, found);
             }
         })
@@ -433,7 +437,7 @@ impl Runner<'_> {
             config: self.config,
         };
         self.collect(|check, found| {
-            if let Check::Project(check) = check {
+            if let Check::Project(check) | Check::FileAndProject { project: check, .. } = check {
                 found.as_project(|found| check(&project, found));
             }
         })

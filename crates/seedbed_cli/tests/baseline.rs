@@ -374,6 +374,101 @@ mod tests {
         assert!(err(&output).contains("run `seedbed baseline`"));
     }
 
+    const RUN: &str = "import subprocess\n";
+    const RUN_KEY: &str =
+        "app/run.py::subprocess starts a process outside the modules in owners.processes";
+    const GONE_KEY: &str = "pyproject.toml::owners.processes names `app/gone.py`, which covers nothing; delete the entry";
+    const RUN_ROW: &str = "app/run.py:1:1: process-starts: subprocess starts a process outside the modules in owners.processes";
+
+    fn processes(name: &str) -> PathBuf {
+        project(
+            name,
+            &[
+                (
+                    "pyproject.toml",
+                    "[tool.seedbed]\nsource = [\"app\"]\n\n[tool.seedbed.owners]\nprocesses = [\"app/gone.py\"]\n",
+                ),
+                ("app/run.py", RUN),
+                ("app/other.py", "x = 1\n"),
+            ],
+        )
+    }
+
+    fn recorded_processes(name: &str) -> PathBuf {
+        let root = processes(name);
+        let output = seedbed(&root, &["baseline"]);
+        assert_eq!(code(&output), Some(0), "{}", err(&output));
+        root
+    }
+
+    fn both_recorded(root: &Path) {
+        let text = baseline(root);
+        for key in [RUN_KEY, GONE_KEY] {
+            assert!(text.contains(&format!("\"{key}\": 1")), "{key}\n{text}");
+        }
+    }
+
+    #[test]
+    fn a_process_start_is_found_on_a_partial_run_and_beside_a_refused_file() {
+        let root = processes("process_partial");
+        let output = seedbed(&root, &["check", "app/run.py"]);
+        assert_eq!(code(&output), Some(1), "{}", err(&output));
+        assert_eq!(out(&output), [RUN_ROW]);
+        write(&root, "app/other.py", BROKEN);
+        let output = seedbed(&root, &["check"]);
+        assert!(
+            out(&output).contains(&RUN_ROW.to_owned()),
+            "{:?}",
+            out(&output)
+        );
+    }
+
+    #[test]
+    fn a_partial_run_keeps_both_parts_of_the_record() {
+        let root = recorded_processes("process_kept_partial");
+        both_recorded(&root);
+        let before = baseline(&root);
+        for path in ["app/run.py", "app/other.py"] {
+            let output = seedbed_under(Some("1"), &root, &["check", path]);
+            assert_eq!(code(&output), Some(0), "{path}: {}", err(&output));
+            assert_eq!(code(&seedbed(&root, &["check", path])), Some(0));
+            assert_eq!(baseline(&root), before, "{path}");
+        }
+    }
+
+    #[test]
+    fn a_refused_file_keeps_both_parts_of_the_record_without_counting_twice() {
+        let root = recorded_processes("process_kept_refused");
+        let before = baseline(&root);
+        write(&root, "app/other.py", BROKEN);
+        let output = seedbed_under(Some("1"), &root, &["check"]);
+        assert_eq!(
+            out(&output),
+            ["app/other.py:1:1: syntax-error: invalid syntax"]
+        );
+        assert!(!err(&output).contains("fewer"), "{}", err(&output));
+        assert!(
+            !err(&output).contains("seedbed baseline"),
+            "{}",
+            err(&output)
+        );
+        for arguments in [&["baseline"][..], &["baseline", "--force"][..]] {
+            seedbed(&root, arguments);
+            assert_eq!(baseline(&root), before, "{arguments:?}");
+        }
+    }
+
+    #[test]
+    fn a_fixed_process_start_lowers_its_count_beside_a_refused_file() {
+        let root = recorded_processes("process_fixed_refused");
+        write(&root, "app/other.py", BROKEN);
+        write(&root, "app/run.py", "x = 1\n");
+        seedbed(&root, &["baseline"]);
+        let text = baseline(&root);
+        assert!(!text.contains(RUN_KEY), "{text}");
+        assert!(text.contains(GONE_KEY), "{text}");
+    }
+
     #[cfg(unix)]
     #[test]
     fn findings_are_printed_when_the_baseline_cannot_be_written() {

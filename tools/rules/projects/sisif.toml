@@ -8,6 +8,10 @@ tests = [
     "**/test_*.py",
 ]
 scripts = ["assets/studio/tools", "docs", "scripts"]
+settings = "django.conf.settings"
+
+[tool.seedbed.owners]
+processes = ["execution/commands.py"]
 
 [tool.seedbed.allow.template-markup]
 "templates/web/components/google_analytics.html" = "the Google tag bootstrap is inline by Google's design"

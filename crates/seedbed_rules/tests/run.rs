@@ -391,8 +391,30 @@ mod tests {
             write!(source, "for y in {deep}:\n            return {deep}\n")
                 .expect("a string is writable");
         }
+        source.insert_str(0, "from django.conf import settings\n");
+        writeln!(source, "z = settings{attributes}").expect("a string is writable");
         let root = project("deep", &[("deep.py", source.as_bytes())]);
-        let report = run(&root, &[("deep.py", Role::Production)], all()).expect("readable");
+        let keys = concat!(
+            "[tool.seedbed.owners]\n",
+            "sql = [\"sql\"]\n",
+            "processes = [\"processes\"]\n",
+            "shared = [\"shared\"]\n",
+            "[tool.seedbed]\n",
+            "settings = \"django.conf.settings\"\n",
+            "source = [\".\"]\n",
+        );
+        let runner = Runner {
+            root: &root,
+            config: &Config::parse(keys).expect("valid"),
+            rules: all(),
+        };
+        let files = vec![SourceFile {
+            path: "deep.py".to_owned(),
+            role: Role::Production,
+        }];
+        let started = Instant::now();
+        let report = runner.run(files).expect("readable");
+        assert!(started.elapsed() < Duration::from_mins(1));
         let nested = rows(&report)
             .iter()
             .filter(|row| row.ends_with("nesting: control flow nested deeper than 1 in f"))
@@ -504,5 +526,66 @@ mod tests {
             rows(&report),
             ["b.py:1:1: paths: named", "c.toml:1:1: paths: named"]
         );
+    }
+
+    #[test]
+    fn a_two_part_rule_reports_stale_entries_only_where_it_could_match() {
+        let sources: [(&str, &[u8]); 3] = [
+            ("run.py", b"import subprocess\n"),
+            ("clean.py", b"x = 1\n"),
+            ("broken.py", b"x = = 1\n"),
+        ];
+        let root = project("two_parts", &sources);
+        let text = concat!(
+            "[tool.seedbed]\nsource = [\".\"]\n",
+            "[tool.seedbed.owners]\nprocesses = [\"gone.py\"]\n",
+            "[tool.seedbed.allow.process-starts]\n",
+            "\"run.py\" = \"needed\"\n",
+            "\"clean.py\" = \"needed\"\n",
+            "\"pyproject.toml\" = \"needed\"\n",
+        );
+        let config = Config::parse(text).expect("valid");
+        let rules: Vec<&Rule> = all()
+            .iter()
+            .copied()
+            .filter(|rule| rule.name == "process-starts" || rule.name == "syntax-error")
+            .collect();
+        let runner = Runner {
+            root: &root,
+            config: &config,
+            rules: &rules,
+        };
+        let files = |names: &[&str]| {
+            names
+                .iter()
+                .map(|name| SourceFile {
+                    path: (*name).to_owned(),
+                    role: Role::Production,
+                })
+                .collect::<Vec<_>>()
+        };
+        let stale = |entry: &str| {
+            format!(
+                "{entry}:0:0: process-starts: allow entry `{entry}` matches no finding; delete it"
+            )
+        };
+        let whole = runner
+            .run(files(&["run.py", "clean.py"]))
+            .expect("readable");
+        assert_eq!(rows(&whole), [stale("clean.py")]);
+        let refused = runner
+            .run(files(&["run.py", "clean.py", "broken.py"]))
+            .expect("readable");
+        assert_eq!(
+            rows(&refused),
+            [
+                "broken.py:1:1: syntax-error: invalid syntax".to_owned(),
+                stale("clean.py"),
+            ]
+        );
+        let part = runner
+            .run_part(files(&["run.py", "clean.py"]))
+            .expect("readable");
+        assert!(rows(&part).is_empty(), "{:?}", rows(&part));
     }
 }

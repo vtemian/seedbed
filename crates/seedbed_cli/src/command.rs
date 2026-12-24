@@ -250,7 +250,7 @@ fn check(session: &Session<'_>, analysis: &Analysis, format: Format) -> Result<A
         .collect();
     let mut err = analysis.skipped.concat();
     if analysis.partial {
-        err.push_str("seedbed: only the named paths were read: project rules and unused allow entries are skipped\n");
+        err.push_str("seedbed: only the named paths were read: project checks and unused allow entries are skipped\n");
     }
     err.push_str(skipped_project_rules(analysis));
     err.push_str(&unknown(&recorded, analysis));
@@ -340,7 +340,7 @@ fn skipped_project_rules(analysis: &Analysis) -> &'static str {
     if analysis.partial || !analysis.misses_project_rules() {
         return "";
     }
-    "seedbed: a file was refused, so project rules are skipped and their counts are kept\n"
+    "seedbed: a file was refused, so project checks are skipped and their counts are kept\n"
 }
 
 fn unknown(recorded: &Baseline, analysis: &Analysis) -> String {

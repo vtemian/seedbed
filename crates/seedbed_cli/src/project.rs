@@ -64,10 +64,7 @@ impl Analysis {
 
     pub(crate) fn misses_project_rules(&self) -> bool {
         !self.report.refused.is_empty()
-            && self
-                .rules
-                .iter()
-                .any(|rule| matches!(rule.check, Check::Project(_)))
+            && self.rules.iter().any(|rule| rule.check.reads_every_file())
     }
 
     pub(crate) fn refused(&self) -> BTreeSet<&str> {

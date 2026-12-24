@@ -1,13 +1,17 @@
 from __future__ import annotations
 
 import ast
+import importlib
 import re
+import sys
 import unicodedata
 from collections.abc import Callable
+from corpus import CORPUS
 from dataclasses import dataclass
 from functools import cache, lru_cache
 from itertools import pairwise, takewhile
 from pathlib import Path
+from types import ModuleType
 
 
 @dataclass(frozen=True)
@@ -54,47 +58,6 @@ def direct_definition_names(difference: Difference) -> bool:
     entered = own | stored([statement for statement in body if isinstance(statement, DEFINITIONS)])
     counted = entered if difference.only_in == "reference" else own
     return len(own) < len(entered) and int(message[2]) == len(counted)
-
-
-SIGNATURE = re.compile(r"(\S+) mentions Any in its signature")
-VARIABLE = "annotation mentions Any"
-
-
-def mentions_any(annotation: ast.expr) -> bool:
-    for node in ast.walk(annotation):
-        if isinstance(node, ast.Name) and node.id == "Any":
-            return True
-        if isinstance(node, ast.Attribute) and node.attr == "Any":
-            return True
-        if isinstance(node, ast.Constant) and isinstance(node.value, str) and "Any" in node.value:
-            return True
-    return False
-
-
-@lru_cache(maxsize=32)
-def variables(source: Path) -> dict[int, ast.expr]:
-    nodes = ast.walk(ast.parse(source.read_bytes()))
-    return {node.lineno: node.annotation for node in nodes if isinstance(node, ast.AnnAssign)}
-
-
-def signature(function: ast.FunctionDef | ast.AsyncFunctionDef) -> list[ast.expr]:
-    taken = function.args
-    every = [*taken.posonlyargs, *taken.args, *taken.kwonlyargs, taken.vararg, taken.kwarg]
-    annotations = [argument.annotation for argument in every if argument is not None]
-    return [annotation for annotation in [*annotations, function.returns] if annotation is not None]
-
-
-def any_mention(difference: Difference) -> bool:
-    if difference.only_in != "reference":
-        return False
-    if difference.message == VARIABLE:
-        annotation = variables(difference.source).get(difference.line)
-        return annotation is not None and mentions_any(annotation)
-    found = SIGNATURE.fullmatch(difference.message)
-    if found is None:
-        return False
-    function = functions(difference.source).get((difference.line, found[1]))
-    return function is not None and any(map(mentions_any, signature(function)))
 
 
 SIGNATURE = re.compile(r"(\S+) mentions Any in its signature")
@@ -345,6 +308,72 @@ def hidden_alias(difference: Difference) -> bool:
     )
 
 
+RENAMED: dict[str, tuple[str, str]] = {
+    "process-starts": ("the modules in SPAWNERS", "the modules in owners.processes"),
+}
+
+
+@cache
+def reference_module(tree: str, name: str) -> ModuleType:
+    sys.dont_write_bytecode = True
+    sys.path.append(str(CORPUS / tree))
+    return importlib.import_module(name)
+
+
+LOGGED_WORDS = ("output", "text", "error", "body", "stdout", "stderr")
+
+
+def wider_reference_names(difference: Difference) -> bool:
+    if difference.only_in != "reference":
+        return False
+    module = reference_module("helmut", "tools.check_log_args")
+    wider = module.EXTERNAL
+    module.EXTERNAL = LOGGED_WORDS
+    try:
+        narrowed = module.findings_in(difference.source)
+    finally:
+        module.EXTERNAL = wider
+    return (difference.line, difference.message) not in narrowed
+
+
+@cache
+def sql_strings(source: Path) -> tuple[list[tuple[int, int, str]], set[tuple[int, str]]]:
+    module = reference_module("skill/scripts", "seedbed.check_sql_text")
+    tree = ast.parse(source.read_bytes())
+    pieces = {id(part) for node in ast.walk(tree) if isinstance(node, ast.JoinedStr) for part in node.values}
+    whole: list[tuple[int, int, str]] = []
+    inner: set[tuple[int, str]] = set()
+    for node in ast.walk(tree):
+        text = module.text_of(node)
+        if text is None or not module.SQL.match(text):
+            continue
+        message = f"SQL text {text.strip()[:40]!r}"
+        if id(node) in pieces:
+            inner.add((node.lineno, message))
+        else:
+            whole.append((node.lineno, node.col_offset, message))
+    return whole, inner
+
+
+def fstring_piece(difference: Difference) -> bool:
+    _, inner = sql_strings(difference.source)
+    return difference.only_in == "reference" and (difference.line, difference.message) in inner
+
+
+def later_string_on_the_line(difference: Difference) -> bool:
+    whole, _ = sql_strings(difference.source)
+    ordered = [message for line, _, message in sorted(whole) if line == difference.line]
+    return difference.only_in == "reference" and difference.message in ordered[1:]
+
+
+LISTENED = re.compile(r"""SQL text ['"]LISTEN\s""")
+
+
+def listen_statement(difference: Difference) -> bool:
+    found = LISTENED.match(difference.message) is not None
+    return difference.only_in == "seedbed" and found and "listen" in source_line(difference).lower()
+
+
 EXPECTED: dict[str, dict[str, Predicate]] = {
     "blank-after-def": {
         "comment-in-the-gap": comment_in_the_gap,
@@ -357,6 +386,7 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
         "orelse-and-finalbody": list_the_reference_skips,
     },
     "function-size": {"names-of-a-nested-definition": direct_definition_names},
+    "log-arguments": {"wider-reference-names": wider_reference_names},
     "names": {"name-as-written": name_as_written, "parameter-line": parameter_line},
     "nested-sequences": {
         "generic-alias-argument": generic_alias_argument,
@@ -364,6 +394,10 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
     },
     "no-coercion": {"keyword-arguments": keyword_arguments, "own-any": own_any},
     "no-comments": {"suppression-comment": suppression_comment},
-    "untyped-collections": {"any-in-signature": any_mention},
+    "sql-text": {
+        "f-string-piece": fstring_piece,
+        "later-string-on-the-line": later_string_on_the_line,
+        "listen-statement": listen_statement,
+    },
     "untyped-collections": {"any-in-signature": any_mention},
 }
