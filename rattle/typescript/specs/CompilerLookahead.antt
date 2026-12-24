@@ -120,5 +120,28 @@ VariableItem k = (k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 81) ⊎ Bindable k
 abbrev pub OmitVariables : ℕ → Bool → Bool → ℕ → ℕ → Type 0
 OmitVariables k gen async name next = k ≡ 165 × Name gen async name × next ≡ 22
 
+abbrev pub VariableHead : ℕ → Type 0
+VariableHead k = (k ≡ 115) ⊎ (k ≡ 121) ⊎ (k ≡ 87) ⊎ (k ≡ 160) ⊎ (k ≡ 135)
+
+abbrev pub AwaitHead : ℕ → Type 0
+AwaitHead k = k ≡ 135
+
+abbrev pub UsingHead : ℕ → Type 0
+UsingHead k = k ≡ 160
+
+abbrev pub PrivateName : ℕ → Type 0
+PrivateName k = k ≡ 81
+
+abbrev pub privateNameError : ℕ
+privateNameError = 18029
+
+abbrev pub DefiniteAssignment : Bool → ℕ → ℕ → Bool → Type 0
+DefiniteAssignment allow name k line = allow ≡ true × ¬ ((name ≡ 23) ⊎ (name ≡ 19)) ×
+    k ≡ 54 × line ≡ false
+
+abbrev pub VariableError : ℕ → ℕ → Type 0
+VariableError k code = let keyword = 83 ≤ k × k ≤ 166 in
+    (keyword × code ≡ 1389) ⊎ (¬ keyword × code ≡ 1134)
+
 abbrev pub DocStar : Bool → Bool → ℕ → Type 0
 DocStar enabled line k = enabled ≡ true × line ≡ true × k ≡ 42

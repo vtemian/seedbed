@@ -207,12 +207,30 @@ function namePredicates(rows) {
   ]
 }
 
-function variablePredicates({ patterns, of, close }) {
+function variablePredicates({ patterns, of, close, declaration: d }) {
+  const [first, last] = d.keyword
+  const [privateName, reserved, missing] = d.codes
   return [
     'abbrev pub VariableItem : ℕ → Type 0',
     `VariableItem k = ${alternatives(patterns)} ⊎ Bindable k`, '',
     'abbrev pub OmitVariables : ℕ → Bool → Bool → ℕ → ℕ → Type 0',
-    `OmitVariables k gen async name next = k ≡ ${of} × Name gen async name × next ≡ ${close}`
+    `OmitVariables k gen async name next = k ≡ ${of} × Name gen async name × next ≡ ${close}`, '',
+    'abbrev pub VariableHead : ℕ → Type 0',
+    `VariableHead k = ${alternatives(d.heads)}`, '',
+    'abbrev pub AwaitHead : ℕ → Type 0',
+    `AwaitHead k = k ≡ ${d.await}`, '',
+    'abbrev pub UsingHead : ℕ → Type 0',
+    `UsingHead k = k ≡ ${d.using}`, '',
+    'abbrev pub PrivateName : ℕ → Type 0',
+    `PrivateName k = k ≡ ${d.private}`, '',
+    'abbrev pub privateNameError : ℕ',
+    `privateNameError = ${privateName}`, '',
+    'abbrev pub DefiniteAssignment : Bool → ℕ → ℕ → Bool → Type 0',
+    `DefiniteAssignment allow name k line = allow ≡ true × ¬ (${alternatives(d.patterns, 'name')}) ×`,
+    `    k ≡ ${d.bang} × line ≡ false`, '',
+    'abbrev pub VariableError : ℕ → ℕ → Type 0',
+    `VariableError k code = let keyword = ${first} ≤ k × k ≤ ${last} in`,
+    `    (keyword × code ≡ ${reserved}) ⊎ (¬ keyword × code ≡ ${missing})`
   ]
 }
 
