@@ -1,26 +1,20 @@
 from Prim.Native.Nat use ℕ
 from ml.Proofs.Parser.Binary use parse_lr
 from ml.Proofs.Parser.PrimaryAlts use parse-primary-eq
-from ml.Proofs.Parser.PrimaryCallDef use call-eq, call_tail
 from ml.Proofs.Parser.SeedAlt use seed_then
-from ml.SeedbedPython.FunsPart024 use parse-primary, seedbed_python-parser-expression-call as invoke
+from ml.SeedbedPython.FunsPart024 use parse-primary
 from ml.SeedbedPython.Types use Memoized-primary-con as primary
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
-from Rattle.seedbed_python.specs.Actions use state_code, step_code, NativeStep
-from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit, Found, Post, Good, Call, wrap, apply_call
 from Rattle.seedbed_python.specs.ColdMemo use Ready
-from Rattle.seedbed_python.specs.Guarded use Domain, Claim
-from Rattle.seedbed_python.specs.KeywordRules use miss
-from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Guarded use Domain
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
-from Rattle.seedbed_python.specs.TokenChoice use Seen, rejected
-from Rattle.seedbed_python.specs.Wildcard use Miss, absent
 from RattleGenerated.Prelude use Ok, Some, List, inl, inr
 from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
 
@@ -84,29 +78,3 @@ mod _ (f : Rule) (tail : Found → Rule) (eq : f ≡ seed_then primary tail) whe
 
 abbrev pub Away : model.TokenKind → Domain
 Away k xs mid i d = ¬ Has mid.tokens i (project.token-TokenKind k)
-
-abbrev pub Empty : Parser → NativeStep → Post
-Empty new r mid h = Miss mid new r
-
-mod _ (w : model.Memoized) (base : Rule) (base_eq : base ≡ parse_lr w) (F : Domain)
-    (k : model.TokenKind) (f : Rule) where
-  pub skip : (tail : Found → Rule) → f ≡ seed_then w tail →
-      ((z : Found) (src : Bytes) (s : model.Parser) (p b : Count) → ¬ Seen s z.end k → tail z src s p b ≡ miss s) →
-      (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-      (F xs old i d → Call base xs old new i d r (Later (Away k) (Empty new r) xs d)) →
-      Claim word_code project.tree-NodeId f (NextAt base F (Away k)) xs old new i d r
-  skip tail eq reject xs old new i d r calls ready =
-      seeded_at w base base_eq f tail eq xs old new i d r (λ mid h. Away k xs mid h.end d × Miss mid new r)
-          (child_at base F (Away k) (Empty new r) xs old new i d r ready calls) (λ src p b bytes pos budget mid s z same a.
-            let v = absent s new r (a.1.0, a.1.1 ∙ same) in
-            let bad = λ (seen : Seen s z.end k). a.0 (grind only (same, seen)) in
-            (v.0, reject z src s p b bad ∙ v.1, v.2))
-
-abbrev pub CallRule : Evidence
-CallRule = Claim word_code project.tree-NodeId invoke (Next (Away model.TokenKind-lpar-con))
-
-pub invoke_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (Seed xs old i d → Call parse-primary xs old new i d r (Later (Away model.TokenKind-lpar-con) (Empty new r) xs d)) →
-    CallRule xs old new i d r
-invoke_model = skip primary parse-primary parse-primary-eq Seed model.TokenKind-lpar-con invoke call_tail call-eq
-    (λ z src s p b away. rejected (state_code step_code) s z.end model.TokenKind-lpar-con _ (miss s) away)

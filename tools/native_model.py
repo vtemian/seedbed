@@ -1777,27 +1777,36 @@ def slice_tail(closed):
     return index
 
 
-def call_lists(*, generator=False):
+def call_lists(source="target"):
     result = {}
+    number = "-2" if source == "fallback" else ""
     for branch in ("-in_err-args", "-in_err-keywords", ""):
-        tail = "known.finish.ensures.model"
-        for field, suffix in (("keywords", "-2"), ("args", "")):
+        tail = f"known.finish{number}.ensures.model"
+        for field in ("keywords", "args"):
             if branch == "-in_err-args" and field == "keywords":
                 continue
             failed = branch == f"-in_err-{field}"
             status, tag = ("in_err", "Err") if failed else ("in_ok", "Ok")
-            value = f"known.{status}-{field}"
-            empty = "known.new.ensures.value, " if generator and field == "keywords" else ""
+            value = f"known.{status}-{field}{number}"
+            suffix = ("-3" if number else "-2") if field == "keywords" else number
+            inputs = f"known.deref{suffix}.ensures.value, "
+            if source == "cached":
+                suffix = "-in-Some" if field == "keywords" else ""
+                inputs = "known.new.ensures.value, known.deref.ensures.value, " if field == "keywords" else ""
+            elif source == "generator" and field == "keywords":
+                inputs = "known.new.ensures.value, " + inputs
             rest = "(refl, known.end-state)" if failed else tail
             tail = f"""(known.borrow-add_list{suffix}.new, {tag} {value}.field-0,
-            grind only ({empty}known.deref{suffix}.ensures.value, {value}.is, known.add_list-{field}.ensures.model),
+            grind only ({inputs}{value}.is, known.add_list-{field}{number}.ensures.model),
             {rest})"""
-        result[branch] = f"(known.singleton_seq.result, known.singleton_seq.ensures.model, {tail})" if generator else tail
+        if source == "generator":
+            tail = f"(known.singleton_seq.result, known.singleton_seq.ensures.model, {tail})"
+        result[branch + number if branch else ""] = tail
     return result
 
 
 def generator_tail(target_lookup):
-    lists = call_lists(generator=True)
+    lists = call_lists("generator")
     if target_lookup:
         finish = {}
         for path, tail in lists.items():
@@ -1840,11 +1849,17 @@ def target_call_tail():
 
 
 def call_tails():
-    entered = "(λ away. absurd (away (grind only (known.at.ensures.value, known.if-not-at.is))))"
-    after = ("-in_err-args", "-in_err-keywords")
-    invoke = dict.fromkeys(("", "-in_err-found-2", "-then-not-at-2", *after), entered)
-    invoke.update(dict.fromkeys(("-in-Some", "-in_err-args-2", "-in_err-keywords-2"), entered))
-    invoke["-then-not-at"] = "(λ _. grind default_tactic)"
+    invoke = {"-then-not-at": "(λ _. inr (grind default_tactic))"}
+    for path, tail in call_lists("cached").items():
+        invoke[path or "-in-Some"] = f"""(λ _. inl (grind default_tactic, (known.start.result, known.start.is,
+            known.cached_argument.result, known.cached_argument.ensures.model, Some known.in-Some-cached_argument.field-0,
+            known.in-Some-cached_argument.is,
+            ((known.cached_argument.ensures.value known.in-Some-cached_argument.field-0
+              known.in-Some-cached_argument.is).1, {tail}))))"""
+    for path, tail in argument_tail(call_lists("fallback")).items():
+        invoke[path] = f"""(λ _. inl (grind default_tactic, (known.start.result, known.start.is,
+            known.cached_argument.result, known.cached_argument.ensures.model, None, known.in-None-cached_argument.is,
+             {tail})))"""
     return generator_tail(False), invoke
 
 
@@ -1884,9 +1899,9 @@ def primary_tails(target):
         header = (pattern_signature(name).removeprefix("pub(super) ") if name == "call_with_generator"
                   else native_atoms.signature(name))
         calls = child_call("parse_primary", tail, "known.parse_primary-found.ensures.lookup ready")
-        bind = "n ready" if name == "call_with_generator" else "ready"
+        bind = "ready" if name == "subscript" else "n ready"
         facts = {key: f"(λ {bind}. {term})" for key, term in calls.items()}
-        module = {"subscript": "Subscript", "call_with_generator": "GeneratorCall"}.get(name, "PrimaryTail")
+        module = {"subscript": "Subscript", "call_with_generator": "GeneratorCall", "call": "Invoke"}[name]
         paths(target, "parser/expression", name, header, module, result, proof,
               tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label="member")
 
@@ -1898,7 +1913,7 @@ def primary_raw(target):
           "attribute_model", tuple(k for k in member if k), MEMO_ARGS[:-1], recursive=True, evidence=member, label="member")
     actions = ("attribute", "call_with_generator", "call", "subscript", "parse_atom")
     facts = native_choices.ordered(actions, lambda child, tail: choice_evidence(
-        child, tail, f"known.{child}-found.ensures.member" + (" n" if child in ("subscript", "call_with_generator") else "")),
+        child, tail, f"known.{child}-found.ensures.member" + {"attribute": "", "call": " 0"}.get(child, " n")),
         "known.parse_atom.ensures.display")
     paths(target, "parser/expression", "primary_raw", pattern_signature("primary_raw"), "Subscript", "Primary",
           "primary_raw_model", tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, label="member",
@@ -7232,7 +7247,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "KeywordCases", "DeleteStmt", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
-               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "PrimaryRaw", "Subscript", "IndexGrowth",
+               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",

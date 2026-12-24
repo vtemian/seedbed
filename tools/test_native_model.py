@@ -255,7 +255,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(proof.count(f"known.{child}-found.ensures.member"), count)
         self.assertEqual(proof.count("known.parse_atom.ensures.display"), 1)
 
-    def test_primary_suffixes_use_the_seed_and_propagate_generator_errors(self):
+    def test_primary_suffixes_follow_generator_cached_and_reparsed_arguments(self):
         path = "src/parser/expression.rt"
         original = (native_model.link.RATTLE / path).read_text()
         (self.root / path).write_text(original)
@@ -266,11 +266,16 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.parse_primary-found.ensures.lookup ready"), 25)
         self.assertEqual(proof.count("known.parse_genexp-found.ensures.comprehension"), 5)
         self.assertEqual(proof.count("known.parse_slices-found.ensures.tuple"), 4)
-        self.assertEqual(proof.count("known.finish.ensures.model"), 2)
+        self.assertEqual(proof.count("known.cached_argument.ensures.model"), 8)
+        self.assertEqual(proof.count("known.parse_arguments-found.ensures.model"), 5)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 3)
+        self.assertEqual(proof.count("known.finish-2.ensures.model"), 1)
         self.assertIn("known.in_err-found-2.field-0", proof)
         self.assertEqual(proof.count("known.singleton_seq.ensures.model"), 3)
-        self.assertEqual(proof.count("known.add_list-args.ensures.model"), 3)
-        self.assertEqual(proof.count("known.add_list-keywords.ensures.model"), 2)
+        self.assertEqual(proof.count("known.add_list-args.ensures.model"), 6)
+        self.assertEqual(proof.count("known.add_list-keywords.ensures.model"), 4)
+        self.assertEqual(proof.count("known.add_list-args-2.ensures.model"), 3)
+        self.assertEqual(proof.count("known.add_list-keywords-2.ensures.model"), 2)
 
     def test_slice_range_keeps_lower_upper_and_step_errors_separate(self):
         path = "src/parser/display.rt"

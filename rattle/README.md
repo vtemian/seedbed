@@ -1439,10 +1439,17 @@ rounds, including stops, errors and nonadvancing results.
 parsing. After an attribute miss, `linked/PrimaryTail.antt` follows
 the generator call, ordinary call and subscript in order. Each
 child needs a cached primary or zero depth. On a primary match
-the generator rule can consume a comprehension. The ordinary
-call alternative still requires an absent opening parenthesis.
-If every alternative misses, the fallback uses the atom condition
-in the last parser state.
+the generator rule can consume a comprehension. If every
+alternative misses, the fallback uses the atom condition in
+the last parser state.
+
+`linked/Invoke.antt` follows the ordinary call through the
+argument cache. On a hit it stores the literal one-element
+argument slice and empty keywords. On a miss it uses
+`linked/CallRest.antt` and checks the closing parenthesis
+in the state returned by the argument parser. Both paths
+advance past the closing parenthesis after the two writes.
+The primary dispatcher still uses the absent-opener case.
 
 `linked/GeneratorCall.antt` compares `call_with_generator` and
 `t_primary_generator` at each comprehension level. After a match,
