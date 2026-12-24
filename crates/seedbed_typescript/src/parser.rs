@@ -30,6 +30,7 @@ mod qualified;
 mod reader;
 pub mod recursive;
 #[cfg(test)]
+#[path = "../tests/unit/parser/recursive_tests.rs"]
 mod recursive_tests;
 pub(crate) mod rule;
 mod signed;

@@ -40,12 +40,14 @@ mod conditional_type;
 mod constructor;
 mod constructor_word;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/container_cursor_tests.rs"]
 mod container_cursor_tests;
 mod control;
 #[cfg(test)]
 mod control_tests;
 mod cursor;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/cursor_tests.rs"]
 mod cursor_tests;
 mod declaration;
 mod declaration_ahead;
@@ -55,6 +57,7 @@ mod declarations;
 mod decorator;
 mod decorators;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/doc_stack_tests.rs"]
 mod doc_stack_tests;
 mod enumeration;
 #[cfg(test)]

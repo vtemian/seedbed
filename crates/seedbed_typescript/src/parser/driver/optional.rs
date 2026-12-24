@@ -316,4 +316,5 @@ pub(super) fn start(state: &Parser, q: Request) -> Step {
 }
 
 #[cfg(test)]
+#[path = "../../../tests/unit/parser/driver/optional/tests.rs"]
 mod tests;
