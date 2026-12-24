@@ -1,0 +1,91 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, refl, ◌≡◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close
+from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
+from Rattle.seedbed_typescript.specs.RuleBudget use bound
+from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.RunReplay use run
+from Rattle.seedbed_typescript.specs.CallReplay use read
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Stable, Answer, actual, persist
+from Rattle.seedbed_typescript.specs.Induction use agreement
+from Rattle.seedbed_typescript.specs.GenericParameter use Execution, Item, item, execution, bad-head, bad-tail, built
+from Rattle.seedbed_typescript.specs.GenericRules use TypeParameterHead
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind, current
+from Rattle.seedbed_typescript.specs.CompilerLookahead use genericClose, StartTypeParameters
+from Rattle.seedbed_typescript.specs.TerminalDriver use Answer as Terminal
+from Rattle.seedbed_typescript.specs.CompositionAt use next, stop
+from Rattle.seedbed_typescript.specs.GenericHeadDriver use Answer as Head, total as head
+from Rattle.seedbed_typescript.specs.ExpressionBudget use inputs
+from Rattle.seedbed_typescript.specs.FrameDriver use after
+from Rattle.seedbed_typescript.specs.DefaultDriver use parameter, Tail
+from Rattle.seedbed_typescript.specs.ConstraintReplay use tail
+use Rattle.seedbed_typescript.specs.GenericProof as proof
+use Rattle.seedbed_typescript.specs.ConstraintProof as constraints
+use Rattle.seedbed_typescript.specs.GenericReplay as replay
+
+plan : (cap : ℕ) (side : Bool) {mode : Bool} {a b : Parser} {r : Step} →
+    Execution cap mode a b r → proof.Item cap mode side a b r
+plan _ _ {b = b} (bad-head d) = (b, stop d, refl)
+plan cap true {b = b} (bad-tail d t) =
+    (b, next d (constraints.plan cap true t.0 (λ g n. agreement cap (t.1 g n))), refl)
+plan cap false {b = b} (bad-tail d t) = (b, next d (constraints.plan cap false t.0 t.1), refl)
+plan cap true {mode} (built d sub) = proof.success cap true mode d (λ g n. agreement cap (sub g n))
+plan cap false {mode} (built d sub) = proof.success cap false mode d sub
+
+lift : {lo hi : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    lo ≤ hi → Clear r → Execution lo mode a b r → Execution hi mode a b r
+lift _ _ (bad-head d) = bad-head (replay.head d)
+lift le clear (bad-tail d t) =
+    let moved = tail le clear t.0 in
+    let back = (read moved.1).0 in
+    bad-tail (replay.head d) (moved.0, λ g n. run le (t.1 g (back g n).0) (back g n).1)
+lift {b = b} le _ (built d sub) =
+    let moved = replay.parameter {b = b} le d in
+    let back = (read moved.1).0 in
+    built moved.0 (λ g n. run le (sub g (back g n).0) (back g n).1)
+
+abbrev pub Domain : Parser → Type 0
+Domain a = Kind a.token.kind × ¬ (a.token.kind ≡ genericClose)
+
+pub active : {a : Parser} → State a → StartTypeParameters a.generator a.in_async a.token.kind → Domain a
+active cur start = (current cur.0, grind only (start))
+
+abbrev pub Spec : Bool → Parser → Rule
+Spec mode a cap = Item cap mode a
+
+pub unique : (mode : Bool) (a : Parser) → Domain a → Determined (Spec mode a)
+unique mode a h cap b r d c s other =
+    proof.item cap mode a b c r s (plan cap true (execution cap h d)) (plan cap false (execution cap h other))
+
+pub move : (mode : Bool) (a : Parser) → Domain a → Replay (Spec mode a)
+move mode a h cap hi b r d clear le = item hi h (lift le clear (execution cap h d))
+
+complete : (mode : Bool) (a q : Parser) (cap : ℕ) → Domain a → TypeParameterHead cap a q (Ok tt) →
+    Terminal cap (Tail cap mode) q → Answer (Spec mode a) cap
+complete mode a q cap h d (b, Err e, bad, end) =
+    (b, Err e, item cap h (bad-tail d bad), end.2)
+complete mode a q cap h d (y, Ok _, child, _) =
+    (close (mark a) 169 y, Ok tt, item cap h (built (q, y, h.1, d, child.0, refl) child.1), tt)
+
+finish : (mode : Bool) (a : Parser) (cap : ℕ) → Domain a → Ready cap 6 a →
+    Head cap a → Answer (Spec mode a) cap
+finish mode a cap h _ (b, Err e, d, done) =
+    (b, Err e, item cap h (bad-head d), done.2)
+finish mode a cap h cur (q, Ok _, d, done) =
+    let ready : Ready cap 6 q = after a q cur done (grind) in
+    let pre = (inputs cap (cost cap 3 q)).1 in
+    complete mode a q cap h d (parameter cap mode q ready (pre.0.1, pre.1))
+
+pub answer : (mode : Bool) (a : Parser) (cap : ℕ) → Domain a → Ready cap 6 a → Answer (Spec mode a) cap
+answer mode a cap h cur = finish mode a cap h cur (head cap a cur.0)
+
+pub result : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} → Domain a → Execution cap mode a b r →
+    Verified (Spec mode a) cap b r (Ready cap 6 a)
+result {cap} {mode} {a} h d =
+    actual (Spec mode a) (unique mode a h) (move mode a h) (item cap h d) (answer mode a cap h)
+
+pub total : (mode : Bool) (a : Parser) → Domain a → State a →
+    (b : Parser) × (r : Step) × Clear r × Stable (Spec mode a) (bound a) b r
+total mode a h cur =
+    let d = answer mode a (bound a) h (cur, grind) in
+    (d.0, d.1, d.3, persist (Spec mode a) (unique mode a h) (move mode a h) d.2 d.3)

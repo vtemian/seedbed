@@ -15,12 +15,12 @@ modifiers : {lo hi : ℕ} {a p : Parser} {seen : Bool} → GenericPrefix lo a p 
 modifiers (start-generic test) = start-generic test
 modifiers (add-modifier pre d flag advance) = add-modifier (modifiers pre) d flag advance
 
-head : {lo hi : ℕ} {a b : Parser} {r : Step} → TypeParameterHead lo a b r → TypeParameterHead hi a b r
+pub head : {lo hi : ℕ} {a b : Parser} {r : Step} → TypeParameterHead lo a b r → TypeParameterHead hi a b r
 head (invalid-generic test stop more) = invalid-generic test stop more
 head (stalled-generic pre d stuck e) = stalled-generic (modifiers pre) d stuck e
 head (generic-name pre test id) = generic-name (modifiers pre) test id
 
-parameter : {lo hi : ℕ} {mode : Bool} {a b : Parser} → lo ≤ hi → (d : TypeParameter lo mode a b) →
+pub parameter : {lo hi : ℕ} {mode : Bool} {a b : Parser} → lo ≤ hi → (d : TypeParameter lo mode a b) →
     (u : TypeParameter hi mode a b) × Carries (GenericTailCalls lo d.4) (GenericTailCalls hi u.4)
 parameter h d =
     let moved = tail h tt d.4 in

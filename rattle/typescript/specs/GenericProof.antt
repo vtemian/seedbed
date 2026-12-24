@@ -75,15 +75,15 @@ head _ _ _ _ _ (sigs.generic-name x l id) (sigs.stalled-generic y u le e) =
 head _ _ _ _ _ (sigs.generic-name x l i) (sigs.generic-name y u j) =
     same (rewind x (done l i)).1 (rewind y (done u j)).1
 
-abbrev Item : Bool → Clause
+abbrev pub Item : Bool → Clause
 Item flag mode a b r = (x : Parser) × Then Head (constraints.Tail flag) mode a x r × Finish (mark a) 169 x b r
 
-item : (flag : Bool) → Agrees (Item flag)
+pub item : (flag : Bool) → Agrees (Item flag)
 item flag a b c r s l u =
     body.finish (mark a) 169 {x = l.0} {y = u.0} {b = b} {c = c} {r = r} {s = s} l.2 u.2
         (bind {f = Head} {g = constraints.Tail flag} head (constraints.agree flag) a l.0 u.0 r s l.1 u.1)
 
-success : (mode flag : Bool) {p x : Parser} → (d : TypeParameter flag p x) →
+pub success : (mode flag : Bool) {p x : Parser} → (d : TypeParameter flag p x) →
     ((g : Goal) → Need (GenericTailCalls d.4) g → Evidence mode g) → Item flag mode p x (Ok tt)
 success mode _ d child = (d.1, next d.3 (constraints.plan mode d.4 child), d.5)
 
