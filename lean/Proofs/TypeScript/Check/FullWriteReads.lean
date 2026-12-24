@@ -58,7 +58,7 @@ theorem symbol_spec (all : Complete src file) (incoming : At src file node n) (q
 private theorem unary_eq (t : Tag) : unary t = ok (t.view == .prefixUnaryExpression) := by
   cases t <;> rfl
 
-private theorem postfix_eq (t : Tag) : postfix t = ok (t.view == .postfixUnaryExpression) := by
+private theorem postfix_eq (t : Tag) : «postfix» t = ok (t.view == .postfixUnaryExpression) := by
   cases t <;> rfl
 
 private theorem change_eq (t : token.TokenKind) : «change» (some t) =

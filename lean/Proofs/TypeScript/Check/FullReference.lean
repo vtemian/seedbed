@@ -31,7 +31,7 @@ private theorem classify_spec {info : Header} (hdr : HeaderRel info n)
   cases Full.ReferenceCheck.access n.kind <;> cases n.flags.optionalChain <;>
     apply (WP.spec_ok _).mpr <;> intro opt <;> cases opt <;> rfl
 
-theorem base_spec (all : Complete src x) (node : At src x h n) :
+theorem base_spec {h : Handle} {n : Full.Node} (all : Complete src x) (node : At src x h n) :
     base x h ⦃ r => ∀ opt, r.fault opt = n.badReference opt ⦄ := by
   rw [base, base_loop.eq_def]
   apply WP.spec_bind (all.header node)
@@ -40,7 +40,7 @@ theorem base_spec (all : Complete src x) (node : At src x h n) :
   cases on : Full.ReferenceCheck.wrapped n.kind with
   | false => exact classify_spec hdr on
   | true =>
-    simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    simp only [↓reduceIte]
     apply WP.spec_bind (roles.first_spec (key := 10#usize) (role := "expression") all node rfl)
     intro inner rel
     obtain ⟨m, hm, eq, lt⟩ := Full.ReferenceCheck.descend n on
@@ -85,7 +85,7 @@ theorem iteration_eq (t : Tag) : iteration t = ok t.view.iterationBinding := by
 
 private theorem expression_eq (t : Tag) :
     expression t = ok (Full.LoopCheck.expression t.view) := by
-  cases t <;> rfl
+  cases t <;> simp only [expression, Std.bind_ok] <;> rfl
 
 theorem check_loop_target_using (src : Slice U8) (all : Complete (specSource src) x)
     (node : At (specSource src) x h n) (env : Full.CheckEnv)

@@ -11,7 +11,7 @@ private theorem literal_eq (t : Tag) : literal t = ok t.view.literalPattern := b
   cases t <;> rfl
 
 private theorem candidate_eq (t : Tag) : candidate t = ok (Full.WriteCheck.candidate t.view) := by
-  cases t <;> rfl
+  cases t <;> simp only [candidate, Std.bind_ok] <;> rfl
 
 private theorem array_part_eq (t : Tag) :
     array_part t = ok (t.view == .arrayLiteralExpression || t.view == .spreadElement) := by
@@ -42,8 +42,10 @@ private theorem eligible_spec (all : Complete src file) (incoming : At src file 
     | false => exact (WP.spec_ok _).mpr rfl
     | true =>
       apply WP.spec_bind (symbol_spec all incoming .Equal)
-      rintro _ rfl
-      cases Full.WriteCheck.symbol Test.Equal.view n <;> exact (WP.spec_ok _).mpr rfl
+      intro b good
+      change b = Full.WriteCheck.symbol .equal n at good
+      rw [← good]
+      cases b <;> exact (WP.spec_ok _).mpr rfl
 
 private theorem selected_spec (all : Complete src file) (incoming : At src file node n)
     (stack : (projection src file).Path s fs) :
@@ -62,23 +64,28 @@ private theorem selected_spec (all : Complete src file) (incoming : At src file 
     | some seen hr =>
       apply WP.spec_bind (all.header seen)
       rintro _ ⟨owner, rfl, rel⟩
-      simp only [Full.WriteCheck.selected, binary_eq, rel.tag, Std.bind_ok]
+      rw [Full.WriteCheck.selected]
+      dsimp only
+      rw [binary_eq, rel.tag, Std.bind_ok]
       cases parent.kind == .binaryExpression with
       | true =>
-        simp only [↓reduceIte, site.role_eq hr 72#usize "left" rfl, Std.bind_ok,
+        rw [ite_eq_left rfl, site.role_eq hr 72#usize "left" rfl, Std.bind_ok, ite_eq_left rfl,
           Full.WriteCheck.direct]
         cases key == "left" with
         | false => exact (WP.spec_ok _).mpr rfl
         | true =>
           apply WP.spec_bind (all.header incoming)
           rintro _ ⟨info, rfl, hdr⟩
-          simp only [literal_eq, hdr.tag, Std.bind_ok, Bool.true_and]
+          dsimp only
+          rw [literal_eq, hdr.tag, Std.bind_ok, Bool.true_and]
           cases n.kind.literalPattern
-          · exact symbol_spec all seen .Any
-          · exact symbol_spec all seen .Compound
+          · rw [ite_eq_right Bool.false_ne_true, Std.bind_ok]
+            exact symbol_spec all seen .Any
+          · rw [ite_eq_left rfl, Std.bind_ok]
+            exact symbol_spec all seen .Compound
       | false =>
-        simp only [Bool.false_eq_true, ↓reduceIte, nested_eq hr rel.tag, Std.bind_ok,
-          Bool.and_assoc]
+        rw [ite_eq_right Bool.false_ne_true, nested_eq hr rel.tag, Std.bind_ok, ite_eq_right Bool.false_ne_true,
+          Bool.and_assoc, Bool.and_assoc]
         cases Full.WriteCheck.nested ⟨parent, key⟩ with
         | false => exact (WP.spec_ok _).mpr rfl
         | true =>

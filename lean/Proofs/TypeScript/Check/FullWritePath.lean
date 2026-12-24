@@ -22,7 +22,8 @@ def Step.view : Step → Full.WriteCheck.Step
 
 private theorem route_spec (t : Tag) :
     route t ⦃ r => r.view = Full.WriteCheck.route t.view ⦄ := by
-  cases t <;> exact (WP.spec_ok _).mpr rfl
+  cases t <;> simp only [route, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
+    exact (WP.spec_ok _).mpr rfl
 
 private theorem object_eq (t : Tag) :
     object t = ok (t.view == .objectLiteralExpression) := by
@@ -87,6 +88,7 @@ private theorem assigned_loop_spec (all : Complete src file)
         cases parent.kind == .objectLiteralExpression with
         | false => exact (WP.spec_ok _).mpr rfl
         | true =>
+          simp only [↓reduceIte]
           step as ⟨j, hj⟩
           rw [← hj]
           exact assigned_loop_spec all path j false
@@ -105,7 +107,7 @@ private theorem assigned_loop_spec (all : Complete src file)
     rw [List.drop_eq_nil_of_le (by scalar_tac)]
     cases need <;> exact (WP.spec_ok _).mpr rfl
 termination_by (Full.CheckCursor.path fs).length - i.val
-decreasing_by scalar_decr_tac
+decreasing_by all_goals scalar_decr_tac
 
 theorem assigned_spec (all : Complete src file) (path : (projection src file).Path s fs) :
     assigned file s ⦃ r => r = Full.assignmentPath (Full.CheckCursor.path fs) ⦄ := by
