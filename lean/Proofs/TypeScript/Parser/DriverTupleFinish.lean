@@ -38,7 +38,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head)
   saved : head.saved = s.log.live
   bounds : head.start.val ≤ head.inner.pos.val ∧ head.inner.pos.val ≤ src.spec.bytes.length
   fields : Matches src.spec t head.start head.shape pre
-  tokens : ∀ stop, t.log.tokens.map specToken = s.log.tokens.map specToken ++ (first stop).tokens
+  tokens : ∀ stop, trace.view t.log.entries = trace.view s.log.entries ++ (first stop).observed
 
 abbrev read (src : reader.Input) (head : Head) (ctx : Initial.Context) :=
   nodeRun src.spec head.inner.depth.val head.shape.rule ctx head.inner.pos.val
@@ -76,7 +76,7 @@ theorem Ready.finish_spec (a : Ready src s t head ctx pre first)
     (u : full.Parser) (item : full.Parsed) (value : Full.Node) (tr : Initial.Derivation)
     (more : full.Extends t u) (rel : full.NodeRel src.spec u item value item.span.stop.val)
     (advance : head.inner.pos.val ≤ item.span.stop.val)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     finish u head item ⦃ next out => Delivers src (head.inner.depth.val + 1)
       (cursorPost src head.inner.pos.val s (pre.apply ctx head.inner.pos.val first (.hit value item.span.stop.val tr)))
       next out ⦄ := by
@@ -94,7 +94,7 @@ theorem Ready.finish_cursor_spec (a : Ready src s t head ctx pre first)
     (u : full.Parser) (item : cursor.Read) (value : Full.Node) (tr : Initial.Derivation)
     (more : full.Extends t u) {stop : Nat}
     (valid : item.Valid src.spec head.inner.pos.val u value stop)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     (do let (next, out) ← finish u head item.node
         let k ← cursor.carry next item.stop
         ok (k, out)) ⦃ next out => Delivers src (head.inner.depth.val + 1)

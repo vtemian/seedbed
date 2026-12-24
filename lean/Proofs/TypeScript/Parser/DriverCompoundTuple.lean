@@ -14,7 +14,7 @@ theorem tuple_spec (src : reader.Input) (s t : full.Parser) (head : list.Head) (
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live) (ext : full.Extends s t)
     (valid : head.Valid src.spec t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (bound : src.spec.bytes.length - items.span.stop < fuel) :
     tuple src t head ⦃ next u => Delivers src (depth + 1) (nodePost src s
       (Initial.prependReply first (Full.tupleTail src.spec ctx (tupleChild src ctx depth)
@@ -88,7 +88,7 @@ theorem tuple_spec (src : reader.Input) (s t : full.Parser) (head : list.Head) (
         · simp only [failed, Std.bind_ok]
           erw [WP.spec_ok]
           exact Delivers.done ⟨ext.trans more, Or.inl size⟩
-        step with trace.Trace.trace_push_spec u.log x more.2.1 as ⟨r, log, hp⟩
+        step with trace.Trace.push_entries u.log x more.2.1 as ⟨r, log, hp⟩
         rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, added⟩
         · simp only [failed, Std.bind_ok, WP.spec_ok]
           exact Delivers.done ⟨ext.trans more,

@@ -41,7 +41,7 @@ private theorem members_spec (src : reader.Input) (s t u : full.Parser) (q : ful
     (ctx : Initial.Context) (left : token.Token) (r : Reply)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ [left]) (lo : left.span.start.val ≤ left.span.stop.val)
+    (ht : t.log.entries = s.log.entries ++ [trace.blank left]) (lo : left.span.start.val ≤ left.span.stop.val)
     (bound : left.span.stop.val ≤ src.spec.bytes.length)
     (post : dispatch.StagePost (dispatch.MembersValue src.spec) t r u
       (innerRun .Literal src.spec q.depth.val ctx left.span.stop.val)) :
@@ -84,7 +84,7 @@ private theorem members_spec (src : reader.Input) (s t u : full.Parser) (q : ful
     apply Delivers.done
     refine dispatch.StagePost.prepend grow ?_ Full.compoundClose_committed
       Full.compoundClose_settled closed
-    simp [tokens, ht, Initial.Derivation.append]
+    simp [tokens, ht]
 
 theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f : Form)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -111,7 +111,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f 
       simp only [ite_eq_right hl, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left hl, Bool.false_eq_true, ↓reduceIte, trace.Trace.checkpoint, Std.bind_ok]
-    step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log left h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩

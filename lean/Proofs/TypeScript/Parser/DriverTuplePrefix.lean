@@ -17,7 +17,7 @@ private theorem marker_spec {src : Source} (s : full.Parser) (ctx : Initial.Cont
       ((r = .Err .TooLarge ∧ (U32.max < t.nodes.val.length ∨ Usize.max ≤ t.log.slots.val.length)) ∨
         ∃ id, r = .Ok id ∧
           full.resolveOptional (full.decode src t.nodes.val) id = some ((tok.map specToken).map node) ∧
-          t.log.tokens.map specToken = s.log.tokens.map specToken ++ (tok.map specToken).toList) ⦄ := by
+          trace.view t.log.entries = trace.view s.log.entries ++ Full.HintReport.bare ((tok.map specToken).toList)) ⦄ := by
   cases tok with
   | none =>
     rw [marker, WP.spec_ok]
@@ -92,7 +92,7 @@ theorem prefix_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     exact ⟨all, size⟩
   simp only [Std.bind_ok]
-  step with trace.Trace.trace_push_spec v.log l.colon last.2.1 as ⟨r, log, hp⟩
+  step with trace.Trace.push_entries v.log l.colon last.2.1 as ⟨r, log, hp⟩
   rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
   · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     exact ⟨all, Or.inr (hmax ▸ (show v.log.live.val ≤ v.log.slots.val.length from last.2.1))⟩

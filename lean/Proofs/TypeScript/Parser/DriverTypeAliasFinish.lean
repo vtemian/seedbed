@@ -20,7 +20,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (lead : type_declaratio
   children : Children src lead.q.depth.val
   ext : full.Extends s t
   valid : lead.Valid src.spec s lead.q t v lead.pos.val
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t u : full.Parser} {lead : type_declaration.Lead}
     {ctx : Initial.Context} {v : Token × Full.Node} {first : Initial.Derivation}
@@ -28,10 +28,10 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : type_declaration.Lea
 
 theorem Ready.grow (h : Ready src s t lead ctx v first)
     (more : full.Extends t u) {next : Initial.Derivation}
-    (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ next.tokens) :
+    (seen : trace.view u.log.entries = trace.view t.log.entries ++ next.observed) :
     Ready src s u lead ctx v (first.append next) :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children,
-    h.ext.trans more, h.valid.grow more, by simp [seen, h.tokens, Initial.Derivation.append]⟩
+    h.ext.trans more, h.valid.grow more, by simp [seen, h.tokens]⟩
 
 def Resolved (src : reader.Input) (t : full.Parser) (params : Option full.Items)
     (ps : Option Full.Delimited) : Prop :=
@@ -92,6 +92,6 @@ theorem finish_spec (h : Ready src s t tail.lead ctx v first)
     rw [hit]
     apply Delivers.done
     exact ⟨grow.trans bigger, _, _, _, rfl, ⟨item, rfl, rel⟩,
-      by simp [log, seen, h.tokens, Initial.Derivation.append]⟩
+      by simp [log, seen, h.tokens]⟩
 
 end seedbed_typescript.parser.driver.type_alias

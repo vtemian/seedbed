@@ -15,7 +15,7 @@ private theorem close_items (src : reader.Input) (s t : full.Parser) (head : lis
     (depth : Nat) (hm : ctx.mode = specMode t.mode) (hc : head.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (valid : head.Valid src.spec t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     close src t (.Tuple, head.context) head.start head.items ⦃ next u =>
       Delivers src (depth + 1) (nodePost src s (Initial.prependReply first
         (Full.compoundClose .tuple src.spec ctx head.start.val items items.span.stop)))
@@ -33,7 +33,7 @@ def TupleLoop (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
   ∀ (t : full.Parser) (head : list.Head) (items : Initial.Items Full.Node)
     (first : Initial.Derivation), head.context = full.project ctx → head.depth.val = depth →
     head.saved = s.log.live → full.Extends s t → head.Valid src.spec t items →
-    t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens →
+    trace.view t.log.entries = trace.view s.log.entries ++ first.observed →
     src.spec.bytes.length - items.span.stop < fuel →
     tuple src t head ⦃ next u => Delivers src (depth + 1) (nodePost src s
       (Initial.prependReply first (Full.tupleTail src.spec ctx (tupleChild src ctx depth)
@@ -45,7 +45,7 @@ theorem element_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
     (hm : ctx.mode = specMode t.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live) (ext : full.Extends s t)
     (valid : head.Valid src.spec t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (bound : src.spec.bytes.length - items.span.stop < fuel + 1)
     (recur : TupleLoop src s ctx depth fuel) :
     Delivers src (depth + 1) (nodePost src s (Initial.prependReply first
@@ -110,9 +110,9 @@ theorem element_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
       obtain ⟨next, last, marks, entry,
         ⟨saved', start', depth', context', trailing, stop', ok⟩, log⟩ := post
       have remaining := Full.commaEntry_remaining progress hi bound hit entry
-      have history : out.log.tokens.map specToken =
-          s.log.tokens.map specToken ++ (first.append (tr.append marks)).tokens := by
-        simp [log, tokens, ht, Initial.Derivation.append]
+      have history : trace.view out.log.entries =
+          trace.view s.log.entries ++ (first.append (tr.append marks)).observed := by
+        simp [log, tokens, ht]
       have probe : after.context.type_probe = ctx.flags.typeProbe := by rw [context', hc]; rfl
       rw [entry]
       simp only [Full.bind_prepend, Full.prependReply_append, trailing, probe]
