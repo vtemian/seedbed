@@ -18,7 +18,9 @@ theorem record_at_spec {s : full.Parser} {src : Source} {x : token.Token}
     {v : Full.Node} {c : full.Context} {k : full.Kind} {marks : List Initial.Mark}
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (hd : full.decodeNode src (full.decode src s.nodes.val) ⟨x.span, c, k⟩ = some v)
-    (hs : v.span = specSpan x.span) :
+    (hs : v.span = specSpan x.span)
+    (quiet : Initial.Derivation.observed ⟨[specToken x], marks⟩ =
+      Full.HintReport.atom (specToken x) := by rfl) :
     (do
       let (r, t) ← primary.record s c x k
       let cf ← core.result.Result.Insts.CoreOpsTry.branch r
@@ -29,7 +31,7 @@ theorem record_at_spec {s : full.Parser} {src : Source} {x : token.Token}
           (full.Parsed × Usize) (core.convert.FromSame error.ParseError) residual
         ok (e, t)) ⦃ r out => full.AtPost src s r out
           (.hit v x.span.stop.val ⟨[specToken x], marks⟩) ⦄ := by
-  apply WP.spec_bind (primary.record_spec (x := x) (marks := marks) h h32 hd hs)
+  apply WP.spec_bind (primary.record_spec (x := x) (marks := marks) h h32 hd hs quiet)
   rintro ⟨r, t⟩ ⟨ext, post⟩
   cases r with
   | Err e =>
@@ -48,7 +50,8 @@ theorem signed_tail_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.C
     (pos : Nat) (owner : Rule) (label : String) (value : Full.Node)
     (hd : full.decodeNode (specSource src.src) (full.decode (specSource src.src) s.nodes.val)
       ⟨sign.span, full.project ctx, kind⟩ = some value)
-    (hs : value.span = specSpan sign.span) :
+    (hs : value.span = specSpan sign.span)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     signed_tail src s (full.project ctx) sign (kind, required) ⦃ r out =>
       full.AtPost (specSource src.src) s r out (Full.Read.signedTailReply src.spec ctx pos
         owner label (specToken sign) (specTokenKind required) value) ⦄ := by
@@ -85,12 +88,12 @@ theorem signed_tail_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.C
       cases hit
       simp only [core.result.Result.Insts.CoreOpsTry.branch]
       have hv := ext.2.1
-      step with trace.Trace.trace_push_spec t.log next hv as ⟨r, log, hl⟩
+      step with trace.Trace.push_entries t.log next hv as ⟨r, log, hl⟩
       rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv', _, ht⟩
       · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from hv))⟩
       · simp only [Std.bind_ok, WP.spec_ok]
         refine ⟨ext.trans (full.Extends.append_log hv' ht), _, _, _, rfl, ⟨rfl, rfl, rel.2⟩, ?_⟩
-        simp [ht, tokens]
+        simp [ht, tokens, quiet.1, quiet.2]
 
 end seedbed_typescript.parser.signed

@@ -62,13 +62,13 @@ private theorem modifier_spec (src : reader.Input) (s : full.Parser) (q : full.R
       by_cases hp : (specToken x).kind = .plus
       · simp only [ite_eq_left hp, ← required_kind]
         refine signed_tail_spec src s ctx x .PlusToken (required readonly) hm h h32
-          q.pos.val (Full.modifierRule readonly) "plus" _ ?_ rfl
+          q.pos.val (Full.modifierRule readonly) "plus" _ ?_ rfl (by cases readonly <;> decide)
         erw [full.decodeNode, ite_eq_left hb]; rfl
       simp only [ite_eq_right hp]
       by_cases hn : (specToken x).kind = .minus
       · simp only [ite_eq_left hn, ← required_kind]
         refine signed_tail_spec src s ctx x .MinusToken (required readonly) hm h h32
-          q.pos.val (Full.modifierRule readonly) "minus" _ ?_ rfl
+          q.pos.val (Full.modifierRule readonly) "minus" _ ?_ rfl (by cases readonly <;> decide)
         erw [full.decodeNode, ite_eq_left hb]; rfl
       · simp only [ite_eq_right hn, WP.spec_ok]
         exact ⟨.refl h, rfl, rfl⟩
