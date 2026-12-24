@@ -8,12 +8,10 @@ import-time-config
 indirection
 log-arguments
 named-intermediates
-names
 nested-sequences
 no-coercion
 one-liners
 owned-literals
-private-names
 process-starts
 record-shapes
 route-modules

@@ -265,7 +265,7 @@ mod tests {
         let root = project(
             "refused",
             &[
-                ("a.py", b"def f(): pass\n"),
+                ("a.py", b"def run(): pass\n"),
                 ("b.py", b"def g(): pass\nx = = 1\n"),
             ],
         );
@@ -276,7 +276,7 @@ mod tests {
         assert_eq!(
             rows(&report),
             [
-                "a.py:1:1: functions: f",
+                "a.py:1:1: functions: run",
                 "b.py:2:1: syntax-error: invalid syntax",
             ]
         );

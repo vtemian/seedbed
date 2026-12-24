@@ -1,0 +1,4 @@
+1:14: name q is a single letter; say what it holds
+1:20: name _r is a single letter; say what it holds
+4:3: name z is a single letter; say what it holds
+5:1: name a_handler welds a single letter or digit onto a word; spell it out

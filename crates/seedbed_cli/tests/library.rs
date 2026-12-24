@@ -101,7 +101,7 @@ mod tests {
 
     #[test]
     fn json_escapes_the_message_and_path_and_carries_the_code() {
-        let root = project("json", "", &[("é\"\\.py", "def f(): pass\n")]);
+        let root = project("json", "", &[("é\"\\.py", "def load(): pass\n")]);
         let ran = ran(
             &root,
             &[&QUOTING, &FUNCTIONS],
@@ -111,7 +111,7 @@ mod tests {
         assert_eq!(
             ran.out,
             concat!(
-                r#"{"rule":"functions","path":"é\"\\.py","line":1,"column":1,"message":"function f","code":"F999"}"#,
+                r#"{"rule":"functions","path":"é\"\\.py","line":1,"column":1,"message":"function load","code":"F999"}"#,
                 "\n",
                 r#"{"rule":"quoting","path":"é\"\\.py","line":1,"column":1,"message":"say \"é😀\" \\ tab\there\nnext\r\u0008\u000c\u0001\u001f"#,
                 "\u{7f}\"}\n",
@@ -121,7 +121,7 @@ mod tests {
 
     #[test]
     fn a_text_row_stays_on_one_line_and_is_read_back_from_the_baseline() {
-        let root = project("text", "", &[("a.py", "x = 1\n")]);
+        let root = project("text", "", &[("a.py", "value = 1\n")]);
         let shown = ran(&root, &[&QUOTING], &["check"]);
         assert_eq!(shown.out.lines().count(), 1, "{}", shown.out);
         assert_eq!(ran(&root, &[&QUOTING], &["baseline"]).status, Status::Clean);
@@ -151,26 +151,27 @@ mod tests {
 
     #[test]
     fn allow_tables_apply_before_the_baseline() {
-        let tables = "[tool.seedbed.allow.functions]\n\"a.py::f\" = \"needed\"\n";
+        let tables = "[tool.seedbed.allow.functions]\n\"a.py::load\" = \"needed\"\n";
         let root = project(
             "allow",
             tables,
-            &[("a.py", "def f(): pass\ndef g(): pass\n")],
+            &[("a.py", "def load(): pass\ndef save(): pass\n")],
         );
         let found = ran(&root, &[&FUNCTIONS], &["check"]);
-        assert_eq!(found.out, "a.py:2:1: functions: function g\n");
+        assert_eq!(found.out, "a.py:2:1: functions: function save\n");
         assert_eq!(
             ran(&root, &[&FUNCTIONS], &["baseline"]).status,
             Status::Clean
         );
         let baseline = fs::read_to_string(root.join("seedbed/baseline.json")).expect("written");
-        assert!(!baseline.contains("function f"), "{baseline}");
+        assert!(!baseline.contains("function load"), "{baseline}");
     }
 
     #[test]
     fn a_fault_in_an_allow_table_is_never_recorded() {
-        let tables = "[tool.seedbed.allow.functions]\n\"a.py::gone\" = \"x\"\n\"a.py::f\" = \"\"\n";
-        let root = project("fault", tables, &[("a.py", "def f(): pass\n")]);
+        let tables =
+            "[tool.seedbed.allow.functions]\n\"a.py::gone\" = \"x\"\n\"a.py::fill\" = \"\"\n";
+        let root = project("fault", tables, &[("a.py", "def fill(): pass\n")]);
         let recorded = ran(&root, &[&FUNCTIONS], &["baseline", "--force"]);
         assert_eq!(recorded.status, Status::Findings);
         assert!(recorded.err.contains("pyproject.toml"), "{}", recorded.err);
@@ -178,18 +179,18 @@ mod tests {
         assert_eq!(checked.status, Status::Findings);
         assert_eq!(
             checked.out,
-            "a.py:0:0: functions: allow entry `a.py::f` has no reason\n\
+            "a.py:0:0: functions: allow entry `a.py::fill` has no reason\n\
              a.py:0:0: functions: allow entry `a.py::gone` matches no finding; delete it\n"
         );
         let part = ran(&root, &[&FUNCTIONS], &["check", "a.py"]);
         assert_eq!(
             part.out,
-            "a.py:0:0: functions: allow entry `a.py::f` has no reason\n"
+            "a.py:0:0: functions: allow entry `a.py::fill` has no reason\n"
         );
         assert!(!part.err.contains("change it"), "{}", part.err);
         let covering = ran(&root, &[&FUNCTIONS], &["check", "."]);
         assert_eq!(covering.out, checked.out);
-        fs::write(root.join("b.py"), "def g(): pass\n").expect("writable");
+        fs::write(root.join("b.py"), "def save(): pass\n").expect("writable");
         let mixed = ran(&root, &[&FUNCTIONS], &["check"]);
         assert!(
             mixed
@@ -202,7 +203,7 @@ mod tests {
 
     #[test]
     fn explicit_paths_keep_the_counts_of_project_rules() {
-        let root = project("whole", "", &[("a.py", "def f(): pass\n")]);
+        let root = project("whole", "", &[("a.py", "def load(): pass\n")]);
         assert_eq!(ran(&root, &[&WHOLE], &["baseline"]).status, Status::Clean);
         let before = fs::read_to_string(root.join("seedbed/baseline.json")).expect("written");
         let part = ran(&root, &[&WHOLE], &["check", "a.py"]);
@@ -236,19 +237,28 @@ mod tests {
             "forced_refused",
             "",
             &[
-                ("a.py", "def f(): pass\n"),
-                ("b.py", "def g(): pass\n"),
-                ("c.py", "def h(): pass\n"),
+                ("a.py", "def load(): pass\n"),
+                ("b.py", "def save(): pass\n"),
+                ("c.py", "def close(): pass\n"),
             ],
         );
         assert_eq!(ran(&root, &[&WHOLE], &["baseline"]).status, Status::Clean);
-        fs::write(root.join("a.py"), "def f(): pass\ndef f(): pass\n").expect("writable");
+        fs::write(root.join("a.py"), "def load(): pass\ndef load(): pass\n").expect("writable");
         fs::write(root.join("c.py"), "x = = 1\n").expect("writable");
         ran(&root, &[&WHOLE], &["baseline", "--force"]);
         let baseline = fs::read_to_string(root.join("seedbed/baseline.json")).expect("written");
-        assert!(baseline.contains("\"a.py::function f\": 1"), "{baseline}");
-        assert!(baseline.contains("\"b.py::function g\": 1"), "{baseline}");
-        assert!(baseline.contains("\"c.py::function h\": 1"), "{baseline}");
+        assert!(
+            baseline.contains("\"a.py::function load\": 1"),
+            "{baseline}"
+        );
+        assert!(
+            baseline.contains("\"b.py::function save\": 1"),
+            "{baseline}"
+        );
+        assert!(
+            baseline.contains("\"c.py::function close\": 1"),
+            "{baseline}"
+        );
     }
 
     #[test]
@@ -257,13 +267,13 @@ mod tests {
         let root = project(
             "allow_path",
             tables,
-            &[("a.py", "def f(): pass\n"), ("b.py", "x = 1\n")],
+            &[("a.py", "def load(): pass\n"), ("b.py", "value = 1\n")],
         );
         let found = ran(&root, &[&QUOTING, &FUNCTIONS], &["check"]);
         assert_eq!(
             found.out,
             "a.py:0:0: functions: allow entry `a.py` matches no finding; delete it\n\
-             a.py:1:1: functions: function f\n\
+             a.py:1:1: functions: function load\n\
              b.py:0:0: quoting: allow entry `b.py` has no reason\n\
              gone.py:0:0: quoting: allow entry `gone.py` matches no finding; delete it\n"
         );
@@ -272,7 +282,7 @@ mod tests {
     #[test]
     fn an_allow_entry_is_filed_under_a_path_that_holds_two_colons() {
         let tables = "[tool.seedbed.allow.functions]\n\"a::b.py::gone\" = \"x\"\n";
-        let root = project("allow_colons", tables, &[("a::b.py", "x = 1\n")]);
+        let root = project("allow_colons", tables, &[("a::b.py", "value = 1\n")]);
         let found = ran(&root, &[&FUNCTIONS], &["check"]);
         assert_eq!(
             found.out,
@@ -284,13 +294,13 @@ mod tests {
 
     #[test]
     fn a_refused_file_skips_the_project_rules_and_keeps_their_counts() {
-        let tables = "[tool.seedbed.allow.whole]\n\"a.py::g\" = \"x\"\n[tool.seedbed.allow.functions]\n\"a.py::gone\" = \"x\"\n";
+        let tables = "[tool.seedbed.allow.whole]\n\"a.py::save\" = \"x\"\n[tool.seedbed.allow.functions]\n\"a.py::gone\" = \"x\"\n";
         let root = project(
             "refused_project",
             tables,
             &[
-                ("a.py", "def f(): pass\ndef g(): pass\n"),
-                ("b.py", "x = 1\n"),
+                ("a.py", "def load(): pass\ndef save(): pass\n"),
+                ("b.py", "value = 1\n"),
             ],
         );
         let rules: [&'static Rule; 2] = [&WHOLE, &FUNCTIONS];
@@ -326,7 +336,7 @@ mod tests {
         let root = project(
             "refused_record",
             "",
-            &[("a.py", "def f(): pass\n"), ("b.py", "x = = 1\n")],
+            &[("a.py", "def load(): pass\n"), ("b.py", "x = = 1\n")],
         );
         let recorded = ran(&root, &[&WHOLE], &["baseline"]);
         assert!(
@@ -428,7 +438,7 @@ mod tests {
         let root = project(
             "allow_refused",
             tables,
-            &[("a.py", "x = = 1\n"), ("b.py", "x = 1\n")],
+            &[("a.py", "x = = 1\n"), ("b.py", "value = 1\n")],
         );
         let fault = "allow entry `a.py` excuses nothing: a refused file cannot be allowed";
         let expected = format!(
@@ -442,7 +452,7 @@ mod tests {
         assert_eq!(checked.out, expected);
         assert_eq!(ran(&root, &[], &["baseline"]).status, Status::Findings);
         assert_eq!(ran(&root, &[], &["check"]).out, expected);
-        fs::write(root.join("a.py"), "x = 1\n").expect("writable");
+        fs::write(root.join("a.py"), "value = 1\n").expect("writable");
         let fixed = ran(&root, &[], &["check", "a.py"]);
         assert_eq!(fixed.status, Status::Findings);
         assert_eq!(fixed.out, format!("a.py:0:0: syntax-error: {fault}\n"));
@@ -457,7 +467,7 @@ mod tests {
 
     #[test]
     fn line_separators_and_bidirectional_controls_are_escaped() {
-        let root = project("separators", "", &[("a.py", "x = 1\n")]);
+        let root = project("separators", "", &[("a.py", "value = 1\n")]);
         let checked = ran(&root, &[&SEPARATING], &["check"]);
         assert_eq!(
             checked.out,
