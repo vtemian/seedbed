@@ -11,7 +11,7 @@ structure ImportHints where
 def ImportHints.merge (a b : ImportHints) : ImportHints :=
   ⟨a.dynamic || b.dynamic, a.importMeta || b.importMeta⟩
 
-private def deferCall (src : Source) (mode : Mode) (stop : Nat) : Bool :=
+def deferCall (src : Source) (mode : Mode) (stop : Nat) : Bool :=
   match Initial.scan src stop .normal mode with
   | .error _ => false
   | .ok token => token.kind == .leftParen || token.kind == .less
@@ -24,7 +24,7 @@ def Node.importHints (src : Source) (mode : Mode) : Node → ImportHints
     else { importMeta := true }
   | _ => {}
 
-private def importDot (pos : Nat) : List Token → Bool
+def importDot (pos : Nat) : List Token → Bool
   | [] | [_] => false
   | a :: b :: rest =>
     (a.kind == .kwImport && b.kind == .dot && b.span.start == pos) || importDot pos (b :: rest)
