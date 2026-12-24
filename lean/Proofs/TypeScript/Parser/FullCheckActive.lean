@@ -26,7 +26,10 @@ theorem check.dialect.check_jsx_check_spec (src : Slice U8) {x : source_file.Sou
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
     (incoming : check_view.At (specSource src) x h n) (path : List Full.Ancestor) :
-    check.dialect.check_jsx_check src x h ⦃ r => r.Rel f.env ⟨n, path⟩ ⦄ :=
+    check.dialect.check_jsx_check src x h ⦃ r =>
+      r.duplicate.map specSpan = Full.DialectCheck.duplicate.run f.env ⟨n, path⟩ ∧
+      r.empty.map specSpan = Full.DialectCheck.empty.run f.env ⟨n, path⟩ ∧
+      r.comma.map specSpan = Full.DialectCheck.comma.run f.env ⟨n, path⟩ ⦄ :=
   check.dialect.check_jsx_check_using src (check_view.complete_file valid) incoming f.env rfl path
 
 theorem check.dialect.check_angle_check_spec {src : Source} {x : source_file.SourceFile}
@@ -52,7 +55,13 @@ theorem check.tuple.check_tuple_check_spec {src : Source} {x : source_file.Sourc
     {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
     (valid : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
     (incoming : check_view.At src x h n) (path : List Full.Ancestor) :
-    check.tuple.check_tuple_check x h ⦃ r => r.Rel f.env ⟨n, path⟩ ⦄ :=
+    check.tuple.check_tuple_check x h ⦃ r =>
+      r.required.map specSpan = Full.TupleCheck.required.run f.env ⟨n, path⟩ ∧
+      r.repeated.map specSpan = Full.TupleCheck.repeated.run f.env ⟨n, path⟩ ∧
+      r.after_rest.map specSpan = Full.TupleCheck.afterRest.run f.env ⟨n, path⟩ ∧
+      r.optional_rest.map specSpan = Full.TupleCheck.optional.run f.env ⟨n, path⟩ ∧
+      r.trailing.map specSpan = Full.TupleCheck.trailing.run f.env ⟨n, path⟩ ∧
+      r.misplaced.map specSpan = Full.TupleCheck.misplaced.run f.env ⟨n, path⟩ ⦄ :=
   check.tuple.check_tuple_check_using (check_view.complete_file valid) incoming f.env path
 
 theorem parser.full.checked.full_check_candidates_spec (src : Slice U8)
