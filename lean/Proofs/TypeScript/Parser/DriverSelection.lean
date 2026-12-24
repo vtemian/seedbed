@@ -16,12 +16,13 @@ private theorem select_ref {src : reader.Input} {s : full.Parser} {q : full.Requ
     (ih : Children src q.depth.val) (hm : ctx.mode = specMode s.mode)
     (hc : EntryContext src.spec s (rule.decode k) q.context ctx) (h : s.log.Valid)
     (rest : ∀ t : full.Parser, ctx.mode = specMode t.mode → t.log.Valid →
-      retry q next ⦃ step => Delivers src (q.depth.val + 1) (childPost src q.pos.val k t tail) step t ⦄) :
+      retry q next ⦃ step => Delivers src (q.depth.val + 1) (childPost src q.pos.val k t tail) step t ⦄)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     Delivers src (q.depth.val + 1) (childPost src q.pos.val k s
       (Initial.choiceReply (Initial.markReply owner label q.pos.val
         (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           (rule.decode k) ctx q.pos.val)) tail)) (.Call k q (.Retry q next)) s := by
-  apply Delivers.choice (ih s q k ctx rfl hm hc h)
+  apply Delivers.choice (quiet := quiet) (ih s q k ctx rfl hm hc h)
   intro t ext _
   exact rest t (hm.trans (congrArg specMode ext.1.symm)) ext.2.1
 
