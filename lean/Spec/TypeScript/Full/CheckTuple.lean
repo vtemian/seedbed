@@ -2,20 +2,20 @@ import Spec.TypeScript.Full.CheckSuite
 
 namespace Spec.TypeScript.Full
 
-private def restMember (n : Node) : Bool :=
+def restMember (n : Node) : Bool :=
   n.kind == .restType || (n.kind == .namedTupleMember && n.hasRole "dotDotDotToken")
 
-private def restWrapper : Node → Bool
+def restWrapper : Node → Bool
   | .mk _ .typeOperator (.token .kwReadonly _ _) _ => true
   | n => n.kind == .parenthesizedType || restMember n
 
-private def arrayRest (n : Node) : Bool :=
+def arrayRest (n : Node) : Bool :=
   n.kind == .arrayType || n.children.attach.any fun x =>
     (if n.kind == .tupleType then restMember x.val else restWrapper n) && arrayRest x.val
 termination_by sizeOf n
 decreasing_by exact Node.child_lt x.property
 
-private def tupleOrder : Bool → Bool → List Node → Option (Alternative .tuple_check × Span)
+def tupleOrder : Bool → Bool → List Node → Option (Alternative .tuple_check × Span)
   | _, _, [] => none
   | seenOptional, seenRest, n :: tail => do
     if n.kind == .optionalType || (n.kind == .namedTupleMember && n.hasRole "questionToken") then
@@ -29,11 +29,11 @@ private def tupleOrder : Bool → Bool → List Node → Option (Alternative .tu
       if seenOptional then return (⟨"required", by decide⟩, n.span)
       tupleOrder seenOptional seenRest tail
 
-private def optionalRest (_ : CheckEnv) (v : Visit) : Option Span := do
+def optionalRest (_ : CheckEnv) (v : Visit) : Option Span := do
   guard (v.node.kind == .namedTupleMember && restMember v.node && v.node.hasRole "questionToken")
   return v.node.span
 
-private def tupleIssue (_ : CheckEnv) (v : Visit) : Option (Alternative .tuple_check × Span) := do
+def tupleIssue (_ : CheckEnv) (v : Visit) : Option (Alternative .tuple_check × Span) := do
   let n := v.node
   if n.kind == .tupleType then
     tupleOrder false false n.children
