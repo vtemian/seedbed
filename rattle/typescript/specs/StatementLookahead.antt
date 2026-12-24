@@ -14,6 +14,9 @@ use Rattle.seedbed_typescript.specs.Goals as goals
 use Rattle.seedbed_typescript.specs.CompilerStatements as ts
 use Rattle.seedbed_typescript.specs.VariableLookahead as variables
 use Rattle.seedbed_typescript.specs.VariableResult as checked
+use Rattle.seedbed_typescript.specs.DirectVariable cap as entry
+use Rattle.seedbed_typescript.specs.DirectResult as result
+use Rattle.seedbed_typescript.specs.VariableBoundary cap as boundary
 use Rattle.seedbed_typescript.specs.DeclarationLookahead as decl
 
 abbrev pub Variable : Parser → Type 0
@@ -127,9 +130,19 @@ choose _ _ _ _ (inr d) calls = plain d.0 (ordinary d) (calls _ refl)
 abbrev pub Verdict : Bool → Parser → Parser → Step → Type 0
 Verdict file a b r =
     (cap ≤ a.depth → r ≡ Err (depth-limit a) × b ≡ a) ×
-    (a.depth < cap → Choice file (enter a) (child b r) r)
+    (a.depth < cap → Choice file (enter a) (child b r) r) ×
+    result.Whole cap a b r
+
+pub validate : (file : Bool) (a b : Parser) (r : Step) →
+    (cap ≤ a.depth → r ≡ Err (depth-limit a) × b ≡ a) →
+    (a.depth < cap → (d : Branch file (enter a) (child b r) r) ×
+        ((g : Goal) → Call {file = file} d g → Run g)) → Verdict file a b r
+validate file a b r limit branches =
+    (limit, λ room. choose file (enter a) (child b r) r (branches room).0 (branches room).1,
+     result.conclude cap file a b r limit (λ guard room. boundary.forward
+        (entry.select file (enter a) (child b r) r guard (branches room).0 (branches room).1)))
 
 pub run : {file : Bool} {a b : Parser} {r : Step} →
     Run (goals.statement file a b r) → Verdict file a b r
 run {file} {a} {b} {r} (node d next) =
-    (d.0.0.0, λ room. choose file (enter a) (child b r) r (d.2 room) (λ g h. next g (room, h)))
+    validate file a b r d.0.0.0 (λ room. (d.2 room, λ g h. next g (room, h)))

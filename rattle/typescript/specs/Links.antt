@@ -581,8 +581,8 @@ satisfy (inr ordinary) g eq = rw eq ordinary.1
 pub statement-choice : {file : Bool} {a b : Parser} {r : Step} →
     (256 ≤ a.depth → r ≡ Err (depth-limit a) × b ≡ a) → Selected file a b r → dispatch-test.Verdict file a b r
 statement-choice {file} {a} {b} {r} limit call =
-    (limit, λ room. dispatch-test.choose file (enter a) (forms.child b r) r
-        (branch {file = file} (call room)) (satisfy {file = file} (call room)))
+    dispatch-test.validate file a b r limit
+        (λ room. (branch {file = file} (call room), satisfy {file = file} (call room)))
 
 pub checked-choice : {a b : Parser} {r : Step} → Choice false a b r → forms.Derive forms.choice a b r
 checked-choice (inl (inl basic)) = forms.specialized (inl basic.0)

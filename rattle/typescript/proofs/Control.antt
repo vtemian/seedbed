@@ -522,3 +522,45 @@ pub parser-statement-expression_statement-returns-clause-compiler :
     needs.parser-statement-expression_statement-returns-clause-compiler-goal
 parser-statement-expression_statement-returns-clause-compiler known =
     name-test.result (parser-statement-expression_statement-returns-clause-derivation known)
+
+pub parser-statement-parse_statement-returns-in_err-parse_block-clause-choice :
+    needs.parser-statement-parse_statement-returns-in_err-parse_block-clause-choice-goal
+parser-statement-parse_statement-returns-in_err-parse_block-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (grind with_elements)
+
+pub parser-statement-parse_statement-returns-in_err-parse_for-clause-choice :
+    needs.parser-statement-parse_statement-returns-in_err-parse_for-clause-choice-goal
+parser-statement-parse_statement-returns-in_err-parse_for-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (grind with_elements)
+
+pub parser-statement-parse_statement-returns-in_err-parse_switch-clause-choice :
+    needs.parser-statement-parse_statement-returns-in_err-parse_switch-clause-choice-goal
+parser-statement-parse_statement-returns-in_err-parse_switch-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (grind with_elements)
+
+pub parser-statement-parse_statement-returns-in_err-parse_try-clause-choice :
+    needs.parser-statement-parse_statement-returns-in_err-parse_try-clause-choice-goal
+parser-statement-parse_statement-returns-in_err-parse_try-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (grind with_elements)
+
+pub parser-statement-parse_statement-returns-in_err-parse_control-clause-choice :
+    needs.parser-statement-parse_statement-returns-in_err-parse_control-clause-choice-goal
+parser-statement-parse_statement-returns-in_err-parse_control-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (grind with_elements)
+
+pub parser-statement-parse_statement-returns-in_err-parse_jump-clause-choice :
+    needs.parser-statement-parse_statement-returns-in_err-parse_jump-clause-choice-goal
+parser-statement-parse_statement-returns-in_err-parse_jump-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (grind with_elements)
+
+pub parser-statement-parse_statement-returns-in_err-parse_declaration-3-clause-choice :
+    needs.parser-statement-parse_statement-returns-in_err-parse_declaration-3-clause-choice-goal
+parser-statement-parse_statement-returns-in_err-parse_declaration-3-clause-choice known =
+    links.statement-choice {file = known.args.file} {a = known.args.p.old} {b = known.args.p.new}
+        (grind) (grind with_elements)
