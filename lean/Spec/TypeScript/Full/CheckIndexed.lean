@@ -24,7 +24,7 @@ private theorem issued (active : CheckMask) (env : CheckEnv) (v : Visit) (checks
   | cons p ps ih =>
     cases ok : active p.1.rule p.1.alternative.val <;>
       cases hit : p.1.run env v <;>
-      simp [SyntaxCheck.issue, issueEnabled, hit, ok, List.filter_cons] at ih ⊢ <;> exact ih
+      simp [SyntaxCheck.issue, issueEnabled, hit, ok] at ih ⊢ <;> exact ih
 
 private theorem distribute {α β : Type} (f : α → List β) (keep : β → Bool) (xs : List α) :
     (xs.flatMap f).filter keep = xs.flatMap (fun x => (f x).filter keep) := by
@@ -65,7 +65,7 @@ theorem indexed_correct (checks : RankedChecks) (env : CheckEnv) (root : Node) :
   rw [Visit.reduce_eq, Visit.walk_singleton]
   calc
     _ = (indexedIssues checks env root).foldl recordIssue none := by
-      simp only [indexedIssues, List.foldl_flatMap, one, visitBest]
+      simp only [indexedIssues, List.foldl_flatMap, one]
       rfl
     _ = _ := fold_issues _ none
 
@@ -103,6 +103,7 @@ theorem checkActive_minimum {active : CheckMask} {env : CheckEnv} {root : Node} 
 theorem checkActive_all {src : Source} {kind : FileKind} (f : SourceFile src kind) :
     checkActive (fun _ _ => true) f.env f.tree = f.check := by
   rw [checkActive_eq]
-  simp [issueEnabled, SourceFile.check, SourceFile.checkWith]
+  change firstIssue ((candidates syntaxChecks f.env f.tree).filter (fun _ => true)) = _
+  simp [SourceFile.check, SourceFile.checkWith]
 
 end Spec.TypeScript.Full
