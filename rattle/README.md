@@ -1474,7 +1474,8 @@ iteration of the primary loop, then through `left_recursive` and
 `parse_primary`. This permits successive attribute, call and
 subscript rounds under the conditions at each updated state.
 The opening atom and the final atom fallback both accept the display
-conditions for tuples, groups and lists. Induction on the remaining
+conditions for tuples, groups, lists, dictionaries and sets.
+Induction on the remaining
 rounds proves that the earlier restriction to non-delimiters suffices
 for this broader comparison as well.
 
@@ -1502,12 +1503,15 @@ allocation of the generators. The resulting node keeps both
 expressions from the initial pair.
 
 `linked/DisplayInput.antt` gives the expression shortcut a recursive
-condition for ordinary tuples, lists and groups. Their elements and
+condition for tuples, lists, groups, dictionaries and sets. Their elements and
 slice bounds can themselves contain displays. Each descent into an
 element uses the previous expression index. The comma loop retains
 that index while advancing through the remaining elements. A group
 tries `yield from` and ordinary `yield` before a named expression,
-using the parser state after each miss.
+using the parser state after each miss. An opening brace tries
+a dictionary, a set, a dictionary comprehension and a set
+comprehension in that order. Each retry uses the state left
+by the preceding miss at the same opening token.
 
 `linked/PrimaryEntry.antt` connects `parse_primary` to that loop.
 Only a fresh entry after descent requires the growth condition.

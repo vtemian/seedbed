@@ -67,20 +67,31 @@ mod _ (n : ℕ) (xs : List ℕ) where
               (n, (c.0, λ t miss. named n xs t (i + 1) m (c.1 t miss)))),
            λ t miss. (n, b.1 t miss)))
 
+  braces : (s : Parser) (i d : ℕ) → nested.Braces (inputs n) n xs s i d → choice.braces.1 xs s i d
+  braces s i d h seen =
+      let a = h seen in
+      ((n, a.0), λ t miss.
+        let b = a.1 t miss in
+        (λ m eq opener. names t (i + 1) m (b.0 m eq opener), λ u failed.
+          let c = b.1 u failed in
+          ((n, c.0), λ v last. (n, c.1 v last))))
+
   pub lift : (i d : ℕ) (s : Parser) → nested.Allowed (inputs n) n xs s i d → Allowed xs s i d
   lift i d s h b depth =
       let a = h b depth in
       (a.0, λ mid eq. parens mid i b (a.1 mid eq),
         (λ mid eq seen.
           let u = a.2 mid eq seen in
-          (λ m e opener. names mid (i + 1) m (u.0 m e opener), λ t miss. (n, u.1 t miss))), a.3)
+          (λ m e opener. names mid (i + 1) m (u.0 m e opener), λ t miss. (n, u.1 t miss))),
+        λ mid eq. braces mid i b (a.3 mid eq))
 
 mod _ (xs : List ℕ) (i d : ℕ) where
   allow : (s : Parser) → Basic xs s i d → Allowed xs s i d
   allow s h b depth =
       let a = h b depth in
       (a.0, λ mid eq seen. absurd (a.1 (grind only (eq, seen))),
-          λ mid eq seen. absurd (a.2 (grind only (eq, seen))), a.3)
+          λ mid eq seen. absurd (a.2 (grind only (eq, seen))),
+          λ mid eq seen. absurd (a.3 (grind only (eq, seen))))
 
   absent : (n : ℕ) (s : Parser) (j : ℕ) → Generator zero xs s j d → Generator n xs s j d
   absent zero s j h = h

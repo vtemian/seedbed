@@ -1471,8 +1471,11 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.parse_atom.ensures.display", proof)
         self.assertIn("known.atom_parenthesized-found.ensures.display (ready.1", proof)
         self.assertIn("known.atom_bracketed-found.ensures.display (ready.2", proof)
-        self.assertIn("known.atom_braced-found.ensures.gate", proof)
-        for name in ("parse_genexp", "parse_listcomp"):
+        self.assertIn("known.atom_braced-found.ensures.display (ready.3", proof)
+        self.assertEqual(proof.count("known.parse_dict-found.ensures.display ready.0 ready.1"), 7)
+        self.assertEqual(proof.count("known.parse_set-found.ensures.display"), 5)
+        self.assertEqual(proof.count("known.parse_dictcomp-found.ensures.comprehension ready.0 ready.1"), 3)
+        for name in ("parse_genexp", "parse_listcomp", "parse_setcomp"):
             self.assertEqual(proof.count(f"known.{name}.ensures.comprehension ready.0 ready.1"), 1)
             self.assertNotIn(f"known.{name}.ensures.opening", proof)
         self.assertEqual(proof.count("known.parse_group-found.ensures.edge"), 3)

@@ -168,6 +168,10 @@ def attach(target, paths, signature):
 
 def choices(target, paths, signature, choice):
     def attempt(child, fallback):
+        if child in ("parse_dict", "parse_dictcomp"):
+            label = "display" if child == "parse_dict" else "comprehension"
+            invoke = f"(λ ready. known.{child}-found.ensures.{label} ready.0 ready.1)"
+            return choice(child, fallback, invoke)
         label = "edge" if child == "parse_group" else "display"
         if module == "pattern":
             label += " level"
@@ -176,6 +180,7 @@ def choices(target, paths, signature, choice):
     for name, result, children in (
         ("atom_parenthesized", "Parens", ("parse_tuple", "parse_group", "parse_genexp")),
         ("atom_bracketed", "Brackets", ("parse_list", "parse_listcomp")),
+        ("atom_braced", "Braces", ("parse_dict", "parse_set", "parse_dictcomp", "parse_setcomp")),
         ("parse_sequence_pattern", "Sequence", ("bracket_sequence", "parenthesized_sequence")),
     ):
         if result == "Sequence":

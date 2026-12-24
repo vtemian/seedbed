@@ -1,10 +1,11 @@
 from Prim.Native.Nat use ℕ, ◌+◌
-from ml.Proofs.Parser.TotalA use atom_parenthesized-eq_def, atom_bracketed-eq_def
+from ml.Proofs.Parser.TotalA use atom_parenthesized-eq_def, atom_bracketed-eq_def, atom_braced-eq_def
 from ml.Proofs.Parser.TotalB use parse_sequence_pattern-eq_def
 from ml.SeedbedPython.FunsPart023 use atom_parenthesized
 from ml.SeedbedPython.FunsPart024 use atom_bracketed, parse-tuple, parse-group, parse-genexp, parse-list, parse-listcomp,
+    atom_braced, parse-dict, parse-set, parse-dictcomp, parse-setcomp,
     parse_sequence_pattern, bracket_sequence, parenthesized_sequence, parse-atom
-from ml.SeedbedPython.Types use TokenKind-lpar-con as par, TokenKind-lsqb-con as sqb
+from ml.SeedbedPython.Types use TokenKind-lpar-con as par, TokenKind-lsqb-con as sqb, TokenKind-lbrace-con as brace
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -14,7 +15,8 @@ from Rattle.seedbed_python.specs.Atom use Paths, parse_given, first, round_given
 from Rattle.seedbed_python.specs.AtomGate use Supported
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact
 use Rattle.seedbed_python.specs.Comprehension as comp
-from Rattle.seedbed_python.specs.DisplayRules use parse_tuple_plan, parse_list_plan, bracket_sequence_plan,
+use Rattle.seedbed_python.specs.DictDisplay as dictionary
+from Rattle.seedbed_python.specs.DisplayRules use parse_tuple_plan, parse_list_plan, parse_set_plan, bracket_sequence_plan,
     parenthesized_sequence_plan
 from Rattle.seedbed_python.specs.EdgeRules use parse_group-plan
 from Rattle.seedbed_python.specs.ExpressionEntry use inputs
@@ -66,6 +68,12 @@ abbrev pub brackets : Node
 brackets = guard sqb (alt word_code project.tree-NodeId parse-list parse_list_plan.1
     (leaf word_code project.tree-NodeId parse-listcomp (fallback comp.list)))
 
+abbrev pub braces : Node
+braces = guard brace (alt word_code project.tree-NodeId parse-dict (fallback (λ P. dictionary.plan P.0))
+    (alt word_code project.tree-NodeId parse-set parse_set_plan.1
+    (alt word_code project.tree-NodeId parse-dictcomp (fallback comp.dict)
+        (leaf word_code project.tree-NodeId parse-setcomp (fallback comp.set)))))
+
 abbrev pub sequence : Domain → Node
 sequence C = depth word_code project.tree-NodeId
     (alt word_code project.tree-NodeId bracket_sequence (bracket_sequence_plan C).1
@@ -76,6 +84,9 @@ Parens = Claim word_code project.tree-NodeId atom_parenthesized parens.1
 
 abbrev pub Brackets : Evidence
 Brackets = Claim word_code project.tree-NodeId atom_bracketed brackets.1
+
+abbrev pub Braces : Evidence
+Braces = Claim word_code project.tree-NodeId atom_braced braces.1
 
 abbrev pub Sequence : Domain → Evidence
 Sequence C = Claim word_code project.tree-NodeId parse_sequence_pattern (sequence C).1
@@ -90,6 +101,11 @@ pub choose_brackets : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Native
 choose_brackets = prove word_code project.tree-NodeId atom_bracketed brackets
     (λ j src s p b. atom_bracketed-eq_def src s p b j)
 
+pub choose_braces : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    braces.2 xs old new i d r → Braces xs old new i d r
+choose_braces = prove word_code project.tree-NodeId atom_braced braces
+    (λ j src s p b. atom_braced-eq_def src s p b j)
+
 pub choose_sequence : (C : Domain) (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     (sequence C).2 xs old new i d r → Sequence C xs old new i d r
 choose_sequence C = prove word_code project.tree-NodeId parse_sequence_pattern (sequence C)
@@ -99,7 +115,7 @@ abbrev pub Allowed : Domain
 Allowed xs old i d = (n : ℕ) → n + 1 ≡ d → Supported old i n ×
     ((mid : Parser) → mid.tokens ≡ old.tokens → parens.1 xs mid i n) ×
     ((mid : Parser) → mid.tokens ≡ old.tokens → brackets.1 xs mid i n) ×
-    (¬ Has old.tokens i rt.Lbrace)
+    ((mid : Parser) → mid.tokens ≡ old.tokens → braces.1 xs mid i n)
 
 abbrev pub Atom : Evidence
 Atom = Claim word_code project.tree-NodeId parse-atom Allowed

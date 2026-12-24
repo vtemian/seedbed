@@ -98,7 +98,7 @@ def atom(target, paths, header, args, choice, *, display=False):
             needed = f"(grind only (ready.{n}, {frames}))"
         child = children[n]
         proof = f"known.{child}-found.ensures.gate {needed}"
-        if display and n in (1, 2):
+        if display and n:
             mid = f"known.borrow-{children[n - 1]}.new"
             proof = f"known.{child}-found.ensures.display (ready.{n} {mid} (grind only ({frames})))"
         suffix = f"-{n + 1}" if n else ""
