@@ -143,6 +143,7 @@ pub mod AnnotationProduction
 pub mod InitializerProduction
 pub mod VariableResult
 pub mod ModifiedVariable
+pub mod DirectVariable
 pub mod ModifiedResult
 pub mod CompilerEvidence
 pub mod EnumRules
