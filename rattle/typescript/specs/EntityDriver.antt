@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.Grammar use mark, close, issue
 from Rattle.seedbed_typescript.specs.ModuleBindings use
     EntityHead, AfterDot, EntityRight, Qualified, EntityPrefix, Entity, simple, qualified,
     head-error, dot-angle, right-error, entity-stalled, entity-end
-from Rattle.seedbed_typescript.specs.RawDriver use look
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.MovementDriver use skip, emit
 from Rattle.seedbed_typescript.specs.DepthRoom use State
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
@@ -42,7 +42,7 @@ head strict missing a safe cur =
 
 pub after-dot : (a : Parser) → AfterDot a true ⊎ AfterDot a false
 after-dot a =
-    let t = look a.source.now a.token.end in
+    let t = doc.ahead a a.token.end in
     let k = cond t.1 0 t.0.kind in
     let candidate = a.line ≡ true × 80 ≤ a.token.kind in
     let cases : ¬ candidate ⊎ (candidate × k < 80) ⊎ (candidate × 80 ≤ k) = grind in

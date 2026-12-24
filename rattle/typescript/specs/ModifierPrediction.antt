@@ -4,7 +4,6 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declara
 from Rattle.seedbed_typescript.specs.Prediction use Default, Export, ExportTarget, Target, ModifierKind, Modifier
 from Rattle.seedbed_typescript.specs.ModifierRules 256 use ModifierWithConst, InMode, flags, Noted
 use Rattle.seedbed_typescript.specs.DocScan as doc
-from Rattle.seedbed_typescript.specs.RawDriver use look
 from Rattle.seedbed_typescript.specs.MovementDriver use nth
 from Rattle.seedbed_typescript.specs.PredictionDriver use flag
 
@@ -79,7 +78,7 @@ with-const p =
     let cases : (p.token.kind ≡ 87) ⊎ ¬ (p.token.kind ≡ 87) = grind in
     elim cases [
       | inl kw ↦
-          let t = look p.source.now p.token.end in
+          let t = doc.ahead p p.token.end in
           let k = cond t.1 0 t.0.kind in
           let d = flag (Target k) (grind only (kw)) in
           (d.0, (λ _. (k, (t.0, t.1, t.2, refl), d.1), λ bad. absurd (bad kw)))

@@ -8,7 +8,6 @@ from Rattle.seedbed_typescript.specs.Prediction use
     DeclAction, Declaration, decl-end
 from Rattle.seedbed_typescript.specs.MovementDriver use nth, skip
 use Rattle.seedbed_typescript.specs.DocScan as doc
-from Rattle.seedbed_typescript.specs.RawDriver use look
 from Rattle.seedbed_typescript.specs.VariableRules use Head
 from Rattle.seedbed_typescript.specs.StatementEntry use Misplaced, ImportFollower, Restricted, Invalid
 
@@ -147,7 +146,7 @@ misplaced cap p =
     let k = p.token.kind in
     let x = nth p 1 in
     let d = declaration p in
-    let t = look p.source.now p.token.end in
+    let t = doc.ahead p p.token.end in
     let s = cond t.1 0 t.0.kind in
     let test = λ (bad : Bool).
         (k ≡ 102 → ((bad ≡ false) ↔ ImportFollower cap x.0)) ×

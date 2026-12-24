@@ -4,6 +4,8 @@ from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnos
 from Rattle.seedbed_typescript.specs.Grammar use mark, last, Step, Skip, Expect, Emit, close, Reject
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Entry, EntryMode
 from Rattle.seedbed_typescript.specs.Prediction use Nth, ContextName
+use Rattle.seedbed_typescript.specs.DocScan as doc
+from Rattle.seedbed_typescript.specs.LookProof use unique
 from Rattle.seedbed_typescript.specs.Lexeme use Look
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, typed, unless, guarded, provided
 
@@ -14,8 +16,13 @@ AliasType a b r =
     (¬ (a.token.kind ≡ 141) → Entry a b r)
 
 abbrev pub SameLine : Parser → ℕ → Type 0
-SameLine a k = (t : Token) × (line : Bool) × Look a.source.now a.token.end t line ×
+SameLine a k = (t : Token) × (line : Bool) × doc.Ahead a a.token.end t line ×
     k ≡ cond line 0 t.kind
+
+pub unchanged : {a : Parser} {k : ℕ} {u : Token} {line : Bool} →
+    SameLine a k → Look a.source.now a.token.end u line → k ≡ cond line 0 u.kind
+unchanged (_, _, (_, doc.plain seen _), answer) raw = grind only (unique seen raw, answer)
+unchanged (_, _, (_, doc.starred seen hit _), answer) raw = grind only (unique seen raw, hit.1, answer)
 
 abbrev pub AfterDot : Parser → Bool → Type 0
 AfterDot a missing =

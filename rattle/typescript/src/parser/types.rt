@@ -75,7 +75,7 @@ pub(super) fn parse_return_annotation(p: &mut Parser) -> Step
 pub(super) fn peek_same_line(p: &Parser) -> usize
     ensures prediction { ty.SameLine p.now result }
 {
-    let (next, line) = significant(p.source, p.token.end);
+    let (next, line, _) = p.scan_at(p.token.end);
     if line { UNKNOWN } else { next.kind }
 }
 
@@ -1605,6 +1605,18 @@ mod tests {
             p.doc = true;
             assert!(super::is_index_signature(&p));
         }
+    }
+
+    #[test]
+    fn doc_trivia_preserves_same_line_restrictions() {
+        let mut p = parser(b"x\n* is T");
+        p.doc = true;
+        assert_eq!(p.nth(1), super::IS_KW);
+        assert_eq!(super::peek_same_line(&p), super::UNKNOWN);
+        assert!(!super::predicate_prefix(&p));
+        let mut p = parser(b"x /*ok*/ is T");
+        p.doc = true;
+        assert!(super::predicate_prefix(&p));
     }
 
     #[test]

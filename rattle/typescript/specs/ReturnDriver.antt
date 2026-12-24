@@ -9,7 +9,7 @@ from Rattle.seedbed_typescript.specs.AnnotationRules cap use
     SameLine, Predicate, Return, ReturnCalls, ordinary, missing-is, rejected-type, predicate, AnnotationMode,
     Subject, SubjectError, Asserted, Assertion, AssertionCalls, bad-subject, bare, bad-type, asserted
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, Goal, Need, node, annotation
-from Rattle.seedbed_typescript.specs.RawDriver use look
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.MovementDriver use emit
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, State
 from Rattle.seedbed_typescript.specs.TypeDriver cap use Entry, Entries, Annotated
@@ -22,7 +22,7 @@ use Rattle.seedbed_typescript.specs.TerminalDriver as token
 
 pub same-line : (a : Parser) → (k : ℕ) × SameLine a k
 same-line a =
-    let t = look a.source.now a.token.end in
+    let t = doc.ahead a a.token.end in
     (cond t.1 0 t.0.kind, (t.0, t.1, t.2, refl))
 
 pub prefix : (a : Parser) → (b : Bool) × Predicate a b
