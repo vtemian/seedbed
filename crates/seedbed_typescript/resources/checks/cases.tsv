@@ -43,6 +43,10 @@ type_operator/type_operator_check__13.ts	ts	variable_declaration.binding	type_op
 type_operator/type_operator_check__14.ts	ts	variable_declaration.binding	type_operator_check.variable	pass
 type_operator/type_operator_check__15.tsx	tsx	variable_declaration.binding	type_operator_check.variable	16:29
 type_operator/type_operator_check__16.tsx	tsx	variable_declaration.binding	type_operator_check.variable	pass
+type_operator/type_operator_check__17.ts	ts	variable_declaration.binding	type_operator_check.constant	4:7
+type_operator/type_operator_check__18.ts	ts	variable_declaration.binding	type_operator_check.constant	pass
+type_operator/type_operator_check__19.tsx	tsx	variable_declaration.binding	type_operator_check.constant	4:7
+type_operator/type_operator_check__20.tsx	tsx	variable_declaration.binding	type_operator_check.constant	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
