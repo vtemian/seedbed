@@ -13,11 +13,11 @@ private theorem named_eq (k : token.TokenKind) :
     show specTokenKind .KwThis = .kwThis by rfl, show specTokenKind .KwNew = .kwNew by rfl]
   by_cases first : specTokenKind k = .kwThis <;> simp [first]
 
-private theorem starts_spec (src : Slice U8) (mode : token.Mode) (ctx : Initial.Context)
+private theorem starts_spec (src : reader.Input) (mode : token.Mode) (ctx : Initial.Context)
     (first : token.Token) (hm : ctx.mode = specMode mode)
-    (hp : first.span.stop.val ≤ (specSource src).length) :
+    (hp : first.span.stop.val ≤ src.spec.bytes.length) :
     starts src mode (full.project ctx) first ⦃ r =>
-      r = Full.jsdocLead (specSource src) ctx (specToken first) ⦄ := by
+      r = Full.jsdocLead src.spec ctx (specToken first) ⦄ := by
   simp only [starts, kind_eq, Std.bind_ok, decide_eq_true_eq, Full.jsdocLead,
     show (specToken first).kind = specTokenKind first.kind by rfl,
     show specTokenKind .LeftParen = .leftParen by rfl,
@@ -31,11 +31,12 @@ private theorem starts_spec (src : Slice U8) (mode : token.Mode) (ctx : Initial.
   by_cases hl : specTokenKind first.kind = .leftParen
   · simp only [ite_eq_left hl]
     exact type_ahead.ahead_spec src mode ctx first hm hp
-  simp [hl, type_ahead.starts_eq, WP.spec_ok, Full.typeLeadAt, Full.parenthesizedTypeLead,
+  simp [hl, type_ahead.starts_eq src mode ctx first true hm, WP.spec_ok, Full.typeLeadAt,
+    Full.parenthesizedTypeLead,
     show (specToken first).kind = specTokenKind first.kind by rfl,
     show (specTokenKind first.kind == .rightParen) = false from beq_eq_false_iff_ne.mpr hr]
 
-private theorem typed_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem typed_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     Delivers src (q.depth.val + 1) (nodePost src s (.fail (Full.jsdocPending q.depth.val)))
@@ -43,15 +44,15 @@ private theorem typed_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   apply Delivers.forward_failure (q := q) (ctx := ctx) ih hm hc h
   exact Full.jsdocPending_run (extra := Full.driverRules) rfl
 
-theorem parameter_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem parameter_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     parameter src s.mode q ⦃ next => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .jsdoc_parameter ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_jsdoc_parameter _ rfl rfl, Full.jsdocParameterIssue]
   unfold parameter
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -65,7 +66,7 @@ theorem parameter_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       show (specToken first).span.stop = first.span.stop.val by rfl]
     by_cases hn : specTokenKind first.kind = .kwThis ∨ specTokenKind first.kind = .kwNew
     · simp only [ite_eq_left hn]
-      apply WP.spec_bind (scanner.scan_correct src first.span.stop .Normal s.mode)
+      apply WP.spec_bind (reader.scan_doc_spec src first.span.stop .Normal s.mode)
       intro next hi
       simp only [specGoal, ← hm] at hi
       rw [← hi]
@@ -83,7 +84,7 @@ theorem parameter_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         · simp only [ite_eq_right sep, ↓reduceIte, failed, WP.spec_ok]
           exact Delivers.done ⟨.refl h, rfl⟩
     simp only [ite_eq_right hn, hc]
-    apply WP.spec_bind (starts_spec src s.mode ctx first hm (primary.scanned_bounds (x := first) hs.symm).2)
+    apply WP.spec_bind (starts_spec src s.mode ctx first hm (reader.scanned_bounds (x := first) hs.symm).2)
     intro yes hy
     rw [← hy]
     cases yes
