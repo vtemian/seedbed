@@ -52,6 +52,7 @@ mod decorators;
 mod enumeration;
 #[cfg(test)]
 mod enumeration_tests;
+mod export_value;
 #[cfg(test)]
 mod expression_cursor_tests;
 mod expression_statement;
@@ -101,6 +102,7 @@ mod mapped_parameter;
 mod member;
 mod member_look;
 mod module_attributes;
+mod module_statement;
 mod named_signature;
 mod object_binding;
 mod object_data;
@@ -210,6 +212,10 @@ enum Next {
     ModuleAmbient,
     ModuleGlobal,
     TupleElement,
+}
+
+enum ModuleFrame {
+    ExportValue(module_statement::Lead, bool, usize),
 }
 
 enum TypeFrame {
@@ -333,6 +339,7 @@ enum Frame {
     Parameters(ParameterFrame),
     Statements(StatementFrame),
     Signatures(SignatureFrame),
+    Modules(ModuleFrame),
     Types(TypeFrame),
     Forward,
     Cut(usize, usize),
@@ -795,6 +802,8 @@ fn enter_types(
         Rule::Node(NodeRule::AssertClause) => module_attributes::assertion(src, state, inner),
         Rule::Node(NodeRule::ModuleAttributes) => module_attributes::start(src, state, inner),
         Rule::Node(NodeRule::ModuleSpecifier) => module_attributes::specifier(src, state, inner),
+        Rule::Node(NodeRule::ExportAssignment) => export_value::start(src, state, inner, true),
+        Rule::Node(NodeRule::ExportDefault) => export_value::start(src, state, inner, false),
         Rule::Node(NodeRule::AttributeEntry) => attribute_entry::start(src, state, inner),
         Rule::Node(NodeRule::ImportAttributes) => import_attributes::start(src, state, inner),
         Rule::Node(NodeRule::ImportTypeAttributes) => import_options::start(src, state, inner),
@@ -1138,11 +1147,20 @@ fn resume_member(src: &[u8], state: &mut Parser, frame: MemberFrame, reply: Repl
     }
 }
 
+fn resume_module(src: &[u8], state: &mut Parser, frame: ModuleFrame, reply: Reply) -> Step {
+    match frame {
+        ModuleFrame::ExportValue(lead, equals, pos) => {
+            export_value::resume(src, state, lead, (equals, pos), reply)
+        }
+    }
+}
+
 fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Classes(kind) => resume_class(src, state, kind, reply),
         Frame::Parameters(kind) => resume_parameter(src, state, kind, reply),
         Frame::Signatures(kind) => resume_signature(src, state, kind, reply),
+        Frame::Modules(kind) => resume_module(src, state, kind, reply),
         Frame::Types(kind) => resume_type(src, state, kind, reply),
         Frame::Statements(kind) => resume_statement(src, state, kind, reply),
         Frame::Forward => Step::Done(reply),

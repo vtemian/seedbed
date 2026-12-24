@@ -97,6 +97,8 @@ def driverRules : Rule → Bool
   | .assert_clause => true
   | .module_attributes => true
   | .module_specifier => true
+  | .export_assignment => true
+  | .export_default => true
   | .attribute_entry => true
   | .import_attributes => true
   | .import_type_attributes => true
