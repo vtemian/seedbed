@@ -36,7 +36,7 @@ fn position(file: &full::SourceFile, node: Handle, path: &Stack) -> io::Result<S
     let depth = path.depth();
     let edge = if let Some(frame) = path.ancestor(0) {
         let parent = span(file, frame.parent)?;
-        format!("[{parent},{}]", frame.rest.slot)
+        format!("[{parent},{},{}]", frame.rest.slot, frame.role.0)
     } else {
         String::from("null")
     };

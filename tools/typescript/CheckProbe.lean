@@ -1,5 +1,6 @@
 import Lean.Data.Json
 import Spec.TypeScript.Full.CheckIndexed
+import Spec.TypeScript.Full.CheckRoles
 import Spec.TypeScript.Lexical.Projection
 
 open Lean (Json toJson)
@@ -47,7 +48,8 @@ private def visitJson (v : Visit) : Json :=
     | [] => Json.null
     | p :: _ =>
       let slot := p.parent.kind.layout.findIdx fun s => s.name == p.role
-      .arr #[spanJson p.parent, toJson slot]
+      let key := CheckView.roleNames.findIdx fun r => r == p.role
+      .arr #[spanJson p.parent, toJson slot, toJson key]
   .arr #[spanJson v.node, toJson v.path.length, edge]
 
 private def result (active : CheckMask) (fixture : Bool) (src : Source) (kind : FileKind) : IO Json := do

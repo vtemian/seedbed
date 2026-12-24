@@ -196,6 +196,7 @@ ts-ast: ts-projection ts-grammar ts-scan-driver
 	node tools/typescript/compare_tree.mjs
 
 ts-checks: ts-projection ts-grammar ts-scan-driver
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Full.CheckRoles
 	node tools/typescript/compare_checks.mjs
 
 ts-limits: ts-projection ts-grammar ts-scan-driver
