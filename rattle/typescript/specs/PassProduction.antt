@@ -8,12 +8,24 @@ from Rattle.seedbed_typescript.specs.GoalConvergence use Verified, verified
 from Rattle.seedbed_typescript.specs.NestedFields use subrun
 from Rattle.seedbed_typescript.specs.FileRules use Prefix, empty, snoc, File, Start
 from Rattle.seedbed_typescript.specs.FileAgreement use Pass, pass, same-file
-from Rattle.seedbed_typescript.specs.Replay use Clear
+from Rattle.seedbed_typescript.specs.Replay use Clear, Ordinary
+from Rattle.seedbed_typescript.specs.RunReplay use run, trace
+from Rattle.seedbed_typescript.specs.RuleBudget use Stable, stable
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, Pending
 use Rattle.seedbed_typescript.specs.FileReplay as replay
 use Rattle.seedbed_typescript.specs.FileDriver as driver
 use Rattle.seedbed_typescript.specs.SettledDriver as settled
 use Rattle.seedbed_typescript.specs.StatementInduction as induction
+
+abbrev pub Replayed : {cap : ℕ} {g : Goal} → (d : Run cap g) → Ordinary g → Type 0
+Replayed {cap} {g} d ok =
+    (hi : ℕ) (le : cap ≤ hi) (k : Goal) → Visit hi g (run le d ok) k →
+        Visit cap g d k × Stable cap k × Verified hi k
+
+pub replayed : {cap : ℕ} {g : Goal} → (d : Run cap g) → (ok : Ordinary g) → Replayed d ok
+replayed d ok hi le k path =
+    let origin = trace le d ok k path in
+    (origin.0, stable (subrun origin.0) origin.1, verified (subrun path))
 
 abbrev Tree : {cap : ℕ} {g : Goal} → Run cap g → Type 0
 Tree {cap} {g} d = (k : Goal) → Visit cap g d k → Verified cap k
@@ -23,21 +35,21 @@ tree _ _ path = verified (subrun path)
 
 abbrev Before : {cap : ℕ} {a p : Parser} → Prefix cap a p → Type 0
 Before empty = ⊤
-Before (snoc pre item _) = Before pre × Tree item.1
+Before (snoc pre item _) = Before pre × Tree item.1 × Replayed item.1 tt
 
 before : {cap : ℕ} {a p : Parser} → (pre : Prefix cap a p) → Before pre
 before empty = tt
-before (snoc pre item _) = (before pre, tree item.1)
+before (snoc pre item _) = (before pre, tree item.1, replayed item.1 tt)
 
 abbrev pub Calls : {cap : ℕ} {a b : Parser} {r : Step} → File cap a b r → Type 0
 Calls {r = Ok _} (_, pre, _) = Before pre
-Calls {r = Err _} (_, pre, (_, inl bad)) = Before pre × Tree bad
-Calls {r = Err _} (_, pre, (_, inr stuck)) = Before pre × Tree stuck.0.1
+Calls {r = Err e} (_, pre, (_, inl bad)) = Before pre × Tree bad × ((ok : Clear {A = ⊤} (Err e)) → Replayed bad ok)
+Calls {r = Err _} (_, pre, (_, inr stuck)) = Before pre × Tree stuck.0.1 × Replayed stuck.0.1 tt
 
 pub calls : {cap : ℕ} {a b : Parser} {r : Step} → (d : File cap a b r) → Calls d
 calls {r = Ok _} (_, pre, _) = before pre
-calls {r = Err _} (_, pre, (_, inl bad)) = (before pre, tree bad)
-calls {r = Err _} (_, pre, (_, inr stuck)) = (before pre, tree stuck.0.1)
+calls {r = Err _} (_, pre, (_, inl bad)) = (before pre, tree bad, replayed bad)
+calls {r = Err _} (_, pre, (_, inr stuck)) = (before pre, tree stuck.0.1, replayed stuck.0.1 tt)
 
 abbrev pub Result : ℕ → Parser → Parser → Step → Type 0
 Result cap a b r =
