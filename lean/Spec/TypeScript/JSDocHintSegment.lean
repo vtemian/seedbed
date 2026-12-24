@@ -13,8 +13,9 @@ theorem Stable.scan {src : Source} {m : Mode} {entry : Option Nat} {p : Nat} {go
   · contradiction
   next packet read =>
     cases h
-    exact ⟨packet.star.toList, packet.raw, expand_read read,
-      (congrArg Span.stop packet.observable.2.1).symm⟩
+    refine ⟨packet.star.toList, packet.raw, ?_, (congrArg Span.stop packet.observable.2.1).symm⟩
+    change expandToken src (Reader.mk m entry).mode packet.logical = packet.tokens
+    exact expand_read read
 
 inductive Logical (src : Source) (mode : Mode) : Nat → Nat → List Token → Prop where
   | empty {p} : Logical src mode p p []

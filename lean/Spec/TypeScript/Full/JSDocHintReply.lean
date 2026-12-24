@@ -23,7 +23,7 @@ theorem StableReply.mark {α : Type} {src : Source} {mode : Mode} {a : Reply α}
   | fail => contradiction
   | hit v q tr =>
     cases hit
-    exact first v q tr rfl
+    exact first v p tr rfl
 
 theorem logical_entered {Out : Rule → Type} (g : Grammar Out) (src : Input) (p d : Nat)
     (r : Rule) (ctx : Context) (pos : Nat) :
@@ -31,7 +31,7 @@ theorem logical_entered {Out : Rule → Type} (g : Grammar Out) (src : Input) (p
   obtain ⟨entry, eq⟩ : ∃ start, jsdocEntry src.entry .jsdoc_parameter_type p = some start := by
     cases src.entry <;> exact ⟨_, rfl⟩
   rw [Input.entered, eq, run_some]
-  exact Doc.run_logical ..
+  exact Doc.run_logical g src.bytes d (some entry) r ctx pos
 
 theorem stable_entered {Out : Rule → Type} (g : Grammar Out) (src : Input) (p d : Nat)
     (r : Rule) (ctx : Context) (pos : Nat) :
