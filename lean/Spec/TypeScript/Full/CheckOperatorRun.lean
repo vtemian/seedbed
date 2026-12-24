@@ -49,6 +49,7 @@ theorem outer_eq {n : Node} (binary : n.kind = .binaryExpression) :
   | none => rfl
   | some l =>
     simp only [Option.bind_eq_bind, Option.bind_some, guard_then]
+    rfl
 
 theorem right_eq (n : Node) :
     right n = (n.atRole "right").bind fun r =>
@@ -89,7 +90,7 @@ theorem optionalTag_run (env : CheckEnv) (v : Visit) :
     optionalTag.run env v = if v.node.kind == .taggedTemplateExpression then tagged v.node
       else none := by
   change (do
-    guard (v.node.kind == .taggedTemplateExpression)
+    guard (v.node.kind == Kind.taggedTemplateExpression)
     guard (v.node.flags.optionalChain || (v.node.atRole "questionDotToken").isSome)
     return (← v.node.atRole "template").span) = _
   rw [guard_then, guard_then, tagged]
@@ -135,15 +136,17 @@ theorem deletion_run (priv : Bool) (env : CheckEnv) (v : Visit) :
   rw [original, guard_then, guard_then]
   change _ = if candidate priv k then _ else _
   simp only [candidate, deleted, outside, selected]
-  cases (k != .parenthesizedExpression && k != .elementAccessExpression)
-  · rfl
-  cases ((k == .propertyAccessExpression) == priv)
-  · rfl
-  cases v.path.find? (·.parent.kind != .parenthesizedExpression) with
-  | none => rfl
-  | some a =>
-    simp only [Option.bind_eq_bind, Option.bind_some, Option.map_some, Option.any]
-    cases a.parent.kind == .deleteExpression <;> cases priv <;>
-      cases privateName v.node <;> rfl
+  by_cases test : (k != .parenthesizedExpression && k != .elementAccessExpression) = true
+  · by_cases prop : ((k == .propertyAccessExpression) == priv) = true
+    · simp only [test, prop, ↓reduceIte, Bool.true_and]
+      rcases Option.eq_none_or_eq_some (v.path.find? (·.parent.kind != .parenthesizedExpression))
+        with entry | ⟨a, entry⟩ <;> simp only [entry]
+      · rfl
+      simp only [Option.bind_eq_bind, Option.bind_some, Option.map_some, Option.any]
+      by_cases parent : a.parent.kind == .deleteExpression
+      · cases priv <;> by_cases key : privateName v.node <;> simp [guard, parent, key]
+      · simp [guard, parent]
+    · simp [test, prop]
+  · simp [test]
 
 end Spec.TypeScript.Full.OperatorCheck
