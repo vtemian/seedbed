@@ -18,6 +18,7 @@ use seedbed_typescript::{
 
 use super::{identifier_value, numeric_flags, spelling, string_units};
 
+#[path = "full/checked.rs"]
 mod checked;
 
 fn flags(

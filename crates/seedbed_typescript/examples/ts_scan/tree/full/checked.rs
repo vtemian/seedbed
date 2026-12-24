@@ -1,6 +1,6 @@
-use std::cell::RefCell;
 use std::io;
 use std::mem::discriminant;
+use std::sync::{Mutex, PoisonError};
 
 use seedbed_typescript::full;
 use seedbed_typescript::full::check_stack::{Cursor, Edge, Handle, Issue, Stack, View, walk};
@@ -43,11 +43,16 @@ fn position(file: &full::SourceFile, node: Handle, path: &Stack) -> io::Result<S
     Ok(format!("[{range},{depth},{edge}]"))
 }
 
+#[derive(Default)]
+struct Log {
+    hits: Vec<Issue>,
+    visits: Vec<io::Result<String>>,
+}
+
 struct Recording<'a, V> {
     file: &'a full::SourceFile,
     suite: &'a V,
-    hits: RefCell<Vec<Issue>>,
-    visits: RefCell<Vec<io::Result<String>>>,
+    log: Mutex<Log>,
 }
 
 impl<V: View> View for Recording<'_, V> {
@@ -56,12 +61,12 @@ impl<V: View> View for Recording<'_, V> {
     }
 
     fn visit(&self, node: Handle, path: &Stack, best: Option<Issue>) -> Option<Issue> {
-        self.visits
-            .borrow_mut()
-            .push(position(self.file, node, path));
+        let mut log = self.log.lock().unwrap_or_else(PoisonError::into_inner);
+        log.visits.push(position(self.file, node, path));
         if let Some(hit) = self.suite.visit(node, path, None) {
-            self.hits.borrow_mut().push(hit);
+            log.hits.push(hit);
         }
+        drop(log);
         self.suite.visit(node, path, best)
     }
 }
@@ -87,8 +92,7 @@ pub(super) fn row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
     let probe = Recording {
         file: &parsed,
         suite: &suite,
-        hits: RefCell::new(Vec::new()),
-        visits: RefCell::new(Vec::new()),
+        log: Mutex::default(),
     };
     let best = walk(&probe, usize::MAX)
         .map_err(|_| io::Error::other("checked traversal capacity exceeded"))?;
@@ -113,16 +117,18 @@ pub(super) fn row(src: &[u8], mode: Mode, ext: &str) -> io::Result<String> {
             "published check differs from recorded traversal",
         ));
     }
-    let all = probe
-        .hits
+    let log = probe
+        .log
         .into_inner()
+        .map_err(|_| io::Error::other("poisoned check log"))?;
+    let all = log
+        .hits
         .into_iter()
         .map(issue)
         .collect::<io::Result<Vec<_>>>()?
         .join(",");
-    let visits = probe
+    let visits = log
         .visits
-        .into_inner()
         .into_iter()
         .collect::<io::Result<Vec<_>>>()?
         .join(",");
