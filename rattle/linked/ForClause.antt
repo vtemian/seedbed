@@ -42,10 +42,10 @@ from Rattle.seedbed_python.specs.TokenChoice use choose, pick
 from RattleGenerated.Prelude use List, length, [], Ok, Err, ◌⊎◌, inl, inr
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
-abbrev flag : Word
+abbrev pub flag : Word
 flag = U32-of_nat 1 cl_body-proof_1
 
-abbrev plain : Word
+abbrev pub plain : Word
 plain = U32-of_nat 0 cl_disp-proof_1
 
 mod _ (p : Count) (a x y : Word) where
@@ -114,7 +114,7 @@ jump s p a j room h =
     ]
 
 mod _ (T : Domain) where
-  abbrev inner : Count → Word → Node
+  abbrev pub inner : Count → Word → Node
   inner p a =
       let f = project.tree-NodeId in
       let target = leaf word_code f parse-star_targets T in

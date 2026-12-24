@@ -1,0 +1,43 @@
+from Prim.Native.Nat use ℕ, suc
+from ml.SeedbedPython.FunsPart022 use parse-expression
+from ml.SeedbedPython.FunsPart024 use parse-bitwise_or, parse-primary, parse_t_primary
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ExpressionEntry use Expression as Layered
+from Rattle.seedbed_python.specs.ExpressionReady use bitwise_ready, expression_ready, primary_ready, target_ready
+from Rattle.seedbed_python.specs.Guarded use Claim, Always
+from Rattle.seedbed_python.specs.IndexGrowth use Nested
+from Rattle.seedbed_python.specs.OperandMemo use Bitwise as Operand
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.TargetGrowth use Parse
+from RattleGenerated.Prelude use List
+
+abbrev pub Primary : Evidence
+Primary = Claim word_code project.tree-NodeId parse-primary Always
+
+abbrev pub Target : Evidence
+Target = Claim word_code project.tree-NodeId parse_t_primary Always
+
+abbrev pub Bitwise : Evidence
+Bitwise = Claim word_code project.tree-NodeId parse-bitwise_or Always
+
+abbrev pub Expression : Evidence
+Expression = Claim word_code project.tree-NodeId parse-expression Always
+
+pub primary_whole : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Nested xs old new i d r → Primary xs old new i d r
+primary_whole xs old new i d r h _ = h (suc d) (primary_ready xs (suc d) old i d (grind only))
+
+pub target_whole : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Parse xs old new i d r → Target xs old new i d r
+target_whole xs old new i d r h _ = h (suc d) (target_ready xs (suc d) old i d (grind only))
+
+pub bitwise_whole : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Operand xs old new i d r → Bitwise xs old new i d r
+bitwise_whole xs old new i d r h _ = h (suc d) (bitwise_ready xs (suc d) old i d (grind only))
+
+pub expression_whole : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    Layered xs old new i d r → Expression xs old new i d r
+expression_whole xs old new i d r h _ = h (suc d) (expression_ready xs (suc d) old i d (grind only))

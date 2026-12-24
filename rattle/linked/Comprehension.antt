@@ -92,7 +92,7 @@ mod _ (P : Domain × Domain) where
       | some k ↦ (clauses k).0 src s q b
     ]
 
-    abbrev Need : Maybe Word → Domain
+    abbrev pub Need : Maybe Word → Domain
     Need none = λ _ _ _ _. Unit {0}
     Need (some k) = (clauses k).1
 

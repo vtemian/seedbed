@@ -560,6 +560,8 @@ def conditional(target):
 
 
 def lambda_expression(target):
+    lib = target / "proofs/Lib.antt"
+    lib.write_text("use Rattle.seedbed_python.specs.LambdaReady as lambdaready\n" + lib.read_text())
     finish = """(elim known.match-params.branch [
         | inl way ↦ (Some way.in-Some-params.field-0, way.in-Some-params.is,
             grind only (way.args-is, way.state-is, known.finish.ensures.model))
@@ -587,7 +589,9 @@ def lambda_expression(target):
     for path, call in calls.items():
         arms[path] = f"""λ ready. inl (grind default_tactic, (ready (grind default_tactic),
             (known.borrow-parse_lambda_params.new, known.parse_lambda_params-found.result,
-            known.parse_lambda_params-found.ensures.ordered, {call})))"""
+            (λ all. known.parse_lambda_params-found.ensures.model
+                (lambdaready.lambda_ready known.args.source.now f _ all
+                    known.args.state.old (known.args.pos + 1))), {call})))"""
     cases = expression_depth(native_choices.descending(arms))
     paths(target, "parser/expression", "parse_lambdef", pattern_signature("parse_lambdef"), "ExpressionEntry", "Lambda",
           "lambda_model", tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases, label="lambda")
@@ -734,12 +738,69 @@ def parameter_entry(target):
               ("-in_err-budget",), args, recursive=True, evidence=depth_evidence(child))
 
 
-def parameter_parts(target):
-    module = "ParameterParts"
+LAMBDA_PARTS = (
+    ("from ml.SeedbedPython.FunsPart022 use parse-slash_no_default, parse-slash_with_default, parse-star_etc, parameters_full,",
+     """from ml.Proofs.Parser.LambdaTotal use parse-lambda-params-eq_def, parse-lambda-parameters-eq_def,
+    seedbed_python-parser-lambda-slash_no_default-parameters-eq_def as left_eq,
+    seedbed_python-parser-lambda-slash_with_default-parameters-eq_def as right_eq,
+    seedbed_python-parser-lambda-plain-parameters-eq_def as plain_rule_eq,
+    seedbed_python-parser-lambda-defaulted_parameters-eq_def as default_rule_eq,
+    seedbed_python-parser-lambda-star-parameters-eq_def as star_rule_eq
+from ml.SeedbedPython.FunsPart001 use parse-lambda-slash_no_default,
+    seedbed_python-parser-lambda-finish-parameters as finish
+from ml.SeedbedPython.FunsPart024 use parse-lambda-slash_with_default, parse-lambda-star_etc, parse-lambda-params,
+    parse-lambda-parameters,"""),
+    (",\n    seedbed_python-parser-lambda-finish-parameters as finish\nfrom ml.SeedbedPython.Types", "\nfrom ml.SeedbedPython.Types"),
+    ("BuildArguments use Parameters", "BuildArguments use Lambda as Parameters"),
+    ("Domain, Claim, leaf, alt, prove", "Domain, Claim, leaf, depth, alt, prove"),
+    ("specs.ParameterSlash use Input as Left, DefaultInput as Right, plain, defaults, advanced",
+     """specs.LambdaGroups use Input as Right, plain, defaults
+from Rattle.seedbed_python.specs.LambdaStar use free
+from Rattle.seedbed_python.specs.ParameterSlash use advanced"""),
+    ("specs.ParameterTail use", "specs.LambdaTail use"),
+    ("parse-slash_no_default Left", "parse-lambda-slash_no_default free"),
+    ("parse-slash_with_default Right", "parse-lambda-slash_with_default Right"),
+    ("parse-star_etc StarInput", "parse-lambda-star_etc StarInput"),
+    ("    let next = alt word_code node in\n    next left", "    let next = alt word_code node in\n    depth word_code node (next left"),
+    ("(leaf word_code node star_rule star_plan.1))))", "(leaf word_code node star_rule star_plan.1)))))"),
+    *((f"prove word_code node {name} {name.removesuffix('_rule')}_plan refl",
+       f"prove word_code node {name} {name.removesuffix('_rule')}_plan (λ j src s p b. {name}_eq src s p b j)")
+      for name in ("left", "right", "plain_rule", "default_rule", "star_rule")),
+    ("Claim word_code node parameters_full", "Claim word_code node parse-lambda-parameters"),
+    ("prove word_code node parameters_full full refl\n",
+     """prove word_code node parse-lambda-parameters full
+    (λ j src s p b. parse-lambda-parameters-eq_def src s p b j)
+
+abbrev entry : Node
+entry = depth word_code node (leaf word_code node parse-lambda-parameters Input)
+
+abbrev pub ParamsInput : Domain
+ParamsInput = entry.1
+
+abbrev pub Params : Evidence
+Params = Claim word_code node parse-lambda-params ParamsInput
+
+pub lambda_params_model : (xs : List ℕ) (old new : rt.parser-Parser) (i d : ℕ) (r : NativeStep) →
+    entry.2 xs old new i d r → Params xs old new i d r
+lambda_params_model = prove word_code node parse-lambda-params entry
+    (λ j src s p b. parse-lambda-params-eq_def src s p b j)
+"""),
+)
+
+
+def parameter_parts(target, *, is_lambda=False):
+    module = "LambdaParts" if is_lambda else "ParameterParts"
+    scope = module.lower()
+    grammar = "parse_lambda_" if is_lambda else "parse_"
     args = MEMO_ARGS[:-1]
     lib = target / "proofs/Lib.antt"
-    use = ("use Rattle.seedbed_python.specs.ParameterParts as parameterparts\n"
-           "from Rattle.seedbed_python.specs.FileTail use empty_eq as no_names\n")
+    use = f"use Rattle.seedbed_python.specs.{module} as {scope}\n"
+    if is_lambda:
+        proofs = tuple(f"{form}_plan_model" for form in ("left", "right", "plain", "default", "star"))
+        proofs += ("parameters_full_model",)
+        (target / "specs/LambdaParts.antt").write_text(lambda_source("ParameterParts", proofs, LAMBDA_PARTS))
+    else:
+        use += "from Rattle.seedbed_python.specs.FileTail use empty_eq as no_names\n"
     lib.write_text(use + lib.read_text())
 
     def finish(facts):
@@ -747,7 +808,7 @@ def parameter_parts(target):
 
     def tail(facts, default=False, direct=False):
         child, label = ("optional_star_etc", "star") if default else ("parameters_tail", "tail")
-        move = None if direct else f"parameterparts.at_{label} (λ t. (items t).end)"
+        move = None if direct else f"{scope}.at_{label} (λ t. (items t).end)"
         return parameter_calls(child, label, {"": finish("ending, " + facts)}, "pos", "t ending", transport=move)
 
     def group(slash=False, default=False):
@@ -759,96 +820,170 @@ def parameter_parts(target):
             calls = {k: f"(grind default_tactic, λ diff. {v})" for k, v in calls.items()}
             calls["-then-end-pos"] = "(grind default_tactic)"
         form, label = ("with", "defaulted") if default else ("no", "plain")
+        start = "lambdagroups.start_required (λ t. known.args.pos) known.new.ensures.value"
         return parameter_calls(f"repeat_param_{form}_default", label, calls, "known.new.ensures.value",
-                               ("j start" if slash else "p pos") + " q items")
+                               ("j start" if slash else "p pos") + " q items",
+                               transport=start if is_lambda and default else None,
+                               unconditional=is_lambda and not default)
 
-    def hit(child, calls):
-        proof = child_call(child, {k: f"(λ x names. {v})" for k, v in calls.items()})
+    def hit(rule, calls):
+        child = grammar + rule
+        checked = f"(λ _. known.{child}-found.ensures.model)" if is_lambda and rule == "slash_no_default" else None
+        proof = child_call(child, {k: f"(λ x names. {v})" for k, v in calls.items()}, checked)
         return {k: f"(λ p pos. {v})" for k, v in proof.items()}
 
     right = tail("names, no_names, known.new.ensures.value, known.new-2.ensures.value", direct=True)
     star = {"": "(known.empty_parts-parts.result, known.empty_parts-parts.ensures.model, λ a eq. " + finish("names, eq") + ")"}
     rules = {
-        "slash_no_default_parameters": ("LeftGroup", "left_plan", hit("parse_slash_no_default", group(slash=True))),
-        "slash_with_default_parameters": ("RightGroup", "right_plan", hit("parse_slash_with_default", right)),
+        "slash_no_default_parameters": ("LeftGroup", "left_plan", hit("slash_no_default", group(slash=True))),
+        "slash_with_default_parameters": ("RightGroup", "right_plan", hit("slash_with_default", right)),
         "plain_parameters": ("Plain", "plain_plan", group()),
         "defaulted_parameters": ("Defaulted", "default_plan", group(default=True)),
-        "star_parameters": ("Star", "star_plan", hit("parse_star_etc", star)),
+        "star_parameters": ("Star", "star_plan", hit("star_etc", star)),
     }
     full = native_choices.ordered(tuple(rules), choice_evidence, "known.star_parameters.ensures.model")
-    rules["parameters_full"] = ("Full", "parameters_full", full)
+    entry = "parse_lambda_parameters" if is_lambda else "parameters_full"
+    rules[entry] = ("Full", "parameters_full", native_choices.descending(full) if is_lambda else full)
+    if is_lambda:
+        call = native_choices.descending({"": "known.parse_lambda_parameters.ensures.model"})
+        rules["parse_lambda_params"] = ("Params", "params", call)
     for name, (model, proof, cases) in rules.items():
-        header = pattern_signature(name).removeprefix("pub(super) ")
+        header = pattern_signature(name)
+        if name not in ("parse_lambda_parameters", "parse_lambda_params"):
+            header = header.removeprefix("pub(super) ")
         if name in ("plain_parameters", "star_parameters", "parameters_full"):
             header = f"fn {name}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
-        paths(target, "parser/parameter", name, header, module, model, proof + "_model",
+        paths(target, "parser/lambda" if is_lambda else "parser/parameter", name, header, module, model,
+              ("lambda_" if is_lambda else "") + proof + "_model",
               tuple(k for k in cases if k), args, recursive=True, evidence=cases)
 
 
-def parameter_tail(target):
-    file = "parser/parameter"
-    module = "ParameterTail"
+def lambda_source(name, proofs, changes):
+    source = (link.RATTLE / f"linked/{name}.antt").read_text().replace("parser-parameter-", "parser-lambda-")
+    for old, new in changes:
+        source = link.replace_once(source, old, new)
+    for proof in proofs:
+        source = source.replace(proof, "lambda_" + proof)
+    return source
+
+
+LAMBDA_TAIL = (
+    ("from ml.SeedbedPython.FunsPart022 use parse-star_etc, parse-kwds,",
+     """from ml.Proofs.Parser.LambdaTotal use parse-lambda-star_etc-eq_def,
+    seedbed_python-parser-lambda-optional-star_etc-eq_def as optional_eq,
+    seedbed_python-parser-lambda-parameters-tail-eq_def as read_eq
+from ml.SeedbedPython.FunsPart001 use parse-lambda-kwds
+from ml.SeedbedPython.FunsPart024 use parse-lambda-star_etc,"""),
+    ("use Annotation, Annotation-plain-con as ordinary, Annotation-star-con as unpacked,\n    NameDefaultPair-coded",
+     "use NameDefaultPair-coded"),
+    ("specs.DefaultRun use", "specs.LambdaRun use"),
+    ("from Rattle.seedbed_python.specs.ParameterFollow use KwInput\n",
+     "from Rattle.seedbed_python.specs.LambdaStar use NamedInput, BareInput, free\n"),
+    ("StepStar, NamedInput, BareInput, Bound", "StepStar, Bound"),
+    ("""abbrev try_name : Annotation → StarPlan → StarPlan
+try_name w = alt star value (λ src s p b. named src s p b w) (NamedInput w)
+
+""", ""),
+    ("parse-kwds KwInput", "parse-lambda-kwds free"),
+    ("(try_name ordinary (try_name unpacked (alt star value bare BareInput last)))",
+     "(alt star value named NamedInput (alt star value bare BareInput last))"),
+    ("Claim star value parse-star_etc StarInput", "Claim star value parse-lambda-star_etc StarInput"),
+    ("prove star value parse-star_etc choice refl",
+     "prove star value parse-lambda-star_etc choice (λ j src s p b. parse-lambda-star_etc-eq_def src s p b j)"),
+    ("""    chain (matches star) stars (resume p) (view value) fields new new r (Cases r (blank i) take)
+        (parse-star_etc src s p b) v (call ready src s p b bytes same pos budget) h (finish i p r new pos)""",
+     """    let z = chain (matches star) stars (resume p) (view value) fields new new r (Cases r (blank i) take)
+        (parse-lambda-star_etc src s p b) v (call ready src s p b bytes same pos budget) h (finish i p r new pos) in
+    (z.0, (λ j. optional_eq src s p b j) ∙ z.1, z.2)"""),
+    ("    chain seq tail (next src n) group parts", "    let z = chain seq tail (next src n) group parts"),
+    ("refl, λ j. (eq j, last j))))\n",
+     "refl, λ j. (eq j, last j)))) in\n    (z.0, (λ j. read_eq src s p n j) ∙ z.1, z.2)\n"),
+)
+
+
+def parameter_tail(target, *, is_lambda=False):
+    file = "parser/lambda" if is_lambda else "parser/parameter"
+    module = "LambdaTail" if is_lambda else "ParameterTail"
+    scope = "lambdaend" if is_lambda else "parameterend"
+    prefix = "lambda_" if is_lambda else ""
+    rule = f"parse_{prefix}star_etc"
+    kwds = f"known.parse_{prefix}kwds-found"
     args = MEMO_ARGS[:-1]
     lib = target / "proofs/Lib.antt"
-    lib.write_text("use Rattle.seedbed_python.specs.ParameterTail as parameterend\n" + lib.read_text())
+    lib.write_text(f"use Rattle.seedbed_python.specs.{module} as {scope}\n" + lib.read_text())
+    if is_lambda:
+        proofs = ("star_etc_rule", "optional_star_model", "parameters_tail_model")
+        (target / "specs/LambdaTail.antt").write_text(lambda_source("ParameterTail", proofs, LAMBDA_TAIL))
 
     def attempt(child, retry):
         if child == "bare":
             return choice_evidence("star_without_name", retry)
+        if child == "named":
+            return choice_evidence("star_with_name", retry)
         occurrence = 1 if child == "plain" else 2
         field = "star_with_name-found" if occurrence == 1 else "star_with_name-found-2"
         proof = f"(known.{field}.ensures.model model.Annotation-{child}-con refl)"
         return choice_evidence("star_with_name", retry, proof, occurrence=occurrence)
 
-    arms = native_choices.ordered(("plain", "star", "bare", "kwds"), attempt, "LAST")
+    attempts = ("named", "bare", "kwds") if is_lambda else ("plain", "star", "bare", "kwds")
+    arms = native_choices.ordered(attempts, attempt, "LAST")
     retry = arms.pop("")
-    last = """(known.args.state.new, known.parse_kwds-found.result, known.parse_kwds-found.ensures.model, """
-    build = """(λ x same. (known.star_etc.result, grind only (same, parameterend.empty,
+    checked = f"(λ _. {kwds}.ensures.model)" if is_lambda else f"{kwds}.ensures.model"
+    last = f"""(known.args.state.new, {kwds}.result, {checked}, """
+    build = f"""(λ x same. (known.star_etc.result, grind only (same, {scope}.empty,
         known.new.ensures.value, known.star_etc.ensures.model), λ u value. (grind default_tactic)))"""
-    for path, tail in hit_outcomes(build, hit="in-Some-found-3").items():
-        arms[path.replace("in_err-found", "in_err-found-4")] = retry.replace(
-            "LAST", last + tail.replace("known.in_err-found.", "known.in_err-found-4.") + ")")
+    count = len(attempts)
+    for path, tail in hit_outcomes(build, hit=f"in-Some-found-{count - 1}").items():
+        arms[path.replace("in_err-found", f"in_err-found-{count}")] = retry.replace(
+            "LAST", last + tail.replace("known.in_err-found.", f"known.in_err-found-{count}.") + ")")
     branches = native_choices.descending(arms)
-    header = pattern_signature("parse_star_etc").replace("NodeId", "StarEtc")
-    paths(target, file, "parse_star_etc", header, module, "Star", "star_etc_rule",
+    header = pattern_signature(rule).replace("NodeId", "StarEtc")
+    paths(target, file, rule, header, module, "Star", prefix + "star_etc_rule",
           tuple(k for k in branches if k), args, recursive=True, evidence=branches)
 
     def signature(name, result):
         return pattern_signature(name).removeprefix("pub(super) ").replace("Step<NodeId>", f"Result<{result}, ParseError>")
 
     paths(target, file, "optional_star_etc", signature("optional_star_etc", "StarTail"), module, "Optional",
-          "optional_star_model", ("-in_err-found",), args, recursive=True,
-          witnesses=("parse_star_etc-found.result", "parse_star_etc-found.ensures.model"))
+          prefix + "optional_star_model", ("-in_err-found",), args, recursive=True,
+          witnesses=(f"{rule}-found.result", f"{rule}-found.ensures.model"))
     start = "(grind only (known.new.ensures.value, known.repeat_param_with_default-defaulted.ensures.model)) "
+    if is_lambda:
+        start = """(lambdagroups.start_required (λ t. known.args.pos) known.new.ensures.value
+        known.repeat_param_with_default-defaulted.ensures.model) """
     end = """(inr (known.in_ok-defaulted.field-0, known.in_ok-defaulted.is,
         (known.optional_star_etc-star.result, known.optional_star_etc-star.ensures.model, grind default_tactic)))"""
     paths(target, file, "parameters_tail", signature("parameters_tail", "ParametersTail"), module, "Parameters",
-          "parameters_tail_model", ("-in_err-defaulted", "-in_err-star"), args, recursive=True,
+          prefix + "parameters_tail_model", ("-in_err-defaulted", "-in_err-star"), args, recursive=True,
           witnesses=("borrow-repeat_param_with_default.new", "repeat_param_with_default-defaulted.result"),
           evidence={"-in_err-defaulted": start + "(inl (known.in_err-defaulted.field-0, known.in_err-defaulted.is, refl, known.end-state))",
                     "-in_err-star": start + end, "": start + end})
 
 
-def parameter_star(target):
-    file = "parser/parameter"
-    module = "ParameterStar"
+def parameter_star(target, *, is_lambda=False):
+    file = "parser/lambda" if is_lambda else "parser/parameter"
+    module = "LambdaStar" if is_lambda else "ParameterStar"
+    scope = module.lower()
     lib = target / "proofs/Lib.antt"
-    lib.write_text("use Rattle.seedbed_python.specs.ParameterStar as parameterstar\n" + lib.read_text())
+    lib.write_text(f"use Rattle.seedbed_python.specs.{module} as {scope}\n" + lib.read_text())
     args = MEMO_ARGS[:-1]
 
     def header(name, annotation=False):
+        if name == "star_with_name" and is_lambda:
+            return f"fn {name}(source: &[u8], state: &mut Parser, pos: usize, budget: usize) -> Step<NodeId>"
         text = pattern_signature(name).removeprefix("pub(super) ")
         if annotation:
             text = text.replace("\n)", "\n    annotation: Annotation,\n)")
         return text
 
-    paths(target, file, "parse_vararg", header("parse_vararg", True), module, "Vararg", "parse_vararg_model", (),
-          (*args, "annotation"), recursive=True, evidence="""(elim known.match-annotation.branch [
-        | inl way ↦ inl (grind default_tactic)
-        | inr way ↦ inr (grind default_tactic) ])""")
-    signature = header("optional_kwds").replace("Step<NodeId>", "Result<(Option<NodeId>, usize), ParseError>")
-    paths(target, file, "optional_kwds", signature, module, "Kwds", "optional_args_model", ("-in_err-found",),
-          args, recursive=True, witnesses=("parse_kwds-found.result", "parse_kwds-found.ensures.model"))
+    if not is_lambda:
+        paths(target, file, "parse_vararg", header("parse_vararg", True), module, "Vararg", "parse_vararg_model", (),
+              (*args, "annotation"), recursive=True, evidence="""(elim known.match-annotation.branch [
+            | inl way ↦ inl (grind default_tactic)
+            | inr way ↦ inr (grind default_tactic) ])""")
+        signature = header("optional_kwds").replace("Step<NodeId>", "Result<(Option<NodeId>, usize), ParseError>")
+        paths(target, file, "optional_kwds", signature, module, "Kwds", "optional_args_model", ("-in_err-found",),
+              args, recursive=True, witnesses=("parse_kwds-found.result", "parse_kwds-found.ensures.model"))
 
     def collect(named):
         field = "star_etc-value" if named else "star_etc"
@@ -856,22 +991,35 @@ def parameter_star(target):
         finish = f"""(known.{field}.result,
             grind only ({proof}entries, last, known.{field}.ensures.model), λ u value. (grind default_tactic))"""
         tail = parameter_calls("optional_kwds", "kwds", {"": finish}, None, "z last", final=True,
-                               transport="parameterstar.at_end (λ t. (entries t).end)")
+                               transport=f"{scope}.at_end (λ t. (entries t).end)")
         if not named:
-            tail = {k: f"(grind default_tactic, λ diff. {v})" for k, v in tail.items()}
-            tail["-then-end-add"] = "(grind default_tactic)"
+            same = "grind only (same, start, entries, known.if-end-add.is)"
+            tail = {k: f"(λ same. absurd ({same}), λ diff. {v})" for k, v in tail.items()}
+            tail["-then-end-add"] = f"""(λ same. (known.no_match-then-end-add.ensures.value, known.end-state),
+                λ same. absurd ({same}))"""
         init = "known.new.ensures.value"
-        return parameter_calls("repeat_param_maybe_default", "keywords", tail, init, "p start q entries")
+        shift = "lambdastar.start_optional (λ t. {}) known.new.ensures.value"
+        start = shift.format("known.in-Some.field-0.end" if named else "known.args.pos + 2") if is_lambda else None
+        return parameter_calls("repeat_param_maybe_default", "keywords", tail, init, "p start q entries",
+                               transport=start)
 
     tail = {k: f"(λ x vararg. {v})" for k, v in collect(True).items()}
-    calls = child_call("parse_vararg", tail, "(known.parse_vararg-found.ensures.model w tag)")
-    named = {"-then-not-at": "(λ w tag. inr (grind default_tactic))"}
-    named.update({k: f"(λ w tag. inl (grind default_tactic, {v}))" for k, v in calls.items()})
+    child, proof = "parse_vararg", "(known.parse_vararg-found.ensures.model w tag)"
+    if is_lambda:
+        child, proof = "parse_lambda_param_no_default", "(λ _. known.parse_lambda_param_no_default-found.ensures.model)"
+    named = {"-then-not-at": "inr (grind default_tactic)"}
+    named.update({k: f"inl (grind default_tactic, {v})" for k, v in child_call(child, tail, proof).items()})
+    binder = "" if is_lambda else "λ w tag. "
+    named = {k: f"({binder}{v})" for k, v in named.items()}
     bare = {"-then-not-at": "(grind default_tactic)"}
-    bare.update({k: f"((λ both. {v}), grind default_tactic)" for k, v in collect(False).items()})
+    both = """grind only (known.at.ensures.value, known.if-not-at.is, known.at-else-not-at.ensures.value,
+            known.if-not-at-else-not-at.is)"""
+    bare.update({k: f"((λ both. {v}), λ bad. absurd (bad ({both})))" for k, v in collect(False).items()})
+    prefix = "lambda" if is_lambda else "star"
+    named_args = args if is_lambda else (*args, "annotation")
     for fn, model, proof, facts, inputs in (
-        ("star_with_name", "Named", "star_name_model", named, (*args, "annotation")),
-        ("star_without_name", "Bare", "star_bare_model", bare, args),
+        ("star_with_name", "Named", prefix + "_name_model", named, named_args),
+        ("star_without_name", "Bare", prefix + "_bare_model", bare, args),
     ):
         paths(target, file, fn, header(fn, inputs != args).replace("NodeId", "StarEtc"), module, model, proof,
               tuple(k for k in facts if k), inputs, recursive=True, evidence=facts)
@@ -904,7 +1052,7 @@ def parameter_slash(target, *, is_lambda=False):
              grind only (tag, pairs, value, known.width.ensures.model, known.matched.ensures.value))""")
             tails["-then-not-at"] = """(grind default_tactic, λ diff. inr
                 (grind only (known.after-if-end-end-2.branch, diff, start, plain, pairs),
-                 known.no_match.ensures.value, known.end-state))"""
+                 (known.no_match.ensures.value, known.end-state)))"""
         for path in ("-then-not-follows", ""):
             seen = test.format("grind default_tactic" if path else taken)
             at = f"grind only ({group_eq}, known.at.ensures.value, known.if-not-at.is)"
@@ -1595,6 +1743,21 @@ def left_lookup(target, module, label, proof):
     ])""")
 
 
+def whole_call(target, module, name, model, label):
+    clause = f"parser-{module}-{name}-returns"
+    paths(target, f"parser/{module}", name, pattern_signature(name), "WholeCalls", model, f"{model.lower()}_whole",
+          ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True, label="whole",
+          evidence={branch: f"({clause}{branch}-clause-{label} known)" for branch in ("-in_err-budget", "")})
+
+
+def whole_calls(target):
+    for call in (("expression", "parse_primary", "Primary", "nested"),
+                 ("target", "parse_t_primary", "Target", "growing"),
+                 ("expression", "parse_bitwise_or", "Bitwise", "operand"),
+                 ("expression", "parse_expression", "Expression", "expr")):
+        whole_call(target, *call)
+
+
 def target_entry(target):
     left_lookup(target, "TargetGrowth", "target", "left_target")
     pair = "(known.left_recursive.ensures.model, known.left_recursive.ensures.target)"
@@ -1666,7 +1829,7 @@ def target_lookahead(target):
 
 
 def target_member(target, positive, name, model, proof, module, label, tail):
-    lookup = "lookup ready" if positive else "growing n ready"
+    lookup = "whole ready" if positive else "growing n ready"
     binders = "ready" if positive else "n ready"
     body = child_call("parse_t_primary", tail, f"known.parse_t_primary-found.ensures.{lookup}")
     signature = pattern_signature(name).removeprefix("pub(super) ")
@@ -1925,7 +2088,7 @@ def target_calls(target):
     ):
         header = (pattern_signature(name).removeprefix("pub(super) ") if name == "t_primary_generator"
                   else native_atoms.signature(name))
-        body = child_call("parse_t_primary", tail, "known.parse_t_primary-found.ensures.lookup ready")
+        body = child_call("parse_t_primary", tail, "known.parse_t_primary-found.ensures.whole ready")
         module = "GeneratorCall" if name == "t_primary_generator" else "CallRest"
         paths(target, "parser/target", name, header, module, result, proof, tuple(k for k in body if k),
               MEMO_ARGS[:-1], recursive=True, label="target_call",
@@ -1952,7 +2115,7 @@ def primary_tails(target):
     ):
         header = (pattern_signature(name).removeprefix("pub(super) ") if name == "call_with_generator"
                   else native_atoms.signature(name))
-        calls = child_call("parse_primary", tail, "known.parse_primary-found.ensures.lookup ready")
+        calls = child_call("parse_primary", tail, "known.parse_primary-found.ensures.whole ready")
         bind = "ready" if name == "subscript" else "n ready"
         facts = {key: f"(λ {bind}. {term})" for key, term in calls.items()}
         module = {"subscript": "Subscript", "call_with_generator": "GeneratorCall", "call": "Invoke"}[name]
@@ -1961,7 +2124,7 @@ def primary_tails(target):
 
 
 def primary_raw(target):
-    calls = child_call("parse_primary", attribute_tail(), "known.parse_primary-found.ensures.lookup ready")
+    calls = child_call("parse_primary", attribute_tail(), "known.parse_primary-found.ensures.whole ready")
     member = {key: f"(λ ready. {proof})" for key, proof in calls.items()}
     paths(target, "parser/expression", "attribute", native_atoms.signature("attribute"), "PrimaryRaw", "Member",
           "attribute_model", tuple(k for k in member if k), MEMO_ARGS[:-1], recursive=True, evidence=member, label="member")
@@ -8701,7 +8864,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "KeywordCases", "DeleteStmt", "ExpressionStart", "CachedArgument",
                "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "PairRun", "DictPair", "DictGather", "DictDisplay", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
-               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
+               "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "LambdaReady", "ExpressionReady", "WholeCalls", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "BatchEntry", "BatchStream", "StreamFile", "Blocks", "Series", "Branch",
@@ -8711,7 +8874,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PositionalArguments", "CallInput", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
                "ParameterName", "ParameterFollow", "ParameterDefault", "LambdaDefault", "NodeRun", "ParameterRun", "ForClauses", "ClauseRun", "Comprehension", "DefaultRun", "ParameterSlash", "LambdaGroups",
-               "ParameterStar", "ParameterTail", "ParameterParts", "ParameterEntry", "FunctionParameters", "FunctionHeader",
+               "ParameterStar", "LambdaStar", "ParameterTail", "ParameterParts", "ParameterEntry", "FunctionParameters", "FunctionHeader",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
                "WithItems", "WithParen", "WithRetry", "WithChoice", "WithStatement", "CompoundEntry", "Nesting",
@@ -8755,7 +8918,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
         shutil.copyfile(link.RATTLE / "linked" / file, specs / file)
     root = specs / "Lib.antt"
     imports = "".join(f"pub mod {module}\n" for module in
-                      ("Projection", "Kinds", "KeywordTable", "QuietTable", *modules, "LambdaRun", "Guards", "ExpressionTable", "Cases", "ListActions",
+                      ("Projection", "Kinds", "KeywordTable", "QuietTable", *modules, "LambdaRun", "LambdaTail", "LambdaParts", "Guards", "ExpressionTable", "Cases", "ListActions",
                        "ByteResults", "DispatchTable", "SymbolTable", "OrderedCalls", "WrapperCalls", "MemoCalls", "ComparisonCalls",
                        "NodeCalls", "EdgeRules", "OpenRules", "DisplayRules", "TargetDisplay", "BinaryLevels", "RuleCalls"))
     root.write_text(imports + root.read_text())
@@ -8870,6 +9033,9 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     parameter_slash(target)
     parameter_slash(target, is_lambda=True)
     parameter_star(target)
+    parameter_star(target, is_lambda=True)
+    parameter_tail(target, is_lambda=True)
+    parameter_parts(target, is_lambda=True)
     parameter_tail(target)
     parameter_parts(target)
     parameter_entry(target)
@@ -8993,6 +9159,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     target_subscripts(target)
     target_calls(target)
     target_entry(target)
+    whole_calls(target)
     target_final(target)
     starred_targets(target)
     target_memo(target)

@@ -15,6 +15,7 @@ CHOICES = {
 }
 
 FORWARDS = {"parse_await_primary": "await_primary_raw"}
+WHOLE = ("parse_primary", "parse_bitwise_or", "parse_expression")
 PARAMS = "word_code project.tree-NodeId"
 
 HEADER = """from Prim.Native.Nat use ℕ, ◌≤◌
@@ -24,10 +25,8 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.BuildNode use prefix, direct, star, await_node, statement
-from Rattle.seedbed_python.specs.ColdMemo use Ready
-from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, alt, leaf, depth, prove
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, Always, alt, leaf, depth, prove
 from Rattle.seedbed_python.specs.Ordered use Evidence
-from Rattle.seedbed_python.specs.PrimaryEntry use Available as Primary
 from RattleGenerated.Prelude use List
 """
 
@@ -41,13 +40,10 @@ def rules():
 def condition(name, bounds):
     if name in NODES or name in CHOICES:
         return f"{name}-plan.1", "built"
-    if name == "parse_primary":
-        return "Primary", "primary 0"
+    if name in WHOLE:
+        return "Always", "whole"
     if name in bounds:
         return f"(λ xs old i d. d ≤ {bounds[name]})", "ordered"
-    if name.removeprefix("parse_") in native_wrappers.MEMO["expression"]:
-        tag = name.removeprefix("parse_")
-        return f"(λ xs old i d. Ready old i d model.Memoized-{tag}-con)", "lookup"
     raise ValueError(f"unknown node rule {name}")
 
 
