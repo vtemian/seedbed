@@ -582,6 +582,7 @@ pub mod PostfixDriver
 pub mod OperandDriver
 pub mod TupleValueDriver
 pub mod TupleDecision
+pub mod TupleHeading
 pub mod TupleDriver
 pub mod MappedHeadDriver
 pub mod MappedDecision
@@ -722,6 +723,8 @@ pub mod TupleAgreement
 pub mod TuplePosition
 pub mod TupleElement
 pub mod TupleElementResult
+pub mod TupleMember
+pub mod TupleMemberResult
 pub mod ParameterAgreement
 pub mod SignatureRows
 pub mod BindingRows

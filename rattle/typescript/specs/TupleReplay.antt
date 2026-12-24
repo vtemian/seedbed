@@ -25,7 +25,7 @@ value h clear (rest {x = x} k skip d end) = (rest {x = x} k skip (entry h clear 
 value h clear (element-error k d) = (element-error k (entry h clear d), same clear)
 value h _ (element {x} k d end) = (element {x = x} k (entry h tt d) end, same tt)
 
-member : {lo hi : ℕ} {a b : Parser} {r : Step} →
+pub member : {lo hi : ℕ} {a b : Parser} {r : Step} →
     lo ≤ hi → Clear r → (d : TupleMember lo a b r) →
     (u : TupleMember hi a b r) × Carries (TupleMemberCalls lo d) (TupleMemberCalls hi u)
 member _ _ (bad-start test err) = (bad-start test err, none)

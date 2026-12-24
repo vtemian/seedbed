@@ -81,7 +81,7 @@ Item mode a b r =
     (Argument a true × TupleLabel a false × Value mode a b r) ⊎
     (Argument a true × TupleLabel a true × (p : Parser) × Take 26 a p × Then Name (Tail (mark a)) mode p b r)
 
-item : Agrees Item
+pub item : Agrees Item
 item _ _ _ _ _ (inl l) (inl u) = grind only (l.1, l.2, u.1, u.2)
 item a _ _ _ _ (inl l) (inr (inl u)) = absurd (grind only (argument {a = a} l.0 u.0))
 item a _ _ _ _ (inl l) (inr (inr u)) = absurd (grind only (argument {a = a} l.0 u.0))
@@ -93,7 +93,7 @@ item a _ _ _ _ (inr (inr l)) (inr (inl u)) = absurd (grind only (label a l.1 u.1
 item a b c r s (inr (inr l)) (inr (inr u)) = bind {f = Name} {g = Tail (mark a)} terminal.name (tail (mark a))
     l.2 b c r s l.4 (rw (terminal.take {k = 26} {a = a} l.3 u.3) u.4)
 
-member : (mode : Bool) {a b : Parser} {r : Step} → (d : TupleMember a b r) →
+pub member : (mode : Bool) {a b : Parser} {r : Step} → (d : TupleMember a b r) →
     ((g : Goal) → Need (TupleMemberCalls d) g → Evidence mode g) → Item mode a b r
 member _ (ty.bad-start n e) _ = inl (n, e.0, grind only (e.1))
 member mode (ty.unnamed h n d) sub = inr (inl (h, n, element mode d sub))
