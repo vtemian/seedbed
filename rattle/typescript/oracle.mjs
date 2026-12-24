@@ -320,11 +320,25 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
-    if (recovery === 'tuple-trivia') {
+    if (!recovery || recovery === 'tuple-trivia') {
       for (const [i, label] of ['', 'x: ', '...x?: '].entries()) {
         example('tuple-comment-' + i, 'type T = [' + label + '/* gap */ ?infer T?];', 0)
       }
-      return
+      if (recovery) return
+    }
+    if (!recovery || recovery === 'doc-starts') {
+      const types = [
+        '/*c*/ *', '(/*c*/ ?)', '/*c*/ T!', '/*c*/ T[]!', '//c\n?T', ' \n /*a*/ /*b*/ !T', '?/*c*/ ??T', '/*c*/ (?T)',
+        '(/*c*/ ?T)', 'A</*c*/ *, /*d*/ ?T>', '/*c*/ A | /*d*/ !B', 'keyof /*c*/ ?T', '`a${/*c*/ ?T}b`',
+        '{x: /*c*/ *; [k: string]: /*d*/ !T}', '(x: /*c*/ *) => /*d*/ ?T', 'T extends /*c*/ !A ? /*d*/ *: /*e*/ ?B',
+        'function(/*c*/ T, /*d*/ ?U): /*e*/ *', 'function(/*c*/ ...T=)', '/*c*/ function(this: /*d*/ *)',
+        'function(A |\n* B)', 'function(A |\n* ?B)', 'function(A |/*\n*/ * ?B)', 'function(\n* /*c*/ [T], ?U)',
+        'function(...\n* A |\n* number)', 'function((x: T) =>\n* ?)', '/*é🍐*/ ?T', '/*c*/ T', '/*c*/ T[]'
+      ]
+      types.forEach((type, i) => {
+        for (const ext of ['.ts', '.tsx']) example('doc-start-' + i, 'let x: ' + type + ';', 0, ext)
+      })
+      if (recovery) return
     }
     if (!recovery || recovery === 'angle-recovery') {
       const valid = [
@@ -2639,7 +2653,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'tuple-trivia', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'angle-recovery', 'angle-nested', 'tuple-trivia', 'doc-starts', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

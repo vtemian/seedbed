@@ -26,6 +26,7 @@ pub mod Signatures
 pub mod Switch
 pub mod Unary
 pub mod Probe
+pub mod Origin
 
 from Rattle.seedbed_typescript.crate.needs use check-children-loop-pos-preserved-goal, check-children-returns-goal
 use Rattle.seedbed_typescript.specs.ForestCheck as children

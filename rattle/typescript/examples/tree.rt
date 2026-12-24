@@ -3,6 +3,7 @@
 mod mode;
 
 use mode::Mode;
+use seedbed_typescript::compiler_start;
 use std::env;
 use std::fs;
 use std::process::ExitCode;
@@ -16,8 +17,9 @@ fn main() -> ExitCode {
     };
     match Mode::from_path(&path).run(&source, true) {
         Ok(nodes) => {
-            for node in nodes {
-                println!("{} {} {} {}", node.kind, node.start, node.end, node.first);
+            for (i, node) in nodes.iter().enumerate() {
+                let start = compiler_start(&source, &nodes, i);
+                println!("{} {} {} {}", node.kind, start, node.end, node.first);
             }
             ExitCode::SUCCESS
         }

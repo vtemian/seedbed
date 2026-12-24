@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 319 |
+| Total with postcondition | 324 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 319 |
+| All | 324 |
 
 ## Grammar obligations
 
@@ -372,6 +372,10 @@ This is an inventory of signatures. The proof for the complete file is separate.
 ## [src/name.rt](src/name.rt)
 
 **Total with postcondition** — `decode`, `contains`, `escaped`, `allowed`, `constructor_letter`, `constructor_text`, `word`, `name`
+
+## [src/origin.rt](src/origin.rt)
+
+**Total with postcondition** — `in_doc_function`, `keeps`, `leading`, `boundary`, `compiler_start`
 
 ## [src/parser.rt](src/parser.rt)
 

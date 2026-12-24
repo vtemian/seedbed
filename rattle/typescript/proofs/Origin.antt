@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ThisTarget, inl, inr, refl, length, ltb, ◌<◌, ◌≤◌
+mod Origin {𝓁} ⦃this_target : ThisTarget⦄ where
+use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.Origin as origin
+from Rattle.core.specs.Lemmas.Auto use with_elements
+
+pub origin-leading-returns-then-end-start-clause-walk :
+    needs.origin-leading-returns-then-end-start-clause-walk-goal
+origin-leading-returns-then-end-start-clause-walk known =
+    known.loop-i.invariant.1 _ (origin.cross known.if-i-start.is (grind) known.scan-token.ensures.spelling
+        known.if-end-start.is)
+
+pub origin-leading-loop-i-preserved : needs.origin-leading-loop-i-preserved-goal
+origin-leading-loop-i-preserved known =
+    origin.advance known.loop-i.invariant known.if-i-start.is (grind) known.scan-token.ensures.spelling
+        known.if-end-start.is (ltb known.loop-i.first known.args.start, grind, grind, grind, grind)
+
+pub origin-leading-returns-clause-walk : needs.origin-leading-returns-clause-walk-goal
+origin-leading-returns-clause-walk known =
+    known.loop-i.invariant.1 _ (origin.done (grind))
+
+pub origin-compiler_start-returns-then-i-len-clause-exact :
+    needs.origin-compiler_start-returns-then-i-len-clause-exact-goal
+origin-compiler_start-returns-then-i-len-clause-exact known = origin.exactly (grind)
+
+pub origin-compiler_start-returns-then-kind-eq80-clause-exact :
+    needs.origin-compiler_start-returns-then-kind-eq80-clause-exact-goal
+origin-compiler_start-returns-then-kind-eq80-clause-exact known = origin.exactly (grind with_elements)
+
+pub origin-compiler_start-returns-clause-exact : needs.origin-compiler_start-returns-clause-exact-goal
+origin-compiler_start-returns-clause-exact known =
+    origin.exactly (grind, λ _ name. absurd (grind with_elements), λ _ _.
+        (known.boundary-from.result, known.after-if-kind-ge310.comments, known.in_doc_function.result,
+         known.boundary-from.ensures.value, grind with_elements, known.in_doc_function.ensures.value,
+         grind with_elements))

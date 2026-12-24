@@ -981,10 +981,9 @@ diagnostic. These cases are counted once in the table above.
 
 The first group covers the token after `module`, namepath boundaries
 and spaces. The second covers nested types, unions, predicates,
-delimiters and repeated stars. One nested span still differs in
-`type T = function(A |\n* B): void`. Both parsers accept it and place
-the identifier at byte 24. TypeScript starts the type reference at
-the star at byte 22. This parser starts it at byte 24.
+delimiters and repeated stars. In `type T = function(A |\n* B): void`
+the identifier starts at byte 24 and the type reference at the star at
+byte 22. The stored node starts at byte 24 and `compiler_start` returns 22.
 
 The fixtures include TSX, 625 ordered binary-operator pairs in one file and
 generated merge markers and lookalikes. They also cover both `break` and
@@ -3164,9 +3163,23 @@ The operational grammar still differs from TypeScript on some accepted
 and rejected files. For example, in `type T = infer U\nextends A. ? X : Y;` with
 a newline before `extends`, TypeScript rolls back after recovering from
 the missing name and reports 1128 at byte 17. This parser stops at
-1003 at byte 28. JSDoc type starts currently skip comments, whereas
-TypeScript includes them. In `type T = /*c*/ *;` the star node starts
-at byte 15 here and at byte 9 in TypeScript.
+1003 at byte 28.
+
+A node stores the start of its first token. For a JSDoc type TypeScript
+reports the first comment before it instead, so in `type T = /*c*/ *;`
+the star node starts at byte 9. [compiler_start](src/origin.rt) computes
+that position from the source and the finished tree. It scans from the end
+of the previous node and keeps the first comment after the last ordinary
+token. Inside a JSDoc function type a skipped star also starts every type
+except a name. [Origin](specs/Origin.antt) defines the scan and proves that
+it has one answer, never after the stored start. The tree printer uses this
+function. The nodes returned by `parse` and their nesting proofs are
+unchanged. At `34ddce7dd` the three `tuple-trivia` cases differed. The
+verified binary with this change (tree SHA-256 `e8ebd842e500…`) matches them
+and 56 further cases in `doc-starts`, 48 of which failed before. Accepting a
+token that ends at the start as a crossing, dropping comments after a skipped
+star, keeping the end of a comment instead of its start, scanning from the
+start of the previous node and excluding the namepath kind each failed the trial.
 
 At `d76267a98` all 52 raw scans in the three additional recovery groups
 below matched. The remaining 17 differences were 15 first diagnostics
@@ -3649,7 +3662,7 @@ the definitions exist. AnTT checks their types and the actual parser's
 contracts. See [known differences](#known-differences) for gaps relative
 to the pinned compiler.
 The scope records what the statement of a local contract covers.
-The current library has 319 functions marked total, each with a
+The current library has 324 functions marked total, each with a
 postcondition. All 128 tracked rules have grammar clauses, including
 `pass`, `preview`, `probe`, `prepare` and `reparse`, which return a
 parser alongside a step. The inventory places 116 under composition and 12 under terminal. Every
