@@ -241,6 +241,7 @@ const required = {
     language: 'Language.Raw source.now tsx result',
     verdict: 'File.Reading source.now tsx result',
     actions: 'ActionResult.Raw source.now tsx result',
+    stages: 'RouteProduction.Raw source.now tsx result',
     interpreted: 'FileViewProof.RawAgreement source.now tsx result'
   }],
   parse_declaration_file: ['parser', {
@@ -269,6 +270,7 @@ const required = {
     language: 'Language.AfterCheck source.now tsx result',
     verdict: 'File.Verdict source.now tsx result',
     actions: 'ActionResult.Checked source.now tsx result',
+    stages: 'RouteProduction.Validated source.now tsx result',
     consumed: 'FileViewProof.Agreement source.now tsx result'
   }]
 }

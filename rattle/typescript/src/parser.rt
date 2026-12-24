@@ -44,6 +44,7 @@ ghost { use Rattle.seedbed_typescript.specs.FileResult as computed };
 ghost { use Rattle.seedbed_typescript.specs.Language as language };
 ghost { use Rattle.seedbed_typescript.specs.FileViewProof as view };
 ghost { use Rattle.seedbed_typescript.specs.ActionResult as actions };
+ghost { use Rattle.seedbed_typescript.specs.RouteProduction as routes };
 ghost { use Rattle.seedbed_typescript.specs.Depth as budget };
 ghost { use Rattle.seedbed_typescript.specs.BlockProof as blocks };
 ghost { use Rattle.seedbed_typescript.specs.StatementProof as statements };
@@ -785,6 +786,7 @@ pub fn parse(source: &[u8], tsx: bool) -> Result<Vec<Node>, Diagnostic>
     ensures settled { computed.Raw source.now tsx result }
     ensures language { language.Raw source.now tsx result }
     ensures actions { actions.Raw source.now tsx result }
+    ensures stages { routes.Raw source.now tsx result }
     ensures interpreted { view.RawAgreement source.now tsx result }
     ensures verdict { program.Reading source.now tsx result }
     ensures roots { (nodes : List types.parser-Node) → result ≡ Ok nodes → program.Roots nodes 0 }

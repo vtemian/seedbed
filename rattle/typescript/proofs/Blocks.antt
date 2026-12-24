@@ -18,8 +18,10 @@ use Rattle.seedbed_typescript.specs.TokenizedFile as pipeline
 use Rattle.seedbed_typescript.specs.TreeMeaning as meaning
 use Rattle.seedbed_typescript.specs.FileViewProof as view
 use Rattle.seedbed_typescript.specs.ActionResult as actions
+use Rattle.seedbed_typescript.specs.RouteProduction as routes
 use Rattle.seedbed_typescript.specs.FileFailure as failures
-from RattleGenerated.Prelude use inl, inr, length
+use Rattle.seedbed_typescript.specs.File as file
+from RattleGenerated.Prelude use inl, inr, length, Ok, ◌≡◌
 from Rattle.core.specs.Lemmas.Auto use with_elements
 
 pub parser-statement-parse_block-loop-p-init : needs.parser-statement-parse_block-loop-p-init-goal
@@ -219,10 +221,31 @@ pub check-parse_checked-returns-in_err-nodes-clause-stable :
 check-parse_checked-returns-in_err-nodes-clause-stable known =
     limits.after-check {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind)
 
+pub check-parse_checked-returns-clause-verdict :
+    needs.check-parse_checked-returns-clause-verdict-goal
+check-parse_checked-returns-clause-verdict known =
+    let nodes = known.in_ok-nodes.field-0 in
+    let doc : file.Complete known.args.source.now known.args.tsx nodes =
+        rw known.in_ok-nodes.is at known.parse-nodes.ensures.verdict in
+    let same : known.deref.result.now ≡ nodes = grind only (known.deref.ensures.value, with_elements) in
+    let tested = rw (same, known.len.ensures.value) at known.check.ensures.value in
+    elim known.if-check.branch [
+      | inl good ↦ rw good.value-is (doc, tested.0 good.if-check.is)
+      | inr bad ↦ rw bad.value-is (inr (nodes, doc,
+          (λ valid. absurd (grind only (tested.1 valid, bad.if-check.is))), grind only (bad.len-else-check.ensures.value)))
+    ]
+
+pub check-parse_checked-returns-clause-files :
+    needs.check-parse_checked-returns-clause-files-goal
+check-parse_checked-returns-clause-files known xs eq =
+    let d : file.Verdict known.args.source.now known.args.tsx (Ok xs) =
+        rw eq at (check-parse_checked-returns-clause-verdict known) in
+    (d.1, d.0.7)
+
 pub check-parse_checked-returns-clause-correct :
     needs.check-parse_checked-returns-clause-correct-goal
 check-parse_checked-returns-clause-correct known =
-    verdict.correct {tsx = known.args.tsx} (grind with_elements) (grind with_elements)
+    verdict.correct {tsx = known.args.tsx} (grind with_elements) (check-parse_checked-returns-clause-verdict known)
 
 pub check-parse_checked-returns-in_err-nodes-clause-correct :
     needs.check-parse_checked-returns-in_err-nodes-clause-correct-goal
@@ -256,13 +279,14 @@ check-parse_checked-returns-in_err-nodes-clause-pipeline known =
 pub check-parse_checked-returns-clause-interpreted :
     needs.check-parse_checked-returns-clause-interpreted-goal
 check-parse_checked-returns-clause-interpreted known =
-    λ xs eq. meaning.decode {xs = xs} {size = length known.args.source.now}
-        (grind with_elements) (grind with_elements)
+    λ xs eq. let d : file.Verdict known.args.source.now known.args.tsx (Ok xs) =
+        rw eq at (check-parse_checked-returns-clause-verdict known) in
+        meaning.decode {xs = xs} {size = length known.args.source.now} d.1 d.0.6
 
 pub check-parse_checked-returns-clause-consumed :
     needs.check-parse_checked-returns-clause-consumed-goal
 check-parse_checked-returns-clause-consumed known =
-    view.agrees {tsx = known.args.tsx} (grind with_elements)
+    view.agrees {tsx = known.args.tsx} (check-parse_checked-returns-clause-verdict known)
         (check-parse_checked-returns-clause-correct known)
 
 pub check-parse_checked-returns-in_err-nodes-clause-consumed :
@@ -299,7 +323,7 @@ check-parse_checked-returns-in_err-nodes-clause-settled known =
 pub check-parse_checked-returns-clause-verified :
     needs.check-parse_checked-returns-clause-verified-goal
 check-parse_checked-returns-clause-verified known =
-    checkedfile.verify {tsx = known.args.tsx} (grind with_elements) (grind with_elements)
+    checkedfile.verify {tsx = known.args.tsx} (grind with_elements) (check-parse_checked-returns-clause-verdict known)
 
 pub check-parse_checked-returns-in_err-nodes-clause-verified :
     needs.check-parse_checked-returns-in_err-nodes-clause-verified-goal
@@ -320,3 +344,18 @@ pub check-parse_checked-returns-in_err-nodes-clause-language :
     needs.check-parse_checked-returns-in_err-nodes-clause-language-goal
 check-parse_checked-returns-in_err-nodes-clause-language known =
     language.after-check {tsx = known.args.tsx} (check-parse_checked-returns-in_err-nodes-clause-settled known)
+
+pub parser-parse-returns-clause-stages :
+    needs.parser-parse-returns-clause-stages-goal
+parser-parse-returns-clause-stages known =
+    routes.raw {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-clause-stages :
+    needs.check-parse_checked-returns-clause-stages-goal
+check-parse_checked-returns-clause-stages known =
+    routes.validated {tsx = known.args.tsx} (grind with_elements)
+
+pub check-parse_checked-returns-in_err-nodes-clause-stages :
+    needs.check-parse_checked-returns-in_err-nodes-clause-stages-goal
+check-parse_checked-returns-in_err-nodes-clause-stages known =
+    routes.validated {tsx = known.args.tsx} (known.parse-nodes.result, grind, grind)

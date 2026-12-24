@@ -301,6 +301,8 @@ test('public contracts are unconditional and refer to the promised relations and
   assert.throws(change('language.AfterCheck source.now tsx', 'language.Raw source.now tsx'), /parse_checked language/)
   assert.throws(change('program.Reading source.now', 'program.Verdict source.now'), /parse verdict/)
   assert.throws(change('program.Verdict source.now', 'program.Reading source.now'), /parse_checked verdict/)
+  assert.throws(change(/^ +ensures stages.*\n/m, ''), /parse stages/)
+  assert.throws(change('routes.Validated source.now tsx', 'routes.Validated source.now false'), /parse_checked stages/)
   assert.throws(change('actions.Raw source.now', 'actions.Checked source.now'), /parse actions/)
   assert.throws(change('recursive.Checked', 'recursive.Layout'), /check recursive/)
   assert.throws(change(/^ +ensures computed.*\n/m, ''), /tokenize computed/)
