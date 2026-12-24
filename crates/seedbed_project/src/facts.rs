@@ -65,12 +65,18 @@ pub(crate) struct Bound {
     pub(crate) aliases: Vec<String>,
 }
 
+pub(crate) struct DecoratorFact {
+    pub(crate) node: NodeId,
+    pub(crate) written: Option<String>,
+    pub(crate) targets: Vec<Target>,
+}
+
 pub(crate) struct DefinitionFact {
     pub(crate) name: String,
     pub(crate) kind: DefinitionKind,
     pub(crate) node: NodeId,
     pub(crate) statements: usize,
-    pub(crate) decorators: Vec<Target>,
+    pub(crate) decorators: Vec<DecoratorFact>,
     pub(crate) bases: Vec<(NodeId, Vec<Target>)>,
 }
 
@@ -340,7 +346,7 @@ impl Reader<'_> {
                 node,
                 statements: self.statements(definition.body),
                 decorators: decorators
-                    .flat_map(|decorator| denoted(ast, None, applied(ast, *decorator), targets))
+                    .map(|decorator| decorator_fact(ast, *decorator, targets))
                     .collect(),
                 bases: bases
                     .iter()
@@ -528,11 +534,32 @@ fn is_callee(tree: &Ast, node: NodeId) -> bool {
     matches!(parent, Some(NodeKind::Expr(Expr::Call { func, .. })) if func.0 == node.0)
 }
 
-fn applied(ast: &Ast, decorator: NodeId) -> NodeId {
-    if let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(decorator) {
-        return *func;
+fn decorator_fact(ast: &Ast, decorator: NodeId, targets: &Targets) -> DecoratorFact {
+    let applied = if let NodeKind::Expr(Expr::Call { func, .. }) = ast.kind(decorator) {
+        *func
+    } else {
+        decorator
+    };
+    DecoratorFact {
+        node: decorator,
+        written: dotted(ast, applied),
+        targets: denoted(ast, None, applied, targets),
     }
-    decorator
+}
+
+fn dotted(ast: &Ast, name: NodeId) -> Option<String> {
+    let mut parts = Vec::new();
+    let mut node = name;
+    while let NodeKind::Expr(Expr::Attribute { value, attr, .. }) = ast.kind(node) {
+        parts.push(ast.identifier(*attr));
+        node = *value;
+    }
+    let NodeKind::Expr(Expr::Name { id, .. }) = ast.kind(node) else {
+        return None;
+    };
+    parts.push(ast.identifier(*id));
+    parts.reverse();
+    Some(parts.join("."))
 }
 
 fn values_in(quoted: Option<QuotedId>, tree: &Ast, targets: &Targets) -> HashSet<Target> {

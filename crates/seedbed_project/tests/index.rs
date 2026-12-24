@@ -27,24 +27,30 @@ mod tests {
         })
     }
 
+    fn facts(path: &str, source: &str) -> (FileFacts, Ast) {
+        let Ok(ast) = Ast::read(source.into()) else {
+            panic!("refused: {source}");
+        };
+        let semantic = Semantic::new(&ast, Annotations::Deferred);
+        let role = if path.starts_with("test") {
+            Role::Test
+        } else {
+            Role::Production
+        };
+        let file = SourceFile {
+            path: path.to_owned(),
+            role,
+        };
+        let facts = FileFacts::new(&file, module_of(path), &ast, &semantic);
+        (facts, ast)
+    }
+
     fn read(files: &[(&str, &str)]) -> Read {
         let mut facts = Vec::new();
         let mut asts = Vec::new();
         for (path, source) in files {
-            let Ok(ast) = Ast::read((*source).into()) else {
-                panic!("refused: {source}");
-            };
-            let semantic = Semantic::new(&ast, Annotations::Deferred);
-            let role = if path.starts_with("test") {
-                Role::Test
-            } else {
-                Role::Production
-            };
-            let file = SourceFile {
-                path: (*path).to_owned(),
-                role,
-            };
-            facts.push(FileFacts::new(&file, module_of(path), &ast, &semantic));
+            let (fact, ast) = self::facts(path, source);
+            facts.push(fact);
             asts.push(ast);
         }
         Read {
@@ -77,9 +83,9 @@ mod tests {
         }
 
         fn importers(&self, name: &str) -> Vec<&str> {
-            let files = self.index.importers_of(name).iter();
+            let files = self.index.importers_of(name).into_iter();
             files
-                .map(|file| self.index.file(*file).path.as_str())
+                .map(|file| self.index.file(file).path.as_str())
                 .collect()
         }
 
@@ -90,6 +96,14 @@ mod tests {
                 .map(|base| base.names.iter().map(String::as_str).collect())
                 .collect()
         }
+    }
+
+    type Decorated<'read> = (&'read str, Option<&'read str>, usize);
+
+    fn decorators(definition: &Definition) -> String {
+        let decorators = definition.decorators.iter();
+        let decorators: Vec<String> = decorators.map(|one| one.names.join("|")).collect();
+        decorators.join(",")
     }
 
     #[test]
@@ -162,6 +176,7 @@ mod tests {
         assert_eq!(read.importers("pkg.c.four"), ["pkg/b.py"]);
         assert_eq!(read.importers("json.loads"), ["user.py"]);
         assert_eq!(read.importers("pkg.g"), [""; 0]);
+        assert_eq!(read.importers("pkg.four"), [""; 0]);
     }
 
     #[test]
@@ -209,7 +224,7 @@ class D[T]:
                     read.line(definition),
                     definition.name,
                     definition.statements,
-                    definition.decorators.join(",")
+                    decorators(definition)
                 )
             })
             .collect();
@@ -223,7 +238,7 @@ class D[T]:
             "17 def m.D.m 1 m.D.m.setter",
             "18 class m.D.E 1 ",
             "19 def m.D.E.n 1 ",
-            "22 def m.D.é 1 .get",
+            "22 def m.D.é 1 .get,",
         ];
         assert_eq!(shown, expected);
         assert_eq!(read.index.definitions_of("m.f").count(), 2);
@@ -519,5 +534,257 @@ p(kk=1)
         assert_eq!(read.calls("pkg.a.f"), ["user.py:2"]);
         assert_eq!(read.calls("pkg.a.only"), ["user.py:3"]);
         assert_eq!(index.graph().modules().count(), 2);
+    }
+
+    #[test]
+    fn a_decorator_without_a_name_still_decorates() {
+        let source = "def outer(wrap):
+  @wrap
+  def f(): pass
+  @table['key']
+  class C: pass
+  @make()()
+  @(lambda f: f)
+  def g(): pass
+  @wrap.inner(1).other
+  @(wrap . inner)(2)
+  async def h(): pass
+def plain(): pass
+";
+        let read = read(&[("m.py", source)]);
+        let shown: Vec<(&str, Vec<Decorated<'_>>)> = read
+            .index
+            .definitions()
+            .map(|(_, definition)| {
+                let decorators = definition.decorators.iter().map(|decorator| {
+                    let range = read.asts[0].range(decorator.node);
+                    let written = decorator.written.as_deref();
+                    (read.asts[0].text(range), written, decorator.names.len())
+                });
+                (definition.name.as_str(), decorators.collect())
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("m.outer", vec![]),
+                ("m.outer.<locals>.f", vec![("wrap", Some("wrap"), 0)]),
+                ("m.outer.<locals>.C", vec![("table['key']", None, 0)]),
+                (
+                    "m.outer.<locals>.g",
+                    vec![("make()()", None, 0), ("lambda f: f", None, 0)]
+                ),
+                (
+                    "m.outer.<locals>.h",
+                    vec![
+                        ("wrap.inner(1).other", None, 1),
+                        ("(wrap . inner)(2)", Some("wrap.inner"), 1)
+                    ]
+                ),
+                ("m.plain", vec![]),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_builtin_is_found_in_a_module_that_its_package_imports() {
+        let read = read(&[
+            ("pkg/__init__.py", "from . import user\n"),
+            ("pkg/user.py", "from outside import *\nlen(x)\n"),
+        ]);
+        assert_eq!(read.calls("builtins.len"), ["pkg/user.py:2"]);
+        assert_eq!(read.calls("pkg.user.len"), [""; 0]);
+    }
+
+    #[test]
+    fn a_module_reached_through_other_modules_keeps_its_attributes() {
+        let read = read(&[
+            (
+                "pkg/__init__.py",
+                "from . import tools as kit\nfrom .kit import late\nfrom .kit.deep import x as kit_x\n",
+            ),
+            ("pkg/tools.py", "def f(): pass\ndef late(): pass\n"),
+            ("space/inner/mod.py", "def g(): pass\n"),
+            (
+                "hub.py",
+                "import pkg\nimport space.inner.mod\nimport json as j\nfrom pkg import kit, late\n",
+            ),
+            (
+                "user.py",
+                "import hub\nhub.pkg.kit.f()\nhub.kit.f()\nhub.space.inner.mod.g()\nhub.j.loads()\nhub.late()\nhub.kit.lost()\nhub.pkg.kit_x()\n",
+            ),
+        ]);
+        assert_eq!(read.calls("pkg.tools.f"), ["user.py:2", "user.py:3"]);
+        assert_eq!(read.calls("space.inner.mod.g"), ["user.py:4"]);
+        assert_eq!(read.calls("json.loads"), ["user.py:5"]);
+        assert_eq!(read.calls("pkg.tools.late"), ["user.py:6"]);
+        assert_eq!(read.calls("pkg.tools.lost"), ["user.py:7"]);
+        assert_eq!(read.calls("pkg.tools.deep.x"), ["user.py:8"]);
+    }
+
+    #[test]
+    fn an_import_that_grows_as_it_is_followed_ends() {
+        let read = read(&[
+            (
+                "pkg/__init__.py",
+                "try:\n  from pkg.x import y as x\nexcept ImportError:\n  from pkg.x import z as x\n",
+            ),
+            ("user.py", "from pkg import x\nx()\nx.a.b()\n"),
+        ]);
+        let index = &read.index;
+        let importers = ["pkg/__init__.py"];
+        assert_eq!(index.graph().modules().count(), 2);
+        assert_eq!(read.importers("pkg.x.y"), importers);
+        assert_eq!(read.importers("pkg.x.z"), importers);
+        assert_eq!(read.importers("pkg.x.y.y"), [""; 0]);
+        assert_eq!(read.calls("pkg.x"), ["user.py:2"]);
+        assert_eq!(read.calls("pkg.x.a.b"), ["user.py:3"]);
+    }
+
+    #[test]
+    fn the_order_of_the_files_does_not_change_what_a_name_denotes() {
+        let mut files = vec![
+            (
+                "ring/a.py",
+                "try:\n  from .b import f\nexcept ImportError:\n  def f(): pass\n",
+            ),
+            ("ring/b.py", "from .c import *\nfrom .out import f\n"),
+            ("ring/c.py", "from .a import *\nfrom .b import *\n"),
+            (
+                "ring/out.py",
+                "if x:\n  from .c import f\nelse:\n  from json import f\n",
+            ),
+            (
+                "user.py",
+                "from ring import a, b, c, out\na.f()\nb.f()\nc.f()\nout.f()\n",
+            ),
+        ];
+        let lines = ["user.py:2", "user.py:3", "user.py:4", "user.py:5"];
+        for _ in 0..files.len() {
+            files.rotate_left(1);
+            let forward = read(&files);
+            assert_eq!(forward.calls("ring.a.f"), lines);
+            assert_eq!(forward.calls("json.f"), lines);
+            assert_eq!(forward.calls("ring.c.f"), [""; 0]);
+            assert_eq!(forward.importers("ring.a.f").len(), 4);
+        }
+    }
+
+    #[test]
+    fn only_an_import_that_the_project_cannot_hold_is_external() {
+        let read = read(&[
+            ("space/inner/mod.py", ""),
+            ("pkg/__init__.py", ""),
+            (
+                "user.py",
+                "import space.inner\nfrom space import inner\nimport space.other as o, pkg\nfrom pkg import attribute\nimport pkg.compiled\nfrom django.db import *\nfrom json import loads as l, dumps\nfrom .. import up\n",
+            ),
+        ]);
+        let graph = read.index.graph();
+        let external = |name| -> Vec<&str> {
+            let module = graph.module(name);
+            let imports = module.map_or(&[][..], |module| graph.external_imports(module));
+            imports.iter().map(|import| import.name.as_str()).collect()
+        };
+        let mut found = external("user");
+        found.sort_unstable();
+        let expected = [
+            "django.db",
+            "json.dumps",
+            "json.loads",
+            "pkg.compiled",
+            "space.other",
+        ];
+        assert_eq!(found, expected);
+        assert_eq!(external("pkg"), [""; 0]);
+    }
+
+    fn merged(files: &[(String, String)]) -> ProjectIndex {
+        let facts = files.iter().map(|(path, source)| facts(path, source).0);
+        let facts: Vec<FileFacts> = facts.collect();
+        let started = Instant::now();
+        let index = ProjectIndex::new(facts);
+        let spent = started.elapsed();
+        assert!(spent < Duration::from_mins(1), "{spent:?}");
+        index
+    }
+
+    #[test]
+    fn a_long_chain_of_star_imports_is_merged_quickly() {
+        let mut files = vec![("p/m0.py".to_owned(), "def f0(): pass\n".to_owned())];
+        for at in 1..800 {
+            let before = at - 1;
+            files.push((
+                format!("p/m{at}.py"),
+                format!("from .m{before} import *\ndef f{at}(): pass\ng{at} = f0()\n"),
+            ));
+        }
+        let index = merged(&files);
+        assert_eq!(index.importers_of("p.m0.f0").len(), 799);
+        assert_eq!(index.importers_of("p.m798.g798").len(), 1);
+        assert_eq!(index.calls("p.m0.f0").len(), 799);
+    }
+
+    #[test]
+    fn a_long_chain_of_reexports_is_merged_quickly() {
+        let mut files = vec![("p/m0.py".to_owned(), "class f: pass\n".to_owned())];
+        for at in 1..8000 {
+            let before = at - 1;
+            files.push((
+                format!("p/m{at}.py"),
+                format!("from .m{before} import f\nf.a{at}()\n"),
+            ));
+        }
+        let index = merged(&files);
+        assert_eq!(index.importers_of("p.m0.f").len(), 7999);
+        assert_eq!(index.calls("p.m0.f.a7999").len(), 1);
+    }
+
+    #[test]
+    fn a_long_ring_of_reexports_is_merged_quickly() {
+        let mut files = Vec::new();
+        for at in 0..8000 {
+            let before = (at + 7999) % 8000;
+            files.push((
+                format!("p/m{at}.py"),
+                format!("from .m{before} import *\nfrom .m{before} import f\n"),
+            ));
+        }
+        files.push(("p/m0.pyi".to_owned(), "def f() -> None: ...\n".to_owned()));
+        let index = merged(&files);
+        assert_eq!(index.importers_of("p.m0.f").len(), 8000);
+    }
+
+    #[test]
+    fn a_name_that_doubles_at_each_reexport_is_merged_quickly() {
+        let mut files = vec![("p/m0.py".to_owned(), "class x: pass\n".to_owned())];
+        for at in 1..60 {
+            let from = format!("from p.m{}.x import", at - 1);
+            let source = format!("try:\n  {from} y as x\nexcept E:\n  {from} z as x\n");
+            files.push((format!("p/m{at}.py"), source));
+        }
+        let index = merged(&files);
+        assert_eq!(index.importers_of("p.m0.x.y").len(), 1);
+        assert_eq!(index.importers_of("p.m0.x.y.z").len(), 1);
+    }
+
+    #[test]
+    fn a_package_that_gathers_stars_is_merged_quickly() {
+        let mut files = Vec::new();
+        for at in 0..100 {
+            let names = (0..50).map(|name| format!("def f{at}_{name}(): pass\n"));
+            files.push((format!("c/m{at}.py"), names.collect()));
+        }
+        let gathered = (0..100).map(|at| format!("from .m{at} import *\n"));
+        files.push(("c/__init__.py".to_owned(), gathered.collect()));
+        for at in 0..600 {
+            let source = "from c import *\nf7_7()\nlen(f8_8)\n".to_owned();
+            files.push((format!("user{at}.py"), source));
+        }
+        let index = merged(&files);
+        assert_eq!(index.importers_of("c.m99.f99_49").len(), 601);
+        assert_eq!(index.calls("c.m7.f7_7").len(), 600);
+        assert_eq!(index.calls("builtins.len").len(), 600);
+        assert!(index.is_value("c.m8.f8_8"));
     }
 }

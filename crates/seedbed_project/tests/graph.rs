@@ -3,8 +3,8 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use seedbed_project::{
-        Config, FileFacts, ImportEdge, ImportGraph, ModuleId, ModuleRoots, ProjectIndex,
-        SourceFile, discover, read_file,
+        Config, ExternalImport, FileFacts, ImportEdge, ImportGraph, ModuleId, ModuleRoots,
+        ProjectIndex, SourceFile, discover, read_file,
     };
     use seedbed_python_ast::Ast;
     use seedbed_python_semantic::{Annotations, Semantic};
@@ -201,5 +201,90 @@ mod tests {
                 "shop.stock.store -> shop.stock.level",
             ])
         );
+    }
+
+    fn external(index: &ProjectIndex, import: &ExternalImport) -> String {
+        let importer = index.graph().name(import.importer);
+        let path = &index.file(import.file).path;
+        let level = if import.at_module_level { "" } else { " later" };
+        format!("{importer} -> {} {path}{level}", import.name)
+    }
+
+    #[test]
+    fn an_import_from_outside_the_project_is_kept_with_its_full_name() {
+        let index = index();
+        let graph = index.graph();
+        let modules = graph.modules();
+        let found = modules.flat_map(|module| graph.external_imports(module));
+        let mut found: Vec<String> = found.map(|import| external(&index, import)).collect();
+        found.sort_unstable();
+        assert_eq!(
+            found,
+            [
+                "run -> run_missing tools/run.py",
+                "run -> sqlalchemy tools/run.py",
+                "run -> sqlalchemy.orm.Session tools/run.py later",
+                "run -> sqlalchemy_utils tools/run.py",
+                "shop.cart.price -> json src/shop/cart/price.py",
+                "shop.stock.store -> django.db.models src/shop/stock/store.py",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_package_outside_the_project_knows_who_imports_it_or_anything_below() {
+        let index = index();
+        let importers = |name| -> Vec<String> {
+            let found = index.graph().external_importers(name);
+            found.map(|import| external(&index, import)).collect()
+        };
+        assert_eq!(
+            importers("sqlalchemy"),
+            [
+                "run -> sqlalchemy tools/run.py",
+                "run -> sqlalchemy.orm.Session tools/run.py later",
+            ]
+        );
+        assert_eq!(
+            importers("sqlalchemy.orm"),
+            ["run -> sqlalchemy.orm.Session tools/run.py later"]
+        );
+        let django = ["shop.stock.store -> django.db.models src/shop/stock/store.py"];
+        assert_eq!(importers("django"), django);
+        assert_eq!(importers("django.db.models"), django);
+        assert_eq!(importers("sql"), [""; 0]);
+        assert_eq!(importers("shop"), [""; 0]);
+    }
+
+    #[test]
+    fn the_shortest_chain_can_end_outside_the_project() {
+        let index = index();
+        let graph = index.graph();
+        let chain = |from: &str, to: &str, ignored: &str| {
+            let to: Vec<&ExternalImport> = graph.external_importers(to).collect();
+            let allowed = |edge: &ImportEdge| arrow(graph, edge) != ignored;
+            let chain = graph.shortest_external_chain(&[id(graph, from)], &to, allowed)?;
+            let mut steps: Vec<String> = chain
+                .edges
+                .into_iter()
+                .map(|edge| arrow(graph, edge))
+                .collect();
+            steps.push(external(&index, chain.last));
+            Some(steps)
+        };
+        let last = "shop.stock.store -> django.db.models src/shop/stock/store.py".to_owned();
+        assert_eq!(
+            chain("shop.cart.price", "django", ""),
+            Some(vec![
+                "shop.cart.price -> shop.stock.level".to_owned(),
+                "shop.stock.level -> shop.stock.store".to_owned(),
+                last.clone(),
+            ])
+        );
+        assert_eq!(chain("shop.stock.store", "django", ""), Some(vec![last]));
+        let ignored = "shop.cart.price -> shop.stock.level";
+        assert_eq!(chain("shop.cart.price", "django", ignored), None);
+        assert_eq!(chain("shop.mail", "django", ""), None);
+        assert_eq!(chain("shop", "flask", ""), None);
     }
 }

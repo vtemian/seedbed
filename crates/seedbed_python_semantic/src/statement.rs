@@ -335,13 +335,8 @@ fn import(walker: &mut Walker<'_>, names: NodeList, context: Context) {
             continue;
         };
         walker.locate(*node, context.scope);
-        let path = ast.identifier(alias.name);
-        let bound = alias
-            .asname
-            .map_or_else(|| path.clone(), |name| ast.identifier(name));
-        walker.draft.typing.import(&path, &bound);
         let kind = walker.import(Import::Module {
-            path: path.into_owned(),
+            path: ast.identifier(alias.name).into_owned(),
             renamed: alias.asname.is_some(),
         });
         walker.bind(*node, kind, alias.asname.unwrap_or(alias.name), context);
@@ -357,7 +352,6 @@ fn import_from(
 ) {
     let ast = walker.ast;
     let module = module.map(|module| ast.identifier(module).into_owned());
-    let absolute = module.clone().filter(|_| level == 0);
     for node in walker.list(names) {
         let NodeKind::Alias(alias) = ast.kind(*node) else {
             continue;
@@ -365,7 +359,6 @@ fn import_from(
         walker.locate(*node, context.scope);
         let name = ast.identifier(alias.name);
         if name == "*" {
-            walker.draft.typing.import_star(absolute.as_deref());
             walker.draft.stars.push(StarImport {
                 level,
                 module: module.clone(),
@@ -374,13 +367,6 @@ fn import_from(
             });
             continue;
         }
-        let bound = alias
-            .asname
-            .map_or_else(|| name.clone(), |name| ast.identifier(name));
-        walker
-            .draft
-            .typing
-            .import_member(absolute.as_deref(), &name, &bound);
         if let Some(renamed) = alias.asname
             && let Some(special) = walker.draft.specials.get(name.as_ref()).copied()
         {

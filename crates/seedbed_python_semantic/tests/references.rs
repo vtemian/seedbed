@@ -512,6 +512,68 @@ mod tests {
     }
 
     #[test]
+    fn a_typing_call_is_known_by_the_scope_it_is_in() {
+        let cases: [(&str, &[&str]); 14] = [
+            (
+                "from typing import cast\ndef f():\n  from sqlalchemy import cast\n  cast('A', x)\ncast('B', x)\n",
+                &["B"],
+            ),
+            (
+                "from typing import cast\ndef f():\n  from sqlalchemy import cast\n  def g(): cast('A', x)\ndef h(): cast('B', x)\n",
+                &["B"],
+            ),
+            (
+                "def f():\n  from typing import cast\n  cast('A', x)\n  return lambda: cast('B', x)\ncast('C', x)\n",
+                &["A", "B"],
+            ),
+            (
+                "from sqlalchemy import cast\ndef f():\n  from typing import cast\n  cast('A', x)\ndef g(): cast('B', x)\n",
+                &["A"],
+            ),
+            (
+                "from typing import cast\ndef f(cast): cast('A', x)\n[cast('B', x) for cast in y]\ncast('C', x)\n",
+                &["C"],
+            ),
+            (
+                "from typing import cast\nclass C:\n  from sqlalchemy import cast\n  cast('A', x)\n  def m(self): cast('B', x)\n",
+                &["B"],
+            ),
+            (
+                "class C:\n  from typing import cast\n  cast('A', x)\n  def m(self): cast('B', x)\n",
+                &["A"],
+            ),
+            (
+                "import typing as t\ndef f():\n  import tables as t\n  t.cast('A', x)\ndef g(t): t.cast('B', x)\nt.cast('C', x)\n",
+                &["C"],
+            ),
+            (
+                "if x:\n  from typing import cast\nelse:\n  def cast(a, b): return b\ncast('A', x)\n",
+                &["A"],
+            ),
+            (
+                "try:\n  from typing import TypeVar\nexcept ImportError:\n  TypeVar = None\nTypeVar('T', bound='A')\n",
+                &["A"],
+            ),
+            (
+                "def f():\n  global cast\n  from typing import cast\ndef g(): cast('A', x)\n",
+                &["A"],
+            ),
+            (
+                "from typing import cast\ndef f():\n  global cast\n  cast('A', x)\n",
+                &["A"],
+            ),
+            (
+                "from typing import *\ndef f(cast): cast('A', x)\ndef g(): cast('B', x)\n",
+                &["B"],
+            ),
+            ("import typing.io\ntyping.cast('A', x)\n", &["A"]),
+        ];
+        for (source, expected) in cases {
+            assert_eq!(quoted_in(source), expected, "{source}");
+        }
+    }
+
+    #[test]
     fn a_string_in_the_arguments_of_a_generic_base_is_quoted() {
         let cases: [(&str, &[&str]); 6] = [
             ("class C(Base['A']): pass\n", &["A"]),

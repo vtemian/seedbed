@@ -17,7 +17,7 @@ use crate::quoted::{Quoted, file_range};
 use crate::reference::{Reference, ReferenceKind, Resolution};
 use crate::scope::{Place, Private, Scope, ScopeKind};
 use crate::statement;
-use crate::typing::TypingNames;
+use crate::typing::TypeArguments;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Special {
@@ -51,7 +51,6 @@ pub(crate) struct Draft {
     pub(crate) quoted: Vec<Quoted>,
     pub(crate) trees: Vec<Vec<Facts>>,
     pub(crate) specials: HashMap<String, Special>,
-    pub(crate) typing: TypingNames,
     pub(crate) pending: VecDeque<Pending>,
 }
 
@@ -115,13 +114,14 @@ enum Step {
 pub(crate) struct Walker<'walk> {
     pub(crate) ast: &'walk Ast,
     pub(crate) draft: &'walk mut Draft,
+    pub(crate) types: &'walk TypeArguments,
     annotation: Option<&'walk Annotation>,
     outer: Option<QuotedId>,
     tree: Option<QuotedId>,
     steps: Vec<Step>,
 }
 
-pub(crate) fn walk(ast: &Ast, deferred: bool) -> Draft {
+pub(crate) fn walk(ast: &Ast, deferred: bool, types: &TypeArguments) -> Draft {
     let mut draft = Draft {
         deferred,
         order: 0,
@@ -136,7 +136,6 @@ pub(crate) fn walk(ast: &Ast, deferred: bool) -> Draft {
         quoted: Vec::new(),
         trees: Vec::new(),
         specials: HashMap::new(),
-        typing: TypingNames::default(),
         pending: VecDeque::new(),
     };
     draft
@@ -165,6 +164,7 @@ pub(crate) fn walk(ast: &Ast, deferred: bool) -> Draft {
     let mut walker = Walker {
         ast,
         draft: &mut draft,
+        types,
         annotation: None,
         outer: None,
         tree: None,
@@ -172,16 +172,17 @@ pub(crate) fn walk(ast: &Ast, deferred: bool) -> Draft {
     };
     walker.run(context);
     while let Some(pending) = draft.pending.pop_front() {
-        walk_quoted(&mut draft, pending);
+        walk_quoted(&mut draft, pending, types);
     }
     draft
 }
 
-fn walk_quoted(draft: &mut Draft, pending: Pending) {
+fn walk_quoted(draft: &mut Draft, pending: Pending, types: &TypeArguments) {
     let id = QuotedId::new(draft.quoted.len());
     let mut walker = Walker {
         ast: pending.annotation.ast(),
         draft,
+        types,
         annotation: Some(&pending.annotation),
         outer: pending.place.quoted,
         tree: Some(id),

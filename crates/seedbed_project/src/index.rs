@@ -3,12 +3,12 @@ use std::collections::{HashMap, HashSet};
 use seedbed_python::NodeId;
 
 use crate::facts::{CallFact, DefinitionFact, FileFacts, ImportFact, Target};
-use crate::graph::{ImportEdge, ImportGraph, ModuleId};
-use crate::names::Names;
+use crate::graph::{ExternalImport, ImportEdge, ImportGraph, ModuleId};
+use crate::names::{Names, Stars};
 use crate::role::Role;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct FileId(usize);
+pub struct FileId(pub(crate) usize);
 
 impl FileId {
     #[must_use]
@@ -40,6 +40,12 @@ pub struct ProjectFile {
     pub exports: Option<FileExports>,
 }
 
+pub struct Decorator {
+    pub node: NodeId,
+    pub written: Option<String>,
+    pub names: Vec<String>,
+}
+
 pub struct Base {
     pub node: NodeId,
     pub names: Vec<String>,
@@ -51,7 +57,7 @@ pub struct Definition {
     pub file: FileId,
     pub node: NodeId,
     pub statements: usize,
-    pub decorators: Vec<String>,
+    pub decorators: Vec<Decorator>,
     pub bases: Vec<Base>,
 }
 
@@ -69,6 +75,7 @@ pub struct ProjectIndex {
     definitions: Vec<Definition>,
     named: HashMap<String, Vec<DefinitionId>>,
     importers: HashMap<String, Vec<FileId>>,
+    stars: Stars,
     values: HashSet<String>,
     calls: HashMap<String, Vec<CallSite>>,
     names: HashSet<String>,
@@ -83,11 +90,10 @@ impl ProjectIndex {
     #[must_use]
     pub fn new(mut files: Vec<FileFacts>) -> Self {
         let mut merge = Merge {
-            names: Names::default(),
+            names: Names::new(&mut files),
             index: Self::default(),
         };
-        for file in &mut files {
-            merge.names.add(file);
+        for file in &files {
             merge.index.graph.add_module(&file.module);
         }
         let mut starts = Vec::with_capacity(files.len());
@@ -102,7 +108,10 @@ impl ProjectIndex {
             merge.calls(FileId(at), file.calls, start);
             merge.index.names.extend(file.names);
         }
-        merge.index
+        ProjectIndex {
+            stars: merge.names.into_stars(),
+            ..merge.index
+        }
     }
 
     pub fn files(&self) -> impl Iterator<Item = (FileId, &ProjectFile)> + '_ {
@@ -134,8 +143,12 @@ impl ProjectIndex {
     }
 
     #[must_use]
-    pub fn importers_of(&self, name: &str) -> &[FileId] {
-        self.importers.get(name).map_or(&[], Vec::as_slice)
+    pub fn importers_of(&self, name: &str) -> Vec<FileId> {
+        let mut found = self.stars.importers_of(name);
+        found.extend(self.importers.get(name).into_iter().flatten());
+        found.sort_unstable();
+        found.dedup();
+        found
     }
 
     #[must_use]
@@ -179,7 +192,9 @@ impl Merge {
     fn file(&mut self, file: &mut FileFacts) {
         let graph = &mut self.index.graph;
         let stars = file.stars.iter().filter_map(|star| graph.module(star));
-        let stars = stars.collect();
+        let mut stars: Vec<ModuleId> = stars.collect();
+        stars.sort_unstable();
+        stars.dedup();
         self.index.files.push(ProjectFile {
             path: file.path.clone(),
             role: file.role,
@@ -193,7 +208,11 @@ impl Merge {
         let importer = self.index.files[id.0].module;
         let mut taken: HashSet<String> = HashSet::new();
         for import in &file.imports {
-            if let Some(imported) = self.imported(import) {
+            let name = match &import.member {
+                Some(member) => format!("{}.{member}", import.module),
+                None => import.module.clone(),
+            };
+            if let Some(imported) = self.imported(&name, import) {
                 self.index.graph.add_import(ImportEdge {
                     importer,
                     imported,
@@ -201,14 +220,17 @@ impl Merge {
                     node: import.node,
                     at_module_level: import.at_module_level,
                 });
+            } else if !self.names.is_folder(&name) {
+                self.index.graph.add_external_import(ExternalImport {
+                    importer,
+                    name: name.clone(),
+                    file: id,
+                    node: import.node,
+                    at_module_level: import.at_module_level,
+                });
             }
-            if let Some(member) = &import.member {
-                taken.extend(self.names.resolve(format!("{}.{member}", import.module)));
-            }
-        }
-        for star in &file.stars {
-            for name in self.names.exported(star) {
-                taken.extend(self.names.resolve(format!("{star}.{name}")));
+            if import.member.is_some() {
+                taken.extend(self.names.resolve(name));
             }
         }
         for name in taken {
@@ -216,12 +238,9 @@ impl Merge {
         }
     }
 
-    fn imported(&self, import: &ImportFact) -> Option<ModuleId> {
+    fn imported(&self, name: &str, import: &ImportFact) -> Option<ModuleId> {
         let graph = &self.index.graph;
-        let member = import.member.as_ref();
-        member
-            .and_then(|member| graph.module(&format!("{}.{member}", import.module)))
-            .or_else(|| graph.module(&import.module))
+        graph.module(name).or_else(|| graph.module(&import.module))
     }
 
     fn definitions(&mut self, file: FileId, facts: &mut FileFacts) {
@@ -234,7 +253,12 @@ impl Merge {
                 decorators,
                 bases,
             } = fact;
-            let decorators = self.denoted(&decorators);
+            let decorators = decorators.into_iter().map(|decorator| Decorator {
+                node: decorator.node,
+                written: decorator.written,
+                names: self.denoted(&decorator.targets),
+            });
+            let decorators = decorators.collect();
             let bases = bases.into_iter().map(|(node, targets)| Base {
                 node,
                 names: self.denoted(&targets),

@@ -51,7 +51,7 @@ pub(crate) fn enter(walker: &mut Walker<'_>, node: NodeId, expression: &Expr, co
                 walker.quote(node, context);
             }
         }
-        Expr::Call { func, .. } => typing::call(walker, node, *func, context),
+        Expr::Call { .. } => typing::call(walker, node, context),
         Expr::FormattedValue { .. }
         | Expr::Interpolation { .. }
         | Expr::JoinedStr { .. }

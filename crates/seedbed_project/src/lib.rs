@@ -19,10 +19,10 @@ pub use discover::{SourceFile, discover, hidden_by_ignores, unmatched_pattern};
 pub use error::ProjectError;
 pub use facts::FileFacts;
 pub use files::{read_file, read_text};
-pub use graph::{ImportEdge, ImportGraph, ModuleId};
+pub use graph::{ExternalChain, ExternalImport, ImportEdge, ImportGraph, ModuleId};
 pub use index::{
-    Base, CallSite, Definition, DefinitionId, DefinitionKind, FileExports, FileId, ProjectFile,
-    ProjectIndex,
+    Base, CallSite, Decorator, Definition, DefinitionId, DefinitionKind, FileExports, FileId,
+    ProjectFile, ProjectIndex,
 };
 pub use module::{Module, ModuleRoots};
 pub use pattern::PathPattern;

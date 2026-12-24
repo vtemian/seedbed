@@ -309,8 +309,9 @@ impl Runner<'_> {
         workers: usize,
         scope: Scope,
     ) -> Result<Vec<Analysed>, ProjectError> {
-        let roots = ModuleRoots::new(self.root, self.config);
-        let roots = Some(&roots).filter(|_| scope == Scope::Whole);
+        let is_whole = scope == Scope::Whole;
+        let roots = is_whole.then(|| ModuleRoots::new(self.root, self.config));
+        let roots = roots.as_ref();
         let queue = Mutex::new(files.iter().enumerate());
         let mut done = thread::scope(|scope| {
             let running: Vec<_> = (0..workers)

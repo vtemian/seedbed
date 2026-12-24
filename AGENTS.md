@@ -877,9 +877,16 @@ seedbed_project/src/
   to `a.b` when that is a module, otherwise to `a`. `imports` and `importers` list edges, `closure`
   every module reached (itself only through a cycle), and `shortest_chain(from, to, allowed)` the
   shortest chain over the edges `allowed` accepts, reading each edge at most once.
+- An import of anything else is an `ExternalImport` in the same graph, with its full dotted name
+  (`sqlalchemy.orm.Session`), statement, file and level. A project folder without `__init__` is
+  neither. `external_imports(module)` lists those of a module, `external_importers(name)` those of a
+  package and of everything below it. `shortest_external_chain(from, to, allowed)` ends with one of
+  the external imports in `to`: leave out of `to` the ones a contract ignores.
 - `definitions()`, `definitions_of(name)`: every function and class, with its decorators,
   its bases and the number of statements in its body, strings on their own left out. A name can have
-  several definitions: branches, redefinitions, a `.pyi` beside a `.py`.
+  several definitions: branches, redefinitions, a `.pyi` beside a `.py`. A `Decorator` has its
+  `node`, the names it denotes (none for a parameter) and `written`, its dotted name in the source
+  without the call: `app.get` for `@app.get("/")`, nothing for `@table["key"]`.
 - `importers_of(name)`: the files that take that name with `from ... import`, a star import included.
 - `is_value(name)`: the name is read somewhere other than as the callee of a call. A decorator without
   a call, an annotation and the object of an attribute are such reads.
@@ -897,7 +904,15 @@ Names are qualified: `module.f`, `module.Class.method`, `module.f.<locals>.g`, `
 also know `.attr`, for an attribute whose object is unknown, may be something else, or is a project
 name without a definition of that attribute, such as an inherited method. So a method is unused by
 name only when neither `module.Class.method` nor `.method` is found. A file with no module name is
-known by its path. Only the first 64 attributes of a chain are qualified.
+known by its path. Only the first 64 attributes of a chain are qualified, and a name denotes at most
+1024 others.
+
+`Names` settles each name of a module once. Names that re-export one another in a cycle are settled
+together, so the order of the files does not matter. An import that leads nowhere denotes the name
+as written. Which names a star import passes on is worked out only for modules that are
+star-imported, and `importers_of` follows star imports when it is asked. So the merge costs about as
+much as the imports, plus the names each star-imported module really exposes. Keep it so: a chain of
+800 modules that star-import one another is a test.
 
 ### Config
 
