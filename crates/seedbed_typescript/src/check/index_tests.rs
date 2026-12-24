@@ -61,6 +61,11 @@ fn same_visit_reports_all_candidates_before_minimization() {
     candidates("type X={[k,]:T}", &[(202, ","), (207, "k")], 207);
     candidates("type X={[k?:string,]:T}", &[(202, ","), (205, "?")], 205);
     candidates(
+        "type X={[...k:string,]:T}",
+        &[(202, ","), (203, "...")],
+        203,
+    );
+    candidates(
         "type X={[k:string,]}",
         &[(202, ","), (208, "[k:string,]")],
         208,

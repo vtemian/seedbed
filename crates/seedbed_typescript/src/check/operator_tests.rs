@@ -85,6 +85,7 @@ fn deletion_uses_the_compiler_operand_location() {
         ("delete (x /*gap*/ satisfies T);", "satisfies"),
         ("delete (x=>x);", "x=>x"),
         ("delete (x=>{return x;});", "x=>{return x;}"),
+        ("delete (x=>\r\n{return x;});", "x=>"),
         ("delete (x=>{\r\nreturn x;});", "x=>{"),
         ("delete (x=>{\u{2028}return x;});", "x=>{"),
         ("delete (x=>{\u{2029}return x;});", "x=>{"),
