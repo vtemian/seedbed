@@ -5994,6 +5994,37 @@ def full_format(target):
               tuple(key for key in cases if key), MEMO_ARGS[:-1], recursive=True, evidence=cases)
 
 
+def field_info(target):
+    header = "fn first_byte(source: &[u8], start: usize) -> u32"
+    paths(target, "parser/string", "first_byte", header, "FieldInfo", "First", "first_byte_model",
+          (), ("source.now", "start"), evidence="(grind with_elements)")
+    header = "fn after(source: &[u8], index: usize) -> usize"
+    paths(target, "parser/string", "after", header, "FieldInfo", "After", "after_byte_model",
+          (), ("source.now", "index"))
+    header = "fn conversion_code(source: &[u8], state: &Parser, field: &Field) -> u32"
+    conversion = """((λ name eq. elim known.match-conversion.branch [
+        | inl way ↦ (way.node_start.result, grind default_tactic, grind default_tactic)
+        | inr way ↦ absurd (grind default_tactic)
+    ]), grind default_tactic, grind default_tactic)"""
+    paths(target, "parser/string", "conversion_code", header, "FieldInfo", "Code", "conversion_code_model",
+          (), ("source.now", "state.now", "field.now"), evidence=conversion)
+    header = "fn debug_end(source: &[u8], state: &Parser, close: usize, field: &Field) -> usize"
+    debug = """((λ name eq. elim known.match-conversion.branch [
+        | inl way ↦ grind only (eq, way.in-Some.is, way.node_start.ensures.model, way.value-is)
+        | inr way ↦ absurd (grind only (eq, way.in-None.is))
+    ]), (λ format eq selected. elim known.match-conversion.branch [
+        | inl way ↦ absurd (grind only (eq, way.in-Some.is))
+        | inr way ↦ elim way.match-format.branch [
+            | inl fmt ↦ (fmt.node_start-in-Some.result,
+                grind only (selected, fmt.in-Some-format.is, fmt.node_start-in-Some.ensures.model),
+                grind only (way.value-is, fmt.value-is, fmt.after.ensures.model))
+            | inr missing ↦ absurd (grind only (selected, missing.in-None-format.is))
+        ]
+    ]), grind with_elements)"""
+    paths(target, "parser/string", "debug_end", header, "FieldInfo", "End", "debug_end_model",
+          (), ("source.now", "state.now", "close", "field.now"), evidence=debug)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8495,7 +8526,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
                "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan", "StringTrim",
-               "PieceCount", "TextPieces", "NodeValues", "StringDisplay", "FullFormat",
+               "PieceCount", "TextPieces", "NodeValues", "StringDisplay", "FullFormat", "FieldInfo",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8705,6 +8736,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     node_values(target)
     string_display(target)
     full_format(target)
+    field_info(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

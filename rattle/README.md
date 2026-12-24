@@ -3006,6 +3006,11 @@ At least two text pieces produce a literal over the node range. The
 other path joins the values and folds them before storing the list.
 Both paths keep the end of the sequence and use the enclosing raw flag.
 
+`linked/FieldInfo.antt` compares `first_byte`, `after`, `conversion_code`
+and `debug_end`. An explicit conversion uses the first byte at the name.
+Without one, only a debug field with no format defaults to `r`. A format
+moves the debug boundary past the colon only within the source.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

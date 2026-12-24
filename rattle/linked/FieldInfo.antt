@@ -1,0 +1,136 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌+◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned
+from ml.Aeneas.Std.Scalar.Core use U32-of_nat, UScalarTy-Usize-con, Aeneas-Std-core-num-U32-max as cap
+from ml.Aeneas.Std.Scalar.CoreConvertNum use Aeneas-Std-core-convert-num-FromU32U8-from as widen,
+    Aeneas-Std-core-convert-num-FromU32U8-from_val_eq as wide
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-len, Slice-index_usize
+from ml.Base.Data use Bool, true, false
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.FunsPart001 use first_byte, after, conversion_code, conversion_code-proof_1, debug-end, node-start,
+    closed-07836c1086ad as one
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.Comments use raw, byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use item, vector_item, access, increment, slice_size
+from Rattle.seedbed_python.specs.NodeText use Start
+from Rattle.seedbed_python.specs.Results use Word, word, Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.StringTrim use taken, skipped
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, length, Option, Some, None
+from native.Decide use dec_lt
+from native.List use get_elem?
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev cast : Byte → Run word_code
+cast x = returned ⦃cα = word_code⦄ (widen x)
+
+mod _ (xs : List ℕ) (i n : ℕ) where
+  abbrev pub First : Type 0
+  First = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p → Returns word_code word (first_byte src p) n
+
+  pub first_byte_model : ((i < length xs → get_elem? xs i ≡ Some n) × (¬ i < length xs → n ≡ 4294967295)) → First
+  first_byte_model h src p same pos =
+      let bytes = same ∙ raw src in
+      let k = count (Slice-len ⦃cα = byte_code⦄ src) in
+      let size = ap length bytes ∙ slice_size byte_code byte src in
+      let read = Slice-index_usize ⦃cα = byte_code⦄ src p in
+      let left = bind ⦃cα = byte_code⦄ ⦃cβ = word_code⦄ read cast in
+      let right = returned ⦃cα = word_code⦄ cap in
+      elim (dec_lt (count p) k) [
+        | no stop ↦ (cap, skipped word_code (count p) k left right stop, h.1 (grind only (stop, pos, size)))
+        | yes lt ↦
+            let a = item byte_code byte src p (grind only (lt, slice_size byte_code byte src)) in
+            let at = h.0 (grind only (lt, pos, size)) in
+            (widen a.0, taken word_code (count p) k left right lt ∙ advance byte_code word_code read a.0 cast a.1,
+             (grind only (pos, at, a.2, bytes)) ∙ sym (wide a.0))
+      ]
+
+  abbrev pub After : Type 0
+  After = (src : Bytes) (p : Count) → xs ≡ source src → i ≡ count p → Returns index_code count (after src p) n
+
+  pub after_byte_model : ((i < length xs → n ≡ i + 1) × (¬ i < length xs → n ≡ i)) → After
+  after_byte_model h src p same pos =
+      let k = count (Slice-len ⦃cα = byte_code⦄ src) in
+      let size = ap length (same ∙ raw src) ∙ slice_size byte_code byte src in
+      let left = UScalar-add {ty = UScalarTy-Usize-con} p one in
+      let right = returned ⦃cα = index_code⦄ p in
+      elim (dec_lt (count p) k) [
+        | no stop ↦ (p, skipped index_code (count p) k left right stop, h.1 (grind only (stop, pos, size)) ∙ pos)
+        | yes lt ↦
+            let a = increment byte_code byte src p (grind only (lt, slice_size byte_code byte src)) in
+            (a.0, taken index_code (count p) k left right lt ∙ a.1, grind only (a.2, pos, h.0, lt, size))
+      ]
+
+abbrev pack : Word → Bool → Maybe Word → Maybe Word → model.Field
+pack x b c f = record { value = x; debug = b; conversion = c; format = f }
+
+abbrev Id : Type 0
+Id = rt.tree-NodeId
+
+mod _ (xs : List ℕ) (old : Parser) where
+  abbrev Conversion : rt.parser-string-Field → ℕ → Type 0
+  Conversion field n =
+      ((name : Id) → field.conversion ≡ Some name → (i : ℕ) × Start old name i × First xs i n) ×
+      (field.conversion ≡ None → field.format ≡ None → field.debug ≡ true → n ≡ 114) ×
+      (field.conversion ≡ None → ¬ ((field.format ≡ None) × (field.debug ≡ true)) → n ≡ 4294967295)
+
+  abbrev Debug : ℕ → rt.parser-string-Field → ℕ → Type 0
+  Debug j field n =
+      ((name : Id) → field.conversion ≡ Some name → Start old name n) ×
+      ((format : Id) → field.conversion ≡ None → field.format ≡ Some format →
+          (i : ℕ) × Start old format i × After xs i n) ×
+      (field.conversion ≡ None → field.format ≡ None →
+          (j < length old.tokens) × ((t : rt.token-Token) → get_elem? old.tokens j ≡ Some t → n ≡ t.range.end))
+
+  mod _ (src : Bytes) (s : model.Parser) (x : Word) (n : ℕ) (bytes : xs ≡ source src) (same : old ≡ project.parser-Parser s) where
+    code : (c f : Maybe Word) (b : Bool) → Conversion (project.parser-string-Field (pack x b c f)) n →
+        Returns word_code word (conversion_code src s (pack x b c f)) n
+    code (some y) f b h =
+        let a = h.0 (project.tree-NodeId y) refl in
+        let z = a.1 s y same refl in
+        let v = a.2 src z.0 bytes z.2 in
+        (v.0, follow index_code word_code (node-start s y) z.0 (first_byte src) v.0 z.1 v.1, v.2)
+    code none (some y) b h = (cap, refl, h.2 refl (λ pair. absurd (grind only (pair.0))))
+    code none none true h = (U32-of_nat 114 conversion_code-proof_1, refl, h.1 refl refl refl)
+    code none none false h = (cap, refl, h.2 refl (λ pair. absurd (grind only (pair.1))))
+
+    stop : (p : Count) (c f : Maybe Word) (b : Bool) → Debug (count p) (project.parser-string-Field (pack x b c f)) n →
+        Returns index_code count (debug-end src s p (pack x b c f)) n
+    stop p (some y) f b h = h.0 (project.tree-NodeId y) refl s y same refl
+    stop p none (some y) b h =
+        let a = h.1 (project.tree-NodeId y) refl refl in
+        let z = a.1 s y same refl in
+        let v = a.2 src z.0 bytes z.2 in
+        (v.0, follow index_code index_code (node-start s y) z.0 (after src) v.0 z.1 v.1, v.2)
+    stop p none none b h =
+        let a = h.2 refl refl in
+        let t = vector_item model.Token-coded project.token-Token s.tokens p (grind only (same, a.0)) in
+        (t.0.range.end, advance model.Token-coded index_code (access model.Token-coded s.tokens p) t.0
+            (λ v. returned ⦃cα = index_code⦄ v.range.end) t.1,
+         a.1 (project.token-Token t.0) (grind only (t.2, same)))
+
+  abbrev pub Code : rt.parser-string-Field → ℕ → Type 0
+  Code field n = (src : Bytes) (s : model.Parser) (v : model.Field) → xs ≡ source src → old ≡ project.parser-Parser s →
+      field ≡ project.parser-string-Field v → Returns word_code word (conversion_code src s v) n
+
+  pub conversion_code_model : (field : rt.parser-string-Field) (n : ℕ) → Conversion field n → Code field n
+  conversion_code_model field n h src s v bytes same eq =
+      code src s v.value n bytes same v.conversion v.format v.debug (subst (λ z. Conversion z n) eq h)
+
+  abbrev pub End : ℕ → rt.parser-string-Field → ℕ → Type 0
+  End j field n = (src : Bytes) (s : model.Parser) (p : Count) (v : model.Field) → xs ≡ source src →
+      old ≡ project.parser-Parser s → j ≡ count p → field ≡ project.parser-string-Field v →
+      Returns index_code count (debug-end src s p v) n
+
+  pub debug_end_model : (j : ℕ) (field : rt.parser-string-Field) (n : ℕ) → Debug j field n → End j field n
+  debug_end_model j field n h src s p v bytes same pos eq =
+      stop src s v.value n bytes same p v.conversion v.format v.debug (subst (λ T. T) (λ u. Debug (pos u) (eq u) n) h)

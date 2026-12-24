@@ -4139,6 +4139,21 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertIn(f"known.{call}.ensures.model", joined)
 
 
+    def test_field_helpers_keep_explicit_conversions_and_format_offsets_separate(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.field_info(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        for model in ("First", "After", "Code", "End"):
+            self.assertIn(f"fieldinfo.{model} source.now", linked)
+        proof = self.lib.read_text()
+        self.assertIn("way.node_start.result", proof)
+        self.assertIn("way.match-format.branch", proof)
+        self.assertIn("known.args.close known.args.field.now", proof)
+
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
