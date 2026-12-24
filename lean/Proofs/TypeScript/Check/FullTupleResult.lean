@@ -55,22 +55,22 @@ theorem check_tuple_check_using (all : Complete src x) (node : At src x h n)
   rintro _ ⟨info, rfl, hdr⟩
   simp only [tuple_eq, named_eq, hdr.tag, Std.bind_ok, beq_iff_eq]
   by_cases root : n.kind = .tupleType
-  · rw [if_pos root]
+  · rw [ite_eq_left root]
     apply WP.spec_bind (order_spec all node)
     intro got found
     apply slots_spec
     · simpa [Full.TupleCheck.issue_eq, root] using found
     · simp [Full.TupleCheck.optional_eq, root]
-  rw [if_neg root]
+  rw [ite_eq_right root]
   by_cases on : n.kind = .namedTupleMember
-  · rw [if_pos on]
+  · rw [ite_eq_left on]
     apply WP.spec_bind (optional_rest_spec all node on env path hdr)
     intro extra opt
     apply WP.spec_bind (bad_type_spec all node on)
     intro issue main
     apply slots_spec _ opt
     simpa [Full.TupleCheck.issue_eq, on] using main
-  · rw [if_neg on]
+  · rw [ite_eq_right on]
     apply slots_spec
     · simp [Full.TupleCheck.issue_eq, root, on]
     · simp [Full.TupleCheck.optional_eq, on]

@@ -59,7 +59,8 @@ private theorem children_spec (all : Complete src x) (node : At src x h n)
         simp only [Bool.true_and, Bool.or_assoc, ↓reduceIte]
         exact head
 
-private theorem visit_spec (all : Complete src x) (node : At src x h n)
+private theorem visit_spec {h : Handle} {n : Full.Node}
+    (all : Complete src x) (node : At src x h n)
     {tail : Work} {b : Bool} (resume : Finds x tail b) :
     Finds x (.Visit h tail) (Full.arrayRest n || b) := by
   have children (onlyRest : Bool) :

@@ -82,7 +82,7 @@ private theorem token_value {v : Value} {k : TokenKind}
   cases val with
   | token word =>
     cases word with
-    | none => contradiction
+    | none => cases Full.CheckView.Payload.token.inj eq
     | some w =>
       have key := Full.CheckView.Payload.token.inj eq
       exact ⟨w, rfl, (Option.some.inj key).symm⟩
@@ -117,9 +117,9 @@ theorem wrapper_spec (all : Complete src x) (node : At src x h n) (ht : tag.view
     wrapper x h tag ⦃ r => r = Full.restWrapper n ⦄ := by
   simp only [wrapper, operator_eq, grouped_eq, ht, Std.bind_ok, beq_iff_eq]
   by_cases on : n.kind = .typeOperator
-  · rw [if_pos on]
+  · rw [ite_eq_left on]
     exact readonly_spec all node on
-  rw [if_neg on, plain_wrapper on]
+  rw [ite_eq_right on, plain_wrapper on]
   by_cases grouped : n.kind = .parenthesizedType
   · simp only [grouped, ↓reduceIte, beq_self_eq_true, Bool.true_or]
     exact (WP.spec_ok _).mpr rfl
