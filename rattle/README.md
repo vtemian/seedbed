@@ -3851,7 +3851,11 @@ ordinary builds. It saves the axiom list as `implementation.verdict.axioms`.
 `whole` contract of `parse` covers every source and token stream.
 `parse_checked` returns the parser's error on every refused file. On
 success its contract still assumes that the tokens are `Quiet` and the
-tree is `Flat`. The six checks on other tokens and trees remain open.
+tree is `Flat`. `check_mixed_bytes` and `check_conversions` match their
+extracted functions on every source and token stream, including the
+offset of a refusal. `linked/CheckLoop.antt` proves the token loop they
+share. The escape, digit, future import and complex part checks and
+the combined `check_stream` remain open for general input.
 
 ## Comparing the two Rattle builds
 

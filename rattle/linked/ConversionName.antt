@@ -1,0 +1,149 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, UScalar-dec_lt, inst_decidable_eq_u_scalar_1,
+    UScalarTy-U8-con, u_scalar_decidable_le
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Aeneas.Std.Slice use Slice-len
+from ml.Base.Data use Bool-coded, true, false
+from ml.Base.Explicit use El, Eqᵖ
+from ml.Base.NatLaws use le_of_ble, ble_of_le
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-Leᵖ, Nat-dec_lt, Nat-dec_le, Nat-le_of_ble-eq_true, Nat-ble-eq_true_of_le
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-114680827c17 as raw_letter,
+    closed-d31b149748e2 as ascii_letter
+from ml.SeedbedPython.FunsPart022 use closed-dfc7520a96c3 as text_letter
+from ml.SeedbedPython.FunsPart023 use all-ascii, all-ascii-loop as loop, byte_at, conversion-name-ok
+from ml.SeedbedPython.FunsPart024 use all-ascii-loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source, ByteAt, byte_model
+from Rattle.seedbed_python.specs.CheckTests use holds, fails, recast, along, after, if_both, if_either, equal_byte,
+    equal_count, same_byte, unless_then, chosen, skipped, decided
+from Rattle.seedbed_python.specs.Comments use byte_code, raw
+from Rattle.seedbed_python.specs.Future use AsciiSpan
+from Rattle.seedbed_python.specs.Items use slice_size, difference, increment
+from Rattle.seedbed_python.specs.Lookahead use Test, Run, done, settle
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use List, Bool, length
+from native.Decide use dec_le
+from native.List use get_or
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+pub below : (p q : Count) → El (Nat-Ltᵖ (count p) (count q)) ↔ (count p < count q)
+below p q = (from_lt (count p) (count q), to_lt (count p) (count q))
+
+pub at_most : (n m : ℕ) → El (Nat-Leᵖ n m) ↔ (n ≤ m)
+at_most n m = (λ p. le_of_ble n m (Nat-ble-eq_true_of_le n m (record { out = p })),
+    λ h. (Nat-le_of_ble-eq_true n m (ble_of_le h)).out)
+
+pub letter_at : (src : Bytes) (p : Count) → Returns byte_code byte (byte_at src p) (get_or (source src) (count p) 0)
+unfolding ByteAt
+letter_at src p = byte_model (source src) (count p) (get_or (source src) (count p) 0) refl src p refl refl
+
+mod _ (src : Bytes) (q : Count) where
+  abbrev xs : List ℕ
+  xs = source src
+
+  abbrev next : Count → Run
+  next p = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) (loop src q)
+
+  abbrev inside : Count → Run
+  inside p = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (byte_at src p)
+      (λ x. ite (Nat-Leᵖ 128 (byte x)) ⦃h = Nat-dec_le 128 (byte x)⦄ (done false) (next p))
+
+  abbrev Later : Count → Type 0
+  Later p = (j : Count) → count j ≡ count p + 1 → count p < count q → Test (loop src q j) (AsciiSpan xs (count j) (count q))
+
+  step : (p : Count) → Later p → count p < count q → count p < length xs →
+      Test (inside p) (AsciiSpan xs (count p) (count q))
+  step p later lt here =
+      let x = letter_at src p in
+      let P = Nat-Leᵖ 128 (byte x.0) in
+      let d = Nat-dec_le 128 (byte x.0) in
+      after byte_code (byte_at src p) x.0 _ x.1 (elim (decided P d (at_most 128 (byte x.0))) [
+        | inl big ↦ along (chosen P d (at_most 128 (byte x.0)) (done false) (next p) big)
+            (fails (λ h. let small = h (count p) (grind) lt here in absurd (grind only (small, big, x.2))))
+        | inr small ↦
+            let j = increment byte_code byte src p (subst (λ ys. count p < length ys) (raw src) here) in
+            let rest = later j.0 (sym j.2) lt in
+            along (skipped P d (at_most 128 (byte x.0)) (done false) (next p) small)
+              (after index_code _ j.0 (loop src q) j.1 (recast
+                (λ h i lo hi len. elim (dec_le i (count p)) [
+                    | yes low ↦ subst (λ k. get_or xs k 0 < 128) {x = count p} {y = i} (grind only (low, lo))
+                        (grind only (small, x.2))
+                    | no other ↦ h i (grind only (lo, other, j.2)) hi len ],
+                 λ h i lo hi len. h i (grind only (lo, j.2)) hi len) rest))
+      ])
+
+  begin : (p : Count) → Later p → Test (loop src q p) (AsciiSpan xs (count p) (count q))
+  begin p later =
+      let size = Slice-len ⦃cα = byte_code⦄ src in
+      let len = ap length (raw src) ∙ slice_size byte_code byte src in
+      let P = Nat-Ltᵖ (count p) (count q) in
+      let d = Nat-dec_lt (count p) (count q) in
+      let I = Nat-Ltᵖ (count p) (count size) in
+      let e = Nat-dec_lt (count p) (count size) in
+      let guarded = ite I ⦃h = e⦄ (inside p) (done true) in
+      along (all-ascii-loop-eq_def src q p) (elim (decided P d (below p q)) [
+        | inr f ↦ along (skipped P d (below p q) guarded (done true) f)
+            (holds (λ i lo hi. absurd (f (grind only (lo, hi)))))
+        | inl lt ↦ along (chosen P d (below p q) guarded (done true) lt) (elim (decided I e (below p size)) [
+            | inr f ↦ along (skipped I e (below p size) (inside p) (done true) f)
+                (holds (λ i lo _ hi. absurd (f (grind only (lo, hi, len)))))
+            | inl here ↦ along (chosen I e (below p size) (inside p) (done true) here)
+                (step p later lt (grind only (here, len)))
+          ])
+      ])
+
+  scan : (n : ℕ) (p : Count) → count q ≤ count p + n → Test (loop src q p) (AsciiSpan xs (count p) (count q))
+  scan zero p room = begin p (λ j next lt. absurd (grind only (room, lt)))
+  scan (suc n) p room = begin p (λ j next lt. scan n j (grind only (room, next)))
+
+pub ascii_test : (src : Bytes) (p q : Count) → Test (all-ascii src p q) (AsciiSpan (source src) (count p) (count q))
+ascii_test src p q = scan src q (count q) p (grind)
+
+abbrev pub NameOk : List ℕ → ℕ → ℕ → Type 0
+NameOk xs start end = (¬ AsciiSpan xs start end) ⊎ ((end ≡ start + 1) ×
+    ((get_or xs start 0 ≡ 115) ⊎ (get_or xs start 0 ≡ 114) ⊎ (get_or xs start 0 ≡ 97)))
+
+pub name_test : (src : Bytes) (t : model.Token) →
+    Test (conversion-name-ok src t) (NameOk (source src) (count t.range.start) (count t.range.end))
+name_test src t =
+    let p = t.range.start in
+    let q = t.range.end in
+    let x = letter_at src p in
+    let b = x.0 in
+    let Letters = (byte b ≡ 115) ⊎ (byte b ≡ 114) ⊎ (byte b ≡ 97) in
+    let Inner = (count q ≡ count p + 1) × Letters in
+    let run = unless_then {Q = (count p < count q) × Inner} (ascii_test src p q) (λ _.
+        after byte_code (byte_at src p) b _ x.1
+          (if_both (Nat-Ltᵖ (count p) (count q)) (Nat-dec_lt (count p) (count q)) (below p q) {Q = Inner} (λ lt.
+            let j = difference q p (grind only lt) in
+            after index_code _ j.0 _ j.1 (recast
+              (λ h. (grind only (lt, j.2, h.0), h.1), λ h. (grind only (j.2, h.0), h.1))
+              (if_both (Eqᵖ Count j.0 one) (inst_decidable_eq_u_scalar_1 UScalarTy-Usize-con j.0 one)
+                {A = count j.0 ≡ 1} (equal_count j.0 one) {Q = Letters} (λ _.
+                if_either (Eqᵖ Byte b text_letter) (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con b text_letter)
+                    {A = byte b ≡ 115} (equal_byte b text_letter) (λ _.
+                  if_either (Eqᵖ Byte b raw_letter) (inst_decidable_eq_u_scalar_1 UScalarTy-U8-con b raw_letter)
+                    {A = byte b ≡ 114} (equal_byte b raw_letter) (λ _. same_byte b ascii_letter)))))))) in
+    recast (λ h. elim h [
+        | inl f ↦ inl f
+        | inr c ↦ inr (c.1.0, elim c.1.1 [
+              | inl e ↦ inl (x.2 ∙ e)
+              | inr (inl e) ↦ inr (inl (x.2 ∙ e))
+              | inr (inr e) ↦ inr (inr (x.2 ∙ e))
+            ])
+      ], λ h. elim h [
+        | inl f ↦ inl f
+        | inr c ↦ inr (grind only (c.0), (c.0, elim c.1 [
+              | inl e ↦ inl (sym x.2 ∙ e)
+              | inr (inl e) ↦ inr (inl (sym x.2 ∙ e))
+              | inr (inr e) ↦ inr (inr (sym x.2 ∙ e))
+            ]))
+      ]) run

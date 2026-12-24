@@ -82,6 +82,111 @@ def attach(target, paths):
           ("tokens.now", "arena.now"))
 
 
+def string_flags(target, paths):
+    module = "Rattle.seedbed_python.specs.PrefixFlags"
+    invariant = target / "proofs/Invariants.antt"
+    text = invariant.read_text()
+    start = text.index("check-string_prefix = record {")
+    end = text.index("\n}", start)
+    body = text[start:end]
+    new = link.replace_once(body, "loop-pos = λ _. Unit {0};", """loop-pos = λ now.
+      WalkFlags now.source.now now.args.start now.args.end now.pos now.raw now.bytes;""")
+    invariant.write_text(f"from {module} use Walk as WalkFlags\n" + text[:start] + new + text[end:])
+    step = """known.loop-pos.pos known.loop-pos.raw known.loop-pos.bytes known.pos.result known.byte_at.result
+        known.after-if-letter-eq114.raw known.after-if-letter-eq98.bytes known.loop-pos.invariant
+        (grind default_tactic, known.byte_at.ensures.model,
+            subst (FlagQuote known.byte_at.result) (grind default_tactic) known.is_quote.ensures.model)
+        (grind default_tactic) (grind default_tactic) (grind default_tactic) (grind default_tactic)"""
+    inputs = "known.args.source.now known.args.start known.args.end"
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use flags_begin, flags_more\n"
+                             "from Rattle.seedbed_python.specs.ByteTests use Quote as FlagQuote\n" + needs)
+    for ending, proof in (("init", f"flags_begin {inputs}"), ("preserved", f"flags_more {inputs} {step}")):
+        goal = f"check-string_prefix-loop-pos-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"\npub {goal} {{𝓁}} : {goal}-goal {{𝓁}}\n{goal} known = {proof}\n"
+    lib.write_text(text)
+    paths(target, "check", "string_prefix", "fn string_prefix(source: &[u8], start: usize, end: usize) -> Prefix",
+          "PrefixFlags", "Flags", "flags_end", (), ("source.now", "start", "end"),
+          witnesses=("loop-pos.invariant",))
+
+
+def mixed_step(target, paths):
+    marked = """(inr (grind default_tactic, known.is_bytes_literal-bytes.result,
+        known.is_bytes_literal-bytes.ensures.model, grind default_tactic))"""
+    for name, model in (("is_string_start", "Opens"), ("is_string_end", "Closes")):
+        paths(target, "check", name, f"fn {name}(kind: TokenKind) -> bool", "MixedStep", model,
+              f"{model.lower()}_model", (), ("kind",))
+    paths(target, "check", "is_bytes_literal", "fn is_bytes_literal(source: &[u8], tok: Token) -> bool",
+          "MixedStep", "Literal", "literal_model", (), ("source.now", "tok"))
+    paths(target, "check", "mixed_step",
+          "fn mixed_step(source: &[u8], tok: Token, run: Run) -> Result<Run, ParseError>",
+          "MixedStep", "Mixed", "mixed_model", ("-then-not-is_significant", "-then-bytes-bytes"),
+          ("source.now", "tok", "run"), evidence={
+              "-then-not-is_significant": "(inl (grind default_tactic, refl))",
+              "-then-bytes-bytes": marked, "": marked,
+          })
+
+
+def conversion_step(target, paths):
+    waited = """(inr (grind default_tactic, inl (grind default_tactic, known.conversion_follows.result,
+        known.conversion_follows.ensures.model, grind default_tactic)))"""
+    started = "(inr (grind default_tactic, inr (grind default_tactic, grind default_tactic)))"
+    paths(target, "check", "conversion_name_ok", "fn conversion_name_ok(source: &[u8], tok: Token) -> bool",
+          "ConversionStep", "Name", "accepted_model", ("-then-not-all_ascii",), ("source.now", "tok"))
+    paths(target, "check", "conversion_follows",
+          "fn conversion_follows(source: &[u8], tok: Token, bang: Bang) -> bool",
+          "ConversionStep", "Follows", "conversion_follow_model", (), ("source.now", "tok", "bang"))
+    paths(target, "check", "conversion_step",
+          "fn conversion_step(source: &[u8], tok: Token, bang: Bang) -> Result<Bang, ParseError>",
+          "ConversionStep", "Converted", "converted_model",
+          ("-then-not-is_significant", "-then-not-conversion_follows", "-then-waiting", "-then-eq"),
+          ("source.now", "tok", "bang"), evidence={
+              "-then-not-is_significant": "(inl (grind default_tactic, refl))",
+              "-then-not-conversion_follows": waited, "-then-waiting": waited, "-then-eq": started, "": started,
+          })
+
+
+def token_loops(target, paths):
+    for name, module, word, state, step, ending in (
+        ("check_mixed_bytes", "MixedLoop", "mixed", "run", "mixed_step", ()),
+        ("check_conversions", "ConversionLoop", "conversion", "bang", "conversion_step", ("-then-waiting",)),
+    ):
+        token_loop(target, paths, name, module, word, state, step, ending)
+
+
+def token_loop(target, paths, name, module, word, state, step, ending):
+    home = f"Rattle.seedbed_python.specs.{module}"
+    walk = f"Walk{word.title()}"
+    invariant = target / "proofs/Invariants.antt"
+    text = invariant.read_text()
+    start = text.index(f"check-{name} = record {{")
+    end = text.index("\n}", start)
+    body = link.replace_once(text[start:end], "loop-index = λ _. Unit {0};",
+                             f"loop-index = λ now. {walk} now.source.now now.tokens.now now.index now.{state};")
+    invariant.write_text(f"from {home} use Walk as {walk}\n" + text[:start] + body + text[end:])
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {home} use begin_{word}, more_{word}\n{needs}")
+    inputs = "known.args.source.now known.args.tokens.now"
+    current = f"known.loop-index.index known.loop-index.{state}"
+    more = f"""more_{word} {inputs} {current} known.index.result known.in_ok-{state}.field-0 known.loop-index.invariant
+        (known.element-tokens.value, grind default_tactic, known.element-tokens.is, grind default_tactic) known.index.is"""
+    for part, proof in (("init", f"begin_{word} {inputs}"), ("preserved", more)):
+        goal = f"check-{name}-loop-index-{part}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"\npub {goal} {{𝓁}} : {goal}-goal {{𝓁}}\n{goal} known = {proof}\n"
+    lib.write_text(text)
+    stopped = f"-in_err-{state}"
+    evidence = {branch: "(inr (grind default_tactic, grind default_tactic))" for branch in (*ending, "")}
+    evidence[stopped] = f"""(inl (known.in_err-{state}.field-0,
+        (known.element-tokens.value, grind default_tactic, known.element-tokens.is, grind default_tactic), refl))"""
+    paths(target, "check", name, f"fn {name}(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
+          module, "Finished", f"end_{word}", (stopped, *ending), ("source.now", "tokens.now"),
+          witnesses=("loop-index.index", f"loop-index.{state}", "loop-index.invariant"), evidence=evidence)
+
+
 def checked_pass(target, paths):
     parser = "known.parse-arena.result known.parse-arena.ensures.line"
     success = """(λ a ok. (known.check.result,

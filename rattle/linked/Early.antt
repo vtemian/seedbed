@@ -24,7 +24,7 @@ from std.Path use ap, refl, ◌∙◌, ◌≡◌
 abbrev pub code : {A : Type 0} → Coded A → Coded (Returned A model.ParseError)
 code a = Returned-coded ⦃cT = a⦄ ⦃cE = model.ParseError-coded⦄
 
-abbrev Residual : Type 0
+abbrev pub Residual : Type 0
 Residual = Returned Never model.ParseError
 
 abbrev pub flow : {A : Type 0} → Coded A → Coded (ControlFlow Residual A)
