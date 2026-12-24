@@ -1,4 +1,4 @@
-from Rattle.seedbed_typescript.specs.Replay use Clear, Keep, Lift
+from Rattle.seedbed_typescript.specs.Replay use Clear, Transport, identical, Lift
 from Rattle.seedbed_typescript.specs.Goals use seq
 from RattleGenerated.Prelude use Bool, ℕ, inl, inr, ◌≤◌
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
@@ -29,17 +29,17 @@ group h (grouped d stop) = grouped (sequence h d) stop
 
 carry : {lo hi : ℕ} {full : Bool} {a b : Parser} {r : Step} →
     (h : lo ≤ hi) (d : Sequence lo full a b r) →
-    Clear r → Keep (Children lo d) (Children hi (sequence h d))
+    Clear r → Transport (Children lo d) (Children hi (sequence h d))
 unfolding sequence
-carry _ (first _) _ _ eq = (eq, rw eq tt)
-carry _ (pair _ _ _ _ _) _ _ (inl eq) = (inl eq, rw eq tt)
-carry _ (pair _ _ _ _ _) _ _ (inr eq) = (inr eq, rw eq tt)
-carry _ (done _ _) _ _ eq = (eq, rw eq tt)
-carry _ (missing _) ok _ eq = (eq, rw eq ok)
-carry _ (rejected _ _ _) _ _ (inl eq) = (inl eq, rw eq tt)
-carry _ (rejected _ _ _) ok _ (inr eq) = (inr eq, rw eq ok)
-carry _ (stalled _ _ _ _ _ _) _ _ (inl eq) = (inl eq, rw eq tt)
-carry _ (stalled _ _ _ _ _ _) _ _ (inr eq) = (inr eq, rw eq tt)
+carry _ (first _) _ = identical λ _ eq. rw eq tt
+carry _ (pair _ _ _ _ _) _ =
+    identical λ _ req. elim req [ | inl eq ↦ rw eq tt | inr eq ↦ rw eq tt ]
+carry _ (done _ _) _ = identical λ _ eq. rw eq tt
+carry _ (missing _) ok = identical λ _ eq. rw eq ok
+carry _ (rejected _ _ _) ok =
+    identical λ _ req. elim req [ | inl eq ↦ rw eq tt | inr eq ↦ rw eq ok ]
+carry _ (stalled _ _ _ _ _ _) _ =
+    identical λ _ req. elim req [ | inl eq ↦ rw eq tt | inr eq ↦ rw eq tt ]
 
 pub lift : {lo hi : ℕ} {full : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
     Lift (seq full a b r) (Children lo {done = full} {a = a} {b = b} {r = r})

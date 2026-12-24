@@ -172,7 +172,7 @@ step h (goals.block a b r) =
 pub run : {lo hi : ℕ} → lo ≤ hi → {g : Goal} → Run lo g → Ordinary g → Run hi g
 run h (node {g} d next) ok =
     let moved = step h g d ok in
-    node moved.0 (λ c req. let old = moved.1 c req in run h (next c old.0) old.1)
+    node moved.0 (λ c req. let old = moved.1.0 c req in run h (next c old.0) old.1)
 
 abbrev pub Trace : {lo hi : ℕ} {g : Goal} → Run lo g → Run hi g → Type 0
 Trace {lo} {hi} {g} d u = (k : Goal) → Visit hi g u k → Visit lo g d k × Ordinary k
@@ -191,4 +191,4 @@ pub trace : {lo hi : ℕ} → (h : lo ≤ hi) → {g : Goal} → (d : Run lo g) 
 unfolding run
 trace h (node {g} d next) ok =
     let moved = step h g d ok in
-    trace-node ok moved.1 (λ c req. let old = moved.1 c req in trace h (next c old.0) old.1)
+    trace-node ok moved.1.0 (λ c req. let old = moved.1.0 c req in trace h (next c old.0) old.1)

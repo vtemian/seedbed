@@ -3,7 +3,7 @@ from native.Bridge use le_prop
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter
 from Rattle.seedbed_typescript.specs.Goals use Goal, expression, required, statement, prefix, block
-from Rattle.seedbed_typescript.specs.Replay use Lift, Keep, Clear, Transport
+from Rattle.seedbed_typescript.specs.Replay use Lift, Transport, identical, Clear
 use Rattle.seedbed_typescript.specs.StatementForms as form
 from Rattle.seedbed_typescript.specs.StatementRules use Derive, Nested, opening, append, closing, missing-open,
     missing-close, rejected, stalled, restricted-depth, restricted-body, missing-body, body, expression-error,
@@ -18,14 +18,14 @@ from Rattle.seedbed_typescript.specs.ChoiceRules use Branch, Call
 from Rattle.seedbed_typescript.specs.ChoiceReplay use branch
 
 evaluate-calls : {lo hi : ℕ} {a b : Parser} {r : Step} → (h : lo ≤ hi) → (clear : Clear r) →
-    (d : Derive lo form.expression a b r) → Keep (Evaluation lo d) (Evaluation hi (derive h clear d))
+    (d : Derive lo form.expression a b r) → Transport (Evaluation lo d) (Evaluation hi (derive h clear d))
 unfolding derive evaluated
-evaluate-calls _ clear (expression-error _) _ eq = (eq, rw eq clear)
-evaluate-calls _ _ (labeled _ _ _ _ _) _ (inl eq) = (inl eq, rw eq tt)
-evaluate-calls _ clear (labeled _ _ _ _ _) _ (inr eq) = (inr eq, rw eq clear)
-evaluate-calls _ _ (standalone-declare _ _ _ _) _ eq = (eq, rw eq tt)
-evaluate-calls _ _ (bad-name _ _ _ _) _ eq = (eq, rw eq tt)
-evaluate-calls _ _ (bare _ _ _ _ _) _ eq = (eq, rw eq tt)
+evaluate-calls _ clear (expression-error _) = identical λ _ eq. rw eq clear
+evaluate-calls _ clear (labeled _ _ _ _ _) =
+    identical λ _ req. elim req [ | inl eq ↦ rw eq tt | inr eq ↦ rw eq clear ]
+evaluate-calls _ _ (standalone-declare _ _ _ _) = identical λ _ eq. rw eq tt
+evaluate-calls _ _ (bad-name _ _ _ _) = identical λ _ eq. rw eq tt
+evaluate-calls _ _ (bare _ _ _ _ _) = identical λ _ eq. rw eq tt
 
 pub evaluate : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
     Lift (expression a b r)
@@ -34,12 +34,12 @@ pub evaluate : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
 evaluate h d clear = (derive h clear d, evaluate-calls h clear d)
 
 require-calls : {lo hi : ℕ} {a b : Parser} {r : Step} → (h : lo ≤ hi) → (clear : Clear r) →
-    (d : Derive lo form.required a b r) → Keep (Required lo d) (Required hi (derive h clear d))
+    (d : Derive lo form.required a b r) → Transport (Required lo d) (Required hi (derive h clear d))
 unfolding derive
-require-calls _ clear (restricted-depth _ _ _ exhausted) _ _ = absurd (clear (grind only (exhausted)))
-require-calls _ clear (restricted-body _ _ _ _) _ eq = (eq, rw eq clear)
-require-calls _ _ (missing-body _ _ _) _ err = elim err [ ]
-require-calls _ clear (body _ _) _ eq = (eq, rw eq clear)
+require-calls _ clear (restricted-depth _ _ _ exhausted) = absurd (clear (grind only (exhausted)))
+require-calls _ clear (restricted-body _ _ _ _) = identical λ _ eq. rw eq clear
+require-calls _ _ (missing-body _ _ _) = identical λ _ err. elim err [ ]
+require-calls _ clear (body _ _) = identical λ _ eq. rw eq clear
 
 pub require : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
     Lift (required a b r)
@@ -48,11 +48,11 @@ pub require : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
 require h d clear = (derive h clear d, require-calls h clear d)
 
 before-calls : {lo hi : ℕ} {a b : Parser} → (h : lo ≤ hi) →
-    (d : Derive lo form.prefix a b (Ok tt)) → Keep (Prefix lo d) (Prefix hi (derive h tt d))
+    (d : Derive lo form.prefix a b (Ok tt)) → Transport (Prefix lo d) (Prefix hi (derive h tt d))
 unfolding derive
-before-calls _ (opening _) _ err = elim err [ ]
-before-calls _ (append _ _ _ _) _ (inl eq) = (inl eq, rw eq tt)
-before-calls _ (append _ _ _ _) _ (inr eq) = (inr eq, rw eq tt)
+before-calls _ (opening _) = identical λ _ err. elim err [ ]
+before-calls _ (append _ _ _ _) =
+    identical λ _ req. elim req [ | inl eq ↦ rw eq tt | inr eq ↦ rw eq tt ]
 
 pub before : {lo hi : ℕ} {a b : Parser} → lo ≤ hi →
     Lift (prefix a b)
@@ -61,15 +61,15 @@ pub before : {lo hi : ℕ} {a b : Parser} → lo ≤ hi →
 before h d _ = (derive h tt d, before-calls h d)
 
 group-calls : {lo hi : ℕ} {a b : Parser} {r : Step} → (h : lo ≤ hi) → (clear : Clear r) →
-    (d : Derive lo form.block a b r) → Keep (Block lo d) (Block hi (derive h clear d))
+    (d : Derive lo form.block a b r) → Transport (Block lo d) (Block hi (derive h clear d))
 unfolding derive
-group-calls _ _ (closing _ _ _ _) _ eq = (eq, rw eq tt)
-group-calls _ _ (missing-open _) _ err = elim err [ ]
-group-calls _ _ (missing-close _ _ _) _ eq = (eq, rw eq tt)
-group-calls _ _ (rejected _ _ _) _ (inl eq) = (inl eq, rw eq tt)
-group-calls _ clear (rejected _ _ _) _ (inr eq) = (inr eq, rw eq clear)
-group-calls _ _ (stalled _ _ _ _ _) _ (inl eq) = (inl eq, rw eq tt)
-group-calls _ _ (stalled _ _ _ _ _) _ (inr eq) = (inr eq, rw eq tt)
+group-calls _ _ (closing _ _ _ _) = identical λ _ eq. rw eq tt
+group-calls _ _ (missing-open _) = identical λ _ err. elim err [ ]
+group-calls _ _ (missing-close _ _ _) = identical λ _ eq. rw eq tt
+group-calls _ clear (rejected _ _ _) =
+    identical λ _ req. elim req [ | inl eq ↦ rw eq tt | inr eq ↦ rw eq clear ]
+group-calls _ _ (stalled _ _ _ _ _) =
+    identical λ _ req. elim req [ | inl eq ↦ rw eq tt | inr eq ↦ rw eq tt ]
 
 pub group : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
     Lift (block a b r)
@@ -97,10 +97,9 @@ attach {old = old} room-hi free d =
      λ g p. let x = retie {f = λ r. old r g} free p in
         let child = d.1 g x.0 in ((room-hi, child.0), rw (child.1, ← x.1) refl))
 
-pub transport : {lo hi : ℕ} {file : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
-    (d : Local lo file a b r) → Clear r → (u : Local hi file a b r) ×
-    Transport (Calls lo file a b r d) (Calls hi file a b r u)
-transport {lo} {hi} {file = file} {a} {b} {r} h d clear =
+pub lift : {lo hi : ℕ} {file : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (statement file a b r) (Calls lo file a b r) (Calls hi file a b r)
+lift {lo} {hi} {file = file} {a} {b} {r} h d clear =
     let free = room {cap = lo} {file = file} {a = a} {b = b} clear d.0 in
     let moved = branch {file = file} {a = enter a} {b = child lo b r} {r = r} h clear (d.2 free) in
     ((outcome {file = file} {a = a} {b = b} h clear d.0,
@@ -110,9 +109,3 @@ transport {lo} {hi} {file = file} {a} {b} {r} h d clear =
         attach {n = a.depth} {lo = lo} {hi = hi}
             {old = λ r. Call lo {file = file} (d.2 r)} {new = Call hi {file = file} moved.0}
             (grind only (free, h)) free moved.1)
-
-pub lift : {lo hi : ℕ} {file : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
-    Lift (statement file a b r) (Calls lo file a b r) (Calls hi file a b r)
-lift {file = file} {a} {b} {r} h d clear =
-    let moved = transport {file = file} {a = a} {b = b} {r = r} h d clear in
-    (moved.0, moved.1.0)

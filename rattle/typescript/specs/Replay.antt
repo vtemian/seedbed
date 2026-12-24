@@ -81,4 +81,4 @@ pub identical : {f : Goal → Type 0} → ((c : Goal) → f c → Ordinary c) �
 identical clear = ((λ c req. (req, clear c req)), λ _ req. (req, refl))
 
 abbrev pub Lift : {A B : Type 0} → Goal → (A → Goal → Type 0) → (B → Goal → Type 0) → Type 0
-Lift {A} {B} g old new = (d : A) → Ordinary g → (u : B) × Keep (old d) (new u)
+Lift {A} {B} g old new = (d : A) → Ordinary g → (u : B) × Transport (old d) (new u)

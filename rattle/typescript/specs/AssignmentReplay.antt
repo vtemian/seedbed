@@ -2,7 +2,7 @@ from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌, true, false
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.Goals use Need, operand-in, arrow
-from Rattle.seedbed_typescript.specs.Replay use Lift, Keep, Clear
+from Rattle.seedbed_typescript.specs.Replay use Lift, Transport, identical, Clear
 from Rattle.seedbed_typescript.specs.CallReplay use Carries, read, none, join, same
 from Rattle.seedbed_typescript.specs.AssignmentForms use Form, assignment-in, arrow as lambda-form
 from Rattle.seedbed_typescript.specs.AssignmentRules use Yield, Ordinary, Infix, Head, Test, Derive, depth,
@@ -74,11 +74,11 @@ value h d clear = (derive h clear d, read (calls h clear d))
 
 children : {lo hi : ℕ} {allow : Bool} {m : Mark} {async : Bool} {a b : Parser} {r : Step} →
     (h : lo ≤ hi) → (clear : Clear r) → (d : Derive lo (lambda-form m async allow) a b r) →
-    Keep (Body lo d) (Body hi (derive h clear d))
+    Transport (Body lo d) (Body hi (derive h clear d))
 unfolding derive
-children _ _ (forbidden _ _) _ err = elim err [ ]
-children _ clear (block _ _ _) _ eq = (eq, rw eq clear)
-children _ clear (expression _ _ _ _) _ eq = (eq, rw eq clear)
+children _ _ (forbidden _ _) = identical λ _ err. elim err [ ]
+children _ clear (block _ _ _) = identical λ _ eq. rw eq clear
+children _ clear (expression _ _ _ _) = identical λ _ eq. rw eq clear
 
 pub body : {lo hi : ℕ} {allow : Bool} {m : Mark} {async : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
     Lift (arrow m async allow a b r)

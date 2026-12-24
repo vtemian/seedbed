@@ -4,7 +4,7 @@ from Rattle.seedbed_typescript.specs.Grammar use Step
 from Rattle.seedbed_typescript.specs.JumpRules use Payload, Jump, operand-error, separator-error, jumped,
     JumpChild, VariableStatement, VariableList
 from Rattle.seedbed_typescript.specs.Goals use jump, variable-statement
-from Rattle.seedbed_typescript.specs.Replay use Lift
+from Rattle.seedbed_typescript.specs.Replay use Lift, identical
 from Rattle.seedbed_typescript.specs.ExpressionReplay use sequence
 from Rattle.seedbed_typescript.specs.VariableReplay use list
 
@@ -17,19 +17,19 @@ pub transfer : {lo hi : ℕ} {m : Mark} {a b : Parser} {r : Step} → lo ≤ hi 
         (λ (d : Jump lo m a b r). JumpChild lo d)
         (λ (d : Jump hi m a b r). JumpChild hi d)
 transfer h (operand-error skip d) clear =
-    (operand-error skip (payload h d), λ _ req. (req, rw req.1 clear))
+    (operand-error skip (payload h d), identical λ _ req. rw req.1 clear)
 transfer h (separator-error skip d err) _ =
-    (separator-error skip (payload h d) err, λ _ req. (req, rw req.1 tt))
+    (separator-error skip (payload h d) err, identical λ _ req. rw req.1 tt)
 transfer h (jumped skip d semi end) _ =
-    (jumped skip (payload h d) semi end, λ _ req. (req, rw req.1 tt))
+    (jumped skip (payload h d) semi end, identical λ _ req. rw req.1 tt)
 
 pub declaration : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
     Lift (variable-statement a b r)
         (λ (d : VariableStatement lo a b r) g. g ≡ VariableList lo {a = a} {b = b} r d)
         (λ (d : VariableStatement hi a b r) g. g ≡ VariableList hi {a = a} {b = b} r d)
 declaration {r = Ok _} h d _ =
-    ((d.0, d.1, (list h tt d.2).0, d.3, d.4), λ _ eq. (eq, rw eq tt))
+    ((d.0, d.1, (list h tt d.2).0, d.3, d.4), identical λ _ eq. rw eq tt)
 declaration {r = Err _} h (inl d) clear =
-    (inl (list h clear d).0, λ _ eq. (eq, rw eq clear))
+    (inl (list h clear d).0, identical λ _ eq. rw eq clear)
 declaration {r = Err _} h (inr d) _ =
-    (inr (d.0, (list h tt d.1).0, d.2), λ _ eq. (eq, rw eq tt))
+    (inr (d.0, (list h tt d.1).0, d.2), identical λ _ eq. rw eq tt)
