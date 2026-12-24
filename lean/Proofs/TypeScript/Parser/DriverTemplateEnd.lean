@@ -41,7 +41,7 @@ theorem continuation_spec (src : reader.Input) (s t : full.Parser) (f : Flavor) 
     (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (rel : full.NodeRel src.spec t p.node value p.node.span.stop.val)
     (gap : p.node.span.stop.val ≤ p.stop.val)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     continuation src t f (full.project ctx) p ⦃ next u => Delivers src depth (nodePost src s
       (Initial.prependReply first (Full.templateSpanEnd src.spec ctx
         (rule.decode (.Node f.spanRule)) f.target (specGoal f.continuationGoal) value p.stop.val)))
@@ -62,14 +62,14 @@ theorem continuation_spec (src : reader.Input) (s t : full.Parser) (f : Flavor) 
     by_cases mid : specTokenKind x.kind = .templateMiddle
     · simp only [ite_eq_left mid]
       refine recordFragment_spec (lit := .inContext ctx (specSpan x.span) .templateMiddle
-        Full.templateFields) h32 ext rel tokens (gap.trans lo) ?_ rfl
+        Full.templateFields) h32 ext rel tokens (gap.trans lo) ?_ rfl (by cases f <;> rfl)
       rw [full.decodeNode, ite_eq_left bounds]
       rfl
     simp only [ite_eq_right mid]
     by_cases last : specTokenKind x.kind = .templateTail
     · simp only [ite_eq_left last]
       refine recordFragment_spec (lit := .inContext ctx (specSpan x.span) .templateTail
-        Full.templateFields) h32 ext rel tokens (gap.trans lo) ?_ rfl
+        Full.templateFields) h32 ext rel tokens (gap.trans lo) ?_ rfl (by cases f <;> rfl)
       rw [full.decodeNode, ite_eq_left bounds]
       rfl
     simp only [ite_eq_right last, failed, Std.bind_ok, WP.spec_ok]
