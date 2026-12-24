@@ -23,12 +23,28 @@ theorem decorator_eq (k : Tag) : decorator k = ok (k.view == .decorator) := by
 private theorem class_like_eq (k : Tag) : class_like k = ok k.view.classLike := by
   cases k <;> rfl
 
+private def ownerClause (ro st cls : Bool) : Result Bool := do
+  let b ← ok ro
+  let b1 ← if b then ok true else if cls then ok st else ok false
+  ok (¬ b1)
+
+private theorem rejected_owner (k : Tag) (cls : Bool) :
+    rejected k (.Owner cls) = ownerClause (k.view == .readonlyKeyword)
+      (k.view == .staticKeyword) cls := by
+  cases k <;> rfl
+
 private theorem rejected_kind (k : Tag) (p : Policy) : rejected k p = ok (match p with
     | .Owner cls => k.view != .readonlyKeyword && !(cls && k.view == .staticKeyword)
     | .Parameter => k.view != .decorator) := by
   cases p with
-  | Owner cls => cases cls <;> cases k <;> rfl
-  | Parameter => rw [rejected, decorator_eq]; rfl
+  | Owner cls =>
+    rw [rejected_owner]
+    change _ = ok (!(k.view == .readonlyKeyword) && !(cls && k.view == .staticKeyword))
+    cases k.view == .readonlyKeyword <;> cases k.view == .staticKeyword <;> cases cls <;> simp [ownerClause]
+  | Parameter =>
+    rw [rejected, decorator_eq, Std.bind_ok]
+    change _ = ok (!(k.view == .decorator))
+    cases k.view == .decorator <;> simp
 
 private theorem rejected_eq {info : Header} (read : HeaderRel info n) (p : Policy) :
     rejected info.tag p = ok (p.view.reject n) := by
@@ -50,7 +66,7 @@ theorem in_class_spec (all : Complete src file)
   | some present _ =>
     apply WP.spec_bind (all.header present)
     rintro _ ⟨info, rfl, owner⟩
-    rw [class_like_eq, owner.tag]
+    simp only [class_like_eq, owner.tag]
     exact (WP.spec_ok _).mpr rfl
 
 private theorem scan_modifiers_steps (all : Complete src file) (incoming : At src file h n)
@@ -71,9 +87,10 @@ private theorem scan_modifiers_steps (all : Complete src file) (incoming : At sr
     rw [List.drop_eq_getElem_cons inside, eq, List.find?_cons]
     apply WP.spec_bind (all.header present)
     rintro _ ⟨info, rfl, data⟩
-    rw [rejected_eq data, Std.bind_ok]
+    simp only [rejected_eq data, Std.bind_ok]
     cases policy.view.reject m
     · have safe := room k rfl
+      simp only [Bool.false_eq_true, ite_false]
       step as ⟨j, hj⟩
       rw [← hj]
       exact scan_modifiers_steps all incoming pos policy j

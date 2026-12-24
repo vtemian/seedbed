@@ -23,10 +23,10 @@ private theorem pair_spec {report : check.index.Report} {d : Full.IndexCheck.Rep
     rw [pair, Full.IndexCheck.Report.pair]
     split
     · have lt : k.priority < 202 := by scalar_tac
-      rw [if_pos lt]
+      simp only [ite_eq_left lt]
       exact (WP.spec_ok _).mpr ⟨rel, extra⟩
     · have ge : ¬ k.priority < 202 := by scalar_tac
-      rw [if_neg ge]
+      simp only [ite_eq_right ge]
       exact (WP.spec_ok _).mpr ⟨extra, rel⟩
 
 variable {src : Source} {file : SourceFile} {h : Handle} {n : Full.Node}
@@ -47,10 +47,11 @@ theorem index_candidates_spec (all : check_view.Complete src file)
 theorem indices_spec {env : Full.CheckEnv} {v : Full.Visit} {hits : Pair}
     (exactHits : hits.Exact (Full.IndexCheck.ranks.filterMap (Full.SyntaxCheck.issue env v))) :
     Implements env v Full.IndexCheck.ranks (indices hits) := by
-  have fold := implements_pair (env := env) (v := v) (entries := Full.IndexCheck.ranks)
-    (hits := ok hits) ((WP.spec_ok _).mpr exactHits)
   intro b a previous
   rw [indices]
-  exact fold previous
+  have fold := implements_pair (env := env) (v := v) (entries := Full.IndexCheck.ranks)
+    (hits := ok hits) ((WP.spec_ok _).mpr exactHits) previous
+  simp only [Std.bind_ok] at fold
+  exact fold
 
 end seedbed_typescript.parser.full.checked

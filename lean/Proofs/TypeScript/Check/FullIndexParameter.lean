@@ -58,6 +58,7 @@ theorem parameter_spec (all : Complete src file) (incoming : At src file h n)
   cases rel with
   | none => exact (WP.spec_ok _).mpr .none
   | @some info nameNode seen =>
+    simp only
     split
     next many =>
       have ne : count.val ≠ 1 := by scalar_tac

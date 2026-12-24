@@ -18,7 +18,7 @@ private theorem comma_span {start stop : Usize} {s : Span} (eq : stop.val = s.st
     Winner (some ⟨202#usize, ⟨start, stop⟩⟩)
       (some (Full.IndexCheck.commaIssue ⟨s.stop - 1, s.stop⟩)) := by
   apply Winner.some
-  exact ⟨rfl, by simp only [specSpan, eq, lo], Full.IndexCheck.comma_key⟩
+  exact ⟨rfl, by simp only [specSpan, eq, lo, Full.IndexCheck.commaIssue], Full.IndexCheck.comma_key⟩
 
 private theorem trailing_spec (list : ListMeta) (xs : Initial.Items Full.Node)
     (span : specSpan list.span = xs.span) (count : list.count.val = xs.values.length)
@@ -32,10 +32,11 @@ private theorem trailing_spec (list : ListMeta) (xs : Initial.Items Full.Node)
     cases list.trailing_comma
     · exact (WP.spec_ok _).mpr .none
     have eq : list.span.stop.val = xs.span.stop := congrArg Span.stop span
+    simp only [ite_true]
     split
-    · exact (WP.spec_ok _).mpr (comma_span eq (by scalar_tac))
+    · exact (WP.spec_ok _).mpr (comma_span (start := 0#usize) eq (by scalar_tac))
     · step as ⟨start, hs⟩
-      exact (WP.spec_ok _).mpr (comma_span eq (by scalar_tac))
+      exact comma_span (start := start) eq (by scalar_tac)
   next many =>
     have ne : xs.values.length ≠ 1 := by scalar_tac
     rw [beq_eq_false_iff_ne.mpr ne, Bool.false_and]
@@ -57,6 +58,7 @@ theorem parameters_spec (all : Complete src file) (incoming : At src file h n)
   generalize xs.values.head? = firstParam at rel ⊢
   cases rel with
   | none =>
+    simp only [Std.bind_ok]
     apply WP.spec_bind (trailing_spec list xs span count last)
     intro comma correct
     exact (WP.spec_ok _).mpr ⟨.some rfl owner, correct⟩

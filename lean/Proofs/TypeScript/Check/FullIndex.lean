@@ -27,7 +27,7 @@ theorem check_index_check_using {src : Source} {file : SourceFile} {h : Handle} 
       (·.parent.kind.classLike))) = rejectedMod at found ⊢
     cases found with
     | @some m v marked =>
-      rw [decorator_eq, marked.tag, Std.bind_ok, Full.IndexCheck.owner]
+      simp only [decorator_eq, marked.tag, Std.bind_ok, Full.IndexCheck.owner]
       rw [show (v.kind != .decorator) = !(v.kind == .decorator) from rfl]
       cases v.kind == .decorator
       · exact (WP.spec_ok _).mpr ⟨.some rfl marked.span, .none⟩
