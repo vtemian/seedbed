@@ -23,17 +23,17 @@ theorem inspect_typed {src : Slice U8} {t : Table} {out table : full.Table} {id 
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨b, hb, rb⟩ := Option.bind_eq_some_iff.mp ra
       obtain ⟨c, hc, rc⟩ := Option.bind_eq_some_iff.mp rb
-      obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp rc
-      simp only [view_row, view_freeze, view_join, h.child ha, h.optional hb, h.optional hc, h.optional_items hd]
+      obtain ⟨d, h_d, rfl⟩ := Option.map_eq_some_iff.mp rc
+      simp only [view_row, view_freeze, view_join, h.child ha, h.optional hb, h.optional hc, h.optional_items h_d]
     case' MappedType =>
       obtain ⟨_, read, rfl⟩ := Option.map_eq_some_iff.mp hd
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp read
       obtain ⟨b, hb, rb⟩ := Option.bind_eq_some_iff.mp ra
       obtain ⟨c, hc, rc⟩ := Option.bind_eq_some_iff.mp rb
-      obtain ⟨d, hd, rd⟩ := Option.bind_eq_some_iff.mp rc
+      obtain ⟨d, h_d, rd⟩ := Option.bind_eq_some_iff.mp rc
       obtain ⟨e, he, re⟩ := Option.bind_eq_some_iff.mp rd
       obtain ⟨f, hf, rfl⟩ := Option.map_eq_some_iff.mp re
-      simp only [view_row, view_freeze, view_join, h.optional ha, h.child hb, h.optional hc, h.optional hd, h.optional he, h.items hf]
+      simp only [view_row, view_freeze, view_join, h.optional ha, h.child hb, h.optional hc, h.optional h_d, h.optional he, h.items hf]
     case' TypePredicate =>
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨b, hb, rb⟩ := Option.bind_eq_some_iff.mp ra
@@ -68,14 +68,14 @@ theorem inspect_typed {src : Slice U8} {t : Table} {out table : full.Table} {id 
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨b, hb, rb⟩ := Option.bind_eq_some_iff.mp ra
       obtain ⟨c, hc, rc⟩ := Option.bind_eq_some_iff.mp rb
-      obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp rc
-      simp only [view_row, view_freeze, view_join, h.optional ha, h.child hb, h.optional hc, h.child hd]
+      obtain ⟨d, h_d, rfl⟩ := Option.map_eq_some_iff.mp rc
+      simp only [view_row, view_freeze, view_join, h.optional ha, h.child hb, h.optional hc, h.child h_d]
     case' ConditionalType =>
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨b, hb, rb⟩ := Option.bind_eq_some_iff.mp ra
       obtain ⟨c, hc, rc⟩ := Option.bind_eq_some_iff.mp rb
-      obtain ⟨d, hd, rfl⟩ := Option.map_eq_some_iff.mp rc
-      simp only [view_row, view_freeze, view_join, h.child ha, h.child hb, h.child hc, h.child hd]
+      obtain ⟨d, h_d, rfl⟩ := Option.map_eq_some_iff.mp rc
+      simp only [view_row, view_freeze, view_join, h.child ha, h.child hb, h.child hc, h.child h_d]
     case' IndexSignature =>
       obtain ⟨_, read, rfl⟩ := Option.map_eq_some_iff.mp hd
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp read
@@ -101,9 +101,9 @@ theorem inspect_typed {src : Slice U8} {t : Table} {out table : full.Table} {id 
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp read
       obtain ⟨b, hb, rb⟩ := Option.bind_eq_some_iff.mp ra
       obtain ⟨c, hc, rc⟩ := Option.bind_eq_some_iff.mp rb
-      obtain ⟨d, hd, rd⟩ := Option.bind_eq_some_iff.mp rc
+      obtain ⟨d, h_d, rd⟩ := Option.bind_eq_some_iff.mp rc
       cases rd
-      simp only [view_row, view_freeze, view_join, h.optional ha, h.optional_items hb, h.items hc, h.child hd]
+      simp only [view_row, view_freeze, view_join, h.optional ha, h.optional_items hb, h.items hc, h.child h_d]
     case' TupleType | IntersectionType | UnionType | TypeLiteral | NamedImports =>
       obtain ⟨a, ha, rfl⟩ := Option.map_eq_some_iff.mp hd
       simp only [view_row, view_freeze, h.items ha]
@@ -115,18 +115,18 @@ theorem inspect_typed {src : Slice U8} {t : Table} {out table : full.Table} {id 
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp read
       obtain ⟨b, hb, rb⟩ := Option.bind_eq_some_iff.mp ra
       obtain ⟨c, hc, rc⟩ := Option.bind_eq_some_iff.mp rb
-      obtain ⟨d, hd, rd⟩ := Option.bind_eq_some_iff.mp rc
+      obtain ⟨d, h_d, rd⟩ := Option.bind_eq_some_iff.mp rc
       obtain ⟨e, he, re⟩ := Option.bind_eq_some_iff.mp rd
       cases re
-      simp only [view_row, view_freeze, view_join, h.child ha, h.optional hb, h.optional_items hc, h.items hd, h.optional he]
+      simp only [view_row, view_freeze, view_join, h.child ha, h.optional hb, h.optional_items hc, h.items h_d, h.optional he]
     case' PropertySignature =>
       obtain ⟨_, read, rfl⟩ := Option.map_eq_some_iff.mp hd
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp read
       obtain ⟨b, hb, rb⟩ := Option.bind_eq_some_iff.mp ra
       obtain ⟨c, hc, rc⟩ := Option.bind_eq_some_iff.mp rb
-      obtain ⟨d, hd, rd⟩ := Option.bind_eq_some_iff.mp rc
+      obtain ⟨d, h_d, rd⟩ := Option.bind_eq_some_iff.mp rc
       cases rd
-      simp only [view_row, view_freeze, view_join, h.child ha, h.optional hb, h.optional hc, h.optional hd]
+      simp only [view_row, view_freeze, view_join, h.child ha, h.optional hb, h.optional hc, h.optional h_d]
     case' ImportSpecifier | ExportSpecifier =>
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp hd
       obtain ⟨b, hb, rfl⟩ := Option.map_eq_some_iff.mp ra
@@ -140,15 +140,16 @@ theorem inspect_typed {src : Slice U8} {t : Table} {out table : full.Table} {id 
       obtain ⟨a, ha, ra⟩ := Option.bind_eq_some_iff.mp read
       obtain ⟨b, hb, rb⟩ := Option.bind_eq_some_iff.mp ra
       obtain ⟨c, hc, rc⟩ := Option.bind_eq_some_iff.mp rb
-      obtain ⟨d, hd, rd⟩ := Option.bind_eq_some_iff.mp rc
+      obtain ⟨d, h_d, rd⟩ := Option.bind_eq_some_iff.mp rc
       obtain ⟨e, he, re⟩ := Option.bind_eq_some_iff.mp rd
       cases re
-      simp only [view_row, view_freeze, view_join, h.optional_items ha, h.child hb, h.optional hc, h.optional hd, h.optional he]
+      simp only [view_row, view_freeze, view_join, h.optional_items ha, h.child hb, h.optional hc, h.optional h_d, h.optional he]
     all_goals
       erw [inspect_mk]
-      simp (disch := rfl) [Full.Kind.layout, Full.Fields.childRoles, fields_append, fields_cons,
-        fields_optional, optional_many, fields_many, fields_nil, Full.FileSignal.Flow.join_empty,
-        Full.FileSignal.Flow.empty_join, single_modifier, optFlow] <;> rfl
+      simp [Full.Fields.childRoles, fields_append, fields_cons, fields_optional,
+        fields_nil, Full.FileSignal.Flow.join_empty, optFlow]
+      repeat' first | erw [optional_many _ _ _ _ rfl] | erw [fields_many _ _ _ _ rfl]
+      first | rfl | (erw [single_modifier]; rfl)
   next => contradiction
 
 end seedbed_typescript.parser.full.file_module
