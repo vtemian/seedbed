@@ -69,6 +69,7 @@ import Proofs.TypeScript.Parser.FullFileReadSelected
 import Proofs.TypeScript.Parser.FullFileChoices
 import Proofs.TypeScript.Parser.FullPragmaEntry
 import Proofs.TypeScript.Parser.FullSourceFile
+import Proofs.TypeScript.Parser.FullKeyView
 import Proofs.TypeScript.Parser.StageNegative
 import Proofs.TypeScript.Parser.StageChoice
 import Proofs.TypeScript.Parser.Expressions
@@ -797,6 +798,47 @@ theorem coverage.parse_source_file : ∀ (src : Slice U8) (kind : parser.full.fi
     parser.full.source_file.parse_source_file src kind depth ⦃ r =>
       parser.full.source_file.SourcePost (specSource src) kind depth.val r ⦄ :=
   @parser.full.source_file.parse_source_file_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.read : ∀ (src : Slice U8) (s : text.Span) (how : check_keys.Spelling),
+    check_keys.read src s how ⦃ r => check_keys.Valid src r
+      (Full.SourceKey.value (specSource src) (specSpan s) how.view) ⦄ :=
+  @parser.full.check_keys.read_spec
+
+open parser.full in
+theorem coverage.take : ∀ {src : Slice U8} {k : check_keys.Key} {xs : List Nat}
+    (_ : k.Reads src xs), check_keys.take src k ⦃ r => check_keys.Took src xs r ⦄ :=
+  @parser.full.check_keys.take_spec
+
+open parser.full in
+theorem coverage.equal : ∀ {src : Slice U8} {left right : check_keys.Key} {xs ys : List Nat}
+    (_ : left.Reads src xs) (_ : right.Reads src ys),
+    check_keys.equal src left right ⦃ answer => answer = (xs == ys) ⦄ :=
+  @parser.full.check_keys.equal_spec
+
+open parser.full in
+theorem coverage.word : ∀ {src : Slice U8} {key : check_keys.Key} {xs : List Nat}
+    (_ : key.Reads src xs) (expected : Slice U8),
+    check_keys.word src key expected ⦃ answer => answer = (xs == specSource expected) ⦄ :=
+  @parser.full.check_keys.word_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.spells : ∀ (src : Slice U8) (s : text.Span) (how : check_keys.Spelling)
+    (text : Slice U8), check_keys.spells src s how text ⦃ b =>
+      b = (Full.SourceKey.value (specSource src) (specSpan s) how.view == some (specSource text)) ⦄ :=
+  @parser.full.check_keys.spells_spec
+
+open parser.full in
+theorem coverage.present_equal : ∀ {src : Slice U8} {left right : Option check_keys.Key}
+    {xs ys : Option (List Nat)} (_ : check_keys.Valid src left xs) (_ : check_keys.Valid src right ys),
+    check_keys.present_equal src left right ⦃ answer => answer = xs.any (fun key => ys == some key) ⦄ :=
+  @parser.full.check_keys.present_equal_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.direct : ∀ (src : Slice U8) {info : check_view.Header} {n : Full.Node}
+    (_ : check_view.HeaderRel info n),
+    check_key_view.direct src info ⦃ r => check_key_view.Direct.Valid src n r ⦄ :=
+  @parser.full.check_key_view.direct_spec
 
 open Spec.TypeScript in
 theorem coverage.parse_negative : ∀ (src : Slice U8) (s : parser.full.Parser)
@@ -1690,6 +1732,86 @@ theorem coverage.parse_file_correct : ∀ (src : Slice U8) (mode : token.Mode)
   @parser.file.parse_file_correct
 
 open Spec.TypeScript parser.full in
+theorem coverage.check_switch : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) (path : List Full.Ancestor),
+    check.flow.check_switch src x h ⦃ r =>
+      r.map specSpan = Full.AbruptCheck.duplicate.run f.env ⟨n, path⟩ ⦄ :=
+  @check.flow.check_switch_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_throw : ∀ {src : Source} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
+    (_ : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At src x h n) (path : List Full.Ancestor),
+    check.flow.check_throw x h ⦃ r =>
+      r.map specSpan = Full.AbruptCheck.lineBreak.run f.env ⟨n, path⟩ ⦄ :=
+  @check.flow.check_throw_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_control_flow : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.flow.check_control_flow src x h s ⦃ r => r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.flow.check_control_flow_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_labels : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs) {control : check.flow.Control}
+    (_ : control.Rel f.env ⟨n, Full.CheckCursor.path fs⟩),
+    check.flow.check_labels src x h s control ⦃ r => r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.flow.check_labels_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_loop_head : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.loop_head.check_loop_head src x h s ⦃ r => r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.loop_head.check_loop_head_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_assignment_target : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.write.check_assignment_target src x h s ⦃ r => r.Rel
+      (Full.WriteCheck.invalid.run f.env ⟨n, Full.CheckCursor.path fs⟩)
+      (Full.WriteCheck.optional.run f.env ⟨n, Full.CheckCursor.path fs⟩) ⦄ :=
+  @check.write.check_assignment_target_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_update_target : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) (path : List Full.Ancestor),
+    check.write.check_update_target src x h ⦃ r => r.Rel
+      (Full.WriteCheck.badUpdate.run f.env ⟨n, path⟩)
+      (Full.WriteCheck.optionalUpdate.run f.env ⟨n, path⟩) ⦄ :=
+  @check.write.check_update_target_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_loop_target : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) (path : List Full.Ancestor),
+    check.reference.check_loop_target src x h ⦃ r => r.Rel
+      (Full.LoopCheck.invalid.run f.env ⟨n, path⟩) (Full.LoopCheck.optional.run f.env ⟨n, path⟩) ⦄ :=
+  @check.reference.check_loop_target_spec
+
+open Spec.TypeScript parser.full in
 theorem coverage.check_operator_check : ∀ (src : Slice U8) {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
@@ -1699,6 +1821,27 @@ theorem coverage.check_operator_check : ∀ (src : Slice U8) {x : source_file.So
     check.operator.check_operator_check src x h s ⦃ r =>
       r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
   @check.operator.check_operator_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_meta_check : ∀ (src : Slice U8) {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) x).Path s fs),
+    check.meta.check_meta_check src x h s ⦃ r =>
+      r.view = Full.MetaCheck.result f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.meta.check_meta_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_super_check : ∀ {src : Source} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
+    (_ : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At src x h n) {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection src x).Path s fs),
+    check.super_check.check_super_check x h s ⦃ r =>
+      r.Rel f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  @check.super_check.check_super_check_spec
 
 open Spec.TypeScript parser.full in
 theorem coverage.check_tuple_check : ∀ {src : Source} {x : source_file.SourceFile}
@@ -1849,7 +1992,7 @@ theorem coverage.full_check_run : ∀ (src : Slice U8) (x : source_file.SourceFi
     (_ : Full.parseFile (specSource src) kind.spec = .ok f)
     (_ : x.Valid (specSource src) kind f),
     parser.full.checked.run src x limit ⦃ r => check_stack.CheckedPost limit.val f
-      (Full.parseCheckedActive Full.MethodCheck.active (specSource src) kind.spec) r ⦄ :=
+      (Full.parseCheckedActive Full.FlowCheck.active (specSource src) kind.spec) r ⦄ :=
   @parser.full.checked.full_check_run_spec
 
 open Spec.TypeScript parser.full in
@@ -1857,7 +2000,7 @@ theorem coverage.full_check_limit : ∀ (src : Slice U8) (x : source_file.Source
     (limit : Usize) {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (_ : x.Valid (specSource src) kind f),
     parser.full.checked.run src x limit ⦃ r =>
-      (∃ best, r = .Ok best ∧ check_stack.Winner best (Full.checkActive Full.MethodCheck.active
+      (∃ best, r = .Ok best ∧ check_stack.Winner best (Full.checkActive Full.FlowCheck.active
         f.env f.tree)) ↔ ∀ v ∈ f.tree.visits [], v.path.length ≤ limit.val ⦄ :=
   @parser.full.checked.full_check_limit
 
