@@ -11,11 +11,11 @@ theorem call_name (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hd : OptionalNode src.spec t savedDots dots)
     (lo : ∀ v, dots = some v → v.span.start ≤ q.pos.val)
     (upper : q.pos.val ≤ src.spec.bytes.length)
-    (prior : pos ≤ q.pos.val) (plain : dots = none → t.log.tokens = s.log.tokens) :
+    (prior : pos ≤ q.pos.val) (plain : dots = none → t.log.entries = s.log.entries) :
     let child := Full.Read.run (Full.incremental Full.driverRules) src.spec
       q.depth.val .binding_name ctx q.pos.val
     Delivers src (q.depth.val + 1) (result src pos s (Full.bindingNameFinish ctx pos dots first
@@ -33,7 +33,7 @@ theorem call_name (src : reader.Input) (s t : full.Parser) (q : full.Request)
     cases err with
     | Pending d =>
       simp only [resume, resume_binding, after_name]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
@@ -83,7 +83,7 @@ theorem call_name (src : reader.Input) (s t : full.Parser) (q : full.Request)
       (next := p.span.stop.val) (first := first.append tr)
       ⟨s.log.live, q.context, savedDots, none, p⟩ h h32 grow rfl hc ?_ (hd.grow more) OptionalNode.none
         ⟨rfl, rel.2⟩ ?_ ?_ ?_ answer
-    · simp [tokens, ht, Initial.Derivation.append]
+    · simp [tokens, ht]
     · exact rel.1 ▸ start
     · exact (prior.trans progress.1.le).trans rel.1.le
     · intro node endPos last ok
