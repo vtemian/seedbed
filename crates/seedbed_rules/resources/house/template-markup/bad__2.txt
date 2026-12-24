@@ -1,0 +1,3 @@
+src/web/templates/x.html:1:13: inline event handler attribute; attach it from a bundle under assets/javascript
+templates/bare.html:0:0: allow entry `templates/bare.html` has no reason
+templates/clean.html:0:0: allow entry `templates/clean.html` matches no finding; delete it

@@ -11,6 +11,8 @@ ROW = re.compile(r"(.+?):(\d+): (.*)", re.DOTALL)
 
 
 def readable(path: Path) -> bool:
+    if path.suffix not in (".py", ".pyi"):
+        return True
     try:
         ast.parse(path.read_text())
     except (SyntaxError, ValueError, RecursionError):

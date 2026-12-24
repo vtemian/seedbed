@@ -27,6 +27,7 @@ process-starts	sisif	.	scripts.check.check_tool_calls
 shared-fan-in	sisif	.	scripts.check.check_shared_fan_in
 short-functions	sisif	.	scripts.check.check_short_funcs
 sql-text	skill	scripts	seedbed.check_sql_text
+template-markup	sisif	.	scripts.check.check_template_markup
 untyped-collections	helmut	.	tools.check_untyped_records
 banned-imports	none	.	it replaces ruff TID251, which is not a house script
 decision-records	none	.	it reads Markdown, and the run gives its reference only Python files

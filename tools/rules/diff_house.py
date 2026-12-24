@@ -22,6 +22,7 @@ DIFFERENCES = ROOT / "crates" / "seedbed_rules" / "differences.md"
 SKIPS = HERE / "expected_files.tsv"
 SYNTAX_ERROR = "syntax-error"
 NO_REFERENCE = "none"
+TEMPLATE_RULES = frozenset({"template-markup"})
 HEADING = re.compile(r"^(##|###) (\S+)$", re.MULTILINE)
 
 Row = tuple[str, int, str]
@@ -184,13 +185,19 @@ def ask(reference: Reference, tree: Tree, files: list[str]) -> tuple[list[Row], 
     return [(path, line, message) for path, line, message in answer["rows"]], set(answer["unread"])
 
 
+def templates(root: Path) -> list[str]:
+    pages = (path.relative_to(root) for path in root.rglob("*.html"))
+    return sorted(page.as_posix() for page in pages if "templates" in page.parts[:-1])
+
+
 def explanation(rule: str, difference: Difference) -> str | None:
     return next((name for name, holds in EXPECTED.get(rule, {}).items() if holds(difference)), None)
 
 
 def compare(rule: str, reference: Reference, tree: Tree) -> Result:
     refused = {path for path, _, _ in tree.refused}
-    files = [path for path in tree.roles if path not in refused]
+    sources = [path for path in tree.roles if path not in refused]
+    files = templates(tree.root) if rule in TEMPLATE_RULES else sources
     answered, unread = ask(reference, tree, files)
     skipped = tree.exempt[rule]
     prefix = REWORDED.get(rule, "")

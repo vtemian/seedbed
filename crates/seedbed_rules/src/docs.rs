@@ -7,7 +7,9 @@ use crate::run::ProjectContext;
 pub(crate) mod decision_records;
 pub(crate) mod doc_paths;
 mod markdown;
+mod markup;
 pub(crate) mod scripts_index;
+pub(crate) mod template_markup;
 
 const PYPROJECT: &str = "pyproject.toml";
 const WHOLE_FILE: Position = Position { line: 0, column: 0 };

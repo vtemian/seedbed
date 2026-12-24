@@ -21,7 +21,6 @@ shared-fan-in
 short-functions
 sql-text
 sync-in-async
-template-markup
 untyped-collections
 unused
 vocabulary

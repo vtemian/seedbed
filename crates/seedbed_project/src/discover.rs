@@ -11,35 +11,54 @@ use crate::ignores::{Ignores, literal_braces};
 use crate::pattern::PathPattern;
 use crate::role::{Role, roots};
 
+const TEMPLATES: &str = "templates";
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SourceFile {
     pub path: String,
     pub role: Role,
 }
 
+enum Scope<'config> {
+    Roots(Vec<&'config PathPattern>),
+    Shown(&'config Path),
+}
+
 struct Selection<'config> {
-    roots: Vec<&'config PathPattern>,
+    scope: Scope<'config>,
     exclude: Gitignore,
 }
 
 impl<'config> Selection<'config> {
     fn new(config: &'config Config) -> Result<Self, ProjectError> {
         Ok(Self {
-            roots: roots(config).map(|(root, _)| root).collect(),
+            scope: Scope::Roots(roots(config).map(|(root, _)| root).collect()),
             exclude: matcher(&config.exclude).map_err(|error| walk_error(&error))?,
         })
     }
 
     fn keeps(&self, path: &Path, is_folder: bool) -> bool {
-        let written = slashed(path);
-        self.roots
-            .iter()
-            .any(|root| root.walks(&written, is_folder))
+        let in_scope = match &self.scope {
+            Scope::Roots(roots) => {
+                let written = slashed(path);
+                roots.iter().any(|root| root.walks(&written, is_folder))
+            }
+            Scope::Shown(within) => {
+                (path.starts_with(within) || (is_folder && within.starts_with(path)))
+                    && !is_hidden(path)
+            }
+        };
+        in_scope
             && !self
                 .exclude
                 .matched_path_or_any_parents(path, is_folder)
                 .is_ignore()
     }
+}
+
+fn is_hidden(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|name| name.to_string_lossy().starts_with('.'))
 }
 
 fn slashed(path: &Path) -> String {
@@ -61,39 +80,16 @@ pub fn listed_files(
     config: &Config,
     within: &str,
 ) -> Result<Vec<String>, ProjectError> {
-    let project = &fs::canonicalize(project).map_err(|error| unreadable(project, &error))?;
-    let exclude = matcher(&config.exclude).map_err(|error| walk_error(&error))?;
-    let within = Path::new(within);
-    let mut ignores = Ignores::default();
-    let above = ignores.above(project)?;
-    let mut waiting = vec![(project.clone(), above)];
-    let mut files = Vec::new();
-    while let Some((folder, above)) = waiting.pop() {
-        let layer = ignores.enter(&folder, above)?;
-        for (full, kind) in entries(&folder)? {
-            let path = relative(project, &full);
-            let is_folder = kind.is_dir();
-            let inside = path.starts_with(within) || (is_folder && within.starts_with(path));
-            let hidden = full
-                .file_name()
-                .is_some_and(|name| name.to_string_lossy().starts_with('.'));
-            let skipped = !inside
-                || hidden
-                || !(is_folder || kind.is_file())
-                || exclude
-                    .matched_path_or_any_parents(path, is_folder)
-                    .is_ignore()
-                || ignores.ignores(layer, &full, is_folder);
-            if skipped {
-                continue;
-            }
-            if is_folder {
-                waiting.push((full, layer));
-            } else if path.to_str().is_some() {
-                files.push(slashed(path));
-            }
-        }
-    }
+    let project = &canonical(project)?;
+    let selection = Selection {
+        scope: Scope::Shown(Path::new(within)),
+        exclude: matcher(&config.exclude).map_err(|error| walk_error(&error))?,
+    };
+    let mut files: Vec<String> = reached(project, &selection, Ignores::default())?
+        .into_iter()
+        .filter(|(path, is_folder)| !is_folder && path.to_str().is_some())
+        .map(|(path, _)| slashed(&path))
+        .collect();
     files.sort_unstable();
     Ok(files)
 }
@@ -114,18 +110,60 @@ pub fn unmatched_pattern(config: &Config, files: &[SourceFile]) -> Result<(), Pr
 fn walk(
     project: &Path,
     config: &Config,
-    mut ignores: Ignores,
+    ignores: Ignores,
 ) -> Result<Vec<SourceFile>, ProjectError> {
     for root in plain_roots(config) {
         check_root(project, root)?;
     }
-    let project = &fs::canonicalize(project).map_err(|error| unreadable(project, &error))?;
+    let project = &canonical(project)?;
     let selection = Selection::new(config)?;
     let mut unreached: BTreeSet<&str> = plain_roots(config).collect();
     unreached.remove(".");
-    let above = ignores.above(project)?;
-    let mut waiting = vec![(project.clone(), above)];
     let mut files = Vec::new();
+    for (path, is_folder) in reached(project, &selection, ignores)? {
+        unreached.retain(|root| Path::new(root) != path);
+        if !is_folder && is_python(&path) {
+            files.extend(source_file(config, &path)?);
+        }
+    }
+    if let Some(root) = unreached.first() {
+        return Err(ProjectError::SkippedRoot {
+            root: (*root).to_owned(),
+        });
+    }
+    files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
+    Ok(files)
+}
+
+pub fn templates(project: &Path, config: &Config) -> Result<Vec<String>, ProjectError> {
+    let project = &canonical(project)?;
+    let at_the_top = PathPattern::new(TEMPLATES);
+    let mut selection = Selection::new(config)?;
+    if let Scope::Roots(roots) = &mut selection.scope {
+        roots.extend(at_the_top.as_ref());
+    }
+    let mut found = Vec::new();
+    for (path, is_folder) in reached(project, &selection, Ignores::default())? {
+        if !is_folder && is_template(&path) {
+            found.push(written(&path)?);
+        }
+    }
+    found.sort_unstable();
+    Ok(found)
+}
+
+fn canonical(project: &Path) -> Result<PathBuf, ProjectError> {
+    fs::canonicalize(project).map_err(|error| unreadable(project, &error))
+}
+
+fn reached(
+    project: &Path,
+    selection: &Selection<'_>,
+    mut ignores: Ignores,
+) -> Result<Vec<(PathBuf, bool)>, ProjectError> {
+    let above = ignores.above(project)?;
+    let mut waiting = vec![(project.to_path_buf(), above)];
+    let mut found = Vec::new();
     while let Some((folder, above)) = waiting.pop() {
         let layer = ignores.enter(&folder, above)?;
         for (full, kind) in entries(&folder)? {
@@ -137,21 +175,13 @@ fn walk(
             if skipped {
                 continue;
             }
-            unreached.retain(|root| Path::new(root) != path);
+            found.push((path.to_path_buf(), is_folder));
             if is_folder {
                 waiting.push((full, layer));
-            } else if is_python(path) {
-                files.extend(source_file(config, path)?);
             }
         }
     }
-    if let Some(root) = unreached.first() {
-        return Err(ProjectError::SkippedRoot {
-            root: (*root).to_owned(),
-        });
-    }
-    files.sort_unstable_by(|left, right| left.path.cmp(&right.path));
-    Ok(files)
+    Ok(found)
 }
 
 fn entries(folder: &Path) -> Result<Vec<(PathBuf, FileType)>, ProjectError> {
@@ -190,14 +220,25 @@ fn check_root(project: &Path, root: &str) -> Result<(), ProjectError> {
 }
 
 fn source_file(config: &Config, path: &Path) -> Result<Option<SourceFile>, ProjectError> {
+    let path = written(path)?;
+    Ok(Role::of(config, &path).map(|role| SourceFile { path, role }))
+}
+
+fn written(path: &Path) -> Result<String, ProjectError> {
     let parts: Option<Vec<&str>> = path.iter().map(|part| part.to_str()).collect();
     let Some(parts) = parts else {
         return Err(ProjectError::PathNotUtf8 {
             path: path.to_path_buf(),
         });
     };
-    let path = parts.join("/");
-    Ok(Role::of(config, &path).map(|role| SourceFile { path, role }))
+    Ok(parts.join("/"))
+}
+
+fn is_template(path: &Path) -> bool {
+    path.extension().is_some_and(|suffix| suffix == "html")
+        && path
+            .parent()
+            .is_some_and(|folder| folder.iter().any(|part| part == TEMPLATES))
 }
 
 fn plain_roots(config: &Config) -> impl Iterator<Item = &str> {
