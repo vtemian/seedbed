@@ -3728,6 +3728,29 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_or_pattern_keeps_the_first_hit_unless_the_separator_loop_advances(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.pattern_or(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+
+        def clause(suffix):
+            key = f"parse_or_pattern-returns{suffix}-clause-model known ="
+            return proof.split(key, 1)[1].split("\n\n", 1)[0]
+
+        self.assertNotIn("parse_closed_pattern", clause("-in_err-budget"))
+        self.assertNotIn("first_item", clause("-else-found"))
+        self.assertIn("known.parse_closed_pattern-found.ensures.lookup", clause("-in_err-found"))
+        for suffix in ("-in_err-sequence", "-then-end-end", "-in_err-patterns", ""):
+            term = clause(suffix)
+            self.assertIn("model.Separated-vbar_closed_pattern-con", term)
+            self.assertEqual("known.add_list-patterns.ensures.model" in term, suffix in ("-in_err-patterns", ""))
+            self.assertEqual("known.finish.ensures.model" in term, not suffix)
+
     def test_literal_choices_wrap_only_pattern_hits_before_the_singletons(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()

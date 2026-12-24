@@ -2861,6 +2861,13 @@ or string in `MatchValue` and builds `MatchSingleton` directly for
 Only the expression tests the string opener before dispatch.
 Both rules inherit the corresponding string parser conditions.
 
+`linked/PatternOr.antt` compares `parse_or_pattern` under a condition
+on the first closed pattern and each closed pattern reached after a
+vertical bar. The initial comparison covers memo hits and exhausted
+depth. When the loop does not advance, the parser keeps the first hit
+and the state after the loop. Otherwise it stores the alternatives in
+order and finishes a `MatchOr` node.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

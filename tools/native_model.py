@@ -4841,6 +4841,35 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def pattern_or(target):
+    finish = {}
+    for branch in ("-in_err-sequence", "-then-end-end", "-in_err-patterns", ""):
+        result, status = "Ok known.in_ok-sequence.field-0", "ok"
+        if branch == "-in_err-sequence":
+            result, status = "Err known.in_err-sequence.field-0", "err"
+            post = "(refl, known.end-state)"
+        elif branch == "-then-end-end":
+            post = "inl (known.if-end-end.is, refl, known.end-state)"
+        else:
+            entered = "err" if branch else "ok"
+            ids = "Err known.in_err-patterns.field-0" if branch else "Ok known.in_ok-patterns.field-0"
+            node = "(refl, known.end-state)" if branch else "known.finish.ensures.model"
+            post = f"""inr (grind only known.if-end-end.is, (known.borrow-add_list.new, {ids},
+                grind only (known.deref.ensures.value, known.in_{entered}-patterns.is,
+                    known.add_list-patterns.ensures.model), {node}))"""
+        finish[branch] = f"""(known.first_item-start.result, known.borrow-repeat_separated.new, {result},
+            known.first_item-start.ensures.model,
+            grind only (known.in_{status}-sequence.is, known.repeat_separated-sequence.ensures.model.2
+                model.Separated-vbar_closed_pattern-con refl closed_item), {post})"""
+    calls = child_call("parse_closed_pattern", finish, "known.parse_closed_pattern-found.ensures.lookup")
+    facts = native_choices.descending(calls)
+    name = "parse_or_pattern"
+    paths(target, "parser/pattern", name, pattern_signature(name), "PatternOr", "Or", "or_pattern_model",
+          tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts)
+    lib = target / "proofs/Lib.antt"
+    lib.write_text("from Rattle.seedbed_python.specs.OperandCursor use pattern as closed_item\n" + lib.read_text())
+
+
 def literal_choices(target):
     header = "fn match_value(state: &mut Parser, pos: usize, value: &Hit<NodeId>) -> Step<NodeId>"
     paths(target, "parser/pattern", "match_value", header, "LiteralChoice", "Value", "match_value_model",
@@ -6517,7 +6546,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
-               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "RadixDigits", "NumberGroups", "NumberWords",
+               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -6702,6 +6731,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     signed_numbers(target)
     complex_numbers(target)
     literal_choices(target)
+    pattern_or(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)
