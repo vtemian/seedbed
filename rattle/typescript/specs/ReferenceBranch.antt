@@ -1,0 +1,74 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, eqb, true, false, Ok, inl, inr, ◌↔◌, ◌≡◌
+mod ReferenceBranch (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+from Rattle.seedbed_typescript.specs.Grammar use Step, last
+from Rattle.seedbed_typescript.specs.ReferenceSourceDriver cap use Parsed
+from Rattle.seedbed_typescript.specs.ReferenceOrigin cap use Start, Source
+from Rattle.seedbed_typescript.specs.ReferenceProduction cap use left, source, options, right, invalid, done, absent, applied
+from Rattle.seedbed_typescript.specs.TerminalDecision use Optional, next
+from Rattle.core.specs.Lemmas.Auto use with_elements
+use Rattle.seedbed_typescript.specs.ReferenceProduction cap as rule
+use Rattle.seedbed_typescript.specs.ReferenceResult as result
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub kind : Bool → Bool → ℕ
+kind q i = cond i ts.ref_imported (cond q ts.ref_query ts.ref_reference)
+
+abbrev pub select : Parser → ℕ
+select a =
+    let query = eqb a.token.kind ts.ref_typeOf in
+    let name = cond query (next a) a in
+    kind query (eqb name.token.kind ts.ref_fromImport)
+
+test : (k : ℕ) (a b : Parser) (flag : Bool) → Optional k a b flag →
+    eqb a.token.kind k ≡ flag × b ≡ cond flag (next a) a
+test _ _ _ true d = grind only (d)
+test _ _ _ false d = grind only (d)
+
+start : {a x : Parser} {q i : Bool} → Start a q i x → select a ≡ kind q i
+start {a} {x} {q} {i} d =
+    let first = test ts.ref_typeOf a d.0 q d.1 in
+    let second = test ts.ref_fromImport d.0 x i d.2 in
+    grind only (first, second.0)
+
+origin : {a y : Parser} {q i : Bool} → Source a q i y → select a ≡ kind q i
+origin (inl d) = rw d.0 (start d.1)
+origin (inr d) = rw d.0 (start d.2.1.2)
+
+abbrev pub branch : {m : Mark} {a b : Parser} {r : Step} → rule.Meaning m a b r → ℕ
+branch (left {q} _ _) = kind q true
+branch (source {q} _ _ _) = kind q true
+branch (options {q} _ _ _) = kind q true
+branch (right {q} _ _) = kind q true
+branch (invalid {q} {i} _ _) = kind q i
+branch (done {q} {i} _ _) = kind q i
+
+pub selected : {m : Mark} {a b : Parser} {r : Step} → (d : rule.Meaning m a b r) → select a ≡ branch d
+selected (left h _) = start h
+selected (source h _ _) = start h
+selected (options h _ _) = start h.2
+selected (right h _) = start h.1.2
+selected (invalid h _) = origin h
+selected (done h _) = origin h.1
+
+pub root : {m : Mark} {a b : Parser} → (d : rule.Meaning m a b (Ok tt)) → (last b).kind ≡ branch d
+root (done _ (absent _ eq)) = grind only (eq, with_elements)
+root (done _ (applied _ _ eq)) = grind only (eq, with_elements)
+
+abbrev pub Meaning : ℕ → Mark → Parser → Parser → Step → Type 0
+Meaning k m a b r = (d : rule.Meaning m a b r) × branch d ≡ k × (r ≡ Ok tt → (last b).kind ≡ k)
+
+pub specialize : {k : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    select a ≡ k → rule.Meaning m a b r → Meaning k m a b r
+specialize h d =
+    (d, grind only (h, selected d), λ ok.
+        let success = rw ok at d in
+        grind only (h, selected success, root success))
+
+pub agreement : {k : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    select a ≡ k → (Parsed m a b r ↔ Meaning k m a b r)
+agreement h = (λ d. specialize h (rule.forward d), λ d. rule.reverse d.0)
+
+pub actual : {k : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    select a ≡ k → result.Result cap m a b r → Meaning k m a b r
+actual h d = specialize h d.0.0.0

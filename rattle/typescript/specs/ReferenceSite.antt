@@ -1,0 +1,85 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Answer, actual
+from Rattle.seedbed_typescript.specs.ArgumentDecision use Enabled
+from Rattle.seedbed_typescript.specs.CompilerLookahead use ReferenceArguments
+from Rattle.seedbed_typescript.specs.ReferenceProduction use Tail, Meaning, left, source, options, right, invalid, done, finish, absent, failed, applied
+use Rattle.seedbed_typescript.specs.ArgumentResult as list
+use Rattle.seedbed_typescript.specs.ReferenceResult as caller
+
+abbrev pub Site : Bool → Bool → Type 0
+Site q i = (q ≡ false) ⊎ (i ≡ true)
+
+abbrev pub Allowed : Parser → Type 0
+Allowed a = ReferenceArguments a.line a.token.kind
+
+pub gate : {q i : Bool} (a : Parser) → Site q i → (Enabled q i a ↔ Allowed a)
+gate _ site = grind only (site)
+
+abbrev pub Spec : Parser → Rule
+Spec a cap b r = (¬ (Allowed a) × b ≡ a × r ≡ Ok tt) ⊎ (Allowed a × list.Spec a cap b r)
+
+unique : (a : Parser) → Determined (Spec a)
+unique _ _ _ _ (inl d) _ _ (inl u) = grind only (d, u)
+unique _ _ _ _ (inl d) _ _ (inr u) = absurd (d.0 u.0)
+unique _ _ _ _ (inr d) _ _ (inl u) = absurd (u.0 d.0)
+unique a cap b r (inr d) c s (inr u) = list.unique a cap b r d.1 c s u.1
+
+move : (a : Parser) → Replay (Spec a)
+move _ _ _ _ _ (inl d) _ _ = inl d
+move a cap hi b r (inr d) clear le = inr (d.0, list.move a cap hi b r d.1 clear le)
+
+pub answer : (a : Parser) (cap : ℕ) → Ready cap 0 a → Answer (Spec a) cap
+answer a cap cur =
+    let cases : Allowed a ⊎ ¬ (Allowed a) = grind in
+    elim cases [
+      | inl h ↦ let d = list.answer a cap cur in (d.0, d.1, inr (h, d.2), d.3)
+      | inr n ↦ (a, Ok tt, inl (n, refl, refl), tt)
+    ]
+
+pub checked : {cap : ℕ} {a b : Parser} {r : Step} →
+    Spec a cap b r → Verified (Spec a) cap b r (Ready cap 0 a)
+checked {cap} {a} d = actual (Spec a) (unique a) (move a) d (answer a cap)
+
+abbrev pub Result : ℕ → Mark → Bool → Bool → Parser → Parser → Step → Type 0
+Result cap m q i p b r = (x : Parser) × Verified (Spec p) cap x r (Ready cap 0 p) ×
+    b ≡ elim r [ | Ok _ ↦ finish cap m q i x | Err _ ↦ x ]
+
+forward : {cap : ℕ} {m : Mark} {q i : Bool} {p b : Parser} {r : Step} →
+    Site q i → Tail cap m q i p b r → Result cap m q i p b r
+forward {p = p} site (absent n eq) = (p, checked (inl (λ h. n ((gate p site).1 h), refl, refl)), eq)
+forward {p = p} {b} site (failed k d) = (b, checked (inr ((gate p site).0 k, d)), refl)
+forward {p = p} site (applied {x} k d eq) = (x, checked (inr ((gate p site).0 k, d)), eq)
+
+reverse : {cap : ℕ} {m : Mark} {q i : Bool} {p b : Parser} {r : Step} →
+    Site q i → Result cap m q i p b r → Tail cap m q i p b r
+reverse {p = p} {r = Ok _} site d = elim d.1.0.0 [
+    | inl h ↦ absent (λ k. h.0 ((gate p site).0 k)) (rw (← h.1) d.2)
+    | inr h ↦ applied ((gate p site).1 h.0) h.1 d.2
+    ]
+reverse {p = p} {r = Err _} site d = elim d.1.0.0 [
+    | inl h ↦ absurd (grind only (h.2))
+    | inr h ↦ failed ((gate p site).1 h.0) (rw d.2 h.1)
+    ]
+
+pub agreement : {cap : ℕ} {m : Mark} {q i : Bool} {p b : Parser} {r : Step} →
+    Site q i → (Tail cap m q i p b r ↔ Result cap m q i p b r)
+agreement site = (forward site, reverse site)
+
+abbrev pub Observed : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → Meaning cap m a b r → Type 0
+Observed {cap} {m} {b = b} {r} (done {q} {i} {p} _ _) = Site q i → Result cap m q i p b r
+Observed {r = r} _ = (e : Diagnostic) × r ≡ Err e
+
+pub observe : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → (d : Meaning cap m a b r) → Observed d
+observe (done _ tail) = λ site. forward site tail
+observe (left {e = e} _ _) = (e, refl)
+observe (source {e = e} _ _ _) = (e, refl)
+observe (options {e = e} _ _ _) = (e, refl)
+observe (right {e = e} _ _) = (e, refl)
+observe (invalid {e = e} _ _) = (e, refl)
+
+pub caller-result : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} → caller.Result cap m a b r →
+    (d : Meaning cap m a b r) × Observed d
+caller-result d = (d.0.0.0, observe d.0.0.0)
