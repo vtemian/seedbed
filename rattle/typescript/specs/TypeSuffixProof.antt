@@ -54,10 +54,10 @@ bracket m p b c r s (inr l) (inr u) =
 abbrev Index : Mark → Clause
 Index m mode a b r = (p : Parser) × Skip a p × Bracket m mode p b r
 
-index : (m : Mark) → Agrees (Index m)
+pub index : (m : Mark) → Agrees (Index m)
 index m a b c r s l u = bracket m l.0 b c r s l.2 (rw (move.skip {a = a} l.1 u.1) u.2)
 
-plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : TypeIndex m a b r) →
+pub plan : (mode : Bool) {m : Mark} {a b : Parser} {r : Step} → (d : TypeIndex m a b r) →
     ((g : Goal) → Need (IndexCalls d) g → Evidence mode g) → Index m mode a b r
 plan _ (ty.array-type {p} {x} _ h k d eq) _ = (p, h, inl (k, (x, d, eq)))
 plan _ (ty.bad-index {p} _ h k _) sub = (p, h, inr (k, stop (sub _ refl)))

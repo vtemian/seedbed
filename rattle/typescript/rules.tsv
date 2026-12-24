@@ -100,7 +100,7 @@ type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive,compil
 parse_union	composition	derivation=Unions.Union,compiler=UnionAgreement.Disjunction,choice=SeriesAgreement.Union,grammar=SeriesResult.Union	UnionDriver.total
 parse_intersection	composition	derivation=Unions.Intersection,compiler=UnionAgreement.Conjunction,choice=SeriesAgreement.Intersection,grammar=SeriesResult.Intersection	UnionDriver.intersection
 parse_constituent	composition	derivation=Unions.Constituent,choice=ConstituentAgreement.Meaning,grammar=SeriesResult.Constituent	UnionDriver.constituent
-parse_index_type	composition	derivation=Links.Index,compiler=TypeAgreement.Index	TypeSuffixDriver.index
+parse_index_type	composition	derivation=Links.Index,compiler=TypeAgreement.Index,choice=IndexProduction.Result	TypeSuffixDriver.index
 infer_bound	composition	derivation=Links.InferBound,compiler=InferAgreement.Meaning	InferDriver.bound
 parse_infer	composition	derivation=Links.Infer,compiler=TypeAgreement.Inference	InferDriver.total
 parse_operand	composition	derivation=Modules.OperandParse,compiler=TypeOperandAgreement.Meaning	OperandDriver.operands

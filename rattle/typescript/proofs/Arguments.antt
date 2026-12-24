@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Arguments {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.IndexProduction as index-test
 use Rattle.seedbed_typescript.specs.ArgumentResult as argument-result
 use Rattle.seedbed_typescript.specs.TypeLookahead as type-test
 use Rattle.seedbed_typescript.specs.SuffixDecision as suffix-test
@@ -830,3 +831,33 @@ pub parser-types-parse_type_arguments-returns-clause-choice :
     needs.parser-types-parse_type_arguments-returns-clause-choice-goal
 parser-types-parse_type_arguments-returns-clause-choice known =
     argument-result.result (parser-types-parse_type_arguments-returns-clause-run known)
+
+pub parser-types-parse_index_type-returns-in_err-parse_type-clause-choice :
+    needs.parser-types-parse_index_type-returns-in_err-parse_type-clause-choice-goal
+parser-types-parse_index_type-returns-in_err-parse_type-clause-choice known =
+    let d = parser-types-parse_index_type-returns-in_err-parse_type-clause-derivation known in
+    index-test.result (grind) (d.0, links.supply (links.IndexCalls d.0) d.1)
+
+pub parser-types-parse_index_type-returns-in_err-expect-clause-choice :
+    needs.parser-types-parse_index_type-returns-in_err-expect-clause-choice-goal
+parser-types-parse_index_type-returns-in_err-expect-clause-choice known =
+    let d = parser-types-parse_index_type-returns-in_err-expect-clause-derivation known in
+    index-test.result (grind) (d.0, links.supply (links.IndexCalls d.0) d.1)
+
+pub parser-types-parse_index_type-returns-then-type_start-clause-choice :
+    needs.parser-types-parse_index_type-returns-then-type_start-clause-choice-goal
+parser-types-parse_index_type-returns-then-type_start-clause-choice known =
+    let d = parser-types-parse_index_type-returns-then-type_start-clause-derivation known in
+    index-test.result (grind) (d.0, links.supply (links.IndexCalls d.0) d.1)
+
+pub parser-types-parse_index_type-returns-in_err-expect-2-clause-choice :
+    needs.parser-types-parse_index_type-returns-in_err-expect-2-clause-choice-goal
+parser-types-parse_index_type-returns-in_err-expect-2-clause-choice known =
+    let d = parser-types-parse_index_type-returns-in_err-expect-2-clause-derivation known in
+    index-test.result (grind) (d.0, links.supply (links.IndexCalls d.0) d.1)
+
+pub parser-types-parse_index_type-returns-clause-choice :
+    needs.parser-types-parse_index_type-returns-clause-choice-goal
+parser-types-parse_index_type-returns-clause-choice known =
+    let d = parser-types-parse_index_type-returns-clause-derivation known in
+    index-test.result (grind) (d.0, links.supply (links.IndexCalls d.0) d.1)

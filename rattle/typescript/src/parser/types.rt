@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.IndexProduction as index_test };
 ghost { use Rattle.seedbed_typescript.specs.SeriesResult as series_result };
 ghost { use Rattle.seedbed_typescript.specs.ReferenceResult as reference_result };
 ghost { use Rattle.seedbed_typescript.specs.ArgumentResult as argument_result };
@@ -622,6 +623,7 @@ fn type_suffix(p: &mut Parser) -> usize
 fn parse_index_type(p: &mut Parser, mark: Mark) -> Step
     requires { p.old.token.kind ≡ 23 }
     ensures derivation { links.Index mark p.old p.new result }
+    ensures choice { index_test.Result 256 mark p.old p.new result }
     ensures compiler { result ≡ Ok tt → type_fields.Index 256 mark p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures form {
