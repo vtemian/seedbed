@@ -12,14 +12,14 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
 
 theorem jsxPairIssue_valid (valid : jsxPairIssue src ctx head ending = none) :
     ending = none ∨ ∃ children closing, ending = some (children, some closing) ∧
-      jsxNamesMatch src head.jsxName closing.jsxName = true := by
+      jsxNamesMatch src.bytes head.jsxName closing.jsxName = true := by
   cases ending with
   | none => exact .inl rfl
   | some pair =>
     obtain ⟨children, _ | closing⟩ := pair
     · simp [jsxPairIssue] at valid
     refine .inr ⟨children, closing, rfl, ?_⟩
-    by_cases h : jsxNamesMatch src head.jsxName closing.jsxName = true
+    by_cases h : jsxNamesMatch src.bytes head.jsxName closing.jsxName = true
     · exact h
     · cases e : ctx.flags.jsxEntry <;> simp [jsxPairIssue, h, e] at valid
       split at valid <;> contradiction
@@ -27,9 +27,9 @@ theorem jsxPairIssue_valid (valid : jsxPairIssue src ctx head ending = none) :
 theorem jsxElement_hit {src : Read.Input} (hit : Doc.eval src.entry src.bytes call ctx pos jsxElement = .hit value stop tr) :
     ∃ opening q first tail rest,
       call .jsx_opening_element ctx pos = .hit opening q first ∧
-      Doc.eval src.entry src.bytes call (ctx.enter (jsxChildScope (src, opening))) q jsxElementTail = .hit tail stop rest ∧
+      Doc.eval src.entry src.bytes call (ctx.enter (jsxChildScope (src.bytes, opening))) q jsxElementTail = .hit tail stop rest ∧
       (tail = none ∨ ∃ children closing, tail = some (children, some closing) ∧
-        jsxNamesMatch src opening.jsxName closing.jsxName = true) ∧
+        jsxNamesMatch src.bytes opening.jsxName closing.jsxName = true) ∧
       value = Node.jsxPair ctx opening tail ∧
       tr = { first.append rest with
         marks := ⟨.jsx_element, "tag", pos, stop⟩ :: (first.marks ++ rest.marks) } := by

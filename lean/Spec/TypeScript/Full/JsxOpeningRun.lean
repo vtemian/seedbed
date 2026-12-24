@@ -117,7 +117,7 @@ theorem run_incremental_jsx_opening_element (d : Nat) (on : extra .jsx_opening_e
   by_cases hm : ctx.mode = .tsx
   case neg => simp [enabled, Rule.alts, group, hm, bindReply]
   rw [ite_eq_left (by simp [enabled, Rule.alts, group, hm]), ite_eq_left hm]
-  simp only [Doc.eval_seq, eval_jsxStart, eval_jsxToken (src := src) (by decide : TokenKind.less ≠ .eof), Doc.eval_ref,
+  simp only [Doc.eval_seq, Read.eval_jsxStart (src := src), eval_jsxToken (src := src) (by decide : TokenKind.less ≠ .eof), Doc.eval_ref,
     Doc.eval_cut, open_end hm, import_cut_stable _ _ jsxOpenEnd_committed,
     bindReply_assoc, bindReply_pure]
   unfold jsxFront jsxFinishHead

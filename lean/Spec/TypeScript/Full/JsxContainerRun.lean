@@ -72,7 +72,7 @@ theorem eval_jsxContainerLeft :
         (.negative (.map Prod.snd (.seq
           (.guard (fun ctx _ => ctx.flags.jsxEntry.goal == .jsxChild) .context) (tok .ellipsis)))))) =
       jsxLeft src ctx pos false := by
-  rw [Doc.eval_map, Doc.eval_seq, eval_jsxStart, eval_jsxToken (src := src) (by decide : TokenKind.leftBrace ≠ .eof),
+  rw [Doc.eval_map, Doc.eval_seq, Read.eval_jsxStart (src := src), eval_jsxToken (src := src) (by decide : TokenKind.leftBrace ≠ .eof),
     bindReply_assoc, jsxLeft]
   simp only [negativeSpread, Bool.false_eq_true, ↓reduceIte, Bool.bne_false]
   congr 1

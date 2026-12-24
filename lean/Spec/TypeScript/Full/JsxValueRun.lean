@@ -93,7 +93,7 @@ theorem run_incremental_jsx_child (d : Nat) (on : extra .jsx_child = true) :
   case neg =>
     simp only [Doc.eval_choice, Doc.eval_tag]
     simp [enabled, Rule.alts, group, hm, choiceReply]
-  simp only [Doc.eval_choice, Doc.eval_tag, Doc.eval_ref, Doc.eval_mapWithContext, eval_jsxStartAt,
+  simp only [Doc.eval_choice, Doc.eval_tag, Doc.eval_ref, Doc.eval_mapWithContext, Read.eval_jsxStartAt (src := src),
     eval_jsxToken (src := src) (by decide : TokenKind.jsxText ≠ .eof),
     eval_jsxToken (src := src) (by decide : TokenKind.jsxTextAllWhiteSpaces ≠ .eof), jsxChildRead,
     jsxToken, jsxContinue]

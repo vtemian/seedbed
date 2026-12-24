@@ -1,4 +1,5 @@
 import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadJsxEntry
 import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.CallEval
 import Spec.TypeScript.Full.Rules.JsxOpening
@@ -13,7 +14,7 @@ theorem jsxStart_hit {src : Read.Input} {r : Rule} {kind : TokenKind} {t : Token
     (hit : Doc.eval (owner := r) src.entry src.bytes call ctx pos (jsxStart kind) = .hit t stop tr) :
     Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos ctx.flags.jsxEntry.goal = .ok t ∧ t.kind = kind ∧
       stop = t.span.stop ∧ tr = { tokens := [t] } := by
-  rw [eval_jsxStart, Doc.eval] at hit
+  rw [Read.eval_jsxStart (src := src), Doc.eval] at hit
   split at hit <;> grind
 
 theorem jsxOpeningHead_hit {src : Read.Input} {l : Token} {name attrs : Node} {types : Option Delimited}
