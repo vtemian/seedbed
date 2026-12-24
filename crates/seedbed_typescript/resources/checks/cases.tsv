@@ -123,6 +123,10 @@ generic/generic_parameter__5.ts	ts	type_parameters.list	generic_parameter.constr
 generic/generic_parameter__6.ts	ts	type_parameters.list	generic_parameter.constraint	pass
 generic/generic_parameter__7.tsx	tsx	type_parameters.list	generic_parameter.constraint	17:18
 generic/generic_parameter__8.tsx	tsx	type_parameters.list	generic_parameter.constraint	pass
+generic/generic_parameter__9.ts	ts	type_parameters.list	generic_parameter.reserved	11:23
+generic/generic_parameter__10.ts	ts	type_parameters.list	generic_parameter.reserved	pass
+generic/generic_parameter__11.tsx	tsx	type_parameters.list	generic_parameter.reserved	11:23
+generic/generic_parameter__12.tsx	tsx	type_parameters.list	generic_parameter.reserved	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
