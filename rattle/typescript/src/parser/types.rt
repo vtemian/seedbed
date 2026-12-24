@@ -868,13 +868,13 @@ fn doc_prefix(p: &mut Parser) -> (bool, usize)
     ensures depth { p.new.depth ≡ p.old.depth }
     ensures rows { p.new.nodes ≡ p.old.nodes }
 {
-    let variadic = p.eat(DOT_DOT_DOT);
-    let display = p.token.start;
-    if variadic && p.line && p.at(ASTERISK) {
-        p.bump();
-        p.line = true;
+    p.doc = true;
+    if !p.at(DOT_DOT_DOT) {
+        return (false, p.token.start);
     }
-    (variadic, display)
+    let display = p.scan_at(p.token.end).2;
+    p.bump();
+    (true, display)
 }
 
 #[total]
@@ -900,23 +900,23 @@ fn anchor_doc(out: &mut Vec<Node>, first: usize, physical: usize, display: usize
 #[total]
 fn parse_doc_value(p: &mut Parser) -> Step
     ensures derivation { links.DocValue p.old p.new result }
+    ensures scope { p.new.doc ≡ p.old.doc }
     ensures compiler { result ≡ Ok tt → doc_values.Meaning 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
 {
     let mark = p.mark();
+    let outer = p.doc;
     let (variadic, display) = doc_prefix(p);
     let physical = p.token.start;
-    parse_return_type(p)?;
+    let parsed = parse_return_type(p);
+    p.doc = outer;
+    parsed?;
     if variadic {
         if physical != display {
             anchor_doc(&mut p.nodes, mark.first, physical, display);
         }
         p.finish(mark, JSDOC_VARIADIC_TYPE);
-    }
-    let next = if p.line && p.at(ASTERISK) { p.nth(1) } else { 0 };
-    if next == EQUALS {
-        p.bump();
     }
     if p.eat(EQUALS) {
         p.finish(mark, JSDOC_OPTIONAL_TYPE);
@@ -1608,6 +1608,22 @@ mod tests {
             p.doc = true;
             assert!(super::is_index_signature(&p));
         }
+    }
+
+    #[test]
+    fn doc_value_restores_mode_before_optional_equals() {
+        let mut p = parser(b"A\n* | B\n* =\n* C");
+        assert!(super::parse_doc_value(&mut p).is_ok());
+        assert!(!p.doc && !p.doc_token && p.at(super::ASTERISK));
+        let mut p = parser(b"A\n* | B\n* =\n* C");
+        p.doc = true;
+        assert!(super::parse_doc_value(&mut p).is_ok());
+        assert!(p.doc && p.doc_token && p.at(super::IDENTIFIER));
+        let mut p = parser(b"A |\n* )");
+        assert!(super::parse_doc_value(&mut p).is_err());
+        assert!(!p.doc);
+        assert!(parse(b"type T = function(T\n*\n* =): void", false).is_err());
+        assert!(parse(b"type T = function(function(A\n* , B): C): void", true).is_ok());
     }
 
     #[test]

@@ -472,25 +472,24 @@ parser-types-anchor_doc-returns-clause-prefix known i d before lt =
     let h = anchors.precise known.args.out.old known.args.first known.args.physical known.args.display in
     grind only (known.end-out, eq, (h.1 i d lt).1 before)
 
-pub parser-types-parse_doc_value-returns-in_err-parse_return_type-clause-derivation :
-    needs.parser-types-parse_doc_value-returns-in_err-parse_return_type-clause-derivation-goal
-parser-types-parse_doc_value-returns-in_err-parse_return_type-clause-derivation known =
-    let ret = links.return-result known.parse_return_type.ensures.derivation known.in_err-parse_return_type.is in
-    rw known.end-p (links.checked-doc-value
+pub parser-types-parse_doc_value-returns-in_err-parsed-clause-derivation :
+    needs.parser-types-parse_doc_value-returns-in_err-parsed-clause-derivation-goal
+parser-types-parse_doc_value-returns-in_err-parsed-clause-derivation known =
+    let ret = links.return-result known.parse_return_type-parsed.ensures.derivation known.in_err-parsed.is in
+    links.checked-doc-value
         (rule.missing-value {variadic = known.doc_prefix-variadic.result.0} {display = known.doc_prefix-variadic.result.1}
-            {p = known.borrow-doc_prefix.new} known.doc_prefix-variadic.ensures.lead ret.0)
-        ret.1)
+            {p = known.borrow-doc_prefix.new} known.doc_prefix-variadic.ensures.lead ret.0 (grind))
+        ret.1
 
 pub parser-types-parse_doc_value-returns-clause-derivation :
     needs.parser-types-parse_doc_value-returns-clause-derivation-goal
 parser-types-parse_doc_value-returns-clause-derivation known =
-    let ret = links.return-result known.parse_return_type.ensures.derivation known.in_ok-parse_return_type.is in
+    let ret = links.return-result known.parse_return_type-parsed.ensures.derivation known.in_ok-parsed.is in
     links.checked-doc-value
         (rule.parameter-value {variadic = known.doc_prefix-variadic.result.0} {display = known.doc_prefix-variadic.result.1}
             {p = known.borrow-doc_prefix.new} {q = known.borrow-parse_return_type.new} {x = known.if-variadic.p}
             known.doc_prefix-variadic.ensures.lead ret.0 (grind with_elements) (grind)
-            (known.if-next-eq64.p, (known.after-if-line.next, grind, grind, grind, grind),
-                (λ equal. (known.borrow-eat.new, grind, grind with_elements)), grind))
+            ((λ equal. (known.borrow-eat.new, grind, grind with_elements)), grind))
         ret.1
 
 pub parser-types-parse_doc_path-returns-then-matches-clause-transition :

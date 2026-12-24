@@ -13,15 +13,7 @@ from Rattle.seedbed_typescript.specs.BindingListGrowth enabled use phase
 use Rattle.seedbed_typescript.specs.DocRules as doc
 
 pub lead : {cap : ℕ} {a p : Parser} {v : Bool} {i : ℕ} → doc.DocLead cap a v p i → Grows a p
-lead {cap} {a} {v = v} d =
-    let pre = phase v a d.0 d.1.1 d.1.2 in
-    let cases : (doc.Leading cap v d.0) ⊎ ¬ (doc.Leading cap v d.0) = grind in
-    elim cases [
-      | inl h ↦
-          let u = d.3 h in
-          rw u.2 (compose pre (skip d.0 u.0 u.1))
-      | inr h ↦ rw (d.4 h) pre
-    ]
+lead {a = a} {p} {v} d = phase v (record a { doc = true }) p d.0.1 d.0.2
 
 pub anchored : (cap : ℕ) (a q : Parser) (n i : ℕ) → Grows a q →
     Grows a (doc.anchored cap (mark a) n i q)
@@ -40,19 +32,14 @@ value {cap} {a} {r = Ok _} (doc.parameter-value {variadic} {display} {p} {q} {x}
     let body = compose (lead {cap = cap} {a = a} {p = p} {v = variadic} {i = display} d) (result t next) in
     let rest : (variadic ≡ true) ⊎ (variadic ≡ false) = grind in
     let pre : Grows a x = elim rest [
-      | inl h ↦ root {a = a} {b = doc.anchored cap (mark a) p.token.start display q} {k = 319}
-          (anchored cap a q p.token.start display body) (vari h)
+      | inl h ↦ root {a = a} {b = doc.anchored cap (mark a) p.token.start display (doc.restore cap a q)} {k = 319}
+          (anchored cap a (doc.restore cap a q) p.token.start display body) (vari h)
       | inr h ↦ rw (plain h) body
     ] in
-    let star : (opt.1.0 ≡ 64) ⊎ ¬ (opt.1.0 ≡ 64) = grind in
-    let mid : Grows a opt.0 = elim star [
-      | inl h ↦ compose pre (skip x opt.0 (opt.1.3 h))
-      | inr h ↦ rw (opt.1.4 h) pre
-    ] in
-    let cases : (opt.0.token.kind ≡ 64) ⊎ ¬ (opt.0.token.kind ≡ 64) = grind in
+    let cases : (x.token.kind ≡ 64) ⊎ ¬ (x.token.kind ≡ 64) = grind in
     elim cases [
-      | inl h ↦ let u = opt.2 h in root {a = a} {b = u.0} {k = 317} (compose mid (skip opt.0 u.0 u.1)) u.2
-      | inr h ↦ rw (opt.3 h) mid
+      | inl h ↦ let u = opt.0 h in root {a = a} {b = u.0} {k = 317} (compose pre (skip x u.0 u.1)) u.2
+      | inr h ↦ rw (opt.1 h) pre
     ]
 
 path : {cap : ℕ} {a b : Parser} → doc.DocPath cap a b (Ok tt) → Grows a b

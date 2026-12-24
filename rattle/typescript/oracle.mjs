@@ -136,6 +136,25 @@ function generatedFixtures(test, recovery = false) {
       }
       if (recovery) return
     }
+    if (!recovery || recovery === 'doc-value') {
+      const accepted = [
+        'T\n* , U', 'T\n* ', 'T\n* | U', 'A \n* & B', 'T\n* .X', '(A\n* )', 'A<B\n* >',
+        '[A\n* , B]', 'A | B\n* , U', 'T is A\n* , U', 'function(A\n* , B): C',
+        '...\n* T\n* , B', 'T\n* /*c*/ , U'
+      ]
+      const rejected = [
+        'T\n* []', 'A\n* <X>', 'T\n*\n* =', 'T\n* =\n* , U', 'A |\n*', 'A &\n*', 'A<\n*',
+        'T is\n*', 'T\n* : X', 'T\n* * =', 'T\n* ,\n* B', 'T\n* =, \n* U'
+      ]
+      for (const [status, rows] of [accepted, rejected].entries()) {
+        for (const [i, row] of rows.entries()) {
+          for (const ext of ['.ts', '.tsx']) {
+            example(`doc-value-${status}-${i}`, `type T = function(${row}): void`, status, ext)
+          }
+        }
+      }
+      if (recovery) return
+    }
     if (!recovery || recovery === 'doc-path') {
       const accepted = [
         'module\n* :pkg, T', 'module\n* , T', 'module\r* "x", T', 'module\r\n * :a.b#c, T',
@@ -2580,7 +2599,7 @@ function main([mode, group, binary]) {
       rmSync(dir, { recursive: true })
     }
     console.log(empty, 'files had no nontrivia token to delete')
-  } else if (['name-diagnostics', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
+  } else if (['name-diagnostics', 'doc-value', 'doc-path', 'doc-optional', 'doc-leading', 'file-modes', 'module-await', 'await-boundary', 'await-recovery', 'contexts', 'constructors', 'template-recovery', 'jsx-recovery', 'jsx-generic-recovery'].includes(group)) {
     generatedFixtures(test, group)
   } else if (group === 'fixtures') {
     for (const path of files('fixtures/pass')) test(path, 0)

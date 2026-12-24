@@ -6,7 +6,8 @@ from native.List use get_or
 from Rattle.seedbed_typescript.specs.DocAnchor use adjusted
 from Rattle.seedbed_typescript.specs.Grammar use mark, Step, Skip, Expect, issue, Emit, close, Reject
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, Horizontal
-from Rattle.seedbed_typescript.specs.Prediction use Argument, Nth
+from Rattle.seedbed_typescript.specs.Prediction use Argument
+use Rattle.seedbed_typescript.specs.DocScan as scan
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Return, Annotation, ReturnCalls
 from Rattle.seedbed_typescript.specs.TypeArguments cap use Separator
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty, unless, doc-value, doc-parameter, annotation
@@ -24,37 +25,33 @@ abbrev pub DocRest : Parser → Bool → Parser → Type 0
 DocRest a variadic p =
     variadic ≡ eqb a.token.kind 26 × (variadic ≡ true → Skip a p) × (variadic ≡ false → p ≡ a)
 
-abbrev pub Leading : Bool → Parser → Type 0
-Leading variadic x = variadic ≡ true × x.line ≡ true × x.token.kind ≡ 42
-
 abbrev pub DocLead : Parser → Bool → Parser → ℕ → Type 0
 DocLead a v p display =
-    (x : Parser) × DocRest a v x × display ≡ x.token.start ×
-    (Leading v x → (q : Parser) × Skip x q × p ≡ record q { line = true }) ×
-    (¬ (Leading v x) → p ≡ x)
+    let active = record a { doc = true } in
+    DocRest active v p ×
+    (v ≡ true → (t : Token) × (line : Bool) ×
+        scan.Scan a.source.now a.token.end (scan.mode active a.token.end) t line display) ×
+    (v ≡ false → display ≡ a.token.start)
 
 abbrev pub anchored : Mark → ℕ → ℕ → Parser → Parser
 anchored m physical display q = cond (eqb physical display) q
     (record q { nodes = adjusted q.nodes m.first physical display })
 
-abbrev pub DocCue : Parser → Parser → Type 0
-DocCue x z =
-    (k : ℕ) × (Leading true x → Nth x 1 k) × (¬ (Leading true x) → k ≡ 0) ×
-    (k ≡ 64 → Skip x z) × (¬ (k ≡ 64) → z ≡ x)
-
 abbrev pub DocOptional : Mark → Parser → Parser → Type 0
 DocOptional m x b =
-    (z : Parser) × DocCue x z ×
-    (z.token.kind ≡ 64 → (q : Parser) × Skip z q × b ≡ close m 317 q) ×
-    (¬ (z.token.kind ≡ 64) → b ≡ z)
+    (x.token.kind ≡ 64 → (q : Parser) × Skip x q × b ≡ close m 317 q) ×
+    (¬ (x.token.kind ≡ 64) → b ≡ x)
+
+abbrev pub restore : Parser → Parser → Parser
+restore a q = record q { doc = a.doc }
 
 pub data DocValue (a : Parser) : Parser → Step → Type 0 where
-    missing-value : {variadic : Bool} {display : ℕ} {p b : Parser} {e : Diagnostic} →
-        DocLead a variadic p display →
-        Return p b (Err e) → DocValue a b (Err e)
+    missing-value : {variadic : Bool} {display : ℕ} {p q b : Parser} {e : Diagnostic} →
+        DocLead a variadic p display → Return p q (Err e) → b ≡ restore a q → DocValue a b (Err e)
     parameter-value : {variadic : Bool} {display : ℕ} {p q x b : Parser} → DocLead a variadic p display →
-        Return p q (Ok tt) → (variadic ≡ true → x ≡ close (mark a) 319 (anchored (mark a) p.token.start display q)) →
-        (variadic ≡ false → x ≡ q) → DocOptional (mark a) x b →
+        Return p q (Ok tt) →
+        (variadic ≡ true → x ≡ close (mark a) 319 (anchored (mark a) p.token.start display (restore a q))) →
+        (variadic ≡ false → x ≡ restore a q) → DocOptional (mark a) x b →
         DocValue a b (Ok tt)
 
 abbrev pub EndPath : ℕ → Type 0
@@ -141,7 +138,7 @@ DocFunctionCalls (doc-result {p} {q} {x} {r = r} items _ _ _) =
     both (DocListCalls items) (one (annotation true true q x r))
 
 abbrev pub DocValueCalls : {a b : Parser} {r : Step} → DocValue a b r → Calls
-DocValueCalls (missing-value _ d) = ReturnCalls d
+DocValueCalls (missing-value _ d _) = ReturnCalls d
 DocValueCalls (parameter-value _ d _ _ _) = ReturnCalls d
 
 abbrev pub DocParameterCalls : {a b : Parser} {r : Step} → DocParameter a b r → Calls

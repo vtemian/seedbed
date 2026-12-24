@@ -4,12 +4,13 @@ from Rattle.seedbed_typescript.specs.DocAnchor use adjusted, precise
 mod DocValueDriver (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, close, mark
-from Rattle.seedbed_typescript.specs.DocRules cap use DocRest, Leading, DocLead, anchored, DocCue, DocOptional, DocStart, missing-value, parameter-value,
+from Rattle.seedbed_typescript.specs.DocRules cap use DocRest, DocLead, anchored, restore, DocOptional, DocStart, missing-value, parameter-value,
     EndPath, PathStart, PathScan, Spaced, DocPath, path-empty, path-space, path-ok
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node, doc-value
 from Rattle.seedbed_typescript.specs.Tokens use PathEnd, PathStop
 from Rattle.seedbed_typescript.specs.Runs use cut
-from Rattle.seedbed_typescript.specs.MovementDriver use skip, nth
+from Rattle.seedbed_typescript.specs.MovementDriver use skip
+use Rattle.seedbed_typescript.specs.DocScan as scan
 from Rattle.seedbed_typescript.specs.DepthRoom use State, Ready, cost
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
 from Rattle.seedbed_typescript.specs.TerminalDriver use Answer, bind
@@ -81,17 +82,14 @@ prefix a cur =
 pub lead : (a : Parser) → State a →
     (v : Bool) × (p : Parser) × (i : ℕ) × DocLead a v p i × Done cap a p (Ok tt)
 lead a cur =
-    let d = prefix a cur in
-    let cases : (Leading d.0 d.1) ⊎ ¬ (Leading d.0 d.1) = grind only (cur.0.2) in
+    let active = record a { doc = true } in
+    let d = prefix active cur in
+    let peek = scan.total a.source.now a.token.end (scan.mode active a.token.end) in
+    let cases : (d.0 ≡ true) ⊎ (d.0 ≡ false) = grind in
     elim cases [
-      | inl h ↦
-          let u = skip d.1 in
-          let step = frame.skip cap d.1 u.0 (frame.state a d.1 cur d.3) u.1 in
-          (d.0, record u.0 { line = true }, d.1.token.start,
-              (d.1, d.2, refl, λ _. (u.0, u.1, refl), λ bad. absurd (bad h)),
-              frame.compose a d.1 u.0 d.3 step)
-      | inr h ↦
-          (d.0, d.1, d.1.token.start, (d.1, d.2, refl, λ bad. absurd (h bad), λ _. refl), d.3)
+      | inl h ↦ (d.0, d.1, peek.2, (d.2, λ _. (peek.0, peek.1, peek.3.0),
+          λ bad. absurd (grind only (bad, h))), d.3)
+      | inr h ↦ (d.0, d.1, a.token.start, (d.2, λ bad. absurd (grind only (bad, h)), λ _. refl), d.3)
     ]
 
 pub anchor : (a q : Parser) (n i : ℕ) → Done cap a q (Ok tt) →
@@ -116,25 +114,6 @@ rest true a q n i d =
     (close (mark a) 319 u, λ _. refl, λ bad. absurd (grind only (bad)), frame.wrap cap 319 a u (mark a) (anchor a q n i d))
 rest false a q _ _ d = (q, λ bad. absurd (grind only (bad)), λ _. refl, d)
 
-cue : (x : Parser) → State x → (z : Parser) × DocCue x z × Done cap x z (Ok tt)
-cue x cur =
-    let cases : Leading true x ⊎ ¬ (Leading true x) = grind in
-    elim cases [
-      | inr h ↦ (x, (0, λ hit. absurd (h hit), λ _. refl, λ bad. absurd (grind only (bad)), λ _. refl),
-          frame.unchanged cap x cur)
-      | inl h ↦
-          let k = nth x 1 in
-          let split : (k.0 ≡ 64) ⊎ ¬ (k.0 ≡ 64) = grind in
-          elim split [
-            | inr miss ↦ (x, (k.0, λ _. k.1, λ bad. absurd (bad h), λ hit. absurd (miss hit), λ _. refl),
-                frame.unchanged cap x cur)
-            | inl hit ↦
-                let z = skip x in
-                (z.0, (k.0, λ _. k.1, λ bad. absurd (bad h), λ _. z.1, λ bad. absurd (bad hit)),
-                    frame.skip cap x z.0 cur z.1)
-          ]
-    ]
-
 abbrev pub Value : Parser → Parser → Step → Type 0
 Value a b r = Run (doc-value a b r)
 
@@ -143,20 +122,19 @@ value a cur evaluate =
     let p = lead a cur.0 in
     let ready : Ready cap 3 p.1 = frame.after a p.1 cur p.4 (grind only (cur.1)) in
     bind p.1 Returned (returned p.1 ready (λ mode q r lt. evaluate mode q r (grind only (lt, (p.4.3 refl).0))))
-        (λ b e bad tail. (b, Err e, node (missing-value {display = p.2} p.3 bad.0) bad.1, frame.compose a p.1 b p.4 tail))
+        (λ b e bad tail. (restore a b, Err e, node (missing-value {display = p.2} p.3 bad.0 refl) bad.1,
+            frame.compose a p.1 b p.4 tail))
         (λ q d step.
-            let x = rest p.0 a q p.1.token.start p.2 (frame.compose a p.1 q p.4 step) in
-            let z = cue x.0 (frame.state a x.0 cur.0 x.3) in
-            let pre = frame.compose a x.0 z.0 x.3 z.2 in
-            let cases : (z.0.token.kind ≡ 64) ⊎ ¬ (z.0.token.kind ≡ 64) = grind only (cur.1) in
+            let x = rest p.0 a (restore a q) p.1.token.start p.2 (frame.compose a p.1 q p.4 step) in
+            let cases : (x.0.token.kind ≡ 64) ⊎ ¬ (x.0.token.kind ≡ 64) = grind only (cur.1) in
             elim cases [
-              | inr end ↦ (z.0, Ok tt, node (parameter-value {display = p.2} p.3 d.0 x.1 x.2
-                  (z.0, z.1, λ hit. absurd (end hit), λ _. refl)) d.1, pre)
+              | inr end ↦ (x.0, Ok tt, node (parameter-value {display = p.2} p.3 d.0 x.1 x.2
+                  (λ hit. absurd (end hit), λ _. refl)) d.1, x.3)
               | inl equal ↦
-                  let y = skip z.0 in
-                  let full = frame.compose a z.0 y.0 pre (frame.skip cap z.0 y.0 (frame.state a z.0 cur.0 pre) y.1) in
+                  let y = skip x.0 in
+                  let full = frame.compose a x.0 y.0 x.3 (frame.skip cap x.0 y.0 (frame.state a x.0 cur.0 x.3) y.1) in
                   let opt : DocOptional (mark a) x.0 (close (mark a) 317 y.0) =
-                      (z.0, z.1, λ _. (y.0, y.1, refl), λ bad. absurd (bad equal)) in
+                      (λ _. (y.0, y.1, refl), λ bad. absurd (bad equal)) in
                   (close (mark a) 317 y.0, Ok tt, node (parameter-value {display = p.2} p.3 d.0 x.1 x.2 opt) d.1,
                       frame.wrap cap 317 a y.0 (mark a) full)
             ])

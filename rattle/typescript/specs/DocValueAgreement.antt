@@ -13,12 +13,11 @@ from Rattle.seedbed_typescript.specs.CompilerKinds use TypeNode
 from Rattle.seedbed_typescript.specs.DeclarationAgreement cap use row
 from Rattle.seedbed_typescript.specs.KindAgreement use type-node
 from Rattle.seedbed_typescript.specs.SignatureFields cap use root
-from Rattle.seedbed_typescript.specs.DocRules cap use DocLead, Leading, DocCue, anchored, parameter-value
+from Rattle.seedbed_typescript.specs.DocRules cap use DocLead, restore, anchored, parameter-value
 from Rattle.seedbed_typescript.specs.DocGrowth true use lead
 from Rattle.seedbed_typescript.specs.AnnotationGrowth true use result
 from Rattle.seedbed_typescript.specs.TypeEntry cap use Syntax
 from Rattle.seedbed_typescript.specs.DocView use shift
-from Rattle.seedbed_typescript.specs.Movement use predict
 use Rattle.seedbed_typescript.specs.DocView as view
 use Rattle.seedbed_typescript.specs.CompilerFields as schema
 
@@ -42,33 +41,17 @@ one (required d) = base d
 one (optional _ _) = row (grind)
 
 offset : (a p : Parser) (v : Bool) (display : ℕ) → DocLead a v p display →
-    p.nodes ≡ a.nodes × (v ≡ false → p ≡ a)
+    p.nodes ≡ a.nodes × (v ≡ false → p.token.start ≡ a.token.start)
 offset a p v display d =
     let cases : (v ≡ true) ⊎ (v ≡ false) = grind in
-    let eq : d.0.nodes ≡ a.nodes = elim cases [
-      | inl h ↦ grind only ((d.1.1 h).1)
-      | inr h ↦ grind only (d.1.2 h)
-    ] in
-    let star : Leading v d.0 ⊎ ¬ (Leading v d.0) = grind in
-    elim star [
-      | inl h ↦ (grind only (eq, (d.3 h).2, (d.3 h).1.1), grind only (h))
-      | inr h ↦ (grind only (eq, d.4 h), λ no-rest. grind only (d.4 h, d.1.2 no-rest))
+    elim cases [
+      | inl h ↦ (grind only ((d.0.1 h).1), λ no. absurd (grind only (h, no)))
+      | inr h ↦ grind only (d.0.2 h)
     ]
 
 adjust : (a q : Parser) (physical display : ℕ) (v : View) → Output a q v →
     Output a (anchored (mark a) physical display q) (shift physical display v)
 adjust a q physical display v out = grind only (out, view.anchored a.nodes physical display v)
-
-cue : (x z : Parser) → DocCue x z → z.nodes ≡ x.nodes × (¬ (z.token.kind ≡ 64) → z ≡ x)
-cue x z d =
-    let cases : (d.0 ≡ 64) ⊎ ¬ (d.0 ≡ 64) = grind in
-    elim cases [
-      | inr h ↦ (grind only (d.4 h), λ _. d.4 h)
-      | inl h ↦
-          let yes : Leading true x = grind only (d.2, h) in
-          let eq = predict {p = x} {b = z} (d.1 yes) (d.3 h).0 in
-          (grind only ((d.3 h).1), λ miss. absurd (miss (grind only (h, eq))))
-    ]
 
 abbrev pub Meaning : Parser → Parser → Type 0
 Meaning a b = Ready a → (v : View) × Value a.token.start b.end v × Output a b v
@@ -86,12 +69,12 @@ derive {a} {b} (node (parameter-value {variadic = rest} {display} {p} {q} {x} d 
     let cases : (rest ≡ true) ⊎ (rest ≡ false) = grind in
     let body : (xs : View) × Base a.token.start x.end xs × Output a x xs = elim cases [
       | inl h ↦
-          let y = anchored (mark a) p.token.start display q in
+          let y = anchored (mark a) p.token.start display (restore a q) in
           let kids = shift p.token.start display v in
           let layout : Layout 319 kids =
               rw (view.tree p.token.start display item.1.0 p.token.start q.end item.1.1)
                   (schema.js-doc-variadic-type (row ty)) in
-          let built = finish a y x 319 (adjust a q p.token.start display v out) (wrap h) in
+          let built = finish a y x 319 (adjust a (restore a q) p.token.start display v out) (wrap h) in
           let eq : x.end ≡ q.end = grind only (wrap h) in
           (add nil 319 a.token.start x.end kids,
               rw eq (variadic {physical = p.token.start} {display = display} ty layout), built)
@@ -99,14 +82,11 @@ derive {a} {b} (node (parameter-value {variadic = rest} {display} {p} {q} {x} d 
           let pre : Base a.token.start q.end v = rw (pos.1 h) (plain ty) in
           (v, rw (same h) pre, rw (same h) out)
     ] in
-    let star = cue x opt.0 opt.1 in
-    let suffix : (opt.0.token.kind ≡ 64) ⊎ ¬ (opt.0.token.kind ≡ 64) = grind in
+    let suffix : (x.token.kind ≡ 64) ⊎ ¬ (x.token.kind ≡ 64) = grind in
     elim suffix [
       | inl h ↦
-          let op = opt.2 h in
+          let op = opt.0 h in
           (add nil 317 a.token.start b.end body.0, optional body.1 (schema.js-doc-optional-type (base body.1)),
-              finish a op.0 b 317 (before a opt.0 op.0 (grind only (star.0, body.2)) op.1) op.2)
-      | inr h ↦
-          let eq : b ≡ x = grind only (opt.3 h, star.1 h) in
-          (body.0, required (rw eq body.1), rw eq body.2)
+              finish a op.0 b 317 (before a x op.0 body.2 op.1) op.2)
+      | inr h ↦ (body.0, required (rw (opt.1 h) body.1), rw (opt.1 h) body.2)
     ]

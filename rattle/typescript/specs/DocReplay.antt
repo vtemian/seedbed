@@ -15,9 +15,9 @@ pub value : {lo hi : ℕ} {a b : Parser} {r : Step} → lo ≤ hi →
     Lift (doc-value a b r)
         (λ (d : DocValue lo a b r). Need (DocValueCalls lo d))
         (λ (d : DocValue hi a b r). Need (DocValueCalls hi d))
-value h (missing-value rest d) clear =
+value h (missing-value rest d back) clear =
     let moved = returns h clear d in
-    (missing-value rest moved.0, read moved.1)
+    (missing-value rest moved.0 back, read moved.1)
 value h (parameter-value {x = x} rest d variadic simple optional) _ =
     let moved = returns h tt d in
     (parameter-value {x = x} rest moved.0 variadic simple optional, read moved.1)
