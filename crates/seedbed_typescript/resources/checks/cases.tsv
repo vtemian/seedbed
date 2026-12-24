@@ -19,6 +19,10 @@ predicate/predicate_check__5.ts	ts	type_alias_declaration.alias	predicate_check.
 predicate/predicate_check__6.ts	ts	type_alias_declaration.alias	predicate_check.rest	pass
 predicate/predicate_check__7.tsx	tsx	type_alias_declaration.alias	predicate_check.rest	27:29
 predicate/predicate_check__8.tsx	tsx	type_alias_declaration.alias	predicate_check.rest	pass
+predicate/predicate_check__9.ts	ts	interface_declaration.interface	predicate_check.binding	52:57
+predicate/predicate_check__10.ts	ts	interface_declaration.interface	predicate_check.binding	pass
+predicate/predicate_check__11.tsx	tsx	interface_declaration.interface	predicate_check.binding	52:57
+predicate/predicate_check__12.tsx	tsx	interface_declaration.interface	predicate_check.binding	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
