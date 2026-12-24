@@ -15,7 +15,7 @@ private theorem leave_fail (src : Full.Read.Input) (mode : Mode) (why : Initial.
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
 
 private theorem typed_spec (a : Ready src s head ctx)
-    (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens) :
+    (ext : full.Extends s t) (ht : t.log.entries = s.log.entries) :
     typed src t head ⦃ next u => returns src s head ctx (fallback src head ctx) next u ⦄ := by
   simp only [typed, reader.Input.with_entry_eq, Std.bind_ok, fallback, Full.jsdocCore, inside]
   apply WP.spec_bind (reader.scan_doc_spec (src.entered head.q.pos) head.q.pos .Normal t.mode)
@@ -43,7 +43,7 @@ private theorem typed_spec (a : Ready src s head ctx)
       simp only [ite_eq_right dots, WP.spec_ok]
       exact a.call_operand (dots := none) ext ht
     simp only [ite_eq_left dots]
-    step with trace.Trace.trace_push_spec t.log first ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log first ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, size⟩ | ⟨rfl, hv, _, tokens⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨ext, Or.inr

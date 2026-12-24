@@ -35,7 +35,7 @@ private theorem operand_spec (a : Ready src s head ctx)
     cases err with
     | Pending target =>
       simp only [operand, pending, a.saved]
-      apply WP.spec_bind (trace.Trace.rollback a.valid grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries a.valid grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       refine ⟨_, rfl, ⟨grow.1, valid, grow.2.2.1, by simp [tokens]⟩, tokens, ?_⟩
