@@ -64,8 +64,9 @@ theorem hints_stops {src : Source} {kind : FileKind} (e : FileElement src kind)
   rw [typeProbeImport_stops _ _ _ stops complete]
   change (if !e.trace.tokens.any (fun t => t.kind == .kwImport) then {} else
     let direct := directHints src kind.mode e.node
-    direct.merge { dynamic := !direct.dynamic && e.trace.tokens.any (fun t => t.kind == .less || t.kind == .leftShift) &&
-      stops.any (hintAt src (e.pass.context kind) e.trace.tokens) }) = _
+    direct.merge { dynamic := !direct.dynamic &&
+        e.trace.tokens.any (fun t => t.kind == .less || t.kind == .leftShift) &&
+        (stops.any (hintAt src (e.pass.context kind) e.trace.tokens)) }) = _
   cases directHints src kind.mode e.node with
   | mk d m =>
     cases d <;> cases e.trace.tokens.any (fun t => t.kind == .less || t.kind == .leftShift) <;>

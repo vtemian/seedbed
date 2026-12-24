@@ -40,7 +40,8 @@ theorem ordinary (tr : Derivation) (r : Rule) (label : String) (start stop : Nat
     (left : r ≠ .left_hand_side) (imported : r ≠ .import_type) :
     ofTrace {tr with marks := ⟨r, label, start, stop⟩ :: tr.marks} = ofTrace tr := by
   rw [ofTrace_tag]
-  simp [mark, left, imported]
+  simp [mark, show (r == .left_hand_side) = false by simpa using left,
+    show (r == .import_type) = false by simpa using imported]
 
 theorem append_assoc (a b c : HintReport) :
     append (append a b) c = append a (append b c) := by
@@ -60,7 +61,8 @@ theorem mark_append (a b : HintReport) (r : Rule) (stop : Nat) :
 theorem mark_quiet (a : HintReport) (r : Rule) (stop : Nat)
     (left : r ≠ .left_hand_side) (imported : r ≠ .import_type) :
     mark r stop a = a := by
-  simp [mark, left, imported]
+  simp [mark, show (r == .left_hand_side) = false by simpa using left,
+    show (r == .import_type) = false by simpa using imported]
 
 end HintReport
 
