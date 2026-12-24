@@ -1,5 +1,7 @@
 import Proofs.TypeScript.Parser.FullRecord
-import Spec.TypeScript.Full.JsxWordEval
+import Proofs.TypeScript.Parser.ParserLogical
+import Spec.TypeScript.Full.ReadValidity
+import Spec.TypeScript.Full.ReadJsxWord
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.jsx_word
@@ -13,13 +15,13 @@ private theorem pair_error {s t out : full.Parser} {e : error.ParseError} {v : F
   case TooLarge => exact post
   all_goals simp [full.FailurePost] at post
 
-private theorem record_name {src : Source} {s : full.Parser} {ctx : Initial.Context}
+private theorem record_name {src : Full.Read.Input} {s : full.Parser} {ctx : Initial.Context}
     {x : token.Token} {pos : Nat} (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (hi : Initial.scan src pos .jsxTag ctx.mode = .ok (specToken x)) :
-    primary.record s (full.project ctx) x .Identifier ⦃ r out => full.NodePost src s r out
+    (hi : Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .jsxTag = .ok (specToken x)) :
+    primary.record s (full.project ctx) x .Identifier ⦃ r out => full.NodePost src.bytes s r out
       (.hit (Full.Node.jsxIdentifier ctx (specToken x)) x.span.stop.val ⟨[specToken x], []⟩) ⦄ := by
   refine primary.record_spec h h32 ?_ rfl
-  rw [full.decodeNode, ite_eq_left (primary.scanned_bounds (x := x) hi)]
+  erw [full.decodeNode, ite_eq_left (reader.scanned_bounds (x := x) hi)]
   rfl
 
 private theorem publish_pair {src : Source} {s t : full.Parser} {ctx : Initial.Context}
@@ -46,20 +48,20 @@ private theorem publish_pair {src : Source} {s t : full.Parser} {ctx : Initial.C
   simp only [ha, hb]
   rfl
 
-theorem namespace_pair_spec {src : Source} {s : full.Parser} {ctx : Initial.Context}
+theorem namespace_pair_spec {src : Full.Read.Input} {s : full.Parser} {ctx : Initial.Context}
     {ns colon localName : token.Token} {pos : Nat} (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (hs : Initial.scan src pos .jsxTag ctx.mode = .ok (specToken ns))
-    (hc : Initial.scan src ns.span.stop.val .normal ctx.mode = .ok (specToken colon))
-    (hn : Initial.scan src colon.span.stop.val .jsxTag ctx.mode = .ok (specToken localName)) :
-    namespace_pair s (full.project ctx) ns colon localName ⦃ r out => full.NodePost src s r out
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .jsxTag = .ok (specToken ns))
+    (hc : Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes ns.span.stop.val .normal = .ok (specToken colon))
+    (hn : Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes colon.span.stop.val .jsxTag = .ok (specToken localName)) :
+    namespace_pair s (full.project ctx) ns colon localName ⦃ r out => full.NodePost src.bytes s r out
       (Full.jsxNamespaceHit ctx pos (specToken ns) (specToken colon) (specToken localName)) ⦄ := by
-  have lo := (primary.scanned_bounds (x := ns) hs).1
-  have mid := (Initial.scan_valid hc).1.1.bounds.1
-  have last := (Initial.scan_valid hn).1.1.bounds
+  have lo := (reader.scanned_bounds (x := ns) hs).1
+  have mid := (Full.Read.scan_valid (src := src) hc).1.1.bounds.1
+  have last := (Full.Read.scan_valid (src := src) hn).1.1.bounds
   have bounds : ns.span.start.val ≤ localName.span.stop.val ∧ localName.span.stop.val ≤ src.length :=
     ⟨Nat.le_trans lo (Nat.le_trans mid last.1), last.2⟩
   unfold namespace_pair
-  apply WP.spec_bind (record_name (ctx := ctx) (x := ns) h h32 hs)
+  apply WP.spec_bind (record_name (src := src) (ctx := ctx) (x := ns) h h32 hs)
   rintro ⟨r, t⟩ ⟨ext, post⟩
   cases r with
   | Err e =>
@@ -77,7 +79,7 @@ theorem namespace_pair_spec {src : Source} {s : full.Parser} {ctx : Initial.Cont
       exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from hv))⟩
     simp only [Std.bind_ok]
     have app := full.Extends.append_log (s := t) hv' ht
-    apply WP.spec_bind (record_name (s := { t with log }) (ctx := ctx) (x := localName) hv' h32 hn)
+    apply WP.spec_bind (record_name (src := src) (s := { t with log }) (ctx := ctx) (x := localName) hv' h32 hn)
     rintro ⟨r, out⟩ ⟨more, post⟩
     have grow := app.trans more
     cases r with

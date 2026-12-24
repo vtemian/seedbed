@@ -13,12 +13,13 @@ def WordPost (s : full.Parser) (r : core.result.Result token.Token error.ParseEr
       full.FailurePost (B := Full.Node) s s e (.fail reason)
   | .Ok x => answer = .hit (specToken x) x.span.stop.val { tokens := [specToken x] }
 
-theorem jsx_identifier_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (required : Bool) :
+theorem jsx_identifier_spec (src : reader.Input) (s : full.Parser) (pos : Usize) (required : Bool) :
     jsx_identifier src pos s.mode required ⦃ r => WordPost s r
-      (Full.jsxWordReply required (Initial.scan (specSource src) pos.val .jsxTag (specMode s.mode))) ⦄ := by
+      (Full.jsxWordReply required
+        (Initial.Doc.Reader.scan ⟨specMode s.mode, src.spec.entry⟩ src.spec.bytes pos.val .jsxTag)) ⦄ := by
   unfold jsx_identifier
   step as ⟨item, hi⟩
-  simp only [specGoal] at hi
+  simp only [specGoal, Full.Read.scan] at hi
   rw [← hi]
   cases item with
   | Err e =>
@@ -38,19 +39,19 @@ theorem jsx_identifier_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (re
       · rfl
       all_goals exact ⟨.syntaxError x.span.start.val, rfl, rfl⟩
 
-theorem parse_jsx_namespaced_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem read_jsx_namespaced_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_jsx_namespaced_name src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .jsx_namespaced_name ctx q.pos.val) ⦄ := by
-  unfold parse_jsx_namespaced_name
+    read_jsx_namespaced_name src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .jsx_namespaced_name ctx q.pos.val) ⦄ := by
+  unfold read_jsx_namespaced_name
   split
   next =>
     rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac]
     exact ⟨.refl h, rfl⟩
   next =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show q.depth.val ≠ 0 by scalar_tac)
-    rw [hd, Full.run_jsx_namespaced_name, Full.jsxNamespacedNameReply]
+    rw [hd, Full.Read.run_jsx_namespaced_name, Full.Read.jsxNamespacedNameReply]
     rcases s with ⟨mode, log, nodes⟩
     cases mode with
     | Ts =>
@@ -74,7 +75,7 @@ theorem parse_jsx_namespaced_name_spec (src : Slice U8) (s : full.Parser) (q : f
         have hs := (Full.jsxWordReply_hit hr).1
         simp only [hr, core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
         step as ⟨item, hi⟩
-        simp only [specGoal] at hi
+        simp only [specGoal, Full.Read.scan] at hi
         rw [show (specToken first).span.stop = first.span.stop.val by rfl, ← hi]
         cases item with
         | Err e =>
@@ -98,10 +99,19 @@ theorem parse_jsx_namespaced_name_spec (src : Slice U8) (s : full.Parser) (q : f
           | Ok last =>
             simp only [WordPost] at ht
             simp only [ht, Std.bind_ok]
-            refine namespace_pair_spec (ctx := ctx) (ns := first) (colon := colon) (localName := last)
-              h h32 ?_ ?_ ?_
+            refine namespace_pair_spec (src := src.spec) (ctx := ctx) (ns := first)
+              (colon := colon) (localName := last) h h32 ?_ ?_ ?_
             · rw [hm]; exact hs
             · rw [hm]; exact hi.symm
             · rw [hm]; exact (Full.jsxWordReply_hit ht).1
+
+theorem parse_jsx_namespaced_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    parse_jsx_namespaced_name src s q ⦃ r out => full.NodePost (specSource src) s r out
+      (Initial.run Full.grammar (specSource src) q.depth.val .jsx_namespaced_name ctx q.pos.val) ⦄ := by
+  rw [parse_jsx_namespaced_name]
+  simpa only [reader.Input.run_plain] using
+    read_jsx_namespaced_name_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.jsx_word
