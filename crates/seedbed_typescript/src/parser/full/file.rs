@@ -146,21 +146,18 @@ fn remember(
     current: Option<ParseError>,
     offset: usize,
 ) -> Option<ParseError> {
-    match prior {
-        Some(error) => Some(error),
-        None => match current {
-            None => None,
-            Some(error) => Some(at_token(error, offset)),
-        },
+    match (prior, current) {
+        (None, Some(error)) => Some(at_token(error, offset)),
+        (Some(_), _) | (None, None) => prior,
     }
 }
 
 fn failure(prior: Option<ParseError>, error: StageError, offset: usize) -> StageError {
     match error {
-        StageError::Pending(target) => StageError::Pending(target),
+        StageError::Pending(_) => error,
         StageError::Parse(why) => {
             if !retryable(why) {
-                return StageError::Parse(why);
+                return error;
             }
             match prior {
                 Some(first) => StageError::Parse(first),
