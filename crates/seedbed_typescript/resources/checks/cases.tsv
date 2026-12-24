@@ -131,6 +131,10 @@ generic/generic_parameter__13.ts	ts	type_parameters.list	generic_parameter.dupli
 generic/generic_parameter__14.ts	ts	type_parameters.list	generic_parameter.duplicate	pass
 generic/generic_parameter__15.tsx	tsx	type_parameters.list	generic_parameter.duplicate	11:17
 generic/generic_parameter__16.tsx	tsx	type_parameters.list	generic_parameter.duplicate	pass
+generic/generic_parameter__17.ts	ts	type_parameters.list	generic_parameter.modifier	8:16
+generic/generic_parameter__18.ts	ts	type_parameters.list	generic_parameter.modifier	pass
+generic/generic_parameter__19.tsx	tsx	type_parameters.list	generic_parameter.modifier	8:16
+generic/generic_parameter__20.tsx	tsx	type_parameters.list	generic_parameter.modifier	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
