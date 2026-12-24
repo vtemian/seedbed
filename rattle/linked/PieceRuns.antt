@@ -1,0 +1,126 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Proofs.Parser.TotalA use repeat-fstring_middle-eq_def, repeat-tstring_middle-eq_def,
+    repeat-format_spec-eq_def, repeat-tstring-format_spec-eq_def
+from ml.SeedbedPython.FunsPart023 use parse-tstring-format_spec
+from ml.SeedbedPython.FunsPart024 use parse-fstring_middle, parse-tstring_middle, parse-fstring-format_spec,
+    repeat-fstring_middle, repeat-fstring_middle_loop, repeat-fstring_middle_loop-eq_def,
+    repeat-tstring_middle, repeat-tstring_middle_loop, repeat-tstring_middle_loop-eq_def,
+    repeat-format_spec, repeat-format_spec_loop, repeat-format_spec_loop-eq_def,
+    repeat-tstring-format_spec, repeat-tstring-format_spec_loop, repeat-tstring-format_spec_loop-eq_def
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
+from Rattle.seedbed_python.specs.ChildNode use Hit
+from Rattle.seedbed_python.specs.Guarded use Claim
+use Rattle.seedbed_python.specs.NodeRun as run
+from Rattle.seedbed_python.specs.Repeat use Exit
+from Rattle.seedbed_python.specs.RepeatStep use Program
+from Rattle.seedbed_python.specs.StringPieces use Input
+from RattleGenerated.Prelude use Ok, Some, List, length, ◌++◌, ◌∷◌, []
+from std.Path use ◌≡◌
+
+mod _ (k : Program) where
+  abbrev Begin : Type 0
+  Begin = (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) → run.Track k Input xs old d seed old seed
+
+  abbrev Keep : Type 0
+  Keep = (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) (mid : Parser) (q : Seq) (new : Parser) (found : NativeStep) →
+      run.Track k Input xs old d seed mid q → Claim word_code project.tree-NodeId k.0 Input xs mid new q.end d found →
+      (h : Hit) (items : Nodes) → found ≡ Ok (Some h) →
+      q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
+      run.Track k Input xs old d seed new (record { items = items; end = h.end })
+
+  abbrev End : Type 0
+  End = (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq)
+      (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (found : NativeStep) →
+      run.Track k Input xs old d seed mid q → Claim word_code project.tree-NodeId k.0 Input xs mid after q.end d found →
+      new ≡ after → ((v : NativeStep) × (found ≡ v) × Exit q v out) → run.Repeat k Input xs old d seed new out
+
+abbrev Invariant : Type 1
+Invariant = List ℕ → Parser → ℕ → Seq → Parser → Seq → Type 0
+
+abbrev Result : Type 1
+Result = List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+
+abbrev pub f_middle : Program
+f_middle = (parse-fstring_middle, repeat-fstring_middle, repeat-fstring_middle_loop,
+    λ j src s b q. repeat-fstring_middle-eq_def src s b q j,
+    λ j src s b q. repeat-fstring_middle_loop-eq_def src s b q j)
+
+abbrev pub TrackFMiddle : Invariant
+TrackFMiddle = run.Track f_middle Input
+
+abbrev pub RepeatFMiddle : Result
+RepeatFMiddle = run.Repeat f_middle Input
+
+pub begin_f_middle : Begin f_middle
+begin_f_middle = run.begin_run f_middle Input
+
+pub keep_f_middle : Keep f_middle
+keep_f_middle = run.keep_run f_middle Input
+
+pub end_f_middle : End f_middle
+end_f_middle = run.end_run f_middle Input
+
+abbrev pub t_middle : Program
+t_middle = (parse-tstring_middle, repeat-tstring_middle, repeat-tstring_middle_loop,
+    λ j src s b q. repeat-tstring_middle-eq_def src s b q j,
+    λ j src s b q. repeat-tstring_middle_loop-eq_def src s b q j)
+
+abbrev pub TrackTMiddle : Invariant
+TrackTMiddle = run.Track t_middle Input
+
+abbrev pub RepeatTMiddle : Result
+RepeatTMiddle = run.Repeat t_middle Input
+
+pub begin_t_middle : Begin t_middle
+begin_t_middle = run.begin_run t_middle Input
+
+pub keep_t_middle : Keep t_middle
+keep_t_middle = run.keep_run t_middle Input
+
+pub end_t_middle : End t_middle
+end_t_middle = run.end_run t_middle Input
+
+abbrev pub f_format : Program
+f_format = (parse-fstring-format_spec, repeat-format_spec, repeat-format_spec_loop,
+    λ j src s b q. repeat-format_spec-eq_def src s b q j,
+    λ j src s b q. repeat-format_spec_loop-eq_def src s b q j)
+
+abbrev pub TrackFFormat : Invariant
+TrackFFormat = run.Track f_format Input
+
+abbrev pub RepeatFFormat : Result
+RepeatFFormat = run.Repeat f_format Input
+
+pub begin_f_format : Begin f_format
+begin_f_format = run.begin_run f_format Input
+
+pub keep_f_format : Keep f_format
+keep_f_format = run.keep_run f_format Input
+
+pub end_f_format : End f_format
+end_f_format = run.end_run f_format Input
+
+abbrev pub t_format : Program
+t_format = (parse-tstring-format_spec, repeat-tstring-format_spec, repeat-tstring-format_spec_loop,
+    λ j src s b q. repeat-tstring-format_spec-eq_def src s b q j,
+    λ j src s b q. repeat-tstring-format_spec_loop-eq_def src s b q j)
+
+abbrev pub TrackTFormat : Invariant
+TrackTFormat = run.Track t_format Input
+
+abbrev pub RepeatTFormat : Result
+RepeatTFormat = run.Repeat t_format Input
+
+pub begin_t_format : Begin t_format
+begin_t_format = run.begin_run t_format Input
+
+pub keep_t_format : Keep t_format
+keep_t_format = run.keep_run t_format Input
+
+pub end_t_format : End t_format
+end_t_format = run.end_run t_format Input

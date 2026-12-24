@@ -5064,6 +5064,16 @@ def string_pieces(target):
         link_piece(f"parse_{kind}string_format_spec", kind.upper() + "Format", f"{kind}_format_model", guarded(cases))
 
 
+def piece_runs(target):
+    for name, child, variant, rule in (
+        ("repeat_fstring_middle", "parse_fstring_middle", "FMiddle", "f_middle"),
+        ("repeat_tstring_middle", "parse_tstring_middle", "TMiddle", "t_middle"),
+        ("repeat_format_spec", "parse_fstring_format_spec", "FFormat", "f_format"),
+        ("repeat_tstring_format_spec", "parse_tstring_format_spec", "TFormat", "t_format"),
+    ):
+        repeat_nodes(target, "parser/string", name, child, "PieceRuns", rule, variant=variant)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7561,7 +7571,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
-               "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces",
+               "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -7746,6 +7756,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     concatenate_constants(target)
     joined_parts(target)
     string_pieces(target)
+    piece_runs(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

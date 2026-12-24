@@ -2878,6 +2878,12 @@ remaining depth. A middle rule tries the field before the literal
 token. A format rule checks the literal first. A t-string format
 uses the nested replacement rule on a miss.
 
+`linked/PieceRuns.antt` compares the four corresponding loops. At
+each cursor reached by an advancing hit, the same opening condition
+applies to the next piece. A hit advances the sequence only if its
+end is strictly larger. A miss or a nonadvancing hit leaves the sequence
+unchanged, and an error propagates the parser state at failure.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

@@ -3741,6 +3741,28 @@ class ImplementationLinks(unittest.TestCase):
             self.assertNotIn(f"known.{spec}.ensures.opening", body(format_spec + "-then-at"))
         self.assertEqual(proof.count("replacement_field-returns-then-not-at-clause-opening known ="), 3)
 
+    def test_middle_and_format_loops_keep_their_own_piece_rule(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.piece_runs(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        for kind in ("f", "t"):
+            for name in ("middle", "format_spec"):
+                child = f"{kind}string_{name}"
+                rule = "repeat_" + ("format_spec" if child == "fstring_format_spec" else child)
+                variant = kind.upper() + name.split("_")[0].title()
+                key = "parser-string-" + rule
+                loop = inv.read_text().split(f"{key} = record {{", 1)[1].split("\n}", 1)[0]
+                self.assertIn(f"TrackPieceRuns{variant} now.args.source.now", loop)
+                for label in ("loop-found-preserved", "returns-in_err-found-clause-model", "returns-clause-model"):
+                    body = proof.split(f"{key}-{label} known =", 1)[1].split("\n\n", 1)[0]
+                    self.assertIn(f"known.parse_{child}-found.ensures.model", body)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
