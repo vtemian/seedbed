@@ -13,6 +13,7 @@ from Rattle.seedbed_python.specs.ColdMemo use Ready
 from Rattle.seedbed_python.specs.KeywordRules use miss
 from Rattle.seedbed_python.specs.Ordered use Plan, Evidence, alt, leaf, prove
 from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.StringStart use Ordinary
 from Rattle.seedbed_python.specs.TokenChoice use Seen, choose, chosen, rejected
 from Rattle.seedbed_python.specs.Wildcard use Miss, absent
 from RattleGenerated.Prelude use List, ◌⊎◌, inl, inr
@@ -70,7 +71,8 @@ abbrev pub Alone : Parser → ℕ → Type 0
 Alone old i = Has old.tokens i rt.String × Clear old (i + 1)
 
 abbrev pub Supported : Parser → ℕ → ℕ → Type 0
-Supported s i d = Start s i → Ready s i d model.Memoized-strings-con ⊎ Alone s i
+Supported s i d = Start s i → Ready s i d model.Memoized-strings-con ⊎
+    Alone s i ⊎ (Ordinary s i × (¬ Has s.tokens i rt.TstringStart))
 
 abbrev pub Strings : Evidence
 Strings xs old new i d r = Supported old i d → Exact atom-strings xs old new i d r

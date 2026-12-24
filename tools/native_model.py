@@ -2305,6 +2305,8 @@ def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=Fal
               })
         imports += f"from Rattle.seedbed_python.specs.{module} use begin_{rule}, keep_{rule}\n"
         init.append(f"begin_{rule} {inputs}")
+        if variant == "Parts" and module == "StringRuns":
+            call += f" known.{child}-found.ensures.frame.0"
         keep.append(f"""keep_{rule} {inputs} {call}
     known.in-Some.field-0 known.borrow-push.new (grind default_tactic) known.if-end-end.is (grind default_tactic)
     (grind only (known.ranges-loop-found.sequence-items-facts.0, known.wide_words.address_space))""")
@@ -4933,11 +4935,11 @@ def string_start(target):
     start = "(known.parse_fstring-found.ensures.opening ready)"
     cases = choice_evidence("parse_fstring", "known.parse_string.ensures.model", start + ".0")
     proof = {
-        "-in_err-found": f"(λ ready. ({cases['-in_err-found']}, (grind default_tactic, λ h eq. absurd (grind default_tactic))))",
+        "-in_err-found": f"(λ ready. ({cases['-in_err-found']}, λ h eq. absurd (grind default_tactic)))",
         "-in-Some": f"(λ ready. absurd ({start}.1 known.in-Some.field-0 (grind default_tactic)))",
-        "": f"""(λ ready. ({cases[""]}, (λ away. known.parse_string.ensures.opening.0
-            (λ bad. away (grind only (known.parse_fstring-found.ensures.frame.0, bad))),
-            known.parse_string.ensures.opening.1)))""",
+        "": f"""(λ ready. ({cases[""]}, λ h ok.
+            let a = known.parse_string.ensures.opening h ok in
+            (grind only (known.parse_fstring-found.ensures.frame.0, a.0), a.1, a.2)))""",
     }
     link_start("string_part", "Part", "string_part_model", proof)
 

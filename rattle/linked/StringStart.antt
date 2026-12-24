@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
 from ml.Proofs.Parser.FstringWholeStep use parse-fstring-eq
 from ml.Proofs.Parser.StringsLoop use string-part-eq
 from ml.Proofs.Parser.TstringWholeStep use parse-tstring-eq, tstring-raw-eq
@@ -57,16 +57,30 @@ Constant new id = (v : rt.tree-Literal) × (u : Option rt.tree-Literal) ×
         kind = rt.tree-NodeKind.Expr (rt.tree-Expr.Constant v u); range = v.range }))
 
 abbrev pub Plain : Parser → Parser → ℕ → NativeStep → Type 0
-Plain old new i r = ((¬ Has old.tokens i rt.String) → (h : Hit) → r ≢ Ok (Some h)) ×
-    ((h : Hit) → r ≡ Ok (Some h) → Constant new h.value)
+Plain old new i r = (h : Hit) → r ≡ Ok (Some h) →
+    Has old.tokens i rt.String × (h.end ≡ i + 1) × Constant new h.value
 
 pub plain_start : (old new : Parser) (i : ℕ) (r : NativeStep) →
     (Has old.tokens i rt.String × (v : rt.tree-Literal) × (u : Option rt.tree-Literal) × (id : Native) ×
         Stored new (rt.tree-NodeKind.Expr (rt.tree-Expr.Constant v u)) v.range id ×
-        ((h : Hit) → r ≡ Ok (Some h) → id ≡ Ok h.value)) ⊎ ((h : Hit) → r ≢ Ok (Some h)) → Plain old new i r
-plain_start old new i r (inl a) =
-    (λ away. absurd (away a.0), λ h eq. (a.1, a.2, a.4 h.value (a.5 h eq)))
-plain_start old new i r (inr missing) = (λ _. missing, λ h eq. absurd (missing h eq))
+        ((h : Hit) → r ≡ Ok (Some h) → (id ≡ Ok h.value) × (h.end ≡ i + 1))) ⊎
+    ((h : Hit) → r ≢ Ok (Some h)) → Plain old new i r
+plain_start old new i r (inl a) h ok = (a.0, (a.5 h ok).1, (a.1, a.2, a.4 h.value (a.5 h ok).0))
+plain_start old new i r (inr missing) h ok = absurd (missing h ok)
+
+abbrev pub Ordinary : Parser → ℕ → Type 0
+Ordinary s i = (j : ℕ) → i ≤ j → ((k : ℕ) → i ≤ k → k < j → Has s.tokens k rt.String) →
+    ¬ Has s.tokens j rt.FstringStart
+
+pub next : (s t : Parser) (i j : ℕ) → Ordinary s i → t.tokens ≡ s.tokens → Has s.tokens i rt.String →
+    j ≡ i + 1 → Ordinary t j
+next s t i j run same seen step end later prefix bad =
+    run end (grind only (step, later)) (λ k lower upper.
+        let at : (k ≡ i) ⊎ (j ≤ k) = grind only (step, lower) in
+        elim at [
+          | inl first ↦ grind only (first, seen)
+          | inr rest ↦ grind only (same, prefix k rest upper)
+        ]) (grind only (same, bad))
 
 abbrev pub Part : Evidence
 Part xs old new i d r = Condition parse-fstring fs xs old i d → Exact string-part xs old new i d r × Plain old new i r

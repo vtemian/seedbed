@@ -1,26 +1,22 @@
-from Prim.Native.Nat use ℕ, suc, ◌<◌
+from Prim.Native.Nat use ℕ, ◌<◌
 from ml.Proofs.Parser.TotalA use repeat-string-part-eq_def, repeat-tstring-eq_def
 from ml.SeedbedPython.FunsPart023 use string-part, repeat-string-part-loop, repeat-string-part-loop-eq_def
-from ml.SeedbedPython.FunsPart024 use parse-fstring, parse-tstring, repeat-string-part, repeat-tstring,
+from ml.SeedbedPython.FunsPart024 use parse-tstring, repeat-string-part, repeat-tstring,
     repeat-tstring-loop, repeat-tstring-loop-eq_def
-from ml.SeedbedPython.Types use TokenKind-fstring_start-con as fs, TokenKind-tstring_start-con as ts
+from ml.SeedbedPython.Types use TokenKind-tstring_start-con as ts
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
 from Rattle.seedbed_python.specs.Actions use NativeStep
-from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
-from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
+from Rattle.seedbed_python.specs.ChildNode use Hit
 from Rattle.seedbed_python.specs.Guarded use Domain
 from Rattle.seedbed_python.specs.JoinedParts use NoJoined, Constants, clear
 from Rattle.seedbed_python.specs.Opening use Condition
-from Rattle.seedbed_python.specs.Ordered use Evidence
-from Rattle.seedbed_python.specs.ParameterRun use Remaining
-from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Repeat use Trace, Compare, Exit, begin, keep, stop
 from Rattle.seedbed_python.specs.RepeatStep use Program
-from Rattle.seedbed_python.specs.StringStart use Part, Template, Constant
-from RattleGenerated.Prelude use Ok, Err, Some, None, List, length, ◌++◌, ◌∷◌, [], ◌≢◌, ◌⊎◌, inl, inr
+from Rattle.seedbed_python.specs.StringStart use Part, Template, Constant, Ordinary, next
+from RattleGenerated.Prelude use Ok, Err, Some, None, List, length, ◌++◌, ◌∷◌, []
 from native.Decide use dec_lt
 from native.List use get_elem?, get_elem?-eq-none, get_elem?-eq-get_or, get_or-append, get_or-append_right, length-append
 from std.Path use refl, subst, sym, ◌∙◌, ◌≡◌
@@ -38,64 +34,8 @@ unchanged q (Err e) out h z ok = grind only (h, ok)
 unchanged q (Ok None) out h z ok = grind only (h, ok)
 unchanged q (Ok (Some hit)) out h z ok = grind only (h.1, ok)
 
-abbrev Test : Type 1
-Test = Parser → ℕ → Type 0
-
-mod _ (k : Program) (P : Domain) (Empty : Test) where
-  abbrev Walk : Domain
-  Walk = Remaining word_code project.tree-NodeId k.0 P
-
-  abbrev pub Need : Domain
-  Need xs old i d = (P xs old i d × Empty old i) ⊎ Walk xs old i d
-
-  abbrev pub Step : Evidence
-  Step xs old new i d r = P xs old i d →
-      Exact k.0 xs old new i d r × (Empty old i → (h : Hit) → r ≢ Ok (Some h))
-
-  mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
-    abbrev pub Track : Parser → Seq → Type 0
-    Track mid q = Need xs old seed.end d → Trace k xs old d seed mid q × Need xs mid q.end d ×
-        (Empty old seed.end → Empty mid q.end × (q ≡ seed))
-
-    pub start : Track old seed
-    start ready = (begin k xs old d seed, ready, λ empty. (empty, refl))
-
-    available : (mid : Parser) (q : Seq) → Need xs mid q.end d → P xs mid q.end d
-    available mid q (inl a) = a.0
-    available mid q (inr a) = (a 1).0
-
-    pub advance : (mid : Parser) (q : Seq) (new : Parser) (found : NativeStep) → Track mid q →
-        Step xs mid new q.end d found → (h : Hit) (items : Nodes) → found ≡ Ok (Some h) →
-        q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
-        Track new (record { items = items; end = h.end })
-    advance mid q new found track child h items ok more pushed room ready =
-        let a = track ready in
-        let call = child (available mid q a.1) in
-        let next : Need xs new h.end d = elim a.1 [
-          | inl bad ↦ absurd (call.1 bad.1 h ok)
-          | inr walk ↦ inr (λ n. (walk (suc n)).1 new h (subst (Exact k.0 xs mid new q.end d) ok call.0) more)
-        ] in
-        (keep k xs old d seed mid q new found a.0 call.0 h items ok more pushed room, next,
-         λ empty. absurd (call.1 (a.2 empty).0 h ok))
-
-    abbrev pub Repeat : Parser → Answer → Type 0
-    Repeat new out = Need xs old seed.end d → Compare k xs old d seed new out ×
-        (Empty old seed.end → (z : Seq) → out ≡ Ok z → z ≡ seed)
-
-    pub finish : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (found : NativeStep) →
-        Track mid q → Step xs mid after q.end d found → new ≡ after →
-        ((v : NativeStep) × (found ≡ v) × Exit q v out) → Repeat new out
-    finish new out mid q after found track child final exit ready =
-        let a = track ready in
-        let call = child (available mid q a.1) in
-        (stop k xs old d seed new out mid q after found a.0 call.0 final exit,
-         λ empty z ok. unchanged q exit.0 out exit.2 z ok ∙ (a.2 empty).1)
-
-abbrev pub Plain : Test
-Plain old i = ¬ Has old.tokens i rt.String
-
 abbrev pub Parts : Domain
-Parts = Need parts (Condition parse-fstring fs) Plain
+Parts xs old i d = 0 < d → Ordinary old i
 
 abbrev Retains : Parser → Parser → Type 0
 Retains mid new = (i : ℕ) → i < length mid.arena.nodes → get_elem? new.arena.nodes i ≡ get_elem? mid.arena.nodes i
@@ -121,58 +61,59 @@ append new ids x all added i id at =
     ]
 
 abbrev pub TrackParts : List ℕ → Parser → ℕ → Seq → Parser → Seq → Type 0
-TrackParts xs old d seed mid q = Track parts (Condition parse-fstring fs) Plain xs old d seed mid q ×
-    (Parts xs old seed.end d → seed.items ≡ [] → Constants mid q.items)
+TrackParts xs old d seed mid q = Parts xs old seed.end d →
+    Trace parts xs old d seed mid q × Parts xs mid q.end d × (seed.items ≡ [] → Constants mid q.items)
 
 abbrev pub RepeatParts : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
 RepeatParts xs old d seed new out = Parts xs old seed.end d →
-    Compare parts xs old d seed new out × (Plain old seed.end → (z : Seq) → out ≡ Ok z → z ≡ seed) ×
-    (seed.items ≡ [] → (z : Seq) → out ≡ Ok z → NoJoined new z.items)
+    Compare parts xs old d seed new out × (seed.items ≡ [] → (z : Seq) → out ≡ Ok z → NoJoined new z.items)
 
 pub begin_parts : (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) → TrackParts xs old d seed old seed
-begin_parts xs old d seed =
-    (start parts (Condition parse-fstring fs) Plain xs old d seed,
-     λ ready empty i id at. absurd (grind only (empty, at, get_elem?-eq-none seed.items {n = i})))
+begin_parts xs old d seed ready =
+    (begin parts xs old d seed, ready,
+     λ empty i id at. absurd (grind only (empty, at, get_elem?-eq-none seed.items {n = i})))
 
 mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
   pub keep_parts : (mid : Parser) (q : Seq) (new : Parser) (found : NativeStep) →
-      TrackParts xs old d seed mid q → Part xs mid new q.end d found → Retains mid new →
+      TrackParts xs old d seed mid q → Part xs mid new q.end d found → Retains mid new → new.tokens ≡ mid.tokens →
       (h : Hit) (items : Nodes) → found ≡ Ok (Some h) →
       q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
       TrackParts xs old d seed new (record { items = items; end = h.end })
-  keep_parts mid q new found track child kept h items ok more pushed room =
-      (advance parts (Condition parse-fstring fs) Plain xs old d seed mid q new found track.0
-          (λ ready. ((child ready).0, (child ready).1.0)) h items ok more pushed room,
-       λ ready empty.
-          let cond = available parts (Condition parse-fstring fs) Plain xs old d seed mid q (track.0 ready).1 in
-          let prior = retain mid new q.items kept (track.1 ready empty) in
-          subst (Constants new) (sym pushed) (append new q.items h.value prior ((child cond).1.1 h ok)))
+  keep_parts mid q new found track child kept tokens h items ok more pushed room ready =
+      let a = track ready in
+      let call = child (λ deep. a.1 deep q.end (grind) (λ k lo hi. absurd (grind only (lo, hi)))) in
+      let added = call.1 h ok in
+      (keep parts xs old d seed mid q new found a.0 call.0 h items ok more pushed room,
+       λ deep. next mid new q.end h.end (a.1 deep) tokens added.0 added.1,
+       λ empty.
+          let prior = retain mid new q.items kept (a.2 empty) in
+          subst (Constants new) (sym pushed) (append new q.items h.value prior added.2))
 
   pub end_parts : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (found : NativeStep) →
       TrackParts xs old d seed mid q → Part xs mid after q.end d found → Retains mid after → new ≡ after →
       ((v : NativeStep) × (found ≡ v) × Exit q v out) → RepeatParts xs old d seed new out
   end_parts new out mid q after found track child kept final exit ready =
-      let a = finish parts (Condition parse-fstring fs) Plain xs old d seed new out mid q after found track.0
-          (λ input. ((child input).0, (child input).1.0)) final exit ready in
-      (a.0, a.1, λ empty z ok.
+      let a = track ready in
+      let call = child (λ deep. a.1 deep q.end (grind) (λ k lo hi. absurd (grind only (lo, hi)))) in
+      (stop parts xs old d seed new out mid q after found a.0 call.0 final exit,
+       λ empty z ok.
           let same = unchanged q exit.0 out exit.2 z ok in
-          let all = retain mid after q.items kept (track.1 ready empty) in
+          let all = retain mid after q.items kept (a.2 empty) in
           clear new z.items (subst (λ P. P) (λ j. Constants (sym final j) (sym same j).items) all))
 
-abbrev Vacant : Test
-Vacant old i = Unit {0}
-
-abbrev pub Templates : Domain
-Templates = Need templates (Condition parse-tstring ts) Vacant
+abbrev Templates : Domain
+Templates = Condition parse-tstring ts
 
 abbrev pub TrackTemplates : List ℕ → Parser → ℕ → Seq → Parser → Seq → Type 0
-TrackTemplates = Track templates (Condition parse-tstring ts) Vacant
+TrackTemplates xs old d seed mid q = Templates xs old seed.end d →
+    Trace templates xs old d seed mid q × Templates xs mid q.end d × (q ≡ seed)
 
 abbrev pub RepeatTemplates : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
-RepeatTemplates = Repeat templates (Condition parse-tstring ts) Vacant
+RepeatTemplates xs old d seed new out = Templates xs old seed.end d →
+    Compare templates xs old d seed new out × ((z : Seq) → out ≡ Ok z → z ≡ seed)
 
 pub begin_templates : (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) → TrackTemplates xs old d seed old seed
-begin_templates = start templates (Condition parse-tstring ts) Vacant
+begin_templates xs old d seed ready = (begin templates xs old d seed, ready, refl)
 
 mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
   pub keep_templates : (mid : Parser) (q : Seq) (new : Parser) (found : NativeStep) →
@@ -180,13 +121,13 @@ mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
       (h : Hit) (items : Nodes) → found ≡ Ok (Some h) →
       q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
       TrackTemplates xs old d seed new (record { items = items; end = h.end })
-  keep_templates mid q new found track child =
-      advance templates (Condition parse-tstring ts) Vacant xs old d seed mid q new found track
-          (λ ready. ((child ready).0, λ _. (child ready).1))
+  keep_templates mid q new found track child h items ok more pushed room ready =
+      absurd ((child (track ready).1).1 h ok)
 
   pub end_templates : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (found : NativeStep) →
       TrackTemplates xs old d seed mid q → Template xs mid after q.end d found → new ≡ after →
       ((v : NativeStep) × (found ≡ v) × Exit q v out) → RepeatTemplates xs old d seed new out
-  end_templates new out mid q after found track child =
-      finish templates (Condition parse-tstring ts) Vacant xs old d seed new out mid q after found track
-          (λ ready. ((child ready).0, λ _. (child ready).1))
+  end_templates new out mid q after found track child final exit ready =
+      let a = track ready in
+      (stop templates xs old d seed new out mid q after found a.0 (child a.1).0 final exit,
+       λ z ok. unchanged q exit.0 out exit.2 z ok ∙ a.2)

@@ -962,6 +962,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertNotIn("known.parse_strings", miss)
         self.assertEqual(proof.count("known.parse_strings.ensures.lookup cached"), 3)
         self.assertEqual(proof.count("known.parse_strings.ensures.strings"), 3)
+        self.assertEqual(proof.count("inr run ↦ (λ _. run.0, λ _. run.1)"), 3)
 
     def test_atom_helpers_check_all_three_string_starts_and_each_delimiter(self):
         path = "src/parser/expression.rt"
@@ -973,6 +974,7 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertEqual(proof.count("known.parse_strings.ensures.lookup cached"), 3)
         self.assertEqual(proof.count("known.parse_strings.ensures.strings"), 3)
+        self.assertEqual(proof.count("inr run ↦ (λ _. run.0, λ _. run.1)"), 3)
         self.assertIn("way.at-then-not-at-2.ensures.value", proof)
         self.assertEqual(proof.count(" = parens_model "), 6)
         self.assertEqual(proof.count(" = brackets_model "), 4)
@@ -3642,6 +3644,8 @@ class ImplementationLinks(unittest.TestCase):
                 body = proof.split(f"{name}-{label} known =", 1)[1].split("\n\n", 1)[0]
                 self.assertIn(f"known.{child}-found.ensures.opening", body)
                 self.assertEqual(f"known.{child}-found.ensures.frame.3.1" in body, variant == "Parts")
+                self.assertEqual(f"known.{child}-found.ensures.frame.0" in body,
+                                 variant == "Parts" and label == "loop-found-preserved")
                 self.assertIn(f"_{variant.lower()} ", body)
         linked = (self.root / path).read_text()
         self.assertEqual(port_runtime.erase("parser/string", original).split(),
@@ -3667,7 +3671,7 @@ class ImplementationLinks(unittest.TestCase):
             self.assertNotIn("known.tstring_raw.", body)
         self.assertIn("known.tstring_raw.ensures.opening", proof)
         self.assertIn("known.add_literal-node.ensures.model.1", proof)
-        self.assertIn("known.parse_string.ensures.opening.1", proof)
+        self.assertIn("known.parse_string.ensures.opening h ok", proof)
 
     def test_first_constant_reads_the_first_node_only_for_nonempty_parts(self):
         path = "src/parser/string.rt"

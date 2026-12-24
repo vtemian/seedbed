@@ -21,7 +21,10 @@ def strings():
         hint = f"{trigger} ({present})" + (")" if n else "")
         result = f"""inl ({present}, elim (ready ({hint})) [
                 | inl cached ↦ known.parse_strings.ensures.lookup cached
-                | inr isolated ↦ known.parse_strings.ensures.strings (λ n budget fresh blocked. absurd (blocked isolated))
+                | inr plain ↦ known.parse_strings.ensures.strings (λ n budget fresh blocked. elim plain [
+                    | inl isolated ↦ absurd (blocked isolated)
+                    | inr run ↦ (λ _. run.0, λ _. run.1)
+                  ])
               ])"""
         for k in reversed(range(n)):
             result = f"inr ({test(k, 'way')}, {result})"

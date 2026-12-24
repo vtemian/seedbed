@@ -1384,9 +1384,10 @@ list. On success the context and the end after the closing delimiter
 agree with the extracted action.
 
 `linked/AtomGate.antt` compares `atom_strings` and `literal_strings`
-with the same opening test. Both allow an isolated plain string
-even on an empty cache. Other string starts retain the existing
-cache or depth condition for `parse_strings`. Each of the three
+with the same opening test. Both allow a run of ordinary strings
+on an empty cache when the next token is not an f-string opener.
+Other string starts retain the existing cache or depth condition
+for `parse_strings`. Each of the three
 delimiter helpers returns a miss without changing the state when
 its opening delimiter is absent.
 
@@ -2889,6 +2890,9 @@ including the returned parser state.
 `linked/StringRuns.antt` compares `repeat_string_part` and
 `repeat_tstring` under the opening conditions at each advancing
 cursor. The former can append any number of ordinary literals.
+Each successful read consumes exactly one `String` token. This
+reduces the loop condition to a test on the original tokens up to
+and including the first token that is not a plain string.
 Starting from an empty list, each ID still indexes its constant in
 the final arena, including after the last unsuccessful read. The
 shape lookup at each of these IDs rules out a joined string.
@@ -2905,7 +2909,7 @@ depth to read it. Both loops propagate errors.
 `linked/StringEntry.antt` compares `parse_strings` through descent,
 lookup, dispatch and the memo write. A saved result needs no token
 condition. An unknown entry accepts an isolated plain string or
-the fallback above. The fast path checks the next token for both
+the ordinary runs and fallback above. The fast path checks the next token for both
 `String` and `FstringStart`. A following `TstringStart` does not
 disable the fast path.
 

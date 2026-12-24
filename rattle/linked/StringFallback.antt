@@ -83,11 +83,11 @@ pub template_fallback : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Nati
     After mid new out r (λ q. q.end ≡ i → Miss mid new r) → Template xs old new i d r
 template_fallback xs old new i d r items empty_items mid out loop after ready =
     let a = subst (λ v. RepeatTemplates xs old d record { items = v; end = i } mid out)
-        empty_items loop (inl (ready, tt)) in
+        empty_items loop ready in
     compare templates template-strings templates_end (λ j src s p b. template-strings-eq_def src s p b j)
         xs old mid new i d r out a.0 (λ q. q.end ≡ i → Miss mid new r) after
         (λ src s p b q bytes same pos budget ok found.
-          let at : count q.end ≡ i = λ j. (a.1 tt (project.parser-Sequence q) ok j).end in
+          let at : count q.end ≡ i = λ j. (a.1 (project.parser-Sequence q) ok j).end in
           let m = found at in
           let z = absent s new r (m.0, m.1 ∙ same) in
           let eq = UScalar-eq_of_val_eq UScalarTy-Usize-con q.end p (at ∙ pos) in
@@ -129,7 +129,7 @@ strings_fallback xs old new i d r items empty_items mid out loop tokens after re
           let right = template-strings src s p b in
           elim found [
             | inl more ↦
-                let clear = a.2 refl (project.parser-Sequence q) ok in
+                let clear = a.1 refl (project.parser-Sequence q) ok in
                 let z = more.1 clear src s v p q.end bytes same (deref q.items) pos refl in
                 let yes = to_lt (count p) (count q.end) (grind only (more.0, pos)) in
                 (z.0, ite-eq_left test dec yes (Run match_code) code left right ∙ z.1, z.2)
