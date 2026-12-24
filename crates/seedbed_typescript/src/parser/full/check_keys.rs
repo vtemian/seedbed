@@ -102,7 +102,7 @@ fn continuation(src: &[u8], pos: usize) -> bool {
     }
 }
 
-fn width(delimiter: TemplateDelimiter) -> usize {
+fn width(delimiter: &TemplateDelimiter) -> usize {
     match delimiter {
         TemplateDelimiter::Backtick => 1,
         TemplateDelimiter::Substitution => 2,
@@ -117,7 +117,7 @@ fn template(src: &[u8], s: Span) -> Option<Key> {
     if !same_span(value.span, s) {
         return None;
     }
-    let delimiter = width(value.delimiter);
+    let delimiter = width(&value.delimiter);
     Some(initial(Form::Template, s.start + 1, s.stop - delimiter))
 }
 
@@ -139,11 +139,11 @@ pub fn read(src: &[u8], s: Span, spelling: Spelling) -> Option<Key> {
     }
 }
 
-fn piece(units: Utf16Units) -> Piece {
+fn piece(units: &Utf16Units) -> Piece {
     match units {
         Utf16Units::Empty => Piece::Empty,
-        Utf16Units::Single(a) => Piece::One(a),
-        Utf16Units::Pair(a, b) => Piece::Two(a, b),
+        Utf16Units::Single(a) => Piece::One(*a),
+        Utf16Units::Pair(a, b) => Piece::Two(*a, *b),
     }
 }
 
@@ -166,10 +166,10 @@ fn refill(src: &[u8], form: Form, pos: usize, stop: usize) -> Option<(Piece, usi
             let Some(u) = replay_string_unit(src, pos, stop, quote) else {
                 return None;
             };
-            Some((piece(u.units), u.next))
+            Some((piece(&u.units), u.next))
         }
         Form::Template => match replay_template_unit(src, pos, stop) {
-            Some(TemplateValue::Decoded(u)) => Some((piece(u.units), u.next)),
+            Some(TemplateValue::Decoded(u)) => Some((piece(&u.units), u.next)),
             Some(TemplateValue::Raw(span)) => Some((Piece::Raw(span), span.stop)),
             None => None,
         },
@@ -217,12 +217,12 @@ pub fn take(src: &[u8], mut key: Key) -> Option<(u32, Key)> {
 
 fn same(a: &[u8], mut left: Key, b: &[u8], mut right: Key) -> bool {
     loop {
-        let x = take(a, left);
-        let y = take(b, right);
-        let Some((u, xs)) = x else {
-            return y.is_none();
+        let first = take(a, left);
+        let second = take(b, right);
+        let Some((u, xs)) = first else {
+            return second.is_none();
         };
-        let Some((v, ys)) = y else {
+        let Some((v, ys)) = second else {
             return false;
         };
         if u != v {
