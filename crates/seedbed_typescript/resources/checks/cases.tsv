@@ -64,9 +64,13 @@ index/index_check__3.ts	ts	index_signature.brackets	index_check.arity	8:13
 index/index_check__4.ts	ts	index_signature.brackets	index_check.arity	pass
 index/index_check__5.ts	ts	index_signature.brackets	index_check.trailing_comma	17:18
 index/index_check__6.ts	ts	index_signature.brackets	index_check.trailing_comma	pass
+index/index_check__7.ts	ts	index_signature.brackets	index_check.rest	9:12
+index/index_check__8.ts	ts	index_signature.brackets	index_check.rest	pass
 index/index_check__1.tsx	tsx	type_member.modifiers	index_check.modifier	8:14
 index/index_check__2.tsx	tsx	type_member.modifiers	index_check.modifier	pass
 index/index_check__3.tsx	tsx	index_signature.brackets	index_check.arity	9:10
 index/index_check__4.tsx	tsx	index_signature.brackets	index_check.arity	pass
 index/index_check__5.tsx	tsx	index_signature.brackets	index_check.trailing_comma	17:18
 index/index_check__6.tsx	tsx	index_signature.brackets	index_check.trailing_comma	pass
+index/index_check__7.tsx	tsx	index_signature.brackets	index_check.rest	9:12
+index/index_check__8.tsx	tsx	index_signature.brackets	index_check.rest	pass
