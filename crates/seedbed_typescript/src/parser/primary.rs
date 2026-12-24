@@ -1,7 +1,7 @@
 use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
-use crate::scanner::scan;
+use crate::parser::reader::{Input, scan};
 use crate::token::{Goal, Token, TokenKind};
 
 pub(super) fn record(
@@ -25,7 +25,7 @@ pub(super) fn permits_reference(ctx: Context, kind: TokenKind) -> bool {
 }
 
 fn name(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     role: NameRole,
@@ -52,11 +52,27 @@ pub fn parse_binding_identifier(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
+    read_binding_identifier(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_binding_identifier(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
     name(src, state, request, NameRole::Ordinary, false)
 }
 
 pub fn parse_property_identifier(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_property_identifier(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_property_identifier(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -68,6 +84,14 @@ pub fn parse_identifier_reference(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
+    read_identifier_reference(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_identifier_reference(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
     name(src, state, request, NameRole::Ordinary, true)
 }
 
@@ -76,11 +100,29 @@ pub fn parse_label_identifier(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
+    read_label_identifier(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_label_identifier(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
     name(src, state, request, NameRole::Ordinary, true)
 }
 
 pub(super) fn fixed_leaf(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    expected: TokenKind,
+    kind: Kind,
+) -> Result<Parsed, ParseError> {
+    read_fixed_leaf(Input { src, entry: None }, state, request, expected, kind)
+}
+
+pub(super) fn read_fixed_leaf(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     expected: TokenKind,
@@ -105,7 +147,15 @@ pub fn parse_this_expression(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    fixed_leaf(src, state, request, TokenKind::KwThis, Kind::ThisKeyword)
+    read_this_expression(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_this_expression(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_fixed_leaf(src, state, request, TokenKind::KwThis, Kind::ThisKeyword)
 }
 
 pub fn parse_super_keyword(
@@ -113,7 +163,15 @@ pub fn parse_super_keyword(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    fixed_leaf(src, state, request, TokenKind::KwSuper, Kind::SuperKeyword)
+    read_super_keyword(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_super_keyword(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_fixed_leaf(src, state, request, TokenKind::KwSuper, Kind::SuperKeyword)
 }
 
 pub fn parse_private_name(
@@ -121,7 +179,15 @@ pub fn parse_private_name(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    fixed_leaf(
+    read_private_name(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_private_name(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_fixed_leaf(
         src,
         state,
         request,
@@ -152,6 +218,14 @@ pub(super) fn ordinary_literal(k: TokenKind, braced: bool) -> Option<Kind> {
 
 pub fn parse_literal(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_literal(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_literal(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -318,5 +392,37 @@ mod tests {
             }))
         ));
         assert_eq!(state.log.checkpoint(), 0);
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn active_names_and_regexes_commit_only_the_winning_token() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let q = Request {
+                pos: 1,
+                depth: 1,
+                context: Context::root(),
+            };
+            let mut state = Parser::empty(mode);
+            assert!(super::read_binding_identifier(active(b"X\n* x"), &mut state, q).is_ok());
+            assert!(super::read_private_name(active(b"X\n* #k"), &mut state, q).is_ok());
+            assert!(matches!(
+                super::read_literal(active(b"X\n* /x"), &mut state, q),
+                Err(ParseError::Lexical(LexError::UnterminatedRegex { .. }))
+            ));
+            assert_eq!(state.log.checkpoint(), 2);
+            assert!(super::read_literal(active(b"X\n* /x/g"), &mut state, q).is_ok());
+            assert_eq!(state.log.checkpoint(), 3);
+            let token = state.log.token(2).unwrap();
+            assert!(matches!(token.goal, Goal::Regex));
+            assert!(token.kind == TokenKind::Regex);
+            assert!(token.preceding_line_break());
+        }
     }
 }
