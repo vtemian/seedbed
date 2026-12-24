@@ -96,6 +96,15 @@ mod interface;
 #[cfg(test)]
 mod interface_tests;
 mod jsdoc;
+mod jsx_attribute;
+mod jsx_box;
+mod jsx_choice;
+mod jsx_key;
+mod jsx_list;
+mod jsx_open;
+mod jsx_pair;
+#[cfg(test)]
+mod jsx_tests;
 mod jump_value;
 mod key;
 mod list;
@@ -359,7 +368,82 @@ enum MemberFrame {
     Chain(member::Prefix),
 }
 
+#[derive(Clone, Copy)]
+enum JsxRule {
+    Element,
+    Fragment,
+    Opening,
+    Single,
+    Child,
+    Children,
+    Attribute,
+    Attributes,
+    Value,
+    Expression,
+    SpreadAttribute,
+    SpreadChild,
+}
+
+enum JsxFrame {
+    Container(jsx_box::Head),
+    AttributeName(usize, Request),
+    AttributeValue(jsx_attribute::Head),
+    Next(Request, jsx_choice::Next),
+    Root(Request, bool),
+    Tag(Request, bool),
+    TagName(jsx_open::Lead),
+    TypeArguments(jsx_open::Lead, Parsed),
+    Attributes(jsx_open::Head),
+    List(list::Head, jsx_list::Part, Option<usize>),
+    Pair(jsx_pair::Lead, jsx_pair::Target),
+    Children(jsx_pair::Open),
+    Close(jsx_pair::Open, crate::parser::full::Items),
+}
+
+fn begin_jsx(src: &[u8], state: &mut Parser, q: Request, rule: JsxRule) -> Step {
+    if matches!(state.mode, crate::token::Mode::Ts) {
+        return failed(ParseError::Miss);
+    }
+    match rule {
+        JsxRule::Element => jsx_pair::start(state, q, jsx_pair::Target::Element),
+        JsxRule::Fragment => jsx_pair::start(state, q, jsx_pair::Target::Fragment),
+        JsxRule::Opening => jsx_open::start(src, state, q),
+        JsxRule::Single => jsx_pair::start(state, q, jsx_pair::Target::Single),
+        JsxRule::Child => jsx_choice::child(src, state, q),
+        JsxRule::Children => jsx_list::start(state, q, jsx_list::Part::Child),
+        JsxRule::Attribute => Step::Call(
+            Rule::Node(NodeRule::JsxAttributeName),
+            q,
+            Frame::Jsx(JsxFrame::AttributeName(state.log.checkpoint(), q)),
+        ),
+        JsxRule::Attributes => jsx_list::start(state, q, jsx_list::Part::Spread),
+        JsxRule::Value => jsx_choice::value(src, state, q),
+        JsxRule::Expression => jsx_box::start(src, state, q, jsx_box::Form::Container),
+        JsxRule::SpreadAttribute => jsx_box::start(src, state, q, jsx_box::Form::Attribute),
+        JsxRule::SpreadChild => jsx_box::start(src, state, q, jsx_box::Form::Child),
+    }
+}
+
+fn resume_jsx(src: &[u8], state: &mut Parser, frame: JsxFrame, reply: Reply) -> Step {
+    match frame {
+        JsxFrame::Container(head) => jsx_box::finish(src, state, head, reply),
+        JsxFrame::AttributeName(saved, q) => jsx_attribute::after_name(src, state, saved, q, reply),
+        JsxFrame::AttributeValue(head) => jsx_attribute::after_value(src, state, head, reply),
+        JsxFrame::Next(q, next) => jsx_choice::after(q, next, reply),
+        JsxFrame::Root(q, update) => jsx_choice::root_result(src, state, q, (true, update), reply),
+        JsxFrame::Tag(q, update) => jsx_choice::root_result(src, state, q, (false, update), reply),
+        JsxFrame::TagName(lead) => jsx_open::after_name(src, state, lead, reply),
+        JsxFrame::TypeArguments(lead, name) => jsx_open::after_types(state, lead, name, reply),
+        JsxFrame::Attributes(head) => jsx_open::after_attributes(src, state, head, reply),
+        JsxFrame::List(head, part, first) => jsx_list::after_item(state, head, part, first, reply),
+        JsxFrame::Pair(lead, target) => jsx_pair::after_open(state, lead, target, reply),
+        JsxFrame::Children(head) => jsx_pair::after_children(state, head, reply),
+        JsxFrame::Close(head, items) => jsx_pair::after_close(src, state, head, items, reply),
+    }
+}
+
 enum Frame {
+    Jsx(JsxFrame),
     Members(MemberFrame),
     Classes(ClassFrame),
     Parameters(ParameterFrame),
@@ -948,6 +1032,22 @@ fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
         Rule::Node(NodeRule::JsdocFunctionType) => jsdoc::start(src, state, inner),
         Rule::Node(NodeRule::JsdocParameter) => jsdoc::parameter(src, state.mode, inner),
         Rule::Delimited(DelimitedRule::JsdocParameters) => jsdoc::parameters(src, state, inner),
+        Rule::Node(NodeRule::JsxElement) => begin_jsx(src, state, inner, JsxRule::Element),
+        Rule::Node(NodeRule::JsxFragment) => begin_jsx(src, state, inner, JsxRule::Fragment),
+        Rule::Node(NodeRule::JsxOpeningElement) => begin_jsx(src, state, inner, JsxRule::Opening),
+        Rule::Node(NodeRule::JsxSelfClosingElement) => {
+            begin_jsx(src, state, inner, JsxRule::Single)
+        }
+        Rule::Node(NodeRule::JsxChild) => begin_jsx(src, state, inner, JsxRule::Child),
+        Rule::Items(ItemsRule::JsxChildren) => begin_jsx(src, state, inner, JsxRule::Children),
+        Rule::Node(NodeRule::JsxAttribute) => begin_jsx(src, state, inner, JsxRule::Attribute),
+        Rule::Node(NodeRule::JsxAttributes) => begin_jsx(src, state, inner, JsxRule::Attributes),
+        Rule::Node(NodeRule::JsxAttributeValue) => begin_jsx(src, state, inner, JsxRule::Value),
+        Rule::Node(NodeRule::JsxExpression) => begin_jsx(src, state, inner, JsxRule::Expression),
+        Rule::Node(NodeRule::JsxSpreadAttribute) => {
+            begin_jsx(src, state, inner, JsxRule::SpreadAttribute)
+        }
+        Rule::Node(NodeRule::JsxSpreadChild) => begin_jsx(src, state, inner, JsxRule::SpreadChild),
         Rule::Node(NodeRule::TypeReference) => type_reference::start(src, state, inner),
         Rule::Node(NodeRule::TypeQuery) => type_query::start(src, state, inner),
         Rule::Node(_) | Rule::Items(_) | Rule::Delimited(_) | Rule::Terminator(_) => {
@@ -1206,6 +1306,7 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Classes(kind) => resume_class(src, state, kind, reply),
         Frame::Parameters(kind) => resume_parameter(src, state, kind, reply),
+        Frame::Jsx(kind) => resume_jsx(src, state, kind, reply),
         Frame::Signatures(kind) => resume_signature(src, state, kind, reply),
         Frame::Modules(kind) => resume_module(src, state, kind, reply),
         Frame::Types(kind) => resume_type(src, state, kind, reply),
