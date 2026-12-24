@@ -53,14 +53,14 @@ private theorem publish_equal (a : Ready src s head ctx) (ext : full.Extends s t
       (inside src head).bytes item.stop.val .normal = .ok (specToken eq)) :
     (do let (r, log) ← trace.Trace.push t.log eq
         match r with
-        | .Err e => do let k ← failed e; ok (k, { t with log })
         | .Ok _ => publish { t with log } ⟨⟨item.node.span.start, eq.span.stop⟩, head.q.context,
-            .JsDocOptionalType item.node.id⟩) ⦃ next u => Complete src s head
+            .JsDocOptionalType item.node.id⟩
+        | .Err e => do let k ← failed e; ok (k, { t with log })) ⦃ next u => Complete src s head
       (Initial.prependReply tr (.hit (Full.Node.jsdocOptional ctx value (some (specToken eq)))
         eq.span.stop.val ⟨[specToken eq], [⟨.jsdoc_parameter_type, "optional", item.stop.val,
           eq.span.stop.val⟩]⟩)) next u ⦄ := by
-  apply WP.spec_bind (trace.Trace.trace_push_spec t.log eq ext.2.1)
-  rintro ⟨r, log⟩ (⟨rfl, rfl, size⟩ | ⟨rfl, hv, _, tokens⟩)
+  step with trace.Trace.trace_push_spec t.log eq ext.2.1 as ⟨r, log, hp⟩
+  rcases hp with ⟨rfl, rfl, size⟩ | ⟨rfl, hv, _, tokens⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     exact ⟨_, rfl, ext, Or.inr (size ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩
   let node : full.Node := ⟨⟨item.node.span.start, eq.span.stop⟩, head.q.context,

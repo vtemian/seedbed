@@ -63,7 +63,8 @@ private theorem operand_spec (a : Ready src s head ctx)
     simp only [operand, unpack, Std.bind_ok]
     apply WP.spec_bind (a.variadic_spec pre grow valid)
     rintro ⟨v, w⟩ ⟨built, same, (⟨rfl, size⟩ | ⟨ty, rfl, ready⟩)⟩
-    · simp only [failed, Std.bind_ok, WP.spec_ok]
+    · simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       exact ⟨_, rfl, grow.trans built, Or.inl size⟩
     rw [ready.end_eq]
     exact a.optional_spec (grow.trans built) ready.normalized

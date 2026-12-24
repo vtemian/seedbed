@@ -59,8 +59,7 @@ theorem Ready.variadic_spec (a : Ready src s head ctx)
           next.Valid src.spec.bytes head.q.pos.val out (wrapped ctx value dots) p) ⦄ := by
   cases dots with
   | none =>
-    rw [variadic]
-    simp only [Option.map_none, WP.spec_ok]
+    simp only [Option.map_none, variadic, WP.spec_ok]
     exact ⟨.refl ext.2.1, rfl, Or.inr ⟨item, rfl, valid⟩⟩
   | some d =>
     obtain ⟨_, lo, start⟩ := pre
@@ -84,8 +83,8 @@ theorem Ready.variadic_spec (a : Ready src s head ctx)
     rintro ⟨r, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨node', rfl, rel⟩)⟩
     · simp [core.result.Result.Insts.CoreOpsTry.branch,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-      exact ⟨more, same, Or.inl ⟨rfl, size⟩⟩
-    simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
-    exact ⟨more, same, Or.inr ⟨_, rfl, valid.replace lo rel⟩⟩
+      exact ⟨more, same, size⟩
+    simp [core.result.Result.Insts.CoreOpsTry.branch]
+    exact ⟨more, same, valid.replace lo rel⟩
 
 end seedbed_typescript.parser.driver.jsdoc_type

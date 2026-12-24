@@ -40,7 +40,7 @@ private theorem typed_spec (a : Ready src s head ctx)
     simp only [ite_eq_right kw]
     by_cases dots : specTokenKind first.kind = .ellipsis
     case neg =>
-      simp only [ite_eq_right dots, Std.bind_ok, WP.spec_ok]
+      simp only [ite_eq_right dots, WP.spec_ok]
       exact a.call_operand (dots := none) ext ht
     simp only [ite_eq_left dots]
     step with trace.Trace.trace_push_spec t.log first ext.2.1 as ⟨r, log, hp⟩
@@ -49,7 +49,7 @@ private theorem typed_spec (a : Ready src s head ctx)
       exact Delivers.done ⟨ext, Or.inr
         (size ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩
     have more := full.Extends.append_log (s := t) hv tokens
-    simp only [Std.bind_ok, WP.spec_ok]
+    rw [WP.spec_ok]
     exact a.call_operand (dots := some first) (ext.trans more)
       ⟨by rw [← ht]; exact tokens, advance, bounds.1⟩
 
@@ -97,7 +97,8 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
   have ready : Ready src s head (ctx.enter .jsdoc) :=
     ⟨hm, by simp only [head, hc]; rfl, rfl, h, h32, ih⟩
   have beginEq : start s q =
-      ok (.Doc (.Node .JsdocNamepathType) head.q (.Types (.DocPath head)) head.q.pos) := rfl
+      ok (.Doc (.Node .JsdocNamepathType) head.q (.Types (.DocPath head)) head.q.pos) := by
+    simp only [start, trace.Trace.checkpoint, Std.bind_ok, head]
   rw [beginEq, WP.spec_ok, Full.run_incremental_jsdoc_parameter_type _ rfl]
   exact call_path ready
 
