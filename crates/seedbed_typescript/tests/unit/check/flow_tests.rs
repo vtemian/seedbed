@@ -36,7 +36,7 @@ fn second_default_ends_at_the_colon_and_does_not_count_nested_clauses() {
 #[test]
 fn line_break_reports_the_zero_width_synthetic_identifier() {
     for line in ["\n", "\r\n", "/*\n*/", "\u{2028}", "\u{2029}"] {
-        let src = format!("/*🍐*/throw{line}x;");
+        let src = alloc::format!("/*🍐*/throw{line}x;");
         let Err(Error::Violation(hit)) = read(src.as_bytes(), FileKind::Ts, 256, 64) else {
             panic!("missed line break {line:?}");
         };
