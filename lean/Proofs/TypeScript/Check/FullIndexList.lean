@@ -1,5 +1,4 @@
 import Proofs.TypeScript.Check.FullIndexParameter
-import Spec.TypeScript.Full.CheckIndexRank
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.check.index
