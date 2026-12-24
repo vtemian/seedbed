@@ -5,22 +5,22 @@ namespace seedbed_typescript.parser.driver.groups
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {head : Head} {post : Post}
   {a : full.Items} {xs : List Full.Node} {tr : Initial.Derivation} {seen : Bool}
 
-abbrev decoratorsAt (src : Slice U8) (q : full.Request) (ctx : Initial.Context) (pos : Usize) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+abbrev decoratorsAt (src : reader.Input) (q : full.Request) (ctx : Initial.Context) (pos : Usize) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
     .decorator_list ctx pos.val
 
 private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Extends s t)
-    (ht : recorded s t tr) (chunk : Chunk (specSource src) t a q.pos.val xs)
+    (ht : recorded s t tr) (chunk : Chunk src.spec t a q.pos.val xs)
     (eq : read src q ctx = Initial.prependReply tr
-      (Full.groupAfterRest (specSource src) q.depth.val ctx q.pos.val seen
-        (Full.modifierRest (specSource src) ctx a.span.stop.val
-          q.depth.val q.pos.val xs ((specSource src).length - a.span.stop.val + 1)))) :
+      (Full.groupAfterRest src.spec q.depth.val ctx q.pos.val seen
+        (Full.Read.modifierRest src.spec ctx a.span.stop.val
+          q.depth.val q.pos.val xs (src.spec.bytes.length - a.span.stop.val + 1)))) :
     (do
-      let (r, u) ← modifier_list.modifier_rest src t (child q ctx a.span.stop) a
+      let (r, u) ← modifier_list.read_modifier_rest src t (child q ctx a.span.stop) a
       match r with
       | .Ok items =>
         if seen then complete src u head (some items)
@@ -32,7 +32,7 @@ private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Exte
   have len : a.values.val.length ≤ a.span.stop.val := by
     rw [chunk.rel.length]
     exact chunk.len
-  have spec := modifier_list.modifier_rest_spec src t (child q ctx a.span.stop) a xs
+  have spec := modifier_list.read_modifier_rest_spec src t (child q ctx a.span.stop) a xs
     ctx _ (ready.mode ext) rfl ext.2.1 ready.wide
     chunk.rel.resolved chunk.rel.bounds.1 chunk.rel.bounds.2 chunk.plain len (Nat.lt_succ_self _)
   rw [chunk.start_eq] at spec
@@ -44,7 +44,7 @@ private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Exte
     simp only [failed, Std.bind_ok]
     erw [WP.spec_ok]
     cases e
-    case Miss => exact False.elim (Full.modifierRest_committed reply.2)
+    case Miss => exact False.elim (Full.Read.modifierRest_committed reply.2)
     all_goals refine ready.onError grow (by intro bad; cases bad) ?_
     case TooLarge => exact reply
     all_goals rw [eq, reply]; rfl
@@ -53,7 +53,7 @@ private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Exte
     have cursor := rel.1.1
     subst stop
     have trace := recorded_append (rest := rest) ht tokens
-    change Full.modifierRest (specSource src) ctx
+    change Full.Read.modifierRest src.spec ctx
       a.span.stop.val q.depth.val q.pos.val xs _ = _ at hit
     rw [hit, Full.groupAfterRest] at eq
     cases seen with
@@ -65,9 +65,9 @@ private theorem rest_spec (ready : Setup src s q ctx head post) (ext : full.Exte
       exact last_spec ready grow trace (Chunk.ofRest rel) eq
 
 theorem trailing_spec (ready : Setup src s q ctx head post) (ext : full.Extends s t)
-    (ht : recorded s t tr) (chunk : Chunk (specSource src) t a q.pos.val xs)
+    (ht : recorded s t tr) (chunk : Chunk src.spec t a q.pos.val xs)
     (eq : read src q ctx = Initial.prependReply tr
-      (Full.groupTrailing (specSource src) q.depth.val ctx
+      (Full.groupTrailing src.spec q.depth.val ctx
         q.pos.val a.span.stop.val seen xs (decoratorsAt src q ctx a.span.stop))) :
     Delivers src (q.depth.val + 1) post
       (.Call (.Items .DecoratorList) (child q ctx a.span.stop)
@@ -76,7 +76,7 @@ theorem trailing_spec (ready : Setup src s q ctx head post) (ext : full.Extends 
     (ready.children t (child q ctx a.span.stop) (.Items .DecoratorList)
       ctx rfl (ready.mode ext) rfl ext.2.1)
   intro r u result
-  change dispatch.StagePost (dispatch.ItemsValue (specSource src)) t r u
+  change dispatch.StagePost (dispatch.ItemsValue src.spec) t r u
     (decoratorsAt src q ctx a.span.stop) at result
   obtain ⟨more, reply⟩ := result
   have grow := ext.trans more
@@ -97,7 +97,7 @@ theorem trailing_spec (ready : Setup src s q ctx head post) (ext : full.Extends 
       all_goals rw [eq, reply]; rfl
   | Ok x =>
     obtain ⟨v, _, rest, hit, ⟨b, rfl, rfl, resolves⟩, tokens⟩ := reply
-    have rel : full.ItemsRel (specSource src) u b v b.span.stop.val := ⟨rfl, resolves⟩
+    have rel : full.ItemsRel src.spec u b v b.span.stop.val := ⟨rfl, resolves⟩
     have room := (decorator_bounds hit rel).2
     rw [hit, Full.groupTrailing, Full.prependReply_append] at eq
     simp only [resume, trailing, ready.at_eq, Std.bind_ok]

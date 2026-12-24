@@ -8,11 +8,11 @@ namespace seedbed_typescript.parser.driver.decorator
 
 open Spec.TypeScript
 
-theorem expression_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem expression_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (ih : Children src q.depth.val) :
     expression q ⦃ next => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .decorator_expression ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_decorator_expression _ rfl, expression, WP.spec_ok]
   let flags := { q.context with decorator := true, permit_const_modifier := false, stop_at_static_block := false }
@@ -22,12 +22,12 @@ theorem expression_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rfl
   exact Delivers.forward (ih s child (.Node .LeftHandSide) (ctx.enter .decorator) rfl hm project h)
 
-private theorem publish_decorator (src : Slice U8) (s u : full.Parser) (ctx : Initial.Context)
+private theorem publish_decorator (src : reader.Input) (s u : full.Parser) (ctx : Initial.Context)
     (pos depth : Nat) (item : token.Token) (p : full.Parsed) (v : Full.Node)
     (tr : Initial.Derivation) (h32 : U32.max < Usize.max) (ext : full.Extends s u)
     (lo : item.span.start.val ≤ p.span.stop.val)
-    (hi : p.span.stop.val ≤ (specSource src).length)
-    (means : full.Means (specSource src) u p.id v)
+    (hi : p.span.stop.val ≤ src.spec.bytes.length)
+    (means : full.Means src.spec u p.id v)
     (tokens : u.log.tokens.map specToken =
       s.log.tokens.map specToken ++ (specToken item :: tr.tokens)) :
     finish src u ⟨s.log.live, item.span, full.project ctx⟩ (.Ok (.Node p)) ⦃ next out =>
@@ -36,10 +36,10 @@ private theorem publish_decorator (src : Slice U8) (s u : full.Parser) (ctx : In
   let node : full.Node :=
     ⟨⟨item.span.start, p.span.stop⟩, full.project ctx, .Decorator p.id⟩
   let value := Full.Node.inContext ctx (specSpan node.span) .decorator (.child v .nil)
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) u.nodes.val)
+  have hd : full.decodeNode src.spec (full.decode src.spec u.nodes.val)
       node = some value := by
     have bounds : node.span.start.val ≤ node.span.stop.val ∧
-        node.span.stop.val ≤ (specSource src).length := ⟨lo, hi⟩
+        node.span.stop.val ≤ src.spec.bytes.length := ⟨lo, hi⟩
     unfold full.Means at means
     rw [full.decodeNode, ite_eq_left bounds]
     dsimp only [node, value]
@@ -54,16 +54,16 @@ private theorem publish_decorator (src : Slice U8) (s u : full.Parser) (ctx : In
   rw [same]
   exact tokens
 
-private theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem call_operand (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (item : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ [item])
-    (hs : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken item)) :
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken item)) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (Full.decoratorFinish ctx q.pos.val (specToken item)
-        (Full.recoverExpression (specSource src) ctx item.span.stop.val
-          (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+        (Full.recoverExpression src.spec ctx item.span.stop.val
+          (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
             .decorator_expression ctx item.span.stop.val))))
       (.Call (.Node .DecoratorExpression) { q with pos := item.span.stop }
         (.Decorator ⟨s.log.live, item.span, q.context⟩)) t := by
@@ -71,8 +71,8 @@ private theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Requ
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t { q with pos := item.span.stop } (.Node .DecoratorExpression) ctx rfl mode hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (NodeValue src.spec) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .decorator_expression ctx item.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -98,22 +98,22 @@ private theorem call_operand (src : Slice U8) (s t : full.Parser) (q : full.Requ
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, ⟨p, rfl, rfl, _, means⟩, tokens⟩ := reply
-    have bounds := primary.scanned_bounds (x := item) hs
-    have progress := Full.incremental_progress (r := .decorator_expression) rfl bounds.2 hit
+    have bounds := reader.scanned_bounds (x := item) hs
+    have progress := Full.Read.incremental_progress (r := .decorator_expression) rfl bounds.2 hit
     rw [hit, hc]
     simp only [resume, Full.recoverExpression, Initial.choiceReply]
     exact publish_decorator src s u ctx q.pos.val (q.depth.val + 1) item p v tr h32 grow
       (bounds.1.trans progress.1.le) progress.2 means (by simp [tokens, ht])
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next u => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .decorator ctx q.pos.val)) next u ⦄ := by
   rw [Full.run_incremental_decorator _ rfl, Full.decoratorReply]
   unfold start
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hi
   simp only [specGoal, ← hm] at hi
   rw [← hi]

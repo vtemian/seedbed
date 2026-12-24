@@ -9,19 +9,19 @@ namespace seedbed_typescript.parser.driver.decorators
 open Spec.TypeScript
 open list (Head)
 
-abbrev readDecorator (src : Slice U8) (ctx : Initial.Context) (depth : Nat) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) depth .decorator ctx
+abbrev readDecorator (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec depth .decorator ctx
 
 def ask (head : Head) : Step :=
   .Call (.Node .Decorator) ⟨head.items.span.stop, head.depth, head.context⟩ (.Decorators head)
 
 theorem request_eq (head : Head) : request head = ok (ask head) := rfl
 
-theorem pending_list {src : Slice U8} {s t : full.Parser} {target : rule.Rule} {depth : Nat}
+theorem pending_list {src : reader.Input} {s t : full.Parser} {target : rule.Rule} {depth : Nat}
     {answer : Initial.Reply (Initial.Items Full.Node)} (h : s.log.Valid) (ext : full.Extends s t)
     (eq : answer = .fail (.pending (rule.decode target))) :
     pending t s.log.live target ⦃ next u => Delivers src depth
-      (relatedPost (dispatch.ItemsValue (specSource src)) s answer) next u ⦄ := by
+      (relatedPost (dispatch.ItemsValue src.spec) s answer) next u ⦄ := by
   unfold pending
   apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
   rintro log ⟨valid, _, tokens⟩
@@ -40,15 +40,15 @@ private theorem nonempty {src : Source} {t : full.Parser} {head : Head}
     exact someItem (Option.some.inj eq.symm)
   simp [alloc.vec.Vec.is_empty, alloc.vec.Vec.length, ne]
 
-theorem rest_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem rest_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (start pos : Nat) (values : List Full.Node) (first : Initial.Derivation) (depth fuel : Nat)
     (h : s.log.Valid) (ih : Children src depth) (hm : ctx.mode = specMode s.mode)
     (hc : head.context = full.project ctx) (hd : head.depth.val = depth)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) t ⟨⟨start, pos⟩, values, false⟩) (ne : values ≠ [])
+    (valid : head.Valid src.spec t ⟨⟨start, pos⟩, values, false⟩) (ne : values ≠ [])
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (bound : (specSource src).length - pos < fuel) :
-    Delivers src (depth + 1) (relatedPost (dispatch.ItemsValue (specSource src)) s
+    (bound : src.spec.bytes.length - pos < fuel) :
+    Delivers src (depth + 1) (relatedPost (dispatch.ItemsValue src.spec) s
       (Initial.prependReply first (Full.decoratorRest (readDecorator src ctx depth)
         start pos values fuel))) (ask head) t := by
   induction fuel generalizing t head pos values first with
@@ -62,7 +62,7 @@ theorem rest_spec (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Init
     apply Delivers.call (Nat.lt_succ_of_le hd.le)
       (ih t q (.Node .Decorator) ctx hd mode hc ext.2.1)
     intro r u post
-    change dispatch.StagePost (NodeValue (specSource src)) t r u
+    change dispatch.StagePost (NodeValue src.spec) t r u
       (readDecorator src ctx head.depth.val head.items.span.stop.val) at post
     rw [hd, ← cursor] at post
     obtain ⟨more, reply⟩ := post

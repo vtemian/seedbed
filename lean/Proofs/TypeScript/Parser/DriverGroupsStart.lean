@@ -5,21 +5,21 @@ namespace seedbed_typescript.parser.driver.groups
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {head : Head} {post : Post} {tr : Initial.Derivation}
 
-private inductive Leading (src : Slice U8) (s t : full.Parser) (q : full.Request) :
+private inductive Leading (src : reader.Input) (s t : full.Parser) (q : full.Request) :
     Option full.Items → Option (List Full.Node) → Usize → Prop where
   | absent (tokens : t.log.tokens = s.log.tokens) : Leading src s t q none none q.pos
   | present {items : full.Items} {vs : List Full.Node}
-      (chunk : Chunk (specSource src) t items q.pos.val vs) :
+      (chunk : Chunk src.spec t items q.pos.val vs) :
       Leading src s t q (some items) (some vs) items.span.stop
 
 private theorem keywords_spec {front : Option full.Items} {vs : Option (List Full.Node)} {pos : Usize}
     (ready : Setup src s q ctx head post) (ext : full.Extends s t) (ht : recorded s t tr)
     (lead : Leading src s t q front vs pos)
     (eq : read src q ctx = Initial.prependReply tr
-      (Full.groupKeywords (specSource src) q.depth.val Full.driverRules ctx
+      (Full.groupKeywords src.spec q.depth.val Full.driverRules ctx
         q.pos.val pos.val vs)) :
     keywords src t head pos front ⦃ next u => Delivers src (q.depth.val + 1) post next u ⦄ := by
   simp only [keywords, ready.at_eq, Std.bind_ok]
@@ -46,7 +46,7 @@ private theorem keywords_spec {front : Option full.Items} {vs : Option (List Ful
     all_goals rw [eq, reply]; rfl
   | Ok b =>
     obtain ⟨v, _, rest, hit, ⟨rfl, resolves⟩, tokens⟩ := reply
-    have right : full.ItemsRel (specSource src) u b v b.span.stop.val := ⟨rfl, resolves⟩
+    have right : full.ItemsRel src.spec u b v b.span.stop.val := ⟨rfl, resolves⟩
     obtain ⟨chunk, room⟩ := keyword_bounds hit right
     have trace := recorded_append (rest := rest) ht tokens
     rw [hit, Full.prependReply_append] at eq
@@ -73,8 +73,8 @@ theorem begin_spec (ready : Setup src s q ctx head post) :
     (ready.children s (child q ctx q.pos) (.Items .DecoratorList)
       ctx rfl ready.hm rfl ready.valid)
   intro r t result
-  change dispatch.StagePost (dispatch.ItemsValue (specSource src)) s r t
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (dispatch.ItemsValue src.spec) s r t
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .decorator_list ctx q.pos.val) at result
   obtain ⟨ext, reply⟩ := result
   cases r with
@@ -89,24 +89,24 @@ theorem begin_spec (ready : Setup src s q ctx head post) :
         rw [ready.inner]
         apply keywords_spec ready ext (tr := {}) (by simp [recorded, reply.1]) (.absent reply.1)
         rw [read, Full.modifierGroupsReply, reply.2]
-        cases Full.groupKeywords (specSource src) q.depth.val Full.driverRules
+        cases Full.groupKeywords src.spec q.depth.val Full.driverRules
           ctx q.pos.val q.pos.val none <;> rfl
       all_goals refine ready.onError ext (by intro bad; cases bad) ?_
       case TooLarge => exact reply
       all_goals rw [read, Full.modifierGroupsReply, reply]; rfl
   | Ok x =>
     obtain ⟨v, _, trace, hit, ⟨b, rfl, rfl, resolves⟩, tokens⟩ := reply
-    have rel : full.ItemsRel (specSource src) t b v b.span.stop.val := ⟨rfl, resolves⟩
+    have rel : full.ItemsRel src.spec t b v b.span.stop.val := ⟨rfl, resolves⟩
     have chunk := (decorator_bounds hit rel).1
     simp only [resume, first]
     apply keywords_spec ready ext (tr := trace) tokens (.present chunk)
     rw [read, Full.modifierGroupsReply, hit]
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let next ← start s q; ok (next, s)) ⦃ next t => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .parameter ctx q.pos.val)) next t ⦄ := by
   have ready : Setup src s q (ctx.enter .parameterModifiers) ⟨s.log.live, q, .Parameter⟩
       (outcome src s q ctx) := by

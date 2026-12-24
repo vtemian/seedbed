@@ -6,13 +6,13 @@ namespace seedbed_typescript.parser.driver.groups
 
 open Spec.TypeScript
 
-abbrev read (src : Slice U8) (q : full.Request) (ctx : Initial.Context) :=
-  Full.modifierGroupsReply (specSource src) q.depth.val Full.driverRules
+abbrev read (src : reader.Input) (q : full.Request) (ctx : Initial.Context) :=
+  Full.modifierGroupsReply src.spec q.depth.val Full.driverRules
     ctx q.pos.val
 
-abbrev outcome (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context) :=
-  nodePost src s (Full.parameterAfterGroups (specSource src)
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val) ctx q.pos.val
+abbrev outcome (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context) :=
+  nodePost src s (Full.parameterAfterGroups src.spec
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val) ctx q.pos.val
     (read src q (ctx.enter .parameterModifiers)))
 
 abbrev child (q : full.Request) (ctx : Initial.Context) (pos : Usize) : full.Request :=
@@ -21,7 +21,7 @@ abbrev child (q : full.Request) (ctx : Initial.Context) (pos : Usize) : full.Req
 abbrev recorded (s t : full.Parser) (tr : Initial.Derivation) :=
   t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens
 
-structure Setup (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+structure Setup (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (head : Head) (post : Post) : Prop where
   hm : ctx.mode = specMode s.mode
   atPos : ∀ p, Head.at head p = ok (child q ctx p)
@@ -33,7 +33,7 @@ structure Setup (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Ini
     read src q ctx = .fail .miss →
     complete src t head none ⦃ next u => Delivers src (q.depth.val + 1) post next u ⦄
   onHit : ∀ {t : full.Parser} {a : full.Items} {v : Initial.Items Full.Node} {tr : Initial.Derivation},
-    full.Extends s t → recorded s t tr → full.ItemsRel (specSource src) t a v a.span.stop.val →
+    full.Extends s t → recorded s t tr → full.ItemsRel src.spec t a v a.span.stop.val →
     read src q ctx = .hit v a.span.stop.val tr →
     complete src t head (some a) ⦃ next u => Delivers src (q.depth.val + 1) post next u ⦄
   onError : ∀ {t : full.Parser} {e : error.ParseError}, full.Extends s t → e ≠ .Miss →
@@ -43,7 +43,7 @@ structure Setup (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Ini
     read src q ctx = .fail (.pending (rule.decode target)) →
     pending t head.saved target ⦃ next u => Delivers src (q.depth.val + 1) post next u ⦄
 
-variable {src : Slice U8} {s t u : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {head : Head} {post : Post} {a : full.Items} {xs : List Full.Node} {tr : Initial.Derivation}
 
 theorem Setup.at_eq (ready : Setup src s q ctx head post) (pos : Usize) :
@@ -60,17 +60,17 @@ theorem recorded_append {rest : Initial.Derivation} (first : recorded s t tr)
   rw [next, first, List.append_assoc]
 
 theorem finish_chunk (ready : Setup src s q ctx head post) (ext : full.Extends s t)
-    (ht : recorded s t tr) (chunk : Chunk (specSource src) t a q.pos.val xs)
+    (ht : recorded s t tr) (chunk : Chunk src.spec t a q.pos.val xs)
     (hit : read src q ctx = Initial.prependReply tr (Full.groupEnd q.pos.val a.span.stop.val xs)) :
     complete src t head (some a) ⦃ next u => Delivers src (q.depth.val + 1) post next u ⦄ := by
   apply ready.onHit (tr := tr) ext ht chunk.rel
   simpa [Full.groupEnd, Initial.prependReply, Initial.Derivation.append] using hit
 
 theorem parse_words (ready : Setup src s q ctx head post) (ext : full.Extends s t) (pos : Usize) :
-    modifier_list.parse_modifier_list src t (child q ctx pos)
-      ⦃ r out => full.ItemsPost (specSource src) t r out
-        (Initial.run Full.grammar (specSource src) q.depth.val .modifier_list
+    modifier_list.read_modifier_list src t (child q ctx pos)
+      ⦃ r out => full.ItemsPost src.spec t r out
+        (Full.Read.run Full.grammar src.spec q.depth.val .modifier_list
           ctx pos.val) ⦄ :=
-  modifier_list.parse_modifier_list_spec _ _ _ _ (ready.mode ext) rfl ext.2.1 ready.wide
+  modifier_list.read_modifier_list_spec _ _ _ _ (ready.mode ext) rfl ext.2.1 ready.wide
 
 end seedbed_typescript.parser.driver.groups

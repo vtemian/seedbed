@@ -5,14 +5,14 @@ namespace seedbed_typescript.parser.driver.groups
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {head : Head} {post : Post} {a : full.Items} {xs : List Full.Node} {tr : Initial.Derivation}
 
 theorem last_spec (ready : Setup src s q ctx head post) (ext : full.Extends s t)
-    (ht : recorded s t tr) (chunk : Chunk (specSource src) t a q.pos.val xs)
+    (ht : recorded s t tr) (chunk : Chunk src.spec t a q.pos.val xs)
     (eq : read src q ctx = Initial.prependReply tr
       (Full.groupLast q.pos.val a.span.stop.val xs
-        (Initial.run Full.grammar (specSource src) q.depth.val .modifier_list
+        (Full.Read.run Full.grammar src.spec q.depth.val .modifier_list
           ctx a.span.stop.val))) :
     last src t head a ⦃ next u => Delivers src (q.depth.val + 1) post next u ⦄ := by
   simp only [last, ready.at_eq, Std.bind_ok]
@@ -34,7 +34,7 @@ theorem last_spec (ready : Setup src s q ctx head post) (ext : full.Extends s t)
     all_goals rw [eq, reply]; rfl
   | Ok b =>
     obtain ⟨v, _, rest, hit, ⟨rfl, resolves⟩, tokens⟩ := reply
-    have right : full.ItemsRel (specSource src) u b v b.span.stop.val := ⟨rfl, resolves⟩
+    have right : full.ItemsRel src.spec u b v b.span.stop.val := ⟨rfl, resolves⟩
     have room := (keyword_bounds hit right).2
     rw [hit] at eq
     apply WP.spec_bind (left.join right room)
@@ -44,8 +44,8 @@ theorem last_spec (ready : Setup src s q ctx head post) (ext : full.Extends s t)
     exact eq
 
 theorem Chunk.ofRest {v : Initial.Items Full.Node} {start : Nat}
-    (rel : modifier_list.ModifierRel (specSource src) start t a v a.span.stop.val) :
-    Chunk (specSource src) t a start v.values := by
+    (rel : modifier_list.ModifierRel src.spec start t a v a.span.stop.val) :
+    Chunk src.spec t a start v.values := by
   obtain ⟨items, lo, plain, len, ids⟩ := rel
   constructor
   · rw [← lo]

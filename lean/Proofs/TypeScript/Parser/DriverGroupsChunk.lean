@@ -46,8 +46,8 @@ theorem Chunk.join (left : Chunk src s a start xs)
   · rw [eq, List.length_append, Nat.add_comm]
     exact (Nat.add_le_add_left left.len _).trans room
 
-theorem keyword_bounds
-    (hit : Initial.run Full.grammar src d .modifier_list ctx pos = .hit v a.span.stop.val tr)
+theorem keyword_bounds {src : Full.Read.Input}
+    (hit : Full.Read.run Full.grammar src d .modifier_list ctx pos = .hit v a.span.stop.val tr)
     (rel : full.ItemsRel src s a v a.span.stop.val) :
     Chunk src s a pos v.values ∧ v.values.length + pos ≤ a.span.stop.val := by
   have done := (Full.incremental_modifier_list (extra := Full.driverRules)
@@ -57,8 +57,8 @@ theorem keyword_bounds
   rw [← span, ← plain]
   exact rel
 
-theorem decorator_bounds
-    (hit : Initial.run (Full.incremental Full.driverRules) src d .decorator_list ctx pos =
+theorem decorator_bounds {src : Full.Read.Input}
+    (hit : Full.Read.run (Full.incremental Full.driverRules) src d .decorator_list ctx pos =
       .hit v a.span.stop.val tr) (rel : full.ItemsRel src s a v a.span.stop.val) :
     Chunk src s a pos v.values ∧ v.values.length + pos ≤ a.span.stop.val := by
   obtain ⟨span, plain, _, len, _⟩ := Full.incremental_decorator_list_bounds hit
