@@ -3,8 +3,8 @@ use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, NodeId, Parsed, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -22,7 +22,7 @@ pub(super) enum Phase {
 }
 
 fn finish(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     head: &Head,
     ty: Option<NodeId>,
@@ -46,7 +46,7 @@ fn finish(
 }
 
 fn after_init(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     mut head: Head,
     ty: Option<NodeId>,
@@ -102,7 +102,7 @@ fn select(state: &Parser, head: Head, kind: TokenKind) -> Step {
     }
 }
 
-fn question(src: &[u8], state: &mut Parser, mut head: Head) -> Step {
+fn question(src: Input<'_>, state: &mut Parser, mut head: Head) -> Step {
     let item = match scan(src, head.q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -130,7 +130,7 @@ pub(super) fn start(state: &Parser, q: Request) -> Step {
     )
 }
 
-pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
         Phase::Key(q, saved) => match reply {
             Ok(Value::Node(key)) => {

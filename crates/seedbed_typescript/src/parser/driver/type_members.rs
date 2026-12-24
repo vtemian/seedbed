@@ -3,11 +3,12 @@ use super::{Frame, Reply, SignatureFrame, Step, member_look, pending};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Parser, Request};
+use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::Mode;
 
-fn request(src: &[u8], mode: Mode, head: Head) -> Step {
+fn request(src: Input<'_>, mode: Mode, head: Head) -> Step {
     let pos = head.items.span.stop;
     if member_look::ahead(src, mode, pos) {
         let child = Request {
@@ -25,7 +26,7 @@ fn request(src: &[u8], mode: Mode, head: Head) -> Step {
     }
 }
 
-pub(super) fn start(src: &[u8], state: &Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &Parser, inner: Request) -> Step {
     let span = Span {
         start: inner.pos,
         stop: inner.pos,
@@ -37,7 +38,7 @@ pub(super) fn start(src: &[u8], state: &Parser, inner: Request) -> Step {
     )
 }
 
-pub(super) fn after_item(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_item(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(item)) => request(
             src,

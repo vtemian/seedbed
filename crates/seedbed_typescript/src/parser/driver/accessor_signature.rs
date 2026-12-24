@@ -4,9 +4,9 @@ use super::{
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
@@ -83,7 +83,7 @@ fn after_body(
     }
 }
 
-fn finish(src: &[u8], state: &mut Parser, tail: Tail, ty: Option<NodeId>, pos: usize) -> Step {
+fn finish(src: Input<'_>, state: &mut Parser, tail: Tail, ty: Option<NodeId>, pos: usize) -> Step {
     let t = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -114,7 +114,7 @@ fn finish(src: &[u8], state: &mut Parser, tail: Tail, ty: Option<NodeId>, pos: u
     }
 }
 
-fn after_result(src: &[u8], state: &mut Parser, tail: Tail, reply: Reply) -> Step {
+fn after_result(src: Input<'_>, state: &mut Parser, tail: Tail, reply: Reply) -> Step {
     match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(item) => finish(src, state, tail, Some(item.node.id), item.stop),
@@ -129,7 +129,7 @@ fn after_result(src: &[u8], state: &mut Parser, tail: Tail, reply: Reply) -> Ste
     }
 }
 
-fn result(src: &[u8], state: &mut Parser, tail: Tail) -> Step {
+fn result(src: Input<'_>, state: &mut Parser, tail: Tail) -> Step {
     let t = match scan(src, tail.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -149,7 +149,7 @@ fn result(src: &[u8], state: &mut Parser, tail: Tail) -> Step {
     )
 }
 
-fn after_parameters(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+fn after_parameters(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(span, parameters)) => result(
             src,
@@ -168,7 +168,7 @@ fn after_parameters(src: &[u8], state: &mut Parser, head: Head, reply: Reply) ->
     }
 }
 
-fn parameters(src: &[u8], mode: Mode, head: Head, pos: usize) -> Step {
+fn parameters(src: Input<'_>, mode: Mode, head: Head, pos: usize) -> Step {
     let t = match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -195,7 +195,7 @@ fn parameters(src: &[u8], mode: Mode, head: Head, pos: usize) -> Step {
     )
 }
 
-fn after_types(src: &[u8], state: &mut Parser, key: Key, reply: Reply) -> Step {
+fn after_types(src: Input<'_>, state: &mut Parser, key: Key, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(span, types)) => parameters(
             src,
@@ -242,7 +242,7 @@ fn after_name(state: &mut Parser, lead: Lead, reply: Reply) -> Step {
     }
 }
 
-pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
         Phase::Name(lead) => after_name(state, lead, reply),
         Phase::Types(key) => after_types(src, state, key, reply),
@@ -256,7 +256,7 @@ pub(super) fn name_ahead(kind: TokenKind) -> bool {
     kind == TokenKind::LeftBracket || member_look::literal(kind)
 }
 
-fn keyword(src: &[u8], state: &mut Parser, q: Request, kw: Token, getter: bool) -> Step {
+fn keyword(src: Input<'_>, state: &mut Parser, q: Request, kw: Token, getter: bool) -> Step {
     let Ok(next) = scan(src, kw.span.stop, Goal::Normal, state.mode) else {
         return failed(ParseError::Miss);
     };
@@ -288,7 +288,7 @@ fn keyword(src: &[u8], state: &mut Parser, q: Request, kw: Token, getter: bool) 
     )
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let Ok(kw) = scan(src, q.pos, Goal::Normal, state.mode) else {
         return failed(ParseError::Miss);
     };

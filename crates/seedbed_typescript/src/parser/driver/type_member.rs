@@ -3,7 +3,8 @@ use super::{Frame, Reply, SignatureFrame, Step, failed, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
-use crate::parser::modifier_list::parse_modifier_list;
+use crate::parser::modifier_list::read_modifier_list;
+use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 
@@ -35,9 +36,9 @@ fn request(q: Request, front: Front, phase: Phase) -> Step {
     )
 }
 
-fn modifiers(src: &[u8], state: &mut Parser, q: Request) -> Step {
+fn modifiers(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
-    match parse_modifier_list(src, state, q) {
+    match read_modifier_list(src, state, q) {
         Ok(items) => request(
             Request {
                 pos: items.span.stop,
@@ -63,7 +64,12 @@ fn modifiers(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn after_signature(src: &[u8], state: &mut Parser, q: Request, reply: Reply) -> Step {
+pub(super) fn after_signature(
+    src: Input<'_>,
+    state: &mut Parser,
+    q: Request,
+    reply: Reply,
+) -> Step {
     match reply {
         Err(StageError::Parse(ParseError::Miss)) => modifiers(src, state, q),
         other => Step::Done(other),

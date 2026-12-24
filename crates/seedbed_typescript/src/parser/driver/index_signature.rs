@@ -4,8 +4,8 @@ use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parser, Request};
 use crate::parser::modifier::modifier_kind;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
@@ -24,7 +24,7 @@ fn delimiter(kind: TokenKind) -> bool {
     kind == TokenKind::Colon || kind == TokenKind::Comma
 }
 
-fn mark(src: &[u8], mode: Mode, item: &Token) -> bool {
+fn mark(src: Input<'_>, mode: Mode, item: &Token) -> bool {
     if delimiter(item.kind) {
         return true;
     }
@@ -37,14 +37,14 @@ fn mark(src: &[u8], mode: Mode, item: &Token) -> bool {
     }
 }
 
-fn following(src: &[u8], mode: Mode, ctx: Context, modified: bool, pos: usize) -> bool {
+fn following(src: Input<'_>, mode: Mode, ctx: Context, modified: bool, pos: usize) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => (modified && arrow_probe::name(ctx, t.kind)) || mark(src, mode, &t),
         Err(_) => false,
     }
 }
 
-fn first(src: &[u8], mode: Mode, ctx: Context, pos: usize) -> bool {
+fn first(src: Input<'_>, mode: Mode, ctx: Context, pos: usize) -> bool {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -55,14 +55,14 @@ fn first(src: &[u8], mode: Mode, ctx: Context, pos: usize) -> bool {
     (modified || arrow_probe::name(ctx, t.kind)) && following(src, mode, ctx, modified, t.span.stop)
 }
 
-fn ahead(src: &[u8], mode: Mode, q: Request) -> bool {
+fn ahead(src: Input<'_>, mode: Mode, q: Request) -> bool {
     match scan(src, q.pos, Goal::Normal, mode) {
         Ok(t) => t.kind == TokenKind::LeftBracket && first(src, mode, q.context, t.span.stop),
         Err(_) => false,
     }
 }
 
-pub(super) fn start(src: &[u8], state: &Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &Parser, q: Request) -> Step {
     if !ahead(src, state.mode, q) {
         return failed(ParseError::Miss);
     }
@@ -103,7 +103,7 @@ pub(super) fn after_parameters(state: &mut Parser, lead: Lead, reply: Reply) -> 
     }
 }
 
-fn finish(src: &[u8], state: &mut Parser, tail: Tail, ty: Option<NodeId>, pos: usize) -> Step {
+fn finish(src: Input<'_>, state: &mut Parser, tail: Tail, ty: Option<NodeId>, pos: usize) -> Step {
     let q = Request { pos, ..tail.lead.q };
     let stop = match signature::stop(src, state, q) {
         Ok(stop) => stop,
@@ -122,7 +122,12 @@ fn finish(src: &[u8], state: &mut Parser, tail: Tail, ty: Option<NodeId>, pos: u
     )
 }
 
-pub(super) fn after_annotation(src: &[u8], state: &mut Parser, tail: Tail, reply: Reply) -> Step {
+pub(super) fn after_annotation(
+    src: Input<'_>,
+    state: &mut Parser,
+    tail: Tail,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(value) => match cursor::unpack(&value) {
             Some(item) => finish(src, state, tail, Some(item.node.id), item.stop),
