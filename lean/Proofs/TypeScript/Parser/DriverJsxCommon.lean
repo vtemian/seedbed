@@ -11,16 +11,16 @@ namespace seedbed_typescript.parser.driver.jsx
 
 open Spec.TypeScript
 
-abbrev Run (src : Slice U8) (depth : Nat) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) depth
+abbrev Run (src : reader.Input) (depth : Nat) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec depth
 
-abbrev Goal (src : Slice U8) (s : full.Parser) (depth : Nat) (a : Initial.Reply Full.Node) :=
+abbrev Goal (src : reader.Input) (s : full.Parser) (depth : Nat) (a : Initial.Reply Full.Node) :=
   Delivers src (depth + 1) (nodePost src s a)
 
 abbrev Trace (s t : full.Parser) (first : Initial.Derivation) :=
   t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-variable {src : Slice U8} {s t u : full.Parser} {d : Nat} {n : full.Node} {v : Full.Node}
+variable {src : reader.Input} {s t u : full.Parser} {d : Nat} {n : full.Node} {v : Full.Node}
   {a : Initial.Reply Full.Node} {first last : Initial.Derivation}
 
 theorem concat (ht : Trace s t first) (hu : Trace t u last) :
@@ -29,7 +29,7 @@ theorem concat (ht : Trace s t first) (hu : Trace t u last) :
 
 theorem publish_node (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : Trace s t first)
-    (decode : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val) n =
+    (decode : full.decodeNode src.spec (full.decode src.spec t.nodes.val) n =
       some v)
     (eq : a = .hit v n.span.stop.val first) :
     publish t n ⦃ next out => Goal src s d a next out ⦄ := by
@@ -55,7 +55,7 @@ theorem reject (h : s.log.Valid) (ext : full.Extends s t) (eq : a = .fail .miss)
 
 theorem missing {ctx : Initial.Context} {pos : Usize} (hm : ctx.mode = specMode t.mode)
     (ext : full.Extends s t)
-    (eq : a = Full.missingExpressionReply (specSource src) ctx pos.val) :
+    (eq : a = Full.missingExpressionReply src.spec ctx pos.val) :
     (do let k ← missing_expression src t pos; ok (k, t)) ⦃ next out => Goal src s d a next out ⦄ := by
   rw [eq]
   apply WP.spec_bind (missing_expression_spec src s t ctx pos hm ext (depth := d + 1))
@@ -66,11 +66,11 @@ theorem missing {ctx : Initial.Context} {pos : Usize} (hm : ctx.mode = specMode 
 theorem missing_bind {α : Type} {ctx : Initial.Context} {p : Nat}
     (tail : Full.Node → Nat → Initial.Reply α) (first : Initial.Derivation) :
     Initial.prependReply first (Initial.bindReply
-      (Full.missingExpressionReply (specSource src) ctx p) tail) =
-      (match Initial.scan (specSource src) p .normal ctx.mode with
+      (Full.missingExpressionReply src.spec ctx p) tail) =
+      (match Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes p .normal with
        | .error e => .fail (.lexical e)
        | .ok t => .fail (.syntaxError (if t.kind == .eof then p else t.span.start))) := by
   unfold Full.missingExpressionReply
-  cases Initial.scan (specSource src) p .normal ctx.mode <;> rfl
+  cases Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes p .normal <;> rfl
 
 end seedbed_typescript.parser.driver.jsx

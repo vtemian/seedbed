@@ -7,17 +7,17 @@ open Spec.TypeScript
 
 open seedbed_typescript.parser.driver.jsx
 
-private def nested (src : Slice U8) (head : Open) (ctx : Initial.Context)
+private def nested (src : reader.Input) (head : Open) (ctx : Initial.Context)
     (v : Full.Node) : Initial.Context :=
-  ctx.enter (.jsx (.child (if head.name.isSome then v.jsxName.jsxKey (specSource src) else [])))
+  ctx.enter (.jsx (.child (if head.name.isSome then v.jsxName.jsxKey src.spec.bytes else [])))
 
 private def childRequest (head : Open) : full.Request :=
   let entry := match head.name with | some i => full.JsxEntry.Parent i | none => .Child
   { head.lead.q with pos := head.tag.span.stop, context := { head.lead.q.context with jsx_entry := entry } }
 
-private theorem child_link {src : Slice U8} {t : full.Parser} {head : Open}
-    {ctx : Initial.Context} {v : Full.Node} (valid : head.Valid (specSource src) t ctx v) :
-    Linked (specSource src) t (childRequest head).context (nested src head ctx v) := by
+private theorem child_link {src : reader.Input} {t : full.Parser} {head : Open}
+    {ctx : Initial.Context} {v : Full.Node} (valid : head.Valid src.spec.bytes t ctx v) :
+    Linked src.spec.bytes t (childRequest head).context (nested src head ctx v) := by
   have kind := valid.kind
   cases e : head.name with
   | none =>
@@ -32,8 +32,8 @@ private theorem child_link {src : Slice U8} {t : full.Parser} {head : Open}
     · cases parent <;> simp only [childRequest, *] <;> rfl
     · simp only [nested, e]; rfl
 
-private theorem close_eq {src : Slice U8} {t : full.Parser} {head : Open} {ctx : Initial.Context}
-    {v : Full.Node} {ids : full.Items} (valid : head.Valid (specSource src) t ctx v) :
+private theorem close_eq {src : reader.Input} {t : full.Parser} {head : Open} {ctx : Initial.Context}
+    {v : Full.Node} {ids : full.Items} (valid : head.Valid src.spec.bytes t ctx v) :
     let c := closing src head ctx v
     after_children t head (.Ok (.Items ids)) = ok (.Call (.Node c.1)
       { head.lead.q with pos := ids.span.stop, context := full.project c.2 }
@@ -49,26 +49,26 @@ private theorem close_eq {src : Slice U8} {t : full.Parser} {head : Open} {ctx :
     obtain ⟨link, _⟩ := kind
     cases link <;> simp only [closing, after_children, *] <;> rfl
 
-private theorem children_spec (src : Slice U8) (s t : full.Parser) (head : Open)
+private theorem children_spec (src : reader.Input) (s t : full.Parser) (head : Open)
     (ctx : Initial.Context) (v : Full.Node) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (h : s.log.Valid) (wide : U32.max < Usize.max)
     (ih : Children src head.lead.q.depth.val) (saved : head.lead.saved = s.log.live)
-    (ext : full.Extends s t) (seen : Trace s t tr) (valid : head.Valid (specSource src) t ctx v) :
+    (ext : full.Extends s t) (seen : Trace s t tr) (valid : head.Valid src.spec.bytes t ctx v) :
     let q := childRequest head
     let childCtx := nested src head ctx v
     let c := closing src head ctx v
     let read := Run src q.depth.val
     children head ⦃ next => jsx.Goal src s q.depth.val (Initial.prependReply tr
       (Initial.bindReply (read .jsx_children childCtx q.pos.val) fun xs pos =>
-        finish src head ctx v xs pos (nodeRun (specSource src) q.depth.val c.1 c.2 pos))) next t ⦄ := by
+        finish src head ctx v xs pos (nodeRun src.spec q.depth.val c.1 c.2 pos))) next t ⦄ := by
   intro q childCtx c read
   have eq : children head = ok (.Call (.Items .JsxChildren) q (.Jsx (.Children head))) := by
     cases e : head.name <;> simp [children, q, childRequest, e]
   rw [eq, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)
-    (ih t q (.Items .JsxChildren) childCtx rfl hm (child_link valid) ext.2.1)
+    (ih t q (.Items .JsxChildren) childCtx rfl hm (child_link (src := src) valid) ext.2.1)
   intro r u post
-  change relatedPost (dispatch.ItemsValue (specSource src)) t (read .jsx_children childCtx q.pos.val)
+  change relatedPost (dispatch.ItemsValue src.spec) t (read .jsx_children childCtx q.pos.val)
     r u at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -91,15 +91,15 @@ private theorem children_spec (src : Slice U8) (s t : full.Parser) (head : Open)
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨xs, _, last, hit, ⟨ids, rfl, items⟩, tokens⟩ := reply
-    have order := (Initial.run_hit_le hit).trans items.1.le
+    have order := (Full.Read.run_hit_le hit).trans items.1.le
     have next := close_spec src s u head ctx v ids xs (tr.append last) h wide ih
       (hm.trans (congrArg specMode more.1.symm)) saved grow (concat seen tokens)
       (valid.grow more) ⟨rfl, items.2⟩ order
-    rw [resume, resume_jsx, close_eq (valid.grow more), WP.spec_ok, hit, items.1,
+    rw [resume, resume_jsx, close_eq (src := src) (valid.grow more), WP.spec_ok, hit, items.1,
       Full.import_bind_hit, Full.prependReply_append]
     exact next
 
-theorem fragment_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem fragment_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx) (h : s.log.Valid)
     (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
     let call := Run src q.depth.val
@@ -134,15 +134,15 @@ theorem fragment_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx
       ⟨⟨rfl, rel.2⟩, hc⟩)
     intro k ok; rw [WP.spec_ok]; exact ok
 
-def opened (src : Slice U8) (q : full.Request) (ctx : Initial.Context) (single : Bool) :=
+def opened (src : reader.Input) (q : full.Request) (ctx : Initial.Context) (single : Bool) :=
   let read := Run src q.depth.val
   let first := read .jsx_opening_element ctx q.pos.val
   if single then Full.jsxOnlySelf first
-  else Initial.bindReply first (Full.jsxAfterOpen (specSource src) ctx read)
+  else Initial.bindReply first (Full.jsxAfterOpen src.spec.bytes ctx read)
 
-theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem element_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (single : Bool) (hm : ctx.mode = specMode s.mode)
-    (hc : if single then q.context = full.project ctx else Linked (specSource src) s q.context ctx)
+    (hc : if single then q.context = full.project ctx else Linked src.spec.bytes s q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start s q (if single then .Single else .Element) ⦃ next =>
       jsx.Goal src s q.depth.val (opened src q ctx single) next s ⦄ := by

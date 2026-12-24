@@ -10,12 +10,12 @@ def EndRel (src : Source) (pos : Nat) (_ : full.Parser) (pair : Bool × Usize)
   value.1 = pair.1 ∧ value.2.span.stop = pair.2.val ∧ stop = pair.2.val ∧
     pos ≤ pair.2.val ∧ pair.2.val ≤ src.length
 
-theorem end_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (ctx : Initial.Context)
+theorem end_spec (src : reader.Input) (s : full.Parser) (pos : Usize) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) :
-    «end» src s pos ⦃ r out => full.Post (EndRel (specSource src) pos.val) s r out
-      (Full.jsxOpenEnd (specSource src) ctx pos.val) ⦄ := by
+    «end» src s pos ⦃ r out => full.Post (EndRel src.spec pos.val) s r out
+      (Full.jsxOpenEnd src.spec ctx pos.val) ⦄ := by
   unfold «end» Full.jsxOpenEnd
-  apply WP.spec_bind (scanner.scan_correct src pos .JsxTag s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .JsxTag s.mode)
   intro r hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -32,7 +32,7 @@ theorem end_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (ctx : Initial
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
       simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
-      have bounds := (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds
+      have bounds := (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds
       exact ⟨full.Extends.append_log hv ht, _, _, _, rfl, ⟨rfl, rfl, rfl, bounds⟩, by simp [ht]⟩
     simp only [ite_eq_right gt]
     apply WP.spec_bind (import_token.take_spec src s pos .Slash .Required ctx hm h trivial)
@@ -51,7 +51,7 @@ theorem end_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (ctx : Initial
       obtain ⟨_, _, tr, hit, ⟨_, rfl, _, le, _⟩, seen⟩ := result
       simp only [core.result.Result.Insts.CoreOpsTry.branch, hit, Full.import_bind_hit,
         Full.jsxTagRight]
-      obtain ⟨y, eq, sy⟩ := file.result_of_spec (scanner.scan_correct src sp.stop .JsxTag t.mode)
+      obtain ⟨y, eq, sy⟩ := file.result_of_spec (reader.scan_doc_spec src sp.stop .JsxTag t.mode)
       simp [eq]
       simp only [specGoal, ext.1, ← hm] at sy
       rw [← sy]
@@ -68,7 +68,7 @@ theorem end_spec (src : Slice U8) (s : full.Parser) (pos : Usize) (ctx : Initial
         · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
           exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩
         simp only [Std.bind_ok, WP.spec_ok]
-        have bounds := (Initial.scan_valid (t := specToken right) sy.symm).1.1.bounds
+        have bounds := (reader.scan_valid (t := specToken right) sy.symm).1.1.bounds
         refine ⟨ext.trans (.append_log hv ht), _, _, _, rfl, ⟨rfl, rfl, rfl, le.trans bounds.1,
           bounds.2⟩, ?_⟩
         simp [ht, seen, Initial.Derivation.append]

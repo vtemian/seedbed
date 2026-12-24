@@ -33,10 +33,10 @@ theorem Context.grow {src : Source} {s t : full.Parser} {attr : Bool}
   · exact Linked.grow h ext
   · exact h
 
-theorem ask_spec (src : Slice U8) (s : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem ask_spec (src : reader.Input) (s : full.Parser) (head : Head) (ctx : Initial.Context)
     (attr : Bool) (first : Option Usize) (post : Post)
     (h : s.log.Valid) (ih : Children src head.depth.val) (hm : ctx.mode = specMode s.mode)
-    (hc : Context (specSource src) s attr head.context ctx)
+    (hc : Context src.spec s attr head.context ctx)
     (next : ∀ t r, nodePost src s (Full.jsxReadItem attr (jsx.Run src head.depth.val) ctx
       head.items.span.stop.val) r t →
       after_item t head (last attr) first r ⦃ k u => Delivers src (head.depth.val + 1) post k u ⦄) :

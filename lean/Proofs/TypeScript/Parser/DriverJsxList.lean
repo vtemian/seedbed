@@ -7,10 +7,10 @@ open Spec.TypeScript
 
 open list (Head)
 
-def Output (src : Slice U8) (s : full.Parser) (ctx : Initial.Context) (attr : Bool)
+def Output (src : reader.Input) (s : full.Parser) (ctx : Initial.Context) (attr : Bool)
     (a : Initial.Reply (Initial.Items Full.Node)) : Post :=
   if attr then nodePost src s (Full.jsxMapAttributes ctx a)
-  else relatedPost (dispatch.ItemsValue (specSource src)) s a
+  else relatedPost (dispatch.ItemsValue src.spec) s a
 
 private theorem next_eq (s : full.Parser) (head : Head) (attr : Bool) (first : Option Usize)
     (v : full.Parsed) :
@@ -25,20 +25,20 @@ private theorem finish_eq (s : full.Parser) (head : Head) (first : Option Usize)
       publish s ⟨⟨first.getD head.start, head.items.span.stop⟩, head.context,
         .JsxAttributes head.items⟩ := by cases first <;> rfl
 
-private theorem loop (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+private theorem loop (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (attr : Bool) (start pos : Nat) (values : List Full.Node) (first : Option Usize)
     (tr : Initial.Derivation) (depth fuel : Nat)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src depth)
     (hm : ctx.mode = specMode s.mode) (tsx : ctx.mode = .tsx)
-    (hc : Context (specSource src) t attr head.context ctx)
+    (hc : Context src.spec t attr head.context ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
     (origin : head.start.val = start) (cursor : pos = head.items.span.stop.val)
     (held : first.map UScalar.val = values.head?.map (·.span.start))
     (order : (first.getD head.start).val ≤ pos)
     (ext : full.Extends s t)
-    (valid : pos ≤ (specSource src).length →
-      head.Valid (specSource src) t ⟨⟨start, pos⟩, values, false⟩)
-    (tokens : jsx.Trace s t tr) (bound : (specSource src).length - pos < fuel) :
+    (valid : pos ≤ src.spec.bytes.length →
+      head.Valid src.spec t ⟨⟨start, pos⟩, values, false⟩)
+    (tokens : jsx.Trace s t tr) (bound : src.spec.bytes.length - pos < fuel) :
     Delivers src (depth + 1) (Output src s ctx attr (Initial.prependReply tr
       (Full.jsxItems (Full.jsxReadItem attr (jsx.Run src depth) ctx) start pos values fuel)))
       (ask head (initial attr) first) t := by
@@ -65,7 +65,7 @@ private theorem loop (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : I
       | Parse e =>
         cases e
         case Miss =>
-          have hi := Full.jsxReadItem_bound (src := specSource src) (extra := Full.driverRules)
+          have hi := Full.jsxReadItem_bound (src := src.spec) (extra := Full.driverRules)
             (d := depth) (pos := pos) attr tsx rfl rfl rfl (by rw [reply.2]; trivial)
           have rel := ((valid hi).grow more).rel
           have seen : jsx.Trace s u (tr.append {}) := by
@@ -83,7 +83,7 @@ private theorem loop (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : I
             apply jsx.publish_node (v := Full.jsxProperties ctx ⟨⟨start, pos⟩, values, false⟩)
               wide grow seen
             · have bounds : (first.getD head.start).val ≤ head.items.span.stop.val ∧
-                  head.items.span.stop.val ≤ (specSource src).length := by rw [← cursor]; exact ⟨order, hi⟩
+                  head.items.span.stop.val ≤ src.spec.bytes.length := by rw [← cursor]; exact ⟨order, hi⟩
               rw [full.decodeNode, ite_eq_left bounds]
               simp [rel.2, ctxEq, full.fullFlags_project, Full.jsxProperties, Full.Node.inContext,
                 startEq, cursor, specSpan]
@@ -116,19 +116,19 @@ private theorem loop (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : I
           exact hb.1
         exact Nat.le_trans order advance.1.le
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (attr : Bool) (hm : ctx.mode = specMode s.mode) (tsx : ctx.mode = .tsx)
-    (hc : Context (specSource src) s attr q.context ctx)
+    (hc : Context src.spec s attr q.context ctx)
     (h : s.log.Valid) (wide : U32.max < Usize.max) (ih : Children src q.depth.val) :
     (do let next ← start s q (initial attr); ok (next, s))
       ⦃ next u => Delivers src (q.depth.val + 1) (Output src s ctx attr
         (Full.jsxItems (Full.jsxReadItem attr (jsx.Run src q.depth.val) ctx)
-          q.pos.val q.pos.val [] ((specSource src).length - q.pos.val + 1))) next u ⦄ := by
+          q.pos.val q.pos.val [] (src.spec.bytes.length - q.pos.val + 1))) next u ⦄ := by
   let head : Head := ⟨s.log.live, q.pos, q.depth, q.context,
     ⟨⟨q.pos, q.pos⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
   simp only [start, trace.Trace.checkpoint, list.begin_eq, request_eq, Std.bind_ok, WP.spec_ok]
   have result := loop src s s head ctx attr q.pos.val q.pos.val [] none {} q.depth.val
-    ((specSource src).length - q.pos.val + 1) h wide ih hm tsx hc rfl rfl rfl rfl rfl
+    (src.spec.bytes.length - q.pos.val + 1) h wide ih hm tsx hc rfl rfl rfl rfl rfl
     (Nat.le_refl _) (.refl h) (fun hi => list.Head.Valid.initial _ _ _ _ _ _ _ (Nat.le_refl _) hi)
     (by simp [jsx.Trace]) (Nat.lt_succ_self _)
   have empty (a : Initial.Reply (Initial.Items Full.Node)) : Initial.prependReply {} a = a := by

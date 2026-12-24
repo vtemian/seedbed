@@ -8,13 +8,13 @@ namespace seedbed_typescript.parser.driver.jsx_choice
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {a : Initial.Reply Full.Node} {r : Reply}
 
 private theorem finish_spec (update : Bool) (hm : ctx.mode = specMode s.mode)
     (post : nodePost src s a r t) :
     finish src t q update r ⦃ next => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.jsxRootResult (specSource src) ctx update q.pos.val a)) next t ⦄ := by
+      (nodePost src s (Full.jsxRootResult src.spec ctx update q.pos.val a)) next t ⦄ := by
   obtain ⟨ext, result⟩ := post
   cases r with
   | Err err =>
@@ -41,7 +41,7 @@ private theorem finish_spec (update : Bool) (hm : ctx.mode = specMode s.mode)
     · simp only [finish, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
       exact Delivers.done ⟨ext, v, _, _, rfl, ⟨p, rfl, rfl, span, «name»⟩, tokens⟩
     have mode := hm.trans (congrArg specMode ext.1.symm)
-    obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src p.span.stop .Normal t.mode)
+    obtain ⟨item, eq, hs⟩ := file.result_of_spec (reader.scan_doc_spec src p.span.stop .Normal t.mode)
     simp only [specGoal, ← mode] at hs
     simp only [finish, Full.jsxRootResult, Initial.cutReply, ↓reduceIte, eq, Std.bind_ok, ← hs]
     cases item with
@@ -60,7 +60,7 @@ private theorem finish_spec (update : Bool) (hm : ctx.mode = specMode s.mode)
 private theorem tag_spec (update : Bool) (hm : ctx.mode = specMode s.mode)
     (post : nodePost src s a r t) :
     resume src t (.Jsx (.Tag q update)) r ⦃ next u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.jsxRootResult (specSource src) ctx update q.pos.val a)) next u ⦄ := by
+      (nodePost src s (Full.jsxRootResult src.spec ctx update q.pos.val a)) next u ⦄ := by
   have eq : resume src t (.Jsx (.Tag q update)) r =
       (do let step ← finish src t q update r; ok (step, t)) := rfl
   rw [eq]
@@ -69,13 +69,13 @@ private theorem tag_spec (update : Bool) (hm : ctx.mode = specMode s.mode)
   rw [WP.spec_ok]
   exact ok
 
-theorem root_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem root_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (update : Bool) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project (ctx.enter (.jsx .expression))) (h : s.log.Valid)
     (ih : Children src q.depth.val) :
     let inner := ctx.enter (.jsx .expression)
-    let call := Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
-    Delivers src (q.depth.val + 1) (nodePost src s (Full.jsxRootResult (specSource src) inner
+    let call := Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
+    Delivers src (q.depth.val + 1) (nodePost src s (Full.jsxRootResult src.spec inner
       update q.pos.val (Full.jsxRootRead inner call q.pos.val)))
       (.Call (.Node .JsxFragment) q (.Jsx (.Root q update))) s := by
   intro inner call
@@ -91,7 +91,7 @@ theorem root_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
         ok (.Call (.Node .JsxElement) q (.Jsx (.Tag q update)), t) := by
       simp [resume, resume_jsx, root_result]
     rw [jump, WP.spec_ok]
-    have linked : Linked (specSource src) t q.context inner := hc.symm ▸ Linked.root t ctx
+    have linked : Linked src.spec t q.context inner := hc.symm ▸ Linked.root t ctx
     apply Delivers.call (Nat.lt_succ_self _) (ih t q (.Node .JsxElement) inner rfl
       (hm.trans (congrArg specMode ext.1.symm)) linked ext.2.1)
     intro r out post
