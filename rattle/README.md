@@ -1496,6 +1496,11 @@ position after the opening brace. The parser checks the closing
 brace before storing the optional keys, then the values. Either
 allocation can fail before the dictionary node is built.
 
+For `parse_dictcomp`, `linked/Comprehension.antt` requires a
+present key before the first clause. The closing brace gates
+allocation of the generators. The resulting node keeps both
+expressions from the initial pair.
+
 `linked/DisplayInput.antt` gives the expression shortcut a recursive
 condition for ordinary tuples, lists and groups. Their elements and
 slice bounds can themselves contain displays. Each descent into an

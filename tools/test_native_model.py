@@ -4110,6 +4110,13 @@ class ImplementationLinks(unittest.TestCase):
                 self.assertEqual("known.parse_for_if_clauses-found.ensures.model level" in term, i >= 4)
                 self.assertEqual("known.add_list-generators.ensures.model" in term, i >= 7)
                 self.assertEqual("known.finish.ensures.model" in term, not suffix)
+        self.assertEqual(proof.count("known.parse_kvpair-found.ensures.model level"), 8)
+        self.assertEqual(proof.count("known.in-Some-value.is"), 5)
+        missing_key = proof.split("parse_dictcomp-returns-else-value-clause-comprehension known =", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("known.in-None-value.is", missing_key)
+        self.assertNotIn("parse_for_if_clauses", missing_key)
+        self.assertEqual(proof.count("known.add_list-generators.ensures.model"), 8)
+        self.assertEqual(proof.count("known.finish.ensures.model"), 4)
 
     def test_comprehension_loop_tracks_the_chosen_target_level_and_requires_progress(self):
         path = "src/parser/comprehension.rt"

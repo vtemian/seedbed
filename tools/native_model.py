@@ -5539,8 +5539,9 @@ def match_statement(target):
 TARGET_LEVEL = ("TargetList", "Enabled")
 
 
-def comprehension_displays(target):
-    finish = "grind only (elt, known.finish.ensures.model)"
+def comprehension_tails(dictionary):
+    finish = ("grind only (elt, key, known.finish.ensures.model)" if dictionary else
+              "grind only (elt, known.finish.ensures.model)")
     stores = native_actions.allocations((("generators", "clauses.value"),), finish,
                                         "known.borrow-parse_for_if_clauses.new",
                                         sources={"clauses": "known.in-Some-found.field-0"})
@@ -5549,13 +5550,28 @@ def comprehension_displays(target):
     for path, term in stores.items():
         exits[path] = close + f"inl (grind default_tactic, {term})))"
     after = {}
+    if dictionary:
+        after["-else-value"] = "(λ x elt. inl (grind only (elt, known.in-None-value.is), (grind default_tactic)))"
     for path, outcome in hit_outcomes(exits, repeat=True).items():
         suffix = "-else-found-2" if path == "-else-found" else path
-        after[suffix] = f"""(λ x elt. (known.borrow-parse_for_if_clauses.new,
-            known.parse_for_if_clauses-found.result, known.parse_for_if_clauses-found.ensures.model level, {outcome}))"""
-    for name, result in (("parse_genexp", "Generator"), ("parse_listcomp", "ListComp"), ("parse_setcomp", "SetComp")):
-        child, lift = ("genexp_element", "element") if name == "parse_genexp" else ("parse_named_expression", "named")
-        item = f"(λ ready. known.{child}-found.ensures.named (clauserun.{lift} level _ _ _ _ ready))"
+        proof = f"""(known.borrow-parse_for_if_clauses.new,
+            known.parse_for_if_clauses-found.result, known.parse_for_if_clauses-found.ensures.model level, {outcome})"""
+        if dictionary:
+            proof = f"inr (known.in-Some-value.field-0, grind only (elt, known.in-Some-value.is), λ k key. {proof})"
+        after[suffix] = f"(λ x elt. {proof})"
+    return after
+
+
+def comprehension_displays(target):
+    for name, result in (("parse_genexp", "Generator"), ("parse_listcomp", "ListComp"),
+                         ("parse_setcomp", "SetComp"), ("parse_dictcomp", "DictComp")):
+        after = comprehension_tails(result == "DictComp")
+        if result == "DictComp":
+            child = "parse_kvpair"
+            item = "known.parse_kvpair-found.ensures.model level"
+        else:
+            child, lift = ("genexp_element", "element") if name == "parse_genexp" else ("parse_named_expression", "named")
+            item = f"(λ ready. known.{child}-found.ensures.named (clauserun.{lift} level _ _ _ _ ready))"
         cases = {"-then-not-at": "(λ p pos. inr (grind default_tactic))"}
         for path, term in child_call(child, after, item).items():
             cases[path] = f"(λ p pos. inl (grind default_tactic, {term}))"
