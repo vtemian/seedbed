@@ -11,6 +11,10 @@ parameter/parameter_check__9.ts	ts	function_declaration.ordinary	parameter_check
 parameter/parameter_check__10.ts	ts	function_declaration.ordinary	parameter_check.rest_optional	pass
 parameter/parameter_check__11.tsx	tsx	function_declaration.ordinary	parameter_check.rest_optional	18:19
 parameter/parameter_check__12.tsx	tsx	function_declaration.ordinary	parameter_check.rest_optional	pass
+parameter/parameter_check__13.ts	ts	function_declaration.ordinary	parameter_check.rest_initializer	14:18
+parameter/parameter_check__14.ts	ts	function_declaration.ordinary	parameter_check.rest_initializer	pass
+parameter/parameter_check__15.tsx	tsx	function_declaration.ordinary	parameter_check.rest_initializer	14:18
+parameter/parameter_check__16.tsx	tsx	function_declaration.ordinary	parameter_check.rest_initializer	pass
 jsx/duplicate_jsx_attribute__1.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	9:10
 jsx/duplicate_jsx_attribute__2.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	pass
 jsx/duplicate_jsx_attribute__3.tsx	tsx	jsx_attribute.expression	duplicateJsxAttribute	29:35
