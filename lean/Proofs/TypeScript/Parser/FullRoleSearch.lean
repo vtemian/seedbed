@@ -18,7 +18,7 @@ inductive Position (n : Full.Node) (role : String) : Option Usize → Prop
 private theorem locate_loop_spec (valid : FieldsOk src x h n)
     (known : roleKey key.val = some role) (i : Usize)
     (earlier : ∀ k < i.val, (n.kind.layout.map Full.Slot.name)[k]? ≠ some role) :
-    locate_loop x h key i ⦃ r => Position n role r ⦄ := by
+    locate_loop i x h key ⦃ r => Position n role r ⦄ := by
   rw [locate_loop]
   apply WP.spec_bind (valid i)
   intro got hg

@@ -35,6 +35,7 @@ theorem check_jsx_check_using (src : Slice U8) {x : SourceFile} {h : Handle} {n 
     exact valid
   obtain ⟨dup, empty⟩ := from_problem env ⟨n, path⟩ p matched
   rcases p with _ | ⟨_ | _, s⟩
+  all_goals simp only [Std.bind_ok]
   all_goals
     apply WP.spec_bind (comma_spec all incoming env path)
     intro span correct

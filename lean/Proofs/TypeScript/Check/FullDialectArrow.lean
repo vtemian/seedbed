@@ -79,7 +79,7 @@ theorem arrow_spec (all : Complete src x) (incoming : At src x h n)
       obtain ⟨p, only⟩ := one_value length
       cases last : m.trailing_comma
       · have clean : vs.trailingComma = false := trailing.symm.trans last
-        simp only [one, last, Bool.not_false, ↓reduceIte]
+        simp only [one, Bool.false_eq_true, ↓reduceIte]
         apply WP.spec_bind (arrow_child all incoming on hit only)
         intro param hp
         cases hp with
@@ -93,7 +93,7 @@ theorem arrow_spec (all : Complete src x) (incoming : At src x h n)
             rfl
           rw [selected]
           exact parameter_spec all present
-      · simp only [one, last, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+      · simp only [one, ↓reduceIte,
           trailing_skip vs (trailing.symm.trans last)]
         exact (WP.spec_ok _).mpr rfl
     · have ne : vs.values.length ≠ 1 := by scalar_tac
