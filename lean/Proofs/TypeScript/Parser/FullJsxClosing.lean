@@ -11,8 +11,8 @@ theorem finish_closing_spec (src : reader.Input) (s t : full.Parser) (q : full.R
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (ext : full.Extends s t) (h32 : U32.max < Usize.max)
     (rel : full.NodeRel (specSource src.src) t p tagNode stop) (lo : left.span.start.val ≤ stop)
-    (tokens : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ specToken left :: inner.tokens) :
+    (tokens : trace.view t.log.entries =
+      trace.view s.log.entries ++ Full.HintReport.atom (specToken left) ++ inner.observed) :
     finish_closing src t q left.span.start p ⦃ r out => full.NodePost (specSource src.src) s r out
       (Full.Read.jsxClosingFinish src.spec ctx q.pos.val (specToken left) (.hit tagNode stop inner)) ⦄ := by
   obtain ⟨rfl, _, child⟩ := rel
@@ -34,7 +34,7 @@ theorem finish_closing_spec (src : reader.Input) (s t : full.Parser) (q : full.R
       simp only [ite_eq_right hr, ↓reduceIte, WP.spec_ok]
       exact ⟨ext, rfl⟩
     simp only [ite_eq_left hr, Bool.false_eq_true, ↓reduceIte]
-    step with trace.Trace.trace_push_spec t.log right ext.2.1 as ⟨r, l, hl⟩
+    step with trace.Trace.push_entries t.log right ext.2.1 as ⟨r, l, hl⟩
     rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp [core.result.Result.Insts.CoreOpsTry.branch,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
@@ -92,7 +92,7 @@ theorem read_jsx_closing_element_spec (src : reader.Input) (s : full.Parser) (q 
       step as ⟨i, hi⟩
       have eq : d = i.val := by scalar_tac
       rw [eq]
-      step with trace.Trace.trace_push_spec s.log left h as ⟨r, l, ht⟩
+      step with trace.Trace.push_entries s.log left h as ⟨r, l, ht⟩
       rcases ht with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, first⟩
       · simp [core.result.Result.Insts.CoreOpsTry.branch,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]

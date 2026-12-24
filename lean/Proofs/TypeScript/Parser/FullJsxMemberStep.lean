@@ -83,7 +83,7 @@ theorem member_step_spec (src : reader.Input) (s : full.Parser) (q : full.Reques
         (Full.Read.jsxMemberSuffix src.spec ctx q.depth.val (specToken dot))) ⦄ := by
   unfold member_step Full.Read.jsxMemberSuffix
   rw [show (specToken dot).span.stop = dot.span.stop.val by rfl]
-  step with trace.Trace.trace_push_spec s.log dot h as ⟨r, log, hl⟩
+  step with trace.Trace.push_entries s.log dot h as ⟨r, log, hl⟩
   rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
   · simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]

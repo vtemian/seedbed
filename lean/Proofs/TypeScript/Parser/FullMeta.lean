@@ -29,8 +29,8 @@ private theorem meta_publish {s t : full.Parser} {src : Source} {ctx : Initial.C
     {key : TokenKind} (hk : key ∈ [TokenKind.kwNew, .kwImport])
     (keyEq : specTokenKind first.kind = key) (grow : full.Extends s t)
     (h32 : U32.max < Usize.max) (pos : Nat) (label : String)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++
-      specToken first :: specToken dot :: tr.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++
+      Full.HintReport.atom (specToken first) ++ Full.HintReport.atom (specToken dot) ++ tr.observed) :
     full.Parser.push t ⟨{ first.span with stop := p.span.stop }, full.project ctx,
         .MetaProperty first.kind p.id⟩ ⦃ r out =>
       full.NodePost src s r out (Full.metaFinish ctx pos label key hk (specToken first)
@@ -78,14 +78,14 @@ private theorem meta_tail_spec (src : reader.Input) (s : full.Parser) (q : full.
       show (specToken dot).kind = specTokenKind dot.kind by rfl]
     by_cases hd : specTokenKind dot.kind = .dot
     · simp only [ite_eq_left hd]
-      step with trace.Trace.trace_push_spec s.log first h as ⟨r, l, hl⟩
+      step with trace.Trace.push_entries s.log first h as ⟨r, l, hl⟩
       rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
       · simp [core.result.Result.Insts.CoreOpsTry.branch,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
       simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
       have ext := full.Extends.append_log (s := s) hv ht
-      step with trace.Trace.trace_push_spec l dot hv as ⟨r, l', hl⟩
+      step with trace.Trace.push_entries l dot hv as ⟨r, l', hl⟩
       rcases hl with ⟨rfl, heq, hmax⟩ | ⟨rfl, hv', _, ht'⟩
       · subst l'
         simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
