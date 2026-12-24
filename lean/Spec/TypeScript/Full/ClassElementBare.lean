@@ -1,18 +1,9 @@
+import Spec.TypeScript.Full.ClassBare
 import Spec.TypeScript.Full.ClassElementRun
 
 namespace Spec.TypeScript.Full
 
 open Initial
-
-def bareClassElement : Node → Bool
-  | .mk _ .classStaticBlockDeclaration (.optionalMany none _) _
-  | .mk _ .«constructor» (.optionalMany none _) _
-  | .mk _ .methodDeclaration (.optionalMany none _) _
-  | .mk _ .propertyDeclaration (.optionalMany none _) _
-  | .mk _ .indexSignature (.optionalMany none _) _
-  | .mk _ .getAccessor (.optionalMany none _) _
-  | .mk _ .setAccessor (.optionalMany none _) _ => true
-  | _ => false
 
 theorem bareClassElement_span {n : Node} (h : bareClassElement n = true) (mods : Items Node) :
     (applyClassModifiers mods n).span = modifiedSpan mods n.span := by

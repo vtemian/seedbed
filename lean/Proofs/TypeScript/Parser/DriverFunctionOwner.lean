@@ -1,5 +1,6 @@
 import Proofs.TypeScript.Parser.DriverSignatureFinish
 import Proofs.TypeScript.Parser.FullCheckedStop
+import Spec.TypeScript.Full.ClassConstructorRun
 import Spec.TypeScript.Full.FunctionRun
 open Aeneas Aeneas.Std Result
 

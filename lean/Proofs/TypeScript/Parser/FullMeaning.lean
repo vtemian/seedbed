@@ -7,7 +7,7 @@ import Spec.TypeScript.Full.Operator
 import Spec.TypeScript.Full.Rules.Arrow
 import Spec.TypeScript.Full.Rules.ImportClause
 import Spec.TypeScript.Full.TypeKeywordEval
-import Spec.TypeScript.Full.ClassElementBare
+import Spec.TypeScript.Full.ClassBare
 import Spec.TypeScript.Full.TypeMemberRun
 import Spec.TypeScript.Full.TypePrefixOp
 open Aeneas Aeneas.Std
