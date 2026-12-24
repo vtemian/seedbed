@@ -1,6 +1,6 @@
 use crate::error::ParseError;
 use crate::parser::full::{JsxEntry, Kind, Node, Parsed, Parser, Request};
-use crate::scanner::scan;
+use crate::parser::reader::{Input, scan};
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 
@@ -13,7 +13,7 @@ pub(super) fn entry_goal(entry: JsxEntry) -> Goal {
 }
 
 fn delimiter(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     closing: bool,
@@ -71,12 +71,28 @@ fn delimiter(
     })
 }
 
+pub(super) fn read_jsx_opening_fragment(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    delimiter(src, state, request, false)
+}
+
+pub(super) fn read_jsx_closing_fragment(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    delimiter(src, state, request, true)
+}
+
 pub fn parse_jsx_opening_fragment(
     src: &[u8],
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    delimiter(src, state, request, false)
+    read_jsx_opening_fragment(Input { src, entry: None }, state, request)
 }
 
 pub fn parse_jsx_closing_fragment(
@@ -84,7 +100,7 @@ pub fn parse_jsx_closing_fragment(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
-    delimiter(src, state, request, true)
+    read_jsx_closing_fragment(Input { src, entry: None }, state, request)
 }
 
 #[cfg(test)]
@@ -214,5 +230,48 @@ mod tests {
             }))
         ));
         assert_eq!(state.log.checkpoint(), 0);
+    }
+
+    #[test]
+    fn logical_delimiters_preserve_child_text_and_skip_stars_between_angles() {
+        let src = super::Input {
+            src: b"T\n* <\n* >==",
+            entry: Some(0),
+        };
+        let mut state = Parser::empty(Mode::Tsx);
+        let mut q = request(JsxEntry::Child);
+        q.pos = 1;
+        assert!(matches!(
+            super::read_jsx_opening_fragment(src, &mut state, q),
+            Err(ParseError::Miss)
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
+        q.context.jsx_entry = JsxEntry::Expression;
+        assert!(matches!(
+            parse_jsx_opening_fragment(src.src, &mut state, q),
+            Err(ParseError::Miss)
+        ));
+        let Ok(item) = super::read_jsx_opening_fragment(src, &mut state, q) else {
+            panic!("expected logical JSX tokens")
+        };
+        assert_eq!((item.span.start, item.span.stop), (4, 9));
+        assert_eq!(state.log.checkpoint(), 2);
+        let left = state.log.token(0).unwrap();
+        assert!(matches!(left.goal, Goal::Normal));
+        assert!(left.preceding_line_break());
+        let right = state.log.token(1).unwrap();
+        assert!(matches!(right.goal, Goal::JsxTag));
+        assert!(right.preceding_line_break());
+        let close = super::Input {
+            src: b"T</\n* >==",
+            entry: Some(0),
+        };
+        let Ok(end) = super::read_jsx_closing_fragment(close, &mut state, q) else {
+            panic!("expected closing fragment")
+        };
+        assert_eq!((end.span.start, end.span.stop), (1, 7));
+        assert_eq!(state.log.checkpoint(), 4);
+        assert!(matches!(state.log.token(2).unwrap().goal, Goal::JsxChild));
+        assert!(matches!(state.log.token(3).unwrap().goal, Goal::JsxTag));
     }
 }
