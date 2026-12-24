@@ -10,7 +10,7 @@ theorem firstBreak_next (src : Source) {start stop : Nat} (lt : start < stop) :
       if (lineTerminator src start).isSome then some start else firstBreak src (start + 1) stop := by
   rw [firstBreak, show stop - start = (stop - (start + 1)) + 1 by grind, List.range'_succ,
     List.find?_cons]
-  rfl
+  cases (lineTerminator src start).isSome <;> rfl
 
 theorem firstBreak_end (src : Source) {start stop : Nat} (le : stop ≤ start) :
     firstBreak src start stop = none := by
@@ -58,7 +58,7 @@ theorem operandSpan_eq (env : CheckEnv) (n : Node) :
     operandSpan env n = read env n (route n.kind) := by
   unfold operandSpan
   generalize n.kind = k
-  cases k <;> rfl
+  cases k <;> first | rfl | simp only [route, read, named]; cases n.atRole "name" <;> rfl
 
 def Layout (k : Kind) : Route → Prop
   | .function => k = .functionExpression
