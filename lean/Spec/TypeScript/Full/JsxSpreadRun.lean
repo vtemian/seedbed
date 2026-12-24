@@ -26,12 +26,6 @@ def jsxSpreadHead (src : Source) (ctx : Context) (call : Call Value)
 
 variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
 
-private theorem spread_body {α : Type} (pos origin : Nat) (v : α) :
-    cutReply origin (bindReply (jsxSpreadRead src ctx call pos) fun e q => .hit (v, e) q {}) =
-      bindReply (jsxSpreadRead src ctx call pos) fun e q => .hit (v, e) q {} := by
-  rw [import_cut_bind, import_cut_stable _ _ jsxSpreadRead_committed]
-  rfl
-
 private theorem dots_after_left {p : Nat} {t : Token} {tr : Derivation}
     (hit : jsxLeft src ctx pos true = .hit t p tr) :
     cutReply p (importToken src ctx p .ellipsis) = importToken src ctx p .ellipsis := by
@@ -66,7 +60,7 @@ theorem run_incremental_jsx_spread_attribute (d : Nat) (on : extra .jsx_spread_a
     eval_importToken (by decide : TokenKind.leftBrace ≠ .eof),
     eval_importRequired (by decide : TokenKind.ellipsis ≠ .eof),
     eval_importRequired (by decide : TokenKind.rightBrace ≠ .eof),
-    spread_body, import_cut_bind, import_cut_required,
+    import_cut_hit, import_cut_bind, import_cut_required,
     import_cut_stable _ _ jsxSpreadRead_committed, bindReply_assoc, bindReply_pure]
   rfl
 
@@ -82,13 +76,14 @@ theorem run_incremental_jsx_spread_child (d : Nat) (on : extra .jsx_spread_child
   by_cases hm : ctx.mode = .tsx
   case neg => simp [enabled, Rule.alts, group, hm]
   rw [ite_eq_left (by simp [enabled, Rule.alts, group, hm]), ite_eq_left hm]
-  simp only [eval_importMap, Form.delimited, eval_jsxSpreadLeft, eval_map, eval_seq, eval_cut,
+  rw [eval_importMap, Form.delimited, eval_map, eval_seq, eval_jsxSpreadLeft]
+  simp only [eval_importMap, eval_seq, eval_cut,
     tokenNode, eval_jsxSpreadOperand, eval_importToken (by decide : TokenKind.ellipsis ≠ .eof),
     eval_importRequired (by decide : TokenKind.rightBrace ≠ .eof),
-    spread_body, import_cut_bind, import_cut_required,
+    import_cut_hit, import_cut_bind, import_cut_required,
     import_cut_stable _ _ jsxSpreadRead_committed, bindReply_assoc, bindReply_pure]
   cases h : jsxLeft src ctx pos true with
   | fail => rfl
-  | hit => rw [dots_after_left h]; rfl
+  | hit => rw [import_bind_hit, dots_after_left h, import_bind_hit]; rfl
 
 end Spec.TypeScript.Full

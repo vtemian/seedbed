@@ -55,7 +55,7 @@ private theorem negativeSpread :
   rw [eval_negative, eval, eval, eval, eval, tok, jsxDotsAhead]
   by_cases h : (ctx.flags.jsxEntry.goal == .jsxChild) = true
   case neg => simp [h, negativeReply]
-  simp only [ite_eq_left h, h, Bool.true_and, eval]
+  simp only [h, Bool.true_and, eval, ↓reduceIte]
   cases scan src pos .normal ctx.mode with
   | error => rfl
   | ok t =>
@@ -105,7 +105,8 @@ theorem run_incremental_jsx_expression (d : Nat) (on : extra .jsx_expression = t
   by_cases hm : ctx.mode = .tsx
   case neg => simp [enabled, Rule.alts, group, hm]
   rw [ite_eq_left (by simp [enabled, Rule.alts, group, hm]), ite_eq_left hm]
-  simp only [eval_importMap, Form.delimited, eval_jsxContainerLeft, eval_map, eval_seq, eval_cut,
+  rw [eval_importMap, Form.delimited, eval_map, eval_seq, eval_jsxContainerLeft]
+  simp only [eval_seq, eval_cut,
     eval_opt, eval_within, eval_ref, jsxOpt_uncut, eval_importRequired
       (by decide : TokenKind.rightBrace ≠ .eof), import_cut_required, bindReply_assoc, bindReply_pure]
   rfl

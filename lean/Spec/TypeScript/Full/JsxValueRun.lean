@@ -69,7 +69,9 @@ theorem run_incremental_jsx_attribute_value (d : Nat) (on : extra .jsx_attribute
   change eval src (run (incremental extra) src d) ctx pos jsxAttributeValue = _
   unfold jsxAttributeValue stringLeaf Leaf.form
   by_cases hm : ctx.mode = .tsx
-  case neg => simp [eval_choice, eval_tag, enabled, Rule.alts, group, hm, choiceReply]
+  case neg =>
+    simp only [eval_choice, eval_tag]
+    simp [enabled, Rule.alts, group, hm, choiceReply]
   simp only [eval_choice, eval_tag, eval_ref, eval_mapWithContext, eval_jsxToken
     (by decide : TokenKind.stringLiteral ≠ .eof), jsxValueRead, jsxToken, jsxContinue]
   simp [enabled, Rule.alts, group, hm]
@@ -85,13 +87,15 @@ theorem run_incremental_jsx_child (d : Nat) (on : extra .jsx_child = true) :
   change eval src (run (incremental extra) src d) ctx pos jsxChild = _
   unfold jsxChild jsxTextChild
   by_cases hm : ctx.mode = .tsx
-  case neg => simp [eval_choice, eval_tag, enabled, Rule.alts, group, hm, choiceReply]
+  case neg =>
+    simp only [eval_choice, eval_tag]
+    simp [enabled, Rule.alts, group, hm, choiceReply]
   simp only [eval_choice, eval_tag, eval_ref, eval_mapWithContext, eval_jsxStartAt,
     eval_jsxToken (by decide : TokenKind.jsxText ≠ .eof),
     eval_jsxToken (by decide : TokenKind.jsxTextAllWhiteSpaces ≠ .eof), jsxChildRead,
     jsxToken, jsxContinue]
   simp [enabled, Rule.alts, group, hm]
-  by_cases goal : (ctx.flags.jsxEntry.goal == .jsxChild) = true
+  by_cases goal : ctx.flags.jsxEntry.goal = .jsxChild
   case neg => simp only [ite_eq_right goal]; rfl
   simp only [ite_eq_left goal]
   cases scan src pos .jsxChild .tsx with
