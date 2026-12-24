@@ -28,7 +28,8 @@ theorem run_incremental_module_block {src : Source} {ctx : Context} {pos : Nat}
   simp only [eval_importMap, Form.delimited, eval_map, eval_seq, eval_cut, eval_ref,
     eval_importToken (by decide : TokenKind.leftBrace ≠ .eof),
     eval_importRequired (by decide : TokenKind.rightBrace ≠ .eof),
-    import_cut_bind, import_cut_hit, import_cut_required, bindReply_assoc,
-    bindReply_pure, moduleBlockReply, moduleBlockClose, Enclosed.span, moduleBlockNode]
+    import_cut_required, bindReply_assoc,
+    bindReply_pure, moduleBlockReply, Enclosed.span]
+  rfl
 
 end Spec.TypeScript.Full

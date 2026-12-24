@@ -41,7 +41,7 @@ theorem namespaceRest_committed :
     | error => simp [prependReply]
     | ok t =>
       by_cases hl : t.kind = .leftBrace
-      · rw [ite_eq_left hl]
+      · simp only [ite_eq_left hl]
         cases call .module_block ctx q with
         | fail why => cases why <;> simp [cutReply, bindReply, prependReply]
         | hit => simp [cutReply, bindReply, prependReply]
