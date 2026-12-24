@@ -133,7 +133,7 @@ pub(super) fn after_parameter(state: &mut Parser, lead: Opening, pos: usize, rep
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule};
 
@@ -395,7 +395,7 @@ mod tail_tests {
         assert!(probe_incremental(src, &mut s, q, id).is_ok());
         q.pos = 1;
         assert!(matches!(
-            probe_incremental(src, &mut s, q, MAPPED),
+            suspend_declaration(src, &mut s, q, MAPPED),
             Err(StageError::Pending(Rule::Node(
                 NodeRule::ExportedDeclaration
             )))

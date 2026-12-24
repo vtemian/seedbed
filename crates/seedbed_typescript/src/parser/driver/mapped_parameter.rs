@@ -107,7 +107,7 @@ pub(super) fn remap(src: &[u8], state: &mut Parser, q: Request) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule};
 
@@ -227,7 +227,7 @@ mod tests {
             assert!(probe_incremental(src, &mut s, q, id).is_ok());
             q.pos = 1;
             assert!(matches!(
-                probe_incremental(src, &mut s, q, rule),
+                suspend_declaration(src, &mut s, q, rule),
                 Err(StageError::Pending(Rule::Node(
                     NodeRule::ExportedDeclaration
                 )))

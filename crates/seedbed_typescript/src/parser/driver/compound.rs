@@ -203,7 +203,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request, form: Form) 
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
@@ -319,7 +319,7 @@ mod tests {
             assert!(probe_incremental(src, &mut state, request(1, false), name).is_ok());
             let mut q = request(64, true);
             q.pos = 1;
-            let result = probe_incremental(src, &mut state, q, rule);
+            let result = suspend_declaration(src, &mut state, q, rule);
             assert!(matches!(
                 result,
                 Err(StageError::Pending(Rule::Node(
