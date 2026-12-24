@@ -99,7 +99,7 @@ parse_type	composition	derivation=Types.EntryMode,grammar=Unions.Derive,run=Link
 type_expression	composition	start=Types.Dispatch,derivation=Unions.Derive,compiler=TypeResult.Body	TypeExpressionDriver.total
 parse_union	composition	derivation=Unions.Union,compiler=UnionAgreement.Disjunction,choice=SeriesAgreement.Union	UnionDriver.total
 parse_intersection	composition	derivation=Unions.Intersection,compiler=UnionAgreement.Conjunction,choice=SeriesAgreement.Intersection	UnionDriver.intersection
-parse_constituent	composition	derivation=Unions.Constituent	UnionDriver.constituent
+parse_constituent	composition	derivation=Unions.Constituent,choice=ConstituentAgreement.Meaning	UnionDriver.constituent
 parse_index_type	composition	derivation=Links.Index,compiler=TypeAgreement.Index	TypeSuffixDriver.index
 infer_bound	composition	derivation=Links.InferBound,compiler=InferAgreement.Meaning	InferDriver.bound
 parse_infer	composition	derivation=Links.Infer,compiler=TypeAgreement.Inference	InferDriver.total

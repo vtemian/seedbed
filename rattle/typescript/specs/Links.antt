@@ -1374,6 +1374,12 @@ pub union-run : {mode : Bool} {a b : Parser} {r : Step} → joins.Union BaseType
 union-run d =
     (union-syntax d, supply (UnionCalls (union-syntax d)) (union-children d))
 
+pub constituent-run : {mode outer inner : Bool} {a b : Parser} {r : Step} →
+    joins.Constituent BaseType mode outer inner a b r →
+    (d : joins.Constituent BaseSyntax mode outer inner a b r) × ((g : Goal) → Need (ConstituentCalls d) g → Run g)
+constituent-run d =
+    (constituent-syntax d, supply (ConstituentCalls (constituent-syntax d)) (constituent-children d))
+
 pub intersection-run : {mode union : Bool} {a b : Parser} {r : Step} → joins.Intersection BaseType mode union a b r →
     (d : joins.Intersection BaseSyntax mode union a b r) ×
     ((g : Goal) → Need (SeparatedCalls (λ _ _ _ _ item. ConstituentCalls item) d) g → Run g)

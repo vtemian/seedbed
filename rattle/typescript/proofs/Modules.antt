@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.ConstituentAgreement 256 as constituent-test
 use Rattle.seedbed_typescript.specs.SeriesAgreement 256 as series-test
 use Rattle.seedbed_typescript.specs.InferAgreement 256 as infer-test
 use Rattle.seedbed_typescript.specs.Modules as m
@@ -856,3 +857,23 @@ pub parser-types-parse_intersection-returns-clause-choice :
     needs.parser-types-parse_intersection-returns-clause-choice-goal
 parser-types-parse_intersection-returns-clause-choice known =
     series-test.intersection.0 (links.intersection-run (parser-types-parse_intersection-returns-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-then-function_type-clause-choice :
+    needs.parser-types-parse_constituent-returns-then-function_type-clause-choice-goal
+parser-types-parse_constituent-returns-then-function_type-clause-choice known =
+    constituent-test.forward (links.constituent-run (parser-types-parse_constituent-returns-then-function_type-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-then-nth-eq105-clause-choice :
+    needs.parser-types-parse_constituent-returns-then-nth-eq105-clause-choice-goal
+parser-types-parse_constituent-returns-then-nth-eq105-clause-choice known =
+    constituent-test.forward (links.constituent-run (parser-types-parse_constituent-returns-then-nth-eq105-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-clause-choice :
+    needs.parser-types-parse_constituent-returns-clause-choice-goal
+parser-types-parse_constituent-returns-clause-choice known =
+    constituent-test.forward (links.constituent-run (parser-types-parse_constituent-returns-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-in_err-function_type-clause-choice :
+    needs.parser-types-parse_constituent-returns-in_err-function_type-clause-choice-goal
+parser-types-parse_constituent-returns-in_err-function_type-clause-choice known =
+    constituent-test.forward (links.constituent-run (parser-types-parse_constituent-returns-in_err-function_type-clause-derivation known))

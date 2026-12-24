@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.ConstituentAgreement as constituent_test };
 ghost { use Rattle.seedbed_typescript.specs.SeriesAgreement as series_test };
 ghost { use Rattle.seedbed_typescript.specs.InferAgreement as infer_test };
 ghost { use Rattle.seedbed_typescript.specs.TypeProduction as type_production };
@@ -533,6 +534,7 @@ fn parse_intersection(p: &mut Parser, conditional: bool, union: bool) -> Step
 #[total]
 fn parse_constituent(p: &mut Parser, conditional: bool, union: bool, intersection: bool) -> Step
     ensures derivation { joins.Constituent links.BaseType conditional union intersection p.old p.new result }
+    ensures choice { constituent_test.Meaning 256 conditional union intersection p.old p.new result }
     ensures form { result ≡ Ok tt → expr.Builds ty.Operand p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
