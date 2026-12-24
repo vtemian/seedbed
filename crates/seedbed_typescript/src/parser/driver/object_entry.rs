@@ -3,8 +3,8 @@ use super::{Frame, Reply, SignatureFrame, Step, failed, object_data, object_func
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Items, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::token::Goal;
 
 pub(super) enum Candidate {
@@ -25,7 +25,7 @@ pub(super) struct Start {
 }
 
 pub(super) fn after_groups(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     inner: Request,
     entry: &Start,
@@ -44,7 +44,7 @@ pub(super) fn after_groups(
     }
 }
 
-fn begin(src: &[u8], state: &mut Parser, q: Request, origin: Origin) -> Step {
+fn begin(src: Input<'_>, state: &mut Parser, q: Request, origin: Origin) -> Step {
     let saved = state.log.checkpoint();
     let grouped = matches!(origin, Origin::Data(_)) || q.context.class_member.is_none();
     let entry = Start { saved, origin };
@@ -59,18 +59,18 @@ fn begin(src: &[u8], state: &mut Parser, q: Request, origin: Origin) -> Step {
     }
 }
 
-pub(super) fn accessor(src: &[u8], state: &mut Parser, q: Request, getter: bool) -> Step {
+pub(super) fn accessor(src: Input<'_>, state: &mut Parser, q: Request, getter: bool) -> Step {
     begin(src, state, q, Origin::Accessor(getter))
 }
 
-pub(super) fn method(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn method(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(first) => begin(src, state, q, Origin::Method(first.span.start)),
         Err(e) => failed(ParseError::Lexical(e)),
     }
 }
 
-fn data(src: &[u8], state: &mut Parser, q: Request) -> Step {
+fn data(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(first) => begin(src, state, q, Origin::Data(first.span.start)),
         Err(e) => failed(ParseError::Lexical(e)),
@@ -97,7 +97,7 @@ pub(super) fn fallback(q: Request) -> Step {
 }
 
 pub(super) fn after_member(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
     candidate: &Candidate,

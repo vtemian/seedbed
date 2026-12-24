@@ -6,9 +6,9 @@ use super::{
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Items, Parsed, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -50,7 +50,7 @@ fn accessor_start(state: &Parser, mods: &Option<Items>, pos: usize) -> usize {
 }
 
 pub(super) fn accessor(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
     head: (usize, bool),
@@ -100,7 +100,7 @@ fn is_async(state: &Parser, q: Request, mods: &Option<Items>) -> bool {
 }
 
 pub(super) fn method(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
     head: (usize, usize),
@@ -131,7 +131,7 @@ pub(super) fn method(
     })
 }
 
-fn after_name(src: &[u8], state: &mut Parser, lead: Lead, key: Parsed) -> Step {
+fn after_name(src: Input<'_>, state: &mut Parser, lead: Lead, key: Parsed) -> Step {
     let q = lead.q;
     match lead.form {
         Form::Accessor(getter) => function_signature::types(Key {
@@ -177,7 +177,7 @@ fn after_name(src: &[u8], state: &mut Parser, lead: Lead, key: Parsed) -> Step {
     }
 }
 
-pub(super) fn resume(src: &[u8], state: &mut Parser, lead: Lead, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_>, state: &mut Parser, lead: Lead, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(n)) => after_name(src, state, lead, n),
         Err(StageError::Parse(ParseError::Miss)) => {

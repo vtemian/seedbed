@@ -4,8 +4,8 @@ use super::{
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Items, Kind, Node, ObjectField, Parsed, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
@@ -88,7 +88,7 @@ fn operand(
     )
 }
 
-fn finish_key(src: &[u8], state: &mut Parser, lead: Lead, short: bool, key: Parsed) -> Step {
+fn finish_key(src: Input<'_>, state: &mut Parser, lead: Lead, short: bool, key: Parsed) -> Step {
     let marks = match object_marks::read(src, state, key.span.stop, true) {
         Ok(marks) => marks,
         Err(e) => return failed(e),
@@ -129,7 +129,7 @@ fn finish_key(src: &[u8], state: &mut Parser, lead: Lead, short: bool, key: Pars
 }
 
 pub(super) fn after_key(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     lead: Lead,
     short: bool,

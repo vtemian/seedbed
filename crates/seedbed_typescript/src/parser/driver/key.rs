@@ -3,8 +3,8 @@ use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -35,7 +35,7 @@ fn property_literal(kind: TokenKind, braced: bool) -> Option<Kind> {
     }
 }
 
-pub(super) fn property_name(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+pub(super) fn property_name(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
     let item = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -53,7 +53,7 @@ pub(super) fn property_name(src: &[u8], state: &mut Parser, inner: Request) -> S
     }
 }
 
-pub(super) fn bracket(src: &[u8], state: &mut Parser, inner: Request, form: Form) -> Step {
+pub(super) fn bracket(src: Input<'_>, state: &mut Parser, inner: Request, form: Form) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -85,7 +85,7 @@ pub(super) fn bracket(src: &[u8], state: &mut Parser, inner: Request, form: Form
     )
 }
 
-fn close(src: &[u8], state: &mut Parser, head: &Head, child: cursor::Read) -> Step {
+fn close(src: Input<'_>, state: &mut Parser, head: &Head, child: cursor::Read) -> Step {
     let offset = child.stop;
     let right = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -118,7 +118,7 @@ fn close(src: &[u8], state: &mut Parser, head: &Head, child: cursor::Read) -> St
     }
 }
 
-pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_>, state: &mut Parser, head: &Head, reply: Reply) -> Step {
     match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(child) => close(src, state, head, child),
@@ -136,9 +136,14 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, head: &Head, reply: Reply) 
 }
 
 #[cfg(test)]
+pub(super) fn bracket_plain(src: &[u8], state: &mut Parser, inner: Request, form: Form) -> Step {
+    bracket(Input { src, entry: None }, state, inner, form)
+}
+
+#[cfg(test)]
 mod tests {
-    use super::super::{probe_incremental, resume, suspend_declaration};
-    use super::{Form, NodeRule, Rule, Step, bracket};
+    use super::super::{probe_incremental, resume_plain as resume, suspend_declaration};
+    use super::{Form, NodeRule, Rule, Step, bracket_plain as bracket};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, ParseError, TokenKind};
     use core::mem::discriminant;
