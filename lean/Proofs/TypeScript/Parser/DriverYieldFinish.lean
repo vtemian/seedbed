@@ -70,7 +70,7 @@ private theorem finish_hit {v : Full.Node} {p : cursor.Read} {tr : Initial.Deriv
       exact tokens
 
 theorem finish_spec {start : Nat} (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (ht : t.log.entries = s.log.entries ++ (keyword :: star.toList))
+    (ht : t.log.entries = s.log.entries ++ (keyword :: star.toList).map trace.blank)
     (bounds : ∀ x, star = some x →
       x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length)
     (lo : keyword.span.start.val ≤ start) (lower : pos ≤ start)

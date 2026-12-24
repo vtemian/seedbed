@@ -72,7 +72,8 @@ theorem optional_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
         · exact Delivers.done ⟨ext.trans grow, Or.inl size⟩
         apply Delivers.done
         refine ⟨ext.trans grow, _, _, _, rfl, built, ?_⟩
-        rw [same]
-        exact seen
+        have quiet := Initial.Derivation.observed_suffix tr .optional_type "question"
+          child.stop.val child.stop.val (by decide) (by decide)
+        simpa [same, quiet] using seen
 
 end seedbed_typescript.parser.driver.tuple

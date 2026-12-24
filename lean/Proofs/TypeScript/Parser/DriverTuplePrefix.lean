@@ -107,6 +107,7 @@ theorem prefix_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       hn.2.2.grow last.2.2.1, hq, ?_⟩
     cases hl : l.dots <;> simp only [head, Label.decode, hl, firstPos] <;> rfl
   · intro stop
-    simp [ht, tq, tn, td, Full.TupleLabel.prefix, Label.decode]
+    cases dots : l.dots <;> cases ask : l.question <;>
+      simp [ht, tq, tn, td, Full.TupleLabel.prefix, Label.decode, dots, ask]
 
 end seedbed_typescript.parser.driver.tuple_label

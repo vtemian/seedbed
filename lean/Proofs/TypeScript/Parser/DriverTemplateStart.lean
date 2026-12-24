@@ -85,7 +85,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f 
         rfl
       step with primary.record_spec (x := x) (marks :=
         [⟨rule.decode (.Node f.rule), "literal", q.pos.val, x.span.stop.val⟩]) h h32 decode rfl
-        as ⟨r, out, answer⟩
+        (by cases f <;> rfl) as ⟨r, out, answer⟩
       obtain ⟨ext, post⟩ := answer
       cases r with
       | Err e =>
@@ -139,6 +139,6 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f 
         h h32 ih hm hc rfl rfl ext valid left rfl rel.2.2 tokens (Nat.lt_succ_self _)
       simp only [list.begin_eq, next_span_eq, Std.bind_ok, WP.spec_ok]
       exact rest.mono fun _ _ result => dispatch.StagePost.tagged result
-        (rule.decode (.Node f.rule)) "substituted" q.pos.val
+        (rule.decode (.Node f.rule)) "substituted" q.pos.val (by cases f <;> decide)
 
 end seedbed_typescript.parser.driver.template

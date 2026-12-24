@@ -33,8 +33,9 @@ theorem after_child_spec (src : reader.Input) (s t : full.Parser) (f : Flavor) (
     simp only [after_child, unpacked, Std.bind_ok]
     let first := { tr with marks :=
       ⟨rule.decode (.Node f.spanRule), f.target.childLabel, pos, p.stop.val⟩ :: tr.marks }
+    have quiet : first.observed = tr.observed := by cases f <;> rfl
     exact continuation_spec src s t f ctx p value first depth
-      (hm.trans (congrArg specMode ext.1.symm)) h32 ext valid.node_rel valid.gap tokens
+      (hm.trans (congrArg specMode ext.1.symm)) h32 ext valid.node_rel valid.gap (by rw [quiet, tokens])
 
 theorem span_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f : Flavor)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)

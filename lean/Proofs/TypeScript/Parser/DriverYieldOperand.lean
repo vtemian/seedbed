@@ -10,7 +10,7 @@ theorem call_operand (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (keyword : token.Token) (star : Option token.Token)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (ext : full.Extends s t) (ht : t.log.entries = s.log.entries ++ (keyword :: star.toList))
+    (ext : full.Extends s t) (ht : t.log.entries = s.log.entries ++ (keyword :: star.toList).map trace.blank)
     (hk : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken keyword))
     (hs : ∀ x, star = some x → Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes keyword.span.stop.val .normal = .ok (specToken x)) :
     let cursor := (star.getD keyword).span.stop
