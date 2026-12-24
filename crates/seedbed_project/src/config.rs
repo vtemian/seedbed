@@ -7,6 +7,7 @@ use toml::de::DeTable;
 use crate::discover::{excludes, excludes_something};
 use crate::error::ProjectError;
 use crate::files::read_text;
+use crate::pattern::PathPattern;
 
 mod table;
 mod version;
@@ -18,9 +19,9 @@ pub use version::PythonVersion;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Owners {
-    pub sql: Vec<String>,
-    pub processes: Vec<String>,
-    pub shared: Vec<String>,
+    pub sql: Vec<PathPattern>,
+    pub processes: Vec<PathPattern>,
+    pub shared: Vec<PathPattern>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -48,9 +49,9 @@ pub struct Contract {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Config {
-    pub source: Vec<String>,
-    pub tests: Vec<String>,
-    pub scripts: Vec<String>,
+    pub source: Vec<PathPattern>,
+    pub tests: Vec<PathPattern>,
+    pub scripts: Vec<PathPattern>,
     pub exclude: Vec<String>,
     pub owners: Owners,
     pub contracts: Vec<Contract>,
@@ -94,9 +95,9 @@ impl Config {
             "source", "tests", "scripts", "exclude", "owners", "imports", "allow",
         ])?;
         let config = Self {
-            source: roots(&seedbed, "source")?,
-            tests: roots(&seedbed, "tests")?,
-            scripts: roots(&seedbed, "scripts")?,
+            source: paths(&seedbed, "source")?,
+            tests: paths(&seedbed, "tests")?,
+            scripts: paths(&seedbed, "scripts")?,
             exclude: exclude(&seedbed)?,
             owners: owners(&seedbed)?,
             contracts: contracts(&seedbed)?,
@@ -108,11 +109,12 @@ impl Config {
     }
 
     fn check_roots(&self) -> Result<(), ProjectError> {
-        let mut roots: Vec<&String> = self
+        let mut roots: Vec<&str> = self
             .source
             .iter()
             .chain(&self.tests)
             .chain(&self.scripts)
+            .map(PathPattern::as_str)
             .collect();
         if roots.is_empty() {
             return Err(ProjectError::NoRoots);
@@ -124,39 +126,28 @@ impl Config {
             .find(|(root, next)| root == next);
         match repeated {
             Some((root, _)) => Err(ProjectError::RepeatedRoot {
-                root: (*root).clone(),
+                root: (*root).to_owned(),
             }),
             None => Ok(()),
         }
     }
 }
 
-fn roots(seedbed: &Table<'_>, key: &str) -> Result<Vec<String>, ProjectError> {
-    let listed = seedbed.strings(key)?.unwrap_or_default();
+fn paths(table: &Table<'_>, key: &str) -> Result<Vec<PathPattern>, ProjectError> {
+    let listed = table.strings(key)?.unwrap_or_default();
     listed
         .iter()
-        .map(|root| {
-            normalised(root)
-                .ok_or_else(|| seedbed.invalid(key, root, "is not a path inside the project"))
+        .map(|entry| {
+            PathPattern::new(entry).ok_or_else(|| table.invalid(key, entry, refusal(entry)))
         })
         .collect()
 }
 
-fn normalised(root: &str) -> Option<String> {
-    if root.is_empty() || root.starts_with('/') {
-        return None;
+fn refusal(entry: &str) -> &'static str {
+    if entry.contains(['*', '?']) {
+        return "is not a pattern of paths inside the project";
     }
-    let parts: Vec<&str> = root
-        .split('/')
-        .filter(|part| !part.is_empty() && *part != ".")
-        .collect();
-    if parts.contains(&"..") {
-        return None;
-    }
-    if parts.is_empty() {
-        return Some(".".to_owned());
-    }
-    Some(parts.join("/"))
+    "is not a path inside the project"
 }
 
 fn exclude(seedbed: &Table<'_>) -> Result<Vec<String>, ProjectError> {
@@ -194,9 +185,9 @@ fn owners(seedbed: &Table<'_>) -> Result<Owners, ProjectError> {
     };
     table.allow_only(&["sql", "processes", "shared"])?;
     Ok(Owners {
-        sql: table.strings("sql")?.unwrap_or_default(),
-        processes: table.strings("processes")?.unwrap_or_default(),
-        shared: table.strings("shared")?.unwrap_or_default(),
+        sql: paths(&table, "sql")?,
+        processes: paths(&table, "processes")?,
+        shared: paths(&table, "shared")?,
     })
 }
 

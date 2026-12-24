@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use seedbed_project::{Config, SourceFile, contains};
+use seedbed_project::{Config, PathPattern, SourceFile, contains, unmatched_pattern};
 use seedbed_rules::{Check, Diagnostic, Report, Rule, Runner};
 
 use crate::failure::Failure;
@@ -104,9 +104,9 @@ pub(crate) fn analyse(
         config: &config,
     };
     let selection = project.select(&files, paths)?;
-    let partial = !paths.is_empty() && !project.covers_every_root(&selection.named);
-    if !partial && files.is_empty() {
-        return Err(no_python_file(root, &config));
+    let partial = !paths.is_empty() && !project.covers_every_root(&files, &selection);
+    if !partial {
+        refuse_missing_files(root, &config, &files)?;
     }
     if partial {
         files.retain(|file| selection.wanted.contains(&file.path));
@@ -134,13 +134,20 @@ pub(crate) fn analyse(
     })
 }
 
-fn no_python_file(root: &Path, config: &Config) -> Failure {
-    let why = if seedbed_project::hidden_by_ignores(root, config) {
+fn refuse_missing_files(root: &Path, config: &Config, files: &[SourceFile]) -> Result<(), Failure> {
+    let hidden = files.is_empty() && seedbed_project::hidden_by_ignores(root, config);
+    if !hidden {
+        unmatched_pattern(config, files)?;
+    }
+    if !files.is_empty() {
+        return Ok(());
+    }
+    let why = if hidden {
         ": ignore files hide them"
     } else {
         ""
     };
-    Failure::new(&format!("no Python file found{why}"))
+    Err(Failure::new(&format!("no Python file found{why}")))
 }
 
 fn canonical(path: &Path, shown: &Path) -> Result<PathBuf, Failure> {
@@ -182,7 +189,7 @@ impl Project<'_> {
             selection.skipped.push(skipped(&shown, why));
         }
         selection.wanted.extend(under);
-        if empty && (excluded || !self.touches_a_root(&inside)) {
+        if empty && (excluded || !self.touches_a_root(&inside, is_folder)) {
             return Ok(());
         }
         if is_folder {
@@ -198,28 +205,39 @@ impl Project<'_> {
         Some(parts.join("/"))
     }
 
-    fn roots(&self) -> impl Iterator<Item = &str> {
+    fn roots(&self) -> impl Iterator<Item = &PathPattern> {
         let config = self.config;
         config
             .source
             .iter()
             .chain(&config.tests)
             .chain(&config.scripts)
-            .map(|root| if root == "." { "" } else { root.as_str() })
     }
 
-    fn touches_a_root(&self, inside: &str) -> bool {
+    fn touches_a_root(&self, inside: &str, is_folder: bool) -> bool {
         self.roots()
-            .any(|root| contains(root, inside) || contains(inside, root))
+            .any(|root| root.covers(inside) || (is_folder && root.may_cover_below(inside)))
     }
 
-    fn covers_every_root(&self, named: &[String]) -> bool {
-        self.roots()
-            .all(|root| named.iter().any(|path| contains(path, root)))
+    fn covers_every_root(&self, files: &[SourceFile], selection: &Selection) -> bool {
+        !selection.named.is_empty()
+            && self.roots().all(|root| {
+                if root.is_pattern() {
+                    return files
+                        .iter()
+                        .filter(|file| root.covers(&file.path))
+                        .all(|file| selection.wanted.contains(&file.path));
+                }
+                let root = match root.as_str() {
+                    "." => "",
+                    written => written,
+                };
+                selection.named.iter().any(|path| contains(path, root))
+            })
     }
 
     fn why_not(&self, inside: &str, is_folder: bool, excluded: bool) -> &'static str {
-        if !self.touches_a_root(inside) {
+        if !self.touches_a_root(inside, is_folder) {
             return "outside the source, tests and scripts roots";
         }
         if excluded {

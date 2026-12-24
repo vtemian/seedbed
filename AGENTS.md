@@ -722,9 +722,7 @@ Decided by Vlad on 2026-12-23:
 - ruff, tree-sitter and `attic/` are never used as a parser. ruff, pylint, vulture and
   import-linter are test oracles, run as programs by `tools/rules/` only.
 
-Assumed, not confirmed. These are the plan's recommendations for its open decisions D1 to D13.
-The work proceeds on them until Vlad answers, and a different answer changes the batches the plan
-names:
+Vlad confirmed the plan's recommendations for its decisions D1 to D13 on 2026-12-24:
 
 - D1: no inline suppressions. An exception is an allow table entry with a reason in
   `pyproject.toml`, or a baseline entry.
@@ -835,7 +833,10 @@ fn is_control(kind: &NodeKind) -> bool {
 - `exempt_roles` is the only way to leave files out. `Diagnostics` drops a finding in such a file, so
   the check does not test the role.
 - `push` reports a node. `push_named` also gives the finding a subject, such as the name of a
-  function, so that an allow entry can name it. `push_range` reports a range that is not a node, and
+  function, so that an allow entry can name it. For a function or a class, pass
+  `file.ast.dotted_name(node)`, which gives `Outer.method` or `outer.inner`, and for any other node
+  `file.ast.enclosing_dotted_name(node)`, `None` at module level, so that two definitions of one
+  name do not share an entry. `push_range` reports a range that is not a node, and
   `push_range_named` such a range with a subject, for example inside a quoted annotation.
 - A project check takes `ProjectDiagnostics`, which has every method of `Diagnostics` and also
   `push_path`; file and refused checks cannot call it.
@@ -843,7 +844,8 @@ fn is_control(kind: &NodeKind) -> bool {
   file or a template, at a line and column or at line 0 for the whole file. No role exempts such a
   path; if it names a file of the run, that file's role applies as to any finding. Allow entries by
   path and the baseline apply.
-- An allow entry is `"<path>" = "<reason>"` or `"<path>::<subject>" = "<reason>"` under
+- An allow entry is `"<path>" = "<reason>"` or `"<path>::<subject>" = "<reason>"` (the subject of
+  a function or class is its dotted name, `path::Dotted.name`) under
   `[tool.seedbed.allow.<rule>]`. The first form excuses the findings of that rule in that file that
   were pushed without a subject, the second those pushed with that subject, and neither excuses the
   other's. An entry without a reason, or one that excuses nothing in a full run, is itself a finding.
@@ -853,6 +855,30 @@ fn is_control(kind: &NodeKind) -> bool {
   of a function belong to that function, although they run outside it. Where code runs is a
   question for `seedbed_python_semantic`.
 
+### Config
+
+`[tool.seedbed]` in the project's `pyproject.toml` (plan, Config). An entry of `source`, `tests`,
+`scripts` or `owners` without `*` or `?` is a path. One with them is a pattern anchored at the
+project root: `*` and `?` match within one segment, and `**` as a whole segment matches zero or
+more segments. `**` beside other characters in a segment, `[`, a backslash, `..` or an absolute
+path make a pattern invalid. An entry covers a file when it matches the file's path or one of its
+parent folders, so `apps/*/tests` covers everything under each such folder.
+
+- The role of a file comes from the entry that matches the deepest prefix of its path. At equal
+  depth a plain path beats a pattern, then test beats script beats production. A file under a
+  `migrations` folder is a migration.
+- Discovery walks only the folders that can lead to a covered file. A hidden file or folder is
+  entered only when a segment without wildcards names it. A pattern that covers no Python file in a
+  full run is an error (exit 2), as a missing root is; a run over named paths does not check it.
+- Each folder a source pattern matches is an import root (`packages/*/src`). A trailing `**` adds
+  nothing to a root's name. A file inside a source root keeps the name that root gives it, whatever
+  test or script entry also covers it.
+- Rules test the `owners` lists with `PathPattern::covers`: an entry without a wildcard covers that
+  file or everything under that folder.
+- `exclude` is not this syntax: it is a list of gitignore patterns. A pattern with no `/` before its
+  end matches at any depth (`tests`, `test_*.py`), one with a `/` is anchored at the project root
+  (`apps/*/tests`), `**/` matches at any depth and a trailing `/**` everything inside a folder.
+
 ### Fixtures
 
 `crates/seedbed_rules/resources/<group>/<rule>/` holds `bad__<n>.py`, each with a `bad__<n>.txt` of
@@ -860,6 +886,14 @@ fn is_control(kind: &NodeKind) -> bool {
 a house rule is `house`. Every rule needs both kinds: one bad file for each branch of its
 definition, one ok file for each exemption. `tests/fixtures.rs` runs each fixture in every role
 and expects nothing in an exempt one.
+
+A rule that needs config or several files uses the folder form, and a rule may mix both.
+`bad__<n>/` is a project (a `pyproject.toml` and source files) with `bad__<n>.txt` beside it holding
+`path:line:column: message` lines, the path relative to the folder; allow table faults and
+`push_path` findings are listed there too, at line 0 when they have no line. `ok__<n>/` must give no
+finding of the rule. A number is used by a file fixture or a folder, not both. Each folder is copied
+outside the repository, so that no ignore file above it applies, and runs once as a full run through
+`Config::load` and `discover`, with the roles its config gives.
 
 ### Inventory
 

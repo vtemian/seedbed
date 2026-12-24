@@ -478,4 +478,54 @@ mod tests {
         assert_eq!(output.status.code(), Some(2));
         assert_eq!(err(&output), "seedbed: no Python file found\n");
     }
+
+    fn patterned(name: &str, tests: &str) -> PathBuf {
+        let config = format!("[tool.seedbed]\nsource = [\"apps\"]\ntests = [{tests}]\n");
+        project(
+            name,
+            &[
+                ("pyproject.toml", config.as_str()),
+                ("apps/a.py", ONE),
+                ("other/test_b.py", ONE),
+                ("other/c.py", ONE),
+            ],
+        )
+    }
+
+    #[test]
+    fn a_pattern_that_covers_nothing_fails_a_full_run_only() {
+        let folder = patterned("unmatched", "\"**/conftest.py\"");
+        for arguments in [&["check"][..], &["check", "."], &["survey"], &["baseline"]] {
+            refused(
+                &folder,
+                arguments,
+                "the pattern `**/conftest.py` covers no Python file",
+            );
+        }
+        let output = seedbed(&folder, &["check", "apps/a.py"]);
+        assert_eq!(out(&output), [row("apps/a.py")], "{}", err(&output));
+    }
+
+    #[test]
+    fn explicit_paths_take_their_role_from_patterns() {
+        let folder = patterned("patterned", "\"**/test_*.py\"");
+        let output = seedbed(&folder, &["check", "other/test_b.py"]);
+        assert_eq!(out(&output), [row("other/test_b.py")], "{}", err(&output));
+        let output = seedbed(&folder, &["check", "other"]);
+        assert_eq!(out(&output), [row("other/test_b.py")], "{}", err(&output));
+        assert!(err(&output).contains("only the named paths"));
+        skipped(
+            &folder,
+            &["check", "other/c.py"],
+            "seedbed: skipped `other/c.py`: outside the source, tests and scripts roots",
+        );
+        for arguments in [&["check"][..], &["check", "apps", "other"]] {
+            let output = seedbed(&folder, arguments);
+            assert_eq!(out(&output), [row("apps/a.py"), row("other/test_b.py")]);
+            assert!(
+                !err(&output).contains("only the named paths"),
+                "{arguments:?}"
+            );
+        }
+    }
 }

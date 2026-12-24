@@ -8,6 +8,7 @@ use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use crate::config::Config;
 use crate::error::ProjectError;
 use crate::ignores::{Ignores, literal_braces};
+use crate::pattern::PathPattern;
 use crate::role::{Role, roots};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,33 +17,34 @@ pub struct SourceFile {
     pub role: Role,
 }
 
-struct Selection {
-    roots: Vec<PathBuf>,
+struct Selection<'config> {
+    roots: Vec<&'config PathPattern>,
     exclude: Gitignore,
 }
 
-impl Selection {
-    fn new(config: &Config) -> Result<Self, ProjectError> {
+impl<'config> Selection<'config> {
+    fn new(config: &'config Config) -> Result<Self, ProjectError> {
         Ok(Self {
-            roots: roots(config).map(|(root, _)| root_path(root)).collect(),
+            roots: roots(config).map(|(root, _)| root).collect(),
             exclude: matcher(&config.exclude).map_err(|error| walk_error(&error))?,
         })
     }
 
     fn keeps(&self, path: &Path, is_folder: bool) -> bool {
-        let leads_to_a_root = self.roots.iter().any(|root| root.starts_with(path));
-        let inside_a_root = self.roots.iter().any(|root| path.starts_with(root));
-        let hidden = path
-            .file_name()
-            .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."));
-        if !leads_to_a_root && (!inside_a_root || hidden) {
-            return false;
-        }
-        !self
-            .exclude
-            .matched_path_or_any_parents(path, is_folder)
-            .is_ignore()
+        let written = slashed(path);
+        self.roots
+            .iter()
+            .any(|root| root.walks(&written, is_folder))
+            && !self
+                .exclude
+                .matched_path_or_any_parents(path, is_folder)
+                .is_ignore()
     }
+}
+
+fn slashed(path: &Path) -> String {
+    let parts: Vec<_> = path.iter().map(|part| part.to_string_lossy()).collect();
+    parts.join("/")
 }
 
 pub fn discover(project: &Path, config: &Config) -> Result<Vec<SourceFile>, ProjectError> {
@@ -54,18 +56,31 @@ pub fn hidden_by_ignores(project: &Path, config: &Config) -> bool {
     walk(project, config, Ignores::disregarded()).is_ok_and(|files| !files.is_empty())
 }
 
+pub fn unmatched_pattern(config: &Config, files: &[SourceFile]) -> Result<(), ProjectError> {
+    let unmatched = roots(config)
+        .map(|(root, _)| root)
+        .filter(|root| root.is_pattern())
+        .find(|root| !files.iter().any(|file| root.covers(&file.path)));
+    match unmatched {
+        Some(root) => Err(ProjectError::UnmatchedPattern {
+            pattern: root.as_str().to_owned(),
+        }),
+        None => Ok(()),
+    }
+}
+
 fn walk(
     project: &Path,
     config: &Config,
     mut ignores: Ignores,
 ) -> Result<Vec<SourceFile>, ProjectError> {
-    for (root, _) in roots(config) {
+    for root in plain_roots(config) {
         check_root(project, root)?;
     }
     let project = &fs::canonicalize(project).map_err(|error| unreadable(project, &error))?;
     let selection = Selection::new(config)?;
-    let mut unreached: BTreeSet<&str> = roots(config).map(|(root, _)| root).collect();
-    unreached.retain(|root| !root_path(root).as_os_str().is_empty());
+    let mut unreached: BTreeSet<&str> = plain_roots(config).collect();
+    unreached.remove(".");
     let above = ignores.above(project)?;
     let mut waiting = vec![(project.clone(), above)];
     let mut files = Vec::new();
@@ -80,7 +95,7 @@ fn walk(
             if skipped {
                 continue;
             }
-            unreached.retain(|root| root_path(root) != path);
+            unreached.retain(|root| Path::new(root) != path);
             if is_folder {
                 waiting.push((full, layer));
             } else if is_python(path) {
@@ -143,11 +158,10 @@ fn source_file(config: &Config, path: &Path) -> Result<Option<SourceFile>, Proje
     Ok(Role::of(config, &path).map(|role| SourceFile { path, role }))
 }
 
-fn root_path(root: &str) -> PathBuf {
-    if root == "." {
-        return PathBuf::new();
-    }
-    PathBuf::from(root)
+fn plain_roots(config: &Config) -> impl Iterator<Item = &str> {
+    roots(config)
+        .filter(|(root, _)| !root.is_pattern())
+        .map(|(root, _)| root.as_str())
 }
 
 fn relative<'path>(project: &Path, path: &'path Path) -> &'path Path {

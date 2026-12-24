@@ -251,6 +251,37 @@ impl Ast {
     }
 
     #[must_use]
+    pub fn dotted_name(&self, definition: NodeId) -> Option<String> {
+        let mut names = vec![self.definition_name(definition)?];
+        let mut current = definition;
+        while let Some(outer) = self.enclosing_definition(current) {
+            names.extend(self.definition_name(outer));
+            current = outer;
+        }
+        names.reverse();
+        Some(names.join("."))
+    }
+
+    #[must_use]
+    pub fn enclosing_dotted_name(&self, id: NodeId) -> Option<String> {
+        self.dotted_name(self.enclosing_definition(id)?)
+    }
+
+    fn enclosing_definition(&self, id: NodeId) -> Option<NodeId> {
+        [self.enclosing_function(id), self.enclosing_class(id)]
+            .into_iter()
+            .flatten()
+            .max_by_key(|definition| self.position(*definition))
+    }
+
+    fn definition_name(&self, id: NodeId) -> Option<&str> {
+        if let NodeKind::Stmt(Stmt::ClassDef { name, .. }) = self.kind(id) {
+            return Some(self.text(*name));
+        }
+        self.function_name(id)
+    }
+
+    #[must_use]
     pub fn opens_scope(&self, id: NodeId) -> bool {
         let kind = self.kind(id);
         index::is_function(kind)

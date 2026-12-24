@@ -1,0 +1,6 @@
+[tool.seedbed]
+source = ["apps"]
+exclude = ["apps/vendor"]
+
+[tool.seedbed.allow.nesting]
+"apps/legacy.py" = "a walk that mirrors the file format"

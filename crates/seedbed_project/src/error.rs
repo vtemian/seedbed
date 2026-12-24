@@ -56,6 +56,9 @@ pub enum ProjectError {
     SkippedRoot {
         root: String,
     },
+    UnmatchedPattern {
+        pattern: String,
+    },
     Walk {
         reason: String,
     },
@@ -132,6 +135,9 @@ impl fmt::Display for ProjectError {
                 formatter,
                 "the root `{root}` is never reached: it is git-ignored, excluded, a symbolic link or spelled in another case"
             ),
+            Self::UnmatchedPattern { pattern } => {
+                write!(formatter, "the pattern `{pattern}` covers no Python file")
+            }
             Self::Walk { reason } => write!(formatter, "{reason}"),
             Self::PathNotUtf8 { path } => {
                 write!(formatter, "{}: the path is not UTF-8", path.display())

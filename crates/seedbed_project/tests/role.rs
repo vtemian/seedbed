@@ -64,4 +64,57 @@ mod tests {
             Some(Role::Production)
         );
     }
+
+    fn role(config: &Config, path: &str) -> Option<Role> {
+        Role::of(config, path)
+    }
+
+    #[test]
+    fn a_pattern_gives_its_role_at_the_depth_it_matches() {
+        let config = config("source = [\"apps\"]\ntests = [\"apps/*/tests\", \"**/test_*.py\"]\n");
+        for path in [
+            "apps/users/tests/helper.py",
+            "apps/users/test_views.py",
+            "apps/test_top.py",
+        ] {
+            assert_eq!(role(&config, path), Some(Role::Test), "{path}");
+        }
+        assert_eq!(role(&config, "apps/users/views.py"), Some(Role::Production));
+        assert_eq!(role(&config, "hub/test_a.py"), Some(Role::Test));
+        assert_eq!(role(&config, "hub/views.py"), None);
+        assert_eq!(
+            role(&config, "apps/users/migrations/test_0001.py"),
+            Some(Role::Migration)
+        );
+    }
+
+    #[test]
+    fn the_deeper_match_wins_over_a_plain_path() {
+        let config = config("source = [\"apps/users/tests/site\"]\ntests = [\"apps/*/tests\"]\n");
+        assert_eq!(
+            role(&config, "apps/users/tests/site/a.py"),
+            Some(Role::Production)
+        );
+        assert_eq!(role(&config, "apps/users/tests/a.py"), Some(Role::Test));
+    }
+
+    #[test]
+    fn at_equal_depth_a_plain_path_beats_a_pattern() {
+        let config = config("source = [\"apps/users/tests\"]\ntests = [\"apps/*/tests\"]\n");
+        assert_eq!(
+            role(&config, "apps/users/tests/a.py"),
+            Some(Role::Production)
+        );
+        assert_eq!(role(&config, "apps/jobs/tests/a.py"), Some(Role::Test));
+    }
+
+    #[test]
+    fn at_equal_depth_test_beats_script_beats_production() {
+        let config = config(
+            "source = [\"a/*\", \"b/*\"]\nscripts = [\"a/?\", \"b/?\"]\ntests = [\"a/x*\"]\n",
+        );
+        assert_eq!(role(&config, "a/x"), Some(Role::Test));
+        assert_eq!(role(&config, "b/x"), Some(Role::Script));
+        assert_eq!(role(&config, "b/long"), Some(Role::Production));
+    }
 }
