@@ -3875,6 +3875,14 @@ its repetition until the number of marks stops changing, and
 the token, future import and complex literal checks in order, then joins
 the parser's `whole` contract with that result.
 
+`linked/WholeCorrect.antt` carries these results to the ported theorems.
+Take any source whose doubled length plus four fits in `usize`. If the
+extracted tokenizer succeeds on it, then for that token vector the native
+`parse` returns a value satisfying the port of `parse_file_correct` and
+the native `parse_checked` one satisfying `tokenize_then_parse_checked_correct`.
+Those statements keep their own gaps: `TooDeep` at half the depth budget,
+`TooLarge` and the offset of `InvalidSyntax`.
+
 ## Comparing the two Rattle builds
 
 On the Linux host with the bootstrapped compiler, run
