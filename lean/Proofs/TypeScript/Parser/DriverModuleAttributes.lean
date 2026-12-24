@@ -16,7 +16,7 @@ private theorem block_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (lo : kw.start.val ≤ kw.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     block src t q (s.log.live, a) kw ⦃ k u => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply tr (Full.moduleAttributeBlock src.spec ctx
         (entries src ctx q.depth.val) a kw.start.val kw.stop.val))) k u ⦄ := by
@@ -40,7 +40,7 @@ private theorem block_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
     obtain ⟨_, _, last, hit, ⟨_, rfl, _, le, hi⟩, seen⟩ := post
     rw [hit, Full.import_bind_hit, Full.prependReply_append]
     apply WP.spec_bind (contents_spec src s u q ctx a ⟨kw.start, left.stop⟩ (tr.append last)
-      hm hc h h32 ih grow (lo.trans le) hi (by simp [seen, ht, Initial.Derivation.append]))
+      hm hc h h32 ih grow (lo.trans le) hi (by simp [seen, ht]))
     intro next started
     rw [WP.spec_ok]
     exact started

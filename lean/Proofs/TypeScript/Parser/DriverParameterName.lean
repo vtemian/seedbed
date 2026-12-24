@@ -37,8 +37,8 @@ private theorem after_private_spec (pos : Nat) (first rest : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src base.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : base.Valid src.spec s t ctx mods dots)
-    (ht : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ first.tokens ++ rest.tokens)
+    (ht : trace.view t.log.entries =
+      trace.view s.log.entries ++ first.observed ++ rest.observed)
     (post : dispatch.StagePost (NodeValue src.spec) t r u (lookup src base ctx)) :
     after_private src u base r ⦃ next v => Delivers src (base.q.depth.val + 1)
       (nameResult src s base ctx mods dots pos first rest (lookup src base ctx)) next v ⦄ := by
@@ -86,8 +86,8 @@ theorem binding_name_spec (pos : Nat) (first rest : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src base.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : base.Valid src.spec s t ctx mods dots)
-    (ht : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ first.tokens ++ rest.tokens) :
+    (ht : trace.view t.log.entries =
+      trace.view s.log.entries ++ first.observed ++ rest.observed) :
     Delivers src (base.q.depth.val + 1)
       (nameResult src s base ctx mods dots pos first rest (lookup src base ctx))
       (.Call (.Node .BindingName) base.q (.Parameters (.ParameterName base))) t := by

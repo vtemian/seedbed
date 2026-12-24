@@ -15,7 +15,7 @@ private theorem request_spec (src : reader.Input) (s t : full.Parser) (q : full.
     (ctx : Initial.Context) (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     request src t q s.log.live ⦃ next => Delivers src (q.depth.val + 1) (optionsPost src s
       (Initial.prependReply first (Full.importOptionsRead src.spec ctx
         (Full.Read.run (Full.incremental Full.driverRules) src.spec
@@ -89,7 +89,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       rw [hit', Full.import_bind_hit, Full.prependReply_append]
       apply WP.spec_bind (request_spec src s u { q with pos := left.stop } ctx (first.append tr)
         (hm.trans (congrArg specMode grow.1.symm)) hc h ih grow
-        (by simp [last, seen, Initial.Derivation.append]))
+        (by simp [last, seen]))
       intro next result
       rw [WP.spec_ok]
       exact result.tagged _ _ _

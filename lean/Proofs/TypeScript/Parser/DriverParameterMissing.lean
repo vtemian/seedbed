@@ -21,8 +21,8 @@ theorem named_spec (pos : Nat) (first rest last : Initial.Derivation)
     (valid : base.Valid src.spec s t ctx mods dots)
     (rel : full.NodeRel src.spec t p binding p.span.stop.val)
     (le : base.q.pos.val ≤ p.span.stop.val)
-    (ht : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ first.tokens ++ rest.tokens ++ last.tokens) :
+    (ht : seedbed_typescript.trace.view t.log.entries =
+      seedbed_typescript.trace.view s.log.entries ++ first.observed ++ rest.observed ++ last.observed) :
     question src t base p ⦃ next u => Delivers src (base.q.depth.val + 1)
       (result src s mods first (Full.parameterContinue src.spec (read src base.q.depth.val)
         ctx pos (Full.parameterPair dots rest (.hit binding p.span.stop.val last)))) next u ⦄ := by
@@ -30,7 +30,7 @@ theorem named_spec (pos : Nat) (first rest last : Initial.Derivation)
     ⟨.parameter, "binding", pos, p.span.stop.val⟩ :: (rest.append last).marks }
   rw [Full.parameterPair, Full.parameterContinue, result_prepend]
   exact question_spec (first.append trace) h h32 ih hm ext valid rel le
-    (by simp [ht, trace, Initial.Derivation.append])
+    (by simp [ht, trace])
 
 private theorem absent_eq (valid : base.Valid src.spec s t ctx mods dots) :
     core.option.Option.is_none base.dots = dots.isNone := by
@@ -41,8 +41,8 @@ theorem missing_spec (pos : Nat) (first rest : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src base.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : base.Valid src.spec s t ctx mods dots)
-    (ht : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ first.tokens ++ rest.tokens) :
+    (ht : seedbed_typescript.trace.view t.log.entries =
+      seedbed_typescript.trace.view s.log.entries ++ first.observed ++ rest.observed) :
     missing src t base ⦃ next u => Delivers src (base.q.depth.val + 1)
       (nameResult src s base ctx mods dots pos first rest (.fail .miss)) next u ⦄ := by
   have probe : base.q.context.type_probe = ctx.flags.typeProbe := by rw [valid.context]; rfl
@@ -51,7 +51,7 @@ theorem missing_spec (pos : Nat) (first rest : Initial.Derivation)
   cases dots with
   | none =>
     simp only [Option.isNone, ↓reduceIte, valid.front.1]
-    apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+    apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
     rintro log ⟨hv, _, tokens⟩
     simp only [failed, Std.bind_ok, WP.spec_ok]
     apply Delivers.done

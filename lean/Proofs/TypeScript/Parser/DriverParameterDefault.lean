@@ -16,7 +16,7 @@ theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : head.Valid src.spec s t ctx mods dots binding marker)
     (hp : OptionalNode src.spec t p ty)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     Delivers src (head.q.depth.val + 1) (result src s mods first
       (Full.parameterInitReply ctx dots binding marker ty head.q.pos.val
         (read src head.q.depth.val .initializer ctx head.q.pos.val)))
@@ -65,7 +65,7 @@ theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ih : Children src head.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : head.Valid src.spec s t ctx mods dots binding marker)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     Delivers src (head.q.depth.val + 1) (result src s mods first
       (Full.parameterTypeReply (read src head.q.depth.val) ctx dots binding marker head.q.pos.val
         (read src head.q.depth.val .annotation ctx head.q.pos.val)))
@@ -109,6 +109,6 @@ theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
       (first.append last) h h32 ih mode grow
       (valid.advance more (stop := item.stop) progress.1.le progress.2)
       (OptionalNode.some rel.node_rel)
-      (by simp [tokens, ht, last, Initial.Derivation.append])
+      (by simp [tokens, ht, last])
 
 end seedbed_typescript.parser.driver.parameter_binding
