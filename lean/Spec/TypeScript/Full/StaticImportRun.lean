@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ImportClauseRun
 import Spec.TypeScript.Full.ModuleStopRun
 import Spec.TypeScript.Full.ImportEval
@@ -6,26 +8,26 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def staticImportReply (src : Source) (ctx : Context) (pos : Nat) : Reply (Token × Token) :=
-  match scan src pos .normal ctx.mode with
+def staticImportReply (src : Read.Input) (ctx : Context) (pos : Nat) : Reply (Token × Token) :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok kw =>
     if kw.kind = .kwImport then
       if !ctx.flags.typeProbe && (kw.flags.fixed || kw.flags.braced) then
         .fail (.syntaxError kw.span.start)
       else
-        match scan src kw.span.stop .normal ctx.mode with
+        match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes kw.span.stop .normal with
         | .error e => .fail (.lexical e)
         | .ok first =>
           if staticImportStart first then .hit (kw, first) kw.span.stop {tokens := [kw]}
           else .fail .miss
     else .fail .miss
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat} {r : Rule}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos stop : Nat} {r : Rule}
   {kw first : Token} {tr : Derivation}
 
 theorem staticImport_seen (hit : staticImportReply src ctx pos = .hit (kw, first) stop tr) :
-    scan src stop .normal ctx.mode = .ok first := by
+    Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes stop .normal = .ok first := by
   unfold staticImportReply at hit
   split at hit
   · contradiction
@@ -41,10 +43,10 @@ theorem staticImport_seen (hit : staticImportReply src ctx pos = .hit (kw, first
   · contradiction
 
 theorem eval_staticImport :
-    eval (owner := r) src call ctx pos staticImportKeyword =
+    Doc.eval (owner := r) src.entry src.bytes call ctx pos staticImportKeyword =
       bindReply (staticImportReply src ctx pos) fun pair p => .hit pair.1 p {} := by
-  rw [staticImportKeyword, eval, eval, eval_importWord (by decide), staticImportReply, importWord]
-  cases scan src pos .normal ctx.mode with
+  rw [staticImportKeyword, Doc.eval, Doc.eval, eval_importWord (src := src) (by decide), staticImportReply, importWord]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok word =>
     by_cases h : word.kind = .kwImport
@@ -53,8 +55,8 @@ theorem eval_staticImport :
     by_cases bad : (!ctx.flags.typeProbe && (word.flags.fixed || word.flags.braced)) = true
     · simp only [ite_eq_left bad]; rfl
     simp only [ite_eq_right bad]
-    rw [eval, eval]
-    cases scan src word.span.stop .normal ctx.mode with
+    rw [Doc.eval, Doc.eval]
+    cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes word.span.stop .normal with
     | error => rfl
     | ok token =>
       simp only

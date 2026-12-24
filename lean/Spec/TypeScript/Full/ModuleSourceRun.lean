@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadSigned
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.StaticImportRun
 import Spec.TypeScript.Full.ModuleAttributesEval
 import Spec.TypeScript.Full.NamespaceWordEval
@@ -24,14 +27,14 @@ def SourceOwner.build (ctx : Context) (start : Nat) (owner : SourceOwner)
   | .exporting typed clause =>
     Node.reExport ctx ⟨start, stop⟩ typed clause (some ⟨source, attrs⟩)
 
-def moduleLocal (src : Source) (ctx : Context) (start pos d : Nat) (owner : SourceOwner) : Reply Node :=
+def moduleLocal (src : Read.Input) (ctx : Context) (start pos d : Nat) (owner : SourceOwner) : Reply Node :=
   match owner with
   | .importing _ => .fail .miss
   | .exporting typed clause =>
     moduleFinish src (ctx.enter .exportBody) pos d
       (fun stop => Node.reExport ctx ⟨start, stop⟩ typed clause none)
 
-def sourceAttributes (src : Source) (ctx : Context) (start pos d : Nat) (owner : SourceOwner)
+def sourceAttributes (src : Read.Input) (ctx : Context) (start pos d : Nat) (owner : SourceOwner)
     (source : Node) (answer : Reply Node) : Reply Node :=
   bindReply (optReply pos answer) fun attrs p =>
     moduleFinish src (moduleScope ctx owner.exported) p d
@@ -40,24 +43,24 @@ def sourceAttributes (src : Source) (ctx : Context) (start pos d : Nat) (owner :
 def sourceAllowsAttributes (exported : Bool) (t : Token) : Bool :=
   !t.precedingLineBreak || (!exported && t.kind == .kwWith)
 
-def sourceAttached (src : Source) (ctx : Context) (start pos d : Nat) (owner : SourceOwner)
+def sourceAttached (src : Read.Input) (ctx : Context) (start pos d : Nat) (owner : SourceOwner)
     (source : Node) (call : Call Value) : Reply Node :=
   let c := moduleScope ctx owner.exported
-  match scan src pos .normal c.mode with
+  match Doc.Reader.scan ⟨c.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t => sourceAttributes src ctx start pos d owner source
     (if sourceAllowsAttributes owner.exported t then call .module_attributes c pos else .fail .miss)
 
-def sourceOperand (src : Source) (ctx : Context) (start pos d : Nat) (owner : SourceOwner)
+def sourceOperand (src : Read.Input) (ctx : Context) (start pos d : Nat) (owner : SourceOwner)
     (call : Call Value) : Reply Node :=
   let c := moduleScope ctx owner.exported
   bindReply (recoverExpression src c pos (call .module_specifier c pos)) fun source q =>
     sourceAttached src ctx start q d owner source call
 
-def sourceFrom (src : Source) (ctx : Context) (start pos d : Nat) (owner : SourceOwner)
+def sourceFrom (src : Read.Input) (ctx : Context) (start pos d : Nat) (owner : SourceOwner)
     (required : Bool) (call : Call Value) : Reply Node :=
   let c := moduleScope ctx owner.exported
-  match scan src pos .normal c.mode with
+  match Doc.Reader.scan ⟨c.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = .kwFrom then
@@ -67,7 +70,7 @@ def sourceFrom (src : Source) (ctx : Context) (start pos d : Nat) (owner : Sourc
     else if required then .fail (.syntaxError t.span.start)
     else moduleLocal src ctx start pos d owner
 
-variable {src : Source} {ctx : Context} {pos start d : Nat} {owner : SourceOwner}
+variable {src : Read.Input} {ctx : Context} {pos start d : Nat} {owner : SourceOwner}
   {call : Call Value} {r : Rule} {source : Node}
 
 theorem sourceAttributes_committed (a : Reply Node) :
@@ -108,7 +111,7 @@ theorem sourceOperand_committed :
 theorem sourceFrom_committed {required : Bool} (can : required = true ∨ owner.exported = true) :
     sourceFrom src ctx start pos d owner required call ≠ .fail .miss := by
   simp only [sourceFrom]
-  cases scan src pos .normal (moduleScope ctx owner.exported).mode with
+  cases Doc.Reader.scan ⟨(moduleScope ctx owner.exported).mode, src.entry⟩ src.bytes pos .normal with
   | error => simp
   | ok t =>
     simp only
@@ -130,20 +133,20 @@ theorem sourceFrom_committed {required : Bool} (can : required = true ∨ owner.
       | exporting => exact moduleFinish_committed
 
 theorem eval_sourceAttached (owner : SourceOwner) (v : Node) :
-    bindReply (eval (owner := r) src call (moduleScope ctx owner.exported) pos
+    bindReply (Doc.eval (owner := r) src.entry src.bytes call (moduleScope ctx owner.exported) pos
         (opt (attachedAttributes (!owner.exported))))
       (fun attrs p => moduleFinish src (moduleScope ctx owner.exported) p d
         (SourceOwner.build ctx start owner v attrs)) =
       sourceAttached src ctx start pos d owner v call := by
-  rw [eval_opt, sourceAttached]
-  cases hs : scan src pos .normal (moduleScope ctx owner.exported).mode with
-  | error => simp [attachedAttributes, eval, hs, optReply, bindReply]
+  rw [Doc.eval_opt, sourceAttached]
+  cases hs : Doc.Reader.scan ⟨(moduleScope ctx owner.exported).mode, src.entry⟩ src.bytes pos .normal with
+  | error => simp [attachedAttributes, Doc.eval, hs, optReply, bindReply]
   | ok t =>
     rw [attachedAttributes_result _ hs]
     rfl
 
-def fromToken (src : Source) (ctx : Context) (pos : Nat) : Reply Token :=
-  match scan src pos .normal ctx.mode with
+def fromToken (src : Read.Input) (ctx : Context) (pos : Nat) : Reply Token :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if t.kind = .kwFrom then
@@ -153,14 +156,14 @@ def fromToken (src : Source) (ctx : Context) (pos : Nat) : Reply Token :=
     else .fail (.syntaxError t.span.start)
 
 theorem eval_moduleFrom :
-    eval (owner := r) src call ctx pos moduleFrom =
+    Doc.eval (owner := r) src.entry src.bytes call ctx pos moduleFrom =
       bindReply (fromToken src ctx pos) fun _ p =>
         recoverExpression src ctx p (call .module_specifier ctx p) := by
-  simp only [moduleFrom, eval_map, eval_seq, eval_moduleKeyword .kwFrom (by decide), eval_cut,
+  simp only [moduleFrom, Doc.eval_map, Doc.eval_seq, Read.eval_moduleKeyword (src := src) .kwFrom (by decide), Doc.eval_cut,
     bindReply_assoc, bindReply_pure, fromToken]
   apply congrArg (bindReply _)
   funext _ p
-  rw [eval_recoverSpecifier, cut_recovered]
+  rw [eval_recoverSpecifier (src := src), cut_recovered]
   cases recoverExpression src ctx p (call .module_specifier ctx p) <;>
     simp [bindReply, Derivation.append]
 
@@ -169,7 +172,7 @@ theorem sourceFrom_required :
       sourceOperand src ctx start q d owner call) =
       sourceFrom src ctx start pos d owner true call := by
   rw [fromToken, sourceFrom]
-  cases scan src pos .normal (moduleScope ctx owner.exported).mode with
+  cases Doc.Reader.scan ⟨(moduleScope ctx owner.exported).mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     simp only [↓reduceIte]

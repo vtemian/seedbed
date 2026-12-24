@@ -1,15 +1,17 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ModuleSourceRun
 
 namespace Spec.TypeScript.Full
 
 open Initial
 
-variable {src : Source} {ctx : Context} {pos start d : Nat} {call : Call Value}
+variable {src : Read.Input} {ctx : Context} {pos start d : Nat} {call : Call Value}
   {typed : Bool} {clause : Option Node}
 
 private theorem from_committed :
-    eval (owner := .export_declaration) src call ctx pos moduleFrom ≠ .fail .miss := by
-  rw [eval_moduleFrom, fromToken]
+    Doc.eval (owner := .export_declaration) src.entry src.bytes call ctx pos moduleFrom ≠ .fail .miss := by
+  rw [eval_moduleFrom (src := src), fromToken]
   split
   · simp [bindReply]
   next t _ =>
@@ -23,40 +25,40 @@ private theorem from_committed :
     · simp [bindReply]
 
 private theorem exportSource_committed :
-    eval src call ctx pos exportSource ≠ .fail .miss := by
-  rw [exportSource, eval, eval]
-  cases h : eval (owner := .export_declaration) src call ctx pos moduleFrom with
+    Doc.eval src.entry src.bytes call ctx pos exportSource ≠ .fail .miss := by
+  rw [exportSource, Doc.eval, Doc.eval]
+  cases h : Doc.eval (owner := .export_declaration) src.entry src.bytes call ctx pos moduleFrom with
   | fail why => cases why <;> first | exact False.elim (from_committed h) | simp
   | hit v q tr =>
-    simp only [eval_opt]
-    cases eval (owner := .export_declaration) src call ctx q (attachedAttributes false) with
+    simp only [Doc.eval_opt]
+    cases Doc.eval (owner := .export_declaration) src.entry src.bytes call ctx q (attachedAttributes false) with
     | fail why => cases why <;> simp [optReply]
     | hit => simp [optReply]
 
-private def optionSource (src : Source) (ctx : Context) (pos : Nat)
+private def optionSource (src : Read.Input) (ctx : Context) (pos : Nat)
     (call : Call Value) : Reply (Option ExportSource) :=
-  bindReply (eval src call ctx pos exportSource) fun pair p => .hit (some pair) p {}
+  bindReply (Doc.eval src.entry src.bytes call ctx pos exportSource) fun pair p => .hit (some pair) p {}
 
 private theorem eval_sourceOption :
-    eval src call ctx pos (exportFrom false) =
-      match scan src pos .normal ctx.mode with
+    Doc.eval src.entry src.bytes call ctx pos (exportFrom false) =
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
       | .error e => .fail (.lexical e)
       | .ok t =>
         if t.kind = .kwFrom then optionSource src ctx pos call else .hit none pos {} := by
-  simp only [exportFrom, Bool.false_eq_true, ↓reduceIte, eval_opt, eval_map, eval_seq,
+  simp only [exportFrom, Bool.false_eq_true, ↓reduceIte, Doc.eval_opt, Doc.eval_map, Doc.eval_seq,
     nextKind, optionSource]
-  rw [eval, eval]
-  cases scan src pos .normal ctx.mode with
+  rw [Doc.eval, Doc.eval]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases h : t.kind = .kwFrom
     case neg => simp [h, bindReply, optReply]
     simp only [h, beq_self_eq_true, ↓reduceIte, bindReply_pure]
-    cases he : eval src call ctx pos exportSource with
+    cases he : Doc.eval src.entry src.bytes call ctx pos exportSource with
     | fail why => cases why <;> first | rfl | exact False.elim (exportSource_committed he)
     | hit => simp [bindReply, optReply, Derivation.append]
 
-private def afterSource (src : Source) (ctx : Context) (start d : Nat) (typed : Bool)
+private def afterSource (src : Read.Input) (ctx : Context) (start d : Nat) (typed : Bool)
     (clause : Option Node) (pair : Option ExportSource) (p : Nat) : Reply Node :=
   moduleFinish src (ctx.enter .exportBody) p d
     (fun stop => Node.reExport ctx ⟨start, stop⟩ typed clause pair)
@@ -66,27 +68,27 @@ private theorem export_required :
         (afterSource src ctx start d typed clause) =
       sourceFrom src ctx start pos d (.exporting typed clause) true call := by
   rw [← sourceFrom_required]
-  simp only [optionSource, exportSource, eval_map, eval_seq, eval_moduleFrom,
+  simp only [optionSource, exportSource, Doc.eval_map, Doc.eval_seq, eval_moduleFrom (src := src),
     bindReply_assoc, bindReply_pure, sourceOperand]
   apply congrArg (bindReply _)
   funext _ q
   apply congrArg (bindReply _)
   funext value p
-  exact eval_sourceAttached (r := .export_declaration) (ctx := ctx) (start := start)
+  exact eval_sourceAttached (src := src) (r := .export_declaration) (ctx := ctx) (start := start)
     (call := call) (d := d) (pos := p) (.exporting typed clause) value
 
 theorem eval_sourceFrom (required : Bool) :
-    bindReply (eval src call (ctx.enter .exportBody) pos (exportFrom required))
+    bindReply (Doc.eval src.entry src.bytes call (ctx.enter .exportBody) pos (exportFrom required))
         (fun pair p => moduleFinish src (ctx.enter .exportBody) p d
           (fun stop => Node.reExport ctx ⟨start, stop⟩ typed clause pair)) =
       sourceFrom src ctx start pos d (.exporting typed clause) required call := by
   cases required with
   | true =>
-    rw [exportFrom, ite_eq_left rfl, eval_map]
+    rw [exportFrom, ite_eq_left rfl, Doc.eval_map]
     exact export_required
   | false =>
-    rw [eval_sourceOption]
-    cases h : scan src pos .normal (ctx.enter .exportBody).mode with
+    rw [eval_sourceOption (src := src)]
+    cases h : Doc.Reader.scan ⟨(ctx.enter .exportBody).mode, src.entry⟩ src.bytes pos .normal with
     | error =>
       simp only [sourceFrom, show moduleScope ctx (SourceOwner.exporting typed clause).exported =
         ctx.enter .exportBody by rfl, h]
