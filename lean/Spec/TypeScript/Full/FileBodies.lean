@@ -38,7 +38,7 @@ private def amdLabel (_ : FileKind) (src : Source) : Option (Alternative .amd_di
   | .moduleName _ => return ⟨"module", by decide⟩
   | .dependency .. => return ⟨"dependency", by decide⟩
 
-private def indicatorLabel (kind : FileKind) (src : Source) : Option (Alternative .external_module_indicator) := do
+def indicatorLabel (kind : FileKind) (src : Source) : Option (Alternative .external_module_indicator) := do
   let .ok file := parseFile src kind | none
   match file.indicator with
   | none => return ⟨"script", by decide⟩
@@ -47,7 +47,7 @@ private def indicatorLabel (kind : FileKind) (src : Source) : Option (Alternativ
     guard (node.isImportMeta src)
     return ⟨"import_meta", by decide⟩
 
-private def reparseLabel (kind : FileKind) (src : Source) : Option (Alternative .reparse_module) := do
+def reparseLabel (kind : FileKind) (src : Source) : Option (Alternative .reparse_module) := do
   let .ok file := parseFile src kind | none
   guard (needsReparse file.first)
   let step ← file.selected.items.head?
@@ -77,12 +77,12 @@ private def amdBody : FileBody :=
   ⟨.amd_directive, amdLabel, [amdModule, amdDependency],
     by intro mode; cases mode <;> decide +kernel⟩
 
-private def indicatorBody : FileBody :=
+def indicatorBody : FileBody :=
   ⟨.external_module_indicator, indicatorLabel,
     ["export {};", "import.meta;", "import('a');"],
     by intro mode; cases mode <;> decide +kernel⟩
 
-private def reparseBody : FileBody :=
+def reparseBody : FileBody :=
   ⟨.reparse_module, reparseLabel, ["x;await(x);export {};", "await(x);export {};"],
     by intro mode; cases mode <;> decide +kernel⟩
 
