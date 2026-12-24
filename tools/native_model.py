@@ -5907,6 +5907,43 @@ def node_values(target):
           evidence={branch: f"{room} {proof}" for branch, proof in cases.items()})
 
 
+def string_display(target):
+    seen = "grind only (known.at.ensures.value, known.if-not-at.is)"
+    close = "grind only (known.at-2.ensures.value, known.if-not-at-2.is)"
+    for name, child, model, proof in (
+        ("parse_fstring", "repeat_fstring_middle", "Formatted", "formatted_model"),
+        ("tstring_raw", "repeat_tstring_middle", "RawTemplate", "raw_template_model"),
+    ):
+        cases = {"-then-not-at": f"(λ _. inr ({seen}, known.no_match.ensures.value, known.end-state))"}
+        prefix = f"""(λ ready. inl ({seen}, (known.borrow-{child}.new, """
+        for status, tag in (("err", "Err"), ("ok", "Ok")):
+            field = f"known.in_{status}-sequence"
+            call = prefix + f"""({tag} {field}.field-0),
+            grind only (known.new.ensures.value, {field}.is, known.{child}-sequence.ensures.model (ready ({seen}))), """
+            if status == "err":
+                cases["-in_err-sequence"] = call + "(refl, known.end-state))))"
+        cases["-then-not-at-2"] = call + f"inr ({close}, known.no_match-then-not-at.ensures.value, known.end-state))))"
+        prefix = call + f"""inl ({close}, (known.element-value.value,
+            grind only (known.deref.ensures.value, known.element-value.is), known.prefix_has-raw.result,
+            known.prefix_has-raw.ensures.model, """
+        for index, (fn, var) in enumerate((("joined_values", "values"), ("add_list", "list")), 2):
+            for status, tag in (("err", "Err"), ("ok", "Ok")):
+                field = f"known.in_{status}-{var}"
+                call = prefix + f"""known.borrow-{fn}.new, ({tag} {field}.field-0),
+            grind only (known.deref-{index}.ensures.value, {field}.is, known.{fn}-{var}.ensures.model), """
+                if status == "err":
+                    cases[f"-in_err-{var}"] = call + "(refl, known.end-state)" + ")" * (index + 3)
+            prefix = call + "("
+        cases[""] = call + "known.finish.ensures.model))))))"
+        if name == "parse_fstring":
+            cases = native_choices.descending(cases)
+        paths(target, "parser/string", name, pattern_signature(name), "StringDisplay", model, proof,
+              tuple(key for key in cases if key), MEMO_ARGS[:-1], recursive=True, evidence=cases)
+    paths(target, "parser/string", "parse_tstring", pattern_signature("parse_tstring"), "StringDisplay",
+          "Template", "template_display_model", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True,
+          evidence=depth_evidence("tstring_raw"))
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8408,7 +8445,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
                "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan", "StringTrim",
-               "PieceCount", "TextPieces", "NodeValues",
+               "PieceCount", "TextPieces", "NodeValues", "StringDisplay",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8616,6 +8653,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     piece_count(target)
     text_pieces(target)
     node_values(target)
+    string_display(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

@@ -2994,6 +2994,12 @@ leave the list alone. A changed literal contributes its new ID and an unchanged 
 keeps its existing ID. Joined nodes contribute their children. Failures retain the
 state reached by the space check or literal allocation.
 
+`linked/StringDisplay.antt` compares `parse_fstring`, `tstring_raw` and
+`parse_tstring` under the input condition of the middle loop. A closing
+token enables the prefix read on the returned parser state. The proof
+threads that flag through `joined_values`, stores the values, and advances
+past the closing token only after `add_list` succeeds.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

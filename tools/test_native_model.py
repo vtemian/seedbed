@@ -4098,6 +4098,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.list_items-more.ensures.model", proof)
         self.assertIn("way.seq_extend.result", proof)
 
+    def test_string_displays_use_the_returned_sequence_and_stop_before_failed_writes(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.string_display(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        for name, child in (("parse_fstring", "repeat_fstring_middle"), ("tstring_raw", "repeat_tstring_middle")):
+            prefix = f"parser-string-{name}-returns"
+            failure = proof.split(f"{prefix}-in_err-values-clause-model known = ")[1].split("\n\n")[0]
+            self.assertIn(f"known.{child}-sequence.ensures.model", failure)
+            self.assertIn("known.prefix_has-raw.ensures.model", failure)
+            self.assertIn("known.joined_values-values.ensures.model", failure)
+            self.assertNotIn("known.add_list-list", failure)
+            done = proof.split(f"{prefix}-clause-model known = ")[1].split("\n\n")[0]
+            self.assertIn("known.add_list-list.ensures.model", done)
+            self.assertIn("known.finish.ensures.model", done)
+        self.assertIn("known.tstring_raw.ensures.model", proof)
+
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

@@ -1,0 +1,162 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool, Bool-coded
+from ml.Proofs.Parser.FstringWholeStep use parse-fstring-eq
+from ml.Proofs.Parser.TstringWholeStep use parse-tstring-eq, tstring-raw-eq
+from ml.SeedbedPython.FunsPart001 use prefix_has, joined-values, add-list, seedbed_python-parser-action-finish as finish,
+    closed-07836c1086ad as one, closed-114680827c17 as lower, closed-72223bdeb2a3 as upper
+from ml.SeedbedPython.FunsPart024 use parse-fstring, parse-tstring, tstring-raw
+from ml.SeedbedPython.Types use TokenKind-fstring_start-con as fs, TokenKind-tstring_start-con as ts,
+    TokenKind-fstring_end-con as fe, TokenKind-tstring_end-con as te
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use state_code, match_code, step_code, NativeStep, Finish, follow
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.ChildNode use Rule
+from Rattle.seedbed_python.specs.CollectParts use Joined
+from Rattle.seedbed_python.specs.Extend use code as ids
+from Rattle.seedbed_python.specs.FileTail use values, deref, hit, empty, empty_eq
+from Rattle.seedbed_python.specs.FoldRun use Out
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, Node, prove, depth, leaf
+from Rattle.seedbed_python.specs.ItemJoin use Kind, joined, template, Save
+from Rattle.seedbed_python.specs.Items use access, vector_item
+from Rattle.seedbed_python.specs.KeywordRules use miss
+from Rattle.seedbed_python.specs.Lists use Add
+from Rattle.seedbed_python.specs.Lookahead use consume
+use Rattle.seedbed_python.specs.NodeRun as run
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.ParserInput use Has
+from Rattle.seedbed_python.specs.PassStatements use start
+from Rattle.seedbed_python.specs.PieceRuns use f_middle, t_middle
+from Rattle.seedbed_python.specs.PrefixHas use Has as Raw
+from Rattle.seedbed_python.specs.Repeat use Compare as Repeated
+from Rattle.seedbed_python.specs.RepeatStep use Program
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.SingleNode use Cases, select, read, scan
+from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.StringPieces use Input
+from Rattle.seedbed_python.specs.TokenChoice use choose
+from RattleGenerated.Prelude use List, Ok, Err, Some
+from native.List use get_elem?, get_elem?-eq-none
+from std.Path use ap, refl, subst, ◌∙◌, ◌≡◌
+
+mod _ (k : Kind) (stop : model.TokenKind) where
+  abbrev make : Count → Count → model.NodeList → model.Parser → Run match_code
+  make p e l s = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+      (UScalar-add {ty = UScalarTy-Usize-con} e one) (finish s (model.NodeKind-Expr-con (k.1 l)) p)
+
+  abbrev save : Count → Count → Vec Word → model.Parser → Run match_code
+  save p e w s = attempt model.NodeList-coded match_code (make p e) (add-list s (Vec-deref ⦃cT = word_code⦄ w))
+
+  mod _ (src : Bytes) (p : Count) (q : model.Sequence) (s : model.Parser) where
+    abbrev collect : Bool → Run match_code
+    collect raw = attempt ids match_code (save p q.end)
+        (joined-values src s (Vec-deref ⦃cT = word_code⦄ q.items) raw)
+
+    abbrev prefix : model.Token → Run match_code
+    prefix t = bind ⦃cα = Bool-coded⦄ ⦃cβ = state_code step_code⦄ (prefix_has src t.range lower upper) collect
+
+    abbrev body : Run match_code
+    body = bind ⦃cα = model.Token-coded⦄ ⦃cβ = state_code step_code⦄ (access model.Token-coded s.tokens p) prefix
+
+    abbrev close : Run match_code
+    close = choose (state_code step_code) s q.end stop body (miss s)
+
+  mod _ (xs : List ℕ) (mid new : Parser) (i : ℕ) (r : NativeStep) (v : Seq) where
+    abbrev Build : Type 0
+    Build = (t : rt.token-Token) × (get_elem? mid.tokens i ≡ Some t) × (raw : Bool) × Raw xs t.range 114 82 raw ×
+        (after : Parser) × (out : Out) × Joined xs mid v.items raw after out ×
+        Passed (λ ys. Save k i (v.end + 1) ys after new r) r new after out
+
+    abbrev End : Type 0
+    End = Cases mid new v.end (project.token-TokenKind stop) r Build
+
+    pub complete : End → (src : Bytes) (p : Count) (q : model.Sequence) (s : model.Parser) →
+        xs ≡ source src → i ≡ count p → v ≡ project.parser-Sequence q → mid ≡ project.parser-Parser s →
+        Agrees match_code hit (close src p q s) r new
+    unfolding Add Finish
+    complete h src p q s bytes pos seq same =
+        select mid new v.end _ r Build h s q.end stop (body src p q s) same (λ u. (seq u).end) refl (λ a seen.
+          let step = consume s q.end stop seen in
+          let tok = vector_item model.Token-coded project.token-Token s.tokens p
+              (grind only (get_elem?-eq-none, same, pos, a.1)) in
+          with_value model.Token-coded project.token-Token match_code hit _ (prefix src p q s) a.0 r new
+              (tok.0, tok.1, grind only (tok.2, a.1, pos, same)) (λ t eq.
+            with_value Bool-coded (λ b. b) match_code hit _ (collect src p q s) a.2 r new
+                (a.3 src t.range lower upper bytes (λ u. (eq u).range) refl refl) (λ raw flag.
+              let parts = Vec-deref ⦃cT = word_code⦄ q.items in
+              let call = subst (λ b. Joined xs mid v.items b a.4 a.5) flag a.6 in
+              chain ids match_code (save p q.end) values hit a.4 new r (λ ys. Save k i (v.end + 1) ys a.4 new r)
+                  (joined-values src s parts raw) a.5
+                  (call src bytes s parts same ((λ u. (seq u).items) ∙ deref q.items)) a.7 (λ w b after st.
+                let list = Vec-deref ⦃cT = word_code⦄ w in
+                chain model.NodeList-coded match_code (make p q.end) project.tree-NodeList hit st.0 new r
+                    (λ l. Finish st.0 new (rt.tree-NodeKind.Expr (k.0 l)) i (v.end + 1) r)
+                    (add-list b list) st.1 (st.2 b list after (deref w)) st.3 (λ l c final done.
+                  let z = done c (model.NodeKind-Expr-con (k.1 l)) p step.0 final
+                      (ap rt.tree-NodeKind.Expr (k.2 l)) pos ((λ u. (seq u).end + 1) ∙ step.2) in
+                  (z.0, follow index_code (state_code step_code) _ step.0 _ z.0 step.1 z.1, z.2))))))
+
+  mod _ (opening : model.TokenKind) (loop : Program) where
+    abbrev raw : Rule
+    raw src s p d = read s p opening (λ j. attempt model.Sequence-coded match_code (close src p)
+        (loop.1 src s d (record { items = empty; end = j })))
+
+    abbrev Need : Domain
+    Need xs old i d = Has old.tokens i (project.token-TokenKind opening) → run.Input loop Input xs old (i + 1) d
+
+    abbrev Branch : Evidence
+    Branch xs old new i d r = Need xs old i d → Cases old new i (project.token-TokenKind opening) r
+        ((mid : Parser) × (out : Answer) × Repeated loop xs old d (start (i + 1)) mid out ×
+            Passed (End xs mid new i r) r new mid out)
+
+    abbrev display : Node
+    display = (raw, Need, Branch, λ xs old new i d r h ready src s p b bytes same pos budget.
+        scan old new i _ r _ (h ready) s p opening (λ j. attempt model.Sequence-coded match_code (close src p)
+            (loop.1 src s b (record { items = empty; end = j }))) same pos refl (λ a j at.
+          let seed : model.Sequence = record { items = empty; end = j } in
+          let call = a.2 src s b seed bytes same budget
+              (λ u. record { items = empty_eq u; end = at u }) in
+          chain model.Sequence-coded match_code (close src p) project.parser-Sequence hit a.0 new r
+              (End xs a.0 new i r) (loop.1 src s b seed) a.1 call a.3
+              (λ q t state done. complete xs a.0 new i r _ done src p q t bytes pos refl state)))
+
+abbrev f : Node
+f = depth word_code project.tree-NodeId (display joined fe fs f_middle)
+
+abbrev t : Node
+t = display template te ts t_middle
+
+abbrev parsed : Node
+parsed = depth word_code project.tree-NodeId (leaf word_code project.tree-NodeId tstring-raw t.1)
+
+abbrev pub Formatted : Evidence
+Formatted = Claim word_code project.tree-NodeId parse-fstring f.1
+
+abbrev pub RawTemplate : Evidence
+RawTemplate = Claim word_code project.tree-NodeId tstring-raw t.1
+
+abbrev pub Template : Evidence
+Template = Claim word_code project.tree-NodeId parse-tstring parsed.1
+
+mod _ (g : Node) (E : Evidence) where
+  abbrev Compare : Type 0
+  Compare = (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) → g.2 xs old new i d r → E xs old new i d r
+
+pub formatted_model : Compare f Formatted
+formatted_model = prove word_code project.tree-NodeId parse-fstring f parse-fstring-eq
+
+pub raw_template_model : Compare t RawTemplate
+raw_template_model = prove word_code project.tree-NodeId tstring-raw t tstring-raw-eq
+
+pub template_display_model : Compare parsed Template
+template_display_model = prove word_code project.tree-NodeId parse-tstring parsed parse-tstring-eq
