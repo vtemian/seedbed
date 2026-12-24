@@ -21,7 +21,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : In
   bounds : head.start.val ≤ head.q.pos.val ∧ head.q.pos.val ≤ src.spec.bytes.length
   argument : full.Means src.spec t head.arg arg
   attributes : full.resolveOptional (full.decode src.spec t.nodes.val) head.attrs = some attrs
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 abbrev child (src : reader.Input) (head : Head) (ctx : Initial.Context) :=
   Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val
@@ -44,7 +44,7 @@ theorem Ready.finish_spec (h : Ready src s t head ctx arg attrs first)
     (bounds : head.start.val ≤ stop.val ∧ stop.val ≤ src.spec.bytes.length)
     (resolved : full.resolveOptionalItems src.spec
       (full.decode src.spec u.nodes.val) args = some (xs.map Full.Delimited.items))
-    (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
+    (seen : trace.view u.log.entries = trace.view t.log.entries ++ last.observed) :
     finish u head id stop args ⦃ next out => Delivers src (head.q.depth.val + 1)
       (nodePost src s (.hit (Full.Node.imported ctx ⟨head.start.val, stop.val⟩ arg attrs qualifierNode xs)
         stop.val (first.append (last.append {})))) next out ⦄ := by
@@ -64,7 +64,7 @@ theorem Ready.finish_spec (h : Ready src s t head ctx arg attrs first)
   · exact Delivers.done ⟨(h.ext.trans ext).trans grow, Or.inl size⟩
   apply Delivers.done
   refine ⟨(h.ext.trans ext).trans grow, _, _, _, rfl, ⟨p, rfl, rel⟩, ?_⟩
-  simp [same, seen, h.tokens, Initial.Derivation.append]
+  simp [same, seen, h.tokens]
 
 theorem Ready.call_spec (h : Ready src s t head ctx arg attrs first)
     (qual : full.resolveOptional (full.decode src.spec t.nodes.val) id = some qualifierNode) :

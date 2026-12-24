@@ -27,12 +27,12 @@ variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.C
 theorem Ready.advance (h : Ready src s t head ctx arg attrs first) (u : full.Parser)
     (pos : Usize) (last : Initial.Derivation) (more : full.Extends t u)
     (lo : head.q.pos.val ≤ pos.val) (hi : pos.val ≤ src.spec.bytes.length)
-    (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
+    (seen : trace.view u.log.entries = trace.view t.log.entries ++ last.observed) :
     Ready src s u { head with q := { head.q with pos } } ctx arg attrs (first.append last) :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.wide, h.children,
     h.saved, h.ext.trans more, ⟨h.bounds.1.trans lo, hi⟩, h.argument.grow more.2.2.1,
     arrow.optional_grow (t := u) h.attributes more.2.2.1,
-    by simp [seen, h.tokens, Initial.Derivation.append]⟩
+    by simp [seen, h.tokens]⟩
 
 theorem Ready.start_spec (h : Ready src s t head ctx arg attrs first) :
     start src t head ⦃ next out => Delivers src (head.q.depth.val + 1)
@@ -106,7 +106,7 @@ theorem Ready.start_spec (h : Ready src s t head ctx arg attrs first) :
           let last := { middle.append tr with marks :=
             ⟨.import_type_body, "qualifier", head.q.pos.val, stop.val⟩ :: (middle.append tr).marks }
           have next := h.advance v stop last advanced (lo.trans progress.1.le) progress.2
-            (by simp [tokens, seen, last, Initial.Derivation.append])
+            (by simp [tokens, seen, last])
           apply next.arguments_spec (id := some parsed.id) (qualifierNode := some n)
           unfold full.Means at means
           rw [full.resolveOptional, means]

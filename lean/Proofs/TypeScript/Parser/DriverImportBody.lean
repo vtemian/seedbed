@@ -52,7 +52,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       have ready : Ready src s u lead ctx word (first.append tr) left.stop :=
         ⟨hm.trans (congrArg specMode grow.1.symm), hc, h, h32, ih, rfl, grow,
           congrArg Span.start span, ⟨lo.trans le, hi⟩,
-          by simp [last, seen, Initial.Derivation.append]⟩
+          by simp [last, seen]⟩
       exact ready.operand_spec q.pos.val
 
 end seedbed_typescript.parser.driver.import_body

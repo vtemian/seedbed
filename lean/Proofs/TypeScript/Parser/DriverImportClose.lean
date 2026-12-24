@@ -30,7 +30,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : In
   ext : full.Extends s t
   start : kw.span.start = lead.start.val
   bounds : lead.start.val ≤ pos.val ∧ pos.val ≤ src.spec.bytes.length
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.Context}
   {kw : Token} {first : Initial.Derivation} {pos : Usize}
@@ -38,11 +38,11 @@ variable {src : reader.Input} {s t : full.Parser} {lead : Lead} {ctx : Initial.C
 theorem Ready.advance (h : Ready src s t lead ctx kw first pos) (u : full.Parser)
     (stop : Usize) (last : Initial.Derivation) (more : full.Extends t u)
     (lo : pos.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
-    (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
+    (seen : trace.view u.log.entries = trace.view t.log.entries ++ last.observed) :
     Ready src s u lead ctx kw (first.append last) stop :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.wide, h.children, h.saved,
     h.ext.trans more, h.start, ⟨h.bounds.1.trans lo, hi⟩,
-    by simp [seen, h.tokens, Initial.Derivation.append]⟩
+    by simp [seen, h.tokens]⟩
 
 theorem Ready.close_spec (h : Ready src s t lead ctx kw first pos) (origin : Nat)
     (i : full.NodeId) (j : Option full.NodeId) (arg : Full.Node) (attrs : Option Full.Node)
@@ -80,7 +80,7 @@ theorem Ready.close_spec (h : Ready src s t lead ctx kw first pos) (origin : Nat
       ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.wide, h.children,
         h.saved, grow, ⟨h.bounds.1.trans lo, hi⟩, means.grow more.2.2.1,
         arrow.optional_grow (t := u) opt more.2.2.1,
-        by simp [seen, h.tokens, marked, tr, Initial.Derivation.append]⟩
+        by simp [seen, h.tokens, marked, tr]⟩
     exact ready.start_spec
 
 end seedbed_typescript.parser.driver.import_body

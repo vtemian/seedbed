@@ -35,7 +35,7 @@ private theorem scanned_part (pos : Nat) (h : Ready src s t lead ctx first)
       ⟨.for_statement, "head", pos, lead.q.pos.val⟩ :: (first.append {}).marks⟩
     have ready : Ready src s t lead ctx tr :=
       ⟨h.mode, h.context, h.log, h.width, h.children, h.saved, h.ext,
-        by simp [tr, Initial.Derivation.append, h.tokens], h.lo, h.hi⟩
+        by simp [tr, h.tokens], h.lo, h.hi⟩
     change dispatchPart src t lead modifier init x ⦃ next out => Goal src s lead
       (Initial.bindReply (.hit head lead.q.pos.val tr)
         (Full.forNext src.spec ctx (read src lead))) next out ⦄
