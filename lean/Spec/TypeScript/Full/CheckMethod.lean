@@ -2,7 +2,7 @@ import Spec.TypeScript.Full.CheckAccessor
 
 namespace Spec.TypeScript.Full
 
-private def objectMethodIssue (src : Source) (n : Node) :
+def objectMethodIssue (src : Source) (n : Node) :
     Option (Alternative .method_check × Span) := do
   if let first :: rest := n.childrenAt "modifiers" then
     if first.kind != .asyncKeyword || !rest.isEmpty then
@@ -14,7 +14,7 @@ private def objectMethodIssue (src : Source) (n : Node) :
   guard (!(n.hasRole "body"))
   return (⟨"missing_body", by decide⟩, ← n.finalCharacter src)
 
-private def methodIssue (env : CheckEnv) (v : Visit) :
+def methodIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .method_check × Span) := do
   let n := v.node
   guard (n.kind == .methodDeclaration)
@@ -29,7 +29,7 @@ private def methodIssue (env : CheckEnv) (v : Visit) :
     guard (n.hasModifier .abstractKeyword && n.hasRole "body")
     return (⟨"abstract_body", by decide⟩, name.span)
 
-private def generatorIssue (env : CheckEnv) (v : Visit) :
+def generatorIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .generator_check × Span) := do
   let n := v.node
   guard ([Kind.functionDeclaration, .functionExpression, .methodDeclaration].contains n.kind)

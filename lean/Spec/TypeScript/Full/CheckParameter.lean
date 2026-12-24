@@ -6,7 +6,7 @@ def Kind.signature (k : Kind) : Bool :=
   k.callable || [Kind.functionType, .constructorType, .callSignature, .constructSignature,
     .methodSignature].contains k
 
-private def parameterListIssue (xs : Initial.Items Node) : Bool → List Node →
+def parameterListIssue (xs : Initial.Items Node) : Bool → List Node →
     Option (Alternative .parameter_check × Span)
   | _, [] => none
   | optionalSeen, p :: rest => do
@@ -25,7 +25,7 @@ private def parameterListIssue (xs : Initial.Items Node) : Bool → List Node �
       return (⟨"required_after_optional", by decide⟩, name.span)
     parameterListIssue xs (optionalSeen || question.isSome) rest
 
-private def bindingOwner : List Ancestor → Option Node
+def bindingOwner : List Ancestor → Option Node
   | a :: b :: rest => do
     guard (a.parent.kind.bindingPattern && b.role == "name")
     if b.parent.kind == .parameter then return (← rest.head?).parent
@@ -33,7 +33,7 @@ private def bindingOwner : List Ancestor → Option Node
     bindingOwner rest
   | _ => none
 
-private def parameterIssue (_ : CheckEnv) (v : Visit) :
+def parameterIssue (_ : CheckEnv) (v : Visit) :
     Option (Alternative .parameter_check × Span) := do
   let n := v.node
   if n.kind.signature then

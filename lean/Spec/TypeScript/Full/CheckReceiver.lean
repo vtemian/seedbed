@@ -15,7 +15,7 @@ def Node.receiver (src : Source) (p : Node) : Bool :=
   p.kind == .parameter && (p.atRole "name").any fun n =>
     n.identifierIs src "this" || n.identifierIs src "new"
 
-private def receiverIssue (env : CheckEnv) (v : Visit) :
+def receiverIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .receiver_check × Span) := do
   let p := v.node
   guard (p.receiver env.src)

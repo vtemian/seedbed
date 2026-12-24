@@ -13,7 +13,7 @@ def Node.finalCharacter (src : Source) (n : Node) : Option Span := do
     | _ => false
   return ⟨stop - width, stop⟩
 
-private def accessorIssue (env : CheckEnv) (v : Visit) :
+def accessorIssue (env : CheckEnv) (v : Visit) :
     Option (Alternative .accessor_check × Span) := do
   let n := v.node
   guard n.kind.accessor
@@ -46,7 +46,7 @@ private def accessorIssue (env : CheckEnv) (v : Visit) :
   guard (p.hasRole "initializer")
   return (⟨"setter_default", by decide⟩, name.span)
 
-private def constructorIssue (_ : CheckEnv) (v : Visit) :
+def constructorIssue (_ : CheckEnv) (v : Visit) :
     Option (Alternative .constructor_check × Span) := do
   let n := v.node
   guard (n.kind == .«constructor»)
