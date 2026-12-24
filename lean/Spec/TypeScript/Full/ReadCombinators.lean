@@ -27,4 +27,16 @@ theorem eval_mapWithContext (build : Context → α → β) (a : Form Out owner 
   simp only [Form.mapWithContext, eval]
   cases eval entry src call ctx pos a <;> rfl
 
+theorem eval_ref (s : Rule) :
+    eval (owner := r) entry src call ctx pos (.ref s) = call s ctx pos := by rw [eval]
+
+theorem eval_cut (a : Form Out r α) :
+    eval entry src call ctx pos (.cut a) = cutReply pos (eval entry src call ctx pos a) := by
+  rw [eval]
+  rfl
+
+theorem eval_many (a : Form Out r α) :
+    eval entry src call ctx pos (.many a) =
+      gather (fun q => eval entry src call ctx q a) pos (src.length - pos + 1) := by rw [eval]
+
 end Spec.TypeScript.Initial.Doc
