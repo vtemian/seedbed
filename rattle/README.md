@@ -2871,6 +2871,11 @@ opener. Under the same condition for formatted strings, `string_part`
 propagates the error or retries `parse_string` in the returned state.
 A successful retry requires a plain `String` token.
 
+`linked/FirstConstant.antt` compares the literal kind and Unicode
+marker selected for concatenation. An empty slice, a joined string
+or an unrelated first node gives the string kind without a marker.
+A constant supplies both fields from the first node.
+
 `linked/StringRuns.antt` compares `repeat_string_part` and
 `repeat_tstring` under the opening conditions at each advancing
 cursor. The former can append any number of ordinary literals.

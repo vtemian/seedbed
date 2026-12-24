@@ -4932,6 +4932,21 @@ def string_start(target):
     link_start("string_part", "Part", "string_part_model", proof)
 
 
+def first_constant(target):
+    header = "fn first_constant(state: &Parser, parts: &[NodeId]) -> (LiteralKind, Option<Literal>)"
+    first = """(inr (known.element-parts.value, grind default_tactic, known.element-parts.is,
+        known.shape_of.result, known.shape_of.ensures.model, elim known.match-shape_of.branch [
+          | inl way ↦ grind default_tactic
+          | inr way ↦ elim way.in-Joined.is [
+              | inl joined ↦ grind default_tactic
+              | inr other ↦ grind default_tactic
+            ]
+        ]))"""
+    facts = {"-then-is_empty": "(inl (grind default_tactic))", "": first}
+    paths(target, "parser/string", "first_constant", header, "FirstConstant", "First", "first_constant_model",
+          tuple(k for k in facts if k), ("state.now", "parts.now"), evidence=facts)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7425,7 +7440,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
-               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
+               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "StringStart", "StringRuns", "StringFallback", "StringEntry",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -7606,6 +7621,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     prefix_has(target)
     unicode_marker(target)
     string_node(target)
+    first_constant(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)
