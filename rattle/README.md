@@ -1484,6 +1484,12 @@ by a colon before the second expression runs. A double star
 instead takes a bitwise-or operand and produces an absent key.
 A comma starts another entry in the current parser state.
 
+`linked/DictGather.antt` starts the two vectors from the first
+entry and applies the pair loop to each comma. Only an advancing
+hit appends to both vectors. A miss or nonadvancing hit returns
+the current sequence in the state left by the child. After a
+successful loop the parser consumes one optional trailing comma.
+
 `linked/DisplayInput.antt` gives the expression shortcut a recursive
 condition for ordinary tuples, lists and groups. Their elements and
 slice bounds can themselves contain displays. Each descent into an

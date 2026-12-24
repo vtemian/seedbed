@@ -4111,6 +4111,77 @@ def dict_pairs(target):
               domain=None if name == "unpacked_pair" else EXPRESSION_LEVEL)
 
 
+def dict_gather(target):
+    header = """fn repeat_pairs(
+    source: &[u8],
+    state: &mut Parser,
+    budget: usize,
+    sequence: PairSequence,
+) -> Result<PairSequence, ParseError>"""
+    args = ("source.now", "state.old", "budget", "sequence")
+    module = "Rattle.seedbed_python.specs.DictGather"
+    inv = target / "proofs/Invariants.antt"
+    old = """parser-display-repeat_pairs = record {
+  loop-found = λ now. Preserves now.args.state.old now.state.old;"""
+    initial = " ".join(f"now.args.{arg}" for arg in args)
+    layers = "use Rattle.seedbed_python.specs.ExpressionEntry as expressionentry\n"
+    new = old[:-1] + f" ×\n      ((level : ℕ) → TrackDict (expressionentry.roll level) {initial} now.state.old now.sequence);"
+    inv.write_text(layers + f"from {module} use Track as TrackDict\n" + link.replace_once(inv.read_text(), old, new))
+    call = """known.loop-found.state
+    (record { keys = known.loop-found.sequence-keys; values = known.loop-found.sequence-values;
+              end = known.loop-found.sequence-end }) known.borrow-comma_pair.new known.comma_pair-found.result
+    (known.loop-found.invariant.1 level) (known.comma_pair-found.ensures.model level)"""
+    paths(target, "parser/display", "repeat_pairs", header, "DictGather", "Repeat", "end_dict_pairs",
+          ("-in_err-found",), (*args, "state.new"), recursive=True, domain=EXPRESSION_LEVEL, evidence={
+              "-in_err-found": f"""{call}
+    (inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))""",
+              "": f"""{call}
+    (inr (elim known.after-match-found-2.branch [
+      | inl way ↦ inr (way.in-Some.field-0, grind default_tactic, inl (way.if-end-end.is, (refl, known.end-state)))
+      | inr way ↦ inl (grind default_tactic)
+    ]))""",
+          })
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_dict_pairs, keep_dict_pair\n{needs}")
+    inputs = "(expressionentry.roll level) " + " ".join(f"known.args.{arg}" for arg in args)
+    proofs = {
+        "init": f"(grind default_tactic, λ level. begin_dict_pairs {inputs})",
+        "preserved": f"""(grind only (known.loop-found.invariant.0, known.comma_pair-found.ensures.frame),
+    λ level. keep_dict_pair {inputs} {call}
+    known.in-Some.field-0 (record {{ keys = known.borrow-push.new;
+        values = known.borrow-push-then-end-end.new; end = known.in-Some.field-0.end }})
+    (grind only (known.in_ok-found.is, known.in-Some.is)) known.if-end-end.is
+    (known.push.ensures.value, known.push-then-end-end.ensures.value, refl,
+     grind only (known.ranges-loop-found.sequence-keys-facts.0, known.wide_words.address_space),
+     grind only (known.ranges-loop-found.sequence-values-facts.0, known.wide_words.address_space)))""",
+    }
+    for ending, proof in proofs.items():
+        goal = f"parser-display-repeat_pairs-loop-found-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+    name = "parse_double_starred_kvpairs"
+    header = pattern_signature(name).replace("Step<NodeId>", "Step<(Vec<Option<NodeId>>, Vec<NodeId>)>")
+    finish = {}
+    for branch in ("-in_err-sequence", ""):
+        result = "Err known.in_err-sequence.field-0" if branch else "Ok known.in_ok-sequence.field-0"
+        status = "err" if branch else "ok"
+        end = ("(refl, refl)" if branch else
+               "(known.optional-end.result, grind only (known.end-state, known.optional-end.ensures.model), known.matched.ensures.value)")
+        finish[branch] = f"""(λ x eq. (known.singleton_optional.result, known.singleton_seq.result,
+            {result}, grind only (eq, known.singleton_optional.ensures.model),
+            grind only (eq, known.singleton_seq.ensures.model),
+            grind only (known.end-state, known.in_{status}-sequence.is, known.repeat_pairs-sequence.ensures.model level), {end}))"""
+    calls = child_call("parse_double_starred_kvpair", finish, "known.parse_double_starred_kvpair-found.ensures.model level")
+    paths(target, "parser/display", name, header, "DictGather", "Gathered", "dict_gather_model",
+          tuple(k for k in calls if k) + ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True,
+          evidence=native_choices.descending(calls), domain=EXPRESSION_LEVEL)
+
+
 def slice_bounds(target):
     header = pattern_signature("optional_expression").removeprefix("pub(super) ")
     header = header.replace("Step<NodeId>", "Result<(Option<NodeId>, usize), ParseError>")
@@ -7281,7 +7352,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "KeywordCases", "DeleteStmt", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "PairRun", "DictPair", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
+               "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "PairRun", "DictPair", "DictGather", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
@@ -7574,6 +7645,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     lambda_follow(target)
     optional_matches(target)
     dict_pairs(target)
+    dict_gather(target)
     slice_bounds(target)
     slice_choices(target)
     tuples(target)

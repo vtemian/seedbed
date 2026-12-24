@@ -293,6 +293,25 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.parse_kvpair.ensures.model level"), 1)
         self.assertEqual(proof.count("known.parse_double_starred_kvpair.ensures.model level"), 1)
 
+    def test_dictionary_loop_stops_before_the_optional_trailing_comma(self):
+        path = "src/parser/display.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.lib.with_name("Invariants.antt")
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.dict_gather(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("TrackDict (expressionentry.roll level)", inv.read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.comma_pair-found.ensures.model level"), 3)
+        self.assertEqual(proof.count("known.repeat_pairs-sequence.ensures.model level"), 2)
+        self.assertEqual(proof.count("known.optional-end.ensures.model"), 1)
+        for column in ("keys", "values"):
+            self.assertEqual(proof.count(f"known.ranges-loop-found.sequence-{column}-facts"), 1)
+        self.assertIn("known.after-match-found-2.branch", proof)
+        self.assertIn("known.in_err-sequence.is", proof)
+
     def test_slice_range_keeps_lower_upper_and_step_errors_separate(self):
         path = "src/parser/display.rt"
         original = (native_model.link.RATTLE / path).read_text()

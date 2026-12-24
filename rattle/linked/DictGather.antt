@@ -1,0 +1,136 @@
+from Prim.Native.Nat use ℕ, suc, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec-coded as Vec-coded
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
+from ml.Init.Prelude use Option-some-con as some
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.Proofs.Parser.KvRules use parse_dskvs_eq
+from ml.Proofs.Parser.TotalA use repeat-pairs-eq_def
+from ml.SeedbedPython.FunsPart001 use singleton_optional, singleton_seq, optional as read
+from ml.SeedbedPython.FunsPart024 use comma_pair, repeat-pairs, repeat-pairs-loop, repeat-pairs-loop-eq_def,
+    parse_double_starred-kvpair, parse_double_starred_kvpairs
+from ml.SeedbedPython.Types use seedbed_python-parser-display-PairSequence as Gather,
+    seedbed_python-parser-display-PairSequence-coded as seq, TokenKind-comma-con as comma
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-display-PairSequence as entries
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.Arena use vector
+from Rattle.seedbed_python.specs.ArgumentValues use Keys, optional, code as both, NativeKeys, keys
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Extend use code as words
+from Rattle.seedbed_python.specs.FileTail use values
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, prove
+from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.DictPair use Comma, item, next
+from Rattle.seedbed_python.specs.Lookahead use Optional
+from Rattle.seedbed_python.specs.NodeRun use Remaining
+from Rattle.seedbed_python.specs.PairRun use Seq, Pair, pair, ids, Hit, Out, Answer, Added, Live, After, Program, iteration
+from Rattle.seedbed_python.specs.Series use followed, give, emit, matches, view
+from Rattle.seedbed_python.specs.Singletons use Keys as StartKey, Nodes as StartValue
+from Rattle.seedbed_python.specs.Steps use Run, Passed, Outcome, Agrees, passed, attempt, chain, with_value
+from Rattle.seedbed_python.specs.Storage use count, index_code
+from RattleGenerated.Prelude use List, Result, Option, Some, Ok, inr
+from std.Path use refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Output : Type 0
+Output = Result (Option (rt.parser-Hit NativeKeys)) rt.error-ParseError
+
+abbrev program : Program
+program = (comma_pair, repeat-pairs, repeat-pairs-loop, (λ j src s b q. repeat-pairs-eq_def src s b q j),
+    (λ j src s b q. repeat-pairs-loop-eq_def src s b q j))
+
+abbrev close : Gather → model.Parser → Run (matches both)
+close q s = bind ⦃cα = index_code⦄ ⦃cβ = state_code (code (matches both))⦄ (read s q.end comma)
+    (λ e. give both keys (some record { value = (q.keys, q.values); end = e }) s)
+
+abbrev End : Parser → Output → Seq → Type 0
+End new r z = (j : ℕ) × Optional new z.end rt.Comma j × (r ≡ Ok (Some record { value = (z.keys, z.values); end = j }))
+
+finish : (new : Parser) (r : Output) (z : Gather) (s : model.Parser) → new ≡ project.parser-Parser s →
+    End new r (entries z) → Agrees (matches both) (view keys) (close z s) r new
+unfolding Optional
+finish new r z s st ok =
+    with_value index_code count (matches both) (view keys) (read s z.end comma)
+        (λ e. give both keys (some record { value = (z.keys, z.values); end = e }) s)
+        ok.0 r new (ok.1 s z.end comma st refl refl) (λ e end.
+          emit both keys (some record { value = (z.keys, z.values); end = e }) s new r
+              (ok.2 ∙ (λ j. Ok (Some record { value = ((entries z).keys, (entries z).values); end = end j }))) st)
+
+mod _ (F : Domain) where
+  abbrev More : Domain
+  More = Remaining pair ids comma_pair (next F).1
+
+  abbrev pub Repeat : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+  Repeat xs old d q new out = More xs old q.end d → Live program xs old d q new out
+
+  mod _ (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) where
+    abbrev pub Track : Parser → Seq → Type 0
+    Track mid q = (new : Parser) (out : Answer) → Repeat xs mid d q new out → Repeat xs old d seed new out
+
+    pub begin_dict_pairs : Track old seed
+    begin_dict_pairs new out tail = tail
+
+    pub keep_dict_pair : (mid : Parser) (q : Seq) (after : Parser) (v : Out) → Track mid q →
+        Comma F xs mid after q.end d v → (h : Hit) (u : Seq) → v ≡ Ok (Some h) →
+        q.end < h.end → Added q h u → Track after u
+    keep_dict_pair mid q after v track child h u ok more added new out tail =
+        track new out (λ ready.
+          let call = child (ready 1).0 in
+          let hit = subst (Model pair ids comma_pair xs mid after q.end d) ok call in
+          let rest : More xs after h.end d = λ n. (ready (suc n)).1 after h hit more in
+          let later = tail (subst (λ j. More xs after j d) (sym added.2) rest) in
+          iteration program xs mid d q after v new out call
+              (subst (Passed (After program xs d q after new out) out new after) (sym ok) (inr (u, more, added, later))))
+
+    pub end_dict_pairs : (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (v : Out) →
+        Track mid q → Comma F xs mid after q.end d v → Outcome after new out (After program xs d q after new out) v →
+        Repeat xs old d seed new out
+    end_dict_pairs new out mid q after v track child stop = track new out (λ ready.
+        iteration program xs mid d q after v new out (child (ready 1).0)
+            (passed after new out (After program xs d q after new out) v stop))
+
+  mod _ (x : Pair) where
+    abbrev run : PairFnT Keys ⦃cT = both⦄
+    run src s p b =
+        let c = state_code (code (matches both)) in
+        bind ⦃cα = Vec-coded ⦃cα = optional⦄⦄ ⦃cβ = c⦄ (singleton_optional x.0) (λ a.
+            bind ⦃cα = words⦄ ⦃cβ = c⦄ (singleton_seq x.1) (λ v.
+                attempt seq (matches both) close
+                    (repeat-pairs src s b record { keys = a; values = v; end = p })))
+
+    abbrev Call : List ℕ → Parser → Parser → ℕ → ℕ → Output → Type 0
+    Call xs old new i d r = (ks : List (Option rt.tree-NodeId)) × (vs : Nodes) × (out : Answer) ×
+        StartKey (ids x).0 ks × StartValue (ids x).1 vs ×
+        Repeat xs old d record { keys = ks; values = vs; end = i } new out ×
+        Passed (End new r) r new new out
+
+    pub rest_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Output) →
+        Call xs old new i d r → Claim both keys run More xs old new i d r
+    rest_model xs old new i d r h ready src s p b bytes same pos budget =
+        let kc = Vec-coded ⦃cα = optional⦄ in
+        let ks = vector optional (project.optional project.tree-NodeId) in
+        let child = h.5 ready in
+        with_value kc ks (matches both) (view keys) _ _ h.0 r new (h.3 x.0 refl) (λ a left.
+          with_value words values (matches both) (view keys) _ _ h.1 r new (h.4.1 x.1 refl) (λ v right.
+            let initial : Gather = record { keys = a; values = v; end = p } in
+            chain seq (matches both) close entries (view keys) new new r (End new r)
+                (repeat-pairs src s b initial) h.2
+                (child src s b initial bytes same budget
+                    (λ j. record { keys = left j; values = right j; end = pos j })) h.6
+                (λ z t st ok. finish new r z t st ok)))
+
+    abbrev rest : Plan both keys
+    rest = (run, More, Call, rest_model)
+
+  abbrev pub plan : Plan both keys
+  plan = depth both keys (followed both keys pair ids
+      (leaf pair ids parse_double_starred-kvpair (item F).1) rest)
+
+  abbrev pub Gathered : List ℕ → Parser → Parser → ℕ → ℕ → Output → Type 0
+  Gathered = Claim both keys parse_double_starred_kvpairs plan.1
+
+  pub dict_gather_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Output) →
+      plan.2 xs old new i d r → Gathered xs old new i d r
+  dict_gather_model = prove both keys parse_double_starred_kvpairs plan parse_dskvs_eq
