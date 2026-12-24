@@ -3914,19 +3914,26 @@ private def driverPostfixTypeCases : IO (Array Json) := do
 private def driverJSDocCases : IO (Array Json) := do
   let signatures := [("number", "miss", 0), ("function", "bare", 0), ("f\\u0075nction", "bare", 0),
     ("function()", "empty", 0), ("function\n( /*π*/ ): number[]", "returns", 0),
-    ("function(this:T, new:U, ...V=, T=,)", "pending", 0), ("function(number): void", "pending", 0),
+    ("function(this:T, new:U, ...V=, T=,)", "typed", 0), ("function(number): void", "typed", 0),
+    ("function(number\n* | string)", "stars", 0), ("function(T |\n* F<\n* U>)", "stars", 0),
+    ("function(...\n* U)", "stars", 0), ("function(T\n* , U\n* )", "stars", 0),
+    ("function(T\n* =, U)", "stars", 0), ("function(function(\n* T))", "stars", 0),
+    ("function(function(T=\n* , U))", "stars", 0), ("function(T=\n* , U)", "error", 1005),
+    ("function(number\n* * | string)", "error", 1005), ("function(T |\n* 1__2)", "error", 6189),
     ("function(this)", "error", 1005), ("f\\u0075nction()", "escape", 1260)]
-  let lists := [("()", "empty", 0), ("( /*🍐*/ )", "empty", 0), ("(this:T)", "pending", 0),
+  let lists := [("()", "empty", 0), ("( /*🍐*/ )", "empty", 0), ("(this:T)", "typed", 0),
     ("(new /*π*/ T)", "error", 1005)]
-  let parameters := [("", "miss", 0), ("number", "pending", 0), ("this:T", "pending", 0),
-    ("new:U", "pending", 0), ("...V=", "pending", 0), ("this", "named", 1005)]
+  let parameters := [("", "miss", 0), ("number", "typed", 0), ("this:T", "typed", 0),
+    ("new:U", "typed", 0), ("...V=", "typed", 0), ("this", "named", 1005)]
+  let typed := ["number", "T=", "...U", "...T=", "module:pkg.T", "x is number"].map (·, "typed", 0)
   let mut cases := #[]
   for ext in ["ts", "tsx"] do
     let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
     let ctx := Initial.Context.forFile kind false
     for (rule, pre, post, inputs) in [(Rule.jsdoc_function_type, "type F =", ";", signatures),
         (.jsdoc_parameters, "type F = function", ";", lists),
-        (.jsdoc_parameter, "type F = function(", ");", parameters)] do
+        (.jsdoc_parameter, "type F = function(", ");", parameters),
+        (.jsdoc_parameter_type, "type F = function(", ",);", typed)] do
       let pos := pre.toUTF8.size
       for (input, target, code) in inputs do
         let text := pre ++ " /*🍐*/ " ++ input ++ post
@@ -3936,6 +3943,8 @@ private def driverJSDocCases : IO (Array Json) := do
             driverDelimitedReply src (Initial.run g src d .jsdoc_parameters ctx pos)
           else if rule == .jsdoc_parameter then
             driverNodeReply src (Initial.run g src d .jsdoc_parameter ctx pos) (some .parameter)
+          else if rule == .jsdoc_parameter_type then
+            driverNodeReply src (Initial.run g src d .jsdoc_parameter_type ctx pos)
           else driverNodeReply src (Initial.run g src d .jsdoc_function_type ctx pos)
         cases := cases.push (Json.mkObj [("name", .str s!"driverJSDoc{cases.size}.{ext}"),
           ("text", .str text), ("rule", .str rule.name), ("pos", toJson pos), ("target", .str target),

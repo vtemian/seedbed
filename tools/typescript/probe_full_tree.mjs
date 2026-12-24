@@ -6055,7 +6055,7 @@ for (const row of driverJSDoc) {
   const exhausted = { tree: { error: 'exhausted' }, trace: [], marks: [] }
   assert.deepEqual(shallow, first ? full : exhausted, text)
   rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace)
-  compareDriverResult(file, row, rule, 'ordinary', target === 'pending' && { pending: 'jsdoc_parameter_type' })
+  compareDriverResult(file, row, rule, 'ordinary')
   if (code) {
     checkFirstError(file, code, full.tree.offset, full.tree.error)
     assert.deepEqual([full.trace, full.marks], [[], []], text)
@@ -6068,6 +6068,18 @@ for (const row of driverJSDoc) {
   }
   const view = sourceView(file)
   const type = file.statements[0].type
+  if (target === 'stars') {
+    const checked = jsdocTrace(file, type, full.trace)
+    assert.ok(checked.skipped > 0, text)
+    const normalized = checked.file
+    const node = normalized.statements[0].type
+    const marks = typeMarks(normalized, sourceView(normalized), node)
+    const at = marks.findIndex(([id]) => id.startsWith(rule + '.'))
+    assert.ok(at >= 0, text)
+    templateValue(normalized, { ...row, full: { ...full, trace: checked.trace } },
+      node, marks.slice(at), typeGoals(normalized, node))
+    continue
+  }
   const marks = typeMarks(file, view, type)
   const at = marks.findIndex(([id]) => id.startsWith(rule + '.'))
   assert.ok(at >= 0, text)
@@ -6082,7 +6094,8 @@ for (const row of driverJSDoc) {
     compareTrace(file, trace, type)
     assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, type), text)
   } else {
-    const node = rule === 'jsdoc_parameter' ? type.parameters[0] : type
+    const node = rule === 'jsdoc_parameter_type' ? type.parameters[0].type
+      : rule === 'jsdoc_parameter' ? type.parameters[0] : type
     templateValue(file, row, node, marks.slice(at), typeGoals(file, node))
   }
 }
@@ -6090,6 +6103,7 @@ for (const ext of ['ts', 'tsx']) {
   const seen = jsdocCoverage.get(ext)
   for (const label of ['jsdoc_function_type.reference', 'jsdoc_function_type.signature', 'jsdoc_parameters.list',
     'jsdoc_parameter.this', 'jsdoc_parameter.new', 'jsdoc_parameter.unnamed', 'jsdoc_parameter_type.variadic',
+    'jsdoc_parameter_type.type', 'jsdoc_parameter_type.namepath',
     'jsdoc_parameter_type.optional', 'signature_return.colon']) assert.ok(seen?.has(label), ext + ' ' + label)
 }
 
