@@ -1,7 +1,4 @@
 banned-imports
-blank-after-def
-blank-after-return
-block-spacing
 classes
 cognitive-complexity
 decision-records

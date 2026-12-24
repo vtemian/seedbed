@@ -9,4 +9,46 @@ why the rule is right, with one line of code that shows it. `tools/rules/expecte
 predicate that recognises the class, under the same rule and the same name. The tool fails when one
 of the two has a name that the other lacks. A bug is fixed, never listed here.
 
-No rule has an entry yet.
+## blank-after-def
+
+### comment-in-the-gap
+
+The reference looks only at the blank lines that touch the first statement, so a comment between
+that statement and a blank line hides the blank line, and with blank lines on both sides of the
+comment it reports the later one. The rule reports the first blank line between the signature and
+the statement, which is what the definition asks: a comment does not join the body to the signature.
+`def f():` then an empty line, `# why` and `return 1`.
+
+### decorated-first-statement
+
+The reference counts a decorated first statement from its `def` or `class` line, so the line above
+is the decorator and it sees no blank line. The statement starts at its first `@`.
+`def f():` then an empty line, `@cache` and `def g():`.
+
+## blank-after-return
+
+### decorated-next-statement
+
+The reference counts the next statement from its `def` or `class` line, so a decorator written
+right after a statement that returns looks like a gap. The statement starts at its first `@`.
+`return self` then `@property` on the next line.
+
+## block-spacing
+
+### decorated-after-a-block
+
+The reference counts the statement after a block from its `def` or `class` line, so it misses a
+decorator written on the line after the block. The statement starts at its first `@`.
+`    pass` then `@property` on the next line.
+
+### except-star
+
+The reference's list of blocks has `Try` and not `TryStar`, although `try` with `except*` is a block
+like any other.
+`count = 0` then `try:` on the next line, with `except* ValueError:`.
+
+### orelse-and-finalbody
+
+The reference reads only the lists named `body`, so it never looks at the statements under `else:`
+and `finally:`. The rule checks every statement list.
+`finally:` then `close()` and `if done:` on the next line.

@@ -59,7 +59,20 @@ mod tests {
     }
 
     fn baseline(root: &Path) -> String {
-        fs::read_to_string(root.join("seedbed/baseline.json")).expect("a baseline was written")
+        let text =
+            fs::read_to_string(root.join("seedbed/baseline.json")).expect("a baseline was written");
+        without_other_empty_rules(text)
+    }
+
+    fn without_other_empty_rules(mut text: String) -> String {
+        for rule in seedbed_rules::all().iter().rev() {
+            if rule.name != "nesting" {
+                let empty = format!(" \"{}\": {{}}", rule.name);
+                text = text.replace(&format!("{empty},\n"), "");
+                text = text.replace(&format!(",\n{empty}\n}}"), "\n}");
+            }
+        }
+        text
     }
 
     fn recorded(name: &str, files: &[(&str, &str)]) -> PathBuf {

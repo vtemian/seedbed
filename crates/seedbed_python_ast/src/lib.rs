@@ -167,6 +167,11 @@ impl Ast {
         block::blocks(self, id)
     }
 
+    #[must_use]
+    pub fn statement_start(&self, id: NodeId) -> usize {
+        block::statement_start(self, id)
+    }
+
     fn is_interpolated_piece(&self, id: NodeId) -> bool {
         let inside = self.parent(id).is_some_and(|parent| {
             matches!(
