@@ -1267,10 +1267,11 @@ const missingJsx = new Set([
   'jsx_children.list', 'update_expression.jsx', 'unary_expression.jsx',
 ])
 const missingJsxErrors = new Set([1003, 1005, 1109, 1145, 1381, 1382, 2657, 17002, 17008, 17014, 17015, 17021])
-for (const { name, text, tree, trace, marks, nested, code, error, start } of jsx) {
+for (const { name, text, pos, tree, trace, marks, nested, code, error, start } of jsx) {
   const file = parse(name, text)
   if (code) {
     checkFirstError(file, code, start, error)
+    rustRule(file, 'assignment_expression_deep', pos, { error, offset: start }, [])
     missingJsxErrors.delete(code)
     continue
   }
@@ -1279,6 +1280,8 @@ for (const { name, text, tree, trace, marks, nested, code, error, start } of jsx
   const [outer] = file.statements
   const stmt = nested ? outer.body.statements[0] : outer
   const n = stmt.declarationList.declarations[0].initializer
+  assert.equal(pos, sourceView(file).offset(n.pos), text)
+  rustRule(file, 'assignment_expression_deep', pos, tree, trace, nested ? 'asyncGenerator' : 'ordinary')
   assert.deepEqual(projectFull(file, layouts, n), tree, text)
   compareTrace(file, trace, n)
   assert.deepEqual(trace.map(([goal]) => goal), typeGoals(file, n), text)
@@ -1296,7 +1299,7 @@ const angleKinds = {
 }
 const angleErrors = { a: 17008, b: 1382, d: 1005, e: 1110, h: 1005, j: 1005 }
 const angleRows = new Set()
-for (const { name, label, text, tree, trace, marks, start, error } of angles) {
+for (const { name, label, text, tree, trace, marks, stop, start, error } of angles) {
   const ext = name.slice(name.lastIndexOf('.') + 1)
   const file = parse(name, text)
   const invalid = (ext === 'tsx' ? 'abj' : 'dehj').includes(label)
@@ -1307,6 +1310,7 @@ for (const { name, label, text, tree, trace, marks, start, error } of angles) {
   assert.equal(file.parseDiagnostics.length > 0, invalid, key)
   if (invalid) {
     checkFirstError(file, angleErrors[label], start, error)
+    rustRule(file, 'statement_list_deep', 0, { error, offset: start }, [])
     continue
   }
   assert.equal(file.statements.length, 1, key)
@@ -1314,6 +1318,9 @@ for (const { name, label, text, tree, trace, marks, start, error } of angles) {
   const n = stmt.declarationList.declarations[0].initializer
   assert.equal(n.kind, angleKinds[label], key)
   assert.deepEqual(projectFull(file, layouts, stmt), tree, key)
+  assert.equal(stop, sourceView(file).offset(stmt.end), key)
+  rustRule(file, 'statement_list_deep', 0, { span: [0, stop], values: [tree], trailingComma: false },
+    trace.slice(0, -1))
   compareTrace(file, trace)
   assert.deepEqual(trace.map(([goal]) => goal), [...typeGoals(file, stmt), 'normal'], key)
   const ids = new Set(marks.map(([id]) => id))

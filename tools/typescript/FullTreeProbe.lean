@@ -962,6 +962,15 @@ private def classCases : IO (Array Json) := do
         cases := cases.push (row.setObjVal! "nested" (toJson (before.startsWith outer)))
   return cases
 
+private def jsxAssignment (name before input after : String) (ctx : Initial.Context)
+    (code : Nat) : IO Json := do
+  let full ← markedCase name before input after code fun src =>
+    Initial.run grammar src (ranks.fuel src) .assignment_expression ctx
+  let driver ← markedCase name before input after code fun src =>
+    Initial.run (incremental driverRules) src 128 .assignment_expression ctx
+  unless full.compress == driver.compress do throw (IO.userError s!"JSX mismatch in {name}")
+  return full.setObjVal! "pos" (toJson before.toUTF8.size)
+
 private def jsxCases : IO (Array Json) := do
   let mut cases := #[]
   let plain := ["<A/>", "<my-tag data-id='🍐' hidden />", "<UI.Form.Input/>", "<this/>",
@@ -983,8 +992,7 @@ private def jsxCases : IO (Array Json) := do
       [("let g =", ";", root, false, plain),
        ("async function* outer(){let g =", ";}", root.enter (.functionBody .asyncGenerator), true, inner)] do
     for input in tests do
-      let row ← markedCase s!"jsx{cases.size}.tsx" before input after 0 fun src =>
-        Initial.run grammar src (ranks.fuel src) .assignment_expression ctx
+      let row ← jsxAssignment s!"jsx{cases.size}.tsx" before input after ctx 0
       cases := cases.push (row.setObjVal! "nested" (toJson nested))
   let invalid := [("<A.my-tag/>", 1003), ("<this.π-𐐀/>", 1003), ("<svg:my-path.x/>", 1003),
     ("<A x:foo:bar/>", 1003), ("<A.\\u0061/>", 17021), ("<A xml:\\u0061/>", 17021),
@@ -995,8 +1003,7 @@ private def jsxCases : IO (Array Json) := do
     ("<A p=  <>text", 17014), ("<A></  b>", 17002), ("<A><  B></A>", 17008), ("<  A>", 17008),
     ("<A/><B/>", 2657), ("<A/>\n/*🍐*/<B/>", 2657), ("<></><B/>", 2657)]
   for (input, code) in invalid do
-    cases := cases.push (← markedCase s!"jsx{cases.size}.tsx" "let g =" input "" code fun src =>
-      Initial.run grammar src (ranks.fuel src) .assignment_expression root)
+    cases := cases.push (← jsxAssignment s!"jsx{cases.size}.tsx" "let g =" input "" root code)
   return cases
 
 private def angleInputs (gap : String) : List (String × String) :=
@@ -1011,6 +1018,22 @@ private def angleInputs (gap : String) : List (String × String) :=
    ("i", "f" ++ gap ++ "<T"),
    ("j", "<" ++ gap ++ "T")]
 
+private def angleResult (src : Source) (ctx : Initial.Context) (text : String)
+    (answer : Initial.Reply (Items Node)) : IO (List (String × Json)) := do
+  match answer with
+  | .hit items stop tr =>
+    let [stmt] := items.values | throw (IO.userError s!"Expected one statement in {text}")
+    let .ok eof := Initial.scan src stop .normal ctx.mode | throw (IO.userError text)
+    unless items.span == ⟨0, stop⟩ && !items.trailingComma && eof.kind == .eof &&
+        eof.span.stop == src.length do
+      throw (IO.userError s!"Partial parse at {stop} in {text}")
+    let trace := (tr.tokens ++ [eof]).map fun t => (t.goal.name, t.row)
+    return [("tree", ← treeJson src stmt), ("trace", toJson trace),
+      ("marks", toJson (tr.marks.map markJson)), ("stop", toJson stop)]
+  | .fail (.syntaxError p) => return [("start", toJson p), ("error", .str "syntaxError")]
+  | .fail (.lexical d) => return [("start", toJson d.offset), ("error", .str d.kind.name)]
+  | .fail _ => throw (IO.userError s!"Unexpected angle result in {text}")
+
 private def angleCases : IO (Array Json) := do
   let mut cases := #[]
   for ext in ["ts", "tsx", "mts", "cts"] do
@@ -1020,18 +1043,12 @@ private def angleCases : IO (Array Json) := do
       for (label, input) in angleInputs gap do
         let text := "const " ++ label ++ " = " ++ input
         let src := Spec.Lexical.utf8_text text
-        let fields ← match Initial.run grammar src (ranks.fuel src) .statement_list ctx 0 with
-          | .hit items stop tr => do
-            let [stmt] := items.values | throw (IO.userError s!"Expected one statement in {text}")
-            let .ok eof := Initial.scan src stop .normal ctx.mode | throw (IO.userError text)
-            unless eof.kind == .eof && eof.span.stop == src.length do
-              throw (IO.userError s!"Partial parse at {stop} in {text}")
-            let trace := (tr.tokens ++ [eof]).map fun t => (t.goal.name, t.row)
-            pure [("tree", ← treeJson src stmt), ("trace", toJson trace),
-              ("marks", toJson (tr.marks.map markJson))]
-          | .fail (.syntaxError p) => pure [("start", toJson p), ("error", .str "syntaxError")]
-          | .fail (.lexical d) => pure [("start", toJson d.offset), ("error", .str d.kind.name)]
-          | .fail _ => throw (IO.userError s!"Unexpected angle result in {text}")
+        let fields ← angleResult src ctx text
+          (Initial.run grammar src (ranks.fuel src) .statement_list ctx 0)
+        let driver ← angleResult src ctx text
+          (Initial.run (incremental driverRules) src 128 .statement_list ctx 0)
+        unless (Json.mkObj fields).compress == (Json.mkObj driver).compress do
+          throw (IO.userError s!"Statement list mismatch in {text}")
         cases := cases.push (Json.mkObj ([("name", .str s!"angle{cases.size}.{ext}"),
           ("label", .str label), ("text", .str text)] ++ fields))
   return cases
