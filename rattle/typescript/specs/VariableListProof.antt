@@ -13,7 +13,7 @@ from Rattle.seedbed_typescript.specs.CompositionAt cap use Clause, Agrees, Evide
 use Rattle.seedbed_typescript.specs.Derivations cap as links
 use Rattle.seedbed_typescript.specs.VariableRules cap as decl
 use Rattle.seedbed_typescript.specs.Movement as move
-use Rattle.seedbed_typescript.specs.LookProof as look
+use Rattle.seedbed_typescript.specs.DocScan as doc
 use Rattle.seedbed_typescript.specs.BodyAt cap as body
 use Rattle.seedbed_typescript.specs.TerminalProof as terminal
 use Rattle.seedbed_typescript.specs.CommaProof as comma
@@ -32,11 +32,11 @@ omitted {p} x y =
     let k : p.token.kind ≡ 165 = grind only (x.0) in
     let l = x.1 k in
     let r = y.1 k in
-    let same = look.unique l.2 r.2 in
+    let same = doc.agree l.2 r.2 in
     let name : ContextName p l.0.kind = grind only (l.3) in
     let u = l.4 name in
     let v = r.4 (rw (← same.0) name) in
-    let hit = look.unique {u = v.0} {b = v.1} u.2 (rw same.0 v.2) in
+    let hit = doc.agree {u = v.0} {b = v.1} u.2 (rw same.0 v.2) in
     grind only (hit, u.3, v.3)
 
 abbrev More : Parser → Type 0

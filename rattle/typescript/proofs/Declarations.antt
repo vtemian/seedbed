@@ -178,12 +178,12 @@ pub parser-statement-missing_list-returns-clause-prediction :
     needs.parser-statement-missing_list-returns-clause-prediction-goal
 parser-statement-missing_list-returns-clause-prediction known =
     (grind, λ of-token.
-        (known.significant-next.result.0, known.significant-next.result.1, grind, grind, λ contextual.
+        (known.scan_at-next.result.0, known.scan_at-next.result.1, grind, grind, λ contextual.
          elim known.after-if-context_name.branch [
-           | inl matched ↦ (matched.significant.result.0, matched.significant.result.1, grind, grind)
+           | inl matched ↦ (matched.scan_at.result.0, matched.scan_at.result.1, grind, grind)
            | inr other ↦ elim other.not-then-context_name.branch [
                | inl reserved ↦ absurd grind
-               | inr different ↦ (different.significant.result.0, different.significant.result.1, grind, grind)
+               | inr different ↦ (different.scan_at.result.0, different.scan_at.result.1, grind, grind)
              ]
          ]))
 

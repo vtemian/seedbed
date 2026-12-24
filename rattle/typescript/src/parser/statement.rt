@@ -328,8 +328,8 @@ fn missing_list(p: &Parser) -> bool
     if !p.at(OF_KW) {
         return false;
     }
-    let next = significant(p.source, p.token.end).0;
-    context_name(p, next.kind) && significant(p.source, next.end).0.kind == CLOSE_PAREN
+    let next = p.scan_at(p.token.end).0;
+    context_name(p, next.kind) && p.scan_at(next.end).0.kind == CLOSE_PAREN
 }
 
 #[total]

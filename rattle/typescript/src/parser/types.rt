@@ -1625,6 +1625,23 @@ mod tests {
     }
 
     #[test]
+    fn omitted_binding_uses_both_doc_lookaheads() {
+        fn check(s: &[u8], doc: bool, omitted: bool) {
+            let mut p = parser(s);
+            p.doc = doc;
+            assert!(p.at(super::LET_KW));
+            assert!(super::parse_variables(&mut p, true).is_ok());
+            assert_eq!(p.at(super::OF_KW), omitted);
+        }
+        check(b"let of x)", false, true);
+        check(b"let of\n* x)", false, false);
+        check(b"let of\n* x)", true, true);
+        check(b"let of x\n* )", false, false);
+        check(b"let of x\n* )", true, true);
+        check(b"let of x\n*\n* )", true, false);
+    }
+
+    #[test]
     fn member_prediction_peels_modifiers_in_doc_mode() {
         let mut p = parser(b"abstract\n* if x");
         assert!(super::type_member_start(&p));

@@ -7,7 +7,7 @@ from Rattle.seedbed_typescript.specs.BindingRules cap use Binding
 from Rattle.seedbed_typescript.specs.PropertyRules cap use Initializer
 from Rattle.seedbed_typescript.specs.TypeArguments cap use Separator
 from Rattle.seedbed_typescript.specs.AnnotationRules cap use Annotation
-from Rattle.seedbed_typescript.specs.Lexeme use Look
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.Goals use Calls, both, one, empty as absent, target, binding-variable, initialize, annotation, destructure
 
 abbrev pub Definite : Bool → Parser → Parser → Parser → Type 0
@@ -43,9 +43,9 @@ Intro a x =
 abbrev pub Omitted : Parser → Bool → Type 0
 Omitted x answer =
     (¬ (x.token.kind ≡ 165) → answer ≡ false) ×
-    (x.token.kind ≡ 165 → (t : Token) × (line : Bool) × Look x.source.now x.token.end t line ×
+    (x.token.kind ≡ 165 → (t : Token) × (line : Bool) × doc.Ahead x x.token.end t line ×
         (¬ (ContextName x t.kind) → answer ≡ false) ×
-        (ContextName x t.kind → (u : Token) × (newline : Bool) × Look x.source.now t.end u newline ×
+        (ContextName x t.kind → (u : Token) × (newline : Bool) × doc.Ahead x t.end u newline ×
             ((answer ≡ true) ↔ (u.kind ≡ 22))))
 
 abbrev pub Start : Parser → Type 0

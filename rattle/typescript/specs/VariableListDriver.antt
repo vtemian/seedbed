@@ -13,7 +13,7 @@ from Rattle.seedbed_typescript.specs.Prediction use ContextName
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready, cost, diagnostic
 from Rattle.seedbed_typescript.specs.MovementDriver use skip
 from Rattle.seedbed_typescript.specs.FrameDriver use Done
-from Rattle.seedbed_typescript.specs.RawDriver use look
+use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.specs.GroupDriver cap use restore
 use Rattle.seedbed_typescript.specs.FrameDriver as frame
 
@@ -107,8 +107,8 @@ decide x k l = grind
 
 pub omitted : (x : Parser) → (b : Bool) × Omitted x b
 omitted x =
-    let t = look x.source.now x.token.end in
-    let u = look x.source.now t.0.end in
+    let t = doc.ahead x x.token.end in
+    let u = doc.ahead x t.0.end in
     elim (decide x t.0.kind u.0.kind) [
       | inl hit ↦
           (true, (λ bad. absurd (bad hit.0), λ _. (t.0, t.1, t.2, λ h. absurd (h hit.1),
