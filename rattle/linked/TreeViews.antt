@@ -1,0 +1,100 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from RattleGenerated.Prelude use Bool, true, false, cond, Option, Some, None
+from native.List use get_elem?
+from std.Path use ◌≡◌
+use Rattle.seedbed_python.types as rt
+
+abbrev Tree : Type 0
+Tree = rt.tree-Tree
+
+abbrev Id : Type 0
+Id = rt.tree-NodeId
+
+abbrev pub node_at : Tree → Id → Option rt.tree-Node
+node_at arena id = get_elem? arena.nodes id.field-0
+
+abbrev pub stmt_of : rt.tree-Stmt → rt.check-StmtView
+stmt_of (rt.tree-Stmt.Expr value) = rt.check-StmtView.Expression value
+stmt_of (rt.tree-Stmt.ImportFrom name names level) = rt.check-StmtView.FromImport name names level
+stmt_of _ = rt.check-StmtView.Other
+
+abbrev pub kind_stmt : rt.tree-NodeKind → rt.check-StmtView
+kind_stmt (rt.tree-NodeKind.Stmt s) = stmt_of s
+kind_stmt _ = rt.check-StmtView.Other
+
+abbrev pub stmt_seen : Option rt.tree-Node → rt.check-StmtView
+stmt_seen (Some n) = kind_stmt n.kind
+stmt_seen None = rt.check-StmtView.Other
+
+abbrev pub negates : rt.tree-UnaryOperator → Bool
+negates rt.tree-UnaryOperator.USub = true
+negates _ = false
+
+abbrev pub sums : rt.tree-Operator → Bool
+sums rt.tree-Operator.Add = true
+sums rt.tree-Operator.Sub = true
+sums _ = false
+
+abbrev pub textual : rt.tree-LiteralKind → Bool
+textual rt.tree-LiteralKind.Str = true
+textual _ = false
+
+abbrev pub numeric : rt.tree-LiteralKind → Bool
+numeric rt.tree-LiteralKind.Int = true
+numeric rt.tree-LiteralKind.Float = true
+numeric rt.tree-LiteralKind.Complex = true
+numeric _ = false
+
+abbrev pub expr_of : rt.tree-Expr → ℕ → rt.check-ExprView
+expr_of (rt.tree-Expr.Constant value _) _ = rt.check-ExprView.Constant value
+expr_of (rt.tree-Expr.UnaryOp op x) _ = cond (negates op) (rt.check-ExprView.Negated x) rt.check-ExprView.Other
+expr_of (rt.tree-Expr.BinOp left op right) start =
+    cond (sums op) (rt.check-ExprView.Sum left right start) rt.check-ExprView.Other
+expr_of _ _ = rt.check-ExprView.Other
+
+abbrev pub kind_expr : rt.tree-NodeKind → ℕ → rt.check-ExprView
+kind_expr (rt.tree-NodeKind.Expr e) start = expr_of e start
+kind_expr _ _ = rt.check-ExprView.Other
+
+abbrev pub expr_seen : Option rt.tree-Node → rt.check-ExprView
+expr_seen (Some n) = kind_expr n.kind n.range.start
+expr_seen None = rt.check-ExprView.Other
+
+abbrev pub literal_text : rt.check-ExprView → Bool
+literal_text (rt.check-ExprView.Constant literal) = textual literal.kind
+literal_text _ = false
+
+abbrev pub doc_of : Tree → rt.check-StmtView → Bool
+doc_of arena (rt.check-StmtView.Expression value) = literal_text (expr_seen (node_at arena value))
+doc_of _ _ = false
+
+abbrev pub documents : Tree → Id → Bool
+documents arena id = doc_of arena (stmt_seen (node_at arena id))
+
+abbrev pub mod_body : rt.tree-Mod → Option rt.tree-NodeList
+mod_body (rt.tree-Mod.Module body _) = Some body
+mod_body _ = None
+
+abbrev pub kind_body : rt.tree-NodeKind → Option rt.tree-NodeList
+kind_body (rt.tree-NodeKind.Mod m) = mod_body m
+kind_body _ = None
+
+abbrev pub body_seen : Option rt.tree-Node → Option rt.tree-NodeList
+body_seen (Some n) = kind_body n.kind
+body_seen None = None
+
+abbrev pub kind_alias : rt.tree-NodeKind → Option rt.text-TextRange
+kind_alias (rt.tree-NodeKind.Alias alias) = Some alias.name
+kind_alias _ = None
+
+abbrev pub alias_seen : Option rt.tree-Node → Option rt.text-TextRange
+alias_seen (Some n) = kind_alias n.kind
+alias_seen None = None
+
+abbrev pub Item : Tree → rt.tree-NodeList → ℕ → Option Id → Type 0
+Item arena list offset out = (list.len ≤ offset → out ≡ None) ×
+    (offset < list.len → out ≡ get_elem? arena.lists (list.start + offset))
+
+abbrev pub skipped : Tree → Option Id → ℕ
+skipped arena (Some id) = cond (documents arena id) 1 0
+skipped _ None = 0

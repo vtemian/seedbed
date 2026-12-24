@@ -674,6 +674,32 @@ class ImplementationLinks(unittest.TestCase):
                   ("check_stream", "check_mixed_bytes", "check_conversions", "check_escapes", "check_int_digits")]
         self.assertEqual(sorted(places), places)
 
+    def test_future_import_checks_follow_the_module_prefix(self):
+        for path in ("src/check.rt", "proofs/Invariants.antt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        original = (self.root / "src/check.rt").read_text()
+        self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
+        check = native_model.native_check
+        for step in (check.tree_views, check.alias_checks, check.future_step, check.future_scan):
+            step(self.root, native_model.paths)
+        source = (self.root / "src/check.rt").read_text()
+        self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", source).split())
+        for contract in ("model { futurewords.FromFuture source.now «module» level result }",
+                         "model { treereads.Prefixed arena.now body result }",
+                         "model { aliasloop.Aliases source.now arena.now names result }",
+                         "model { futurescan.Scanned source.now arena.now body from result }",
+                         "exact { futurescan.Future source.now arena.now result }"):
+            self.assertEqual(1, source.count(f"ensures {contract}"))
+        invariants = (self.root / "proofs/Invariants.antt").read_text()
+        self.assertEqual(2, invariants.count("WalkAliases"))
+        self.assertEqual(2, invariants.count("WalkFuture"))
+        proof = self.lib.read_text()
+        for goal in ("check_aliases-returns-in_err-check_alias-clause-model",
+                     "future_import_step-returns-then-not-is_future_module-clause-model",
+                     "scan_future_imports-loop-more-preserved", "scan_future_imports-returns-in_err-more-clause-model",
+                     "check_future_imports-returns-clause-exact"):
+            self.assertEqual(1, proof.count(f"\ncheck-{goal} known ="))
+
     def test_lambda_parameters_descend_before_trying_the_alternatives_in_order(self):
         path = "src/parser/lambda.rt"
         original = (native_model.link.RATTLE / path).read_text()

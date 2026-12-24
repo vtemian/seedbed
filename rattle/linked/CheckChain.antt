@@ -42,6 +42,12 @@ chain op rest = bind ⦃cα = code unit⦄ ⦃cβ = code unit⦄ op (judge rest)
 abbrev pub Gives : Check → Verdict → Type 0
 Gives = Returns (code unit) verdict
 
+pub chain_on : (op rest : Check) → Gives op (Ok tt) → chain op rest ≡ rest
+chain_on op rest a =
+    let x = walk.accepted unit clean a.0 tt a.2 in
+    advance (code unit) (code unit) op a.0 (judge rest) a.1 ∙ ap (judge rest) x.1 ∙
+        advance (flow unit) (code unit) _ (ControlFlow-continue-con x.0) (resume rest) refl
+
 pub chain_ok : (op rest : Check) (out : Verdict) → Gives op (Ok tt) → Gives rest out → Gives (chain op rest) out
 chain_ok op rest out a b =
     let x = walk.accepted unit clean a.0 tt a.2 in

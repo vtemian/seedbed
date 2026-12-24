@@ -1,0 +1,207 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Array.ArraySlice use Array-to_slice, Array-to_slice-proof_2
+from ml.Aeneas.Std.Array.Array use Array-make, Array-val, Array-make_val
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-lift, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-U32-con, UScalar-eq_of_val_eq
+from ml.Aeneas.Std.SliceDef use Slice-coded, Slice-from_val
+from ml.Base.Data use Bool, Bool-coded, ℕ_coded, true, false
+from ml.Base.Explicit use Eqᵖ, El, ≡ᵖ_elim, ≡ᵖ_intro
+from ml.Base.Iter use Coded
+from ml.Base.Primitives use Eq-ndrec-coe
+from ml.Base.Prop use El-prop
+from ml.Init.Core use dite-eq_left, dite-eq_right
+from ml.Init.Prelude use List as LeanList, List-length, Option as Maybe, Option-none-con as none, Option-some-con as some,
+    Eq-ndrec_symm, BitVec, BitVec-coded, BitVec-of_nat, BitVec-to_nat, inst_decidable_eq_bit_vec
+from ml.SeedbedPython.FunsPart001 use same_text, closed-3a1e5d14a36f
+from ml.SeedbedPython.FunsPart023 use all-ascii, is_future_feature, is_future_module, feature_name-ok
+use ml.SeedbedPython.FunsPart023 as checks
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.specs.FutureLetters as letters
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use Byte, byte, source
+from Rattle.seedbed_python.specs.CheckTests use decided, holds, fails, recast, along, after, unless_then
+from Rattle.seedbed_python.specs.Comments use byte_code, raw
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use ascii_test
+from Rattle.seedbed_python.specs.Future use Allowed, AsciiSpan, Feature, ModuleName
+from Rattle.seedbed_python.specs.Lookahead use Test, Run, done, settle
+from Rattle.seedbed_python.specs.ParserInput use SameText
+from Rattle.seedbed_python.specs.PrefixFlags use flag, when
+from Rattle.seedbed_python.specs.Results use Word, word as word_value
+from Rattle.seedbed_python.specs.SoftWords use compare
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Option, None, Some
+from std.Bool use true≢false
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Size : Count → LeanList Byte → Type 0
+Size n bytes = El (Eqᵖ ℕ (List-length bytes) (count n))
+
+abbrev word : (n : Count) (bytes : LeanList Byte) → Size n bytes → Bytes
+word n bytes size = Array-to_slice ⦃cα = byte_code⦄ {n = n} (Array-make ⦃cα = byte_code⦄ n bytes size)
+
+spelled : (n : Count) (bytes : LeanList Byte) (size : Size n bytes) → source (word n bytes size) ≡ project.many byte bytes
+spelled n bytes size =
+    let a = Array-make ⦃cα = byte_code⦄ n bytes size in
+    let v = Array-val ⦃cα = byte_code⦄ {n = n} a in
+    let eq = ≡ᵖ_elim ℕ ℕ_coded (List-length bytes) (count n) size in
+    let proof = El-prop (Eqᵖ ℕ (List-length bytes) (count n)) size (≡ᵖ_intro ℕ (List-length bytes) (count n) eq) in
+    let cast : v ≡ bytes =
+        ap (λ h. Array-val ⦃cα = byte_code⦄ {n = n} (Array-make ⦃cα = byte_code⦄ n bytes h)) proof ∙
+        Array-make_val Byte byte_code n bytes eq in
+    let read = Slice-from_val Byte byte_code v (Array-to_slice-proof_2 Byte byte_code n a) in
+    raw (word n bytes size) ∙ ap (project.many byte) (read ∙ cast)
+
+mod _ (src : Bytes) (name : model.TextRange) where
+  abbrev Says : LeanList Byte → Type 0
+  Says bytes = SameText (source src) (project.text-TextRange name) (project.many byte bytes)
+
+  abbrev slices : Coded Bytes
+  slices = Slice-coded ⦃cα = byte_code⦄
+
+  abbrev load : Bytes → (Bytes → Run) → Run
+  load w k = bind ⦃cα = slices⦄ ⦃cβ = Bool-coded⦄ (Aeneas-Std-lift ⦃cα = slices⦄ w) k
+
+  one_word : (n : Count) (bytes : LeanList Byte) (size : Size n bytes) →
+      Test (same_text src name (word n bytes size)) (Says bytes)
+  one_word n bytes size = recast
+      (subst (λ ys. SameText (source src) (project.text-TextRange name) (source (word n bytes size)) ↔
+          SameText (source src) (project.text-TextRange name) ys) (spelled n bytes size) (λ h. h, λ h. h))
+      (compare src name (word n bytes size))
+
+  last_word : {n : Count} {bytes : LeanList Byte} {size : Size n bytes} →
+      Test (load (word n bytes size) (same_text src name)) (Says bytes)
+  last_word {n} {bytes} {size} =
+      after slices (Aeneas-Std-lift ⦃cα = slices⦄ (word n bytes size)) (word n bytes size) (same_text src name) refl
+          (one_word n bytes size)
+
+  abbrev alternative : Run → Bytes → Run
+  alternative y w = bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (same_text src name w)
+      (λ b. when Bool-coded b (done true) y)
+
+  either_word : {n : Count} {bytes : LeanList Byte} {size : Size n bytes} {y : Run} {Q : Type 0} → Test y Q →
+      Test (load (word n bytes size) (alternative y)) (Says bytes ⊎ Q)
+  either_word {n} {bytes} {size} {y} {Q} u =
+      let w = word n bytes size in
+      let t = one_word n bytes size in
+      let run = λ (b : Bool). when Bool-coded b (done true) y in
+      let P = Says bytes in
+      after slices (Aeneas-Std-lift ⦃cα = slices⦄ w) w (alternative y) refl
+        (elim t.0 as (λ b. same_text src name w ≡ done b → ((b ≡ true) ↔ P) → Test (alternative y w) (P ⊎ Q)) [
+          | true ↦ λ eq h. after Bool-coded (same_text src name w) true run eq (holds (inl (h.0 refl)))
+          | false ↦ λ eq h. after Bool-coded (same_text src name w) false run eq
+              (u.0, u.1, (λ e. inr (u.2.0 e), λ q. elim q [
+                | inl p ↦ absurd (true≢false (sym (h.1 p)))
+                | inr r ↦ u.2.1 r ]))
+        ] t.1 t.2)
+
+  feature_test : Test (is_future_feature src name) (Feature (source src) (project.text-TextRange name))
+  feature_test =
+      either_word {n = letters.nested_scopes_size} {bytes = letters.nested_scopes} {size = checks.is_future_feature-proof_3} (
+      either_word {n = letters.generators_size} {bytes = letters.generators} {size = checks.is_future_feature-proof_5} (
+      either_word {n = letters.division_size} {bytes = letters.division} {size = checks.is_future_feature-proof_8} (
+      either_word {n = letters.absolute_import_size} {bytes = letters.absolute_import} {size = checks.is_future_feature-proof_11} (
+      either_word {n = letters.with_statement_size} {bytes = letters.with_statement} {size = checks.is_future_feature-proof_13} (
+      either_word {n = letters.print_function_size} {bytes = letters.print_function} {size = checks.is_future_feature-proof_15} (
+      either_word {n = letters.unicode_literals_size} {bytes = letters.unicode_literals} {size = checks.is_future_feature-proof_16} (
+      either_word {n = letters.barry_as_flufl_size} {bytes = letters.barry_as_flufl} {size = checks.is_future_feature-proof_20} (
+      either_word {n = letters.generator_stop_size} {bytes = letters.generator_stop} {size = checks.is_future_feature-proof_21} (
+      last_word {n = letters.annotations_size} {bytes = letters.annotations} {size = checks.is_future_feature-proof_22})))))))))
+
+  allowed_test : Test (feature_name-ok src name) (Allowed (source src) (project.text-TextRange name))
+  allowed_test = unless_then (ascii_test src name.start name.end) (λ _. feature_test)
+
+  module_test : Test (load (word letters.future_size letters.future checks.is_future_module-proof_2) (same_text src name)) (ModuleName (source src) (project.text-TextRange name))
+  module_test = last_word {n = letters.future_size} {bytes = letters.future} {size = checks.is_future_module-proof_2}
+
+abbrev pub Named : (Bytes → model.TextRange → Run) → List ℕ → rt.text-TextRange → Bool → Type 0
+Named op xs name out = (src : Bytes) (n : model.TextRange) → xs ≡ source src → name ≡ project.text-TextRange n →
+    op src n ≡ flag out
+
+decide : (op : Bytes → model.TextRange → Run) (P : List ℕ → rt.text-TextRange → Type 0) →
+    ((src : Bytes) (n : model.TextRange) → Test (op src n) (P (source src) (project.text-TextRange n))) →
+    (xs : List ℕ) (name : rt.text-TextRange) (out : Bool) → ((out ≡ true) ↔ P xs name) → Named op xs name out
+decide op P test xs name out h src n text same =
+    let r = settle (test src n) out (subst (λ Q. (out ≡ true) ↔ Q) (λ i. P (text i) (same i)) h) in
+    r.1 ∙ ap flag (sym r.2)
+
+abbrev pub Featured : List ℕ → rt.text-TextRange → Bool → Type 0
+Featured = Named is_future_feature
+
+pub featured_model : (xs : List ℕ) (name : rt.text-TextRange) (out : Bool) → ((out ≡ true) ↔ Feature xs name) →
+    Featured xs name out
+featured_model = decide is_future_feature Feature feature_test
+
+abbrev pub Permitted : List ℕ → rt.text-TextRange → Bool → Type 0
+Permitted = Named feature_name-ok
+
+pub permitted_model : (xs : List ℕ) (name : rt.text-TextRange) (out : Bool) → ((out ≡ true) ↔ Allowed xs name) →
+    Permitted xs name out
+permitted_model = decide feature_name-ok Allowed allowed_test
+
+steady : {A B : Type 0} (a : Coded A) (x y : A) (m : B) (h : El (Eqᵖ A y x)) →
+    Eq-ndrec_symm ⦃cα = a⦄ {a = x} {motive = λ _. B} m {b = y} h ≡ m
+steady {A} {B} a x y m h =
+    let p : x ≡ y = sym (≡ᵖ_elim A a y x h) in
+    sym (Eq-ndrec-coe A a x (λ _. B) m y p (≡ᵖ_intro A x y p)) ∙ (λ j. coe j 1 (_. B) m)
+
+abbrev Name : List ℕ → Option rt.text-TextRange → Type 0
+Name xs (Some name) = ModuleName xs name
+Name xs None = ⊥
+
+abbrev IsFuture : List ℕ → Option rt.text-TextRange → Option ℕ → Type 0
+IsFuture xs name level = (level ≡ Some 0) × Name xs name
+
+abbrev ranges : Maybe model.TextRange → Option rt.text-TextRange
+ranges = project.optional project.text-TextRange
+
+abbrev levels : Maybe Word → Option ℕ
+levels = project.optional word_value
+
+abbrev Zero : Word → Type 0
+Zero w = word_value w ≡ 0
+
+abbrev nought : Word
+nought = closed-3a1e5d14a36f
+
+abbrev flat : BitVec 32
+flat = BitVec-of_nat 32 0
+
+zero_link : (w : Word) → El (Eqᵖ (BitVec 32) w.bv flat) ↔ Zero w
+zero_link w = (λ p. ap (BitVec-to_nat {w = 32}) (≡ᵖ_elim (BitVec 32) (BitVec-coded {w = 32}) w.bv flat p),
+    λ e. ≡ᵖ_intro (BitVec 32) w.bv flat (ap (λ x. x.bv) (UScalar-eq_of_val_eq UScalarTy-U32-con w nought e)))
+
+abbrev level_of : Option ℕ → ℕ
+level_of (Some n) = n
+level_of None = 1
+
+module_case : (src : Bytes) (m : Maybe model.TextRange) (l : Maybe Word) →
+    Test (is_future_module src m l) (IsFuture (source src) (ranges m) (levels l))
+module_case src none none = fails (λ h. h.1)
+module_case src none (some w) = fails (λ h. h.1)
+module_case src (some r) none = fails (λ h. absurd (grind only (h.0)))
+module_case src (some r) (some w) =
+    let P = Eqᵖ (BitVec 32) w.bv flat in
+    let d = inst_decidable_eq_bit_vec {w = 32} w.bv flat in
+    let codes = Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄ in
+    let t = module_test src r in
+    elim (decided P d (zero_link w)) [
+      | inl z ↦ along (dite-eq_left P d ((zero_link w).1 z) Run codes _ _ ∙ steady BitVec-coded flat w.bv _ ((zero_link w).1 z))
+          (recast (λ h. (ap Some z, h), λ h. h.1) t)
+      | inr f ↦ along (dite-eq_right P d (λ p. f ((zero_link w).0 p)) Run codes _ _)
+          (fails (λ h. f (ap level_of h.0)))
+    ]
+
+abbrev pub FromFuture : List ℕ → Option rt.text-TextRange → Option ℕ → Bool → Type 0
+FromFuture xs name level out = (src : Bytes) (m : Maybe model.TextRange) (l : Maybe Word) → xs ≡ source src →
+    name ≡ ranges m → level ≡ levels l → is_future_module src m l ≡ flag out
+
+pub from_future_model : (xs : List ℕ) (name : Option rt.text-TextRange) (level : Option ℕ) (out : Bool) →
+    ((out ≡ true) ↔ IsFuture xs name level) → FromFuture xs name level out
+from_future_model xs name level out h src m l text same deep =
+    let r = settle (module_case src m l) out
+        (subst (λ Q. (out ≡ true) ↔ Q) (λ i. IsFuture (text i) (same i) (deep i)) h) in
+    r.1 ∙ ap flag (sym r.2)

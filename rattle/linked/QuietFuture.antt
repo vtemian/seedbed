@@ -50,7 +50,7 @@ wide = suc Aeneas-Std-U32-max
 width : wide ≤ Usize-max
 width = grind only (U32-max-eq, max64)
 
-bound : (x : Word) → word x ≤ limit
+pub bound : (x : Word) → word x ≤ limit
 bound x = le_of_ble (word x) limit (Nat-ble-eq_true_of_le (word x) limit (UScalar-bounds UScalarTy-U32-con x))
 
 abbrev Safe : Count → Maybe Word → Type 0

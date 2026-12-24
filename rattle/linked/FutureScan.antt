@@ -1,0 +1,291 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Core.Convert use Result-branch, Result-from_residual
+from ml.Aeneas.Std.Core.Ops use ControlFlow, ControlFlow-continue-con, ControlFlow-break-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind, bind_tc_ok
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool-coded
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some, PUnit, Unit-unit
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart023 use stmt_view, is_future_module, check_aliases, list_item, future_import_step,
+    future_prefix_start, module-body
+from ml.SeedbedPython.FunsPart024 use check_future_imports, scan_future_imports_loop, scan_future_imports_loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.CheckLoop as walk
+from Rattle.seedbed_python.specs.AliasLoop use Aliases, id_from, idless
+from Rattle.seedbed_python.specs.Arena use word_code, max64
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.CheckChain use Gives
+from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit, clean, verdict, rejected, refusal
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use Tree, code, flow, Residual
+from Rattle.seedbed_python.specs.FutureWords use FromFuture
+from Rattle.seedbed_python.specs.PrefixFlags use flag, when
+from Rattle.seedbed_python.specs.Results use Returns, Word, result
+from Rattle.seedbed_python.specs.Stack use increment
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.TreeReads use StmtSeen, Body, Prefixed, Safe, item, single, list_shown
+from Rattle.seedbed_python.specs.TreeViews use Item
+from RattleGenerated.Prelude use List, Bool, true, false, Option, Some, None, Result, Ok, Err, ◌⊎◌, inl, inr
+from std.Bool use true≢false
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Shown : Type 0
+Shown = rt.tree-Tree
+
+abbrev shown : Tree → Shown
+shown = project.tree-Tree
+
+abbrev Answer : Type 0
+Answer = Result Bool rt.error-ParseError
+
+abbrev Op : Type 0
+Op = Run (code Bool-coded)
+
+abbrev give : Returned Bool model.ParseError → Op
+give = returned ⦃cα = code Bool-coded⦄
+
+abbrev answer : Returned Bool model.ParseError → Answer
+answer = result (λ b. b) project.error-ParseError
+
+abbrev pub Stepped : List ℕ → Shown → rt.tree-NodeId → Answer → Type 0
+Stepped xs arena id out = (src : Bytes) (t : Tree) (i : Word) → xs ≡ source src → arena ≡ shown t →
+    id ≡ project.tree-NodeId i → Returns (code Bool-coded) answer (future_import_step src t i) out
+
+abbrev pub seal : Verdict → Answer
+seal (Ok _) = Ok true
+seal (Err e) = Err e
+
+abbrev pub Reading : List ℕ → Shown → rt.check-StmtView → Answer → Type 0
+Reading xs arena s out = ((v : rt.tree-NodeId) × (s ≡ rt.check-StmtView.Expression v) × (out ≡ Ok false)) ⊎
+    ((s ≡ rt.check-StmtView.Other) × (out ≡ Ok false)) ⊎
+    ((name : Option rt.text-TextRange) × (names : rt.tree-NodeList) × (level : Option ℕ) ×
+        (s ≡ rt.check-StmtView.FromImport name names level) × (b : Bool) × FromFuture xs name level b ×
+        (((b ≡ false) × (out ≡ Ok false)) ⊎ ((b ≡ true) × (v : Verdict) × Aliases xs arena names v × (out ≡ seal v))))
+
+abbrev Import : rt.check-StmtView → Type 0
+Import (rt.check-StmtView.FromImport _ _ _) = ⊥
+Import _ = Unit {0}
+
+abbrev name_part : rt.check-StmtView → Option rt.text-TextRange
+name_part (rt.check-StmtView.FromImport a _ _) = a
+name_part _ = None
+
+abbrev list_part : rt.tree-NodeList → rt.check-StmtView → rt.tree-NodeList
+list_part _ (rt.check-StmtView.FromImport _ b _) = b
+list_part d _ = d
+
+abbrev level_part : rt.check-StmtView → Option ℕ
+level_part (rt.check-StmtView.FromImport _ _ c) = c
+level_part _ = None
+
+mod _ (src : Bytes) (t : Tree) where
+  abbrev finish : ControlFlow Residual (PUnit {0}) → Op
+  finish cf = elim cf [
+    | ControlFlow-continue-con _ ↦ give (success true)
+    | ControlFlow-break-con e ↦ Result-from_residual Bool ⦃cT = Bool-coded⦄ ⦃cF = model.ParseError-coded⦄
+        model.closed-8cfc50d0bc15 e
+  ]
+
+  abbrev sealing : Returned (PUnit {0}) model.ParseError → Op
+  sealing r = bind ⦃cα = flow unit⦄ ⦃cβ = code Bool-coded⦄
+      (Result-branch ⦃cT = unit⦄ ⦃cE = model.ParseError-coded⦄ r) finish
+
+  abbrev scan : model.NodeList → Op
+  scan ns = bind ⦃cα = code unit⦄ ⦃cβ = code Bool-coded⦄ (check_aliases src t ns) sealing
+
+  abbrev choose : model.NodeList → Bool → Op
+  choose ns b = when (code Bool-coded) b (scan ns) (give (success false))
+
+  abbrev decide : model.StmtView → Op
+  decide s = elim s [
+    | model.StmtView-expression-con _ ↦ give (success false)
+    | model.StmtView-from_import-con a ns l ↦ bind ⦃cα = Bool-coded⦄ ⦃cβ = code Bool-coded⦄
+        (is_future_module src a l) (choose ns)
+    | model.StmtView-other-con ↦ give (success false)
+  ]
+
+  plain : (s : model.StmtView) → Import (project.check-StmtView s) → decide s ≡ give (success false)
+  plain (model.StmtView-from_import-con a ns l) bad = absurd bad
+  plain _ _ = refl
+
+  sealed : (r : Returned (PUnit {0}) model.ParseError) → Returns (code Bool-coded) answer (sealing r) (seal (verdict r))
+  sealed (success u) = (success true, advance (flow unit) (code Bool-coded) _ (ControlFlow-continue-con u) finish refl, refl)
+  sealed (failure e) = (failure e, advance (flow unit) (code Bool-coded) _ (ControlFlow-break-con (failure e)) finish refl ∙
+      bind_tc_ok model.ParseError model.ParseError-coded (Returned Bool model.ParseError) (code Bool-coded) e
+          (λ v. give (failure v)), refl)
+
+  taken : (xs : List ℕ) (arena : Shown) (name : Option rt.text-TextRange) (names : rt.tree-NodeList) (level : Option ℕ)
+      (out : Answer) (s : model.StmtView) → xs ≡ source src → arena ≡ shown t →
+      rt.check-StmtView.FromImport name names level ≡ project.check-StmtView s → (b : Bool) → FromFuture xs name level b →
+      (((b ≡ false) × (out ≡ Ok false)) ⊎ ((b ≡ true) × (v : Verdict) × Aliases xs arena names v × (out ≡ seal v))) →
+      Returns (code Bool-coded) answer (decide s) out
+  taken xs arena name names level out (model.StmtView-from_import-con a ns l) text same eq b module_ h =
+      let into = advance Bool-coded (code Bool-coded) _ b (choose ns)
+          (module_ src a l text (ap name_part eq) (ap level_part eq)) in
+      elim h [
+        | inl c ↦ (success false, into ∙ ap (choose ns) c.0, c.1)
+        | inr c ↦
+            let r = c.2 src t ns text same (ap (list_part names) eq) in
+            let z = sealed r.0 in
+            (z.0, into ∙ ap (choose ns) c.0 ∙ advance (code unit) (code Bool-coded) _ r.0 sealing r.1 ∙ z.1,
+                c.3 ∙ ap seal r.2 ∙ z.2)
+      ]
+  taken xs arena name names level out _ text same eq b module_ h = absurd (coe 1 0 (i. Import (eq i)) tt)
+
+pub future_step_model : (xs : List ℕ) (arena : Shown) (id : rt.tree-NodeId) (out : Answer) →
+    (s : rt.check-StmtView) × StmtSeen arena id s × Reading xs arena s out → Stepped xs arena id out
+future_step_model xs arena id out h src t i text same at =
+    let r = h.1.1 t i same at in
+    let into = advance model.StmtView-coded (code Bool-coded) (stmt_view t i) r.0 (decide src t) r.1 in
+    elim h.2 [
+      | inl a ↦ (success false, into ∙ plain src t r.0 (coe 0 1 (k. Import ((sym a.1 ∙ r.2) k)) tt), a.2)
+      | inr (inl a) ↦ (success false, into ∙ plain src t r.0 (coe 0 1 (k. Import ((sym a.0 ∙ r.2) k)) tt), a.1)
+      | inr (inr a) ↦
+          let z = taken src t xs arena a.0 a.1 a.2 out r.0 text same (sym a.3 ∙ r.2) a.4 a.5 a.6 in
+          (z.0, into ∙ z.1, z.2)
+    ]
+
+mod _ (src : Bytes) (t : Tree) (ns : model.NodeList) where
+  abbrev loop : Count → Bool → Check
+  loop = scan_future_imports_loop src t ns
+
+  abbrev next : Count → Bool → Check
+  next j m = bind ⦃cα = index_code⦄ ⦃cβ = code unit⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one) (λ k. loop k m)
+
+  abbrev resume : Count → ControlFlow Residual Bool → Check
+  resume j cf = elim cf [
+    | ControlFlow-continue-con m ↦ next j m
+    | ControlFlow-break-con e ↦ rejected e
+  ]
+
+  abbrev judge : Count → Returned Bool model.ParseError → Check
+  judge j r = bind ⦃cα = flow Bool-coded⦄ ⦃cβ = code unit⦄
+      (Result-branch ⦃cT = Bool-coded⦄ ⦃cE = model.ParseError-coded⦄ r) (resume j)
+
+  abbrev visit : Count → Maybe Word → Check
+  visit j o = elim o [
+    | none ↦ loop j false
+    | some id ↦ bind ⦃cα = code Bool-coded⦄ ⦃cβ = code unit⦄ (future_import_step src t id) (judge j)
+  ]
+
+  inside : (j : Count) (v : Option rt.tree-NodeId) → Item (shown t) (project.tree-NodeList ns) (count j) v →
+      (o : Maybe Word) × (loop j true ≡ visit j o) × (v ≡ project.optional project.tree-NodeId o) × Safe j o
+  inside j v here =
+      let o = item t ns j in
+      (o.0, scan_future_imports_loop-eq_def src t ns j true ∙
+          advance (Option-coded ⦃cα = word_code⦄) (code unit) _ o.0 (visit j) o.1,
+          single (shown t) (project.tree-NodeList ns) (count j) v _ here o.3, o.2)
+
+abbrev pub Walk : List ℕ → Shown → rt.tree-NodeList → ℕ → ℕ → Bool → Type 0
+Walk xs arena list from k more = (src : Bytes) (t : Tree) (ns : model.NodeList) (f : Count) → xs ≡ source src →
+    arena ≡ shown t → list ≡ project.tree-NodeList ns → from ≡ count f → (j : Count) × (k ≡ count j) ×
+        (scan_future_imports_loop src t ns f true ≡ scan_future_imports_loop src t ns j more)
+
+abbrev pub Scanned : List ℕ → Shown → rt.tree-NodeList → ℕ → Verdict → Type 0
+Scanned xs arena list from out = (src : Bytes) (t : Tree) (ns : model.NodeList) (f : Count) → xs ≡ source src →
+    arena ≡ shown t → list ≡ project.tree-NodeList ns → from ≡ count f →
+    Gives (scan_future_imports_loop src t ns f true) out
+
+pub begin_scan_future : (xs : List ℕ) (arena : Shown) (list : rt.tree-NodeList) (from : ℕ) →
+    Walk xs arena list from from true
+begin_scan_future xs arena list from src t ns f text same at start = (f, start, refl)
+
+emptied : (xs : List ℕ) (arena : Shown) (list : rt.tree-NodeList) (from k : ℕ) →
+    Walk xs arena list from k true → Item arena list k None → Walk xs arena list from k false
+emptied xs arena list from k h now src t ns f text same at start =
+    let w = h src t ns f text same at start in
+    let e = inside src t ns w.0 None (subst (λ P. P) (λ i. Item (same i) (at i) (w.1 i) None) now) in
+    (w.0, w.1, w.2 ∙ e.1 ∙ ap (visit src t ns w.0) (idless e.0 e.2))
+
+stepped : (xs : List ℕ) (arena : Shown) (list : rt.tree-NodeList) (from k : ℕ) (id : rt.tree-NodeId)
+    (m : Bool) (n : ℕ) → Walk xs arena list from k true → Item arena list k (Some id) → Stepped xs arena id (Ok m) →
+    n ≡ k + 1 → Walk xs arena list from n m
+stepped xs arena list from k id m n h now step eq src t ns f text same at start =
+    let w = h src t ns f text same at start in
+    let e = inside src t ns w.0 (Some id) (subst (λ P. P) (λ i. Item (same i) (at i) (w.1 i) (Some id)) now) in
+    let i = id_from e.0 id e.2 in
+    let small : count w.0 < 18446744073709551615 = subst (Safe w.0) i.1 e.3 in
+    let r = step src t i.0 text same i.2 in
+    let x = walk.accepted Bool-coded (λ b. b) r.0 m r.2 in
+    let k = increment w.0 (grind only (small, max64)) in
+    (k.0, eq ∙ ap (λ a. a + 1) w.1 ∙ k.2, w.2 ∙ e.1 ∙ ap (visit src t ns w.0) i.1 ∙
+        advance (code Bool-coded) (code unit) _ r.0 (judge src t ns w.0) r.1 ∙ ap (judge src t ns w.0) x.1 ∙
+        advance (flow Bool-coded) (code unit) _ (ControlFlow-continue-con x.0) (resume src t ns w.0) refl ∙
+        advance index_code (code unit) _ k.0 (λ a. scan_future_imports_loop src t ns a x.0) k.1 ∙
+        ap (scan_future_imports_loop src t ns k.0) (sym x.2))
+
+pub empty_scan_future : (xs : List ℕ) (arena : Shown) (list : rt.tree-NodeList) (from k n : ℕ) (t m : Bool) →
+    Walk xs arena list from k t → t ≡ true → Item arena list k None → n ≡ k → m ≡ false → Walk xs arena list from n m
+empty_scan_future xs arena list from k n t m h go now still stop =
+    subst (λ i. Walk xs arena list from i m) (sym still) (subst (Walk xs arena list from k) (sym stop)
+        (emptied xs arena list from k (subst (Walk xs arena list from k) go h) now))
+
+pub more_scan_future : (xs : List ℕ) (arena : Shown) (list : rt.tree-NodeList) (from k n : ℕ) (t m : Bool)
+    (id : rt.tree-NodeId) → Walk xs arena list from k t → t ≡ true → Item arena list k (Some id) →
+    Stepped xs arena id (Ok m) → n ≡ k + 1 → Walk xs arena list from n m
+more_scan_future xs arena list from k n t m id h go =
+    stepped xs arena list from k id m n (subst (Walk xs arena list from k) go h)
+
+pub end_scan_future : (xs : List ℕ) (arena : Shown) (list : rt.tree-NodeList) (from : ℕ) (out : Verdict) (k : ℕ)
+    (more : Bool) → Walk xs arena list from k more → (((more ≡ false) × (out ≡ Ok tt)) ⊎ ((more ≡ true) ×
+        (id : rt.tree-NodeId) × Item arena list k (Some id) × (e : rt.error-ParseError) × Stepped xs arena id (Err e) ×
+        (out ≡ Err e))) → Scanned xs arena list from out
+end_scan_future xs arena list from out k more h (inl a) src t ns f text same at start =
+    let w = h src t ns f text same at start in
+    (success Unit-unit, w.2 ∙ ap (scan_future_imports_loop src t ns w.0) a.0 ∙
+        scan_future_imports_loop-eq_def src t ns w.0 false, a.1)
+end_scan_future xs arena list from out k more h (inr a) src t ns f text same at start =
+    let w = h src t ns f text same at start in
+    let e = inside src t ns w.0 (Some a.1) (subst (λ P. P) (λ i. Item (same i) (at i) (w.1 i) (Some a.1)) a.2) in
+    let i = id_from e.0 a.1 e.2 in
+    let r = a.4 src t i.0 text same i.2 in
+    let x = walk.denied Bool-coded (λ b. b) r.0 a.3 r.2 in
+    (failure x.0, w.2 ∙ ap (scan_future_imports_loop src t ns w.0) a.0 ∙ e.1 ∙ ap (visit src t ns w.0) i.1 ∙
+        advance (code Bool-coded) (code unit) _ r.0 (judge src t ns w.0) r.1 ∙ ap (judge src t ns w.0) x.1 ∙
+        advance (flow Bool-coded) (code unit) _ (ControlFlow-break-con (failure x.0)) (resume src t ns w.0) refl ∙
+        refusal x.0, a.5 ∙ ap Err x.2)
+
+abbrev pub Future : List ℕ → Shown → Verdict → Type 0
+Future xs arena out = (src : Bytes) (t : Tree) → xs ≡ source src → arena ≡ shown t → Gives (check_future_imports src t) out
+
+abbrev pub Imports : List ℕ → Shown → Verdict → Type 0
+Imports xs arena out = (b : Option rt.tree-NodeList) × Body arena b × (((b ≡ None) × (out ≡ Ok tt)) ⊎
+    ((body : rt.tree-NodeList) × (b ≡ Some body) × (n : ℕ) × Prefixed arena body n × Scanned xs arena body n out))
+
+list_from : (m : Maybe model.NodeList) (list : rt.tree-NodeList) → Some list ≡ list_shown m →
+    (w : model.NodeList) × (m ≡ some w) × (list ≡ project.tree-NodeList w)
+list_from none list bad = absurd (grind only bad)
+list_from (some w) list eq = (w, refl, grind only eq)
+
+listless : (m : Maybe model.NodeList) → None ≡ list_shown m → m ≡ none
+listless none eq = refl
+listless (some w) bad = absurd (grind only bad)
+
+mod _ (src : Bytes) (t : Tree) where
+  abbrev start : Maybe model.NodeList → Check
+  start m = elim m [
+    | none ↦ returned ⦃cα = code unit⦄ (success Unit-unit)
+    | some b ↦ bind ⦃cα = index_code⦄ ⦃cβ = code unit⦄ (future_prefix_start t b) (λ f. scan_future_imports_loop src t b f true)
+  ]
+
+pub future_model : (xs : List ℕ) (arena : Shown) (out : Verdict) → Imports xs arena out → Future xs arena out
+future_model xs arena out h src t text same =
+    let codes = Option-coded ⦃cα = model.NodeList-coded⦄ in
+    let r = h.1.1 t same in
+    let into = advance codes (code unit) (module-body t) r.0 (start src t) r.1 in
+    elim h.2 [
+      | inl a ↦ (success Unit-unit, into ∙ ap (start src t) (listless r.0 (sym a.0 ∙ r.2)), a.1)
+      | inr a ↦
+          let b = list_from r.0 a.0 (sym a.1 ∙ r.2) in
+          let n = a.3 t b.0 same b.2 in
+          let z = a.4 src t b.0 n.0 text same b.2 n.2 in
+          (z.0, into ∙ ap (start src t) b.1 ∙
+              advance index_code (code unit) _ n.0 (λ f. scan_future_imports_loop src t b.0 f true) n.1 ∙ z.1, z.2)
+    ]

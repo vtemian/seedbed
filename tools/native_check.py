@@ -508,6 +508,128 @@ def token_pass(target, paths):
           ("source.now", "tokens.now"), evidence=evidence, label="exact")
 
 
+def tree_views(target, paths):
+    for name, model, proof, arguments, result, specs in (
+        ("is_future_feature", "Featured", "featured_model", "source: &[u8], name: TextRange", "bool", "FutureWords"),
+        ("feature_name_ok", "Permitted", "permitted_model", "source: &[u8], name: TextRange", "bool", "FutureWords"),
+        ("is_future_module", "FromFuture", "from_future_model",
+         "source: &[u8], module: Option<TextRange>, level: Option<u32>", "bool", "FutureWords"),
+        ("stmt_view_of", "StmtOf", "stmt_of_model", "stmt: &Stmt", "StmtView", "TreeReads"),
+        ("stmt_view", "StmtSeen", "stmt_seen_model", "arena: &Tree, id: NodeId", "StmtView", "TreeReads"),
+        ("is_add_or_subtract", "Adds", "adds_model", "op: Operator", "bool", "TreeReads"),
+        ("is_negation", "Negates", "negates_model", "op: UnaryOperator", "bool", "TreeReads"),
+        ("is_string_kind", "Textual", "textual_model", "kind: LiteralKind", "bool", "TreeReads"),
+        ("expr_view_of", "ExprOf", "expr_of_model", "expr: &Expr, start: usize", "ExprView", "TreeReads"),
+        ("expr_view", "ExprSeen", "expr_seen_model", "arena: &Tree, id: NodeId", "ExprView", "TreeReads"),
+        ("is_docstring", "Documented", "documented_model", "arena: &Tree, id: NodeId", "bool", "TreeReads"),
+        ("module_body", "Body", "body_model", "arena: &Tree", "Option<NodeList>", "TreeReads"),
+        ("alias_name", "AliasSeen", "alias_seen_model", "arena: &Tree, id: NodeId", "Option<TextRange>", "TreeReads"),
+        ("future_prefix_start", "Prefixed", "prefixed_model", "arena: &Tree, body: NodeList", "usize", "TreeReads"),
+    ):
+        inputs = tuple(argument.split(":")[0] + (".now" if "&" in argument else "")
+                       for argument in arguments.split(", "))
+        inputs = tuple("«module»" if argument == "module" else argument for argument in inputs)
+        paths(target, "check", name, f"fn {name}({arguments}) -> {result}", specs, model, proof, (), inputs)
+
+
+def alias_checks(target, paths):
+    tree = "source: &[u8], arena: &Tree"
+    refused = "Result<(), ParseError>"
+    inputs = "known.args.source.now known.args.arena.now"
+    grind = "grind default_tactic"
+    paths(target, "check", "check_alias", f"fn check_alias({tree}, id: NodeId) -> {refused}",
+          "AliasLoop", "Aliased", "aliased_model", (), ("source.now", "arena.now", "id"),
+          evidence=f"""(known.alias_name.result, known.alias_name.ensures.model, elim known.match-alias_name.branch [
+        inl way ↦ inr (way.in-Some.field-0, way.in-Some.is, way.feature_name_ok.result,
+            way.feature_name_ok.ensures.model, {grind})
+        | inr way ↦ inl ({grind}, {grind}) ])""")
+    offset = "known.loop-offset.offset"
+    names = f"{inputs} known.args.names"
+    loop_steps(target, "check_aliases", ("loop-offset = λ _. Unit {0};", """loop-offset = λ now.
+      WalkAliases now.source.now now.arena.now now.names now.offset;"""),
+               ("from Rattle.seedbed_python.specs.AliasLoop use Walk as WalkAliases",
+                "from Rattle.seedbed_python.specs.AliasLoop use begin_aliases, more_aliases, Aliased as AliasedAt"),
+               (("loop-offset-init", f"begin_aliases {names}"),
+                ("loop-offset-preserved", f"""more_aliases {names} {offset} known.offset.result
+        known.list_item.result known.loop-offset.invariant
+        ({grind}, known.list_item.ensures.value, elim known.after-match-list_item.branch [
+            inl way ↦ inr (way.in-Some.field-0, way.in-Some.is, subst (AliasedAt {inputs} way.in-Some.field-0)
+                way.in_ok-check_alias.is way.check_alias.ensures.model)
+            | inr way ↦ inl ({grind}, refl) ]) known.offset.is""")))
+    paths(target, "check", "check_aliases", f"fn check_aliases({tree}, names: NodeList) -> {refused}",
+          "AliasLoop", "Aliases", "end_aliases", ("-in_err-check_alias",), ("source.now", "arena.now", "names"),
+          witnesses=("loop-offset.offset", "loop-offset.invariant"), evidence={
+              "-in_err-check_alias": f"""(inr ({grind}, known.in-Some.field-0, {grind},
+        known.in_err-check_alias.field-0, subst (AliasedAt {inputs} known.in-Some.field-0)
+            known.in_err-check_alias.is known.check_alias.ensures.model, refl))""",
+              "": f"(inl ({grind}, refl))"})
+
+
+def future_step(target, paths):
+    grind = "grind default_tactic"
+    tree = "source: &[u8], arena: &Tree"
+    found = """(known.stmt_view.result, known.stmt_view.ensures.model, inr (inr (
+        {at}.in-FromImport.module, {at}.in-FromImport.names, {at}.in-FromImport.level, {at}.in-FromImport.is,
+        {at}.is_future_module.result, {at}.is_future_module.ensures.model, {rest})))"""
+    paths(target, "check", "future_import_step",
+          f"fn future_import_step({tree}, id: NodeId) -> Result<bool, ParseError>",
+          "FutureScan", "Stepped", "future_step_model", ("-then-not-is_future_module", "-in_err-check_aliases"),
+          ("source.now", "arena.now", "id"), evidence={
+              "-then-not-is_future_module": found.format(at="known", rest="inl (known.if-not-is_future_module.is, refl)"),
+              "-in_err-check_aliases": found.format(at="known", rest=f"""inr (known.if-not-is_future_module.is, _,
+            known.check_aliases.ensures.model, {grind})"""),
+              "": f"""(elim known.match-stmt_view.branch [
+        inl way ↦ {found.format(at="way", rest=f"""inr (way.if-not-is_future_module.is, _,
+            way.check_aliases.ensures.model, {grind})""")}
+        | inr way ↦ elim way.in-Expression.is [
+            inl one ↦ (known.stmt_view.result, known.stmt_view.ensures.model, inl (one.field-0, one.is, way.value-is))
+            | inr two ↦ (known.stmt_view.result, known.stmt_view.ensures.model, inr (inl (two.is, way.value-is))) ] ])"""})
+
+
+def future_scan(target, paths):
+    tree = "source: &[u8], arena: &Tree"
+    refused = "Result<(), ParseError>"
+    inputs = "known.args.source.now known.args.arena.now"
+    grind = "grind default_tactic"
+    scanning = f"{inputs} known.args.body known.args.from"
+    places = (f"{scanning} known.loop-more.index known.match-list_item.index known.loop-more.more"
+              " known.match-list_item.more")
+    entered = "known.loop-more.invariant known.loop-more-test.is"
+    signature = ("fn scan_future_imports(\n    source: &[u8],\n    arena: &Tree,\n    body: NodeList,\n"
+                 f"    from: usize,\n) -> {refused}")
+    loop_steps(target, "scan_future_imports", ("loop-more = λ _. Unit {0};", """loop-more = λ now.
+      WalkFuture now.source.now now.arena.now now.body now.args.from now.index now.more;"""),
+               ("from Rattle.seedbed_python.specs.FutureScan use Walk as WalkFuture",
+                "from Rattle.seedbed_python.specs.FutureScan use begin_scan_future, empty_scan_future, more_scan_future,\n"
+                "    Stepped as SteppedFuture, Scanned as ScannedAt",
+                "from Rattle.seedbed_python.specs.TreeViews use Item as ItemOf"),
+               (("loop-more-init", f"begin_scan_future {scanning}"), ("loop-more-preserved", f"""elim known.match-list_item.branch [
+        inl way ↦ more_scan_future {places} way.in-Some.field-0 {entered}
+            (subst (ItemOf known.args.arena.now known.args.body known.loop-more.index) way.in-Some.is
+                known.list_item.ensures.value)
+            (subst (SteppedFuture {inputs} way.in-Some.field-0) ({grind}) way.future_import_step-more.ensures.model)
+            ({grind})
+        | inr way ↦ empty_scan_future {places} {entered}
+            (subst (ItemOf known.args.arena.now known.args.body known.loop-more.index) ({grind})
+                known.list_item.ensures.value) ({grind}) ({grind}) ]""")))
+    paths(target, "check", "scan_future_imports", signature,
+          "FutureScan", "Scanned", "end_scan_future", ("-in_err-more",),
+          ("source.now", "arena.now", "body", "from"), evidence={
+              "-in_err-more": f"""(inr (known.loop-more-test.is, known.in-Some.field-0, subst (ItemOf known.args.arena.now
+        known.args.body known.loop-more.index) known.in-Some.is known.list_item.ensures.value, known.in_err-more.field-0,
+        subst (SteppedFuture {inputs} known.in-Some.field-0) known.in_err-more.is
+            known.future_import_step-more.ensures.model, refl))""",
+              "": f"(inl ({grind}, refl))"},
+          witnesses=("loop-more.index", "loop-more.more", "loop-more.invariant"))
+    paths(target, "check", "check_future_imports", f"fn check_future_imports({tree}) -> {refused}",
+          "FutureScan", "Future", "future_model", (), ("source.now", "arena.now"),
+          evidence=f"""(known.module_body.result, known.module_body.ensures.model, elim known.match-module_body.branch [
+        inl way ↦ inr (way.in-Some.field-0, way.in-Some.is, way.future_prefix_start.result,
+            way.future_prefix_start.ensures.model, subst (ScannedAt {inputs} way.in-Some.field-0
+                way.future_prefix_start.result) ({grind}) way.scan_future_imports.ensures.model)
+        | inr way ↦ inl ({grind}, {grind}) ])""", label="exact")
+
+
 def digit_loop(target, paths):
     home = "Rattle.seedbed_python.specs.DigitLoop"
     invariant = target / "proofs/Invariants.antt"
