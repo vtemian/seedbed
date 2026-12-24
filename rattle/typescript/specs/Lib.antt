@@ -584,6 +584,7 @@ pub mod MappedHeadDriver
 pub mod MappedDecision
 pub mod AtomDecision
 pub mod NamedProduction
+pub mod NamedSite
 pub mod GroupedType
 pub mod LiteralProduction
 pub mod AtomicProduction
