@@ -70,10 +70,10 @@ fn earlier_clauses(file: &SourceFile, owner: Handle, start: usize, word: bool) -
     let mut i = 0;
     while let Some(node) = child(file, owner, slot, i) {
         let Some(info) = header(file, node) else {
-            return seen;
+            break;
         };
         if info.span.start >= start {
-            return seen;
+            break;
         }
         seen = remember(file, node, info.tag, word, seen);
         i += 1;

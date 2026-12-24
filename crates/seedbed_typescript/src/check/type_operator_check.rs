@@ -40,7 +40,7 @@ fn collect(file: &SourceFile, node: Handle) -> Mods {
         let mut i = 0;
         while let Some(h) = child(file, node, slot, i) {
             let Some(info) = header(file, h) else {
-                return seen;
+                break;
             };
             seen = add(seen, info.tag);
             i += 1;

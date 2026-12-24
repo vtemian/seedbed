@@ -142,10 +142,10 @@ fn before(src: &[u8], file: &SourceFile, find: &Search) -> Totals {
     let mut i = 0;
     while let Some(h) = child(file, find.parent, slot, i) {
         let Some(info) = header(file, h) else {
-            return known;
+            break;
         };
         if info.span.start >= find.start {
-            return known;
+            break;
         }
         known = updated(src, file, h, find.key, known);
         i += 1;
