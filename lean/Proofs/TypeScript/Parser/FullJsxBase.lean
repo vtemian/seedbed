@@ -1,5 +1,5 @@
 import Proofs.TypeScript.Parser.FullJsxWord
-import Spec.TypeScript.Full.JsxTagRun
+import Spec.TypeScript.Full.ReadJsxTag
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.jsx_member
@@ -23,11 +23,12 @@ theorem record_base_spec {s : full.Parser} {src : Source} {x : token.Token}
     refine primary.record_spec (x := x) h h32 ?_ rfl
     rw [full.decodeNode, ite_eq_left bounds]; rfl
 
-theorem tag_base_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem tag_base_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    tag_base src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Full.jsxTagBaseReply ctx q.pos.val (Initial.scan (specSource src) q.pos.val .jsxTag ctx.mode)) ⦄ := by
+    tag_base src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.jsxTagBaseReply ctx q.pos.val
+        (Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .jsxTag)) ⦄ := by
   unfold tag_base
   rw [Full.jsxTagBaseReply, hm, hc]
   step with jsx_word.jsx_identifier_spec src s q.pos false as ⟨r, hr⟩
@@ -39,7 +40,7 @@ theorem tag_base_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     exact ⟨.refl h, post⟩
   | Ok x =>
     simp only [jsx_word.WordPost] at hr
-    have bounds := primary.scanned_bounds (x := x) (Full.jsxWordReply_hit hr).1
+    have bounds := reader.scanned_bounds (src := specSource src.src) (x := x) (Full.jsxWordReply_hit hr).1
     rw [hr]
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
     exact record_base_spec (ctx := ctx) (x := x) h h32 bounds

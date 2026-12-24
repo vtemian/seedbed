@@ -1,18 +1,19 @@
 import Proofs.TypeScript.Parser.FullJsxWord
 import Proofs.TypeScript.Parser.FullQualifiedProperty
-import Spec.TypeScript.Full.JsxMemberRun
+import Spec.TypeScript.Full.ReadJsxMember
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.jsx_member
 
 open Spec.TypeScript
 
-theorem member_dot_spec (src : Slice U8) (s : full.Parser) (pos : Usize) :
+theorem member_dot_spec (src : reader.Input) (s : full.Parser) (pos : Usize) :
     member_dot src pos s.mode ⦃ r => jsx_word.WordPost s r
-      (Full.jsxMemberDot (Initial.scan (specSource src) pos.val .normal (specMode s.mode))) ⦄ := by
+      (Full.jsxMemberDot
+        (Initial.Doc.Reader.scan ⟨specMode s.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal)) ⦄ := by
   unfold member_dot
   step as ⟨item, hi⟩
-  simp only [specGoal] at hi
+  simp only [specGoal, Full.Read.scan] at hi
   rw [← hi]
   cases item with
   | Err e =>
@@ -28,14 +29,14 @@ theorem member_dot_spec (src : Slice U8) (s : full.Parser) (pos : Usize) :
     · simp only [ite_eq_right hd, WP.spec_ok]
       exact ⟨.miss, rfl, rfl, rfl⟩
 
-theorem member_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem member_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    member_name src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Full.jsxMemberProperty (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
-  unfold member_name Full.jsxMemberProperty
+    member_name src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.jsxMemberProperty src.spec ctx q.pos.val q.depth.val) ⦄ := by
+  unfold member_name Full.Read.jsxMemberProperty
   step as ⟨item, hi⟩
-  simp only [specGoal] at hi
+  simp only [specGoal, Full.Read.scan] at hi
   rw [hm, ← hi]
   cases item with
   | Err e =>
@@ -48,7 +49,7 @@ theorem member_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     cases x.flags.fixed <;> cases x.flags.braced <;>
       cases Full.propertyWord (specToken x) <;> simp
     all_goals try exact ⟨.refl h, rfl⟩
-    step with named.parse_property_access_spec src s q ctx hm hc h h32 as ⟨r, out, hp⟩
+    step with named.read_property_access_spec src s q ctx hm hc h h32 as ⟨r, out, hp⟩
     obtain ⟨ext, post⟩ := hp
     cases r with
     | Err e =>
@@ -70,17 +71,17 @@ theorem member_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       · simp [hk]
         exact ⟨ext, v, stop, tr, rfl, rel, tokens⟩
 
-theorem member_step_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem member_step_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (head : full.Parsed) (dot : token.Token) (node : Full.Node)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (rel : full.NodeRel (specSource src) s head node head.span.stop.val)
+    (rel : full.NodeRel (specSource src.src) s head node head.span.stop.val)
     (left : head.span.stop.val ≤ dot.span.stop.val)
-    (right : dot.span.stop.val ≤ (specSource src).length) :
-    member_step src s q head dot ⦃ r out => full.NodePost (specSource src) s r out
+    (right : dot.span.stop.val ≤ (specSource src.src).length) :
+    member_step src s q head dot ⦃ r out => full.NodePost (specSource src.src) s r out
       (Full.jsxMemberStep ctx node
-        (Full.jsxMemberSuffix (specSource src) ctx q.depth.val (specToken dot))) ⦄ := by
-  unfold member_step Full.jsxMemberSuffix
+        (Full.Read.jsxMemberSuffix src.spec ctx q.depth.val (specToken dot))) ⦄ := by
+  unfold member_step Full.Read.jsxMemberSuffix
   rw [show (specToken dot).span.stop = dot.span.stop.val by rfl]
   step with trace.Trace.trace_push_spec s.log dot h as ⟨r, log, hl⟩
   rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
@@ -98,13 +99,13 @@ theorem member_step_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     refine ⟨grow, ?_⟩
     cases e
-    case Miss => exact False.elim (Full.jsxMemberProperty_committed post.2)
+    case Miss => exact False.elim (Full.Read.jsxMemberProperty_committed post.2)
     case TooLarge => exact post
     all_goals rw [post]; rfl
   | Ok p =>
     obtain ⟨v, stop, tr, hit, ⟨rfl, nameSpan, child⟩, tokens⟩ := post
-    have progress := Initial.Ranks.run_progress Full.grammar_checked (r := .property_access)
-      rfl right (Full.jsxMemberProperty_hit hit)
+    have progress := Full.Read.run_progress Full.grammar_checked (r := .property_access)
+      rfl right (Full.Read.jsxMemberProperty_hit hit)
     have start : head.span.start.val ≤ head.span.stop.val := by
       simpa only [rel.2.1, specSpan] using rel.2.2.bounds.1
     have span := Nat.le_trans start (Nat.le_trans left progress.1.le)
@@ -113,7 +114,7 @@ theorem member_step_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [Std.bind_ok, hc, hit, Initial.prependReply, Full.jsxMemberStep,
       Full.Node.jsxMember, rel.2.1, nameSpan]
     refine full.push_node_spec grow h32 ?_ rfl ?_
-    · rw [full.decodeNode, ite_eq_left (And.intro span progress.2)]
+    · erw [full.decodeNode, ite_eq_left (And.intro span progress.2)]
       simp only [base, child]
       rfl
     · simpa [ht, Initial.Derivation.append] using tokens
