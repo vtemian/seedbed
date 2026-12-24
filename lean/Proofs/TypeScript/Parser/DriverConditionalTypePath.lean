@@ -41,8 +41,8 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : In
   lo : head.check.node.span.start.val ≤ head.q.pos.val
   base : head.q.pos.val ≤ pos.val
   hi : pos.val ≤ src.spec.bytes.length
-  tokens : t.log.tokens.map specToken =
-    s.log.tokens.map specToken ++ first.tokens ++ tail.tokens
+  tokens : trace.view t.log.entries =
+    trace.view s.log.entries ++ first.observed ++ tail.observed
 
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {check : Full.Node} {first tail : Initial.Derivation} {pos : Usize}
@@ -50,11 +50,11 @@ variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial
 theorem Ready.move (h : Ready src s t head ctx check first tail pos)
     (p : Usize) (tr : Initial.Derivation) (more : full.Extends t u)
     (lo : pos.val ≤ p.val) (hi : p.val ≤ src.spec.bytes.length)
-    (ht : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
+    (ht : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed) :
     Ready src s u head ctx check first (tail.append tr) p :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.width,
     h.children, h.saved, h.ext.trans more, h.rel.grow more, h.lo, h.base.trans lo, hi,
-    by simp [ht, h.tokens, Initial.Derivation.append]⟩
+    by simp [ht, h.tokens]⟩
 
 def scope : Phase → Initial.Scope
   | .Bound => .conditionalBound

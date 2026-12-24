@@ -49,8 +49,8 @@ theorem call_right (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (colonRel : full.NodeRel src.spec t colon
       (Full.Node.inContext ctx (specSpan y.span) .colonToken .nil) y.span.stop.val)
     (advance : test.stop.val < y.span.stop.val ∧ y.span.stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens ++
-      [specToken x] ++ middle.tokens ++ [specToken y]) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed ++
+      Full.HintReport.bare [specToken x] ++ middle.observed ++ Full.HintReport.bare [specToken y]) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.prependReply first (Full.conditionalRight ctx a test.stop.val
         (specToken x) b middle (specToken y)
@@ -109,6 +109,6 @@ theorem call_right (src : reader.Input) (s t : full.Parser) (q : full.Request)
     rw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow.trans bigger, _, _, _, rfl, related, ?_⟩
-    simp [same, tokens, ht, Initial.Derivation.append]
+    simp [same, tokens, ht]
 
 end seedbed_typescript.parser.driver.conditional

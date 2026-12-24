@@ -12,7 +12,7 @@ private theorem after_test_spec (src : reader.Input) (s t : full.Parser) (q : fu
     (value : dispatch.Value) (unpacked : cursor.unpack value = ok (some test))
     (ext : full.Extends s t)
     (testRel : test.Valid src.spec q.pos.val t a test.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     after_test src t s.log.live q (.Ok value) ⦃ next u =>
       Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
         (Initial.prependReply first (Full.conditionalRest src.spec ctx a test.stop.val
@@ -44,7 +44,7 @@ private theorem after_test_spec (src : reader.Input) (s t : full.Parser) (q : fu
       rw [WP.spec_ok]
       apply Delivers.done
       refine ⟨ext, a, test.stop.val, first.append {}, rfl, related, ?_⟩
-      simp [Initial.Derivation.append, ht]
+      simp [ht]
     have advance := reader.scan_progress scan (by rw [op]; decide)
     simp only [ite_eq_left op, Bool.false_eq_true, ↓reduceIte]
     have decode : full.decodeNode src.spec (full.decode src.spec t.nodes.val)

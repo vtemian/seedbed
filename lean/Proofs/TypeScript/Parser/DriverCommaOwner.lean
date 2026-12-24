@@ -92,7 +92,7 @@ theorem finish_spec {src : reader.Input} {s t : full.Parser} {head : Head}
     {ctx : Initial.Context} {items : Initial.Items Full.Node} {first : Initial.Derivation}
     {depth : Nat} (o : Owner) (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (valid : head.Valid src.spec t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hc : head.context = full.project ctx) (publish : o.canPublish) :
     finish src t o head ⦃ k u => Delivers src depth (relatedPost (o.rel src.spec) s
       (Initial.prependReply first (o.doneWith src.spec ctx head.start.val items))) k u ⦄ := by
@@ -119,7 +119,7 @@ theorem finish_spec {src : reader.Input} {s t : full.Parser} {head : Head}
       ⟨head.items, rfl, ?_⟩, ?_⟩
     · rw [show items.span.stop = head.items.span.stop.val from congrArg Span.stop valid.rel.span]
       exact valid.rel
-    · simp [ht, Initial.Derivation.append]
+    · simp [ht]
   | Enclosed p =>
     rw [finish]
     apply WP.spec_mono (close_enclosed_spec src t head ctx p hm ext.2.1 valid.lo valid.rel)

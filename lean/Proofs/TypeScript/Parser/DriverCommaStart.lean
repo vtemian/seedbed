@@ -100,7 +100,7 @@ private theorem enclosed_spec (src : reader.Input) (s : full.Parser) (q : full.R
       exact ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left hl, Bool.false_eq_true, ↓reduceIte, trace.Trace.checkpoint,
       list.begin_eq, Std.bind_ok]
-    step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log left h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done

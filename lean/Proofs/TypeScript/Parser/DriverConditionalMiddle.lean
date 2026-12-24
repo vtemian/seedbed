@@ -19,8 +19,8 @@ private theorem after_true_spec (src : reader.Input) (s t : full.Parser) (q : fu
     (yesRel : full.Means src.spec t yes.node.id b)
     (value : dispatch.Value) (unpacked : cursor.unpack value = ok (some yes))
     (advance : test.stop.val < yes.stop.val)
-    (ht : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ first.tokens ++ [specToken x] ++ middle.tokens) :
+    (ht : trace.view t.log.entries =
+      trace.view s.log.entries ++ first.observed ++ Full.HintReport.bare [specToken x] ++ middle.observed) :
     after_true src t ⟨s.log.live, q, test.node, question⟩ (.Ok value) ⦃ next u =>
       Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
         (Initial.prependReply first (Full.conditionalColon src.spec ctx a
@@ -87,7 +87,7 @@ theorem call_middle (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (questionRel : full.NodeRel src.spec t question
       (Full.Node.inContext ctx (specSpan x.span) .questionToken .nil) x.span.stop.val)
     (advance : test.stop.val < x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens ++ [specToken x]) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed ++ Full.HintReport.bare [specToken x]) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.prependReply first (Full.conditionalMiddle src.spec ctx a test.stop.val
         (specToken x) (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
