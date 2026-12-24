@@ -109,5 +109,6 @@ theorem import_phase_eq (src : Slice U8) (mode : token.Mode) (ctx : Initial.Cont
   simp only [Full.Read.selectImportPhase, Full.Read.typePhaseAhead, Full.Read.deferPhaseAhead,
     reader.Input.spec, Option.map_none, Initial.Doc.scan_plain, Full.selectImportPhase,
     Full.typePhaseAhead, Full.deferPhaseAhead]
+  rfl
 
 end seedbed_typescript.parser.clause
