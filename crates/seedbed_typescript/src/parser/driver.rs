@@ -1,6 +1,7 @@
 use crate::parser::reader::{Input, scan};
 mod accessor_signature;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/accessor_signature_tests.rs"]
 mod accessor_signature_tests;
 mod ambient;
 mod angle;
@@ -26,11 +27,13 @@ mod chain;
 mod class_body;
 mod class_definition;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/class_definition_tests.rs"]
 mod class_definition_tests;
 mod class_element;
 mod class_field;
 mod class_special;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/class_tests.rs"]
 mod class_tests;
 mod comma;
 mod compound;
@@ -81,9 +84,11 @@ mod handlers;
 mod heritage;
 mod heritage_clause;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/heritage_clause_tests.rs"]
 mod heritage_clause_tests;
 mod heritage_look;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/heritage_tests.rs"]
 mod heritage_tests;
 mod import_attributes;
 mod import_body;
@@ -100,6 +105,7 @@ mod index_signature_tests;
 mod infer;
 mod interface;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/interface_tests.rs"]
 mod interface_tests;
 mod jsdoc;
 mod jsdoc_parameters;
@@ -141,6 +147,7 @@ mod object_entry;
 mod object_function;
 mod object_marks;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/object_tests.rs"]
 mod object_tests;
 mod optional;
 mod parameter;
