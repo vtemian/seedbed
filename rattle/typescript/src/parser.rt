@@ -35,6 +35,7 @@ ghost { use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Movement as movement };
 ghost { use Rattle.seedbed_typescript.specs.TerminalDecision as terminal };
+ghost { use Rattle.seedbed_typescript.specs.TokenSite as token_site };
 ghost { use Rattle.seedbed_typescript.specs.ArgumentDecision as angles };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
@@ -301,6 +302,7 @@ impl<'a> Parser<'a> {
     #[total]
     fn kind(&self) -> usize
         ensures { result ≡ self.now.token.kind }
+        ensures decision { token_site.Current self.now result }
     {
         self.token.kind
     }
@@ -515,6 +517,7 @@ impl<'a> Parser<'a> {
             names.Leaf self.old.nodes self.new.nodes self.old.token self.old.token.kind ×
             self.new.end ≡ self.old.token.end
         }
+        ensures decision { token_site.Node self.old self.new }
     {
         let k = self.kind();
         self.emit(k);
@@ -531,6 +534,7 @@ impl<'a> Parser<'a> {
             (result ≡ true → names.Leaf self.old.nodes self.new.nodes self.old.token kind ×
               self.new.end ≡ self.old.token.end)
         }
+        ensures decision { token_site.Optional kind self.old self.new result }
     {
         if !self.at(kind) {
             return false;

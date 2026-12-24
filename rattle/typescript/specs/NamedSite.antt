@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ℕ, Ok, inl, inr, refl, ◌↔◌, ◌≡◌, ◌⊎◌
+from RattleGenerated.Prelude use ℕ, Ok, inl, inr, ◌↔◌, ◌≡◌, ◌⊎◌
 mod NamedSite (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark
@@ -6,9 +6,9 @@ from Rattle.seedbed_typescript.specs.Budget cap use Frame
 from Rattle.seedbed_typescript.specs.NamedDriver cap use Shape
 from Rattle.seedbed_typescript.specs.BaseProduction cap use Execution, simple, exhausted, prefix
 from Rattle.seedbed_typescript.specs.NamedProduction cap use Domain, Choice, choose, recover, domain, dotted
-from Rattle.seedbed_typescript.specs.Movement use predict
+from Rattle.seedbed_typescript.specs.TokenSite use preview
 from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
-from Rattle.seedbed_typescript.specs.AtomDecision use look, following
+from Rattle.seedbed_typescript.specs.AtomDecision use following
 from Rattle.seedbed_typescript.specs.CompilerLookahead use ref_dot
 use Rattle.seedbed_typescript.specs.NamedProduction cap as names
 use Rattle.seedbed_typescript.specs.BaseProduction cap as base
@@ -51,12 +51,6 @@ Trial a b r =
 
 abbrev pub Decision : Parser → Parser → Step → Type 0
 Decision a b r = Frame a b × (r ≡ Ok tt → Shape a b × a.depth ≡ b.depth) × Trial a b r
-
-pub preview : (a : Parser) → following a ≡ (leaf a.token.kind a).token.kind
-preview a =
-    let p = leaf a.token.kind a in
-    let token = (emission {k = a.token.kind} {a = a} {b = p}).1 refl in
-    predict {p = a} {b = p} ((look {p = a}).1 refl) token.0
 
 keyword : {a b : Parser} {r : Step} → Keyword a → Meaning a b r → Decision a b r
 keyword {a} h d =

@@ -42,6 +42,9 @@ use Rattle.seedbed_typescript.specs.Whitespace as ws
 use Rattle.seedbed_typescript.specs.RawProof as raw
 use Rattle.seedbed_typescript.specs.TokenProof as tokenProof
 use Rattle.seedbed_typescript.specs.TokenDomain as domain
+use Rattle.seedbed_typescript.specs.TokenSite as token-site
+from Rattle.seedbed_typescript.crate.needs use parser-impl-Parser-a-kind-returns-clause-decision-goal,
+    parser-impl-Parser-a-leaf-returns-clause-decision-goal
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-kinds-goal
 use Rattle.seedbed_typescript.specs.Rebuild as spans
 from Rattle.seedbed_typescript.crate.needs use lexer-tokenize-returns-clause-rebuild-goal
@@ -310,6 +313,16 @@ pub parser-file-returns-clause-choice {𝓁} :
     parser-file-returns-clause-choice-goal {𝓁}
 parser-file-returns-clause-choice known =
     complete-pass.actual (parser-file-returns-clause-pass known)
+
+pub parser-impl-Parser-a-kind-returns-clause-decision {𝓁} :
+    parser-impl-Parser-a-kind-returns-clause-decision-goal {𝓁}
+parser-impl-Parser-a-kind-returns-clause-decision known =
+    (token-site.token {a = known.args.self.now}).0 (grind)
+
+pub parser-impl-Parser-a-leaf-returns-clause-decision {𝓁} :
+    parser-impl-Parser-a-leaf-returns-clause-decision-goal {𝓁}
+parser-impl-Parser-a-leaf-returns-clause-decision known =
+    (token-site.node {a = known.args.self.old}).0 (grind)
 
 pub parser-impl-Parser-a-reset-returns-clause-restart {𝓁} :
     parser-impl-Parser-a-reset-returns-clause-restart-goal {𝓁}

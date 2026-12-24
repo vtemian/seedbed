@@ -1,0 +1,55 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, false, eqb, refl, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Emit
+from Rattle.seedbed_typescript.specs.Cursor use Valid, point
+from Rattle.seedbed_typescript.specs.TokenDomain use Kind, current
+from Rattle.seedbed_typescript.specs.Names use Leaf
+from Rattle.seedbed_typescript.specs.LiteralProduction use leaf, emission
+from Rattle.seedbed_typescript.specs.AtomDecision use look, following
+from Rattle.seedbed_typescript.specs.Movement use predict
+
+pub preview : (a : Parser) → following a ≡ (leaf a.token.kind a).token.kind
+preview a =
+    let p = leaf a.token.kind a in
+    let token = (emission {k = a.token.kind} {a = a} {b = p}).1 refl in
+    predict {p = a} {b = p} ((look {p = a}).1 refl) token.0
+
+abbrev pub Current : Parser → ℕ → Type 0
+Current a k = k ≡ a.token.kind × (Valid (point a) → Kind k)
+
+pub token : {a : Parser} {k : ℕ} → (k ≡ a.token.kind ↔ Current a k)
+token {a} = (λ eq. (eq, λ cur. rw eq (current {x = point a} cur)), λ d. d.0)
+
+abbrev pub Node : Parser → Parser → Type 0
+Node a b =
+    b ≡ leaf a.token.kind a × b.token.kind ≡ following a ×
+    Leaf a.nodes b.nodes a.token a.token.kind × b.end ≡ a.token.end
+
+pub node : {a b : Parser} → (Emit a.token.kind a b ↔ Node a b)
+node {a} {b} =
+    let test = emission {k = a.token.kind} {a = a} {b = b} in
+    (λ d. (test.0 d, grind only (test.0 d, preview a), grind only (d.1), grind only (d.1)), λ d. test.1 d.0)
+
+abbrev pub Take : ℕ → Parser → Parser → Bool → Type 0
+Take k a b answer = answer ≡ eqb a.token.kind k × (answer ≡ false → b ≡ a) ×
+    (answer ≡ true → Emit k a b)
+
+abbrev pub Optional : ℕ → Parser → Parser → Bool → Type 0
+Optional k a b answer = (a.token.kind ≡ k → Node a b × answer ≡ true) ×
+    (¬ (a.token.kind ≡ k) → b ≡ a × answer ≡ false)
+
+change : {a b : Parser} {k l : ℕ} → k ≡ l → (Emit k a b ↔ Emit l a b)
+change eq = rw eq (λ x. x, λ x. x)
+
+pub take : {k : ℕ} {a b : Parser} {answer : Bool} → (Take k a b answer ↔ Optional k a b answer)
+take {k} {a} {b} {answer = true} =
+    (λ d. (λ eq. (node.0 ((change {a = a} {b = b} eq).1 (d.2 refl)), refl), grind only (d.0)),
+     λ d. let eq : a.token.kind ≡ k = grind only (d.1) in
+        (grind only (eq), grind, λ _. (change {a = a} {b = b} eq).0 (node.1 (d.0 eq).0)))
+take {answer = false} = grind
+
+pub observe : {a b : Parser} {k : ℕ} {answer : Bool} → Optional k a b answer →
+    (answer ≡ true ↔ a.token.kind ≡ k) × (answer ≡ true → Node a b) × (answer ≡ false → b ≡ a)
+observe {answer = true} d =
+    let h = d.0 (grind only (d.1)) in (grind only (d.1), λ _. h.0, grind)
+observe {answer = false} d = grind only (d)
