@@ -5,8 +5,8 @@ use super::{Frame, Reply, StatementFrame, Step, class_definition, failed, pendin
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -168,7 +168,7 @@ fn first(kind: TokenKind) -> Part {
     }
 }
 
-fn worker(src: &[u8], state: &mut Parser, head: Head) -> Step {
+fn worker(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     match scan(src, head.q.pos, Goal::Normal, state.mode) {
         Ok(t) => attempt(head, first(t.kind)),
         Err(e) => finish(state, head, Err(StageError::Parse(ParseError::Lexical(e)))),
@@ -196,7 +196,7 @@ fn matches_export(style: Style, exported: bool) -> bool {
 }
 
 pub(super) fn after_groups(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
     (saved, exported): (usize, bool),
@@ -219,7 +219,7 @@ pub(super) fn after_groups(
     worker(src, state, Head { q, front, style })
 }
 
-pub(super) fn after_export(src: &[u8], state: &mut Parser, q: Request, reply: Reply) -> Step {
+pub(super) fn after_export(src: Input<'_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
     if !matches!(reply, Err(StageError::Parse(ParseError::Miss))) {
         return Step::Done(reply);
     }

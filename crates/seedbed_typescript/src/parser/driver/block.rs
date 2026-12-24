@@ -3,8 +3,8 @@ use super::{Frame, Reply, StatementFrame, Step, failed, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Items, Kind, Node, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{ItemsRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -16,7 +16,7 @@ pub(super) struct Head {
     multi: bool,
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let left = match import_token::take(src, state, q.pos, TokenKind::LeftBrace, Mode::Token) {
         Ok(span) => span,
@@ -43,7 +43,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
     )
 }
 
-fn finish(src: &[u8], state: &mut Parser, head: Head, items: Items, stop: usize) -> Step {
+fn finish(src: Input<'_>, state: &mut Parser, head: Head, items: Items, stop: usize) -> Step {
     let next = match scan(src, stop, Goal::Normal, state.mode) {
         Ok(next) => next,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -66,7 +66,7 @@ fn finish(src: &[u8], state: &mut Parser, head: Head, items: Items, stop: usize)
     )
 }
 
-pub(super) fn after_list(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_list(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     let items = match reply {
         Ok(Value::Items(items)) => items,
         Err(StageError::Parse(ParseError::Miss)) => {

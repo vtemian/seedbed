@@ -5,12 +5,12 @@ use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::full::{Context, DeclarationKind, Kind, Node, Parser, Request};
 use crate::parser::primary::permits_reference;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
-fn missing(src: &[u8], state: &Parser, context: Context, pos: usize) -> bool {
+fn missing(src: Input<'_>, state: &Parser, context: Context, pos: usize) -> bool {
     let Ok(word) = scan(src, pos, Goal::Normal, state.mode) else {
         return false;
     };
@@ -47,7 +47,7 @@ pub(super) fn finish(
 }
 
 fn contents(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
     prefix: (usize, Span),
@@ -61,7 +61,13 @@ fn contents(
     }
 }
 
-fn word(src: &[u8], state: &mut Parser, q: Request, kind: DeclarationKind, key: TokenKind) -> Step {
+fn word(
+    src: Input<'_>,
+    state: &mut Parser,
+    q: Request,
+    kind: DeclarationKind,
+    key: TokenKind,
+) -> Step {
     let saved = state.log.checkpoint();
     match import_token::take(src, state, q.pos, key, Mode::Word(q.context)) {
         Ok(span) => contents(src, state, q, (saved, span), kind),
@@ -69,11 +75,11 @@ fn word(src: &[u8], state: &mut Parser, q: Request, kind: DeclarationKind, key: 
     }
 }
 
-pub(super) fn using_declaration(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn using_declaration(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     word(src, state, q, DeclarationKind::Using, TokenKind::KwUsing)
 }
 
-pub(super) fn await_using(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn await_using(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let mode = Mode::Word(q.context);
     let first = match import_token::take(src, state, q.pos, TokenKind::KwAwait, mode) {
@@ -95,7 +101,7 @@ pub(super) fn await_using(src: &[u8], state: &mut Parser, q: Request) -> Step {
     contents(src, state, q, (saved, span), DeclarationKind::AwaitUsing)
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let item = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

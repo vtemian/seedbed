@@ -3,9 +3,9 @@ use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::dispatch::Value;
 use crate::parser::full::{DeclarationKind, Kind, Node, Parser, Request};
-use crate::parser::jump::checked_stop;
+use crate::parser::jump::read_checked_stop;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 
@@ -25,7 +25,7 @@ fn keyword(kind: TokenKind) -> Option<DeclarationKind> {
     }
 }
 
-fn resource(src: &[u8], mode: Mode, pos: usize) -> bool {
+fn resource(src: Input<'_>, mode: Mode, pos: usize) -> bool {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -33,7 +33,7 @@ fn resource(src: &[u8], mode: Mode, pos: usize) -> bool {
         && (NameRole::Ordinary.accepts(t.kind) || t.kind == TokenKind::LeftBrace)
 }
 
-pub(super) fn allowed(src: &[u8], mode: Mode, pos: usize, kind: DeclarationKind) -> bool {
+pub(super) fn allowed(src: Input<'_>, mode: Mode, pos: usize, kind: DeclarationKind) -> bool {
     match kind {
         DeclarationKind::Var => true,
         DeclarationKind::Let => match scan(src, pos, Goal::Normal, mode) {
@@ -56,7 +56,7 @@ pub(super) fn allowed(src: &[u8], mode: Mode, pos: usize, kind: DeclarationKind)
     }
 }
 
-pub(super) fn lead(src: &[u8], mode: Mode, pos: usize) -> bool {
+pub(super) fn lead(src: Input<'_>, mode: Mode, pos: usize) -> bool {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -66,7 +66,7 @@ pub(super) fn lead(src: &[u8], mode: Mode, pos: usize) -> bool {
     }
 }
 
-pub(super) fn start(src: &[u8], mode: Mode, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, mode: Mode, q: Request) -> Step {
     if !lead(src, mode, q.pos) {
         return failed(ParseError::Miss);
     }
@@ -79,7 +79,7 @@ pub(super) fn start(src: &[u8], mode: Mode, q: Request) -> Step {
     )
 }
 
-pub(super) fn finish(src: &[u8], state: &mut Parser, q: Request, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
     let group = match reply {
         Ok(Value::Node(group)) => group,
         other => return Step::Done(other),
@@ -88,7 +88,7 @@ pub(super) fn finish(src: &[u8], state: &mut Parser, q: Request, reply: Reply) -
         pos: group.span.stop,
         ..q
     };
-    match checked_stop(src, state, end) {
+    match read_checked_stop(src, state, end) {
         Ok(stop) => publish(
             state,
             Node {

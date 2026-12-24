@@ -1,4 +1,6 @@
-use super::{Step, declaration_ahead, enter, probe_incremental, suspend_declaration};
+use super::{
+    Step, declaration_ahead, enter_plain as enter, probe_incremental, suspend_declaration,
+};
 use crate::full::{Context, Kind, Parser, Request, StageError, Value};
 use crate::{ItemsRule, Mode, NodeRule, ParseError, Rule};
 
@@ -31,7 +33,7 @@ fn declaration_probe_leaves_the_head_for_the_complete_parser() {
     ] {
         let src = text.as_bytes();
         assert!(
-            declaration_ahead::ahead(src, Mode::Tsx, request(0)),
+            declaration_ahead::ahead_plain(src, Mode::Tsx, request(0)),
             "{text}"
         );
         let mut s = Parser::empty(Mode::Tsx);
@@ -63,7 +65,7 @@ fn declaration_probe_leaves_the_head_for_the_complete_parser() {
         "public x",
     ] {
         assert!(
-            !declaration_ahead::ahead(text.as_bytes(), Mode::Ts, request(0)),
+            !declaration_ahead::ahead_plain(text.as_bytes(), Mode::Ts, request(0)),
             "{text}"
         );
     }

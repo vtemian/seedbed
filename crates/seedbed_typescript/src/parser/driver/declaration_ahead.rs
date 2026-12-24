@@ -3,8 +3,8 @@ use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::full::{Context, Request};
 use crate::parser::named::property_word;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
 fn exported(k: TokenKind) -> bool {
@@ -23,7 +23,7 @@ fn named(context: Context, next: &Token) -> bool {
     !next.preceding_line_break() && arrow_probe::name(context, next.kind)
 }
 
-fn follows_export(src: &[u8], mode: Mode, ctx: Context, next: &Token) -> bool {
+fn follows_export(src: Input<'_>, mode: Mode, ctx: Context, next: &Token) -> bool {
     if exported(next.kind) {
         return true;
     }
@@ -91,7 +91,7 @@ fn route(kind: TokenKind) -> Route {
     }
 }
 
-fn terminal(src: &[u8], mode: Mode, q: Request, kind: TokenKind, next: &Token) -> bool {
+fn terminal(src: Input<'_>, mode: Mode, q: Request, kind: TokenKind, next: &Token) -> bool {
     match route(kind) {
         Route::Direct => true,
         Route::Named => named(q.context, next),
@@ -117,7 +117,7 @@ fn terminal(src: &[u8], mode: Mode, q: Request, kind: TokenKind, next: &Token) -
     }
 }
 
-fn walk(src: &[u8], mode: Mode, mut q: Request, mut word: Token) -> bool {
+fn walk(src: Input<'_>, mode: Mode, mut q: Request, mut word: Token) -> bool {
     loop {
         if !NameRole::Property.accepts(word.kind) {
             return false;
@@ -133,7 +133,7 @@ fn walk(src: &[u8], mode: Mode, mut q: Request, mut word: Token) -> bool {
     }
 }
 
-pub(super) fn ahead(src: &[u8], mode: Mode, q: Request) -> bool {
+pub(super) fn ahead(src: Input<'_>, mode: Mode, q: Request) -> bool {
     let Ok(word) = scan(src, q.pos, Goal::Normal, mode) else {
         return false;
     };
@@ -155,7 +155,7 @@ fn modifier(k: TokenKind) -> bool {
     )
 }
 
-fn pair(src: &[u8], mode: Mode, pos: usize) -> bool {
+fn pair(src: Input<'_>, mode: Mode, pos: usize) -> bool {
     let Ok(word) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -168,14 +168,14 @@ fn pair(src: &[u8], mode: Mode, pos: usize) -> bool {
     }
 }
 
-pub(super) fn item(src: &[u8], mode: Mode, q: Request) -> Step {
+pub(super) fn item(src: Input<'_>, mode: Mode, q: Request) -> Step {
     if pair(src, mode, q.pos) && !ahead(src, mode, q) {
         return failed(ParseError::Miss);
     }
     Step::Call(Rule::Node(NodeRule::Statement), q, Frame::Forward)
 }
 
-pub(super) fn declaration(src: &[u8], mode: Mode, q: Request) -> Step {
+pub(super) fn declaration(src: Input<'_>, mode: Mode, q: Request) -> Step {
     if ahead(src, mode, q) {
         Step::Call(
             Rule::Node(NodeRule::ExportedDeclaration),
@@ -185,4 +185,9 @@ pub(super) fn declaration(src: &[u8], mode: Mode, q: Request) -> Step {
     } else {
         failed(ParseError::Miss)
     }
+}
+
+#[cfg(test)]
+pub(super) fn ahead_plain(src: &[u8], mode: Mode, q: Request) -> bool {
+    ahead(Input { src, entry: None }, mode, q)
 }
