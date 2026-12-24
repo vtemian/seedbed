@@ -51,7 +51,7 @@ theorem check_super_check_using {src : Source} {x : SourceFile} {h : Handle} {n 
     exact slots_spec env n _ issue info.span (by rw [Full.SuperCheck.selected, eq]; exact found)
       (fun _ => hdr.span)
   | false =>
-    apply slots_spec env n _ none
+    apply slots_spec env n _ none info.span
     · rw [Full.SuperCheck.selected, eq]
       rfl
     · intro impossible
