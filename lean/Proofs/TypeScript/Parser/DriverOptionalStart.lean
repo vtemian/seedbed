@@ -12,7 +12,7 @@ variable {p : Plan} {t : full.Parser} {post : Post}
 theorem Ready.tag (h : p.Ready t)
     (go : p.Handles (Full.optionalTag p.source p.ctx p.read p.pos p.site) post) :
     p.send post (.Call (.Node .TaggedTemplate) p.q (.Optional p.work .Tag)) t := by
-  apply Delivers.call (Nat.lt_succ_self _) (p.ask h.ext (.Node .TaggedTemplate) p.q.pos)
+  apply Delivers.call (Nat.lt_succ_self _) (p.ask h.ext (.Node .TaggedTemplate) p.q.pos p.context)
   intro r u child
   change dispatch.StagePost (dispatch.NodeValue p.source) t r u
     (p.read .tagged_template p.ctx p.pos) at child
@@ -50,7 +50,7 @@ theorem Ready.call (h : p.Ready t)
     unfold rest
     cases eq : p.site <;> first | rfl | exact False.elim (which eq)
   rw [answer, Full.optionalCall, Full.optionalChild] at go
-  apply Delivers.call (Nat.lt_succ_self _) (p.ask h.ext (.Delimited .Arguments) p.q.pos)
+  apply Delivers.call (Nat.lt_succ_self _) (p.ask h.ext (.Delimited .Arguments) p.q.pos p.context)
   intro r u child
   change dispatch.StagePost (dispatch.DelimitedValue p.source) t r u
     (p.read .arguments p.ctx p.pos) at child

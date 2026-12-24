@@ -47,7 +47,7 @@ theorem call_spec (x : Types p t u) (go : p.Handles x.callAnswer post) :
     p.send post (.Call (.Delimited .Arguments) (p.child x.pos)
       (.Optional p.work (.TypedCall ⟨t.log.live, x.ids, x.pos⟩))) u := by
   apply Delivers.call (Nat.lt_succ_self _)
-    (p.ask (x.start.ext.trans x.more) (.Delimited .Arguments) x.pos)
+    (p.ask (x.start.ext.trans x.more) (.Delimited .Arguments) x.pos p.context)
   intro r v child
   change dispatch.StagePost (dispatch.DelimitedValue p.source) u r v
     (p.read .arguments p.ctx x.pos.val) at child

@@ -18,7 +18,7 @@ private theorem Types.tag_spec (x : Types p t u) (go : p.Handles x.tagAnswer pos
     p.send post (.Call (.Node .TaggedTemplate) (p.child x.pos)
       (.Optional p.work (.TypedTag ⟨t.log.live, x.ids, x.pos⟩))) u := by
   apply Delivers.call (Nat.lt_succ_self _)
-    (p.ask (x.start.ext.trans x.more) (.Node .TaggedTemplate) x.pos)
+    (p.ask (x.start.ext.trans x.more) (.Node .TaggedTemplate) x.pos p.context)
   intro r v child
   change dispatch.StagePost (dispatch.NodeValue p.source) u r v
     (p.read .tagged_template p.ctx x.pos.val) at child
@@ -71,7 +71,7 @@ theorem Ready.angle (h : p.Ready t)
     p.send post (.Call (.Delimited .TypeArgumentsInExpression) p.q
       (.Optional p.work (.Angle t.log.live))) t := by
   apply Delivers.call (Nat.lt_succ_self _)
-    (p.ask h.ext (.Delimited .TypeArgumentsInExpression) p.q.pos)
+    (p.ask h.ext (.Delimited .TypeArgumentsInExpression) p.q.pos p.context)
   intro r u child
   change dispatch.StagePost (dispatch.DelimitedValue p.source) t r u
     (p.read .type_arguments_in_expression p.ctx p.pos) at child

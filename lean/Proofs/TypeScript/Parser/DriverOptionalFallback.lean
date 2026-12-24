@@ -46,7 +46,7 @@ theorem Ready.element (h : p.Ready t) {rest : Initial.Reply Full.Access}
       (if p.site = .first then (do let k ← tag p.work; ok (k, u))
        else optional.property p.src u p.work) ⦃ next out => p.send post next out ⦄) :
     p.send post (.Call (.Node .ElementAccess) p.q (.Optional p.work .Element)) t := by
-  apply Delivers.call (Nat.lt_succ_self _) (p.ask h.ext (.Node .ElementAccess) p.q.pos)
+  apply Delivers.call (Nat.lt_succ_self _) (p.ask h.ext (.Node .ElementAccess) p.q.pos p.context)
   intro r u child
   change dispatch.StagePost (dispatch.AtValue p.source) t r u
     (p.read .element_access p.ctx p.pos) at child

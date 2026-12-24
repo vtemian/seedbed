@@ -28,7 +28,7 @@ private theorem Ready.strict (h : p.Ready t) (saved : Usize) (eq : saved = t.log
     (go : p.Handles p.strictReply post) :
     p.send post (.Call (.Delimited .TypeArguments) p.q (.Optional p.work (.Strict saved))) t := by
   rw [eq]
-  apply Delivers.call (Nat.lt_succ_self _) (p.ask h.ext (.Delimited .TypeArguments) p.q.pos)
+  apply Delivers.call (Nat.lt_succ_self _) (p.ask h.ext (.Delimited .TypeArguments) p.q.pos p.context)
   intro r u child
   change dispatch.StagePost (dispatch.DelimitedValue p.source) t r u
     (p.read .type_arguments p.ctx p.pos) at child
