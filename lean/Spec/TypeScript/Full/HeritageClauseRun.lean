@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.HeritageWord
 import Spec.TypeScript.Full.ImportTokenRun
 import Spec.TypeScript.Full.Incremental
@@ -15,17 +18,17 @@ def heritageFinish (isExtends : Bool) (_ : Source) (ctx : Context)
     (.token (heritageWord isExtends) (heritageWord_mem isExtends) (.many items .nil)))
     items.span.stop {}
 
-def heritagePartReply (src : Source) (ctx : Context) (pos : Nat)
+def heritagePartReply (src : Read.Input) (ctx : Context) (pos : Nat)
     (read : Nat → Reply Node) (isExtends : Bool) : Reply Node :=
   markReply .heritage_clause (heritageLabel isExtends).val pos
     (bindReply (importWord src ctx pos (heritageWord isExtends)) fun kw p =>
       commaCollect src ctx (emptyArrayItems p) read (heritageFinish isExtends src ctx kw.span.start))
 
-def heritageClauseReply (src : Source) (ctx : Context) (pos : Nat) (read : Nat → Reply Node) :
+def heritageClauseReply (src : Read.Input) (ctx : Context) (pos : Nat) (read : Nat → Reply Node) :
     Reply Node :=
   choiceReply (heritagePartReply src ctx pos read true) (heritagePartReply src ctx pos read false)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos start : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos start : Nat}
   {extra : Rule → Bool} {read : Nat → Reply Node} {isExtends : Bool}
 
 theorem heritageCollect_committed :
@@ -49,22 +52,22 @@ private theorem heritageCollect_eq (isExtends : Bool) (start : Nat) (read : Nat 
     simp only [bindReply, heritageFinish, eq]
 
 theorem eval_heritagePart (isExtends : Bool) :
-    eval src call ctx pos (heritagePart (heritageLabel isExtends)
+    Doc.eval src.entry src.bytes call ctx pos (heritagePart (heritageLabel isExtends)
         (heritageWord isExtends) (heritageWord_mem isExtends)) =
       heritagePartReply src ctx pos (call .heritage_element ctx) isExtends := by
   have ne : heritageWord isExtends ≠ .eof := by cases isExtends <;> decide
   have on : enabled _ (heritageLabel isExtends) ctx = true := by cases isExtends <;> rfl
-  simp only [heritagePart, eval_tag, ite_eq_left on, eval_importMap, eval_seq, eval_importWord ne,
-    eval_commaItemsTail (ctx := ctx) (outer := ctx) _ rfl, eval_ref, bindReply_assoc,
+  simp only [heritagePart, Doc.eval_tag, ite_eq_left on, Doc.eval_importMap, Doc.eval_seq, eval_importWord (src := src) ne,
+    eval_commaItemsTail (src := src) (ctx := ctx) (outer := ctx) _ rfl, Doc.eval_ref, bindReply_assoc,
     bindReply_pure, heritageCollect_eq, heritagePartReply]
 
 theorem run_incremental_heritage_clause (d : Nat) (on : extra .heritage_clause = true) :
-    run (incremental extra) src (d + 1) .heritage_clause ctx pos =
-      heritageClauseReply src ctx pos (run (incremental extra) src d .heritage_element ctx) := by
-  rw [run, incremental_step (body := heritageClause) on rfl]
-  let read := run (incremental extra) src d
-  change eval src read ctx pos heritageClause = _
-  rw [heritageClause, eval_choice, heritageClauseReply,
-    ← eval_heritagePart (call := read) true, ← eval_heritagePart (call := read) false] <;> rfl
+    Read.run (incremental extra) src (d + 1) .heritage_clause ctx pos =
+      heritageClauseReply src ctx pos (Read.run (incremental extra) src d .heritage_element ctx) := by
+  rw [Read.incremental_step (body := heritageClause) on rfl (by decide), Read.eval]
+  let read := Read.run (incremental extra) src d
+  change Doc.eval src.entry src.bytes read ctx pos heritageClause = _
+  rw [heritageClause, Doc.eval_choice, heritageClauseReply,
+    ← eval_heritagePart (src := src) (call := read) true, ← eval_heritagePart (src := src) (call := read) false] <;> rfl
 
 end Spec.TypeScript.Full

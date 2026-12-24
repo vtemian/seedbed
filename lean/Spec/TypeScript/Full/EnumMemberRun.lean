@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.EnumEval
 import Spec.TypeScript.Full.ImportTokenRun
 import Spec.TypeScript.Full.Incremental
@@ -17,18 +20,18 @@ def enumMemberReply (ctx : Context) (pos : Nat) (call : Call Value) : Reply Node
   markReply .enum_member "named" pos
     (bindReply (call .property_name ctx pos) fun key q => enumMemberValue ctx q call key)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
 
 theorem eval_enumMember :
-    eval src call ctx pos enumMember = enumMemberReply ctx pos call := by
-  rw [enumMember, eval_tag, ite_eq_left (by rfl)]
-  simp only [eval_importMap, eval_seq, eval_ref, eval_opt, eval_within, eval_here,
+    Doc.eval src.entry src.bytes call ctx pos enumMember = enumMemberReply ctx pos call := by
+  rw [enumMember, Doc.eval_tag, ite_eq_left (by rfl)]
+  simp only [Doc.eval_importMap, Doc.eval_seq, Doc.eval_ref, Doc.eval_opt, Doc.eval_within, Doc.eval_here,
     bindReply_assoc, bindReply_pure, enumMemberReply, enumMemberValue, enumMemberNode]
 
 theorem run_incremental_enum_member (d : Nat) (on : extra .enum_member = true) :
-    run (incremental extra) src (d + 1) .enum_member ctx pos =
-      enumMemberReply ctx pos (run (incremental extra) src d) := by
-  rw [run, incremental_step (body := enumMember) on rfl]
-  exact eval_enumMember
+    Read.run (incremental extra) src (d + 1) .enum_member ctx pos =
+      enumMemberReply ctx pos (Read.run (incremental extra) src d) := by
+  rw [Read.incremental_step (body := enumMember) on rfl (by decide), Read.eval]
+  exact eval_enumMember (src := src)
 
 end Spec.TypeScript.Full

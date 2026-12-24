@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.Rules.Heritage
 import Spec.TypeScript.Full.TypeFollowEval
 
@@ -12,23 +14,23 @@ def heritageOrdinary (ctx : Context) (k : TokenKind) : Bool :=
 def heritageBoundary (k : TokenKind) : Bool :=
   k != .comma && k != .leftBrace && k != .kwExtends && k != .kwImplements
 
-def heritageObject (src : Source) (ctx : Context) (pos : Nat) : Bool :=
-  match scan src pos .normal ctx.mode with
+def heritageObject (src : Read.Input) (ctx : Context) (pos : Nat) : Bool :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error _ => true
   | .ok t =>
     if t.kind = .rightBrace then
-      match scan src t.span.stop .normal ctx.mode with
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop .normal with
       | .error _ => true
       | .ok after => !heritageBoundary after.kind
     else true
 
-def heritageName (src : Source) (ctx : Context) (pos : Nat) : Bool :=
-  match scan src pos .normal ctx.mode with
+def heritageName (src : Read.Input) (ctx : Context) (pos : Nat) : Bool :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error _ => true
   | .ok t => !startsExpressionAt src ctx t
 
-def heritageStartReply (src : Source) (ctx : Context) (pos : Nat) : Reply Unit :=
-  match scan src pos .normal ctx.mode with
+def heritageStartReply (src : Read.Input) (ctx : Context) (pos : Nat) : Reply Unit :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t =>
     if heritageOrdinary ctx t.kind then .hit () pos {}
@@ -38,23 +40,23 @@ def heritageStartReply (src : Source) (ctx : Context) (pos : Nat) : Reply Unit :
       if heritageName src ctx t.span.stop then .hit () pos {} else .fail .miss
     else .fail .miss
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat}
 
 private theorem heritage_object :
-    eval (owner := .heritage_element) src call ctx pos
+    Doc.eval (owner := .heritage_element) src.entry src.bytes call ctx pos
       (.negative (.seq (.tok .normal .rightBrace) (.guard (fun _ t =>
         t.kind != .comma && t.kind != .leftBrace && t.kind != .kwExtends && t.kind != .kwImplements)
         (.peek .normal)))) =
       if heritageObject src ctx pos then .hit () pos {} else .fail .miss := by
-  rw [eval_negative, eval, eval, heritageObject]
-  cases scan src pos .normal ctx.mode with
+  rw [Doc.eval_negative, Doc.eval, Doc.eval, heritageObject]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases brace : t.kind = .rightBrace
     case neg => simp [brace, negativeReply]
     have ne : t.kind ≠ .eof := by rw [brace]; decide
-    simp only [ite_eq_left (And.intro brace ne), ite_eq_left brace, eval]
-    cases scan src t.span.stop .normal ctx.mode with
+    simp only [ite_eq_left (And.intro brace ne), ite_eq_left brace, Doc.eval]
+    cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop .normal with
     | error => rfl
     | ok after =>
       simp only
@@ -63,12 +65,12 @@ private theorem heritage_object :
         simp only [heritageBoundary] at h <;> simp only [heritageBoundary, h] <;> rfl
 
 private theorem heritage_name :
-    eval (owner := .heritage_element) src call ctx pos (.negative expressionStart) =
+    Doc.eval (owner := .heritage_element) src.entry src.bytes call ctx pos (.negative expressionStart) =
       if heritageName src ctx pos then .hit () pos {} else .fail .miss := by
-  rw [eval_negative, heritageName]
-  cases hs : scan src pos .normal ctx.mode with
+  rw [Doc.eval_negative, heritageName]
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error =>
-    simp only [expressionStart, eval, hs] <;> rfl
+    simp only [expressionStart, Doc.eval, hs] <;> rfl
   | ok t =>
     rw [expressionStart_result hs]
     simp only
@@ -76,9 +78,9 @@ private theorem heritage_name :
       simp only [h] <;> rfl
 
 theorem eval_heritageStart :
-    eval src call ctx pos heritageStart = heritageStartReply src ctx pos := by
-  rw [heritageStart, eval, eval, eval, eval, heritageStartReply]
-  cases hs : scan src pos .normal ctx.mode with
+    Doc.eval src.entry src.bytes call ctx pos heritageStart = heritageStartReply src ctx pos := by
+  rw [heritageStart, Doc.eval, Doc.eval, Doc.eval, Doc.eval, heritageStartReply]
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     by_cases ordinary : heritageOrdinary ctx t.kind = true
@@ -86,7 +88,7 @@ theorem eval_heritageStart :
       simp only [ite_eq_left ordinary]
     have miss := ordinary
     unfold heritageOrdinary at miss
-    simp only [ite_eq_right ordinary, ite_eq_right miss, eval, tok, hs, heritage_name, heritage_object]
+    simp only [ite_eq_right ordinary, ite_eq_right miss, Doc.eval, tok, hs, heritage_name, heritage_object]
     by_cases object : t.kind = .leftBrace
     · have ne : t.kind ≠ .kwImplements := by rw [object]; decide
       have valid : t.kind ≠ .eof := by rw [object]; decide
