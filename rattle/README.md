@@ -3855,8 +3855,9 @@ tree is `Flat`. `check_mixed_bytes`, `check_conversions`, `check_escapes`
 and `check_int_digits` match their extracted functions on every source
 and token stream, including the offset of a refusal.
 `linked/CheckLoop.antt` proves the token loop they share. The combined
-`check_stream`, `check_tokens` and the future import and complex part
-checks remain open for general input.
+`check_stream` and `check_tokens` match on every source and token
+stream too, including which of the four checks reports first. The
+future import and complex part checks remain open for general input.
 
 ## Comparing the two Rattle builds
 

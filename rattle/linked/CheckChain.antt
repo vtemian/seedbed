@@ -1,0 +1,119 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Convert use Result-branch
+from ml.Aeneas.Std.Core.Ops use ControlFlow, ControlFlow-continue-con, ControlFlow-break-con
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-bind as bind
+from ml.Init.Prelude use PUnit, Unit-unit
+from ml.SeedbedPython.FunsPart023 use check_conversions, check_int_digits, check_stream
+from ml.SeedbedPython.FunsPart024 use check_mixed_bytes, check_escapes, check-tokens
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.CheckLoop as walk
+use Rattle.seedbed_python.specs.MixedLoop as mixed
+use Rattle.seedbed_python.specs.ConversionLoop as conversions
+use Rattle.seedbed_python.specs.EscapeLoop as escapes
+use Rattle.seedbed_python.specs.DigitLoop as digits
+use Rattle.seedbed_python.specs.StreamLoop as stream
+from Rattle.seedbed_python.specs.ByteTests use source as raw
+from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit, clean, verdict, rejected, refusal
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use Tokens, code, flow, Residual
+from Rattle.seedbed_python.specs.Inputs use view, source
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from RattleGenerated.Prelude use List, Ok, Err, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev resume : Check → ControlFlow Residual (PUnit {0}) → Check
+resume rest cf = elim cf [
+  | ControlFlow-continue-con _ ↦ rest
+  | ControlFlow-break-con e ↦ rejected e
+]
+
+abbrev judge : Check → Returned (PUnit {0}) model.ParseError → Check
+judge rest r = bind ⦃cα = flow unit⦄ ⦃cβ = code unit⦄
+    (Result-branch ⦃cT = unit⦄ ⦃cE = model.ParseError-coded⦄ r) (resume rest)
+
+abbrev pub chain : Check → Check → Check
+chain op rest = bind ⦃cα = code unit⦄ ⦃cβ = code unit⦄ op (judge rest)
+
+abbrev pub Gives : Check → Verdict → Type 0
+Gives = Returns (code unit) verdict
+
+pub chain_ok : (op rest : Check) (out : Verdict) → Gives op (Ok tt) → Gives rest out → Gives (chain op rest) out
+chain_ok op rest out a b =
+    let x = walk.accepted unit clean a.0 tt a.2 in
+    (b.0, advance (code unit) (code unit) op a.0 (judge rest) a.1 ∙ ap (judge rest) x.1 ∙
+        advance (flow unit) (code unit) _ (ControlFlow-continue-con x.0) (resume rest) refl ∙ b.1, b.2)
+
+pub chain_bad : (op rest : Check) (e : rt.error-ParseError) → Gives op (Err e) → Gives (chain op rest) (Err e)
+chain_bad op rest e a =
+    let x = walk.denied unit clean a.0 e a.2 in
+    (a.0, advance (code unit) (code unit) op a.0 (judge rest) a.1 ∙ ap (judge rest) x.1 ∙
+        advance (flow unit) (code unit) _ (ControlFlow-break-con (failure x.0)) (resume rest) refl ∙
+        refusal x.0 ∙ ap (returned ⦃cα = code unit⦄) (sym x.1), a.2)
+
+abbrev Stream : Type 0
+Stream = List rt.token-Token
+
+abbrev pub Checked : List ℕ → Stream → Verdict → Type 0
+Checked xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) →
+    Gives (check-tokens src input) out
+
+abbrev Again : List ℕ → Stream → Verdict → Type 0
+Again xs ts out = ((e : rt.error-ParseError) × mixed.Finished xs ts (Err e) × (out ≡ Err e)) ⊎
+    (mixed.Finished xs ts (Ok tt) × (((e : rt.error-ParseError) × conversions.Finished xs ts (Err e) × (out ≡ Err e)) ⊎
+        (conversions.Finished xs ts (Ok tt) × (((e : rt.error-ParseError) × escapes.Finished xs ts (Err e) × (out ≡ Err e)) ⊎
+            (escapes.Finished xs ts (Ok tt) × digits.Finished xs ts out)))))
+
+abbrev pub Judged : List ℕ → Stream → Verdict → Type 0
+Judged xs ts out = (stream.Finished xs ts (Ok tt) × (out ≡ Ok tt)) ⊎
+    ((e : rt.error-ParseError) × stream.Finished xs ts (Err e) × Again xs ts out)
+
+mod _ (src : Bytes) (input : Tokens) where
+  abbrev last : Check
+  last = chain (check_escapes src input) (check_int_digits src input)
+
+  abbrev later : Check
+  later = chain (check_conversions src input) last
+
+  abbrev retry : Check
+  retry = chain (check_mixed_bytes src input) later
+
+  abbrev choose : Returned (PUnit {0}) model.ParseError → Check
+  choose r = elim r [
+    | success _ ↦ returned ⦃cα = code unit⦄ (success Unit-unit)
+    | failure _ ↦ retry
+  ]
+
+  again : (xs : List ℕ) (ts : Stream) (out : Verdict) → xs ≡ raw src → ts ≡ view (source input) →
+      Again xs ts out → Gives retry out
+  again xs ts out text same (inl (e, bad, eq)) =
+      let r = chain_bad (check_mixed_bytes src input) later e (bad src input text same) in (r.0, r.1, eq ∙ r.2)
+  again xs ts out text same (inr (one, inl (e, bad, eq))) =
+      let r = chain_bad (check_conversions src input) last e (bad src input text same) in
+      chain_ok (check_mixed_bytes src input) later out (one src input text same) (r.0, r.1, eq ∙ r.2)
+  again xs ts out text same (inr (one, inr (two, inl (e, bad, eq)))) =
+      let r = chain_bad (check_escapes src input) (check_int_digits src input) e (bad src input text same) in
+      chain_ok (check_mixed_bytes src input) later out (one src input text same)
+          (chain_ok (check_conversions src input) last out (two src input text same) (r.0, r.1, eq ∙ r.2))
+  again xs ts out text same (inr (one, inr (two, inr (three, four)))) =
+      chain_ok (check_mixed_bytes src input) later out (one src input text same)
+          (chain_ok (check_conversions src input) last out (two src input text same)
+              (chain_ok (check_escapes src input) (check_int_digits src input) out (three src input text same)
+                  (four src input text same)))
+
+pub checked_tokens : (xs : List ℕ) (ts : Stream) (out : Verdict) → Judged xs ts out → Checked xs ts out
+checked_tokens xs ts out (inl (fine, eq)) src input text same =
+    let a = fine src input text same in
+    let x = walk.accepted unit clean a.0 tt a.2 in
+    (success Unit-unit, advance (code unit) (code unit) (check_stream src input) a.0 (choose src input) a.1 ∙
+        ap (choose src input) x.1, eq)
+checked_tokens xs ts out (inr (e, bad, h)) src input text same =
+    let a = bad src input text same in
+    let x = walk.denied unit clean a.0 e a.2 in
+    let r = again src input xs ts out text same h in
+    (r.0, advance (code unit) (code unit) (check_stream src input) a.0 (choose src input) a.1 ∙
+        ap (choose src input) x.1 ∙ r.1, r.2)

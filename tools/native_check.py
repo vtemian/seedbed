@@ -149,14 +149,22 @@ def conversion_step(target, paths):
           })
 
 
-def other_kind(target):
+def way_chain(first, count, leaf):
+    chain = leaf.format(way="rest" if count > 1 else first)
+    for index in reversed(range(count - 1)):
+        chain = f"elim {'rest' if index else first} [ inl way ↦ {leaf.format(way='way')} | inr rest ↦ {chain} ]"
+    return chain
+
+
+def other_chain(target, matched, leaf):
     source = (target / "src/token.rt").read_text()
     start = source.index("pub enum TokenKind {")
     kinds = re.findall(r"^    (\w+),$", source[start:source.index("\n}", start)], re.M)
-    other = "λ i. KindNumber (rest.is i)"
-    for index in reversed(range(len(kinds) - 2)):
-        current = "rest" if index else "miss.matches!in_default.is"
-        other = f"elim {current} [ inl way ↦ λ i. KindNumber (way.is i) | inr rest ↦ {other} ]"
+    return way_chain("miss.matches!in_default.is", len(kinds) - matched, leaf)
+
+
+def other_kind(target):
+    other = other_chain(target, 1, "λ i. KindNumber ({way}.is i)")
     return f"""elim known.matches!match-kind.branch [
         inl hit ↦ absurd (grind only (hit.value-is, known.if-not-matches.is)) | inr miss ↦ {other} ]"""
 
@@ -394,6 +402,110 @@ def escape_loop(target, paths):
           witnesses=("loop-index.index", "loop-index.nest", "loop-index.invariant.1"), evidence={
               "-in_err-escape_token": f"(inl (_, {read('known.borrow-escape_token.new')}, refl))",
               "": "(inr (grind default_tactic, refl))"})
+
+
+def stream_loop(target, paths):
+    home = "from Rattle.seedbed_python.specs.StreamLoop use"
+    inputs = "known.args.source.now known.args.tokens.now"
+    state = "known.loop-index.index known.loop-index.run known.loop-index.bang known.loop-index.nest"
+    leaf = "λ i. KindSpecial ({way}.is i)"
+    hits = way_chain("hit.matches!in-String.is", len(SPECIAL), leaf)
+    other = other_chain(target, len(SPECIAL), leaf)
+    judged = "known.args.kind known.args.run known.args.bang"
+    paths(target, "check", "needs_check", "fn needs_check(kind: TokenKind, run: Run, bang: Bang) -> bool",
+          "StreamLoop", "Needs", "needs_model", (), ("kind", "run", "bang"), evidence=f"""(elim known.after-if-open.branch [
+        inl way ↦ wanted_value {judged} _ _ way.value-is (elim way.after-if-open-2.branch [
+            inl way ↦ elim way.after-if-open-3.branch [
+                inl way ↦ elim way.after-if-open-4.branch [
+                    inl way ↦ wanted_open {judged} way.if-open.is
+                    | inr way ↦ wanted_bytes {judged} way.if-open.is way.if-bytes.is ]
+                | inr way ↦ wanted_bang {judged} way.if-open.is way.if-bytes.is way.if-waiting.is ]
+            | inr way ↦ wanted_kind {judged} _ way.if-open.is way.if-bytes.is way.if-waiting.is
+                (elim way.matches!match-kind.branch [ inl hit ↦ {hits}
+                    | inr miss ↦ absurd (grind only (miss.value-is, way.matches!if.is)) ]) ])
+        | inr way ↦ wanted_value {judged} _ _ way.value-is (wanted_kind {judged} _
+            way.if-open.is way.if-bytes.is way.if-waiting.is
+            (elim way.matches!match-kind.branch [ inl hit ↦ absurd (grind only (hit.value-is, way.matches!if.is))
+                | inr miss ↦ {other} ])) ])""")
+    lib = target / "proofs/Lib.antt"
+    lib.write_text(link.replace_once(lib.read_text(), "StreamLoop use needs_model",
+                                     "StreamLoop use needs_model, wanted_open, wanted_bytes, wanted_bang, wanted_kind, wanted_value,\n    special as KindSpecial"))
+    at = "known.element-tokens.value"
+    here = "(grind default_tactic, known.element-tokens.is)"
+    need = f"""(subst (NeedsAt {at}.kind known.loop-index.run known.loop-index.bang)
+            known.if-not-needs_check.is known.needs_check.ensures.model)"""
+
+    def step(name, law, call):
+        return f"(subst ({law}) known.{name}.is known.{call}.ensures.model)"
+
+    mixed = f"MixedAt known.args.source.now {at} known.loop-index.run"
+    turned = f"ConvertedAt known.args.source.now {at} known.loop-index.bang"
+    nested = f"TokenAt known.args.source.now {at} known.loop-index.nest known.borrow-escape_token.new"
+    digits = f"SteppedAt known.args.source.now {at}"
+    calls = (("run", mixed, "mixed_step-run"), ("bang", turned, "conversion_step-bang"),
+             ("escape_token", nested, "escape_token"), ("int_digits_step", digits, "int_digits_step"))
+    passed = [step(f"in_ok-{name}", law, call) for name, law, call in calls]
+    failed = [step(f"in_err-{name}", law, call) for name, law, call in calls]
+    more = f"""more_stream {inputs} {state} known.index.result {at} known.in_ok-run.field-0 known.in_ok-bang.field-0
+        known.borrow-escape_token.new known.loop-index.invariant.4 {here}
+        {need}
+        {(chr(10) + " " * 8).join(passed)}
+        known.index.is"""
+    keep = "grind default_tactic, " * 4
+    loop_steps(target, "check_stream", ("(now.bang.waiting ≡ false));", """(now.bang.waiting ≡ false)) ×
+      WalkStream now.source.now now.tokens.now now.index now.run now.bang now.nest;"""),
+               (f"{home} Walk as WalkStream", f"{home} begin_stream, more_stream, skip_stream, Needs as NeedsAt",
+                "from Rattle.seedbed_python.specs.MixedStep use Mixed as MixedAt",
+                "from Rattle.seedbed_python.specs.ConversionStep use Converted as ConvertedAt",
+                "from Rattle.seedbed_python.specs.NestSteps use Token as TokenAt",
+                "from Rattle.seedbed_python.specs.DigitStep use Stepped as SteppedAt"),
+               (("loop-index-init", f"({keep}begin_stream {inputs} _ (grind default_tactic))"),
+                ("loop-index-preserved", f"""({keep}skip_stream {inputs} {state} known.index.result {at}
+        known.loop-index.invariant.4 {here} {need} known.index.is)"""),
+                ("loop-index-preserved-2", f"({keep}{more})")))
+    faults = {
+        "run": f"(inl {failed[0]})",
+        "bang": f"(inr (_, {passed[0]}, inl {failed[1]}))",
+        "escape_token": f"(inr (_, {passed[0]}, inr (_, {passed[1]}, _, inl {failed[2]})))",
+        "int_digits_step": f"(inr (_, {passed[0]}, inr (_, {passed[1]}, _, inr ({passed[2]}, {failed[3]}))))",
+    }
+    evidence = {f"-in_err-{name}": f"(inl ({at}, known.in_err-{name}.field-0, {here}, {need}, {fault}, refl))"
+                for name, fault in faults.items()}
+    ended = "(inr (grind default_tactic, grind default_tactic))"
+    paths(target, "check", "check_stream", "fn check_stream(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
+          "StreamLoop", "Finished", "end_stream", (*evidence, "-then-waiting"), ("source.now", "tokens.now"),
+          witnesses=("loop-index.index", "loop-index.run", "loop-index.bang", "loop-index.nest",
+                     "loop-index.invariant.4"), evidence={**evidence, "-then-waiting": ended, "": ended})
+
+
+def token_pass(target, paths):
+    home = "from Rattle.seedbed_python.specs"
+    inputs = "known.args.source.now known.args.tokens.now"
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    lib.write_text(link.replace_once(lib.read_text(), needs, f"""{home}.StreamLoop use Finished as StreamDone
+{home}.MixedLoop use Finished as MixedDone
+{home}.ConversionLoop use Finished as ConversionsDone
+{home}.EscapeLoop use Finished as EscapesDone
+{needs}"""))
+
+    def outcome(done, call, state):
+        return f"(subst ({done} {inputs}) known.{state}-{call}.is known.{call}.ensures.model)"
+
+    stream = f"(subst (StreamDone {inputs}) (grind default_tactic) known.check_stream.ensures.model)"
+    names = (("check_mixed_bytes", "MixedDone"), ("check_conversions", "ConversionsDone"),
+             ("check_escapes", "EscapesDone"))
+    evidence = {"-in-Ok": f"(inl ({stream}, refl))"}
+    stream = stream.replace("(grind default_tactic)", "known.in-Err.is")
+    prefix, suffix = f"(inr (_, {stream}, ", "))"
+    for name, done in names:
+        evidence[f"-in_err-{name}"] = f"{prefix}inl (_, {outcome(done, name, 'in_err')}, refl){suffix}"
+        prefix, suffix = f"{prefix}inr ({outcome(done, name, 'in_ok')}, ", f"){suffix}"
+    evidence[""] = f"{prefix}known.check_int_digits.ensures.model{suffix}"
+    paths(target, "check", "check_tokens",
+          "fn check_tokens(source: &[u8], tokens: &[Token]) -> Result<(), ParseError>",
+          "CheckChain", "Checked", "checked_tokens", tuple(name for name in evidence if name),
+          ("source.now", "tokens.now"), evidence=evidence, label="exact")
 
 
 def digit_loop(target, paths):

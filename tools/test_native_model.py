@@ -641,6 +641,10 @@ class ImplementationLinks(unittest.TestCase):
         for step in (check.digit_step, check.digit_loop, check.escape_leaves, check.escape_steps,
                      check.string_scans, check.nest_steps, check.escape_loop):
             step(self.root, native_model.paths)
+        path = self.root / "proofs/Invariants.antt"
+        path.write_text(path.read_text().replace(
+            "now.nest.depth ≤ now.index;", "now.nest.depth ≤ now.index × (now.bang.waiting ≡ false));", 1))
+        check.stream_loop(self.root, native_model.paths)
         source = (self.root / "src/check.rt").read_text()
         invariants = (self.root / "proofs/Invariants.antt").read_text()
         proof = self.lib.read_text()
@@ -652,8 +656,23 @@ class ImplementationLinks(unittest.TestCase):
             self.assertEqual(2, invariants.count(walk))
         for branch in check.escape_cases():
             self.assertEqual(1, proof.count(f"\ncheck-escape_step-returns{branch}-clause-model known ="))
-        self.assertEqual(1, proof.count("elim miss.matches!in_default.is ["))
+        self.assertEqual(2, proof.count("elim miss.matches!in_default.is ["))
+        self.assertEqual(1, source.count("ensures model { streamloop.Finished source.now tokens.now result }"))
+        for branch in ("run", "bang", "escape_token", "int_digits_step"):
+            self.assertEqual(1, proof.count(f"\ncheck-check_stream-returns-in_err-{branch}-clause-model known ="))
         self.assertIn("role_other known.args.tok.kind", proof)
+
+    def test_token_checks_run_in_order_after_the_stream_refuses(self):
+        self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
+        (self.root / "src/check.rt").write_text((native_model.link.RATTLE / "src/check.rt").read_text())
+        native_model.native_check.token_pass(self.root, native_model.paths)
+        proof = self.lib.read_text()
+        self.assertIn("ensures exact { checkchain.Checked source.now tokens.now result }",
+                      (self.root / "src/check.rt").read_text())
+        last = proof[proof.index("\ncheck-check_tokens-returns-clause-exact known ="):]
+        places = [last.index(f"known.{name}.ensures.model") for name in
+                  ("check_stream", "check_mixed_bytes", "check_conversions", "check_escapes", "check_int_digits")]
+        self.assertEqual(sorted(places), places)
 
     def test_lambda_parameters_descend_before_trying_the_alternatives_in_order(self):
         path = "src/parser/lambda.rt"
