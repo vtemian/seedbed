@@ -97,7 +97,7 @@ theorem run_incremental_jsx_child (d : Nat) (on : extra .jsx_child = true) :
     eval_jsxToken (src := src) (by decide : TokenKind.jsxText ≠ .eof),
     eval_jsxToken (src := src) (by decide : TokenKind.jsxTextAllWhiteSpaces ≠ .eof), jsxChildRead,
     jsxToken, jsxContinue]
-  simp [enabled, Rule.alts, group, hm]
+  simp [enabled, Rule.alts, group, hm, -Doc.scan_child]
   by_cases goal : ctx.flags.jsxEntry.goal = .jsxChild
   case neg => simp only [ite_eq_right goal]; rfl
   simp only [ite_eq_left goal]

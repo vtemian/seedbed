@@ -21,7 +21,7 @@ theorem eval_mappedType :
   | none => rfl
   | some left =>
     dsimp only
-    rw [Doc.eval, Doc.eval_cut, ← eval_mappedBody (src := src) r left]
+    rw [Doc.eval, Doc.eval_cut, ← eval_mappedBody r left]
     simp only [r, MappedInput.call, Doc.eval_cut, eval_typeCloseReply (src := src) (kind := .rightBrace)
       (by decide), mapped_close_cut, mappedCover]
     cases Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx left.span.stop mappedBody with
