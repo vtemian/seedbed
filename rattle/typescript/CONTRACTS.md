@@ -62,9 +62,9 @@ preconditions and predicate declarations. Run the Rattle build to check the proo
 
 | Evidence | Helpers |
 | --- | ---: |
-| Local theorem and contract | 8 |
+| Local theorem and contract | 12 |
 | Local theorem and every reachable dependency listed | 0 |
-| No local theorem in this inventory | 397 |
+| No local theorem in this inventory | 393 |
 
 | Compiler function | Rattle function | Production | Shortest path to missing evidence |
 | --- | --- | --- | --- |
@@ -76,6 +76,10 @@ preconditions and predicate declarations. Run the Rattle build to check the proo
 | `parseVariableStatement` | `parse_statement`, `parse_declaration` | [VariableBoundary](specs/VariableBoundary.antt) | `parseVariableStatement` → `finishNode` |
 | `parseTypeParameter` | `type_parameter_head`, `type_parameter_tail`, `expression_constraint`, `parse_type_parameters` | [GenericParameter](specs/GenericParameter.antt) | `parseTypeParameter` → `finishNode` |
 | `parseTypeParameters` | `parse_type_parameters` | [GenericProduction](specs/GenericProduction.antt) | `parseTypeParameters` → `parseBracketedList` |
+| `parseTypeArgumentsOfTypeReference` | `parse_reference`, `parse_type_arguments` | [ReferenceSite](specs/ReferenceSite.antt) | `parseTypeArgumentsOfTypeReference` → `parseBracketedList` |
+| `parseTypeReference` | `parse_reference` | [ReferenceBranch](specs/ReferenceBranch.antt) | `parseTypeReference` → `finishNode` |
+| `parseTypeQuery` | `parse_reference` | [ReferenceBranch](specs/ReferenceBranch.antt) | `parseTypeQuery` → `finishNode` |
+| `parseImportType` | `parse_reference`, `parse_attributes`, `parse_attribute_list` | [ReferenceBranch](specs/ReferenceBranch.antt) | `parseImportType` → `finishNode` |
 
 The dependency check includes cycles, recovery and shared helpers. It counts only the typed
 links above. A gap can include a separate proof with a different signature. Static references
@@ -99,7 +103,7 @@ applies after an item. These results leave item parsing and recovery as separate
 | Context | Caller | Helper and options | Item | Local productions | Stop proof |
 | --- | --- | --- | --- | --- | --- |
 | SourceElements | parseSourceFileWorker | parseList | `parseStatement` | `file`, `pass`, `preview`, `prepare`, `reparse` | `source` |
-| TypeArguments | parseTypeArgumentsOfTypeReference | parseBracketedList 30/32 | `parseType` | `parse_type_arguments` | `after-type` |
+| TypeArguments | parseTypeArgumentsOfTypeReference | parseBracketedList 30/32 | `parseType` | `parse_reference`, `parse_type_arguments` | `after-type` |
 | TypeParameters | parseTypeParameters | parseBracketedList 30/32 | `parseTypeParameter` | `parse_type_parameters` | `generics` |
 | JSDocParameters | parseParametersWorker | parseDelimitedList | `parseJSDocParameter` | `parse_jsdoc_function` | `documentation` |
 | Parameters | parseParametersWorker | parseDelimitedList | `() => allowAmbiguity ? parseParameter(savedAwaitContext) : parseParameterForSpeculation(savedAwaitContext)` | `parse_parameters` | `parameters` |

@@ -204,7 +204,7 @@ parseType	mapped	parse_type,type_expression	-
 parseTypeAliasDeclaration	mapped	type_declaration	-
 parseTypeAnnotation	mapped	parse_annotation	-
 parseTypeArgumentsInExpression	mapped	type_args	-
-parseTypeArgumentsOfTypeReference	mapped	parse_type_arguments	-
+parseTypeArgumentsOfTypeReference	mapped	parse_reference,parse_type_arguments	-
 parseTypeAssertion	mapped	parse_unary	-
 parseTypeLiteral	mapped	parse_type_body	-
 parseTypeMember	mapped	parse_member	-

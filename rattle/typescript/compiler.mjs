@@ -1708,6 +1708,19 @@ export function productionEvidence(parser) {
   variableStatement(parser)
   genericProduction(parser)
   typeStarts(parser)
+  typeArguments(parser)
+  const reference = { source: 'types', production: 'parse_reference', visibility: '', clauses: {
+    derivation: 'Modules.Reference Links.NamedType mark p.old p.new result',
+    choice: 'ReferenceResult.Result 256 mark p.old p.new result'
+  } }
+  const argumentsList = { source: 'types', production: 'parse_type_arguments', clauses: {
+    run: 'Links.Run (Links.type-arguments p.old p.new result)',
+    choice: 'ArgumentResult.Result 256 p.old p.new result'
+  } }
+  const branch = (kind, ...extra) => ({
+    grammar: 'ReferenceBranch', kind, entries: [reference, ...extra],
+    predicates: ['ref_typeOf', 'ref_fromImport', 'ref_dot', 'ReferenceTail', kind]
+  })
   const genericList = { source: 'types', production: 'parse_type_parameters', clauses: {
     derivation: 'Links.GenericList conditional p.old p.new result',
     choice: 'GenericResult.Result 256 conditional p.old p.new result'
@@ -1776,7 +1789,22 @@ export function productionEvidence(parser) {
       entries: [genericList], flag: 'conditional', goal: 'type-parameters',
       grammar: 'GenericProduction', contract: 'GenericResult.Result', projection: '0.0.0',
       predicates: ['genericOpen', 'genericClose', 'genericComma', 'StartTypeParameters', 'typeParameterError']
-    }]
+    }],
+    ['parseTypeArgumentsOfTypeReference', {
+      entries: [reference, argumentsList], grammar: 'ReferenceSite',
+      predicates: ['ReferenceTail', 'ReferenceArguments', 'TryArguments', 'shiftLeft',
+        'genericOpen', 'argumentClose', 'argumentComma', 'TypeListItem']
+    }],
+    ['parseTypeReference', branch('ref_reference')],
+    ['parseTypeQuery', branch('ref_query')],
+    ['parseImportType', branch('ref_imported',
+      { source: 'types', production: 'parse_attributes', visibility: '', clauses: {
+        derivation: 'Links.Options p.old p.new result',
+        compiler: 'result ≡ Ok tt → SourceFields.OptionsMeaning 256 p.old p.new'
+      } },
+      { source: 'statement', production: 'parse_attribute_list', clauses: {
+        derivation: 'Links.AttributeList list p.old p.new result'
+      } })]
   ])
 }
 

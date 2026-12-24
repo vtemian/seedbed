@@ -1253,7 +1253,8 @@ test('typed production evidence requires the exact linked implementation clauses
   const { local, missing, closed } = evidenceInventory(graph, evidence)
   assert.deepEqual([...local], [
     'parseType', 'parseTypeAnnotation', 'parseInitializer', 'parseVariableDeclaration', 'parseVariableDeclarationList',
-    'parseVariableStatement', 'parseTypeParameter', 'parseTypeParameters'
+    'parseVariableStatement', 'parseTypeParameter', 'parseTypeParameters',
+    'parseTypeArgumentsOfTypeReference', 'parseTypeReference', 'parseTypeQuery', 'parseImportType'
   ])
   assert.equal(closed.size, 0)
   assert.equal(missing.size, graph.size)
@@ -1267,6 +1268,15 @@ test('typed production evidence requires the exact linked implementation clauses
   assert.throws(change('generic_head.Checked 256 p.old', 'generic_head.Checked 256 p.new'), /type_parameter_head choice/)
   assert.throws(change('links.GenericTail conditional', 'links.GenericTail true'), /type_parameter_tail derivation/)
   assert.throws(change('generic_fallback.Meaning 256 conditional', ''), /expression_constraint choice/)
+  assert.throws(change('reference_result.Result 256 mark p.old', 'reference_result.Result 256 mark p.new'),
+    /parse_reference choice/)
+  assert.throws(change('argument_result.Result 256 p.old', 'argument_result.Result 257 p.old'),
+    /parse_type_arguments choice/)
+  assert.throws(change('parse_reference,parse_type_arguments', 'parse_type_arguments'),
+    /Unmapped evidence parseTypeArgumentsOfTypeReference/)
+  assert.throws(change('links.Options p.old p.new result', ''), /parse_attributes derivation/)
+  assert.throws(change('links.AttributeList list p.old', 'links.AttributeList list p.new'), /parse_attribute_list derivation/)
+  assert.throws(change('abbrev pub ref_imported :', ''), /Missing compiler predicate for parseImportType/)
   assert.throws(change('generic_result.Result 256 conditional', ''), /parse_type_parameters choice/)
   assert.throws(change('expression_constraint,parse_type_parameters', 'expression_constraint'),
     /Unmapped evidence parseTypeParameter/)

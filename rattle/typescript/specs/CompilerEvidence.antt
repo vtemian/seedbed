@@ -1,10 +1,10 @@
-from RattleGenerated.Prelude use ℕ, Bool, false, ◌↔◌
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags
+from RattleGenerated.Prelude use ℕ, Bool, false, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-declaration-ModifierFlags as Flags
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter
 from Rattle.seedbed_typescript.specs.DepthRoom use Ready
 from Rattle.seedbed_typescript.specs.ProductionLaw use Verified
 from Rattle.seedbed_typescript.specs.Derivations use Run
-from Rattle.seedbed_typescript.specs.Goals use typed, annotation, initialize, binding-variable, variables, variable-statement, statement, declaration, type-parameters
+from Rattle.seedbed_typescript.specs.Goals use typed, annotation, initialize, binding-variable, variables, variable-statement, statement, declaration, type-parameters, type-arguments
 use Rattle.seedbed_typescript.specs.ConditionalAgreement as ConditionalAgreement
 use Rattle.seedbed_typescript.specs.TypeProduction as TypeProduction
 use Rattle.seedbed_typescript.specs.AnnotationProduction as AnnotationProduction
@@ -21,6 +21,14 @@ use Rattle.seedbed_typescript.specs.GenericParameter as GenericParameter
 use Rattle.seedbed_typescript.specs.GenericItemResult as GenericItemResult
 use Rattle.seedbed_typescript.specs.GenericProduction as GenericProduction
 use Rattle.seedbed_typescript.specs.GenericResult as GenericResult
+use Rattle.seedbed_typescript.specs.ReferenceSite as ReferenceSite
+use Rattle.seedbed_typescript.specs.ReferenceProduction as ReferenceProduction
+use Rattle.seedbed_typescript.specs.ReferenceResult as ReferenceResult
+use Rattle.seedbed_typescript.specs.ArgumentProduction as ArgumentProduction
+use Rattle.seedbed_typescript.specs.ArgumentResult as ArgumentResult
+use Rattle.seedbed_typescript.specs.ReferenceBranch as ReferenceBranch
+use Rattle.seedbed_typescript.specs.ReferenceSourceDriver as ReferenceSourceDriver
+use Rattle.seedbed_typescript.specs.CompilerLookahead as CompilerLookahead
 
 pub parseType : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} →
     (Run cap (typed flag a b r) ↔ ConditionalAgreement.Meaning cap flag a b r) ×
@@ -74,3 +82,32 @@ pub parseTypeParameters : {cap : ℕ} {flag : Bool} {a b : Parser} {r : Step} �
     (Run cap (type-parameters flag a b r) ↔ GenericProduction.Meaning cap flag a b r) ×
     (GenericResult.Result cap flag a b r → GenericProduction.Meaning cap flag a b r)
 parseTypeParameters {cap} = (GenericProduction.agreement cap, λ d. d.0.0.0)
+
+pub parseTypeArgumentsOfTypeReference :
+    {cap : ℕ} {m : Mark} {q i : Bool} {a p b : Parser} {r : Step} →
+    (ReferenceSite.Site q i →
+        (ReferenceProduction.Tail cap m q i p b r ↔ ReferenceSite.Result cap m q i p b r)) ×
+    (ReferenceResult.Result cap m a b r →
+        (d : ReferenceProduction.Meaning cap m a b r) × ReferenceSite.Observed d) ×
+    (Run cap (type-arguments p b r) ↔ ArgumentProduction.Meaning cap p b r) ×
+    (ArgumentResult.Result cap p b r → ArgumentProduction.Meaning cap p b r)
+parseTypeArgumentsOfTypeReference {cap} =
+    (ReferenceSite.agreement, ReferenceSite.caller-result, ArgumentProduction.agreement cap, λ d. d.0.0.0)
+
+pub parseTypeReference : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    ReferenceBranch.select cap a ≡ CompilerLookahead.ref_reference →
+    (ReferenceSourceDriver.Parsed cap m a b r ↔ ReferenceBranch.Meaning cap CompilerLookahead.ref_reference m a b r) ×
+    (ReferenceResult.Result cap m a b r → ReferenceBranch.Meaning cap CompilerLookahead.ref_reference m a b r)
+parseTypeReference {cap} h = (ReferenceBranch.agreement cap h, ReferenceBranch.actual cap h)
+
+pub parseTypeQuery : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    ReferenceBranch.select cap a ≡ CompilerLookahead.ref_query →
+    (ReferenceSourceDriver.Parsed cap m a b r ↔ ReferenceBranch.Meaning cap CompilerLookahead.ref_query m a b r) ×
+    (ReferenceResult.Result cap m a b r → ReferenceBranch.Meaning cap CompilerLookahead.ref_query m a b r)
+parseTypeQuery {cap} h = (ReferenceBranch.agreement cap h, ReferenceBranch.actual cap h)
+
+pub parseImportType : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →
+    ReferenceBranch.select cap a ≡ CompilerLookahead.ref_imported →
+    (ReferenceSourceDriver.Parsed cap m a b r ↔ ReferenceBranch.Meaning cap CompilerLookahead.ref_imported m a b r) ×
+    (ReferenceResult.Result cap m a b r → ReferenceBranch.Meaning cap CompilerLookahead.ref_imported m a b r)
+parseImportType {cap} h = (ReferenceBranch.agreement cap h, ReferenceBranch.actual cap h)

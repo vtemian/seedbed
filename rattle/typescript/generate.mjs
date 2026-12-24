@@ -331,8 +331,36 @@ function evidencePredicates(productions) {
   const modules = new Set()
   const goals = new Set()
   const proofs = []
-  for (const [name, { grammar, contract, goal, projection, flag, fixed = [] }] of productions) {
+  for (const [name, { grammar, contract, goal, projection, flag, kind, fixed = [] }] of productions) {
     modules.add(grammar)
+    if (grammar === 'ReferenceBranch') {
+      for (const mod of ['ReferenceSourceDriver', 'ReferenceResult', 'CompilerLookahead']) modules.add(mod)
+      const k = 'CompilerLookahead.' + kind
+      const meaning = 'ReferenceBranch.Meaning cap ' + k + ' m a b r'
+      proofs.push('',
+        `pub ${name} : {cap : ℕ} {m : Mark} {a b : Parser} {r : Step} →`,
+        `    ReferenceBranch.select cap a ≡ ${k} →`,
+        `    (ReferenceSourceDriver.Parsed cap m a b r ↔ ${meaning}) ×`,
+        `    (ReferenceResult.Result cap m a b r → ${meaning})`,
+        `${name} {cap} h = (ReferenceBranch.agreement cap h, ReferenceBranch.actual cap h)`)
+      continue
+    }
+    if (name === 'parseTypeArgumentsOfTypeReference') {
+      for (const mod of ['ReferenceProduction', 'ReferenceResult', 'ArgumentProduction', 'ArgumentResult']) modules.add(mod)
+      goals.add('type-arguments')
+      proofs.push('',
+        'pub parseTypeArgumentsOfTypeReference :',
+        '    {cap : ℕ} {m : Mark} {q i : Bool} {a p b : Parser} {r : Step} →',
+        '    (ReferenceSite.Site q i →',
+        '        (ReferenceProduction.Tail cap m q i p b r ↔ ReferenceSite.Result cap m q i p b r)) ×',
+        '    (ReferenceResult.Result cap m a b r →',
+        '        (d : ReferenceProduction.Meaning cap m a b r) × ReferenceSite.Observed d) ×',
+        '    (Run cap (type-arguments p b r) ↔ ArgumentProduction.Meaning cap p b r) ×',
+        '    (ArgumentResult.Result cap p b r → ArgumentProduction.Meaning cap p b r)',
+        'parseTypeArgumentsOfTypeReference {cap} =',
+        '    (ReferenceSite.agreement, ReferenceSite.caller-result, ArgumentProduction.agreement cap, λ d. d.0.0.0)')
+      continue
+    }
     if (name === 'parseTypeParameter') {
       modules.add('GenericItemResult')
       proofs.push('',
@@ -379,8 +407,8 @@ function evidencePredicates(productions) {
       `${name} {cap} = (${grammar}.agreement cap, λ d. d.${projection})`)
   }
   return [
-    'from RattleGenerated.Prelude use ℕ, Bool, false, ◌↔◌',
-    'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-declaration-ModifierFlags as Flags',
+    'from RattleGenerated.Prelude use ℕ, Bool, false, ◌↔◌, ◌≡◌',
+    'from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark, parser-declaration-ModifierFlags as Flags',
     'from Rattle.seedbed_typescript.specs.Grammar use Step, enter',
     'from Rattle.seedbed_typescript.specs.DepthRoom use Ready',
     'from Rattle.seedbed_typescript.specs.ProductionLaw use Verified',
