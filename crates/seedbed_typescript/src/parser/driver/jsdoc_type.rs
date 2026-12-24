@@ -291,7 +291,7 @@ mod tests {
         assert!(matches!(
             probe_incremental(b"...\n* /*", &mut s, q(64), TYPED),
             Err(StageError::Parse(ParseError::Lexical(
-                LexError::UnterminatedComment { offset: 6 }
+                LexError::UnterminatedComment { offset: 8 }
             )))
         ));
     }

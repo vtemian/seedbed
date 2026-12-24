@@ -63,4 +63,8 @@ example : [("(T=\n* , U)", 4), ("(T\n* * , U)", 5), ("(\n* number)", 4), ("(func
       | .fail (.syntaxError p) => p == offset
       | _ => false) := by decide +kernel
 
+example : (match Initial.run grammar (Initial.ascii "...\n* /*") 64 .jsdoc_parameter_type (.root .ts) 0 with
+    | .fail (.lexical ⟨.unterminatedComment, 8⟩) => true
+    | _ => false) = true := by decide +kernel
+
 end Spec.TypeScript.Full.JSDocParameterExamples
