@@ -21,8 +21,9 @@ This is a work-in-progress integration checkpoint, not a release or a claim of f
 
 - Verified baseline: `91a575241` on `claude/typescript-checks`, merged to main as `5164f560a`. It repairs the proofs that did not build at `4900a9967`. The full `make check` hook passed on that branch commit, not on the merge.
 - `6ac2c2b4f` added 39 checks (176 of 334): private names, rest and spread patterns, resource contexts, parameter properties, await and yield placement, parameter defaults and variable declarations. The full hook passed on the branch commit. Merged to main as `f1af25ec7`.
-- The next batch adds 55 checks (231 of 334): `modifier_check`, `member_modifier`, `module_placement`, `ambient_check`, `namespace_check`, `import_clause_check` and `import_argument`. Each has a Rust function, a Lean proof and fixtures.
-- 103 checks remain, listed in `crates/seedbed_typescript/grammar/pending_functions.txt`: 43 regex, 12 overload, 10 object, 10 ambient module, 8 field, 7 import attribute, 6 strict name, 3 class member, 2 private class member and 2 directive checks.
+- `d281b0a06` added 55 checks (231 of 334): modifiers, member modifiers, module placement, ambient declarations, namespace contents, import clauses and import arguments. The full hook passed on the branch commit. Merged to main as `fbe293e0e`.
+- The next batch adds 35 checks (266 of 334): `directives`, `strict_names`, `class_private`, `field_check`, `ambient_module_check` and `attribute_check`. Each has a Rust function, a Lean proof and fixtures.
+- 68 checks remain, listed in `crates/seedbed_typescript/grammar/pending_functions.txt`: 43 regex, 12 overload, 10 object and 3 class member checks. The last three groups need numeric property keys in Rust.
 - The proofs relate Rust to the Lean specification. Agreement of that specification with the TypeScript compiler is tested on fixtures and probes, not proved.
 - Corpus runs, stress tests and release benchmarks for TypeScript have not been done.
 

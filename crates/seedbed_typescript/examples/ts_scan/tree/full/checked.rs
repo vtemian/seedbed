@@ -8,24 +8,33 @@ use seedbed_typescript::full::checked::{
     ANGLE_ARROW, ANGLE_ASSERTION, ASSIGNMENT_INVALID, ASSIGNMENT_OPTIONAL, AWAIT_CONTEXT,
     AWAIT_SCRIPT, AWAIT_STATIC, AWAIT_USING, BINDING_DESTRUCTURING, BINDING_LET, BINDING_MISSING,
     BINDING_RESOURCE, BREAK_TARGET, CONTINUE_TARGET, CROSS_FUNCTION, Candidates, DEFAULT_AWAIT,
-    DEFAULT_YIELD, DEFINITE_CONTEXT, DEFINITE_INITIALIZER, DEFINITE_TYPE, DUPLICATE_DEFAULT,
-    DUPLICATE_LABEL, ENUM_MEMBER_PRIVATE_NAME, JSX_COMMA_EXPRESSION, JSX_EMPTY_ATTRIBUTE,
-    JSX_REPEATED_NAME, LOOP_ANNOTATION, LOOP_ASYNC, LOOP_AWAIT, LOOP_DESTRUCTURED,
-    LOOP_INITIALIZER, LOOP_INVALID, LOOP_MULTIPLE, LOOP_OPTIONAL, LOOP_STATIC, META_DEFER,
-    META_NEW_TARGET, META_WRONG, OPERATOR_COALESCING, OPERATOR_DELETE_OPERAND,
-    OPERATOR_DELETE_PRIVATE, OPERATOR_OPTIONAL_TAG, PRIVATE_MISPLACED, PRIVATE_OUTSIDE,
-    PRIVATE_RESERVED, RESOURCE_AMBIENT, RESOURCE_CASE, RESOURCE_IN, RESOURCE_MODIFIERS, REST_COMMA,
-    REST_INITIALIZER, REST_LAST, REST_RENAMED, RETURN_OUTSIDE, SETTER_VALUE, SPREAD_INITIALIZER,
-    SPREAD_LAST_ARRAY, SPREAD_LAST_OBJECT, SPREAD_NESTED, SPREAD_OPTIONAL, SPREAD_TARGET,
-    STATIC_RESOURCE, STATIC_RETURN, SUPER_BASE, SUPER_CALL, SUPER_COMPUTED, SUPER_MEMBER, Suite,
-    THROW_LINE_BREAK, TUPLE_MISPLACED_REST, TUPLE_OPTIONAL_AFTER_REST, TUPLE_OPTIONAL_REST,
-    TUPLE_REPEATED_REST, TUPLE_REQUIRED, TUPLE_TRAILING_OPTIONAL, UNBOUND_BREAK, UNBOUND_CONTINUE,
-    UPDATE_INVALID, UPDATE_OPTIONAL, VARIABLE_EMPTY, VARIABLE_TRAILING, VARIABLE_UNBLOCKED,
-    YIELD_CONTEXT, merge_local,
+    DEFAULT_YIELD, DEFINITE_CONTEXT, DEFINITE_INITIALIZER, DEFINITE_TYPE, DIRECTIVE_PARAMETER,
+    DIRECTIVE_STATEMENT, DUPLICATE_DEFAULT, DUPLICATE_LABEL, ENUM_MEMBER_PRIVATE_NAME,
+    FIELD_ABSTRACT, JSX_COMMA_EXPRESSION, JSX_EMPTY_ATTRIBUTE, JSX_REPEATED_NAME, LOOP_ANNOTATION,
+    LOOP_ASYNC, LOOP_AWAIT, LOOP_DESTRUCTURED, LOOP_INITIALIZER, LOOP_INVALID, LOOP_MULTIPLE,
+    LOOP_OPTIONAL, LOOP_STATIC, META_DEFER, META_NEW_TARGET, META_WRONG, OPERATOR_COALESCING,
+    OPERATOR_DELETE_OPERAND, OPERATOR_DELETE_PRIVATE, OPERATOR_OPTIONAL_TAG, PRIVATE_MISPLACED,
+    PRIVATE_OUTSIDE, PRIVATE_RESERVED, RESOURCE_AMBIENT, RESOURCE_CASE, RESOURCE_IN,
+    RESOURCE_MODIFIERS, REST_COMMA, REST_INITIALIZER, REST_LAST, REST_RENAMED, RETURN_OUTSIDE,
+    SETTER_VALUE, SPREAD_INITIALIZER, SPREAD_LAST_ARRAY, SPREAD_LAST_OBJECT, SPREAD_NESTED,
+    SPREAD_OPTIONAL, SPREAD_TARGET, STATIC_RESOURCE, STATIC_RETURN, STRICT_CONTEXTUAL,
+    STRICT_DELETE, STRICT_LABEL, STRICT_RESERVED, STRICT_RESTRICTED, STRICT_WITH, SUPER_BASE,
+    SUPER_CALL, SUPER_COMPUTED, SUPER_MEMBER, Suite, THROW_LINE_BREAK, TUPLE_MISPLACED_REST,
+    TUPLE_OPTIONAL_AFTER_REST, TUPLE_OPTIONAL_REST, TUPLE_REPEATED_REST, TUPLE_REQUIRED,
+    TUPLE_TRAILING_OPTIONAL, UNBOUND_BREAK, UNBOUND_CONTINUE, UPDATE_INVALID, UPDATE_OPTIONAL,
+    VARIABLE_EMPTY, VARIABLE_TRAILING, VARIABLE_UNBLOCKED, YIELD_CONTEXT, merge_local,
 };
 use seedbed_typescript::{Mode, Span};
 
-const CHECKS: [(&str, usize); 231] = [
+const CHECKS: [(&str, usize); 266] = [
+    ("directives.non_simple_parameter", DIRECTIVE_PARAMETER),
+    ("directives.directive_statement", DIRECTIVE_STATEMENT),
+    ("strict_names.reserved", STRICT_RESERVED),
+    ("strict_names.contextual", STRICT_CONTEXTUAL),
+    ("strict_names.restricted", STRICT_RESTRICTED),
+    ("strict_names.with_statement", STRICT_WITH),
+    ("strict_names.delete_identifier", STRICT_DELETE),
+    ("strict_names.labelled_declaration", STRICT_LABEL),
     ("control_flow.unbound_break", UNBOUND_BREAK),
     ("control_flow.unbound_continue", UNBOUND_CONTINUE),
     ("control_flow.cross_function", CROSS_FUNCTION),
@@ -130,6 +139,16 @@ const CHECKS: [(&str, usize); 231] = [
     ("heritage_check.implements_name", 119),
     ("heritage_check.extends_name", 120),
     ("heritage_check.invalid_import", 121),
+    ("class_private.static_instance", 122),
+    ("class_private.duplicate", 123),
+    ("field_check.constructor_name", 124),
+    ("field_check.optional_accessor", 125),
+    ("field_check.interface_initializer", 126),
+    ("field_check.type_initializer", 127),
+    ("field_check.definite_initializer", 128),
+    ("field_check.definite_type", 129),
+    ("field_check.definite_context", 130),
+    ("field_check.abstract_initializer", FIELD_ABSTRACT),
     ("decorator_check.placement", 132),
     ("decorator_check.overload", 133),
     ("decorator_check.export_sides", 134),
@@ -214,6 +233,16 @@ const CHECKS: [(&str, usize); 231] = [
     ("ambient_check.constant", 228),
     ("ambient_check.redundant", 229),
     ("ambient_check.assignment", 230),
+    ("ambient_module_check.quoted", 231),
+    ("ambient_module_check.global", 232),
+    ("ambient_module_check.augmentation", 233),
+    ("ambient_module_check.relative", 234),
+    ("ambient_module_check.nested", 235),
+    ("ambient_module_check.exported", 236),
+    ("ambient_module_check.pattern", 237),
+    ("ambient_module_check.relative_reference", 238),
+    ("ambient_module_check.augmentation_import", 239),
+    ("ambient_module_check.augmentation_export", 240),
     ("namespace_check.external_import", 241),
     ("namespace_check.reexport", 242),
     ("namespace_check.local_export", 243),
@@ -235,6 +264,13 @@ const CHECKS: [(&str, usize); 231] = [
     ("import_argument.call_type", 259),
     ("import_argument.arity", 260),
     ("import_argument.spread", 261),
+    ("attribute_check.string", 262),
+    ("attribute_check.count", 263),
+    ("attribute_check.key", 264),
+    ("attribute_check.mode", 265),
+    ("attribute_check.type_only", 266),
+    ("attribute_check.value_only", 267),
+    ("attribute_check.obsolete", 268),
     ("variable_list.empty", VARIABLE_EMPTY),
     ("variable_list.trailing_comma", VARIABLE_TRAILING),
     ("variable_list.resource_in", RESOURCE_IN),
@@ -316,6 +352,19 @@ impl Log {
                 self.hits.push(Issue { priority, span });
             }
         }
+    }
+
+    fn openings(&mut self, values: &Candidates) {
+        self.spans(&[
+            (DIRECTIVE_PARAMETER, values.directives.parameter),
+            (DIRECTIVE_STATEMENT, values.directives.statement),
+            (STRICT_RESERVED, values.names.reserved),
+            (STRICT_CONTEXTUAL, values.names.contextual),
+            (STRICT_RESTRICTED, values.names.restricted),
+            (STRICT_WITH, values.names.with_statement),
+            (STRICT_DELETE, values.names.delete_identifier),
+            (STRICT_LABEL, values.names.labelled_declaration),
+        ]);
     }
 
     fn flow(&mut self, values: &Candidates) {
@@ -403,6 +452,9 @@ impl Log {
         self.hits.extend(values.method);
         self.hits.extend(values.generator);
         self.hits.extend(values.heritage);
+        self.hits.extend(values.class_private);
+        self.hits.extend(values.fields.problem);
+        self.spans(&[(FIELD_ABSTRACT, values.fields.initializer)]);
         self.hits.extend(values.decorator);
         self.hits.extend(values.modifiers);
         self.hits.extend(values.member_modifier);
@@ -428,9 +480,11 @@ impl Log {
         self.hits.extend(values.type_operator);
         self.hits.extend(values.placement);
         self.hits.extend(values.ambient);
+        self.hits.extend(values.ambient_module);
         self.hits.extend(values.namespaces);
         self.hits.extend(values.import_clause);
         self.hits.extend(values.import_argument);
+        self.hits.extend(values.attributes);
         self.spans(&[
             (VARIABLE_EMPTY, values.variables.empty),
             (VARIABLE_TRAILING, values.variables.trailing_comma),
@@ -451,6 +505,7 @@ impl Log {
 
     fn record(&mut self, values: &Candidates) {
         let before = self.hits.len();
+        self.openings(values);
         self.flow(values);
         self.names(values);
         self.members(values);

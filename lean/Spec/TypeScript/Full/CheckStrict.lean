@@ -44,7 +44,7 @@ def Visit.topLevel (v : Visit) : Bool :=
     then topLevelPath rest else topLevelPath v.path
   | [] => true
 
-private def contextualName (future : Bool) (env : CheckEnv) (v : Visit) : Option Span := do
+def contextualName (future : Bool) (env : CheckEnv) (v : Visit) : Option Span := do
   let n := v.node
   guard (n.kind == .identifier && !n.flags.ambient && !v.path.head?.any Ancestor.identifierName)
   let name ← replayName env.src n.span.start n.span.stop
@@ -64,7 +64,7 @@ def Node.writesOperand : Node → Bool
   | .mk _ .prefixUnaryExpression (.token op _ _) _ => op == .increment || op == .decrement
   | n => n.kind == .postfixUnaryExpression
 
-private def restrictedName (env : CheckEnv) (v : Visit) : Option Span := do
+def restrictedName (env : CheckEnv) (v : Visit) : Option Span := do
   guard (v.node.identifierIs env.src "eval" || v.node.identifierIs env.src "arguments")
   let a ← v.path.head?
   let binding := match a.parent.kind with
@@ -76,18 +76,18 @@ private def restrictedName (env : CheckEnv) (v : Visit) : Option Span := do
   guard (v.strict env)
   return v.node.span
 
-private def withStatementIssue (env : CheckEnv) (v : Visit) : Option Span := do
+def withStatementIssue (env : CheckEnv) (v : Visit) : Option Span := do
   guard (v.node.kind == .withStatement && v.strict env)
   let .ok t := Initial.scan env.src v.node.span.start .normal env.kind.mode | none
   return t.span
 
-private def deletedName (env : CheckEnv) (v : Visit) : Option Span := do
+def deletedName (env : CheckEnv) (v : Visit) : Option Span := do
   guard (v.node.kind == .deleteExpression && v.strict env)
   let name ← v.node.atRole "expression"
   guard (name.kind == .identifier)
   return name.span
 
-private def declarationLabel (env : CheckEnv) (v : Visit) : Option Span := do
+def declarationLabel (env : CheckEnv) (v : Visit) : Option Span := do
   guard (v.node.kind == .labeledStatement && v.strict env)
   let stmt ← v.node.atRole "statement"
   guard ([Kind.functionDeclaration, .classDeclaration, .interfaceDeclaration, .typeAliasDeclaration,
