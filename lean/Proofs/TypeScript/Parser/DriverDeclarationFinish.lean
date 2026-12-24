@@ -12,7 +12,7 @@ theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
     (kind : full.DeclarationKind) (absent : Bool) {depth : Nat}
     (hc : head.context = full.project ctx) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (valid : head.Valid src.spec t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     finish t head kind absent ⦃ next u => Delivers src depth (nodePost src s
       (Initial.prependReply first (Full.variableFinish kind.spec absent src.spec
         ctx head.start.val items))) next u ⦄ := by
@@ -35,6 +35,6 @@ theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : list.Head)
   · exact Delivers.done ⟨ext.trans more, Or.inl size⟩
   apply Delivers.done
   exact ⟨ext.trans more, value, head.items.span.stop.val, first.append {}, rfl,
-    ⟨item, rfl, rel⟩, by simp [same, ht, Initial.Derivation.append]⟩
+    ⟨item, rfl, rel⟩, by simp [same, ht]⟩
 
 end seedbed_typescript.parser.driver.declarations

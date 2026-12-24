@@ -18,7 +18,7 @@ def Processed (owner : Owner) (src : Source) (s : full.Parser) (head : Head)
       next.saved = head.saved ∧ next.start = head.start ∧ next.depth = head.depth ∧
       next.context = head.context ∧
       next.Valid src out (Full.pushArray items value stop (flag.getD true)) ∧
-      out.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens)
+      trace.view out.log.entries = trace.view s.log.entries ++ tr.observed)
 
 variable {src : reader.Input} {s t : full.Parser} {head : Head} {items : Initial.Items Full.Node}
   {value : Full.Node} {p : full.Parsed} {first : Initial.Derivation} {mode : Mode}
@@ -27,7 +27,7 @@ private theorem append_entry (owner : Owner) {stop : Usize} {flag : Option Bool}
     (ext : full.Extends s t) (valid : head.Valid src.spec t items)
     (means : full.Means src.spec t p.id value)
     (lt : head.items.span.stop.val < stop.val) (hi : stop.val ≤ src.spec.bytes.length)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     append head p stop (flag.getD true) owner ⦃ next =>
       Processed owner src.spec s head items (.hit (value, flag) stop.val first) next t ⦄ := by
   apply WP.spec_mono (append_spec src t head p stop (flag.getD true) owner valid means lt hi)
@@ -41,7 +41,7 @@ private theorem separator_spec (owner : Owner) {endAt : Usize}
     (ordinary : value.kind ≠ .omittedExpression)
     (lt : head.items.span.stop.val < endAt.val)
     (hi : endAt.val ≤ src.spec.bytes.length)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     separator src t head ⟨p, endAt⟩ owner ⦃ next out => Processed owner src.spec s head items
       (Full.arrayEntryReply src.spec mode (.hit value endAt.val first)) next out ⦄ := by
   unfold separator
@@ -77,7 +77,7 @@ private theorem separator_spec (owner : Owner) {endAt : Usize}
       change specTokenKind x.kind ≠ .eof
       rw [hc]
       decide)
-    step with trace.Trace.trace_push_spec t.log x ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log x ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       refine ⟨ext, Or.inl ⟨.TooLarge, rfl, (fun bad => nomatch bad), Or.inr ?_⟩⟩
@@ -86,7 +86,7 @@ private theorem separator_spec (owner : Owner) {endAt : Usize}
     have order' : head.items.span.stop.val < x.span.stop.val := Nat.lt_trans lt order.1
     apply WP.spec_bind (append_entry owner (first := first.append {tokens := [specToken x]})
       (flag := some true) (ext.trans grow) (valid.grow grow) (means.grow grow.2.2.1)
-      order' order.2 (by simp [ht, tokens, Initial.Derivation.append]))
+      order' order.2 (by simp [ht, tokens]))
     intro next done
     rw [WP.spec_ok]
     exact done
@@ -96,7 +96,7 @@ theorem process_hit (owner : Owner) {x : dispatch.Value} {start stop : Nat}
     (hm : mode = specMode t.mode)
     (rel : dispatch.ElementValue src.spec start t x value stop)
     (lt : head.items.span.stop.val < stop) (hi : stop ≤ src.spec.bytes.length)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     after_element src t head (.Ok x) owner ⦃ next out => Processed owner src.spec s head items
       (Full.arrayEntryReply src.spec mode (.hit value stop first)) next out ⦄ := by
   unfold dispatch.ElementValue at rel

@@ -55,7 +55,7 @@ theorem close_enclosed_spec (src : reader.Input) (t : full.Parser) (head : Head)
       cases f <;> simp only [failed, Std.bind_ok, WP.spec_ok]
       all_goals exact ⟨_, rfl, .refl h, rfl⟩
     simp only [ite_eq_left hr, Bool.false_eq_true, ↓reduceIte]
-    step with trace.Trace.trace_push_spec t.log right h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log right h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact ⟨_, rfl, .refl h, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from h))⟩

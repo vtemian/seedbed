@@ -18,7 +18,7 @@ theorem elements_tail (src : reader.Input) (s t : full.Parser) (head : Head)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
     (ext : full.Extends s t) (valid : head.Valid src.spec t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (bound : src.spec.bytes.length - items.span.stop < fuel) :
     Delivers src (depth + 1) (relatedPost (dispatch.ItemsValue src.spec) s
       (Initial.prependReply first (Full.arrayItemsRest src.spec ctx.mode items
@@ -46,7 +46,7 @@ theorem elements_tail (src : reader.Input) (s t : full.Parser) (head : Head)
       cases err with
       | Pending d =>
         simp only [resume, after_element, saved]
-        apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+        apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
         rintro log ⟨ok, _, tokens⟩
         rw [WP.spec_ok]
         apply Delivers.done
@@ -93,6 +93,6 @@ theorem elements_tail (src : reader.Input) (s t : full.Parser) (head : Head)
         exact recur out after (Full.pushArray items v last (flag.getD true))
           (first.append marks) (context'.trans hc) ((congrArg UScalar.val depth').trans hd)
           (saved'.trans saved) (ext.trans advance) ok
-          (by simp [log, ht, Initial.Derivation.append]) remaining
+          (by simp [log, ht]) remaining
 
 end seedbed_typescript.parser.driver.array

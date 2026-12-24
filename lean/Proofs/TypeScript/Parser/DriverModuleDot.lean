@@ -44,7 +44,7 @@ theorem part_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       · simp only [ite_eq_left ht, WP.spec_ok]
         exact ⟨.refl h, rfl, rfl⟩
       simp only [ite_eq_right ht]
-      step with trace.Trace.trace_push_spec s.log dot h as ⟨r, l, hl⟩
+      step with trace.Trace.push_entries s.log dot h as ⟨r, l, hl⟩
       rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, tokens⟩
       · simp [core.result.Result.Insts.CoreOpsTry.branch,
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
@@ -78,7 +78,7 @@ theorem finish_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Contex
       simp only [ite_eq_right hd, WP.spec_ok]
       exact ⟨.refl h, _, _, _, rfl, ⟨rfl, rel⟩, by simp⟩
     simp only [ite_eq_left hd]
-    step with trace.Trace.trace_push_spec s.log x h as ⟨r, log, hl⟩
+    step with trace.Trace.push_entries s.log x h as ⟨r, log, hl⟩
     rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp [core.result.Result.Insts.CoreOpsTry.branch,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
