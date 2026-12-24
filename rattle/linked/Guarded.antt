@@ -18,6 +18,9 @@ Parser = rt.parser-Parser
 abbrev pub Domain : Type 1
 Domain = List ℕ → Parser → ℕ → ℕ → Type 0
 
+abbrev pub Always : Domain
+Always _ _ _ _ = Unit {0}
+
 mod _ {A X : Type 0} (c : Coded A) (view : A → X) where
   abbrev Rule : Type 0
   Rule = PairFnT A ⦃cT = c⦄

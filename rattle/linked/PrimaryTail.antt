@@ -10,8 +10,7 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.ByteTests use source
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Hit, Found, Post, Good, Call, wrap, apply_call
-from Rattle.seedbed_python.specs.ColdMemo use Ready
-from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.Guarded use Domain, Always
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count
@@ -22,7 +21,7 @@ abbrev Parser : Type 0
 Parser = rt.parser-Parser
 
 abbrev pub Seed : Domain
-Seed xs old i d = Ready old i d primary
+Seed = Always
 
 abbrev pub NextAt : Rule → Domain → Domain → Domain
 NextAt f F P xs old i d = F xs old i d × ((mid : Parser) (h : Hit) →

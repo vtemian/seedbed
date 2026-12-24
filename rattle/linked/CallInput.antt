@@ -43,7 +43,7 @@ abbrev blank : Domain
 blank xs old i d = Unit {0}
 
 mod _ (F : Domain) where
-  abbrev group : model.KeywordItem → Domain
+  abbrev pub group : model.KeywordItem → Domain
   group k xs old i d = (p : Count) → i ≡ count p →
       following word_code project.tree-NodeId (arg.rule k) (arg.Input k F) (λ _. arg.Rest k F) xs old i d
 
@@ -51,7 +51,7 @@ mod _ (F : Domain) where
   Request xs mid i d None = following seq entries (gather double) (group double) (λ _. blank) xs mid i d
   Request xs mid i d (Some h) = open_at rt.Comma (group double) xs mid h.end d
 
-  abbrev keywords : Domain
+  abbrev pub keywords : Domain
   keywords = descent (λ xs old i d. group single xs old i d ×
       ((mid : Parser) (v : Option (rt.parser-Hit rt.parser-argument-KeywordGather)) →
         Model seq entries (gather single) xs old mid i d (Ok v) → Request xs mid i d v))
@@ -64,7 +64,7 @@ mod _ (F : Domain) where
   abbrev positional : Domain
   positional = following word_code project.tree-NodeId argument_item (arg.Arg F) tail
 
-  abbrev args : Domain
+  abbrev pub args : Domain
   args = descent (λ xs old i d. positional xs old i d × ((mid : Parser) →
       Model both pair positional_arguments xs old mid i d (Ok None) → keywords xs mid i d))
 

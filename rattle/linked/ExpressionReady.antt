@@ -1,0 +1,472 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Base.Iter use Coded
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.KvBase use PairFnT
+from ml.SeedbedPython.FunsPart024 use comma_pair, parse_for_if_clause
+from ml.SeedbedPython.Types use Memoized, Memoized-primary-con as primary, Memoized-t_primary-con as target_key,
+    Memoized-expression-con as expression_key, Memoized-star_expression-con as star_key, Memoized-bitwise_or-con as bits,
+    Memoized-disjunction-con as either_key, Separated, Separated-and_inversion-con as ands,
+    Separated-or_conjunction-con as ors, Separated-comma_star_expression-con as star_item,
+    Separated-comma_argument-con as argument_item, Separated-comma_slice_or_starred-con as slice_item,
+    BinaryLevel, BinaryLevel-term-con as term, BinaryLevel-sum-con as sum,
+    BinaryLevel-shift_expr-con as shift, BinaryLevel-bitwise_and-con as band,
+    BinaryLevel-bitwise_xor-con as bxor, BinaryLevel-bitwise_or-con as bor,
+    BoolOperator-And-con as both, BoolOperator-Or-con as either,
+    KeywordItem, KeywordItem-or_starred-con as single, KeywordItem-or_double_starred-con as double
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.ArgumentInput as arg
+use Rattle.seedbed_python.specs.BinaryLevels as levels
+use Rattle.seedbed_python.specs.BinaryStart as binary
+use Rattle.seedbed_python.specs.BinaryStep as steps
+use Rattle.seedbed_python.specs.Boolean as boolean
+use Rattle.seedbed_python.specs.CallInput as call
+use Rattle.seedbed_python.specs.CommaLoop as commas
+use Rattle.seedbed_python.specs.ComparisonEntry as comparison
+use Rattle.seedbed_python.specs.ComparisonLoop as pairs
+use Rattle.seedbed_python.specs.Comprehension as comp
+use Rattle.seedbed_python.specs.Conditional as cond
+use Rattle.seedbed_python.specs.DictDisplay as dictionary
+use Rattle.seedbed_python.specs.DictPair as entries
+use Rattle.seedbed_python.specs.Disjunction as logic
+use Rattle.seedbed_python.specs.DisplayInput as nested
+use Rattle.seedbed_python.specs.ExpressionEntry as expr
+use Rattle.seedbed_python.specs.ForClause as clause
+use Rattle.seedbed_python.specs.ForClauses as clauses
+use Rattle.seedbed_python.specs.GuardedGrowth as growth
+use Rattle.seedbed_python.specs.LambdaExpr as lamb
+use Rattle.seedbed_python.specs.OperandCursor as cursor
+use Rattle.seedbed_python.specs.OperandMemo as operand
+use Rattle.seedbed_python.specs.PrimaryEntry as start
+use Rattle.seedbed_python.specs.SliceInput as slice
+use Rattle.seedbed_python.specs.TargetInput as targets
+use Rattle.seedbed_python.specs.TargetStart as target
+use Rattle.seedbed_python.specs.UnaryPlans as unary
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.ChildNode use Hit
+from Rattle.seedbed_python.specs.ComparisonCalls use PairNeed
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.LambdaExpr use Everywhere
+from Rattle.seedbed_python.specs.Unary use inversion
+from Rattle.seedbed_python.specs.NodeRun use Remaining
+from Rattle.seedbed_python.specs.PairRun use pair, ids
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Storage use Count
+from RattleGenerated.Prelude use List, Option, Some, None, inl, inr
+from std.Path use refl, ◌≡◌
+
+mod _ (xs : List ℕ) (n : ℕ) where
+  abbrev Good : Domain → Type 0
+  Good P = Everywhere P xs n
+
+  low : (P : Domain) → Good P → Good (nested.descend P)
+  low P h s i b less m eq = h s i m (grind only (eq, less))
+
+  rest : (k : Separated) (P : Domain) → Good P → Good (cursor.Rest k P)
+  rest k P h s i b less zero = tt
+  rest k P h s i b less (suc e) = ((λ t _ _. h s (i + 1) b less), λ mid z _ _. rest k P h mid z.end b less e)
+
+  repeated : {A X : Type 0} (a : Coded A) (f : A → X) (rule : PairFnT A ⦃cT = a⦄) (P : Domain) → Good P →
+      Good (Remaining a f rule P)
+  repeated a f rule P h s i b less zero = tt
+  repeated a f rule P h s i b less (suc e) = (h s i b less, λ mid z _ _. repeated a f rule P h mid z.end b less e)
+
+  signs : (f : ℕ) (s : Parser) (i b : ℕ) → b ≤ f → unary.roll unary.signs f xs s i b
+  signs zero s i b bound = grind only bound
+  signs (suc f) s i b bound = λ m eq.
+      let next = λ (t : Parser) (j c : ℕ) (down : c + 1 ≡ m). signs f t j c (grind only (eq, bound, down)) in
+      ((λ c down _ _ _. next s (i + 1) c down), λ t _.
+       ((λ c down _ _ _. next t (i + 1) c down), λ u _.
+       ((λ c down _ _ _. next u (i + 1) c down), λ v _ c down.
+        ((λ e deep. ((λ _. tt), λ _ _. tt)), λ mid left _ _. next mid (left.end + 1) c down))))
+
+  factor : Good (unary.roll unary.signs n)
+  factor s i b less = signs n s i b (grind only less)
+
+  operators : (w : BinaryLevel) (P : Domain) → Good P → (i b : ℕ) → b < n → (fuel : ℕ) (old : Parser) (left : Hit) →
+      steps.Tail w P xs i b fuel old left
+  operators w P h i b less zero old left = tt
+  operators w P h i b less (suc e) old left =
+      λ op _. (h old (left.end + 1) b less, λ mid last right next _ _. operators w P h i b less e last next)
+
+  level : (w : BinaryLevel) (P : Domain) → Good P → Good (binary.Need w P)
+  level w P h s i b less = (h s i b less, λ mid left _ _ fuel. operators w P h i b less fuel mid left)
+
+  layer : (w : BinaryLevel) (P : Domain) → Good P → Good (nested.descend (binary.Need w P))
+  layer w P h = low (binary.Need w P) (level w P h)
+
+  bitwise : Good (binary.Need bor (levels.input bor n))
+  bitwise = level bor (levels.input bor n)
+      (layer bxor (levels.input bxor n) (layer band (levels.input band n)
+        (layer shift (levels.input shift n) (layer sum (levels.input sum n)
+          (layer term (levels.input term n) factor)))))
+
+  operand_ready : Good (operand.Enabled bits n)
+  operand_ready s i b less m eq _ = inl (refl, bitwise s i m (grind only (eq, less)))
+
+  available : Good operand.Available
+  available s i b less = inr (n, operand_ready s i b less)
+
+  pair_ready : Good PairNeed
+  pair_ready s i b less m eq =
+      let one = λ (t : Parser) (c : ℕ) (down : c + 1 ≡ m) (j : ℕ). available t j c (grind only (eq, less, down)) in
+      ((λ c down _ _ _ j _. one s c down j), λ s1 _.
+      ((λ c down _ _ _ j _. one s1 c down j), λ s2 _.
+      ((λ c down _ _ _ j _. one s2 c down j), λ s3 _.
+      ((λ c down _ _ _ j _. one s3 c down j), λ s4 _.
+      ((λ c down _ _ _ j _. one s4 c down j), λ s5 _.
+      ((λ c down _ _ _ j _. one s5 c down j), λ s6 _.
+      ((λ c down _ _ _ j _. one s6 c down j), λ s7 _.
+      ((λ c down _ _ _ j _. one s7 c down j), λ s8 _.
+      ((λ c down _ _ _ j _. one s8 c down j), λ s9 _ c down _ _ _ j _. one s9 c down j)))))))))
+
+  compare_run : (b : ℕ) → b < n → (fuel : ℕ) (s : Parser) (i : ℕ) → pairs.Tail xs b fuel s i
+  compare_run b less zero s i = tt
+  compare_run b less (suc e) s i = (pair_ready s i b less, λ mid z _ _. compare_run b less e mid z.end)
+
+  compare : Good comparison.Enabled
+  compare s i b less m eq =
+      let small : m < n = grind only (eq, less) in
+      (available s i m small, λ mid left _ _ fuel. compare_run m small fuel mid left.end)
+
+  inverted : (f : ℕ) (s : Parser) (i b : ℕ) → b < n → b ≤ f → unary.roll inversion f xs s i b
+  inverted zero s i b less bound = grind only bound
+  inverted (suc f) s i b less bound = λ m eq.
+      ((λ c down _ _ _. inverted f s (i + 1) c (grind only (eq, less, down)) (grind only (eq, bound, down))),
+       λ mid _. compare mid i m (grind only (eq, less)))
+
+  negative : Good cursor.Negative
+  negative s i b less = (n, inverted n s i b less (grind only less))
+
+  conjunct : Good cursor.Conjunction
+  conjunct = low (cursor.Chain both ands cursor.Negative) (λ s i b less.
+      (negative s i b less, λ mid h _ t _ _. rest ands cursor.Negative negative mid h.end b less))
+
+  disjunct : Good (boolean.Need either)
+  disjunct s i b less =
+      (conjunct s i b less, λ mid h _ t _ _. rest ors cursor.Conjunction conjunct mid h.end b less)
+
+  immediate : Good logic.Immediate
+  immediate = low (boolean.Need either) disjunct
+
+  test : Good logic.Enabled
+  test s i b less m eq _ = disjunct s i m (grind only (eq, less))
+
+  comma_rest : (g : commas.Spec) → Good g.1 → Good (commas.Rest g)
+  comma_rest g h s i b less zero = tt
+  comma_rest g h s i b less (suc e) = ((λ _. h s (i + 1) b less), λ mid z _ _. comma_rest g h mid z.end b less e)
+
+  grow : (w : Memoized) (A P : Domain) → Good A → Good P → (i b : ℕ) → b < n → (fuel : ℕ) (mid : Parser)
+      (best : rt.parser-Memo) (j : ℕ) → growth.Tail w A P xs i b (project.parser-Memoized w) fuel mid best j
+  grow w A P a p i b less zero mid best j = tt
+  grow w A P a p i b less (suc e) mid best j = λ t _ _ _.
+      ((λ _. (a t i b less, λ next h _ _. grow w A P a p i b less e next (rt.Matched h.value h.end) h.end)),
+       λ _. (p t i b less, λ next h _ _. grow w A P a p i b less e next (rt.Matched h.value h.end) h.end))
+
+  starting : (w : Memoized) (A P : Domain) → Good A → Good P → Good (start.StartingAt w A P)
+  starting w A P a p s i b less = inr (λ m eq _ fuel. grow w A P a p i m (grind only (eq, less)) fuel s rt.NoMatch i)
+
+  mod _ (F : Domain) (f : Good F) where
+    assign : Good (slice.Element F)
+    assign s i b less = ((λ m eq _. f s (i + 2) m (grind only (eq, less))), λ mid _. f mid i b less)
+
+    named : Good (slice.Named F)
+    named = low (slice.Element F) assign
+
+    required : Good (slice.Required F)
+    required s i b less = (f s i b less, λ mid x _ _. (f mid (x.1 + 1) b less, λ last y _ _. f last (y.1 + 1) b less))
+
+    one : Good (slice.One F)
+    one s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (required s i m small, λ mid _. named mid i m small)
+
+    item : Good (slice.Item F)
+    item s i b less = (one s i b less, λ mid _ m eq _. f mid (i + 1) m (grind only (eq, less)))
+
+    slices : Good (slice.Slices F)
+    slices s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (one s i m small, λ mid _. (item mid i m small, λ last h _. rest slice_item (slice.Item F) item last h.end m small))
+
+    argument : Good (arg.Arg F)
+    argument s i b less = ((λ m eq _. f s (i + 1) m (grind only (eq, less))), λ mid _. assign mid i b less)
+
+    keyword : (k : KeywordItem) → Good (arg.Input k F)
+    keyword single s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        ((λ _. f s (i + 2) m small), λ mid _ c down _. f mid (i + 1) c (grind only (small, down)))
+    keyword double s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        ((λ _. f s (i + 2) m small), λ mid _ _. f mid (i + 1) m small)
+
+    keywords_rest : (k : KeywordItem) → Good (arg.Rest k F)
+    keywords_rest k = repeated word_code project.tree-NodeId (arg.comma k) (nested.open_at rt.Comma (arg.Input k F))
+        (λ s i b less _. keyword k s (i + 1) b less)
+
+    group : (k : KeywordItem) → Good (call.group F k)
+    group k s i b less p _ = (keyword k s i b less, λ mid h _ x _. keywords_rest k mid h.end b less)
+
+    request : (mid : Parser) (i b : ℕ) → b < n → (v : Option (rt.parser-Hit rt.parser-argument-KeywordGather)) →
+        call.Request F xs mid i b v
+    request mid i b less None = (group double mid i b less, λ _ _ _ _ _. tt)
+    request mid i b less (Some h) = λ _. group double mid (h.end + 1) b less
+
+    keywords : Good (call.keywords F)
+    keywords s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (group single s i m small, λ mid v _. request mid i m small v)
+
+    arguments : Good (call.args F)
+    arguments s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        ((argument s i m small, λ mid h _ x _.
+            (rest argument_item (arg.Arg F) argument mid h.end m small, λ q last z _ _ _. keywords last (z.end + 1) m small)),
+         λ mid _. keywords mid i m small)
+
+    call_ready : Good (call.Input F)
+    call_ready s i b less _ m eq = (arguments s i m (grind only (eq, less)), λ _ _ _ _ _. tt)
+
+    star : Good (nested.Star F)
+    star s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        ((λ _. tt), λ mid _. named mid i m small)
+
+    more : (b : ℕ) → b < n → (fuel : ℕ) (s : Parser) (i : ℕ) → nested.More F fuel xs s i b
+    more b less zero s i = tt
+    more b less (suc e) s i = ((λ _. star s (i + 1) b less), λ mid h _ _. more b less e mid h.end)
+
+    names : Good (nested.Names F)
+    names s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (star s i m small, λ mid h _ fuel. more m small fuel mid h.end)
+
+    tuple : Good (nested.tuple F)
+    tuple s i b less m eq _ =
+        let small : m < n = grind only (eq, less) in
+        (star s (i + 1) m small, λ mid h _ _. names mid (h.end + 1) m small)
+
+    value : Good (nested.value F n)
+    value s i b less m eq _ =
+        let small : m < n = grind only (eq, less) in
+        ((λ _. operand_ready s (i + 1) m small), λ mid _. f mid i m small)
+
+    values : Good (nested.values F n)
+    values s i b less = (value s i b less, λ mid h _ _. rest star_item (nested.value F n) value mid h.end b less)
+
+    yields : Good (nested.yields F n)
+    yields s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        ((λ _. f s (i + 2) m small), λ mid _ _. low (nested.values F n) values mid (i + 1) m small)
+
+    rhs : Good (nested.rhs F n)
+    rhs s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (yields s i m small, λ mid _. low (nested.values F n) values mid i m small)
+
+    grouped : Good (nested.group F n)
+    grouped s i b less m eq _ =
+        let small : m < n = grind only (eq, less) in
+        (yields s (i + 1) m small, λ mid _. named mid (i + 1) m small)
+
+    keyed : Good (entries.entry F).1
+    keyed s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (f s i m small, λ mid h _ x _ _. (f mid (h.end + 1) m small, λ _ _ _ _ _. tt))
+
+    pair_item : Good (entries.item F).1
+    pair_item s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        ((λ _. (available s (i + 1) m small, λ _ _ _ _ _. tt)), λ mid _. keyed mid i m small)
+
+    pair_run : Good (Remaining pair ids comma_pair (entries.next F).1)
+    pair_run = repeated pair ids comma_pair (entries.next F).1 (λ s i b less _. pair_item s (i + 1) b less)
+
+    dict_ready : Good (dictionary.plan F).1
+    dict_ready s i b less m eq _ c down =
+        let small : c < n = grind only (eq, less, down) in
+        (pair_item s (i + 1) c small, λ mid h _ x _. pair_run mid h.end c small)
+
+    condition : Good (cond.Enabled F)
+    condition s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (immediate s i m small, λ mid z _ _. (test mid (z.end + 1) m small,
+          λ last y _ _. (f last (y.end + 1) m small, λ _ _ _. tt)))
+
+    lambda_body : Good (lamb.entry F).1
+    lambda_body s i b less m eq _ =
+        let small : m < n = grind only (eq, less) in
+        ((λ t j c down. f t j c (grind only (small, down))), λ mid v _ _. f mid ((lamb.parts (i + 1) v).1 + 1) m small)
+
+    full : Good (lamb.Enabled F)
+    full s i b less = (condition s i b less, λ mid _. lambda_body mid i b less)
+
+    mod _ (T : Domain) (t : Good T) where
+      abbrev P : Domain × Domain
+      P = (F, T)
+
+      inner : (p : Count) (a : Word) → Good (clause.inner T p a).1
+      inner p a s i b less = (t s i b less, λ mid h _ x _ _. (test mid (h.end + 1) b less,
+          λ last y _ z _. comma_rest commas.conditions test last y.end b less))
+
+      clause_ready : Good (clause.Input T)
+      clause_ready s i b less m eq =
+          let small : m < n = grind only (eq, less) in
+          ((λ _ _ p _ j _. inner p clause.flag s j m small), λ _ _ p _ j _. inner p clause.plain s j m small)
+
+      clauses_ready : Good (clauses.Input T)
+      clauses_ready = low (Remaining word_code project.tree-NodeId parse_for_if_clause (clause.Input T))
+          (repeated word_code project.tree-NodeId parse_for_if_clause (clause.Input T) clause_ready)
+
+      generator : Good (comp.generator P).1
+      generator s i b less m eq p _ _ =
+          let small : m < n = grind only (eq, less) in
+          (assign s (i + 1) m small, λ mid h _ x _. (clauses_ready mid h.end m small, λ _ _ _ _ _. tt))
+
+      list : Good (comp.list P).1
+      list s i b less m eq p _ _ =
+          let small : m < n = grind only (eq, less) in
+          (named s (i + 1) m small, λ mid h _ x _. (clauses_ready mid h.end m small, λ _ _ _ _ _. tt))
+
+      set : Good (comp.set P).1
+      set s i b less m eq p _ _ =
+          let small : m < n = grind only (eq, less) in
+          (named s (i + 1) m small, λ mid h _ x _. (clauses_ready mid h.end m small, λ _ _ _ _ _. tt))
+
+      key_ready : (p : Count) (v : Word) (key : Maybe Word) → Good (comp.Need P p v key)
+      key_ready p v none s i b less = tt
+      key_ready p v (some k) s i b less = (clauses_ready s i b less, λ _ _ _ _ _. tt)
+
+      dictcomp : Good (comp.dict P).1
+      dictcomp s i b less m eq p _ _ =
+          let small : m < n = grind only (eq, less) in
+          (keyed s (i + 1) m small, λ mid h _ x _. key_ready p x.1 x.0 mid h.end m small)
+
+      parens : Good (nested.Parens P n)
+      parens s i b less _ =
+          (tuple s i b less, λ mid _. (grouped mid i b less, λ last _. generator last i b less))
+
+      brackets : Good (nested.Brackets P n)
+      brackets s i b less _ = ((λ m eq _. names s (i + 1) m (grind only (eq, less))), λ mid _. list mid i b less)
+
+      braces : Good (nested.Braces P n)
+      braces s i b less _ = (dict_ready s i b less, λ mid _.
+          ((λ m eq _. names mid (i + 1) m (grind only (eq, less))), λ last _.
+            (dictcomp last i b less, λ u _. set u i b less)))
+
+      allowed : Good (nested.Allowed P n)
+      allowed s i b less m eq =
+          let small : m < n = grind only (eq, less) in
+          (inr (λ t j c down. rhs t j c (grind only (small, down))), λ mid _. parens mid i m small,
+            λ mid _. brackets mid i m small, λ mid _. braces mid i m small)
+
+      later : Good (nested.Later P n)
+      later s i b less =
+          (tt, λ s1 _. ((tt, λ mid h _. generator mid h.end b less),
+           λ s2 _. ((tt, λ mid h _ _. call_ready mid (h.end + 1) b less),
+           λ s3 _. ((tt, λ mid h _ _. slices mid (h.end + 1) b less),
+           λ s4 _. allowed s4 i b less))))
+
+      index : Good (target.index F)
+      index s i b less _ = slices s (i + 1) b less
+
+      target_later : Good (target.Later P n)
+      target_later s i b less =
+          (tt, λ s1 _. ((tt, λ mid h _. index mid h.end b less),
+           λ s2 _. ((tt, λ mid h _. generator mid h.end b less),
+           λ s3 _. ((tt, λ mid h _ _. call_ready mid (h.end + 1) b less),
+           λ s4 _. allowed s4 i b less))))
+
+      start_primary : Good (start.StartingAt primary (nested.Allowed P n) (nested.Later P n))
+      start_primary = starting primary (nested.Allowed P n) (nested.Later P n) allowed later
+
+      start_target : Good (target.Input P n)
+      start_target = starting target_key (nested.Allowed P n) (target.Later P n) allowed target_later
+
+      retry : (mid : Parser) (i b : ℕ) → b < n → (m : Option Hit) → expr.Retry P n xs mid i b mid m
+      retry mid i b less None = full mid i b less
+      retry mid i b less (Some z) = λ _. full mid i b less
+
+      expression : Good (expr.Need P n)
+      expression s i b less _ =
+          ((λ _. full s i b less), λ _. (start_primary s i (b - 14) (grind only less), λ mid m _. retry mid i b less m))
+
+  mod _ (S : Domain) (h : Good S) where
+    series : (g : commas.Spec) → Good (targets.series g S)
+    series g s i b less = (h s i b less, λ mid z _. comma_rest (commas.using g S) h mid z.end b less)
+
+    target_list : Good (targets.targets S)
+    target_list s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (h s i m small, λ mid _. series commas.target mid i m small)
+
+    target_tuple : Good (targets.tuple S)
+    target_tuple s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (series commas.target s i m small, λ mid _. h mid i m small)
+
+    writing : (W : Domain) → Good W → Good (targets.writing W S)
+    writing W w s i b less m eq _ =
+        let small : m < n = grind only (eq, less) in
+        ((λ _. w s (i + 1) m small), λ mid _. ((λ _. target_tuple mid (i + 1) m small),
+          λ last _ _. low (targets.series commas.target S) (series commas.target) last (i + 1) m small))
+
+    removal : Good (targets.removal S)
+    removal s i b less m eq _ =
+        let small : m < n = grind only (eq, less) in
+        let items = low (targets.series commas.deleting S) (series commas.deleting) in
+        ((λ _. h s (i + 1) m small), λ mid _. ((λ _. items mid (i + 1) m small), λ last _ _. items last (i + 1) m small))
+
+abbrev Layer : List ℕ → ℕ → Type 0
+Layer xs n =
+    let v = expr.layers n in
+    Good xs n v.0 × Good xs n v.1.0 × Good xs n v.1.1 × Good xs n v.1.2
+
+none_below : (xs : List ℕ) (P : Domain) → Good xs zero P
+none_below xs P s i b less = grind only less
+
+elements : (xs : List ℕ) (n : ℕ) → Layer xs n → Good xs n (targets.elements n (expr.layers n).1)
+elements xs zero h = none_below xs (targets.elements zero (expr.layers zero).1)
+elements xs (suc n) h = h.3
+
+layers : (xs : List ℕ) (n : ℕ) → Layer xs n
+layers xs zero = (none_below xs _, none_below xs _, none_below xs _, none_below xs _)
+layers xs (suc n) =
+    let v = expr.layers n in
+    let h = layers xs n in
+    let S = targets.elements n v.1 in
+    let all : Good xs n S = elements xs n h in
+    let T = targets.targets S in
+    let t : Good xs n T = target_list xs n S all in
+    let place : Good xs n (target.Input (v.0, T) n) = start_target xs n v.0 h.0 T t in
+    let sub : Good xs n (target.index v.0) = index xs n v.0 h.0 T t in
+    let write : Good xs n (targets.writing v.1.0 S) = writing xs n S all v.1.0 h.1 in
+    let remove : Good xs n (targets.removal v.1.1) = removal xs n v.1.1 h.2 in
+    let w : Good xs (suc n) (targets.advance (v.0, T) n v.1).0 = λ s i b less m eq _.
+        let small : m < n = grind only (eq, less) in
+        (place s i m small, λ mid _. ((place mid i m small, λ last z _. sub last z.end m small), λ last _. write last i m small)) in
+    ((λ s i b less m eq _. expression xs n v.0 h.0 T t s i m (grind only (eq, less))),
+     w,
+     (λ s i b less m eq _.
+        let small : m < n = grind only (eq, less) in
+        (place s i m small, λ mid _. ((place mid i m small, λ last z _. sub last z.end m small), λ last _. remove last i m small))),
+     λ s i b less m eq _.
+        let small : m < n = grind only (eq, less) in
+        ((λ _ _. h.3 s (i + 1) m small), λ mid _. w mid i m (grind only small)))
+
+mod _ (xs : List ℕ) where
+  pub expression_ready : (n : ℕ) → Everywhere (expr.roll n) xs n
+  expression_ready n = (layers xs n).0
+
+  pub targets_ready : (n : ℕ) → Everywhere (expr.inputs n).1 xs n
+  targets_ready n = target_list xs n (targets.elements n (expr.layers n).1) (elements xs n (layers xs n))
+
+  pub bitwise_ready : (n : ℕ) → Everywhere (operand.Enabled bits n) xs n
+  bitwise_ready = operand_ready xs
+
+  pub primary_ready : (n : ℕ) → Everywhere (start.StartingAt primary (nested.Allowed (expr.inputs n) n) (nested.Later (expr.inputs n) n)) xs n
+  primary_ready n = start_primary xs n (expr.roll n) (expression_ready n) (expr.inputs n).1 (targets_ready n)
+
+  pub target_ready : (n : ℕ) → Everywhere (target.Input (expr.inputs n) n) xs n
+  target_ready n = start_target xs n (expr.roll n) (expression_ready n) (expr.inputs n).1 (targets_ready n)

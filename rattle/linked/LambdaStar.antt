@@ -1,0 +1,71 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some
+from ml.Proofs.Parser.LambdaTotal use seedbed_python-parser-lambda-star_with_name-eq_def as named_eq,
+    seedbed_python-parser-lambda-star_without_name-eq_def as bare_eq
+from ml.SeedbedPython.FunsPart001 use parse-lambda-param_no_default,
+    seedbed_python-parser-lambda-optional-kwds as optional
+from ml.SeedbedPython.FunsPart024 use seedbed_python-parser-lambda-star_with_name as named,
+    seedbed_python-parser-lambda-star_without_name as bare
+from ml.SeedbedPython.Types use StarEtc-coded as star, TokenKind-star-con as mark, TokenKind-comma-con as comma
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-StarEtc as value
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim, leaf, prove
+from Rattle.seedbed_python.specs.LambdaGroups use keywords
+from Rattle.seedbed_python.specs.LambdaRun use RepeatOptional
+from Rattle.seedbed_python.specs.OptionalMatch use Keywords, Output, pair, project_pair
+from Rattle.seedbed_python.specs.ParameterSlash use advanced
+from Rattle.seedbed_python.specs.ParameterStar use Bound, StarPlan, StepStar, build, ending
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Series use prefix, paired, followed
+from RattleGenerated.Prelude use List, Result, []
+from std.Path use subst, ◌≡◌
+
+abbrev pub free : Domain
+free _ _ _ _ = Unit {0}
+
+pub at_end : {xs : List ℕ} {old new : Parser} {i j d : ℕ} {r : Output} →
+    i ≡ j → Keywords xs old new i d r → Bound pair project_pair optional free xs old new j d r
+at_end {xs} {old} {new} {i} {j} {d} {r} eq h _ = subst (λ pos. Keywords xs old new pos d r) eq h
+
+pub start_optional : {xs : List ℕ} {old new : Parser} {i j d : ℕ} {ys : List rt.parser-NameDefaultPair}
+    {r : Result rt.parser-lambda-PairSequence rt.error-ParseError} →
+    i ≡ j → ys ≡ [] → RepeatOptional xs old d record { items = ys; end = i } new r →
+    RepeatOptional xs old d record { items = []; end = j } new r
+start_optional {xs} {old} {new} {i} {j} {d} {ys} {r} pos empty_items =
+    subst (λ q. RepeatOptional xs old d q new r) (λ t. record { items = empty_items t; end = pos t })
+
+abbrev finish : Maybe Word → Vec model.NameDefaultPair → StarPlan
+finish x ys = ending pair project_pair optional free star value (λ z. z.1) (λ z. build x ys z.0) (λ _ _ _ _. tt)
+
+abbrev name : StarPlan
+name = prefix star value mark (followed star value word_code project.tree-NodeId
+    (leaf word_code project.tree-NodeId parse-lambda-param_no_default free)
+    (λ x. keywords star value (λ _ q. finish (some x) q.items)))
+
+abbrev unnamed : StarPlan
+unnamed = paired star value mark comma
+    (keywords star value (λ p q. advanced star value p (finish none q.items)))
+
+abbrev pub NamedInput : Domain
+NamedInput = name.1
+
+abbrev pub BareInput : Domain
+BareInput = unnamed.1
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) where
+  abbrev pub Named : StepStar → Type 0
+  Named = Claim star value named NamedInput xs old new i d
+
+  pub lambda_name_model : (r : StepStar) → name.2 xs old new i d r → Named r
+  lambda_name_model = prove star value named name (λ j src s p b. named_eq src s p b j) xs old new i d
+
+  abbrev pub Bare : StepStar → Type 0
+  Bare = Claim star value bare BareInput xs old new i d
+
+  pub lambda_bare_model : (r : StepStar) → unnamed.2 xs old new i d r → Bare r
+  lambda_bare_model = prove star value bare unnamed (λ j src s p b. bare_eq src s p b j) xs old new i d

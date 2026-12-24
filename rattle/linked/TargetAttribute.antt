@@ -16,7 +16,7 @@ use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use state_code, update, follow, step, step_code, match_code, NativeStep, Finish, Step
 from Rattle.seedbed_python.specs.ChildNode use Rule, Exact, Call, Post, Hit, Found, Act, wrap, apply_call
-from Rattle.seedbed_python.specs.ColdMemo use Ready
+from Rattle.seedbed_python.specs.TargetStart use Seed
 from Rattle.seedbed_python.specs.Constants use offset
 from Rattle.seedbed_python.specs.Dotted use more
 from Rattle.seedbed_python.specs.Items use access, vector_item
@@ -113,10 +113,10 @@ field positive k ctx context f eq xs old new i d r h src s p b bytes st pos budg
     (result.0, ap (λ g. g src s p b) eq ∙ result.1, result.2)
 
 abbrev pub Primary : Evidence
-Primary xs old new i d r = Ready old i d key → Exact t_primary-attribute xs old new i d r
+Primary xs old new i d r = Seed xs old i d → Exact t_primary-attribute xs old new i d r
 
 pub primary_attribute : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    (Ready old i d key → Call parse_t_primary xs old new i d r (Tail true rt.tree-ExprContext.Load new i d r)) →
+    (Seed xs old i d → Call parse_t_primary xs old new i d r (Tail true rt.tree-ExprContext.Load new i d r)) →
     Primary xs old new i d r
 primary_attribute xs old new i d r h ready = field true load rt.tree-ExprContext.Load refl t_primary-attribute
     (λ l src s p b. t_primary-attribute-eq_def src s p b l) xs old new i d r (h ready)

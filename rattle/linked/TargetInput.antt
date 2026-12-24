@@ -30,23 +30,23 @@ abbrev pub elements : ℕ → Family → Domain
 elements zero v = λ xs old i d. Ready old i d star_key
 elements (suc n) v = v.2
 
-abbrev series : Spec → Domain → Domain
+abbrev pub series : Spec → Domain → Domain
 series g F xs old i d = F xs old i d × ((mid : Parser) (h : Hit) →
     Exact g.0 xs old mid i d (Ok (Some h)) → Rest (using g F) xs mid h.end d)
 
 abbrev pub targets : Domain → Domain
 targets S = descend (before single-star-target S (series target S))
 
-abbrev tuple : Domain → Domain
+abbrev pub tuple : Domain → Domain
 tuple S = descend (λ xs old i d. series target S xs old i d × ((mid : Parser) →
     Model vector values star_targets_several xs old mid i d (Ok None) → S xs mid i d))
 
-abbrev writing : Domain → Domain → Domain
+abbrev pub writing : Domain → Domain → Domain
 writing W S = descend (λ xs old i d. ¬ Has old.tokens i rt.Name →
     before parenthesized_target (open_at rt.Lpar W)
       (before tuple-target (open_at rt.Lpar (tuple S)) (open_at rt.Lsqb (descend (series target S)))) xs old i d)
 
-abbrev removal : Domain → Domain
+abbrev pub removal : Domain → Domain
 removal D =
     let items = descend (series deleting D) in
     descend (λ xs old i d. ¬ Has old.tokens i rt.Name →
