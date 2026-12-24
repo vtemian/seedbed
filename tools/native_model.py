@@ -5026,10 +5026,14 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
           witnesses=("any_joined.result", "any_joined.ensures.model"), evidence=facts)
 
 
+def piece_domain(kind, middle=False):
+    return "Replacement", "formatted" if kind == "f" else "middle_t" if middle else "format_t"
+
+
 def string_pieces(target):
-    def link_piece(name, model, proof, facts, label="model"):
+    def link_piece(name, model, proof, facts, label="model", domain=None):
         paths(target, "parser/string", name, pattern_signature(name), "StringPieces", model, proof,
-              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label=label)
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts, label=label, domain=domain)
 
     formatted = "parse_fstring_replacement_field"
     interpolation = "parse_tstring_replacement_field"
@@ -5048,21 +5052,31 @@ def string_pieces(target):
     def guarded(cases):
         return {key: f"(λ ready. {term})" for key, term in native_choices.descending(cases).items()}
 
-    budget = "(ready known.in_ok-budget.field-0 (grind default_tactic))"
+    def selected(name, selector, bound):
+        call = f"known.{name}" + ("-found" if bound else "")
+        state = f"known.borrow-{name}.new" if bound else "known.args.state.new"
+        return f"""(replacement.choose_{selector} known.args.source.now known.args.state.old {state}
+            known.args.pos known.in_ok-budget.field-0 {call}.result
+            (λ base. ({call}.ensures.opening base).0) {call}.ensures.model level
+            (ready known.in_ok-budget.field-0 (grind default_tactic)))"""
+
     constant = f"""inl ({seen}, (grind only (known.at.ensures.bound, known.if-not-at.is),
             known.add_constant.ensures.model))"""
     missing = f"inr ({seen}, (grind default_tactic))"
     test = "grind only (known.at.ensures.value, known.if-at.is)"
     for kind, field, spec in (("f", formatted, formatted), ("t", interpolation, nested)):
-        start = f"(known.{field}-found.ensures.opening {budget}).0"
+        start = selected(field, kind, True)
         cases = choice_evidence(field, constant, start)
         cases["-then-not-at"] = choice_evidence(field, missing, start)[""]
-        link_piece(f"parse_{kind}string_middle", kind.upper() + "Middle", f"{kind}_middle_model", guarded(cases))
+        link_piece(f"parse_{kind}string_middle", kind.upper() + "Middle", f"{kind}_middle_model",
+                   guarded(cases), domain=piece_domain(kind, middle=True))
+        fallback = selected(spec, "f" if kind == "f" else "inner", False)
         cases = {
             "-then-at": f"inl ({test}, (known.at.ensures.bound known.if-at.is, known.add_constant.ensures.model))",
-            "": f"inr ({test}, (known.{spec}.ensures.opening {budget}).0)",
+            "": f"inr ({test}, {fallback})",
         }
-        link_piece(f"parse_{kind}string_format_spec", kind.upper() + "Format", f"{kind}_format_model", guarded(cases))
+        link_piece(f"parse_{kind}string_format_spec", kind.upper() + "Format", f"{kind}_format_model",
+                   guarded(cases), domain=piece_domain(kind))
 
 
 def piece_runs(target):
@@ -5919,7 +5933,7 @@ def string_display(target):
         for status, tag in (("err", "Err"), ("ok", "Ok")):
             field = f"known.in_{status}-sequence"
             call = prefix + f"""({tag} {field}.field-0),
-            grind only (known.new.ensures.value, {field}.is, known.{child}-sequence.ensures.model (ready ({seen}))), """
+            grind only (known.new.ensures.value, {field}.is, known.{child}-sequence.ensures.model level (ready ({seen}))), """
             if status == "err":
                 cases["-in_err-sequence"] = call + "(refl, known.end-state))))"
         cases["-then-not-at-2"] = call + f"inr ({close}, known.no_match-then-not-at.ensures.value, known.end-state))))"
@@ -5938,10 +5952,12 @@ def string_display(target):
         if name == "parse_fstring":
             cases = native_choices.descending(cases)
         paths(target, "parser/string", name, pattern_signature(name), "StringDisplay", model, proof,
-              tuple(key for key in cases if key), MEMO_ARGS[:-1], recursive=True, evidence=cases)
+              tuple(key for key in cases if key), MEMO_ARGS[:-1], recursive=True, evidence=cases,
+              domain=piece_domain("f" if name == "parse_fstring" else "t", middle=True))
     paths(target, "parser/string", "parse_tstring", pattern_signature("parse_tstring"), "StringDisplay",
           "Template", "template_display_model", ("-in_err-budget",), MEMO_ARGS[:-1], recursive=True,
-          evidence=depth_evidence("tstring_raw"))
+          evidence=depth_evidence("tstring_raw", "known.tstring_raw.ensures.model level"),
+          domain=piece_domain("t", middle=True))
 
 
 def full_format(target):
@@ -5953,7 +5969,7 @@ def full_format(target):
         def sequence(status, tag, tail):
             field = f"known.in_{status}-sequence"
             return f"""(λ ready. inl ({seen}, (known.borrow-{child}.new, ({tag} {field}.field-0),
-            grind only (known.new.ensures.value, {field}.is, known.{child}-sequence.ensures.model (ready ({seen}))),
+            grind only (known.new.ensures.value, {field}.is, known.{child}-sequence.ensures.model level (ready ({seen}))),
             {tail})))"""
 
         def finish(branch):
@@ -5991,7 +6007,8 @@ def full_format(target):
         cases = native_choices.descending(cases)
         name = f"parse_{kind}string_full_format_spec"
         paths(target, "parser/string", name, pattern_signature(name), "FullFormat", model, f"full_{kind}_model",
-              tuple(key for key in cases if key), MEMO_ARGS[:-1], recursive=True, evidence=cases)
+              tuple(key for key in cases if key), MEMO_ARGS[:-1], recursive=True, evidence=cases,
+              domain=piece_domain(kind))
 
 
 def field_info(target):
@@ -6098,8 +6115,8 @@ def build_fields(target):
 
 
 def replacement_fields(target):
-    def optional(name, n, params, cases):
-        start = f"""(known.borrow-{name}.new, known.{name}-found.result, known.{name}-found.ensures.model, """
+    def optional(name, n, params, cases, argument=""):
+        start = f"""(known.borrow-{name}.new, known.{name}-found.result, known.{name}-found.ensures.model{argument}, """
         failed = f"known.in_err-found-{n}"
         result = {f"-in_err-found-{n}": start + f"inl ({failed}.field-0, {failed}.is, refl, known.end-state))"}
         ok = f"known.in_ok-found-{n}"
@@ -6126,7 +6143,7 @@ def replacement_fields(target):
             "-then-not-at-2": f"inr ({closing}, known.no_match-then-not-at.ensures.value, known.end-state)",
             "": f"inl ({closing}, {finish})",
         }
-        spec = optional(f"parse_{kind}string_full_format_spec", 3, "z fmt", cases)
+        spec = optional(f"parse_{kind}string_full_format_spec", 3, "z fmt", cases, " level")
         conversion = optional("parse_fstring_conversion", 2, "c conv", spec)
         debug = {suffix: f"""(λ x value e end. (known.at-debug.result, known.optional-after_equal.result,
           known.at-debug.ensures.model, known.optional-after_equal.ensures.model, {term}))"""
@@ -6138,7 +6155,8 @@ def replacement_fields(target):
         paths_by_key["-then-not-at"] = "(λ p pos. inr (grind default_tactic))"
         facts = native_choices.descending(paths_by_key)
         paths(target, "parser/string", name, pattern_signature(name), "Replacement", model, proof,
-              tuple(key for key in facts if key), MEMO_ARGS[:-1], recursive=True, evidence=facts)
+              tuple(key for key in facts if key), MEMO_ARGS[:-1], recursive=True, evidence=facts,
+              domain=piece_domain(kind))
 
 
 def string_node(target):

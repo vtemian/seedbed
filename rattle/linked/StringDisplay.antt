@@ -42,7 +42,7 @@ from Rattle.seedbed_python.specs.SingleNode use Cases, select, read, scan
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Passed, attempt, chain, with_value
 from Rattle.seedbed_python.specs.Stopped use Bytes
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
-from Rattle.seedbed_python.specs.StringPieces use Input, f_middle, t_middle
+from Rattle.seedbed_python.specs.StringPieces use f_middle, t_middle
 from Rattle.seedbed_python.specs.TokenChoice use choose
 from RattleGenerated.Prelude use List, Ok, Err, Some
 from native.List use get_elem?, get_elem?-eq-none
@@ -139,33 +139,33 @@ mod _ (tail : Tail) (opening : model.TokenKind) (loop : Program) (P : Domain) wh
 abbrev display : Kind → model.TokenKind → model.TokenKind → Program → Domain → Node
 display k stop = sequence (close k stop, End k stop, complete k stop)
 
-abbrev f : Node
-f = depth word_code project.tree-NodeId (display joined fe fs f_middle Input)
+abbrev pub f : Domain → Node
+f P = depth word_code project.tree-NodeId (display joined fe fs f_middle P)
 
-abbrev t : Node
-t = display template te ts t_middle Input
+abbrev pub t : Domain → Node
+t P = display template te ts t_middle P
 
-abbrev parsed : Node
-parsed = depth word_code project.tree-NodeId (leaf word_code project.tree-NodeId tstring-raw t.1)
+abbrev pub parsed : Domain → Node
+parsed P = depth word_code project.tree-NodeId (leaf word_code project.tree-NodeId tstring-raw (t P).1)
 
-abbrev pub Formatted : Evidence
-Formatted = Claim word_code project.tree-NodeId parse-fstring f.1
+abbrev pub Formatted : Domain → Evidence
+Formatted P = Claim word_code project.tree-NodeId parse-fstring (f P).1
 
-abbrev pub RawTemplate : Evidence
-RawTemplate = Claim word_code project.tree-NodeId tstring-raw t.1
+abbrev pub RawTemplate : Domain → Evidence
+RawTemplate P = Claim word_code project.tree-NodeId tstring-raw (t P).1
 
-abbrev pub Template : Evidence
-Template = Claim word_code project.tree-NodeId parse-tstring parsed.1
+abbrev pub Template : Domain → Evidence
+Template P = Claim word_code project.tree-NodeId parse-tstring (parsed P).1
 
 mod _ (g : Node) (E : Evidence) where
   abbrev Compare : Type 0
   Compare = (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) → g.2 xs old new i d r → E xs old new i d r
 
-pub formatted_model : Compare f Formatted
-formatted_model = prove word_code project.tree-NodeId parse-fstring f parse-fstring-eq
+pub formatted_model : (P : Domain) → Compare (f P) (Formatted P)
+formatted_model P = prove word_code project.tree-NodeId parse-fstring (f P) parse-fstring-eq
 
-pub raw_template_model : Compare t RawTemplate
-raw_template_model = prove word_code project.tree-NodeId tstring-raw t tstring-raw-eq
+pub raw_template_model : (P : Domain) → Compare (t P) (RawTemplate P)
+raw_template_model P = prove word_code project.tree-NodeId tstring-raw (t P) tstring-raw-eq
 
-pub template_display_model : Compare parsed Template
-template_display_model = prove word_code project.tree-NodeId parse-tstring parsed parse-tstring-eq
+pub template_display_model : (P : Domain) → Compare (parsed P) (Template P)
+template_display_model P = prove word_code project.tree-NodeId parse-tstring (parsed P) parse-tstring-eq

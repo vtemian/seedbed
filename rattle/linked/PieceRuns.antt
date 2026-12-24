@@ -5,30 +5,14 @@ from Rattle.seedbed_python.specs.Actions use NativeStep
 from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
 from Rattle.seedbed_python.specs.ChildNode use Hit
-from Rattle.seedbed_python.specs.Guarded use Claim
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
 use Rattle.seedbed_python.specs.NodeRun as run
 from Rattle.seedbed_python.specs.Repeat use Exit
 from Rattle.seedbed_python.specs.RepeatStep use Program
-from Rattle.seedbed_python.specs.StringPieces use Input, f_middle, t_middle, f_format, t_format
+from Rattle.seedbed_python.specs.Replacement use formatted, middle_t, format_t
+use Rattle.seedbed_python.specs.StringPieces as piece
 from RattleGenerated.Prelude use Ok, Some, List, length, ◌++◌, ◌∷◌, []
 from std.Path use ◌≡◌
-
-mod _ (k : Program) where
-  abbrev Begin : Type 0
-  Begin = (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) → run.Track k Input xs old d seed old seed
-
-  abbrev Keep : Type 0
-  Keep = (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) (mid : Parser) (q : Seq) (new : Parser) (found : NativeStep) →
-      run.Track k Input xs old d seed mid q → Claim word_code project.tree-NodeId k.0 Input xs mid new q.end d found →
-      (h : Hit) (items : Nodes) → found ≡ Ok (Some h) →
-      q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
-      run.Track k Input xs old d seed new (record { items = items; end = h.end })
-
-  abbrev End : Type 0
-  End = (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq)
-      (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (found : NativeStep) →
-      run.Track k Input xs old d seed mid q → Claim word_code project.tree-NodeId k.0 Input xs mid after q.end d found →
-      new ≡ after → ((v : NativeStep) × (found ≡ v) × Exit q v out) → run.Repeat k Input xs old d seed new out
 
 abbrev Invariant : Type 1
 Invariant = List ℕ → Parser → ℕ → Seq → Parser → Seq → Type 0
@@ -36,62 +20,114 @@ Invariant = List ℕ → Parser → ℕ → Seq → Parser → Seq → Type 0
 abbrev Result : Type 1
 Result = List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
 
+abbrev Loop : Type 1
+Loop = Program × (ℕ → Domain)
+
+abbrev f_middle : Loop
+f_middle = (piece.f_middle, formatted)
+
+abbrev t_middle : Loop
+t_middle = (piece.t_middle, middle_t)
+
+abbrev f_format : Loop
+f_format = (piece.f_format, formatted)
+
+abbrev t_format : Loop
+t_format = (piece.t_format, format_t)
+
+mod _ (k : Loop) where
+  abbrev Track : Invariant
+  Track xs old d seed mid q = (n : ℕ) → run.Track k.0 (k.1 n) xs old d seed mid q
+
+  abbrev Repeat : Result
+  Repeat xs old d seed new out = (n : ℕ) → run.Repeat k.0 (k.1 n) xs old d seed new out
+
+  abbrev Item : List ℕ → Parser → Parser → ℕ → ℕ → NativeStep → Type 0
+  Item xs mid new i d r = (n : ℕ) → Claim word_code project.tree-NodeId k.0.0 (k.1 n) xs mid new i d r
+
+  abbrev Begin : Type 0
+  Begin = (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) → Track xs old d seed old seed
+
+  begin : Begin
+  begin xs old d seed n = run.begin_run k.0 (k.1 n) xs old d seed
+
+  abbrev Keep : Type 0
+  Keep = (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) (mid : Parser) (q : Seq) (new : Parser) (found : NativeStep) →
+      Track xs old d seed mid q → Item xs mid new q.end d found →
+      (h : Hit) (items : Nodes) → found ≡ Ok (Some h) →
+      q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
+      Track xs old d seed new (record { items = items; end = h.end })
+
+  keep : Keep
+  keep xs old d seed mid q new found inv child h items ok more pushed room n =
+      run.keep_run k.0 (k.1 n) xs old d seed mid q new found (inv n) (child n) h items ok more pushed room
+
+  abbrev End : Type 0
+  End = (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq)
+      (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (found : NativeStep) →
+      Track xs old d seed mid q → Item xs mid after q.end d found →
+      new ≡ after → ((v : NativeStep) × (found ≡ v) × Exit q v out) → Repeat xs old d seed new out
+
+  finish : End
+  finish xs old d seed new out mid q after found inv child final exit n =
+      run.end_run k.0 (k.1 n) xs old d seed new out mid q after found (inv n) (child n) final exit
+
 abbrev pub TrackFMiddle : Invariant
-TrackFMiddle = run.Track f_middle Input
+TrackFMiddle = Track f_middle
 
 abbrev pub RepeatFMiddle : Result
-RepeatFMiddle = run.Repeat f_middle Input
+RepeatFMiddle = Repeat f_middle
 
 pub begin_f_middle : Begin f_middle
-begin_f_middle = run.begin_run f_middle Input
+begin_f_middle = begin f_middle
 
 pub keep_f_middle : Keep f_middle
-keep_f_middle = run.keep_run f_middle Input
+keep_f_middle = keep f_middle
 
 pub end_f_middle : End f_middle
-end_f_middle = run.end_run f_middle Input
+end_f_middle = finish f_middle
 
 abbrev pub TrackTMiddle : Invariant
-TrackTMiddle = run.Track t_middle Input
+TrackTMiddle = Track t_middle
 
 abbrev pub RepeatTMiddle : Result
-RepeatTMiddle = run.Repeat t_middle Input
+RepeatTMiddle = Repeat t_middle
 
 pub begin_t_middle : Begin t_middle
-begin_t_middle = run.begin_run t_middle Input
+begin_t_middle = begin t_middle
 
 pub keep_t_middle : Keep t_middle
-keep_t_middle = run.keep_run t_middle Input
+keep_t_middle = keep t_middle
 
 pub end_t_middle : End t_middle
-end_t_middle = run.end_run t_middle Input
+end_t_middle = finish t_middle
 
 abbrev pub TrackFFormat : Invariant
-TrackFFormat = run.Track f_format Input
+TrackFFormat = Track f_format
 
 abbrev pub RepeatFFormat : Result
-RepeatFFormat = run.Repeat f_format Input
+RepeatFFormat = Repeat f_format
 
 pub begin_f_format : Begin f_format
-begin_f_format = run.begin_run f_format Input
+begin_f_format = begin f_format
 
 pub keep_f_format : Keep f_format
-keep_f_format = run.keep_run f_format Input
+keep_f_format = keep f_format
 
 pub end_f_format : End f_format
-end_f_format = run.end_run f_format Input
+end_f_format = finish f_format
 
 abbrev pub TrackTFormat : Invariant
-TrackTFormat = run.Track t_format Input
+TrackTFormat = Track t_format
 
 abbrev pub RepeatTFormat : Result
-RepeatTFormat = run.Repeat t_format Input
+RepeatTFormat = Repeat t_format
 
 pub begin_t_format : Begin t_format
-begin_t_format = run.begin_run t_format Input
+begin_t_format = begin t_format
 
 pub keep_t_format : Keep t_format
-keep_t_format = run.keep_run t_format Input
+keep_t_format = keep t_format
 
 pub end_t_format : End t_format
-end_t_format = run.end_run t_format Input
+end_t_format = finish t_format

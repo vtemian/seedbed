@@ -3736,10 +3736,15 @@ class ImplementationLinks(unittest.TestCase):
                 return proof.split(rule + "-clause-model known =", 1)[1].split("\n\n", 1)[0]
 
             self.assertIn(f"known.{field}-found.ensures.opening", body(middle))
+            self.assertIn(f"replacement.choose_{kind}", body(middle))
+            self.assertIn(f"known.{field}-found.ensures.model level", body(middle))
             self.assertIn("known.add_constant.ensures.model", body(middle))
             self.assertNotIn("known.add_constant", body(middle + "-in-Some"))
             self.assertIn("known.add_constant.ensures.model", body(format_spec + "-then-at"))
             self.assertIn(f"known.{spec}.ensures.opening", body(format_spec))
+            selector = "f" if kind == "f" else "inner"
+            self.assertIn(f"replacement.choose_{selector}", body(format_spec))
+            self.assertIn(f"known.{spec}.ensures.model level", body(format_spec))
             self.assertNotIn(f"known.{spec}.ensures.opening", body(format_spec + "-then-at"))
         self.assertEqual(proof.count("replacement_field-returns-then-not-at-clause-opening known ="), 3)
 
@@ -4109,14 +4114,14 @@ class ImplementationLinks(unittest.TestCase):
         for name, child in (("parse_fstring", "repeat_fstring_middle"), ("tstring_raw", "repeat_tstring_middle")):
             prefix = f"parser-string-{name}-returns"
             failure = proof.split(f"{prefix}-in_err-values-clause-model known = ")[1].split("\n\n")[0]
-            self.assertIn(f"known.{child}-sequence.ensures.model", failure)
+            self.assertIn(f"known.{child}-sequence.ensures.model level", failure)
             self.assertIn("known.prefix_has-raw.ensures.model", failure)
             self.assertIn("known.joined_values-values.ensures.model", failure)
             self.assertNotIn("known.add_list-list", failure)
             done = proof.split(f"{prefix}-clause-model known = ")[1].split("\n\n")[0]
             self.assertIn("known.add_list-list.ensures.model", done)
             self.assertIn("known.finish.ensures.model", done)
-        self.assertIn("known.tstring_raw.ensures.model", proof)
+        self.assertIn("known.tstring_raw.ensures.model level", proof)
 
 
     def test_format_specs_share_the_piece_threshold_and_thread_the_folded_items(self):
@@ -4130,6 +4135,8 @@ class ImplementationLinks(unittest.TestCase):
         for kind in ("f", "t"):
             prefix = f"parser-string-parse_{kind}string_full_format_spec-returns"
             literal = proof.split(f"{prefix}-then-text_pieces-ge2-clause-model known = ")[1].split("\n\n")[0]
+            child = "repeat_format_spec" if kind == "f" else "repeat_tstring_format_spec"
+            self.assertIn(f"known.{child}-sequence.ensures.model level", literal)
             self.assertIn("known.node_range-range.ensures.model", literal)
             self.assertIn("known.add_literal-node.ensures.model.0", literal)
             self.assertNotIn("known.joined_values-nodes", literal)
@@ -4205,7 +4212,7 @@ class ImplementationLinks(unittest.TestCase):
             full = proof.split(f"{prefix}-clause-model known = ")[1].split("\n\n")[0]
             self.assertIn("known.parse_annotated_rhs-found.ensures.emission", full)
             self.assertIn("known.parse_fstring_conversion-found.ensures.model", full)
-            self.assertIn(f"known.parse_{rule[0]}string_full_format_spec-found.ensures.model", full)
+            self.assertIn(f"known.parse_{rule[0]}string_full_format_spec-found.ensures.model level", full)
             self.assertEqual("known.interpolation_text.ensures.model" in full, rule == "tstring")
             self.assertEqual("known.build_field.ensures.model" in full, rule != "tstring")
 

@@ -30,7 +30,7 @@ from Rattle.seedbed_python.specs.Guarded use Domain, Claim, Node, prove, depth
 from Rattle.seedbed_python.specs.ItemJoin use joined, After, fold, compare_fold
 from Rattle.seedbed_python.specs.Lists use Add
 from Rattle.seedbed_python.specs.Ordered use Evidence
-from Rattle.seedbed_python.specs.StringPieces use Input, f_format, t_format
+from Rattle.seedbed_python.specs.StringPieces use f_format, t_format
 from Rattle.seedbed_python.specs.RepeatStep use Program
 from Rattle.seedbed_python.specs.Results use Word
 from Rattle.seedbed_python.specs.Setup use nil
@@ -129,22 +129,22 @@ complete xs mid new i r v h src p q s bytes pos seq same =
 abbrev pub plan : Program → Domain → Node
 plan k P = depth word_code project.tree-NodeId (sequence (finish, End, complete) colon k P)
 
-abbrev pub Formatted : Evidence
-Formatted = Claim word_code project.tree-NodeId parse-fstring_full_format_spec (plan f_format Input).1
+abbrev pub Formatted : Domain → Evidence
+Formatted P = Claim word_code project.tree-NodeId parse-fstring_full_format_spec (plan f_format P).1
 
-abbrev pub Template : Evidence
-Template = Claim word_code project.tree-NodeId parse-tstring_full_format_spec (plan t_format Input).1
+abbrev pub Template : Domain → Evidence
+Template P = Claim word_code project.tree-NodeId parse-tstring_full_format_spec (plan t_format P).1
 
 mod _ (g : Node) (E : Evidence) where
   abbrev Compare : Type 0
   Compare = (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) → g.2 xs old new i d r → E xs old new i d r
 
-pub full_f_model : Compare (plan f_format Input) Formatted
+pub full_f_model : (P : Domain) → Compare (plan f_format P) (Formatted P)
 unfolding Add Finish
-full_f_model = prove word_code project.tree-NodeId parse-fstring_full_format_spec (plan f_format Input)
+full_f_model P = prove word_code project.tree-NodeId parse-fstring_full_format_spec (plan f_format P)
     parse-fstring_full_format_spec_eq
 
-pub full_t_model : Compare (plan t_format Input) Template
+pub full_t_model : (P : Domain) → Compare (plan t_format P) (Template P)
 unfolding Add Finish
-full_t_model = prove word_code project.tree-NodeId parse-tstring_full_format_spec (plan t_format Input)
+full_t_model P = prove word_code project.tree-NodeId parse-tstring_full_format_spec (plan t_format P)
     parse-tstring_full_format_spec_eq

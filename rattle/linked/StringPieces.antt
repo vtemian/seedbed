@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from Prim.Native.Nat use ℕ
 from ml.Proofs.Parser.FstringFieldBody use parse-fstring_replacement_field-eq
 from ml.Proofs.Parser.FstringSpecs use parse-fstring_middle_eq, parse-fstring-format_spec_eq
 from ml.Proofs.Parser.TstringFieldBody use parse-tstring_replacement_field-eq
@@ -87,37 +87,34 @@ middle f k = depth (alt f (token k (constant str) stop))
 abbrev format : Rule → model.TokenKind → Plan
 format f k = depth (token k (constant str) (leaf f))
 
-abbrev pub Input : Domain
-Input xs old i d = (n : ℕ) → n + 1 ≡ d → 0 < n → ¬ Has old.tokens i rt.Lbrace
-
-mod _ (f : Rule) (g : Plan) where
+mod _ (P : Domain) (f : Rule) (g : Plan) where
   abbrev Compare : Type 0
   Compare = (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-      (Input xs old i d → g.1 xs old new i d r) → Claim word_code project.tree-NodeId f Input xs old new i d r
+      (P xs old i d → g.1 xs old new i d r) → Claim word_code project.tree-NodeId f P xs old new i d r
 
   compare : f ≡ g.0 → Compare
   compare eq xs old new i d r h ready = prove f g eq xs old new i d r (h ready)
 
-abbrev pub FMiddle : Evidence
-FMiddle = Claim word_code project.tree-NodeId parse-fstring_middle Input
+abbrev pub FMiddle : Domain → Evidence
+FMiddle P = Claim word_code project.tree-NodeId parse-fstring_middle P
 
-abbrev pub TMiddle : Evidence
-TMiddle = Claim word_code project.tree-NodeId parse-tstring_middle Input
+abbrev pub TMiddle : Domain → Evidence
+TMiddle P = Claim word_code project.tree-NodeId parse-tstring_middle P
 
-abbrev pub FFormat : Evidence
-FFormat = Claim word_code project.tree-NodeId parse-fstring-format_spec Input
+abbrev pub FFormat : Domain → Evidence
+FFormat P = Claim word_code project.tree-NodeId parse-fstring-format_spec P
 
-abbrev pub TFormat : Evidence
-TFormat = Claim word_code project.tree-NodeId parse-tstring-format_spec Input
+abbrev pub TFormat : Domain → Evidence
+TFormat P = Claim word_code project.tree-NodeId parse-tstring-format_spec P
 
-pub f_middle_model : Compare parse-fstring_middle (middle field fm)
-f_middle_model = compare parse-fstring_middle (middle field fm) parse-fstring_middle_eq
+pub f_middle_model : (P : Domain) → Compare P parse-fstring_middle (middle field fm)
+f_middle_model P = compare P parse-fstring_middle (middle field fm) parse-fstring_middle_eq
 
-pub t_middle_model : Compare parse-tstring_middle (middle interpolation tm)
-t_middle_model = compare parse-tstring_middle (middle interpolation tm) parse-tstring_middle_eq
+pub t_middle_model : (P : Domain) → Compare P parse-tstring_middle (middle interpolation tm)
+t_middle_model P = compare P parse-tstring_middle (middle interpolation tm) parse-tstring_middle_eq
 
-pub f_format_model : Compare parse-fstring-format_spec (format field fm)
-f_format_model = compare parse-fstring-format_spec (format field fm) parse-fstring-format_spec_eq
+pub f_format_model : (P : Domain) → Compare P parse-fstring-format_spec (format field fm)
+f_format_model P = compare P parse-fstring-format_spec (format field fm) parse-fstring-format_spec_eq
 
-pub t_format_model : Compare parse-tstring-format_spec (format nested tm)
-t_format_model = compare parse-tstring-format_spec (format nested tm) parse-tstring-format_spec_eq
+pub t_format_model : (P : Domain) → Compare P parse-tstring-format_spec (format nested tm)
+t_format_model P = compare P parse-tstring-format_spec (format nested tm) parse-tstring-format_spec_eq

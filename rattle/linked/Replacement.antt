@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌
 from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind
 from ml.Base.Data use Bool, Bool-coded, true, false
 from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some
@@ -28,9 +28,10 @@ from Rattle.seedbed_python.specs.KeywordRules use miss
 from Rattle.seedbed_python.specs.Lookahead use At, Optional
 from Rattle.seedbed_python.specs.NameActions use Conversion
 from Rattle.seedbed_python.specs.NodeText use Interpolation as Text
+from Rattle.seedbed_python.specs.Opening use Condition
 from Rattle.seedbed_python.specs.OptionalChild use optional
 from Rattle.seedbed_python.specs.Ordered use Evidence
-from Rattle.seedbed_python.specs.StringPieces use Input, f_format, t_format
+from Rattle.seedbed_python.specs.StringPieces use f_format, t_format
 from Rattle.seedbed_python.specs.Results use Word
 from Rattle.seedbed_python.specs.Series use capture, followed, prefix
 from Rattle.seedbed_python.specs.SingleNode use Cases, select
@@ -135,24 +136,64 @@ t P = plan true (spec P)
 abbrev pub inner : Domain → Node
 inner P = plan false (spec P)
 
-abbrev pub Formatted : Evidence
-Formatted = Claim word_code project.tree-NodeId field (f Input).1
+abbrev pub Formatted : Domain → Evidence
+Formatted P = Claim word_code project.tree-NodeId field (f P).1
 
-abbrev pub Interpolation : Evidence
-Interpolation = Claim word_code project.tree-NodeId interpolation (t Input).1
+abbrev pub Interpolation : Domain → Evidence
+Interpolation P = Claim word_code project.tree-NodeId interpolation (t P).1
 
-abbrev pub Nested : Evidence
-Nested = Claim word_code project.tree-NodeId nested (inner Input).1
+abbrev pub Nested : Domain → Evidence
+Nested P = Claim word_code project.tree-NodeId nested (inner P).1
 
 mod _ (g : Node) (E : Evidence) where
   abbrev Compare : Type 0
   Compare = (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) → g.2 xs old new i d r → E xs old new i d r
 
-pub replacement_model : Compare (f Input) Formatted
-replacement_model = prove word_code project.tree-NodeId field (f Input) parse-fstring_replacement_field-eq
+pub replacement_model : (P : Domain) → Compare (f P) (Formatted P)
+replacement_model P = prove word_code project.tree-NodeId field (f P) parse-fstring_replacement_field-eq
 
-pub interpolation_field_model : Compare (t Input) Interpolation
-interpolation_field_model = prove word_code project.tree-NodeId interpolation (t Input) parse-tstring_replacement_field-eq
+pub interpolation_field_model : (P : Domain) → Compare (t P) (Interpolation P)
+interpolation_field_model P = prove word_code project.tree-NodeId interpolation (t P) parse-tstring_replacement_field-eq
 
-pub nested_format_model : Compare (inner Input) Nested
-nested_format_model = prove word_code project.tree-NodeId nested (inner Input) parse-tstring-format_spec_replacement_field-eq
+pub nested_format_model : (P : Domain) → Compare (inner P) (Nested P)
+nested_format_model P = prove word_code project.tree-NodeId nested (inner P) parse-tstring-format_spec_replacement_field-eq
+
+abbrev step : Domain → Domain
+step P xs old i d = (b : ℕ) → b + 1 ≡ d → P xs old i b
+
+abbrev layer : Rule → (Domain → Node) → ℕ → Domain
+layer rule g zero = Condition rule left
+layer rule g (suc n) = (g (step (layer rule g n))).1
+
+abbrev pub formatted : ℕ → Domain
+formatted n = step (layer field f n)
+
+abbrev pub format_t : ℕ → Domain
+format_t n = step (layer nested inner n)
+
+abbrev outer : ℕ → Domain
+outer zero = Condition interpolation left
+outer (suc n) = (t (format_t n)).1
+
+abbrev pub middle_t : ℕ → Domain
+middle_t n = step (outer n)
+
+mod _ (rule : Rule) (D : ℕ → Domain) where
+  abbrev Choice : Type 0
+  Choice = (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Claim word_code project.tree-NodeId rule (D zero) xs old new i d r →
+      ((n : ℕ) → Claim word_code project.tree-NodeId rule (D (suc n)) xs old new i d r) →
+      (n : ℕ) → Claim word_code project.tree-NodeId rule (D n) xs old new i d r
+
+  choose_layer : Choice
+  choose_layer xs old new i d r low high zero = low
+  choose_layer xs old new i d r low high (suc n) = high n
+
+pub choose_f : Choice field (layer field f)
+choose_f = choose_layer field (layer field f)
+
+pub choose_t : Choice interpolation outer
+choose_t = choose_layer interpolation outer
+
+pub choose_inner : Choice nested (layer nested inner)
+choose_inner = choose_layer nested (layer nested inner)

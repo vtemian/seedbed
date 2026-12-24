@@ -2873,14 +2873,13 @@ propagates the error or retries `parse_string` in the returned state.
 A successful retry requires a plain `String` token.
 
 `linked/StringPieces.antt` compares the middle and format rules of
-f-strings and t-strings when no replacement field can open at the
-remaining depth. A middle rule tries the field before the literal
-token. A format rule checks the literal first. A t-string format
-uses the nested replacement rule on a miss.
+f-strings and t-strings. A middle rule tries the field before the
+literal token. A format rule checks the literal first. A t-string
+format uses the nested replacement rule on a miss.
 
 `linked/PieceRuns.antt` compares the four corresponding loops. At
-each cursor reached by an advancing hit, the same opening condition
-applies to the next piece. A hit advances the sequence only if its
+each cursor reached by an advancing hit, the proof uses the same
+nesting index for the next piece. A hit advances the sequence only if its
 end is strictly larger. A miss or a nonadvancing hit leaves the sequence
 unchanged, and an error propagates the parser state at failure.
 
@@ -3026,6 +3025,13 @@ assuming their expression and format inputs. It keeps both optional
 results and their end positions. Only a top-level template field reads
 the original expression text. A replacement inside its format uses
 `build_field`, as in an f-string.
+
+The field proofs use a natural number to count available nesting
+levels. At zero, a piece must lack the budget or opening brace
+needed to enter a field. At a successor, the proof uses the field
+body and supplies the smaller index to its format loop. The index
+exists only in the proof. Expression inputs still need a witness
+for `parse_annotated_rhs` at each field that reaches it.
 
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
