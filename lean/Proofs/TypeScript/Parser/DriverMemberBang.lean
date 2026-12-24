@@ -52,7 +52,7 @@ private theorem Ready.angles_spec (h : p.Ready t) (recur : p.Recur) :
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨value, stop, tr, hit, ⟨span, items, rfl, rel⟩, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .type_arguments_in_expression) rfl h.bounds.2 hit
+    have progress := Full.Read.incremental_progress (r := .type_arguments_in_expression) rfl h.bounds.2 hit
     rw [rel.cursor] at progress
     rw [hit, rel.cursor]
     simp only [after_angle, Full.accessInstantiation]
@@ -75,10 +75,10 @@ theorem Ready.non_null_spec (h : p.Ready t) (recur : p.Recur) :
       p.sends (Full.accessBang p.source p.ctx p.site p.read p.cursor) next u ⦄ := by
   rw [Full.accessBang]
   unfold non_null
-  apply WP.spec_bind (scanner.scan_correct p.src p.left.span.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec p.src p.left.span.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
-  change specScan item = Initial.scan p.source p.cursor .normal p.ctx.mode at hs
+  change specScan item = Initial.Doc.Reader.scan ⟨p.ctx.mode, p.source.entry⟩ p.source.bytes p.cursor .normal at hs
   rw [← hs]
   cases item with
   | Err =>
@@ -86,7 +86,7 @@ theorem Ready.non_null_spec (h : p.Ready t) (recur : p.Recur) :
     apply Delivers.done
     exact ⟨h.ext, rfl⟩
   | Ok x =>
-    have scan : Initial.scan p.source p.cursor .normal p.ctx.mode = .ok (specToken x) := hs.symm
+    have scan : Initial.Doc.Reader.scan ⟨p.ctx.mode, p.source.entry⟩ p.source.bytes p.cursor .normal = .ok (specToken x) := hs.symm
     simp only [specScan, kind_ne, yield_expression.preceding_line_break_eq, Std.bind_ok,
       show (specToken x).kind = specTokenKind x.kind by rfl,
       show specTokenKind .Bang = .bang by rfl]
@@ -110,7 +110,7 @@ theorem Ready.non_null_spec (h : p.Ready t) (recur : p.Recur) :
       change specTokenKind x.kind ≠ .eof
       rw [bang]
       decide
-    have progress := Initial.scan_progress scan ne
+    have progress := reader.scan_progress scan ne
     step with trace.Trace.trace_push_spec t.log x h.ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]

@@ -15,20 +15,20 @@ inductive Chain (q : full.Request) : Step → List ChoiceRow → Prop where
       (jump : retry q next = ok tail) (path : Chain q tail rest) :
       Chain q (.Call (.Node k) q (.Retry q next)) ((k, label) :: rest)
 
-def chainReply (src : Source) (d : Nat) (ctx : Initial.Context) (owner : Rule)
+def chainReply (src : Full.Read.Input) (d : Nat) (ctx : Initial.Context) (owner : Rule)
     (pos : Nat) (rows : List ChoiceRow) : Initial.Reply Full.Node :=
   rows.foldr (fun row rest => Initial.choiceReply
     (Initial.markReply owner row.2 pos (nodeRun src d row.1 ctx pos)) rest) (.fail .miss)
 
-variable {src : Slice U8} {q : full.Request} {s : full.Parser} {ctx : Initial.Context}
+variable {src : reader.Input} {q : full.Request} {s : full.Parser} {ctx : Initial.Context}
   {step : Step} {rows : List ChoiceRow}
 
 theorem Children.node (ih : Children src q.depth.val) (k : rule.NodeRule)
     (plain : plainNode k = true) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) :
     enter src s q (.Node k) ⦃ next t => Delivers src q.depth.val (nodePost src s
-      (nodeRun (specSource src) q.depth.val k ctx q.pos.val)) next t ⦄ := by
-  have eligible : EntryContext (specSource src) s (rule.decode (.Node k)) q.context ctx := by
+      (nodeRun src.spec q.depth.val k ctx q.pos.val)) next t ⦄ := by
+  have eligible : EntryContext src.spec s (rule.decode (.Node k)) q.context ctx := by
     cases k <;> first | exact hc | contradiction
   apply WP.spec_mono (ih s q (.Node k) ctx rfl hm eligible h)
   rintro ⟨next, t⟩ go
@@ -44,7 +44,7 @@ theorem Chain.delivers (path : Chain q step rows) (owner : Rule)
     (ih : Children src q.depth.val) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) :
     Delivers src (q.depth.val + 1) (nodePost src s
-      (chainReply (specSource src) q.depth.val ctx owner q.pos.val rows)) step s := by
+      (chainReply src.spec q.depth.val ctx owner q.pos.val rows)) step s := by
   induction path generalizing s with
   | last plain =>
     simp only [chainReply, List.foldr, final_choice]

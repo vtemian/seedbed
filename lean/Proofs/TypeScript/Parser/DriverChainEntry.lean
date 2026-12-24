@@ -39,7 +39,7 @@ private theorem State.first_spec (p : State) (pos : Nat) (x : token.Token)
       all_goals rw [result]; rfl
   | Ok x' =>
     obtain ⟨a, _, tr, hit, ⟨first, rfl, rfl, action⟩, got⟩ := result
-    have progress := Full.incremental_progress (r := .optional_suffix) rfl bound hit
+    have progress := Full.Read.incremental_progress (r := .optional_suffix) rfl bound hit
     let c : full.Chain := ⟨question, first, alloc.vec.Vec.new _, first.stop⟩
     let v := Full.chainLead p.ctx (specToken x) a first.stop.val
     let firstTrace := Full.chainTrace pos (specToken x) first.stop.val tr
@@ -52,16 +52,16 @@ private theorem State.first_spec (p : State) (pos : Nat) (x : token.Token)
     rw [WP.spec_ok]
     exact ok
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k out => Delivers src (q.depth.val + 1)
-      (relatedPost (dispatch.ChainValue (specSource src)) s
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (relatedPost (dispatch.ChainValue src.spec) s
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           (q.depth.val + 1) .optional_chain ctx q.pos.val)) k out ⦄ := by
   rw [Full.run_incremental_optional_chain _ rfl, Full.chainEntry]
   unfold start
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -70,7 +70,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok x =>
-    have bounds := primary.scanned_bounds (x := x) hs.symm
+    have bounds := reader.scanned_bounds (x := x) hs.symm
     simp only [specScan, kind_ne, Std.bind_ok,
       show (specToken x).kind = specTokenKind x.kind by rfl,
       show specTokenKind .QuestionDot = .questionDot by rfl]
@@ -79,7 +79,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       simp only [ite_eq_right start, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left start, Bool.false_eq_true, ↓reduceIte, trace.Trace.checkpoint, Std.bind_ok]
-    have decode : full.decodeNode (specSource src) (full.decode (specSource src) s.nodes.val)
+    have decode : full.decodeNode src.spec (full.decode src.spec s.nodes.val)
         ⟨x.span, q.context, .QuestionDotToken⟩ =
         some (Full.Node.inContext ctx (specSpan x.span) .questionDotToken .nil) := by
       rw [full.decodeNode, ite_eq_left bounds, hc]

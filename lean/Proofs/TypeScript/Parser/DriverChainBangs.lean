@@ -26,7 +26,7 @@ theorem bangs_spec (z : Trail d) (fuel : Nat)
     (room : l.p.source.length - z.pos.val < fuel)
     (eq : l.step = Initial.prependReply z.tr
       (Full.bangsFrom l.p.source l.p.ctx l.p.read z.xs z.pos.val fuel)) :
-    member_loop z.u.mode l.p.src z.u.log (l.p.q z.pos) l.p.s.log.live l.c d.start.log.live z.bangs
+    member_loop z.u.mode l.p.src.src l.p.src.entry z.u.log (l.p.q z.pos) l.p.s.log.live l.c d.start.log.live z.bangs
       ⦃ k log => l.sends k { z.u with log } ⦄ := by
   induction fuel generalizing z with
   | zero => exact False.elim (Nat.not_lt_zero _ room)
@@ -34,10 +34,10 @@ theorem bangs_spec (z : Trail d) (fuel : Nat)
     have ext := l.ready.ext.trans (d.ext.trans z.grow)
     have mode := l.p.mode.trans (congrArg specMode ext.1.symm)
     rw [member_loop]
-    apply WP.spec_bind (scanner.scan_correct l.p.src z.pos .Normal z.u.mode)
+    apply WP.spec_bind (reader.scan_doc_spec l.p.src z.pos .Normal z.u.mode)
     intro item hs
     simp only [specGoal, ← mode] at hs
-    change specScan item = Initial.scan l.p.source z.pos.val .normal l.p.ctx.mode at hs
+    change specScan item = Initial.Doc.Reader.scan ⟨l.p.ctx.mode, l.p.source.entry⟩ l.p.source.bytes z.pos.val .normal at hs
     cases item with
     | Err e =>
       have bad : l.step = .fail (.lexical (specLexError e)) := by
@@ -46,7 +46,7 @@ theorem bangs_spec (z : Trail d) (fuel : Nat)
       simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨ext, l.failure (by intro bad; cases bad) bad⟩
     | Ok x =>
-      have scan : Initial.scan l.p.source z.pos.val .normal l.p.ctx.mode = .ok (specToken x) := hs.symm
+      have scan : Initial.Doc.Reader.scan ⟨l.p.ctx.mode, l.p.source.entry⟩ l.p.source.bytes z.pos.val .normal = .ok (specToken x) := hs.symm
       have kind : (specToken x).kind = specTokenKind x.kind := rfl
       simp only [kind_ne, yield_expression.preceding_line_break_eq, Std.bind_ok,
         show specTokenKind .Bang = .bang by rfl]
@@ -65,7 +65,7 @@ theorem bangs_spec (z : Trail d) (fuel : Nat)
         simp [Full.optionalBang, scan, kind, hk, line]
         rfl
       have progress : z.pos.val < x.span.stop.val ∧ x.span.stop.val ≤ l.p.source.length :=
-        Initial.scan_progress scan (by rw [kind, hk]; decide)
+        reader.scan_progress scan (by rw [kind, hk]; decide)
       step with trace.Trace.trace_push_spec z.u.log x z.grow.2.1 as ⟨r, log, hp⟩
       rcases hp with ⟨rfl, rfl, large⟩ | ⟨rfl, valid, _, tokens⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
@@ -87,7 +87,7 @@ theorem bangs_spec (z : Trail d) (fuel : Nat)
           rw [hb, List.map_append, List.map_singleton]
           exact (z.parts.grow grow.2.2.1).append (.cons ⟨rfl, rfl, progress.2⟩ progress.1 .nil),
         progress.2, by simp [tokens, z.seen, tr, Initial.Derivation.append]⟩
-      apply ih y (Full.access_remaining room progress.1 progress.2)
+      apply ih y (Full.access_remaining (src := l.p.source.bytes) room progress.1 progress.2)
       rw [eq, Full.bangsFrom_next hit progress.1, Full.prependReply_append]
 
 end Trail

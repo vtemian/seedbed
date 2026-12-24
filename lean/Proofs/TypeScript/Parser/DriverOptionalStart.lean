@@ -99,12 +99,12 @@ theorem Ready.call (h : p.Ready t)
 
 end Plan
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start s q ⦃ next => Delivers src (q.depth.val + 1)
-      (relatedPost (dispatch.AccessValue (specSource src)) s
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (relatedPost (dispatch.AccessValue src.spec) s
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           (q.depth.val + 1) .optional_suffix ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_optional_suffix _ rfl]
   let p : Plan := ⟨src, ⟨q, s.log.live, .First⟩, ctx, s, hm, hc, h, h32, ih⟩

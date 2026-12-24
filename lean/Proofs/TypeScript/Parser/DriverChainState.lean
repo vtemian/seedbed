@@ -7,7 +7,7 @@ namespace seedbed_typescript.parser.driver.chain
 open Spec.TypeScript
 
 structure State where
-  src : Slice U8
+  src : reader.Input
   s : full.Parser
   ctx : Initial.Context
   depth : Usize
@@ -18,8 +18,8 @@ structure State where
 
 namespace State
 
-abbrev source (p : State) := specSource p.src
-abbrev read (p : State) := Initial.run (Full.incremental Full.driverRules) p.source p.depth.val
+abbrev source (p : State) := p.src.spec
+abbrev read (p : State) := Full.Read.run (Full.incremental Full.driverRules) p.source p.depth.val
 abbrev q (p : State) (pos : Usize) : full.Request := ⟨pos, p.depth, full.project p.ctx⟩
 abbrev post (p : State) := relatedPost (dispatch.ChainValue p.source) p.s
 abbrev sends (p : State) (a : Initial.Reply (Initial.Chain Full.Node)) :=

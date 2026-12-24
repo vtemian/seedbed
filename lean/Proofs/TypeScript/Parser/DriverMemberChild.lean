@@ -39,7 +39,7 @@ theorem Ready.tag_spec (h : p.Ready t) (recur : p.Recur) :
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨value, stop, tr, hit, ⟨item, rfl, rel⟩, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .tagged_template) rfl h.bounds.2 hit
+    have progress := Full.Read.incremental_progress (r := .tagged_template) rfl h.bounds.2 hit
     rw [rel.1] at progress
     rw [hit, rel.1]
     simp only [after_tag, Full.accessChild, Initial.choiceReply]
@@ -81,7 +81,7 @@ theorem Ready.element_spec (h : p.Ready t) (recur : p.Recur) :
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨value, stop, tr, hit, ⟨item, endPos, rfl, rel⟩, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .element_access) rfl h.bounds.2 hit
+    have progress := Full.Read.incremental_progress (r := .element_access) rfl h.bounds.2 hit
     rw [rel.1] at progress
     rw [hit, rel.1]
     simp only [after_element, Full.accessChild, Initial.choiceReply]

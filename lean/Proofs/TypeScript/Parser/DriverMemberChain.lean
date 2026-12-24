@@ -7,11 +7,11 @@ open Spec.TypeScript
 
 variable {p : Path} {t u : full.Parser}
 
-private theorem first_lt {src : Source} {depth pos stop : Nat} {ctx : Initial.Context}
+private theorem first_lt {src : Full.Read.Input} {depth pos stop : Nat} {ctx : Initial.Context}
     {c : Initial.Chain Full.Node} {tr : Initial.Derivation}
-    (hit : Initial.run (Full.incremental Full.driverRules) src depth .optional_chain ctx pos =
+    (hit : Full.Read.run (Full.incremental Full.driverRules) src depth .optional_chain ctx pos =
       .hit c stop tr) : pos < c.first.stop := by
-  have full := Full.incremental_full (src := src) (r := .optional_chain) (depth := depth)
+  have full := Full.Read.incremental_full (src := src) (r := .optional_chain) (depth := depth)
     (ctx := ctx) (pos := pos) (small := Full.driverRules) (by intro k; rw [hit]; simp)
   rw [full] at hit
   cases depth with
@@ -27,7 +27,7 @@ theorem Ready.after_chain_spec (h : p.Ready t) (recur : p.Recur)
     after_chain p.src u p.input (.Ok (.Chain parts)) ⦃ next out =>
       p.sends (.hit (.inr c) stop
         { tr with marks := ⟨.left_hand_side, "optional", p.cursor, stop⟩ :: tr.marks }) next out ⦄ := by
-  have progress := Full.incremental_progress (r := .optional_chain) rfl h.bounds.2 hit
+  have progress := Full.Read.incremental_progress (r := .optional_chain) rfl h.bounds.2 hit
   have remaining := Full.access_remaining p.enough progress.1 progress.2
   simp only [after_chain, p.context]
   apply WP.spec_bind (chain.apply_spec (ctx := p.ctx) more.2.1 p.wide (h.rel.grow more) rel
