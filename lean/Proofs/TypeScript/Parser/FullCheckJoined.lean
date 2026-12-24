@@ -68,9 +68,9 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
   rw [Full.FlowCheck.ranked, Full.IndexCheck.ranked]
   intro b a previous
   rw [merge_local]
-  have afterIssues := signatureGroup.append (methodGroup.append
+  have afterIssues := @Implements.append env v _ _ _ _ signatureGroup (methodGroup.append
     (tuple.append (idx.append tail)))
-  have later := op.append (current.append afterIssues)
+  have later := @Implements.append env v _ _ _ _ op (current.append afterIssues)
   exact (jump.append (start.append (loops.append (write.append (refs.append later))))) previous
 
 variable {src : Slice U8} {x : SourceFile}
