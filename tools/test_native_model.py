@@ -278,6 +278,21 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.add_list-args-2.ensures.model"), 3)
         self.assertEqual(proof.count("known.add_list-keywords-2.ensures.model"), 2)
 
+    def test_dictionary_entries_distinguish_colons_and_unpacking(self):
+        path = "src/parser/display.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.dict_pairs(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.parse_expression-found.ensures.expr level"), 6)
+        self.assertEqual(proof.count("known.parse_expression-found-2.ensures.expr level"), 3)
+        self.assertEqual(proof.count("known.parse_bitwise_or-found.ensures.operand"), 3)
+        self.assertEqual(proof.count("known.unpacked_pair-found.ensures.model"), 3)
+        self.assertEqual(proof.count("known.parse_kvpair.ensures.model level"), 1)
+        self.assertEqual(proof.count("known.parse_double_starred_kvpair.ensures.model level"), 1)
+
     def test_slice_range_keeps_lower_upper_and_step_errors_separate(self):
         path = "src/parser/display.rt"
         original = (native_model.link.RATTLE / path).read_text()

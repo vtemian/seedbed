@@ -4075,6 +4075,42 @@ def optional_matches(target):
               args, recursive=recursive, witnesses=(f"{child}-found.result", f"{child}-found.ensures.model"))
 
 
+EXPRESSION_LEVEL = ("ExpressionEntry", "roll")
+
+
+def dict_pairs(target):
+    finish = "(λ v value. (grind default_tactic, refl))"
+    tail = {"-then-not-at": "(λ k key. inr (grind default_tactic))"}
+    for suffix, term in hit_outcomes(finish, repeat=True).items():
+        if suffix == "-else-found":
+            suffix += "-2"
+        tail[suffix] = f"""(λ k key. inl (grind default_tactic, (known.args.state.new,
+            known.parse_expression-found-2.result, known.parse_expression-found-2.ensures.expr level, {term})))"""
+    entry = native_choices.descending(child_call("parse_expression", tail, "known.parse_expression-found.ensures.expr level"))
+    unpack = {"-then-not-at": "inr (grind default_tactic)"}
+    for path, outcome in hit_outcomes(finish).items():
+        unpack[path] = f"""inl (grind default_tactic, (known.args.state.new, known.parse_bitwise_or-found.result,
+            (λ available. elim available [
+              | inl cached ↦ known.parse_bitwise_or-found.ensures.lookup cached
+              | inr fresh ↦ known.parse_bitwise_or-found.ensures.operand fresh.0 fresh.1
+            ]), {outcome}))"""
+    item = native_choices.descending(choice_evidence("unpacked_pair", "known.parse_kvpair.ensures.model level"))
+    comma = {"-then-not-at": "inr (grind default_tactic)",
+             "": "inl (grind default_tactic, known.parse_double_starred_kvpair.ensures.model level)"}
+    for name, result, proof, facts in (
+        ("parse_kvpair", "Entry", "kvpair_model", entry),
+        ("unpacked_pair", "Unpacked", "unpacked_model", unpack),
+        ("parse_double_starred_kvpair", "Item", "dict_item_model", item),
+        ("comma_pair", "Comma", "comma_pair_model", comma),
+    ):
+        header = pattern_signature(name).replace("Step<NodeId>", "Step<(Option<NodeId>, NodeId)>")
+        if not name.startswith("parse_"):
+            header = header.removeprefix("pub(super) ")
+        paths(target, "parser/display", name, header, "DictPair", result, proof, tuple(k for k in facts if k),
+              MEMO_ARGS[:-1], recursive=True, evidence={k: f"({v})" for k, v in facts.items()},
+              domain=None if name == "unpacked_pair" else EXPRESSION_LEVEL)
+
+
 def slice_bounds(target):
     header = pattern_signature("optional_expression").removeprefix("pub(super) ")
     header = header.replace("Step<NodeId>", "Result<(Option<NodeId>, usize), ParseError>")
@@ -7245,7 +7281,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexerTry", "LineStart", "Dispatch", "Punctuation", "NumberToken", "Trivia", "Code", "LexStep", "TokenLoop",
                "CommentLines", "NameSource",
                "TokenChoice", "KeywordRules", "KeywordStatement", "KeywordOrder", "KeywordCases", "DeleteStmt", "ExpressionStart", "CachedArgument",
-               "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
+               "LookaheadRules", "OptionalMatch", "SliceInput", "DisplayInput", "DictPair", "SliceBounds", "SliceChoice", "Tuples", "StarList", "OptionalNode", "YieldExpr", "StatementSuffix", "ExpressionList", "BinaryOperator", "BinaryStep", "BinaryStart",
                "Comparison", "ComparisonLoop", "ComparisonTail", "ComparisonEntry", "Boolean",
                "FreshMemo", "Disjunction", "Conditional", "LambdaExpr", "ExpressionEntry", "AtomGate", "Atom", "PrimaryEntry", "PrimaryTail", "GeneratorCall", "CallRest", "Invoke", "PrimaryRaw", "Subscript", "IndexGrowth",
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
@@ -7537,6 +7573,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     lambda_param(target)
     lambda_follow(target)
     optional_matches(target)
+    dict_pairs(target)
     slice_bounds(target)
     slice_choices(target)
     tuples(target)

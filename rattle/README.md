@@ -1478,6 +1478,12 @@ conditions for tuples, groups and lists. Induction on the remaining
 rounds proves that the earlier restriction to non-delimiters suffices
 for this broader comparison as well.
 
+`linked/DictPair.antt` compares a dictionary entry with its
+optional key, value and ending position. A key must be followed
+by a colon before the second expression runs. A double star
+instead takes a bitwise-or operand and produces an absent key.
+A comma starts another entry in the current parser state.
+
 `linked/DisplayInput.antt` gives the expression shortcut a recursive
 condition for ordinary tuples, lists and groups. Their elements and
 slice bounds can themselves contain displays. Each descent into an
