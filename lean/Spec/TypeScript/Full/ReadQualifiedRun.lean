@@ -20,15 +20,6 @@ def qualifiedNameReply (src : Input) (ctx : Context) (pos d : Nat) : Reply Node 
 
 variable {src : Input} {ctx : Context} {pos d : Nat} {t : Token}
 
-private theorem missingQualifiedName_result {call : Call Value}
-    (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok t) :
-    Doc.eval src.entry src.bytes call ctx pos missingQualifiedName =
-      if ctx.flags.typeProbe && !propertyWord t then
-        .hit (Node.inContext ctx ⟨pos, pos⟩ .identifier (.derived .nil)) pos {}
-      else .fail .miss := by
-  cases hp : ctx.flags.typeProbe <;> cases hw : propertyWord t <;>
-    simp [missingQualifiedName, Doc.eval, hp, hs, hw, Derivation.append]
-
 theorem propertyAccess_hit {name : Node} {stop : Nat} {tr : Derivation}
     (hs : Read.scan src pos .normal ctx.mode = .ok t)
     (hit : Read.run grammar src d .property_access ctx pos = .hit name stop tr) :
