@@ -4841,6 +4841,50 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def literal_choices(target):
+    header = "fn match_value(state: &mut Parser, pos: usize, value: &Hit<NodeId>) -> Step<NodeId>"
+    paths(target, "parser/pattern", "match_value", header, "LiteralChoice", "Value", "match_value_model",
+          (), ("state.old", "state.new", "pos", "value.now"), evidence="known.finish.ensures.model")
+    for pattern in (True, False):
+        name = "parse_literal_pattern" if pattern else "parse_literal_expr"
+        singleton = "match_singleton" if pattern else "constant_singleton"
+        strings = "parse_strings" if pattern else "literal_strings"
+        children = ("signed_number_alone", "parse_complex_number", strings, singleton, singleton, singleton)
+
+        def constant(index):
+            tag = ("none", "True", "False")[index - 3]
+            suffix = ("-found", "-found-2", "")[index - 3]
+            return f"""(λ _ src s p d text same pos budget.
+                known.{singleton}{suffix}.ensures.model s p model.Singleton-{tag}-con same pos refl)"""
+
+        def choice(index, tail):
+            child = children[index]
+            if index >= 3:
+                return choice_evidence(child, tail, constant(index), occurrence=index - 2)
+            if child == strings:
+                label = "strings" if pattern else "gate"
+                proof = f"known.{child}-found.ensures.{label}"
+            else:
+                proof = f"(λ _. known.{child}-found.ensures.model)"
+            if not pattern:
+                return choice_evidence(child, tail, proof)
+            prefix = f"(known.borrow-{child}.new, known.{child}-found.result, {proof}, "
+            suffix = ("", "-in-Some", "-in-Some-2")[index]
+            return {
+                "-in_err-found": prefix + "inl (known.in_err-found.field-0, known.in_err-found.is, refl, known.end-state))",
+                "-in-Some": prefix + f"""inr (inr (known.in-Some.field-0, grind default_tactic,
+                    known.match_value{suffix}.ensures.model)))""",
+                "": prefix + f"inr (inl (grind default_tactic, {tail})))",
+            }
+
+        calls = native_choices.ordered(range(len(children)), choice, constant(5))
+        facts = native_choices.descending(calls)
+        model = "Pattern" if pattern else "Expression"
+        paths(target, "parser/pattern", name, pattern_signature(name), "LiteralChoice", model,
+              name.removeprefix("parse_") + "_model", tuple(k for k in facts if k), MEMO_ARGS[:-1],
+              recursive=True, evidence=facts, label="literal")
+
+
 def complex_numbers(target):
     args = ("source.now", "state.old", "state.new", "pos", "budget")
     signature = """fn complex(
@@ -6473,7 +6517,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
-               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
+               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -6657,6 +6701,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     numbers(target)
     signed_numbers(target)
     complex_numbers(target)
+    literal_choices(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)

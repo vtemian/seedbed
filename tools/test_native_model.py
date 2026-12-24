@@ -3728,6 +3728,29 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_literal_choices_wrap_only_pattern_hits_before_the_singletons(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.literal_choices(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        proof = self.lib.read_text()
+        for rule in ("pattern", "expr"):
+            def clause(suffix):
+                key = f"parse_literal_{rule}-returns{suffix}-clause-literal known ="
+                return proof.split(key, 1)[1].split("\n\n", 1)[0]
+
+            self.assertNotIn("signed_number_alone", clause("-in_err-budget"))
+            for index, suffix in enumerate(("", "-2", "-3", "-4", "-5")):
+                self.assertEqual("known.match_value" in clause("-in-Some" + suffix), rule == "pattern" and index < 3)
+                self.assertNotIn("known.match_value", clause("-in_err-found" + suffix))
+            last = clause("")
+            self.assertIn("model.Singleton-False-con", last)
+            self.assertEqual("known.parse_strings-found.ensures.strings" in last, rule == "pattern")
+            self.assertEqual("known.literal_strings-found.ensures.gate" in last, rule == "expr")
+
     def test_complex_numbers_use_both_child_states_and_the_selected_operator(self):
         source = self.root / "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / "src/parser/pattern.rt").read_text()

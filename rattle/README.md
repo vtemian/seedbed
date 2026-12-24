@@ -2853,6 +2853,14 @@ and the range through the imaginary operand. A miss in the addition
 alternative starts the subtraction attempt at the original position
 with the parser state left by that miss. An error stops the choice.
 
+`linked/LiteralChoice.antt` compares `parse_literal_pattern` and
+`parse_literal_expr`. Both try a signed number and a complex number
+before strings and the three singletons. A pattern wraps a number
+or string in `MatchValue` and builds `MatchSingleton` directly for
+`None`, `True` or `False`. The expression keeps the original node.
+Only the expression tests the string opener before dispatch.
+Both rules inherit the corresponding string parser conditions.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public
