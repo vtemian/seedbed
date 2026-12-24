@@ -27,17 +27,17 @@ def restrictAngles : FileKind → Bool
 def reparseAwait (kind : FileKind) (externalModule possibleAwait : Bool) : Bool :=
   externalModule && possibleAwait && !kind.ambient
 
-private def declarationMarker : List Char → Bool
+def declarationMarker : List Char → Bool
   | '.' :: 'd' :: '.' :: _ => true
   | _ :: rest => declarationMarker rest
   | [] => false
 
-private def urlAuthority : List Char → Bool
+def urlAuthority : List Char → Bool
   | ':' :: '/' :: '/' :: rest => !rest.contains '/'
   | _ :: rest => urlAuthority rest
   | [] => false
 
-private def rootOnly (path : List Char) : Bool :=
+def rootOnly (path : List Char) : Bool :=
   match path with
   | '/' :: '/' :: rest => !rest.contains '/'
   | '/' :: _ => false
