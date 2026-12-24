@@ -540,6 +540,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(port_runtime.erase("parser/parameter", original).split(),
                          port_runtime.erase("parser/parameter", source.read_text()).split())
 
+    def test_lambda_slash_requires_progress_in_the_default_group(self):
+        path = "src/parser/lambda.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.parameter_slash(self.root, is_lambda=True)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        name = "parser-lambda-slash_with_default_then-returns"
+        for path in ("-in_err-plain", "-in_err-defaulted", "-then-not-at", "-then-not-follows", ""):
+            body = proof.split(name + path + "-clause-model known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.repeat_param_no_default-plain.ensures.model", body)
+            self.assertEqual("known.repeat_param_with_default-defaulted.ensures.model" in body, path != "-in_err-plain")
+            self.assertEqual("known.slash_with_default-value.ensures.model" in body, not path)
+        self.assertIn("model.Follow-colon-con", proof)
+        self.assertNotIn("model.Follow-rpar-con", proof)
+
     def test_default_runs_distinguish_required_and_optional_values(self):
         source = self.root / "src/parser/parameter.rt"
         original = (native_model.link.RATTLE / "src/parser/parameter.rt").read_text()

@@ -1,0 +1,88 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-new
+from ml.Base.Iter use Coded
+from ml.Proofs.Parser.LambdaTotal use parse-lambda-slash_with_default-eq_def,
+    seedbed_python-parser-lambda-slash_with_default_then-eq_def as equation
+from ml.SeedbedPython.FunsPart001 use seedbed_python-parser-lambda-repeat-param_no_default as read_plain
+from ml.SeedbedPython.FunsPart024 use parse-lambda-slash_with_default,
+    seedbed_python-parser-lambda-slash_with_default_then as default_then,
+    seedbed_python-parser-lambda-repeat-param_with_default as read_required,
+    seedbed_python-parser-lambda-repeat-param_maybe_default as read_optional
+from ml.SeedbedPython.Types use seedbed_python-parser-lambda-Follow as Follow,
+    seedbed_python-parser-lambda-Follow-comma-con as comma, Follow-colon-con as colon,
+    seedbed_python-parser-lambda-PairSequence as Group, seedbed_python-parser-lambda-PairSequence-coded as seq,
+    NameDefaultPair-coded as pair, SlashWithDefault-coded as slash, TokenKind-slash-con as mark
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Projection use parser-lambda-Follow as tag, parser-SlashWithDefault as value
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.FileTail use empty, empty_eq
+from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, alt, prove
+from Rattle.seedbed_python.specs.LambdaDefault use Tag, delimiter
+from Rattle.seedbed_python.specs.LambdaRun use RequiredInput, OptionalInput, RepeatRequired
+from Rattle.seedbed_python.specs.ParameterFollow use check
+from Rattle.seedbed_python.specs.ParameterSlash use group, advanced, build
+from Rattle.seedbed_python.specs.Series use prefix
+from Rattle.seedbed_python.specs.Setup use nil
+from Rattle.seedbed_python.specs.Steps use Run
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from RattleGenerated.Prelude use List, Result, Option, []
+from std.Path use subst, ◌≡◌
+
+mod _ {A X : Type 0} (a : Coded A) (f : A → X) where
+  abbrev pub plain : (Count → model.Sequence → Plan a f) → Plan a f
+  plain = group a f model.Sequence-coded project.parser-Sequence (λ q. q.end) (λ p. record { items = empty; end = p })
+      (λ i. record { items = []; end = i }) (λ p j. record { items = empty_eq j; end = count p }) read_plain
+      (λ _ _ _ _. Unit {0})
+
+  abbrev collect : (Bytes → model.Parser → Count → Group → Run seq) → Domain → (Count → Group → Plan a f) → Plan a f
+  collect = group a f seq project.parser-lambda-PairSequence (λ q. q.end)
+      (λ p. record { items = Vec-new model.NameDefaultPair ⦃cα = pair⦄; end = p })
+      (λ i. record { items = []; end = i })
+      (λ p j. record { items = nil pair project.parser-NameDefaultPair j; end = count p })
+
+  abbrev pub defaults : (Count → Group → Plan a f) → Plan a f
+  defaults = collect read_required RequiredInput
+
+  abbrev pub keywords : (Count → Group → Plan a f) → Plan a f
+  keywords = collect read_optional OptionalInput
+
+pub start_required : {xs : List ℕ} {old new : Parser} {i j d : ℕ} {ys : List rt.parser-NameDefaultPair}
+    {r : Result rt.parser-lambda-PairSequence rt.error-ParseError} →
+    i ≡ j → ys ≡ [] → RepeatRequired xs old d record { items = ys; end = i } new r →
+    RepeatRequired xs old d record { items = []; end = j } new r
+start_required {xs} {old} {new} {i} {j} {d} {ys} {r} pos empty_items =
+    subst (λ q. RepeatRequired xs old d q new r) (λ t. record { items = empty_items t; end = pos t })
+
+abbrev body : Follow → Plan slash value
+body w = plain slash value (λ _ x. defaults slash value (λ p y. advanced slash value p
+    (prefix slash value mark (check slash value (delimiter w) (build (delimiter w) x y.items)))))
+
+abbrev choice : Plan slash value
+choice = depth slash value (alt slash value (λ src s p b. default_then src s p b comma) (body comma).1
+    (leaf slash value (λ src s p b. default_then src s p b colon) (body colon).1))
+
+abbrev pub Input : Domain
+Input = choice.1
+
+abbrev Output : Type 0
+Output = Result (Option (rt.parser-Hit rt.parser-SlashWithDefault)) rt.error-ParseError
+
+mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) where
+  abbrev pub DefaultThen : Tag → Output → Type 0
+  DefaultThen t r = (w : Follow) → t ≡ tag w →
+      Claim slash value (λ src s p b. default_then src s p b w) (body w).1 xs old new i d r
+
+  pub lambda_slash_then : (t : Tag) (r : Output) →
+      ((w : Follow) → t ≡ tag w → (body w).2 xs old new i d r) → DefaultThen t r
+  lambda_slash_then t r h w eq = prove slash value (λ src s p b. default_then src s p b w) (body w)
+      (λ j src s p b. equation src s p b w j) xs old new i d r (h w eq)
+
+  abbrev pub Default : Output → Type 0
+  Default = Claim slash value parse-lambda-slash_with_default Input xs old new i d
+
+  pub lambda_slash_model : (r : Output) → choice.2 xs old new i d r → Default r
+  lambda_slash_model = prove slash value parse-lambda-slash_with_default choice
+      (λ j src s p b. parse-lambda-slash_with_default-eq_def src s p b j) xs old new i d

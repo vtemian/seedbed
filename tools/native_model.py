@@ -676,10 +676,12 @@ def argument_signature(name):
     return header if name.startswith("parse_") else header.removeprefix("pub(super) ")
 
 
-def parameter_calls(field, label, paths, facts, names, *, final=False, transport=None):
+def parameter_calls(field, label, paths, facts, names, *, final=False, transport=None, unconditional=False):
     state = "args.state.new" if final else f"borrow-{field}.new"
     child = f"known.{field}-{label}.ensures.model"
     proof = f"{transport} {child}" if transport else f"grind only ({facts}, {child})"
+    if unconditional:
+        proof = f"(λ _. {proof})"
     head = f"""(known.{state}, known.{field}-{label}.result,
         {proof}, """
     fail = f"""inl (known.in_err-{label}.field-0, known.in_err-{label}.is,
@@ -875,8 +877,16 @@ def parameter_star(target):
               tuple(k for k in facts if k), inputs, recursive=True, evidence=facts)
 
 
-def parameter_slash(target):
+def parameter_slash(target, *, is_lambda=False):
+    grammar = "lambda" if is_lambda else "parameter"
+    module = "LambdaGroups" if is_lambda else "ParameterSlash"
+    if is_lambda:
+        lib = target / "proofs/Lib.antt"
+        lib.write_text("use Rattle.seedbed_python.specs.LambdaGroups as lambdagroups\n" + lib.read_text())
     for form, kind, output in (("no", "Plain", "Vec<NodeId>"), ("with", "Default", "SlashWithDefault")):
+        if is_lambda and form == "no":
+            continue
+        prefix = "lambda" if is_lambda else kind.lower()
         name = f"slash_{form}_default"
         child = name + "_then"
         header = pattern_signature(child).removeprefix("pub(super) ").replace("\n)", "\n    follow: Follow,\n)")
@@ -888,21 +898,33 @@ def parameter_slash(target):
         group_eq = "plain" if form == "no" else "pairs"
         test = f"(known.follows.result, grind only (tag, {group_eq}, known.follows.ensures.model), {{}}, grind default_tactic)"
         tails = {"-then-not-at": "(grind default_tactic, λ diff. inr (grind default_tactic))"}
+        if is_lambda:
+            taken = taken.replace("λ _.", "λ yes.").replace("λ z value. (grind default_tactic)", """λ z value.
+            (grind only (yes, pairs, known.follows.ensures.bound), known.end-state,
+             grind only (tag, pairs, value, known.width.ensures.model, known.matched.ensures.value))""")
+            tails["-then-not-at"] = """(grind default_tactic, λ diff. inr
+                (grind only (known.after-if-end-end-2.branch, diff, start, plain, pairs),
+                 known.no_match.ensures.value, known.end-state))"""
         for path in ("-then-not-follows", ""):
             seen = test.format("grind default_tactic" if path else taken)
-            tails[path] = f"(grind default_tactic, λ diff. inl (grind default_tactic, {seen}))"
+            at = f"grind only ({group_eq}, known.at.ensures.value, known.if-not-at.is)"
+            tails[path] = f"(grind default_tactic, λ diff. inl ({at}, {seen}))"
         if form == "with":
-            tails = parameter_calls("repeat_param_with_default", "defaulted", tails, "plain, known.new-2.ensures.value", "j start y pairs")
-        calls = parameter_calls("repeat_param_no_default", "plain", tails, "known.new.ensures.value", "p pos x plain")
-        paths(target, "parser/parameter", child, header.replace("NodeId", output), "ParameterSlash", kind + "Then",
-              kind.lower() + "_slash_then", tuple(k for k in calls if k), (*MEMO_ARGS[:-1], "follow"),
+            start = "lambdagroups.start_required (λ t. (plain t).end) known.new-2.ensures.value" if is_lambda else None
+            tails = parameter_calls("repeat_param_with_default", "defaulted", tails, "plain, known.new-2.ensures.value",
+                                    "j start y pairs", transport=start)
+        calls = parameter_calls("repeat_param_no_default", "plain", tails, "known.new.ensures.value",
+                                "p pos x plain", unconditional=is_lambda)
+        paths(target, f"parser/{grammar}", child, header.replace("NodeId", output), module, kind + "Then",
+              prefix + "_slash_then", tuple(k for k in calls if k), (*MEMO_ARGS[:-1], "follow"),
               recursive=True, evidence={k: f"(λ w tag. {v})" for k, v in calls.items()})
-        comma = f"(known.{child}-found.ensures.model model.seedbed_python-parser-parameter-Follow-comma-con refl)"
-        rpar = f"(known.{child}.ensures.model model.Follow-rpar-con refl)"
-        arms = native_choices.descending(choice_evidence(child, rpar, comma))
-        rule = "parse_" + name
-        paths(target, "parser/parameter", rule, pattern_signature(rule).replace("NodeId", output),
-              "ParameterSlash", kind, kind.lower() + "_slash_model", tuple(k for k in arms if k),
+        comma = f"(known.{child}-found.ensures.model model.seedbed_python-parser-{grammar}-Follow-comma-con refl)"
+        stop = "colon" if is_lambda else "rpar"
+        last = f"(known.{child}.ensures.model model.Follow-{stop}-con refl)"
+        arms = native_choices.descending(choice_evidence(child, last, comma))
+        rule = ("parse_lambda_" if is_lambda else "parse_") + name
+        paths(target, f"parser/{grammar}", rule, pattern_signature(rule).replace("NodeId", output),
+              module, kind, prefix + "_slash_model", tuple(k for k in arms if k),
               MEMO_ARGS[:-1], recursive=True, evidence=arms)
 
 
@@ -8688,7 +8710,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
                "PositionalArguments", "CallInput", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
-               "ParameterName", "ParameterFollow", "ParameterDefault", "LambdaDefault", "NodeRun", "ParameterRun", "ForClauses", "ClauseRun", "Comprehension", "DefaultRun", "ParameterSlash",
+               "ParameterName", "ParameterFollow", "ParameterDefault", "LambdaDefault", "NodeRun", "ParameterRun", "ForClauses", "ClauseRun", "Comprehension", "DefaultRun", "ParameterSlash", "LambdaGroups",
                "ParameterStar", "ParameterTail", "ParameterParts", "ParameterEntry", "FunctionParameters", "FunctionHeader",
                "WhileLoop", "IfChain",
                "ForHeader", "FlavorProbe", "ForLoop", "WithItem",
@@ -8846,6 +8868,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     default_runs(target)
     lambda_runs(target)
     parameter_slash(target)
+    parameter_slash(target, is_lambda=True)
     parameter_star(target)
     parameter_tail(target)
     parameter_parts(target)
