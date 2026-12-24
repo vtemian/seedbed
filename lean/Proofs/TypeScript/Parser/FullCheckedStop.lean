@@ -69,13 +69,4 @@ theorem read_checked_stop_spec (src : reader.Input) (s : full.Parser) (q : full.
     obtain ⟨v, stop, tr, hit, rel, tokens⟩ := post
     exact ⟨v, stop, tr, hit, ⟨Full.Read.checkedStopReply_bounds le hit, rel⟩, tokens⟩
 
-theorem checked_stop_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
-    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
-    (h : s.log.Valid) (le : q.pos.val ≤ (specSource src).length) :
-    checked_stop src s q ⦃ r out => StopPost (specSource src) q.pos.val s r out
-      (Full.checkedStopReply (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
-  rw [checked_stop]
-  simpa only [reader.Input.spec, Option.map_none, Full.Read.checkedStopReply_none] using
-    read_checked_stop_spec ⟨src, none⟩ s q ctx hm hc h le
-
 end seedbed_typescript.parser.jump

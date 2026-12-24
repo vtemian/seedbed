@@ -29,15 +29,6 @@ fn non_static_modifier(
     read_modifier(src, state, request)
 }
 
-pub(super) fn modifier_rest(
-    src: &[u8],
-    state: &mut Parser,
-    request: Request,
-    items: Items,
-) -> Result<Items, ParseError> {
-    read_modifier_rest(Input { src, entry: None }, state, request, items)
-}
-
 pub(super) fn read_modifier_rest(
     src: Input<'_>,
     state: &mut Parser,

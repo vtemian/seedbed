@@ -133,10 +133,4 @@ theorem modifier_follows_eq (src : reader.Input) (pos : Usize) (mode : token.Mod
     · simp only [ite_eq_right ht]
       cases (specToken x).precedingLineBreak <;> rfl
 
-theorem default_follows_eq (src : Slice U8) (pos : Usize) (mode : token.Mode) :
-    default_follows src pos mode = ok (Full.defaultAhead (specSource src) pos.val (specMode mode)) := by
-  rw [default_follows, read_default_follows_eq]
-  change ok (Full.Read.defaultAhead ⟨specSource src, none⟩ pos.val (specMode mode)) = _
-  rw [Full.Read.defaultAhead_none]
-
 end seedbed_typescript.parser.modifier

@@ -7,14 +7,6 @@ use crate::parser::type_word::invalid_escape;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
-pub(super) fn checked_stop(
-    src: &[u8],
-    state: &mut Parser,
-    request: Request,
-) -> Result<usize, ParseError> {
-    read_checked_stop(Input { src, entry: None }, state, request)
-}
-
 pub(super) fn read_checked_stop(
     src: Input<'_>,
     state: &mut Parser,

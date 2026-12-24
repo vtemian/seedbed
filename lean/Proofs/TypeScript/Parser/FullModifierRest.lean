@@ -102,22 +102,4 @@ theorem read_modifier_rest_spec (src : reader.Input) (s : full.Parser) (q : full
       rintro ⟨_, _⟩ rest
       exact full.Post.prepend ext tokens Full.Read.modifierRest_committed rest
 
-theorem modifier_rest_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
-    (items : full.Items) (values : List Full.Node) (ctx : Initial.Context)
-    (fuel : Nat) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
-    (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (ids : full.Resolved (specSource src) s items.values.val values)
-    (lo : items.span.start.val ≤ items.span.stop.val)
-    (hi : items.span.stop.val ≤ (specSource src).length)
-    (nt : items.trailing_comma = false)
-    (len : items.values.val.length ≤ items.span.stop.val)
-    (bound : (specSource src).length - items.span.stop.val < fuel) :
-    modifier_rest src s q items ⦃ r out =>
-      full.Post (ModifierRel (specSource src) items.span.start.val) s r out
-        (Full.modifierRest (specSource src) ctx items.span.stop.val q.depth.val
-          items.span.start.val values fuel) ⦄ := by
-  rw [modifier_rest]
-  simpa only [reader.Input.spec, Option.map_none, Full.Read.modifierRest_none] using
-    read_modifier_rest_spec ⟨src, none⟩ s q items values ctx fuel hm hc h h32 ids lo hi nt len bound
-
 end seedbed_typescript.parser.modifier_list
