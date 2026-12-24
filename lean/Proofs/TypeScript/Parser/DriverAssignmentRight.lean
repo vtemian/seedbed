@@ -18,8 +18,8 @@ theorem call_right (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (opRel : full.NodeRel src.spec t operator op operator.span.stop.val)
     (advance : left.stop.val < operator.span.stop.val ∧
       operator.span.stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ first.tokens ++ middle.tokens) :
+    (ht : trace.view t.log.entries =
+      trace.view s.log.entries ++ first.observed ++ middle.observed) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.prependReply first (Full.assignmentRight ctx a left.stop.val op
         operator.span.stop.val middle
@@ -72,6 +72,6 @@ theorem call_right (src : reader.Input) (s t : full.Parser) (q : full.Request)
     rw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow.trans bigger, _, _, _, rfl, related, ?_⟩
-    simp [same, tokens, ht, Initial.Derivation.append]
+    simp [same, tokens, ht]
 
 end seedbed_typescript.parser.driver.assignment

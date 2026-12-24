@@ -10,7 +10,7 @@ private theorem after_keyword (src : reader.Input) (s t : full.Parser) (q : full
     (ctx : Initial.Context) (kw : token.Token)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens ++ [kw])
+    (ext : full.Extends s t) (ht : t.log.entries = s.log.entries ++ [trace.blank kw])
     (lo : kw.span.start.val ≤ kw.span.stop.val) :
     (do
       let (r, u) ← read_name src t {q with pos := kw.span.stop}
@@ -81,7 +81,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (ct
     · simp only [ite_eq_left escaped, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl⟩
     simp only [ite_eq_right escaped, trace.Trace.checkpoint, Std.bind_ok]
-    step with trace.Trace.trace_push_spec s.log kw h as ⟨r, log, pushed⟩
+    step with trace.Trace.push_entries s.log kw h as ⟨r, log, pushed⟩
     rcases pushed with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done

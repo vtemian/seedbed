@@ -12,7 +12,7 @@ variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial
 
 private theorem Ready.target_call (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token) (more : full.Extends t u)
-    (ht : u.log.tokens = t.log.tokens ++ [kw])
+    (ht : u.log.entries = t.log.entries ++ [trace.blank kw])
     (lo : head.ident.span.stop.val ≤ kw.span.stop.val)
     (hi : kw.span.stop.val ≤ src.spec.bytes.length) :
     Delivers src (head.q.depth.val + 1) (nodePost src s (answer head ctx keyword ident first
@@ -58,7 +58,7 @@ private theorem Ready.target_call (h : Ready src s t head ctx keyword ident firs
 
 private theorem Ready.target_spec (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token) (more : full.Extends t u)
-    (ht : u.log.tokens = t.log.tokens ++ [kw])
+    (ht : u.log.entries = t.log.entries ++ [trace.blank kw])
     (lo : head.ident.span.stop.val ≤ kw.span.stop.val)
     (hi : kw.span.stop.val ≤ src.spec.bytes.length) :
     target src u head kw.span.stop ⦃ next out => Delivers src (head.q.depth.val + 1)
@@ -101,8 +101,8 @@ private theorem Ready.target_spec (h : Ready src s t head ctx keyword ident firs
         · erw [WP.spec_ok]
           exact Delivers.done ⟨(h.ext.trans more).trans grow, Or.inl size⟩
         have stop : kw.span.stop.val = p.span.stop.val := built.1
-        have seen : v.log.tokens.map specToken =
-            t.log.tokens.map specToken ++ (specToken kw :: []) := by simp [same, ht]
+        have seen : trace.view v.log.entries =
+            trace.view t.log.entries ++ (Full.HintReport.atom (specToken kw) ++ Full.HintReport.empty) := by simp [same, ht]
         have done := h.finish_spec kw ⟨p, p.span.stop⟩ (Full.Node.missingType ctx kw.span.stop.val) {}
           (more.trans grow) built.2.2 (lo.trans stop.le) (stop.ge.trans hi) seen
         simp only [← stop] at done
@@ -122,7 +122,7 @@ theorem Ready.bound_spec (h : Ready src s t head ctx keyword ident first)
   · simp only [ite_eq_left escaped, failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨h.ext, rfl⟩
   simp only [ite_eq_right escaped]
-  step with trace.Trace.trace_push_spec t.log kw h.ext.2.1 as ⟨r, log, pushed⟩
+  step with trace.Trace.push_entries t.log kw h.ext.2.1 as ⟨r, log, pushed⟩
   rcases pushed with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     apply Delivers.done

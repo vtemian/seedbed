@@ -10,7 +10,7 @@ private theorem call_expression (src : reader.Input) (s t : full.Parser) (q : fu
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ [left])
+    (ht : t.log.entries = s.log.entries ++ [trace.blank left])
     (hl : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken left)) :
     let child : full.Request := ⟨left.span.stop, q.depth, { q.context with allow_in := true }⟩
     Delivers src (q.depth.val + 1) (nodePost src s
@@ -37,7 +37,7 @@ private theorem call_expression (src : reader.Input) (s t : full.Parser) (q : fu
     cases err with
     | Pending d =>
       simp only [resume, finish]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
@@ -70,7 +70,7 @@ theorem group_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
         (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .expression (ctx.enter .allowIn) left.span.stop.val))) next t ⦄ := by
   simp only [group, trace.Trace.checkpoint, Std.bind_ok]
-  step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩
+  step with trace.Trace.push_entries s.log left h as ⟨r, log, hp⟩
   rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     apply Delivers.done

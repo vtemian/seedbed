@@ -33,8 +33,8 @@ theorem Ready.finish_spec (h : Ready src s t head ctx keyword ident first)
     (more : full.Extends t u) (means : full.Means src.spec u p.node.id v)
     (lo : head.ident.span.stop.val ≤ p.stop.val)
     (hi : p.stop.val ≤ src.spec.bytes.length)
-    (tokens : u.log.tokens.map specToken =
-      t.log.tokens.map specToken ++ (specToken kw :: tr.tokens)) :
+    (tokens : trace.view u.log.entries =
+      trace.view t.log.entries ++ (Full.HintReport.atom (specToken kw) ++ tr.observed)) :
     finish src u head p ⦃ next out => Delivers src (head.q.depth.val + 1) (nodePost src s
       (answer head ctx keyword ident first
         (Full.inferBoundFinish src.spec ctx head.ident.span.stop.val (specToken kw)

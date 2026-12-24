@@ -12,7 +12,7 @@ private theorem call_operator (src : reader.Input) (s t : full.Parser) (q : full
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (rel : left.Valid src.spec q.pos.val t a left.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
       (Initial.prependReply first (Full.assignmentRest ctx a left.stop.val
         (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
@@ -63,7 +63,7 @@ theorem after_head_spec (src : reader.Input) (s t : full.Parser) (q : full.Reque
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (rel : left.Valid src.spec q.pos.val t a left.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     (do let next ← after_head t s.log.live q (.Ok x); ok (next, t)) ⦃ next u =>
       Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s (Full.assignmentFallbackReply ctx q.pos.val
         (.hit a left.stop.val tr)
