@@ -15,7 +15,7 @@ private theorem accept_constraint (src : reader.Input) (s t : full.Parser) (head
     (valid : type_parameter_name.Valid src.spec t head.lead front head.lead.stop.val)
     (means : full.Means src.spec t p.node.id v)
     (lo : head.lead.start.val ≤ p.stop.val) (hi : p.stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     accept src t head .Constraint p ⦃ next u => Delivers src (head.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.typeParamAfterBound src.spec
         ctx front (readType src head ctx) (some (.inl v)) p.stop.val))) next u ⦄ := by
@@ -40,7 +40,7 @@ theorem constraint_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src head.q.depth.val) (ext : full.Extends s t) (saved : head.saved = s.log.live)
     (valid : type_parameter_name.Valid src.spec t head.lead front head.lead.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.lead.stop.val .normal = .ok (specToken keyword)) :
     constraint src t head keyword ⦃ next u => Delivers src (head.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.typeParamConstraint src.spec
@@ -79,7 +79,7 @@ theorem constraint_spec (src : reader.Input) (s t : full.Parser) (head : Head)
           .ok (some (specToken look)) := select.symm
       have seen := (Full.constraintRoute_some pick).1
       simp only [specLex, Option.map]
-      step with trace.Trace.trace_push_spec t.log keyword ext.2.1 as ⟨r, log, hp⟩
+      step with trace.Trace.push_entries t.log keyword ext.2.1 as ⟨r, log, hp⟩
       rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, pushed⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done

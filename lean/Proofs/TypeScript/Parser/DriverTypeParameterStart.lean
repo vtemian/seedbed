@@ -11,7 +11,7 @@ private theorem bound_spec (src : reader.Input) (s t : full.Parser) (head : Head
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.q.depth.val)
     (ext : full.Extends s t) (saved : head.saved = s.log.live)
     (valid : type_parameter_name.Valid src.spec t head.lead front head.lead.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : seedbed_typescript.trace.view t.log.entries = seedbed_typescript.trace.view s.log.entries ++ first.observed) :
     bound src t head ⦃ next u => Delivers src (head.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.typeParamBound src.spec
         ctx front head.lead.stop.val

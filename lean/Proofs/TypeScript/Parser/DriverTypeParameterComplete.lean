@@ -18,7 +18,7 @@ private theorem emit_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (he : full.resolveOptional (full.decode src.spec t.nodes.val) expr =
       some (bound.bind Sum.getRight?))
     (lo : head.lead.start.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     emit t head (constraintId, expr) defaultId stop ⦃ k u => Delivers src (head.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (.hit
         (Full.Node.typeParam ctx front.modifiers front.ident bound fallback stop.val) stop.val {})))
@@ -30,7 +30,7 @@ private theorem emit_spec (src : reader.Input) (s t : full.Parser) (head : Head)
   · exact Delivers.done ⟨ext.trans more, Or.inl size⟩
   apply Delivers.done
   refine ⟨ext.trans more, _, _, _, rfl, ⟨node, rfl, rel⟩, ?_⟩
-  simp [same, ht, Initial.Derivation.append]
+  simp [same, ht]
 
 theorem complete_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (front : Full.TypeParamLead) (constraintId expr : Option full.NodeId)
@@ -44,7 +44,7 @@ theorem complete_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ct
     (he : full.resolveOptional (full.decode src.spec t.nodes.val) expr =
       some (bound.bind Sum.getRight?))
     (lo : head.lead.start.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes stop.val .normal = .ok (specToken next)) :
     tail t head (constraintId, expr) stop next ⦃ k u => Delivers src (head.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.finishTypeParameter ctx front bound

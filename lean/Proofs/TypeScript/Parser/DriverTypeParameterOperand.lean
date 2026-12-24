@@ -18,8 +18,8 @@ private theorem finish_hit (src : reader.Input) (s t : full.Parser) (head : Head
     (valid : type_parameter_name.Valid src.spec t head.lead front head.lead.stop.val)
     (means : full.Means src.spec t p.id v)
     (lo : head.lead.start.val ≤ p.span.stop.val) (hi : p.span.stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ (first.tokens ++ specToken keyword :: tr.tokens)) :
+    (ht : trace.view t.log.entries =
+      trace.view s.log.entries ++ (first.observed ++ Full.HintReport.atom (specToken keyword) ++ tr.observed)) :
     finish src t ⟨head, keyword.span.stop, look.span.start, look.kind⟩ (.Ok (.Node p)) ⦃ next u =>
       Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
         (Full.typeParamOperand src.spec ctx front head.lead.stop.val
@@ -66,8 +66,8 @@ theorem call_operand (src : reader.Input) (s t : full.Parser) (head : Head)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src head.q.depth.val) (ext : full.Extends s t) (saved : head.saved = s.log.live)
     (valid : type_parameter_name.Valid src.spec t head.lead front head.lead.stop.val)
-    (ht : t.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ (first.tokens ++ [specToken keyword]))
+    (ht : trace.view t.log.entries =
+      trace.view s.log.entries ++ (first.observed ++ Full.HintReport.bare [specToken keyword]))
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.lead.stop.val .normal = .ok (specToken keyword))
     (seen : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes keyword.span.stop.val .normal = .ok (specToken look)) :
     Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first
