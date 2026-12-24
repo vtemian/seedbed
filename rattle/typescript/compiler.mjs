@@ -441,6 +441,43 @@ export function optionalProductions(parser) {
   }
 }
 
+export function typeStarts(parser) {
+  const k = ts.SyntaxKind
+  const fn = parser.get('isStartOfType')
+  checkCompilerCode('type start parameter', fn.parameters, 'inStartOfParameter')
+  if (fn.body.statements.length !== 1) throw Error('Expected type start switch')
+  const arms = tokenSwitch(fn.body.statements[0])
+  function branch(token, code) {
+    checkCompilerCode('type start case ' + token, arms.get(token), code)
+    arms.delete(token)
+  }
+  branch(null, 'return isIdentifier2();')
+  branch(k.FunctionKeyword, 'return !inStartOfParameter;')
+  branch(k.MinusToken, 'return !inStartOfParameter && lookAhead(nextTokenIsNumericOrBigIntLiteral);')
+  branch(k.OpenParenToken, 'return !inStartOfParameter && lookAhead(isStartOfParenthesizedOrFunctionType);')
+  for (const body of arms.values()) checkCompilerCode('type start token', body, 'return true;')
+  checkProduction(parser, 'isStartOfParenthesizedOrFunctionType', '', `
+    nextToken();
+    return token() === ${k.CloseParenToken} || isStartOfParameter(false) || isStartOfType();`)
+  checkProduction(parser, 'isStartOfParameter', 'isJSDocParameter', `
+    return token() === ${k.DotDotDotToken} || isBindingIdentifierOrPrivateIdentifierOrPattern() ||
+        isModifierKind(token()) || token() === ${k.AtToken} || isStartOfType(!isJSDocParameter);`)
+  checkProduction(parser, 'nextTokenIsNumericOrBigIntLiteral', '', `
+    nextToken();
+    return token() === ${k.NumericLiteral} || token() === ${k.BigIntLiteral};`)
+  yieldCases(parser)
+  if (ts.getBinaryOperatorPrecedence(k.AsteriskToken) <= 0) throw Error('Expected binary asterisk')
+  const modifiers = []
+  for (let t = 0; t <= k.LastToken; t++) if (ts.isModifierKind(t)) modifiers.push(t)
+  const sorted = values => [...new Set(values)].sort((a, b) => a - b)
+  return {
+    ordinary: sorted([...arms.keys(), k.FunctionKeyword]),
+    parameter: sorted([k.CloseParenToken, k.DotDotDotToken, k.AtToken, ...modifiers]),
+    numeric: [k.NumericLiteral, k.BigIntLiteral],
+    minus: k.MinusToken, paren: k.OpenParenToken
+  }
+}
+
 export function genericProduction(parser) {
   const { id } = listCases(parser).get('TypeParameters')
   const k = ts.SyntaxKind

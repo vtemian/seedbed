@@ -194,6 +194,18 @@ typeParameter = 169
 abbrev pub typeParameterError : ℕ
 typeParameterError = 1139
 
+abbrev pub PlainType : Bool → Bool → ℕ → Type 0
+PlainType gen async k = Name gen async k ⊎ (9 ≤ k × k ≤ 11) ⊎ (15 ≤ k × k ≤ 16) ⊎ (k ≡ 19) ⊎ (k ≡ 23) ⊎ (k ≡ 26) ⊎ (k ≡ 30) ⊎ (k ≡ 42) ⊎ (51 ≤ k × k ≤ 52) ⊎ (k ≡ 54) ⊎ (k ≡ 58) ⊎ (k ≡ 97) ⊎ (k ≡ 100) ⊎ (k ≡ 102) ⊎ (105 ≤ k × k ≤ 106) ⊎ (k ≡ 110) ⊎ (k ≡ 112) ⊎ (k ≡ 114) ⊎ (k ≡ 116) ⊎ (k ≡ 131) ⊎ (k ≡ 133) ⊎ (k ≡ 136) ⊎ (k ≡ 140) ⊎ (k ≡ 146) ⊎ (k ≡ 148) ⊎ (150 ≤ k × k ≤ 151) ⊎ (154 ≤ k × k ≤ 155) ⊎ (157 ≤ k × k ≤ 159) ⊎ (k ≡ 163)
+
+abbrev pub ParenthesizedStart : ℕ → Type 0
+ParenthesizedStart k = VariableItem k ⊎ (k ≡ 22) ⊎ (k ≡ 26) ⊎ (k ≡ 60) ⊎ (k ≡ 87) ⊎ (k ≡ 90) ⊎ (k ≡ 95) ⊎ (k ≡ 103) ⊎ (123 ≤ k × k ≤ 126) ⊎ (128 ≤ k × k ≤ 129) ⊎ (k ≡ 134) ⊎ (k ≡ 138) ⊎ (147 ≤ k × k ≤ 148) ⊎ (k ≡ 164)
+
+abbrev pub NegativeLiteral : ℕ → ℕ → Type 0
+NegativeLiteral k next = k ≡ 41 × ((next ≡ 9) ⊎ (next ≡ 10))
+
+abbrev pub typeParen : ℕ
+typeParen = 21
+
 abbrev pub ExplicitSemicolon : ℕ → Type 0
 ExplicitSemicolon k = k ≡ 27
 

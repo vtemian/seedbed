@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, variableStatement, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -473,6 +473,26 @@ test('compiler list item guards distinguish binding, contextual and property nam
   assert.throws(() => change(element, '|| isIdentifier2()', '|| isBindingIdentifier()'), /TypeParameters/)
   assert.throws(() => change(element, 'return isLiteralPropertyName();', 'return true;'), /object literal default/)
   assert.throws(() => change('isImportAttributeName2', 'tokenIsIdentifierOrKeyword', 'unknown'), /identifier test/)
+})
+
+test('type starts include numeric lookahead and the additional parenthesized starts', () => {
+  const parser = parserFunctions()
+  const { ordinary, parameter, numeric, minus, paren } = typeStarts(parser)
+  assert.deepEqual(ordinary, [9, 10, 11, 15, 16, 19, 23, 26, 30, 42, 51, 52, 54, 58, 97, 100, 102,
+    105, 106, 110, 112, 114, 116, 131, 133, 136, 140, 146, 148, 150, 151, 154, 155, 157, 158, 159, 163])
+  assert.deepEqual(parameter, [22, 26, 60, 87, 90, 95, 103, 123, 124, 125, 126, 128, 129, 134, 138, 147, 148, 164])
+  assert.deepEqual([numeric, minus, paren], [[9, 10], 41, 21])
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    assert.notEqual(source, parser.get(name).getText())
+    const file = ts.createSourceFile('starts.js', source, ts.ScriptTarget.Latest, true)
+    return typeStarts(new Map(parser).set(name, file.statements[0]))
+  }
+  assert.ok(change('isStartOfType', 'case 19 ', 'case 18 ').ordinary.includes(18))
+  assert.throws(() => change('isStartOfType', 'return !inStartOfParameter;', 'return true;'), /type start case/)
+  assert.throws(() => change('isStartOfParenthesizedOrFunctionType', 'false', 'true'), /isStartOfParenthesized/)
+  assert.throws(() => change('isStartOfParameter', '!isJSDocParameter', 'false'), /isStartOfParameter/)
+  assert.throws(() => change('nextTokenIsNumericOrBigIntLiteral', '=== 10', '=== 11'), /nextTokenIsNumeric/)
 })
 
 test('type parameter lists pin the element callback, delimiters, defaults and expression fallback', () => {
