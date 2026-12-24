@@ -2874,6 +2874,13 @@ node and the range of the last token consumed by the target.
 A miss retries `or_pattern` in the resulting state. The same
 pattern comparison supplies the fallback of `maybe_star_pattern`.
 
+`linked/PatternSequence.antt` compares `parse_patterns` with the
+open sequence first and the single pattern on a miss. An open
+sequence stores its elements and finishes a `MatchSequence` node.
+Grouped patterns, positional lists and possibly starred lists use
+the same closed-pattern condition at each reached child. Only the
+possibly starred list consumes an optional trailing comma.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

@@ -37,6 +37,8 @@ from Rattle.seedbed_python.specs.Arena use word_code
 from Rattle.seedbed_python.specs.Edges use prefix, reject, close
 from Rattle.seedbed_python.specs.NamedExpr use Expr, Enabled as Named
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, prove
+from Rattle.seedbed_python.specs.PatternAs use Input as Single
+from Rattle.seedbed_python.specs.PatternOr use Closed
 from Rattle.seedbed_python.specs.StarEntry use Enabled
 from Rattle.seedbed_python.specs.YieldExpr use group
 from Rattle.seedbed_python.specs.Ordered use Evidence
@@ -62,6 +64,8 @@ def condition(child, limits):
         return "Named", "named ready"
     if child == "group_inner":
         return "Group", "emission ready.0 ready.1"
+    if child == "parse_pattern":
+        return "(Single Closed)", "model ready"
     if child == "parse_name_or_attr":
         return "(λ _ _ _ _. Unit {0})", "model"
     return f"(λ xs old i d. d ≤ {limits[child]})", "ordered ready"

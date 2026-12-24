@@ -2071,8 +2071,8 @@ COMMA_LOOPS = (
     ("target", "del_target", "parse_del_target", "lookup", "deleting"),
     ("target", "star_target", "parse_star_target", "lookup", "target"),
     ("expression", "star_named_expression", "parse_star_named_expression", "named", "named"),
-    ("pattern", "maybe_star_pattern", "parse_maybe_star_pattern", "ordered", "maybe"),
-    ("pattern", "positional_pattern", "parse_pattern", "ordered", "positional"),
+    ("pattern", "maybe_star_pattern", "parse_maybe_star_pattern", "model", "maybe"),
+    ("pattern", "positional_pattern", "parse_pattern", "model", "positional"),
 )
 
 
@@ -4841,6 +4841,29 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def pattern_sequence(target):
+    finish = {}
+    for branch in ("-in_err-patterns", ""):
+        tag = "err" if branch else "ok"
+        result = "Err known.in_err-patterns.field-0" if branch else "Ok known.in_ok-patterns.field-0"
+        end = "(refl, known.end-state)" if branch else "known.finish.ensures.model"
+        finish[branch] = f"""(λ v items. (known.args.pos, known.in-Some.field-0.value, pos, items,
+            (known.borrow-add_list.new, {result},
+             grind only (known.deref.ensures.value, known.in_{tag}-patterns.is,
+                 known.add_list-patterns.ensures.model), {end})))"""
+    child = "parse_open_sequence_pattern"
+    calls = child_call(child, finish, f"known.{child}-found.ensures.gather")
+    sequence = {k: f"(λ p pos. {term})" for k, term in calls.items()}
+    choices = native_choices.descending(choice_evidence("patterns_sequence", "known.parse_pattern.ensures.model"))
+    for name, signature, result, proof, facts in (
+        ("patterns_sequence", native_atoms.signature("patterns_sequence"), "Sequence",
+         "patterns_sequence_model", sequence),
+        ("parse_patterns", pattern_signature("parse_patterns"), "Patterns", "patterns_model", choices),
+    ):
+        paths(target, "parser/pattern", name, signature, "PatternSequence", result, proof,
+              tuple(k for k in facts if k), MEMO_ARGS[:-1], recursive=True, evidence=facts)
+
+
 def pattern_as(target):
     finish = """(grind default_tactic, (known.node_range-name.result, known.node_range-name.ensures.model,
             grind only (pos, same, known.finish.ensures.model)))"""
@@ -5581,7 +5604,7 @@ def sequence_front(target):
     for module, name, first, label, rest, result, proof in (
         ("expression", "tuple_items", "parse_star_named_expression", "named",
          "parse_star_named_expressions", "Items", "tuple_front"),
-        ("pattern", "parse_open_sequence_pattern", "parse_maybe_star_pattern", "ordered",
+        ("pattern", "parse_open_sequence_pattern", "parse_maybe_star_pattern", "model",
          "parse_maybe_sequence_pattern", "Open", "pattern_front"),
     ):
         cases = front_calls(first, label, rest)
@@ -6571,7 +6594,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
-               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "PatternAs", "RadixDigits", "NumberGroups", "NumberWords",
+               "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice", "PatternOr", "PatternAs", "PatternSequence", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -6758,6 +6781,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     literal_choices(target)
     pattern_or(target)
     pattern_as(target)
+    pattern_sequence(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)

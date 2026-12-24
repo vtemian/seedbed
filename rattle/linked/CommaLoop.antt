@@ -1,4 +1,4 @@
-from Prim.Native.Nat use ℕ, ◌≤◌, zero, suc, ◌<◌
+from Prim.Native.Nat use ℕ, zero, suc, ◌<◌
 from ml.Aeneas.Std.Core.Ops use ControlFlow-continue-con
 from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
 from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, bind_tc_ok
@@ -17,6 +17,8 @@ use ml.Proofs.Parser.TotalA as TotalA
 use ml.Proofs.Parser.LiteralPatternTotal as LiteralPatternTotal
 from Rattle.seedbed_python.specs.ColdMemo use Ready
 from Rattle.seedbed_python.specs.NamedExpr use star
+from Rattle.seedbed_python.specs.PatternAs use Input as Single, Maybe
+from Rattle.seedbed_python.specs.PatternOr use Closed
 use ml.SeedbedPython.Types as model
 use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
@@ -154,11 +156,11 @@ named = (early.parse-star-named-expression, star.1, later.repeat-star-named-expr
     λ j src s b q. later.repeat-star-named-expression-loop-eq_def src s b q j)
 
 abbrev pub maybe : Spec
-maybe = (later.parse_maybe_star-pattern, (λ xs old i d. d ≤ 1), later.repeat_maybe_star-pattern,
+maybe = (later.parse_maybe_star-pattern, Maybe (Single Closed), later.repeat_maybe_star-pattern,
     later.repeat_maybe_star-pattern-loop, (λ j src s b q. LiteralPatternTotal.repeat_maybe_star-pattern-eq_def src s b q j),
     λ j src s b q. later.repeat_maybe_star-pattern-loop-eq_def src s b q j)
 
 abbrev pub positional : Spec
-positional = (early.parse-pattern, (λ xs old i d. d ≤ 0), later.repeat_positional_pattern,
+positional = (early.parse-pattern, Single Closed, later.repeat_positional_pattern,
     later.repeat_positional_pattern-loop, (λ j src s b q. LiteralPatternTotal.repeat_positional_pattern-eq_def src s b q j),
     λ j src s b q. later.repeat_positional_pattern-loop-eq_def src s b q j)
