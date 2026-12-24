@@ -154,7 +154,7 @@ private theorem inspect_signature {src : Source} {t : Table} {table : full.Table
       signature, name_eq,
       optional_eq, items_eq, optional_items_eq, child_eq, get_eq, join_eq, plain_eq,
       parameter_eq, Std.bind_ok, WP.spec_ok]
-    case ModifiedDeclaration mods id amb =>
+    case ModifiedDeclaration mods id amb _ =>
       obtain ⟨ms, n, hm, hi, bare, _, rfl⟩ := resolveModifiedDeclaration_some hd
       have result := Full.declarationModifiers_names (ambient := amb) (mods := ms) bare
       apply matches_plain result.1
