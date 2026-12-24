@@ -20,7 +20,7 @@ private theorem Ready.instantiation_projects (h : p.Ready t) (grow : full.Extend
 
 private theorem Ready.angles_spec (h : p.Ready t) (recur : p.Recur) :
     p.sends (Full.accessAngles p.source p.ctx p.site p.read p.cursor)
-      (.Call (.Delimited .TypeArgumentsInExpression) p.child (.MemberAngle p.input)) t := by
+      (.Call (.Delimited .TypeArgumentsInExpression) p.child (.Members (.Angle p.input))) t := by
   rw [Full.accessAngles]
   apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Delimited .TypeArgumentsInExpression))
   intro r out post
@@ -28,7 +28,7 @@ private theorem Ready.angles_spec (h : p.Ready t) (recur : p.Recur) :
     (p.read .type_arguments_in_expression p.ctx p.cursor) at post
   obtain ⟨more, reply⟩ := post
   have grow := h.ext.trans more
-  rw [resume]
+  rw [resume, resume_member]
   cases r with
   | Err err =>
     cases err with

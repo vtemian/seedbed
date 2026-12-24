@@ -8,7 +8,7 @@ open Spec.TypeScript
 variable {p : Path} {t : full.Parser}
 
 theorem Ready.tag_spec (h : p.Ready t) (recur : p.Recur) :
-    p.sends (Full.accessTagged p.source p.ctx p.site p.read p.cursor) (.Call (.Node .TaggedTemplate) p.child (.MemberTag p.input)) t := by
+    p.sends (Full.accessTagged p.source p.ctx p.site p.read p.cursor) (.Call (.Node .TaggedTemplate) p.child (.Members (.Tag p.input))) t := by
   rw [Full.accessTagged]
   apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Node .TaggedTemplate))
   intro r u post
@@ -16,7 +16,7 @@ theorem Ready.tag_spec (h : p.Ready t) (recur : p.Recur) :
     (p.read .tagged_template p.ctx p.cursor) at post
   obtain ⟨more, reply⟩ := post
   have grow := h.ext.trans more
-  rw [resume]
+  rw [resume, resume_member]
   cases r with
   | Err err =>
     cases err with
@@ -50,14 +50,14 @@ theorem Ready.element_spec (h : p.Ready t) (recur : p.Recur) :
     p.sends (Initial.choiceReply
       (Full.accessChild p.site "element" p.cursor .element (p.read .element_access p.ctx p.cursor))
       (Full.accessTagged p.source p.ctx p.site p.read p.cursor))
-      (.Call (.Node .ElementAccess) p.child (.MemberElement p.input)) t := by
+      (.Call (.Node .ElementAccess) p.child (.Members (.Element p.input))) t := by
   apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Node .ElementAccess))
   intro r u post
   change dispatch.StagePost (dispatch.AtValue p.source) t r u
     (p.read .element_access p.ctx p.cursor) at post
   obtain ⟨more, reply⟩ := post
   have grow := h.ext.trans more
-  rw [resume]
+  rw [resume, resume_member]
   cases r with
   | Err err =>
     cases err with

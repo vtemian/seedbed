@@ -12,14 +12,14 @@ theorem Ready.call_spec (h : p.Ready t) (recur : p.Recur) :
       (Full.accessChild p.site "call" p.cursor (fun (args : Full.Delimited) => .call args.items)
         (p.read .arguments p.ctx p.cursor))
       (Full.accessMember p.source p.ctx p.site p.read p.cursor))
-      (.Call (.Delimited .Arguments) p.child (.MemberCall p.input)) t := by
+      (.Call (.Delimited .Arguments) p.child (.Members (.Call p.input))) t := by
   apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Delimited .Arguments))
   intro r u post
   change dispatch.StagePost (dispatch.DelimitedValue p.source) t r u
     (p.read .arguments p.ctx p.cursor) at post
   obtain ⟨more, reply⟩ := post
   have grow := h.ext.trans more
-  rw [resume]
+  rw [resume, resume_member]
   cases r with
   | Err err =>
     cases err with

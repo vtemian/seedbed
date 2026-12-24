@@ -31,12 +31,12 @@ private abbrev Head.post (head : Head) (src : Slice U8) (s : full.Parser) (ctx :
     (Initial.run (Full.incremental Full.driverRules) (specSource src) head.inner.depth.val) first)
 
 private theorem candidate_eq (head : Head) (c : Choice) :
-    candidate head c = ok (.Call (.Node c.target) head.inner (.MemberHead head c)) := by
+    candidate head c = ok (.Call (.Node c.target) head.inner (.Members (.Head head c))) := by
   cases c <;> rfl
 
 private theorem resume_error (src : Slice U8) (t : full.Parser) (head : Head) (c : Choice)
     (e : dispatch.StageError) (keep : (.Err e : Reply) ≠ .Err (.Parse .Miss)) :
-    resume src t (.MemberHead head c) (.Err e) = ok (.Done (.Err e), t) := by
+    resume src t (.Members (.Head head c)) (.Err e) = ok (.Done (.Err e), t) := by
   cases e with
   | Pending => rfl
   | Parse why => cases why <;> first | rfl | exact False.elim (keep rfl)
@@ -61,7 +61,7 @@ private theorem candidate_spec (src : Slice U8) (s t : full.Parser) (head : Head
   by_cases miss : v = .Err (.Parse .Miss)
   · subst v
     obtain ⟨more, kept, fail⟩ := post
-    have eq : resume src u (.MemberHead head c) (.Err (.Parse .Miss)) =
+    have eq : resume src u (.Members (.Head head c)) (.Err (.Parse .Miss)) =
         (do let step ← member.retry src u.mode head c; ok (step, u)) := rfl
     rw [eq]
     apply WP.spec_bind (next u more kept)

@@ -10,7 +10,7 @@ variable {p : Path} {t : full.Parser}
 
 private theorem Ready.chain_spec (h : p.Ready t) (recur : p.Recur) :
     p.sends (Full.accessOptional p.ctx .left p.read p.cursor)
-      (.Call (.Chain .OptionalChain) p.child (.MemberChain p.input)) t := by
+      (.Call (.Chain .OptionalChain) p.child (.Members (.Chain p.input))) t := by
   rw [Full.accessOptional]
   apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Chain .OptionalChain))
   intro r u post
@@ -20,15 +20,15 @@ private theorem Ready.chain_spec (h : p.Ready t) (recur : p.Recur) :
   cases r with
   | Ok =>
     obtain ⟨c, stop, tr, hit, ⟨parts, rfl, rel⟩, tokens⟩ := result
-    rw [hit, resume]
+    rw [hit, resume, resume_member]
     exact h.after_chain_spec recur more hit rel tokens
   | Err err =>
     cases err with
     | Pending target =>
-      simp only [resume, after_chain, p.saved]
+      simp only [resume, resume_member, after_chain, p.saved]
       exact pending_spec p.valid (h.ext.trans more) (by rw [result.2]; rfl)
     | Parse e =>
-      cases e <;> simp only [resume, after_chain, WP.spec_ok]
+      cases e <;> simp only [resume, resume_member, after_chain, WP.spec_ok]
       case Miss =>
         rw [result.2]
         exact (h.move more result.1).close
