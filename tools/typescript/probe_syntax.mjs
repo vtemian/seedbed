@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
-import { inventory } from './fixtures.mjs'
+import { checkedRows } from './checked_rows.mjs'
+import { checkFixtures, checks, inventory } from './fixtures.mjs'
 import { jumpCases } from './cases_jumps.mjs'
 import { strictCases } from './cases_strict.mjs'
 import { loopCases } from './cases_loop.mjs'
@@ -45,8 +45,12 @@ import { regexEscapeCases } from './cases_regexEscape.mjs'
 import { regexClassCases } from './cases_regexClass.mjs'
 import { regexPropertyCases } from './cases_regexProperty.mjs'
 import { orderCases } from './cases_order.mjs'
-import { diagnostics, parse } from './oracle.mjs'
-import { sourceView } from './source.mjs'
+import { diagnostics, parse, ts } from './oracle.mjs'
+import { parseBytes, sourceView } from './source.mjs'
+
+const enumId = 'enum_member_check.private_name'
+const mixed = 'const missing; enum E { #x }'
+const afterAwait = 'await(x); f<T>+x; export enum E { #x }'
 
 const pairs = [
   ...orderCases,
@@ -90,6 +94,11 @@ const pairs = [
   ...targetCases,
   ...dialectCases, ...variableCases, ...loopCases, ...strictCases, ...jumpCases,
   ['enum_member_check.private_name', 18024, 'enum E { #x }', '#x', 'enum E { x }'],
+  [enumId, 18024, 'enum E { #x, #y }', [[9, 11], [13, 15]], 'enum E { x, y }'],
+  [enumId, 18024, '/*🍐*/ enum E { #𝒙 = 1 }', '#𝒙', 'enum E { "#𝒙" = 1 }'],
+  [enumId, 18024, afterAwait, '#x', 'await(x); f<T>+x; export enum E { x }'],
+  ['variable_binding.missing_initializer', 1155, mixed, 'missing',
+    'const missing = 1; enum E { x }'],
   ['jsdoc_type_check.documentation_only', 8020, 'let x:*;', '*', 'let x:any;'],
   ['jsdoc_type_check.prefix', 17020, 'let x:?number;', '?number', 'let x:number;'],
   ['jsdoc_type_check.postfix', 17019, 'let x:number?;', 'number?', 'let x:[number?];'],
@@ -120,7 +129,7 @@ for (const [id, code, bad, selected, good, suffixes = ['ts', 'tsx']] of pairs) {
 assert.deepEqual([...missing], [], 'Missing checks or dialects')
 const size = cases.length
 for (const sample of cases.slice(0, size)) {
-  if (sample.code !== 1155 || !sample.range) continue
+  if (![1155, 18024].includes(sample.code) || !sample.range) continue
   for (const directive of ['ignore', 'expect-error', 'nocheck']) {
     const prefix = '// @ts-' + directive + '\n'
     cases.push({ ...sample, suppressed: true, text: prefix + sample.text,
@@ -128,42 +137,88 @@ for (const sample of cases.slice(0, size)) {
   }
 }
 
-const input = cases.map(({ name, text }) => [name, ...Buffer.from(text)].join(' ') + '\n').join('')
-const results = execFileSync('env', [
-  '-u', 'GIT_DIR', '-u', 'GIT_INDEX_FILE', '-u', 'GIT_WORK_TREE',
-  'lake', 'env', 'lean', '--run', '../tools/typescript/CheckProbe.lean',
-], { cwd: new URL('../../lean/', import.meta.url), input, encoding: 'utf8' }).trimEnd().split('\n')
-assert.equal(results.length, cases.length)
-const reversed = new Set(orderCases.filter(([id]) => id.startsWith('jsx_check.') ||
-  id.startsWith('duplicate_jsx_attribute.')).map(([, , bad]) => bad))
-assert.ok(reversed.size > 0)
-const errors = []
-for (const [i, { id, code, name, text, range, expected, suppressed }] of cases.entries()) {
-  try {
-    if (!suppressed) assert.doesNotMatch(text, /@ts-(?:expect-error|ignore|nocheck)\b/i)
-    const file = parse(name, text)
-    const { syntactic, later } = diagnostics(file)
-    assert.deepEqual(syntactic.map(d => d.code), [])
-    const view = sourceView(file)
-    const spans = later.filter(d => d.code === code).map(d => view.diagnostic(d))
-    assert.deepEqual(spans, range && !suppressed ? expected : [])
-    const result = JSON.parse(results[i])
-    assert.notEqual(result, 'parse error')
-    assert.deepEqual(result.stack, result.first)
-    if (reversed.delete(text)) {
-      assert.ok(result.all[0][1][0] > result.first[1][0], 'Expected later outer issue before inner issue')
-    }
-    if (expected?.length > 1 && !suppressed) {
-      assert.deepEqual(result.all.filter(([key]) => key === id).map(([, span]) => span), expected)
-    }
-    if (range && id === 'directives.directive_statement') {
-      assert.equal(result.first[0], 'directives.non_simple_parameter')
-      assert.deepEqual(result.all.filter(([key]) => key === id), [[id, range]])
-    } else assert.deepEqual(result.first, range && [id, range])
-  } catch (error) {
-    errors.push([id, code, name, text, error.message].join(' '))
-  }
+function issueSpans(issues, id) {
+  return issues.filter(([key]) => key === id).map(([, span]) => span)
 }
-assert.equal(errors.length, 0, errors.join('\n'))
-assert.deepEqual([...reversed], [])
-console.log(`Matched ${modes.size} checks on ${pairs.length} pairs in ${size} files and ${cases.length - size} suppression probes`)
+
+function enumDiagnostics(file, later, suite, suppressed) {
+  const names = []
+  const view = sourceView(file)
+  function collect(node) {
+    if (ts.isEnumMember(node) && ts.isPrivateIdentifier(node.name)) names.push(view.span(node.name))
+    ts.forEachChild(node, collect)
+  }
+  collect(file)
+  assert.deepEqual(issueSpans(suite.all, enumId), names, 'Private enum names in committed order')
+  assert.deepEqual(later.filter(d => d.code === 18024).map(d => view.diagnostic(d)),
+    suppressed ? [] : names, 'TS18024 ranges')
+}
+
+function compareSample(sample, file, result, reversed, enabled) {
+  const { id, code, text, range, expected, suppressed, fixture } = sample
+  if (!suppressed) assert.doesNotMatch(text, /@ts-(?:expect-error|ignore|nocheck)\b/i)
+  const { syntactic, later } = diagnostics(file)
+  assert.deepEqual(syntactic.map(d => d.code), [])
+  const view = sourceView(file)
+  const spans = later.filter(d => d.code === code).map(d => view.diagnostic(d))
+  const { suite, active } = result
+  enumDiagnostics(file, later, suite, suppressed)
+  if (fixture) {
+    assert.deepEqual(spans, issueSpans(active.all, id))
+    return
+  }
+  assert.deepEqual(spans, range && !suppressed ? expected : [])
+  if (reversed.delete(text)) {
+    assert.ok(suite.all[0][1][0] > suite.first[1][0], 'Expected later outer issue before inner issue')
+  }
+  if (text === afterAwait) assert.ok(result.reparsed, 'Expected the post-await tree')
+  if (text === mixed) {
+    assert.equal(suite.first[0], id)
+    if (!enabled.includes(id)) assert.equal(active.first[0], enumId)
+  }
+  if (expected?.length > 1 && !suppressed) {
+    assert.deepEqual(issueSpans(suite.all, id), expected)
+  }
+  if (range && id === 'directives.directive_statement') {
+    assert.equal(suite.first[0], 'directives.non_simple_parameter')
+    assert.deepEqual(issueSpans(suite.all, id), [range])
+  } else assert.deepEqual(suite.first?.slice(0, 2) ?? null, range && [id, range])
+}
+
+export function probeSyntax(fixtures, enabled, all) {
+  const samples = fixtures.map(fixture => {
+    const { id, code } = checks.get(fixture.check)
+    return { fixture, id, code, name: fixture.path, text: fixture.bytes.toString(), bytes: fixture.bytes }
+  })
+  const reversed = new Set()
+  if (all) {
+    for (const [id, , bad] of orderCases) {
+      if (id.startsWith('jsx_check.') || id.startsWith('duplicate_jsx_attribute.')) reversed.add(bad)
+    }
+    assert.ok(reversed.size > 0)
+    for (const sample of cases) samples.push({ ...sample, bytes: Buffer.from(sample.text) })
+  }
+  const rows = checkedRows(samples, modes, enabled)
+  const errors = []
+  for (const [i, sample] of samples.entries()) {
+    const { fixture, id, code, name, text, bytes } = sample
+    try {
+      const file = fixture ? parseBytes(name, bytes) : parse(name, text)
+      assert.deepEqual(file.parseDiagnostics.map(d => d.code), [])
+      compareSample(sample, file, rows.accept(i, file), reversed, enabled)
+    } catch (error) {
+      errors.push([id, code, name, text, error.message].join(' '))
+    }
+  }
+  assert.equal(errors.length, 0, errors.join('\n'))
+  assert.deepEqual([...reversed], [])
+  rows.compare()
+  console.log(`Matched ${enabled.length} active Rust checks on ${samples.length} full files`)
+  if (all) console.log(`Matched ${modes.size} Lean checks on ${pairs.length} pairs in ${size} files and ${cases.length - size} suppression probes`)
+}
+
+if (import.meta.main) {
+  const { files, enabled } = checkFixtures(process.env.ONLY)
+  const full = files.filter(f => !checks.get(f.check).initial)
+  if (full.length || !process.env.ONLY) probeSyntax(full, enabled, !process.env.ONLY)
+}

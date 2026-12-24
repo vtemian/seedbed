@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { compareAccepted, fileComparisons, leanTrees } from './compare_tree.mjs'
-import { checkFixtures } from './fixtures.mjs'
+import { checkFixtures, checks } from './fixtures.mjs'
 import { diagnostics, ts } from './oracle.mjs'
 import { compareRows } from './rules.mjs'
 import { parseBytes, sourceView } from './source.mjs'
@@ -34,7 +34,9 @@ function compareCheck(fixture, result) {
   return rows
 }
 
-const { files } = checkFixtures(process.env.ONLY)
+const { files: selected, enabled } = checkFixtures(process.env.ONLY)
+const files = selected.filter(f => checks.get(f.check).initial)
+const full = selected.filter(f => !checks.get(f.check).initial)
 const count = files.length
 if (!process.env.ONLY) {
   for (const directive of ['ignore', 'expect-error', 'nocheck']) {
@@ -47,7 +49,7 @@ if (!process.env.ONLY) {
     })
   }
 }
-const results = leanTrees(files, true)
+const results = files.length ? leanTrees(files, true) : []
 const rows = files.flatMap((fixture, i) => {
   try {
     return compareCheck(fixture, results[i])
@@ -61,6 +63,11 @@ if (!process.env.ONLY) {
   await import('./probe_number_keys.mjs')
   await import('./probe_regex_properties.mjs')
   await import('./probe_regex_patterns.mjs')
-  await import('./probe_syntax.mjs')
 }
-console.log(`Compared Rust, Lean and TypeScript on ${count} check fixtures and ${files.length - count} suppression probes`)
+if (full.length || !process.env.ONLY) {
+  const { probeSyntax } = await import('./probe_syntax.mjs')
+  probeSyntax(full, enabled, !process.env.ONLY)
+}
+if (count) {
+  console.log(`Compared ${count} initial JSX fixtures and ${files.length - count} suppression probes`)
+}
