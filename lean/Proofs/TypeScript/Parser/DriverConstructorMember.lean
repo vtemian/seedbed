@@ -11,7 +11,7 @@ theorem after_member_spec (src : reader.Input) (s t u : full.Parser) (q : full.R
     (ctx : Initial.Context) (kw : token.Token) (r : Reply)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
-    (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens ++ [kw])
+    (ext : full.Extends s t) (ht : t.log.entries = s.log.entries ++ [trace.blank kw])
     (bounds : kw.span.start.val ≤ kw.span.stop.val ∧ kw.span.stop.val ≤ src.spec.bytes.length)
     (post : dispatch.StagePost (NodeValue src.spec) t r u
       (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val

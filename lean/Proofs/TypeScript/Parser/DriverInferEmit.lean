@@ -21,7 +21,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : In
   rel : full.NodeRel src.spec t head.ident ident head.ident.span.stop.val
   lo : head.start.val ≤ head.ident.span.stop.val
   mark : head.mark = t.log.live
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ (keyword :: first.tokens)
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ (Full.HintReport.atom keyword ++ first.observed)
 
 abbrev calls (src : reader.Input) (head : Head) :=
   Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val
@@ -37,7 +37,7 @@ theorem Ready.rewind (h : Ready src s t head ctx keyword ident first) (more : fu
     trace.Trace.rewind u.log head.mark ⦃ log =>
       Ready src s {u with log} head ctx keyword ident first ⦄ := by
   rw [h.mark]
-  apply WP.spec_mono (trace.Trace.rollback h.ext.2.1 more.2.1 more.2.2.2)
+  apply WP.spec_mono (trace.Trace.rollback_entries h.ext.2.1 more.2.1 more.2.2.2)
   rintro log ⟨valid, live, tokens⟩
   have grow : full.Extends t {u with log} := ⟨more.1, valid, more.2.2.1, by simp [tokens]⟩
   exact ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.width,
@@ -65,7 +65,7 @@ theorem Ready.emit_spec (h : Ready src s t head ctx keyword ident first)
     (more : full.Extends t u)
     (resolved : full.resolveOptional (full.decode src.spec u.nodes.val) id = some bound)
     (lo : head.ident.span.stop.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ last.observed) :
     emit u head id stop ⦃ k out => Delivers src (head.q.depth.val + 1)
       (nodePost src s (answer head ctx keyword ident first (.hit bound stop.val last))) k out ⦄ := by
   rw [emit]
@@ -90,8 +90,8 @@ theorem Ready.emit_spec (h : Ready src s t head ctx keyword ident first)
   · exact Delivers.done ⟨((h.ext.trans more).trans grow).trans ext, Or.inl size⟩
   apply Delivers.done
   refine ⟨((h.ext.trans more).trans grow).trans ext, _, _, _, rfl, ⟨p, rfl, rel⟩, ?_⟩
-  change out.log.tokens.map specToken =
-    s.log.tokens.map specToken ++ (keyword :: (first.tokens ++ last.tokens))
+  change trace.view out.log.entries =
+    trace.view s.log.entries ++ (Full.HintReport.atom keyword ++ (first.observed ++ last.observed))
   simp [log, same, tokens, h.tokens]
 
 theorem Ready.bare_spec (h : Ready src s t head ctx keyword ident first) :

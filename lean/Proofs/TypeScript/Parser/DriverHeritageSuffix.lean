@@ -16,7 +16,7 @@ private theorem after_types_spec (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (hc : q.context = full.project ctx)
     (rel : full.NodeRel src.spec t left node left.span.stop.val)
     (plain : node.kind ≠ .expressionWithTypeArguments)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (u : full.Parser) (r : Reply)
     (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src q .type_arguments ctx left.span.stop.val)) :
@@ -54,13 +54,13 @@ private theorem after_types_spec (h : s.log.Valid) (h32 : U32.max < Usize.max)
       Initial.Derivation.append, List.append_nil]
     exact wrap_spec (first := first.append tr) (args := some value) span.stop h32 grow hc
       (rel.grow more) plain (.present result.inner.2) le result.bound
-      (by simp [seen, ht, Initial.Derivation.append])
+      (by simp [seen, ht])
 
 theorem suffix_spec (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (ih : Children src q.depth.val)
     (rel : full.NodeRel src.spec t left node left.span.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     suffix src t q s.log.live left ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.heritageBaseReply src.spec
         ctx left.span.stop.val (calls src q) node))) next u ⦄ := by
@@ -73,7 +73,7 @@ theorem suffix_spec (h : s.log.Valid) (h32 : U32.max < Usize.max)
     simp only [decide_eq_true_eq, ite_eq_left same, no, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, _, _, _, rfl, ⟨left, rfl, rel⟩, ?_⟩
-    simp [ht, Initial.Derivation.append]
+    simp [ht]
   have yes : (node.kind != .expressionWithTypeArguments) = true := by simp [same]
   simp only [decide_eq_true_eq, ite_eq_right same, ite_eq_left yes, Full.heritageFallback]
   apply WP.spec_bind (reader.scan_doc_spec src left.span.stop .Normal t.mode)

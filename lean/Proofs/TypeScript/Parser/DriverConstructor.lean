@@ -72,7 +72,7 @@ theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
         simp only [ite_eq_right allowed, failed, Std.bind_ok, WP.spec_ok]
         exact Delivers.done ⟨.refl h, rfl⟩
       simp only [ite_eq_left allowed, trace.Trace.checkpoint, Std.bind_ok]
-      step with trace.Trace.trace_push_spec s.log kw h as ⟨r, log, pushed⟩
+      step with trace.Trace.push_entries s.log kw h as ⟨r, log, pushed⟩
       rcases pushed with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done

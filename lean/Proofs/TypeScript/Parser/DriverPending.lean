@@ -11,7 +11,7 @@ theorem pending_spec {src : reader.Input} {s t : full.Parser} {target : rule.Rul
     (eq : answer = .fail (.pending (rule.decode target))) :
     pending t s.log.live target ⦃ next u => Delivers src d (nodePost src s answer) next u ⦄ := by
   unfold pending
-  apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+  apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
   rintro log ⟨valid, _, tokens⟩
   rw [WP.spec_ok]
   apply Delivers.done

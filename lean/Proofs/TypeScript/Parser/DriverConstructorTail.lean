@@ -15,7 +15,7 @@ private theorem publish_new (src : reader.Input) (s t : full.Parser) (ctx : Init
     (means : full.Means src.spec t ctor.id v)
     (resolved : full.resolveOptionalItems src.spec (full.decode src.spec t.nodes.val)
       args = some (xs.map Full.Delimited.items))
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     publish t ⟨⟨kw.span.start, stop⟩, full.project ctx, .NewExpression ctor.id args⟩ ⦃ next out =>
       Delivers src depth (nodePost src s
         (.hit (Full.Node.construct ctx (specToken kw) v xs stop.val) stop.val tr)) next out ⦄ := by
@@ -42,7 +42,7 @@ theorem call_arguments (src : reader.Input) (s t : full.Parser) (q : full.Reques
     (ext : full.Extends s t)
     (bounds : kw.span.start.val ≤ ctor.span.stop.val ∧ ctor.span.stop.val ≤ src.spec.bytes.length)
     (means : full.Means src.spec t ctor.id v)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (Initial.bindReply (.hit (specToken kw, v) ctor.span.stop.val first)
         (Full.constructReply ctx (Full.Read.run (Full.incremental Full.driverRules)
@@ -93,6 +93,6 @@ theorem call_arguments (src : reader.Input) (s t : full.Parser) (q : full.Reques
       ⟨lo, rel.bound⟩ ctorRel ?_ ?_
     · rw [full.resolveOptionalItems, rel.inner.2]
       rfl
-    · simp [tokens, ht, Initial.Derivation.append]
+    · simp [tokens, ht]
 
 end seedbed_typescript.parser.driver.constructor

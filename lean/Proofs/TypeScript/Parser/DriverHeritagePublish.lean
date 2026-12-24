@@ -44,7 +44,7 @@ theorem wrap_spec {types : Option full.Items} {args : Option Full.Delimited}
     (plain : node.kind ≠ .expressionWithTypeArguments)
     (a : Arguments src.spec t types args)
     (lo : left.span.stop.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     wrap t q.context left types stop ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (.hit (node.heritageBase ctx args stop.val) stop.val first)) next u ⦄ := by
   have span : (node.heritageBase ctx args stop.val).span =
