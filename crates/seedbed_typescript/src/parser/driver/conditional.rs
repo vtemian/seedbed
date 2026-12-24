@@ -3,8 +3,8 @@ use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -33,7 +33,7 @@ pub(super) fn start(state: &Parser, inner: Request) -> Step {
 }
 
 pub(super) fn after_test(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     saved: usize,
     inner: Request,
@@ -79,7 +79,7 @@ pub(super) fn after_test(
     )
 }
 
-pub(super) fn after_true(src: &[u8], state: &mut Parser, head: &Middle, reply: Reply) -> Step {
+pub(super) fn after_true(src: Input<'_>, state: &mut Parser, head: &Middle, reply: Reply) -> Step {
     let yes = match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(value) => value,
@@ -157,7 +157,9 @@ pub(super) fn after_false(state: &mut Parser, head: &Right, reply: Reply) -> Ste
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
+    use super::super::{
+        Step, enter_plain as enter, probe_incremental, resume_plain as resume, suspend_declaration,
+    };
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 

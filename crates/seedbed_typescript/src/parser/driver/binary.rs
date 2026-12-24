@@ -4,8 +4,8 @@ use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
@@ -174,7 +174,7 @@ fn fallback(state: &mut Parser, head: Head, left: Read, item: Token) -> Step {
     )
 }
 
-fn tail(src: &[u8], state: &mut Parser, head: Head, left: Read) -> Step {
+fn tail(src: Input<'_>, state: &mut Parser, head: Head, left: Read) -> Step {
     let item = match scan(src, left.stop, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -227,7 +227,7 @@ fn after_operand(kind: TokenKind) -> Option<NodeRule> {
     }
 }
 
-fn after_type(src: &[u8], state: &mut Parser, head: Head, left: Read) -> Step {
+fn after_type(src: Input<'_>, state: &mut Parser, head: Head, left: Read) -> Step {
     let item = match scan(src, left.stop, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -256,7 +256,7 @@ fn after_type(src: &[u8], state: &mut Parser, head: Head, left: Read) -> Step {
     )
 }
 
-pub(super) fn cast(src: &[u8], state: &mut Parser, cast: Cast, reply: Reply) -> Step {
+pub(super) fn cast(src: Input<'_>, state: &mut Parser, cast: Cast, reply: Reply) -> Step {
     let value = match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(value) => value,
@@ -294,7 +294,7 @@ pub(super) fn cast(src: &[u8], state: &mut Parser, cast: Cast, reply: Reply) -> 
     }
 }
 
-pub(super) fn first(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn first(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(x) => match cursor::unpack(&x) {
             Some(left) => tail(src, state, head, left),
@@ -305,7 +305,7 @@ pub(super) fn first(src: &[u8], state: &mut Parser, head: Head, reply: Reply) ->
 }
 
 pub(super) fn right(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     prefix: Prefix,
     reply: Reply,
@@ -356,7 +356,9 @@ pub(super) fn right(
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
+    use super::super::{
+        Step, enter_plain as enter, probe_incremental, resume_plain as resume, suspend_declaration,
+    };
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
