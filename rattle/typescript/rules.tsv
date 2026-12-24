@@ -27,7 +27,7 @@ scan_modifiers	composition	derivation=Links.Summary	ModifierDriver.total
 parse_modifiers	composition	derivation=Links.ModifierList	ModifierDriver.listed
 literal_property	terminal	transition=Grammar.Property	TerminalDriver.property
 parse_property_name	composition	derivation=Links.PropertyName,compiler=KeyAgreement.Meaning	PropertyDriver.name
-initializer	composition	derivation=Links.Initializer	PropertyDriver.initializer
+initializer	composition	derivation=Links.Initializer,run=Links.Run,choice=InitializerProduction.Result	PropertyDriver.initializer
 parse_binding	composition	start=Signatures.BindingName,derivation=Links.Binding,compiler=BindingTree.Meaning	BindingDriver.total
 binding_element	composition	start=Signatures.ElementHead,derivation=Links.Binding,compiler=BindingTree.Element	BindingElementDriver.total
 parse_parameter	composition	derivation=Links.Parameter,choice=ParameterGuard.Meaning,compiler=ParameterAgreement.Meaning	ParameterDriver.total

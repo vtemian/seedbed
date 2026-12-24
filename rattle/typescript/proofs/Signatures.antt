@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr, Ok, Err, true, false
 mod Signatures {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.InitializerProduction as assigned-value
 use Rattle.seedbed_typescript.specs.ObjectAgreement 256 as checked-properties
 use Rattle.seedbed_typescript.specs.TypeMemberAgreement 256 as typed-members
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
@@ -1360,3 +1361,23 @@ pub parser-expression-parse_property-returns-clause-compiler :
     needs.parser-expression-parse_property-returns-clause-compiler-goal
 parser-expression-parse_property-returns-clause-compiler known = λ _.
     checked-properties.derive (parser-expression-parse_property-returns-clause-derivation known)
+
+pub parser-declaration-initializer-returns-in_err-parse_expr-clause-choice :
+    needs.parser-declaration-initializer-returns-in_err-parse_expr-clause-choice-goal
+parser-declaration-initializer-returns-in_err-parse_expr-clause-choice known =
+    assigned-value.result (parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation known).1
+
+pub parser-declaration-initializer-returns-clause-choice :
+    needs.parser-declaration-initializer-returns-clause-choice-goal
+parser-declaration-initializer-returns-clause-choice known =
+    assigned-value.result (parser-declaration-initializer-returns-clause-derivation known).1
+
+pub parser-declaration-initializer-returns-in_err-parse_expr-clause-run :
+    needs.parser-declaration-initializer-returns-in_err-parse_expr-clause-run-goal
+parser-declaration-initializer-returns-in_err-parse_expr-clause-run known =
+    (parser-declaration-initializer-returns-in_err-parse_expr-clause-derivation known).1
+
+pub parser-declaration-initializer-returns-clause-run :
+    needs.parser-declaration-initializer-returns-clause-run-goal
+parser-declaration-initializer-returns-clause-run known =
+    (parser-declaration-initializer-returns-clause-derivation known).1

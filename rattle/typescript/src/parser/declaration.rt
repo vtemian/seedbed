@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.InitializerProduction as assigned_value };
 ghost { use Rattle.seedbed_typescript.specs.MemberAgreement as checked_members };
 ghost { use Rattle.seedbed_typescript.specs.EnumAgreement as enum_fields };
 ghost { use Rattle.seedbed_typescript.specs.HeritageAgreement as checked_bases };
@@ -466,6 +467,8 @@ pub(super) fn parse_property_name(p: &mut Parser) -> Step
 #[total]
 pub(super) fn initializer(p: &mut Parser) -> Step
     ensures derivation { links.Initializer p.old p.new result }
+    ensures run { links.Run (links.initialize p.old p.new result) }
+    ensures choice { assigned_value.Result 256 p.old p.new result }
     ensures fields { result ≡ Ok tt → initial.ValueField 256 p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
