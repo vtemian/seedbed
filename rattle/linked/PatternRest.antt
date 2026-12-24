@@ -102,26 +102,27 @@ rest p v = followed word_code project.tree-NodeId word_code project.tree-NodeId
 abbrev alone : Node
 alone = capture word_code project.tree-NodeId (λ p. advance (rest p none))
 
-abbrev mixed : Node
-mixed = items (λ p v. prefix word_code project.tree-NodeId comma (rest p (some v)))
-
 abbrev pub Alone : Domain
 Alone = alone.1
 
 abbrev pub RestOnly : Evidence
 RestOnly = Claim word_code project.tree-NodeId mapping_rest_only alone.1
 
-abbrev pub Input : Domain
-Input = mixed.1
-
-abbrev pub Mixed : Evidence
-Mixed = Claim word_code project.tree-NodeId mapping_items_rest Input
-
 pub mapping_rest_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
     alone.2 xs old new i d r → RestOnly xs old new i d r
 mapping_rest_model = prove word_code project.tree-NodeId mapping_rest_only alone refl
 
-pub mapping_mixed_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    mixed.2 xs old new i d r → Mixed xs old new i d r
-mapping_mixed_model = prove word_code project.tree-NodeId mapping_items_rest mixed
-    (λ j src s p b. mapping_items_rest-eq_def src s p b j)
+mod _ (C : Domain) where
+  abbrev mixed : Node
+  mixed = items C (λ p v. prefix word_code project.tree-NodeId comma (rest p (some v)))
+
+  abbrev pub Input : Domain
+  Input = mixed.1
+
+  abbrev pub Mixed : Evidence
+  Mixed = Claim word_code project.tree-NodeId mapping_items_rest Input
+
+  pub mapping_mixed_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      mixed.2 xs old new i d r → Mixed xs old new i d r
+  mapping_mixed_model = prove word_code project.tree-NodeId mapping_items_rest mixed
+      (λ j src s p b. mapping_items_rest-eq_def src s p b j)

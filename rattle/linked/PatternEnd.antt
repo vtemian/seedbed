@@ -20,7 +20,6 @@ from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, prove
 from Rattle.seedbed_python.specs.Lookahead use Optional
 from Rattle.seedbed_python.specs.Ordered use Evidence
 from Rattle.seedbed_python.specs.PatternGather use Input as Pairs
-from Rattle.seedbed_python.specs.PatternOr use Closed
 from Rattle.seedbed_python.specs.PatternMapping use Mapping
 from Rattle.seedbed_python.specs.Series use capture, followed, prefix
 from Rattle.seedbed_python.specs.Storage use Count, count, index_code
@@ -70,21 +69,22 @@ store p v = ((λ _ s e _. mapping_node s p e v none), (λ _ _ _ _. Unit {0}),
     (λ _ old new j _ r. Mapping old new (count p) j (keys v) None r),
     λ xs old new i d r h _ src s e b bytes same pos budget. h s p e v none same refl pos refl refl)
 
-abbrev pub items : (Count → Keys → Node) → Node
-items tail = capture word_code project.tree-NodeId (λ p.
-    advance (followed word_code project.tree-NodeId both keys
-        (leaf both keys parse-items-pattern (Pairs Closed mapping)) (tail p)))
+mod _ (C : Domain) where
+  abbrev pub items : (Count → Keys → Node) → Node
+  items tail = capture word_code project.tree-NodeId (λ p.
+      advance (followed word_code project.tree-NodeId both keys
+          (leaf both keys parse-items-pattern (Pairs C mapping)) (tail p)))
 
-abbrev plan : Node
-plan = items (λ p v. trailing (prefix word_code project.tree-NodeId brace (store p v)))
+  abbrev plan : Node
+  plan = items (λ p v. trailing (prefix word_code project.tree-NodeId brace (store p v)))
 
-abbrev pub Input : Domain
-Input = plan.1
+  abbrev pub Input : Domain
+  Input = plan.1
 
-abbrev pub Only : Evidence
-Only = Claim word_code project.tree-NodeId mapping_items_only Input
+  abbrev pub Only : Evidence
+  Only = Claim word_code project.tree-NodeId mapping_items_only Input
 
-pub mapping_items_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    plan.2 xs old new i d r → Only xs old new i d r
-mapping_items_model = prove word_code project.tree-NodeId mapping_items_only plan
-    (λ j src s p b. mapping_items_only-eq_def src s p b j)
+  pub mapping_items_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plan.2 xs old new i d r → Only xs old new i d r
+  mapping_items_model = prove word_code project.tree-NodeId mapping_items_only plan
+      (λ j src s p b. mapping_items_only-eq_def src s p b j)

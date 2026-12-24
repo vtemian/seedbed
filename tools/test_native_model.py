@@ -3743,6 +3743,7 @@ class ImplementationLinks(unittest.TestCase):
         proof = self.lib.read_text()
         self.assertIn("way.closed_pattern_raw.ensures.model level", proof)
         self.assertIn("known.parse_group_pattern-found.ensures.edge level", proof)
+        self.assertIn("known.parse_mapping_pattern-found.ensures.model level", proof)
         self.assertEqual(proof.count("memo_dispatch-found.ensures.patterns"), 2)
         self.assertIn("known.memoized.ensures.patterns level refl", proof)
         names = ("literal", "capture", "wildcard", "value", "group", "sequence", "mapping", "class")
@@ -3846,8 +3847,8 @@ class ImplementationLinks(unittest.TestCase):
         for suffix in ("-in_err-found", "-in-Some", "-in_err-found-2", "-in-Some-2", ""):
             term = clause(suffix)
             self.assertIn("known.mapping_rest_only-found.ensures.model", term)
-            self.assertEqual("known.mapping_items_rest-found.ensures.model" in term, suffix.endswith("-2") or not suffix)
-            self.assertEqual("known.mapping_items_only.ensures.model" in term, not suffix)
+            self.assertEqual("known.mapping_items_rest-found.ensures.model level" in term, suffix.endswith("-2") or not suffix)
+            self.assertEqual("known.mapping_items_only.ensures.model level" in term, not suffix)
 
     def test_mapping_rest_records_the_capture_before_the_trailing_comma(self):
         path = "src/parser/pattern.rt"
@@ -3865,6 +3866,7 @@ class ImplementationLinks(unittest.TestCase):
 
             if suffix:
                 self.assertNotIn("parse_double_star_pattern", clause("-then-not-at"))
+                self.assertIn("known.parse_items_pattern-found.ensures.model level", clause(""))
             for path in ("-in_err-found", "-else-found", "-then-not-at", ""):
                 term = clause(path + suffix if path else "")
                 self.assertIn("known.parse_double_star_pattern-found.ensures.model", term)
@@ -3886,7 +3888,7 @@ class ImplementationLinks(unittest.TestCase):
             key = f"mapping_items_only-returns{suffix}-clause-model known ="
             term = proof.split(key, 1)[1].split("\n\n", 1)[0]
             self.assertIn("known.requires", term)
-            self.assertIn("known.parse_items_pattern-found.ensures.model", term)
+            self.assertIn("known.parse_items_pattern-found.ensures.model level", term)
             self.assertEqual("known.optional-end.ensures.model" in term, suffix in ("-then-not-at", ""))
             self.assertEqual("known.mapping_node.ensures.model" in term, not suffix)
 

@@ -31,66 +31,67 @@ from RattleGenerated.Prelude use List, None
 from native.List use get_elem?-eq-none
 from std.Path use ap, refl, ◌∙◌
 
-abbrev alternatives : Node
-alternatives = alt word_code project.tree-NodeId mapping_rest_only Alone
-    (alt word_code project.tree-NodeId mapping_items_rest Mixed
-        (leaf word_code project.tree-NodeId mapping_items_only Only))
+mod _ (C : Domain) where
+  abbrev alternatives : Node
+  alternatives = alt word_code project.tree-NodeId mapping_rest_only Alone
+      (alt word_code project.tree-NodeId mapping_items_rest (Mixed C)
+          (leaf word_code project.tree-NodeId mapping_items_only (Only C)))
 
-abbrev empty : model.Parser → Count → Run match_code
-empty s p = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
-    (UScalar-add {ty = UScalarTy-Usize-con} p two) (λ e. store none s p e none)
+  abbrev empty : model.Parser → Count → Run match_code
+  empty s p = bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+      (UScalar-add {ty = UScalarTy-Usize-con} p two) (λ e. store none s p e none)
 
-abbrev test : Bytes → model.Parser → Count → Count → Count → Run match_code
-test src s p d q = choose (state_code step_code) s q right (empty s p) (alternatives.0 src s p d)
+  abbrev test : Bytes → model.Parser → Count → Count → Count → Run match_code
+  test src s p d q = choose (state_code step_code) s q right (empty s p) (alternatives.0 src s p d)
 
-abbrev body : Rule
-body src s p d = choose (state_code step_code) s p left
-    (bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
-        (UScalar-add {ty = UScalarTy-Usize-con} p one) (test src s p d)) (miss s)
+  abbrev body : Rule
+  body src s p d = choose (state_code step_code) s p left
+      (bind ⦃cα = index_code⦄ ⦃cβ = state_code step_code⦄
+          (UScalar-add {ty = UScalarTy-Usize-con} p one) (test src s p d)) (miss s)
 
-abbrev End : Parser → ℕ → Type 0
-End old i = Has old.tokens (i + 1) rt.Rbrace
+  abbrev End : Parser → ℕ → Type 0
+  End old i = Has old.tokens (i + 1) rt.Rbrace
 
-abbrev Need : Domain
-Need xs old i d = Has old.tokens i rt.Lbrace → ¬ End old i → alternatives.1 xs old i d
+  abbrev Need : Domain
+  Need xs old i d = Has old.tokens i rt.Lbrace → ¬ End old i → alternatives.1 xs old i d
 
-abbrev After : Evidence
-After xs old new i d r = (End old i → Stored none old new i (i + 2) None r) ×
-    (¬ End old i → alternatives.2 xs old new i d r)
+  abbrev After : Evidence
+  After xs old new i d r = (End old i → Stored none old new i (i + 2) None r) ×
+      (¬ End old i → alternatives.2 xs old new i d r)
 
-abbrev Calls : Evidence
-Calls xs old new i d r = Cases old new i rt.Lbrace r (After xs old new i d r)
+  abbrev Calls : Evidence
+  Calls xs old new i d r = Cases old new i rt.Lbrace r (After xs old new i d r)
 
-pub mapping_body : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    Calls xs old new i d r → Claim word_code project.tree-NodeId body Need xs old new i d r
-mapping_body xs old new i d r h ready src s p b bytes same pos budget =
-    let c = state_code step_code in
-    let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) (test src s p b) in
-    select old new i rt.Lbrace r (After xs old new i d r) h s p left yes same pos refl (λ a seen.
-      let q = consume s p left seen in
-      let z = pick c s q.0 right (empty s p) (alternatives.0 src s p b) (update step) (r, new)
-          (λ next.
-            let e = offset s p two (grind only (q.2, get_elem?-eq-none, next)) in
-            let last = a.0 (grind only (q.2, next, same, pos)) in
-            let t = stored none old new i (i + 2) None r last s p e.0 none same pos
-                (ap (λ n. n + 2) pos ∙ e.2) refl in
-            (t.0, follow index_code c _ e.0 (λ j. store none s p j none) _ e.1 t.1, t.2))
-          (λ away.
-            let no : ¬ End old i = λ ok. away (grind only (q.2, same, pos, ok)) in
-            alternatives.3 xs old new i d r (a.1 no) (ready (grind only (seen, same, pos)) no)
-                src s p b bytes same pos budget) in
-      (z.0, follow index_code c _ q.0 (test src s p b) _ q.1 z.1, z.2))
+  pub mapping_body : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      Calls xs old new i d r → Claim word_code project.tree-NodeId body Need xs old new i d r
+  mapping_body xs old new i d r h ready src s p b bytes same pos budget =
+      let c = state_code step_code in
+      let yes = bind ⦃cα = index_code⦄ ⦃cβ = c⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one) (test src s p b) in
+      select old new i rt.Lbrace r (After xs old new i d r) h s p left yes same pos refl (λ a seen.
+        let q = consume s p left seen in
+        let z = pick c s q.0 right (empty s p) (alternatives.0 src s p b) (update step) (r, new)
+            (λ next.
+              let e = offset s p two (grind only (q.2, get_elem?-eq-none, next)) in
+              let last = a.0 (grind only (q.2, next, same, pos)) in
+              let t = stored none old new i (i + 2) None r last s p e.0 none same pos
+                  (ap (λ n. n + 2) pos ∙ e.2) refl in
+              (t.0, follow index_code c _ e.0 (λ j. store none s p j none) _ e.1 t.1, t.2))
+            (λ away.
+              let no : ¬ End old i = λ ok. away (grind only (q.2, same, pos, ok)) in
+              alternatives.3 xs old new i d r (a.1 no) (ready (grind only (seen, same, pos)) no)
+                  src s p b bytes same pos budget) in
+        (z.0, follow index_code c _ q.0 (test src s p b) _ q.1 z.1, z.2))
 
-abbrev plan : Node
-plan = depth word_code project.tree-NodeId (body, Need, Calls, mapping_body)
+  abbrev plan : Node
+  plan = depth word_code project.tree-NodeId (body, Need, Calls, mapping_body)
 
-abbrev pub Input : Domain
-Input = plan.1
+  abbrev pub Input : Domain
+  Input = plan.1
 
-abbrev pub Mapping : Evidence
-Mapping = Claim word_code project.tree-NodeId parse_mapping_pattern Input
+  abbrev pub Mapping : Evidence
+  Mapping = Claim word_code project.tree-NodeId parse_mapping_pattern Input
 
-pub mapping_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
-    plan.2 xs old new i d r → Mapping xs old new i d r
-mapping_pattern_model = prove word_code project.tree-NodeId parse_mapping_pattern plan
-    (λ j src s p d. parse_mapping_pattern-eq_def src s p d j)
+  pub mapping_pattern_model : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+      plan.2 xs old new i d r → Mapping xs old new i d r
+  mapping_pattern_model = prove word_code project.tree-NodeId parse_mapping_pattern plan
+      (λ j src s p d. parse_mapping_pattern-eq_def src s p d j)

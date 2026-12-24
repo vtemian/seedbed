@@ -4864,7 +4864,7 @@ def pattern_entry(target):
         label = labels[name.split("_")[1]]
         proof = f"known.{name}-found.ensures"
         evidence = f"{proof}.{label}" if label else f"(λ _. {proof}.model)"
-        if label == "edge":
+        if name in ("parse_group_pattern", "parse_mapping_pattern"):
             evidence += " level"
         return choice_evidence(name, fallback, evidence)
 
@@ -5015,8 +5015,12 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 
 
 def mapping_choice(target):
+    def attempt(child, fallback):
+        call = f"known.{child}-found.ensures.model"
+        return choice_evidence(child, fallback, call if child == "mapping_rest_only" else call + " level")
+
     children = ("mapping_rest_only", "mapping_items_rest", "mapping_items_only")
-    order = native_choices.ordered(children, choice_evidence, "known.mapping_items_only.ensures.model")
+    order = native_choices.ordered(children, attempt, "known.mapping_items_only.ensures.model level")
     left = "grind only (known.at.ensures.value, known.if-not-at.is)"
     right = "grind only (known.at-2.ensures.value, known.if-at.is)"
     branches = {
@@ -5030,7 +5034,8 @@ def mapping_choice(target):
     cases = native_choices.descending(branches)
     name = "parse_mapping_pattern"
     paths(target, "parser/pattern", name, pattern_signature(name), "MappingChoice", "Mapping",
-          "mapping_pattern_model", tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases)
+          "mapping_pattern_model", tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases,
+          domain=native_edges.PATTERN_LEVEL)
 
 
 def pattern_rest(target):
@@ -5056,7 +5061,7 @@ def pattern_rest(target):
         if mixed:
             tail = {k: f"(λ v items. inl (grind default_tactic, {term}))" for k, term in calls.items()}
             tail["-then-not-at"] = "(λ v items. inr (grind default_tactic))"
-            calls = child_call("parse_items_pattern", tail, "known.parse_items_pattern-found.ensures.model 0")
+            calls = child_call("parse_items_pattern", tail, "known.parse_items_pattern-found.ensures.model level")
             name, result, proof = "mapping_items_rest", "Mixed", "mapping_mixed_model"
             header = pattern_signature(name).removeprefix("pub(super) ")
         else:
@@ -5064,7 +5069,8 @@ def pattern_rest(target):
             header = native_atoms.signature(name)
         paths(target, "parser/pattern", name, header, "PatternRest", result, proof,
               tuple(k for k in calls if k), MEMO_ARGS[:-1], recursive=mixed,
-              evidence={k: f"(λ p pos. (known.requires, {v}))" for k, v in calls.items()})
+              evidence={k: f"(λ p pos. (known.requires, {v}))" for k, v in calls.items()},
+              domain=native_edges.PATTERN_LEVEL if mixed else None)
 
 
 def pattern_end(target):
@@ -5074,11 +5080,12 @@ def pattern_end(target):
         "": optional + """inl (grind default_tactic,
             grind only (pos, items, known.mapping_node.ensures.model))))""",
     }
-    calls = child_call("parse_items_pattern", finish, "known.parse_items_pattern-found.ensures.model 0")
+    calls = child_call("parse_items_pattern", finish, "known.parse_items_pattern-found.ensures.model level")
     name = "mapping_items_only"
     paths(target, "parser/pattern", name, pattern_signature(name).removeprefix("pub(super) "),
           "PatternEnd", "Only", "mapping_items_model", tuple(k for k in calls if k), MEMO_ARGS[:-1],
-          recursive=True, evidence={k: f"(λ p pos. (known.requires, {v}))" for k, v in calls.items()})
+          recursive=True, evidence={k: f"(λ p pos. (known.requires, {v}))" for k, v in calls.items()},
+          domain=native_edges.PATTERN_LEVEL)
 
 
 def pattern_mapping(target):
