@@ -71,6 +71,8 @@ theorem end_spec (src : reader.Input) (s : full.Parser) (pos : Usize) (ctx : Ini
         have bounds := (reader.scan_valid (t := specToken right) sy.symm).1.1.bounds
         refine ⟨ext.trans (.append_log hv ht), _, _, _, rfl, ⟨rfl, rfl, rfl, le.trans bounds.1,
           bounds.2⟩, ?_⟩
-        simp [ht, seen]
+        have tail := Initial.Derivation.observed_append tr ⟨[specToken right], []⟩
+        simp [Initial.Derivation.append] at tail
+        simp [ht, seen, Initial.Derivation.append, tail]
 
 end seedbed_typescript.parser.driver.jsx_open

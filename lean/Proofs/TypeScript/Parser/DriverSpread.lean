@@ -100,7 +100,7 @@ private theorem publish_spread (src : reader.Input) (s t : full.Parser) (f : Spr
   · apply Delivers.done
     refine ⟨ext.trans grow, _, _, _, rfl, rel, ?_⟩
     rw [same]
-    exact tokens
+    cases f <;> simpa [SpreadForm.target, Full.SpreadTarget.rule] using tokens
 
 private theorem call_operand (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (f : SpreadForm) (ctx : Initial.Context) (dots : token.Token) (hm : ctx.mode = specMode s.mode)

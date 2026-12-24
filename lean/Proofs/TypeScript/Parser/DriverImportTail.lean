@@ -106,7 +106,7 @@ theorem Ready.start_spec (h : Ready src s t head ctx arg attrs first) :
           let last := { middle.append tr with marks :=
             ⟨.import_type_body, "qualifier", head.q.pos.val, stop.val⟩ :: (middle.append tr).marks }
           have next := h.advance v stop last advanced (lo.trans progress.1.le) progress.2
-            (by simp [tokens, seen, last])
+            (by simp [tokens, seen, last, Initial.Derivation.append])
           apply next.arguments_spec (id := some parsed.id) (qualifierNode := some n)
           unfold full.Means at means
           rw [full.resolveOptional, means]

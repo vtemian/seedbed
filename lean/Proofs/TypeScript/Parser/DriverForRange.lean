@@ -39,7 +39,7 @@ theorem tagged_spec {pos : Nat} {label : String} {a : Initial.Reply Full.Node}
     | Ok x =>
       obtain ⟨_, _, _, hit, rel, tokens⟩ := result
       cases hit
-      exact ⟨v, q, _, rfl, rel, tokens⟩
+      exact ⟨v, q, _, rfl, rel, by simpa using tokens⟩
 
 private theorem keys_spec (h : Ready src s t lead ctx first)
     (start : head.keyword.span.start = lead.start.val) (kw : head.boundary.kind = .kwIn)
