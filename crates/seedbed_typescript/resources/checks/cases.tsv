@@ -34,3 +34,7 @@ operator/operator_check__13.tsx	tsx	unary_expression.delete	operator_check.delet
 operator/operator_check__14.tsx	tsx	unary_expression.delete	operator_check.delete_operand	pass
 operator/operator_check__15.tsx	tsx	unary_expression.delete	operator_check.delete_private	28:35
 operator/operator_check__16.tsx	tsx	unary_expression.delete	operator_check.delete_private	pass
+tuple/tuple_check__1.ts	ts	tuple_type.brackets	tuple_check.required	16:22
+tuple/tuple_check__2.ts	ts	tuple_type.brackets	tuple_check.required	pass
+tuple/tuple_check__3.tsx	tsx	tuple_type.brackets	tuple_check.required	18:26
+tuple/tuple_check__4.tsx	tsx	tuple_type.brackets	tuple_check.required	pass
