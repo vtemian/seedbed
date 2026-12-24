@@ -57,7 +57,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (l : Lead) (ctx : Initi
   saved : l.saved = s.log.live
   ext : full.Extends s t
   lo : l.start.val ≤ pos.val
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
   unmarked : first.marks = []
 
 variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
@@ -66,7 +66,7 @@ variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
 theorem signature_spec (h : Ready src s t n.lead ctx n.anchor first)
     {id : Option full.NodeId} {v : Option Full.Node} {u : full.Parser}
     {pos : Usize} {tr : Initial.Derivation} (more : full.Extends t u)
-    (ht : u.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens)
+    (ht : trace.view u.log.entries = trace.view s.log.entries ++ tr.observed)
     (lo : n.anchor.val ≤ pos.val)
     (hn : full.resolveOptional (full.decode src.spec u.nodes.val) id = some v) :
     signature n id pos ⦃ next => delivers src s n.lead.q

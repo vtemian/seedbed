@@ -54,7 +54,7 @@ private theorem resume_spec (h : Ready src s t n.lead ctx n.anchor first)
     rw [hit, rel.1, Initial.optReply, signature.prepend_bind]
     simp only [resume]
     apply WP.spec_bind (signature_spec h (id := some item.id) (v := some v) (pos := item.span.stop)
-      (tr := first.append tr) more (by simp [seen, h.tokens, Initial.Derivation.append]) advance
+      (tr := first.append tr) more (by simp [seen, h.tokens]) advance
       (Option.map_eq_some_iff.mpr ⟨v, rel.2.2, rfl⟩))
     intro k done
     rw [WP.spec_ok]

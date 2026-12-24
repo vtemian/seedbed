@@ -42,7 +42,7 @@ theorem after_types_spec (h : Before src s t key ctx kind build first)
     have advance := (Full.Read.run_hit_le hit).trans rel.cursor.le
     rw [hit, rel.cursor, Initial.optReply, Full.import_bind_hit, Full.prependReply_append]
     exact h.advance more (pos := span.stop) advance (tr := first.append tr)
-      (by simp [seen, h.tokens, Initial.Derivation.append]) (items := some items) (ts := some ts)
+      (by simp [seen, h.tokens]) (items := some items) (ts := some ts)
       (Option.map_eq_some_iff.mpr ⟨ts.items, rel.inner.2, rfl⟩)
 
 theorem types_spec (src : reader.Input) (s t : full.Parser) (key : Key) (ctx : Initial.Context)
@@ -50,7 +50,7 @@ theorem types_spec (src : reader.Input) (s t : full.Parser) (key : Key) (ctx : I
     (hm : ctx.mode = specMode t.mode) (hc : key.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src key.q.depth.val)
     (saved : key.saved = s.log.live) (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (lo : key.start.val ≤ key.q.pos.val) (gen : key.generator = kind.isGenerator)
     (isAsync : key.is_async = kind.isAsync)
     (own : Owner.Valid src.spec t ctx key.start key.owner build) :
