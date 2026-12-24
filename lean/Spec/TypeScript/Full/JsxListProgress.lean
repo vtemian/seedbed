@@ -31,18 +31,18 @@ theorem jsxReadItem_bound (attributes : Bool) (tsx : ctx.mode = .tsx)
   | succ d =>
     cases attributes
     · obtain ⟨e, hs⟩ := past_error ctx .jsxChild past
-      rw [jsxReadItem, if_neg (by decide), run_incremental_jsx_child d child, if_pos tsx,
+      rw [jsxReadItem, ite_eq_right (by decide), run_incremental_jsx_child d child, ite_eq_left tsx,
         jsxChildRead] at passes
       split at passes
       · rw [hs] at passes; exact passes
       cases d with
       | zero => exact passes
       | succ d =>
-        simp only [run_incremental_jsx_spread_child d dots, if_pos tsx, jsxLeft, jsxToken,
+        simp only [run_incremental_jsx_spread_child d dots, ite_eq_left tsx, jsxLeft, jsxToken,
           ↓reduceIte, hs, bindReply, choiceReply, markReply] at passes
     · obtain ⟨e, hs⟩ := past_error ctx .normal past
       simp only [jsxReadItem, ↓reduceIte, jsxAttributeItem,
-        run_incremental_jsx_spread_attribute d spread, if_pos tsx, importToken, hs, bindReply,
+        run_incremental_jsx_spread_attribute d spread, ite_eq_left tsx, importToken, hs, bindReply,
         choiceReply, markReply] at passes
 
 theorem jsxReadItem_progress {v : Node} {stop : Nat} {tr : Derivation}
