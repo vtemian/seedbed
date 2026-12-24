@@ -45,8 +45,8 @@ fn heritage(tag: Tag) -> bool {
     matches!(tag, Tag::HeritageClause)
 }
 
-fn extends_word(token: Option<TokenKind>) -> bool {
-    matches!(token, Some(TokenKind::KwExtends))
+fn extends_word(word: Option<TokenKind>) -> bool {
+    matches!(word, Some(TokenKind::KwExtends))
 }
 
 fn is_extends(file: &SourceFile, node: Handle) -> bool {
