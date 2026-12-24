@@ -1,0 +1,73 @@
+from RattleGenerated.Prelude use ℕ, Bool, cond, true, false, refl, ◌↔◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Prediction use Nth, next, here, ContextName
+from Rattle.seedbed_typescript.specs.CompilerLookahead use Name
+from Rattle.seedbed_typescript.specs.Movement use nth
+from Rattle.seedbed_typescript.specs.AnnotationRules 0 use SameLine
+from Rattle.seedbed_typescript.specs.TypeEntry 0 use BaseStart, Primitive
+from Rattle.seedbed_typescript.specs.ReferenceRules 0 use ReferenceWord
+from Rattle.seedbed_typescript.specs.Types use LiteralStart
+from Rattle.seedbed_typescript.specs.TypeForms 0 use ThisPredicate, UnknownEnd
+from Rattle.seedbed_typescript.specs.DocScan use ahead
+use Rattle.seedbed_typescript.specs.CompilerAtoms as ts
+
+pub dispatch : {k : ℕ} → (BaseStart k ↔ ((k ≡ 1) ⊎ ts.Explicit k ⊎ (80 ≤ k)))
+dispatch = grind
+
+pub word : {k : ℕ} → (ReferenceWord k ↔ ts.Word k)
+word = grind
+
+pub keyword : {k : ℕ} → ((Primitive k × ¬ (k ≡ 116)) ↔ ts.Keyword k)
+keyword = grind
+
+pub literal : {k : ℕ} → ((LiteralStart k ⊎ (k ≡ 15)) ↔ ts.Literal k)
+literal = grind
+
+pub receiver : {p : Parser} → (ThisPredicate p ↔ ts.Receiver p.token.kind p.line)
+receiver = grind
+
+pub stop : {k : ℕ} → (UnknownEnd k ↔ ts.Stop k)
+stop = grind
+
+abbrev pub following : Parser → ℕ
+following p = (ahead p p.token.end).0.kind
+
+abbrev pub line : Parser → Bool
+line p = (ahead p p.token.end).1
+
+pub look : {p : Parser} {k : ℕ} → (Nth p 1 k ↔ following p ≡ k)
+look {p} =
+    let d = ahead p p.token.end in
+    (λ u. nth {p = p} (d.0, next here d.2, refl) u, λ eq. (d.0, next here d.2, eq))
+
+abbrev pub peek : Parser → ℕ
+peek p = cond (line p) 0 (following p)
+
+pub same : {p : Parser} {k : ℕ} → (SameLine p k ↔ k ≡ peek p)
+same {p} =
+    let d = ahead p p.token.end in
+    (λ h. grind only (h.3, d.3 h.0 h.1 h.2), λ eq. (d.0, d.1, d.2, eq))
+
+pub assertion : {p : Parser} {k : ℕ} → SameLine p k → ((80 ≤ k) ↔ ts.Assertion (following p) (line p))
+assertion {p} h = grind only ((same {p = p}).0 h)
+
+pub primitive : {p : Parser} {k : ℕ} → Nth p 1 k →
+    (ts.Primitive p.token.kind (following p) ↔
+        (p.token.kind ≡ 116) ⊎ (Primitive p.token.kind × ¬ (k ≡ 25)))
+primitive {p} d = grind only ((look {p = p}).0 d)
+
+pub function : {p : Parser} {k : ℕ} → Nth p 1 k → ((k ≡ 21) ↔ ts.Function (following p))
+function {p} d = grind only ((look {p = p}).0 d)
+
+abbrev pub Context : Parser → ℕ → Bool → Type 0
+Context p k answer = (answer ≡ true) ↔ (k ≤ 166 × Name p.generator p.in_async k)
+
+pub identifier : {p : Parser} {k : ℕ} {answer : Bool} →
+    (((answer ≡ true) ↔ ContextName p k) ↔ Context p k answer)
+identifier = grind
+
+abbrev pub Peek : Parser → ℕ → Type 0
+Peek p k = k ≡ peek p × ((80 ≤ k) ↔ ts.Assertion (following p) (line p))
+
+pub decision : {p : Parser} {k : ℕ} → (SameLine p k ↔ Peek p k)
+decision {p} = (λ h. ((same {p = p}).0 h, assertion {p = p} h), λ h. (same {p = p}).1 h.0)

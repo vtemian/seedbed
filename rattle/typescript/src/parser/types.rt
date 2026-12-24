@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.AtomDecision as atom_test };
 ghost { use Rattle.seedbed_typescript.specs.MappedDecision as mapped_test };
 ghost { use Rattle.seedbed_typescript.specs.OperandResult as operand_result };
 ghost { use Rattle.seedbed_typescript.specs.InferBoundResult as infer_bound_result };
@@ -92,6 +93,7 @@ pub(super) fn parse_return_annotation(p: &mut Parser) -> Step
 #[total]
 pub(super) fn peek_same_line(p: &Parser) -> usize
     ensures prediction { ty.SameLine p.now result }
+    ensures decision { atom_test.Peek p.now result }
 {
     let (next, line, _) = p.scan_at(p.token.end);
     if line { UNKNOWN } else { next.kind }
@@ -1406,6 +1408,7 @@ fn parse_members(p: &mut Parser) -> Step
 #[total]
 pub(super) fn context_name(p: &Parser, k: usize) -> bool
     ensures prediction { (result ≡ true) ↔ predict.ContextName p.now k }
+    ensures decision { atom_test.Context p.now k result }
 {
     matches!(k, IDENTIFIER | IMPLEMENTS_KW..=DEFER_KW)
         && !(p.generator && k == YIELD_KW)
