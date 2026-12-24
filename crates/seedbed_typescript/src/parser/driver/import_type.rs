@@ -3,6 +3,7 @@ use super::{Frame, Reply, Step, TypeFrame, failed, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, Parser, Request};
+use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::text::Span;
 use crate::token::TokenKind;
@@ -15,7 +16,7 @@ pub(super) fn start(q: Request) -> Step {
     )
 }
 
-fn prefixed(src: &[u8], state: &mut Parser, q: Request) -> Step {
+fn prefixed(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let kw = match take(
         src,
@@ -34,7 +35,7 @@ fn prefixed(src: &[u8], state: &mut Parser, q: Request) -> Step {
     )
 }
 
-pub(super) fn after_plain(src: &[u8], state: &mut Parser, q: Request, reply: Reply) -> Step {
+pub(super) fn after_plain(src: Input<'_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
     match reply {
         Err(StageError::Parse(ParseError::Miss)) => prefixed(src, state, q),
         other => Step::Done(other),

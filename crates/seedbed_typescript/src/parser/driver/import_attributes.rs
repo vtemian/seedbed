@@ -2,12 +2,12 @@ use super::import_token::{Mode, take};
 use super::{Step, comma, failed, list, publish, type_close};
 use crate::error::ParseError;
 use crate::parser::full::{Kind, Node, Parser, Request};
-use crate::scanner::scan;
+use crate::parser::reader::{Input, scan};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
 pub(super) fn contents(
-    src: &[u8],
+    src: Input<'_>,
     state: &Parser,
     q: Request,
     (saved, assertion): (usize, bool),
@@ -21,7 +21,7 @@ pub(super) fn contents(
     comma::next(src, state.mode, owner, list::begin(saved, q, left))
 }
 
-fn colon(src: &[u8], state: &mut Parser, q: Request, head: (usize, bool), pos: usize) -> Step {
+fn colon(src: Input<'_>, state: &mut Parser, q: Request, head: (usize, bool), pos: usize) -> Step {
     let colon = match take(src, state, pos, TokenKind::Colon, Mode::Required) {
         Ok(span) => span,
         Err(e) => return failed(e),
@@ -33,7 +33,7 @@ fn colon(src: &[u8], state: &mut Parser, q: Request, head: (usize, bool), pos: u
     contents(src, state, q, head, left)
 }
 
-fn legacy(src: &[u8], state: &mut Parser, q: Request) -> Step {
+fn legacy(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match take(
         src,
@@ -47,7 +47,7 @@ fn legacy(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match take(src, state, q.pos, TokenKind::KwWith, Mode::Word(q.context)) {
         Ok(span) => colon(src, state, q, (saved, false), span.stop),
@@ -57,7 +57,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
 }
 
 pub(super) fn finish(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     head: list::Head,
     assertion: bool,

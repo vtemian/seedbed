@@ -3,15 +3,15 @@ use super::{Frame, Reply, Step, TypeFrame, failed, pending, type_close};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Parsed, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::token::{Goal, TokenKind};
 
 fn allowed(kind: TokenKind) -> bool {
     matches!(kind, TokenKind::KwWith | TokenKind::KwAssert)
 }
 
-fn request(src: &[u8], state: &Parser, q: Request, saved: usize) -> Step {
+fn request(src: Input<'_>, state: &Parser, q: Request, saved: usize) -> Step {
     let kw = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -28,7 +28,7 @@ fn request(src: &[u8], state: &Parser, q: Request, saved: usize) -> Step {
     )
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let comma = match take(src, state, q.pos, TokenKind::Comma, Mode::Token) {
         Ok(span) => span,
@@ -41,14 +41,14 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
     request(src, state, Request { pos, ..q }, saved)
 }
 
-fn close(src: &[u8], state: &mut Parser, probe: bool, value: Parsed, pos: usize) -> Step {
+fn close(src: Input<'_>, state: &mut Parser, probe: bool, value: Parsed, pos: usize) -> Step {
     match type_close::read(src, state, pos, TokenKind::RightBrace, probe) {
         Ok(stop) => Step::Done(Ok(Value::At(value, stop))),
         Err(e) => failed(e),
     }
 }
 
-fn trailing(src: &[u8], state: &mut Parser, probe: bool, value: Parsed) -> Step {
+fn trailing(src: Input<'_>, state: &mut Parser, probe: bool, value: Parsed) -> Step {
     let pos = match take(src, state, value.span.stop, TokenKind::Comma, Mode::Token) {
         Ok(span) => span.stop,
         Err(ParseError::Miss) => value.span.stop,
@@ -58,7 +58,7 @@ fn trailing(src: &[u8], state: &mut Parser, probe: bool, value: Parsed) -> Step 
 }
 
 pub(super) fn finish(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     saved: usize,
     (pos, probe): (usize, bool),

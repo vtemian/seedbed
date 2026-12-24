@@ -1,7 +1,7 @@
 use crate::error::ParseError;
 use crate::parser::full::{Context, Parser};
+use crate::parser::reader::{Input, scan};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenFlags, TokenKind};
 
@@ -21,7 +21,7 @@ fn escaped(mode: Mode, flags: TokenFlags) -> bool {
 }
 
 pub(super) fn take(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     pos: usize,
     kind: TokenKind,

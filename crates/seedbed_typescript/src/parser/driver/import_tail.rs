@@ -4,8 +4,8 @@ use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Items, Kind, Node, NodeId, Parser, Request};
 use crate::parser::keyword_head::property_or_eof;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -57,7 +57,7 @@ pub(super) fn after_arguments(
     }
 }
 
-fn arguments(src: &[u8], state: &mut Parser, head: Head, name: Option<NodeId>) -> Step {
+fn arguments(src: Input<'_>, state: &mut Parser, head: Head, name: Option<NodeId>) -> Step {
     let next = match scan(src, head.q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -72,7 +72,7 @@ fn arguments(src: &[u8], state: &mut Parser, head: Head, name: Option<NodeId>) -
     )
 }
 
-fn qualifier(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
+fn qualifier(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
     let t = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -92,7 +92,7 @@ fn qualifier(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, head: Head) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     match take(src, state, head.q.pos, TokenKind::Dot, Mode::Token) {
         Ok(span) => qualifier(src, state, head, span.stop),
         Err(ParseError::Miss) => arguments(src, state, head, None),

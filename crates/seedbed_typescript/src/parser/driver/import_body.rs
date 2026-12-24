@@ -3,6 +3,7 @@ use super::{Frame, Reply, Step, TypeFrame, cursor, failed, import_tail, pending,
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{NodeId, Parser, Request};
+use crate::parser::reader::Input;
 use crate::parser::rule::{NodeRule, Rule};
 use crate::token::TokenKind;
 
@@ -13,7 +14,7 @@ pub(super) struct Lead {
     start: usize,
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     let kw = match take(
         src,
@@ -63,7 +64,7 @@ pub(super) fn after_operand(state: &mut Parser, lead: Lead, reply: Reply) -> Ste
 }
 
 fn close(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     lead: Lead,
     (arg, attrs): (NodeId, Option<NodeId>),
@@ -90,7 +91,7 @@ fn close(
 }
 
 pub(super) fn after_options(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     lead: Lead,
     arg: cursor::Read,
