@@ -442,6 +442,7 @@ pub mod PredictionDriver
 pub mod Routes
 pub mod DispatchDriver
 pub mod TerminalDriver
+pub mod TerminalDecision
 pub mod JumpDriver
 pub mod BodyDriver
 pub mod SequenceDriver

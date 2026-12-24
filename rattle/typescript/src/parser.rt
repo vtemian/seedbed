@@ -34,6 +34,7 @@ ghost { use Rattle.seedbed_typescript.specs.KeywordEscape as keyword };
 ghost { use Rattle.seedbed_typescript.specs.TemplateSpelling as continuation };
 ghost { use Rattle.seedbed_typescript.specs.Prediction as predict };
 ghost { use Rattle.seedbed_typescript.specs.Movement as movement };
+ghost { use Rattle.seedbed_typescript.specs.TerminalDecision as terminal };
 ghost { use Rattle.seedbed_typescript.specs.Statements as forms };
 ghost { use Rattle.seedbed_typescript.specs.File as program };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationFile as ambient };
@@ -408,6 +409,7 @@ impl<'a> Parser<'a> {
             (result ≡ false → self.new ≡ self.old) ×
             (result ≡ true → self.new.end ≡ self.old.token.end × self.new.nodes ≡ self.old.nodes)
         }
+        ensures decision { terminal.Optional kind self.old self.new result }
     {
         if !self.at(kind) {
             return false;
@@ -450,6 +452,7 @@ impl<'a> Parser<'a> {
                   e.offset ≡ cond (eqb t.code 0) t.start t.offset
             ]
         }
+        ensures decision { terminal.Expected kind self.old self.new result }
     {
         if self.eat(kind) {
             Ok(())
@@ -474,6 +477,7 @@ impl<'a> Parser<'a> {
                   e.offset ≡ cond (eqb t.code 0) t.start t.offset
             ]
         }
+        ensures decision { terminal.Finish self.old self.new result }
     {
         if self.eat(SEMICOLON) || insert_semicolon(self.kind(), self.line) {
             return Ok(());
