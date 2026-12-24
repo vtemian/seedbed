@@ -1,5 +1,8 @@
 use crate::full::FileKind;
-use crate::full::checked::{Error, OPERATOR_DELETE_OPERAND, OPERATOR_DELETE_PRIVATE, read};
+use crate::full::checked::{
+    Error, OPERATOR_COALESCING, OPERATOR_DELETE_OPERAND, OPERATOR_DELETE_PRIVATE,
+    OPERATOR_OPTIONAL_TAG, read,
+};
 
 fn rejects(text: &str, priority: usize, token: &str) {
     for kind in [FileKind::Ts, FileKind::Tsx] {
@@ -20,6 +23,36 @@ fn accepts(text: &str) {
     for kind in [FileKind::Ts, FileKind::Tsx] {
         assert!(read(text.as_bytes(), kind, 256, 96).is_ok(), "{text}");
     }
+}
+
+#[test]
+fn coalescing_observes_the_parent_and_the_shape_of_the_left_branch() {
+    for (text, token) in [
+        ("a||b??c;", "a||b"),
+        ("a&&b??c;", "a&&b"),
+        ("a??b||c;", "a??b"),
+        ("a??b&&c;", "b&&c"),
+        ("/*🍐*/ a ?? b && c;", "b && c"),
+    ] {
+        rejects(text, OPERATOR_COALESCING, token);
+    }
+    for text in [
+        "(a??b)||c;",
+        "(a||b)??c;",
+        "a??(b&&c);",
+        "x=a||b??c;",
+        "a+b??c&&d;",
+    ] {
+        accepts(text);
+    }
+}
+
+#[test]
+fn optional_template_marks_the_whole_literal() {
+    rejects("obj?.tag`text`;", OPERATOR_OPTIONAL_TAG, "`text`");
+    rejects("tag?.`a${x}`;", OPERATOR_OPTIONAL_TAG, "`a${x}`");
+    rejects("obj?.tag!`🍐`;", OPERATOR_OPTIONAL_TAG, "`🍐`");
+    accepts("(obj?.tag)`text`;");
 }
 
 #[test]
@@ -58,4 +91,20 @@ fn deletion_uses_the_compiler_operand_location() {
     ] {
         rejects(text, OPERATOR_DELETE_OPERAND, token);
     }
+}
+
+#[test]
+fn overlapping_candidates_preserve_order_and_suppression_independence() {
+    rejects("delete (a||b??c);", OPERATOR_COALESCING, "a||b");
+    rejects("delete (a?.b`x`);", OPERATOR_DELETE_OPERAND, "a?.b`x`");
+    rejects(
+        "// @ts-ignore\ndelete (f());",
+        OPERATOR_DELETE_OPERAND,
+        "f()",
+    );
+    rejects(
+        "delete (/a{3,2}/gg);",
+        OPERATOR_DELETE_OPERAND,
+        "/a{3,2}/gg",
+    );
 }

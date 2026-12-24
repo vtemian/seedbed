@@ -4,9 +4,36 @@ use crate::parser::full::check_stack::{Handle, Stack};
 use crate::parser::full::check_view::{Tag, child, header};
 use crate::text::Span;
 
+mod nullish;
+
 pub struct Slots {
+    pub coalescing: Option<Span>,
+    pub optional_tag: Option<Span>,
     pub delete_operand: Option<Span>,
     pub delete_private: Option<Span>,
+}
+
+fn template(file: &SourceFile, node: Handle) -> Option<Span> {
+    if let Some(literal) = child(file, node, 3, 0)
+        && let Some(info) = header(file, literal)
+    {
+        return Some(info.span);
+    }
+    None
+}
+
+fn tagged(tag: Tag) -> bool {
+    matches!(tag, Tag::TaggedTemplateExpression)
+}
+
+fn optional_tag(file: &SourceFile, node: Handle) -> Option<Span> {
+    if let Some(info) = header(file, node)
+        && tagged(info.tag)
+        && (info.flags.optional_chain || child(file, node, 1, 0).is_some())
+    {
+        return template(file, node);
+    }
+    None
 }
 
 fn grouping(tag: Tag) -> bool {
@@ -77,6 +104,8 @@ pub(crate) fn check_operator_check(
     path: &Stack,
 ) -> Slots {
     Slots {
+        coalescing: nullish::check(file, node, path),
+        optional_tag: optional_tag(file, node),
         delete_operand: deletion(src, file, node, path, false),
         delete_private: deletion(src, file, node, path, true),
     }

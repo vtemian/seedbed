@@ -9,6 +9,8 @@ pub use crate::check::tuple::Hits as TupleHits;
 use crate::check::tuple::check_tuple_check;
 use crate::text::Span;
 
+pub const OPERATOR_COALESCING: usize = 32;
+pub const OPERATOR_OPTIONAL_TAG: usize = 33;
 pub const OPERATOR_DELETE_OPERAND: usize = 34;
 pub const OPERATOR_DELETE_PRIVATE: usize = 35;
 pub const TUPLE_REQUIRED: usize = 187;
@@ -110,6 +112,8 @@ fn index_candidates(file: &SourceFile, node: Handle, path: &Stack) -> Pair {
 }
 
 fn operators(slots: &OperatorSlots, best: Option<Issue>) -> Option<Issue> {
+    let best = record(best, OPERATOR_COALESCING, slots.coalescing);
+    let best = record(best, OPERATOR_OPTIONAL_TAG, slots.optional_tag);
     let best = record(best, OPERATOR_DELETE_OPERAND, slots.delete_operand);
     record(best, OPERATOR_DELETE_PRIVATE, slots.delete_private)
 }
