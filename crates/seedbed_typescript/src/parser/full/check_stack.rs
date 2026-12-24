@@ -156,5 +156,5 @@ fn resume<V: View>(
 }
 
 #[cfg(test)]
-#[path = "check_stack_tests.rs"]
+#[path = "../../../tests/unit/parser/full/check_stack_tests.rs"]
 mod tests;

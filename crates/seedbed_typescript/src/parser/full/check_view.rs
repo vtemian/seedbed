@@ -527,5 +527,5 @@ pub fn next(file: &SourceFile, parent: Handle, mut cursor: Cursor) -> Option<Edg
 }
 
 #[cfg(test)]
-#[path = "check_view_tests.rs"]
+#[path = "../../../tests/unit/parser/full/check_view_tests.rs"]
 mod tests;

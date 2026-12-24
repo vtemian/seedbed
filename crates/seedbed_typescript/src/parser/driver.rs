@@ -190,8 +190,10 @@ mod type_ahead;
 mod type_alias;
 mod type_alias_body;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/type_alias_body_tests.rs"]
 mod type_alias_body_tests;
 #[cfg(test)]
+#[path = "../../tests/unit/parser/driver/type_alias_tests.rs"]
 mod type_alias_tests;
 mod type_close;
 mod type_declaration;
