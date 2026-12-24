@@ -1,6 +1,12 @@
 import Proofs.TypeScript.Check.Preservation
 import Proofs.TypeScript.Check.Total
 import Proofs.TypeScript.Check.Visibility
+import Proofs.TypeScript.Check.FullChoiceParameterCheck
+import Proofs.TypeScript.Check.FullChoiceReceiverCheck
+import Proofs.TypeScript.Check.FullChoiceAccessorCheck
+import Proofs.TypeScript.Check.FullChoiceConstructorCheck
+import Proofs.TypeScript.Check.FullChoiceMethodCheck
+import Proofs.TypeScript.Check.FullChoiceGeneratorCheck
 import Proofs.TypeScript.Parser.FullCheckRead
 import Proofs.TypeScript.Lexical.Decimal
 import Proofs.TypeScript.Lexical.Digits
@@ -1719,6 +1725,75 @@ theorem coverage.check_index_check : ∀ {src : Source} {file : source_file.Sour
   @check.index.check_index_check_spec
 
 open Spec.TypeScript parser.full in
+theorem coverage.check_parameter_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.parameter_check.check_parameter_check src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceParameterCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.parameter_check.check_parameter_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_receiver_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.receiver_check.check_receiver_check src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceReceiverCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.receiver_check.check_receiver_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_accessor_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.accessor_check.check_accessor_check src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceAccessorCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.accessor_check.check_accessor_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_constructor_check : ∀ {src : Source} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile src kind.spec}
+    (_ : file.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At src file h n) (env : Full.CheckEnv) (path : List Full.Ancestor),
+    check.constructor_check.plan.check_constructor_check file h ⦃ r => check_stack.AllHits r
+      (Full.ChoiceConstructorCheck.group.entries.filterMap (Full.SyntaxCheck.issue env ⟨n, path⟩)) ⦄ :=
+  @check.constructor_check.plan.check_constructor_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_method_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    check.method_check.check_method_check src file h s ⦃ r => check_stack.AllHits r
+      (Full.ChoiceMethodCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.method_check.check_method_check_spec
+
+open Spec.TypeScript parser.full in
+theorem coverage.check_generator_check : ∀ {src : Slice U8} {file : source_file.SourceFile}
+    {kind : parser.full.file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : file.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (_ : check_view.At (specSource src) file h n)
+    {s : check_stack.Stack} {fs : List Full.CheckCursor.Frame}
+    (_ : (check_view.projection (specSource src) file).Path s fs),
+    (do let method ← check.method_check.check_method_check src file h s; check.generator_check.check_generator_check file h s method) ⦃ r => check_stack.AllHits r
+      (Full.ChoiceGeneratorCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ⦄ :=
+  @check.generator_check.check_generator_check_spec
+
+open Spec.TypeScript parser.full in
 theorem coverage.check_enum_member_check : ∀ {src : Source} {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile src kind.spec}
     (_ : x.Valid src kind f) {h : check_stack.Handle} {n : Full.Node}
@@ -1774,7 +1849,7 @@ theorem coverage.full_check_run : ∀ (src : Slice U8) (x : source_file.SourceFi
     (_ : Full.parseFile (specSource src) kind.spec = .ok f)
     (_ : x.Valid (specSource src) kind f),
     parser.full.checked.run src x limit ⦃ r => check_stack.CheckedPost limit.val f
-      (Full.parseCheckedActive Full.JoinedCheck.active (specSource src) kind.spec) r ⦄ :=
+      (Full.parseCheckedActive Full.MethodCheck.active (specSource src) kind.spec) r ⦄ :=
   @parser.full.checked.full_check_run_spec
 
 open Spec.TypeScript parser.full in
@@ -1782,7 +1857,7 @@ theorem coverage.full_check_limit : ∀ (src : Slice U8) (x : source_file.Source
     (limit : Usize) {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (_ : x.Valid (specSource src) kind f),
     parser.full.checked.run src x limit ⦃ r =>
-      (∃ best, r = .Ok best ∧ check_stack.Winner best (Full.checkActive Full.JoinedCheck.active
+      (∃ best, r = .Ok best ∧ check_stack.Winner best (Full.checkActive Full.MethodCheck.active
         f.env f.tree)) ↔ ∀ v ∈ f.tree.visits [], v.path.length ≤ limit.val ⦄ :=
   @parser.full.checked.full_check_limit
 
