@@ -3728,6 +3728,27 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.parse_signed_number-found.ensures.model", body)
             self.assertEqual("known.in-Some.field-0" in body, suffix in ("-then-at", ""))
 
+    def test_keyword_ranges_follow_every_optional_key_and_the_parser_state(self):
+        path = "src/parser/pattern.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        invariant = self.root / "proofs/Invariants.antt"
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.keyword_ranges(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/pattern", original).split(),
+                         port_runtime.erase("parser/pattern", linked).split())
+        self.assertIn("keywordranges.Ranges state.now keys.now result", linked)
+        loop = invariant.read_text().split("parser-pattern-keyword_ranges = record {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("TrackRanges now.args.state.now now.args.keys.now now.ranges now.index", loop)
+        proof = self.lib.read_text().split("keyword_ranges-loop-index-preserved known =", 1)[1]
+        self.assertIn("known.element-keys.is", proof)
+        present, absent = proof.split("| inr way", 1)
+        self.assertIn("way.node_text_range.ensures.model", present)
+        self.assertIn("way.push.ensures.value", present)
+        self.assertIn("way.ranges-is", absent)
+        self.assertNotIn("way.push", absent)
+
     def test_mapping_choice_retries_after_misses_and_commits_empty_braces(self):
         path = "src/parser/pattern.rt"
         original = (native_model.link.RATTLE / path).read_text()

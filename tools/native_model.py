@@ -4841,6 +4841,46 @@ def signed_numbers(target):
           "SignedNumbers", "Alone", "alone_model", tuple(k for k in alone if k), (*args, "budget"), evidence=alone)
 
 
+def keyword_ranges(target):
+    module = "Rattle.seedbed_python.specs.KeywordRanges"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-pattern-keyword_ranges = record {
+  loop-index = λ _. Unit {0};"""
+    new = """parser-pattern-keyword_ranges = record {
+  loop-index = λ now. TrackRanges now.args.state.now now.args.keys.now now.ranges now.index;"""
+    file.write_text(f"from {module} use Track as TrackRanges\n" + link.replace_once(file.read_text(), old, new))
+    args = ("state.now", "keys.now")
+    signature = "fn keyword_ranges(state: &Parser, keys: &[Option<NodeId>]) -> Vec<TextRange>"
+    paths(target, "parser/pattern", "keyword_ranges", signature, "KeywordRanges", "Ranges", "keyword_ranges_model",
+          (), args, witnesses=("loop-index.index", "loop-index.invariant"), evidence="(grind with_elements)")
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_ranges, step_ranges\n{needs}")
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    for ending, proof in (
+        ("init", f"grind only (known.new-ranges.ensures.value, begin_ranges {inputs})"),
+        ("preserved", f"""let step = step_ranges {inputs}
+        known.loop-index.ranges known.loop-index.index known.element-keys.value known.after-match-item.ranges
+        known.loop-index.invariant (grind with_elements) known.element-keys.is
+        (elim known.after-match-item.branch [
+          | inl way ↦ (λ no. absurd (grind only (no, way.in-Some.is)), λ k eq.
+              (way.node_text_range.result,
+               grind only (way.node_text_range.ensures.model, eq, way.in-Some.is),
+               grind only (way.push.ensures.value, way.ranges-is),
+               grind only (known.ranges-loop-index.ranges-facts.0, known.wide_words.address_space)))
+          | inr way ↦ (λ _. way.ranges-is, λ k eq. absurd (grind only (eq, way.in-None.is)))
+        ]) in
+    grind (with_elements, step)"""),
+    ):
+        goal = f"parser-pattern-keyword_ranges-loop-index-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def mapping_choice(target):
     children = ("mapping_rest_only", "mapping_items_rest", "mapping_items_only")
     order = native_choices.ordered(children, choice_evidence, "known.mapping_items_only.ensures.model")
@@ -6815,7 +6855,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns", "StringFallback", "StringEntry",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
-               "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "RadixDigits", "NumberGroups", "NumberWords",
+               "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
                "OperandCursor", "RepeatStep", "Repeat", "RepeatName", "GatherNames", "Declarations", "ImportNames",
@@ -7010,6 +7050,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     pattern_end(target)
     pattern_rest(target)
     mapping_choice(target)
+    keyword_ranges(target)
     import_alias(target)
     dotted_alias(target)
     indexed_positions(target)

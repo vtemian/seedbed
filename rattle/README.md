@@ -2920,6 +2920,12 @@ parser tries a rest capture, items followed by a rest capture, and
 finally items alone. Only a miss opens the next alternative, in the
 state returned by the preceding attempt.
 
+`linked/KeywordRanges.antt` follows the class pattern keyword loop
+for arbitrary optional node IDs. The two cursors advance together.
+A missing key leaves the vector unchanged. A present key appends the
+range read from the current arena, including the zero range for an
+out-of-bounds ID.
+
 `linked/Early.antt` follows startup errors through the extracted
 `parse` and `parse_checked` functions. For any source and any token
 slice that fails the size or end marker test, both native public

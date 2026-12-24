@@ -1,0 +1,120 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded,
+    Vec-new, Vec-push
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-index_usize, Slice-len
+from ml.Aeneas.Std.SliceDef use Slice
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-none-con as none, Option-some-con as some, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use keyword_ranges, keyword_ranges_loop as loop, node-text-range,
+    closed-4008483fc0ee as origin, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart024 use keyword_ranges_loop-eq_def
+from ml.SeedbedPython.Types use Parser, TextRange, TextRange-coded as span
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Actions use follow
+from Rattle.seedbed_python.specs.Arena use vector, vector_size, append_room, max64
+from Rattle.seedbed_python.specs.ArgumentValues use optional
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Items use slice, slice_size, item, increment
+from Rattle.seedbed_python.specs.NodeText use Range
+from Rattle.seedbed_python.specs.Results use Word, Returns
+from Rattle.seedbed_python.specs.Setup use nil, to_lt, from_lt
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Option, Some, None, length
+from native.List use get_elem?
+from std.List use [], ◌++◌, ◌∷◌
+from std.Path use ap, refl, sym, ◌∙◌, ◌≡◌
+
+abbrev Key : Type 0
+Key = Option rt.tree-NodeId
+
+abbrev Spans : Type 0
+Spans = List rt.text-TextRange
+
+abbrev Keys : Type 0
+Keys = Slice (Maybe Word)
+
+abbrev code : Coded (Vec TextRange)
+code = Vec-coded ⦃cα = span⦄
+
+abbrev view : Maybe Word → Key
+view = project.optional project.tree-NodeId
+
+abbrev ranges : Vec TextRange → Spans
+ranges = vector span project.text-TextRange
+
+abbrev write : Parser → Vec TextRange → Maybe Word → Run code
+write s v none = returned ⦃cα = code⦄ v
+write s v (some k) = bind ⦃cα = span⦄ ⦃cβ = code⦄ (node-text-range s k) (Vec-push ⦃cα = span⦄ v)
+
+mod _ (s : Parser) (keys : Keys) (j : Count) where
+  abbrev next : Vec TextRange → Run code
+  next v = bind ⦃cα = index_code⦄ ⦃cβ = code⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one) (loop s keys v)
+
+  abbrev save : Vec TextRange → Maybe Word → Run code
+  save v x = bind ⦃cα = code⦄ ⦃cβ = code⦄ (write s v x) next
+
+  abbrev read : Vec TextRange → Run code
+  read v = bind ⦃cα = optional⦄ ⦃cβ = code⦄ (Slice-index_usize ⦃cα = optional⦄ keys j) (save v)
+
+mod _ (old : rt.parser-Parser) (xs : List Key) where
+  abbrev Inputs : (Parser → Keys → Type 0) → Type 0
+  Inputs P = (s : Parser) (keys : Keys) → old ≡ project.parser-Parser s → xs ≡ slice optional view keys → P s keys
+
+  abbrev pub Track : Spans → ℕ → Type 0
+  Track out i = Inputs (λ s keys. (v : Vec TextRange) × (j : Count) × (out ≡ ranges v) × (i ≡ count j) ×
+      (keyword_ranges s keys ≡ loop s keys v j))
+
+  pub begin_ranges : Track [] 0
+  begin_ranges s keys same eq = (Vec-new TextRange ⦃cα = span⦄, origin, nil span project.text-TextRange, refl, refl)
+
+  abbrev pub Change : Spans → Key → Spans → Type 0
+  Change out x after = (x ≡ None → after ≡ out) × ((k : rt.tree-NodeId) → x ≡ Some k →
+      (t : rt.text-TextRange) × Range old k t × (after ≡ out ++ [ t ]) × (length out < 18446744073709551615))
+
+  update : (out : Spans) (x : Key) (after : Spans) → Change out x after →
+      (s : Parser) (v : Vec TextRange) (y : Maybe Word) → old ≡ project.parser-Parser s →
+      out ≡ ranges v → x ≡ view y → Returns code ranges (write s v y) after
+  update out x after h s v none same eq key = (v, refl, h.0 key ∙ eq)
+  update out x after h s v (some k) same eq key =
+      let a = h.1 (project.tree-NodeId k) key in
+      let t = a.1 s k same refl in
+      let b = append_room span project.text-TextRange v t.0
+          (grind only (a.3, max64, eq, vector_size span project.text-TextRange v)) in
+      (b.0, follow span code _ t.0 (Vec-push ⦃cα = span⦄ v) _ t.1 b.1, a.2 ∙ (λ i. eq i ++ [ t.2 i ]) ∙ b.2)
+
+  pub step_ranges : (out : Spans) (i : ℕ) (x : Key) (after : Spans) → Track out i → i < length xs →
+      get_elem? xs i ≡ Some x → Change out x after → Track after (i + 1)
+  step_ranges out i x after track inside found h s keys same eq =
+      let z = track s keys same eq in
+      let end = count (Slice-len ⦃cα = optional⦄ keys) in
+      let valid : count z.1 < length (slice optional view keys) = grind only (inside, z.3, eq) in
+      let u = item optional view keys z.1 valid in
+      let w = update out x after h s z.0 u.0 same z.2 (grind only (found, eq, z.3, u.2)) in
+      let q = increment optional view keys z.1 valid in
+      let j = count z.1 in
+      (w.0, q.0, w.2, (λ n. z.3 n + 1) ∙ q.2, z.4 ∙ keyword_ranges_loop-eq_def s keys z.0 z.1 ∙
+          ite-eq_left (Nat-Ltᵖ j end) (Nat-dec_lt j end)
+              (to_lt j end (grind only (valid, slice_size optional view keys))) (Run code)
+              (Aeneas-Std-Result-coded ⦃cα = code⦄) (read s keys z.1 z.0) (returned ⦃cα = code⦄ z.0) ∙
+          advance optional code _ u.0 (save s keys z.1 z.0) u.1 ∙
+          advance code code _ w.0 (next s keys z.1) w.1 ∙
+          advance index_code code _ q.0 (loop s keys w.0) q.1)
+
+  abbrev pub Ranges : Spans → Type 0
+  Ranges out = Inputs (λ s keys. Returns code ranges (keyword_ranges s keys) out)
+
+  pub keyword_ranges_model : (out : Spans) (i : ℕ) → Track out i → ¬ i < length xs → Ranges out
+  keyword_ranges_model out i track outside s keys same eq =
+      let z = track s keys same eq in
+      let end = count (Slice-len ⦃cα = optional⦄ keys) in
+      let j = count z.1 in
+      (z.0, z.4 ∙ keyword_ranges_loop-eq_def s keys z.0 z.1 ∙
+          ite-eq_right (Nat-Ltᵖ j end) (Nat-dec_lt j end)
+              (λ h. absurd (outside (grind only (eq, z.3, from_lt j end h, slice_size optional view keys))))
+              (Run code) (Aeneas-Std-Result-coded ⦃cα = code⦄) (read s keys z.1 z.0) (returned ⦃cα = code⦄ z.0), z.2)
