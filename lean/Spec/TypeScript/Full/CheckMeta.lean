@@ -9,7 +9,7 @@ private def metaName (env : CheckEnv) (v : Visit) : Option Span := do
   guard (!valid)
   return name.span
 
-private def deferCall (env : CheckEnv) (v : Visit) : Option Span := do
+private def missingDeferCall (env : CheckEnv) (v : Visit) : Option Span := do
   let .mk s .metaProperty (.token .kwImport _ (.child name .nil)) _ := v.node | none
   guard (name.identifierIs env.src "defer")
   guard (!v.path.head?.any fun a => a.parent.kind == .callExpression && a.role == "expression")
@@ -44,7 +44,7 @@ private def privatePosition (outside : Bool) (_ : CheckEnv) (v : Visit) : Option
 
 def metaChecks : List SyntaxCheck :=
   [⟨.meta_check, ⟨"wrong_name", by decide⟩, rfl, metaName⟩,
-   ⟨.meta_check, ⟨"defer_call", by decide⟩, rfl, deferCall⟩,
+   ⟨.meta_check, ⟨"defer_call", by decide⟩, rfl, missingDeferCall⟩,
    ⟨.meta_check, ⟨"new_target", by decide⟩, rfl, newTarget⟩,
    ⟨.private_check, ⟨"constructor", by decide⟩, rfl, privateConstructor⟩,
    ⟨.private_check, ⟨"outside_class", by decide⟩, rfl, privatePosition true⟩,
