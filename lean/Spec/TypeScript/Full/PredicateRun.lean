@@ -1,3 +1,9 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadPrimaries
+import Spec.TypeScript.Full.ReadStage
+import Spec.TypeScript.Full.ReadStructural
+import Spec.TypeScript.Full.ReadWords
 import Spec.TypeScript.Full.AnnotationRun
 import Spec.TypeScript.Full.NameEval
 import Spec.TypeScript.Full.TypeKeywordEval
@@ -49,9 +55,9 @@ def predicateBare (ctx : Context) (pos q : Nat) (h : PredicateHead) : Reply Node
   | none => .fail .miss
   | some _ => .hit (Node.predicate ctx (h.mod ctx) h.subject none) q (h.prefix pos q)
 
-def predicateTail (src : Source) (ctx : Context) (pos q : Nat)
+def predicateTail (src : Read.Input) (ctx : Context) (pos q : Nat)
     (h : PredicateHead) (ty : Nat → Reply Node) : Reply Node :=
-  match scan src q .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal with
   | .error e => .fail (.lexical e)
   | .ok kw =>
     if kw.kind = .kwIs ∧ (h.modifier.isSome || !kw.precedingLineBreak) then
@@ -60,72 +66,72 @@ def predicateTail (src : Source) (ctx : Context) (pos q : Nat)
       else predicateFinish ctx pos q h kw (typeOperandReply src ctx kw.span.stop (ty kw.span.stop))
     else predicateBare ctx pos q h
 
-def predicateAfterSubject (src : Source) (ctx : Context) (pos : Nat)
+def predicateAfterSubject (src : Read.Input) (ctx : Context) (pos : Nat)
     (ty : Nat → Reply Node) (modifier : Option Token) : Reply (String × Node) → Reply Node
   | .fail why => .fail why
   | .hit (label, value) stop tr =>
     predicateTail src ctx pos stop ⟨modifier, label, value, tr⟩ ty
 
-def predicateSimple (src : Source) (ctx : Context) (pos d : Nat) (ty : Nat → Reply Node) :=
+def predicateSimple (src : Read.Input) (ctx : Context) (pos d : Nat) (ty : Nat → Reply Node) :=
   predicateAfterSubject src ctx pos ty none
-    (predicateSubject (run grammar src d .this_type ctx pos)
-      (run grammar src d .identifier_reference ctx pos))
+    (predicateSubject (Read.run grammar src d .this_type ctx pos)
+      (Read.run grammar src d .identifier_reference ctx pos))
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos d : Nat} {extra : Rule → Bool}
 
 theorem eval_predicateTarget {r : Rule} :
-    eval src call ctx pos (predicateTarget (r := r)) =
+    Doc.eval src.entry src.bytes call ctx pos (predicateTarget (r := r)) =
       typeOperandReply src ctx pos (call .type ctx pos) := by
   unfold typeOperandReply
   cases probe : ctx.flags.typeProbe with
   | false => exact predicateTarget_strict probe
   | true =>
-    cases hs : scan src pos .typeDelimiter ctx.mode with
-    | error => simp [predicateTarget, missingTypeAt, typeOperandEnd, eval, probe, hs]
+    cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .typeDelimiter with
+    | error => simp [predicateTarget, missingTypeAt, typeOperandEnd, Doc.eval, probe, hs]
     | ok t =>
       cases hb : typeOperandBoundary t.kind <;>
-        simp [predicateTarget, missingTypeAt, typeOperandEnd, eval, probe, hs, hb,
+        simp [predicateTarget, missingTypeAt, typeOperandEnd, Doc.eval, probe, hs, hb,
           Node.missingType, Derivation.append]
 
 private theorem eval_predicatePart (label : Alternative .type_predicate)
     (enabled : Initial.enabled .type_predicate label ctx = true)
     (parser : Body .type_predicate Node) :
-    eval src call ctx pos (predicatePart label parser) =
+    Doc.eval src.entry src.bytes call ctx pos (predicatePart label parser) =
       predicateAfterSubject src ctx pos (call .type ctx) none
-        (predicateLabel label.val (eval src call ctx pos parser)) := by
-  rw [predicatePart, eval_tag, ite_eq_left enabled, eval_mapWithContext, eval]
-  cases eval src call ctx pos parser with
+        (predicateLabel label.val (Doc.eval src.entry src.bytes call ctx pos parser)) := by
+  rw [predicatePart, Doc.eval_tag, ite_eq_left enabled, Doc.eval_mapWithContext, Doc.eval]
+  cases Doc.eval src.entry src.bytes call ctx pos parser with
   | fail => rfl
   | hit v q first =>
     simp only [predicateLabel, predicateAfterSubject, predicateTail]
-    cases hs : scan src q .normal ctx.mode with
-    | error => simp [predicateIs, eval, hs, markReply]
+    cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes q .normal with
+    | error => simp [predicateIs, Doc.eval, hs, markReply]
     | ok t =>
       by_cases hk : t.kind = .kwIs
       case neg =>
         cases hb : t.precedingLineBreak <;>
-          simp [predicateIs, eval, typeKeyword, tok, hs, hb, hk, predicateBare, markReply]
+          simp [predicateIs, Doc.eval, typeKeyword, tok, hs, hb, hk, predicateBare, markReply]
       cases hb : t.precedingLineBreak with
-      | true => simp [predicateIs, eval, hs, hb, predicateBare, markReply]
+      | true => simp [predicateIs, Doc.eval, hs, hb, predicateBare, markReply]
       | false =>
-        rw [eval, predicateIs, eval, eval, peek_guard _ hs]
-        simp only [hb, Bool.not_false, ↓reduceIte, eval_typeKeyword .kwIs (by decide), hs, hk,
+        rw [Doc.eval, predicateIs, Doc.eval, Doc.eval, Doc.peek_guard _ hs]
+        simp only [hb, Bool.not_false, ↓reduceIte, Read.eval_typeKeyword (src := src) .kwIs (by decide), hs, hk,
           Option.isSome_none, Bool.or_true, and_true]
         by_cases escaped : (!ctx.flags.typeProbe && (t.flags.fixed || t.flags.braced)) = true
         · simp [escaped, markReply]
-        simp only [ite_eq_right escaped, eval_cut, eval_predicateTarget, predicateFinish]
+        simp only [ite_eq_right escaped, Doc.eval_cut, eval_predicateTarget (src := src), predicateFinish]
         cases cutReply t.span.stop (typeOperandReply src ctx t.span.stop (call .type ctx t.span.stop))
           <;> simp [markReply, Derivation.append, PredicateHead.mod]
 
 private theorem this_excludes_reference {v : Node} {stop : Nat} {tr : Derivation}
-    (hit : run grammar src d .this_type ctx pos = .hit v stop tr) :
-    run grammar src d .identifier_reference ctx pos = .fail .miss := by
+    (hit : Read.run grammar src d .this_type ctx pos = .hit v stop tr) :
+    Read.run grammar src d .identifier_reference ctx pos = .fail .miss := by
   cases d with
   | zero => cases hit
   | succ d =>
-    rw [run_this_type, thisTypeReply] at hit
-    rw [run_identifier_reference]
-    cases hs : scan src pos .normal ctx.mode with
+    rw [Read.run_this_type, Read.thisTypeReply] at hit
+    rw [Read.run_identifier_reference]
+    cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
     | error => rw [hs] at hit; cases hit
     | ok t =>
       rw [hs] at hit
@@ -134,25 +140,25 @@ private theorem this_excludes_reference {v : Node} {stop : Nat} {tr : Derivation
       · simp [hk] at hit
 
 theorem predicate_leaf {r : Rule} (ok : available r = true) :
-    run (incremental extra) src d r = run grammar src d r := by
-  simp only [run, incremental_available ok]
+    Read.run (incremental extra) src d r = Read.run grammar src d r := by
+  simp only [Read.incremental_available ok]
 
 theorem run_incremental_type_predicate (d : Nat) (on : extra .type_predicate = true) :
-    run (incremental extra) src (d + 1) .type_predicate ctx pos =
-      predicateSimple src ctx pos d (run (incremental extra) src d .type ctx) := by
-  rw [run, incremental_step (body := typePredicate) on rfl]
-  change eval src (run (incremental extra) src d) ctx pos typePredicate = _
-  rw [typePredicate, eval_choice, thisPredicate, namedPredicate,
-    eval_predicatePart ⟨"this", by decide⟩ (by rfl),
-    eval_predicatePart ⟨"name", by decide⟩ (by rfl), eval_ref, eval_ref,
+    Read.run (incremental extra) src (d + 1) .type_predicate ctx pos =
+      predicateSimple src ctx pos d (Read.run (incremental extra) src d .type ctx) := by
+  rw [Read.incremental_step (body := typePredicate) on rfl (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos typePredicate = _
+  rw [typePredicate, Doc.eval_choice, thisPredicate, namedPredicate,
+    eval_predicatePart (src := src) ⟨"this", by decide⟩ (by rfl),
+    eval_predicatePart (src := src) ⟨"name", by decide⟩ (by rfl), Doc.eval_ref, Doc.eval_ref,
     predicateSimple, predicateSubject,
     predicate_leaf (r := .this_type) rfl, predicate_leaf (r := .identifier_reference) rfl]
-  cases ht : run grammar src d .this_type ctx pos with
+  cases ht : Read.run grammar src d .this_type ctx pos with
   | fail why => cases why <;> rfl
   | hit v stop tr =>
     rw [this_excludes_reference ht]
     simp only [predicateLabel, predicateAfterSubject, choiceReply]
-    cases predicateTail src ctx pos stop ⟨none, "this", v, tr⟩ (run (incremental extra) src d .type ctx) with
+    cases predicateTail src ctx pos stop ⟨none, "this", v, tr⟩ (Read.run (incremental extra) src d .type ctx) with
     | fail why => cases why <;> rfl
     | hit => rfl
 
