@@ -1,0 +1,101 @@
+from RattleGenerated.Prelude use ℕ, Bool, false, Ok, Err, inl, inr, refl, ◌↔◌, ◌≡◌, ◌<◌, ◌≤◌
+mod OperandProduction (cap : ℕ) where
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, enter, depth-limit, mark, close
+from Rattle.seedbed_typescript.specs.OperandRules cap use BaseSyntax, OperandParse, OperandTypeCalls,
+    operator-limit, operator-error, operator-type, inferred, base-error, suffix-error, suffix-stalled, suffix-end
+from Rattle.seedbed_typescript.specs.SignatureRows cap use Children
+from Rattle.seedbed_typescript.specs.UnionProof cap use Operand
+from Rattle.seedbed_typescript.specs.TerminalDecision use next, advance, expect
+from Rattle.seedbed_typescript.specs.PostfixProduction cap use Plain, operator, ordinary, chain
+use Rattle.seedbed_typescript.specs.PostfixProduction cap as post
+use Rattle.seedbed_typescript.specs.SuffixDecision as suffix
+use Rattle.seedbed_typescript.specs.IndexProduction as bracket
+use Rattle.seedbed_typescript.specs.InferProduction cap as infer
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+abbrev pub Execution : Bool → Parser → Parser → Step → Type 0
+Execution mode = Operand mode false
+
+abbrev pub Prefix : Parser → Parser → Type 0
+Prefix a p = ts.TypeOperator a.token.kind × p ≡ next a
+
+pub data Meaning (mode : Bool) : Parser → Parser → Step → Type 0 where
+    exhausted : {a b : Parser} {e : Diagnostic} → Prefix a b → cap ≤ b.depth →
+        e ≡ depth-limit b → Meaning mode a b (Err e)
+    failed : {a p b : Parser} {e : Diagnostic} → Prefix a p → p.depth < cap →
+        Meaning mode (enter p) b (Err e) → Meaning mode a b (Err e)
+    unary : {a p x b : Parser} → Prefix a p → p.depth < cap → Meaning mode (enter p) x (Ok tt) →
+        x.depth ≡ (enter p).depth → b ≡ close (mark a) ts.type_operatorNode (record x { depth = p.depth }) →
+        Meaning mode a b (Ok tt)
+    parameter : {a b : Parser} {r : Step} → a.token.kind ≡ ts.type_infer → infer.Meaning mode a b r →
+        Meaning mode a b r
+    postfix : {a b : Parser} {r : Step} → Plain a → post.Meaning a b r → Meaning mode a b r
+
+convert : {mode : Bool} {a b : Parser} {r : Step} → (d : OperandParse BaseSyntax mode a b r) →
+    Children (OperandTypeCalls d) → Meaning mode a b r
+convert (operator-limit {a} k s limit err) _ =
+    exhausted (operator.0 k, (advance {a = a}).0 s) limit err
+convert (operator-error {a} {p} k s room d) sub =
+    failed {p = p} (operator.0 k, (advance {a = a}).0 s) room (convert d sub)
+convert (operator-type {a} {p} k s room d depth end) sub =
+    unary {p = p} (operator.0 k, (advance {a = a}).0 s) room (convert d sub) depth end
+convert (inferred {a} d) sub =
+    let v = infer.forward (d, sub) in
+    parameter ((expect {k = 140} {a = a} {b = v.0} {r = Ok tt}).1 v.2).0 v
+convert (base-error {a} k d) sub = postfix ((ordinary {a = a}).0 k) (post.invalid (d, sub))
+convert (suffix-error pre left d) sub =
+    let l = chain.0 (pre, λ g n. sub g (inl n)) in
+    postfix l.0 (post.rejected l.1 (suffix.forward left) (bracket.forward (d, λ g n. sub g (inr n))))
+convert (suffix-stalled {p = p} pre (inl d) stuck err) sub =
+    let l = chain.0 (pre, sub) in
+    let eq = (advance {a = p}).0 d.1 in
+    postfix l.0 (post.stalled l.1 (inl (elim d.2 [
+        | inl v ↦ inl (suffix.forward v.0, rw eq at v.1)
+        | inr v ↦ inr (suffix.forward v.0, rw eq at v.1)
+    ])) stuck err)
+convert (suffix-stalled pre (inr d) stuck err) sub =
+    let l = chain.0 (pre, λ g n. sub g (inl n)) in
+    postfix l.0 (post.stalled l.1 (inr (suffix.forward d.0,
+        bracket.forward (d.1, λ g n. sub g (inr n)))) stuck err)
+convert (suffix-end pre stop) sub =
+    let l = chain.0 (pre, sub) in
+    postfix l.0 (post.done l.1 (suffix.forward stop))
+
+pub forward : {mode : Bool} {a b : Parser} {r : Step} → Execution mode a b r → Meaning mode a b r
+forward d = convert d.0 d.1
+
+pub reverse : {mode : Bool} {a b : Parser} {r : Step} → Meaning mode a b r → Execution mode a b r
+reverse (exhausted {a} k limit err) =
+    (operator-limit (operator.1 k.0) ((advance {a = a}).1 k.1) limit err, λ _ h. absurd h)
+reverse (failed {a} {p} k room d) =
+    let v = reverse d in
+    (operator-error {p = p} (operator.1 k.0) ((advance {a = a}).1 k.1) room v.0, v.1)
+reverse (unary {a} {p} k room d depth end) =
+    let v = reverse d in
+    (operator-type {p = p} (operator.1 k.0) ((advance {a = a}).1 k.1) room v.0 depth end, v.1)
+reverse (parameter _ d) =
+    let v = infer.reverse d in
+    (inferred v.0, v.1)
+reverse {mode} (postfix k d) = post.reverse mode k d
+
+pub agreement : {mode : Bool} {a b : Parser} {r : Step} → (Execution mode a b r ↔ Meaning mode a b r)
+agreement = (forward, reverse)
+
+pub selected : {mode : Bool} {a b : Parser} {r : Step} → Plain a → Meaning mode a b r → post.Meaning a b r
+selected k (exhausted v _ _) = absurd (k.0 v.0)
+selected k (failed v _ _) = absurd (k.0 v.0)
+selected k (unary v _ _ _ _) = absurd (k.0 v.0)
+selected k (parameter v _) = absurd (k.1 v)
+selected _ (postfix _ d) = d
+
+pub postfix-rule : {mode : Bool} {a b : Parser} {r : Step} → Plain a →
+    (Execution mode a b r ↔ post.Meaning a b r)
+postfix-rule {mode} k = (λ d. selected k (forward d), post.reverse mode k)
+
+pub independent : {l u : Bool} {a b : Parser} {r : Step} → Plain a →
+    (Execution l a b r ↔ Execution u a b r)
+independent {l} {u} {a} {b} {r} k =
+    let x = postfix-rule {mode = l} {a = a} {b = b} {r = r} k in
+    let y = postfix-rule {mode = u} {a = a} {b = b} {r = r} k in
+    (λ d. y.1 (x.0 d), λ d. x.1 (y.0 d))
