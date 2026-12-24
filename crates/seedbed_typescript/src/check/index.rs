@@ -178,5 +178,5 @@ pub(crate) fn check_index_check(file: &SourceFile, node: Handle, path: &Stack) -
 }
 
 #[cfg(test)]
-#[path = "index_tests.rs"]
+#[path = "../../tests/unit/check/index_tests.rs"]
 mod tests;

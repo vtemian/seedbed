@@ -123,5 +123,5 @@ pub(crate) fn check_angle_check(file: &SourceFile, node: Handle, angle: Angle) -
 }
 
 #[cfg(test)]
-#[path = "dialect_tests.rs"]
+#[path = "../../tests/unit/check/dialect_tests.rs"]
 mod tests;

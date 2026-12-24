@@ -14,6 +14,7 @@ pub(crate) mod signatures;
 pub(crate) mod tuple;
 
 #[cfg(test)]
+#[path = "../tests/unit/check/choice_tests.rs"]
 mod choice_tests;
 
 use crate::parser::full::SourceFile;

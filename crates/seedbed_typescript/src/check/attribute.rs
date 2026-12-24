@@ -112,5 +112,5 @@ pub(crate) fn attribute_problem(
 }
 
 #[cfg(test)]
-#[path = "attribute_tests.rs"]
+#[path = "../../tests/unit/check/attribute_tests.rs"]
 mod tests;
