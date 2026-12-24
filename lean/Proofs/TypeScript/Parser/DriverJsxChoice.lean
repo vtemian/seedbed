@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.jsx_choice
 
 open Spec.TypeScript
 
-open jsx
+open seedbed_typescript.parser.driver.jsx
 
 variable {src : Slice U8} {s : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {a b : Initial.Reply Full.Node} {k : rule.NodeRule} {alt : Next}
@@ -33,11 +33,11 @@ private theorem choose (owner : Rule) (label : String)
     exact result.mono fun _ _ ht => dispatch.StagePost.retry ext tokens ht
   · have same : after q alt r = ok (.Done r) := by
       cases r with
-      | Ok => rfl
+      | Ok => simp [after]
       | Err e =>
         cases e with
-        | Pending => rfl
-        | Parse p => cases p <;> first | rfl | contradiction
+        | Pending => simp [after]
+        | Parse p => cases p <;> first | contradiction | simp [after]
     rw [same, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ((dispatch.StagePost.tagged answer owner label _).keep miss b)
 
@@ -48,14 +48,14 @@ theorem continue_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (Full.jsxContinue ctx (Run src q.depth.val) owner q.pos.val) next s ⦄ := by
   rw [Full.jsxContinue]
   let child := { q with context := full.project ctx }
-  apply choose owner "expression" link (ih s child (.Node .JsxExpression) ctx rfl hm rfl h)
+  apply choose owner "expression" (alt := .Fragment) link (ih s child (.Node .JsxExpression) ctx rfl hm rfl h)
   intro t ext
   have mode := hm.trans (congrArg specMode ext.1.symm)
-  rw [after]
-  apply choose owner "fragment" (link.grow ext)
+  simp [after]
+  apply choose owner "fragment" (alt := .Element) (link.grow ext)
     (ih t child (.Node .JsxFragment) ctx rfl mode rfl ext.2.1)
   intro u more
-  rw [after, WP.spec_ok]
+  simp [after]
   exact Delivers.forward (ih u q (.Node .JsxElement) ctx rfl
     (mode.trans (congrArg specMode more.1.symm)) ((link.grow ext).grow more) more.2.1)
 
@@ -68,12 +68,12 @@ private theorem child_tail (src : Slice U8) (s : full.Parser) (q : full.Request)
           (Run src q.depth.val .jsx_spread_child ctx q.pos.val))
           (Full.jsxContinue ctx (Run src q.depth.val) .jsx_child q.pos.val)) next t ⦄ := by
   let child := { q with context := full.project ctx }
-  apply WP.spec_bind (choose .jsx_child "spread" link (b := Full.jsxContinue ctx
+  apply WP.spec_bind (choose .jsx_child "spread" (alt := .Expression) link (b := Full.jsxContinue ctx
     (Run src q.depth.val) .jsx_child q.pos.val)
     (ih s child (.Node .JsxSpreadChild) ctx rfl hm rfl h) ?_)
   · intro step good; rw [WP.spec_ok]; exact good
   · intro t ext
-    rw [after]
+    simp [after]
     exact continue_spec src t q ctx _ (hm.trans (congrArg specMode ext.1.symm))
       (link.grow ext) ext.2.1 ih
 
@@ -90,12 +90,12 @@ private theorem leaf_spec (link : Linked (specSource src) s q.context ctx) (x : 
   rintro ⟨r, t⟩ ⟨ext, result⟩
   cases r with
   | Err err =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp [failed]
     exact Delivers.done ⟨ext, result⟩
   | Ok p =>
     obtain ⟨_, _, _, hit, rel, tokens⟩ := result
     cases hit
-    rw [WP.spec_ok]
+    erw [WP.spec_ok]
     exact Delivers.done ⟨ext, v, _, _, rfl, ⟨p, rfl, rel⟩, tokens⟩
 
 theorem value_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
@@ -109,7 +109,7 @@ theorem value_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [value, Full.jsxValueRead, eq, Std.bind_ok, ← hs]
   cases item with
   | Err =>
-    simp only [failed, WP.spec_ok]
+    simp [failed]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok x =>
     have bounds := primary.scanned_bounds (x := x) hs.symm
@@ -129,7 +129,13 @@ theorem child_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     child src s q ⦃ next t => jsx.Goal src s q.depth.val (Full.jsxChildRead (specSource src)
       ctx (Run src q.depth.val) q.pos.val) next t ⦄ := by
-  simp only [child, Full.jsxChildRead, link.child_eq]
+  rw [child, Full.jsxChildRead]
+  apply WP.spec_bind (Pₘ := fun p : full.JsxEntry × Bool =>
+    p = (q.context.jsx_entry, ctx.flags.jsxEntry.goal == .jsxChild))
+  · rw [← link.child_eq]
+    cases q.context.jsx_entry <;> apply (WP.spec_ok _).mpr <;> rfl
+  rintro _ rfl
+  simp
   split
   next =>
     obtain ⟨item, eq, hs⟩ := file.result_of_spec (scanner.scan_correct src q.pos .JsxChild s.mode)
@@ -137,7 +143,7 @@ theorem child_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [eq, Std.bind_ok, ← hs]
     cases item with
     | Err =>
-      simp only [failed, WP.spec_ok]
+      simp [failed]
       exact Delivers.done ⟨.refl h, rfl⟩
     | Ok x =>
       have bounds := primary.scanned_bounds (x := x) hs.symm
