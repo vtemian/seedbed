@@ -6,16 +6,17 @@ namespace seedbed_typescript.parser.driver.attribute_entry
 
 open Spec.TypeScript
 
-theorem text_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem text_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    named.export_string src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Full.attributeText (specSource src) ctx q.pos.val) ⦄ := by
-  apply WP.spec_mono (named.export_string_spec src s q ctx hm hc h h32)
+    named.read_export_string src s q ⦃ r out => full.NodePost src.spec s r out
+      (Full.attributeText src.spec ctx q.pos.val) ⦄ := by
+  apply WP.spec_mono (named.read_export_string_spec src s q ctx hm hc h h32)
   rintro ⟨r, t⟩ ⟨ext, post⟩
   refine ⟨ext, ?_⟩
   unfold Full.attributeText
-  cases hs : Initial.scan (specSource src) q.pos.val .normal ctx.mode with
+  unfold Full.Read.scan at post
+  cases hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal with
   | error =>
     rw [hs] at post
     exact post
@@ -37,13 +38,13 @@ theorem text_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       cases hit
       exact ⟨_, _, _, rfl, rel, tokens⟩
 
-private theorem quoted_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem quoted_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (same : t.log.tokens = s.log.tokens) :
     quoted src t q s.log.live ⦃ k u => Delivers src (q.depth.val + 1)
-      (cursorPost src q.pos.val s (Full.attributePairReply (specSource src) ctx q.pos.val
-        (expression src ctx q.depth.val) "string" (Full.attributeText (specSource src) ctx
+      (cursorPost src q.pos.val s (Full.attributePairReply src.spec ctx q.pos.val
+        (expression src ctx q.depth.val) "string" (Full.attributeText src.spec ctx
           q.pos.val))) k u ⦄ := by
   unfold quoted Full.attributePairReply
   apply WP.spec_bind (text_spec src t q ctx (hm.trans (congrArg specMode ext.1.symm))
@@ -69,7 +70,7 @@ private theorem quoted_spec (src : Slice U8) (s t : full.Parser) (q : full.Reque
       next item scan =>
         split at hit
         · cases hit
-          exact (Initial.scan_valid scan).1.1.bounds.1.trans rel.1.le
+          exact (reader.scan_valid scan).1.1.bounds.1.trans rel.1.le
         · contradiction
     rw [hit, rel.1, Full.import_bind_hit]
     apply WP.spec_mono (colon_spec src s u q ctx p key tr hm hc h h32 ih more advance
@@ -77,15 +78,15 @@ private theorem quoted_spec (src : Slice U8) (s t : full.Parser) (q : full.Reque
     rintro ⟨next, out⟩ result
     exact result.tagged _ _ _
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)
-      (cursorPost src q.pos.val s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (cursorPost src q.pos.val s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .attribute_entry ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_attribute_entry _ rfl]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]
-  apply WP.spec_bind (keyword_head.parse_identifier_or_keyword_spec src s q ctx hm hc h h32)
+  apply WP.spec_bind (keyword_head.read_identifier_or_keyword_spec src s q ctx hm hc h h32)
   rintro ⟨r, t⟩ ⟨ext, post⟩
   cases r with
   | Err e =>
@@ -105,7 +106,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     obtain ⟨key, _, tr, hit, rel, seen⟩ := post
     rw [hit, rel.1, Full.attributeEntry_named]
     apply WP.spec_mono (colon_spec src s t q ctx p key tr hm hc h h32 ih ext
-      ((Initial.run_hit_le hit).trans rel.1.le) ⟨rfl, rel.2⟩ seen)
+      ((Full.Read.run_hit_le hit).trans rel.1.le) ⟨rfl, rel.2⟩ seen)
     rintro ⟨next, out⟩ result
     exact result.tagged _ _ _
 

@@ -11,14 +11,14 @@ open Spec.TypeScript
 
 open import_attributes
 
-private theorem block_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem block_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (a : Bool) (kw : text.Span) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (lo : kw.start.val ≤ kw.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     block src t q (s.log.live, a) kw ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.prependReply tr (Full.moduleAttributeBlock (specSource src) ctx
+      (nodePost src s (Initial.prependReply tr (Full.moduleAttributeBlock src.spec ctx
         (entries src ctx q.depth.val) a kw.start.val kw.stop.val))) k u ⦄ := by
   unfold block Full.moduleAttributeBlock
   apply WP.spec_bind (import_token.take_spec src t kw.stop .LeftBrace .Required ctx
@@ -45,11 +45,11 @@ private theorem block_spec (src : Slice U8) (s t : full.Parser) (q : full.Reques
     rw [WP.spec_ok]
     exact started
 
-theorem assertion_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem assertion_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     assertion src s q ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .assert_clause ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_assert_clause _ rfl, Full.moduleAttributeReply]
   simp only [assertion, trace.Trace.checkpoint, Std.bind_ok]
@@ -74,7 +74,7 @@ theorem assertion_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rintro ⟨next, u⟩ result
     exact result.tagged _ _ _
 
-private theorem first_hit {src : Source} {ctx : Initial.Context} {pos stop : Nat}
+private theorem first_hit {src : Full.Read.Input} {ctx : Initial.Context} {pos stop : Nat}
     {call : Initial.Call Full.Value} {word : Token} {tr : Initial.Derivation}
     (hit : Full.importWord src ctx pos (Full.attributeWord false) = .hit word stop tr) :
     Full.moduleAttributesReply src ctx pos call =
@@ -86,11 +86,11 @@ private theorem first_hit {src : Source} {ctx : Initial.Context} {pos stop : Nat
   | hit => rfl
   | fail why => cases why <;> first | rfl | exact False.elim (Full.moduleAttributeBlock_committed _ h)
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .module_attributes ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_module_attributes _ rfl]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]

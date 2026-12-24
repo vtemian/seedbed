@@ -10,23 +10,23 @@ namespace seedbed_typescript.parser.driver.module_block
 
 open Spec.TypeScript
 
-abbrev Goal (src : Slice U8) (s : full.Parser) (head : Head) (a : Initial.Reply Full.Node) :=
+abbrev Goal (src : reader.Input) (s : full.Parser) (head : Head) (a : Initial.Reply Full.Node) :=
   Delivers src (head.q.depth.val + 1) (nodePost src s a)
 
-private theorem finish_spec (src : Slice U8) (s t : full.Parser) (head : Head)
+private theorem finish_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ids : full.Items) (items : Initial.Items Full.Node) (ctx : Initial.Context)
     (stop : Usize) (first : Initial.Derivation)
     (hc : head.q.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (rel : full.ItemsRel (specSource src) t ids items ids.span.stop.val)
-    (lo : head.start.val ≤ stop.val) (hi : stop.val ≤ (specSource src).length) :
+    (rel : full.ItemsRel src.spec t ids items ids.span.stop.val)
+    (lo : head.start.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length) :
     finish t head ids stop ⦃ next u => Goal src s head
       (Initial.prependReply first (.hit (Full.moduleBlockNode ctx head.start.val stop.val items)
         stop.val {})) next u ⦄ := by
   rw [finish]
   let node : full.Node := ⟨⟨head.start, stop⟩, head.q.context, .ModuleBlock ids⟩
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val) node =
+  have hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val) node =
       some (Full.moduleBlockNode ctx head.start.val stop.val items) := by
     rw [full.decodeNode, ite_eq_left ⟨lo, hi⟩]
     simp only [node, hc, rel.2]
@@ -37,15 +37,15 @@ private theorem finish_spec (src : Slice U8) (s t : full.Parser) (head : Head)
   exact Delivers.done ⟨ext.trans more, _, _, first.append {}, rfl, ⟨item, rfl, result⟩,
     by simp [log, ht, Initial.Derivation.append]⟩
 
-theorem close_spec (src : Slice U8) (s t : full.Parser) (head : Head)
+theorem close_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ids : full.Items) (items : Initial.Items Full.Node) (ctx : Initial.Context)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (rel : full.ItemsRel (specSource src) t ids items ids.span.stop.val)
+    (rel : full.ItemsRel src.spec t ids items ids.span.stop.val)
     (lo : head.start.val ≤ ids.span.stop.val) :
     after_list src t head (.Ok (.Items ids)) ⦃ next u => Goal src s head
-      (Initial.prependReply first (Full.moduleBlockClose (specSource src) ctx head.start.val
+      (Initial.prependReply first (Full.moduleBlockClose src.spec ctx head.start.val
         items ids.span.stop.val)) next u ⦄ := by
   rw [after_list, Full.moduleBlockClose]
   apply WP.spec_bind (import_token.take_spec src t ids.span.stop .RightBrace .Required ctx
@@ -69,7 +69,7 @@ theorem close_spec (src : Slice U8) (s t : full.Parser) (head : Head)
       hc h32 (ext.trans more)
       (by simp [seen, ht, Initial.Derivation.append]) (rel.grow more.2.2.1) (lo.trans low) high
 
-private theorem child_spec (src : Slice U8) (s t : full.Parser) (head : Head)
+private theorem child_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : head.q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src head.q.depth.val) (saved : head.saved = s.log.live)
@@ -78,15 +78,15 @@ private theorem child_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     (lo : head.start.val ≤ head.q.pos.val) :
     Goal src s head (Initial.prependReply first
       (Initial.bindReply (Initial.cutReply head.q.pos.val
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           head.q.depth.val .statement_list ctx head.q.pos.val))
-        (Full.moduleBlockClose (specSource src) ctx head.start.val)))
+        (Full.moduleBlockClose src.spec ctx head.start.val)))
       (.Call (.Items .StatementList) head.q (.Modules (.Block head))) t := by
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t head.q (.Items .StatementList) ctx rfl hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.ItemsValue (specSource src)) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src)
+  change dispatch.StagePost (dispatch.ItemsValue src.spec) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec
       head.q.depth.val .statement_list ctx head.q.pos.val) at post
   obtain ⟨more, result⟩ := post
   have grow := ext.trans more
@@ -112,13 +112,13 @@ private theorem child_spec (src : Slice U8) (s t : full.Parser) (head : Head)
     exact close_spec src s u head ids items ctx (first.append tr)
       (hm.trans (congrArg specMode more.1.symm)) hc h32 grow
       (by simp [seen, ht, Initial.Derivation.append]) ⟨rfl, resolved⟩
-      (lo.trans (Initial.run_hit_le hit))
+      (lo.trans (Full.Read.run_hit_le hit))
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .module_block ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_module_block _ rfl, Full.moduleBlockReply]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]

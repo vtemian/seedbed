@@ -7,21 +7,21 @@ namespace seedbed_typescript.parser.driver.import_attributes
 
 open Spec.TypeScript
 
-abbrev entries (src : Slice U8) (ctx : Initial.Context) (depth : Nat) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) depth .attribute_entry ctx
+abbrev entries (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec depth .attribute_entry ctx
 
-theorem contents_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem contents_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (a : Bool) (left : text.Span) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (lo : left.start.val ≤ left.stop.val)
-    (hi : left.stop.val ≤ (specSource src).length)
+    (hi : left.stop.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     contents src t q (s.log.live, a) left ⦃ k => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.prependReply tr (Full.attributeContents (specSource src) ctx
+      (nodePost src s (Initial.prependReply tr (Full.attributeContents src.spec ctx
         (entries src ctx q.depth.val) a left.start.val left.stop.val))) k t ⦄ := by
   unfold contents Full.attributeContents
-  apply WP.spec_bind (scanner.scan_correct src left.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src left.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ext.1, ← hm] at hs
   rw [← hs]
@@ -33,21 +33,21 @@ theorem contents_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
     simp only [specScan, yield_expression.preceding_line_break_eq, list.begin_eq, Std.bind_ok]
     let head : list.Head := ⟨s.log.live, left.start, q.depth, q.context,
       ⟨⟨left.stop, left.stop⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
-    have valid := list.Head.Valid.initial (specSource src) t s.log.live left.start q.depth
+    have valid := list.Head.Valid.initial src.spec t s.log.live left.start q.depth
       q.context left.stop lo hi
     exact comma.tail_spec src s t (.Attributes a (specToken x).precedingLineBreak) head ctx
       (Full.emptyArrayItems left.stop.val) tr q.depth.val
-      ((specSource src).length - left.stop.val + 1) h ih hm hc rfl rfl ext valid ht
+      (src.spec.bytes.length - left.stop.val + 1) h ih hm hc rfl rfl ext valid ht
       (Nat.lt_succ_self _) h32
 
-theorem colon_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem colon_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (a : Bool) (pos : Usize) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     colon src t q (s.log.live, a) pos ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.prependReply tr (Full.attributeColon (specSource src) ctx
+      (nodePost src s (Initial.prependReply tr (Full.attributeColon src.spec ctx
         (entries src ctx q.depth.val) a pos.val))) k u ⦄ := by
   unfold colon Full.attributeColon
   apply WP.spec_bind (import_token.take_spec src t pos .Colon .Required ctx

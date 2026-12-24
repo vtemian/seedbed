@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverScan
 import Proofs.TypeScript.Parser.DriverModuleWord
 import Proofs.TypeScript.Parser.FullEntityFinish
 open Aeneas Aeneas.Std Result
@@ -6,13 +7,13 @@ namespace seedbed_typescript.parser.driver.module_path
 
 open Spec.TypeScript
 
-theorem part_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem part_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    part src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Full.moduleDotReply (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
+    part src s q ⦃ r out => full.NodePost src.spec s r out
+      (Full.moduleDotReply src.spec ctx q.pos.val q.depth.val) ⦄ := by
   rw [part, Full.moduleDotReply, hm]
-  step as ⟨item, hi⟩
+  step with reader.scan_doc_spec src q.pos .Normal s.mode as ⟨item, hi⟩
   simp only [specGoal] at hi
   rw [← hi]
   cases item with
@@ -28,7 +29,7 @@ theorem part_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       simp only [ite_eq_right hk, ↓reduceIte, WP.spec_ok]
       exact ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
-    step as ⟨peek, hn⟩
+    step with reader.scan_doc_spec src dot.span.stop .Normal s.mode as ⟨peek, hn⟩
     simp only [specGoal] at hn
     rw [show (specToken dot).span.stop = dot.span.stop.val by rfl, ← hn]
     cases peek with
@@ -55,13 +56,13 @@ theorem part_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       exact named.segment_post .module_reference q.pos.val hv tokens
         (Full.moduleRight_committed _) post
 
-theorem finish_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)
+theorem finish_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
     (head : full.Parsed) (node : Full.Node) (hm : ctx.mode = specMode s.mode)
-    (h : s.log.Valid) (rel : full.NodeRel (specSource src) s head node head.span.stop.val) :
-    entity.finish_entity src s head ⦃ r out => full.AtPost (specSource src) s r out
-      (Full.modulePathEnd (specSource src) ctx head.span.stop.val node) ⦄ := by
-  unfold entity.finish_entity entity.read_finish_entity Full.modulePathEnd
-  step with reader.scan_plain_spec src head.span.stop .Normal s.mode as ⟨item, hi⟩
+    (h : s.log.Valid) (rel : full.NodeRel src.spec s head node head.span.stop.val) :
+    entity.read_finish_entity src s head ⦃ r out => full.AtPost src.spec s r out
+      (Full.modulePathEnd src.spec ctx head.span.stop.val node) ⦄ := by
+  unfold entity.read_finish_entity Full.modulePathEnd
+  step with reader.scan_doc_spec src head.span.stop .Normal s.mode as ⟨item, hi⟩
   simp only [specGoal] at hi
   rw [hm, ← hi]
   cases item with

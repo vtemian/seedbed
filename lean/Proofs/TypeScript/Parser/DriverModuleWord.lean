@@ -8,13 +8,13 @@ namespace seedbed_typescript.parser.driver.module_path
 
 open Spec.TypeScript
 
-private theorem word_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem word_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    word src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Full.moduleWordReply (specSource src) ctx q.pos.val q.depth.val) ⦄ := by
+    word src s q ⦃ r out => full.NodePost src.spec s r out
+      (Full.moduleWordReply src.spec ctx q.pos.val q.depth.val) ⦄ := by
   rw [word, Full.moduleWordReply]
-  apply WP.spec_bind (primary.parse_private_name_spec src s q ctx hm hc h h32)
+  apply WP.spec_bind (primary.read_private_name_spec src s q ctx hm hc h h32)
   rintro ⟨r, t⟩ ⟨ext, post⟩
   cases r with
   | Ok p =>
@@ -26,7 +26,7 @@ private theorem word_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     cases e
     case Miss =>
       rw [post.2]
-      apply WP.spec_mono (namespace_word.namespace_name_spec src t q false ctx
+      apply WP.spec_mono (namespace_word.read_namespace_name_spec src t q false ctx
         (hm.trans (congrArg specMode ext.1.symm)) hc ext.2.1 h32)
       rintro ⟨_, _⟩ result
       exact full.Post.retry ext post.1 result
@@ -34,11 +34,11 @@ private theorem word_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     case TooLarge => exact post
     all_goals rw [post]; rfl
 
-theorem right_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem right_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (item : token.Token) :
-    right src s q item ⦃ r out => full.NodePost (specSource src) s r out
-      (Full.moduleRightReply (specSource src) ctx q.pos.val q.depth.val (specToken item)) ⦄ := by
+    right src s q item ⦃ r out => full.NodePost src.spec s r out
+      (Full.moduleRightReply src.spec ctx q.pos.val q.depth.val (specToken item)) ⦄ := by
   rw [right, Full.moduleRightReply]
   apply WP.spec_bind (word_spec src s q ctx hm hc h h32)
   rintro ⟨r, t⟩ ⟨ext, post⟩
@@ -60,7 +60,7 @@ theorem right_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     · simp only [Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
       exact ⟨ext, _, _, _, rfl, ⟨rfl, relation.2⟩, tokens⟩
     simp only [↓reduceIte]
-    apply WP.spec_bind (scanner.scan_correct src p.span.stop .Normal t.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src p.span.stop .Normal t.mode)
     intro peek hn
     simp only [specGoal, ext.1, ← hm] at hn
     rw [← hn]
