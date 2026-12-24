@@ -3,9 +3,9 @@ use super::{ClassFrame, Frame, Reply, Step, constructor_word, failed, pending, p
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
@@ -15,7 +15,7 @@ pub(super) struct Static {
     span: Span,
 }
 
-pub(super) fn block(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn block(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let Ok(kw) = scan(src, q.pos, Goal::Normal, state.mode) else {
         return failed(ParseError::Miss);
     };
@@ -88,8 +88,8 @@ fn signature(state: &mut Parser, q: Request, kw: Token) -> Step {
     })
 }
 
-fn quoted(src: &[u8], state: &mut Parser, q: Request, kw: Token) -> Step {
-    let Some(same) = constructor_word::decoded(src, kw.span.start) else {
+fn quoted(src: Input<'_>, state: &mut Parser, q: Request, kw: Token) -> Step {
+    let Some(same) = constructor_word::decoded(src.src, kw.span.start) else {
         return failed(ParseError::Miss);
     };
     let next = match scan(src, kw.span.stop, Goal::Normal, state.mode) {
@@ -103,7 +103,7 @@ fn quoted(src: &[u8], state: &mut Parser, q: Request, kw: Token) -> Step {
     }
 }
 
-pub(super) fn constructor(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn constructor(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let kw = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(kw) => kw,
         Err(e) => return failed(ParseError::Lexical(e)),

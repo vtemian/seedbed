@@ -2,8 +2,8 @@ use super::{Frame, Reply, Step, TypeFrame, cursor, failed, pending, type_ahead, 
 use crate::error::{LexError, ParseError};
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
@@ -27,7 +27,7 @@ enum Form {
 }
 
 fn follows(
-    src: &[u8],
+    src: Input<'_>,
     mode: Mode,
     context: Context,
     pos: usize,
@@ -37,7 +37,7 @@ fn follows(
         Ok(next) => Ok(type_ahead::ahead(src, mode, context, &next)),
         Err(e) => {
             if question {
-                Ok(type_ahead::malformed(src, pos, e, false))
+                Ok(type_ahead::malformed(src, mode, pos, e, false))
             } else {
                 Err(e)
             }
@@ -45,7 +45,12 @@ fn follows(
     }
 }
 
-fn route(src: &[u8], mode: Mode, context: Context, item: &Token) -> Result<Option<Form>, LexError> {
+fn route(
+    src: Input<'_>,
+    mode: Mode,
+    context: Context,
+    item: &Token,
+) -> Result<Option<Form>, LexError> {
     if item.preceding_line_break() {
         return Ok(None);
     }
@@ -86,7 +91,7 @@ fn append(
 }
 
 fn bracket(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     prefix: Prefix,
     pos: usize,
@@ -101,7 +106,7 @@ fn bracket(
     append(state, prefix, stop, kind)
 }
 
-fn tail(src: &[u8], state: &mut Parser, head: Head, mut read: cursor::Read) -> Step {
+fn tail(src: Input<'_>, state: &mut Parser, head: Head, mut read: cursor::Read) -> Step {
     loop {
         let left = read.node;
         let item = match scan(src, read.stop, Goal::Normal, state.mode) {
@@ -148,7 +153,7 @@ fn tail(src: &[u8], state: &mut Parser, head: Head, mut read: cursor::Read) -> S
 }
 
 pub(super) fn after_index(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     prefix: Prefix,
     pos: usize,
@@ -178,7 +183,7 @@ pub(super) fn after_index(
     }
 }
 
-pub(super) fn after_head(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn after_head(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     match reply {
         Ok(value) => match cursor::unpack(&value) {
             Some(item) => tail(src, state, head, item),
@@ -202,7 +207,9 @@ pub(super) fn start(state: &Parser, inner: Request) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Frame, Step, enter, probe_incremental, resume};
+    use super::super::{
+        Frame, Step, enter_plain as enter, probe_incremental, resume_plain as resume,
+    };
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule, TokenKind};
 

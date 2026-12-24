@@ -4,9 +4,9 @@ use super::{
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
@@ -21,21 +21,21 @@ fn named(kind: TokenKind) -> bool {
     kind == TokenKind::KwThis || kind == TokenKind::KwNew
 }
 
-fn starts(src: &[u8], mode: Mode, ctx: Context, item: &Token) -> bool {
+fn starts(src: Input<'_>, mode: Mode, ctx: Context, item: &Token) -> bool {
     if item.kind == TokenKind::RightParen {
         return false;
     }
     if item.kind == TokenKind::LeftParen {
         return type_ahead::ahead(src, mode, ctx, item);
     }
-    type_ahead::starts(src, ctx, item, true)
+    type_ahead::starts(src, mode, ctx, item, true)
 }
 
 fn typed(q: Request) -> Step {
     Step::Call(Rule::Node(NodeRule::JsdocParameterType), q, Frame::Forward)
 }
 
-pub(super) fn parameter(src: &[u8], mode: Mode, q: Request) -> Step {
+pub(super) fn parameter(src: Input<'_>, mode: Mode, q: Request) -> Step {
     let item = match scan(src, q.pos, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -62,7 +62,7 @@ pub(super) fn parameter(src: &[u8], mode: Mode, q: Request) -> Step {
     }
 }
 
-pub(super) fn parameters(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn parameters(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let left = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -90,7 +90,7 @@ pub(super) fn parameters(src: &[u8], state: &mut Parser, q: Request) -> Step {
     )
 }
 
-fn close(src: &[u8], state: &mut Parser, head: list::Head) -> Step {
+fn close(src: Input<'_>, state: &mut Parser, head: list::Head) -> Step {
     let stop = match type_close::read(
         src,
         state,
@@ -108,7 +108,12 @@ fn close(src: &[u8], state: &mut Parser, head: list::Head) -> Step {
     Step::Done(Ok(Value::Delimited(span, head.items)))
 }
 
-pub(super) fn after_item(src: &[u8], state: &mut Parser, head: list::Head, reply: Reply) -> Step {
+pub(super) fn after_item(
+    src: Input<'_>,
+    state: &mut Parser,
+    head: list::Head,
+    reply: Reply,
+) -> Step {
     match reply {
         Err(StageError::Parse(ParseError::Miss)) => close(src, state, head),
         Err(StageError::Pending(target)) => pending(state, head.saved, target),
@@ -116,7 +121,7 @@ pub(super) fn after_item(src: &[u8], state: &mut Parser, head: list::Head, reply
     }
 }
 
-fn parens(src: &[u8], mode: Mode, pos: usize) -> bool {
+fn parens(src: Input<'_>, mode: Mode, pos: usize) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t.kind == TokenKind::LeftParen,
         Err(_) => false,
@@ -138,7 +143,7 @@ fn reference(state: &mut Parser, context: Context, item: Token) -> Step {
     )
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let item = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -210,7 +215,7 @@ pub(super) fn after_result(
     }
 }
 
-fn result(src: &[u8], state: &mut Parser, lead: Lead, items: Items, pos: usize) -> Step {
+fn result(src: Input<'_>, state: &mut Parser, lead: Lead, items: Items, pos: usize) -> Step {
     let item = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -225,7 +230,12 @@ fn result(src: &[u8], state: &mut Parser, lead: Lead, items: Items, pos: usize) 
     )
 }
 
-pub(super) fn after_parameters(src: &[u8], state: &mut Parser, lead: Lead, reply: Reply) -> Step {
+pub(super) fn after_parameters(
+    src: Input<'_>,
+    state: &mut Parser,
+    lead: Lead,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::Delimited(span, items)) => result(src, state, lead, items, span.stop),
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {

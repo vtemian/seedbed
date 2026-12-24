@@ -2,9 +2,10 @@ use super::arrow_probe::name;
 use super::yield_expression::expression_start;
 use crate::error::LexError;
 use crate::parser::full::Context;
-use crate::parser::literal_type::number_ahead;
+use crate::parser::literal_type::read_number_ahead;
+use crate::parser::reader::{Input, probe, scan};
 use crate::scanner::trivia::scan_leading;
-use crate::scanner::{name_lead, number_lead, scan, string_lead, template_lead};
+use crate::scanner::{name_lead, number_lead, string_lead, template_lead};
 use crate::source::{ByteStep, read_byte};
 use crate::token::{Goal, Mode, Token, TokenKind};
 
@@ -31,7 +32,7 @@ fn malformed_lead(src: &[u8], first: &ByteStep, problem: LexError, grouped: bool
         || number_lead(src, first)
 }
 
-pub(super) fn malformed(src: &[u8], pos: usize, problem: LexError, grouped: bool) -> bool {
+fn malformed_raw(src: &[u8], pos: usize, problem: LexError, grouped: bool) -> bool {
     let Ok((_, start)) = scan_leading(src, pos) else {
         return false;
     };
@@ -39,6 +40,16 @@ pub(super) fn malformed(src: &[u8], pos: usize, problem: LexError, grouped: bool
         return false;
     };
     malformed_lead(src, &first, problem, grouped)
+}
+
+pub(super) fn malformed(
+    src: Input<'_>,
+    mode: Mode,
+    pos: usize,
+    problem: LexError,
+    grouped: bool,
+) -> bool {
+    malformed_raw(src.src, probe(src, pos, mode), problem, grouped)
 }
 
 fn argument_lead(context: Context, kind: TokenKind) -> bool {
@@ -93,36 +104,42 @@ fn lead(context: Context, kind: TokenKind, grouped: bool) -> bool {
     argument_lead(context, kind)
 }
 
-pub(super) fn starts(src: &[u8], context: Context, first: &Token, grouped: bool) -> bool {
+pub(super) fn starts(
+    src: Input<'_>,
+    mode: Mode,
+    context: Context,
+    first: &Token,
+    grouped: bool,
+) -> bool {
     if lead(context, first.kind, grouped) {
         return true;
     }
-    first.kind == TokenKind::Minus && number_ahead(src, first.span.stop)
+    first.kind == TokenKind::Minus && read_number_ahead(src, first.span.stop, mode)
 }
 
-fn group(src: &[u8], mode: Mode, context: Context, mut pos: usize) -> bool {
+fn group(src: Input<'_>, mode: Mode, context: Context, mut pos: usize) -> bool {
     loop {
         let first = match scan(src, pos, Goal::Normal, mode) {
             Ok(t) => t,
-            Err(e) => return malformed(src, pos, e, true),
+            Err(e) => return malformed(src, mode, pos, e, true),
         };
         if first.kind != TokenKind::LeftParen {
-            return starts(src, context, &first, true);
+            return starts(src, mode, context, &first, true);
         }
         pos = first.span.stop;
     }
 }
 
-pub(super) fn ahead(src: &[u8], mode: Mode, context: Context, first: &Token) -> bool {
+pub(super) fn ahead(src: Input<'_>, mode: Mode, context: Context, first: &Token) -> bool {
     if first.kind == TokenKind::LeftParen {
         group(src, mode, context, first.span.stop)
     } else {
-        starts(src, context, first, false)
+        starts(src, mode, context, first, false)
     }
 }
 
 pub(super) fn constraint_route(
-    src: &[u8],
+    src: Input<'_>,
     mode: Mode,
     context: Context,
     pos: usize,
@@ -130,7 +147,7 @@ pub(super) fn constraint_route(
     let first = match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t,
         Err(e) => {
-            if malformed(src, pos, e, false) {
+            if malformed(src, mode, pos, e, false) {
                 return Ok(None);
             }
             return Err(e);
@@ -147,8 +164,21 @@ pub(super) fn constraint_route(
 }
 
 #[cfg(test)]
+pub(super) fn constraint_route_plain(
+    src: &[u8],
+    mode: Mode,
+    context: Context,
+    pos: usize,
+) -> Result<Option<Token>, LexError> {
+    constraint_route(Input { src, entry: None }, mode, context, pos)
+}
+
+#[cfg(test)]
 mod tests {
-    use super::{Context, Mode, TokenKind, constraint_route};
+    use super::{
+        Context, LexError, Mode, Token, TokenKind, constraint_route_plain as constraint_route,
+    };
+    use crate::parser::reader::Input;
 
     #[test]
     fn constraints_probe_groups_signs_and_malformed_tokens() {
@@ -181,6 +211,41 @@ mod tests {
         }
         for src in ["#1", "/*"] {
             assert!(constraint_route(src.as_bytes(), Mode::Ts, context, 0).is_err());
+        }
+    }
+
+    fn active(src: &[u8], mode: Mode, pos: usize) -> Result<Option<Token>, LexError> {
+        super::constraint_route(
+            Input {
+                src,
+                entry: Some(0),
+            },
+            mode,
+            Context::root(),
+            pos,
+        )
+    }
+
+    #[test]
+    fn typed_lookahead_skips_one_line_star_before_the_byte_probe() {
+        let context = Context::root();
+        for mode in [Mode::Ts, Mode::Tsx] {
+            assert!(matches!(active(b"-\n * .5", mode, 0), Ok(None)));
+            assert!(matches!(
+                constraint_route(b"-\n * .5", mode, context, 0),
+                Ok(Some(t)) if t.kind == TokenKind::Minus
+            ));
+            assert!(matches!(
+                active(b"-\n * * .5", mode, 0),
+                Ok(Some(t)) if t.kind == TokenKind::Minus
+            ));
+            assert!(matches!(active(b"x\n * 0x", mode, 1), Ok(None)));
+            assert!(active(b"x\n * #1", mode, 1).is_err());
+            assert!(matches!(active(b"(\n * #1", mode, 0), Ok(None)));
+            assert!(matches!(
+                active(b"(\n * /*", mode, 0),
+                Ok(Some(t)) if t.kind == TokenKind::LeftParen
+            ));
         }
     }
 

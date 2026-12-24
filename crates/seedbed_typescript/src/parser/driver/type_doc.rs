@@ -2,8 +2,8 @@ use super::{Frame, Reply, Step, TypeFrame, annotation, failed, pending, publish,
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 
@@ -101,7 +101,7 @@ pub(super) fn after_operand(state: &mut Parser, head: Head, retry: bool, reply: 
     }
 }
 
-fn nullable_child(src: &[u8], state: &mut Parser, head: Head) -> Step {
+fn nullable_child(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     let pos = head.child.pos;
     if head.child.context.type_probe {
         let next = match scan(src, pos, Goal::Normal, state.mode) {
@@ -115,7 +115,7 @@ fn nullable_child(src: &[u8], state: &mut Parser, head: Head) -> Step {
     request(head, NodeRule::Type, false)
 }
 
-fn question(src: &[u8], state: &mut Parser, head: Head) -> Step {
+fn question(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     let pos = head.child.pos;
     let item = match scan(src, pos, Goal::TypeDelimiter, state.mode) {
         Ok(t) => t,
@@ -137,7 +137,7 @@ fn question(src: &[u8], state: &mut Parser, head: Head) -> Step {
     nullable_child(src, state, head)
 }
 
-fn bang_child(src: &[u8], mode: Mode, head: Head) -> Step {
+fn bang_child(src: Input<'_>, mode: Mode, head: Head) -> Step {
     let pos = head.child.pos;
     let item = match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t,
@@ -150,7 +150,7 @@ fn bang_child(src: &[u8], mode: Mode, head: Head) -> Step {
     }
 }
 
-fn bang(src: &[u8], state: &mut Parser, head: Head) -> Step {
+fn bang(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     let pos = head.child.pos;
     if head.child.context.type_probe {
         let next = match scan(src, pos, Goal::TypeDelimiter, state.mode) {
@@ -172,7 +172,7 @@ fn opener(question: bool) -> (Goal, TokenKind) {
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request, nullable: bool) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request, nullable: bool) -> Step {
     let (goal, kind) = opener(nullable);
     let item = match scan(src, q.pos, goal, state.mode) {
         Ok(t) => t,
@@ -202,7 +202,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request, nullable: bool) 
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter_plain as enter, probe_incremental, resume_plain as resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Goal, Mode, NodeRule, ParseError, Rule};
 
