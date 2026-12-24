@@ -3827,6 +3827,23 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.add_literal-merged.ensures.model.0"), 2)
         self.assertEqual(proof.count("known.match-literal-2.branch"), 2)
 
+    def test_fold_items_passes_the_current_state_and_prefix_through_each_run(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.fold_items(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("TrackFold now.args.state.old now.args.items.now now.state.old now.values now.index", inv.read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.loop-index.invariant.1"), 3)
+        self.assertEqual(proof.count("known.run_end-end.ensures.model known.fold_run-values.ensures.model"), 2)
+        self.assertIn("known.fold_run-values.ensures.frame", proof)
+        self.assertIn("folditems.fail_fold", proof)
+        self.assertIn("folditems.finish_fold", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

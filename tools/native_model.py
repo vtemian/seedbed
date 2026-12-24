@@ -5224,6 +5224,43 @@ def fold_run(target):
           }.items()})
 
 
+def fold_items(target):
+    module = "Rattle.seedbed_python.specs.FoldItems"
+    inv = target / "proofs/Invariants.antt"
+    old = """parser-string-fold_items = record {
+  loop-index = λ now. Preserves now.args.state.old now.state.old;"""
+    new = old[:-1] + """ ×
+      TrackFold now.args.state.old now.args.items.now now.state.old now.values now.index;"""
+    inv.write_text(f"from {module} use Track as TrackFold\n" + link.replace_once(inv.read_text(), old, new))
+    header = "fn fold_items(state: &mut Parser, items: &[Item]) -> Result<Vec<NodeId>, ParseError>"
+    args = ("state.old", "items.now", "state.new")
+    ensure_model(target, "parser/string", header, "FoldItems", "Folded", args)
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"use {module} as folditems\n{needs}")
+    start = "known.args.state.old known.args.items.now"
+    current = """known.loop-index.state known.loop-index.values known.loop-index.index
+    known.loop-index.invariant.1"""
+    run = f"""{current} known.run_end-end.result known.borrow-fold_run.new known.fold_run-values.result
+    (grind default_tactic) known.run_end-end.ensures.model known.fold_run-values.ensures.model"""
+    for ending, proof in (
+        ("loop-index-init", f"(grind default_tactic, grind only (known.new-values.ensures.value, folditems.begin_fold {start}))"),
+        ("loop-index-preserved", f"""(grind only (known.loop-index.invariant.0, known.fold_run-values.ensures.frame),
+    folditems.keep_fold {start} {run} known.in_ok-values.field-0 known.in_ok-values.is)"""),
+        ("returns-in_err-values-clause-model", f"""folditems.fail_fold {start} known.args.state.new _
+    {run} known.in_err-values.field-0 known.in_err-values.is refl known.end-state"""),
+        ("returns-clause-model", f"""folditems.finish_fold {start} known.args.state.new _
+    {current} (grind default_tactic) refl known.end-state"""),
+    ):
+        goal = f"parser-string-fold_items-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7722,7 +7759,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
-               "LiteralRun", "EmptyItems", "FoldRun",
+               "LiteralRun", "EmptyItems", "FoldRun", "FoldItems",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -7912,6 +7949,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     literal_run(target)
     empty_items(target)
     fold_run(target)
+    fold_items(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

@@ -2906,6 +2906,12 @@ and compares the merged literal's range, kind and Unicode marker
 on the remaining path. The result includes the parser state on
 both success and allocation failure.
 
+`linked/FoldItems.antt` lifts this comparison to the whole slice.
+Its loop invariant connects the current parser, output prefix and
+index to the call with an empty vector. Each step uses the returned
+run boundary, stops immediately on error and otherwise continues
+with the actual parser and vector returned by `fold_run`.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.
