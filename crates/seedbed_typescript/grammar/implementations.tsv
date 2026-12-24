@@ -7,6 +7,8 @@ additive.minus	seedbed_typescript.parser.recursive.parse_additive
 additive.operand	seedbed_typescript.parser.recursive.parse_additive
 additive.plus	seedbed_typescript.parser.recursive.parse_additive
 ambient_module.quoted	seedbed_typescript.parser.recursive.parse_ambient_module
+amd_directive.dependency	seedbed_typescript.parser.full.pragma.entry.parse_amd_directive
+amd_directive.module	seedbed_typescript.parser.full.pragma.entry.parse_amd_directive
 annotation.colon	seedbed_typescript.parser.types.parse_annotation
 argument.assignment	seedbed_typescript.parser.recursive.parse_argument
 argument.spread	seedbed_typescript.parser.recursive.parse_argument
@@ -212,6 +214,9 @@ exported_declaration.named	seedbed_typescript.parser.recursive.parse_exported_de
 expression.assignment	seedbed_typescript.parser.expression.parse_expression
 expression.comma	seedbed_typescript.parser.recursive.parse_expression
 expression_statement.value	seedbed_typescript.parser.recursive.parse_expression_statement
+external_module_indicator.explicit	seedbed_typescript.parser.full.file_module.parse_external_module_indicator
+external_module_indicator.import_meta	seedbed_typescript.parser.full.file_module.parse_external_module_indicator
+external_module_indicator.script	seedbed_typescript.parser.full.file_module.parse_external_module_indicator
 external_module_reference.require	seedbed_typescript.parser.recursive.parse_external_module_reference
 file.elements	seedbed_typescript.parser.file.parse_file
 finally_clause.finally	seedbed_typescript.parser.recursive.parse_finally_clause
@@ -592,6 +597,9 @@ postfix_type.indexed	seedbed_typescript.parser.recursive.parse_postfix_type
 postfix_type.non_nullable	seedbed_typescript.parser.recursive.parse_postfix_type
 postfix_type.nullable	seedbed_typescript.parser.recursive.parse_postfix_type
 postfix_type.primary	seedbed_typescript.parser.recursive.parse_postfix_type
+pragma.amd_dependency	seedbed_typescript.parser.full.pragma.entry.parse_pragma
+pragma.amd_module	seedbed_typescript.parser.full.pragma.entry.parse_pragma
+pragma.reference	seedbed_typescript.parser.full.pragma.entry.parse_pragma
 primary_expression.array	seedbed_typescript.parser.recursive.parse_primary_expression
 primary_expression.bigint	seedbed_typescript.parser.postfix.parse_primary_expression
 primary_expression.class	seedbed_typescript.parser.recursive.parse_primary_expression
@@ -710,6 +718,11 @@ qualified_name.dot	seedbed_typescript.parser.qualified.parse_qualified_name
 readonly_modifier.minus	seedbed_typescript.parser.signed.parse_readonly_modifier
 readonly_modifier.plus	seedbed_typescript.parser.signed.parse_readonly_modifier
 readonly_modifier.readonly	seedbed_typescript.parser.signed.parse_readonly_modifier
+reference_directive.invalid	seedbed_typescript.parser.full.pragma.entry.parse_reference_directive
+reference_directive.lib	seedbed_typescript.parser.full.pragma.entry.parse_reference_directive
+reference_directive.no_default_lib	seedbed_typescript.parser.full.pragma.entry.parse_reference_directive
+reference_directive.path	seedbed_typescript.parser.full.pragma.entry.parse_reference_directive
+reference_directive.types	seedbed_typescript.parser.full.pragma.entry.parse_reference_directive
 regexp_body.sequence	seedbed_typescript.scanner.regexp.scan_regexp_body
 regexp_class.brackets	seedbed_typescript.scanner.regexp.scan_regexp_class
 regexp_escape.character	seedbed_typescript.scanner.regexp.scan_regexp_escape
@@ -735,6 +748,8 @@ relational.less_equal	seedbed_typescript.parser.recursive.parse_relational
 relational.operand	seedbed_typescript.parser.recursive.parse_relational
 relational.satisfies	seedbed_typescript.parser.recursive.parse_relational
 remap.as	seedbed_typescript.parser.recursive.parse_remap
+reparse_module.replace	seedbed_typescript.parser.full.file_operation.parse_reparse_module
+reparse_module.retain	seedbed_typescript.parser.full.file_operation.parse_reparse_module
 rest_binding.dots	seedbed_typescript.parser.punctuation.parse_rest_binding
 rest_parameter.dots	seedbed_typescript.parser.punctuation.parse_rest_parameter
 rest_type.dots	seedbed_typescript.parser.recursive.parse_rest_type

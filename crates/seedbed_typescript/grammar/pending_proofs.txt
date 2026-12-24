@@ -25,8 +25,6 @@ ambient_module_check.pattern
 ambient_module_check.quoted
 ambient_module_check.relative
 ambient_module_check.relative_reference
-amd_directive.dependency
-amd_directive.module
 angle_check.arrow
 angle_check.assertion
 angle_list.empty_arguments
@@ -64,9 +62,6 @@ decorator_check.placement
 directives.directive_statement
 directives.non_simple_parameter
 enum_member_check.private_name
-external_module_indicator.explicit
-external_module_indicator.import_meta
-external_module_indicator.script
 field_check.abstract_initializer
 field_check.constructor_name
 field_check.definite_context
@@ -220,9 +215,6 @@ parameter_property.name
 parameter_property.owner
 parameter_property.pattern
 parameter_property.rest
-pragma.amd_dependency
-pragma.amd_module
-pragma.reference
 predicate_check.binding
 predicate_check.missing
 predicate_check.placement
@@ -234,11 +226,6 @@ receiver_check.accessor
 receiver_check.arrow
 receiver_check.constructor
 receiver_check.placement
-reference_directive.invalid
-reference_directive.lib
-reference_directive.no_default_lib
-reference_directive.path
-reference_directive.types
 regex_class.complement
 regex_class.endpoint
 regex_class.mixed
@@ -282,8 +269,6 @@ regex_property.name_missing
 regex_property.strings
 regex_property.value_invalid
 regex_property.value_missing
-reparse_module.replace
-reparse_module.retain
 reserved_type_name.alias
 reserved_type_name.class
 reserved_type_name.enum

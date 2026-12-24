@@ -55,8 +55,12 @@ import Proofs.TypeScript.Parser.Dispatch
 import Proofs.TypeScript.Parser.Driver
 import Proofs.TypeScript.Parser.DriverReady
 import Proofs.TypeScript.Parser.FullFileFirst
+import Proofs.TypeScript.Parser.FullFileName
+import Proofs.TypeScript.Parser.FullPragma
 import Proofs.TypeScript.Parser.FullFileModule
 import Proofs.TypeScript.Parser.FullFileReadSelected
+import Proofs.TypeScript.Parser.FullFileChoices
+import Proofs.TypeScript.Parser.FullPragmaEntry
 import Proofs.TypeScript.Parser.StageNegative
 import Proofs.TypeScript.Parser.StageChoice
 import Proofs.TypeScript.Parser.Expressions
@@ -671,6 +675,24 @@ theorem coverage.first_pass : ∀ (src : Slice U8) (kind : parser.full.file.File
       parser.full.file.FirstResult (specSource src) kind depth.val r ⦄ :=
   @parser.full.file.first_pass_spec
 
+theorem coverage.of_name : ∀ (src : Slice U8) (path : String)
+    (_ : specSource src = Spec.Lexical.utf8_text path),
+    parser.full.file_name.of_name src ⦃ kind =>
+      kind.map parser.full.file.FileKind.spec = Spec.TypeScript.FileKind.ofName path ⦄ :=
+  @parser.full.file_name.of_name_spec
+
+theorem coverage.issues : ∀ src : Slice U8,
+    parser.full.pragma.issues src ⦃ xs =>
+      xs.val.map parser.full.pragma.PragmaIssue.view =
+        Spec.TypeScript.Full.pragmaIssues (Spec.TypeScript.Full.filePragmas (specSource src)) ⦄ :=
+  @parser.full.pragma.issues_spec
+
+theorem coverage.first : ∀ src : Slice U8,
+    parser.full.pragma.first src ⦃ item =>
+      item.map parser.full.pragma.PragmaIssue.view =
+        (Spec.TypeScript.Full.pragmaIssues (Spec.TypeScript.Full.filePragmas (specSource src))).head? ⦄ :=
+  @parser.full.pragma.first_spec
+
 open Spec.TypeScript in
 theorem coverage.select : ∀ (src : Slice U8) (s : parser.full.Parser)
     (entries : Slice parser.full.file.FirstElement) {kind : Spec.TypeScript.FileKind}
@@ -694,6 +716,65 @@ theorem coverage.read_selected : ∀ (src : Slice U8) (kind : parser.full.file.F
     parser.full.file_reparse.read_selected src kind depth ⦃ r =>
       parser.full.file_reparse.ReadPost (specSource src) kind depth.val r ⦄ :=
   @parser.full.file_reparse.read_selected_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_external_module_indicator : ∀ (src : Slice U8)
+    (selected : parser.full.file_reparse.Selected) {kind : parser.full.file.FileKind}
+    {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : selected.Valid (specSource src) kind f)
+    (_ : Full.parseFile (specSource src) kind.spec = .ok f),
+    parser.full.file_module.parse_external_module_indicator src selected ⦃ result =>
+      Full.indicatorBody.run kind.spec (specSource src) = some result.1.choice ∧
+      parser.full.resolveOptional (parser.full.decode (specSource src) selected.state.nodes.val)
+        result.2 = some f.indicator ⦄ :=
+  @parser.full.file_module.parse_external_module_indicator_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_reparse_module : ∀ (src : Slice U8)
+    (selected : parser.full.file_reparse.Selected) {kind : parser.full.file.FileKind}
+    {f : Full.SourceFile (specSource src) kind.spec}
+    (_ : selected.Valid (specSource src) kind f)
+    (_ : Full.parseFile (specSource src) kind.spec = .ok f),
+    parser.full.file_operation.parse_reparse_module selected ⦃ result =>
+      Full.reparseBody.run kind.spec (specSource src) =
+        result.map parser.full.file_operation.Reparse.choice ⦄ :=
+  @parser.full.file_operation.parse_reparse_module_spec
+
+theorem coverage.read_choices : ∀ (src : Slice U8) (kind : parser.full.file.FileKind)
+    (depth : Usize) (_ : U32.max < Usize.max),
+    parser.full.file_operation.read_choices src kind depth ⦃ r =>
+      parser.full.file_operation.ChoicePost (specSource src) kind depth.val r ⦄ :=
+  @parser.full.file_operation.read_choices_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_pragma : ∀ (src : Slice U8) (kind : FileKind),
+    parser.full.pragma.entry.parse_pragma src ⦃ r =>
+      r.map parser.full.pragma.entry.Pragma.view = Full.singlePragma (specSource src) ∧
+      Full.pragmaBody.run kind (specSource src) =
+        (r.map parser.full.pragma.entry.Pragma.view).map Full.Pragma.choice ⦄ :=
+  @parser.full.pragma.entry.parse_pragma_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_reference_directive : ∀ (src : Slice U8) (kind : FileKind)
+    (item : Option parser.full.pragma.entry.Pragma)
+    (_ : item.map parser.full.pragma.entry.Pragma.view = Full.singlePragma (specSource src)),
+    parser.full.pragma.entry.parse_reference_directive item ⦃ r =>
+      r.map parser.full.pragma.entry.Reference.view =
+        (Full.singlePragma (specSource src)).bind Full.Pragma.referenceValue ∧
+      Full.referenceBody.run kind (specSource src) =
+        (r.map parser.full.pragma.entry.Reference.view).map Full.ReferenceDirective.choice ⦄ :=
+  @parser.full.pragma.entry.parse_reference_directive_spec
+
+open Spec.TypeScript in
+theorem coverage.parse_amd_directive : ∀ (src : Slice U8) (kind : FileKind)
+    (item : Option parser.full.pragma.entry.Pragma)
+    (_ : item.map parser.full.pragma.entry.Pragma.view = Full.singlePragma (specSource src)),
+    parser.full.pragma.entry.parse_amd_directive item ⦃ r =>
+      r.map parser.full.pragma.entry.Amd.view =
+        (Full.singlePragma (specSource src)).bind Full.Pragma.amdValue ∧
+      Full.amdBody.run kind (specSource src) =
+        (r.map parser.full.pragma.entry.Amd.view).map Full.AmdDirective.choice ⦄ :=
+  @parser.full.pragma.entry.parse_amd_directive_spec
 
 open Spec.TypeScript in
 theorem coverage.parse_negative : ∀ (src : Slice U8) (s : parser.full.Parser)
