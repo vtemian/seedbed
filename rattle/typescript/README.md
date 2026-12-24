@@ -886,17 +886,17 @@ inside a speculative decorator survives only when the parser commits to
 that path. Replacing the enclosing context with the inner one in the
 specification broke both success and failure proofs.
 
-The full differential run below is at `acee380c`. Bazel executed the unit
-test target and all 80 Rattle tests passed. The benchmark section records
+The full differential run below is at `4903e180`. Bazel executed the unit
+test target and all 82 Rattle tests passed. The benchmark section records
 the hashes of the executables used for these comparisons.
 
 | Inputs | Accepted | Rejected | Raw tokens matched | Tree or first diagnostic matched |
 | --- | ---: | ---: | ---: | ---: |
-| Fixtures and generated cases | 11,694 | 9,503 | 21,197/21,197 | 21,197/21,197 |
+| Fixtures and generated cases | 11,694 | 9,727 | 21,421/21,421 | 21,421/21,421 |
 | Original files | 353 | 0 | 353/353 | 353/353 |
 | Invalid suffixes | 0 | 353 | 353/353 | 353/353 |
 | Middle token deletions | 74 | 256 | 330/330 | 330/330 |
-| Total | 12,121 | 10,112 | 22,233/22,233 | 22,233/22,233 |
+| Total | 12,121 | 10,336 | 22,457/22,457 | 22,457/22,457 |
 
 The 38 object cases in `for` initializers test where an unparenthesized
 `in` is allowed. A property initializer resets this restriction. Method
@@ -1299,7 +1299,7 @@ unfinished tags. For 216 unfinished child expressions the binary at
 The binary at `52a60f3a` matched all 216.
 
 The suite also covers 380 closing-tag comparisons and 96 valid generic
-JSX forms. The generic-tag recovery cases below joined the main set after this run.
+JSX forms. It includes the 224 generic-tag recovery cases described below.
 
 The 72 module specifier tests cover repeated `as` and the role of
 `type` before names, aliases and private identifiers. The 144 binding
@@ -2189,6 +2189,39 @@ operators through depth exhaustion and child errors, separates
 `infer` and compares the entire suffix loop. Emitting an infer
 node for an operator in Rattle broke the derivation and root checks.
 
+[ConditionalAgreement](specs/ConditionalAgreement.antt) relates each
+`parse_type` run to a production in both directions. The
+[compiler extractor](compiler.mjs) checks the conditional guard and
+context helpers in TypeScript 5.9.3. It reads the operand modes and
+punctuation into [CompilerLookahead](specs/CompilerLookahead.antt).
+After the union, the parser takes `extends` only in an enabled context
+without a preceding line break. The bound disables conditionals and
+both arms enable them. The proof covers missing punctuation and errors
+from each operand. Ignoring the line break or enabling conditionals in
+the bound failed the proof in both directions.
+
+[CompilerTypeSeries](specs/CompilerTypeSeries.antt) generates the two
+precedence levels from the checked loop, callbacks and factory node kinds.
+[SeparatedProof](specs/SeparatedProof.antt) converts between a prefix
+accumulated by a loop and a grammar that reads the leading separator,
+first operand and remaining operands in order. A leading separator
+requires a wrapper even for one operand. [SeriesAgreement](specs/SeriesAgreement.antt)
+applies this conversion in both directions at both levels, retaining
+the child runs. All six exits of the two loops carry the resulting
+postconditions. Substituting a bar for the ampersand, changing the union
+node kind to 194 or wrapping a lone unmarked type broke verification.
+
+[TypeProduction](specs/TypeProduction.antt) gives the actual `parse_type`
+return at budget 256 a unique final state and result for this grammar.
+A result other than depth exhaustion agrees with every larger budget and
+with every other budget that avoids exhaustion. The entry condition
+`Ready cap 3 a` suffices to rule out exhaustion. For any valid, fresh
+cursor state the theorem constructs a stable result at the starting depth
+plus seven plus eight times the byte length. Successful tree interpretation
+requires a well-formed incoming node prefix. These theorems use the existing
+rules for callable types, constituent parsing and recursive calls. They
+do not establish equivalence to compiler error recovery.
+
 [TypeStepProof](specs/TypeStepProof.antt) compares one level of
 type parsing given atomic and recursive child agreement. It separates
 depth exhaustion, failed lookahead, callable types and ordinary types
@@ -3006,13 +3039,17 @@ the missing name and reports 1128 at byte 17. This parser stops at
 TypeScript includes them. In `type T = /*c*/ *;` the star node starts
 at byte 15 here and at byte 9 in TypeScript.
 
+At `4903e180` all 52 raw scans in the three additional recovery groups
+below matched. Of the 19 other mismatches, 15 were first diagnostics,
+two were accepted trees and two were acceptance decisions.
+
 Run `node oracle.mjs tree contexts ../bazel-bin/typescript/tree`
-to compare six additional cases. At `acee380c` all six raw scans and
+to compare six additional cases. At `4903e180` all six raw scans and
 all six trees or first diagnostics matched. This includes the await
 expression in `await(p); export {};`.
 
 Run `node oracle.mjs tree await-recovery ../bazel-bin/typescript/tree`
-for four additional cases outside the table. At `acee380c` all four raw
+for four additional cases outside the table. At `4903e180` all four raw
 scans matched and all four tree or first diagnostic comparisons differed.
 For `await {}; export {};`, TypeScript returns the export twice with the
 same byte range 10..20. This parser emits one export. Duplicating the
@@ -3026,14 +3063,14 @@ The termination proof gives no polynomial time bound.
 A separate probe uses the same malformed substitutions in standalone
 tagged-template statements. Run
 `node oracle.mjs tree template-recovery ../bazel-bin/typescript/tree`.
-The verified build at `acee380c` matched 10 of 18, outside the table above.
+The verified build at `4903e180` matched 10 of 18, outside the table above.
 TypeScript can recover to a missing semicolon after the tag and report 1443 at
 the opening backtick. For example, on the bytes of <code>tag&#96;${T @</code>
 it reports 1443 at byte 3. This parser stops at 1005 at byte 8.
 
 For malformed JSX containers, run
 `node oracle.mjs tree jsx-recovery ../bazel-bin/typescript/tree`.
-The verified build at `acee380c` matched 23 of 30, including all
+The verified build at `4903e180` matched 23 of 30, including all
 14 unfinished child expressions. In attributes TypeScript can report
 17008 at the opening tag after a missing brace, while this parser
 stops at the expression error.
@@ -3047,7 +3084,8 @@ The verified build at `acee380c` matched 216 of 224 first diagnostics.
 For example, in `const x = <A<T></A>;` the compiler recovers after the missing
 `>` of the opening tag and reports 17008 at byte 11. That build stopped at
 1003 at byte 15. At `de9a68177` all 224 passed the Spark smoke comparison.
-They now run in the main suite too. [JsxOpeningError](specs/JsxOpeningError.antt)
+At `4903e180` the verified binary matched all 224 in the main suite.
+[JsxOpeningError](specs/JsxOpeningError.antt)
 specifies the limited diagnostic change. The attribute error must be 1003
 at `</`. After the slash, a `>` must occur before another slash and
 no further `<` may occur. The decision preserves
@@ -4102,19 +4140,19 @@ corpus on one logical CPU of a shared AMD Ryzen 5 3600.
 
 | Run | Rattle scan | Parse | Check | Checked parse | TypeScript scan | createSourceFile |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 8.898 | 22.424 | 1.202 | 23.439 | 39.402 | 311.440 |
-| 2 | 8.638 | 21.399 | 1.165 | 22.494 | 38.971 | 293.184 |
+| 1 | 8.657 | 21.495 | 1.164 | 22.580 | 39.461 | 311.578 |
+| 2 | 8.664 | 21.487 | 1.167 | 22.791 | 38.853 | 296.935 |
 
-For `acee380c` the first run varied from 299.435 to 401.194 ms for
-TypeScript and 22.573 to 26.176 ms for Rattle checked parsing. Both
+For `4903e180` the first run varied from 289.571 to 323.038 ms for
+TypeScript and 22.338 to 22.985 ms for Rattle checked parsing. Both
 runs used the same three optimized binaries on the shared host.
 The SHA-256 digests below identify the binaries.
 
 | Binary | SHA-256 |
 | --- | --- |
 | tokens | `73dfa52647d82f44b2e5b9d5d33bb00bd6eb65e67b6819d9296cd6f15d17b4fd` |
-| tree | `852bad96613ec62bac423560028cfad209983f13fd467a4e00186f67625b9703` |
-| bench | `2899ae7105dad27031b5f7ffc3872423aac801f8cfa74e727019bf9e51eadf59` |
+| tree | `d1c1a7c2e4d81acc8cf32058db29e1ac839de4a9fd8ef744398f8eb8c661d2bc` |
+| bench | `9d28dd3cea7dbc31054e35635dfa4ad1bc05a84838c8ad9a96e6d9f592aa770f` |
 
 Parse and checked parse each include scanning. Check reuses built trees.
 The stage measurements are independent. Timing excludes dumps and the
