@@ -16,11 +16,12 @@ private theorem quoted_spec (xs : Slice Glyph) (quote : Glyph) (safe : quote.sta
   | some pair =>
     obtain ⟨x, ys⟩ := pair
     rw [cons he, List.find?_cons]
-    split
-    · step as ⟨p, hp⟩
-      simp [specSpan, hp, Glyph.view, ‹x.code = quote.code›]
-    · have ne : x.code.val ≠ quote.code.val := fun h => ‹x.code ≠ quote.code› (UScalar.eq_of_val_eq h)
-      simpa [Glyph.view, ne] using quoted_spec ys quote safe
+    by_cases same : x.code.val = quote.code.val
+    · simp [Glyph.view, scanner.space.u32_eq_iff, same]
+      step as ⟨p, hp⟩
+      simp [specSpan, hp]
+    · simpa [Glyph.view, scanner.space.u32_eq_iff, same, beq_eq_false_iff_ne.mpr same] using
+        quoted_spec ys quote safe
 termination_by xs.val.length
 decreasing_by simp [he]
 
@@ -30,29 +31,27 @@ private theorem safe_sub {xs ys : Slice Glyph} (safe : Safe xs.val) (suf : ys.va
 theorem at_spec (xs : Slice Glyph) (key : Slice U8) (s : String) (hk : Key key s)
     (safe : Safe xs.val) :
     argument_at xs key ⦃ r => r.map specSpan = Full.argumentAt s (letters xs) ⦄ := by
-  have len : key.val.length = s.length := by simpa [specSource] using congrArg List.length hk
+  have len : key.val.length = s.length := by simpa [specSource, String.length_toList] using congrArg List.length hk
   rw [argument_at, part_eq xs hk, Std.bind_ok, Full.argumentAt]
   cases hh : Full.pragmaWord ((letters xs).take s.length) s with
   | false => simp [guard]
   | true =>
-    simp only [guard, ↓reduceIte, Option.pure_def, Option.bind_some, Bool.not_true, Bool.false_eq_true]
+    simp only [guard, ↓reduceIte, Option.pure_def, Option.bind_eq_bind, Option.bind_some]
     step as ⟨rest, hr⟩
     step as ⟨ys, suf, hs⟩
+    change rest.val = xs.val.drop key.val.length at hr
     rw [← len, ← bytes_drop hr, ← hs]
     have ySafe := safe_sub (xs := rest) (ys := ys)
-      (safe_sub safe (by rw [hr]; exact List.drop_suffix _ _)) suf
+      (safe_sub (xs := xs) safe (by rw [hr]; exact List.drop_suffix _ _)) suf
     step as ⟨entry, he⟩
     cases entry with
     | none => simp [letters, he]
     | some pair =>
       obtain ⟨equal, after⟩ := pair
       rw [cons he]
-      by_cases accept : equal.code = 61#u32
-      case neg =>
-        have ne : equal.view.code ≠ 61 := fun h => accept (UScalar.eq_of_val_eq h)
-        simp [accept, guard, ne]
-      simp only [accept, Glyph.view, ne_eq, not_true_eq_false, guard, ↓reduceIte,
-        Option.pure_def, Option.bind_some]
+      by_cases accept : equal.code.val = 61
+      case neg => simp [Glyph.view, accept]
+      simp [Glyph.view, accept]
       have safeAfter : Safe after.val := safe_sub ySafe (by rw [he]; exact List.suffix_cons _ _)
       step as ⟨zs, tail, hz⟩
       rw [← hz]
@@ -64,12 +63,11 @@ theorem at_spec (xs : Slice Glyph) (key : Slice U8) (s : String) (hk : Key key s
         have qSafe := safe_sub safeAfter tail quote (by rw [hq]; simp)
         rw [cons hq]
         have close := quoted_spec value quote qSafe
-        have valid : (quote.code = 34#u32 ∨ quote.code = 39#u32) ↔
-            (quote.view.code == 34 || quote.view.code == 39) = true := by
-          simp [scanner.space.u32_eq_iff, Glyph.view]
         by_cases hit : quote.code = 34#u32 ∨ quote.code = 39#u32
         · rcases hit with h | h <;> simpa [h, quoted, guard, Glyph.view, Option.map_eq_bind] using close
-        · simp [not_or.mp hit, guard, not_iff_not.mpr valid |>.mp hit]
+        · have invalid : ¬(quote.view.code = 34 ∨ quote.view.code = 39) := by
+            simpa [Glyph.view, scanner.space.u32_eq_iff] using hit
+          simp [not_or.mp hit, invalid]
 
 private theorem find_spec (xs : Slice Glyph) (key : Slice U8) (s : String) (hk : Key key s)
     (safe : Safe xs.val) :
@@ -90,7 +88,7 @@ private theorem find_spec (xs : Slice Glyph) (key : Slice U8) (s : String) (hk :
       rw [← eq]
       cases item with
       | none => simpa [core.option.Option.is_some] using rest
-      | some => simp [core.option.Option.is_some]
+      | some => simp
     · exact rest
 termination_by xs.val.length
 decreasing_by simp [hp]
@@ -112,8 +110,14 @@ theorem argument_spec {src : Source} {item : token.Trivia} {xs : Slice Glyph}
   cases found with
   | none => simp [guard]
   | some span =>
-    simp only [guard, Option.map_some, beq_self_eq_true, Option.pure_def, Option.bind_some,
+    simp only [guard, Option.map_some, beq_self_eq_true, Option.pure_def, Option.bind_eq_bind, Option.bind_some,
       Bool.and_eq_true, decide_eq_true_eq, ↓reduceIte, specTrivia, specSpan]
-    split_ifs <;> first | rfl | scalar_tac
+    split_ifs <;> simp [specSpan] <;> simp_all <;> try scalar_tac
+    · rename_i h
+      have inside := of_decide_eq_true h.2.1
+      scalar_tac
+    · rename_i h
+      have inside := of_decide_eq_true h.1
+      scalar_tac
 
 end seedbed_typescript.parser.full.pragma.lexeme
