@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.SeriesAgreement as series_test };
 ghost { use Rattle.seedbed_typescript.specs.InferAgreement as infer_test };
 ghost { use Rattle.seedbed_typescript.specs.ConditionalAgreement as conditional_test };
 ghost { use Rattle.seedbed_typescript.specs.DocFunctionAgreement as doc_functions };
@@ -480,6 +481,7 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
 #[total]
 fn parse_union(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { joins.Union links.BaseType conditional p.old p.new result }
+    ensures choice { series_test.Union 256 conditional p.old p.new result }
     ensures compiler { result ≡ Ok tt → union_fields.Disjunction 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds joins.UnionType p.old p.new }
     ensures frame { grammar.Frame p.old p.new }
@@ -505,6 +507,7 @@ fn parse_union(p: &mut Parser, conditional: bool) -> Step
 #[total]
 fn parse_intersection(p: &mut Parser, conditional: bool, union: bool) -> Step
     ensures derivation { joins.Intersection links.BaseType conditional union p.old p.new result }
+    ensures choice { series_test.Intersection 256 conditional union p.old p.new result }
     ensures compiler { result ≡ Ok tt → union_fields.Conjunction 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds joins.IntersectionType p.old p.new }
     ensures frame { grammar.Frame p.old p.new }

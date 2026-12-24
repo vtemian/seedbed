@@ -50,7 +50,7 @@ test _ _ inter _ a _ _ _ _ (inr l) (inl u) =
     let h = l.0 u.0 in absurd (conflict inter a (grind only (probe.agree a h.0 u.2)) u.3 h.1)
 test _ _ _ same a b c r s (inr l) (inr u) = same a b c r s l.1 u.1
 
-abbrev Items : (flag union : Bool) → Components (Constituent BaseSyntax flag union)
+abbrev pub Items : (flag union : Bool) → Components (Constituent BaseSyntax flag union)
 Items _ _ _ _ _ _ d = ConstituentCalls d
 
 item : (flag union inter mode : Bool) {a b : Parser} {r : Step} →
@@ -69,7 +69,7 @@ intersection flag union same =
     lists.agree 51 194 (Items flag union) (λ inter a b c r s l u.
         test flag union inter same a b c r s (item flag union inter true l) (item flag union inter false u))
 
-abbrev Parts : (flag : Bool) → Components (Intersection BaseSyntax flag)
+abbrev pub Parts : (flag : Bool) → Components (Intersection BaseSyntax flag)
 Parts flag union _ _ _ d = SeparatedCalls (Items flag union) d
 
 abbrev pub Plan : Bool → Clause

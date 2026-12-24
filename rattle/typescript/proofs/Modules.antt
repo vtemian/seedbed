@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.SeriesAgreement 256 as series-test
 use Rattle.seedbed_typescript.specs.InferAgreement 256 as infer-test
 use Rattle.seedbed_typescript.specs.Modules as m
 use Rattle.seedbed_typescript.specs.TypeAgreement 256 as schema
@@ -825,3 +826,33 @@ pub parser-types-infer_bound-returns-clause-compiler :
 parser-types-infer_bound-returns-clause-compiler known =
     let d = parser-types-infer_bound-returns-clause-derivation known in
     infer-test.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-parse_union-returns-in_err-parse_intersection-clause-choice :
+    needs.parser-types-parse_union-returns-in_err-parse_intersection-clause-choice-goal
+parser-types-parse_union-returns-in_err-parse_intersection-clause-choice known =
+    series-test.union.0 (links.union-run (parser-types-parse_union-returns-in_err-parse_intersection-clause-derivation known))
+
+pub parser-types-parse_union-returns-in_err-progress-clause-choice :
+    needs.parser-types-parse_union-returns-in_err-progress-clause-choice-goal
+parser-types-parse_union-returns-in_err-progress-clause-choice known =
+    series-test.union.0 (links.union-run (parser-types-parse_union-returns-in_err-progress-clause-derivation known))
+
+pub parser-types-parse_union-returns-clause-choice :
+    needs.parser-types-parse_union-returns-clause-choice-goal
+parser-types-parse_union-returns-clause-choice known =
+    series-test.union.0 (links.union-run (parser-types-parse_union-returns-clause-derivation known))
+
+pub parser-types-parse_intersection-returns-in_err-parse_constituent-clause-choice :
+    needs.parser-types-parse_intersection-returns-in_err-parse_constituent-clause-choice-goal
+parser-types-parse_intersection-returns-in_err-parse_constituent-clause-choice known =
+    series-test.intersection.0 (links.intersection-run (parser-types-parse_intersection-returns-in_err-parse_constituent-clause-derivation known))
+
+pub parser-types-parse_intersection-returns-in_err-progress-clause-choice :
+    needs.parser-types-parse_intersection-returns-in_err-progress-clause-choice-goal
+parser-types-parse_intersection-returns-in_err-progress-clause-choice known =
+    series-test.intersection.0 (links.intersection-run (parser-types-parse_intersection-returns-in_err-progress-clause-derivation known))
+
+pub parser-types-parse_intersection-returns-clause-choice :
+    needs.parser-types-parse_intersection-returns-clause-choice-goal
+parser-types-parse_intersection-returns-clause-choice known =
+    series-test.intersection.0 (links.intersection-run (parser-types-parse_intersection-returns-clause-derivation known))

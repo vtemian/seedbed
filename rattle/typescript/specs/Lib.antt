@@ -249,6 +249,7 @@ pub mod FunctionProbeProof
 pub mod CallableProof
 pub mod SeparatedProof
 pub mod UnionProof
+pub mod SeriesAgreement
 pub mod InferProof
 pub mod TypeSuffixProof
 pub mod TypeOperandProof
