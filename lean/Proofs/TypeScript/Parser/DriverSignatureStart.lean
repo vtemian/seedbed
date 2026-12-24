@@ -11,16 +11,16 @@ private theorem empty_prepend (a : Initial.Reply Full.Node) :
     Initial.prependReply {} a = a := by
   cases a <;> simp [Initial.prependReply, Initial.Derivation.append]
 
-theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem construct_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kw : token.Token)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (lo : kw.span.start.val ≤ kw.span.stop.val) :
     construct src s q kw ⦃ next u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.constructSignatureReply (specSource src) ctx q.pos.val
+      (nodePost src s (Full.constructSignatureReply src.spec ctx q.pos.val
         (calls src q.depth) (specToken kw))) next u ⦄ := by
   rw [construct, Full.constructSignatureReply]
-  apply WP.spec_bind (scanner.scan_correct src kw.span.stop .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src kw.span.stop .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   have stopEq : (specToken kw).span.stop = kw.span.stop.val := rfl
@@ -60,14 +60,14 @@ theorem construct_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       apply Delivers.tagged
       exact result
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .call_signature ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_call_signature _ rfl, start, Full.callSignatureReply]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -76,7 +76,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok x =>
-    have bounds := primary.scanned_bounds (x := x) hs.symm
+    have bounds := reader.scanned_bounds (x := x) hs.symm
     simp only [specScan, ahead_eq, Std.bind_ok, trace.Trace.checkpoint,
       show (specToken x).kind = specTokenKind x.kind by rfl]
     cases Full.signatureAhead (specTokenKind x.kind) with

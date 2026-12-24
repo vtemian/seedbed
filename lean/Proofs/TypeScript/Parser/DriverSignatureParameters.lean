@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.signature
 
 open Spec.TypeScript
 
-structure Parameterizing (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+structure Parameterizing (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (build : Full.SignatureBuilder) (types : Option Full.Delimited)
     (pos : Usize) (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
@@ -14,23 +14,23 @@ structure Parameterizing (src : Slice U8) (s t : full.Parser) (head : Head) (ctx
   children : Children src head.lead.q.depth.val
   saved : head.lead.saved = s.log.live
   ext : full.Extends s t
-  valid : head.Valid (specSource src) t ctx build types pos.val
+  valid : head.Valid src.spec t ctx build types pos.val
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-variable {src : Slice U8} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {head : Head} {ctx : Initial.Context}
     {build : Full.SignatureBuilder} {types : Option Full.Delimited}
     {pos : Usize} {first : Initial.Derivation}
 
 theorem after_parameters_spec (h : Parameterizing src s t head ctx build types pos first)
     (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+    (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src head.lead.q.depth .parameter_list (ctx.enter (.parameters .ordinary)) pos.val)) :
     let call := calls src head.lead.q.depth
     after_parameters src u head r ⦃ next out => Delivers src (head.lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
         (Initial.bindReply (Initial.cutReply head.lead.q.pos.val
           (call .parameter_list (ctx.enter (.parameters .ordinary)) pos.val))
-          fun ps p => Full.signatureResult (specSource src) ctx p call (build types ps))))
+          fun ps p => Full.signatureResult src.spec ctx p call (build types ps))))
       next out ⦄ := by
   dsimp only
   obtain ⟨more, post⟩ := answer
@@ -49,7 +49,7 @@ theorem after_parameters_spec (h : Parameterizing src s t head ctx build types p
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨ps, _, tr, hit, ⟨span, items, rfl, rel⟩, seen⟩ := post
-    have valid := (h.valid.grow more.2.2.1).parameters rel (Initial.run_hit_le hit)
+    have valid := (h.valid.grow more.2.2.1).parameters rel (Full.Read.run_hit_le hit)
     have ready : Returning src s u ⟨head, items, head.aligned span, span.stop⟩ ctx
         build types ps (first.append tr) :=
       ⟨h.mode.trans (congrArg specMode more.1.symm), h.log, h.width, h.children, h.saved, grow,
@@ -62,10 +62,10 @@ theorem after_parameters_spec (h : Parameterizing src s t head ctx build types p
 
 theorem parameters_spec (h : Parameterizing src s t head ctx build types pos first) :
     parameters src t head pos ⦃ next => Delivers src (head.lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.signatureParameters (specSource src) ctx
+      (nodePost src s (Initial.prependReply first (Full.signatureParameters src.spec ctx
         head.lead.q.pos.val pos.val (calls src head.lead.q.depth) (build types)))) next t ⦄ := by
   rw [parameters, Full.signatureParameters, Full.callableParametersReply]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]

@@ -5,18 +5,18 @@ namespace seedbed_typescript.parser.driver.signature
 
 open Spec.TypeScript
 
-theorem after_types_spec (src : Slice U8) (s t u : full.Parser) (lead : Lead) (ctx : Initial.Context)
+theorem after_types_spec (src : reader.Input) (s t u : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (build : Full.SignatureBuilder) (first : Initial.Derivation) (r : Reply)
     (hm : ctx.mode = specMode t.mode) (hc : lead.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src lead.q.depth.val)
     (saved : lead.saved = s.log.live) (ext : full.Extends s t)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (own : Owner.Valid (specSource src) t ctx lead.start lead.owner build)
+    (own : Owner.Valid src.spec t ctx lead.start lead.owner build)
     (lo : lead.start.val ≤ lead.q.pos.val)
-    (answer : dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+    (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src lead.q.depth .type_parameters ctx lead.q.pos.val)) :
     after_types src u lead r ⦃ next out => Delivers src (lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.signatureTailReply (specSource src) ctx
+      (nodePost src s (Initial.prependReply first (Full.signatureTailReply src.spec ctx
         lead.q.pos.val (calls src lead.q.depth) build))) next out ⦄ := by
   obtain ⟨more, post⟩ := answer
   have grow := ext.trans more
@@ -48,7 +48,7 @@ theorem after_types_spec (src : Slice U8) (s t u : full.Parser) (lead : Lead) (c
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨ts, _, tr, hit, ⟨span, items, rfl, rel⟩, seen⟩ := post
-    have valid := Head.Valid.present hc current lo (Initial.run_hit_le hit) rel
+    have valid := Head.Valid.present hc current lo (Full.Read.run_hit_le hit) rel
     have ready : Parameterizing src s u (lead.generic span items) ctx build (some ts) span.stop
         (first.append tr) :=
       ⟨mode, h, h32, ih, saved, grow, valid, by simp [seen, ht, Initial.Derivation.append]⟩
@@ -58,16 +58,16 @@ theorem after_types_spec (src : Slice U8) (s t u : full.Parser) (lead : Lead) (c
     rw [WP.spec_ok]
     exact ok
 
-theorem tail_spec (src : Slice U8) (s t : full.Parser) (q : full.Request) (owner : Owner)
+theorem tail_spec (src : reader.Input) (s t : full.Parser) (q : full.Request) (owner : Owner)
     (start : Usize) (ctx : Initial.Context) (build : Full.SignatureBuilder) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (own : Owner.Valid (specSource src) t ctx start owner build) (lo : start.val ≤ q.pos.val) :
+    (own : Owner.Valid src.spec t ctx start owner build) (lo : start.val ≤ q.pos.val) :
     tail t q owner start s.log.live ⦃ next => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.signatureTailReply (specSource src) ctx
-        q.pos.val (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val)
+      (nodePost src s (Initial.prependReply first (Full.signatureTailReply src.spec ctx
+        q.pos.val (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val)
           build))) next t ⦄ := by
   rw [tail, WP.spec_ok]
   apply Delivers.call (Nat.lt_succ_self _)

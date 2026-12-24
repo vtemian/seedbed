@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.signature
 
 open Spec.TypeScript
 
-structure Returning (src : Slice U8) (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
+structure Returning (src : reader.Input) (s t : full.Parser) (tail : Tail) (ctx : Initial.Context)
     (build : Full.SignatureBuilder) (types : Option Full.Delimited)
     (ps : Full.Delimited) (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
@@ -14,22 +14,22 @@ structure Returning (src : Slice U8) (s t : full.Parser) (tail : Tail) (ctx : In
   children : Children src tail.head.lead.q.depth.val
   saved : tail.head.lead.saved = s.log.live
   ext : full.Extends s t
-  valid : tail.Valid (specSource src) t ctx build types ps
+  valid : tail.Valid src.spec t ctx build types ps
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
 
-variable {src : Slice U8} {s t : full.Parser} {tail : Tail} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {tail : Tail} {ctx : Initial.Context}
     {build : Full.SignatureBuilder} {types : Option Full.Delimited}
     {ps : Full.Delimited} {first : Initial.Derivation}
 
 theorem after_result_spec (h : Returning src s t tail ctx build types ps first)
     (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.CursorValue (specSource src) tail.pos.val) t r u
+    (answer : dispatch.StagePost (dispatch.CursorValue src.spec tail.pos.val) t r u
       (calls src tail.head.lead.q.depth .signature_return ctx tail.pos.val)) :
     let call := calls src tail.head.lead.q.depth
     after_result src u tail r ⦃ next out => Delivers src (tail.head.lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
         (Initial.bindReply (Initial.optReply tail.pos.val (call .signature_return ctx tail.pos.val))
-          fun ty p => Full.signatureFinish (specSource src) ctx p call (build types ps ty))))
+          fun ty p => Full.signatureFinish src.spec ctx p call (build types ps ty))))
       next out ⦄ := by
   dsimp only
   obtain ⟨more, post⟩ := answer
@@ -56,8 +56,8 @@ theorem after_result_spec (h : Returning src s t tail ctx build types ps first)
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, rel, tokens⟩ := post
-    obtain ⟨item, unpacked, read⟩ := cursor.unpack_spec rel (Initial.run_hit_le hit)
-    have resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+    obtain ⟨item, unpacked, read⟩ := cursor.unpack_spec rel (Full.Read.run_hit_le hit)
+    have resolved : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some item.node.id) = some (some v) :=
       Option.map_eq_some_iff.mpr ⟨v, read.node_rel.2.2, rfl⟩
     rw [hit, read.end_eq, Initial.optReply, prepend_bind]
@@ -68,11 +68,11 @@ theorem after_result_spec (h : Returning src s t tail ctx build types ps first)
 
 theorem result_spec (h : Returning src s t tail ctx build types ps first) :
     result src t tail ⦃ next => Delivers src (tail.head.lead.q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.signatureResult (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.signatureResult src.spec
         ctx tail.pos.val (calls src tail.head.lead.q.depth) (build types ps)))) next t ⦄ := by
   have probe : tail.head.lead.q.context.type_probe = ctx.flags.typeProbe := by rw [h.valid.context]; rfl
   rw [result, Full.signatureResult, Full.memberResultReply]
-  apply WP.spec_bind (scanner.scan_correct src tail.pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src tail.pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
