@@ -44,14 +44,14 @@ private theorem updated_spec (all : Complete (specSource src) x)
 
 private def siblings (src : Slice U8) (x : SourceFile) (find : Search) (slot : Usize) :
     ListLoop Totals Totals where
-  run i st := before_loop i src x find slot st
+  run i st := before_loop i src x find.parent find.start find.key st slot
   done _ st := ok st
   body i st k := do
     let some info ← header x k | ok st
     if info.span.start ≥ find.start then ok st else
       let next ← updated src x k find.key st
       let j ← i + 1#usize
-      before_loop j src x find slot next
+      before_loop j src x find.parent find.start find.key next slot
 
 private theorem siblings_eq (src : Slice U8) (x : SourceFile) (find : Search) (slot : Usize) :
     (siblings src x find slot).Unroll x find.parent slot := by

@@ -76,13 +76,13 @@ private theorem advance_spec {info : Header} {n : Full.Node}
 
 private def scanLoop (x : SourceFile) (h : Handle) (slot p : Usize) :
     ListLoop State State where
-  run i st := summarize_loop i x h slot p st
+  run i st := summarize_loop i x h p st slot
   done _ st := ok st
   body i st k := do
     let some info ← header x k | ok st
     let next ← advance p st info
     let j ← i + 1#usize
-    summarize_loop j x h slot p next
+    summarize_loop j x h p next slot
 
 private theorem unroll (x : SourceFile) (h : Handle) (slot p : Usize) :
     (scanLoop x h slot p).Unroll x h slot := by

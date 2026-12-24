@@ -55,7 +55,7 @@ private theorem act_spec {tag : Tag} (all : Complete src x) (incoming : At src x
         cases v.kind == .identifier <;> exact (WP.spec_ok _).mpr rfl
 
 private theorem valid_loop_spec (all : Complete src x) (incoming : At src x h n) (m : Mode) :
-    valid_loop x h m ⦃ b => b = Full.NameChain.accepts m.view n ⦄ := by
+    valid_loop h x m ⦃ b => b = Full.NameChain.accepts m.view n ⦄ := by
   rw [valid_loop, Full.NameChain.unroll]
   apply WP.spec_bind (all.header incoming)
   rintro _ ⟨info, rfl, hdr⟩

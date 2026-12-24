@@ -26,13 +26,13 @@ private theorem add_spec {n : Full.Node} {info : Header} (st : Mods) (hdr : Head
       ↓reduceIte] <;> exact (WP.spec_ok _).mpr rfl
 
 private def scanLoop (x : SourceFile) (h : Handle) (slot : Usize) : ListLoop Mods Mods where
-  run i st := collect_loop i x h slot st
+  run i st := collect_loop i x h st slot
   done _ st := ok st
   body i st k := do
     let some info ← header x k | ok st
     let next ← add st info.tag
     let j ← i + 1#usize
-    collect_loop j x h slot next
+    collect_loop j x h next slot
 
 private theorem unroll (x : SourceFile) (h : Handle) (slot : Usize) :
     (scanLoop x h slot).Unroll x h slot := by

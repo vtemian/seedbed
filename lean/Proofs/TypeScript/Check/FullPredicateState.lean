@@ -83,12 +83,12 @@ private theorem advance_spec (all : Complete (specSource src) x) (read : key.Rea
 
 private def scanLoop (src : Slice U8) (x : SourceFile) (key : check_keys.Key)
     (h : Handle) (slot : Usize) : ListLoop State State where
-  run i st := resolve_loop i src x key h slot st
+  run i st := resolve_loop i src x key h st slot
   done _ st := ok st
   body i st k := do
     let next ← advance src x key st k
     let j ← i + 1#usize
-    resolve_loop j src x key h slot next
+    resolve_loop j src x key h next slot
 
 private theorem unroll (src : Slice U8) (x : SourceFile) (key : check_keys.Key)
     (h : Handle) (slot : Usize) : (scanLoop src x key h slot).Unroll x h slot := by

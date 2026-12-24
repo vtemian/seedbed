@@ -66,14 +66,14 @@ private theorem remember_spec {tag : Tag} (all : Complete src x)
 
 private def scanLoop (x : SourceFile) (h : Handle) (slot start : Usize) (word : Bool) :
     ListLoop Prior Prior where
-  run i st := earlier_clauses_loop i x h slot start word st
+  run i st := earlier_clauses_loop i x h start word st slot
   done _ st := ok st
   body i st k := do
     let some info ← header x k | ok st
     if info.span.start ≥ start then ok st else
       let next ← remember x k info.tag word st
       let j ← i + 1#usize
-      earlier_clauses_loop j x h slot start word next
+      earlier_clauses_loop j x h start word next slot
 
 private theorem unroll (x : SourceFile) (h : Handle) (slot start : Usize) (word : Bool) :
     (scanLoop x h slot start word).Unroll x h slot := by
