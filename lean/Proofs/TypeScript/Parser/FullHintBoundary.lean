@@ -37,7 +37,7 @@ theorem seal_seen {s t u : Trace} {src : Source} {kind : FileKind} {entry : Full
 theorem close_spec {s t : Trace} {src : Source} {kind : FileKind} {entry : Full.FileElement src kind}
     (valid : t.Valid) (clean : s.Clean)
     (seen : t.observed = s.observed ++ entry.trace.observed) :
-    seal t ⦃ u => u.Valid ∧ u.live = t.live ∧ u.Clean ∧
+    «seal» t ⦃ u => u.Valid ∧ u.live = t.live ∧ u.Clean ∧
       parser.full.Recorded s.entries u.entries entry.trace ⦄ := by
   apply WP.spec_mono (seal_spec t valid)
   intro u finish

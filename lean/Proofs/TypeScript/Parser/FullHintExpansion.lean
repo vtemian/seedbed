@@ -11,7 +11,7 @@ def physical (src : Source) (mode : Mode) (xs : List Slot) : Full.HintReport :=
 
 theorem physical_append (src : Source) (mode : Mode) (xs ys : List Slot) :
     physical src mode (xs ++ ys) = physical src mode xs ++ physical src mode ys := by
-  simp only [physical, report_append, Full.HintReport.append, List.flatMap_append] <;> rfl
+  simp only [physical, report_append, Full.HintReport.append, List.flatMap_append]; rfl
 
 theorem physical_cons (src : Source) (mode : Mode) (x : Slot) (xs : List Slot) :
     physical src mode (x :: xs) = physical src mode [x] ++ physical src mode xs :=
@@ -49,13 +49,20 @@ private theorem open_pending (xs : List Slot) : ∀ x ∈ (parts xs).pending, x.
     | cons x ys ih =>
       rw [List.foldl_cons]
       apply ih
-      cases hb : x.boundary <;> simp [Parts.push, hb, h]
+      cases hb : x.boundary
+      · simp only [Parts.push, hb, Bool.false_eq_true, ↓reduceIte, List.mem_append,
+          List.mem_singleton]
+        intro y member
+        rcases member with mem | rfl
+        · exact h _ mem
+        exact hb
+      · simp [Parts.push, hb]
   exact go xs ⟨[], []⟩ (by simp)
 
 theorem view_append (base xs : List Slot) (openSlots : ∀ x ∈ xs, x.boundary = false) :
     view (base ++ xs) = view base ++ report xs := by
   induction xs generalizing base with
-  | nil => exact (View.append_empty (view base)).symm
+  | nil => rw [List.append_nil]; exact (View.append_empty (view base)).symm
   | cons x xs ih =>
     rw [show base ++ x :: xs = (base ++ [x]) ++ xs by simp]
     rw [ih _ (fun y hy => openSlots _ (List.mem_cons_of_mem _ hy)),

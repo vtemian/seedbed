@@ -16,8 +16,8 @@ private theorem final_slot {xs : List Slot} (ne : xs ≠ []) : ∃ ys x, xs = ys
 private theorem view_change (xs : List Slot) (last : Slot) (ev : Event)
     (openSlot : last.boundary = false) :
     view (xs ++ [ev.set last]) =
-      { view (xs ++ [last]) with current := Full.HintReport.mark ev.owner
-          last.token.span.stop.val (view (xs ++ [last])).current } := by
+      { view (xs ++ [last]) with
+        current := Full.HintReport.mark ev.owner last.token.span.stop.val (view (xs ++ [last])).current } := by
   have openMark : (ev.set last).boundary = false := by cases ev <;> exact openSlot
   rw [view_push _ _ openMark, view_push _ _ openSlot]
   have change := Event.report_set ev [] last

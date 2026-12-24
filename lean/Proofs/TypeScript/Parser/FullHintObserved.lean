@@ -87,7 +87,6 @@ theorem observed_push {s t : Trace} {x : token.Token}
     t.observed = s.observed ++ Full.HintReport.bare [specToken x] := by
   rw [observed, add, view_push _ _ rfl]
   congr 1
-  simp [report, Full.HintReport.bare]
 
 theorem observed_eq {s t : Trace} (eq : t.entries = s.entries) : t.observed = s.observed :=
   congrArg view eq

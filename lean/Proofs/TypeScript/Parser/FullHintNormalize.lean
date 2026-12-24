@@ -90,7 +90,7 @@ def blank (t : token.Token) : Slot := ⟨t, false, false, false⟩
   rw [show xs ++ [⟨a, false, false, false⟩, ⟨b, false, false, false⟩, ⟨c, false, false, false⟩] =
       (xs ++ [⟨a, false, false, false⟩, ⟨b, false, false, false⟩]) ++ [⟨c, false, false, false⟩]
       by simp]
-  rw [view_blank, view_two, View.assoc, Full.HintReport.assoc]
+  rw [view_blank, view_two, View.assoc]
 
 @[simp] theorem view_blanks (xs : List Slot) (ts : List token.Token) :
     view (xs ++ ts.map blank) = view xs ++ Full.HintReport.bare (ts.map specToken) := by
