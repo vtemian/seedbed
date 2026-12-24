@@ -1,6 +1,6 @@
 import Spec.TypeScript.Full.CheckContextRank
 import Spec.TypeScript.Full.CheckWriteRank
-import Spec.TypeScript.Full.CheckMethodRank
+import Spec.TypeScript.Full.CheckTypeRank
 import Spec.TypeScript.Full.CheckLoopRank
 
 namespace Spec.TypeScript.Full.FlowCheck
@@ -9,7 +9,7 @@ def active : CheckMask
   | .control_flow, _ | .labels, _ | .switch, _ | .throw, _
   | .loop_head, _ | .assignment_target, _ | .update_target, _ | .loop_target, _ => true
   | .meta_check, _ | .super_check, _ => true
-  | r, label => MethodCheck.active r label
+  | r, label => TypeCheck.active r label
 
 def jumps : CheckSegment := ⟨JumpCheck.entries, JumpCheck.positions, JumpCheck.independent⟩
 
@@ -23,8 +23,9 @@ def targets : CheckSegment :=
 
 def later : CheckSegment :=
   SignatureCheck.signatures.append (MethodCheck.methods.append
-    ((SignatureCheck.part _ _ TupleCheck.ranked TupleCheck.independent).append
-      (.ofMask IndexCheck.active IndexCheck.independent)))
+    (HeritageCheck.classes.append (GenericCheck.generics.append
+      ((SignatureCheck.part _ _ TupleCheck.ranked TupleCheck.independent).append
+        TypeCheck.tail))))
 
 def suffix : CheckSegment :=
   (SignatureCheck.part _ _ OperatorCheck.ranked OperatorCheck.independent).append
@@ -40,10 +41,12 @@ theorem ranked : rankedChecks active =
     JumpCheck.entries ++ (AbruptCheck.entries ++ (LoopCheck.heads ++
       (WriteCheck.entries ++ (LoopCheck.targets ++ (OperatorCheck.entries ++
         (ContextCheck.entries ++ (SignatureCheck.signatures.entries ++
-          (MethodCheck.methods.entries ++ (TupleCheck.group ++ rankedChecks IndexCheck.active))))))))) := by
+          (MethodCheck.methods.entries ++ (HeritageCheck.classes.entries ++
+            (GenericCheck.generics.entries ++
+              (TupleCheck.group ++ TypeCheck.tail.entries))))))))))) := by
   rw [ordered]
   simp only [all, CheckSegment.append, jumps, abrupt, heads, WriteCheck.segment, targets,
-    later, suffix, ContextCheck.segment, SignatureCheck.part, CheckSegment.ofMask]
+    later, suffix, ContextCheck.segment, SignatureCheck.part]
 
 theorem independent : IgnoresRegex (rankedChecks active) := by
   rw [ordered]
