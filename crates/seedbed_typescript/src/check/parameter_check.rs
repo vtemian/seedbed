@@ -24,7 +24,7 @@ fn trailing(list: &ListMeta) -> Issue {
     marks::emit_rest_comma(Span { start, stop })
 }
 
-fn rest(file: &SourceFile, p: Handle, list: &ListMeta, tail: Tail) -> Option<Issue> {
+fn rest(file: &SourceFile, p: Handle, list: &ListMeta, tail: &Tail) -> Option<Issue> {
     if tail.later {
         return Some(marks::emit_rest_last(tail.dots));
     }
@@ -65,7 +65,7 @@ fn consider(file: &SourceFile, p: Handle, list: &ListMeta, seen: bool, later: bo
             dots: dots.span,
             key: key.span,
         };
-        return Action::Stop(rest(file, p, list, tail));
+        return Action::Stop(rest(file, p, list, &tail));
     }
     ordinary(file, p, key.span, seen)
 }

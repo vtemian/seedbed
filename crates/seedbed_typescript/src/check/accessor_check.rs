@@ -10,7 +10,7 @@ use crate::text::Span;
 pub(super) mod marks;
 
 fn ending(src: &[u8], stop: usize, width: usize) -> Option<Span> {
-    let start = if stop < width { 0 } else { stop - width };
+    let start = stop.saturating_sub(width);
     if let Ok(Some(unit)) = scan_source_character(src, start)
         && unit.next == stop
     {
@@ -120,7 +120,7 @@ struct Member {
     key: Span,
 }
 
-fn shape(src: &[u8], file: &SourceFile, info: &Header, view: Member) -> Option<Issue> {
+fn shape(src: &[u8], file: &SourceFile, info: &Header, view: &Member) -> Option<Issue> {
     let node = view.node;
     let key = view.key;
     let declared = abstract_member(file, node);
@@ -155,7 +155,7 @@ fn inspect(
             src,
             file,
             info,
-            Member {
+            &Member {
                 node,
                 owner,
                 key: key.span,
