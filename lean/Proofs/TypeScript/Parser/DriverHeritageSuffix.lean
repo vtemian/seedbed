@@ -6,19 +6,19 @@ namespace seedbed_typescript.parser.driver.heritage
 
 open Spec.TypeScript
 
-abbrev calls (src : Slice U8) (q : full.Request) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+abbrev calls (src : reader.Input) (q : full.Request) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
 
-variable {src : Slice U8} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {left : full.Parsed} {node : Full.Node} {first : Initial.Derivation}
 
 private theorem after_types_spec (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (hc : q.context = full.project ctx)
-    (rel : full.NodeRel (specSource src) t left node left.span.stop.val)
+    (rel : full.NodeRel src.spec t left node left.span.stop.val)
     (plain : node.kind ≠ .expressionWithTypeArguments)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
     (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
+    (answer : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (calls src q .type_arguments ctx left.span.stop.val)) :
     after_types u q s.log.live left r ⦃ next out => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
@@ -48,7 +48,7 @@ private theorem after_types_spec (h : s.log.Valid) (h32 : U32.max < Usize.max)
       all_goals rw [post]; rfl
   | Ok x =>
     obtain ⟨value, stop, tr, hit, ⟨span, items, rfl, result⟩, seen⟩ := post
-    have le := (Initial.run_hit_le hit).trans result.cursor.le
+    have le := (Full.Read.run_hit_le hit).trans result.cursor.le
     rw [hit, result.cursor]
     simp only [after_types, Initial.optReply, Initial.bindReply, Initial.prependReply,
       Initial.Derivation.append, List.append_nil]
@@ -59,10 +59,10 @@ private theorem after_types_spec (h : s.log.Valid) (h32 : U32.max < Usize.max)
 theorem suffix_spec (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (ih : Children src q.depth.val)
-    (rel : full.NodeRel (specSource src) t left node left.span.stop.val)
+    (rel : full.NodeRel src.spec t left node left.span.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     suffix src t q s.log.live left ⦃ next u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.prependReply first (Full.heritageBaseReply (specSource src)
+      (nodePost src s (Initial.prependReply first (Full.heritageBaseReply src.spec
         ctx left.span.stop.val (calls src q) node))) next u ⦄ := by
   rw [suffix, Full.heritageBaseReply]
   apply WP.spec_bind (instantiated_spec rel.2.2)
@@ -76,7 +76,7 @@ theorem suffix_spec (h : s.log.Valid) (h32 : U32.max < Usize.max)
     simp [ht, Initial.Derivation.append]
   have yes : (node.kind != .expressionWithTypeArguments) = true := by simp [same]
   simp only [decide_eq_true_eq, ite_eq_right same, ite_eq_left yes, Full.heritageFallback]
-  apply WP.spec_bind (scanner.scan_correct src left.span.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src left.span.stop .Normal t.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]

@@ -6,11 +6,11 @@ namespace seedbed_typescript.parser.driver.heritage
 
 open Spec.TypeScript
 
-theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem element_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     element src s q ⦃ next => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .heritage_element ctx q.pos.val)) next s ⦄ := by
   rw [Full.run_incremental_heritage_element _ rfl, Full.heritageElementReply]
   rw [element]
@@ -34,8 +34,8 @@ theorem element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       apply Delivers.call (Nat.lt_succ_self _)
         (ih s q (.Node .LeftHandSide) ctx rfl hm hc h)
       intro reply t post
-      change dispatch.StagePost (NodeValue (specSource src)) s reply t
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+      change dispatch.StagePost (NodeValue src.spec) s reply t
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .left_hand_side ctx q.pos.val) at post
       obtain ⟨ext, answer⟩ := post
       simp only [driver.resume, resume_type, resume]

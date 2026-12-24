@@ -6,35 +6,35 @@ namespace seedbed_typescript.parser.driver.heritage_clause
 
 open Spec.TypeScript
 
-abbrev entries (src : Slice U8) (ctx : Initial.Context) (depth : Nat) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) depth .heritage_element ctx
+abbrev entries (src : reader.Input) (ctx : Initial.Context) (depth : Nat) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec depth .heritage_element ctx
 
-private theorem contents_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem contents_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (isExtends : Bool) (left : text.Span) (tr : Initial.Derivation)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (lo : left.start.val ≤ left.stop.val)
-    (hi : left.stop.val ≤ (specSource src).length)
+    (hi : left.stop.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     contents src t q s.log.live (isExtends, left) ⦃ k => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.prependReply tr (Full.commaCollect (specSource src) ctx
+      (nodePost src s (Initial.prependReply tr (Full.commaCollect src.spec ctx
         (Full.emptyArrayItems left.stop.val) (entries src ctx q.depth.val)
-          (Full.heritageFinish isExtends (specSource src) ctx left.start.val)))) k t ⦄ := by
+          (Full.heritageFinish isExtends src.spec ctx left.start.val)))) k t ⦄ := by
   simp only [contents, list.begin_eq, Std.bind_ok]
   let head : list.Head := ⟨s.log.live, left.start, q.depth, q.context,
     ⟨⟨left.stop, left.stop⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
-  have valid := list.Head.Valid.initial (specSource src) t s.log.live left.start q.depth
+  have valid := list.Head.Valid.initial src.spec t s.log.live left.start q.depth
     q.context left.stop lo hi
   exact comma.tail_spec src s t (.Heritage isExtends) head ctx
     (Full.emptyArrayItems left.stop.val) tr q.depth.val
-    ((specSource src).length - left.stop.val + 1) h ih hm hc rfl rfl ext valid ht
+    (src.spec.bytes.length - left.stop.val + 1) h ih hm hc rfl rfl ext valid ht
     (Nat.lt_succ_self _) h32
 
-private theorem second_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+private theorem second_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     second src s q ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Full.heritagePartReply (specSource src) ctx
+      (nodePost src s (Full.heritagePartReply src.spec ctx
         q.pos.val (entries src ctx q.depth.val) false)) k u ⦄ := by
   simp only [second, trace.Trace.checkpoint, Std.bind_ok, Full.heritagePartReply]
   apply WP.spec_bind (import_token.take_spec src s q.pos .KwImplements (.Word q.context) ctx hm h hc)
@@ -59,7 +59,7 @@ private theorem second_spec (src : Slice U8) (s : full.Parser) (q : full.Request
     rw [WP.spec_ok]
     exact result.tagged _ _ _
 
-private theorem first_hit {src : Source} {ctx : Initial.Context} {pos stop : Nat}
+private theorem first_hit {src : Full.Read.Input} {ctx : Initial.Context} {pos stop : Nat}
     {read : Nat → Initial.Reply Full.Node} {word : Token} {tr : Initial.Derivation}
     (hit : Full.importWord src ctx pos (Full.heritageWord true) = .hit word stop tr) :
     Full.heritageClauseReply src ctx pos read =
@@ -72,11 +72,11 @@ private theorem first_hit {src : Source} {ctx : Initial.Context} {pos stop : Nat
   | hit => rfl
   | fail why => cases why <;> first | rfl | exact False.elim (Full.heritageCollect_committed h)
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k u => Delivers src (q.depth.val + 1)
-      (nodePost src s (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (nodePost src s (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .heritage_clause ctx q.pos.val)) k u ⦄ := by
   rw [Full.run_incremental_heritage_clause _ rfl]
   simp only [start, trace.Trace.checkpoint, Std.bind_ok]

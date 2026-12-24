@@ -28,11 +28,11 @@ private theorem wrap_eq (s : full.Parser) (context : full.Context) (left : full.
     wrap s context left types stop = publish s (wrapper context left types stop) := by
   cases types <;> simp only [wrap, Std.bind_ok, wrapper]
 
-variable {src : Slice U8} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {q : full.Request} {ctx : Initial.Context}
   {left : full.Parsed} {node : Full.Node} {first : Initial.Derivation}
 
-theorem left_bounds (rel : full.NodeRel (specSource src) t left node left.span.stop.val) :
-    left.span.start.val ≤ left.span.stop.val ∧ left.span.stop.val ≤ (specSource src).length := by
+theorem left_bounds (rel : full.NodeRel src.spec t left node left.span.stop.val) :
+    left.span.start.val ≤ left.span.stop.val ∧ left.span.stop.val ≤ src.spec.bytes.length := by
   have bounds := rel.2.2.bounds
   rw [rel.2.1] at bounds
   exact bounds
@@ -40,10 +40,10 @@ theorem left_bounds (rel : full.NodeRel (specSource src) t left node left.span.s
 theorem wrap_spec {types : Option full.Items} {args : Option Full.Delimited}
     (stop : Usize) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (hc : q.context = full.project ctx)
-    (rel : full.NodeRel (specSource src) t left node left.span.stop.val)
+    (rel : full.NodeRel src.spec t left node left.span.stop.val)
     (plain : node.kind ≠ .expressionWithTypeArguments)
-    (a : Arguments (specSource src) t types args)
-    (lo : left.span.stop.val ≤ stop.val) (hi : stop.val ≤ (specSource src).length)
+    (a : Arguments src.spec t types args)
+    (lo : left.span.stop.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     wrap t q.context left types stop ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (.hit (node.heritageBase ctx args stop.val) stop.val first)) next u ⦄ := by
@@ -51,11 +51,11 @@ theorem wrap_spec {types : Option full.Items} {args : Option Full.Delimited}
       specSpan (wrapper q.context left types stop).span := by
     rw [Full.Node.heritageBase, ite_eq_right plain, rel.2.1]
     rfl
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+  have hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       (wrapper q.context left types stop) = some (node.heritageBase ctx args stop.val) := by
     have bounds : (wrapper q.context left types stop).span.start.val ≤
         (wrapper q.context left types stop).span.stop.val ∧
-        (wrapper q.context left types stop).span.stop.val ≤ (specSource src).length :=
+        (wrapper q.context left types stop).span.stop.val ≤ src.spec.bytes.length :=
       ⟨(left_bounds rel).1.trans lo, hi⟩
     have hl := rel.2.2
     unfold full.Means at hl
