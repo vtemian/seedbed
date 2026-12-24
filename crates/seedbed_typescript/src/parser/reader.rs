@@ -3,7 +3,7 @@ use alloc::vec::Vec;
 use crate::error::{LexError, ParseError};
 use crate::scanner::scan as raw_scan;
 use crate::token::{Goal, Mode, Token, TokenKind, Trivia};
-use crate::trace::{Trace, take_token};
+use crate::trace::{Slot, Trace, take_slot};
 
 #[derive(Clone, Copy)]
 pub(super) struct Input<'a> {
@@ -135,18 +135,23 @@ fn recover(src: &[u8], mode: Mode, item: &Token) -> Option<Packet> {
 }
 
 impl Packet {
-    fn commit(self, log: &mut Trace) -> Result<(), ParseError> {
+    fn commit(self, log: &mut Trace, marks: (bool, bool)) -> Result<(), ParseError> {
         if let Some(t) = self.star {
             log.push(t)?;
         }
-        log.push(self.raw)
+        log.push_slot(Slot {
+            token: self.raw,
+            left: marks.0,
+            imported: marks.1,
+            boundary: false,
+        })
     }
 }
 
-fn append_item(src: &[u8], mode: Mode, log: &mut Trace, item: Token) -> Result<(), ParseError> {
-    match recover(src, mode, &item) {
-        Some(packet) => packet.commit(log),
-        None => log.push(item),
+fn append_item(src: &[u8], mode: Mode, log: &mut Trace, item: Slot) -> Result<(), ParseError> {
+    match recover(src, mode, &item.token) {
+        Some(packet) => packet.commit(log, (item.left, item.imported)),
+        None => log.push_slot(item),
     }
 }
 
@@ -154,21 +159,22 @@ fn append_tail(
     src: &[u8],
     mode: Mode,
     log: &mut Trace,
-    mut tail: Vec<Token>,
+    mut tail: Vec<Slot>,
 ) -> Result<(), ParseError> {
     let mut i = 0;
     while i < tail.len() {
-        append_item(src, mode, log, take_token(&mut tail[i]))?;
+        append_item(src, mode, log, take_slot(&mut tail[i]))?;
         i += 1;
     }
     Ok(())
 }
 
 fn expand(src: &[u8], mode: Mode, log: &mut Trace, mut i: usize) -> Result<(), ParseError> {
-    while let Some(item) = log.token(i) {
-        if let Some(head) = recover(src, mode, item) {
+    while let Some(item) = log.slot(i) {
+        if let Some(head) = recover(src, mode, &item.token) {
+            let marks = (item.left, item.imported);
             let tail = log.document_tail(i);
-            head.commit(log)?;
+            head.commit(log, marks)?;
             return append_tail(src, mode, log, tail);
         }
         i += 1;
@@ -208,6 +214,7 @@ mod trace_tests {
             let outer = Input { src, entry: None };
             let mut log = Trace::empty();
             let start = push(outer, &mut log, 0, Goal::Normal, mode);
+            log.seal();
             let saved = log.checkpoint();
             let active = Input {
                 src,
@@ -216,8 +223,12 @@ mod trace_tests {
             let after_t = push(active, &mut log, start, Goal::Normal, mode);
             let child = log.checkpoint();
             let after_bar = push(active, &mut log, after_t, Goal::Normal, mode);
+            log.left();
             let after_u = push(active, &mut log, after_bar, Goal::Normal, mode);
+            log.imported();
             let end = push(active, &mut log, after_u, Goal::TypeDelimiter, mode);
+            log.left();
+            log.imported();
             assert_eq!(end, src.len());
             assert!(finish(active, mode, &mut log, child).is_ok());
             assert_eq!(log.checkpoint(), 5);
@@ -227,6 +238,13 @@ mod trace_tests {
             log.rewind(5);
             assert!(finish(outer, mode, &mut log, saved).is_ok());
             assert_eq!(log.checkpoint(), 7);
+            assert!(log.slot(0).unwrap().boundary);
+            for i in 1..7 {
+                let slot = log.slot(i).unwrap();
+                assert_eq!(slot.left, i == 3 || i == 6);
+                assert_eq!(slot.imported, i == 4 || i == 6);
+                assert!(!slot.boundary);
+            }
             assert!(log.token(0).unwrap().kind == TokenKind::Colon);
             assert_eq!(log.token(1).unwrap().span.start, start);
             for (star, pos) in [(2, 3), (5, 10)] {

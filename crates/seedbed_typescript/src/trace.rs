@@ -3,8 +3,15 @@ use alloc::vec::Vec;
 use crate::error::ParseError;
 use crate::token::Token;
 
+pub(crate) struct Slot {
+    pub(crate) token: Token,
+    pub(crate) left: bool,
+    pub(crate) imported: bool,
+    pub(crate) boundary: bool,
+}
+
 pub struct Trace {
-    slots: Vec<Token>,
+    slots: Vec<Slot>,
     live: usize,
 }
 
@@ -29,6 +36,15 @@ impl Trace {
     }
 
     pub fn push(&mut self, item: Token) -> Result<(), ParseError> {
+        self.push_slot(Slot {
+            token: item,
+            left: false,
+            imported: false,
+            boundary: false,
+        })
+    }
+
+    pub(crate) fn push_slot(&mut self, item: Slot) -> Result<(), ParseError> {
         if self.live == usize::MAX {
             return Err(ParseError::TooLarge);
         }
@@ -44,22 +60,48 @@ impl Trace {
     #[must_use]
     pub fn token(&self, index: usize) -> Option<&Token> {
         if index < self.live {
+            Some(&self.slots[index].token)
+        } else {
+            None
+        }
+    }
+
+    pub(crate) fn slot(&self, index: usize) -> Option<&Slot> {
+        if index < self.live {
             Some(&self.slots[index])
         } else {
             None
         }
     }
 
-    fn release(&mut self, end: usize, mut i: usize) -> Vec<Token> {
+    pub(crate) fn left(&mut self) {
+        if self.live > 0 {
+            self.slots[self.live - 1].left = true;
+        }
+    }
+
+    pub(crate) fn seal(&mut self) {
+        if self.live > 0 {
+            self.slots[self.live - 1].boundary = true;
+        }
+    }
+
+    pub(crate) fn imported(&mut self) {
+        if self.live > 0 {
+            self.slots[self.live - 1].imported = true;
+        }
+    }
+
+    fn release(&mut self, end: usize, mut i: usize) -> Vec<Slot> {
         let mut tail = Vec::new();
         while i < end {
-            tail.push(take_token(&mut self.slots[i]));
+            tail.push(take_slot(&mut self.slots[i]));
             i += 1;
         }
         tail
     }
 
-    pub(crate) fn document_tail(&mut self, cut: usize) -> Vec<Token> {
+    pub(crate) fn document_tail(&mut self, cut: usize) -> Vec<Slot> {
         if cut >= self.live {
             return Vec::new();
         }
@@ -69,7 +111,16 @@ impl Trace {
     }
 }
 
-pub(crate) fn take_token(slot: &mut Token) -> Token {
+pub(crate) fn take_slot(slot: &mut Slot) -> Slot {
+    Slot {
+        token: take_token(&mut slot.token),
+        left: slot.left,
+        imported: slot.imported,
+        boundary: slot.boundary,
+    }
+}
+
+fn take_token(slot: &mut Token) -> Token {
     core::mem::replace(
         slot,
         Token {
@@ -137,5 +188,26 @@ mod tests {
         assert!(matches!(eof.kind, TokenKind::Eof));
         assert!(matches!(eof.goal, Normal));
         assert_eq!((eof.span.start, eof.span.stop), (6, 6));
+    }
+
+    #[test]
+    fn new_tokens_clear_all_marks_even_in_a_reused_slot() {
+        let mut log = Trace::empty();
+        assert_eq!(append(&mut log, 0, Normal), Some(1));
+        log.left();
+        let saved = log.checkpoint();
+        assert_eq!(append(&mut log, 1, Normal), Some(3));
+        log.left();
+        log.imported();
+        log.seal();
+        let old = log.slot(1).unwrap();
+        assert!(old.left && old.imported && old.boundary);
+        log.rewind(saved);
+        assert!(log.slot(1).is_none());
+        assert_eq!(append(&mut log, 1, Regex), Some(6));
+        assert!(log.slot(0).unwrap().left);
+        let row = log.slot(1).unwrap();
+        assert!(!row.left && !row.imported && !row.boundary);
+        assert!(matches!(row.token.goal, Regex));
     }
 }
