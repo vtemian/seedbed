@@ -1,8 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Declarations {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
-use Rattle.seedbed_typescript.specs.VariableListProduction 256 as declarators
-use Rattle.seedbed_typescript.specs.VariableProduction 256 as declarator
+use Rattle.seedbed_typescript.specs.VariableResult as checked-variable
 use Rattle.seedbed_typescript.specs.MemberAgreement 256 as checked-members
 use Rattle.seedbed_typescript.specs.EnumAgreement 256 as enum-fields
 use Rattle.seedbed_typescript.specs.VariableAgreement 256 as var-fields
@@ -752,59 +751,59 @@ parser-declaration-class_member-returns-clause-compiler known = λ ok.
 pub parser-statement-parse_variable-returns-then-at-clause-choice :
     needs.parser-statement-parse_variable-returns-then-at-clause-choice-goal
 parser-statement-parse_variable-returns-then-at-clause-choice known =
-    declarator.forward (parser-statement-parse_variable-returns-then-at-clause-run known)
+    checked-variable.declarator (parser-statement-parse_variable-returns-then-at-clause-run known)
 
 pub parser-statement-parse_variable-returns-in_err-parse_binding-clause-choice :
     needs.parser-statement-parse_variable-returns-in_err-parse_binding-clause-choice-goal
 parser-statement-parse_variable-returns-in_err-parse_binding-clause-choice known =
-    declarator.forward (parser-statement-parse_variable-returns-in_err-parse_binding-clause-run known)
+    checked-variable.declarator (parser-statement-parse_variable-returns-in_err-parse_binding-clause-run known)
 
 pub parser-statement-parse_variable-returns-in_err-parse_annotation-clause-choice :
     needs.parser-statement-parse_variable-returns-in_err-parse_annotation-clause-choice-goal
 parser-statement-parse_variable-returns-in_err-parse_annotation-clause-choice known =
-    declarator.forward (parser-statement-parse_variable-returns-in_err-parse_annotation-clause-run known)
+    checked-variable.declarator (parser-statement-parse_variable-returns-in_err-parse_annotation-clause-run known)
 
 pub parser-statement-parse_variable-returns-in_err-initializer-clause-choice :
     needs.parser-statement-parse_variable-returns-in_err-initializer-clause-choice-goal
 parser-statement-parse_variable-returns-in_err-initializer-clause-choice known =
-    declarator.forward (parser-statement-parse_variable-returns-in_err-initializer-clause-run known)
+    checked-variable.declarator (parser-statement-parse_variable-returns-in_err-initializer-clause-run known)
 
 pub parser-statement-parse_variable-returns-clause-choice :
     needs.parser-statement-parse_variable-returns-clause-choice-goal
 parser-statement-parse_variable-returns-clause-choice known =
-    declarator.forward (parser-statement-parse_variable-returns-clause-run known)
+    checked-variable.declarator (parser-statement-parse_variable-returns-clause-run known)
 
 pub parser-statement-parse_variables-returns-then-not-at-clause-choice :
     needs.parser-statement-parse_variables-returns-then-not-at-clause-choice-goal
 parser-statement-parse_variables-returns-then-not-at-clause-choice known =
-    declarators.forward (parser-statement-parse_variables-returns-then-not-at-clause-run known)
+    checked-variable.declarations (parser-statement-parse_variables-returns-then-not-at-clause-run known)
 
 pub parser-statement-parse_variables-returns-then-missing_list-clause-choice :
     needs.parser-statement-parse_variables-returns-then-missing_list-clause-choice-goal
 parser-statement-parse_variables-returns-then-missing_list-clause-choice known =
-    declarators.forward (parser-statement-parse_variables-returns-then-missing_list-clause-run known)
+    checked-variable.declarations (parser-statement-parse_variables-returns-then-missing_list-clause-run known)
 
 pub parser-statement-parse_variables-returns-then-matches-clause-choice :
     needs.parser-statement-parse_variables-returns-then-matches-clause-choice-goal
 parser-statement-parse_variables-returns-then-matches-clause-choice known =
-    declarators.forward (parser-statement-parse_variables-returns-then-matches-clause-run known)
+    checked-variable.declarations (parser-statement-parse_variables-returns-then-matches-clause-run known)
 
 pub parser-statement-parse_variables-returns-then-not-variable_start-clause-choice :
     needs.parser-statement-parse_variables-returns-then-not-variable_start-clause-choice-goal
 parser-statement-parse_variables-returns-then-not-variable_start-clause-choice known =
-    declarators.forward (parser-statement-parse_variables-returns-then-not-variable_start-clause-run known)
+    checked-variable.declarations (parser-statement-parse_variables-returns-then-not-variable_start-clause-run known)
 
 pub parser-statement-parse_variables-returns-in_err-parse_variable-clause-choice :
     needs.parser-statement-parse_variables-returns-in_err-parse_variable-clause-choice-goal
 parser-statement-parse_variables-returns-in_err-parse_variable-clause-choice known =
-    declarators.forward (parser-statement-parse_variables-returns-in_err-parse_variable-clause-run known)
+    checked-variable.declarations (parser-statement-parse_variables-returns-in_err-parse_variable-clause-run known)
 
 pub parser-statement-parse_variables-returns-in_err-progress-clause-choice :
     needs.parser-statement-parse_variables-returns-in_err-progress-clause-choice-goal
 parser-statement-parse_variables-returns-in_err-progress-clause-choice known =
-    declarators.forward (parser-statement-parse_variables-returns-in_err-progress-clause-run known)
+    checked-variable.declarations (parser-statement-parse_variables-returns-in_err-progress-clause-run known)
 
 pub parser-statement-parse_variables-returns-clause-choice :
     needs.parser-statement-parse_variables-returns-clause-choice-goal
 parser-statement-parse_variables-returns-clause-choice known =
-    declarators.forward (parser-statement-parse_variables-returns-clause-run known)
+    checked-variable.declarations (parser-statement-parse_variables-returns-clause-run known)

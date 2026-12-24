@@ -1,0 +1,47 @@
+from RattleGenerated.Prelude use ℕ, ◌+◌, ◌≡◌, ◌≤◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser
+from Rattle.seedbed_typescript.specs.Grammar use Step
+from Rattle.seedbed_typescript.specs.Replay use Clear
+
+abbrev pub Rule : Type 1
+Rule = ℕ → Parser → Step → Type 0
+
+abbrev pub Determined : Rule → Type 0
+Determined spec = (cap : ℕ) (b : Parser) (r : Step) → spec cap b r →
+    (c : Parser) (s : Step) → spec cap c s → b ≡ c × r ≡ s
+
+abbrev pub Replay : Rule → Type 0
+Replay spec = (cap hi : ℕ) (b : Parser) (r : Step) → spec cap b r → Clear r → cap ≤ hi → spec hi b r
+
+abbrev pub Answer : Rule → ℕ → Type 0
+Answer spec cap = (b : Parser) × (r : Step) × spec cap b r × Clear r
+
+abbrev pub Exact : Rule → ℕ → Parser → Step → Type 0
+Exact spec cap b r = spec cap b r × ((c : Parser) (s : Step) → spec cap c s → b ≡ c × r ≡ s)
+
+abbrev pub Stable : Rule → ℕ → Parser → Step → Type 0
+Stable spec cap b r =
+    ((hi : ℕ) → cap ≤ hi → Exact spec hi b r) ×
+    ((limit : ℕ) (c : Parser) (s : Step) → Clear s → spec limit c s → b ≡ c × r ≡ s)
+
+abbrev pub Verified : Rule → ℕ → Parser → Step → Type 0 → Type 0
+Verified spec cap b r room = Exact spec cap b r × (Clear r → Stable spec cap b r) × (room → Clear r)
+
+pub persist : (spec : Rule) → Determined spec → Replay spec →
+    {cap : ℕ} {b : Parser} {r : Step} → spec cap b r → Clear r → Stable spec cap b r
+persist spec unique move {cap} {b} {r} d clear =
+    (λ hi le.
+        let result = move cap hi b r d clear le in
+        (result, unique hi b r result),
+     λ limit c s ok other.
+        let both = cap + limit in
+        unique both b r (move cap both b r d clear (grind)) c s (move limit both c s other ok (grind)))
+
+pub actual : (spec : Rule) → Determined spec → Replay spec →
+    {cap : ℕ} {b : Parser} {r : Step} {room : Type 0} → spec cap b r →
+    (room → Answer spec cap) → Verified spec cap b r room
+actual spec unique move {cap} {b} {r} d total =
+    ((d, unique cap b r d), persist spec unique move d, λ ready.
+        let result = total ready in
+        let eq = unique cap b r d result.0 result.1 result.2 in
+        rw eq.1 result.3)
