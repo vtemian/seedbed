@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.ImportTokenRun
 import Spec.TypeScript.Full.SignatureEval
 
@@ -10,24 +12,24 @@ def memberEnd (ctx : Context) (pos : Nat) (t : Token) : Reply Terminator → Rep
   | .fail why => .fail why
   | .hit _ stop tr => .hit stop stop tr
 
-def memberStopReply (src : Source) (ctx : Context) (pos : Nat) (call : Call Value) : Reply Nat :=
-  match scan src pos .normal ctx.mode with
+def memberStopReply (src : Read.Input) (ctx : Context) (pos : Nat) (call : Call Value) : Reply Nat :=
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok t => memberEnd ctx pos t (call .type_member_terminator ctx pos)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos start : Nat} {r : Rule}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos start : Nat} {r : Rule}
 
 theorem eval_memberStop :
-    eval src call ctx pos (memberStop (r := r)) = memberStopReply src ctx pos call := by
-  rw [memberStop, checkedStop, eval, eval, eval, eval, eval, memberStopReply]
-  cases scan src pos .normal ctx.mode with
+    Doc.eval src.entry src.bytes call ctx pos (memberStop (r := r)) = memberStopReply src ctx pos call := by
+  rw [memberStop, checkedStop, Doc.eval, Doc.eval, Doc.eval, Doc.eval, Doc.eval, memberStopReply]
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error => rfl
   | ok t =>
     dsimp only
-    rw [eval_opt, eval_ref]
+    rw [Doc.eval_opt, Doc.eval_ref]
     cases call .type_member_terminator ctx pos with
     | fail why => cases why <;> simp only [optReply, memberEnd] <;> cases ctx.flags.typeProbe <;> rfl
-    | hit => simp [optReply, memberEnd, eval_here, Derivation.append]
+    | hit => simp [optReply, memberEnd, Doc.eval_here, Derivation.append]
 
 theorem memberStopReply_committed :
     memberStopReply src ctx pos call ≠ .fail .miss := by
