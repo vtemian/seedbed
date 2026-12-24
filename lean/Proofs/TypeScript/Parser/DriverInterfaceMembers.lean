@@ -6,19 +6,19 @@ namespace seedbed_typescript.parser.driver.interface
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {header : Header} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {header : Header} {ctx : Initial.Context}
   {v : Token × Full.Node} {ps : Option Full.Delimited} {pos stop : Nat} {first tr : Initial.Derivation}
   {tail : Tail} {bases : Option (Initial.Items Full.Node)}
 
 private theorem after_members_spec (h : Ready src s t tail.header ctx v ps tail.pos.val first)
     (clauses : Related src t tail.clauses bases) (u : full.Parser) (r : Reply)
-    (answer : dispatch.StagePost (dispatch.MembersValue (specSource src)) t r u
+    (answer : dispatch.StagePost (dispatch.MembersValue src.spec) t r u
       (calls src tail.header .type_member_list ctx tail.pos.val)) :
     after_members src u tail r ⦃ next out => Delivers src (tail.header.depth.val + 1)
       (nodePost src s (Initial.prependReply first
         (Initial.bindReply (Initial.cutReply tail.pos.val
           (calls src tail.header .type_member_list ctx tail.pos.val)) fun members last =>
-          Full.interfaceClose (specSource src) ctx last v ps bases members))) next out ⦄ := by
+          Full.interfaceClose src.spec ctx last v ps bases members))) next out ⦄ := by
   obtain ⟨more, post⟩ := answer
   have grow := h.ext.trans more
   cases r with
@@ -37,7 +37,7 @@ private theorem after_members_spec (h : Ready src s t tail.header ctx v ps tail.
     obtain ⟨ms, _, tr, hit, ⟨items, rfl, listed⟩, seen⟩ := post
     have span := Full.incremental_type_member_list_span hit
     have rel := listed.bounded (by rw [span]; exact h.hi)
-    have low := (Initial.run_hit_le hit).trans rel.1.le
+    have low := (Full.Read.run_hit_le hit).trans rel.1.le
     have current := h.push (tr := tr) more low rel.bounds.2 seen
     rw [hit, rel.1, Full.import_cut_hit, Full.import_bind_hit, Full.prependReply_append]
     exact close_spec (tail := tail) current (full.resolveOptionalItems_grow clauses more.2.2.1)
@@ -48,7 +48,7 @@ theorem members_spec {pos : Usize} {items : Option full.Items}
     (clauses : Related src t items bases) :
     members src t header items pos ⦃ next out => Delivers src (header.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.interfaceMembers
-        (specSource src) ctx pos.val (calls src header) v ps bases))) next out ⦄ := by
+        src.spec ctx pos.val (calls src header) v ps bases))) next out ⦄ := by
   rw [members, Full.interfaceMembers]
   apply WP.spec_bind (type_close.required_spec src t pos .LeftBrace ctx h.mode h.ext.2.1)
   rintro ⟨r, u⟩ ⟨more, post⟩
