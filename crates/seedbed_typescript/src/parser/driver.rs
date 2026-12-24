@@ -1,3 +1,4 @@
+use crate::parser::reader::{Input, scan};
 mod accessor_signature;
 #[cfg(test)]
 mod accessor_signature_tests;
@@ -192,10 +193,9 @@ use self::array_binding::Owner;
 use self::binary::Level;
 use self::template::Flavor;
 use crate::error::ParseError;
-use crate::parser::dispatch::{StageError, Value, parse_rule};
+use crate::parser::dispatch::{StageError, Value, read_rule};
 use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
 use crate::parser::rule::{AccessRule, ChainRule, DelimitedRule, ItemsRule, NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
@@ -400,7 +400,7 @@ enum JsxFrame {
     Close(jsx_pair::Open, crate::parser::full::Items),
 }
 
-fn begin_jsx(src: &[u8], state: &mut Parser, q: Request, rule: JsxRule) -> Step {
+fn begin_jsx(src: Input<'_>, state: &mut Parser, q: Request, rule: JsxRule) -> Step {
     if matches!(state.mode, crate::token::Mode::Ts) {
         return failed(ParseError::Miss);
     }
@@ -424,7 +424,7 @@ fn begin_jsx(src: &[u8], state: &mut Parser, q: Request, rule: JsxRule) -> Step 
     }
 }
 
-fn resume_jsx(src: &[u8], state: &mut Parser, frame: JsxFrame, reply: Reply) -> Step {
+fn resume_jsx(src: Input<'_>, state: &mut Parser, frame: JsxFrame, reply: Reply) -> Step {
     match frame {
         JsxFrame::Container(head) => jsx_box::finish(src, state, head, reply),
         JsxFrame::AttributeName(saved, q) => jsx_attribute::after_name(src, state, saved, q, reply),
@@ -579,7 +579,7 @@ fn elision(state: &mut Parser, inner: Request, item: Token) -> Step {
     }
 }
 
-fn missing_expression(src: &[u8], state: &Parser, pos: usize) -> Step {
+fn missing_expression(src: Input<'_>, state: &Parser, pos: usize) -> Step {
     let item = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -592,7 +592,7 @@ fn missing_expression(src: &[u8], state: &Parser, pos: usize) -> Step {
     failed(ParseError::SyntaxError { offset })
 }
 
-fn initializer_target(src: &[u8], state: &mut Parser, child: Request, saved: usize) -> Step {
+fn initializer_target(src: Input<'_>, state: &mut Parser, child: Request, saved: usize) -> Step {
     if child.context.type_probe {
         let next = match scan(src, child.pos, Goal::Normal, state.mode) {
             Ok(item) => item,
@@ -626,7 +626,7 @@ fn initializer_target(src: &[u8], state: &mut Parser, child: Request, saved: usi
     )
 }
 
-fn initializer(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+fn initializer(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
     let equal = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -727,7 +727,7 @@ fn retry(q: Request, next: Next) -> Step {
 }
 
 fn enter_secondary(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     inner: Request,
@@ -816,7 +816,7 @@ fn enter_secondary(
 }
 
 fn enter_statements(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     inner: Request,
@@ -877,12 +877,12 @@ fn enter_statements(
         | Rule::Delimited(_)
         | Rule::Access(_)
         | Rule::Chain(_)
-        | Rule::Terminator(_) => Step::Done(parse_rule(src, state, request, rule)),
+        | Rule::Terminator(_) => Step::Done(read_rule(src, state, request, rule)),
     }
 }
 
 fn enter_types(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     inner: Request,
@@ -965,7 +965,7 @@ fn enter_types(
     }
 }
 
-fn enter(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
+fn enter(src: Input<'_>, state: &mut Parser, request: Request, rule: Rule) -> Step {
     if request.depth == 0 {
         return failed(ParseError::Exhausted);
     }
@@ -1069,7 +1069,7 @@ fn resume_cut(state: &mut Parser, saved: usize, pos: usize, reply: Reply) -> Ste
 }
 
 fn initializer_value(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     saved: usize,
     pos: usize,
@@ -1111,7 +1111,7 @@ fn after_spread_choice(inner: Request, reply: Reply) -> Step {
     }
 }
 
-fn resume_class(src: &[u8], state: &mut Parser, frame: ClassFrame, reply: Reply) -> Step {
+fn resume_class(src: Input<'_>, state: &mut Parser, frame: ClassFrame, reply: Reply) -> Step {
     match frame {
         ClassFrame::Empty(q) => class_element::after_empty(state, q, reply),
         ClassFrame::Member(q, front, phase) => {
@@ -1125,7 +1125,12 @@ fn resume_class(src: &[u8], state: &mut Parser, frame: ClassFrame, reply: Reply)
     }
 }
 
-fn resume_signature(src: &[u8], state: &mut Parser, frame: SignatureFrame, reply: Reply) -> Step {
+fn resume_signature(
+    src: Input<'_>,
+    state: &mut Parser,
+    frame: SignatureFrame,
+    reply: Reply,
+) -> Step {
     match frame {
         SignatureFrame::Named(phase) => named_signature::resume(src, state, phase, reply),
         SignatureFrame::IndexParameters(lead) => {
@@ -1154,7 +1159,7 @@ fn resume_signature(src: &[u8], state: &mut Parser, frame: SignatureFrame, reply
     }
 }
 
-fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
+fn resume_type(src: Input<'_>, state: &mut Parser, frame: TypeFrame, reply: Reply) -> Step {
     match frame {
         TypeFrame::Alias(phase) => type_alias::resume(src, state, phase, reply),
         TypeFrame::Heritage(phase) => heritage::resume(src, state, phase, reply),
@@ -1222,7 +1227,12 @@ fn resume_type(src: &[u8], state: &mut Parser, frame: TypeFrame, reply: Reply) -
     }
 }
 
-fn resume_parameter(src: &[u8], state: &mut Parser, frame: ParameterFrame, reply: Reply) -> Step {
+fn resume_parameter(
+    src: Input<'_>,
+    state: &mut Parser,
+    frame: ParameterFrame,
+    reply: Reply,
+) -> Step {
     match frame {
         ParameterFrame::ParameterProbe(k, head) => {
             parameter_probe::resume(src, state, k, head, reply)
@@ -1247,7 +1257,12 @@ fn resume_parameter(src: &[u8], state: &mut Parser, frame: ParameterFrame, reply
     }
 }
 
-fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply: Reply) -> Step {
+fn resume_statement(
+    src: Input<'_>,
+    state: &mut Parser,
+    frame: StatementFrame,
+    reply: Reply,
+) -> Step {
     match frame {
         StatementFrame::AfterExport(q) => declaration::after_export(src, state, q, reply),
         StatementFrame::Declaration(head, part) => declaration::resume(state, head, part, reply),
@@ -1277,7 +1292,7 @@ fn resume_statement(src: &[u8], state: &mut Parser, frame: StatementFrame, reply
     }
 }
 
-fn resume_member(src: &[u8], state: &mut Parser, frame: MemberFrame, reply: Reply) -> Step {
+fn resume_member(src: Input<'_>, state: &mut Parser, frame: MemberFrame, reply: Reply) -> Step {
     match frame {
         MemberFrame::Head(head, choice) => member::after_head(src, state, head, choice, reply),
         MemberFrame::Call(prefix) => member::after_call(src, state, prefix, reply),
@@ -1289,7 +1304,7 @@ fn resume_member(src: &[u8], state: &mut Parser, frame: MemberFrame, reply: Repl
     }
 }
 
-fn resume_module(src: &[u8], state: &mut Parser, frame: ModuleFrame, reply: Reply) -> Step {
+fn resume_module(src: Input<'_>, state: &mut Parser, frame: ModuleFrame, reply: Reply) -> Step {
     match frame {
         ModuleFrame::Source(head, pos) => module_source::after_source(src, state, head, pos, reply),
         ModuleFrame::Attributes(source) => module_source::after_attrs(src, state, source, reply),
@@ -1306,7 +1321,7 @@ fn resume_module(src: &[u8], state: &mut Parser, frame: ModuleFrame, reply: Repl
     }
 }
 
-fn resume_binding(src: &[u8], state: &mut Parser, frame: BindingFrame, reply: Reply) -> Step {
+fn resume_binding(src: Input<'_>, state: &mut Parser, frame: BindingFrame, reply: Reply) -> Step {
     match frame {
         BindingFrame::ArrayBinding(head) => {
             array_binding::after_element(src, state, head, reply, Owner::Binding)
@@ -1332,7 +1347,7 @@ fn resume_binding(src: &[u8], state: &mut Parser, frame: BindingFrame, reply: Re
     }
 }
 
-fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
+fn resume(src: Input<'_>, state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     match frame {
         Frame::Bindings(kind) => resume_binding(src, state, kind, reply),
         Frame::Classes(kind) => resume_class(src, state, kind, reply),
@@ -1403,7 +1418,12 @@ fn resume(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
     }
 }
 
-pub fn probe_incremental(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Reply {
+fn probe_incremental_input(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+    rule: Rule,
+) -> Reply {
     let mut stack = Stack {
         slots: Vec::new(),
         live: 0,
@@ -1423,6 +1443,20 @@ pub fn probe_incremental(src: &[u8], state: &mut Parser, request: Request, rule:
             }
         }
     }
+}
+
+#[cfg(test)]
+fn enter_plain(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Step {
+    enter(Input { src, entry: None }, state, request, rule)
+}
+
+#[cfg(test)]
+fn resume_plain(src: &[u8], state: &mut Parser, frame: Frame, reply: Reply) -> Step {
+    resume(Input { src, entry: None }, state, frame, reply)
+}
+
+pub fn probe_incremental(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Reply {
+    probe_incremental_input(Input { src, entry: None }, state, request, rule)
 }
 
 #[cfg(test)]
@@ -1448,6 +1482,7 @@ fn check_declaration(src: &[u8], mode: crate::Mode, request: Request, rule: Rule
 #[cfg(test)]
 fn suspend_declaration(src: &[u8], state: &mut Parser, request: Request, rule: Rule) -> Reply {
     check_declaration(src, state.mode, request, rule);
+    let src = Input { src, entry: None };
     let mut frames = Vec::new();
     let mut step = enter(src, state, request, rule);
     loop {
@@ -1470,7 +1505,10 @@ fn suspend_declaration(src: &[u8], state: &mut Parser, request: Request, rule: R
 
 #[cfg(test)]
 mod tests {
-    use super::{Frame, Next, Stack, Step, enter, probe_incremental, resume, suspend_declaration};
+    use super::{
+        Frame, Next, Stack, Step, enter_plain as enter, probe_incremental, resume_plain as resume,
+        suspend_declaration,
+    };
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
     use alloc::vec::Vec;
@@ -1481,6 +1519,104 @@ mod tests {
             pos: 0,
             depth,
             context: Context::root(),
+        }
+    }
+
+    fn check_active_array(mode: Mode) {
+        let src = b"p\n* [\n* x\n* ,\n* y\n* ]";
+        let array = Rule::Node(NodeRule::ArrayBindingPattern);
+        let q = Request {
+            pos: 1,
+            ..request(4)
+        };
+        let active = super::Input {
+            src,
+            entry: Some(0),
+        };
+        let mut state = Parser::empty(mode);
+        assert!(matches!(
+            probe_incremental(src, &mut state, q, array),
+            Err(StageError::Parse(ParseError::Miss))
+        ));
+        let at_entry = super::Input {
+            src,
+            entry: Some(1),
+        };
+        assert!(matches!(
+            super::probe_incremental_input(at_entry, &mut state, q, array),
+            Err(StageError::Parse(ParseError::Miss))
+        ));
+        assert_eq!(state.log.checkpoint(), 0);
+        let Ok(Value::Node(node)) = super::probe_incremental_input(active, &mut state, q, array)
+        else {
+            panic!("expected an array binding")
+        };
+        assert_eq!((node.span.start, node.span.stop), (4, src.len()));
+        let Kind::ArrayBindingPattern(items) = &state.node(node.id).unwrap().kind else {
+            panic!("expected binding elements")
+        };
+        assert_eq!(items.values.len(), 2);
+        assert_eq!(state.log.checkpoint(), 5);
+        let kinds = [
+            TokenKind::LeftBracket,
+            TokenKind::Identifier,
+            TokenKind::Comma,
+            TokenKind::Identifier,
+            TokenKind::RightBracket,
+        ];
+        for (i, kind) in kinds.into_iter().enumerate() {
+            let item = state.log.token(i).unwrap();
+            assert!(item.kind == kind && item.preceding_line_break());
+        }
+        let mut short = Parser::empty(mode);
+        let shallow = Request { depth: 3, ..q };
+        assert!(matches!(
+            super::probe_incremental_input(active, &mut short, shallow, array),
+            Err(StageError::Parse(ParseError::Exhausted))
+        ));
+    }
+
+    #[test]
+    fn active_input_reaches_children_and_resumed_list_separators() {
+        check_active_array(Mode::Ts);
+        check_active_array(Mode::Tsx);
+    }
+
+    #[test]
+    fn failed_active_arrow_restores_the_prefix_before_grouping() {
+        let src = b"p\n* (\n* x\n* )";
+        let active = super::Input {
+            src,
+            entry: Some(0),
+        };
+        let name = Rule::Node(NodeRule::IdentifierReference);
+        let arrow = Rule::Node(NodeRule::ArrowFunction);
+        let assign = Rule::Node(NodeRule::AssignmentExpression);
+        let q = Request {
+            pos: 1,
+            ..request(64)
+        };
+        let mut state = Parser::empty(Mode::Tsx);
+        assert!(probe_incremental(src, &mut state, request(1), name).is_ok());
+        assert!(matches!(
+            super::probe_incremental_input(active, &mut state, q, arrow),
+            Err(StageError::Parse(ParseError::Miss))
+        ));
+        assert_eq!(state.log.checkpoint(), 1);
+        assert_eq!(state.log.token(0).unwrap().span.stop, 1);
+        assert!(state.log.token(1).is_none());
+        let Ok(Value::Node(group)) = super::probe_incremental_input(active, &mut state, q, assign)
+        else {
+            panic!("expected a grouped expression")
+        };
+        assert_eq!((group.span.start, group.span.stop), (4, src.len()));
+        assert!(matches!(
+            state.node(group.id).unwrap().kind,
+            Kind::ParenthesizedExpression(_)
+        ));
+        assert_eq!(state.log.checkpoint(), 4);
+        for i in 1..4 {
+            assert!(state.log.token(i).unwrap().preceding_line_break());
         }
     }
 
