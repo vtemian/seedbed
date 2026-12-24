@@ -9,16 +9,6 @@ namespace Spec.TypeScript.Full
 
 open Initial
 
-def modifierPair (src : Source) (ctx : Context) (pos : Nat) : Bool :=
-  match scan src pos .normal ctx.mode with
-  | .error _ => false
-  | .ok word =>
-    if statementModifier word.kind then
-      match scan src word.span.stop .normal ctx.mode with
-      | .error _ => false
-      | .ok next => !next.precedingLineBreak && propertyWord next
-    else false
-
 def Read.modifierPair (src : Read.Input) (ctx : Context) (pos : Nat) : Bool :=
   match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error _ => false
