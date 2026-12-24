@@ -2,6 +2,7 @@ import Lean.Data.Json
 import Spec.TypeScript.Full.Checks
 import Spec.TypeScript.Full.CheckSuite
 import Spec.TypeScript.Full.DriverRun
+import Spec.TypeScript.Full.FileBodies
 import Spec.TypeScript.Full.Grammar
 import Spec.TypeScript.Full.ModuleIndicator
 import Spec.TypeScript.Full.PragmaFile
@@ -2118,6 +2119,24 @@ private def referenceJson (src : Source) (ref : FileReference) : IO Json := do
   return .mkObj [("span", rangeJson ref.value), ("value", .str (← spelling src ref.value)),
     ("mode", mode), ("preserve", toJson ref.preserve)]
 
+private def singleValueJson (p : Pragma) : Json :=
+  let value := match p with
+    | .reference _ .noDefaultLib => Json.arr #[.str "no_default_lib"]
+    | .reference _ .invalid => Json.arr #[.str "invalid"]
+    | .reference _ (.types span mode keep) =>
+      let label := match mode with
+        | .absent => "absent"
+        | .importMode => "import"
+        | .requireMode => "require"
+        | .invalid => "invalid"
+      Json.arr #[.str "types", rangeJson span, .str label, toJson keep]
+    | .reference _ (.lib span keep) => Json.arr #[.str "lib", rangeJson span, toJson keep]
+    | .reference _ (.path span keep) => Json.arr #[.str "path", rangeJson span, toJson keep]
+    | .amd _ (.moduleName key) => Json.arr #[.str "module", rangeJson key]
+    | .amd _ (.dependency path key) =>
+      Json.arr #[.str "dependency", rangeJson path, toJson (key.map rangeJson)]
+  Json.arr #[rangeJson p.range, value]
+
 private def pragmaCase (name text : String) : IO Json := do
   let src := Spec.Lexical.utf8_text text
   let ps := filePragmas src
@@ -2126,6 +2145,7 @@ private def pragmaCase (name text : String) : IO Json := do
   let dependencies ← fields.dependencies.mapM fun (path, alias) => do
     return toJson (← spelling src path, ← alias.mapM (spelling src))
   return .mkObj [("name", .str name), ("text", .str text), ("pragmas", toJson (ps.map pragmaJson)),
+    ("single", toJson ((singlePragma src).map singleValueJson)),
     ("files", toJson (← refs fields.files)), ("types", toJson (← refs fields.types)),
     ("libs", toJson (← refs fields.libs)), ("moduleName", toJson (← fields.moduleName.mapM (spelling src))),
     ("dependencies", toJson dependencies), ("diagnostics", toJson ((pragmaIssues ps).map pragmaIssueJson))]
@@ -2149,6 +2169,7 @@ private def pragmaCases : IO (Array Json) := do
     "/// <reference types='x' resolution-mode=\"\"/>", "/// <reference types='x' resolution-mode='require'/>",
     "/// <reference types='x' resolution-mode='import' preserve='True'/>",
     "/// <amd-module path='a'/>", "/// <amd-dependency name='a'/>", "/// <amd-dependency path='a'/>",
+    one, "/// <AMD-dependency name='🍐' path='π'/>",
     "/// <amd-dependency path='a' name='b'/>\n/// <AMD-dependency name='🍐' path='c'/>",
     one ++ "\n" ++ empty ++ "\n" ++ two, empty ++ "\n" ++ one, one ++ "\n" ++ two,
     String.intercalate "\n" [one, bad, two, mode, empty, "export {};"],

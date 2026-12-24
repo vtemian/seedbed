@@ -12,8 +12,11 @@ export function comparePragmas(cases) {
   const missing = new Set(codes)
   let mixed = false
   const rust = rustFileInfo('issues', cases.map(c => c.text))
+  const raw = rustFileInfo('single', cases.map(c => c.text))
   for (const [i, expected] of cases.entries()) {
     const { name, text } = expected
+    const { single, ...publicFields } = expected
+    assert.deepEqual(JSON.parse(raw[i]), single, name)
     assert.deepEqual(JSON.parse(rust[i]), expected.diagnostics, name)
     const file = parse(name, text)
     const view = sourceView(file)
@@ -44,7 +47,7 @@ export function comparePragmas(cases) {
       types: file.typeReferenceDirectives.map(reference), libs: file.libReferenceDirectives.map(reference),
       moduleName: file.moduleName ?? null,
       dependencies: file.amdDependencies.map(d => [d.path, d.name ?? null]), diagnostics,
-    }, expected, name)
+    }, publicFields, name)
   }
   assert.deepEqual([...missing], [], 'Missing pragma diagnostics')
   assert.ok(mixed, 'Missing mixed parser and pragma errors')
