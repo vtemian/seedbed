@@ -19,9 +19,11 @@ private theorem stage_spec (tag : Tag) (word : Bool) (seen : Prior) :
     stage tag word seen ⦃ r => r.view = Full.Heritage.stage tag.view word seen.view ⦄ := by
   simp only [stage, accessor_check.class_like_eq, interface_eq, Std.bind_ok,
     Full.Heritage.stage, Prior.view]
-  cases word <;> cases seen.repeated <;> cases seen.any <;>
-    cases tag.view.classLike <;> cases tag.view == .interfaceDeclaration <;>
-    exact (WP.spec_ok _).mpr rfl
+  obtain ⟨repeated, any⟩ := seen
+  by_cases a : tag.view.classLike = true <;>
+    by_cases b : (tag.view == .interfaceDeclaration) = true <;>
+    cases word <;> cases repeated <;> cases any <;>
+    simp only [a, b, Bool.false_eq_true, ↓reduceIte] <;> exact (WP.spec_ok _).mpr rfl
 
 variable {src : Slice U8} {x : SourceFile} {h : Handle} {n : Full.Node}
     {env : Full.CheckEnv} {m : ListMeta} {xs : Initial.Items Full.Node} {lead : Lead}
@@ -73,7 +75,11 @@ private theorem one_base_spec (all : Complete (specSource src) x)
     rintro _ ⟨info, rfl, hdr⟩
     apply WP.spec_bind (operand.token_at_spec src x info.span.start env bytes kind)
     intro tok eq
-    rw [← hdr.span, ← eq]
+    dsimp only
+    rw [← hdr.span]
+    change _ ⦃ r => Found r ((Full.OperandCheck.tokenAt env info.span.start.val).map
+      fun t => (⟨"multiple_bases", by decide⟩, t)) ⦄
+    rw [← eq]
     cases tok with
     | none => exact (WP.spec_ok _).mpr .none
     | some span => exact method_check.report_spec (marks.emit_multiple_bases_spec span _ rfl)
@@ -87,24 +93,24 @@ private theorem finish_spec (all : Complete (specSource src) x)
     (action : Stage) :
     finish src x lead m action ⦃ r => Found r
       (Full.Heritage.finish env lead.start.val xs action.view) ⦄ := by
-  rw [finish]
+  rw [finish.eq_def]
   cases action with
   | OneBase => exact one_base_spec all incoming bytes kind cl shape count trailing children
   | Common => exact common_spec shape count trailing
   | RepeatExtends =>
-    rw [Full.Heritage.finish, ← shape]
+    rw [Full.Heritage.finish.eq_def, ← shape]
     exact method_check.report_spec
       (marks.emit_repeat_extends_spec ⟨lead.start, m.span.start⟩ _ rfl)
   | LateExtends =>
-    rw [Full.Heritage.finish, ← shape]
+    rw [Full.Heritage.finish.eq_def, ← shape]
     exact method_check.report_spec
       (marks.emit_late_extends_spec ⟨lead.start, m.span.start⟩ _ rfl)
   | RepeatImplements =>
-    rw [Full.Heritage.finish, ← shape]
+    rw [Full.Heritage.finish.eq_def, ← shape]
     exact method_check.report_spec
       (marks.emit_repeat_implements_spec ⟨lead.start, m.span.start⟩ _ rfl)
   | InterfaceImplements =>
-    rw [Full.Heritage.finish, ← shape]
+    rw [Full.Heritage.finish.eq_def, ← shape]
     exact method_check.report_spec
       (marks.emit_interface_implements_spec ⟨lead.start, m.span.start⟩ _ rfl)
 

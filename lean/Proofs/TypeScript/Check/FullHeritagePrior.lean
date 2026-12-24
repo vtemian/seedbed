@@ -69,17 +69,21 @@ private def scanLoop (x : SourceFile) (h : Handle) (slot start : Usize) (word : 
   run i st := earlier_clauses_loop i x h start word st slot
   done _ st := ok st
   body i st k := do
-    let some info ← header x k | ok st
-    if info.span.start ≥ start then ok st else
-      let next ← remember x k info.tag word st
-      let j ← i + 1#usize
-      earlier_clauses_loop j x h start word next slot
+    let found ← header x k
+    match found with
+    | none => ok st
+    | some info =>
+      if info.span.start ≥ start then ok st else
+        let next ← remember x k info.tag word st
+        let j ← i + 1#usize
+        earlier_clauses_loop j x h start word next slot
 
 private theorem unroll (x : SourceFile) (h : Handle) (slot start : Usize) (word : Bool) :
     (scanLoop x h slot start word).Unroll x h slot := by
   intro i st
   simp only [scanLoop]
   rw [earlier_clauses_loop]
+  rfl
 
 theorem earlier_clauses_spec (all : Complete src x) (incoming : At src x h n)
     (start : Usize) (word : Bool) :
@@ -110,13 +114,14 @@ theorem earlier_clauses_spec (all : Complete src x) (incoming : At src x h n)
       apply WP.spec_bind (all.header present)
       rintro _ ⟨info, rfl, hdr⟩
       have byte : info.span.start.val = v.span.start := congrArg Span.start hdr.span
+      dsimp only
       split
-      · rw [ite_eq_right (show ¬ v.span.start < start.val by scalar_tac)] at eq
+      · rw [ite_eq_right (show ¬ v.span.start < start.val by rw [← byte]; scalar_tac)] at eq
         exact (WP.spec_ok _).mpr eq
-      · rw [ite_eq_left (show v.span.start < start.val by scalar_tac)] at eq
+      · rw [ite_eq_left (show v.span.start < start.val by rw [← byte]; scalar_tac)] at eq
         apply WP.spec_bind (remember_spec all present hdr.tag word st)
         intro next updated
         step as ⟨j, move⟩
-        exact again j next move (by rwa [updated])
+        exact again j next move (by change Full.Heritage.prior start.val word next.view vs = goal; rwa [updated])
 
 end seedbed_typescript.check.heritage_check

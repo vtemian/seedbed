@@ -30,8 +30,7 @@ def declared(module, text):
 def inventory(lean):
     result = {}
     for prefix in port_proofs.PREFIXES:
-        for path in sorted((lean / prefix).rglob("*.lean")):
-            module = ".".join(path.relative_to(lean).with_suffix("").parts)
+        for module, path in port_examples.python_modules(lean, prefix):
             for name in declared(module, port_examples.separate(module, path.read_text())):
                 if name in result:
                     raise ValueError(f"duplicate declaration of {name} in {module}")

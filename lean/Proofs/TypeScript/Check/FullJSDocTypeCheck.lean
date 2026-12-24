@@ -19,7 +19,8 @@ def Route.view : Route → Full.JSDocCheck.Route
   | .Other => .other
 
 private theorem route_spec (t : Tag) : route t ⦃ r => r.view = Full.JSDocCheck.route t.view ⦄ := by
-  cases t <;> exact (WP.spec_ok _).mpr rfl
+  cases t <;> simp only [route, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
+    exact (WP.spec_ok _).mpr rfl
 
 private theorem flag_val {s : Source} {v : Value} {b : Bool}
     (rel : DataRel s x v (.flag b)) : v = .Flag b := by
@@ -80,7 +81,7 @@ private theorem dotted_spec (all : Complete (specSource src) x)
   cases rel with
   | none => exact (WP.spec_ok _).mpr ⟨none, .none, rfl⟩
   | some =>
-    simp only [core.option.Option.is_some, Option.isSome_some, Std.bind_ok, ↓reduceIte]
+    simp only [core.option.Option.is_some, Option.isSome_some, ↓reduceIte]
     apply WP.spec_bind (roles.read_spec (key := 17#usize) (role := "typeName") all node rfl)
     intro got seen
     rw [first] at seen
@@ -117,9 +118,9 @@ theorem check_jsdoc_type_check_ready (all : Complete (specSource src) x)
     rw [answer]
     exact dotted_spec all node env bytes kind on first
 
-theorem check_jsdoc_type_check_spec {kind : parser.full.file.FileKind}
+theorem check_jsdoc_type_check_spec {x : SourceFile} {kind : parser.full.file.FileKind}
     {f : Full.SourceFile (specSource src) kind.spec} (valid : x.Valid (specSource src) kind f)
-    (node : At (specSource src) x h n) (path : List Full.Ancestor) :
+    {h : Handle} {n : Full.Node} (node : At (specSource src) x h n) (path : List Full.Ancestor) :
     check_jsdoc_type_check src x h ⦃ r => AllHits r
       (Full.JSDocCheck.entries.filterMap (Full.SyntaxCheck.issue f.env ⟨n, path⟩)) ⦄ :=
   check_jsdoc_type_check_ready (complete_file valid) node f.env rfl

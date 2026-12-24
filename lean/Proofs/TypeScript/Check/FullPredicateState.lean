@@ -18,7 +18,7 @@ def State.view : State → Full.Predicate.State
 
 theorem stop_spec (s : text.Span) (state : State) :
     stop s state ⦃ r => Found r (Full.Predicate.stop (specSpan s) state.view) ⦄ := by
-  rw [stop]
+  rw [stop.eq_def]
   cases state with
   | Looking bound =>
     cases bound
@@ -48,7 +48,7 @@ private theorem advance_spec (all : Complete (specSource src) x) (read : key.Rea
     (node : At (specSource src) x h n) (st : State) :
     advance src x key st h ⦃ r => r.view =
       Full.Predicate.advance (specSource src) xs st.view n ⦄ := by
-  rw [advance]
+  rw [advance.eq_def]
   cases st with
   | Clear => exact (WP.spec_ok _).mpr rfl
   | Rest span prior =>
@@ -72,7 +72,7 @@ private theorem advance_spec (all : Complete (specSource src) x) (read : key.Rea
       | true =>
         apply WP.spec_bind (all.header node)
         rintro _ ⟨info, rfl, hdr⟩
-        exact (WP.spec_ok (.Rest info.span true)).mpr (congrArg
+        exact (WP.spec_ok (State.Rest info.span true)).mpr (congrArg
           (fun s => Full.Predicate.State.rest s true) hdr.span)
     | false =>
       cases bound
@@ -95,6 +95,7 @@ private theorem unroll (src : Slice U8) (x : SourceFile) (key : check_keys.Key)
   intro i st
   simp only [scanLoop]
   rw [resolve_loop]
+  rfl
 
 theorem resolve_spec (all : Complete (specSource src) x) (read : key.Reads src xs)
     (node : At (specSource src) x h n) (span : Span) :
@@ -124,6 +125,8 @@ theorem resolve_spec (all : Complete (specSource src) x) (read : key.Reads src x
       apply WP.spec_bind (advance_spec all read present st)
       intro next updated
       step as ⟨j, move⟩
-      exact again j next move (by rwa [updated])
+      exact again j next move (by
+        change Full.Predicate.resolve (specSource src) xs span next.view vs = goal
+        rwa [updated])
 
 end seedbed_typescript.check.predicate_check

@@ -18,8 +18,12 @@ private theorem method_eq (t : Tag) : method t = ok (t.view == .methodDeclaratio
 
 theorem allowed_eq (t : Tag) (a b c : Bool) :
     allowed t a b c = ok (Full.Decorators.allowed t.view a b c) := by
-  rw [allowed, accessor_check.class_like_eq]
-  cases a <;> cases t <;> rfl
+  simp only [allowed.eq_def, accessor_check.class_like_eq, Std.bind_ok]
+  cases a <;> cases t <;>
+    first
+    | rfl
+    | simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte, Tag.view, Full.Kind.classLike]
+      cases b <;> cases c <;> rfl
 
 theorem class_parent_spec {bytes : Source} (all : Complete bytes x)
     (path : (projection bytes x).Path s fs) :
@@ -41,6 +45,7 @@ theorem class_parent_spec {bytes : Source} (all : Complete bytes x)
     | some present =>
       apply WP.spec_bind (all.header present)
       rintro _ ⟨info, rfl, hdr⟩
+      dsimp only
       rw [accessor_check.class_like_eq, hdr.tag]
       exact (WP.spec_ok _).mpr rfl
 
@@ -50,23 +55,30 @@ theorem placement_spec {env : Full.CheckEnv} {owner : Full.Node} {info : Header}
     placement src x span info (owner.hasRole "body") ⦃ r => Found r
       (Full.Decorators.placement env n owner) ⦄ := by
   simp only [placement, points_eq, method_eq, Std.bind_ok, hdr.tag, Full.Decorators.placement]
-  let start := if Full.Decorators.pointsAtOwner owner.kind then info.span.start else span.start
-  have pos : start.val = (if Full.Decorators.pointsAtOwner owner.kind then owner.span.start
-      else n.span.start) := by
-    unfold start
+  have start : (if Full.Decorators.pointsAtOwner owner.kind then ok info.span.start
+      else ok span.start) ⦃ r => r.val = if Full.Decorators.pointsAtOwner owner.kind
+        then owner.span.start else n.span.start ⦄ := by
     split
-    · exact congrArg Span.start hdr.span
-    · exact congrArg Span.start hs
+    · exact (WP.spec_ok _).mpr (congrArg Span.start hdr.span)
+    · exact (WP.spec_ok _).mpr (congrArg Span.start hs)
+  apply WP.spec_bind start
+  intro start pos
   apply WP.spec_bind (operand.token_at_spec src x start env bytes kind)
   intro got eq
   rw [← pos, ← eq]
   cases got with
   | none => exact (WP.spec_ok _).mpr .none
   | some range =>
-    cases owner.kind == .methodDeclaration <;> cases owner.hasRole "body" <;>
-      first
-      | exact method_check.report_spec (marks.emit_overload_spec range _ rfl)
-      | exact method_check.report_spec (marks.emit_placement_spec range _ rfl)
+    have other := method_check.report_spec (marks.emit_placement_spec range _ rfl)
+    simp only [Option.map_some, Option.bind_eq_bind, Option.bind_some]
+    by_cases word : (owner.kind == .methodDeclaration) = true
+    · cases owner.hasRole "body"
+      · simp only [word, Bool.not_false, Bool.and_true, Bool.false_eq_true, ↓reduceIte]
+        exact method_check.report_spec (marks.emit_overload_spec range _ rfl)
+      · simp only [word, Bool.not_true, Bool.and_false, Bool.false_eq_true, ↓reduceIte]
+        exact other
+    · simp only [word, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+      exact other
 
 private theorem grouped_eq (t : Tag) :
     grouped t = ok (t.view == .parenthesizedExpression) := by
@@ -85,7 +97,7 @@ private theorem expression_spec {env : Full.CheckEnv} (all : Complete (specSourc
   | @some k e present =>
     apply WP.spec_bind (all.header present)
     rintro _ ⟨info, rfl, hdr⟩
-    simp only [grouped_eq, hdr.tag, Std.bind_ok]
+    simp only [grouped_eq, hdr.tag, Std.bind_ok, Option.bind_eq_bind, Option.bind_some]
     rcases Bool.eq_false_or_eq_true (e.kind == .parenthesizedExpression) with g | g
     · simp only [g, bne, Bool.not_true, Bool.false_and, ↓reduceIte]
       exact (WP.spec_ok _).mpr .none
@@ -97,6 +109,8 @@ private theorem expression_spec {env : Full.CheckEnv} (all : Complete (specSourc
       cases b with
       | true => exact (WP.spec_ok _).mpr .none
       | false =>
+        simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte, guard, Option.pure_def,
+          Option.bind_some]
         apply WP.spec_bind (operand.span_spec src all present env bytes kind)
         intro r found
         rw [← found]
@@ -119,16 +133,24 @@ theorem consistent_spec {env : Full.CheckEnv} {span : text.Span}
     cases exported with
     | false => exact next
     | true =>
-      cases first with
-      | none =>
+      have rest :
+          (if later then do
+            let i ← marks.emit_placement span
+            ok (some i)
+          else expression src x h) ⦃ r => Found r (if later
+            then some (⟨"placement", by decide⟩, n.span) else Full.Decorators.expression env n) ⦄ := by
         cases later
         · exact next
         · exact method_check.report_spec (marks.emit_placement_spec span _ hs)
+      cases first with
+      | none =>
+        simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_ok]
+        cases later <;> exact rest
       | some head =>
         cases head
-        · cases later
-          · exact next
-          · exact method_check.report_spec (marks.emit_placement_spec span _ hs)
-        · exact method_check.report_spec (marks.emit_export_sides_spec span _ hs)
+        · simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_ok]
+          cases later <;> exact rest
+        · simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_ok]
+          exact method_check.report_spec (marks.emit_export_sides_spec span _ hs)
 
 end seedbed_typescript.check.decorator_check

@@ -24,17 +24,18 @@ private theorem const_eq (tag : Tag) : const_token tag = ok (tag.view == .constK
   cases tag <;> rfl
 
 private theorem variance_eq (tag : Tag) : variance tag = ok (Full.Generics.variance tag.view) := by
-  cases tag <;> rfl
+  unfold variance
+  cases tag <;> dsimp only <;> rw [Std.bind_ok] <;> rfl
 
 private theorem remember_eq (tag : Tag) (prior : List Full.Kind) :
     remember (known prior) tag = ok (known (tag.view :: prior)) := by
   simp only [remember, input_eq, output_eq, Std.bind_ok, known]
   have next (k : Full.Kind) :
       (tag.view :: prior).contains k = ((tag.view == k) || prior.contains k) := by
-    apply Bool.eq_iff_iff.mpr
-    simp [eq_comm]
+    rw [List.contains_cons, BEq.comm]
   rw [next, next]
-  cases tag.view == .inKeyword <;> cases tag.view == .outKeyword <;> rfl
+  cases tag.view == .inKeyword <;> cases tag.view == .outKeyword <;>
+    simp only [Bool.false_eq_true, ↓reduceIte, Std.bind_ok, Bool.false_or, Bool.true_or] <;> rfl
 
 private theorem modifier_spec {info : Header} {m : Full.Node}
     (header : HeaderRel info m) (owner : Tag) (prior : List Full.Kind) :
@@ -44,26 +45,38 @@ private theorem modifier_spec {info : Header} {m : Full.Node}
     signature_eq, accessor_check.class_like_eq, Full.Generics.modifier, header.tag,
     bne, Std.bind_ok]
   by_cases hc : m.kind = .constKeyword
-  · rw [hc]
+  · simp only [hc, beq_self_eq_true, ↓reduceIte]
     cases owner.view.signature <;> cases owner.view.classLike <;>
       first | exact (WP.spec_ok _).mpr .none
             | exact method_check.report_spec (marks.emit_constant_spec info.span _ header.span)
   simp only [beq_eq_false_iff_ne.mpr hc, Bool.false_eq_true, ↓reduceIte]
   by_cases hi : m.kind = .inKeyword
-  · rw [hi]
-    cases Full.Generics.variance owner.view <;> cases prior.contains .inKeyword <;>
-      cases prior.contains .outKeyword <;>
-      first | exact (WP.spec_ok _).mpr .none
-            | exact method_check.report_spec (marks.emit_variance_spec info.span _ header.span)
-            | exact method_check.report_spec (marks.emit_repeated_spec info.span _ header.span)
-            | exact method_check.report_spec (marks.emit_order_spec info.span _ header.span)
+  · simp only [hi, beq_self_eq_true, ↓reduceIte, Bool.not_true, Bool.false_and, Bool.true_and,
+      Bool.false_eq_true]
+    by_cases a : Full.Generics.variance owner.view = true
+    · simp only [a, ↓reduceIte]
+      exact method_check.report_spec (marks.emit_variance_spec info.span _ header.span)
+    by_cases b : prior.contains .inKeyword = true
+    · simp only [a, b, Bool.false_eq_true, ↓reduceIte]
+      exact method_check.report_spec (marks.emit_repeated_spec info.span _ header.span)
+    by_cases c : prior.contains .outKeyword = true
+    · simp only [a, b, c, Bool.false_eq_true, ↓reduceIte]
+      exact method_check.report_spec (marks.emit_order_spec info.span _ header.span)
+    simp only [a, b, c, Bool.false_eq_true, ↓reduceIte]
+    exact (WP.spec_ok _).mpr .none
   by_cases ho : m.kind = .outKeyword
-  · rw [ho]
-    cases Full.Generics.variance owner.view <;> cases prior.contains .outKeyword <;>
-      first | exact (WP.spec_ok _).mpr .none
-            | exact method_check.report_spec (marks.emit_variance_spec info.span _ header.span)
-            | exact method_check.report_spec (marks.emit_repeated_spec info.span _ header.span)
-  simp only [beq_eq_false_iff_ne.mpr hi, beq_eq_false_iff_ne.mpr ho, Std.bind_ok]
+  · simp only [ho, beq_self_eq_true, ↓reduceIte,
+      show (Full.Kind.outKeyword == .inKeyword) = false from rfl, Bool.false_eq_true,
+      Bool.not_true, Bool.and_false, Bool.false_and]
+    by_cases a : Full.Generics.variance owner.view = true
+    · simp only [a, ↓reduceIte]
+      exact method_check.report_spec (marks.emit_variance_spec info.span _ header.span)
+    by_cases c : prior.contains .outKeyword = true
+    · simp only [a, c, Bool.false_eq_true, ↓reduceIte]
+      exact method_check.report_spec (marks.emit_repeated_spec info.span _ header.span)
+    simp only [a, c, Bool.false_eq_true, ↓reduceIte]
+    exact (WP.spec_ok _).mpr .none
+  simp only [beq_eq_false_iff_ne.mpr hi, beq_eq_false_iff_ne.mpr ho]
   exact method_check.report_spec (marks.emit_modifier_spec info.span _ header.span)
 
 private def walk (x : SourceFile) (h : Handle) (owner : Tag) :
@@ -71,20 +84,24 @@ private def walk (x : SourceFile) (h : Handle) (owner : Tag) :
   run i st := modifiers_loop i x h owner st
   done _ _ := ok none
   body i st k := do
-    let some info ← header x k | ok none
-    let issue ← modifier owner st info
-    match issue with
-    | some _ => ok issue
-    | none =>
-      let seen ← remember st info.tag
-      let j ← i + 1#usize
-      modifiers_loop j x h owner seen
+    let found ← header x k
+    match found with
+    | none => ok none
+    | some info =>
+      let issue ← modifier owner st info
+      match issue with
+      | none =>
+        let seen ← remember st info.tag
+        let j ← i + 1#usize
+        modifiers_loop j x h owner seen
+      | some _ => ok issue
 
 private theorem unroll (x : SourceFile) (h : Handle) (owner : Tag) :
     (walk x h owner).Unroll x h 0#usize := by
   intro i st
   simp only [walk]
   rw [modifiers_loop]
+  rfl
 
 private def pending (owner : Tag) (ms : List Full.Node) (_ : Usize) (st : Seen)
     (tail : List Full.Node) : Prop :=

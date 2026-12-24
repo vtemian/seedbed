@@ -13,7 +13,12 @@ variable {src : Slice U8} {x : SourceFile} {h : Handle} {n : Full.Node}
 
 private theorem policy_eq (t : Tag) (word : Bool) :
     policy t word = ok (Full.Heritage.policy t.view word) := by
-  cases word <;> cases t <;> rfl
+  have outer : interface t = ok (t.view == .interfaceDeclaration) := by cases t <;> rfl
+  simp only [policy, accessor_check.class_like_eq, outer, Std.bind_ok, Full.Heritage.policy]
+  by_cases a : t.view.classLike = true <;>
+    by_cases b : (t.view == .interfaceDeclaration) = true <;> cases word <;>
+    simp only [a, b, Bool.false_eq_true, ↓reduceIte, Bool.not_true, Bool.not_false,
+      Bool.true_and, Bool.false_and]
 
 private theorem import_eq (t : Tag) :
     import_tag t = ok (t.view == .importKeyword) := by
@@ -78,12 +83,22 @@ private theorem report_spec {info : Header} (all : Complete (specSource src) x)
     cases n.flags.optionalChain <;> cases n.entityNameExpression <;>
       exact (WP.spec_ok _).mpr .none
   | some raw =>
-    cases n.flags.optionalChain <;> cases n.entityNameExpression <;>
-      cases implementation <;>
-      first
-      | exact (WP.spec_ok _).mpr .none
-      | exact method_check.report_spec (marks.emit_implements_name_spec raw _ rfl)
-      | exact method_check.report_spec (marks.emit_extends_name_spec raw _ rfl)
+    have hit : (if implementation then do
+        let i ← marks.emit_implements_name raw
+        ok (some i)
+      else do
+        let i ← marks.emit_extends_name raw
+        ok (some i)) ⦃ r => Found r (if implementation
+          then some (⟨"implements_name", by decide⟩, specSpan raw)
+          else some (⟨"extends_name", by decide⟩, specSpan raw)) ⦄ := by
+      cases implementation
+      · exact method_check.report_spec (marks.emit_extends_name_spec raw _ rfl)
+      · exact method_check.report_spec (marks.emit_implements_name_spec raw _ rfl)
+    cases n.flags.optionalChain <;> cases n.entityNameExpression
+    · exact hit
+    · exact (WP.spec_ok _).mpr .none
+    · exact hit
+    · exact hit
 
 theorem element_spec {range : text.Span} (all : Complete (specSource src) x)
     (incoming : At (specSource src) x h n) (path : (projection (specSource src) x).Path s fs)
@@ -101,8 +116,11 @@ theorem element_spec {range : text.Span} (all : Complete (specSource src) x)
     apply WP.spec_bind (all.header present)
     rintro _ ⟨info, rfl, hdr⟩
     have follow : (do
-        let some code ← context x s | ok none
-        report src x k info.flags.optional_chain code)
+        let found ← context x s
+        match found with
+        | none => ok none
+        | some code =>
+          report src x k info.flags.optional_chain code)
         ⦃ r => Found r ((Full.Heritage.context (Full.CheckCursor.path fs)).bind
           (Full.Heritage.report env v)) ⦄ := by
       apply WP.spec_bind (context_spec all path)

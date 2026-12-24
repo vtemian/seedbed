@@ -88,7 +88,10 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
     rw [Full.TypeCheck.tail_entries]
     have js : Implements env v Full.JSDocCheck.entries (fun best => earlier best hits.jsdoc) :=
       AllHits.apply rel.jsdoc
-    exact positions.append (idx.append (rel.types.post.append (js.append tail)))
+    have operator : Implements env v Full.ChoiceTypeOperatorCheck.group.entries
+        (fun best => earlier best hits.type_operator) := rel.types.post
+    intro b a previous
+    exact (positions.append (idx.append (operator.append (js.append tail)))) previous
   rw [Full.FlowCheck.ranked]
   intro b a previous
   rw [merge_local]

@@ -46,39 +46,42 @@ private theorem parameter_name_spec {span : text.Span} {frame : Frame} {a : Full
     intro decoded valid
     simp only [reserved_type_name.reserved_eq valid, Std.bind_ok, Option.bind_some,
       Full.Generics.tail, Full.Generics.reserved_eq, bytes]
-    cases (v.decodedName (specSource src)).any Full.Generics.reserved with
-    | true => exact method_check.report_spec (marks.emit_reserved_spec info.span _ hdr.span)
-    | false =>
-      apply WP.spec_bind (roles.read_spec (key := 10#usize) (role := "expression")
-        all incoming rfl)
-      intro expr exprView
-      generalize n.atRole "expression" = expression at exprView ⊢
-      cases exprView with
-      | @some e t he =>
-        apply WP.spec_bind (operand.token_at_spec src x e.span.start env bytes kind)
-        intro mark ok
-        have start : e.span.start.val = t.span.start := congrArg Span.start he.span
-        rw [← start, ← ok]
-        cases mark with
-        | none => exact (WP.spec_ok _).mpr .none
-        | some span => exact method_check.report_spec (marks.emit_constraint_spec span _ rfl)
-      | none =>
-        by_cases on : frame.role = 19#usize
-        · have roleName := (role_eq hr).mp on
-          simp only [on, roleName, ne_eq, not_true_eq_false, ↓reduceIte, beq_self_eq_true]
-          apply WP.spec_bind (before_spec (find := ⟨frame.parent, span.start, decoded⟩)
-            all parent valid)
-          intro st totals
-          have finish := finish_spec (v := v) all incoming hp hdr.span st
-          change st.view = Full.Generics.before (specSource src) _ span.start.val _ _ at totals
-          rw [totals] at finish
-          have start : span.start.val = n.span.start := congrArg Span.start hp
-          rw [start] at finish
-          exact finish
-        · have off : role ≠ "typeParameters" := mt (role_eq hr).mpr on
-          simp only [on, off, beq_eq_false_iff_ne.mpr off, ne_eq, not_false_eq_true,
-            ↓reduceIte]
-          exact (WP.spec_ok _).mpr .none
+    by_cases word : (v.decodedName (specSource src)).any Full.Generics.reserved = true
+    · simp only [word, ↓reduceIte]
+      exact method_check.report_spec (marks.emit_reserved_spec info.span _ hdr.span)
+    simp only [word, Bool.false_eq_true, ↓reduceIte]
+    apply WP.spec_bind (roles.read_spec (key := 10#usize) (role := "expression")
+      all incoming rfl)
+    intro expr exprView
+    generalize n.atRole "expression" = expression at exprView ⊢
+    cases exprView with
+    | @some e t he =>
+      apply WP.spec_bind (operand.token_at_spec src x e.span.start env bytes kind)
+      intro mark ok
+      have start : e.span.start.val = t.span.start := congrArg Span.start he.span
+      dsimp only
+      rw [← start, ← ok]
+      cases mark with
+      | none => exact (WP.spec_ok _).mpr .none
+      | some span => exact method_check.report_spec (marks.emit_constraint_spec span _ rfl)
+    | none =>
+      by_cases on : frame.role = 19#usize
+      · have roleName := (role_eq hr).mp on
+        simp only [on, roleName, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte,
+          beq_self_eq_true]
+        apply WP.spec_bind (before_spec (find := ⟨frame.parent, span.start, decoded⟩)
+          all parent valid)
+        intro st totals
+        have finish := finish_spec (v := v) all incoming hp hdr.span st
+        change st.view = Full.Generics.before (specSource src) _ span.start.val _ _ at totals
+        rw [totals] at finish
+        have start : span.start.val = n.span.start := congrArg Span.start hp
+        rw [start] at finish
+        exact finish
+      · have off : role ≠ "typeParameters" := mt (role_eq hr).mpr on
+        simp only [bne, beq_eq_false_iff_ne.mpr on, beq_eq_false_iff_ne.mpr off, Bool.not_false,
+          Bool.false_eq_true, ↓reduceIte]
+        exact (WP.spec_ok _).mpr .none
 
 theorem check_generic_parameter_ready (all : Complete (specSource src) x)
     (incoming : At (specSource src) x h n)
@@ -99,7 +102,7 @@ theorem check_generic_parameter_ready (all : Complete (specSource src) x)
     change (projection (specSource src) x).Parent frame (Full.CheckCursor.path fs)[0]? at rel
     generalize (Full.CheckCursor.path fs)[0]? = answer at rel ⊢
     cases rel with
-    | none => exact (WP.spec_ok _).mpr .none
+    | none => exact (WP.spec_ok _).mpr Reports.none
     | @some b parent role atParent hr =>
       apply WP.spec_bind (all.header atParent)
       rintro _ ⟨owner, rfl, ownerHdr⟩

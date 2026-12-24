@@ -18,7 +18,8 @@ def Route.view : Route → Full.Angles.Route
 
 private theorem route_spec (tag : Tag) :
     route tag ⦃ r => r.view = Full.Angles.route tag.view ⦄ := by
-  cases tag <;> exact (WP.spec_ok _).mpr rfl
+  cases tag <;> simp only [route, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;>
+    exact (WP.spec_ok _).mpr rfl
 
 private theorem import_token_eq (k : token.TokenKind) :
     import_token k = ok (specTokenKind k == .kwImport) := by
@@ -95,7 +96,7 @@ theorem arguments_spec {info : Header} (all : Complete (specSource src) x)
     cases found with
     | none => exact (WP.spec_ok _).mpr rfl
     | some key =>
-      rw [import_tag_eq, key.tag, Std.bind_ok]
+      simp only [import_tag_eq, key.tag, Std.bind_ok]
       exact (WP.spec_ok _).mpr rfl
   | Call =>
     apply WP.spec_bind (roles.first_spec (key := 10#usize) (role := "expression") all incoming rfl)

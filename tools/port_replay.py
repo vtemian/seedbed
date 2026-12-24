@@ -98,8 +98,8 @@ def rewrite(name, text):
     text = text.replace("import SeedbedPython.Funs", "import Runtime")
     if name == "Proofs.Parser.MemoRow":
         start = text.index("  unfold action.widen")
-        end = text.index("def decodeSlot", start)
-        proof = "  simp only [action.widen, WP.spec_ok, U32.cast_Usize_val_eq]\n\n"
+        end = text.index("\n\n", start)
+        proof = "  simp only [action.widen, WP.spec_ok, U32.cast_Usize_val_eq]"
         text = text[:start] + proof + text[end:]
     if name in ("Proofs.Keywords", "Proofs.Lexical.Keywords"):
         text = text.replace(

@@ -24,6 +24,7 @@ import port_specialize
 
 ROOT = Path(__file__).resolve().parents[1]
 LEAN = ROOT / "lean"
+TYPESCRIPT = (("lean", "Spec", "TypeScript"), ("lean", "Proofs", "TypeScript"))
 PREFIXES = ("Proofs", "Spec")
 NATIVE = [
     "NativeAscii",
@@ -96,7 +97,8 @@ def proof_sources(root):
     )
     return {
         path.relative_to(root).as_posix(): digest(path)
-        for pattern in patterns for path in sorted(root.glob(pattern)) if path.is_file()
+        for pattern in patterns for path in sorted(root.glob(pattern))
+        if path.is_file() and path.relative_to(root).parts[:3] not in TYPESCRIPT
     }
 
 
@@ -111,8 +113,8 @@ def check_sources(expected):
 
 def modules():
     for prefix in PREFIXES:
-        for path in sorted((LEAN / prefix).rglob("*.lean")):
-            yield ".".join(path.relative_to(LEAN).with_suffix("").parts)
+        for module, _ in port_examples.python_modules(LEAN, prefix):
+            yield module
 
 
 def lexical_modules():

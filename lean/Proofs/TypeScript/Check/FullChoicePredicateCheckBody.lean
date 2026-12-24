@@ -28,7 +28,7 @@ private theorem subject_spec {o : Handle} {owner : Full.Node}
   | @some info v hdr =>
     apply WP.spec_bind (reserved_type_name.decoded_spec hdr src)
     intro decoded valid
-    simp only [Option.bind_some]
+    simp only [Option.bind_eq_bind, Option.bind_some]
     generalize v.decodedName (specSource src) = word at valid ⊢
     cases valid with
     | none => exact (WP.spec_ok _).mpr .none
@@ -62,14 +62,14 @@ theorem check_predicate_check_ready (all : Complete (specSource src) x)
       have named := type_path.role_eq hr 6#usize "type" rfl
       simp only [Option.bind_some, Full.Predicate.atParent, ↓reduceIte]
       by_cases good : frame.role = 6#usize
-      · simp only [good, named.mp good, bne, beq_self_eq_true, ne_eq, not_true_eq_false,
-          Bool.not_true, Bool.false_or, ↓reduceIte, valid_owner_eq, parent.tag, Std.bind_ok]
+      · simp only [good, named.mp good, bne, beq_self_eq_true,
+          Bool.not_true, Bool.false_or, valid_owner_eq, parent.tag, Std.bind_ok]
         cases Full.predicateOwner owner.kind
         · exact method_check.report_spec (marks.emit_placement_spec info.span _ hdr.span)
         · exact subject_spec all incoming atOwner
       · have bad := mt named.mpr good
-        simp only [good, bne, beq_eq_false_iff_ne.mpr bad, Bool.not_false, Bool.true_or,
-          ne_eq, not_false_eq_true, ↓reduceIte]
+        simp only [bne, beq_eq_false_iff_ne.mpr good, beq_eq_false_iff_ne.mpr bad, Bool.not_false,
+          Bool.true_or, ↓reduceIte]
         exact method_check.report_spec (marks.emit_placement_spec info.span _ hdr.span)
 
 theorem check_predicate_check_using {kind : parser.full.file.FileKind}
