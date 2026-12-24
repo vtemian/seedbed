@@ -64,7 +64,7 @@ theorem name_code {r : Role} {key : String} (hr : RoleRel r key) :
     change (r : Usize) = 4#usize
     scalar_tac
 
-private theorem identifier_tag_eq (t : Tag) :
+theorem identifier_tag_eq (t : Tag) :
     identifier_tag t = ok (t.view == .identifier) := by
   cases t <;> rfl
 

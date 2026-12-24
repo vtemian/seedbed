@@ -22,13 +22,13 @@ theorem optional_eq (t : Tag) : optional t = ok (t.view == .optionalType) := by
 theorem array_eq (t : Tag) : array t = ok (t.view == .arrayType) := by
   cases t <;> rfl
 
-private theorem grouped_eq (t : Tag) : grouped t = ok (t.view == .parenthesizedType) := by
+theorem grouped_eq (t : Tag) : grouped t = ok (t.view == .parenthesizedType) := by
   cases t <;> rfl
 
-private theorem operator_eq (t : Tag) : operator t = ok (t.view == .typeOperator) := by
+theorem operator_eq (t : Tag) : operator t = ok (t.view == .typeOperator) := by
   cases t <;> rfl
 
-private theorem readonly_token_eq (t : token.TokenKind) :
+theorem readonly_token_eq (t : token.TokenKind) :
     readonly_token t = ok (specTokenKind t == .kwReadonly) := by
   cases t <;> rfl
 
@@ -75,7 +75,7 @@ theorem eligible_spec (all : Complete src x) (node : At src x h n) (onlyRest : B
     rintro _ ⟨info, rfl, hdr⟩
     exact rest_member_spec all node hdr.tag
 
-private theorem token_value {v : Value} {k : TokenKind}
+theorem token_value {v : Value} {k : TokenKind}
     (val : DataRel src x v (.token (some k))) :
     ∃ word, v = .Token (some word) ∧ specTokenKind word = k := by
   generalize eq : Full.CheckView.Payload.token (some k) = payload at val

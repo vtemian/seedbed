@@ -25,7 +25,7 @@ private theorem restricted_spec (tag : Tag) (s : text.Span) :
        intro _ rel
        exact (WP.spec_ok _).mpr rel)
 
-private theorem placed_spec (a b : text.Span) :
+theorem placed_spec (a b : text.Span) :
     placed a b ⦃ r => r = (specSpan a == specSpan b) ⦄ := by
   rw [placed]
   split <;> apply (WP.spec_ok _).mpr <;> apply Bool.eq_iff_iff.mpr <;>

@@ -15,7 +15,7 @@ private theorem release_loop_eq (todo : Work) : release_loop todo = ok () := by
   | Visit h rest ih => rw [release_loop, ih]
   | Children h c b rest ih => rw [release_loop, ih]
 
-private theorem release_eq (todo : Work) : release todo = ok () := by
+theorem release_eq (todo : Work) : release todo = ok () := by
   rw [release, release_loop_eq]
 
 private def Finds (x : SourceFile) (todo : Work) (b : Bool) : Prop :=
