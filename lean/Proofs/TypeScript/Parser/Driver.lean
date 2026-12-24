@@ -1,5 +1,7 @@
 import Proofs.TypeScript.Parser.DriverIndexSignature
 import Proofs.TypeScript.Parser.DriverSignatureStart
+import Proofs.TypeScript.Parser.DriverClassBody
+import Proofs.TypeScript.Parser.DriverClassDefinition
 import Proofs.TypeScript.Parser.DriverClassElement
 import Proofs.TypeScript.Parser.DriverClassField
 import Proofs.TypeScript.Parser.DriverClassSpecial
@@ -339,6 +341,9 @@ private def beginRule (src : Slice U8) (s : full.Parser) (q : full.Request)
   | .property_declaration => do
     let k ← class_field.start s q
     ok (k, s)
+  | .class_body => class_body.start src s q
+  | .class_declaration => class_definition.declaration src s q
+  | .class_expression => class_definition.expression src s q
   | .class_element => do
     let k ← class_element.start q
     ok (k, s)
@@ -632,6 +637,9 @@ private theorem beginRule_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
   | property_declaration =>
     apply keep_parser (s := s) (entry := class_field.start s q)
     exact class_field.start_spec src s q ctx hm hc h h32 ih
+  | class_body => exact class_body.start_spec src s q ctx hm hc h h32 ih
+  | class_declaration => exact class_definition.declaration_spec src s q ctx hm hc h h32 ih
+  | class_expression => exact class_definition.expression_spec src s q ctx hm hc h h32 ih
   | class_element =>
     apply keep_parser (s := s) (entry := class_element.start q)
     exact class_element.start_spec src s q ctx hm hc h h32 ih
