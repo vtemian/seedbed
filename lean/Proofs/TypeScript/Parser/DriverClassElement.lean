@@ -83,11 +83,18 @@ private theorem grouped (src : Slice U8) (s : full.Parser) (q : full.Request) (c
 private theorem keep (t : full.Parser) (q : full.Request) (r : Reply)
     (hne : r ≠ .Err (.Parse .Miss)) : after_empty t q r = ok (.Done r) := by
   cases r with
-  | Ok => rfl
+  | Ok => simp [after_empty]
   | Err err =>
     cases err with
-    | Pending => rfl
-    | Parse e => cases e <;> first | rfl | exact False.elim (hne rfl)
+    | Pending => simp [after_empty]
+    | Parse e =>
+      cases e
+      case Miss => contradiction
+      all_goals simp [after_empty]
+
+private theorem miss_eq (t : full.Parser) (q : full.Request) :
+    after_empty t q (.Err (.Parse .Miss)) = groups.begin ⟨t.log.live, q, .ClassElement⟩ := by
+  simp [after_empty, trace.Trace.checkpoint]
 
 theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : Initial.Context)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -107,10 +114,9 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (ctx : 
   by_cases miss : r = .Err (.Parse .Miss)
   · subst r
     obtain ⟨ext, same, absent⟩ := post
-    simp only [after_empty, trace.Trace.checkpoint, Std.bind_ok, absent, Initial.markReply,
-      Initial.choiceReply]
-    apply WP.spec_mono (grouped src t q ctx (hm.trans (congrArg specMode ext.1.symm))
-      hc ext.2.1 h32 ih)
+    rw [miss_eq, absent, Initial.markReply, Initial.choiceReply]
+    refine WP.spec_mono (grouped src t q ctx (hm.trans (congrArg specMode ext.1.symm))
+      hc ext.2.1 h32 ih) ?_
     rintro ⟨k, out⟩ delivered
     exact delivered.mono fun _ _ result => dispatch.StagePost.retry ext same result
   · simp only [keep t q r miss, Std.bind_ok, WP.spec_ok]

@@ -120,15 +120,15 @@ theorem child_eq (phase : Phase) (p : Plan) : child p.q phase = ok (phase.input 
   have q : p.q = ⟨p.q.pos, p.q.depth, full.project p.ctx⟩ := by rw [← p.context]
   unfold Phase.input
   rw [q]
-  cases phase <;> simp only [child, Std.bind_ok, Phase.scope, full.project,
-    Initial.Context.enter, Initial.ContextFlags.enter] <;>
-    cases p.ctx.flags.classMember <;> cases p.ctx.flags.ambient <;> rfl
+  cases phase <;> cases hc : p.ctx.flags.classMember <;> cases ha : p.ctx.flags.ambient <;>
+    simp [child, Phase.scope, full.project, Initial.Context.enter, Initial.ContextFlags.enter,
+      hc, ha, full.projectClass]
 
 theorem last_eq (p : Plan) : last p.q = ok (Phase.next p) := by
   simp only [last, Phase.next, p.context, full.project]
   cases p.ctx.flags.classMember with
   | none => rfl
-  | some f => simp only [Option.any_some, Option.map_some, full.projectClass]; cases f.accessor <;> rfl
+  | some f => by_cases h : f.accessor = true <;> simp [h, full.projectClass]
 
 theorem request_eq (phase : Phase) (p : Plan) :
     request p.q p.front phase =
