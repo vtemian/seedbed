@@ -2022,6 +2022,17 @@ macro_rules! project_node {
             $(full::Kind::$leaf => Ok((stringify!($leaf), String::new())),)*
             $(full::Kind::$expr(id) => expression_fields($src, $state, stringify!($expr), id),)*
             $(full::Kind::$list(ref xs) => elements_fields($src, $state, stringify!($list), xs),)*
+            full::Kind::ModuleDeclaration { .. } => module_fields($src, $state, $node),
+            full::Kind::ModuleBlock(ref items) => {
+                let statements = items_json($src, $state, items)?;
+                Ok(("ModuleBlock", format!(r#"["statements",{statements}]"#)))
+            }
+            full::Kind::ModifiedDeclaration(ref mods, id, ambient) =>
+                modified_declaration($src, $state, mods, id, ambient),
+            full::Kind::ExportAssignment(..) | full::Kind::ExternalModuleReference(..)
+            | full::Kind::ImportEqualsDeclaration(..) | full::Kind::ImportDeclaration(..)
+            | full::Kind::ExportDeclaration(..) => static_module_fields($src, $state, $node),
+            full::Kind::NamespaceExportDeclaration(id) => namespace_declaration($src, $state, id),
             $($arms)*
         }
     };
@@ -2267,11 +2278,6 @@ fn node_fields(
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
     project_node!(src, state, node,
-        full::Kind::ModuleDeclaration { .. } => module_fields(src, state, node),
-        full::Kind::ModuleBlock(ref items) => {
-            let statements = items_json(src, state, items)?;
-            Ok(("ModuleBlock", format!(r#"["statements",{statements}]"#)))
-        }
         full::Kind::Identifier => Ok(("Identifier", escaped_text(src, node.span)?)),
         full::Kind::PrivateIdentifier => Ok(("PrivateIdentifier", escaped_text(src, node.span)?)),
         full::Kind::MissingTypeReference => Ok(("TypeReference", missing_type(node)?)),
@@ -2296,8 +2302,6 @@ fn node_fields(
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child),
         BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right),
         full::Kind::ConditionalExpression(..) | full::Kind::ConditionalType(..) => conditional_fields(src, state, &node.kind),
-        full::Kind::ModifiedDeclaration(ref mods, id, ambient) =>
-            modified_declaration(src, state, mods, id, ambient),
         full::Kind::ModifiedTypeMember(..) | full::Kind::IndexSignature(..)
         | full::Kind::MethodSignature(..) | full::Kind::PropertySignature(..)
         | full::Kind::GetAccessor(..) | full::Kind::SetAccessor(..) => member_fields(src, state, &node.kind),
@@ -2350,10 +2354,6 @@ fn node_fields(
         | full::Kind::TemplateSpan(..) | full::Kind::TemplateLiteralType(..)
         | full::Kind::TemplateLiteralTypeSpan(..) | full::Kind::LiteralType(_)
         | full::Kind::RegularExpressionLiteral => literal_fields(src, state, node),
-        full::Kind::ExportAssignment(..) | full::Kind::ExternalModuleReference(..)
-        | full::Kind::ImportEqualsDeclaration(..) | full::Kind::ImportDeclaration(..)
-        | full::Kind::ExportDeclaration(..) => static_module_fields(src, state, node),
-        full::Kind::NamespaceExportDeclaration(id) => namespace_declaration(src, state, id),
         full::Kind::ImportSpecifier { .. } | full::Kind::ExportSpecifier { .. } => specifier_fields(src, state, &node.kind),
         full::Kind::TypeLiteral(_)
         | full::Kind::IntersectionType(_) | full::Kind::UnionType(_) => type_list_fields(src, state, &node.kind),
@@ -2437,6 +2437,32 @@ fn statement_rule(name: &str) -> io::Result<NodeRule> {
     })
 }
 
+fn module_rule(name: &str) -> io::Result<NodeRule> {
+    Ok(match name {
+        "assert_clause" => NodeRule::AssertClause,
+        "module_attributes" => NodeRule::ModuleAttributes,
+        "module_specifier" => NodeRule::ModuleSpecifier,
+        "export_assignment" => NodeRule::ExportAssignment,
+        "export_default" => NodeRule::ExportDefault,
+        "external_module_reference" => NodeRule::ExternalModuleReference,
+        "module_reference" => NodeRule::ModuleReference,
+        "import_equals_declaration" => NodeRule::ImportEqualsDeclaration,
+        "import_declaration" => NodeRule::ImportDeclaration,
+        "export_declaration" => NodeRule::ExportDeclaration,
+        "attribute_entry" => NodeRule::AttributeEntry,
+        "import_attributes" => NodeRule::ImportAttributes,
+        "import_type_attributes" => NodeRule::ImportTypeAttributes,
+        "import_type_body" => NodeRule::ImportTypeBody,
+        "import_type" => NodeRule::ImportType,
+        "module_declaration" => NodeRule::ModuleDeclaration,
+        "namespace_body" => NodeRule::NamespaceBody,
+        "ambient_module" => NodeRule::AmbientModule,
+        "global_augmentation" => NodeRule::GlobalAugmentation,
+        "module_block" => NodeRule::ModuleBlock,
+        _ => statement_rule(name)?,
+    })
+}
+
 fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
     let (name, depth) = match name.strip_suffix("_shallow") {
         Some(base) => (base, 1),
@@ -2468,21 +2494,6 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "return_annotation" => NodeRule::ReturnAnnotation,
         "signature_return" => NodeRule::SignatureReturn,
         "type_or_predicate" => NodeRule::TypeOrPredicate,
-        "assert_clause" => NodeRule::AssertClause,
-        "module_attributes" => NodeRule::ModuleAttributes,
-        "module_specifier" => NodeRule::ModuleSpecifier,
-        "export_assignment" => NodeRule::ExportAssignment,
-        "export_default" => NodeRule::ExportDefault,
-        "external_module_reference" => NodeRule::ExternalModuleReference,
-        "module_reference" => NodeRule::ModuleReference,
-        "import_equals_declaration" => NodeRule::ImportEqualsDeclaration,
-        "import_declaration" => NodeRule::ImportDeclaration,
-        "export_declaration" => NodeRule::ExportDeclaration,
-        "attribute_entry" => NodeRule::AttributeEntry,
-        "import_attributes" => NodeRule::ImportAttributes,
-        "import_type_attributes" => NodeRule::ImportTypeAttributes,
-        "import_type_body" => NodeRule::ImportTypeBody,
-        "import_type" => NodeRule::ImportType,
         "type_predicate" => NodeRule::TypePredicate,
         "asserts_predicate" => NodeRule::AssertsPredicate,
         "mapped_type" => NodeRule::MappedType,
@@ -2514,11 +2525,6 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "class_declaration" => NodeRule::ClassDeclaration,
         "class_expression" => NodeRule::ClassExpression,
         "interface_declaration" => NodeRule::InterfaceDeclaration,
-        "module_declaration" => NodeRule::ModuleDeclaration,
-        "namespace_body" => NodeRule::NamespaceBody,
-        "ambient_module" => NodeRule::AmbientModule,
-        "global_augmentation" => NodeRule::GlobalAugmentation,
-        "module_block" => NodeRule::ModuleBlock,
         "enum_declaration" => NodeRule::EnumDeclaration,
         "enum_member" => NodeRule::EnumMember,
         "infer_type" => NodeRule::InferType,
@@ -2542,7 +2548,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "conditional_expression" => NodeRule::ConditionalExpression,
         "conditional_type" => NodeRule::ConditionalType,
         "type" => NodeRule::Type,
-        _ => statement_rule(name)?,
+        _ => module_rule(name)?,
     };
     Ok((rule, depth))
 }
