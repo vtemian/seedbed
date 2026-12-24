@@ -1041,6 +1041,9 @@ export function nonArraySyntax(parser) {
   const cases = nonArrayCases(parser.get('parseNonArrayType'))
   declarationNames(parser)
   const check = (name, body) => checkProduction(parser, name, '', body)
+  checkProduction(parser, 'parseOptionalToken', 't', `
+    if (token() === t) { return parseTokenNode(); }
+    return void 0;`)
   check('parseTokenNode', `
     const pos = getNodePos();
     const kind = token();

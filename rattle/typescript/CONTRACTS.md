@@ -108,6 +108,27 @@ links above. A gap can include a separate proof with a different signature. Stat
 alone cannot establish equivalence to TypeScript. The file entry currently has this path to a gap
 in the inventory — `parseSourceFileWorker`.
 
+## Terminal helper proofs
+
+[TerminalEvidence](specs/TerminalEvidence.antt) covers 11 reachable helpers.
+The table states the result proved for each helper. The production counts above exclude these
+separate results. Token spans use significant bytes. Node flags, trivia ownership and compiler
+error recovery are outside this comparison. Lookahead uses the supplied context flags.
+
+| Compiler helper | Rattle entry | Verified behavior |
+| --- | --- | --- |
+| `token` | `Parser.kind` | current token kind and scanner range at a valid cursor |
+| `parseTokenNode` | `Parser.leaf` | leaf kind, span and following token kind |
+| `parseOptionalToken` | `Parser.take` | matched leaf or unchanged parser |
+| `parseOptional` | `Parser.eat` | unique parser and Boolean result with no leaf |
+| `canParseSemicolon` | `Parser.semi` | success exactly when explicit or insertable |
+| `tryParseSemicolon` | `Parser.semi` | success and cursor change before diagnostic recovery |
+| `parseSemicolon` | `Parser.semi` | unique result including the first error |
+| `reScanLessThanToken` | `Parser.split_less` | new token kind and end at a valid cursor |
+| `isStartOfMappedType` | `mapped`, `mapped_key` | unique decision with signed readonly and contextual key |
+| `isIdentifier2` | `context_name` | identifier decision on scanner tokens under supplied context flags |
+| `nextTokenIsIdentifierOrKeywordOnSameLine` | `peek_same_line` | same-line test after one scan |
+
 ## Compiler list calls
 
 The [extractor](compiler.mjs) finds 30 direct calls in 23 contexts. It checks that ordinary

@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { compilerGraph, compilerRules, listSites, parserFunctions, productionEvidence } from './compiler.mjs'
-import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, growth, inventory, listInventory, replay } from './rules.mjs'
+import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, terminalInventory, growth, inventory, listInventory, replay } from './rules.mjs'
 
 function files(dir, suffix) {
   return readdirSync(dir, { withFileTypes: true })
@@ -59,6 +59,7 @@ const parser = parserFunctions()
 const lists = listInventory(listSites(parser))
 const evidence = productionEvidence(parser)
 const links = evidenceInventory(graph, evidence)
+const terminals = terminalInventory(graph)
 const sites = [...graph.values()].flat()
 const pairs = [...graph.values()].reduce((n, refs) => n + new Set(refs.map(s => s.target)).size, 0)
 const pathToGap = name => links.missing.get(name)?.map(quote).join(' → ') ?? 'None'
@@ -128,6 +129,15 @@ const report = [
   'links above. A gap can include a separate proof with a different signature. Static references',
   'alone cannot establish equivalence to TypeScript. The file entry currently has this path to a gap',
   'in the inventory — ' + pathToGap('parseSourceFileWorker') + '.', '',
+  '## Terminal helper proofs', '',
+  '[TerminalEvidence](specs/TerminalEvidence.antt) covers ' + terminals.size + ' reachable helpers.',
+  'The table states the result proved for each helper. The production counts above exclude these',
+  'separate results. Token spans use significant bytes. Node flags, trivia ownership and compiler',
+  'error recovery are outside this comparison. Lookahead uses the supplied context flags.', '',
+  '| Compiler helper | Rattle entry | Verified behavior |', '| --- | --- | --- |',
+  ...[...terminals].map(([name, [target, scope]]) =>
+    '| ' + quote(name) + ' | ' + target.split(',').map(quote).join(', ') + ' | ' + scope + ' |'),
+  '',
   '## Compiler list calls', '',
   'The [extractor](compiler.mjs) finds ' + lists.length + ' direct calls in ' +
     new Set(lists.map(site => site.context)).size + ' contexts. It checks that ordinary',

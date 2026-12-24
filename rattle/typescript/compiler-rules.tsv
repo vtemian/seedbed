@@ -150,7 +150,7 @@ parseObjectLiteralExpression	mapped	parse_primary,items	-
 parseObjectTypeMembers	mapped	parse_type_body,parse_members	-
 parseOptional	support	-	Parser.eat
 parseOptionalBindingIdentifier	mapped	parse_function,parse_class	-
-parseOptionalToken	support	-	Parser.emit or Parser.eat
+parseOptionalToken	support	-	Parser.take
 parseParameter	mapped	parse_parameter	-
 parseParameterForSpeculation	partial	arrow_start,arrow_signature,parse_parameters,parse_parameter	Failed parameter tails can roll back an ambiguous arrow that the compiler recovers
 parseParameterWorker	partial	parse_parameter	Parameter errors stop the list before compiler recovery
@@ -195,7 +195,7 @@ parseTemplateTypeSpans	mapped	parse_template_type	-
 parseThisTypeNode	mapped	parse_base,parse_assertion	-
 parseThisTypePredicate	mapped	parse_base	-
 parseThrowStatement	mapped	parse_jump	-
-parseTokenNode	support	-	Parser.emit
+parseTokenNode	support	-	Parser.leaf
 parseTryStatement	mapped	parse_try	-
 parseTupleElementNameOrTupleElementType	mapped	parse_tuple_member	-
 parseTupleElementType	mapped	parse_tuple_type	-
@@ -241,6 +241,6 @@ tryParseImportAttributes	mapped	parse_module_source	-
 tryParseImportClause	mapped	import_clause	-
 tryParseModifier	mapped	scan_modifiers,parse_modifiers	-
 tryParseParenthesizedArrowFunctionExpression	mapped	arrow_start,arrow_signature,try_arrow	-
-tryParseSemicolon	support	-	Parser.semi and insert_semicolon
+tryParseSemicolon	support	-	Parser.semi
 tryParseTypeArguments	mapped	parse_type_arguments	-
 tryReparseOptionalChain	partial	parse_chain	Checks optional receivers, omits compiler node flags

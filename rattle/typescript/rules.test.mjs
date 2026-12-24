@@ -4,7 +4,7 @@ import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
 import { atomicTypes, awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
-import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
+import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, terminalInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
 const file = table.split('\n').find(row => row.startsWith('file\t'))
@@ -421,6 +421,7 @@ test('non-array alternatives require the compiler guards, lookahead and child ar
   assert.throws(() => change(main, '!scanner2', 'scanner2'), /non-array/)
   assert.throws(() => change(main, 'parseThisTypePredicate(thisKeyword)', 'parseThisTypePredicate()'), /non-array/)
   assert.throws(() => change('parseKeywordAndNoDot', '===', '!=='), /parseKeywordAndNoDot/)
+  assert.throws(() => change('parseOptionalToken', 'return parseTokenNode()', 'return nextToken()'), /parseOptionalToken/)
   assert.throws(() => change('parseTokenNode', 'factoryCreateToken(kind)', 'factoryCreateToken(token())'),
     /parseTokenNode/)
   assert.throws(() => change('isStartOfTypeOfImportType', 'nextToken();', ''), /isStartOfTypeOfImportType/)
@@ -1348,6 +1349,23 @@ test('the compiler inventory follows callbacks and source file reparsing', () =>
   for (const name of ['parseIsolatedEntityName2', 'parseJsonText2', 'parseTokenNodeJSDoc']) {
     assert.ok(!rules.includes(name), name)
   }
+})
+
+test('terminal projections require the matching methods, compiler helpers and lookahead clauses', () => {
+  const graph = compilerGraph()
+  const helpers = terminalInventory(graph)
+  assert.equal(helpers.size, 11)
+  assert.equal(helpers.get('parseOptionalToken')[0], 'Parser.take')
+  const change = (pattern, replacement) => () => terminalInventory(graph, path =>
+    readFileSync(path, 'utf8').replace(pattern, replacement))
+  assert.throws(change('pub mod TerminalEvidence', ''), /Missing terminal evidence/)
+  assert.throws(change('pub reScanLessThanToken :', ''), /Missing terminal proof reScanLessThanToken/)
+  assert.throws(change('Parser.take', 'Parser.eat'), /Changed terminal mapping parseOptionalToken/)
+  assert.throws(change('fn mapped_key(', 'fn other('), /Missing total entry point mapped_key/)
+  assert.throws(change('atom_test.Context p.now k result', 'atom_test.Context p.now 80 result'), /context_name decision/)
+  assert.throws(change('atom_test.Peek p.now result', 'atom_test.Peek p.now 80'), /peek_same_line decision/)
+  graph.delete('token')
+  assert.throws(() => terminalInventory(graph), /Unreachable terminal token/)
 })
 
 test('typed production evidence requires the exact linked implementation clauses', () => {

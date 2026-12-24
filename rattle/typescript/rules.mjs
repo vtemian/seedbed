@@ -313,7 +313,7 @@ function requireContract(name, source, expected, requires = '', visibility = 'pu
   if (found.length !== 1 || !found[0][0].startsWith(prefix)) {
     throw Error('Missing total entry point ' + name)
   }
-  if (signature && found[0][0].split('\n')[1] !== 'fn ' + name + signature) {
+  if (signature && found[0][0].split('\n')[1] !== prefix.split('\n')[1] + name + signature) {
     throw Error('Changed parser method ' + name)
   }
   const head = found[0][2].replace(/\b(\w+)\./g,
@@ -393,6 +393,50 @@ export function evidenceInventory(graph, evidence, load = read) {
   }
   const missing = missingDependencies(graph, local)
   return { local, missing, closed: new Set([...local].filter(name => !missing.has(name))) }
+}
+
+const terminals = {
+  token: ['Parser.kind', 'current token kind and scanner range at a valid cursor'],
+  parseTokenNode: ['Parser.leaf', 'leaf kind, span and following token kind'],
+  parseOptionalToken: ['Parser.take', 'matched leaf or unchanged parser'],
+  parseOptional: ['Parser.eat', 'unique parser and Boolean result with no leaf'],
+  canParseSemicolon: ['Parser.semi', 'success exactly when explicit or insertable'],
+  tryParseSemicolon: ['Parser.semi', 'success and cursor change before diagnostic recovery'],
+  parseSemicolon: ['Parser.semi', 'unique result including the first error'],
+  reScanLessThanToken: ['Parser.split_less', 'new token kind and end at a valid cursor'],
+  isStartOfMappedType: ['mapped,mapped_key', 'unique decision with signed readonly and contextual key'],
+  isIdentifier2: ['context_name', 'identifier decision on scanner tokens under supplied context flags'],
+  nextTokenIsIdentifierOrKeywordOnSameLine: ['peek_same_line', 'same-line test after one scan']
+}
+
+export function terminalInventory(graph, load = read) {
+  parserMethods(load)
+  const types = load('src/parser/types.rt').split('#[cfg(test)]')[0]
+  requireContract('mapped', types, {
+    prediction: 'Prediction.Mapped p.now result', decision: 'MappedDecision.Test p.now result'
+  }, '', '', '(p: &Parser) -> bool')
+  requireContract('mapped_key', types, {
+    prediction: 'Prediction.MappedKey p.now bracket result', decision: 'MappedDecision.Key p.now bracket result'
+  }, '', '', '(p: &Parser, bracket: Token) -> bool')
+  requireContract('context_name', types, {
+    prediction: '(result ≡ true) ↔ Prediction.ContextName p.now k', decision: 'AtomDecision.Context p.now k result'
+  }, '', 'pub(super)', '(p: &Parser, k: usize) -> bool')
+  requireContract('peek_same_line', types, {
+    prediction: 'Types.SameLine p.now result', decision: 'AtomDecision.Peek p.now result'
+  }, '', 'pub(super)', '(p: &Parser) -> usize')
+  if (!/^pub mod TerminalEvidence$/m.test(load('specs/Lib.antt'))) throw Error('Missing terminal evidence')
+  const proofs = load('specs/TerminalEvidence.antt')
+  const inventory = load('compiler-rules.tsv').trimEnd().split('\n')
+  for (const [name, [target]] of Object.entries(terminals)) {
+    if (!graph.has(name)) throw Error('Unreachable terminal ' + name)
+    const rows = inventory.filter(row => row.startsWith(name + '\t'))
+    const support = /^(?:parse|tryParse|reparse|tryReparse)/.test(name)
+    if (support ? rows.length !== 1 || rows[0] !== [name, 'support', '-', target].join('\t') : rows.length) {
+      throw Error('Changed terminal mapping ' + name)
+    }
+    if (!proofs.includes('\npub ' + name + ' :')) throw Error('Missing terminal proof ' + name)
+  }
+  return new Map(Object.entries(terminals))
 }
 
 export function missingDependencies(graph, local) {
