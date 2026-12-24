@@ -95,19 +95,19 @@ theorem accepts_eq (l : Level) (k : token.TokenKind) (ctx : Initial.Context) :
     simp only [Bool.false_eq_true, ↓reduceIte] <;>
     first | exact accepts_single rfl | rfl
 
-variable {src : Source} {d pos : Nat} {ctx : Initial.Context}
+variable {src : Full.Read.Input} {d pos : Nat} {ctx : Initial.Context}
   {s t : full.Parser} {v : Reply}
 
 theorem post_operand (l : Level) :
     dispatch.StagePost (EntryRel src pos (rule.decode (.Node l.operand))) s v t
-      (Initial.run (Full.incremental Full.driverRules) src d (rule.decode (.Node l.operand)) ctx pos) →
+      (Full.Read.run (Full.incremental Full.driverRules) src d (rule.decode (.Node l.operand)) ctx pos) →
     dispatch.StagePost (dispatch.CursorValue src pos) s v t (nodeRun src d l.operand ctx pos) := by
   intro result
   cases l <;> first | exact result | exact dispatch.StagePost.cursor result pos
 
 theorem post_level (l : Level) :
     dispatch.StagePost (EntryRel src pos (rule.decode (.Node l.rule))) s v t
-      (Initial.run (Full.incremental Full.driverRules) src d (rule.decode (.Node l.rule)) ctx pos) ↔
+      (Full.Read.run (Full.incremental Full.driverRules) src d (rule.decode (.Node l.rule)) ctx pos) ↔
     dispatch.StagePost (dispatch.CursorValue src pos) s v t (nodeRun src d l.rule ctx pos) := by
   cases l <;> rfl
 

@@ -14,7 +14,7 @@ private def assertionNode (kind : Full.Assertion) (left value : full.NodeId) : f
   | .asType => .AsExpression left value
   | .satisfies => .SatisfiesExpression left value
 
-private theorem cast_eq (src : Slice U8) (s : full.Parser) (head : Head) (left : full.Parsed)
+private theorem cast_eq (src : reader.Input) (s : full.Parser) (head : Head) (left : full.Parsed)
     (kind : Full.Assertion) (pos : Usize) (x : dispatch.Value) (p : cursor.Read)
     (unpacked : cursor.unpack x = ok (some p)) :
     binary.cast src s ⟨head, left, encodeAssertion kind, pos⟩ (.Ok x) = (do
@@ -49,26 +49,26 @@ private theorem push_assertion_spec {src : Source} {s : full.Parser}
     cases kind <;> simp only [assertionNode, lm, rm, Full.Assertion.build, ls, rs] <;> rfl
   · cases kind <;> rw [Full.Assertion.build, ls, rs] <;> rfl
 
-theorem cast_hit (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+theorem cast_hit (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (left : full.Parsed) (a : Full.Node) (kind : Full.Assertion) (pos : Usize)
     (x : dispatch.Value) (p : cursor.Read) (ty : Full.Node) (trace : Initial.Derivation)
     (start depth outer : Nat) (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src depth)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
-    (ext : full.Extends s t) (rel : full.NodeRel (specSource src) t left a left.span.stop.val)
+    (ext : full.Extends s t) (rel : full.NodeRel src.spec t left a left.span.stop.val)
     (unpacked : cursor.unpack x = ok (some p))
-    (rhs : p.Valid (specSource src) pos.val t ty p.stop.val)
+    (rhs : p.Valid src.spec pos.val t ty p.stop.val)
     (lo : left.span.start.val ≤ p.node.span.stop.val) (root : start ≤ pos.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ trace.tokens)
-    (main : (specSource src).length - p.stop.val < outer)
+    (main : src.spec.bytes.length - p.stop.val < outer)
     (nextTail : OuterTail src s head ctx start depth outer) :
     binary.cast src t ⟨head, left, encodeAssertion kind, pos⟩ (.Ok x) ⦃ next u =>
       Delivers src (depth + 1) (cursorPost src start s (Initial.prependReply trace
-        (Full.afterTypeRest (specSource src) ctx
-          (Initial.run (Full.incremental Full.driverRules) (specSource src) depth)
-          (kind.build ctx a ty) p.stop.val ((specSource src).length - p.stop.val + 1)
-          (fun v q => Full.operatorRest (specSource src) ctx depth (head.level.ops ctx)
-            (nodeRun (specSource src) depth head.level.operand ctx) v q outer)))) next u ⦄ := by
+        (Full.afterTypeRest src.spec ctx
+          (Full.Read.run (Full.incremental Full.driverRules) src.spec depth)
+          (kind.build ctx a ty) p.stop.val (src.spec.bytes.length - p.stop.val + 1)
+          (fun v q => Full.operatorRest src.spec ctx depth (head.level.ops ctx)
+            (nodeRun src.spec depth head.level.operand ctx) v q outer)))) next u ⦄ := by
   rw [cast_eq _ _ _ _ _ _ _ _ unpacked, hc]
   step with push_assertion_spec ctx kind ext.2.1 h32 rel rhs.node_rel lo
     as ⟨r, out, bigger, same, built⟩
@@ -76,7 +76,7 @@ theorem cast_hit (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initi
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨ext.trans bigger, Or.inl size⟩
   exact after_type_spec src s out head ctx ⟨node, p.stop⟩ (kind.build ctx a ty) trace start
-    depth outer ((specSource src).length - p.stop.val + 1) h h32 ih hm hc hd saved
+    depth outer (src.spec.bytes.length - p.stop.val + 1) h h32 ih hm hc hd saved
     (ext.trans bigger) (rhs.replace root valid) (by rw [same, ht]) (Nat.lt_succ_self _)
     main nextTail
 

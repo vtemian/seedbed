@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.DriverScan
 import Proofs.TypeScript.Parser.DriverPublish
 import Spec.TypeScript.Full.AssignmentOperator
 open Aeneas Aeneas.Std Result
@@ -8,9 +9,9 @@ open Spec.TypeScript
 
 variable {src : Source} {s : full.Parser}
 
-theorem record_operator_spec (ctx : Initial.Context) (op : Full.BinaryOp)
+theorem record_operator_spec {src : Full.Read.Input} (ctx : Initial.Context) (op : Full.BinaryOp)
     {pos : Nat} {x : token.Token} (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (scan : Initial.scan src pos .normal ctx.mode = .ok (specToken x))
+    (scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok (specToken x))
     (kind : specTokenKind x.kind = op.token) :
     primary.record s (full.project ctx) x (.Operator x.kind) ⦃ r out =>
       full.NodePost src s r out
@@ -18,7 +19,7 @@ theorem record_operator_spec (ctx : Initial.Context) (op : Full.BinaryOp)
   have found : Full.BinaryOp.all.find? (fun y => specTokenKind x.kind == y.token) = some op :=
     (Full.findToken_some Full.BinaryOp.distinct.1).mpr ⟨Full.BinaryOp.complete _, kind⟩
   refine primary.record_spec (v := op.node ctx (specSpan x.span)) h h32 ?_ rfl
-  rw [full.decodeNode, ite_eq_left (primary.scanned_bounds (x := x) scan)]
+  rw [full.decodeNode, ite_eq_left (reader.scanned_bounds (x := x) scan)]
   simp only [found]
   rfl
 

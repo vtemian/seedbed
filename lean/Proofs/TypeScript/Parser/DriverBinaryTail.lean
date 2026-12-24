@@ -7,26 +7,26 @@ namespace seedbed_typescript.parser.driver.binary
 
 open Spec.TypeScript
 
-theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
+theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (left : cursor.Read) (a : Full.Node) (first : Initial.Derivation)
     (start depth fuel : Nat) (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src depth)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (hd : head.depth.val = depth) (saved : head.saved = s.log.live)
-    (ext : full.Extends s t) (rel : left.Valid (specSource src) start t a left.stop.val)
+    (ext : full.Extends s t) (rel : left.Valid src.spec start t a left.stop.val)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
-    (bound : (specSource src).length - left.stop.val < fuel) :
+    (bound : src.spec.bytes.length - left.stop.val < fuel) :
     tail src t head left ⦃ next u => Delivers src (depth + 1) (cursorPost src start s
-      (Initial.prependReply first (Full.operatorRest (specSource src) ctx depth (head.level.ops ctx)
-        (nodeRun (specSource src) depth head.level.operand ctx) a left.stop.val fuel))) next u ⦄ := by
+      (Initial.prependReply first (Full.operatorRest src.spec ctx depth (head.level.ops ctx)
+        (nodeRun src.spec depth head.level.operand ctx) a left.stop.val fuel))) next u ⦄ := by
   induction fuel generalizing t left a first with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel recur =>
     have mode := hm.trans (congrArg specMode ext.1.symm)
-    have progress : Full.ArrayProgress (specSource src)
-        (nodeRun (specSource src) depth head.level.operand ctx) := operand_progress head.level
+    have progress : Full.ArrayProgress src.spec
+        (nodeRun src.spec depth head.level.operand ctx) := operand_progress head.level
     rw [Full.operatorRest_succ progress]
     unfold tail
-    apply WP.spec_bind (scanner.scan_correct src left.stop .Normal t.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src left.stop .Normal t.mode)
     intro item hs
     simp only [specGoal, ← mode] at hs
     rw [← hs]
@@ -36,7 +36,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
       apply Delivers.done
       exact ⟨ext, rfl⟩
     | Ok x =>
-      have scan : Initial.scan (specSource src) left.stop.val .normal ctx.mode =
+      have scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes left.stop.val .normal =
           .ok (specToken x) := hs.symm
       have allowed : head.context.allow_in = ctx.flags.allowIn := by rw [hc]; rfl
       simp only [specScan, allowed, accepts_eq _ _ ctx, Std.bind_ok,
@@ -77,7 +77,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
           apply Delivers.call (Nat.lt_succ_of_le hd.le)
             (ih u q (.Node head.level.operand) ctx hd mode' (by cases head.level <;> rfl) more.2.1)
           intro result out stage
-          have child := (post_operand (src := specSource src) (ctx := ctx)
+          have child := (post_operand (src := src.spec) (ctx := ctx)
             (d := head.depth.val) (pos := operator.span.stop.val) head.level) stage
           rw [hd, ← opRel.1] at child
           simp only [show (specToken x).span.stop = x.span.stop.val by rfl]
@@ -107,8 +107,9 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
               all_goals rw [reply]; rfl
           | Ok value =>
             obtain ⟨v, _, tr, hit, ok, tokens⟩ := reply
-            have remaining := Full.binaryOperator_remaining progress bound scan selected hit
-            have scanLe := (Initial.scan_valid scan).1.1.bounds.1
+            have remaining := Full.binaryOperator_remaining (src := src.spec)
+              progress bound scan selected hit
+            have scanLe := (reader.scan_valid scan).1.1.bounds.1
             obtain ⟨p, unpacked, rhs⟩ := cursor.unpack_spec ok (nodeRun_le hit)
             have lo := rel.start_le.trans (scanLe.trans rhs.lo)
             have root := (rel.lo.trans rel.gap).trans scanLe
