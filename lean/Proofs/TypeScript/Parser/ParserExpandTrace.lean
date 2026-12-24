@@ -90,9 +90,9 @@ theorem expand_spec (src : Slice U8) (m : token.Mode) (base s : trace.Trace)
     rw [← logical, ← trace.Trace.entries_length h, List.drop_left]
   obtain ⟨replays, append⟩ := trace.Trace.observed_expansion logical seen stable
   apply WP.spec_mono (expand_loop_spec src m s base.live hs le (by rw [rest]; exact replays))
-  rintro ⟨r, out⟩ ⟨valid, prefix, done⟩
-  rw [fixed] at prefix
-  refine ⟨valid, prefix, ?_⟩
+  rintro ⟨r, out⟩ ⟨valid, prior, done⟩
+  rw [fixed] at prior
+  refine ⟨valid, prior, ?_⟩
   rw [trace.Trace.observed_eq fixed, rest, append] at done
   exact done
 

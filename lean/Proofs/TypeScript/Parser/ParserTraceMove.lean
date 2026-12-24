@@ -6,8 +6,8 @@ namespace seedbed_typescript.trace
 theorem take_slot_spec (x : Slot) :
     take_slot x ⦃ y _after => y = x ⦄ := by
   rw [take_slot, take_token]
-  simp only [Std.bind_ok, WP.spec_ok]
-  rfl
+  simp only [Std.bind_ok, core.mem.replace]
+  exact (WP.spec_ok _).mpr rfl
 
 theorem after_set {α : Type} (xs : List α) (i : Nat) (x : α) :
     (xs.set i x).drop (i + 1) = xs.drop (i + 1) := by

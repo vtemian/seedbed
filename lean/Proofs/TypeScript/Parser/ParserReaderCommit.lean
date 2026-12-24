@@ -37,8 +37,9 @@ theorem Packet.commit_spec {src : Source} {m : Mode} (p : Packet) (log : trace.T
       p.spec.star.toList ++ [specToken p.raw] := eq.symm
   rw [trace.physical_packet stable raw]
   rcases p with ⟨_ | star, item⟩
-  · simpa only [trace.carry, openSlot] using
-      push_slot log (trace.carry x item) h openSlot
+  · have step := push_slot log (trace.carry x item) h openSlot
+    simp only [trace.carry, openSlot] at step ⊢
+    exact step
   unfold Packet.commit
   step with trace.Trace.push_entries log star h as ⟨r, stage, hp⟩
   rcases hp with ⟨rfl, rfl, large⟩ | ⟨rfl, hv, _, ht⟩
@@ -46,7 +47,7 @@ theorem Packet.commit_spec {src : Source} {m : Mode} (p : Packet) (log : trace.T
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     exact ⟨h, by simp, .inl ⟨rfl, large⟩⟩
   · simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-    simpa only [trace.carry, openSlot] using
+    simpa only [Packet.spec, trace.carry, openSlot, Option.map_some, Option.toList_some] using
       push_last stage log (trace.carry x item) (Full.HintReport.bare [specToken star]) hv
         openSlot (by rw [ht]; exact List.prefix_append ..) (trace.Trace.observed_push ht)
 
