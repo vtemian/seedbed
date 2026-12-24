@@ -18,7 +18,7 @@ private theorem wrap_spec (item : full.Parsed) (n : Full.Node) (last : Initial.D
     (first : v.values.head?.map (·.span.start) = some word.val)
     (low : word.val ≤ item.span.stop.val) (bare : Full.bareDeclaration n = true)
     (node : full.NodeRel src.spec u item n item.span.stop.val)
-    (tokens : u.log.tokens.map specToken = s.log.tokens.map specToken ++ (tr.append last).tokens) :
+    (tokens : trace.view u.log.entries = trace.view s.log.entries ++ (tr.append last).observed) :
     let out : full.Node := ⟨⟨word, item.span.stop⟩, q.context,
       .ModifiedDeclaration a item.id style.ambient⟩
     publish u out ⦃ next state => Delivers src (q.depth.val + 1) (nodePost src s
@@ -55,7 +55,7 @@ theorem modified_complete (h : s.log.Valid) (wide : U32.max < Usize.max) (ext : 
     (mods : full.ItemsRel src.spec t a v a.span.stop.val)
     (kinds : Full.modifierKinds v.values = true)
     (first : v.values.head?.map (·.span.start) = some word.val) (low : word.val ≤ q.pos.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     let head := modified q s a word style
     let answer := work src head ctx
     Complete src t head (nodePost src s (Initial.prependReply tr

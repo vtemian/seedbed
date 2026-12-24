@@ -21,7 +21,7 @@ theorem rest_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : 
     (hc : head.context = full.project ctx) (hd : head.depth.val = depth)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
     (valid : head.Valid src.spec t ⟨⟨start, pos⟩, values, false⟩)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (bound : src.spec.bytes.length - pos < fuel) :
     Delivers src (depth + 1) (relatedPost (dispatch.ItemsValue src.spec) s
       (Initial.prependReply first (Full.decoratorRest (readStatement src ctx depth)
@@ -76,6 +76,6 @@ theorem rest_spec (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : 
       simp only [request_eq, Std.bind_ok, WP.spec_ok]
       exact recur u after item.span.stop.val (values ++ [node]) (first.append tr)
         (context'.trans hc) ((congrArg UScalar.val depth').trans hd) (saved'.trans saved)
-        grow ok (by simp [tokens, ht, Initial.Derivation.append]) remaining
+        grow ok (by simp [tokens, ht]) remaining
 
 end seedbed_typescript.parser.driver.statements
