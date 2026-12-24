@@ -1,13 +1,23 @@
 use crate::error::{ParseError, cut};
 use crate::name_role::NameRole;
 use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
-use crate::parser::primary::{fixed_leaf, parse_property_identifier, parse_super_keyword, record};
-use crate::scanner::scan;
+use crate::parser::primary::{
+    read_fixed_leaf, read_property_identifier, read_super_keyword, record,
+};
+use crate::parser::reader::{Input, scan};
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
 pub fn parse_import_head(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_import_head(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_import_head(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -35,6 +45,14 @@ pub fn parse_super_expression(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
+    read_super_expression(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_super_expression(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
     if request.depth == 0 {
         return Err(ParseError::Exhausted);
     }
@@ -42,7 +60,7 @@ pub fn parse_super_expression(
         depth: request.depth - 1,
         ..request
     };
-    let keyword = parse_super_keyword(src, state, inner)?;
+    let keyword = read_super_keyword(src, state, inner)?;
     let offset = keyword.span.stop;
     let next = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(next) => next,
@@ -63,6 +81,14 @@ pub fn parse_identifier_or_keyword(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
+    read_identifier_or_keyword(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_identifier_or_keyword(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
     if request.depth == 0 {
         return Err(ParseError::Exhausted);
     }
@@ -70,8 +96,8 @@ pub fn parse_identifier_or_keyword(
         depth: request.depth - 1,
         ..request
     };
-    match parse_property_identifier(src, state, inner) {
-        Err(ParseError::Miss) => fixed_leaf(
+    match read_property_identifier(src, state, inner) {
+        Err(ParseError::Miss) => read_fixed_leaf(
             src,
             state,
             request,
@@ -93,15 +119,20 @@ pub(super) fn required_property(
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
+    read_required_property(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_required_property(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
     let next = match scan(src, request.pos, Goal::Normal, state.mode) {
         Ok(next) => next,
         Err(e) => return Err(ParseError::Lexical(e)),
     };
     if property_or_eof(next.kind) {
-        cut(
-            parse_identifier_or_keyword(src, state, request),
-            request.pos,
-        )
+        cut(read_identifier_or_keyword(src, state, request), request.pos)
     } else {
         Err(ParseError::SyntaxError {
             offset: next.span.start,
@@ -110,7 +141,7 @@ pub(super) fn required_property(
 }
 
 fn meta_tail(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     first: Token,
@@ -125,7 +156,7 @@ fn meta_tail(
         let pos = dot.span.stop;
         state.log.push(first)?;
         state.log.push(dot)?;
-        let name = required_property(src, state, Request { pos, ..request })?;
+        let name = read_required_property(src, state, Request { pos, ..request })?;
         state.push(Node {
             span: Span {
                 start,
@@ -144,6 +175,14 @@ fn meta_tail(
 
 pub fn parse_meta_property(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Parsed, ParseError> {
+    read_meta_property(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_meta_property(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -285,5 +324,43 @@ mod tests {
             parse_meta_property(b"new.target", &mut state, request(2)),
             Err(ParseError::Exhausted)
         ));
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn active_keyword_lookahead_and_meta_children_share_the_entry() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let mut q = request(3);
+            q.pos = 1;
+            let Ok(head) = super::read_import_head(active(b"X\n* import\n* ("), &mut state, q)
+            else {
+                panic!("expected active keyword head")
+            };
+            assert_eq!((head.span.start, head.span.stop), (4, 10));
+            assert!(
+                super::read_super_expression(active(b"X\n* super\n* ["), &mut state, q).is_ok()
+            );
+            assert!(super::read_identifier_or_keyword(active(b"X\n* #k"), &mut state, q).is_ok());
+            assert_eq!(state.log.checkpoint(), 3);
+            let src = b"X\n* import\n* .\n* meta";
+            let Ok(meta) = super::read_meta_property(active(src), &mut state, q) else {
+                panic!("expected active keyword head")
+            };
+            assert_eq!((meta.span.start, meta.span.stop), (4, src.len()));
+            assert_eq!(state.log.checkpoint(), 6);
+            assert!(state.log.token(4).unwrap().kind == TokenKind::Dot);
+            assert!(state.log.token(5).unwrap().preceding_line_break());
+            assert!(matches!(
+                super::read_meta_property(active(b"X\n* import\n* .\n* )"), &mut state, q),
+                Err(ParseError::SyntaxError { offset: 17 })
+            ));
+        }
     }
 }
