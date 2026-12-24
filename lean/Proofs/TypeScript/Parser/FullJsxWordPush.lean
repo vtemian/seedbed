@@ -30,8 +30,8 @@ private theorem publish_pair {src : Source} {s t : full.Parser} {ctx : Initial.C
     (right : full.NodeRel src t b (Full.Node.jsxIdentifier ctx (specToken localName)) localName.span.stop.val)
     (bounds : ns.span.start.val ≤ localName.span.stop.val ∧ localName.span.stop.val ≤ src.length)
     (grow : full.Extends s t) (h32 : U32.max < Usize.max)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++
-      [specToken ns, specToken colon, specToken localName]) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++
+      Full.HintReport.bare [specToken ns, specToken colon, specToken localName]) :
     full.Parser.push t ⟨⟨a.span.start, b.span.stop⟩, full.project ctx, .JsxNamespacedName a.id b.id⟩
       ⦃ r out => full.NodePost src s r out
         (Full.jsxNamespaceHit ctx pos (specToken ns) (specToken colon) (specToken localName)) ⦄ := by
@@ -73,7 +73,7 @@ theorem namespace_pair_spec {src : Full.Read.Input} {s : full.Parser} {ctx : Ini
     cases hit
     simp [core.result.Result.Insts.CoreOpsTry.branch]
     have hv := ext.2.1
-    step with trace.Trace.trace_push_spec t.log colon hv as ⟨r, log, hl⟩
+    step with trace.Trace.push_entries t.log colon hv as ⟨r, log, hl⟩
     rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv', _, ht⟩
     · simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
       exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from hv))⟩

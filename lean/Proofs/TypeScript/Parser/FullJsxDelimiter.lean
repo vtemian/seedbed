@@ -92,14 +92,14 @@ theorem delimiter_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
           · simp [hr']
             exact ⟨.refl h, rfl⟩
         simp only [ite_eq_left hr', Bool.false_eq_true, ↓reduceIte]
-        step with trace.Trace.trace_push_spec s.log left h as ⟨r, l, ht⟩
+        step with trace.Trace.push_entries s.log left h as ⟨r, l, ht⟩
         rcases ht with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, firstLog⟩
         · simp [core.result.Result.Insts.CoreOpsTry.branch,
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
           exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
         simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
         have ext := full.Extends.append_log (s := s) hv firstLog
-        step with trace.Trace.trace_push_spec l right hv as ⟨r, l', ht'⟩
+        step with trace.Trace.push_entries l right hv as ⟨r, l', ht'⟩
         rcases ht' with ⟨rfl, heq, hmax⟩ | ⟨rfl, hv', _, secondLog⟩
         · subst l'
           simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]

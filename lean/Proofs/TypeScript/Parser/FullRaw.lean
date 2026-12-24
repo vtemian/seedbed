@@ -17,7 +17,7 @@ theorem RawPost.prepend {A B : Type} {rel : Parser → A → B → Nat → Prop}
     {s t out : Parser} {r : core.result.Result A error.ParseError}
     {first : Initial.Derivation} {answer : Initial.Reply B}
     (ext : Extends s t)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (post : RawPost rel t r out answer) :
     RawPost rel s r out (Initial.prependReply first answer) := by
   obtain ⟨more, result⟩ := post
@@ -29,6 +29,6 @@ theorem RawPost.prepend {A B : Type} {rel : Parser → A → B → Nat → Prop}
     all_goals rw [result]; rfl
   | Ok p =>
     obtain ⟨v, stop, tr, rfl, hv, ht⟩ := result
-    exact ⟨v, stop, first.append tr, rfl, hv, by simp [ht, tokens, Initial.Derivation.append]⟩
+    exact ⟨v, stop, first.append tr, rfl, hv, by simp [ht, tokens]⟩
 
 end seedbed_typescript.parser.full

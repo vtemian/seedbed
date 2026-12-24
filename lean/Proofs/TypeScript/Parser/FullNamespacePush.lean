@@ -11,8 +11,8 @@ theorem namespace_publish {s t : full.Parser} {src : Source} {ctx : Initial.Cont
     {tr : Initial.Derivation} (rel : full.NodeRel src t p v stop)
     (bounds : star.span.start.val ≤ stop ∧ stop ≤ src.length)
     (grow : full.Extends s t) (h32 : U32.max < Usize.max) (pos : Nat) (exporting : Bool)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++
-      specToken star :: specToken kw :: tr.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++
+      Full.HintReport.atom (specToken star) ++ Full.HintReport.atom (specToken kw) ++ tr.observed) :
     full.Parser.push t ⟨⟨star.span.start, p.span.stop⟩, full.project ctx,
         if exporting then .NamespaceExport p.id else .NamespaceImport p.id⟩ ⦃ r out =>
       full.NodePost src s r out (Full.namespaceWordFinish ctx pos exporting (specToken star)

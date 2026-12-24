@@ -17,7 +17,7 @@ theorem push_jump_spec {src : Source} {s t : full.Parser} {ctx : Initial.Context
     (ext : full.Extends s t) (h32 : U32.max < Usize.max)
     (bounds : start.val ≤ stop.val ∧ stop.val ≤ src.length)
     (resolved : full.resolveOptional (full.decode src t.nodes.val) id = some label)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     full.Parser.push t ⟨⟨start, stop⟩, full.project ctx, jumpKind k id⟩ ⦃ r out =>
       full.NodePost src s r out
         (.hit (Full.jumpNode ⟨start.val, stop.val⟩ (.ofContext ctx) (specTokenKind k) label) stop.val tr) ⦄ := by
