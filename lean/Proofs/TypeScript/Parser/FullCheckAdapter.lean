@@ -15,8 +15,20 @@ theorem walk_generates {V : Type} (impl : View V) (x : V) (limit : Usize) :
     Generates ⟨impl.next x, impl.visit x⟩ limit (walk impl x limit) := by
   refine ⟨resume impl x limit, ?_, rfl⟩
   intro task frames best
-  rw [resume, resume_loop]
-  cases task <;> rfl
+  rw [resume, resume_loop.eq_def]
+  cases task with
+  | Enter => rfl
+  | Next parent c =>
+    simp only [advance]
+    congr 1
+    funext edge
+    cases edge with
+    | some => rfl
+    | none =>
+      simp only
+      congr 1
+      funext top
+      rcases top with ⟨_ | _, _⟩ <;> rfl
 
 end check_stack
 
@@ -27,7 +39,7 @@ open check_stack source_file
 theorem run_generates (src : Slice U8) (x : SourceFile) (limit : Usize) :
     Generates (ops x) limit (run src x limit) := by
   rw [run, Suite.new, Std.bind_ok]
-  apply walk_generates
+  exact walk_generates Suite.Insts.Seedbed_typescriptParserFullCheck_stackView ⟨x⟩ limit
 
 theorem run_using (src : Slice U8) (x : SourceFile) (limit : Usize)
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
