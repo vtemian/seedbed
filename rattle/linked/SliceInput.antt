@@ -49,10 +49,13 @@ upper E xs d mid x = Has mid.tokens x.1 rt.token-TokenKind.Colon →
 abbrev pub Required : Domain → Domain
 Required E xs old i d = Before optional-expression E xs old i d (upper E xs d)
 
-abbrev descent : Domain → Domain
+abbrev pub open_at : rt.token-TokenKind → Domain → Domain
+open_at k P xs old i d = Has old.tokens i k → P xs old (i + 1) d
+
+abbrev pub descent : Domain → Domain
 descent P xs old i d = (m : ℕ) → m + 1 ≡ d → P xs old i m
 
-abbrev choice : Rule → Domain → Domain → Domain
+abbrev pub choice : Rule → Domain → Domain → Domain
 choice f P Q xs old i d = P xs old i d ×
     ((mid : Parser) → NodeExact f xs old mid i d (Ok None) → Q xs mid i d)
 

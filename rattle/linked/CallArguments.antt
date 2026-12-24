@@ -14,7 +14,9 @@ use Rattle.seedbed_python.types as rt
 use Rattle.seedbed_python.specs.Projection as project
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.Actions use state_code, update
+use Rattle.seedbed_python.specs.CallInput as call
 from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.ExpressionEntry use roll
 from Rattle.seedbed_python.specs.Guarded use Domain, Plan, Claim, leaf, depth
 from Rattle.seedbed_python.specs.KeywordGather use Pair, lists, Arguments
 from Rattle.seedbed_python.specs.Lookahead use Optional
@@ -63,7 +65,7 @@ abbrev Fast : Parser → ℕ → ℕ → Type 0
 Fast old i d = (32 < d) × Has old.tokens i rt.Rpar
 
 abbrev pub Input : ℕ → Domain
-Input f xs old i d = ¬ Fast old i d → (slow f).1 xs old i d
+Input f = call.Input (roll f)
 
 mod _ (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : Arguments) where
   abbrev Calls : ℕ → Type 0

@@ -7215,7 +7215,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
                "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
-               "PositionalArguments", "CallArguments", "OptionalChild", "ClassArguments",
+               "PositionalArguments", "CallInput", "CallArguments", "OptionalChild", "ClassArguments",
                "DefinitionName", "ClassHeader", "Definitions", "FunctionFinish", "FunctionTail",
                "ParameterName", "ParameterFollow", "ParameterDefault", "NodeRun", "ParameterRun", "ForClauses", "ClauseRun", "Comprehension", "DefaultRun", "ParameterSlash",
                "ParameterStar", "ParameterTail", "ParameterParts", "ParameterEntry", "FunctionParameters", "FunctionHeader",

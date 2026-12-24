@@ -11,10 +11,12 @@ use Rattle.seedbed_python.types as rt
 from Rattle.seedbed_python.specs.Projection use parser-argument-KeywordGather as entries, parser-Parser as parser
 from Rattle.seedbed_python.specs.ActionPlan use Parser
 from Rattle.seedbed_python.specs.ByteTests use source
+use Rattle.seedbed_python.specs.CallInput as call
 from Rattle.seedbed_python.specs.Choices use Model
+from Rattle.seedbed_python.specs.ExpressionEntry use roll
 from Rattle.seedbed_python.specs.Guarded use Plan, Domain, Claim, leaf, depth, prove
 from Rattle.seedbed_python.specs.KeywordGather use gather, just, strip, Input as Group, Output, lists, Arguments
-from Rattle.seedbed_python.specs.KeywordTail use Ready, Check, Hit
+from Rattle.seedbed_python.specs.KeywordTail use Check, Hit
 from Rattle.seedbed_python.specs.Series use matches, view, prefix
 from Rattle.seedbed_python.specs.SlashArguments use both
 from Rattle.seedbed_python.specs.Steps use Run, Agrees, Outcome, passed, attempt, chain
@@ -34,8 +36,7 @@ resume src p b x t = elim x [
 
 mod _ (f : ℕ) where
   abbrev Request : List ℕ → Parser → ℕ → ℕ → Option Hit → Type 0
-  Request xs mid i d None = (strip double f).1 xs mid i d
-  Request xs mid i d (Some h) = Ready f xs mid h.end d
+  Request = call.Request (roll f)
 
   abbrev Need : Domain
   Need xs old i d = Group single f xs old i d × ((mid : Parser) (v : Option Hit) →

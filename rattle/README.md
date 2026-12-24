@@ -1029,6 +1029,10 @@ the original position.
 `parse_args` may consume one trailing comma and must see `)` at the
 resulting position. The caller still owns that delimiter. The proof
 retains the child parser on a missing delimiter and preserves errors.
+`linked/CallInput.antt` expresses this condition in terms of a child
+expression parser. The positional and keyword loops share that
+parser. The argument proof uses the condition instantiated at the
+requested expression level, including both keyword modes.
 
 `linked/OptionalChild.antt` handles an optional child followed by
 another parser. A miss supplies the default value and original

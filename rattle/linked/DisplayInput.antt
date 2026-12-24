@@ -17,26 +17,25 @@ from Rattle.seedbed_python.specs.Guarded use Domain, leaf
 from Rattle.seedbed_python.specs.NodeCalls use starred-plan
 from Rattle.seedbed_python.specs.ParserInput use Has
 from Rattle.seedbed_python.specs.PrimaryRaw use Later as Progress
-from Rattle.seedbed_python.specs.SliceInput use Named, Slices
-from RattleGenerated.Prelude use Ok, Some, None
+from Rattle.seedbed_python.specs.SliceInput use Named, Slices, choice, descent, open_at as opened
+from RattleGenerated.Prelude use Ok, Some
 from std.Path use ◌≡◌
 
 abbrev Parser : Type 0
 Parser = rt.parser-Parser
 
 abbrev pub before : Rule → Domain → Domain → Domain
-before f P Q xs old i d = P xs old i d ×
-    ((mid : Parser) → Exact f xs old mid i d (Ok None) → Q xs mid i d)
+before = choice
 
 abbrev pub descend : Domain → Domain
-descend P xs old i d = (m : ℕ) → m + 1 ≡ d → P xs old i m
+descend = descent
 
 abbrev after : Domain → Domain → Domain
 after P Q xs old i d = P xs old i d × ((mid : Parser) (h : Hit) →
     Exact child xs old mid i d (Ok (Some h)) → Q xs mid h.end d)
 
 abbrev pub open_at : rt.token-TokenKind → Domain → Domain
-open_at k P xs old i d = Has old.tokens i k → P xs old (i + 1) d
+open_at = opened
 
 mod _ (F : Domain) where
   abbrev pub Star : Domain
