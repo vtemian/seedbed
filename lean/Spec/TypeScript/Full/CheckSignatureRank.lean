@@ -37,13 +37,17 @@ def all : CheckSegment :=
     (part _ _ TupleCheck.ranked TupleCheck.independent)).append
     (.ofMask IndexCheck.active IndexCheck.independent)
 
-theorem ranked : rankedChecks active =
-    ((OperatorCheck.entries ++ signatures.entries) ++ TupleCheck.group) ++
-      rankedChecks IndexCheck.active :=
+private theorem ordered : rankedChecks active = all.entries :=
   all.ranked active (by decide +kernel)
 
+theorem ranked : rankedChecks active =
+    ((OperatorCheck.entries ++ signatures.entries) ++ TupleCheck.group) ++
+      rankedChecks IndexCheck.active := by
+  rw [ordered]
+  simp only [all, CheckSegment.append, part, CheckSegment.ofMask]
+
 theorem independent : IgnoresRegex (rankedChecks active) := by
-  rw [ranked]
+  rw [ordered]
   exact all.stable
 
 end Spec.TypeScript.Full.SignatureCheck
