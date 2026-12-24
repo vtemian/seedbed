@@ -195,6 +195,37 @@ assert.throws(() => checkCases(complete.replace('9:11', 'pass'), mixed, combined
 assert.throws(() => checkCases(complete.replace('enum_member.named', 'jsx_attribute.expression'),
   mixed, combined, 'enum', listed))
 
+{
+  const empty = 'jsx_check.empty_attribute'
+  const modes = new Map(checkModes).set(empty, ['tsx'])
+  const witness = ['-', 'seedbed_typescript.check.attribute.attribute_problem_spec',
+    'Proofs.TypeScript.Parser.FullCheckActive', 'seedbed_typescript.coverage.attribute_problem'].join('\t') + '\n'
+  assert.throws(() => activeChecks(modes), /witness/)
+  assert.throws(() => activeChecks(checkModes, witness), /witness/)
+  assert.throws(() => activeChecks(modes, witness.replace('FullCheckActive', 'Other')), /witness/)
+  assert.throws(() => activeChecks(new Map([[empty, ['tsx']]]), witness), /initial/)
+  const enabled = activeChecks(modes, witness)
+  assert.deepEqual(enabled, [id, empty])
+  const marks = new Map(active).set('jsx_attributes.list', ['tsx']).set('jsx_attribute.value', ['tsx'])
+  const raw = new Map(examples)
+  let table = checks
+  for (const [path, mark, code, text, outcome] of [
+    ['jsx/duplicate_jsx_attribute__6.tsx', 'jsx_attributes.list', id, '<A p p/>', '5:6'],
+    ['jsx/duplicate_jsx_attribute__7.tsx', 'jsx_attributes.list', id, '<A p q/>', 'pass'],
+    ['jsx/jsx_check__3.tsx', 'jsx_attribute.value', empty, '<A p={}/>', '5:7'],
+    ['jsx/jsx_check__4.tsx', 'jsx_attribute.value', empty, '<A p={1}/>', 'pass'],
+  ]) {
+    raw.set(path, Buffer.from(text))
+    table += [path, 'tsx', mark, code, outcome].join('\t') + '\n'
+  }
+  const rows = (t, only = '') => checkCases(t, raw, marks, only, modes, enabled)
+  assert.equal(rows(table).length, 6)
+  assert.equal(rows(table, key).length, 4)
+  assert.throws(() => rows(table.replace('5:6', 'pass'), 'jsx/jsx_check'), /Missing pair/)
+  assert.throws(() => rows(table.replace('15:16', 'pass'), 'jsx/jsx_check'), /Missing pair/)
+  assert.throws(() => rows(table.replace('5:7', 'pass'), key), /Missing pair/)
+}
+
 const group = 'primary_expression.group'
 const grouped = new Map(alternatives).set(group, ['ts', 'tsx'])
 const base = 'expr/primary_expression'

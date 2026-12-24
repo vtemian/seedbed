@@ -153,14 +153,81 @@ export const checks = new Map([
   ['duplicateJsxAttribute', {
     id: 'duplicate_jsx_attribute.repeated_name', mark: 'jsx_attribute.expression', initial: true,
   }],
+  ['operator_check.coalescing', {
+    id: 'operator_check.coalescing', mark: 'expression_statement.value', code: 5076,
+  }],
+  ['operator_check.optional_tag', {
+    id: 'operator_check.optional_tag', mark: 'tagged_template.literal', code: 1358,
+  }],
+  ['operator_check.delete_operand', {
+    id: 'operator_check.delete_operand', mark: 'unary_expression.delete', code: 2703,
+  }],
+  ['operator_check.delete_private', {
+    id: 'operator_check.delete_private', mark: 'unary_expression.delete', code: 18011,
+  }],
+  ['tuple_check.required', {
+    id: 'tuple_check.required', mark: 'tuple_type.brackets', code: 1257,
+  }],
+  ['tuple_check.repeated_rest', {
+    id: 'tuple_check.repeated_rest', mark: 'tuple_type.brackets', code: 1265,
+  }],
+  ['tuple_check.optional_after_rest', {
+    id: 'tuple_check.optional_after_rest', mark: 'tuple_type.brackets', code: 1266,
+  }],
+  ['tuple_check.optional_rest', {
+    id: 'tuple_check.optional_rest', mark: 'tuple_type.brackets', code: 5085,
+  }],
+  ['tuple_check.trailing_optional', {
+    id: 'tuple_check.trailing_optional', mark: 'tuple_type.brackets', code: 5086,
+  }],
+  ['tuple_check.misplaced_rest', {
+    id: 'tuple_check.misplaced_rest', mark: 'tuple_type.brackets', code: 5087,
+  }],
+  ['index_check.modifier', { id: 'index_check.modifier', mark: 'type_member.modifiers', code: 1071 }],
+  ['index_check.arity', { id: 'index_check.arity', mark: 'index_signature.brackets', code: 1096 }],
+  ['index_check.trailing_comma', {
+    id: 'index_check.trailing_comma', mark: 'index_signature.brackets', code: 1025,
+  }],
+  ['index_check.rest', { id: 'index_check.rest', mark: 'index_signature.brackets', code: 1017 }],
+  ['index_check.parameter_modifier', {
+    id: 'index_check.parameter_modifier', mark: 'index_signature.brackets', code: 1018,
+  }],
+  ['index_check.optional', { id: 'index_check.optional', mark: 'index_signature.brackets', code: 1019 }],
+  ['index_check.initializer', {
+    id: 'index_check.initializer', mark: 'index_signature.brackets', code: 1020,
+  }],
+  ['index_check.untyped', { id: 'index_check.untyped', mark: 'index_signature.brackets', code: 1022 }],
+  ['index_check.result', { id: 'index_check.result', mark: 'index_signature.brackets', code: 1021 }],
   ['enum_member_check.private_name', {
     id: 'enum_member_check.private_name', mark: 'enum_member.named', code: 18024,
   }],
+  ['duplicate_jsx_attribute.repeated_name', {
+    id: 'duplicate_jsx_attribute.repeated_name', mark: 'jsx_attributes.list', code: 17001,
+  }],
+  ['jsx_check.empty_attribute', {
+    id: 'jsx_check.empty_attribute', mark: 'jsx_attribute.value', code: 17000,
+  }],
+  ['jsx_check.comma_expression', {
+    id: 'jsx_check.comma_expression', mark: 'jsx_expression.container', code: 18007,
+  }],
+  ['angle_check.assertion', {
+    id: 'angle_check.assertion', mark: 'type_assertion.angle', code: 7059,
+  }],
+  ['angle_check.arrow', {
+    id: 'angle_check.arrow', mark: 'arrow_function.generic', code: 7060,
+  }],
 ])
 
-export function activeChecks(registered) {
-  const initial = new Set([...checks.values()].filter(x => x.initial).map(x => x.id))
-  return [...registered.keys()].filter(id => !initial.has(id))
+const initialChecks = new Set([...checks.values()].filter(x => x.initial).map(x => x.id))
+const repeated = 'duplicate_jsx_attribute.repeated_name'
+
+export function activeChecks(registered, proofs = '') {
+  const marker = ['-', 'seedbed_typescript.check.attribute.attribute_problem_spec',
+    'Proofs.TypeScript.Parser.FullCheckActive', 'seedbed_typescript.coverage.attribute_problem'].join('\t')
+  const capable = proofs.split('\n').includes(marker)
+  assert.equal(registered.has('jsx_check.empty_attribute'), capable, 'Full JSX attribute witness mismatch')
+  if (capable) assert.ok(registered.has(repeated), 'Missing initial JSX check')
+  return [...registered.keys()].filter(id => !initialChecks.has(id) || (id === repeated && capable))
 }
 
 export function implementedChecks(modes, ledger) {
@@ -179,7 +246,7 @@ export function implementedChecks(modes, ledger) {
   return active
 }
 
-export function checkCases(table, sources, alternatives, only, checkModes) {
+export function checkCases(table, sources, alternatives, only, checkModes, enabled = activeChecks(checkModes)) {
   const lines = table.split('\n')
   assert.equal(lines.shift(), 'path\tmode\talternative\tcheck\texpected')
   assert.equal(lines.pop(), '', 'Missing final newline in cases.tsv')
@@ -197,6 +264,7 @@ export function checkCases(table, sources, alternatives, only, checkModes) {
     assert.ok(alternatives.get(alternative)?.includes(mode), line)
     const entry = checks.get(check)
     assert.ok(entry && checkModes.get(entry.id)?.includes(mode), line)
+    if (!entry.initial) assert.ok(enabled.includes(entry.id), 'Inactive full check ' + entry.id)
     assert.equal(fixture.exec(path)[2], entry.id.split('.')[0], line)
     assert.equal(alternative, entry.mark, line)
     if (expected !== 'pass') {
@@ -206,13 +274,17 @@ export function checkCases(table, sources, alternatives, only, checkModes) {
       const stop = offset(bounds[1], bytes)
       assert.ok(start < stop || (entry.zeroWidth && start === stop), line)
     }
-    outcomes.add(`${entry.id}:${mode}:${expected === 'pass' ? 'pass' : 'fail'}`)
+    const scope = entry.initial ? 'initial/' : ''
+    outcomes.add(`${scope}${entry.id}:${mode}:${expected === 'pass' ? 'pass' : 'fail'}`)
     if (include) files.push({ path, mode, alternative, check, expected, bytes })
   }
   assert.equal(unseen.size, 0, `Unlisted check fixtures ${[...unseen].join(', ')}`)
   for (const [id, modes] of checkModes) {
-    for (const mode of modes) {
-      const key = `${id}:${mode}`
+    const scopes = initialChecks.has(id) ? ['initial/'] : []
+    if (enabled.includes(id)) scopes.push('')
+    assert.ok(scopes.length, 'Missing pair for ' + id)
+    for (const scope of scopes) for (const mode of modes) {
+      const key = `${scope}${id}:${mode}`
       assert.ok(outcomes.has(`${key}:pass`) && outcomes.has(`${key}:fail`), `Missing pair for ${key}`)
     }
   }
@@ -234,8 +306,10 @@ export function checkFixtures(only) {
   const alternatives = inventory('initial', 'full')
   const ledger = readFileSync(join(root, 'grammar/implementations.tsv'), 'utf8')
   const modes = implementedChecks(inventory('check'), ledger)
-  const files = checkCases(table, sources, alternatives, only, modes)
-  return { files, alternatives, enabled: activeChecks(modes) }
+  const proofs = readFileSync(join(root, 'grammar/theorems.txt'), 'utf8')
+  const enabled = activeChecks(modes, proofs)
+  const files = checkCases(table, sources, alternatives, only, modes, enabled)
+  return { files, alternatives, enabled }
 }
 
 export function limitCases(table, sources, alternatives, only = '') {
