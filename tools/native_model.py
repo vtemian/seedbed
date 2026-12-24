@@ -900,7 +900,7 @@ def default_runs(target):
     for form, kind in (("with", "Required"), ("maybe", "Optional")):
         name = f"param_{form}_default"
         repeat_nodes(target, "parser/parameter", "repeat_" + name, "parse_" + name,
-                     "DefaultRun", kind.lower() + "_run", pairs=kind)
+                     "DefaultRun", kind.lower() + "_run", variant=kind, sequence="PairSequence")
 
 
 def parameter_run(target):
@@ -2150,7 +2150,8 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
-def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=False, pairs=""):
+def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=False, variant="",
+                 sequence="Sequence", child_label=None):
     prefix = f"{file_name.replace('/', '-')}-{name}"
     args = ("source.now", "state.old", "budget", *(("which",) if separated else ()), "sequence")
     initial = " ".join(f"now.args.{arg}" for arg in args)
@@ -2164,11 +2165,10 @@ def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=Fal
     imports = ""
     new = old[:-1]
     for module, _, _, _ in tracks:
-        imports += f"from Rattle.seedbed_python.specs.{module} use Track{pairs} as Track{module}{pairs}\n"
-        new += f" ×\n      Track{module}{pairs} {initial}\n          now.state.old now.sequence"
+        imports += f"from Rattle.seedbed_python.specs.{module} use Track{variant} as Track{module}{variant}\n"
+        new += f" ×\n      Track{module}{variant} {initial}\n          now.state.old now.sequence"
     file.write_text(imports + link.replace_once(file.read_text(), old, new + ";"))
     which = "\n    which: Separated," if separated else ""
-    sequence = "PairSequence" if pairs else "Sequence"
     signature = f"""fn {name}(
     source: &[u8],
     state: &mut Parser,
@@ -2184,11 +2184,11 @@ def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=Fal
         call = f"""known.loop-found.state
     (record {{ items = known.loop-found.sequence-items; end = known.loop-found.sequence-end }})
     known.borrow-{child}.new known.{child}-found.result
-    known.loop-found.invariant{slot} known.{child}-found.ensures.{label}"""
+    known.loop-found.invariant{slot} known.{child}-found.ensures.{child_label or label}"""
         if separated and label == "model":
             call += " known.loop-found.invariant.0.0"
         stop = f"{call} (grind default_tactic)"
-        paths(target, file_name, name, signature, module, "Repeat" + pairs, f"end_{rule}",
+        paths(target, file_name, name, signature, module, "Repeat" + variant, f"end_{rule}",
               ("-in_err-found",), (*args, "state.new"), recursive=True, label=label, evidence={
                   "-in_err-found": f"{stop} (Err known.in_err-found.field-0, known.in_err-found.is, refl)",
                   "": f"""{stop}
@@ -4587,6 +4587,15 @@ def name_actions(target):
           evidence={**skip, "-in_err-name": called, "": called})
 
 
+def string_runs(target):
+    for name, child, variant in (
+        ("repeat_string_part", "string_part", "Parts"),
+        ("repeat_tstring", "parse_tstring", "Templates"),
+    ):
+        repeat_nodes(target, "parser/string", name, child, "StringRuns", variant.lower(),
+                     variant=variant, child_label="opening")
+
+
 def string_start(target):
     def link_start(name, model, proof, facts, args=MEMO_ARGS[:-1], recursive=True):
         header = native_atoms.signature(name) if name == "string_part" else pattern_signature(name)
@@ -6415,7 +6424,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "StringCharacter", "StringLoop", "SingleQuote", "TripleQuote", "StringRead", "QuoteStart", "Quoted",
                "TextStops", "QuoteEnd", "ScanTry", "TextCursor", "TextEscape", "TextCharacter", "TextScan",
                "LexText",
-               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart",
+               "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "StringStart", "StringRuns",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "RadixDigits", "NumberGroups", "NumberWords",
                "NumberTail", "NumberTry", "NumberFloat", "NumberBase", "NumberStart",
                "KeywordLookup", "KeywordSlots", "RuleValues", "PublicRule", "ImportAlias", "Singletons", "Separated", "StarEntry", "IndexedItems",
@@ -6592,6 +6601,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     unicode_marker(target)
     string_node(target)
     string_start(target)
+    string_runs(target)
     numeric_kind(target)
     numbers(target)
     signed_numbers(target)

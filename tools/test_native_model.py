@@ -3459,6 +3459,27 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("unicode_marker-returns-clause-model known = marker_model known.args.source.now known.args.range _",
                       self.lib.read_text())
 
+    def test_string_runs_keep_the_child_comparison_on_push_and_both_exits(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        invariant = self.root / "proofs/Invariants.antt"
+        invariant.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.string_runs(self.root)
+        proof = self.lib.read_text()
+        for rule, child, variant in (("string_part", "string_part", "Parts"), ("tstring", "parse_tstring", "Templates")):
+            name = "parser-string-repeat_" + rule
+            loop = invariant.read_text().split(f"{name} = record {{", 1)[1].split("\n}", 1)[0]
+            self.assertIn(f"TrackStringRuns{variant} now.args.source.now", loop)
+            self.assertIn("18446744073709551616 - now.sequence.end", loop)
+            for label in ("loop-found-preserved", "returns-in_err-found-clause-model", "returns-clause-model"):
+                body = proof.split(f"{name}-{label} known =", 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.{child}-found.ensures.opening", body)
+                self.assertIn(f"_{variant.lower()} ", body)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase("parser/string", original).split(),
+                         port_runtime.erase("parser/string", linked).split())
+
     def test_string_start_passes_a_miss_to_the_plain_string_rule(self):
         path = "src/parser/string.rt"
         original = (native_model.link.RATTLE / path).read_text()

@@ -2794,6 +2794,12 @@ opener. Under the same condition for formatted strings, `string_part`
 propagates the error or retries `parse_string` in the returned state.
 A successful retry requires a plain `String` token.
 
+`linked/StringRuns.antt` compares `repeat_string_part` and
+`repeat_tstring` under the opening conditions at each advancing
+cursor. The former can append any number of ordinary literals.
+When no first part is possible, either loop must return the original
+sequence on success. A child error preserves the state at failure.
+
 `linked/FloatMark.antt` proves that `has_float_mark` returns the
 same Boolean as the extracted byte loop for every source, start and
 end. The native invariant equates the computation at the current
