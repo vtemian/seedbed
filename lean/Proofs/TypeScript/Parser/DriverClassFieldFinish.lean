@@ -73,7 +73,7 @@ private theorem Ready.emit (h : Ready src s t head ctx id bang ty first)
         apply Delivers.done
         exact ⟨grow.trans extra, value, ending.val, first.append (tr.append {}),
           by rw [hit]; rfl, ⟨p, rfl, rel⟩,
-          by simp [same, seen, h.tokens, Initial.Derivation.append]⟩
+          by simp [same, seen, h.tokens]⟩
 
 theorem Ready.init_spec (h : Ready src s t head ctx id bang ty first) :
     Delivers src (head.q.depth.val + 1) (nodePost src s (Initial.prependReply first

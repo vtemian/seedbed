@@ -27,7 +27,7 @@ theorem parameters_spec (src : reader.Input) (s t : full.Parser) (head : Head) (
       head.type_parameters = some (types.map Full.Delimited.items))
     (seen : ∃ left, Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok left ∧
       left.kind = .leftParen ∧ first.span.start ≤ left.span.start)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     let call := Full.Read.run (Full.incremental Full.driverRules) src.spec head.lead.q.depth.val
     parameters head pos ⦃ next => Delivers src (head.lead.q.depth.val + 1) (cursorPost src first.span.start s
       (Full.parenAfterHead src.spec ctx head.lead.q.pos.val call head.lead.is_async
@@ -75,7 +75,7 @@ theorem parameters_spec (src : reader.Input) (s t : full.Parser) (head : Head) (
     have ready : Ready src s u head ctx first mods types span.stop (tr.append last) :=
       ⟨mode, hc, h, h32, ih, saved, grow, start, ⟨v, arrow.optional_grow hm more.2.2.1, eq⟩,
         full.resolveOptionalItems_grow resolvedTypes more.2.2.1, ⟨hb, rel.bound⟩,
-        by simp [ht, tokens, Initial.Derivation.append]⟩
+        by simp [ht, tokens]⟩
     rw [hit, rel.cursor, bind_hit, Full.prependReply_append]
     simp only [driver.resume, resume]
     apply WP.spec_bind (annotation_spec (ps := ps) ready rel.inner)

@@ -83,7 +83,7 @@ theorem body_spec (src : reader.Input) (s t : full.Parser) (input : Body) (ctx :
     (fields : arrow.ParenFields src.spec t ctx input.head.start input.head.lead.q.pos
       input.head.modifier input.head.type_parameters input.parameters input.result input.marker a)
     (bounds : a.start ≤ input.stop.val ∧ input.stop.val ≤ src.spec.bytes.length)
-    (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     body input ⦃ next => Delivers src (input.head.lead.q.depth.val + 1) (cursorPost src a.start s
       (Full.parenAfterHead src.spec ctx input.head.lead.q.pos.val
         (Full.Read.run (Full.incremental Full.driverRules) src.spec input.head.lead.q.depth.val)

@@ -30,7 +30,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : In
   resolvedTypes : full.resolveOptionalItems src.spec (full.decode src.spec t.nodes.val)
     head.type_parameters = some (types.map Full.Delimited.items)
   bounds : first.span.start ≤ pos.val ∧ pos.val ≤ src.spec.bytes.length
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens
+  tokens : seedbed_typescript.trace.view t.log.entries = seedbed_typescript.trace.view s.log.entries ++ tr.observed
 
 variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
     {first : Token} {mods : Option (Initial.Items Full.Node)} {types : Option Full.Delimited}
@@ -39,13 +39,13 @@ variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial
 theorem Ready.advance {next : Usize} {last : Initial.Derivation}
     (ready : Ready src s t head ctx first mods types pos tr) (more : full.Extends t u)
     (bounds : pos.val ≤ next.val ∧ next.val ≤ src.spec.bytes.length)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
+    (tokens : seedbed_typescript.trace.view u.log.entries = seedbed_typescript.trace.view t.log.entries ++ last.observed) :
     Ready src s u head ctx first mods types next (tr.append last) := by
   obtain ⟨v, hm, eq⟩ := ready.modifiers
   exact ⟨by rw [more.1, ready.mode], ready.context, ready.valid, ready.wide, ready.children,
     ready.saved, ready.ext.trans more, ready.start, ⟨v, arrow.optional_grow hm more.2.2.1, eq⟩,
     full.resolveOptionalItems_grow ready.resolvedTypes more.2.2.1, ⟨ready.bounds.1.trans bounds.1, bounds.2⟩,
-    by simp [tokens, ready.tokens, Initial.Derivation.append]⟩
+    by simp [tokens, ready.tokens]⟩
 
 theorem bind_hit {α β : Type} (x : α) (p : Nat) (trace : Initial.Derivation)
     (next : α → Nat → Initial.Reply β) :
@@ -103,8 +103,8 @@ theorem marker_spec {result : Option full.NodeId} {ty : Option Full.Node}
         arrow.optional_grow ann more.2.2.1, rel.2.2⟩
     have hb : a.start ≤ input.stop.val ∧ input.stop.val ≤ src.spec.bytes.length :=
       ⟨(ready.bounds.1.trans progress).trans stop.le, stop.ge.trans bounds.2⟩
-    have ht : u.log.tokens.map specToken = s.log.tokens.map specToken ++ trace.tokens := by
-      simp [tokens, ready.tokens, trace, Initial.Derivation.append]
+    have ht : seedbed_typescript.trace.view u.log.entries = seedbed_typescript.trace.view s.log.entries ++ trace.observed := by
+      simp [tokens, ready.tokens, trace]
     rw [show (specToken x).span.stop = p.span.stop.val from stop]
     apply WP.spec_bind (body_spec src s u input ctx a trace mode ready.context ready.valid
       ready.wide ready.children ready.saved (ready.ext.trans more) fields hb ht)

@@ -82,7 +82,7 @@ theorem emit_spec (h : Ready src s t lead ctx first) (start : head.keyword.span.
     rfl
 
 theorem stay (h : Ready src s t lead ctx first) (more : full.Extends t u)
-    (same : u.log.tokens = t.log.tokens) : Ready src s u lead ctx first :=
+    (same : u.log.entries = t.log.entries) : Ready src s u lead ctx first :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width,
     h.children, h.saved, h.ext.trans more, by rw [same, h.tokens], h.lo, h.hi⟩
 
@@ -90,7 +90,7 @@ theorem reject_spec {rel : full.Parser → dispatch.Value → Full.Node → Nat 
     {err : dispatch.StageError} {z : Initial.Reply Full.Node} (h : Ready src s t lead ctx first)
     (phase : Phase) (post : dispatch.StagePost rel t (.Err err) u z)
     (answer : Initial.Reply Full.Node)
-    (miss : full.Extends t u → u.log.tokens = t.log.tokens → z = .fail .miss →
+    (miss : full.Extends t u → u.log.entries = t.log.entries → z = .fail .miss →
       absent src u lead phase ⦃ next out => Goal src s lead answer next out ⦄)
     (eq : ∀ why, why ≠ .miss → z = .fail why → answer = .fail why) :
     resume src u lead phase (.Err err) ⦃ next out => Goal src s lead answer next out ⦄ := by
