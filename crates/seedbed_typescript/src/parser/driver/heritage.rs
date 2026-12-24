@@ -2,8 +2,8 @@ use super::{Frame, Reply, Step, TypeFrame, failed, heritage_look, pending, publi
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parsed, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{DelimitedRule, NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -13,7 +13,7 @@ pub(super) enum Phase {
     Types(Request, usize, Parsed),
 }
 
-pub(super) fn element(src: &[u8], state: &Parser, q: Request) -> Step {
+pub(super) fn element(src: Input<'_>, state: &Parser, q: Request) -> Step {
     match heritage_look::ahead(src, state.mode, q) {
         Err(e) => failed(e),
         Ok(false) => failed(ParseError::Miss),
@@ -59,7 +59,7 @@ fn wrap(
     )
 }
 
-fn suffix(src: &[u8], state: &mut Parser, q: Request, saved: usize, left: Parsed) -> Step {
+fn suffix(src: Input<'_>, state: &mut Parser, q: Request, saved: usize, left: Parsed) -> Step {
     if instantiated(state, left.id) {
         return Step::Done(Ok(Value::Node(left)));
     }
@@ -90,7 +90,7 @@ fn after_types(state: &mut Parser, q: Request, saved: usize, left: Parsed, reply
     }
 }
 
-pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
         Phase::Head(q, saved) => match reply {
             Ok(Value::Node(left)) => suffix(src, state, q, saved, left),

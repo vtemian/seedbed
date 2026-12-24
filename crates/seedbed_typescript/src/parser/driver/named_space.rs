@@ -3,8 +3,8 @@ use super::{Frame, ModuleFrame, Reply, Step, failed, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 use alloc::vec::Vec;
@@ -37,7 +37,7 @@ fn begin(lead: Lead, ns: bool) -> Step {
     })
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     match type_declaration::head(src, state, q, TokenKind::KwModule) {
         Ok(lead) => begin(lead, false),
         Err(ParseError::Miss) => {
@@ -50,7 +50,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
-fn block(src: &[u8], state: &Parser, head: Head) -> Step {
+fn block(src: Input<'_>, state: &Parser, head: Head) -> Step {
     let item = match scan(src, head.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -71,7 +71,7 @@ fn block(src: &[u8], state: &Parser, head: Head) -> Step {
     )
 }
 
-pub(super) fn segment(src: &[u8], state: &mut Parser, mut head: Head, reply: Reply) -> Step {
+pub(super) fn segment(src: Input<'_>, state: &mut Parser, mut head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Node(id)) => {
             head.names.push(id);

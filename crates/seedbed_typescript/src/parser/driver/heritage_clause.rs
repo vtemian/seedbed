@@ -2,15 +2,16 @@ use super::import_token::{Mode, take};
 use super::{Step, comma, failed, list, publish};
 use crate::error::ParseError;
 use crate::parser::full::{Kind, Node, Parser, Request};
+use crate::parser::reader::Input;
 use crate::text::Span;
 use crate::token::TokenKind;
 
-fn contents(src: &[u8], state: &Parser, q: Request, saved: usize, lead: (bool, Span)) -> Step {
+fn contents(src: Input<'_>, state: &Parser, q: Request, saved: usize, lead: (bool, Span)) -> Step {
     let owner = comma::Owner::Heritage(lead.0);
     comma::next(src, state.mode, owner, list::begin(saved, q, lead.1))
 }
 
-fn second(src: &[u8], state: &mut Parser, q: Request) -> Step {
+fn second(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match take(
         src,
@@ -24,7 +25,7 @@ fn second(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match take(
         src,

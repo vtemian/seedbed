@@ -2,26 +2,31 @@ use super::cursor::{self, Read};
 use super::{Frame, ModuleFrame, Reply, Step, failed};
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
-use crate::parser::entity::{finish_entity, qualify};
+use crate::parser::entity::{qualify, read_finish_entity};
 use crate::parser::full::{Parsed, Parser, Request};
 use crate::parser::named::property_word;
-use crate::parser::namespace_word::namespace_name;
-use crate::parser::primary::parse_private_name;
+use crate::parser::namespace_word::read_namespace_name;
+use crate::parser::primary::read_private_name;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::token::{Goal, Token, TokenKind};
 
-fn word(src: &[u8], state: &mut Parser, q: Request) -> Result<Parsed, ParseError> {
-    match parse_private_name(src, state, q) {
+fn word(src: Input<'_>, state: &mut Parser, q: Request) -> Result<Parsed, ParseError> {
+    match read_private_name(src, state, q) {
         Ok(private) => Err(ParseError::SyntaxError {
             offset: private.span.stop,
         }),
-        Err(ParseError::Miss) => namespace_name(src, state, q, false),
+        Err(ParseError::Miss) => read_namespace_name(src, state, q, false),
         Err(e) => Err(e),
     }
 }
 
-fn right(src: &[u8], state: &mut Parser, q: Request, item: &Token) -> Result<Parsed, ParseError> {
+fn right(
+    src: Input<'_>,
+    state: &mut Parser,
+    q: Request,
+    item: &Token,
+) -> Result<Parsed, ParseError> {
     let name = word(src, state, q)?;
     if item.preceding_line_break() {
         let next = match scan(src, name.span.stop, Goal::Normal, state.mode) {
@@ -37,7 +42,7 @@ fn right(src: &[u8], state: &mut Parser, q: Request, item: &Token) -> Result<Par
     Ok(name)
 }
 
-fn part(src: &[u8], state: &mut Parser, q: Request) -> Result<Parsed, ParseError> {
+fn part(src: Input<'_>, state: &mut Parser, q: Request) -> Result<Parsed, ParseError> {
     let dot = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -61,7 +66,7 @@ fn part(src: &[u8], state: &mut Parser, q: Request) -> Result<Parsed, ParseError
 }
 
 fn rest(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
     mut head: Parsed,
@@ -73,19 +78,19 @@ fn rest(
         };
         let right = match part(src, state, child) {
             Ok(name) => name,
-            Err(ParseError::Miss) => return finish_entity(src, state, head),
+            Err(ParseError::Miss) => return read_finish_entity(src, state, head),
             Err(e) => return Err(e),
         };
         head = qualify(state, q.context, head, right)?;
     }
 }
 
-fn path(src: &[u8], state: &mut Parser, q: Request) -> Result<(Parsed, usize), ParseError> {
-    let head = namespace_name(src, state, q, false)?;
+fn path(src: Input<'_>, state: &mut Parser, q: Request) -> Result<(Parsed, usize), ParseError> {
+    let head = read_namespace_name(src, state, q, false)?;
     rest(src, state, q, head)
 }
 
-pub(super) fn resume(src: &[u8], state: &mut Parser, q: Request, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_>, state: &mut Parser, q: Request, reply: Reply) -> Step {
     let Err(StageError::Parse(ParseError::Miss)) = reply else {
         return Step::Done(reply);
     };
