@@ -36,12 +36,12 @@ private theorem separator_spec (src : Slice U8) (s : full.Parser) (pos : Usize)
     by_cases hf : (specToken x).kind = .kwFrom
     · simp [hf]; exact ⟨.refl h, rfl, rfl⟩
     by_cases hc : (specToken x).kind = .comma
-    · simp [hf, hc]; exact ⟨.refl h, rfl, rfl⟩
+    · simp [hc]; exact ⟨.refl h, rfl, rfl⟩
     by_cases eq : (specToken x).kind = .equal
     case neg =>
       simp [hf, hc, eq]
       exact ⟨.refl h, rfl⟩
-    simp only [hf, hc, eq, ↓reduceIte, Bool.false_eq_true, or_self]
+    simp [eq]
     step with trace.Trace.trace_push_spec s.log x h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp [core.result.Result.Insts.CoreOpsTry.branch,
@@ -67,7 +67,8 @@ theorem binding_spec (h : Ready src s t lead ctx pos first) (typed : Bool) :
       rw [h.saved, post.2]
       exact rollback_spec h.log grow
     all_goals
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨grow, ?_⟩
     case TooLarge => exact post
@@ -88,14 +89,16 @@ theorem binding_spec (h : Ready src s t lead ctx pos first) (typed : Bool) :
         rw [h.saved, answer.2]
         exact rollback_spec h.log (grow.trans bigger)
       all_goals
-        simp only [failed, Std.bind_ok, WP.spec_ok]
+        simp only [failed, Std.bind_ok]
+        erw [WP.spec_ok]
         apply Delivers.done
         refine ⟨grow.trans bigger, ?_⟩
       case TooLarge => exact answer
       all_goals rw [answer]; rfl
     | Ok stop =>
       obtain ⟨_, _, last, read, ⟨rfl, le, bound⟩, seen⟩ := answer
-      rw [read, Full.import_bind_hit, Full.prependReply_append, WP.spec_ok]
+      rw [read, Full.import_bind_hit, Full.prependReply_append]
+      erw [WP.spec_ok]
       exact call_spec (ready.push (tr := last) bigger le bound seen)
         (rel.2.2.grow bigger.2.2.1) typed
 

@@ -52,7 +52,8 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   rintro ⟨r, t⟩ ⟨ext, post⟩
   cases r with
   | Err e =>
-    simp only [failed, Std.bind_ok, WP.spec_ok]
+    simp only [failed, Std.bind_ok]
+    erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨ext, ?_⟩
     cases e

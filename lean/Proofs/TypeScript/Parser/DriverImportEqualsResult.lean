@@ -47,12 +47,12 @@ private theorem resume_spec (h : Ready src s t lead ctx pos first) {key : full.N
     apply module_statement.finish_spec ready false (build := Full.importEqualsNode ctx
       lead.start.val typed v target)
     intro state stop ext lo hi
-    have «name»' := named.grow (more.trans ext).2.2.1
+    have boundName := named.grow (more.trans ext).2.2.1
     have means := valid.node_rel.2.2.grow ext.2.2.1
-    unfold full.Means at means «name»'
+    unfold full.Means at means boundName
     refine ⟨?_, rfl⟩
     rw [full.decodeNode, ite_eq_left ⟨lo, hi⟩]
-    simp only [«name»', means]
+    simp only [boundName, means]
     rfl
 
 theorem call_spec (h : Ready src s t lead ctx pos first) {key : full.NodeId}
