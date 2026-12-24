@@ -43,6 +43,16 @@ private theorem roots_steps (xs : Items) (i : Usize) (prior : Option NodeId)
 termination_by xs.values.val.length - i.val
 decreasing_by scalar_decr_tac
 
+theorem roots_spec (seen : Scanned src s t) (statements : Items) {ns : List Full.Node}
+    (read : Resolved src s statements.values.val ns) :
+    roots t statements ⦃ answer =>
+      resolveOptional (decode src s.nodes.val) answer =
+        some (Full.fileModuleIndicator src ns) ⦄ := by
+  apply WP.spec_mono (roots_steps statements 0#usize none seen read)
+  intro answer eq
+  apply resolves
+  exact eq.trans (selectedIndicator_initial _ _)
+
 theorem indicator_spec (src : Slice U8) (s : Parser) (statements : Items)
     {ns : List Full.Node} (read : Resolved (specSource src) s statements.values.val ns) :
     indicator src s statements ⦃ answer =>
@@ -50,10 +60,7 @@ theorem indicator_spec (src : Slice U8) (s : Parser) (statements : Items)
         some (Full.fileModuleIndicator (specSource src) ns) ⦄ := by
   unfold indicator
   step with scan_spec inspect_spec inspect_total src s as ⟨t, seen⟩
-  apply WP.spec_mono (roots_steps statements 0#usize none seen read)
-  intro answer eq
-  apply resolves
-  exact eq.trans (selectedIndicator_initial _ _)
+  exact roots_spec seen statements read
 
 theorem source_indicator_spec (src : Slice U8) (s : Parser) (statements : Items)
     {kind : Spec.TypeScript.FileKind} (f : Full.SourceFile (specSource src) kind)
