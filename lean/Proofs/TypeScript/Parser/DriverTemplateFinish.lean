@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.FullMemberShape
 import Proofs.TypeScript.Parser.DriverList
 import Proofs.TypeScript.Parser.DriverPublish
 import Proofs.TypeScript.Parser.DriverTemplateFlavor
@@ -81,13 +82,9 @@ private theorem decode_tail {n : full.Node} (hd : full.decodeNode src t n = some
         cases a <;> exact ⟨rfl, rfl⟩
       · cases hc
     case ModifiedClassMember =>
-      obtain ⟨_, ⟨_, kind, fields, _⟩, _, _, bare, _, rfl⟩ := full.resolveModifiedClass_some hd
-      cases kind <;> try contradiction
-      all_goals cases fields; exact ⟨rfl, rfl⟩
+      cases full.resolveModifiedClass_shape hd <;> exact ⟨rfl, rfl⟩
     case ModifiedTypeMember =>
-      obtain ⟨_, ⟨_, kind, fields, _⟩, _, _, bare, _, rfl⟩ := full.resolveModifiedMember_some hd
-      cases kind <;> try contradiction
-      all_goals cases fields; exact ⟨rfl, rfl⟩
+      cases full.resolveModifiedMember_shape hd <;> exact ⟨rfl, rfl⟩
     case MetaProperty =>
       obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
       unfold full.decodeMeta at hc
