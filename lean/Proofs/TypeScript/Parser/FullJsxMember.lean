@@ -92,7 +92,7 @@ theorem read_jsx_member_name_spec (src : reader.Input) (s : full.Parser) (q : fu
               apply WP.spec_mono (member_rest_loop_spec src u request ctx head node _
                 (by rw [grow.1, hm]) rfl grow.2.1 h32 relation (Nat.lt_succ_self _))
               rintro ⟨_, _⟩ rest
-              apply full.Post.mark
+              refine full.Post.mark ?_ _ _ _
               refine full.Post.prepend grow ?_ Full.Read.jsxMemberRest_committed rest
               simp [firstLog, tokens]
 

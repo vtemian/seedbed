@@ -9,7 +9,9 @@ open Spec.TypeScript
 theorem record_base_spec {s : full.Parser} {src : Source} {x : token.Token}
     {ctx : Initial.Context} {marks : List Initial.Mark}
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (bounds : x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ src.length) :
+    (bounds : x.span.start.val ≤ x.span.stop.val ∧ x.span.stop.val ≤ src.length)
+    (quiet : Initial.Derivation.observed ⟨[specToken x], marks⟩ =
+      Full.HintReport.atom (specToken x) := by rfl) :
     record_base s (full.project ctx) x ⦃ r out => full.NodePost src s r out
       (.hit (Full.Node.jsxBase ctx (specToken x)) x.span.stop.val ⟨[specToken x], marks⟩) ⦄ := by
   simp only [record_base, kind_eq, Std.bind_ok, decide_eq_true_eq,
@@ -17,10 +19,10 @@ theorem record_base_spec {s : full.Parser} {src : Source} {x : token.Token}
     show (specToken x).kind = specTokenKind x.kind by rfl]
   by_cases hx : specTokenKind x.kind = .kwThis
   · simp only [ite_eq_left hx, Std.bind_ok]
-    refine primary.record_spec (x := x) h h32 ?_ rfl
+    refine primary.record_spec (x := x) h h32 ?_ rfl quiet
     rw [full.decodeNode, ite_eq_left bounds]; rfl
   · simp only [ite_eq_right hx, Std.bind_ok]
-    refine primary.record_spec (x := x) h h32 ?_ rfl
+    refine primary.record_spec (x := x) h h32 ?_ rfl quiet
     rw [full.decodeNode, ite_eq_left bounds]; rfl
 
 theorem tag_base_spec (src : reader.Input) (s : full.Parser) (q : full.Request)

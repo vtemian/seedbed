@@ -49,7 +49,9 @@ theorem finish_closing_spec (src : reader.Input) (s t : full.Parser) (q : full.R
       erw [full.decodeNode, ite_eq_left span]
       simp only [child]
       rfl
-    · simp [ht, tokens]
+    · have flushed := Initial.Derivation.observed_append inner ⟨[specToken right], []⟩
+      simp [Initial.Derivation.append] at flushed
+      simp [ht, tokens, flushed]
 
 theorem read_jsx_closing_element_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
