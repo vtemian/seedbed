@@ -56,6 +56,9 @@ pub struct Config {
     pub owners: Owners,
     pub contracts: Vec<Contract>,
     pub allow: BTreeMap<String, BTreeMap<String, String>>,
+    pub records: Vec<String>,
+    pub config_class: Option<String>,
+    pub stripped_env: Option<String>,
     pub target: Option<PythonVersion>,
 }
 
@@ -92,7 +95,16 @@ impl Config {
             return Err(ProjectError::MissingTable);
         };
         seedbed.allow_only(&[
-            "source", "tests", "scripts", "exclude", "owners", "imports", "allow",
+            "source",
+            "tests",
+            "scripts",
+            "exclude",
+            "owners",
+            "imports",
+            "allow",
+            "records",
+            "config_class",
+            "stripped_env",
         ])?;
         let config = Self {
             source: paths(&seedbed, "source")?,
@@ -102,6 +114,9 @@ impl Config {
             owners: owners(&seedbed)?,
             contracts: contracts(&seedbed)?,
             allow: allow(&seedbed)?,
+            records: records(&seedbed)?,
+            config_class: dotted(&seedbed, "config_class")?,
+            stripped_env: dotted(&seedbed, "stripped_env")?,
             target: target(&document)?,
         };
         config.check_roots()?;
@@ -251,6 +266,32 @@ fn forbidden(table: &Table<'_>) -> Result<ContractKind, ProjectError> {
             .required("forbidden_modules", table.strings("forbidden_modules")?)?,
         allow_indirect_imports: table.boolean("allow_indirect_imports")?.unwrap_or(false),
     })
+}
+
+fn records(seedbed: &Table<'_>) -> Result<Vec<String>, ProjectError> {
+    let listed = seedbed.strings("records")?.unwrap_or_default();
+    match listed.iter().find(|name| !is_identifier(name)) {
+        Some(name) => Err(seedbed.invalid("records", name, "is not a Python name")),
+        None => Ok(listed),
+    }
+}
+
+fn dotted(seedbed: &Table<'_>, key: &str) -> Result<Option<String>, ProjectError> {
+    let Some(name) = seedbed.string(key)? else {
+        return Ok(None);
+    };
+    if name.split('.').all(is_identifier) {
+        return Ok(Some(name));
+    }
+    Err(seedbed.invalid(key, &name, "is not a dotted Python name"))
+}
+
+fn is_identifier(name: &str) -> bool {
+    let mut characters = name.chars();
+    let starts = characters
+        .next()
+        .is_some_and(|first| first.is_alphabetic() || first == '_');
+    starts && characters.all(|next| next.is_alphanumeric() || next == '_')
 }
 
 fn allow(seedbed: &Table<'_>) -> Result<BTreeMap<String, BTreeMap<String, String>>, ProjectError> {

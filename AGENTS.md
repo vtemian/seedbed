@@ -964,6 +964,14 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
   test or script entry also covers it.
 - Rules test the `owners` lists with `PathPattern::covers`: an entry without a wildcard covers that
   file or everything under that folder.
+- `records` lists parameter and variable names that hold a record, for `record-shapes`. A name whose
+  singular is also listed (`jobs` beside `job`) holds many: a collection or a mapping of untyped
+  values counts, a lookup in it does not.
+- `config_class` is the dotted name of the settings class and `stripped_env` the dotted name of the
+  constant of environment variables that subprocesses do not inherit, for `secret-registration`, which
+  needs both. A name that denotes no class, or no variable, is a finding at `pyproject.toml`.
+- A record name must be a Python name and a dotted name one of names joined by dots. Without its key
+  a rule finds nothing.
 - `exclude` is not this syntax: it is a list of gitignore patterns. A pattern with no `/` before its
   end matches at any depth (`tests`, `test_*.py`), one with a `/` is anchored at the project root
   (`apps/*/tests`), `**/` matches at any depth and a trailing `/**` everything inside a folder.

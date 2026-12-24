@@ -53,6 +53,52 @@ mod tests {
     }
 
     #[test]
+    fn reads_the_record_names_and_the_dotted_names() {
+        let config = Config::parse(&seedbed(concat!(
+            "records = [\"job\", \"jobs\"]\n",
+            "config_class = \"app.config.Config\"\n",
+            "stripped_env = \"app.shell.STRIPPED_ENV\"\n",
+        )))
+        .expect("valid");
+        assert_eq!(config.records, ["job", "jobs"]);
+        assert_eq!(config.config_class.as_deref(), Some("app.config.Config"));
+        assert_eq!(
+            config.stripped_env.as_deref(),
+            Some("app.shell.STRIPPED_ENV")
+        );
+        let empty = Config::parse(&seedbed("")).expect("valid");
+        assert!(empty.records.is_empty());
+        assert_eq!(empty.config_class, None);
+        assert_eq!(empty.stripped_env, None);
+    }
+
+    #[test]
+    fn a_record_name_or_dotted_name_that_is_not_one_is_refused() {
+        for (body, key, value) in [
+            ("records = [\"a.b\"]\n", "records", "a.b"),
+            ("records = [\"\"]\n", "records", ""),
+            ("records = [\"1job\"]\n", "records", "1job"),
+            (
+                "config_class = \"app..Config\"\n",
+                "config_class",
+                "app..Config",
+            ),
+            ("config_class = \"\"\n", "config_class", ""),
+            (
+                "stripped_env = \"app/shell.X\"\n",
+                "stripped_env",
+                "app/shell.X",
+            ),
+        ] {
+            let message = refusal(&seedbed(body));
+            assert!(message.contains(key), "{message}");
+            assert!(message.contains(value), "{message}");
+        }
+        assert!(refusal(&seedbed("records = \"job\"\n")).contains("an array of strings"));
+        assert!(refusal(&seedbed("config_class = 1\n")).contains("a string"));
+    }
+
+    #[test]
     fn reads_the_three_kinds_of_import_contract() {
         let config = Config::load(&resources().join("backend_layout")).expect("valid");
         let [layers, independence, forbidden] = config.contracts.as_slice() else {

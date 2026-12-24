@@ -24,9 +24,12 @@ no-suppressions	sisif	.	scripts.check.check_noqa
 one-liners	sisif	.	scripts.check.check_one_liners
 private-names	skill	scripts	seedbed.check_private_names
 process-starts	sisif	.	scripts.check.check_tool_calls
+record-shapes	none	.	kos check_untyped_records names the record class Job and a deleted alias, so no script matches the unified definition
+secret-registration	none	.	kos and helmut check_secret_registration hard-code paths and differ in the credential pattern
 shared-fan-in	sisif	.	scripts.check.check_shared_fan_in
 short-functions	sisif	.	scripts.check.check_short_funcs
 sql-text	skill	scripts	seedbed.check_sql_text
+sync-in-async	none	.	kos check_async_io bans calls anywhere in the backend and keeps its allowances in the script
 untyped-collections	helmut	.	tools.check_untyped_records
 banned-imports	none	.	it replaces ruff TID251, which is not a house script
 import-contracts	none	.	it replaces import-linter, which is not a house script

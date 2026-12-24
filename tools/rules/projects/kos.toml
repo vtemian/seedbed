@@ -2,3 +2,6 @@
 source = ["src/backend"]
 tests = ["tests"]
 scripts = ["scripts", "tools", "vendor"]
+records = ["job", "jobs", "record"]
+config_class = "backend.kernel.config.Config"
+stripped_env = "backend.kernel.tools.shell.STRIPPED_ENV"

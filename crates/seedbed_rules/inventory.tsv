@@ -37,7 +37,7 @@ owned-literals	house	house	22
 guarded-awaits	house	house	22
 sync-in-async	house	house	23
 record-shapes	house	house	23
-secret-registration	house	house	23
+secret-registration	house	structure	23
 route-modules	house	house	24
 doc-paths	house	house	25
 scripts-index	house	house	25

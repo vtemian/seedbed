@@ -14,9 +14,12 @@ use crate::house::no_deps_bags::NO_DEPS_BAGS;
 use crate::house::no_docstrings::NO_DOCSTRINGS;
 use crate::house::no_suppressions::NO_SUPPRESSIONS;
 use crate::house::private_names::PRIVATE_NAMES;
+use crate::house::record_shapes::RECORD_SHAPES;
+use crate::house::sync_in_async::SYNC_IN_ASYNC;
 use crate::house::syntax_error::SYNTAX_ERROR;
 use crate::house::untyped_collections::UNTYPED_COLLECTIONS;
 use crate::rule::Rule;
+use crate::structure::secret_registration::SECRET_REGISTRATION;
 
 #[must_use]
 pub fn all() -> &'static [&'static Rule] {
@@ -37,6 +40,9 @@ pub fn all() -> &'static [&'static Rule] {
         &NO_DOCSTRINGS,
         &NO_SUPPRESSIONS,
         &PRIVATE_NAMES,
+        &RECORD_SHAPES,
+        &SECRET_REGISTRATION,
+        &SYNC_IN_ASYNC,
         &SYNTAX_ERROR,
         &UNTYPED_COLLECTIONS,
     ]

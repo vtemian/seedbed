@@ -1,4 +1,4 @@
-mod annotation;
+pub(crate) mod annotation;
 pub(crate) mod blank_after_def;
 pub(crate) mod blank_after_return;
 pub(crate) mod block_spacing;
@@ -16,6 +16,8 @@ pub(crate) mod no_deps_bags;
 pub(crate) mod no_docstrings;
 pub(crate) mod no_suppressions;
 pub(crate) mod private_names;
+pub(crate) mod record_shapes;
 mod spacing;
+pub(crate) mod sync_in_async;
 pub(crate) mod syntax_error;
 pub(crate) mod untyped_collections;
