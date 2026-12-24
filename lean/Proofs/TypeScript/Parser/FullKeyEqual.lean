@@ -48,11 +48,22 @@ private theorem byte_word (word : Slice U8) :
   refine ⟨[], .done, ?_⟩
   simp [Piece.view, specSpan, Span.bytes, specSource]
 
+theorem bytes_spec (text : Slice U8) : bytes text ⦃ key => key.Reads text (specSource text) ⦄ := by
+  rw [bytes]
+  exact (WP.spec_ok _).mpr (byte_word text)
+
 theorem word_spec {src : Slice U8} {key : Key} {xs : List Nat}
     (h : key.Reads src xs) (expected : Slice U8) :
     word src key expected ⦃ answer => answer = (xs == specSource expected) ⦄ := by
-  rw [word, raw, Std.bind_ok]
-  exact same_steps h (byte_word expected) _ (Nat.lt_succ_self _)
+  rw [word]
+  apply WP.spec_bind (bytes_spec expected)
+  intro k hk
+  exact same_steps h hk _ (Nat.lt_succ_self _)
+
+theorem matching_spec {a b : Slice U8} {left right : Key} {xs ys : List Nat}
+    (l : left.Reads a xs) (r : right.Reads b ys) :
+    matching a left b right ⦃ answer => answer = (xs == ys) ⦄ :=
+  same_steps l r _ (Nat.lt_succ_self _)
 
 theorem present_equal_spec {src : Slice U8} {left right : Option Key}
     {xs ys : Option (List Nat)} (l : Valid src left xs) (r : Valid src right ys) :

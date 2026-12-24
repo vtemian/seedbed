@@ -1,0 +1,1 @@
+class C { prototype: number; }

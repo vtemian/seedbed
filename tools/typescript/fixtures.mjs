@@ -940,6 +940,81 @@ export const checks = new Map([
   ['attribute_check.obsolete', {
     id: 'attribute_check.obsolete', mark: 'import_declaration.side_effect', code: 2880,
   }],
+  ['object_check.cover_default', {
+    id: 'object_check.cover_default', mark: 'property.default', code: 1312,
+  }],
+  ['object_check.duplicate_data', {
+    id: 'object_check.duplicate_data', mark: 'property.assignment', code: 1117,
+  }],
+  ['object_check.duplicate_method', {
+    id: 'object_check.duplicate_method', mark: 'property.method', code: 2300,
+  }],
+  ['object_check.duplicate_accessor', {
+    id: 'object_check.duplicate_accessor', mark: 'property.getter', code: 1118,
+  }],
+  ['object_check.conflict', {
+    id: 'object_check.conflict', mark: 'property.getter', code: 1119,
+  }],
+  ['object_check.optional', {
+    id: 'object_check.optional', mark: 'property.assignment', code: 1162,
+  }],
+  ['object_check.definite', {
+    id: 'object_check.definite', mark: 'property_list.list', code: 1255,
+  }],
+  ['object_check.private_name', {
+    id: 'object_check.private_name', mark: 'property.assignment', code: 18016,
+  }],
+  ['object_check.bigint_name', {
+    id: 'object_check.bigint_name', mark: 'property.assignment', code: 1539,
+  }],
+  ['object_check.computed_comma', {
+    id: 'object_check.computed_comma', mark: 'computed_name.brackets', code: 1171,
+  }],
+  ['class_member_check.prototype', {
+    id: 'class_member_check.prototype', mark: 'class_element.property', code: 2699,
+  }],
+  ['class_member_check.accessor_abstract', {
+    id: 'class_member_check.accessor_abstract', mark: 'property_identifier.name', code: 2676,
+  }],
+  ['class_member_check.accessor_visibility', {
+    id: 'class_member_check.accessor_visibility', mark: 'property_identifier.name', code: 2808,
+  }],
+  ['overload_check.visibility', {
+    id: 'overload_check.visibility', mark: 'class_element.method', code: 2385,
+  }],
+  ['overload_check.optional', {
+    id: 'overload_check.optional', mark: 'class_element.method', code: 2386,
+  }],
+  ['overload_check.abstract', {
+    id: 'overload_check.abstract', mark: 'class_element.method', code: 2512,
+  }],
+  ['overload_check.static', {
+    id: 'overload_check.static', mark: 'class_element.method', code: 2387,
+  }],
+  ['overload_check.name', {
+    id: 'overload_check.name', mark: 'function_declaration.ordinary', code: 2389,
+  }],
+  ['overload_check.constructor', {
+    id: 'overload_check.constructor', mark: 'class_element.constructor', code: 2390,
+  }],
+  ['overload_check.missing', {
+    id: 'overload_check.missing', mark: 'function_declaration.ordinary', code: 2391,
+  }],
+  ['overload_check.consecutive', {
+    id: 'overload_check.consecutive', mark: 'class_element.method', code: 2516,
+  }],
+  ['overload_check.multiple_constructors', {
+    id: 'overload_check.multiple_constructors', mark: 'class_element.constructor', code: 2392,
+  }],
+  ['overload_check.multiple_functions', {
+    id: 'overload_check.multiple_functions', mark: 'function_declaration.ordinary', code: 2393,
+  }],
+  ['overload_check.export', {
+    id: 'overload_check.export', mark: 'function_declaration.ordinary', code: 2383,
+  }],
+  ['overload_check.ambient', {
+    id: 'overload_check.ambient', mark: 'function_declaration.ordinary', code: 2384,
+  }],
 ])
 
 const initialChecks = new Set([...checks.values()].filter(x => x.initial).map(x => x.id))

@@ -8,6 +8,7 @@ import Proofs.TypeScript.Check.FullTypeHits
 import Proofs.TypeScript.Check.FullJSDocTypeCheck
 import Proofs.TypeScript.Check.FullModuleHits
 import Proofs.TypeScript.Check.FullClassHits
+import Proofs.TypeScript.Check.FullObjectHits
 import Proofs.TypeScript.Parser.FullCheckOpenings
 import Proofs.TypeScript.Parser.FullCheckOperator
 import Proofs.TypeScript.Parser.FullCheckTuples
@@ -39,6 +40,7 @@ structure Candidates.Rel (hits : Candidates) (env : Full.CheckEnv) (v : Full.Vis
     hits.accessor
   rest : hits.rest.view = Full.PatternCheck.restRuns env v
   spread : hits.spread.view = Full.PatternCheck.spreadRuns env v
+  objects : hits.objects.Rel env v
   resources : hits.resources.view = Full.ResourceCheck.result env v
   waits : hits.waits.view = Full.SuspensionCheck.waitRuns env v
   yields : hits.yields.map specSpan = Full.SuspensionCheck.yielded.run env v
@@ -47,7 +49,7 @@ structure Candidates.Rel (hits : Candidates) (env : Full.CheckEnv) (v : Full.Vis
   binding : hits.binding.view = Full.VariableCheck.bindingRuns env v
   methods : MethodHits env v hits.ctor hits.method hits.generator
   classes : ClassHits env v hits.heritage hits.class_private hits.fields hits.decorator
-  members : MemberHits env v hits.modifiers hits.member_modifier
+  members : MemberHits env v hits.members
   generics : GenericHits env v hits.generic_parameter hits.reserved_name hits.angles
   tuples : hits.tuples.Rel env v
   types : TypeHits env v hits.type_context hits.predicate hits.type_operator
@@ -81,6 +83,7 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
   have op := @operators_spec env v _ rel.operators
   have current := @contexts_spec env v hits rel.metaUse rel.privateUse rel.superUse
   have pattern := @patterns_spec env v hits rel.rest rel.spread
+  have object := @objects_spec env v _ rel.objects
   have resource := @resources_spec env v hits rel.resources
   have declared := @variables_spec env v hits rel.lists rel.binding
   have tuple := @tuples_spec env v _ rel.tuples
@@ -99,10 +102,7 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
     intro b a previous
     rw [classes]
     exact rel.classes.apply previous
-  have memberGroup : Implements env v Full.FlowCheck.members.entries (members hits) := by
-    intro b a previous
-    rw [members]
-    exact rel.members.apply previous
+  have memberGroup := @MemberHits.apply env v _ rel.members
   have moduleGroup : Implements env v Full.FlowCheck.modules.entries (modules hits) := by
     intro b a previous
     rw [modules]
@@ -133,7 +133,7 @@ theorem merge_local_spec {hits : Candidates} {env : Full.CheckEnv} {v : Full.Vis
   have afterIssues := @Implements.append env v _ _ _ _ signatureGroup (methodGroup.append
     (classGroup.append (memberGroup.append (generic.append (tuple.append remaining)))))
   have later := @Implements.append env v _ _ _ _ op (current.append
-    (pattern.append (resource.append afterIssues)))
+    (pattern.append (object.append (resource.append afterIssues))))
   exact (opening.append (jump.append (start.append (loops.append (write.append
     (refs.append later)))))) previous
 
@@ -177,6 +177,8 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   intro rest restHit
   apply WP.spec_bind (check.pattern.check_spread_pattern_using src all node path env bytes kind)
   intro spread spreadHit
+  apply WP.spec_bind (check.object_check.check_objects_ready all node path env bytes)
+  intro object objectHit
   apply WP.spec_bind (check.variable_context.check_variable_context_using src all node path env
     bytes kind external)
   intro resources resourceHit
@@ -229,14 +231,27 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
      Reports.exact_hits Full.ChoiceClassPrivate.registered hPrivate,
      Reports.exact_hits Full.ChoiceFieldCheck.registered hField, initialHit,
      Reports.exact_hits Full.ChoiceDecoratorCheck.registered hd⟩
-  apply WP.spec_bind (check.modifier_check.check_modifier_check_ready all node path env)
-  intro modifier hModifier
-  apply WP.spec_bind (check.member_modifier.check_member_modifier_ready all node path env bytes
-    kind)
-  intro member hMember
-  have memberHits : MemberHits env ⟨n, Full.CheckCursor.path fs⟩ modifier member :=
-    ⟨Reports.exact_hits Full.ChoiceModifierCheck.registered hModifier,
-     Reports.exact_hits Full.ChoiceMemberModifier.registered hMember⟩
+  have gathered : member_candidates src x h s ⦃ r =>
+      MemberHits env ⟨n, Full.CheckCursor.path fs⟩ r ⦄ := by
+    rw [member_candidates]
+    apply WP.spec_bind (check.modifier_check.check_modifier_check_ready all node path env)
+    intro modifier hModifier
+    apply WP.spec_bind (check.member_modifier.check_member_modifier_ready all node path env bytes
+      kind)
+    intro member hMember
+    apply WP.spec_bind (check.class_member_check.check_class_member_check_ready all node path env
+      bytes)
+    intro pair hPair
+    apply WP.spec_bind (check.overload_check.check_overload_check_ready all node path env bytes
+      kind)
+    intro overload hOverload
+    exact (WP.spec_ok _).mpr
+      ⟨Reports.exact_hits Full.ChoiceModifierCheck.registered hModifier,
+       Reports.exact_hits Full.ChoiceMemberModifier.registered hMember,
+       Reports.exact_hits Full.ChoiceClassMemberCheck.registered hPair,
+       Reports.exact_hits Full.ChoiceOverloadCheck.registered hOverload⟩
+  apply WP.spec_bind gathered
+  intro grouped_ memberHits
   apply WP.spec_bind (check.generic_parameter.check_generic_parameter_ready all node path env
     bytes kind)
   intro generic hpGeneric
@@ -306,7 +321,7 @@ theorem candidates_spec (all : check_view.Complete (specSource src) x)
   rw [Full.runRanked_eq] at lastHit
   exact (WP.spec_ok _).mpr
     ⟨directiveHit, nameHit, abruptHit, headsHit, assignHit, updateHit, targetsHit, opHit, metaHit, privateHit,
-     superHit, signatures, restHit, spreadHit, resourceHit, waitHit, yieldHit, defaultHit,
+     superHit, signatures, restHit, spreadHit, objectHit, resourceHit, waitHit, yieldHit, defaultHit,
      variableHit, bindingHit, methods, classes, memberHits, generics, tupleHit, types, idxHit,
      moduleHits, hjsdoc, lastHit⟩
 

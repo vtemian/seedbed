@@ -12,21 +12,23 @@ use seedbed_typescript::full::checked::{
     DIRECTIVE_STATEMENT, DUPLICATE_DEFAULT, DUPLICATE_LABEL, ENUM_MEMBER_PRIVATE_NAME,
     FIELD_ABSTRACT, JSX_COMMA_EXPRESSION, JSX_EMPTY_ATTRIBUTE, JSX_REPEATED_NAME, LOOP_ANNOTATION,
     LOOP_ASYNC, LOOP_AWAIT, LOOP_DESTRUCTURED, LOOP_INITIALIZER, LOOP_INVALID, LOOP_MULTIPLE,
-    LOOP_OPTIONAL, LOOP_STATIC, META_DEFER, META_NEW_TARGET, META_WRONG, OPERATOR_COALESCING,
-    OPERATOR_DELETE_OPERAND, OPERATOR_DELETE_PRIVATE, OPERATOR_OPTIONAL_TAG, PRIVATE_MISPLACED,
-    PRIVATE_OUTSIDE, PRIVATE_RESERVED, RESOURCE_AMBIENT, RESOURCE_CASE, RESOURCE_IN,
-    RESOURCE_MODIFIERS, REST_COMMA, REST_INITIALIZER, REST_LAST, REST_RENAMED, RETURN_OUTSIDE,
-    SETTER_VALUE, SPREAD_INITIALIZER, SPREAD_LAST_ARRAY, SPREAD_LAST_OBJECT, SPREAD_NESTED,
-    SPREAD_OPTIONAL, SPREAD_TARGET, STATIC_RESOURCE, STATIC_RETURN, STRICT_CONTEXTUAL,
-    STRICT_DELETE, STRICT_LABEL, STRICT_RESERVED, STRICT_RESTRICTED, STRICT_WITH, SUPER_BASE,
-    SUPER_CALL, SUPER_COMPUTED, SUPER_MEMBER, Suite, THROW_LINE_BREAK, TUPLE_MISPLACED_REST,
-    TUPLE_OPTIONAL_AFTER_REST, TUPLE_OPTIONAL_REST, TUPLE_REPEATED_REST, TUPLE_REQUIRED,
-    TUPLE_TRAILING_OPTIONAL, UNBOUND_BREAK, UNBOUND_CONTINUE, UPDATE_INVALID, UPDATE_OPTIONAL,
-    VARIABLE_EMPTY, VARIABLE_TRAILING, VARIABLE_UNBLOCKED, YIELD_CONTEXT, merge_local,
+    LOOP_OPTIONAL, LOOP_STATIC, META_DEFER, META_NEW_TARGET, META_WRONG, OBJECT_BIGINT,
+    OBJECT_COMMA, OBJECT_COVER, OBJECT_DEFINITE, OBJECT_OPTIONAL, OBJECT_PRIVATE,
+    OPERATOR_COALESCING, OPERATOR_DELETE_OPERAND, OPERATOR_DELETE_PRIVATE, OPERATOR_OPTIONAL_TAG,
+    PRIVATE_MISPLACED, PRIVATE_OUTSIDE, PRIVATE_RESERVED, RESOURCE_AMBIENT, RESOURCE_CASE,
+    RESOURCE_IN, RESOURCE_MODIFIERS, REST_COMMA, REST_INITIALIZER, REST_LAST, REST_RENAMED,
+    RETURN_OUTSIDE, SETTER_VALUE, SPREAD_INITIALIZER, SPREAD_LAST_ARRAY, SPREAD_LAST_OBJECT,
+    SPREAD_NESTED, SPREAD_OPTIONAL, SPREAD_TARGET, STATIC_RESOURCE, STATIC_RETURN,
+    STRICT_CONTEXTUAL, STRICT_DELETE, STRICT_LABEL, STRICT_RESERVED, STRICT_RESTRICTED,
+    STRICT_WITH, SUPER_BASE, SUPER_CALL, SUPER_COMPUTED, SUPER_MEMBER, Suite, THROW_LINE_BREAK,
+    TUPLE_MISPLACED_REST, TUPLE_OPTIONAL_AFTER_REST, TUPLE_OPTIONAL_REST, TUPLE_REPEATED_REST,
+    TUPLE_REQUIRED, TUPLE_TRAILING_OPTIONAL, UNBOUND_BREAK, UNBOUND_CONTINUE, UPDATE_INVALID,
+    UPDATE_OPTIONAL, VARIABLE_EMPTY, VARIABLE_TRAILING, VARIABLE_UNBLOCKED, YIELD_CONTEXT,
+    merge_local,
 };
 use seedbed_typescript::{Mode, Span};
 
-const CHECKS: [(&str, usize); 266] = [
+const CHECKS: [(&str, usize); 291] = [
     ("directives.non_simple_parameter", DIRECTIVE_PARAMETER),
     ("directives.directive_statement", DIRECTIVE_STATEMENT),
     ("strict_names.reserved", STRICT_RESERVED),
@@ -83,6 +85,16 @@ const CHECKS: [(&str, usize); 266] = [
     ("spread_pattern.nested", SPREAD_NESTED),
     ("spread_pattern.target", SPREAD_TARGET),
     ("spread_pattern.optional", SPREAD_OPTIONAL),
+    ("object_check.cover_default", OBJECT_COVER),
+    ("object_check.duplicate_data", 57),
+    ("object_check.duplicate_method", 58),
+    ("object_check.duplicate_accessor", 59),
+    ("object_check.conflict", 60),
+    ("object_check.optional", OBJECT_OPTIONAL),
+    ("object_check.definite", OBJECT_DEFINITE),
+    ("object_check.private_name", OBJECT_PRIVATE),
+    ("object_check.bigint_name", OBJECT_BIGINT),
+    ("object_check.computed_comma", OBJECT_COMMA),
     ("variable_context.unblocked", VARIABLE_UNBLOCKED),
     ("variable_context.resource_modifiers", RESOURCE_MODIFIERS),
     ("variable_context.await_using", AWAIT_USING),
@@ -173,6 +185,21 @@ const CHECKS: [(&str, usize); 266] = [
     ("member_modifier.type_member", 153),
     ("member_modifier.class_member", 154),
     ("member_modifier.module_member", 155),
+    ("class_member_check.prototype", 156),
+    ("class_member_check.accessor_abstract", 157),
+    ("class_member_check.accessor_visibility", 158),
+    ("overload_check.visibility", 159),
+    ("overload_check.optional", 160),
+    ("overload_check.abstract", 161),
+    ("overload_check.static", 162),
+    ("overload_check.name", 163),
+    ("overload_check.constructor", 164),
+    ("overload_check.missing", 165),
+    ("overload_check.consecutive", 166),
+    ("overload_check.multiple_constructors", 167),
+    ("overload_check.multiple_functions", 168),
+    ("overload_check.export", 169),
+    ("overload_check.ambient", 170),
     ("generic_parameter.required", 171),
     ("generic_parameter.constraint", 172),
     ("generic_parameter.reserved", 173),
@@ -428,6 +455,15 @@ impl Log {
             (SPREAD_NESTED, values.spread.nested),
             (SPREAD_TARGET, values.spread.target),
             (SPREAD_OPTIONAL, values.spread.optional),
+            (OBJECT_COVER, values.objects.cover),
+        ]);
+        self.hits.extend(values.objects.problem);
+        self.spans(&[
+            (OBJECT_OPTIONAL, values.objects.optional),
+            (OBJECT_DEFINITE, values.objects.definite),
+            (OBJECT_PRIVATE, values.objects.private_name),
+            (OBJECT_BIGINT, values.objects.bigint_name),
+            (OBJECT_COMMA, values.objects.computed_comma),
             (VARIABLE_UNBLOCKED, values.resources.unblocked),
             (RESOURCE_MODIFIERS, values.resources.resource_modifiers),
             (AWAIT_USING, values.resources.await_using),
@@ -456,8 +492,10 @@ impl Log {
         self.hits.extend(values.fields.problem);
         self.spans(&[(FIELD_ABSTRACT, values.fields.initializer)]);
         self.hits.extend(values.decorator);
-        self.hits.extend(values.modifiers);
-        self.hits.extend(values.member_modifier);
+        self.hits.extend(values.members.modifiers);
+        self.hits.extend(values.members.member_modifier);
+        self.hits.extend(values.members.class_member);
+        self.hits.extend(values.members.overload);
         self.hits.extend(values.generic_parameter);
         self.hits.extend(values.reserved_name);
         self.hits.extend(values.angles);

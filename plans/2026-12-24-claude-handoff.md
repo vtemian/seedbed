@@ -22,8 +22,9 @@ This is a work-in-progress integration checkpoint, not a release or a claim of f
 - Verified baseline: `91a575241` on `claude/typescript-checks`, merged to main as `5164f560a`. It repairs the proofs that did not build at `4900a9967`. The full `make check` hook passed on that branch commit, not on the merge.
 - `6ac2c2b4f` added 39 checks (176 of 334): private names, rest and spread patterns, resource contexts, parameter properties, await and yield placement, parameter defaults and variable declarations. The full hook passed on the branch commit. Merged to main as `f1af25ec7`.
 - `d281b0a06` added 55 checks (231 of 334): modifiers, member modifiers, module placement, ambient declarations, namespace contents, import clauses and import arguments. The full hook passed on the branch commit. Merged to main as `fbe293e0e`.
-- The next batch adds 35 checks (266 of 334): `directives`, `strict_names`, `class_private`, `field_check`, `ambient_module_check` and `attribute_check`. Each has a Rust function, a Lean proof and fixtures.
-- 68 checks remain, listed in `crates/seedbed_typescript/grammar/pending_functions.txt`: 43 regex, 12 overload, 10 object and 3 class member checks. The last three groups need numeric property keys in Rust.
+- `0289dad13` added 35 checks (266 of 334): `directives`, `strict_names`, `class_private`, `field_check`, `ambient_module_check` and `attribute_check`. The full hook passed on the branch commit. Merged to main as `005e4e09d`; the merge itself was not rechecked.
+- The next batch adds 25 checks (291 of 334): 10 object, 3 class member and 12 overload checks, with numeric property keys in Rust. The proof found a disagreement on `class C{f();[x](){}}`, where Rust reported a missing implementation and Lean abstained. Rust was corrected.
+- 43 checks remain, all for regular expressions, listed in `crates/seedbed_typescript/grammar/pending_functions.txt`.
 - The proofs relate Rust to the Lean specification. Agreement of that specification with the TypeScript compiler is tested on fixtures and probes, not proved.
 - Corpus runs, stress tests and release benchmarks for TypeScript have not been done.
 
