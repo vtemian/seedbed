@@ -38,7 +38,7 @@ replace-last xs old new =
           | inr eq ↦ grind only (eq, get_or-set_same ys j new new (grind with_elements), with_elements)
         ]
 
-relabel : (a x b : Parser) (kids : View) → Builds a x 315 kids →
+pub relabel : (a x b : Parser) (kids : View) → Builds a x 315 kids →
     t.OptionalRoot a x → t.OptionalItem a x b → Builds a b 191 kids
 relabel a x b kids out change item =
     let old : Node = record { kind = 315; first = length a.nodes; start = a.token.start; end = x.end } in

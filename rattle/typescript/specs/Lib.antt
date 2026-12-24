@@ -719,6 +719,7 @@ pub mod LiteralAgreement
 pub mod MappedAgreement
 pub mod ReferenceAgreement
 pub mod TupleAgreement
+pub mod TuplePosition
 pub mod ParameterAgreement
 pub mod SignatureRows
 pub mod BindingRows
