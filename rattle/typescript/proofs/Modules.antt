@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.OperandResult as operand-result
 use Rattle.seedbed_typescript.specs.InferBoundResult as infer-bound
 use Rattle.seedbed_typescript.specs.InferResult as infer-result
 use Rattle.seedbed_typescript.specs.SeriesResult as series-result
@@ -1021,3 +1022,43 @@ pub parser-types-infer_bound-returns-clause-choice :
 parser-types-infer_bound-returns-clause-choice known =
     let d = parser-types-infer_bound-returns-clause-derivation known in
     infer-bound.result (d.0, links.supply (links.ConstraintCalls d.0) d.1)
+
+pub parser-types-parse_operand-returns-in_err-enter-clause-choice :
+    needs.parser-types-parse_operand-returns-in_err-enter-clause-choice-goal
+parser-types-parse_operand-returns-in_err-enter-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-in_err-enter-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-in_err-parse_operand-clause-choice :
+    needs.parser-types-parse_operand-returns-in_err-parse_operand-clause-choice-goal
+parser-types-parse_operand-returns-in_err-parse_operand-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-in_err-parse_operand-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-then-matches-clause-choice :
+    needs.parser-types-parse_operand-returns-then-matches-clause-choice-goal
+parser-types-parse_operand-returns-then-matches-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-then-matches-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-then-at-clause-choice :
+    needs.parser-types-parse_operand-returns-then-at-clause-choice-goal
+parser-types-parse_operand-returns-then-at-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-then-at-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-in_err-parse_base-clause-choice :
+    needs.parser-types-parse_operand-returns-in_err-parse_base-clause-choice-goal
+parser-types-parse_operand-returns-in_err-parse_base-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-in_err-parse_base-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-in_err-parse_index_type-clause-choice :
+    needs.parser-types-parse_operand-returns-in_err-parse_index_type-clause-choice-goal
+parser-types-parse_operand-returns-in_err-parse_index_type-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-in_err-parse_index_type-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-in_err-progress-clause-choice :
+    needs.parser-types-parse_operand-returns-in_err-progress-clause-choice-goal
+parser-types-parse_operand-returns-in_err-progress-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-in_err-progress-clause-derivation known) (grind))
+
+pub parser-types-parse_operand-returns-clause-choice :
+    needs.parser-types-parse_operand-returns-clause-choice-goal
+parser-types-parse_operand-returns-clause-choice known =
+    operand-result.result (links.operand-run (parser-types-parse_operand-returns-clause-derivation known) (grind))

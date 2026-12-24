@@ -103,7 +103,7 @@ parse_constituent	composition	derivation=Unions.Constituent,choice=ConstituentAg
 parse_index_type	composition	derivation=Links.Index,compiler=TypeAgreement.Index,choice=IndexProduction.Result	TypeSuffixDriver.index
 infer_bound	composition	derivation=Links.InferBound,compiler=InferAgreement.Meaning,choice=InferBoundResult.Result	InferDriver.bound
 parse_infer	composition	derivation=Links.Infer,compiler=TypeAgreement.Inference,choice=InferResult.Result	InferDriver.total
-parse_operand	composition	derivation=Modules.OperandParse,compiler=TypeOperandAgreement.Meaning	OperandDriver.operands
+parse_operand	composition	derivation=Modules.OperandParse,compiler=TypeOperandAgreement.Meaning,choice=OperandResult.Result	OperandDriver.operands
 parse_base	composition	start=Types.Asserts,grammar=Links.ObjectType,derivation=Modules.NamedBase,nested=Links.Tuple,transition=Links.Grouping,run=Types.Literals,rescan=Links.Rescanned,failure=Types.InvalidBase,bang=Links.NonNull,template=Links.TypeTemplate,compiler=KindAgreement.NonArrayDispatch,choice=SignatureAgreement.ObjectType,origin=TypeAgreement.Grouping,literal=LiteralAgreement.Meaning	BaseDriver.bases
 parse_doc_value	composition	derivation=Links.DocValue,compiler=DocValueAgreement.Meaning	DocValueDriver.value
 parse_doc_path	terminal	transition=Types.DocPath,compiler=DocParameterAgreement.Path	DocValueDriver.path

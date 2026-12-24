@@ -75,7 +75,7 @@ move (constituent outer inner) mode a cap hi b r d clear le =
     let back = (read moved.1).0 in
     part.forward hi (moved.0, λ g n. run le (pre.1 g (back g n).0) (back g n).1)
 
-evaluate : (cap n : ℕ) → driver.Operands cap n
+pub evaluate : (cap n : ℕ) → driver.Operands cap n
 evaluate cap n = operands cap n (bases cap n (inputs cap n)) (other cap n (children cap n)).1
 
 pub answer : (layer : Layer) (mode : Bool) (a : Parser) (cap : ℕ) → Ready cap 2 a → Answer (Spec layer mode a) cap

@@ -16,6 +16,7 @@ pub mod InferProduction
 pub mod InferResult
 pub mod PostfixProduction
 pub mod OperandProduction
+pub mod OperandResult
 pub mod ConditionalAgreement
 pub mod ListAgreement
 pub mod ListDecision
