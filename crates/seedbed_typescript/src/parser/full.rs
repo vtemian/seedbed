@@ -39,6 +39,7 @@ pub use crate::parser::punctuation::{
     parse_jsdoc_all_type, parse_rest_binding, parse_rest_parameter, parse_semicolon_element,
 };
 pub use crate::parser::qualified::parse_qualified_name;
+pub use crate::parser::recursive;
 pub use crate::parser::signed::{parse_optional_modifier, parse_readonly_modifier};
 pub use crate::parser::specifier::{parse_export_specifier, parse_import_specifier};
 pub use crate::parser::terminator::{

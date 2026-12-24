@@ -1,4 +1,4 @@
-import Proofs.TypeScript.Obligations
+import Proofs.TypeScript.RecursiveObligations
 import Spec.TypeScript.Checks
 import Spec.TypeScript.Full.Checked
 import Spec.TypeScript.Full.FileBodies
@@ -205,16 +205,18 @@ def main : IO Unit := do
   IO.println "id\tmodes\towner\tbody\tedges"
   for row in rows.mergeSort do IO.println row
   IO.println "\nrule\tproof\tmodule\twitness"
-  for task in Proofs.TypeScript.obligations do
+  for (late, task) in Proofs.TypeScript.registeredObligations do
     let scope := match task.scope with
       | none => "-"
       | some (.whole rule) => rule.name
       | some s@(.selected rule _) =>
-        String.intercalate "," (s.labels.map fun label => s!"{rule.name}.{label}")
+        String.intercalate "," (s.labels.map (Proofs.TypeScript.Recursive.externalId late rule))
     IO.println s!"{scope}\t{task.proofName}\t{task.proofModule}\t{task.witnessName}"
   IO.println "\nid\tfunction"
-  let functions := Proofs.TypeScript.implementations.flatMap fun entry =>
-    entry.choices.map fun choice => s!"{entry.rule.name}.{choice.val}\t{entry.functionName}"
+  let functions := Proofs.TypeScript.registeredImplementations.flatMap fun (late, entry) =>
+    entry.choices.map fun choice =>
+      let id := Proofs.TypeScript.Recursive.externalId late entry.rule choice.val
+      s!"{id}\t{entry.functionName}"
   for row in functions.mergeSort do IO.println row
   IO.println "\nrule\tresult"
   let results := inventory.map fun (name, rule) => s!"{name}\t{resultText (resultKind rule)}"

@@ -639,7 +639,7 @@ def trace.Trace.empty : Result trace.Trace := do
   ok { slots := (alloc.vec.Vec.new token.Token), live := 0#usize }
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 134:4-140:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 137:4-143:5
     Visibility: public -/
 def parser.Parser.empty (mode : token.Mode) : Result parser.Parser := do
   let t ← trace.Trace.empty
@@ -896,7 +896,7 @@ def tree.Arena.push
     ok (core.result.Result.Err error.ParseError.TooLarge, self)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 142:4-145:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 145:4-148:5
     Visibility: public -/
 def parser.Parser.node
   (self : parser.Parser) (span : text.Span) (kind : tree.NodeKind) :
@@ -6435,7 +6435,7 @@ def scanner.scan
         token.Token (core.convert.FromSame error.LexError) residual
 
 /-- [seedbed_typescript::parser::terminal]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 67:0-88:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 70:0-91:1
     Visibility: public -/
 def parser.terminal
   (src : Slice Std.U8) (log : trace.Trace) (pos : Std.Usize)
@@ -6470,7 +6470,7 @@ def parser.terminal
     ok (core.result.Result.Err (error.ParseError.Lexical e), log)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::take]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 147:4-155:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 150:4-158:5 -/
 def parser.Parser.take
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize)
   (goal : token.Goal) (kind : token.TokenKind) :
@@ -6982,7 +6982,7 @@ def name_role.NameRole.accepts
   | name_role.NameRole.GenericType => name_role.generic_type kind
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::ident_as]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 157:4-168:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 160:4-171:5 -/
 def parser.Parser.ident_as
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize)
   (role : name_role.NameRole) :
@@ -7010,7 +7010,7 @@ def parser.Parser.ident_as
     ok (core.result.Result.Err (error.ParseError.Lexical e), self)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::ident]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 170:4-172:5
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 173:4-175:5
     Visibility: public -/
 def parser.Parser.ident
   (self : parser.Parser) (src : Slice Std.U8) (pos : Std.Usize) :
@@ -7019,7 +7019,7 @@ def parser.Parser.ident
   parser.Parser.ident_as self src pos name_role.NameRole.Ordinary
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Delimited}::single]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 106:4-123:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 109:4-126:5 -/
 def parser.Delimited.single
   (left : text.Span) (right : text.Span) (stop : Std.Usize)
   (item : tree.NodeId) (trailing_comma : Bool) :
@@ -7048,7 +7048,7 @@ def trace.Trace.rewind
   else ok self
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::finish]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 174:4-179:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 177:4-182:5 -/
 def parser.Parser.finish
   {T : Type _} (self : parser.Parser) (saved : Std.Usize)
   (result : core.result.Result T error.ParseError) :
@@ -7074,7 +7074,7 @@ def parser.Parser.finish
   else ok (result1, self)
 
 /-- [seedbed_typescript::parser::look_same_line]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 57:0-65:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 60:0-68:1
     Visibility: public -/
 def parser.look_same_line
   (src : Slice Std.U8) (pos : Std.Usize) (mode : token.Mode)
@@ -7557,7 +7557,7 @@ def parser.postfix.property
     ok (r1, state1)
 
 /-- [seedbed_typescript::parser::{seedbed_typescript::parser::Parser}::attempt]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 181:4-187:5 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 184:4-190:5 -/
 def parser.Parser.attempt
   {T : Type _} (self : parser.Parser) (saved : Std.Usize)
   (result : core.result.Result T error.ParseError) :
@@ -9457,7 +9457,7 @@ def parser.primary.permits_reference
   ok (¬ b)
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::push]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 566:4-577:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 567:4-578:5
     Visibility: public -/
 def parser.full.Parser.push
   (self : parser.full.Parser) (node : parser.full.Node) :
@@ -20097,7 +20097,7 @@ def parser.driver.array.Spread.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Request}::fresh_assignment]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 130:4-134:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 131:4-135:5 -/
 def parser.full.Request.fresh_assignment
   (self : parser.full.Request) (pos : Std.Usize) :
   Result parser.full.Request
@@ -20618,7 +20618,7 @@ def parser.driver.array_binding.append
   | parser.driver.array_binding.Owner.Elements => parser.driver.array.next next
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::node]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 580:4-586:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 581:4-587:5
     Visibility: public -/
 def parser.full.Parser.node
   (self : parser.full.Parser) (id : parser.full.NodeId) :
@@ -46831,7 +46831,7 @@ def parser.driver.jsx_key.spelling
   else ok false
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::NodeId}::before]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 141:4-143:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 142:4-144:5 -/
 def parser.full.NodeId.before
   (self : parser.full.NodeId) (other : parser.full.NodeId) : Result Bool := do
   ok (self < other)
@@ -67574,7 +67574,7 @@ def parser.full.names.Summary.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ClassMemberFlags}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 55:9-55:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 56:9-56:14
     Visibility: public -/
 def parser.full.ClassMemberFlags.Insts.CoreCloneClone.clone
   (self : parser.full.ClassMemberFlags) :
@@ -67583,7 +67583,7 @@ def parser.full.ClassMemberFlags.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ClassMemberFlags}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 55:9-55:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 56:9-56:14 -/
 @[reducible]
 def parser.full.ClassMemberFlags.Insts.CoreCloneClone : core.clone.Clone
   parser.full.ClassMemberFlags := {
@@ -67591,7 +67591,7 @@ def parser.full.ClassMemberFlags.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::ClassMemberFlags}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 55:16-55:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 56:16-56:20 -/
 @[reducible]
 def parser.full.ClassMemberFlags.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.ClassMemberFlags := {
@@ -67599,14 +67599,14 @@ def parser.full.ClassMemberFlags.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::JsxEntry}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 62:9-62:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 63:9-63:14
     Visibility: public -/
 def parser.full.JsxEntry.Insts.CoreCloneClone.clone
   (self : parser.full.JsxEntry) : Result parser.full.JsxEntry := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::JsxEntry}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 62:9-62:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 63:9-63:14 -/
 @[reducible]
 def parser.full.JsxEntry.Insts.CoreCloneClone : core.clone.Clone
   parser.full.JsxEntry := {
@@ -67614,7 +67614,7 @@ def parser.full.JsxEntry.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::JsxEntry}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 62:16-62:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 63:16-63:20 -/
 @[reducible]
 def parser.full.JsxEntry.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.JsxEntry := {
@@ -67622,14 +67622,14 @@ def parser.full.JsxEntry.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 71:9-71:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 72:9-72:14
     Visibility: public -/
 def parser.full.Context.Insts.CoreCloneClone.clone
   (self : parser.full.Context) : Result parser.full.Context := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Context}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 71:9-71:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 72:9-72:14 -/
 @[reducible]
 def parser.full.Context.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Context := {
@@ -67637,7 +67637,7 @@ def parser.full.Context.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Context}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 71:16-71:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 72:16-72:20 -/
 @[reducible]
 def parser.full.Context.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Context := {
@@ -67645,7 +67645,7 @@ def parser.full.Context.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Context}::root]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 98:4-118:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 99:4-119:5
     Visibility: public -/
 def parser.full.Context.root : Result parser.full.Context := do
   ok
@@ -67670,14 +67670,14 @@ def parser.full.Context.root : Result parser.full.Context := do
     }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 121:9-121:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 122:9-122:14
     Visibility: public -/
 def parser.full.Request.Insts.CoreCloneClone.clone
   (self : parser.full.Request) : Result parser.full.Request := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Request}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 121:9-121:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 122:9-122:14 -/
 @[reducible]
 def parser.full.Request.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Request := {
@@ -67685,7 +67685,7 @@ def parser.full.Request.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Request}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 121:16-121:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 122:16-122:20 -/
 @[reducible]
 def parser.full.Request.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Request := {
@@ -67693,14 +67693,14 @@ def parser.full.Request.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 137:9-137:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 138:9-138:14
     Visibility: public -/
 def parser.full.NodeId.Insts.CoreCloneClone.clone
   (self : parser.full.NodeId) : Result parser.full.NodeId := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::NodeId}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 137:9-137:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 138:9-138:14 -/
 @[reducible]
 def parser.full.NodeId.Insts.CoreCloneClone : core.clone.Clone
   parser.full.NodeId := {
@@ -67708,7 +67708,7 @@ def parser.full.NodeId.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::NodeId}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 137:16-137:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 138:16-138:20 -/
 @[reducible]
 def parser.full.NodeId.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.NodeId := {
@@ -67716,14 +67716,14 @@ def parser.full.NodeId.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ImportPhase}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 152:9-152:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 153:9-153:14
     Visibility: public -/
 def parser.full.ImportPhase.Insts.CoreCloneClone.clone
   (self : parser.full.ImportPhase) : Result parser.full.ImportPhase := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::ImportPhase}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 152:9-152:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 153:9-153:14 -/
 @[reducible]
 def parser.full.ImportPhase.Insts.CoreCloneClone : core.clone.Clone
   parser.full.ImportPhase := {
@@ -67731,7 +67731,7 @@ def parser.full.ImportPhase.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::ImportPhase}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 152:16-152:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 153:16-153:20 -/
 @[reducible]
 def parser.full.ImportPhase.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.ImportPhase := {
@@ -67739,14 +67739,14 @@ def parser.full.ImportPhase.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::TypeOperator}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 159:9-159:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 160:9-160:14
     Visibility: public -/
 def parser.full.TypeOperator.Insts.CoreCloneClone.clone
   (self : parser.full.TypeOperator) : Result parser.full.TypeOperator := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::TypeOperator}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 159:9-159:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 160:9-160:14 -/
 @[reducible]
 def parser.full.TypeOperator.Insts.CoreCloneClone : core.clone.Clone
   parser.full.TypeOperator := {
@@ -67754,7 +67754,7 @@ def parser.full.TypeOperator.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::TypeOperator}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 159:16-159:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 160:16-160:20 -/
 @[reducible]
 def parser.full.TypeOperator.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.TypeOperator := {
@@ -67762,7 +67762,7 @@ def parser.full.TypeOperator.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::DeclarationKind}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 186:9-186:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 187:9-187:14
     Visibility: public -/
 def parser.full.DeclarationKind.Insts.CoreCloneClone.clone
   (self : parser.full.DeclarationKind) :
@@ -67771,7 +67771,7 @@ def parser.full.DeclarationKind.Insts.CoreCloneClone.clone
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::DeclarationKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 186:9-186:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 187:9-187:14 -/
 @[reducible]
 def parser.full.DeclarationKind.Insts.CoreCloneClone : core.clone.Clone
   parser.full.DeclarationKind := {
@@ -67779,7 +67779,7 @@ def parser.full.DeclarationKind.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::DeclarationKind}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 186:16-186:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 187:16-187:20 -/
 @[reducible]
 def parser.full.DeclarationKind.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.DeclarationKind := {
@@ -67787,14 +67787,14 @@ def parser.full.DeclarationKind.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 544:9-544:14
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 545:9-545:14
     Visibility: public -/
 def parser.full.Parsed.Insts.CoreCloneClone.clone
   (self : parser.full.Parsed) : Result parser.full.Parsed := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::clone::Clone for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 544:9-544:14 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 545:9-545:14 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
   parser.full.Parsed := {
@@ -67802,7 +67802,7 @@ def parser.full.Parsed.Insts.CoreCloneClone : core.clone.Clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::full::{impl core::marker::Copy for seedbed_typescript::parser::full::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 544:16-544:20 -/
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 545:16-545:20 -/
 @[reducible]
 def parser.full.Parsed.Insts.CoreMarkerCopy : core.marker.Copy
   parser.full.Parsed := {
@@ -67810,7 +67810,7 @@ def parser.full.Parsed.Insts.CoreMarkerCopy : core.marker.Copy
 }
 
 /-- [seedbed_typescript::parser::full::{seedbed_typescript::parser::full::Parser}::empty]:
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 558:4-564:5
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 559:4-565:5
     Visibility: public -/
 def parser.full.Parser.empty
   (mode : token.Mode) : Result parser.full.Parser := do
@@ -68336,6 +68336,2096 @@ def parser.reader.Reader.Insts.CoreMarkerCopy : core.marker.Copy
   cloneInst := parser.reader.Reader.Insts.CoreCloneClone
 }
 
+/-- [seedbed_typescript::parser::recursive::parse_accessor_signature]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 6:0-8:1
+    Visibility: public -/
+def parser.recursive.parse_accessor_signature
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.AccessorSignature)
+
+/-- [seedbed_typescript::parser::recursive::parse_additive]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 10:0-12:1
+    Visibility: public -/
+def parser.recursive.parse_additive
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Additive)
+
+/-- [seedbed_typescript::parser::recursive::parse_ambient_module]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 14:0-16:1
+    Visibility: public -/
+def parser.recursive.parse_ambient_module
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.AmbientModule)
+
+/-- [seedbed_typescript::parser::recursive::parse_annotation]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 18:0-20:1
+    Visibility: public -/
+def parser.recursive.parse_annotation
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Annotation)
+
+/-- [seedbed_typescript::parser::recursive::parse_argument]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 22:0-24:1
+    Visibility: public -/
+def parser.recursive.parse_argument
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Argument)
+
+/-- [seedbed_typescript::parser::recursive::parse_arguments]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 26:0-28:1
+    Visibility: public -/
+def parser.recursive.parse_arguments
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Delimited
+    parser.rule.DelimitedRule.Arguments)
+
+/-- [seedbed_typescript::parser::recursive::parse_array_binding_pattern]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 30:0-32:1
+    Visibility: public -/
+def parser.recursive.parse_array_binding_pattern
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ArrayBindingPattern)
+
+/-- [seedbed_typescript::parser::recursive::parse_array_element]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 34:0-36:1
+    Visibility: public -/
+def parser.recursive.parse_array_element
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ArrayElement)
+
+/-- [seedbed_typescript::parser::recursive::parse_array_elements]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 38:0-40:1
+    Visibility: public -/
+def parser.recursive.parse_array_elements
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Items
+    parser.rule.ItemsRule.ArrayElements)
+
+/-- [seedbed_typescript::parser::recursive::parse_array_literal]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 42:0-44:1
+    Visibility: public -/
+def parser.recursive.parse_array_literal
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ArrayLiteral)
+
+/-- [seedbed_typescript::parser::recursive::parse_arrow_function]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 46:0-48:1
+    Visibility: public -/
+def parser.recursive.parse_arrow_function
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ArrowFunction)
+
+/-- [seedbed_typescript::parser::recursive::parse_assert_clause]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 50:0-52:1
+    Visibility: public -/
+def parser.recursive.parse_assert_clause
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.AssertClause)
+
+/-- [seedbed_typescript::parser::recursive::parse_asserts_predicate]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 54:0-56:1
+    Visibility: public -/
+def parser.recursive.parse_asserts_predicate
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.AssertsPredicate)
+
+/-- [seedbed_typescript::parser::recursive::parse_assignment_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 58:0-60:1
+    Visibility: public -/
+def parser.recursive.parse_assignment_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.AssignmentExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_attribute_entry]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 62:0-64:1
+    Visibility: public -/
+def parser.recursive.parse_attribute_entry
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.AttributeEntry)
+
+/-- [seedbed_typescript::parser::recursive::parse_auto_accessor]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 66:0-68:1
+    Visibility: public -/
+def parser.recursive.parse_auto_accessor
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.AutoAccessor)
+
+/-- [seedbed_typescript::parser::recursive::parse_await_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 70:0-72:1
+    Visibility: public -/
+def parser.recursive.parse_await_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.AwaitExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_await_using_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 74:0-76:1
+    Visibility: public -/
+def parser.recursive.parse_await_using_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.AwaitUsingDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_binding_element]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 78:0-80:1
+    Visibility: public -/
+def parser.recursive.parse_binding_element
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.BindingElement)
+
+/-- [seedbed_typescript::parser::recursive::parse_binding_name]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 82:0-84:1
+    Visibility: public -/
+def parser.recursive.parse_binding_name
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.BindingName)
+
+/-- [seedbed_typescript::parser::recursive::parse_binding_property]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 86:0-88:1
+    Visibility: public -/
+def parser.recursive.parse_binding_property
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.BindingProperty)
+
+/-- [seedbed_typescript::parser::recursive::parse_bitwise_and]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 90:0-92:1
+    Visibility: public -/
+def parser.recursive.parse_bitwise_and
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.BitwiseAnd)
+
+/-- [seedbed_typescript::parser::recursive::parse_bitwise_or]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 94:0-96:1
+    Visibility: public -/
+def parser.recursive.parse_bitwise_or
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.BitwiseOr)
+
+/-- [seedbed_typescript::parser::recursive::parse_bitwise_xor]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 98:0-100:1
+    Visibility: public -/
+def parser.recursive.parse_bitwise_xor
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.BitwiseXor)
+
+/-- [seedbed_typescript::parser::recursive::parse_block]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 102:0-104:1
+    Visibility: public -/
+def parser.recursive.parse_block
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Block)
+
+/-- [seedbed_typescript::parser::recursive::parse_call_signature]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 106:0-108:1
+    Visibility: public -/
+def parser.recursive.parse_call_signature
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.CallSignature)
+
+/-- [seedbed_typescript::parser::recursive::parse_case_block]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 110:0-112:1
+    Visibility: public -/
+def parser.recursive.parse_case_block
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.CaseBlock)
+
+/-- [seedbed_typescript::parser::recursive::parse_case_clause]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 114:0-116:1
+    Visibility: public -/
+def parser.recursive.parse_case_clause
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.CaseClause)
+
+/-- [seedbed_typescript::parser::recursive::parse_catch_clause]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 118:0-120:1
+    Visibility: public -/
+def parser.recursive.parse_catch_clause
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.CatchClause)
+
+/-- [seedbed_typescript::parser::recursive::parse_class_body]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 122:0-124:1
+    Visibility: public -/
+def parser.recursive.parse_class_body
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Delimited
+    parser.rule.DelimitedRule.ClassBody)
+
+/-- [seedbed_typescript::parser::recursive::parse_class_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 126:0-128:1
+    Visibility: public -/
+def parser.recursive.parse_class_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ClassDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_class_element]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 130:0-132:1
+    Visibility: public -/
+def parser.recursive.parse_class_element
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ClassElement)
+
+/-- [seedbed_typescript::parser::recursive::parse_class_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 134:0-136:1
+    Visibility: public -/
+def parser.recursive.parse_class_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ClassExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_computed_name]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 138:0-140:1
+    Visibility: public -/
+def parser.recursive.parse_computed_name
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ComputedName)
+
+/-- [seedbed_typescript::parser::recursive::parse_concise_body]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 142:0-144:1
+    Visibility: public -/
+def parser.recursive.parse_concise_body
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ConciseBody)
+
+/-- [seedbed_typescript::parser::recursive::parse_conditional_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 146:0-148:1
+    Visibility: public -/
+def parser.recursive.parse_conditional_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ConditionalExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_conditional_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 150:0-152:1
+    Visibility: public -/
+def parser.recursive.parse_conditional_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ConditionalType)
+
+/-- [seedbed_typescript::parser::recursive::parse_constructor_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 154:0-156:1
+    Visibility: public -/
+def parser.recursive.parse_constructor_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ConstructorDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_constructor_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 158:0-160:1
+    Visibility: public -/
+def parser.recursive.parse_constructor_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ConstructorType)
+
+/-- [seedbed_typescript::parser::recursive::parse_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 162:0-164:1
+    Visibility: public -/
+def parser.recursive.parse_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Declaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_declaration_list]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 166:0-168:1
+    Visibility: public -/
+def parser.recursive.parse_declaration_list
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.DeclarationList)
+
+/-- [seedbed_typescript::parser::recursive::parse_decorator]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 170:0-172:1
+    Visibility: public -/
+def parser.recursive.parse_decorator
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Decorator)
+
+/-- [seedbed_typescript::parser::recursive::parse_decorator_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 174:0-176:1
+    Visibility: public -/
+def parser.recursive.parse_decorator_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.DecoratorExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_decorator_list]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 178:0-180:1
+    Visibility: public -/
+def parser.recursive.parse_decorator_list
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Items
+    parser.rule.ItemsRule.DecoratorList)
+
+/-- [seedbed_typescript::parser::recursive::parse_default_clause]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 182:0-184:1
+    Visibility: public -/
+def parser.recursive.parse_default_clause
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.DefaultClause)
+
+/-- [seedbed_typescript::parser::recursive::parse_do_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 186:0-188:1
+    Visibility: public -/
+def parser.recursive.parse_do_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.DoStatement)
+
+/-- [seedbed_typescript::parser::recursive::parse_element_access]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 190:0-192:1
+    Visibility: public -/
+def parser.recursive.parse_element_access
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ElementAccess)
+
+/-- [seedbed_typescript::parser::recursive::parse_enum_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 194:0-196:1
+    Visibility: public -/
+def parser.recursive.parse_enum_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.EnumDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_enum_member]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 198:0-200:1
+    Visibility: public -/
+def parser.recursive.parse_enum_member
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.EnumMember)
+
+/-- [seedbed_typescript::parser::recursive::parse_equality]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 202:0-204:1
+    Visibility: public -/
+def parser.recursive.parse_equality
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Equality)
+
+/-- [seedbed_typescript::parser::recursive::parse_exponentiation_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 206:0-208:1
+    Visibility: public -/
+def parser.recursive.parse_exponentiation_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ExponentiationExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_export_assignment]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 210:0-212:1
+    Visibility: public -/
+def parser.recursive.parse_export_assignment
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ExportAssignment)
+
+/-- [seedbed_typescript::parser::recursive::parse_export_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 214:0-216:1
+    Visibility: public -/
+def parser.recursive.parse_export_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ExportDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_export_default]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 218:0-220:1
+    Visibility: public -/
+def parser.recursive.parse_export_default
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ExportDefault)
+
+/-- [seedbed_typescript::parser::recursive::parse_exported_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 222:0-224:1
+    Visibility: public -/
+def parser.recursive.parse_exported_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ExportedDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 226:0-228:1
+    Visibility: public -/
+def parser.recursive.parse_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Expression)
+
+/-- [seedbed_typescript::parser::recursive::parse_expression_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 230:0-232:1
+    Visibility: public -/
+def parser.recursive.parse_expression_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ExpressionStatement)
+
+/-- [seedbed_typescript::parser::recursive::parse_external_module_reference]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 234:0-236:1
+    Visibility: public -/
+def parser.recursive.parse_external_module_reference
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ExternalModuleReference)
+
+/-- [seedbed_typescript::parser::recursive::parse_file]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 238:0-240:1
+    Visibility: public -/
+def parser.recursive.parse_file
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Items
+    parser.rule.ItemsRule.File)
+
+/-- [seedbed_typescript::parser::recursive::parse_finally_clause]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 242:0-244:1
+    Visibility: public -/
+def parser.recursive.parse_finally_clause
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.FinallyClause)
+
+/-- [seedbed_typescript::parser::recursive::parse_for_binding]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 246:0-248:1
+    Visibility: public -/
+def parser.recursive.parse_for_binding
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ForBinding)
+
+/-- [seedbed_typescript::parser::recursive::parse_for_init]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 250:0-252:1
+    Visibility: public -/
+def parser.recursive.parse_for_init
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ForInit)
+
+/-- [seedbed_typescript::parser::recursive::parse_for_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 254:0-256:1
+    Visibility: public -/
+def parser.recursive.parse_for_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ForStatement)
+
+/-- [seedbed_typescript::parser::recursive::parse_function_body]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 258:0-260:1
+    Visibility: public -/
+def parser.recursive.parse_function_body
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.FunctionBody)
+
+/-- [seedbed_typescript::parser::recursive::parse_function_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 262:0-264:1
+    Visibility: public -/
+def parser.recursive.parse_function_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.FunctionDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_function_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 266:0-268:1
+    Visibility: public -/
+def parser.recursive.parse_function_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.FunctionExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_function_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 270:0-272:1
+    Visibility: public -/
+def parser.recursive.parse_function_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.FunctionType)
+
+/-- [seedbed_typescript::parser::recursive::parse_generic_arrow_head]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 274:0-276:1
+    Visibility: public -/
+def parser.recursive.parse_generic_arrow_head
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Delimited
+    parser.rule.DelimitedRule.GenericArrowHead)
+
+/-- [seedbed_typescript::parser::recursive::parse_get_accessor]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 278:0-280:1
+    Visibility: public -/
+def parser.recursive.parse_get_accessor
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.GetAccessor)
+
+/-- [seedbed_typescript::parser::recursive::parse_global_augmentation]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 282:0-284:1
+    Visibility: public -/
+def parser.recursive.parse_global_augmentation
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.GlobalAugmentation)
+
+/-- [seedbed_typescript::parser::recursive::parse_heritage_clause]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 286:0-288:1
+    Visibility: public -/
+def parser.recursive.parse_heritage_clause
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.HeritageClause)
+
+/-- [seedbed_typescript::parser::recursive::parse_heritage_element]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 290:0-292:1
+    Visibility: public -/
+def parser.recursive.parse_heritage_element
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.HeritageElement)
+
+/-- [seedbed_typescript::parser::recursive::parse_if_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 294:0-296:1
+    Visibility: public -/
+def parser.recursive.parse_if_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.IfStatement)
+
+/-- [seedbed_typescript::parser::recursive::parse_import_attributes]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 298:0-300:1
+    Visibility: public -/
+def parser.recursive.parse_import_attributes
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ImportAttributes)
+
+/-- [seedbed_typescript::parser::recursive::parse_import_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 302:0-304:1
+    Visibility: public -/
+def parser.recursive.parse_import_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ImportDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_import_equals_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 306:0-308:1
+    Visibility: public -/
+def parser.recursive.parse_import_equals_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ImportEqualsDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_import_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 310:0-312:1
+    Visibility: public -/
+def parser.recursive.parse_import_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ImportType)
+
+/-- [seedbed_typescript::parser::recursive::parse_import_type_attributes]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 314:0-316:1
+    Visibility: public -/
+def parser.recursive.parse_import_type_attributes
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ImportTypeAttributes)
+
+/-- [seedbed_typescript::parser::recursive::parse_import_type_body]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 318:0-320:1
+    Visibility: public -/
+def parser.recursive.parse_import_type_body
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ImportTypeBody)
+
+/-- [seedbed_typescript::parser::recursive::parse_index_parameters]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 322:0-324:1
+    Visibility: public -/
+def parser.recursive.parse_index_parameters
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Delimited
+    parser.rule.DelimitedRule.IndexParameters)
+
+/-- [seedbed_typescript::parser::recursive::parse_index_signature]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 326:0-328:1
+    Visibility: public -/
+def parser.recursive.parse_index_signature
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.IndexSignature)
+
+/-- [seedbed_typescript::parser::recursive::parse_infer_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 330:0-332:1
+    Visibility: public -/
+def parser.recursive.parse_infer_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.InferType)
+
+/-- [seedbed_typescript::parser::recursive::parse_initializer]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 334:0-336:1
+    Visibility: public -/
+def parser.recursive.parse_initializer
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Initializer)
+
+/-- [seedbed_typescript::parser::recursive::parse_interface_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 338:0-340:1
+    Visibility: public -/
+def parser.recursive.parse_interface_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.InterfaceDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_intersection_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 342:0-344:1
+    Visibility: public -/
+def parser.recursive.parse_intersection_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.IntersectionType)
+
+/-- [seedbed_typescript::parser::recursive::parse_iteration_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 346:0-348:1
+    Visibility: public -/
+def parser.recursive.parse_iteration_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.IterationStatement)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsdoc_function_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 350:0-352:1
+    Visibility: public -/
+def parser.recursive.parse_jsdoc_function_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsdocFunctionType)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsdoc_non_nullable_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 354:0-356:1
+    Visibility: public -/
+def parser.recursive.parse_jsdoc_non_nullable_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsdocNonNullableType)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsdoc_parameter]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 358:0-360:1
+    Visibility: public -/
+def parser.recursive.parse_jsdoc_parameter
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsdocParameter)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsdoc_parameter_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 362:0-364:1
+    Visibility: public -/
+def parser.recursive.parse_jsdoc_parameter_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsdocParameterType)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsdoc_parameters]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 366:0-368:1
+    Visibility: public -/
+def parser.recursive.parse_jsdoc_parameters
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Delimited
+    parser.rule.DelimitedRule.JsdocParameters)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsdoc_question_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 370:0-372:1
+    Visibility: public -/
+def parser.recursive.parse_jsdoc_question_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsdocQuestionType)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsx_attribute]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 374:0-376:1
+    Visibility: public -/
+def parser.recursive.parse_jsx_attribute
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsxAttribute)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsx_attribute_value]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 378:0-380:1
+    Visibility: public -/
+def parser.recursive.parse_jsx_attribute_value
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsxAttributeValue)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsx_attributes]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 382:0-384:1
+    Visibility: public -/
+def parser.recursive.parse_jsx_attributes
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsxAttributes)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsx_child]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 386:0-388:1
+    Visibility: public -/
+def parser.recursive.parse_jsx_child
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsxChild)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsx_children]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 390:0-392:1
+    Visibility: public -/
+def parser.recursive.parse_jsx_children
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Items
+    parser.rule.ItemsRule.JsxChildren)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsx_element]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 394:0-396:1
+    Visibility: public -/
+def parser.recursive.parse_jsx_element
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsxElement)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsx_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 398:0-400:1
+    Visibility: public -/
+def parser.recursive.parse_jsx_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsxExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsx_fragment]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 402:0-404:1
+    Visibility: public -/
+def parser.recursive.parse_jsx_fragment
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsxFragment)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsx_opening_element]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 406:0-408:1
+    Visibility: public -/
+def parser.recursive.parse_jsx_opening_element
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsxOpeningElement)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsx_self_closing_element]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 410:0-412:1
+    Visibility: public -/
+def parser.recursive.parse_jsx_self_closing_element
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsxSelfClosingElement)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsx_spread_attribute]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 414:0-416:1
+    Visibility: public -/
+def parser.recursive.parse_jsx_spread_attribute
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsxSpreadAttribute)
+
+/-- [seedbed_typescript::parser::recursive::parse_jsx_spread_child]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 418:0-420:1
+    Visibility: public -/
+def parser.recursive.parse_jsx_spread_child
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.JsxSpreadChild)
+
+/-- [seedbed_typescript::parser::recursive::parse_labelled_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 422:0-424:1
+    Visibility: public -/
+def parser.recursive.parse_labelled_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.LabelledStatement)
+
+/-- [seedbed_typescript::parser::recursive::parse_left_hand_side]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 426:0-428:1
+    Visibility: public -/
+def parser.recursive.parse_left_hand_side
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.LeftHandSide)
+
+/-- [seedbed_typescript::parser::recursive::parse_logical_and]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 430:0-432:1
+    Visibility: public -/
+def parser.recursive.parse_logical_and
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.LogicalAnd)
+
+/-- [seedbed_typescript::parser::recursive::parse_logical_or]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 434:0-436:1
+    Visibility: public -/
+def parser.recursive.parse_logical_or
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.LogicalOr)
+
+/-- [seedbed_typescript::parser::recursive::parse_mapped_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 438:0-440:1
+    Visibility: public -/
+def parser.recursive.parse_mapped_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.MappedType)
+
+/-- [seedbed_typescript::parser::recursive::parse_mapped_type_parameter]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 442:0-444:1
+    Visibility: public -/
+def parser.recursive.parse_mapped_type_parameter
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.MappedTypeParameter)
+
+/-- [seedbed_typescript::parser::recursive::parse_member_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 446:0-448:1
+    Visibility: public -/
+def parser.recursive.parse_member_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.MemberExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_method_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 450:0-452:1
+    Visibility: public -/
+def parser.recursive.parse_method_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.MethodDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_module_attributes]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 454:0-456:1
+    Visibility: public -/
+def parser.recursive.parse_module_attributes
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ModuleAttributes)
+
+/-- [seedbed_typescript::parser::recursive::parse_module_block]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 458:0-460:1
+    Visibility: public -/
+def parser.recursive.parse_module_block
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ModuleBlock)
+
+/-- [seedbed_typescript::parser::recursive::parse_module_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 462:0-464:1
+    Visibility: public -/
+def parser.recursive.parse_module_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ModuleDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_module_reference]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 466:0-468:1
+    Visibility: public -/
+def parser.recursive.parse_module_reference
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ModuleReference)
+
+/-- [seedbed_typescript::parser::recursive::parse_module_specifier]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 470:0-472:1
+    Visibility: public -/
+def parser.recursive.parse_module_specifier
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ModuleSpecifier)
+
+/-- [seedbed_typescript::parser::recursive::parse_multiplicative]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 474:0-476:1
+    Visibility: public -/
+def parser.recursive.parse_multiplicative
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Multiplicative)
+
+/-- [seedbed_typescript::parser::recursive::parse_named_signature]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 478:0-480:1
+    Visibility: public -/
+def parser.recursive.parse_named_signature
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.NamedSignature)
+
+/-- [seedbed_typescript::parser::recursive::parse_named_tuple_member]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 482:0-484:1
+    Visibility: public -/
+def parser.recursive.parse_named_tuple_member
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.NamedTupleMember)
+
+/-- [seedbed_typescript::parser::recursive::parse_namespace_body]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 486:0-488:1
+    Visibility: public -/
+def parser.recursive.parse_namespace_body
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.NamespaceBody)
+
+/-- [seedbed_typescript::parser::recursive::parse_new_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 490:0-492:1
+    Visibility: public -/
+def parser.recursive.parse_new_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.NewExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_object_binding_pattern]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 494:0-496:1
+    Visibility: public -/
+def parser.recursive.parse_object_binding_pattern
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ObjectBindingPattern)
+
+/-- [seedbed_typescript::parser::recursive::parse_object_literal]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 498:0-500:1
+    Visibility: public -/
+def parser.recursive.parse_object_literal
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ObjectLiteral)
+
+/-- [seedbed_typescript::parser::recursive::parse_optional_chain]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 502:0-504:1
+    Visibility: public -/
+def parser.recursive.parse_optional_chain
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Chain
+    parser.rule.ChainRule.OptionalChain)
+
+/-- [seedbed_typescript::parser::recursive::parse_optional_suffix]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 506:0-508:1
+    Visibility: public -/
+def parser.recursive.parse_optional_suffix
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Access
+    parser.rule.AccessRule.OptionalSuffix)
+
+/-- [seedbed_typescript::parser::recursive::parse_optional_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 510:0-512:1
+    Visibility: public -/
+def parser.recursive.parse_optional_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.OptionalType)
+
+/-- [seedbed_typescript::parser::recursive::parse_parameter]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 514:0-516:1
+    Visibility: public -/
+def parser.recursive.parse_parameter
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Parameter)
+
+/-- [seedbed_typescript::parser::recursive::parse_parameter_list]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 518:0-520:1
+    Visibility: public -/
+def parser.recursive.parse_parameter_list
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Delimited
+    parser.rule.DelimitedRule.ParameterList)
+
+/-- [seedbed_typescript::parser::recursive::parse_parenthesized_head]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 522:0-524:1
+    Visibility: public -/
+def parser.recursive.parse_parenthesized_head
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Delimited
+    parser.rule.DelimitedRule.ParenthesizedHead)
+
+/-- [seedbed_typescript::parser::recursive::parse_parenthesized_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 526:0-528:1
+    Visibility: public -/
+def parser.recursive.parse_parenthesized_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ParenthesizedType)
+
+/-- [seedbed_typescript::parser::recursive::parse_postfix_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 530:0-532:1
+    Visibility: public -/
+def parser.recursive.parse_postfix_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.PostfixType)
+
+/-- [seedbed_typescript::parser::recursive::parse_primary_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 534:0-536:1
+    Visibility: public -/
+def parser.recursive.parse_primary_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.PrimaryExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_primary_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 538:0-540:1
+    Visibility: public -/
+def parser.recursive.parse_primary_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.PrimaryType)
+
+/-- [seedbed_typescript::parser::recursive::parse_property]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 542:0-544:1
+    Visibility: public -/
+def parser.recursive.parse_property
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Property)
+
+/-- [seedbed_typescript::parser::recursive::parse_property_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 546:0-548:1
+    Visibility: public -/
+def parser.recursive.parse_property_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.PropertyDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_property_list]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 550:0-552:1
+    Visibility: public -/
+def parser.recursive.parse_property_list
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Items
+    parser.rule.ItemsRule.PropertyList)
+
+/-- [seedbed_typescript::parser::recursive::parse_property_name]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 554:0-556:1
+    Visibility: public -/
+def parser.recursive.parse_property_name
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.PropertyName)
+
+/-- [seedbed_typescript::parser::recursive::parse_relational]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 558:0-560:1
+    Visibility: public -/
+def parser.recursive.parse_relational
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Relational)
+
+/-- [seedbed_typescript::parser::recursive::parse_remap]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 562:0-564:1
+    Visibility: public -/
+def parser.recursive.parse_remap
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Remap)
+
+/-- [seedbed_typescript::parser::recursive::parse_rest_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 566:0-568:1
+    Visibility: public -/
+def parser.recursive.parse_rest_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.RestType)
+
+/-- [seedbed_typescript::parser::recursive::parse_return_annotation]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 570:0-572:1
+    Visibility: public -/
+def parser.recursive.parse_return_annotation
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ReturnAnnotation)
+
+/-- [seedbed_typescript::parser::recursive::parse_return_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 574:0-576:1
+    Visibility: public -/
+def parser.recursive.parse_return_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ReturnStatement)
+
+/-- [seedbed_typescript::parser::recursive::parse_set_accessor]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 578:0-580:1
+    Visibility: public -/
+def parser.recursive.parse_set_accessor
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.SetAccessor)
+
+/-- [seedbed_typescript::parser::recursive::parse_shift]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 582:0-584:1
+    Visibility: public -/
+def parser.recursive.parse_shift
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Shift)
+
+/-- [seedbed_typescript::parser::recursive::parse_signature_return]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 586:0-588:1
+    Visibility: public -/
+def parser.recursive.parse_signature_return
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.SignatureReturn)
+
+/-- [seedbed_typescript::parser::recursive::parse_spread_element]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 590:0-592:1
+    Visibility: public -/
+def parser.recursive.parse_spread_element
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.SpreadElement)
+
+/-- [seedbed_typescript::parser::recursive::parse_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 594:0-596:1
+    Visibility: public -/
+def parser.recursive.parse_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Statement)
+
+/-- [seedbed_typescript::parser::recursive::parse_statement_list]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 598:0-600:1
+    Visibility: public -/
+def parser.recursive.parse_statement_list
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Items
+    parser.rule.ItemsRule.StatementList)
+
+/-- [seedbed_typescript::parser::recursive::parse_statement_list_item]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 602:0-604:1
+    Visibility: public -/
+def parser.recursive.parse_statement_list_item
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.StatementListItem)
+
+/-- [seedbed_typescript::parser::recursive::parse_static_block]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 606:0-608:1
+    Visibility: public -/
+def parser.recursive.parse_static_block
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.StaticBlock)
+
+/-- [seedbed_typescript::parser::recursive::parse_switch_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 610:0-612:1
+    Visibility: public -/
+def parser.recursive.parse_switch_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.SwitchStatement)
+
+/-- [seedbed_typescript::parser::recursive::parse_tagged_template]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 614:0-616:1
+    Visibility: public -/
+def parser.recursive.parse_tagged_template
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TaggedTemplate)
+
+/-- [seedbed_typescript::parser::recursive::parse_tagged_template_span]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 618:0-620:1
+    Visibility: public -/
+def parser.recursive.parse_tagged_template_span
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TaggedTemplateSpan)
+
+/-- [seedbed_typescript::parser::recursive::parse_template_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 622:0-624:1
+    Visibility: public -/
+def parser.recursive.parse_template_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TemplateExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_template_literal_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 626:0-628:1
+    Visibility: public -/
+def parser.recursive.parse_template_literal_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TemplateLiteralType)
+
+/-- [seedbed_typescript::parser::recursive::parse_template_span]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 630:0-632:1
+    Visibility: public -/
+def parser.recursive.parse_template_span
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TemplateSpan)
+
+/-- [seedbed_typescript::parser::recursive::parse_template_type_span]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 634:0-636:1
+    Visibility: public -/
+def parser.recursive.parse_template_type_span
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TemplateTypeSpan)
+
+/-- [seedbed_typescript::parser::recursive::parse_this_parameter]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 638:0-640:1
+    Visibility: public -/
+def parser.recursive.parse_this_parameter
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ThisParameter)
+
+/-- [seedbed_typescript::parser::recursive::parse_throw_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 642:0-644:1
+    Visibility: public -/
+def parser.recursive.parse_throw_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.ThrowStatement)
+
+/-- [seedbed_typescript::parser::recursive::parse_try_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 646:0-648:1
+    Visibility: public -/
+def parser.recursive.parse_try_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TryStatement)
+
+/-- [seedbed_typescript::parser::recursive::parse_tuple_element]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 650:0-652:1
+    Visibility: public -/
+def parser.recursive.parse_tuple_element
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TupleElement)
+
+/-- [seedbed_typescript::parser::recursive::parse_tuple_element_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 654:0-656:1
+    Visibility: public -/
+def parser.recursive.parse_tuple_element_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TupleElementType)
+
+/-- [seedbed_typescript::parser::recursive::parse_tuple_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 658:0-660:1
+    Visibility: public -/
+def parser.recursive.parse_tuple_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TupleType)
+
+/-- [seedbed_typescript::parser::recursive::parse_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 662:0-664:1
+    Visibility: public -/
+def parser.recursive.parse_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.Type)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_alias_body]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 666:0-668:1
+    Visibility: public -/
+def parser.recursive.parse_type_alias_body
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TypeAliasBody)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_alias_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 670:0-672:1
+    Visibility: public -/
+def parser.recursive.parse_type_alias_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TypeAliasDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_argument]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 674:0-676:1
+    Visibility: public -/
+def parser.recursive.parse_type_argument
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TypeArgument)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_arguments]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 678:0-680:1
+    Visibility: public -/
+def parser.recursive.parse_type_arguments
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Delimited
+    parser.rule.DelimitedRule.TypeArguments)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_arguments_in_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 682:0-689:1
+    Visibility: public -/
+def parser.recursive.parse_type_arguments_in_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Delimited
+    parser.rule.DelimitedRule.TypeArgumentsInExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_assertion]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 691:0-693:1
+    Visibility: public -/
+def parser.recursive.parse_type_assertion
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TypeAssertion)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_literal]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 695:0-697:1
+    Visibility: public -/
+def parser.recursive.parse_type_literal
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TypeLiteral)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_member]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 699:0-701:1
+    Visibility: public -/
+def parser.recursive.parse_type_member
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TypeMember)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_member_list]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 703:0-705:1
+    Visibility: public -/
+def parser.recursive.parse_type_member_list
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Items
+    parser.rule.ItemsRule.TypeMemberList)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_operator]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 707:0-709:1
+    Visibility: public -/
+def parser.recursive.parse_type_operator
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TypeOperator)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_or_predicate]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 711:0-713:1
+    Visibility: public -/
+def parser.recursive.parse_type_or_predicate
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TypeOrPredicate)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_parameter]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 715:0-717:1
+    Visibility: public -/
+def parser.recursive.parse_type_parameter
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TypeParameter)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_parameters]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 719:0-721:1
+    Visibility: public -/
+def parser.recursive.parse_type_parameters
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Delimited
+    parser.rule.DelimitedRule.TypeParameters)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_predicate]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 723:0-725:1
+    Visibility: public -/
+def parser.recursive.parse_type_predicate
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TypePredicate)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_query]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 727:0-729:1
+    Visibility: public -/
+def parser.recursive.parse_type_query
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TypeQuery)
+
+/-- [seedbed_typescript::parser::recursive::parse_type_reference]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 731:0-733:1
+    Visibility: public -/
+def parser.recursive.parse_type_reference
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.TypeReference)
+
+/-- [seedbed_typescript::parser::recursive::parse_unary_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 735:0-737:1
+    Visibility: public -/
+def parser.recursive.parse_unary_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.UnaryExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_union_type]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 739:0-741:1
+    Visibility: public -/
+def parser.recursive.parse_union_type
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.UnionType)
+
+/-- [seedbed_typescript::parser::recursive::parse_update_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 743:0-745:1
+    Visibility: public -/
+def parser.recursive.parse_update_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.UpdateExpression)
+
+/-- [seedbed_typescript::parser::recursive::parse_using_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 747:0-749:1
+    Visibility: public -/
+def parser.recursive.parse_using_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.UsingDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_variable_declaration]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 751:0-753:1
+    Visibility: public -/
+def parser.recursive.parse_variable_declaration
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.VariableDeclaration)
+
+/-- [seedbed_typescript::parser::recursive::parse_variable_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 755:0-757:1
+    Visibility: public -/
+def parser.recursive.parse_variable_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.VariableStatement)
+
+/-- [seedbed_typescript::parser::recursive::parse_while_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 759:0-761:1
+    Visibility: public -/
+def parser.recursive.parse_while_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.WhileStatement)
+
+/-- [seedbed_typescript::parser::recursive::parse_with_statement]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 763:0-765:1
+    Visibility: public -/
+def parser.recursive.parse_with_statement
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.WithStatement)
+
+/-- [seedbed_typescript::parser::recursive::parse_yield_expression]:
+    Source: 'crates/seedbed_typescript/src/parser/recursive.rs', lines 767:0-769:1
+    Visibility: public -/
+def parser.recursive.parse_yield_expression
+  (src : Slice Std.U8) (s : parser.full.Parser) (q : parser.full.Request) :
+  Result ((core.result.Result parser.dispatch.Value parser.dispatch.StageError)
+    × parser.full.Parser)
+  := do
+  parser.driver.probe_incremental src s q (parser.rule.Rule.Node
+    parser.rule.NodeRule.YieldExpression)
+
 /-- [seedbed_typescript::parser::rule::{impl core::clone::Clone for seedbed_typescript::parser::rule::Rule}::clone]:
     Source: 'crates/seedbed_typescript/src/parser/rule.rs', lines 1:9-1:14
     Visibility: public -/
@@ -68683,14 +70773,14 @@ def parser.type_word.parse_keyword_type
   parser.type_word.read_keyword_type { src, entry := none } state request
 
 /-- [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 50:9-50:14
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 53:9-53:14
     Visibility: public -/
 def parser.Terminal.Insts.CoreCloneClone.clone
   (self : parser.Terminal) : Result parser.Terminal := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Terminal}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 50:9-50:14 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 53:9-53:14 -/
 @[reducible]
 def parser.Terminal.Insts.CoreCloneClone : core.clone.Clone parser.Terminal
   := {
@@ -68698,7 +70788,7 @@ def parser.Terminal.Insts.CoreCloneClone : core.clone.Clone parser.Terminal
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::marker::Copy for seedbed_typescript::parser::Terminal}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 50:16-50:20 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 53:16-53:20 -/
 @[reducible]
 def parser.Terminal.Insts.CoreMarkerCopy : core.marker.Copy parser.Terminal
   := {
@@ -68706,21 +70796,21 @@ def parser.Terminal.Insts.CoreMarkerCopy : core.marker.Copy parser.Terminal
 }
 
 /-- [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Parsed}::clone]:
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 90:9-90:14
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 93:9-93:14
     Visibility: public -/
 def parser.Parsed.Insts.CoreCloneClone.clone
   (self : parser.Parsed) : Result parser.Parsed := do
   ok self
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::clone::Clone for seedbed_typescript::parser::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 90:9-90:14 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 93:9-93:14 -/
 @[reducible]
 def parser.Parsed.Insts.CoreCloneClone : core.clone.Clone parser.Parsed := {
   clone := parser.Parsed.Insts.CoreCloneClone.clone
 }
 
 /-- Trait implementation: [seedbed_typescript::parser::{impl core::marker::Copy for seedbed_typescript::parser::Parsed}]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 90:16-90:20 -/
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 93:16-93:20 -/
 @[reducible]
 def parser.Parsed.Insts.CoreMarkerCopy : core.marker.Copy parser.Parsed := {
   cloneInst := parser.Parsed.Insts.CoreCloneClone

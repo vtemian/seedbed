@@ -10,6 +10,8 @@ AENEAS := .tools/aeneas
 TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv results.tsv sources.tsv implementations.tsv theorems.txt pending_spec.txt pending_functions.txt pending_proofs.txt)
 TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs \
                 crates/seedbed_typescript/src/parser/rule.rs \
+                crates/seedbed_typescript/src/parser/recursive.rs \
+                lean/Proofs/TypeScript/Parser/DriverEntries.lean lean/Proofs/TypeScript/RecursiveCoverage.lean \
                 crates/seedbed_typescript/src/scanner/punctuators.rs \
                 crates/seedbed_typescript/src/scanner/words.rs crates/seedbed_typescript/src/name_role.rs \
                 crates/seedbed_typescript/src/token.rs crates/seedbed_typescript/examples/ts_scan.rs
@@ -108,7 +110,7 @@ ts-oracle:
 
 ts-inventory: tools
 	$(PYTHON) tools/typescript/check_imports.py
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Proofs.TypeScript.Obligations Spec.TypeScript.Grammar Spec.TypeScript.Full.Grammar Spec.TypeScript.Full.FileBodies Spec.TypeScript.Lexical.Bodies Spec.TypeScript.Lexical.Projection Spec.TypeScript.Checks Spec.TypeScript.Full.CheckRegistry Spec.TypeScript.Full.CheckStack
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Proofs.TypeScript.RecursiveObligations Spec.TypeScript.Grammar Spec.TypeScript.Full.Grammar Spec.TypeScript.Full.FileBodies Spec.TypeScript.Lexical.Bodies Spec.TypeScript.Lexical.Projection Spec.TypeScript.Checks Spec.TypeScript.Full.CheckRegistry Spec.TypeScript.Full.CheckStack
 
 ts-generate: ts-inventory ts-lexical
 	node tools/typescript/audit.mjs --write

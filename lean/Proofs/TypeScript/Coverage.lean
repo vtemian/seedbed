@@ -43,6 +43,8 @@ import Proofs.TypeScript.Lexical.TemplateReplay
 import Proofs.TypeScript.Lexical.TemplateStep
 import Proofs.TypeScript.Lexical.Validate
 import Proofs.TypeScript.Obligations
+import Proofs.TypeScript.RecursiveObligations
+import Proofs.TypeScript.RecursiveCoverage
 import Proofs.TypeScript.Parser.Adjacent
 import Proofs.TypeScript.Parser.Annotation
 import Proofs.TypeScript.Parser.ArrowHead
@@ -1599,7 +1601,16 @@ run_cmd do
       | some i => env.header.moduleNames[i]!
       | none => env.mainModule
     unless actual == expected do throwError "Expected {decl} in {expected}"
-  for impl in Proofs.TypeScript.implementations do
+  let registry := Proofs.TypeScript.registeredImplementations
+  let tasks := Proofs.TypeScript.registeredObligations
+  let mut fullRules : NameSet := {}
+  let mut seenImpl : NameSet := {}
+  let mut seenProof : NameSet := {}
+  let mut seenWitness : NameSet := {}
+  for (_, impl) in registry do
+    if impl.choices.isEmpty || seenImpl.contains impl.functionName then
+      throwError "Empty or duplicate implementation {impl.functionName}"
+    seenImpl := seenImpl.insert impl.functionName
     let .defnInfo _ ← getConstInfo impl.functionName
       | throwError "{impl.functionName} must be a definition"
     checkModule impl.functionName `SeedbedTypeScript.Funs
@@ -1610,19 +1621,44 @@ run_cmd do
       unless [``propext, ``Classical.choice, ``Quot.sound].contains dep do
         throwError "Unexpected assumption {dep} in {decl}"
     return info
-  for task in Proofs.TypeScript.obligations do
+  for (late, task) in tasks do
+    if seenProof.contains task.proofName || seenWitness.contains task.witnessName then
+      throwError "Duplicate proof or witness for {task.proofName}"
+    seenProof := seenProof.insert task.proofName
+    seenWitness := seenWitness.insert task.witnessName
     if let some scope := task.scope then
-      let some impl := Proofs.TypeScript.implementations.find? (fun i => i.rule = scope.rule)
+      let [(_, impl)] := registry.filter (fun (isLate, i) => isLate == late && decide (i.rule = scope.rule))
         | throwError "Missing implementation for {task.proofName}"
+      if scope.labels.isEmpty || !(decide scope.labels.Nodup) then
+        throwError "Empty or repeated proof scope for {task.proofName}"
+      if late || Spec.TypeScript.Full.available scope.rule then
+        let key := Name.mkSimple scope.rule.name
+        if fullRules.contains key then
+          throwError "Duplicate full parser evidence for {scope.rule.name}"
+        fullRules := fullRules.insert key
+        let expected := (Proofs.TypeScript.ProofScope.full scope.rule).labels
+        unless expected.length == scope.labels.length && expected.all scope.labels.contains &&
+            expected.length == impl.choices.length do
+          throwError "Incomplete full parser scope for {scope.rule.name}"
       unless task.proofName == impl.functionName.appendAfter "_spec" do
         throwError "Expected {task.proofName} to prove {impl.functionName}"
       unless scope.labels.all (fun label => impl.choices.any (fun a => a.val == label)) do
         throwError "Unimplemented alternative in {task.proofName}"
     let p ← check task.proofName task.proofModule
-    let w ← check task.witnessName env.mainModule
+    let w ← check task.witnessName (if late then `Proofs.TypeScript.RecursiveCoverage else env.mainModule)
+    if late then
+      let some scope := task.scope | throwError "Missing recursive scope for {task.proofName}"
+      let owner := mkConst (.str ``Spec.TypeScript.Rule scope.rule.name)
+      let fn := mkConst (Proofs.TypeScript.Recursive.implementation scope.rule).functionName
+      let expected := mkApp2 (mkConst ``parser.driver.EntrySpec) owner fn
+      unless w.type.consumeMData.eqv expected do
+        throwError "Wrong full parser witness for {scope.rule.name}"
     unless p.type.consumeMData.eqv w.type.consumeMData do
       throwError "Wrong type for {task.proofName}"
     unless w.value.consumeMData.isConstOf task.proofName do
       throwError "Expected {task.witnessName} to use {task.proofName} directly"
+  for r in Spec.TypeScript.allRules do
+    unless fullRules.contains (Name.mkSimple r.name) == (Spec.TypeScript.Full.grammar r).isSome do
+      throwError "Full parser coverage disagrees with the grammar for {r.name}"
 
 end seedbed_typescript

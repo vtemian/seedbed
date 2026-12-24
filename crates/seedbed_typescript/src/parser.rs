@@ -28,6 +28,9 @@ pub(crate) mod primary;
 mod punctuation;
 mod qualified;
 mod reader;
+pub mod recursive;
+#[cfg(test)]
+mod recursive_tests;
 pub(crate) mod rule;
 mod signed;
 mod specifier;

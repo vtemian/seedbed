@@ -456,7 +456,7 @@ inductive token.Mode where
 | Tsx : token.Mode
 
 /-- [seedbed_typescript::parser::Parser]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 126:0-130:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 129:0-133:1
     Visibility: public -/
 structure parser.Parser where
   mode : token.Mode
@@ -464,7 +464,7 @@ structure parser.Parser where
   arena : tree.Arena
 
 /-- [seedbed_typescript::parser::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 91:0-94:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 94:0-97:1
     Visibility: public -/
 structure parser.Parsed where
   id : tree.NodeId
@@ -747,7 +747,7 @@ inductive scanner.jsdoc.PathName where
 | Escaped : scanner.jsdoc.PathName
 
 /-- [seedbed_typescript::parser::Terminal]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 51:0-54:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 54:0-57:1
     Visibility: public -/
 structure parser.Terminal where
   goal : token.Goal
@@ -763,7 +763,7 @@ inductive name_role.NameRole where
 | GenericType : name_role.NameRole
 
 /-- [seedbed_typescript::parser::Delimited]
-    Source: 'crates/seedbed_typescript/src/parser.rs', lines 96:0-99:1
+    Source: 'crates/seedbed_typescript/src/parser.rs', lines 99:0-102:1
     Visibility: public -/
 structure parser.Delimited where
   span : text.Span
@@ -798,13 +798,13 @@ structure parser.reader.Input where
   entry : Option Std.Usize
 
 /-- [seedbed_typescript::parser::full::NodeId]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 138:0-138:25
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 139:0-139:25
     Visibility: public -/
 @[reducible]
 def parser.full.NodeId := Std.Usize
 
 /-- [seedbed_typescript::parser::full::JsxEntry]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 63:0-69:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 64:0-70:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.JsxEntry where
@@ -815,7 +815,7 @@ inductive parser.full.JsxEntry where
 | Parent : parser.full.NodeId → parser.full.JsxEntry
 
 /-- [seedbed_typescript::parser::full::ClassMemberFlags]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 56:0-60:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 57:0-61:1
     Visibility: public -/
 structure parser.full.ClassMemberFlags where
   is_async : Bool
@@ -823,7 +823,7 @@ structure parser.full.ClassMemberFlags where
   accessor : Bool
 
 /-- [seedbed_typescript::parser::full::Context]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 76:0-94:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 77:0-95:1
     Visibility: public -/
 structure parser.full.Context where
   ambient : Bool
@@ -857,7 +857,7 @@ structure parser.reader.Reader where
   entry : Option Std.Usize
 
 /-- [seedbed_typescript::parser::full::Items]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 146:0-150:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 147:0-151:1
     Visibility: public -/
 structure parser.full.Items where
   span : text.Span
@@ -865,7 +865,7 @@ structure parser.full.Items where
   trailing_comma : Bool
 
 /-- [seedbed_typescript::parser::full::ObjectBody]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 209:0-214:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 210:0-215:1
     Visibility: public -/
 structure parser.full.ObjectBody where
   types : Option parser.full.Items
@@ -874,7 +874,7 @@ structure parser.full.ObjectBody where
   body : Option parser.full.NodeId
 
 /-- [seedbed_typescript::parser::full::ObjectField]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 203:0-207:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 204:0-208:1
     Visibility: public -/
 structure parser.full.ObjectField where
   «name» : parser.full.NodeId
@@ -882,7 +882,7 @@ structure parser.full.ObjectField where
   bang : Option text.Span
 
 /-- [seedbed_typescript::parser::full::FunctionFields]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 195:0-201:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 196:0-202:1
     Visibility: public -/
 structure parser.full.FunctionFields where
   star : Option text.Span
@@ -892,7 +892,7 @@ structure parser.full.FunctionFields where
   result : Option parser.full.NodeId
 
 /-- [seedbed_typescript::parser::full::DeclarationKind]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 187:0-193:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 188:0-194:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.DeclarationKind where
@@ -903,7 +903,7 @@ inductive parser.full.DeclarationKind where
 | AwaitUsing : parser.full.DeclarationKind
 
 /-- [seedbed_typescript::parser::full::Access]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 166:0-172:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 167:0-173:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.Access where
@@ -917,7 +917,7 @@ inductive parser.full.Access where
 | NonNull : parser.full.Access
 
 /-- [seedbed_typescript::parser::full::TypeOperator]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 160:0-164:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 161:0-165:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.TypeOperator where
@@ -926,7 +926,7 @@ inductive parser.full.TypeOperator where
 | Readonly : parser.full.TypeOperator
 
 /-- [seedbed_typescript::parser::full::ImportPhase]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 153:0-157:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 154:0-158:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.ImportPhase where
@@ -935,7 +935,7 @@ inductive parser.full.ImportPhase where
 | Deferred : parser.full.ImportPhase
 
 /-- [seedbed_typescript::parser::full::Kind]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 216:0-536:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 217:0-537:1
     Visibility: public -/
 @[discriminant isize]
 inductive parser.full.Kind where
@@ -1495,7 +1495,7 @@ inductive parser.full.Kind where
   parser.full.Kind
 
 /-- [seedbed_typescript::parser::full::Node]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 538:0-542:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 539:0-543:1
     Visibility: public -/
 structure parser.full.Node where
   span : text.Span
@@ -1503,7 +1503,7 @@ structure parser.full.Node where
   kind : parser.full.Kind
 
 /-- [seedbed_typescript::parser::full::Parser]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 550:0-554:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 551:0-555:1
     Visibility: public -/
 structure parser.full.Parser where
   mode : token.Mode
@@ -1511,14 +1511,14 @@ structure parser.full.Parser where
   nodes : alloc.vec.Vec parser.full.Node
 
 /-- [seedbed_typescript::parser::full::Parsed]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 545:0-548:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 546:0-549:1
     Visibility: public -/
 structure parser.full.Parsed where
   id : parser.full.NodeId
   span : text.Span
 
 /-- [seedbed_typescript::parser::full::Request]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 122:0-126:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 123:0-127:1
     Visibility: public -/
 structure parser.full.Request where
   pos : Std.Usize
@@ -1868,14 +1868,14 @@ inductive parser.terminator.Terminator where
   parser.terminator.Terminator
 
 /-- [seedbed_typescript::parser::full::Suffix]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 174:0-177:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 175:0-178:1
     Visibility: public -/
 structure parser.full.Suffix where
   action : parser.full.Access
   stop : Std.Usize
 
 /-- [seedbed_typescript::parser::full::Chain]
-    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 179:0-184:1
+    Source: 'crates/seedbed_typescript/src/parser/full.rs', lines 180:0-185:1
     Visibility: public -/
 structure parser.full.Chain where
   question : parser.full.NodeId
