@@ -6,7 +6,7 @@ mod tests {
 
     use seedbed_rules::all;
 
-    const ONE: &str = "def load(rows):\n    if rows:\n        if rows:\n            pass\n";
+    const ONE: &str = "def load(rows):\n    if rows:\n        if rows:\n            load\n";
     const ROW: &str = "a.py:3:9: nesting: control flow nested deeper than 1 in load";
     const CONFIG: &str = "[tool.seedbed]\nsource = [\"apps\"]\n";
 

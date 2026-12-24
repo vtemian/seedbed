@@ -870,6 +870,8 @@ A full run collects a `FileFacts` per file on the worker threads and merges them
 seedbed_project/src/
   facts.rs    what one file says: imports, bindings, definitions, variables, values, calls
   uses.rs     the names one file reads, as vulture counts them
+  library.rs  the names that a library reads when a file imports it, from vulture's whitelists
+  unread.rs   the names one file binds and does not read
   spaces.rs   the names each module binds and passes on to the modules that star-import it
   names.rs    what a dotted name denotes, through re-exports and star imports
   graph.rs    ImportGraph
@@ -914,7 +916,13 @@ seedbed_project/src/
   classes, all definitions of that name together. `kinds_of(id)` starts from one definition. A base that does not resolve has a `Base` with no names.
 - `is_name_read(name)`: a bare identifier or attribute name is read anywhere, by vulture's rules:
   `getattr` and `hasattr` with a literal, formatting with `locals()`, `__all__`, the original name of
-  a renamed import and the keywords of a class pattern count, a keyword argument does not.
+  a renamed import and the keywords of a class pattern count, a keyword argument does not. A name in a
+  quoted type counts, and an import of a library counts as reading what `library.rs` lists for it.
+- `unread()`: every name that is bound and that `is_name_read` does not know, with its kind, file and
+  node, file by file in source order. Vulture's own silences apply: an underscore on a variable, `self`,
+  the imports of an `__init__.py`, and in a test file what a test runner calls.
+- `descendants(names)`: every class that inherits from one of these names, however far, in one pass over
+  the definitions. Use it instead of `kinds_of` when a rule asks about many classes.
 
 Names are qualified: `module.f`, `module.Class.method`, `module.f.<locals>.g`, `builtins.len`,
 `subprocess.run`. Each is the name where the thing is defined: `pkg.f`, re-exported from `pkg.a`, is
@@ -967,6 +975,25 @@ parent folders, so `apps/*/tests` covers everything under each such folder.
 - `exclude` is not this syntax: it is a list of gitignore patterns. A pattern with no `/` before its
   end matches at any depth (`tests`, `test_*.py`), one with a `/` is anchored at the project root
   (`apps/*/tests`), `**/` matches at any depth and a trailing `/**` everything inside a folder.
+
+### Unused names
+
+`unused` reports what `project.index.unread()` lists, except the names that something outside the
+project reads (`structure/unused/exemptions.rs`). The subject of a finding is its dotted name with the
+name itself, such as `Ledger.total` or `LIMIT`, so that an allow entry covers one name.
+
+- A dunder of any kind. `__all__` and quoted types are reads, not exemptions.
+- An annotated field of a dataclass, a `NamedTuple`, a `TypedDict` or a class with `Protocol` among its
+  own bases. Every class attribute of a Pydantic, SQLModel, SQLAlchemy or Django class and of the
+  framework classes in `declarative.rs`. A member of an `Enum` is a name like any other.
+- `Meta` in the body of a Django model, form or serializer, and its attributes.
+- A parameter of a function without a body (`...`, `pass`, a string) in a protocol, under `@overload` or
+  in a `.pyi`.
+- A definition or a module-level variable named by a dotted string in a Django settings module: one that
+  binds `INSTALLED_APPS`, or that a star import joins to one.
+- `revision`, `upgrade` and the other Alembic names at the top of a module that binds `revision` and
+  `down_revision`; the hooks of a SQLAlchemy `TypeDecorator`; the thread counts of an onnxruntime session.
+- A function under a decorator that registers it: the skill's 19 patterns, and `fixture` without a dot.
 
 ### Fixtures
 
@@ -1026,6 +1053,12 @@ which describes the format. A predicate that explains nothing in any tree fails 
 `ONLY` for that rule, so one that matches only in the full standard library needs `SEEDBED_STDLIB`.
 So do predicates of a rule that is not registered. Never narrow the corpus or a fixture to hide a
 difference.
+
+`unused` is compared with vulture, which `make rules-tools` installs: its row names the tree `venv`, and
+`tools/rules/reference_vulture.py` runs it at confidence 60 with no ignore options. The exemptions of a
+rule in `unexempted()` (`registry.rs`) are not part of the comparison: `corpus --unexempted`, an example
+of `seedbed_cli`, prints what such a rule finds without them, over the files that parse. Its fixtures
+test the exemptions.
 
 `tools/rules/diff_graph.py` (`make rules-graph`) compares the import edges between the modules of
 `src/backend` in kos and helmut with those of grimp, the graph behind import-linter. Any difference

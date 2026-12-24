@@ -22,5 +22,4 @@ short-functions
 sql-text
 sync-in-async
 template-markup
-unused
 vocabulary

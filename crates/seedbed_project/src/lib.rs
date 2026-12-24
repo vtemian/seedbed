@@ -7,11 +7,13 @@ mod files;
 mod graph;
 mod ignores;
 mod index;
+mod library;
 mod module;
 mod names;
 mod pattern;
 mod role;
 mod spaces;
+mod unread;
 mod uses;
 
 pub use allow::{AllowEntry, Allowances};
@@ -23,7 +25,7 @@ pub use files::{read_file, read_text};
 pub use graph::{ExternalChain, ExternalImport, ImportEdge, ImportGraph, ModuleId};
 pub use index::{
     Base, CallSite, Decorator, Definition, DefinitionId, DefinitionKind, FileExports, FileId,
-    ProjectFile, ProjectIndex, Resolved, ValueSite, Variable,
+    ProjectFile, ProjectIndex, Resolved, Unread, UnreadKind, ValueSite, Variable,
 };
 pub use module::{Module, ModuleRoots};
 pub use pattern::PathPattern;

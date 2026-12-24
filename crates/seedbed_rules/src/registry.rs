@@ -17,6 +17,7 @@ use crate::house::private_names::PRIVATE_NAMES;
 use crate::house::syntax_error::SYNTAX_ERROR;
 use crate::house::untyped_collections::UNTYPED_COLLECTIONS;
 use crate::rule::Rule;
+use crate::structure::unused::{UNEXEMPTED, UNUSED};
 
 #[must_use]
 pub fn all() -> &'static [&'static Rule] {
@@ -39,5 +40,11 @@ pub fn all() -> &'static [&'static Rule] {
         &PRIVATE_NAMES,
         &SYNTAX_ERROR,
         &UNTYPED_COLLECTIONS,
+        &UNUSED,
     ]
+}
+
+#[must_use]
+pub fn unexempted() -> &'static [&'static Rule] {
+    &[&UNEXEMPTED]
 }

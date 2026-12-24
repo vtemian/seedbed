@@ -100,3 +100,38 @@ to `no-suppressions`, so that one comment is one finding.
 The reference also reports `Any` in a signature and in the annotation of a variable. The rule
 reports bare collections only and leaves `Any` to `no-any`, so that one `Any` is one finding.
 `def load(value: Any) -> None:`
+
+## unused
+
+The comparison is made before the exemptions of the rule are applied, and the reference is vulture at
+confidence 60 with no ignore options.
+
+### export-added-later
+
+The reference reads `__all__` only from the assignment of a list or a tuple. The rule also reads the
+names that a module adds to it later, because a star import passes them on too.
+`__all__.extend(["makedirs", "removedirs", "renames"])`
+
+### name-as-written
+
+The reference prints the NFKC form of a name, which is what CPython keeps. The rule compares and
+prints the name as it is written.
+`µ = 2` is reported as `µ` (U+00B5), not as `μ` (U+03BC).
+
+### noqa-comment
+
+The reference is silent about a line that ends in `# noqa`. seedbed has no inline suppressions: an
+exception is an entry of the allow table.
+`import java.lang  # noqa: F401`
+
+### quoted-type
+
+The reference does not look inside strings. The rule counts a name in a quoted type as read where
+Python's typing reads it: an annotation, a type argument of a base class and the calls that take a
+type, such as `cast` and `TypeVar`.
+`ForwardRef("TypeParamsAlias1", owner=TypeParamsSample)`
+
+### unreachable-code
+
+The reference also reports code that cannot run. The rule is about names that nothing reads.
+`return 1` then `log()` on the next line.

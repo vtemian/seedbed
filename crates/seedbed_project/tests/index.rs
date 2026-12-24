@@ -1,10 +1,11 @@
 #[cfg(test)]
 mod tests {
+    use std::fmt::Write;
     use std::time::{Duration, Instant};
 
     use seedbed_project::{
         CallSite, Definition, DefinitionKind, FileFacts, FileId, Module, ProjectIndex, Resolved,
-        Role, SourceFile,
+        Role, SourceFile, UnreadKind,
     };
     use seedbed_python::NodeId;
     use seedbed_python_ast::{Ast, LineIndex};
@@ -1094,5 +1095,140 @@ def plain(): pass
         assert!(index.is_ambiguous("util.V"));
         assert!(!index.is_ambiguous("util.g"));
         assert!(!index.is_ambiguous("util.lost"));
+    }
+
+    fn unread(read: &Read) -> Vec<String> {
+        let found = read.index.unread().iter();
+        let shown = found.map(|one| {
+            let kind = match one.kind {
+                UnreadKind::Attribute => "attribute",
+                UnreadKind::Class => "class",
+                UnreadKind::Function => "function",
+                UnreadKind::Import => "import",
+                UnreadKind::Method => "method",
+                UnreadKind::Property => "property",
+                UnreadKind::Variable => "variable",
+            };
+            let place = read.at(one.file, one.node);
+            let place = place.split(' ').next().unwrap_or_default();
+            format!("{kind} {} {place}", one.name)
+        });
+        shown.collect()
+    }
+
+    #[test]
+    fn a_name_bound_and_read_nowhere_is_unread() {
+        let source = "import a.b, c as d
+from __future__ import e
+from f import *
+class g:
+  h: int = 1
+  def i(self): self.j = 1
+  @classmethod
+  def k(l): pass
+  @property
+  def m(n): pass
+  def o(self, /): pass
+q, _r, __s__ = 1, 2, 3
+try: pass
+except t as u: pass
+match v:
+  case w: pass
+";
+        let read = read(&[("one.py", source), ("two.py", "print(l, x)\ny = 1\n")]);
+        let expected = [
+            "import a one.py:1",
+            "import d one.py:1",
+            "class g one.py:4",
+            "variable h one.py:5",
+            "method i one.py:6",
+            "attribute j one.py:6",
+            "method k one.py:8",
+            "property m one.py:10",
+            "variable n one.py:10",
+            "function o one.py:11",
+            "variable q one.py:12",
+            "variable y two.py:2",
+        ];
+        assert_eq!(unread(&read), expected);
+    }
+
+    #[test]
+    fn a_name_that_a_test_runner_a_package_or_a_library_reads_is_not_unread() {
+        let tested = "def test_a(): pass
+def setup_module(): pass
+def b(): pass
+class TestC:
+  def test_d(self): pass
+  def setup_method(self): pass
+  def e(self): pass
+";
+        let read = read(&[
+            ("pkg/__init__.py", "from f import g\n"),
+            ("pkg/m.py", tested),
+            ("pkg/tests/m.py", tested),
+            ("pkg/test_m.py", "def test_h(): pass\n"),
+            ("pkg/m_test.py", "def test_i(): pass\n"),
+            ("testing.pyi", "def test_j(): pass\n"),
+            (
+                "n.py",
+                "from logging import handlers\nhandlers.propagate = 1\nclass Filter: pass\n",
+            ),
+        ]);
+        let expected = [
+            "function test_a pkg/m.py:1",
+            "function setup_module pkg/m.py:2",
+            "function b pkg/m.py:3",
+            "class TestC pkg/m.py:4",
+            "method test_d pkg/m.py:5",
+            "method setup_method pkg/m.py:6",
+            "method e pkg/m.py:7",
+            "function b pkg/tests/m.py:3",
+            "method e pkg/tests/m.py:7",
+            "class Filter n.py:3",
+        ];
+        assert_eq!(unread(&read), expected);
+    }
+
+    #[test]
+    fn the_descendants_of_a_class_are_found_through_every_file() {
+        let read = read(&[
+            (
+                "base.py",
+                "from pydantic import BaseModel as Base\nclass A(Base): pass\n",
+            ),
+            ("pkg/__init__.py", "from base import A as B\n"),
+            ("loop.py", "from ring import Ring\nclass Loop(Ring): pass\n"),
+            ("ring.py", "from loop import Loop\nclass Ring(Loop): pass\n"),
+            (
+                "user.py",
+                "import pkg\nclass C(pkg.B[int]): pass\nclass BaseModel: pass\nclass D(BaseModel): pass\n",
+            ),
+        ]);
+        let named = |roots: &[&str]| {
+            let found = read.index.descendants(roots);
+            let mut names: Vec<&str> = found
+                .into_iter()
+                .map(|id| read.index.definition(id).name.as_str())
+                .collect();
+            names.sort_unstable();
+            names
+        };
+        assert_eq!(named(&["pydantic.BaseModel"]), ["base.A", "user.C"]);
+        assert_eq!(named(&["user.BaseModel", "base.A"]), ["user.C", "user.D"]);
+        assert_eq!(named(&["loop.Loop"]), ["loop.Loop", "ring.Ring"]);
+        assert_eq!(named(&["missing"]), [""; 0]);
+    }
+
+    #[test]
+    fn a_long_line_of_subclasses_is_followed_quickly() {
+        let mut source = "class C0(dict): pass\n".to_owned();
+        for at in 1..20_000 {
+            writeln!(source, "class C{at}(C{}): pass", at - 1).expect("a string is writable");
+        }
+        let read = read(&[("m.py", &source)]);
+        let started = Instant::now();
+        assert_eq!(read.index.descendants(&["builtins.dict"]).len(), 20_000);
+        assert!(started.elapsed() < Duration::from_secs(5));
     }
 }

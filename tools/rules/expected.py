@@ -215,14 +215,95 @@ def parameter_line(difference: Difference) -> bool:
     )
 
 
-def name_as_written(difference: Difference) -> bool:
-    name = shaped_name(difference)
+def written_otherwise(difference: Difference, name: str | None) -> bool:
     if name is None:
         return False
     if difference.only_in == "seedbed":
         return unicodedata.normalize("NFKC", name) != name and name in source_line(difference)
     words = re.findall(r"\w+", source_line(difference))
     return any(word != name and unicodedata.normalize("NFKC", word) == name for word in words)
+
+
+def name_as_written(difference: Difference) -> bool:
+    return written_otherwise(difference, shaped_name(difference))
+
+
+UNUSED = re.compile(r"unused (?:attribute|class|function|import|method|property|variable) '(.+)'")
+UNREACHABLE = re.compile(
+    r"unreachable code after '\w+'|unreachable 'else' (?:block|expression)"
+    r"|unsatisfiable '\w+' condition|redundant if-condition"
+)
+NOQA = re.compile(r"# noqa\b", re.IGNORECASE)
+TYPING_CALLS = {"ForwardRef", "NewType", "ParamSpec", "TypeAliasType", "TypeVar", "TypeVarTuple", "cast"}
+
+
+def unused_name(difference: Difference) -> str | None:
+    found = UNUSED.fullmatch(difference.message)
+    return None if found is None else found[1]
+
+
+def unused_name_as_written(difference: Difference) -> bool:
+    return written_otherwise(difference, unused_name(difference))
+
+
+def unreachable_code(difference: Difference) -> bool:
+    return difference.only_in == "reference" and UNREACHABLE.fullmatch(difference.message) is not None
+
+
+def noqa_comment(difference: Difference) -> bool:
+    is_name = unused_name(difference) is not None
+    return difference.only_in == "seedbed" and is_name and NOQA.search(source_line(difference)) is not None
+
+
+def is_all(node: ast.AST) -> bool:
+    return isinstance(node, ast.Name) and node.id == "__all__"
+
+
+def grows_all(node: ast.AST) -> bool:
+    if isinstance(node, ast.AugAssign | ast.AnnAssign):
+        return is_all(node.target)
+    if isinstance(node, ast.Assign):
+        return any(map(is_all, node.targets)) and not isinstance(node.value, ast.List | ast.Tuple)
+    is_method = isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+    return is_method and node.func.attr in {"append", "extend"} and is_all(node.func.value)
+
+
+def texts(root: ast.AST) -> set[str]:
+    constants = (node.value for node in ast.walk(root) if isinstance(node, ast.Constant))
+    return {value for value in constants if isinstance(value, str)}
+
+
+@lru_cache(maxsize=32)
+def later_exports(source: Path) -> set[str]:
+    nodes = ast.walk(ast.parse(source.read_bytes()))
+    return {text for node in nodes if grows_all(node) for text in texts(node)}
+
+
+def export_added_later(difference: Difference) -> bool:
+    return difference.only_in == "reference" and unused_name(difference) in later_exports(difference.source)
+
+
+def quoted_types(node: ast.AST) -> set[str]:
+    if isinstance(node, ast.arg | ast.AnnAssign) and node.annotation is not None:
+        return texts(node.annotation)
+    if isinstance(node, FUNCTIONS) and node.returns is not None:
+        return texts(node.returns)
+    if isinstance(node, ast.ClassDef):
+        return {text for base in node.bases for text in texts(base)}
+    if not isinstance(node, ast.Call):
+        return set()
+    called = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", None)
+    return texts(node) if called in TYPING_CALLS else set()
+
+
+@lru_cache(maxsize=32)
+def names_in_quoted_types(source: Path) -> set[str]:
+    nodes = ast.walk(ast.parse(source.read_bytes()))
+    return {name for node in nodes for text in quoted_types(node) for name in re.findall(r"\w+", text)}
+
+
+def quoted_type(difference: Difference) -> bool:
+    return difference.only_in == "reference" and unused_name(difference) in names_in_quoted_types(difference.source)
 
 
 EXPECTED: dict[str, dict[str, Predicate]] = {
@@ -240,4 +321,11 @@ EXPECTED: dict[str, dict[str, Predicate]] = {
     "names": {"name-as-written": name_as_written, "parameter-line": parameter_line},
     "no-comments": {"suppression-comment": suppression_comment},
     "untyped-collections": {"any-in-signature": any_mention},
+    "unused": {
+        "export-added-later": export_added_later,
+        "name-as-written": unused_name_as_written,
+        "noqa-comment": noqa_comment,
+        "quoted-type": quoted_type,
+        "unreachable-code": unreachable_code,
+    },
 }

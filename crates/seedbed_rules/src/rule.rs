@@ -25,3 +25,9 @@ pub struct Rule {
     pub exempt_roles: &'static [Role],
     pub check: Check,
 }
+
+impl Rule {
+    pub(crate) const fn checked_by(&self, check: Check) -> Self {
+        Self { check, ..*self }
+    }
+}

@@ -1,0 +1,4 @@
+5:5: unused variable 'impl'
+6:5: unused variable 'cache_ok'
+8:5: unused method 'process_bind_param'
+13:5: unused variable 'precision'

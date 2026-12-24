@@ -1,4 +1,5 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::mem::take;
 
 use seedbed_python::NodeId;
 
@@ -80,6 +81,24 @@ pub struct ValueSite {
     pub node: NodeId,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum UnreadKind {
+    Attribute,
+    Class,
+    Function,
+    Import,
+    Method,
+    Property,
+    Variable,
+}
+
+pub struct Unread {
+    pub name: String,
+    pub kind: UnreadKind,
+    pub file: FileId,
+    pub node: NodeId,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Resolved {
     Names(Vec<String>),
@@ -99,6 +118,7 @@ pub struct ProjectIndex {
     values: HashMap<String, Vec<ValueSite>>,
     calls: BTreeMap<String, Vec<CallSite>>,
     names_read: HashSet<String>,
+    unread: Vec<Unread>,
 }
 
 struct Merge {
@@ -126,16 +146,26 @@ impl ProjectIndex {
             starts.push(merge.index.definitions.len());
             merge.definitions(FileId(at), file);
         }
-        for ((at, file), start) in files.into_iter().enumerate().zip(starts) {
+        for ((at, mut file), start) in files.into_iter().enumerate().zip(starts) {
+            let unread = take(&mut file.unread).into_iter();
+            merge.index.unread.extend(unread.map(|one| Unread {
+                name: one.name,
+                kind: one.kind,
+                file: FileId(at),
+                node: one.node,
+            }));
             merge.values(FileId(at), &file);
             merge.variables(FileId(at), file.variables);
             merge.calls(FileId(at), file.calls, start);
             merge.index.names_read.extend(file.names);
         }
-        ProjectIndex {
+        let mut index = ProjectIndex {
             names: merge.names,
             ..merge.index
-        }
+        };
+        let names_read = &index.names_read;
+        index.unread.retain(|one| !names_read.contains(&one.name));
+        index
     }
 
     pub fn files(&self) -> impl Iterator<Item = (FileId, &ProjectFile)> + '_ {
@@ -286,6 +316,29 @@ impl ProjectIndex {
     #[must_use]
     pub fn is_name_read(&self, name: &str) -> bool {
         self.names_read.contains(name)
+    }
+
+    #[must_use]
+    pub fn unread(&self) -> &[Unread] {
+        &self.unread
+    }
+
+    #[must_use]
+    pub fn descendants(&self, kinds: &[&str]) -> HashSet<DefinitionId> {
+        let mut heirs: HashMap<&str, Vec<DefinitionId>> = HashMap::new();
+        for (id, definition) in self.definitions() {
+            for name in definition.bases.iter().flat_map(|base| &base.names) {
+                heirs.entry(name).or_default().push(id);
+            }
+        }
+        let mut found = HashSet::new();
+        let mut waiting: Vec<&str> = kinds.to_vec();
+        while let Some(name) = waiting.pop() {
+            let mut direct = heirs.remove(name).unwrap_or_default();
+            direct.retain(|id| found.insert(*id));
+            waiting.extend(direct.iter().map(|id| self.definition(*id).name.as_str()));
+        }
+        found
     }
 }
 

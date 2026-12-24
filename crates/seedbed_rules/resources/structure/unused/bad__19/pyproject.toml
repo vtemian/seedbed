@@ -1,0 +1,7 @@
+[tool.seedbed]
+source = ["src"]
+tests = ["tests"]
+
+[tool.seedbed.allow.unused]
+"src/app/tools.py::Kept.level" = "a plugin reads it"
+"src/app/tools.py::gone" = "nothing"
