@@ -68,7 +68,7 @@ private theorem choose (d : Decoded src x i raw v) (ih : Earlier src x i) :
   case MissingTypeReference => exact virtual_reference d (.inl eq)
   case JsDocFunctionReference => exact virtual_reference d (.inr eq)
 
-private theorem ready (means : Means src x.parser i v) : Ready src x i v := by
+private theorem ready {i : NodeId} {v : Full.Node} (means : Means src x.parser i v) : Ready src x i v := by
   obtain ⟨raw, look, result⟩ := means.lookup
   apply choose (raw := raw) ⟨look, result⟩
   intro j w lt good
