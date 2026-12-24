@@ -7,15 +7,15 @@ namespace seedbed_typescript.parser.driver.parameter_binding
 open Spec.TypeScript
 open binding_element (OptionalNode)
 
-variable {src : Slice U8} {s t : full.Parser} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {mods : Option (Initial.Items Full.Node)} {dots marker ty : Option Full.Node}
   {head : Head} {binding : Full.Node} {p : Option full.Parsed}
 
 theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ih : Children src head.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) s t ctx mods dots binding marker)
-    (hp : OptionalNode (specSource src) t p ty)
+    (valid : head.Valid src.spec s t ctx mods dots binding marker)
+    (hp : OptionalNode src.spec t p ty)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     Delivers src (head.q.depth.val + 1) (result src s mods first
       (Full.parameterInitReply ctx dots binding marker ty head.q.pos.val
@@ -24,7 +24,7 @@ theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
   apply Delivers.call (Nat.lt_succ_self _)
     (ih.cursorNode (q := head.q) .Initializer rfl hm valid.context ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) head.q.pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec head.q.pos.val) t r u
     (read src head.q.depth.val .initializer ctx head.q.pos.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -49,7 +49,7 @@ theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨v, _, tr, hit, hv, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .initializer) rfl valid.hi hit
+    have progress := Full.Read.incremental_progress (r := .initializer) rfl valid.hi hit
     obtain ⟨i, unpack, rel⟩ := cursor.unpack_spec hv progress.1.le
     rw [rel.end_eq] at hit progress
     let last := { tr with marks :=
@@ -64,7 +64,7 @@ theorem default_spec (first : Initial.Derivation) (h : s.log.Valid)
 theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
     (h32 : U32.max < Usize.max) (ih : Children src head.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) s t ctx mods dots binding marker)
+    (valid : head.Valid src.spec s t ctx mods dots binding marker)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     Delivers src (head.q.depth.val + 1) (result src s mods first
       (Full.parameterTypeReply (read src head.q.depth.val) ctx dots binding marker head.q.pos.val
@@ -73,7 +73,7 @@ theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
   apply Delivers.call (Nat.lt_succ_self _)
     (ih.cursorNode (q := head.q) .Annotation rfl hm valid.context ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) head.q.pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec head.q.pos.val) t r u
     (read src head.q.depth.val .annotation ctx head.q.pos.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -98,7 +98,7 @@ theorem annotation_spec (first : Initial.Derivation) (h : s.log.Valid)
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨v, _, tr, hit, hv, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .annotation) rfl valid.hi hit
+    have progress := Full.Read.incremental_progress (r := .annotation) rfl valid.hi hit
     obtain ⟨item, unpack, rel⟩ := cursor.unpack_spec hv progress.1.le
     rw [rel.end_eq] at hit progress
     let last := { tr with marks :=

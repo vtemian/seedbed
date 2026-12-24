@@ -5,26 +5,26 @@ namespace seedbed_typescript.parser.driver.parameter_binding
 
 open Spec.TypeScript
 
-abbrev nameResult (src : Slice U8) (s : full.Parser) (base : Prefix) (ctx : Initial.Context)
+abbrev nameResult (src : reader.Input) (s : full.Parser) (base : Prefix) (ctx : Initial.Context)
     (mods : Option (Initial.Items Full.Node)) (dots : Option Full.Node)
     (pos : Nat) (first rest : Initial.Derivation) (answer : Initial.Reply Full.Node) : Post :=
-  result src s mods first (Full.parameterContinue (specSource src) (read src base.q.depth.val)
+  result src s mods first (Full.parameterContinue src.spec (read src base.q.depth.val)
     ctx pos (Full.parameterPair dots rest (Full.parameterReadName ctx dots base.q.pos.val answer)))
 
-variable {src : Slice U8} {s t : full.Parser} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {mods : Option (Initial.Items Full.Node)} {dots : Option Full.Node}
   {base : Prefix} {binding : Full.Node} {p : full.Parsed}
 
 theorem named_spec (pos : Nat) (first rest last : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src base.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
-    (valid : base.Valid (specSource src) s t ctx mods dots)
-    (rel : full.NodeRel (specSource src) t p binding p.span.stop.val)
+    (valid : base.Valid src.spec s t ctx mods dots)
+    (rel : full.NodeRel src.spec t p binding p.span.stop.val)
     (le : base.q.pos.val ≤ p.span.stop.val)
     (ht : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ first.tokens ++ rest.tokens ++ last.tokens) :
     question src t base p ⦃ next u => Delivers src (base.q.depth.val + 1)
-      (result src s mods first (Full.parameterContinue (specSource src) (read src base.q.depth.val)
+      (result src s mods first (Full.parameterContinue src.spec (read src base.q.depth.val)
         ctx pos (Full.parameterPair dots rest (.hit binding p.span.stop.val last)))) next u ⦄ := by
   let trace := { (rest.append last) with marks :=
     ⟨.parameter, "binding", pos, p.span.stop.val⟩ :: (rest.append last).marks }
@@ -32,7 +32,7 @@ theorem named_spec (pos : Nat) (first rest last : Initial.Derivation)
   exact question_spec (first.append trace) h h32 ih hm ext valid rel le
     (by simp [ht, trace, Initial.Derivation.append])
 
-private theorem absent_eq (valid : base.Valid (specSource src) s t ctx mods dots) :
+private theorem absent_eq (valid : base.Valid src.spec s t ctx mods dots) :
     core.option.Option.is_none base.dots = dots.isNone := by
   have rest := valid.rest
   cases hd : base.dots <;> cases dots <;> first | rfl | (rw [hd] at rest; exact False.elim rest)
@@ -40,7 +40,7 @@ private theorem absent_eq (valid : base.Valid (specSource src) s t ctx mods dots
 theorem missing_spec (pos : Nat) (first rest : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src base.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
-    (valid : base.Valid (specSource src) s t ctx mods dots)
+    (valid : base.Valid src.spec s t ctx mods dots)
     (ht : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ first.tokens ++ rest.tokens) :
     missing src t base ⦃ next u => Delivers src (base.q.depth.val + 1)
@@ -70,7 +70,7 @@ theorem missing_spec (pos : Nat) (first rest : Initial.Derivation)
       simp only [↓reduceIte]
       let vname := Full.Node.inContext ctx ⟨base.q.pos.val, base.q.pos.val⟩ .identifier (.derived .nil)
       let n : full.Node := ⟨⟨base.q.pos, base.q.pos⟩, base.q.context, .Identifier⟩
-      have decode : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+      have decode : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
           n = some vname := by
         unfold n
         rw [full.decodeNode, ite_eq_left (And.intro (Nat.le_refl _) valid.hi), valid.context]

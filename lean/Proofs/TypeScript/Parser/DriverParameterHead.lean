@@ -11,14 +11,14 @@ namespace seedbed_typescript.parser.driver.parameter_binding
 open Spec.TypeScript
 open binding_element (OptionalNode)
 
-abbrev read (src : Slice U8) (depth : Nat) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) depth
+abbrev read (src : reader.Input) (depth : Nat) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec depth
 
-abbrev result (src : Slice U8) (s : full.Parser) (mods : Option (Initial.Items Full.Node))
+abbrev result (src : reader.Input) (s : full.Parser) (mods : Option (Initial.Items Full.Node))
     (first : Initial.Derivation) (body : Initial.Reply Full.Node) : Post :=
   nodePost src s (Initial.prependReply first (Full.parameterBindingReply mods body))
 
-theorem result_prepend (src : Slice U8) (s : full.Parser) (mods : Option (Initial.Items Full.Node))
+theorem result_prepend (src : reader.Input) (s : full.Parser) (mods : Option (Initial.Items Full.Node))
     (first tr : Initial.Derivation) (body : Initial.Reply Full.Node) :
     result src s mods first (Initial.prependReply tr body) =
       result src s mods (first.append tr) body := by

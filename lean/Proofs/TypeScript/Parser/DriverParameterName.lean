@@ -5,41 +5,41 @@ namespace seedbed_typescript.parser.driver.parameter_binding
 
 open Spec.TypeScript
 
-abbrev lookup (src : Slice U8) (base : Prefix) (ctx : Initial.Context) :=
+abbrev lookup (src : reader.Input) (base : Prefix) (ctx : Initial.Context) :=
   Full.parameterLookup ctx
     (read src base.q.depth.val .binding_name ctx base.q.pos.val)
     (read src base.q.depth.val .private_name ctx base.q.pos.val)
 
-variable {src : Slice U8} {s t u : full.Parser} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {ctx : Initial.Context}
   {mods : Option (Initial.Items Full.Node)} {dots : Option Full.Node}
   {base : Prefix} {r : Reply}
 
 private theorem lookup_progress {v : Full.Node} {stop : Nat} {tr : Initial.Derivation}
-    (hi : base.q.pos.val ≤ (specSource src).length)
+    (hi : base.q.pos.val ≤ src.spec.bytes.length)
     (hit : lookup src base ctx = .hit v stop tr) : base.q.pos.val ≤ stop := by
   unfold lookup Full.parameterLookup at hit
   cases h : read src base.q.depth.val .binding_name ctx base.q.pos.val with
   | hit value q first =>
     rw [h] at hit
     cases hit
-    exact (Full.incremental_progress (r := .binding_name) rfl hi h).1.le
+    exact (Full.Read.incremental_progress (r := .binding_name) rfl hi h).1.le
   | fail why =>
     rw [h] at hit
     cases why
     case miss =>
       simp only [Initial.choiceReply] at hit
       split at hit
-      · exact (Full.incremental_progress (r := .private_name) rfl hi hit).1.le
+      · exact (Full.Read.incremental_progress (r := .private_name) rfl hi hit).1.le
       · contradiction
     all_goals cases hit
 
 private theorem after_private_spec (pos : Nat) (first rest : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src base.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
-    (valid : base.Valid (specSource src) s t ctx mods dots)
+    (valid : base.Valid src.spec s t ctx mods dots)
     (ht : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ first.tokens ++ rest.tokens)
-    (post : dispatch.StagePost (NodeValue (specSource src)) t r u (lookup src base ctx)) :
+    (post : dispatch.StagePost (NodeValue src.spec) t r u (lookup src base ctx)) :
     after_private src u base r ⦃ next v => Delivers src (base.q.depth.val + 1)
       (nameResult src s base ctx mods dots pos first rest (lookup src base ctx)) next v ⦄ := by
   obtain ⟨more, reply⟩ := post
@@ -85,7 +85,7 @@ private theorem after_name_keep (ne : r ≠ .Err (.Parse .Miss)) :
 theorem binding_name_spec (pos : Nat) (first rest : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src base.q.depth.val)
     (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
-    (valid : base.Valid (specSource src) s t ctx mods dots)
+    (valid : base.Valid src.spec s t ctx mods dots)
     (ht : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ first.tokens ++ rest.tokens) :
     Delivers src (base.q.depth.val + 1)
@@ -94,7 +94,7 @@ theorem binding_name_spec (pos : Nat) (first rest : Initial.Derivation)
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t base.q (.Node .BindingName) ctx rfl hm valid.context ext.2.1)
   intro r u post
-  change dispatch.StagePost (NodeValue (specSource src)) t r u
+  change dispatch.StagePost (NodeValue src.spec) t r u
     (read src base.q.depth.val .binding_name ctx base.q.pos.val) at post
   rw [resume, resume_parameter]
   by_cases miss : r = .Err (.Parse .Miss)

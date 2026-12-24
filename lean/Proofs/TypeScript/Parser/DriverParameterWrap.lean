@@ -24,11 +24,11 @@ private theorem wrap_eq (state : full.Parser) (head : Head) (ty init : Option fu
   cases mods <;> cases dots <;> simp only [wrap, child_eq, Std.bind_ok] <;>
     first | rfl | (erw [Std.bind_ok]; rfl)
 
-variable {src : Slice U8} {s t : full.Parser} {ctx : Initial.Context}
+variable {src : reader.Input} {s t : full.Parser} {ctx : Initial.Context}
   {mods : Option (Initial.Items Full.Node)} {dots marker ty init : Option Full.Node}
   {head : Head} {binding : Full.Node} {p i : Option full.Parsed} {stop : Usize}
 
-private theorem has_front (valid : head.Valid (specSource src) s t ctx mods dots binding marker) :
+private theorem has_front (valid : head.Valid src.spec s t ctx mods dots binding marker) :
     head.front.mods.isSome = mods.isSome := by
   have h := valid.front.2.1
   cases he : head.front.mods with
@@ -43,9 +43,9 @@ private theorem has_front (valid : head.Valid (specSource src) s t ctx mods dots
 
 theorem wrap_spec {d : Nat} {first last : Initial.Derivation}
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) s t ctx mods dots binding marker)
-    (hp : OptionalNode (specSource src) t p ty) (hi : OptionalNode (specSource src) t i init)
-    (le : head.q.pos.val ≤ stop.val) (bound : stop.val ≤ (specSource src).length)
+    (valid : head.Valid src.spec s t ctx mods dots binding marker)
+    (hp : OptionalNode src.spec t p ty) (hi : OptionalNode src.spec t i init)
+    (le : head.q.pos.val ≤ stop.val) (bound : stop.val ≤ src.spec.bytes.length)
     (ht : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ first.tokens ++ last.tokens) :
     wrap t head p i stop ⦃ next u => Delivers src d (result src s mods first
@@ -65,12 +65,12 @@ theorem wrap_spec {d : Nat} {first last : Initial.Derivation}
   let value := Full.Node.inContext ctx (specSpan (node head p i stop).span) .parameter
     (.optionalMany mods (.optional dots (.optional (some binding)
       (.optional marker (.optional ty (.optional init .nil))))))
-  have decode : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+  have decode : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
       (node head p i stop) = some value := by
     have identifier := valid.nameRel.2.2
     unfold full.Means at identifier
     have bounds : (node head p i stop).span.start.val ≤ (node head p i stop).span.stop.val ∧
-        (node head p i stop).span.stop.val ≤ (specSource src).length := ⟨lo, bound⟩
+        (node head p i stop).span.stop.val ≤ src.spec.bytes.length := ⟨lo, bound⟩
     rw [full.decodeNode, ite_eq_left bounds]
     simp only [node, full.resolveParameter, valid.front.2.1, valid.rest.resolve, identifier,
       valid.questionRel.resolve, hp.resolve, hi.resolve, valid.context]
