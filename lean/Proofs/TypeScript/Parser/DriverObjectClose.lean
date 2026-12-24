@@ -40,7 +40,7 @@ theorem close_spec (src : reader.Input) (t : full.Parser) (head : Head) (ctx : I
       simp only [ite_eq_right hr, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       exact ⟨_, rfl, .refl h, rfl⟩
     simp only [ite_eq_left hr, Bool.false_eq_true, ↓reduceIte]
-    step with trace.Trace.trace_push_spec t.log right h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log right h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact ⟨_, rfl, .refl h, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from h))⟩
@@ -76,7 +76,7 @@ theorem close_delivers {src : reader.Input} {s t : full.Parser} {head : Head}
     {depth : Nat} (hm : ctx.mode = specMode t.mode) (hc : head.context = full.project ctx)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
     (valid : head.Valid src.spec t items)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     close src t head ⦃ next u => Delivers src depth (nodePost src s (Initial.prependReply first
       (Full.objectBindingFinish src.spec ctx head.start.val items))) next u ⦄ := by
   apply WP.spec_mono (close_spec src t head ctx hm hc ext.2.1 h32

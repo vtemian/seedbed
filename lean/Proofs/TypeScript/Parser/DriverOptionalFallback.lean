@@ -30,7 +30,7 @@ private theorem Ready.property (h : p.Ready t) (site : p.site = .member)
       exact go.miss h rfl
     simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
     simp only [specScan, ite_eq_left hk] at go
-    step with trace.Trace.trace_push_spec t.log dot h.ext.2.1 as ⟨r, log, pushed⟩
+    step with trace.Trace.push_entries t.log dot h.ext.2.1 as ⟨r, log, pushed⟩
     rcases pushed with ⟨rfl, rfl, size⟩ | ⟨rfl, valid, _, tokens⟩
     · simp only [driver.failed, Std.bind_ok, WP.spec_ok]
       exact go.failed h.ext (by intro bad; cases bad)

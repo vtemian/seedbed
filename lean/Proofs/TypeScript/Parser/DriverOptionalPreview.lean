@@ -13,7 +13,7 @@ theorem Ready.restore (h : p.Ready t) (more : full.Extends t u)
     (go : p.Handles p.fallbackReply post) :
     (do let log ← u.log.rewind t.log.live
         fallback p.src { u with log } p.work) ⦃ next out => p.send post next out ⦄ := by
-  apply WP.spec_bind (trace.Trace.rollback h.ext.2.1 more.2.1 more.2.2.2)
+  apply WP.spec_bind (trace.Trace.rollback_entries h.ext.2.1 more.2.1 more.2.2.2)
   rintro log ⟨ok, _, same⟩
   have grow : full.Extends t { u with log } := ⟨more.1, ok, more.2.2.1, by simp [same]⟩
   exact (h.move grow same).fallback_spec go
@@ -87,7 +87,7 @@ theorem Ready.probe_spec (h : p.Ready t)
     | Ok value =>
       obtain ⟨_, _, _, hit, ⟨_, _, rfl, _⟩, _⟩ := result
       rw [hit] at go
-      apply WP.spec_bind (trace.Trace.rollback h.ext.2.1 more.2.1 more.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h.ext.2.1 more.2.1 more.2.2.2)
       rintro log ⟨ok, live, same⟩
       have ext : full.Extends t { u with log } := ⟨more.1, ok, more.2.2.1, by simp [same]⟩
       rw [WP.spec_ok]

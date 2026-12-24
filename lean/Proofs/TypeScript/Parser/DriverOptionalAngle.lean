@@ -64,7 +64,7 @@ private theorem Types.tag_spec (x : Types p t u) (go : p.Handles x.tagAnswer pos
     split at go <;>
       simp only [Full.optionalMap, Initial.markReply, Initial.prependReply, Initial.choiceReply]
         at go <;>
-      exact go.hit grow access (by simp [seen, x.tokens, x.start.same, Initial.Derivation.append]) rfl
+      exact go.hit grow access (by simp [seen, x.tokens, x.start.same]) rfl
 
 theorem Ready.angle (h : p.Ready t)
     (go : p.Handles (Full.optionalTyped p.source p.ctx p.read p.pos p.site) post) :
@@ -95,7 +95,7 @@ theorem Ready.angle (h : p.Ready t)
         rw [Full.optionalTyped_fail _ failed] at go
         have live : u.log.live = t.log.live := by
           apply UScalar.eq_of_val_eq
-          rw [← trace.Trace.tokens_length more.2.1, ← trace.Trace.tokens_length h.ext.2.1,
+          rw [← trace.Trace.entries_length more.2.1, ← trace.Trace.entries_length h.ext.2.1,
             result.1]
         rw [← live]
         exact (h.move more result.1).probe_spec go

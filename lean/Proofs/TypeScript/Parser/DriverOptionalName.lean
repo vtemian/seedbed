@@ -43,7 +43,7 @@ private theorem property_run (p : Plan) (pos : Usize) :
 
 theorem name_spec (p : Plan) (pos : Usize) (first : Bool)
     (ext : full.Extends p.s t) (tr : Initial.Derivation)
-    (tokens : t.log.tokens.map specToken = p.s.log.tokens.map specToken ++ tr.tokens)
+    (tokens : trace.view t.log.entries = trace.view p.s.log.entries ++ tr.observed)
     (go : p.Handles (Initial.markReply p.site.rule "property" p.pos (Initial.prependReply tr
       (Full.optionalName p.source p.ctx p.read pos.val first))) post) :
     «name» p.src t p.work pos first ⦃ next u => p.send post next u ⦄ := by
@@ -104,6 +104,6 @@ theorem name_spec (p : Plan) (pos : Usize) (first : Bool)
       simp only [ite_eq_right priv, Initial.prependReply, Initial.markReply] at go
       refine go.hit grow ?_ ?_ rfl
       · exact Option.map_eq_some_iff.mpr ⟨_, means, rfl⟩
-      · simp [seen, tokens, Initial.Derivation.append]
+      · simp [seen, tokens]
 
 end seedbed_typescript.parser.driver.optional.Plan

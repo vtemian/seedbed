@@ -11,7 +11,7 @@ theorem pending_post {B : Type} {src : reader.Input} {s t : full.Parser} {target
     (h : s.log.Valid) (ext : full.Extends s t) (eq : answer = .fail (.pending (rule.decode target))) :
     pending t s.log.live target ⦃ next u => Delivers src d (relatedPost rel s answer) next u ⦄ := by
   unfold pending
-  apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+  apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
   rintro log ⟨valid, _, tokens⟩
   rw [WP.spec_ok]
   apply Delivers.done
@@ -63,12 +63,12 @@ theorem phase_member_eq (p : Plan) :
 
 structure Ready (p : Plan) (t : full.Parser) : Prop where
   ext : full.Extends p.s t
-  same : t.log.tokens = p.s.log.tokens
+  same : t.log.entries = p.s.log.entries
 
 structure Handles (p : Plan) (answer : Initial.Reply Full.Access) (post : Post) : Prop where
   hit : ∀ {t a v} {stop : Usize} {tr : Initial.Derivation},
     full.Extends p.s t → full.AccessRel p.source t a v →
-    t.log.tokens.map specToken = p.s.log.tokens.map specToken ++ tr.tokens →
+    trace.view t.log.entries = trace.view p.s.log.entries ++ tr.observed →
     answer = .hit v stop.val tr →
     (do let k ← chain.accept p.work a stop; ok (k, t)) ⦃ k u => p.send post k u ⦄
   miss : ∀ {t}, Ready p t → answer = .fail .miss →
@@ -81,7 +81,7 @@ structure Handles (p : Plan) (answer : Initial.Reply Full.Access) (post : Post) 
 
 variable {p : Plan} {t u : full.Parser} {post : Post} {answer : Initial.Reply Full.Access}
 
-theorem Ready.move (h : Ready p t) (more : full.Extends t u) (same : u.log.tokens = t.log.tokens) :
+theorem Ready.move (h : Ready p t) (more : full.Extends t u) (same : u.log.entries = t.log.entries) :
     Ready p u := ⟨h.ext.trans more, same.trans h.same⟩
 
 theorem mode_at (p : Plan) (ext : full.Extends p.s t) : p.ctx.mode = specMode t.mode :=
@@ -109,7 +109,7 @@ theorem Handles.rewind (go : p.Handles answer post) (h : Ready p t) (more : full
     (miss : answer = .fail .miss) :
     (do let log ← u.log.rewind t.log.live
         chain.miss p.src { u with log } p.work) ⦃ k out => p.send post k out ⦄ := by
-  apply WP.spec_bind (trace.Trace.rollback h.ext.2.1 more.2.1 more.2.2.2)
+  apply WP.spec_bind (trace.Trace.rollback_entries h.ext.2.1 more.2.1 more.2.2.2)
   rintro log ⟨ok, _, same⟩
   have grow : full.Extends t { u with log } := ⟨more.1, ok, more.2.2.1, by simp [same]⟩
   exact go.miss (h.move grow same) miss

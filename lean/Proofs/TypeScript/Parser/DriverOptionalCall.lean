@@ -13,7 +13,7 @@ structure Types (p : Plan) (t u : full.Parser) where
   pos : Usize
   tr : Initial.Derivation
   resolved : full.resolveItems p.source (full.decode p.source u.nodes.val) ids = some args.items
-  tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens
+  tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed
 
 namespace Types
 
@@ -34,7 +34,7 @@ def requiredAnswer (x : Types p t u) : Initial.Reply Full.Access :=
       (Full.optionalArgs p.source p.ctx p.read x.pos.val true)))
 
 def grow (x : Types p t u) {v : full.Parser}
-    (ext : full.Extends u v) (same : v.log.tokens = u.log.tokens) : Types p t v :=
+    (ext : full.Extends u v) (same : v.log.entries = u.log.entries) : Types p t v :=
   ⟨x.start, x.more.trans ext, x.ids, x.args, x.pos, x.tr,
     (full.ItemsRel.grow (s := u) (t := v) (stop := x.ids.span.stop.val) ⟨rfl, x.resolved⟩
       ext.2.2.1).2, by rw [same, x.tokens]⟩
@@ -91,7 +91,7 @@ theorem call_spec (x : Types p t u) (go : p.Handles x.callAnswer post) :
     split at go <;>
       simp only [Initial.cutReply, Full.optionalMap, Initial.markReply, Initial.prependReply,
         Initial.choiceReply] at go <;>
-      exact go.hit grow access (by simp [seen, x.tokens, x.start.same, Initial.Derivation.append]) rfl
+      exact go.hit grow access (by simp [seen, x.tokens, x.start.same]) rfl
 
 theorem required_spec (x : Types p t u) (site : p.site = .first)
     (go : p.Handles x.requiredAnswer post) :
