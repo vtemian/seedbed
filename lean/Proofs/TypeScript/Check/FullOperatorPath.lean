@@ -38,7 +38,7 @@ private theorem outside_loop_spec (all : Complete src x)
       cases parent.kind == .parenthesizedExpression with
       | false => exact (WP.spec_ok _).mpr (congrArg some hdr.tag)
       | true =>
-        simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+        simp only [↓reduceIte]
         step as ⟨j, hj⟩
         rw [← hj]
         exact outside_loop_spec all path j
@@ -51,7 +51,7 @@ decreasing_by scalar_decr_tac
 theorem outside_spec (all : Complete src x) (path : (projection src x).Path s fs) :
     outside x s ⦃ r => r.map Tag.view =
       Full.OperatorCheck.outside (Full.CheckCursor.path fs) ⦄ := by
-  simpa only [outside, List.drop_zero] using outside_loop_spec all path 0#usize
+  simpa only [outside, show (0#usize).val = 0 from rfl, List.drop_zero] using outside_loop_spec all path 0#usize
 
 theorem deleted_eq (parent : Option Tag) :
     deleted parent = ok ((parent.map Tag.view).any (· == .deleteExpression)) := by

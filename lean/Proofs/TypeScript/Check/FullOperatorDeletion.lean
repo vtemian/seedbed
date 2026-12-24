@@ -14,11 +14,11 @@ variable {src : Slice U8} {x : SourceFile} {h : Handle} {n : Full.Node}
 
 private theorem non_property (tag : Tag) :
     candidate tag false = ok (Full.OperatorCheck.candidate false tag.view) := by
-  cases tag <;> rfl
+  cases tag <;> simp only [candidate, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;> rfl
 
 private theorem property (tag : Tag) :
     candidate tag true = ok (Full.OperatorCheck.candidate true tag.view) := by
-  cases tag <;> rfl
+  cases tag <;> simp only [candidate, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;> rfl
 
 private theorem candidate_eq (tag : Tag) (priv : Bool) :
     candidate tag priv = ok (Full.OperatorCheck.candidate priv tag.view) := by
@@ -42,7 +42,7 @@ private theorem private_key_spec (all : Complete (specSource src) x)
   | some present =>
     apply WP.spec_bind (all.header present)
     rintro _ ⟨info, rfl, hdr⟩
-    rw [private_name_eq, hdr.tag]
+    simp only [private_name_eq, hdr.tag]
     exact (WP.spec_ok _).mpr rfl
 
 theorem deletion_spec (src : Slice U8) (all : Complete (specSource src) x)
@@ -61,7 +61,8 @@ theorem deletion_spec (src : Slice U8) (all : Complete (specSource src) x)
     intro parent view
     simp only [deleted_eq, view, Std.bind_ok, Full.OperatorCheck.deleted]
     split
-    next =>
+    next active =>
+      simp only [active, ↓reduceIte]
       have valid := operand.span_spec src all incoming env bytes kind
       cases priv with
       | false => exact valid
@@ -74,7 +75,9 @@ theorem deletion_spec (src : Slice U8) (all : Complete (specSource src) x)
         cases privateName n
         · exact (WP.spec_ok _).mpr rfl
         · exact valid
-    next => exact (WP.spec_ok _).mpr rfl
+    next inactive =>
+      simp only [inactive]
+      exact (WP.spec_ok _).mpr rfl
   next => exact (WP.spec_ok _).mpr rfl
 
 end seedbed_typescript.check.operator

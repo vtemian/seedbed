@@ -28,23 +28,19 @@ theorem delete_private_priority : OPERATOR_DELETE_PRIVATE.val = 35 := by
 theorem operators_spec {env : Full.CheckEnv} {v : Full.Visit}
     {slots : check.operator.Slots} (rel : slots.Rel env v) :
     Implements env v Full.OperatorCheck.entries (operators slots) := by
-  have mixed := record_slot (p := OPERATOR_COALESCING) (env := env) (v := v)
-    (c := Full.OperatorCheck.coalescing)
+  have mixed := @record_slot env v OPERATOR_COALESCING Full.OperatorCheck.coalescing _
     (by rw [coalescing_priority]; exact Full.OperatorCheck.coalescing_index) rel.coalesce
-  have tag := record_slot (p := OPERATOR_OPTIONAL_TAG) (env := env) (v := v)
-    (c := Full.OperatorCheck.optionalTag)
+  have tag := @record_slot env v OPERATOR_OPTIONAL_TAG Full.OperatorCheck.optionalTag _
     (by rw [optional_tag_priority]; exact Full.OperatorCheck.tag_index) rel.tag
-  have operand := record_slot (p := OPERATOR_DELETE_OPERAND) (env := env) (v := v)
-    (c := Full.OperatorCheck.deleteOperand)
+  have operand := @record_slot env v OPERATOR_DELETE_OPERAND Full.OperatorCheck.deleteOperand _
     (by rw [delete_operand_priority]; exact Full.OperatorCheck.operand_index) rel.operand
-  have priv := record_slot (p := OPERATOR_DELETE_PRIVATE) (env := env) (v := v)
-    (c := Full.OperatorCheck.deletePrivate)
+  have priv := @record_slot env v OPERATOR_DELETE_PRIVATE Full.OperatorCheck.deletePrivate _
     (by rw [delete_private_priority]; exact Full.OperatorCheck.private_index) rel.property
-  have combined := mixed.append (tag.append (operand.append priv))
+  intro b a previous
+  have combined := (mixed.append (tag.append (operand.append priv))) previous
   rw [coalescing_priority, optional_tag_priority, delete_operand_priority,
     delete_private_priority] at combined
-  intro b a previous
   rw [operators]
-  exact combined previous
+  exact combined
 
 end seedbed_typescript.parser.full.checked

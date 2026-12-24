@@ -11,7 +11,7 @@ open parser.full.check_stack parser.full.check_view parser.full.source_file
 open Full.OperatorCheck
 
 structure Slots.Rel (r : Slots) (env : Full.CheckEnv) (v : Full.Visit) : Prop where
-  coalesce : r.coalescing.map specSpan = coalescing.run env v
+  coalesce : r.coalescing.map specSpan = Full.OperatorCheck.coalescing.run env v
   tag : r.optional_tag.map specSpan = optionalTag.run env v
   operand : r.delete_operand.map specSpan = deleteOperand.run env v
   property : r.delete_private.map specSpan = deletePrivate.run env v
