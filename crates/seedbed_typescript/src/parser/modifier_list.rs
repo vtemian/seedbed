@@ -2,12 +2,12 @@ use alloc::vec::Vec;
 
 use crate::error::ParseError;
 use crate::parser::full::{Items, Parsed, Parser, Request};
-use crate::parser::modifier::parse_modifier;
-use crate::scanner::scan;
+use crate::parser::modifier::read_modifier;
+use crate::parser::reader::{Input, scan};
 use crate::text::Span;
 use crate::token::{Goal, Mode, TokenKind};
 
-fn starts_static(src: &[u8], pos: usize, mode: Mode) -> bool {
+fn starts_static(src: Input<'_>, pos: usize, mode: Mode) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(item) => item.kind == TokenKind::KwStatic,
         Err(_) => false,
@@ -15,7 +15,7 @@ fn starts_static(src: &[u8], pos: usize, mode: Mode) -> bool {
 }
 
 fn non_static_modifier(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Parsed, ParseError> {
@@ -26,11 +26,20 @@ fn non_static_modifier(
     if next.kind == TokenKind::KwStatic {
         return Err(ParseError::Miss);
     }
-    parse_modifier(src, state, request)
+    read_modifier(src, state, request)
 }
 
 pub(super) fn modifier_rest(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+    items: Items,
+) -> Result<Items, ParseError> {
+    read_modifier_rest(Input { src, entry: None }, state, request, items)
+}
+
+pub(super) fn read_modifier_rest(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     mut items: Items,
@@ -48,24 +57,24 @@ pub(super) fn modifier_rest(
 }
 
 fn modifier_tail(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     mut items: Items,
 ) -> Result<Items, ParseError> {
     let pos = items.span.stop;
-    let next = match parse_modifier(src, state, Request { pos, ..request }) {
+    let next = match read_modifier(src, state, Request { pos, ..request }) {
         Ok(item) => item,
         Err(ParseError::Miss) => return Ok(items),
         Err(e) => return Err(e),
     };
     items.values.push(next.id);
     items.span.stop = next.span.stop;
-    modifier_rest(src, state, request, items)
+    read_modifier_rest(src, state, request, items)
 }
 
-pub fn parse_modifier_list(
-    src: &[u8],
+pub(super) fn read_modifier_list(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<Items, ParseError> {
@@ -76,7 +85,7 @@ pub fn parse_modifier_list(
         depth: request.depth - 1,
         ..request
     };
-    let first = parse_modifier(src, state, inner)?;
+    let first = read_modifier(src, state, inner)?;
     let mut items = Items {
         span: Span {
             start: request.pos,
@@ -86,12 +95,20 @@ pub fn parse_modifier_list(
         trailing_comma: false,
     };
     items.values.push(first.id);
-    let items = modifier_rest(src, state, inner, items)?;
+    let items = read_modifier_rest(src, state, inner, items)?;
     if starts_static(src, request.pos, state.mode) {
         Ok(items)
     } else {
         modifier_tail(src, state, inner, items)
     }
+}
+
+pub fn parse_modifier_list(
+    src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<Items, ParseError> {
+    read_modifier_list(Input { src, entry: None }, state, request)
 }
 
 #[cfg(test)]
@@ -191,5 +208,42 @@ mod tests {
         assert_eq!(items.values.len(), 193);
         assert_eq!(items.span.stop, src.len() - 2);
         assert_eq!(state.log.checkpoint(), 193);
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn active_chunks_keep_only_one_static() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let mut q = request(2);
+            q.pos = 1;
+            q.context.stop_at_static_block = true;
+            assert!(matches!(
+                super::read_modifier_list(active(b"X\n* static\n* {"), &mut state, q),
+                Err(ParseError::Miss)
+            ));
+            let src = b"X\n* public static\n* readonly static f";
+            let Ok(items) = super::read_modifier_list(active(src), &mut state, q) else {
+                panic!("expected modifiers around static")
+            };
+            assert_eq!((items.span.start, items.span.stop), (1, 28));
+            assert_eq!(items.values.len(), 3);
+            assert_eq!(state.log.checkpoint(), 3);
+            assert!(state.log.token(1).unwrap().kind == TokenKind::KwStatic);
+            assert!(state.log.token(2).unwrap().preceding_line_break());
+            let mut shallow = request(1);
+            shallow.pos = 1;
+            assert!(matches!(
+                super::read_modifier_list(active(src), &mut state, shallow),
+                Err(ParseError::Exhausted)
+            ));
+            assert_eq!(state.log.checkpoint(), 3);
+        }
     }
 }
