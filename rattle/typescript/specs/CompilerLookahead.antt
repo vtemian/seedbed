@@ -206,6 +206,24 @@ NegativeLiteral k next = k ≡ 41 × ((next ≡ 9) ⊎ (next ≡ 10))
 abbrev pub typeParen : ℕ
 typeParen = 21
 
+abbrev pub TryArguments : ℕ → Type 0
+TryArguments k = k ≡ 30
+
+abbrev pub ReferenceArguments : Bool → ℕ → Type 0
+ReferenceArguments line k = line ≡ false × (TryArguments k ⊎ (k ≡ 48))
+
+abbrev pub shiftLeft : ℕ
+shiftLeft = 48
+
+abbrev pub argumentClose : ℕ
+argumentClose = 32
+
+abbrev pub argumentComma : ℕ
+argumentComma = 28
+
+abbrev pub TypeListItem : ℕ → Type 0 → Type 0
+TypeListItem k starts = (k ≡ argumentComma) ⊎ starts
+
 abbrev pub ExplicitSemicolon : ℕ → Type 0
 ExplicitSemicolon k = k ≡ 27
 

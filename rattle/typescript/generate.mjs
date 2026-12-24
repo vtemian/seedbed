@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -268,6 +268,23 @@ function typeStartPredicates({ ordinary, parameter, numeric, minus, paren }) {
   ]
 }
 
+function argumentPredicates({ open, close, shift, comma }) {
+  return [
+    'abbrev pub TryArguments : ℕ → Type 0',
+    `TryArguments k = k ≡ ${open}`, '',
+    'abbrev pub ReferenceArguments : Bool → ℕ → Type 0',
+    `ReferenceArguments line k = line ≡ false × (TryArguments k ⊎ (k ≡ ${shift}))`, '',
+    'abbrev pub shiftLeft : ℕ',
+    `shiftLeft = ${shift}`, '',
+    'abbrev pub argumentClose : ℕ',
+    `argumentClose = ${close}`, '',
+    'abbrev pub argumentComma : ℕ',
+    `argumentComma = ${comma}`, '',
+    'abbrev pub TypeListItem : ℕ → Type 0 → Type 0',
+    'TypeListItem k starts = (k ≡ argumentComma) ⊎ starts', ''
+  ]
+}
+
 function genericPredicates({ open, close, constraint, fallback, comma, kind, diagnostic }) {
   const values = { genericOpen: open, genericClose: close, genericExtends: constraint, genericDefault: fallback,
     genericComma: comma, typeParameter: kind, typeParameterError: diagnostic }
@@ -286,6 +303,7 @@ output('specs/CompilerLookahead.antt', [
   ...listItemPredicates(listItemGuards(parser)),
   ...genericPredicates(genericProduction(parser)),
   ...typeStartPredicates(typeStarts(parser)),
+  ...argumentPredicates(typeArguments(parser)),
   'abbrev pub ExplicitSemicolon : ℕ → Type 0',
   `ExplicitSemicolon k = k ≡ ${statement.explicit}`, '',
   'abbrev pub CanInsert : ℕ → Bool → Type 0',

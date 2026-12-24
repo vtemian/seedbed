@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeFields, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -476,6 +476,24 @@ test('compiler list item guards distinguish binding, contextual and property nam
   assert.throws(() => change(element, '|| isIdentifier2()', '|| isBindingIdentifier()'), /TypeParameters/)
   assert.throws(() => change(element, 'return isLiteralPropertyName();', 'return true;'), /object literal default/)
   assert.throws(() => change('isImportAttributeName2', 'tokenIsIdentifierOrKeyword', 'unknown'), /identifier test/)
+})
+
+test('type arguments distinguish rescan and line guards and share tuple item lookahead', () => {
+  const parser = parserFunctions()
+  assert.deepEqual(typeArguments(parser), { open: 30, close: 32, shift: 48, comma: 28 })
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    assert.notEqual(source, parser.get(name).getText())
+    const file = ts.createSourceFile('arguments.js', source, ts.ScriptTarget.Latest, true)
+    return typeArguments(new Map(parser).set(name, file.statements[0]))
+  }
+  assert.throws(() => change('tryParseTypeArguments', 'token()', 'reScanLessThanToken()'), /tryParseTypeArguments/)
+  assert.throws(() => change('parseTypeArgumentsOfTypeReference', '!scanner2', 'scanner2'), /TypeArgumentsOfTypeReference/)
+  assert.throws(() => change('parseTypeArgumentsOfTypeReference', 'parseType,', 'parseTypeParameter,'), /TypeArgumentsOfTypeReference/)
+  assert.throws(() => change('reScanLessThanToken', 'currentToken = ', ''), /reScanLessThanToken/)
+  assert.throws(() => change('isListElement2', '|| isStartOfType();', '|| isStartOfType(true);'), /TypeArguments item/)
+  const scan = ts.createScanner.toString().replace(/(function reScanLessThanToken\(\)[^}]*tokenStart \+ )1/, (_, prefix) => prefix + '2')
+  assert.throws(() => typeArguments(parser, scan), /angle rescan/)
 })
 
 test('type starts include numeric lookahead and the additional parenthesized starts', () => {

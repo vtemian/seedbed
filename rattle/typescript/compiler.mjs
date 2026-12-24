@@ -478,6 +478,35 @@ export function typeStarts(parser) {
   }
 }
 
+export function typeArguments(parser, source = ts.createScanner.toString()) {
+  const k = ts.SyntaxKind
+  const { open, close, comma } = genericProduction(parser)
+  const shift = k.LessThanLessThanToken
+  const contexts = listCases(parser)
+  const { startArms } = listDispatch(parser)
+  for (const name of ['TypeArguments', 'TupleElementTypes']) {
+    checkCompilerCode(name + ' item', startArms.get(contexts.get(name).id),
+      `return token() === ${comma} || isStartOfType();`)
+  }
+  const id = contexts.get('TypeArguments').id
+  const list = `parseBracketedList(${id}, parseType, ${open}, ${close})`
+  checkProduction(parser, 'tryParseTypeArguments', '', `return token() === ${open} ? ${list} : void 0;`)
+  checkProduction(parser, 'parseTypeArgumentsOfTypeReference', '', `
+    if (!scanner2.hasPrecedingLineBreak() && reScanLessThanToken() === ${open}) {
+      return ${list};
+    }`)
+  checkProduction(parser, 'reScanLessThanToken', '', 'return currentToken = scanner2.reScanLessThanToken();')
+  const scan = scannerFactory(source).filter(s => ts.isFunctionDeclaration(s) && s.name.text === 'reScanLessThanToken')
+  if (scan.length !== 1 || scan[0].parameters.length) throw Error('Expected one angle rescan')
+  checkCompilerCode('angle rescan', scan[0].body.statements, `
+    if (token === ${shift}) {
+      pos = tokenStart + 1;
+      return token = ${open};
+    }
+    return token;`)
+  return { open, close, shift, comma }
+}
+
 export function genericProduction(parser) {
   const { id } = listCases(parser).get('TypeParameters')
   const k = ts.SyntaxKind
@@ -907,11 +936,15 @@ export function invalidNames(parser) {
   return rows
 }
 
-export function docScan(parser, source = ts.createScanner.toString()) {
+function scannerFactory(source) {
   const file = ts.createSourceFile('scanner.js', source, ts.ScriptTarget.Latest, true)
   if (file.parseDiagnostics.length || file.statements.length !== 1 ||
       !ts.isFunctionDeclaration(file.statements[0])) throw Error('Expected the TypeScript scanner')
-  const factory = file.statements[0].body.statements
+  return file.statements[0].body.statements
+}
+
+export function docScan(parser, source = ts.createScanner.toString()) {
+  const factory = scannerFactory(source)
   const body = name => factory.find(s => ts.isFunctionDeclaration(s) && s.name.text === name).body.statements
   const counter = factory.filter(ts.isVariableStatement).flatMap(s => [...s.declarationList.declarations])
     .filter(d => d.name.getText() === 'skipJsDocLeadingAsterisks')
