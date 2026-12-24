@@ -6,21 +6,21 @@ namespace seedbed_typescript.parser.entity
 
 open Spec.TypeScript
 
-theorem parse_entity_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem read_entity_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_entity_name src s q ⦃ r out => full.AtPost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .entity_name ctx q.pos.val) ⦄ := by
-  unfold parse_entity_name
+    read_entity_name src s q ⦃ r out => full.AtPost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .entity_name ctx q.pos.val) ⦄ := by
+  unfold read_entity_name
   split
   next =>
     rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac]
     exact ⟨.refl h, rfl⟩
   next =>
     step as ⟨d, hd⟩
-    rw [show q.depth.val = d.val + 1 by scalar_tac, Full.run_entity_name, Full.entityNameReply]
+    rw [show q.depth.val = d.val + 1 by scalar_tac, Full.Read.run_entity_name, Full.Read.entityNameReply]
     let inner := { q with depth := d }
-    step with keyword_head.parse_identifier_or_keyword_spec src s inner ctx hm hc h h32
+    step with keyword_head.read_identifier_or_keyword_spec src s inner ctx hm hc h h32
       as ⟨r, t, hp⟩
     obtain ⟨ext, post⟩ := hp
     cases r with
@@ -40,6 +40,15 @@ theorem parse_entity_name_spec (src : Slice U8) (s : full.Parser) (q : full.Requ
       apply WP.spec_mono (entity_rest_loop_spec src t inner ctx head node _
         (by rw [ext.1, hm]) hc ext.2.1 h32 rel (Nat.lt_succ_self _))
       rintro ⟨_, _⟩ rest
-      exact full.Post.prepend ext tokens Full.entityRest_committed rest
+      exact full.Post.prepend ext tokens Full.Read.entityRest_committed rest
+
+theorem parse_entity_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    parse_entity_name src s q ⦃ r out => full.AtPost (specSource src) s r out
+      (Initial.run Full.grammar (specSource src) q.depth.val .entity_name ctx q.pos.val) ⦄ := by
+  rw [parse_entity_name]
+  simpa only [reader.Input.run_plain] using
+    read_entity_name_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.entity

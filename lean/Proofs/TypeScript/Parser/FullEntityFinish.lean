@@ -1,5 +1,5 @@
 import Proofs.TypeScript.Parser.FullQualified
-import Spec.TypeScript.Full.EntityRun
+import Spec.TypeScript.Full.ReadEntityRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.entity
@@ -28,14 +28,14 @@ theorem qualify_spec {src : Source} {s t : full.Parser} {left right : full.Parse
   simp only [first, last]
   rfl
 
-theorem finish_entity_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)
+theorem read_finish_entity_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
     (head : full.Parsed) (node : Full.Node) (hm : ctx.mode = specMode s.mode)
-    (h : s.log.Valid) (rel : full.NodeRel (specSource src) s head node head.span.stop.val) :
-    finish_entity src s head ⦃ r out => full.AtPost (specSource src) s r out
-      (Full.entityFinish (specSource src) ctx head.span.stop.val node) ⦄ := by
-  unfold finish_entity Full.entityFinish
+    (h : s.log.Valid) (rel : full.NodeRel (specSource src.src) s head node head.span.stop.val) :
+    read_finish_entity src s head ⦃ r out => full.AtPost (specSource src.src) s r out
+      (Full.Read.entityFinish src.spec ctx head.span.stop.val node) ⦄ := by
+  unfold read_finish_entity Full.Read.entityFinish
   step as ⟨item, hi⟩
-  simp only [specGoal] at hi
+  simp only [specGoal, Full.Read.scan] at hi
   rw [hm, ← hi]
   cases item with
   | Err e =>

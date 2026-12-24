@@ -6,20 +6,20 @@ namespace seedbed_typescript.parser.entity
 
 open Spec.TypeScript
 
-theorem entity_rest_loop_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem entity_rest_loop_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (head : full.Parsed) (node : Full.Node) (fuel : Nat)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (rel : full.NodeRel (specSource src) s head node head.span.stop.val)
-    (bound : (specSource src).length - head.span.stop.val < fuel) :
-    entity_rest_loop src s q head ⦃ r out => full.AtPost (specSource src) s r out
-      (Full.entityRest (specSource src) ctx head.span.stop.val q.depth.val node fuel) ⦄ := by
+    (rel : full.NodeRel (specSource src.src) s head node head.span.stop.val)
+    (bound : src.spec.length - head.span.stop.val < fuel) :
+    entity_rest_loop src s q head ⦃ r out => full.AtPost (specSource src.src) s r out
+      (Full.Read.entityRest src.spec ctx head.span.stop.val q.depth.val node fuel) ⦄ := by
   induction fuel generalizing s head node with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel ih =>
     unfold entity_rest_loop
-    rw [Full.entityRest_succ]
-    step with qualified.parse_qualified_name_spec src s { q with pos := head.span.stop }
+    rw [Full.Read.entityRest_succ]
+    step with qualified.read_qualified_name_spec src s { q with pos := head.span.stop }
       ctx hm hc h h32 as ⟨r, t, hp⟩
     obtain ⟨ext, post⟩ := hp
     cases r with
@@ -27,7 +27,7 @@ theorem entity_rest_loop_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
       cases e
       case Miss =>
         simp only [post.2]
-        apply WP.spec_mono (finish_entity_spec src t ctx head node (by rw [ext.1, hm])
+        apply WP.spec_mono (read_finish_entity_spec src t ctx head node (by rw [ext.1, hm])
           ext.2.1 (rel.grow ext))
         rintro ⟨_, _⟩ finish
         exact full.Post.retry ext post.1 finish
@@ -38,8 +38,8 @@ theorem entity_rest_loop_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
       obtain ⟨value, stop, first, hit, relation, tokens⟩ := post
       have hstop := relation.1
       subst stop
-      have progress := Full.entityPart_progress hit
-      have remaining := Full.entityPart_remaining bound hit
+      have progress := Full.Read.entityPart_progress hit
+      have remaining := Full.Read.entityPart_remaining (src := src.spec) bound hit
       let marked := { first with marks :=
         ⟨.entity_name, "qualified", head.span.stop.val, right.span.stop.val⟩ :: first.marks }
       simp only [hit, hc]
@@ -63,6 +63,6 @@ theorem entity_rest_loop_spec (src : Slice U8) (s : full.Parser) (q : full.Reque
         apply WP.spec_mono (ih u next _ (by rw [grow.1, hm]) grow.2.1 nextRel remaining)
         rintro ⟨_, _⟩ rest
         rw [← cursor] at rest
-        exact full.Post.prepend (first := marked) grow trace Full.entityRest_committed rest
+        exact full.Post.prepend (first := marked) grow trace Full.Read.entityRest_committed rest
 
 end seedbed_typescript.parser.entity
