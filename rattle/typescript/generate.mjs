@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, memberFields, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
 import idStart from '@unicode/unicode-15.1.0/Binary_Property/ID_Start/code-points.mjs'
 import idContinue from '@unicode/unicode-15.1.0/Binary_Property/ID_Continue/code-points.mjs'
 
@@ -601,7 +601,7 @@ function rootCases(name, cases) {
 const statements = statementCases(parser.get('parseStatement'))
 const declarations = declarationCases(parser.get('parseDeclarationWorker'))
 const primary = primaryCases(parser.get('parsePrimaryExpression'))
-const nonArray = nonArrayCases(parser.get('parseNonArrayType'))
+const nonArray = nonArraySyntax(parser)
 output('specs/CompilerKinds.antt', [
   'from RattleGenerated.Prelude use ℕ, ◌≤◌, ◌≡◌, ◌⊎◌',
   ...kindPredicate('Statement', ts.isStatement),

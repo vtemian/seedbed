@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerGraph, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, genericProduction, inferGuard, invalidNames, jsxFields, listCases, listItemGuards, listSites, memberFields, nonArrayCases, nonArraySyntax, optionalProductions, parameterGuard, parserFunctions, primaryCases, productionEvidence, statementActions, statementCases, statementFields, typeArguments, typeFields, typeOperators, typeSeries, typeStarts, updateCases, variableStatement, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, evidenceInventory, growth, declared, inventory, listInventory, missingDependencies, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -384,6 +384,31 @@ test('non-array types follow token splits, predicates and primitive references',
   const source = fn.getText().replace('reScanQuestionToken()', 'scan()')
   const changed = ts.createSourceFile('types.js', source, ts.ScriptTarget.Latest, true)
   assert.throws(() => nonArrayCases(changed.statements[0]), /type rescan/)
+})
+
+test('non-array alternatives require the compiler guards, lookahead and child arguments', () => {
+  const parser = parserFunctions()
+  assert.equal(nonArraySyntax(parser).size, 33)
+  function change(name, from, to) {
+    const source = parser.get(name).getText().replace(from, to)
+    assert.notEqual(source, parser.get(name).getText())
+    const file = ts.createSourceFile('change.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return nonArraySyntax(new Map(parser).set(name, file.statements[0]))
+  }
+  const main = 'parseNonArrayType'
+  for (const test of ['isStartOfTypeOfImportType', 'isStartOfMappedType', 'nextTokenIsIdentifierOrKeywordOnSameLine',
+    'nextTokenIsNumericOrBigIntLiteral']) {
+    assert.throws(() => change(main, test, 'nextTokenIsIdentifier'), /non-array/)
+  }
+  assert.throws(() => change(main, '!scanner2', 'scanner2'), /non-array/)
+  assert.throws(() => change(main, 'parseThisTypePredicate(thisKeyword)', 'parseThisTypePredicate()'), /non-array/)
+  assert.throws(() => change('parseKeywordAndNoDot', '===', '!=='), /parseKeywordAndNoDot/)
+  assert.throws(() => change('isStartOfTypeOfImportType', 'nextToken();', ''), /isStartOfTypeOfImportType/)
+  assert.throws(() => change('isStartOfMappedType', 'return nextToken()', 'return token()'), /isStartOfMappedType/)
+  assert.throws(() => change('nextTokenIsIdentifierOrKeywordOnSameLine', '!scanner2', 'scanner2'), /SameLine/)
+  assert.throws(() => change('parseJSDocFunctionType', 'tryParse', 'lookAhead'), /parseJSDocFunctionType/)
+  assert.throws(() => change('parseAssertsTypePredicate', 'parseOptional', 'parseExpected'), /parseAssertsTypePredicate/)
 })
 
 test('primary tokens follow rescans, guarded branches and fallthrough', () => {

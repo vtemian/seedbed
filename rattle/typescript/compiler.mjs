@@ -890,46 +890,102 @@ export function listSites(parser) {
 
 function typeRoots(token, action) {
   const k = ts.SyntaxKind
-  if (ts.isBlock(action)) {
-    const [receiver, test] = action.statements
-    if (action.statements.length !== 2 || receiver.getText() !== 'const thisKeyword = parseThisTypeNode();' ||
-        !ts.isIfStatement(test) || test.thenStatement.statements[0].getText() !== 'return parseThisTypePredicate(thisKeyword);' ||
-        test.elseStatement.statements[0].getText() !== 'return thisKeyword;') {
-      throw Error('Unexpected receiver type')
+  const arm = (body, ...roots) => {
+    checkCompilerCode('non-array ' + k[token], [action], body)
+    return roots
+  }
+  switch (token) {
+    case k.AnyKeyword: case k.UnknownKeyword: case k.NumberKeyword: case k.BigIntKeyword: case k.StringKeyword:
+    case k.BooleanKeyword: case k.SymbolKeyword: case k.UndefinedKeyword: case k.NeverKeyword: case k.ObjectKeyword:
+      return arm('return tryParse(parseKeywordAndNoDot) || parseTypeReference();', token, k.TypeReference)
+    case k.AsteriskToken:
+      return arm('return parseJSDocAllType();', k.JSDocAllType)
+    case k.QuestionToken:
+      return arm('return parseJSDocUnknownOrNullableType();', k.JSDocUnknownType, k.JSDocNullableType)
+    case k.FunctionKeyword:
+      return arm('return parseJSDocFunctionType();', k.JSDocFunctionType, k.TypeReference)
+    case k.ExclamationToken:
+      return arm('return parseJSDocNonNullableType();', k.JSDocNonNullableType)
+    case k.NoSubstitutionTemplateLiteral: case k.StringLiteral: case k.NumericLiteral: case k.BigIntLiteral:
+    case k.TrueKeyword: case k.FalseKeyword: case k.NullKeyword:
+      return arm('return parseLiteralTypeNode();', k.LiteralType)
+    case k.MinusToken:
+      return arm('return lookAhead(nextTokenIsNumericOrBigIntLiteral) ? parseLiteralTypeNode(true) : parseTypeReference();',
+        k.LiteralType)
+    case k.VoidKeyword:
+      return arm('return parseTokenNode();', token)
+    case k.ThisKeyword:
+      return arm(`{
+        const thisKeyword = parseThisTypeNode();
+        if (token() === ${k.IsKeyword} && !scanner2.hasPrecedingLineBreak()) {
+          return parseThisTypePredicate(thisKeyword);
+        } else {
+          return thisKeyword;
+        }
+      }`, k.ThisType, k.TypePredicate)
+    case k.TypeOfKeyword:
+      return arm('return lookAhead(isStartOfTypeOfImportType) ? parseImportType() : parseTypeQuery();',
+        k.ImportType, k.TypeQuery)
+    case k.OpenBraceToken:
+      return arm('return lookAhead(isStartOfMappedType) ? parseMappedType() : parseTypeLiteral();',
+        k.MappedType, k.TypeLiteral)
+    case k.OpenBracketToken:
+      return arm('return parseTupleType();', k.TupleType)
+    case k.OpenParenToken:
+      return arm('return parseParenthesizedType();', k.ParenthesizedType)
+    case k.ImportKeyword:
+      return arm('return parseImportType();', k.ImportType)
+    case k.AssertsKeyword:
+      return arm('return lookAhead(nextTokenIsIdentifierOrKeywordOnSameLine) ? parseAssertsTypePredicate() : parseTypeReference();',
+        k.TypePredicate, k.TypeReference)
+    case k.TemplateHead:
+      return arm('return parseTemplateType();', k.TemplateLiteralType)
+    default: throw Error('Unexpected non-array label ' + token)
+  }
+}
+
+export function nonArraySyntax(parser) {
+  const k = ts.SyntaxKind
+  const cases = nonArrayCases(parser.get('parseNonArrayType'))
+  declarationNames(parser)
+  const check = (name, body) => checkProduction(parser, name, '', body)
+  check('parseKeywordAndNoDot', `
+    const node = parseTokenNode();
+    return token() === ${k.DotToken} ? void 0 : node;`)
+  check('isStartOfTypeOfImportType', `nextToken(); return token() === ${k.ImportKeyword};`)
+  check('nextTokenIsNumericOrBigIntLiteral', `
+    nextToken();
+    return token() === ${k.NumericLiteral} || token() === ${k.BigIntLiteral};`)
+  check('nextTokenIsOpenParen', `return nextToken() === ${k.OpenParenToken};`)
+  check('nextTokenIsIdentifierOrKeywordOnSameLine',
+    'nextToken(); return tokenIsIdentifierOrKeyword(token()) && !scanner2.hasPrecedingLineBreak();')
+  check('nextTokenIsIdentifier', 'nextToken(); return isIdentifier2();')
+  check('isStartOfMappedType', `
+    nextToken();
+    if (token() === ${k.PlusToken} || token() === ${k.MinusToken}) {
+      return nextToken() === ${k.ReadonlyKeyword};
     }
-    return [k.ThisType, k.TypePredicate]
-  }
-  if (!ts.isReturnStatement(action)) throw Error('Expected type return')
-  const result = action.expression
-  if (ts.isBinaryExpression(result) && result.operatorToken.kind === k.BarBarToken &&
-      result.left.getText() === 'tryParse(parseKeywordAndNoDot)' && result.right.getText() === 'parseTypeReference()') {
-    return [token, k.TypeReference]
-  }
-  if (ts.isConditionalExpression(result)) {
-    const left = result.whenTrue
-    const right = result.whenFalse
-    if (!ts.isCallExpression(left) || !ts.isCallExpression(right)) throw Error('Expected type alternatives')
-    const pair = [left.expression.text, right.expression.text].join('/')
-    switch (pair) {
-      case 'parseLiteralTypeNode/parseTypeReference':
-        if (result.condition.getText() !== 'lookAhead(nextTokenIsNumericOrBigIntLiteral)' ||
-            left.arguments[0].kind !== k.TrueKeyword) throw Error('Expected negative numeric type')
-        return [k.LiteralType]
-      case 'parseImportType/parseTypeQuery': return [k.ImportType, k.TypeQuery]
-      case 'parseMappedType/parseTypeLiteral': return [k.MappedType, k.TypeLiteral]
-      case 'parseAssertsTypePredicate/parseTypeReference': return [k.TypePredicate, k.TypeReference]
-      default: throw Error('Unknown type alternatives ' + pair)
+    if (token() === ${k.ReadonlyKeyword}) { nextToken(); }
+    return token() === ${k.OpenBracketToken} && nextTokenIsIdentifier() && nextToken() === ${k.InKeyword};`)
+  check('parseJSDocFunctionType', `
+    const pos = getNodePos();
+    const hasJSDoc = hasPrecedingJSDocComment();
+    if (tryParse(nextTokenIsOpenParen)) {
+      const parameters = parseParameters(4 | 32);
+      const type = parseReturnType(${k.ColonToken}, false);
+      return withJSDoc(finishNode(factory2.createJSDocFunctionType(parameters, type), pos), hasJSDoc);
     }
-  }
-  if (!ts.isCallExpression(result)) throw Error('Expected type call')
-  const name = result.expression.getText()
-  if (name === 'parseTokenNode') return [token]
-  if (name === 'parseJSDocUnknownOrNullableType') return [k.JSDocUnknownType, k.JSDocNullableType]
-  if (name === 'parseJSDocFunctionType') return [k.JSDocFunctionType, k.TypeReference]
-  if (name === 'parseTemplateType') return [k.TemplateLiteralType]
-  const root = k[name.replace(/^parse/, '').replace(/Node$/, '')]
-  if (!Number.isInteger(root) || !ts.isTypeNode({ kind: root })) throw Error('Unknown type action ' + name)
-  return [root]
+    return finishNode(factory2.createTypeReferenceNode(parseIdentifierName(), void 0), pos);`)
+  checkProduction(parser, 'parseThisTypePredicate', 'lhs', `
+    nextToken();
+    return finishNode(factory2.createTypePredicateNode(void 0, lhs, parseType()), lhs.pos);`)
+  check('parseAssertsTypePredicate', `
+    const pos = getNodePos();
+    const assertsModifier = parseExpectedToken(${k.AssertsKeyword});
+    const parameterName = token() === ${k.ThisKeyword} ? parseThisTypeNode() : parseIdentifier();
+    const type = parseOptional(${k.IsKeyword}) ? parseType() : void 0;
+    return finishNode(factory2.createTypePredicateNode(assertsModifier, parameterName, type), pos);`)
+  return cases
 }
 
 function checkCompilerCode(name, nodes, expected) {
