@@ -1,8 +1,9 @@
-from RattleGenerated.Prelude use ℕ, List, length, Bool, true, false, refl, inl, inr, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌, ◌↔◌
+from RattleGenerated.Prelude use ℕ, List, length, Bool, true, false, [], ◌∷◌, ◌++◌, refl, inl, inr, ◌≤◌, ◌<◌, ◌≡◌, ◌⊎◌, ◌↔◌
 from Rattle.seedbed_typescript.types use lexer-Token as Token
 from Rattle.seedbed_typescript.specs.CompilerLookahead use DocStar
 from Rattle.seedbed_typescript.specs.Tokens use Significant
 from Rattle.seedbed_typescript.specs.Lexeme use Look
+from Rattle.seedbed_typescript.specs.TokenProof use Walk, done, item, eof
 from Rattle.seedbed_typescript.specs.WindowDriver use look, safe
 use Rattle.seedbed_typescript.specs.LookProof as raw
 
@@ -45,14 +46,65 @@ bounds (starred {star} d hit e) =
       λ end. absurd (grind only (x.0, x.3 end, positive)), y.4, y.5, y.6),
      x.0, grind only (positive, y.0), (safe e).0, (safe e).1)
 
+pub data Suffix : List Token → Token → List Token → Type 0 where
+    at-head : {t : Token} {ts : List Token} → Suffix (t ∷ ts) t ts
+    trivia : {u t : Token} {xs ts : List Token} → 2 ≤ u.kind → u.kind ≤ 8 → u.code ≡ 0 →
+        Suffix xs t ts → Suffix (u ∷ xs) t ts
+
+suffix : {s : List ℕ} {ts : List Token} {old line : Bool} {t : Token} →
+    raw.Select s ts old t line → (tail : List Token) × Suffix ts t tail
+suffix (raw.take {ts = ts} _) = (ts, at-head)
+suffix (raw.pass d seen) =
+    let rest = suffix seen in
+    (rest.0, trivia d.0 d.1 d.2 rest.1)
+
+following : {s : List ℕ} {xs tail : List Token} {star : Token} {i : ℕ} →
+    Walk s (length s) i xs → star.kind ≡ 42 →
+    Suffix (xs ++ [ eof (length s) ]) star tail → raw.Window s star.end tail
+following done k at-head = absurd (grind only (k))
+following done _ (trivia _ _ _ d) = elim d [ ]
+following (item {rest = ts} _ _ w) _ at-head = (ts, w, refl)
+following (item _ _ w) k (trivia _ _ _ d) = following w k d
+
+pub data Select (s : List ℕ) (ts : List Token) (doc : Bool) : Token → Bool → ℕ → Type 0 where
+    single : {t : Token} {line : Bool} → raw.Select s ts false t line → ¬ (DocStar doc line t.kind) →
+        Select s ts doc t line t.start
+    second : {star t : Token} {before after : Bool} {tail : List Token} →
+        raw.Select s ts false star before → DocStar doc before star.kind → Suffix ts star tail →
+        raw.Select s tail false t after → Select s ts doc t true star.start
+
+choose : {s : List ℕ} {i : ℕ} {ts : List Token} {doc : Bool} {t : Token} {line : Bool} {p : ℕ} →
+    raw.Window s i ts → Scan s i doc t line p → Select s ts doc t line p
+choose w (plain d h) = single ((raw.window w).0 d) h
+choose w (starred d h next) =
+    let star = (raw.window w).0 d in
+    let tail = suffix star in
+    let rest = following w.1 h.2 (rw w.2 at tail.1) in
+    second star h tail.1 ((raw.window rest).0 next)
+
+recover : {s : List ℕ} {i : ℕ} {ts : List Token} {doc : Bool} {t : Token} {line : Bool} {p : ℕ} →
+    raw.Window s i ts → Select s ts doc t line p → Scan s i doc t line p
+recover w (single d h) = plain ((raw.window w).1 d) h
+recover w (second d h split next) =
+    let rest = following w.1 h.2 (rw w.2 at split) in
+    starred ((raw.window w).1 d) h ((raw.window rest).1 next)
+
+pub window : {s : List ℕ} {i : ℕ} {ts : List Token} {doc : Bool} {t : Token} {line : Bool} {p : ℕ} →
+    raw.Window s i ts → (Scan s i doc t line p ↔ Select s ts doc t line p)
+window w = (choose w, recover w)
+
 abbrev pub Exact : List ℕ → ℕ → Bool → Token → Bool → ℕ → Type 0
 Exact s i doc t a p =
     Scan s i doc t a p × Bounds s i t p ×
-    ((u : Token) (b : Bool) (q : ℕ) → ((t ≡ u × a ≡ b × p ≡ q) ↔ Scan s i doc u b q))
+    ((u : Token) (b : Bool) (q : ℕ) → ((t ≡ u × a ≡ b × p ≡ q) ↔ Scan s i doc u b q)) ×
+    ((ts : List Token) → raw.Window s i ts → (u : Token) (b : Bool) (q : ℕ) →
+        ((t ≡ u × a ≡ b × p ≡ q) ↔ Select s ts doc u b q))
 
 pub exact : {s : List ℕ} {i : ℕ} {doc : Bool} {t : Token} {a : Bool} {p : ℕ} →
     Scan s i doc t a p → Exact s i doc t a p
-exact d = (d, bounds d, λ _ _ _. (λ eq. rw (← eq.0, ← eq.1, ← eq.2) d, unique d))
+exact d = (d, bounds d,
+    λ _ _ _. (λ eq. rw (← eq.0, ← eq.1, ← eq.2) d, unique d),
+    λ _ w _ _ _. (λ eq. rw (← eq.0, ← eq.1, ← eq.2) (choose w d), λ r. unique d (recover w r)))
 
 pub total : (s : List ℕ) (i : ℕ) (doc : Bool) → (t : Token) × (line : Bool) × (p : ℕ) × Exact s i doc t line p
 total s i doc =
@@ -106,3 +158,32 @@ before x y ordinary positive =
     let l = (bounds x.1).0 in
     let r = (bounds y.1).0 in
     grind only (compare x y, ordinary, positive, l.1, r.1, r.4.0)
+
+pub data Inspected (s : List ℕ) (i : ℕ) (doc : Bool) : Token → Bool → Type 0 where
+    first-look : {t : Token} {line : Bool} →
+        raw.Inspected s i false t line → ¬ (DocStar doc line t.kind) → Inspected s i doc t line
+    next-look : {star t : Token} {before after : Bool} →
+        raw.Inspected s i false star before → DocStar doc before star.kind →
+        raw.Inspected s star.end false t after → Inspected s i doc t true
+
+inspect : {s : List ℕ} {i : ℕ} {doc : Bool} {t : Token} {a : Bool} →
+    Read s i doc t a → Inspected s i doc t a
+inspect (_, plain d h) = first-look (raw.inspected.0 d) h
+inspect (_, starred d h tail) = next-look (raw.inspected.0 d) h (raw.inspected.0 tail)
+
+resume : {s : List ℕ} {i : ℕ} {doc : Bool} {t : Token} {a : Bool} →
+    Inspected s i doc t a → Read s i doc t a
+resume {t = t} (first-look d h) = (t.start, plain (raw.inspected.1 d) h)
+resume (next-look {star} d h tail) = (star.start, starred (raw.inspected.1 d) h (raw.inspected.1 tail))
+
+pub inspected : {s : List ℕ} {i : ℕ} {doc : Bool} {t : Token} {a : Bool} →
+    Read s i doc t a ↔ Inspected s i doc t a
+inspected = (inspect, resume)
+
+abbrev pub Restart : List ℕ → ℕ → Bool → Token → Bool → Type 0
+Restart s i doc t line = Inspected s i doc t line ×
+    ((ts : List Token) → raw.Window s i ts → (display : ℕ) × Select s ts doc t line display)
+
+pub restart : {s : List ℕ} {i : ℕ} {doc : Bool} {t : Token} {line : Bool} →
+    Read s i doc t line → Restart s i doc t line
+restart d = (inspect d, λ _ w. (d.0, choose w d.1))

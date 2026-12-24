@@ -2663,6 +2663,19 @@ direction. Replacing the complete walk with one ending at its starting offset
 broke the forward direction. The `significant` postcondition characterizes the
 returned pair by equivalence with `Inspected` for every proposed token and flag.
 
+[DocScan](specs/DocScan.antt) proves the `significant_in` contract for
+either scanner mode. In JSDoc mode a line break and a standalone star
+select the second significant token. The result retains the first
+token's displayed start and the second token's physical span. It
+preserves the line break across the skip. The `Select` relation reads a
+single raw token list. `Suffix` locates the remainder after the star
+and `following` proves that this remainder is a complete scan from
+the star's end. For any complete scan from the requested offset, the
+returned triple agrees with a proposed triple if and only if `Select`
+derives it. Using the second token's start for display broke both
+directions. The inspected prefixes also characterize the returned
+token and line flag at offsets where no complete scan is available.
+
 [Movement](specs/Movement.antt) proves uniqueness of the parser state
 after resetting the cursor, advancing or emitting a token. A minus before
 a token carrying 1121 changes the diagnostic offset to the start of the
@@ -3599,10 +3612,16 @@ the single variable declaration kind for the list failed verification.
 delimiter. If the next significant token is that delimiter, the field
 is empty. Otherwise one subtree starts at the next token, and a scan
 from the subtree's end must find the delimiter. Substituting its start
-failed verification. Given the same source, restart offset and combined
-children, `unique` identifies the field, the end of the delimiter and
-the remaining children. It does not require distinct node kinds for
-consecutive fields.
+failed verification. The token observations record a scan mode. Absence
+is relative to that mode. With the same source and offset, two modes
+can only disagree when one sees a star ending before or at the next
+token's start. For a delimiter other than star or EOF, `unique` uses
+the combined children and the lower bound on the next child's start
+to identify the field, delimiter end and remaining children. The loop
+proof builds those bounds from the required body back to the first
+field. The `for await` proof uses the required opening parenthesis.
+[PropertyFields](specs/PropertyFields.antt) uses the distinction between
+a colon and an equals sign to separate annotations from initializers.
 
 [LoopSlots.Classic](specs/LoopSlots.antt) specifies the four fields of a
 classic `for` statement using the source, restart offset and tree spans.
