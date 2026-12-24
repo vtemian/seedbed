@@ -16,7 +16,7 @@ theorem rest_spec (src : reader.Input) (s t : full.Parser) (f : Flavor) (head : 
     (hs : opening.span.start = spans.start.val) (hi : opening.span.stop = items.span.start)
     (means : full.Means src.spec t head
       (Full.Node.inContext ctx opening.span .templateHead Full.templateFields))
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (bound : src.spec.bytes.length - items.span.stop < fuel) :
     Delivers src (depth + 1) (nodePost src s (Initial.prependReply first
       (Full.templateRest f.target ctx opening items (nodeRun src.spec depth f.spanRule ctx) fuel)))
@@ -45,7 +45,7 @@ theorem rest_spec (src : reader.Input) (s t : full.Parser) (f : Flavor) (head : 
       cases err with
       | Pending d =>
         simp only [resume, after_span, saved]
-        apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+        apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
         rintro log ⟨ok, _, tokens⟩
         rw [WP.spec_ok]
         apply Delivers.done
@@ -75,9 +75,9 @@ theorem rest_spec (src : reader.Input) (s t : full.Parser) (f : Flavor) (head : 
       intro last eq
       rw [eq]
       have start := hs.trans (congrArg UScalar.val start').symm
-      have history : u.log.tokens.map specToken =
-          s.log.tokens.map specToken ++ (first.append tr).tokens := by
-        simp [tokens, ht, Initial.Derivation.append]
+      have history : trace.view u.log.entries =
+          trace.view s.log.entries ++ (first.append tr).observed := by
+        simp [tokens, ht]
       cases value.isTemplateTail with
       | false =>
         simp only [Bool.false_eq_true, ↓reduceIte, Full.prependReply_append, next_span_eq,

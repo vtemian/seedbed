@@ -19,7 +19,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : In
   ext : full.Extends s t
   bounds : head.start.val ≤ head.inner.pos.val ∧ head.inner.pos.val ≤ src.spec.bytes.length
   means : full.Means src.spec t head.name subjectNode
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 abbrev arguments (src : reader.Input) (head : Head) (ctx : Initial.Context) :=
   Full.Read.run (Full.incremental Full.driverRules) src.spec head.inner.depth.val
@@ -48,7 +48,7 @@ theorem Ready.finish_spec (h : Ready src s t head ctx subjectNode first)
     (bounds : head.start.val ≤ stop.val ∧ stop.val ≤ src.spec.bytes.length)
     (resolved : full.resolveOptionalItems src.spec
       (full.decode src.spec u.nodes.val) args = some (xs.map Full.Delimited.items))
-    (seen : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
+    (seen : trace.view u.log.entries = trace.view t.log.entries ++ last.observed) :
     finish u head stop args ⦃ next out => Delivers src (head.inner.depth.val + 1)
       (nodePost src s (.hit (Full.namedTypeNode ctx head.query head.start.val subjectNode xs stop.val)
         stop.val (first.append last))) next out ⦄ := by
@@ -70,10 +70,10 @@ theorem Ready.finish_spec (h : Ready src s t head ctx subjectNode first)
   · exact Delivers.done ⟨(h.ext.trans ext).trans grow, Or.inl size⟩
   apply Delivers.done
   refine ⟨(h.ext.trans ext).trans grow, _, _, _, rfl, ⟨p, rfl, rel⟩, ?_⟩
-  simp [same, seen, h.tokens, Initial.Derivation.append]
+  simp [same, seen, h.tokens]
 
 theorem Ready.absent_spec (h : Ready src s t head ctx subjectNode first) (u : full.Parser)
-    (more : full.Extends t u) (same : u.log.tokens = t.log.tokens) :
+    (more : full.Extends t u) (same : u.log.entries = t.log.entries) :
     finish u head head.inner.pos none ⦃ next out => Delivers src (head.inner.depth.val + 1)
       (nodePost src s (result head ctx subjectNode first (.fail .miss))) next out ⦄ :=
   h.finish_spec u head.inner.pos none none {} more h.bounds rfl (by simp [same])
