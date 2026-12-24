@@ -6,7 +6,7 @@ from Rattle.seedbed_typescript.specs.Goals use seq, jump
 from Rattle.seedbed_typescript.specs.Derivations cap use Run, node
 from Rattle.seedbed_typescript.specs.RunGrowth true use run
 from Rattle.seedbed_typescript.specs.JumpRules cap use
-    jump as kind, JumpKind, HasOperand, JumpTail, Payload, jumped, allow-in, resume
+    jump as kind, JumpKind, HasOperand, JumpTail, Payload, jumped, standalone, allow-in, resume
 from Rattle.seedbed_typescript.specs.Roots use Expression
 from Rattle.seedbed_typescript.specs.ItemActions use sequence
 from Rattle.seedbed_typescript.specs.Cursor use Observed, ordinary
@@ -84,3 +84,14 @@ derive a b kw (node (jumped {q} {u} {v} token d semi end) next) cur =
     let position : q.end ≡ a.token.end = grind only (token.1) in
     (body.0, (a.token.kind, a.token.end, q.token, q.line, seen, grind only (kw), (mode p p.token.end, look), grind only (position, token.1, body.1)),
         finish a (resume a v) b k rows end)
+derive a b kw (node (standalone {q} {u} token d _ _ end) next) cur =
+    let k = kind a.token.kind in
+    let p = allow-in a in
+    let body = payload k q u (grind only (kw)) d (λ h. next (seq true q u (Ok tt)) (h, refl)) (pass p q cur token) in
+    let fields = after p q u token body.2 in
+    let rows : Output a (resume a u) body.0 = fields in
+    let seen = ordinary cur.0 (grind only (kw)) in
+    let look = plain (grind only (kw)) token.0.1 in
+    let position : q.end ≡ a.token.end = grind only (token.1) in
+    (body.0, (a.token.kind, a.token.end, q.token, q.line, seen, grind only (kw), (mode p p.token.end, look), grind only (position, token.1, body.1)),
+        finish a (resume a u) b k rows end)

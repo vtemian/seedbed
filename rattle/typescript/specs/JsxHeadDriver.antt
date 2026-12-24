@@ -1,7 +1,12 @@
-from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, ◌+◌, cond, eqb, inl, inr, refl,
+from RattleGenerated.Prelude use ℕ, List, Bool, true, false, Ok, Err, length, ◌+◌, cond, eqb, inl, inr, refl,
     ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 mod JsxHeadDriver (cap : ℕ) where
-from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Prediction use Angle, angled
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
+from Prim.Native.Nat use zero, suc, ◌-◌
+from native.List use get_or
+from Rattle.seedbed_typescript.specs.Ascii use part
+from Rattle.seedbed_typescript.specs.Prediction use Name, ClosingSlash
 from Rattle.seedbed_typescript.specs.Grammar use enter, Expect, issue, mark, close
 from Rattle.seedbed_typescript.specs.Roots use Jsx
 from Rattle.seedbed_typescript.specs.JsxTokens use TagName, Recoverable, OpenEnd, ArgumentError, unclosed, leave
@@ -79,24 +84,165 @@ pub below : (a p : Parser) → a.depth < cap → Done cap (enter a) p (Ok tt) �
     Inputs (cost cap 0 a) → attrs.Inputs (cost cap 3 p)
 below a p lt pre d = attrs.narrow (cost cap 0 a) (cost cap 3 p) (grind only (lt, (pre.3 refl).0)) d.0
 
-diagnose : (loc : ℕ) (b : Parser) (e : Diagnostic) → (answer : Diagnostic) × opening.Diagnosis loc b e answer
-diagnose loc b e =
-    let cases : opening.Probe b e ⊎ ¬ (opening.Probe b e) = grind in
+follow : (p : Parser) → opening.Follow p ⊎ ¬ (opening.Follow p)
+follow p =
+    let u = nth p 1 in
+    let v = nth p 2 in
+    let near : (u.0 ≡ 30) ⊎ ¬ (u.0 ≡ 30) = grind in
+    let far : ((Name u.0 ⊎ (u.0 ≡ 9)) × v.0 ≡ 30) ⊎ ¬ ((Name u.0 ⊎ (u.0 ≡ 9)) × v.0 ≡ 30) = grind in
+    elim near [
+      | inl eq ↦ inl (inl (rw (← eq) u.1))
+      | inr no-angle ↦ elim far [
+          | inl hit ↦ inl (inr ((u.0, u.1, hit.0), rw (← hit.1) v.1))
+          | inr miss ↦ inr (λ h. elim h [
+              | inl d ↦ no-angle (u.2.0 30 d)
+              | inr d ↦ miss (rw (u.2.0 d.0.0 d.0.1) d.0.2, v.2.0 30 d.1)
+            ])
+        ]
+    ]
+
+word : (s : List ℕ) (n : ℕ) → opening.Word s n ⊎ ¬ (opening.Word s n)
+word _ zero = inr (λ h. absurd (grind only (h.1)))
+word s (suc n) =
+    let b = get_or s n 0 in
+    let space = (9 ≤ b × b ≤ 13) ⊎ (b ≡ 32) in
+    let cases : space ⊎ ¬ space = grind in
     elim cases [
-      | inr n ↦ (e, (λ h. absurd (n h.0), λ _. refl))
-      | inl h ↦
-          let s = b.source.now in
-          let start = b.token.end + 1 in
-          let gt = stop s start 62 in
-          let slash = stop s start 47 in
-          let lt = stop s start 60 in
-          let found = opening.recognize s start gt.0 slash.0 lt.0 (grind only (h)) gt.1 slash.1 lt.1 in
-          let test = gt.0 < slash.0 × lt.0 ≡ length s in
-          let split : test ⊎ ¬ test = grind in
-          elim split [
-            | inl ok ↦ (unclosed loc false, (λ _. refl, λ bad. absurd (bad (h, found.0 ok))))
-            | inr miss ↦ (e, (λ bad. absurd (miss (found.1 bad.1)), λ _. refl))
+      | inl blank ↦ elim (word s n) [
+          | inl d ↦ inl (d.0, grind only (d.1), d.2, λ i lo hi.
+              let at : (i ≡ n) ⊎ (i < n) = grind only (hi) in
+              elim at [ | inl eq ↦ rw eq blank | inr lt ↦ d.3 i lo lt ])
+          | inr miss ↦ inr (λ h.
+              let at : (h.0 ≡ n) ⊎ (h.0 < n) = grind only (h.1) in
+              elim at [
+                | inl eq ↦ absurd (grind (h.2, eq, blank))
+                | inr lt ↦ miss (h.0, lt, h.2, λ i lo hi. h.3 i lo (grind only (hi)))
+              ])
+        ]
+      | inr solid ↦
+          let test : (part b ≡ true) ⊎ ¬ (part b ≡ true) = grind in
+          elim test [
+            | inl hit ↦ inl (n, grind, hit, λ _ lo hi. absurd (grind only (lo, hi)))
+            | inr miss ↦ inr (λ h.
+                let at : (h.0 ≡ n) ⊎ (h.0 < n) = grind only (h.1) in
+                elim at [
+                  | inl eq ↦ miss (rw (← eq) h.2)
+                  | inr lt ↦ solid (h.3 n (grind only (lt)) (grind))
+                ])
           ]
+    ]
+
+adjacent : (first deep : ℕ) (p : Parser) (e : Diagnostic) →
+    opening.Adjacent first deep p e ⊎ ¬ (opening.Adjacent first deep p e)
+adjacent first deep p e =
+    let u = nth p 1 in
+    let v = nth p 2 in
+    let n = get_or p.nodes (first - 1) record { kind = 0; start = 0; end = 0; first = 0 } in
+    let base = deep ≤ 4 × e.offset ≡ p.token.start in
+    let near = base × opening.Sibling deep p e in
+    let spread = base × e.code ≡ 1109 × p.depth ≡ deep + 2 × p.token.kind ≡ 26 × u.0 ≡ 30 × ¬ (v.0 ≡ 44) ×
+        0 < first × first ≤ length p.nodes × n.kind ≡ 80 in
+    let closed : ClosingSlash p ⊎ ¬ (ClosingSlash p) = grind in
+    let one : near ⊎ ¬ near = elim closed [
+      | inl bad ↦ inr (λ h. h.1.3 bad)
+      | inr clear ↦
+          let same : (base × e.code ≡ 1003 × p.depth ≡ deep × p.token.kind ≡ 30) ⊎
+              ¬ (base × e.code ≡ 1003 × p.depth ≡ deep × p.token.kind ≡ 30) = grind in
+          elim same [
+            | inl h ↦ inl (h.0, (h.1, h.2, h.3, clear))
+            | inr miss ↦ inr (λ h. miss (h.0, h.1.0, h.1.1, h.1.2))
+          ]
+    ] in
+    let two : spread ⊎ ¬ spread = grind in
+    elim one [
+      | inl h ↦ inl (h.0.0, h.0.1, inl h.1)
+      | inr far ↦ elim two [
+          | inr miss ↦ inr (λ h. elim h.2 [
+              | inl d ↦ far ((h.0, h.1), d)
+              | inr d ↦ miss ((h.0, h.1), d.0, d.1, d.2.0, u.2.0 30 d.2.1,
+                  λ eq. d.2.2 (rw (← eq) v.1), d.3.0, d.3.1, d.3.2)
+            ])
+          | inl h ↦ elim (word p.source.now n.start) [
+              | inl d ↦ inl (h.0.0, h.0.1, inr (h.1, h.2, (h.3, rw (← h.4) u.1,
+                  λ bad. h.5 (v.2.0 44 bad)), (h.6, h.7, h.8, d)))
+              | inr no-word ↦ inr (λ g. elim g.2 [
+                  | inl d ↦ far (h.0, d)
+                  | inr d ↦ no-word d.3.3
+                ])
+            ]
+        ]
+    ]
+
+resume : (deep : ℕ) (p : Parser) (e : Diagnostic) →
+    ((i : ℕ) × opening.Resume deep p e i) ⊎ ((i : ℕ) → ¬ (opening.Resume deep p e i))
+resume deep p e =
+    let close = opening.Closing deep p e in
+    let cases : close ⊎ ¬ close = grind in
+    let angle = deep ≤ 4 × p.token.kind ≡ 32 × e.code ≡ 1109 × p.depth < deep + 4 in
+    let compared : angle ⊎ ¬ angle = grind in
+    let at = stop p.source.now p.token.end 60 in
+    let slash : (get_or p.source.now (at.0 + 1) 0 ≡ 47) ⊎ ¬ (get_or p.source.now (at.0 + 1) 0 ≡ 47) = grind in
+    elim cases [
+      | inl hit ↦ inl (p.token.end + 1, inl (hit, refl))
+      | inr open-tag ↦ elim compared [
+          | inr miss ↦ inr (λ _ h. elim h [
+              | inl d ↦ open-tag d.0
+              | inr d ↦ miss (d.0.0, d.0.1, d.0.2, d.0.3) ])
+          | inl hit ↦ elim (follow p) [
+              | inr miss ↦ inr (λ _ h. elim h [ | inl d ↦ open-tag d.0 | inr d ↦ miss d.0.4 ])
+              | inl next ↦ elim slash [
+                  | inl eq ↦ inl (at.0 + 2, inr ((hit.0, hit.1, hit.2, hit.3, next), at.0, (at.1, eq), refl))
+                  | inr miss ↦ inr (λ _ h. elim h [
+                      | inl d ↦ open-tag d.0
+                      | inr d ↦
+                          let same : at.0 ≡ d.1 = opening.same-stop at.1 d.2.0 in
+                          miss (rw same d.2.1)
+                    ])
+                ]
+            ]
+        ]
+    ]
+
+missing : (deep : ℕ) (p : Parser) (e : Diagnostic) →
+    opening.Missing deep p e ⊎ ¬ (opening.Missing deep p e)
+missing deep p e =
+    let cases : (e.offset ≡ p.token.start) ⊎ ¬ (e.offset ≡ p.token.start) = grind in
+    let s = p.source.now in
+    elim cases [
+      | inr miss ↦ inr (λ h. miss h.0)
+      | inl offset ↦ elim (resume deep p e) [
+          | inr miss ↦ inr (λ h. miss h.1 h.2)
+          | inl d ↦
+              let start = d.0 in
+              let room : (start ≤ length s) ⊎ (length s < start) = grind in
+              let back = λ (h : opening.Missing deep p e). opening.same-start {p = p} {e = e} d.1 h.2 in
+              elim room [
+                | inr past ↦ inr (λ h. grind only (back h, past, h.3.2, h.3.3))
+                | inl inside ↦
+                    let gt = stop s start 62 in
+                    let slash = stop s start 47 in
+                    let lt = stop s start 60 in
+                    let found = opening.recognize s start gt.0 slash.0 lt.0 inside gt.1 slash.1 lt.1 in
+                    let test = gt.0 < slash.0 × lt.0 ≡ length s in
+                    let split : test ⊎ ¬ test = grind in
+                    elim split [
+                      | inl ok ↦ inl (offset, start, d.1, found.0 ok)
+                      | inr bad ↦ inr (λ h. bad (found.1 (rw (back h) h.3)))
+                    ]
+              ]
+        ]
+    ]
+
+diagnose : (loc : ℕ) (top : Mark) (deep : ℕ) (b : Parser) (e : Diagnostic) →
+    (answer : Diagnostic) × opening.Diagnosis loc top deep b e answer
+diagnose loc top deep b e =
+    elim (adjacent top.first deep b e) [
+      | inl near ↦ (record { code = 2657; offset = top.start },
+          (λ _. refl, λ far _. absurd (far near), λ far _. absurd (far near)))
+      | inr far ↦ elim (missing deep b e) [
+          | inl gone ↦ (unclosed loc false, (λ near. absurd (far near), λ _ _. refl, λ _ bad. absurd (bad gone)))
+          | inr found ↦ (e, (λ near. absurd (far near), λ _ gone. absurd (found gone), λ _ _. refl))
+        ]
     ]
 
 attributes : (a x : Parser) (i j loc : ℕ) → a.depth < cap → (name : Named a i j loc x) →
@@ -105,9 +251,9 @@ attributes : (a x : Parser) (i j loc : ℕ) → a.depth < cap → (name : Named 
 attributes a x i j loc lt name calls pre cur inputs =
     bind x attrs.ListRule (attrs.total x cur (below a x lt pre inputs))
         (λ b e bad tail.
-            let fixed = diagnose loc b e in
+            let fixed = diagnose loc (mark a) (a.depth + 1) b e in
             let full = frame.compose (enter a) x b pre tail in
-            let clear : ¬ (fixed.0.code ≡ 2321) = λ limit. full.2 ((opening.depth {p = b} fixed.1).0 limit) in
+            let clear : ¬ (fixed.0.code ≡ 2321) = λ limit. full.2 ((opening.depth {deep = a.depth + 1} {top = mark a} {p = b} fixed.1).0 limit) in
             inl (failure a b fixed.0 lt (full.0, full.1, clear, λ ok. absurd (grind only (ok)))
                 (node (bad-attributes name bad.0 fixed.1) (λ g h. elim h [ | inl l ↦ calls g l | inr r ↦ bad.1 g r ]))))
         (λ p d tail.
@@ -134,7 +280,7 @@ attributes a x i j loc lt name calls pre cur inputs =
 named-tag : (a p y : Parser) → Start a p → ¬ (p.token.kind ≡ 32) → TagName true p y (Ok tt) →
     Done cap (enter a) y (Ok tt) → Ready cap 6 y → Inputs (cost cap 0 a) → Next a
 named-tag a p y start regular key pre cur inputs =
-    let cases : (y.token.kind ≡ 30) ⊎ ¬ (y.token.kind ≡ 30) = grind only (regular) in
+    let cases : Angle y ⊎ ¬ (Angle y) = angled y in
     let i = length p.nodes in
     let j = length y.nodes in
     let loc = p.token.start in

@@ -3,7 +3,7 @@ mod JsxAttributeProof (cap : ℕ) where
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, parser-Mark as Mark
 from Rattle.seedbed_typescript.specs.Grammar use Step, mark, close, Expect
 from Rattle.seedbed_typescript.specs.JsxTokens use AttributeString, Stop, list-mark, TagName, Priority
-from Rattle.seedbed_typescript.specs.Prediction use Adjacent, overlap
+from Rattle.seedbed_typescript.specs.Prediction use Angle, Adjacent, overlap
 from Rattle.seedbed_typescript.specs.JsxRules cap use Value, Attribute, Prefix, Attributes
 from Rattle.seedbed_typescript.specs.Derivations cap use
     Goal, Need, jsx-element, ValueCalls, JsxItemCalls, JsxPrefixCalls, JsxListCalls
@@ -40,7 +40,7 @@ string a b c _ _ (jsx.quoted {i} k _ x) (jsx.quoted h _ y) =
     (move.emit {a = quoted a i} {b = b} {c = c} {k = 11} x (rw (quote-end k.2 h.2) y), refl)
 
 abbrev Bad : Parser → Parser → Step → Type 0
-Bad a b r = ¬ (a.token.kind ≡ 19) × ¬ (a.token.kind ≡ 30) × ¬ (a.token.kind ≡ 11) ×
+Bad a b r = ¬ (a.token.kind ≡ 19) × ¬ (Angle a) × ¬ (a.token.kind ≡ 11) ×
     (e : Diagnostic) × Priority a 1145 e × b ≡ a × r ≡ Err e
 
 abbrev Result : Parser → Parser → Step → Step → Type 0
@@ -57,7 +57,7 @@ unique (inr l) (inr u) = grind only (l.1, u.1)
 abbrev ValuePlan : Clause
 ValuePlan mode a b r =
     (a.token.kind ≡ 19 × expr.Plan true false mode a b r) ⊎
-    (a.token.kind ≡ 30 × (t : Step) × Evidence mode (jsx-element a b t) × Result a b t r) ⊎
+    (Angle a × (t : Step) × Evidence mode (jsx-element a b t) × Result a b t r) ⊎
     (a.token.kind ≡ 11 × AttributeString a b r) ⊎ Bad a b r
 
 value : Agrees ValuePlan
@@ -86,8 +86,8 @@ value-plan : (mode : Bool) {a b : Parser} {r : Step} → (d : Value a b r) →
 value-plan mode (jsxRules.braces k d) sub = inl (k, expr.plan true false mode d sub)
 value-plan _ {r = r} (jsxRules.element k _ root) sub =
     inr (inl (k, r, sub _ refl, inr (λ ok. (root ok).1, refl)))
-value-plan _ (jsxRules.adjacent hit _ _) sub =
-    inr (inl (hit.1, Ok tt, sub _ refl, inl (refl, hit, refl)))
+value-plan _ (jsxRules.adjacent tag hit _ _) sub =
+    inr (inl (tag, Ok tt, sub _ refl, inl (refl, hit, refl)))
 value-plan _ (jsxRules.text k d) _ = inr (inr (inl (k, d)))
 value-plan _ (jsxRules.bad-value {e = e} n h k d eq) _ = inr (inr (inr (n, h, k, e, d, eq, refl)))
 

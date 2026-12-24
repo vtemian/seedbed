@@ -10,7 +10,7 @@ from Rattle.seedbed_typescript.specs.Goals use Goal, seq, required, statement, e
 
 abbrev pub Evaluation : {a b : Parser} {r : Step} →
     forms.Derive form.expression a b r → Goal → Type 0
-Evaluation (forms.expression-error {a} {b} {e} _) g = g ≡ seq true (record a { no_in = false }) b (Err e)
+Evaluation (forms.expression-error {a} {b} {d} _ _) g = g ≡ seq true (record a { no_in = false }) b (Err d)
 Evaluation (forms.labeled {a} {p} {q} {x} {b} {r} ev _ _ _ _) g =
     (g ≡ seq true (record a { no_in = false }) ev.0 (Ok tt)) ⊎ (g ≡ required q x r)
 Evaluation (forms.standalone-declare {a} ev _ _ _) g = g ≡ seq true (record a { no_in = false }) ev.0 (Ok tt)

@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ℕ, Bool, true, false, Ok, Err, length, inl, inr, refl, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
 from Prim.Native.Nat use zero, suc
 mod JsxAttributeDriver (cap : ℕ) where
+from Rattle.seedbed_typescript.specs.Prediction use Angle, angled
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, issue, mark, close
 from Rattle.seedbed_typescript.specs.ItemRules cap use Body
@@ -38,13 +39,13 @@ Item a b r = (d : Attribute a b r) × ((g : Goal) → Need (JsxItemCalls d) g �
 abbrev pub ListRule : Parser → Parser → Step → Type 0
 ListRule a b r = (d : Attributes a b r) × ((g : Goal) → Need (JsxListCalls d) g → Run g)
 
-nested : (a : Parser) → a.token.kind ≡ 30 → Element a → Answer cap Val a
+nested : (a : Parser) → Angle a → Element a → Answer cap Val a
 nested a tag (b, Err e, child, finished, _) =
     (b, Err e, (element tag (finished.0, grind) (grind), λ _ h. rw h child), finished)
 nested a tag (b, Ok _, child, finished, root) =
     let body : Body a b (Ok tt) = (finished.0, λ ok. (finished.3 ok).0) in
     elim (decide a b) [
-      | inl hit ↦ (b, Err (overlap a), (adjacent hit body (root refl), λ _ h. rw h child),
+      | inl hit ↦ (b, Err (overlap a), (adjacent tag hit body (root refl), λ _ h. rw h child),
           (finished.0, finished.1, grind, λ bad. absurd (grind only (bad))))
       | inr clear ↦ (b, Ok tt, (element tag body (λ ok. (root ok, clear)), λ _ h. rw h child), finished)
     ]
@@ -52,8 +53,11 @@ nested a tag (b, Ok _, child, finished, root) =
 value : (a : Parser) → Ready cap 6 a → Inputs (cost cap 3 a) → Answer cap Val a
 value a cur inputs =
     let k = a.token.kind in
-    let cases : (k ≡ 19) ⊎ (k ≡ 30) ⊎ (k ≡ 11) ⊎ (¬ (k ≡ 19) × ¬ (k ≡ 30) × ¬ (k ≡ 11)) =
-        grind only (cur.1) in
+    let cases : (k ≡ 19) ⊎ Angle a ⊎ (k ≡ 11) ⊎ (¬ (k ≡ 19) × ¬ (Angle a) × ¬ (k ≡ 11)) =
+        elim (angled a) [
+          | inl hit ↦ inr (inl hit)
+          | inr miss ↦ grind only (miss, cur.1)
+        ] in
     elim cases [
       | inl left ↦
           let d = expr.total true false a cur (λ p r lt. inputs.0 p r (grind only (lt))) in

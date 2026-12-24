@@ -8,11 +8,11 @@ See the [proof scope](README.md#proof-scope) for what the contracts establish.
 
 | Library functions | Count |
 | --- | ---: |
-| Total with postcondition | 324 |
+| Total with postcondition | 339 |
 | Total only | 0 |
 | Postcondition only | 0 |
 | Neither | 0 |
-| All | 324 |
+| All | 339 |
 
 ## Grammar obligations
 
@@ -387,7 +387,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser/context.rt](src/parser/context.rt)
 
-**Total with postcondition** — `suffix`, `closing_slash`, `attribute_end`, `attribute_string`, `parse_regex`, `template_token`, `template_value`, `parse_template`, `plain_name`, `jsx_escape`, `jsx_ident`, `tag_name`, `jsx_error`, `jsx_expression`, `attributes`, `text_start`, `text_end`, `child_error`, `children`, `same_spelling`, `same_tag`, `closing_name`, `jsx_type_error`, `jsx_attribute_error`, `parse_jsx`
+**Total with postcondition** — `suffix`, `closing_slash`, `attribute_end`, `attribute_string`, `parse_regex`, `template_token`, `template_value`, `parse_template`, `plain_name`, `jsx_escape`, `jsx_ident`, `tag_name`, `jsx_error`, `jsx_expression`, `attributes`, `text_start`, `text_end`, `closes`, `child_error`, `children`, `same_spelling`, `same_tag`, `closing_name`, `jsx_type_error`, `declared`, `nth_is`, `nth_operand`, `spread_angle`, `adjacent_jsx`, `jsx_follow`, `jsx_resume`, `jsx_attribute_error`, `parse_jsx`
 
 ## [src/parser/declaration.rt](src/parser/declaration.rt)
 
@@ -411,7 +411,7 @@ This is an inventory of signatures. The proof for the complete file is separate.
 
 ## [src/parser/statement.rt](src/parser/statement.rt)
 
-**Total with postcondition** — `restricted`, `misplaced`, `parse_statement`, `contextual_declaration`, `expression_statement`, `name_error`, `declaration_step`, `starts_declaration`, `parse_block`, `starts_resource`, `starts_variables`, `missing_list`, `variable_start`, `parse_variables`, `parse_variable`, `condition`, `parse_control`, `required_body_error`, `required_statement`, `parse_for`, `clause_error`, `parse_switch`, `parse_try`, `parse_jump`, `module_name`, `module_name_kind`, `type_specifier`, `parse_specifier`, `parse_specifiers`, `parse_module_specifier`, `parse_module_source`, `attribute_name`, `parse_attribute_list`, `parse_alias`, `import_phase`, `import_bindings`, `import_clause`, `parse_import`, `export_bindings`, `parse_export`
+**Total with postcondition** — `restricted`, `misplaced`, `parse_statement`, `contextual_declaration`, `expression_statement`, `tag_template`, `below`, `template_head`, `single_operand`, `open_template`, `resumes`, `tag_error`, `name_error`, `declaration_step`, `starts_declaration`, `parse_block`, `starts_resource`, `starts_variables`, `missing_list`, `variable_start`, `parse_variables`, `parse_variable`, `condition`, `parse_control`, `required_body_error`, `required_statement`, `parse_for`, `clause_error`, `parse_switch`, `parse_try`, `parse_jump`, `module_name`, `module_name_kind`, `type_specifier`, `parse_specifier`, `parse_specifiers`, `parse_module_specifier`, `parse_module_source`, `attribute_name`, `parse_attribute_list`, `parse_alias`, `import_phase`, `import_bindings`, `import_clause`, `parse_import`, `export_bindings`, `parse_export`
 
 ## [src/parser/types.rt](src/parser/types.rt)
 

@@ -1,0 +1,33 @@
+from RattleGenerated.Prelude use ℕ, List, length, inl, inr, ◌+◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc
+from native.List use get_or
+
+abbrev pub Opens : List ℕ → ℕ → Type 0
+Opens s i = get_or s i 0 ≡ 60 × get_or s (i + 1) 0 ≡ 47
+
+abbrev pub Within : List ℕ → ℕ → ℕ → Type 0
+Within s start end = (i : ℕ) × start ≤ i × i < end × Opens s i
+
+abbrev pub Remaining : List ℕ → ℕ → Type 0
+Remaining s start = Within s start (length s)
+
+seek : (s : List ℕ) (start n : ℕ) → Within s start n ⊎ ¬ (Within s start n)
+seek _ _ zero = inr (λ h. absurd (grind only (h.2)))
+seek s start (suc n) =
+    let here = start ≤ n × Opens s n in
+    let test : here ⊎ ¬ here = grind in
+    elim test [
+      | inl hit ↦ inl (n, hit.0, grind, hit.1)
+      | inr miss ↦ elim (seek s start n) [
+          | inl found ↦ inl (found.0, found.1, grind only (found.2), found.3)
+          | inr none ↦ inr (λ h.
+              let split : (h.0 ≡ n) ⊎ (h.0 < n) = grind only (h.2) in
+              elim split [
+                | inl eq ↦ miss (grind only (eq, h.1), rw (← eq) h.3)
+                | inr lt ↦ none (h.0, h.1, lt, h.3)
+              ])
+        ]
+    ]
+
+pub decide : (s : List ℕ) (start : ℕ) → Remaining s start ⊎ ¬ (Remaining s start)
+decide s start = seek s start (length s)

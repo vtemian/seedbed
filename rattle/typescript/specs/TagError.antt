@@ -1,0 +1,183 @@
+from RattleGenerated.Prelude use ℕ, List, Bool, Option, Some, None, true, false, cond, eqb, ltb, leb, length, Ok, Err, inl, inr, refl,
+    ◌+◌, ◌||◌, ◌↔◌, ◌<◌, ◌≤◌, ◌≡◌, ◌⊎◌
+from Prim.Native.Nat use zero, suc, ◌-◌
+from native.List use get_or
+from Rattle.seedbed_typescript.types use parser-Node as Node, parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use last, Step, Semicolon
+from Rattle.seedbed_typescript.specs.Operators use precedence
+
+abbrev pub at : List Node → ℕ → Node
+at s i = get_or s (i - 1) record { kind = 0; start = 0; end = 0; first = 0 }
+
+abbrev pub tagged : List Node → ℕ → Option ℕ
+tagged s first =
+    let n = at s (length s) in
+    cond (ltb (length s) (first + 2)) None
+        (cond (eqb n.kind 216) (cond (eqb n.first first) (Some (at s (length s - 1)).start) None) None)
+
+abbrev pub below : List Node → ℕ → ℕ
+below s i = cond (ltb (at s i).first i) (at s i).first (i - 1)
+
+pub climb : List Node → ℕ → ℕ → ℕ → ℕ
+climb _ _ zero i = i
+climb s first (suc n) i =
+    cond (ltb first i) (cond (eqb (at s i).kind 240) (climb s first n (below s i)) i) i
+
+pub enough : (s : List Node) (first n m i : ℕ) → i ≤ n → i ≤ m → climb s first n i ≡ climb s first m i
+unfolding climb
+enough _ _ zero zero _ _ _ = refl
+enough _ _ zero (suc _) _ lo _ = grind only (lo)
+enough _ _ (suc _) zero _ _ hi = grind only (hi)
+enough s first (suc n) (suc m) i lo hi =
+    let cases : (first < i) ⊎ (i ≤ first) = grind in
+    elim cases [
+      | inl room ↦
+          let next = enough s first n m (below s i) (grind only (lo, room)) (grind only (hi, room)) in
+          grind only (next)
+      | inr done ↦ grind only (done)
+    ]
+
+pub climbed : (s : List Node) (first i : ℕ) → first < i → (at s i).kind ≡ 240 →
+    climb s first i i ≡ climb s first (below s i) (below s i)
+unfolding climb
+climbed _ _ zero room _ = absurd (grind only (room))
+climbed s first (suc n) room kind =
+    let next = enough s first n (below s (suc n)) (below s (suc n)) (grind only (room)) (grind) in
+    grind only (room, kind, next)
+
+pub settled : (s : List Node) (first i : ℕ) → (first < i → ¬ ((at s i).kind ≡ 240)) → climb s first i i ≡ i
+unfolding climb
+settled _ _ zero _ = refl
+settled _ _ (suc _) stop = grind only (stop)
+
+abbrev pub entry : List Node → ℕ → ℕ
+entry s first =
+    let i = length s in
+    cond (ltb first i) (cond (eqb (at s i).kind 16 || eqb (at s i).kind 240) i (below s i)) i
+
+abbrev pub head : List Node → ℕ → ℕ
+head s first = climb s first (entry s first) (entry s first)
+
+pub single : List Node → ℕ → ℕ → ℕ → Bool
+single _ _ zero _ = true
+single s first (suc n) i =
+    cond (ltb first i)
+        (cond (eqb (at s i).kind 28) false (cond (leb i (at s i).first) false (single s first n (at s i).first)))
+        true
+
+pub alike : (s : List Node) (first n m i : ℕ) → i ≤ n → i ≤ m → single s first n i ≡ single s first m i
+unfolding single
+alike _ _ zero zero _ _ _ = refl
+alike _ _ zero (suc _) _ lo _ = grind only (lo)
+alike _ _ (suc _) zero _ _ hi = grind only (hi)
+alike s first (suc n) (suc m) i lo hi =
+    let f = (at s i).first in
+    let cases : (f < i) ⊎ (i ≤ f) = grind in
+    elim cases [
+      | inl room ↦
+          let next = alike s first n m f (grind only (lo, room)) (grind only (hi, room)) in
+          grind only (next)
+      | inr stop ↦ grind only (stop)
+    ]
+
+pub walked : (s : List Node) (first i : ℕ) → first < i → ¬ ((at s i).kind ≡ 28) → (at s i).first < i →
+    single s first i i ≡ single s first (at s i).first (at s i).first
+unfolding single
+walked _ _ zero room _ _ = absurd (grind only (room))
+walked s first (suc n) room kind down =
+    let f = (at s (suc n)).first in
+    let next = alike s first n f f (grind only (down)) (grind) in
+    grind only (room, kind, down, next)
+
+pub stopped : (s : List Node) (first i : ℕ) → first < i → ((at s i).kind ≡ 28) ⊎ (i ≤ (at s i).first) →
+    single s first i i ≡ false
+unfolding single
+stopped _ _ zero room _ = absurd (grind only (room))
+stopped _ _ (suc _) room stop = grind only (room, stop)
+
+pub arrived : (s : List Node) (first i : ℕ) → i ≤ first → single s first i i ≡ true
+unfolding single
+arrived _ _ zero _ = refl
+arrived _ _ (suc _) done = grind only (done)
+
+abbrev pub incomplete : List Node → Bool
+incomplete s = eqb (at s (length s)).kind 16 || eqb (at s (length s)).kind 240
+
+abbrev pub opened : List Node → ℕ → Bool → Option ℕ
+opened s first empty =
+    let i = head s first in
+    cond (ltb i (first + 2)) None
+        (cond (eqb (at s i).kind 16)
+            (cond (single s first (i - 1) (i - 1))
+                (cond empty (cond (incomplete s) (Some (at s i).start) None)
+                    (cond (incomplete s) None (Some (at s i).start))) None) None)
+
+abbrev pub resumes : ℕ → Bool
+resumes k =
+    eqb k 25 || eqb k 29 || eqb k 23 || eqb k 21 || eqb k 16 || eqb k 15 || eqb k 54 || eqb k 46 ||
+    eqb k 47 || eqb k 58 || eqb k 28 || cond (leb 64 k) (leb k 79) false || ltb 0 (precedence k)
+
+abbrev pub ends : Parser → Bool
+ends p =
+    let k = p.token.kind in
+    p.line || eqb k 27 || eqb k 20 || eqb k 1 || eqb k 3
+
+abbrev pub site : Parser → ℕ → ℕ → Diagnostic → Option ℕ
+site p first depth e =
+    cond (eqb p.depth depth) (tagged p.nodes first)
+        (cond (resumes p.token.kind) None
+            (cond (eqb p.depth (depth + 2)) (opened p.nodes first false)
+                (cond (eqb p.depth (depth + 4))
+                    (cond (cond (eqb e.code 1109) true (cond (eqb p.token.code 0) false true))
+                        (opened p.nodes first true) None) None)))
+
+abbrev pub mapped : Option ℕ → Diagnostic → Diagnostic
+mapped (Some start) _ = record { code = 1443; offset = start }
+mapped None e = e
+
+abbrev pub report : Parser → ℕ → ℕ → Diagnostic → Diagnostic
+report p first depth e = cond (eqb e.code 2321 || ends p) e (mapped (site p first depth e) e)
+
+either : (found : Option ℕ) (e : Diagnostic) → ¬ (e.code ≡ 2321) → ¬ ((mapped found e).code ≡ 2321)
+either (Some _) _ _ = grind
+either None _ clear = clear
+
+pub depth : (p : Parser) (first deep : ℕ) (e : Diagnostic) → ((report p first deep e).code ≡ 2321 ↔ e.code ≡ 2321)
+depth p first deep e =
+    let next = either (site p first deep e) e in
+    let cases : (e.code ≡ 2321) ⊎ ¬ (e.code ≡ 2321) = grind in
+    elim cases [
+      | inl limit ↦ grind only (limit)
+      | inr clear ↦
+          let quiet = next clear in
+          let test : (ends p ≡ true) ⊎ (ends p ≡ false) = grind only in
+          elim test [ | inl stop ↦ grind only (stop, clear) | inr go ↦ grind only (go, clear, quiet) ]
+    ]
+
+abbrev pub Ended : ℕ → ℕ → Parser → Parser → Step → Type 0
+Ended first deep a b r =
+    elim r [
+      | Ok _ ↦ Semicolon a b (Ok tt)
+      | Err e ↦ (d : Diagnostic) × Semicolon a b (Err d) × e ≡ report b first deep d
+    ]
+
+abbrev pub Unfinished : ℕ → Parser → Parser → Type 0
+Unfinished k q u =
+    k ≡ 258 × q.line ≡ false × (last u).kind ≡ 80 × u.line ≡ false ×
+    ¬ (u.token.kind ≡ 27) × ¬ (u.token.kind ≡ 20) × ¬ (u.token.kind ≡ 1)
+
+abbrev pub thrown : ℕ → Parser → Parser → Diagnostic → Diagnostic
+thrown k q u e = cond (eqb k 258) (cond q.line e (report u (length q.nodes) q.depth e)) e
+
+pub limit : (k : ℕ) (q u : Parser) (e : Diagnostic) → ((thrown k q u e).code ≡ 2321 ↔ e.code ≡ 2321)
+limit k q u e =
+    let inner = depth u (length q.nodes) q.depth e in
+    let test : (k ≡ 258 × q.line ≡ false) ⊎ ¬ (k ≡ 258 × q.line ≡ false) = grind only in
+    elim test [ | inl throw ↦ grind only (throw, inner) | inr other ↦ grind only (other) ]
+
+pub reported : (first deep : ℕ) (p : Parser) (e : Diagnostic) →
+    ¬ (e.code ≡ 2321) → ¬ ((report p first deep e).code ≡ 2321)
+reported first deep p e clear = λ bad. clear ((depth p first deep e).0 bad)
+
+pub threw : (k : ℕ) (q u : Parser) (e : Diagnostic) → ¬ (e.code ≡ 2321) → ¬ ((thrown k q u e).code ≡ 2321)
+threw k q u e clear = λ bad. clear ((limit k q u e).0 bad)

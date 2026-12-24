@@ -1,7 +1,7 @@
 use Rattle.seedbed_typescript.specs.Budget as budget
 use Rattle.seedbed_typescript.specs.Goals as goals
 from RattleGenerated.Prelude use
-    Bool, true, false, List, [], ℕ, cond, eqb, Ok, Err, length, ◌<◌, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
+    inl, inr, Bool, true, false, List, [], ℕ, cond, eqb, Ok, Err, length, ◌<◌, ◌+◌, ◌≤◌, ◌≡◌, ◌⊎◌, ◌↔◌
 use Rattle.seedbed_typescript.specs.DocScan as doc
 from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic, lexer-Token as Token
 from Rattle.seedbed_typescript.specs.Grammar use Skip, Span, mark, last, Step, Emit, Reject
@@ -25,6 +25,19 @@ ClosingSlash p =
     let i = p.token.end in
     p.tsx ≡ true × p.token.kind ≡ 30 × i < length p.source.now ×
     get_or p.source.now i 0 ≡ 47 × ¬ (get_or p.source.now (i + 1) 0 ≡ 42)
+
+abbrev pub Angle : Parser → Type 0
+Angle p = p.token.kind ≡ 30 × ¬ (ClosingSlash p)
+
+pub angled : (p : Parser) → Angle p ⊎ ¬ (Angle p)
+angled p =
+    let cases : ClosingSlash p ⊎ ¬ (ClosingSlash p) = grind in
+    elim cases [
+      | inl closing ↦ inr (λ h. h.1 closing)
+      | inr clear ↦
+          let left : (p.token.kind ≡ 30) ⊎ ¬ (p.token.kind ≡ 30) = grind in
+          elim left [ | inl hit ↦ inl (hit, clear) | inr miss ↦ inr (λ h. miss h.0) ]
+    ]
 
 abbrev pub Adjacent : Parser → Parser → Type 0
 Adjacent a p = a.tsx ≡ true × a.token.kind ≡ 30 × p.token.kind ≡ 30 × ¬ (ClosingSlash p)
