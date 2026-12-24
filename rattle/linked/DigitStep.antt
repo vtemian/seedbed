@@ -1,0 +1,119 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned,
+    Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, PUnit, Unit-unit
+from ml.SeedbedPython.FunsPart023 use int_digits_step, refuse, scan_digits, seedbed_python-check-max_int_digits as most
+from ml.SeedbedPython.FunsPart024 use seedbed_python-check-max_int_digits-eq_1 as most_eq
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit, verdict
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.DigitScan use Scanned
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.PrefixFlags use when
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Ok, Err, ◌⊎◌, inl, inr
+from native.Decide use dec_lt
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev give : Returned (PUnit {0}) model.ParseError → Check
+give = returned ⦃cα = code unit⦄
+
+abbrev pub Number : rt.token-TokenKind → Bool
+Number rt.token-TokenKind.Number = true
+Number _ = false
+
+mod _ (src : Bytes) (t : model.Token) where
+  abbrev bad : Check
+  bad = bind ⦃cα = model.ParseError-coded⦄ ⦃cβ = code unit⦄ (refuse t.range.start) (λ e. give (failure e))
+
+  abbrev fine : Check
+  fine = give (success Unit-unit)
+
+  abbrev weigh : Count → Bool → Check
+  weigh c z = ite (Nat-Ltᵖ (count most) (count c)) ⦃h = Nat-dec_lt (count most) (count c)⦄ (when (code unit) z bad fine) fine
+
+  abbrev judge : model.Digits → Check
+  judge d = elim d [
+    | model.Digits-not_decimal-con ↦ fine
+    | model.Digits-decimal-con c z ↦ weigh c z
+  ]
+
+  abbrev scan : Check
+  scan = bind ⦃cα = model.Digits-coded⦄ ⦃cβ = code unit⦄ (scan_digits src t.range.start t.range.end) judge
+
+  abbrev start : ℕ
+  start = count t.range.start
+
+abbrev pub Judged : rt.check-Digits → ℕ → Verdict → Type 0
+Judged rt.check-Digits.NotDecimal _ out = out ≡ Ok tt
+Judged (rt.check-Digits.Decimal n z) s out = ((4300 < n) × (z ≡ true) × (out ≡ Err (rt.error-ParseError.InvalidSyntax s))) ⊎
+    ((¬ ((4300 < n) × (z ≡ true))) × (out ≡ Ok tt))
+
+limit : count most ≡ 4300
+limit = ap count most_eq
+
+judged : (src : Bytes) (t : model.Token) (d : model.Digits) (out : Verdict) →
+    Judged (project.check-Digits d) (count t.range.start) out → Returns (code unit) verdict (judge src t d) out
+judged src t model.Digits-not_decimal-con out h = (success Unit-unit, refl, h)
+judged src t (model.Digits-decimal-con c z) out h =
+    let P = Nat-Ltᵖ (count most) (count c) in
+    let d = Nat-dec_lt (count most) (count c) in
+    let codes = Aeneas-Std-Result-coded ⦃cα = code unit⦄ in
+    let inner = when (code unit) z (bad src t) (fine src t) in
+    let big = λ (lt : 4300 < count c). ite-eq_left P d (to_lt (count most) (count c) (grind only (lt, limit)))
+        Check codes inner (fine src t) in
+    elim h [
+      | inl a ↦ (failure (model.ParseError-invalid_syntax-con t.range.start), big a.0 ∙
+          ap (λ b. when (code unit) b (bad src t) (fine src t)) a.1 ∙
+          advance model.ParseError-coded (code unit) _ _ (λ e. give (failure e)) refl, a.2)
+      | inr a ↦ (success Unit-unit, elim (dec_lt 4300 (count c)) [
+          | yes lt ↦ big lt ∙ (elim z as (λ b. ¬ ((4300 < count c) × (b ≡ true)) →
+                when (code unit) b (bad src t) (fine src t) ≡ fine src t) [
+              | true ↦ λ f. absurd (f (lt, refl))
+              | false ↦ λ _. refl ]) a.0
+          | no f ↦ ite-eq_right P d (λ p. f (subst (λ k. k < count c) limit (from_lt (count most) (count c) p)))
+              Check codes inner (fine src t)
+        ], a.1)
+    ]
+
+abbrev pub Stepped : List ℕ → rt.token-Token → Verdict → Type 0
+Stepped xs tok out = (src : Bytes) (t : model.Token) → xs ≡ source src → tok ≡ project.token-Token t →
+    Returns (code unit) verdict (int_digits_step src t) out
+
+abbrev token : model.TokenKind → model.TextRange → model.Token
+token k r = record { kind = k; range = r }
+
+by_kind : (src : Bytes) (r : model.TextRange) (k : model.TokenKind) → int_digits_step src (token k r) ≡
+    when (code unit) (Number (project.token-TokenKind k)) (scan src (token k r)) (fine src (token k r))
+by_kind src r model.TokenKind-number-con = advance Bool-coded (code unit) _ true
+    (λ b. when (code unit) b (scan src (token model.TokenKind-number-con r)) (fine src (token model.TokenKind-number-con r))) refl
+by_kind src r k = advance Bool-coded (code unit) _ false
+    (λ b. when (code unit) b (scan src (token k r)) (fine src (token k r))) refl
+
+abbrev pub Weighed : List ℕ → rt.token-Token → Verdict → Type 0
+Weighed xs tok out = ((Number tok.kind ≡ false) × (out ≡ Ok tt)) ⊎
+    ((Number tok.kind ≡ true) × (d : rt.check-Digits) × Scanned xs tok.range.start tok.range.end d ×
+        Judged d tok.range.start out)
+
+pub stepped_model : (xs : List ℕ) (tok : rt.token-Token) (out : Verdict) → Weighed xs tok out → Stepped xs tok out
+stepped_model xs tok out h src t text same =
+    let start = λ (b : Bool) (eq : Number tok.kind ≡ b). by_kind src t.range t.kind ∙
+        ap (λ b. when (code unit) b (scan src t) (fine src t)) ((λ i. Number (sym same i).kind) ∙ eq) in
+    elim h [
+      | inl a ↦ (success Unit-unit, start false a.0, a.1)
+      | inr c ↦
+          let d = c.2 src t.range.start t.range.end text (λ i. (same i).range.start) (λ i. (same i).range.end) in
+          let r = judged src t d.0 out (subst (λ v. Judged v (count t.range.start) out) d.2
+              (subst (λ v. Judged c.1 v out) (λ i. (same i).range.start) c.3)) in
+          (r.0, start true c.0 ∙ advance model.Digits-coded (code unit) _ d.0 (judge src t) d.1 ∙ r.1, r.2)
+    ]

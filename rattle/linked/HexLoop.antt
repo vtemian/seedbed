@@ -1,0 +1,128 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool, Bool-coded, true, false
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart023 use byte_at, hex_run, hex_run-loop,
+    seedbed_python-check-is_hex_digit as is_hex
+from ml.SeedbedPython.FunsPart024 use hex_run-loop-eq_def
+from Rattle.seedbed_python.specs.ByteCases use Linked
+from Rattle.seedbed_python.specs.ByteResults use Exact-is_hex_digit
+from Rattle.seedbed_python.specs.ByteTests use Byte, source, ByteAt
+from Rattle.seedbed_python.specs.Comments use byte_code
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use at_most
+from Rattle.seedbed_python.specs.FlavorProbe use advance as shift
+from Rattle.seedbed_python.specs.PrefixFlags use when, flag
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List
+from std.Logic use inl, inr, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+mod _ (src : Bytes) (q c p o : Count) where
+  abbrev next : Run Bool-coded
+  next = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} p one)
+      (λ j. bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} o one) (hex_run-loop src q c j))
+
+  abbrev test : Bool → Run Bool-coded
+  test b = when Bool-coded b next (flag false)
+
+  abbrev sample : Byte → Run Bool-coded
+  sample x = bind ⦃cα = Bool-coded⦄ ⦃cβ = Bool-coded⦄ (is_hex x) test
+
+  abbrev inspect : Run Bool-coded
+  inspect = bind ⦃cα = byte_code⦄ ⦃cβ = Bool-coded⦄ (byte_at src p) sample
+
+  abbrev guarded : Run Bool-coded
+  guarded = ite (Nat-Leᵖ (count q) (count p)) ⦃h = Nat-dec_le (count q) (count p)⦄ (flag false) inspect
+
+
+  pub full : ¬ (count o < count c) → hex_run-loop src q c p o ≡ flag true
+  full f = hex_run-loop-eq_def src q c p o ∙ ite-eq_right (Nat-Ltᵖ (count o) (count c)) (Nat-dec_lt (count o) (count c))
+      (λ h. f (from_lt (count o) (count c) h)) (Run Bool-coded)
+          (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) guarded (flag true)
+
+  inside : count o < count c → hex_run-loop src q c p o ≡ guarded
+  inside h = hex_run-loop-eq_def src q c p o ∙ ite-eq_left (Nat-Ltᵖ (count o) (count c)) (Nat-dec_lt (count o) (count c))
+      (to_lt (count o) (count c) h) (Run Bool-coded)
+          (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) guarded (flag true)
+
+  pub short : count o < count c → count q ≤ count p → hex_run-loop src q c p o ≡ flag false
+  short h g = inside h ∙ ite-eq_left (Nat-Leᵖ (count q) (count p)) (Nat-dec_le (count q) (count p))
+      ((at_most (count q) (count p)).1 g) (Run Bool-coded)
+          (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) (flag false) inspect
+
+  pub step : (xs : List ℕ) (b : ℕ) (v : Bool) → xs ≡ source src → count o < count c → count p < count q →
+      ByteAt xs (count p) b → Exact-is_hex_digit b v → hex_run-loop src q c p o ≡ test v
+  unfolding ByteAt Linked
+  step xs b v same h g letter hex =
+      let x = letter src p same refl in
+      let w = hex x.0 x.2 in
+      inside h ∙ ite-eq_right (Nat-Leᵖ (count q) (count p)) (Nat-dec_le (count q) (count p))
+          (λ e. absurd (grind only ((at_most (count q) (count p)).0 e, g))) (Run Bool-coded)
+          (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) (flag false) inspect ∙
+      advance byte_code Bool-coded (byte_at src p) x.0 sample x.1 ∙
+      advance Bool-coded Bool-coded (is_hex x.0) v test (w.1 ∙ ap flag (sym w.2))
+
+  pub move : count p < count q → count o < count c → count q < 18446744073709551616 → count c < 18446744073709551616 → (j k : Count) × (count j ≡ count p + 1) × (count k ≡ count o + 1) ×
+      (next ≡ hex_run-loop src q c j k)
+  move g h big wide =
+      let j = shift p one (grind only (g, big)) in
+      let k = shift o one (grind only (h, wide)) in
+      (j.0, k.0, sym j.2, sym k.2, advance index_code Bool-coded _ j.0
+          (λ j. bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} o one) (hex_run-loop src q c j)) j.1 ∙
+        advance index_code Bool-coded _ k.0 (hex_run-loop src q c j.0) k.1)
+
+abbrev pub HexRun : List ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+HexRun xs from e n out = (src : Bytes) (p q c : Count) → xs ≡ source src → from ≡ count p → e ≡ count q → n ≡ count c →
+    hex_run src p q c ≡ flag out
+
+abbrev pub HexWalk : List ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
+HexWalk xs from e n i k = (src : Bytes) (p q c : Count) → xs ≡ source src → from ≡ count p → e ≡ count q →
+    n ≡ count c → (j o : Count) × (i ≡ count j) × (k ≡ count o) × (hex_run src p q c ≡ hex_run-loop src q c j o)
+
+pub hex_begin : (xs : List ℕ) (from e n : ℕ) → HexWalk xs from e n from 0
+hex_begin xs from e n src p q c same start stop size = (p, first, start, refl, refl)
+
+abbrev Letter : List ℕ → ℕ → ℕ → Bool → Type 0
+Letter xs i b v = ByteAt xs i b × Exact-is_hex_digit b v
+
+letter_of : (xs : List ℕ) (i j b : ℕ) (v : Bool) → i ≡ j → Letter xs i b v → Letter xs j b v
+letter_of xs i j b v eq h = (subst (λ k. ByteAt xs k b) eq h.0, h.1)
+
+pub hex_more : (xs : List ℕ) (from e n i k j l b : ℕ) → HexWalk xs from e n i k → Letter xs i b true →
+    k < n → i < e → e < 18446744073709551616 → n < 18446744073709551616 → j ≡ i + 1 → l ≡ k + 1 → HexWalk xs from e n j l
+hex_more xs from e n i k j l b h letter room inside big wide at to src p q c same start stop size =
+    let a = h src p q c same start stop size in
+    let z = letter_of xs i (count a.0) b true a.2 letter in
+    let o : count a.1 < count c = grind only (room, a.3, size) in
+    let g : count a.0 < count q = grind only (inside, a.2, stop) in
+    let m = move src q c a.0 a.1 g o (grind only (big, stop)) (grind only (wide, size)) in
+    (m.0, m.1, at ∙ ap (λ t. t + 1) a.2 ∙ sym m.2, to ∙ ap (λ t. t + 1) a.3 ∙ sym m.3,
+        a.4 ∙ step src q c a.0 a.1 xs b true same o g z.0 z.1 ∙ m.4)
+
+abbrev HexEnd : List ℕ → ℕ → ℕ → ℕ → ℕ → Bool → Type 0
+HexEnd xs e n i k out = ((¬ (k < n)) × (out ≡ true)) ⊎ ((k < n) × (out ≡ false) ×
+    ((e ≤ i) ⊎ ((i < e) × (b : ℕ) × Letter xs i b false)))
+
+pub hex_end : (xs : List ℕ) (from e n : ℕ) (out : Bool) (i k : ℕ) → HexWalk xs from e n i k → HexEnd xs e n i k out →
+    HexRun xs from e n out
+hex_end xs from e n out i k h ending src p q c same start stop size =
+    let a = h src p q c same start stop size in
+    elim ending [
+      | inl z ↦ a.4 ∙ full src q c a.0 a.1 (λ t. z.0 (grind only (t, a.3, size))) ∙ ap flag (sym z.1)
+      | inr z ↦
+          let o : count a.1 < count c = grind only (z.0, a.3, size) in
+          a.4 ∙ elim z.2 [
+            | inl t ↦ short src q c a.0 a.1 o (grind only (t, a.2, stop))
+            | inr t ↦
+                let y = letter_of xs i (count a.0) t.1 false a.2 t.2 in
+                step src q c a.0 a.1 xs t.1 false same o (grind only (t.0, a.2, stop)) y.0 y.1
+          ] ∙ ap flag (sym z.1)
+    ]

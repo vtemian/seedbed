@@ -1,0 +1,337 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Aeneas-Std-alloc-vec-Vec-coded as Vec-coded, Vec-len, Vec-len_val, Vec-val
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned, Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Scalar.Ops.Sub use UScalar-sub
+from ml.Base.Data use Bool, Bool-coded, true, false, Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use ite, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le, PUnit, Unit-unit
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first,
+    TokenKind-core_cmp_partial_eq_token_kind-eq as same
+from ml.SeedbedPython.FunsPart023 use enter_string, escape_token, leave_string, middle_escapes, scan_escapes, scan_result,
+    string_escapes, string_prefix, top_is_raw
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use max64, vector, vector_size
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit, verdict
+from Rattle.seedbed_python.specs.CheckTests use after, if_both, recast
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use at_most
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.EscapeScan use Scanned
+from Rattle.seedbed_python.specs.FlavorProbe use advance as shift
+from Rattle.seedbed_python.specs.Items use access, difference, vector_item
+from Rattle.seedbed_python.specs.Lookahead use Test, settle
+from Rattle.seedbed_python.specs.PrefixFlags use Flags, flag, when
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stack use put, store, stored
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.StringEscapes use Result, Strung
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleGenerated.Prelude use List, Ok, Option, None, Some, length
+from native.List use get_elem?
+from std.Logic use inl, inr, ◌↔◌, ◌⊎◌
+from std.Path use ap, refl, subst, sym, ◌∙◌, ◌≡◌
+
+abbrev Nest : Type 0
+Nest = model.seedbed_python-check-Nest
+
+abbrev Shown : Type 0
+Shown = rt.check-Nest
+
+abbrev pub nest_code : Coded Nest
+nest_code = model.seedbed_python-check-Nest-coded
+
+abbrev flags : Coded (Vec Bool)
+flags = Vec-coded ⦃cα = Bool-coded⦄
+
+abbrev give : Nest → Run nest_code
+give = returned ⦃cα = nest_code⦄
+
+abbrev pub Enter : List ℕ → rt.token-Token → Shown → Shown → Type 0
+Enter xs tok old new = (src : Bytes) (t : model.Token) (s : Nest) → xs ≡ source src → tok ≡ project.token-Token t →
+    old ≡ project.check-Nest s → Returns nest_code project.check-Nest (enter_string src t s) new
+
+abbrev raised : Shown → Bool → Shown
+raised old b = record { raws = put old.raws old.depth b; depth = old.depth + 1 }
+
+pub nest_enter_model : (xs : List ℕ) (tok : rt.token-Token) (old new : Shown) → old.depth < 18446744073709551615 →
+    (p : rt.check-Prefix) × Flags xs tok.range.start tok.range.end p × (new ≡ raised old p.raw) → Enter xs tok old new
+nest_enter_model xs tok old new small h src t s text token state =
+    let p = h.1 src t.range.start t.range.end text (λ i. (token i).range.start) (λ i. (token i).range.end) in
+    let depth : old.depth ≡ count s.depth = λ i. (state i).depth in
+    let v = stored Bool-coded (λ b. b) s.raws s.depth p.0.raw (grind only (small, depth, max64)) in
+    let d = shift s.depth one (grind only (small, depth)) in
+    let out : raised (project.check-Nest s) p.0.raw ≡ project.check-Nest (record { raws = v.0; depth = d.0 }) =
+        λ i. record { raws = v.2 i; depth = d.2 i } in
+    (record { raws = v.0; depth = d.0 },
+        advance model.seedbed_python-check-Prefix-coded nest_code _ p.0 (λ p. bind ⦃cα = flags⦄ ⦃cβ = nest_code⦄
+            (store Bool-coded s.raws s.depth p.raw) (λ v. bind ⦃cα = index_code⦄ ⦃cβ = nest_code⦄
+                (UScalar-add {ty = UScalarTy-Usize-con} s.depth one) (λ d. give (record { raws = v; depth = d })))) p.1 ∙
+        advance flags nest_code _ v.0 (λ v. bind ⦃cα = index_code⦄ ⦃cβ = nest_code⦄
+            (UScalar-add {ty = UScalarTy-Usize-con} s.depth one) (λ d. give (record { raws = v; depth = d }))) v.1 ∙
+        advance index_code nest_code _ d.0 (λ d. give (record { raws = v.0; depth = d })) d.1,
+        h.2 ∙ (λ i. raised (state i) (p.2 i).raw) ∙ out)
+
+abbrev pub Leave : Shown → Shown → Type 0
+Leave old new = (s : Nest) → old ≡ project.check-Nest s → Returns nest_code project.check-Nest (leave_string s) new
+
+abbrev lowered : Shown → Shown
+lowered old = record { raws = old.raws; depth = old.depth - 1 }
+
+pub nest_leave_model : (old new : Shown) →
+    (((0 < old.depth) × (new ≡ lowered old)) ⊎ ((¬ (0 < old.depth)) × (new ≡ old))) → Leave old new
+nest_leave_model old new h s state =
+    let P = Nat-Ltᵖ 0 (count s.depth) in
+    let d = Nat-dec_lt 0 (count s.depth) in
+    let codes = Aeneas-Std-Result-coded ⦃cα = nest_code⦄ in
+    let pop = bind ⦃cα = index_code⦄ ⦃cβ = nest_code⦄ (UScalar-sub {ty = UScalarTy-Usize-con} s.depth one)
+        (λ d. give (record { raws = s.raws; depth = d })) in
+    let depth : old.depth ≡ count s.depth = λ i. (state i).depth in
+    elim h [
+      | inl a ↦
+          let positive : 0 < count s.depth = subst (λ k. 0 < k) depth a.0 in
+          let k = difference s.depth one (grind only positive) in
+          let out : lowered (project.check-Nest s) ≡ project.check-Nest (record { raws = s.raws; depth = k.0 }) =
+              λ i. record { raws = vector Bool-coded (λ b. b) s.raws; depth = k.2 i } in
+          (record { raws = s.raws; depth = k.0 },
+              ite-eq_left P d (to_lt 0 (count s.depth) positive) (Run nest_code) codes pop (give s) ∙
+              advance index_code nest_code _ k.0 (λ d. give (record { raws = s.raws; depth = d })) k.1,
+              a.1 ∙ ap lowered state ∙ out)
+      | inr a ↦ (s, ite-eq_right P d (λ p. a.0 (subst (λ k. 0 < k) (sym depth) (from_lt 0 (count s.depth) p)))
+          (Run nest_code) codes pop (give s), a.1 ∙ state)
+    ]
+
+abbrev Top : Shown → Type 0
+Top nest = (0 < nest.depth) × (nest.depth ≤ length nest.raws) × (get_elem? nest.raws (nest.depth - 1) ≡ Some true)
+
+abbrev inside : Bool → Option Bool → Bool
+inside d (Some b) = b
+inside d None = d
+
+top_test : (s : Nest) → Test (top_is_raw s) (Top (project.check-Nest s))
+top_test s =
+    let n = Vec-len ⦃cα = Bool-coded⦄ s.raws in
+    let size = vector_size Bool-coded (λ b. b) s.raws in
+    let d = count s.depth in
+    let xs = (project.check-Nest s).raws in
+    let Last = get_elem? xs (d - 1) ≡ Some true in
+    recast (λ h. (h.0, (subst (λ k. d ≤ k) (sym size) h.1.0), h.1.1),
+        λ h. (h.0, (subst (λ k. d ≤ k) size h.1, h.2)))
+      (if_both (Nat-Ltᵖ 0 d) (Nat-dec_lt 0 d) {A = 0 < d} (from_lt 0 d, to_lt 0 d) {Q = (d ≤ count n) × Last} (λ positive.
+        if_both (Nat-Leᵖ d (count n)) (Nat-dec_le d (count n)) {A = d ≤ count n} (at_most d (count n)) {Q = Last} (λ fits.
+          let k = difference s.depth one (grind only positive) in
+          let x = vector_item Bool-coded (λ b. b) s.raws k.0 (grind only (positive, fits, size, k.2)) in
+          let found : get_elem? xs (d - 1) ≡ Some x.0 = ap (get_elem? xs) k.2 ∙ x.2 in
+          after index_code _ k.0 (access Bool-coded s.raws) k.1
+            (x.0, x.1, (λ e. found ∙ ap Some e, λ e. ap (inside false) (sym found ∙ e))))))
+
+abbrev pub TopIs : Shown → Bool → Type 0
+TopIs nest out = (s : Nest) → nest ≡ project.check-Nest s → top_is_raw s ≡ flag out
+
+pub nest_top_model : (nest : Shown) (out : Bool) → ((out ≡ true) ↔ Top nest) → TopIs nest out
+nest_top_model nest out h s state =
+    let r = settle (top_test s) out (subst (λ P. (out ≡ true) ↔ P) (ap Top state) h) in
+    r.1 ∙ ap flag (sym r.2)
+
+abbrev pub Middle : List ℕ → rt.token-Token → Shown → Verdict → Type 0
+Middle xs tok nest out = (src : Bytes) (t : model.Token) (s : Nest) → xs ≡ source src → tok ≡ project.token-Token t →
+    nest ≡ project.check-Nest s → Returns (code unit) verdict (middle_escapes src t s) out
+
+pub middle_escapes_model : (xs : List ℕ) (tok : rt.token-Token) (nest : Shown) (out : Verdict) → (b : Bool) × TopIs nest b ×
+    (((b ≡ true) × (out ≡ Ok tt)) ⊎ ((b ≡ false) × (s : rt.check-Scan) ×
+        Scanned xs tok.range.start tok.range.end false s × Result s out)) → Middle xs tok nest out
+middle_escapes_model xs tok nest out h src t s text token state =
+    let fine = returned ⦃cα = code unit⦄ (success Unit-unit) in
+    let scan = bind ⦃cα = model.seedbed_python-check-Scan-coded⦄ ⦃cβ = code unit⦄
+        (scan_escapes src t.range.start t.range.end false) scan_result in
+    let choose = λ (b : Bool). when (code unit) b fine scan in
+    let into = advance Bool-coded (code unit) _ h.0 choose (h.1 s state) in
+    elim h.2 [
+      | inl a ↦ (success Unit-unit, into ∙ ap choose a.0, a.1)
+      | inr a ↦
+          let v = a.2 src t.range.start t.range.end text (λ i. (token i).range.start) (λ i. (token i).range.end) in
+          let w = a.3 v.0 v.2 in
+          (w.0, into ∙ ap choose a.0 ∙
+              advance model.seedbed_python-check-Scan-coded (code unit) _ v.0 scan_result v.1 ∙ w.1, w.2)
+    ]
+
+abbrev Pair : Type 0
+Pair = Returned (PUnit {0}) model.ParseError × Nest
+
+abbrev pub pair : Coded Pair
+pair = Prod-coded (Returned (PUnit {0}) model.ParseError) ⦃cα = code unit⦄ Nest ⦃cβ = nest_code⦄
+
+abbrev pub both_shown : Pair → Verdict × Shown
+both_shown p = (verdict p.0, project.check-Nest p.1)
+
+abbrev Op : Type 0
+Op = Run pair
+
+abbrev choose : Run Bool-coded → Op → Op → Op
+choose m x y = bind ⦃cα = Bool-coded⦄ ⦃cβ = pair⦄ m (λ b. when pair b x y)
+
+on : (m : Run Bool-coded) (x y : Op) → m ≡ flag true → choose m x y ≡ x
+on m x y eq = advance Bool-coded pair m true (λ b. when pair b x y) eq
+
+off : (m : Run Bool-coded) (x y : Op) → m ≡ flag false → choose m x y ≡ y
+off m x y eq = advance Bool-coded pair m false (λ b. when pair b x y) eq
+
+pub data Role : Type 0 where
+  Whole : Role
+  Start : Role
+  End : Role
+  Part : Role
+  Other : Role
+
+abbrev pub role : rt.token-TokenKind → Role
+role rt.token-TokenKind.String = Whole
+role rt.token-TokenKind.FstringStart = Start
+role rt.token-TokenKind.TstringStart = Start
+role rt.token-TokenKind.FstringEnd = End
+role rt.token-TokenKind.TstringEnd = End
+role rt.token-TokenKind.FstringMiddle = Part
+role rt.token-TokenKind.TstringMiddle = Part
+role _ = Other
+
+pub role_other : (k : rt.token-TokenKind) → ¬ (k ≡ rt.token-TokenKind.String) →
+    ¬ (k ≡ rt.token-TokenKind.FstringStart) →
+    ¬ (k ≡ rt.token-TokenKind.TstringStart) →
+    ¬ (k ≡ rt.token-TokenKind.FstringEnd) →
+    ¬ (k ≡ rt.token-TokenKind.TstringEnd) →
+    ¬ (k ≡ rt.token-TokenKind.FstringMiddle) →
+    ¬ (k ≡ rt.token-TokenKind.TstringMiddle) → role k ≡ Other
+role_other rt.token-TokenKind.String f _ _ _ _ _ _ = absurd (f refl)
+role_other rt.token-TokenKind.FstringStart _ f _ _ _ _ _ = absurd (f refl)
+role_other rt.token-TokenKind.TstringStart _ _ f _ _ _ _ = absurd (f refl)
+role_other rt.token-TokenKind.FstringEnd _ _ _ f _ _ _ = absurd (f refl)
+role_other rt.token-TokenKind.TstringEnd _ _ _ _ f _ _ = absurd (f refl)
+role_other rt.token-TokenKind.FstringMiddle _ _ _ _ _ f _ = absurd (f refl)
+role_other rt.token-TokenKind.TstringMiddle _ _ _ _ _ _ f = absurd (f refl)
+role_other _ _ _ _ _ _ _ _ = refl
+
+mod _ (src : Bytes) (s : Nest) (r : model.TextRange) where
+  abbrev token : model.TokenKind → model.Token
+  token k = record { kind = k; range = r }
+
+  abbrev with_nest : Returned (PUnit {0}) model.ParseError → Op
+  with_nest v = returned ⦃cα = pair⦄ (v, s)
+
+  abbrev fine : Nest → Op
+  fine n = returned ⦃cα = pair⦄ (success Unit-unit, n)
+
+  abbrev act : model.TokenKind → Role → Op
+  act k Whole = bind ⦃cα = code unit⦄ ⦃cβ = pair⦄ (string_escapes src (token k)) with_nest
+  act k Start = bind ⦃cα = nest_code⦄ ⦃cβ = pair⦄ (enter_string src (token k) s) fine
+  act k End = bind ⦃cα = nest_code⦄ ⦃cβ = pair⦄ (leave_string s) fine
+  act k Part = bind ⦃cα = code unit⦄ ⦃cβ = pair⦄ (middle_escapes src (token k) s) with_nest
+  act k Other = fine s
+
+  mod _ (k : model.TokenKind) where
+    abbrev is : model.TokenKind → Run Bool-coded
+    is = same k
+
+    abbrev l6 : Op
+    l6 = choose (is model.TokenKind-tstring_middle-con) (act k Part) (act k Other)
+
+    abbrev l5 : Op
+    l5 = choose (is model.TokenKind-fstring_middle-con) (act k Part) l6
+
+    abbrev l4 : Op
+    l4 = choose (is model.TokenKind-tstring_end-con) (act k End) l5
+
+    abbrev l3 : Op
+    l3 = choose (is model.TokenKind-fstring_end-con) (act k End) l4
+
+    abbrev l2 : Op
+    l2 = choose (is model.TokenKind-tstring_start-con) (act k Start) l3
+
+    abbrev l1 : Op
+    l1 = choose (is model.TokenKind-fstring_start-con) (act k Start) l2
+
+    s0 : is model.TokenKind-String-con ≡ flag false → escape_token src (token k) s ≡ l1
+    s0 = off (is model.TokenKind-String-con) (act k Whole) l1
+
+    s1 : is model.TokenKind-fstring_start-con ≡ flag false → l1 ≡ l2
+    s1 = off (is model.TokenKind-fstring_start-con) (act k Start) l2
+
+    s2 : is model.TokenKind-tstring_start-con ≡ flag false → l2 ≡ l3
+    s2 = off (is model.TokenKind-tstring_start-con) (act k Start) l3
+
+    s3 : is model.TokenKind-fstring_end-con ≡ flag false → l3 ≡ l4
+    s3 = off (is model.TokenKind-fstring_end-con) (act k End) l4
+
+    s4 : is model.TokenKind-tstring_end-con ≡ flag false → l4 ≡ l5
+    s4 = off (is model.TokenKind-tstring_end-con) (act k End) l5
+
+    s5 : is model.TokenKind-fstring_middle-con ≡ flag false → l5 ≡ l6
+    s5 = off (is model.TokenKind-fstring_middle-con) (act k Part) l6
+
+    s6 : is model.TokenKind-tstring_middle-con ≡ flag false → l6 ≡ act k Other
+    s6 = off (is model.TokenKind-tstring_middle-con) (act k Part) (act k Other)
+
+  by_role : (k : model.TokenKind) → escape_token src (token k) s ≡ act k (role (project.token-TokenKind k))
+  unfolding ml.Init.Prelude.get_num_bits
+  by_role model.TokenKind-String-con =
+      let k = model.TokenKind-String-con in on (is k k) (act k Whole) (l1 k) refl
+  by_role model.TokenKind-fstring_start-con =
+      let k = model.TokenKind-fstring_start-con in s0 k refl ∙ on (is k k) (act k Start) (l2 k) refl
+  by_role model.TokenKind-tstring_start-con =
+      let k = model.TokenKind-tstring_start-con in s0 k refl ∙ s1 k refl ∙ on (is k k) (act k Start) (l3 k) refl
+  by_role model.TokenKind-fstring_end-con =
+      let k = model.TokenKind-fstring_end-con in
+      s0 k refl ∙ s1 k refl ∙ s2 k refl ∙ on (is k k) (act k End) (l4 k) refl
+  by_role model.TokenKind-tstring_end-con =
+      let k = model.TokenKind-tstring_end-con in
+      s0 k refl ∙ s1 k refl ∙ s2 k refl ∙ s3 k refl ∙ on (is k k) (act k End) (l5 k) refl
+  by_role model.TokenKind-fstring_middle-con =
+      let k = model.TokenKind-fstring_middle-con in
+      s0 k refl ∙ s1 k refl ∙ s2 k refl ∙ s3 k refl ∙ s4 k refl ∙ on (is k k) (act k Part) (l6 k) refl
+  by_role model.TokenKind-tstring_middle-con =
+      let k = model.TokenKind-tstring_middle-con in
+      s0 k refl ∙ s1 k refl ∙ s2 k refl ∙ s3 k refl ∙ s4 k refl ∙ s5 k refl ∙
+          on (is k k) (act k Part) (act k Other) refl
+  by_role k = s0 k refl ∙ s1 k refl ∙ s2 k refl ∙ s3 k refl ∙ s4 k refl ∙ s5 k refl ∙ s6 k refl
+
+abbrev Cases : List ℕ → rt.token-Token → Shown → Shown → Verdict → Type 0
+Cases xs tok old new out = ((role tok.kind ≡ Whole) × Strung xs tok out × (new ≡ old)) ⊎
+    ((role tok.kind ≡ Start) × Enter xs tok old new × (out ≡ Ok tt)) ⊎
+    ((role tok.kind ≡ End) × Leave old new × (out ≡ Ok tt)) ⊎
+    ((role tok.kind ≡ Part) × Middle xs tok old out × (new ≡ old)) ⊎
+    ((role tok.kind ≡ Other) × (new ≡ old) × (out ≡ Ok tt))
+
+abbrev pub Token : List ℕ → rt.token-Token → Shown → Shown → Verdict → Type 0
+Token xs tok old new out = (src : Bytes) (t : model.Token) (s : Nest) → xs ≡ source src → tok ≡ project.token-Token t →
+    old ≡ project.check-Nest s → Returns pair both_shown (escape_token src t s) (out, new)
+
+pub escape_token_model : (xs : List ℕ) (tok : rt.token-Token) (old new : Shown) (out : Verdict) →
+    Cases xs tok old new out → Token xs tok old new out
+escape_token_model xs tok old new out h src t s text token state =
+    let kind = λ (r : Role) (eq : role tok.kind ≡ r). by_role src s t.range t.kind ∙
+        ap (act src s t.range t.kind) ((λ i. role (sym token i).kind) ∙ eq) in
+    elim h [
+      | inl a ↦
+          let r = a.1 src t text token in
+          ((r.0, s), kind Whole a.0 ∙ advance (code unit) pair _ r.0 (with_nest src s t.range) r.1,
+              λ i. (r.2 i, (a.2 ∙ state) i))
+      | inr (inl a) ↦
+          let r = a.1 src t s text token state in
+          ((success Unit-unit, r.0), kind Start a.0 ∙ advance nest_code pair _ r.0 (fine src s t.range) r.1,
+              λ i. (a.2 i, r.2 i))
+      | inr (inr (inl a)) ↦
+          let r = a.1 s state in
+          ((success Unit-unit, r.0), kind End a.0 ∙ advance nest_code pair _ r.0 (fine src s t.range) r.1,
+              λ i. (a.2 i, r.2 i))
+      | inr (inr (inr (inl a))) ↦
+          let r = a.1 src t s text token state in
+          ((r.0, s), kind Part a.0 ∙ advance (code unit) pair _ r.0 (with_nest src s t.range) r.1,
+              λ i. (r.2 i, (a.2 ∙ state) i))
+      | inr (inr (inr (inr a))) ↦ ((success Unit-unit, s), kind Other a.0, λ i. (a.2 i, (a.1 ∙ state) i))
+    ]

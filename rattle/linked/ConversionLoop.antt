@@ -49,7 +49,7 @@ abbrev missing : Bytes → Check
 missing src = bind ⦃cα = model.ParseError-coded⦄ ⦃cβ = code unit⦄ (refuse (Slice-len ⦃cα = byte_code⦄ src))
     (λ e. returned ⦃cα = code unit⦄ (failure e))
 
-abbrev final : Bytes → State → Check
+abbrev pub final : Bytes → State → Check
 final src s = when (code unit) s.waiting (missing src) pass
 
 unroll : walk.Unrolled state show conversion_step check_conversions_loop final start
@@ -71,7 +71,7 @@ pub more_conversion : (xs : List ℕ) (ts : Stream) (i : ℕ) (v : Shown) (k : �
     Read xs ts i v (Ok w) → k ≡ i + 1 → Walk xs ts k w
 more_conversion = walk.more state show conversion_step check_conversions_loop final start unroll
 
-abbrev answer : List ℕ → Shown → Verdict
+abbrev pub answer : List ℕ → Shown → Verdict
 answer xs v = cond v.waiting (Err (rt.error-ParseError.InvalidSyntax (length xs))) (Ok tt)
 
 chosen : (src : Bytes) (b : Bool) → Returns (code unit) verdict (when (code unit) b (missing src) pass)
@@ -81,7 +81,7 @@ chosen src true = (failure (model.ParseError-invalid_syntax-con (Slice-len ⦃c�
     ap (λ n. Err (rt.error-ParseError.InvalidSyntax n)) (ap length (raw_bytes src) ∙ slice_size byte_code byte src))
 chosen src false = (success Unit-unit, refl, refl)
 
-ended : (src : Bytes) (s : State) → Returns (code unit) verdict (final src s) (answer (raw src) (show s))
+pub ended : (src : Bytes) (s : State) → Returns (code unit) verdict (final src s) (answer (raw src) (show s))
 ended src s = chosen src s.waiting
 
 abbrev Ending : List ℕ → Stream → Verdict → ℕ → Shown → Type 0

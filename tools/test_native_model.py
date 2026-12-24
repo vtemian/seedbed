@@ -630,6 +630,76 @@ class ImplementationLinks(unittest.TestCase):
             for goal in ("loop-index-init", "loop-index-preserved", f"returns-in_err-{state}-clause-model"):
                 self.assertEqual(1, proof.count(f"\ncheck-{name}-{goal} known ="))
 
+    def test_escape_and_digit_checks_cover_every_return_once(self):
+        for path in ("src/check.rt", "src/token.rt", "proofs/Invariants.antt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        original = (native_model.link.RATTLE / "proofs/Lib.antt").read_text()
+        needs = "from Rattle.seedbed_python.crate.needs use\n"
+        scans = original[original.index("pub check-scan_digits-loop-pos-init"):original.index("pub lexer-open-returns")]
+        self.lib.write_text(needs + scans)
+        check = native_model.native_check
+        for step in (check.digit_step, check.digit_loop, check.escape_leaves, check.escape_steps,
+                     check.string_scans, check.nest_steps, check.escape_loop):
+            step(self.root, native_model.paths)
+        path = self.root / "proofs/Invariants.antt"
+        path.write_text(path.read_text().replace(
+            "now.nest.depth ≤ now.index;", "now.nest.depth ≤ now.index × (now.bang.waiting ≡ false));", 1))
+        check.stream_loop(self.root, native_model.paths)
+        source = (self.root / "src/check.rt").read_text()
+        invariants = (self.root / "proofs/Invariants.antt").read_text()
+        proof = self.lib.read_text()
+        for contract in ("digitloop.Finished source.now tokens.now", "escapeloop.Finished source.now tokens.now",
+                         "neststeps.Token source.now tok nest.old nest.new", "stringescapes.Strung source.now tok",
+                         "escapestep.Step source.now at end bytes", "hexloop.HexRun source.now from end count"):
+            self.assertEqual(1, source.count(f"ensures model {{ {contract} result }}"))
+        for walk in ("WalkDigits", "WalkLimits", "WalkHex", "WalkClose", "WalkScan", "WalkNest"):
+            self.assertEqual(2, invariants.count(walk))
+        for branch in check.escape_cases():
+            self.assertEqual(1, proof.count(f"\ncheck-escape_step-returns{branch}-clause-model known ="))
+        self.assertEqual(2, proof.count("elim miss.matches!in_default.is ["))
+        self.assertEqual(1, source.count("ensures model { streamloop.Finished source.now tokens.now result }"))
+        for branch in ("run", "bang", "escape_token", "int_digits_step"):
+            self.assertEqual(1, proof.count(f"\ncheck-check_stream-returns-in_err-{branch}-clause-model known ="))
+        self.assertIn("role_other known.args.tok.kind", proof)
+
+    def test_token_checks_run_in_order_after_the_stream_refuses(self):
+        self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
+        (self.root / "src/check.rt").write_text((native_model.link.RATTLE / "src/check.rt").read_text())
+        native_model.native_check.token_pass(self.root, native_model.paths)
+        proof = self.lib.read_text()
+        self.assertIn("ensures exact { checkchain.Checked source.now tokens.now result }",
+                      (self.root / "src/check.rt").read_text())
+        last = proof[proof.index("\ncheck-check_tokens-returns-clause-exact known ="):]
+        places = [last.index(f"known.{name}.ensures.model") for name in
+                  ("check_stream", "check_mixed_bytes", "check_conversions", "check_escapes", "check_int_digits")]
+        self.assertEqual(sorted(places), places)
+
+    def test_future_import_checks_follow_the_module_prefix(self):
+        for path in ("src/check.rt", "proofs/Invariants.antt"):
+            (self.root / path).write_text((native_model.link.RATTLE / path).read_text())
+        original = (self.root / "src/check.rt").read_text()
+        self.lib.write_text("from Rattle.seedbed_python.crate.needs use\n")
+        check = native_model.native_check
+        for step in (check.tree_views, check.alias_checks, check.future_step, check.future_scan):
+            step(self.root, native_model.paths)
+        source = (self.root / "src/check.rt").read_text()
+        self.assertEqual(port_runtime.erase("check", original).split(), port_runtime.erase("check", source).split())
+        for contract in ("model { futurewords.FromFuture source.now «module» level result }",
+                         "model { treereads.Prefixed arena.now body result }",
+                         "model { aliasloop.Aliases source.now arena.now names result }",
+                         "model { futurescan.Scanned source.now arena.now body from result }",
+                         "exact { futurescan.Future source.now arena.now result }"):
+            self.assertEqual(1, source.count(f"ensures {contract}"))
+        invariants = (self.root / "proofs/Invariants.antt").read_text()
+        self.assertEqual(2, invariants.count("WalkAliases"))
+        self.assertEqual(2, invariants.count("WalkFuture"))
+        proof = self.lib.read_text()
+        for goal in ("check_aliases-returns-in_err-check_alias-clause-model",
+                     "future_import_step-returns-then-not-is_future_module-clause-model",
+                     "scan_future_imports-loop-more-preserved", "scan_future_imports-returns-in_err-more-clause-model",
+                     "check_future_imports-returns-clause-exact"):
+            self.assertEqual(1, proof.count(f"\ncheck-{goal} known ="))
+
     def test_lambda_parameters_descend_before_trying_the_alternatives_in_order(self):
         path = "src/parser/lambda.rt"
         original = (native_model.link.RATTLE / path).read_text()
