@@ -44,30 +44,30 @@ theorem export_keyword_spec (src : reader.Input) (mode : token.Mode) (q : full.R
 
 def HeadPost (log : trace.Trace) (kw marker ns : token.Token)
     (r : core.result.Result Unit error.ParseError) (out : trace.Trace) : Prop :=
-  (r = .Err .TooLarge ∧ out.Valid ∧ log.tokens <+: out.tokens ∧ Usize.max ≤ out.slots.val.length) ∨
-  (r = .Ok () ∧ out.Valid ∧ out.tokens = log.tokens ++ [kw, marker, ns])
+  (r = .Err .TooLarge ∧ out.Valid ∧ log.entries <+: out.entries ∧ Usize.max ≤ out.slots.val.length) ∨
+  (r = .Ok () ∧ out.Valid ∧ out.entries = log.entries ++ [trace.blank kw, trace.blank marker, trace.blank ns])
 
 theorem push_head_spec (log : trace.Trace) (kw marker ns : token.Token) (h : log.Valid) :
     push_head log kw marker ns ⦃ r out => HeadPost log kw marker ns r out ⦄ := by
   unfold push_head
-  step with trace.Trace.trace_push_spec log kw h as ⟨r, first, hf⟩
+  step with trace.Trace.push_entries log kw h as ⟨r, first, hf⟩
   rcases hf with ⟨rfl, heq, hmax⟩ | ⟨rfl, h₁, _, ht₁⟩
   · subst first
     simp [core.result.Result.Insts.CoreOpsTry.branch,
       core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
     exact Or.inl ⟨rfl, h, by simp, hmax ▸ (show log.live.val ≤ log.slots.val.length from h)⟩
   simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-  step with trace.Trace.trace_push_spec first marker h₁ as ⟨r, second, hs⟩
+  step with trace.Trace.push_entries first marker h₁ as ⟨r, second, hs⟩
   rcases hs with ⟨rfl, heq, hmax⟩ | ⟨rfl, h₂, _, ht₂⟩
   · subst second
     simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
-    exact Or.inl ⟨rfl, h₁, ⟨[kw], ht₁.symm⟩,
+    exact Or.inl ⟨rfl, h₁, ⟨[trace.blank kw], ht₁.symm⟩,
       hmax ▸ (show first.live.val ≤ first.slots.val.length from h₁)⟩
   simp only [Std.bind_ok]
-  apply WP.spec_mono (trace.Trace.trace_push_spec second ns h₂)
+  apply WP.spec_mono (trace.Trace.push_entries second ns h₂)
   rintro ⟨r, out⟩ (⟨rfl, heq, hmax⟩ | ⟨rfl, h₃, _, ht₃⟩)
   · subst out
-    exact Or.inl ⟨rfl, h₂, ⟨[kw, marker], by simp [ht₂, ht₁]⟩,
+    exact Or.inl ⟨rfl, h₂, ⟨[trace.blank kw, trace.blank marker], by simp [ht₂, ht₁]⟩,
       hmax ▸ (show second.live.val ≤ second.slots.val.length from h₂)⟩
   · exact Or.inr ⟨rfl, h₃, by simp [ht₃, ht₂, ht₁]⟩
 
