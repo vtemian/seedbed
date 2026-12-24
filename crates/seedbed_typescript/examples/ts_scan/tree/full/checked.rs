@@ -18,7 +18,7 @@ use seedbed_typescript::full::checked::{
 };
 use seedbed_typescript::{Mode, Span};
 
-const CHECKS: [(&str, usize); 88] = [
+const CHECKS: [(&str, usize); 137] = [
     ("control_flow.unbound_break", UNBOUND_BREAK),
     ("control_flow.unbound_continue", UNBOUND_CONTINUE),
     ("control_flow.cross_function", CROSS_FUNCTION),
@@ -86,12 +86,49 @@ const CHECKS: [(&str, usize); 88] = [
     ("method_check.generator_name", 109),
     ("generator_check.ambient", 110),
     ("generator_check.missing_body", 111),
+    ("heritage_check.repeat_extends", 112),
+    ("heritage_check.late_extends", 113),
+    ("heritage_check.repeat_implements", 114),
+    ("heritage_check.interface_implements", 115),
+    ("heritage_check.multiple_bases", 116),
+    ("heritage_check.empty", 117),
+    ("heritage_check.trailing_comma", 118),
+    ("heritage_check.implements_name", 119),
+    ("heritage_check.extends_name", 120),
+    ("heritage_check.invalid_import", 121),
+    ("decorator_check.placement", 132),
+    ("decorator_check.overload", 133),
+    ("decorator_check.export_sides", 134),
+    ("decorator_check.expression", 135),
+    ("generic_parameter.required", 171),
+    ("generic_parameter.constraint", 172),
+    ("generic_parameter.reserved", 173),
+    ("generic_parameter.duplicate", 174),
+    ("generic_parameter.modifier", 175),
+    ("generic_parameter.variance", 176),
+    ("generic_parameter.constant", 177),
+    ("generic_parameter.repeated", 178),
+    ("generic_parameter.order", 179),
+    ("reserved_type_name.class", 180),
+    ("reserved_type_name.enum", 181),
+    ("reserved_type_name.interface", 182),
+    ("reserved_type_name.alias", 183),
+    ("angle_list.empty_parameters", 184),
+    ("angle_list.empty_arguments", 185),
+    ("angle_list.trailing_arguments", 186),
     ("tuple_check.required", TUPLE_REQUIRED),
     ("tuple_check.repeated_rest", TUPLE_REPEATED_REST),
     ("tuple_check.optional_after_rest", TUPLE_OPTIONAL_AFTER_REST),
     ("tuple_check.optional_rest", TUPLE_OPTIONAL_REST),
     ("tuple_check.trailing_optional", TUPLE_TRAILING_OPTIONAL),
     ("tuple_check.misplaced_rest", TUPLE_MISPLACED_REST),
+    ("type_context.mapped_member", 193),
+    ("type_context.mapped_property", 194),
+    ("type_context.infer", 195),
+    ("predicate_check.placement", 196),
+    ("predicate_check.rest", 197),
+    ("predicate_check.binding", 198),
+    ("predicate_check.missing", 199),
     ("index_check.modifier", 200),
     ("index_check.arity", 201),
     ("index_check.trailing_comma", 202),
@@ -101,6 +138,18 @@ const CHECKS: [(&str, usize); 88] = [
     ("index_check.initializer", 206),
     ("index_check.untyped", 207),
     ("index_check.result", 208),
+    ("type_operator_check.readonly", 209),
+    ("type_operator_check.symbol", 210),
+    ("type_operator_check.binding", 211),
+    ("type_operator_check.variable", 212),
+    ("type_operator_check.constant", 213),
+    ("type_operator_check.class_property", 214),
+    ("type_operator_check.property", 215),
+    ("type_operator_check.placement", 216),
+    ("jsdoc_type_check.documentation_only", 324),
+    ("jsdoc_type_check.prefix", 325),
+    ("jsdoc_type_check.postfix", 326),
+    ("jsdoc_type_check.dotted_arguments", 327),
     ("enum_member_check.private_name", ENUM_MEMBER_PRIVATE_NAME),
     ("duplicate_jsx_attribute.repeated_name", JSX_REPEATED_NAME),
     ("jsx_check.empty_attribute", JSX_EMPTY_ATTRIBUTE),
@@ -213,6 +262,11 @@ impl Log {
         self.hits.extend(values.ctor);
         self.hits.extend(values.method);
         self.hits.extend(values.generator);
+        self.hits.extend(values.heritage);
+        self.hits.extend(values.decorator);
+        self.hits.extend(values.generic_parameter);
+        self.hits.extend(values.reserved_name);
+        self.hits.extend(values.angles);
         for (priority, span) in [
             (TUPLE_REQUIRED, tuple.required),
             (TUPLE_REPEATED_REST, tuple.repeated),
@@ -225,8 +279,12 @@ impl Log {
                 self.hits.push(Issue { priority, span });
             }
         }
+        self.hits.extend(values.type_context);
+        self.hits.extend(values.predicate);
         self.hits.extend(values.indices.first);
         self.hits.extend(values.indices.second);
+        self.hits.extend(values.type_operator);
+        self.hits.extend(values.jsdoc);
         self.hits.extend(values.dialect);
         let count = self.hits.len() - before;
         if count != 0 {

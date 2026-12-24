@@ -96,6 +96,7 @@ const pairs = [
   ...typeContextCases,
   ...tupleCases,
   ...angleListCases,
+  ['angle_list.empty_arguments', 1099, 'type X = Box<C<>>;', '<>', 'type X = Box<C<T>>;'],
   ...genericCases,
   ...overloadCases,
   ...classPairCases,
@@ -181,6 +182,13 @@ function enumDiagnostics(file, later, suite, suppressed) {
     suppressed ? [] : names, 'TS18024 ranges')
 }
 
+const groupedChecks = new Set([
+  'operator_check', 'tuple_check', 'index_check', 'parameter_check', 'receiver_check',
+  'accessor_check', 'constructor_check', 'method_check', 'generator_check', 'heritage_check',
+  'decorator_check', 'generic_parameter', 'reserved_type_name', 'angle_list', 'type_context',
+  'predicate_check', 'type_operator_check', 'jsdoc_type_check',
+])
+
 function compareGroups({ id, text, range }, { groups, active }) {
   const names = groups.map(([, , hits]) => hits.map(hit => hit[0]))
   if (text === sharedSignature) {
@@ -263,8 +271,7 @@ function compareSample(sample, file, result, reversed, enabled) {
     ])
     assert.deepEqual(active.first, active.all[1])
   }
-  if (enabled.includes(id) &&
-      /^(operator|tuple|index|parameter|receiver|accessor|constructor|method|generator)_check\./.test(id)) {
+  if (enabled.includes(id) && groupedChecks.has(id.split('.')[0])) {
     compareGroups(sample, result)
   }
   if ([17000, 17001].includes(code) && enabled.includes(id)) {

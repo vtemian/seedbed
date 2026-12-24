@@ -150,6 +150,141 @@ export function treeFixtures(only) {
 }
 
 export const checks = new Map([
+  ['type_context.mapped_member', {
+    id: 'type_context.mapped_member', mark: 'type_alias_declaration.alias', code: 7061,
+  }],
+  ['type_context.mapped_property', {
+    id: 'type_context.mapped_property', mark: 'interface_declaration.interface', code: 7061,
+  }],
+  ['type_context.infer', {
+    id: 'type_context.infer', mark: 'type_alias_declaration.alias', code: 1338,
+  }],
+  ['predicate_check.placement', {
+    id: 'predicate_check.placement', mark: 'type_predicate.this', code: 1228,
+  }],
+  ['predicate_check.rest', {
+    id: 'predicate_check.rest', mark: 'type_alias_declaration.alias', code: 1229,
+  }],
+  ['predicate_check.binding', {
+    id: 'predicate_check.binding', mark: 'interface_declaration.interface', code: 1230,
+  }],
+  ['predicate_check.missing', {
+    id: 'predicate_check.missing', mark: 'type_alias_declaration.alias', code: 1225,
+  }],
+  ['type_operator_check.readonly', {
+    id: 'type_operator_check.readonly', mark: 'type_alias_declaration.alias', code: 1354,
+  }],
+  ['type_operator_check.symbol', {
+    id: 'type_operator_check.symbol', mark: 'variable_declaration.binding', code: 1005,
+  }],
+  ['type_operator_check.binding', {
+    id: 'type_operator_check.binding', mark: 'variable_declaration.binding', code: 1333,
+  }],
+  ['type_operator_check.variable', {
+    id: 'type_operator_check.variable', mark: 'variable_declaration.binding', code: 1334,
+  }],
+  ['type_operator_check.constant', {
+    id: 'type_operator_check.constant', mark: 'variable_declaration.binding', code: 1332,
+  }],
+  ['type_operator_check.class_property', {
+    id: 'type_operator_check.class_property', mark: 'class_declaration.class', code: 1331,
+  }],
+  ['type_operator_check.property', {
+    id: 'type_operator_check.property', mark: 'interface_declaration.interface', code: 1330,
+  }],
+  ['type_operator_check.placement', {
+    id: 'type_operator_check.placement', mark: 'type_alias_declaration.alias', code: 1335,
+  }],
+  ['heritage_check.repeat_extends', {
+    id: 'heritage_check.repeat_extends', mark: 'class_declaration.class', code: 1172,
+  }],
+  ['heritage_check.late_extends', {
+    id: 'heritage_check.late_extends', mark: 'class_declaration.class', code: 1173,
+  }],
+  ['heritage_check.repeat_implements', {
+    id: 'heritage_check.repeat_implements', mark: 'class_declaration.class', code: 1175,
+  }],
+  ['heritage_check.interface_implements', {
+    id: 'heritage_check.interface_implements', mark: 'interface_declaration.interface', code: 1176,
+  }],
+  ['heritage_check.multiple_bases', {
+    id: 'heritage_check.multiple_bases', mark: 'class_declaration.class', code: 1174,
+  }],
+  ['heritage_check.empty', {
+    id: 'heritage_check.empty', mark: 'class_declaration.class', code: 1097, zeroWidth: true,
+  }],
+  ['heritage_check.trailing_comma', {
+    id: 'heritage_check.trailing_comma', mark: 'class_declaration.class', code: 1009,
+  }],
+  ['heritage_check.implements_name', {
+    id: 'heritage_check.implements_name', mark: 'class_declaration.class', code: 2500,
+  }],
+  ['heritage_check.extends_name', {
+    id: 'heritage_check.extends_name', mark: 'interface_declaration.interface', code: 2499,
+  }],
+  ['heritage_check.invalid_import', {
+    id: 'heritage_check.invalid_import', mark: 'class_declaration.class', code: 1326,
+  }],
+  ['decorator_check.placement', {
+    id: 'decorator_check.placement', mark: 'decorator.at', code: 1206,
+  }],
+  ['decorator_check.overload', {
+    id: 'decorator_check.overload', mark: 'decorator.at', code: 1249,
+  }],
+  ['decorator_check.export_sides', {
+    id: 'decorator_check.export_sides', mark: 'decorator.at', code: 8038,
+  }],
+  ['decorator_check.expression', {
+    id: 'decorator_check.expression', mark: 'decorator.at', code: 1497,
+  }],
+  ['generic_parameter.required', {
+    id: 'generic_parameter.required', mark: 'type_parameters.list', code: 2706,
+  }],
+  ['generic_parameter.constraint', {
+    id: 'generic_parameter.constraint', mark: 'type_parameters.list', code: 1110,
+  }],
+  ['generic_parameter.reserved', {
+    id: 'generic_parameter.reserved', mark: 'type_parameters.list', code: 2368,
+  }],
+  ['generic_parameter.duplicate', {
+    id: 'generic_parameter.duplicate', mark: 'type_parameters.list', code: 2300,
+  }],
+  ['generic_parameter.modifier', {
+    id: 'generic_parameter.modifier', mark: 'type_parameters.list', code: 1273,
+  }],
+  ['generic_parameter.variance', {
+    id: 'generic_parameter.variance', mark: 'type_parameters.list', code: 1274,
+  }],
+  ['generic_parameter.constant', {
+    id: 'generic_parameter.constant', mark: 'type_parameters.list', code: 1277,
+  }],
+  ['generic_parameter.repeated', {
+    id: 'generic_parameter.repeated', mark: 'type_parameters.list', code: 1030,
+  }],
+  ['generic_parameter.order', {
+    id: 'generic_parameter.order', mark: 'type_parameters.list', code: 1029,
+  }],
+  ['reserved_type_name.class', {
+    id: 'reserved_type_name.class', mark: 'class_declaration.class', code: 2414,
+  }],
+  ['reserved_type_name.enum', {
+    id: 'reserved_type_name.enum', mark: 'enum_declaration.enum', code: 2431,
+  }],
+  ['reserved_type_name.interface', {
+    id: 'reserved_type_name.interface', mark: 'interface_declaration.interface', code: 2427,
+  }],
+  ['reserved_type_name.alias', {
+    id: 'reserved_type_name.alias', mark: 'type_alias_declaration.alias', code: 2457,
+  }],
+  ['angle_list.empty_parameters', {
+    id: 'angle_list.empty_parameters', mark: 'type_parameters.list', code: 1098,
+  }],
+  ['angle_list.empty_arguments', {
+    id: 'angle_list.empty_arguments', mark: 'type_arguments_in_expression.list', code: 1099,
+  }],
+  ['angle_list.trailing_arguments', {
+    id: 'angle_list.trailing_arguments', mark: 'type_arguments_in_expression.list', code: 1009,
+  }],
   ['parameter_check.rest_last', {
     id: 'parameter_check.rest_last', mark: 'function_declaration.ordinary', code: 1014,
   }],
@@ -387,6 +522,18 @@ export const checks = new Map([
   }],
   ['index_check.untyped', { id: 'index_check.untyped', mark: 'index_signature.brackets', code: 1022 }],
   ['index_check.result', { id: 'index_check.result', mark: 'index_signature.brackets', code: 1021 }],
+  ['jsdoc_type_check.documentation_only', {
+    id: 'jsdoc_type_check.documentation_only', mark: 'variable_declaration.binding', code: 8020,
+  }],
+  ['jsdoc_type_check.prefix', {
+    id: 'jsdoc_type_check.prefix', mark: 'variable_declaration.binding', code: 17020,
+  }],
+  ['jsdoc_type_check.postfix', {
+    id: 'jsdoc_type_check.postfix', mark: 'variable_declaration.binding', code: 17019,
+  }],
+  ['jsdoc_type_check.dotted_arguments', {
+    id: 'jsdoc_type_check.dotted_arguments', mark: 'variable_declaration.binding', code: 8020,
+  }],
   ['enum_member_check.private_name', {
     id: 'enum_member_check.private_name', mark: 'enum_member.named', code: 18024,
   }],
