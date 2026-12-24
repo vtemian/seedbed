@@ -1,8 +1,9 @@
-from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌, ◌<◌, Ok, inl, inr
+from RattleGenerated.Prelude use ℕ, Bool, ◌≤◌, ◌<◌, Ok, inl, inr, refl, ◌≡◌
+from native.Bridge use le_prop
 from Rattle.seedbed_typescript.types use parser-Parser as Parser
 from Rattle.seedbed_typescript.specs.Grammar use Step, enter
 from Rattle.seedbed_typescript.specs.Goals use Goal, expression, required, statement, prefix, block
-from Rattle.seedbed_typescript.specs.Replay use Lift, Keep, Clear
+from Rattle.seedbed_typescript.specs.Replay use Lift, Keep, Clear, Transport
 use Rattle.seedbed_typescript.specs.StatementForms as form
 from Rattle.seedbed_typescript.specs.StatementRules use Derive, Nested, opening, append, closing, missing-open,
     missing-close, rejected, stalled, restricted-depth, restricted-body, missing-body, body, expression-error,
@@ -84,13 +85,34 @@ Local cap file a b r =
 abbrev pub Calls : (cap : ℕ) (file : Bool) (a b : Parser) (r : Step) → Local cap file a b r → Goal → Type 0
 Calls cap file a b r d g = (free : a.depth < cap) × Call cap {file = file} (d.2 free) g
 
-pub lift : {lo hi : ℕ} {file : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
-    Lift (statement file a b r) (Calls lo file a b r) (Calls hi file a b r)
-lift {lo} {file = file} {a} {b} {r} h d clear =
+retie : {n lo : ℕ} {f : n < lo → Type 0} → (free : n < lo) → (p : (r : n < lo) × f r) →
+    (x : f free) × p ≡ (free, x)
+retie free p = rw (le_prop free p.0) (p.1, refl)
+
+attach : {n lo hi : ℕ} {old : n < lo → Goal → Type 0} {new : Goal → Type 0} →
+    n < hi → (free : n < lo) → Transport (old free) new →
+    Transport (λ g. (r : n < lo) × old r g) (λ g. n < hi × new g)
+attach {old = old} room-hi free d =
+    ((λ g req. let prior = d.0 g req.1 in ((free, prior.0), prior.1)),
+     λ g p. let x = retie {f = λ r. old r g} free p in
+        let child = d.1 g x.0 in ((room-hi, child.0), rw (child.1, ← x.1) refl))
+
+pub transport : {lo hi : ℕ} {file : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    (d : Local lo file a b r) → Clear r → (u : Local hi file a b r) ×
+    Transport (Calls lo file a b r d) (Calls hi file a b r u)
+transport {lo} {hi} {file = file} {a} {b} {r} h d clear =
     let free = room {cap = lo} {file = file} {a = a} {b = b} clear d.0 in
     let moved = branch {file = file} {a = enter a} {b = child lo b r} {r = r} h clear (d.2 free) in
     ((outcome {file = file} {a = a} {b = b} h clear d.0,
         ((λ k _. derive h clear (d.1.0 k free)), (λ k _. derive h clear (d.1.1 k free)),
          (λ k _. derive h clear (d.1.2 k free)), (λ k _. derive h clear (d.1.3 k free)),
          (λ k _. derive h clear (d.1.4 k free))), λ _. moved.0),
-        λ g req. let prior = moved.1 g req.1 in ((free, prior.0), prior.1))
+        attach {n = a.depth} {lo = lo} {hi = hi}
+            {old = λ r. Call lo {file = file} (d.2 r)} {new = Call hi {file = file} moved.0}
+            (grind only (free, h)) free moved.1)
+
+pub lift : {lo hi : ℕ} {file : Bool} {a b : Parser} {r : Step} → lo ≤ hi →
+    Lift (statement file a b r) (Calls lo file a b r) (Calls hi file a b r)
+lift {file = file} {a} {b} {r} h d clear =
+    let moved = transport {file = file} {a = a} {b = b} {r = r} h d clear in
+    (moved.0, moved.1.0)

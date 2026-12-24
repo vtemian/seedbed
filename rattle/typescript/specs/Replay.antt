@@ -1,4 +1,4 @@
-from RattleGenerated.Prelude use ⊤, Result, Ok, Err, ◌≡◌
+from RattleGenerated.Prelude use ⊤, Result, Ok, Err, refl, ◌≡◌
 from Rattle.seedbed_typescript.types use parser-Diagnostic as Diagnostic
 from Rattle.seedbed_typescript.specs.Goals use Goal
 use Rattle.seedbed_typescript.specs.Goals as goals
@@ -76,6 +76,9 @@ Covers {old} {new} back = (child : Goal) (p : old child) → (q : new child) × 
 
 abbrev pub Transport : (Goal → Type 0) → (Goal → Type 0) → Type 0
 Transport old new = (back : Keep old new) × Covers {old = old} {new = new} back
+
+pub identical : {f : Goal → Type 0} → ((c : Goal) → f c → Ordinary c) → Transport f f
+identical clear = ((λ c req. (req, clear c req)), λ _ req. (req, refl))
 
 abbrev pub Lift : {A B : Type 0} → Goal → (A → Goal → Type 0) → (B → Goal → Type 0) → Type 0
 Lift {A} {B} g old new = (d : A) → Ordinary g → (u : B) × Keep (old d) (new u)
