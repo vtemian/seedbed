@@ -2,9 +2,9 @@ use super::{Frame, Next, Reply, Step, TypeFrame, annotation, cursor, failed, pen
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, NodeId, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -59,7 +59,7 @@ fn child(head: Head, phase: Phase, pos: usize) -> Request {
     }
 }
 
-fn operand(src: &[u8], state: &mut Parser, head: Head, phase: Phase, pos: usize) -> Step {
+fn operand(src: Input<'_>, state: &mut Parser, head: Head, phase: Phase, pos: usize) -> Step {
     if head.q.context.type_probe {
         let t = match scan(src, pos, Goal::TypeDelimiter, state.mode) {
             Ok(t) => t,
@@ -83,7 +83,7 @@ fn separator(phase: Phase) -> TokenKind {
     }
 }
 
-fn arm(src: &[u8], state: &mut Parser, head: Head, phase: Phase, pos: usize) -> Step {
+fn arm(src: Input<'_>, state: &mut Parser, head: Head, phase: Phase, pos: usize) -> Step {
     let t = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -118,7 +118,13 @@ fn emit(state: &mut Parser, head: Head, bound: NodeId, yes: NodeId, no: cursor::
     )
 }
 
-fn after_yes(src: &[u8], state: &mut Parser, head: Head, bound: NodeId, yes: cursor::Read) -> Step {
+fn after_yes(
+    src: Input<'_>,
+    state: &mut Parser,
+    head: Head,
+    bound: NodeId,
+    yes: cursor::Read,
+) -> Step {
     let phase = Phase::No(bound, yes.node.id);
     match arm(src, state, head, phase, yes.stop) {
         Step::Done(Ok(Value::Node(node))) => emit(
@@ -135,7 +141,7 @@ fn after_yes(src: &[u8], state: &mut Parser, head: Head, bound: NodeId, yes: cur
     }
 }
 
-fn after_bound(src: &[u8], state: &mut Parser, head: Head, bound: cursor::Read) -> Step {
+fn after_bound(src: Input<'_>, state: &mut Parser, head: Head, bound: cursor::Read) -> Step {
     let phase = Phase::Yes(bound.node.id);
     match arm(src, state, head, phase, bound.stop) {
         Step::Done(Ok(Value::Node(node))) => after_yes(
@@ -152,7 +158,7 @@ fn after_bound(src: &[u8], state: &mut Parser, head: Head, bound: cursor::Read) 
     }
 }
 
-fn body(src: &[u8], state: &mut Parser, head: Head) -> Step {
+fn body(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     match operand(src, state, head, Phase::Bound, head.q.pos) {
         Step::Done(Ok(Value::Node(node))) => after_bound(
             src,
@@ -168,7 +174,7 @@ fn body(src: &[u8], state: &mut Parser, head: Head) -> Step {
 }
 
 pub(super) fn after_check(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     saved: usize,
     q: Request,
@@ -208,7 +214,13 @@ pub(super) fn after_check(
     body(src, state, head)
 }
 
-fn advance(src: &[u8], state: &mut Parser, head: Head, phase: Phase, item: cursor::Read) -> Step {
+fn advance(
+    src: Input<'_>,
+    state: &mut Parser,
+    head: Head,
+    phase: Phase,
+    item: cursor::Read,
+) -> Step {
     match phase {
         Phase::Bound => after_bound(src, state, head, item),
         Phase::Yes(bound) => after_yes(src, state, head, bound, item),
@@ -217,7 +229,7 @@ fn advance(src: &[u8], state: &mut Parser, head: Head, phase: Phase, item: curso
 }
 
 pub(super) fn resume(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     head: Head,
     phase: Phase,
@@ -238,7 +250,7 @@ pub(super) fn resume(
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter_plain as enter, probe_incremental, resume_plain as resume};
     use crate::full::{Context, Kind, Parsed, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule, TokenKind};
 

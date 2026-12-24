@@ -6,9 +6,9 @@ use super::{
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, NodeId, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
@@ -83,7 +83,13 @@ fn tail(
     }
 }
 
-fn accept(src: &[u8], state: &mut Parser, head: Head, phase: &Phase, value: cursor::Read) -> Step {
+fn accept(
+    src: Input<'_>,
+    state: &mut Parser,
+    head: Head,
+    phase: &Phase,
+    value: cursor::Read,
+) -> Step {
     let stop = value.stop;
     match phase {
         Phase::Constraint => match scan(src, stop, Goal::Normal, state.mode) {
@@ -101,7 +107,7 @@ fn accept(src: &[u8], state: &mut Parser, head: Head, phase: &Phase, value: curs
 }
 
 pub(super) fn finish_type(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     head: Head,
     marker: &(Phase, usize),
@@ -120,7 +126,7 @@ pub(super) fn finish_type(
     }
 }
 
-fn constraint(src: &[u8], state: &mut Parser, head: Head, keyword: Token) -> Step {
+fn constraint(src: Input<'_>, state: &mut Parser, head: Head, keyword: Token) -> Step {
     if invalid_escape(head.q.context, keyword.flags) {
         return failed(ParseError::SyntaxError {
             offset: keyword.span.start,
@@ -149,7 +155,7 @@ fn constraint(src: &[u8], state: &mut Parser, head: Head, keyword: Token) -> Ste
     )
 }
 
-fn bound(src: &[u8], state: &mut Parser, head: Head) -> Step {
+fn bound(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     let stop = head.lead.stop;
     let t = match scan(src, stop, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -162,7 +168,7 @@ fn bound(src: &[u8], state: &mut Parser, head: Head) -> Step {
     }
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
     match read(src, state, q) {
         Ok(lead) => bound(src, state, Head { saved, q, lead }),
@@ -170,7 +176,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
-pub(super) fn finish(src: &[u8], s: &mut Parser, op: Operand, reply: Reply) -> Step {
+pub(super) fn finish(src: Input<'_>, s: &mut Parser, op: Operand, reply: Reply) -> Step {
     let n = match reply {
         Ok(Value::Node(n)) => n,
         Err(StageError::Pending(target)) => return pending(s, op.head.saved, target),
@@ -191,7 +197,9 @@ pub(super) fn finish(src: &[u8], s: &mut Parser, op: Operand, reply: Reply) -> S
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
+    use super::super::{
+        Step, enter_plain as enter, probe_incremental, resume_plain as resume, suspend_declaration,
+    };
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 

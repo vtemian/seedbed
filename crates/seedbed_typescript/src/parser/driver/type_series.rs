@@ -5,8 +5,8 @@ use super::{
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Token, TokenKind};
 
@@ -65,7 +65,7 @@ fn separate(state: &mut Parser, head: Head, op: Token) -> Step {
     request(head, pos, NodeRule::FunctionType, Phase::Function(pos))
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request, level: Level) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request, level: Level) -> Step {
     let token = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -129,7 +129,7 @@ fn another(state: &mut Parser, head: Head, item: cursor::Read, op: Token) -> Ste
     )
 }
 
-fn advance(src: &[u8], state: &mut Parser, head: Head, item: cursor::Read) -> Step {
+fn advance(src: Input<'_>, state: &mut Parser, head: Head, item: cursor::Read) -> Step {
     let token = match scan(src, item.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -145,7 +145,7 @@ fn intersection(level: Level) -> bool {
     matches!(level, Level::Intersection)
 }
 
-fn fallback(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
+fn fallback(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
     if head.list.context.type_probe {
         let token = match scan(src, pos, Goal::TypeDelimiter, state.mode) {
             Ok(t) => t,
@@ -175,7 +175,7 @@ fn fallback(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
     request(head, pos, target, Phase::Member(pos))
 }
 
-fn retry(src: &[u8], state: &mut Parser, head: Head, phase: Phase) -> Step {
+fn retry(src: Input<'_>, state: &mut Parser, head: Head, phase: Phase) -> Step {
     match phase {
         Phase::First => failed(ParseError::Miss),
         Phase::Function(pos) => request(
@@ -189,7 +189,13 @@ fn retry(src: &[u8], state: &mut Parser, head: Head, phase: Phase) -> Step {
     }
 }
 
-fn accept(src: &[u8], state: &mut Parser, head: Head, phase: Phase, item: cursor::Read) -> Step {
+fn accept(
+    src: Input<'_>,
+    state: &mut Parser,
+    head: Head,
+    phase: Phase,
+    item: cursor::Read,
+) -> Step {
     if head.list.context.type_probe {
         return advance(src, state, head, item);
     }
@@ -202,7 +208,7 @@ fn accept(src: &[u8], state: &mut Parser, head: Head, phase: Phase, item: cursor
 }
 
 pub(super) fn resume(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     head: Head,
     phase: Phase,
@@ -221,7 +227,9 @@ pub(super) fn resume(
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
+    use super::super::{
+        Step, enter_plain as enter, probe_incremental, resume_plain as resume, suspend_declaration,
+    };
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 

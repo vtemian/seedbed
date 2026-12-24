@@ -2,9 +2,9 @@ use super::{Frame, Next, Reply, Step, TypeFrame, annotation, cursor, failed, pen
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, Parser, Request, TypeOperator};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -77,7 +77,7 @@ pub(super) fn after_operand(state: &mut Parser, head: Head, reply: Reply) -> Ste
     }
 }
 
-fn operand(src: &[u8], state: &mut Parser, head: Head, child: Request) -> Step {
+fn operand(src: Input<'_>, state: &mut Parser, head: Head, child: Request) -> Step {
     if child.context.type_probe {
         let next = match scan(src, child.pos, Goal::TypeDelimiter, state.mode) {
             Ok(t) => t,
@@ -104,7 +104,7 @@ fn operand(src: &[u8], state: &mut Parser, head: Head, child: Request) -> Step {
     )
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
     let item = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -139,7 +139,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter_plain as enter, probe_incremental, resume_plain as resume};
     use crate::full::{Context, Kind, Parser, Request, StageError, TypeOperator, Value};
     use crate::{Mode, NodeRule, ParseError, Rule};
 

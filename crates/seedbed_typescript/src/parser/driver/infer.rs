@@ -5,9 +5,9 @@ use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Kind, Node, NodeId, Parsed, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
@@ -66,7 +66,7 @@ fn outer_question(ctx: Context, kind: TokenKind) -> bool {
     ctx.allow_conditional_type && kind == TokenKind::Question
 }
 
-fn finish(src: &[u8], state: &mut Parser, head: Head, value: cursor::Read) -> Step {
+fn finish(src: Input<'_>, state: &mut Parser, head: Head, value: cursor::Read) -> Step {
     let next = match scan(src, value.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -90,7 +90,7 @@ fn operand(q: Request) -> Request {
     }
 }
 
-fn target(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
+fn target(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
     let q = Request { pos, ..head.q };
     if q.context.type_probe {
         let t = match scan(src, pos, Goal::TypeDelimiter, state.mode) {
@@ -119,7 +119,7 @@ fn target(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
     )
 }
 
-fn bound(src: &[u8], state: &mut Parser, head: Head, kw: Token) -> Step {
+fn bound(src: Input<'_>, state: &mut Parser, head: Head, kw: Token) -> Step {
     if invalid_escape(head.q.context, kw.flags) {
         return failed(ParseError::SyntaxError {
             offset: kw.span.start,
@@ -132,14 +132,14 @@ fn bound(src: &[u8], state: &mut Parser, head: Head, kw: Token) -> Step {
     target(src, state, head, pos)
 }
 
-fn question(src: &[u8], mode: Mode, pos: usize) -> bool {
+fn question(src: Input<'_>, mode: Mode, pos: usize) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t.kind == TokenKind::Question,
         Err(_) => false,
     }
 }
 
-fn reviewed(src: &[u8], state: &mut Parser, head: Head, kw: Token, discard: bool) -> Step {
+fn reviewed(src: Input<'_>, state: &mut Parser, head: Head, kw: Token, discard: bool) -> Step {
     state.log.rewind(head.mark);
     if discard {
         bare(state, head)
@@ -148,7 +148,7 @@ fn reviewed(src: &[u8], state: &mut Parser, head: Head, kw: Token, discard: bool
     }
 }
 
-fn review(src: &[u8], state: &mut Parser, head: Head, kw: Token) -> Step {
+fn review(src: Input<'_>, state: &mut Parser, head: Head, kw: Token) -> Step {
     let pos = kw.span.stop;
     let Ok(t) = scan(src, pos, Goal::TypeDelimiter, state.mode) else {
         return bound(src, state, head, kw);
@@ -177,7 +177,7 @@ fn needs_review(ctx: Context, kw: &Token) -> bool {
     !ctx.type_probe && ctx.allow_conditional_type && kw.preceding_line_break()
 }
 
-fn constraint(src: &[u8], state: &mut Parser, head: Head) -> Step {
+fn constraint(src: Input<'_>, state: &mut Parser, head: Head) -> Step {
     let kw = match scan(src, head.ident.span.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -213,7 +213,7 @@ fn recover(state: &mut Parser, q: Request, t: Token) -> Result<Parsed, ParseErro
     })
 }
 
-fn read_name(src: &[u8], state: &mut Parser, q: Request) -> Result<Parsed, ParseError> {
+fn read_name(src: Input<'_>, state: &mut Parser, q: Request) -> Result<Parsed, ParseError> {
     let t = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -233,7 +233,7 @@ fn read_name(src: &[u8], state: &mut Parser, q: Request) -> Result<Parsed, Parse
     recover(state, q, t)
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let kw = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -265,7 +265,7 @@ pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
 }
 
 pub(super) fn resume(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     head: Head,
     phase: Phase,
@@ -302,7 +302,9 @@ pub(super) fn resume(
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Reply, Step, enter, probe_incremental, resume};
+    use super::super::{
+        Reply, Step, enter_plain as enter, probe_incremental, resume_plain as resume,
+    };
     use crate::full::{Context, Kind, Parsed, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule, TokenKind};
 

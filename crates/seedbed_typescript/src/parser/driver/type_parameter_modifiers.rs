@@ -1,8 +1,8 @@
 use super::arrow_probe::name;
 use crate::error::ParseError;
 use crate::parser::full::{Context, Items, Parser, Request};
-use crate::parser::modifier_list::parse_modifier_list;
-use crate::scanner::scan;
+use crate::parser::modifier_list::read_modifier_list;
+use crate::parser::reader::{Input, scan};
 use crate::token::{Goal, TokenKind};
 
 fn lead(context: Context, kind: TokenKind) -> bool {
@@ -10,7 +10,7 @@ fn lead(context: Context, kind: TokenKind) -> bool {
 }
 
 pub(super) fn read(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
 ) -> Result<(Option<Items>, usize), ParseError> {
@@ -28,7 +28,7 @@ pub(super) fn read(
         },
         ..q
     };
-    let items = match parse_modifier_list(src, state, child) {
+    let items = match read_modifier_list(src, state, child) {
         Ok(items) => items,
         Err(ParseError::Miss) => return Ok((None, q.pos)),
         Err(e) => return Err(e),
@@ -48,8 +48,17 @@ pub(super) fn read(
 }
 
 #[cfg(test)]
+pub(super) fn read_plain(
+    src: &[u8],
+    state: &mut Parser,
+    q: Request,
+) -> Result<(Option<Items>, usize), ParseError> {
+    read(Input { src, entry: None }, state, q)
+}
+
+#[cfg(test)]
 mod tests {
-    use super::{Context, ParseError, Parser, Request, read};
+    use super::{Context, ParseError, Parser, Request, read_plain as read};
     use crate::{LexError, Mode, TokenKind};
 
     fn request(depth: usize) -> Request {
