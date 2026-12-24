@@ -1,5 +1,10 @@
 from RattleGenerated.Prelude use ThisTarget
 mod Arguments {𝓁} ⦃this_target : ThisTarget⦄ where
+from RattleDescriptions.Calls use ThisCall
+from RattleOwnership.References use MutValue
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Mark as Mark
+use Rattle.seedbed_typescript.crate.contracts {𝓁} as contracts
+use Rattle.seedbed_typescript.specs.BaseResult as base-result
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
 use Rattle.seedbed_typescript.specs.IndexProduction as index-test
 use Rattle.seedbed_typescript.specs.ArgumentResult as argument-result
@@ -22,7 +27,7 @@ use Rattle.seedbed_typescript.specs.InitialFields 256 as initial
 from Rattle.seedbed_typescript.specs.TypeStart use missing-result
 from Rattle.core.specs.Lemmas.Auto use with_elements
 from native.List use take-length
-from RattleGenerated.Prelude use inl, inr, ◌≡◌
+from RattleGenerated.Prelude use inl, inr, refl, ◌≡◌
 
 pub parser-types-parse_type_arguments-returns-in_err-expect-clause-run :
     needs.parser-types-parse_type_arguments-returns-in_err-expect-clause-run-goal
@@ -367,6 +372,19 @@ pub parser-types-parse_index_type-returns-clause-compiler :
 parser-types-parse_index_type-returns-clause-compiler known = λ _.
     let d = parser-types-parse_index_type-returns-clause-derivation known in
     schema.bracket d.0 (links.supply (links.IndexCalls d.0) d.1)
+
+pub base-selection : (ghost : contracts.parser-types-parse_base-Ghosts) (call : ThisCall)
+    (p : MutValue Parser) (m : Mark) (r : gram.Step) →
+    contracts.parser-types-parse_base-ensures-as-written ghost call p m r →
+    m ≡ gram.mark p.old → base-result.Result 256 p.old p.new r
+base-selection _ _ _ _ _ written eq =
+    let d = rw eq at written in
+    base-result.result (links.basic-run
+      ((d.frame, λ ok. ((d.form refl ok).0, (d.form refl ok).1, grind only (d.depth ok)),
+        d.start, d.derivation, d.grammar,
+        d.nested, d.transition, d.run,
+        d.rescan, d.failure, d.template),
+       d.bang))
 
 pub parser-types-parse_base-returns-in_err-parse_type-2-clause-transition :
     needs.parser-types-parse_base-returns-in_err-parse_type-2-clause-transition-goal
