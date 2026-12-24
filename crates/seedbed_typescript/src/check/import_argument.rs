@@ -52,7 +52,7 @@ fn importing(kind: Option<TokenKind>) -> bool {
     matches!(kind, Some(TokenKind::KwImport))
 }
 
-fn target(src: &[u8], file: &SourceFile, node: Handle) -> bool {
+pub(super) fn target(src: &[u8], file: &SourceFile, node: Handle) -> bool {
     if let Some(callee) = first(file, node, 10)
         && let Some(info) = header(file, callee)
     {

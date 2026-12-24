@@ -153,10 +153,10 @@ separate. As Rust checks land, register each implementation and add matching
 fixtures to `checks/cases.tsv`. The unfiltered Rust comparison requires a pair
 per registered alternative and mode.
 
-The full Rust parser runs 231 of the 334 checks, listed in `Full.FlowCheck.active`.
+The full Rust parser runs 266 of the 334 checks, listed in `Full.FlowCheck.active`.
 `pending_functions.txt` names the rest. Use `make ts-checks ONLY=parameter` to
 select the parameter fixtures. The other
-full groups include `module`, `context`, `flow`, `receiver`, `accessor`, `constructor`, `method`, `generator`,
+full groups include `module`, `attribute`, `field`, `strict`, `context`, `flow`, `receiver`, `accessor`, `constructor`, `method`, `generator`,
 `enum`, `operator`, `tuple`, `index`, `angle` and `jsx`. The initial and full parsers
 each need a separate pair for duplicate JSX attributes. The full parser also
 checks empty initializers, comma expressions and the two module angle restrictions.
@@ -1136,7 +1136,7 @@ and compiler source lists always use plain IDs.
 
 The full grammar has 623 alternatives across 249 rules. Rust has 59 direct
 rules and 190 recursive entries. The two pending lists each name the same
-103 later syntax checks. The public file entry points
+68 later syntax checks. The public file entry points
 `parse` and `parse_checked` still use the initial grammar.
 
 `make ts-generate` writes `src/parser/rule.rs` from the full grammar and

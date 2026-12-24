@@ -834,6 +834,112 @@ export const checks = new Map([
   ['module_placement.keyword', {
     id: 'module_placement.keyword', mark: 'module_declaration.named', code: 1540,
   }],
+  ['directives.non_simple_parameter', {
+    id: 'directives.non_simple_parameter', mark: 'parameter_list.parameters', code: 1346,
+  }],
+  ['directives.directive_statement', {
+    id: 'directives.directive_statement', mark: 'expression_statement.value', code: 1347,
+    after: 'directives.non_simple_parameter',
+  }],
+  ['strict_names.reserved', {
+    id: 'strict_names.reserved', mark: 'binding_identifier.name', code: 1212,
+  }],
+  ['strict_names.contextual', {
+    id: 'strict_names.contextual', mark: 'binding_identifier.name', code: 1262,
+  }],
+  ['strict_names.restricted', {
+    id: 'strict_names.restricted', mark: 'binding_identifier.name', code: 1100,
+  }],
+  ['strict_names.with_statement', {
+    id: 'strict_names.with_statement', mark: 'with_statement.body', code: 1101,
+  }],
+  ['strict_names.delete_identifier', {
+    id: 'strict_names.delete_identifier', mark: 'expression_statement.value', code: 1102,
+  }],
+  ['strict_names.labelled_declaration', {
+    id: 'strict_names.labelled_declaration', mark: 'label_identifier.name', code: 1344,
+  }],
+  ['class_private.static_instance', {
+    id: 'class_private.static_instance', mark: 'private_name.hash', code: 2804,
+  }],
+  ['class_private.duplicate', {
+    id: 'class_private.duplicate', mark: 'private_name.hash', code: 2300,
+  }],
+  ['field_check.constructor_name', {
+    id: 'field_check.constructor_name', mark: 'class_body.braces', code: 18006,
+  }],
+  ['field_check.optional_accessor', {
+    id: 'field_check.optional_accessor', mark: 'auto_accessor.accessor', code: 1276,
+  }],
+  ['field_check.interface_initializer', {
+    id: 'field_check.interface_initializer', mark: 'named_signature.property', code: 1246,
+  }],
+  ['field_check.type_initializer', {
+    id: 'field_check.type_initializer', mark: 'named_signature.property', code: 1247,
+  }],
+  ['field_check.definite_initializer', {
+    id: 'field_check.definite_initializer', mark: 'property_declaration.field', code: 1263,
+  }],
+  ['field_check.definite_type', {
+    id: 'field_check.definite_type', mark: 'definite_assignment.bang', code: 1264,
+  }],
+  ['field_check.definite_context', {
+    id: 'field_check.definite_context', mark: 'property_declaration.field', code: 1255,
+  }],
+  ['field_check.abstract_initializer', {
+    id: 'field_check.abstract_initializer', mark: 'property_identifier.name', code: 1267,
+  }],
+  ['ambient_module_check.quoted', {
+    id: 'ambient_module_check.quoted', mark: 'ambient_module.quoted', code: 1035,
+  }],
+  ['ambient_module_check.global', {
+    id: 'ambient_module_check.global', mark: 'global_augmentation.global', code: 2670,
+  }],
+  ['ambient_module_check.augmentation', {
+    id: 'ambient_module_check.augmentation', mark: 'global_augmentation.global', code: 2669,
+  }],
+  ['ambient_module_check.relative', {
+    id: 'ambient_module_check.relative', mark: 'ambient_module.quoted', code: 2436,
+  }],
+  ['ambient_module_check.nested', {
+    id: 'ambient_module_check.nested', mark: 'module_block.braces', code: 2435,
+  }],
+  ['ambient_module_check.exported', {
+    id: 'ambient_module_check.exported', mark: 'modifier_list.keywords', code: 2668,
+  }],
+  ['ambient_module_check.pattern', {
+    id: 'ambient_module_check.pattern', mark: 'ambient_module.quoted', code: 5061,
+  }],
+  ['ambient_module_check.relative_reference', {
+    id: 'ambient_module_check.relative_reference', mark: 'import_declaration.side_effect', code: 2439,
+  }],
+  ['ambient_module_check.augmentation_import', {
+    id: 'ambient_module_check.augmentation_import', mark: 'import_declaration.side_effect', code: 2667,
+  }],
+  ['ambient_module_check.augmentation_export', {
+    id: 'ambient_module_check.augmentation_export', mark: 'export_declaration.named', code: 2666,
+  }],
+  ['attribute_check.string', {
+    id: 'attribute_check.string', mark: 'attribute_entry.name', code: 2858,
+  }],
+  ['attribute_check.count', {
+    id: 'attribute_check.count', mark: 'import_type_attributes.options', code: 1464,
+  }],
+  ['attribute_check.key', {
+    id: 'attribute_check.key', mark: 'import_type_attributes.options', code: 1463,
+  }],
+  ['attribute_check.mode', {
+    id: 'attribute_check.mode', mark: 'import_type_attributes.options', code: 1453,
+  }],
+  ['attribute_check.type_only', {
+    id: 'attribute_check.type_only', mark: 'module_attributes.with', code: 2857,
+  }],
+  ['attribute_check.value_only', {
+    id: 'attribute_check.value_only', mark: 'module_attributes.with', code: 1454,
+  }],
+  ['attribute_check.obsolete', {
+    id: 'attribute_check.obsolete', mark: 'import_declaration.side_effect', code: 2880,
+  }],
 ])
 
 const initialChecks = new Set([...checks.values()].filter(x => x.initial).map(x => x.id))
@@ -857,7 +963,9 @@ export function implementedChecks(modes, ledger) {
     if (!modes.has(id)) continue
     assert.equal(tail.length, 0, row)
     assert.match(fn, /^seedbed_typescript\.check\./, id)
-    assert.equal(fn.split('.').at(-1), 'check_' + id.split('.')[0], id)
+    const rule = id.split('.')[0]
+    const names = [`check_${rule}`, `check_${rule.replace(/_check$/, '')}s`]
+    assert.ok(names.includes(fn.split('.').at(-1)), `Mismatched function for ${id}`)
     assert.ok(!active.has(id), `Duplicate check in registry: ${id}`)
     active.set(id, modes.get(id))
   }

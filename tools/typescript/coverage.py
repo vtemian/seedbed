@@ -80,10 +80,20 @@ def snapshot(files: dict[str, str]) -> Snapshot:
     )
 
 
+def combined(rule: str) -> str:
+    return f"check_{rule.removesuffix('_check')}s"
+
+
+def named(function: str, module: str, rule: str) -> bool:
+    name = function.rsplit(".", 1)[-1]
+    return name == PREFIXES[module] + rule or (module == "check" and name == combined(rule))
+
+
 def require_phase(key: str, function: str, specified: dict[str, str] | None) -> None:
     if specified and (module := specified.get(key)):
-        name = PREFIXES[module] + key.partition(".")[0]
-        if not function.startswith(f"seedbed_typescript.{module}.") or function.rsplit(".", 1)[-1] != name:
+        rule = key.partition(".")[0]
+        name = PREFIXES[module] + rule
+        if not function.startswith(f"seedbed_typescript.{module}.") or not named(function, module, rule):
             raise ValueError(f"Wrong phase for {key}: expected {module}.{name}, got {function}")
 
 
@@ -150,7 +160,8 @@ def theorem_rows(modes: dict[str, set[str]], ledger: str, specified: dict[str, s
         identity = keys.pop()
         if identity in rules:
             raise ValueError(f"Unknown or duplicate rule {rule}")
-        if function not in {f"scan_{rule}", f"parse_{rule}", f"check_{rule}"} or not proof.endswith("_spec"):
+        names = {f"scan_{rule}", f"parse_{rule}", f"check_{rule}", combined(rule)}
+        if function not in names or not proof.endswith("_spec"):
             raise ValueError(f"Mismatched function for {rule}")
         for key in ids:
             require_phase(key.removeprefix("full/"), target, specified)
@@ -213,17 +224,18 @@ def implemented(ledger: str, functions: set[str], rules: set[str] | None = None,
         parts = function.split(".")
         if len(parts) < 3 or parts[0] != "seedbed_typescript" or parts[1] not in PREFIXES:
             raise ValueError(f"Invalid implementation path {function}")
-        if parts[-1] != PREFIXES[parts[1]] + rule or by_rule.setdefault(entry, function) != function:
+        if not named(function, parts[1], rule) or by_rule.setdefault(entry, function) != function:
             raise ValueError(f"Mismatched function for {key}")
         require_phase(key.removeprefix("full/"), function, specified)
         if function not in functions:
             raise ValueError(f"Missing Rust function {function} for {key}")
         alternatives.add(key)
     if rules is not None:
+        registered = set(by_rule.values())
         for function in sorted(functions):
             parts = function.split(".")
             rule = parts[-1].removeprefix(PREFIXES[parts[1]])
-            if rule in rules and function not in by_rule.values():
+            if rule in rules and not {function, ".".join([*parts[:-1], combined(rule)])} & registered:
                 raise ValueError(f"Unregistered Rust function {function}")
     return alternatives
 

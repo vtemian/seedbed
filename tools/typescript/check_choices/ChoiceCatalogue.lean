@@ -7,30 +7,35 @@ private structure Family where
   rule : Rule
   chooser : String
   block : String
+  separate : List String
 
 private def groups : List Family :=
-  [⟨.parameter_check, "parameterIssue", "parameterChecks"⟩,
-   ⟨.receiver_check, "receiverIssue", "receiverChecks"⟩,
-   ⟨.parameter_property, "propertyIssue", "receiverChecks"⟩,
-   ⟨.accessor_check, "accessorIssue", "accessorChecks"⟩,
-   ⟨.constructor_check, "constructorIssue", "accessorChecks"⟩,
-   ⟨.method_check, "methodIssue", "methodChecks"⟩,
-   ⟨.generator_check, "generatorIssue", "methodChecks"⟩,
-   ⟨.heritage_check, "heritageIssue", "heritageChecks"⟩,
-   ⟨.decorator_check, "decoratorIssue", "decoratorChecks"⟩,
-   ⟨.generic_parameter, "genericIssue", "genericChecks"⟩,
-   ⟨.reserved_type_name, "reservedDeclaration", "genericChecks"⟩,
-   ⟨.angle_list, "angleIssue", "angleListChecks"⟩,
-   ⟨.type_context, "typeContextIssue", "typeContextChecks"⟩,
-   ⟨.predicate_check, "predicateIssue", "predicateChecks"⟩,
-   ⟨.type_operator_check, "typeOperatorIssue", "typeOperatorChecks"⟩,
-   ⟨.modifier_check, "modifierCheckIssue", "modifierChecks"⟩,
-   ⟨.member_modifier, "memberModifierIssue", "memberChecks"⟩,
-   ⟨.module_placement, "placementIssue", "placementChecks"⟩,
-   ⟨.ambient_check, "ambientIssue", "ambientChecks"⟩,
-   ⟨.namespace_check, "namespaceIssue", "namespaceChecks"⟩,
-   ⟨.import_clause_check, "importClauseIssue", "importClauseChecks"⟩,
-   ⟨.import_argument, "importArgumentIssue", "importArgumentChecks"⟩]
+  [⟨.parameter_check, "parameterIssue", "parameterChecks", []⟩,
+   ⟨.receiver_check, "receiverIssue", "receiverChecks", []⟩,
+   ⟨.parameter_property, "propertyIssue", "receiverChecks", []⟩,
+   ⟨.accessor_check, "accessorIssue", "accessorChecks", []⟩,
+   ⟨.constructor_check, "constructorIssue", "accessorChecks", []⟩,
+   ⟨.method_check, "methodIssue", "methodChecks", []⟩,
+   ⟨.generator_check, "generatorIssue", "methodChecks", []⟩,
+   ⟨.heritage_check, "heritageIssue", "heritageChecks", []⟩,
+   ⟨.decorator_check, "decoratorIssue", "decoratorChecks", []⟩,
+   ⟨.generic_parameter, "genericIssue", "genericChecks", []⟩,
+   ⟨.reserved_type_name, "reservedDeclaration", "genericChecks", []⟩,
+   ⟨.angle_list, "angleIssue", "angleListChecks", []⟩,
+   ⟨.type_context, "typeContextIssue", "typeContextChecks", []⟩,
+   ⟨.predicate_check, "predicateIssue", "predicateChecks", []⟩,
+   ⟨.type_operator_check, "typeOperatorIssue", "typeOperatorChecks", []⟩,
+   ⟨.modifier_check, "modifierCheckIssue", "modifierChecks", []⟩,
+   ⟨.member_modifier, "memberModifierIssue", "memberChecks", []⟩,
+   ⟨.module_placement, "placementIssue", "placementChecks", []⟩,
+   ⟨.ambient_check, "ambientIssue", "ambientChecks", []⟩,
+   ⟨.namespace_check, "namespaceIssue", "namespaceChecks", []⟩,
+   ⟨.import_clause_check, "importClauseIssue", "importClauseChecks", []⟩,
+   ⟨.import_argument, "importArgumentIssue", "importArgumentChecks", []⟩,
+   ⟨.class_private, "privateIssue", "privateChecks", []⟩,
+   ⟨.field_check, "fieldProblem", "fieldChecks", ["abstract_initializer"]⟩,
+   ⟨.ambient_module_check, "ambientModuleIssue", "ambientModuleChecks", []⟩,
+   ⟨.attribute_check, "attributeIssue", "attributeChecks", []⟩]
 
 private def blocks : List (String × List SyntaxCheck) :=
   [("parameterChecks", parameterChecks), ("receiverChecks", receiverChecks),
@@ -71,7 +76,7 @@ private def planJson {r : Rule} (plan : ChoicePlan.Plan r) (decl proof : String)
 private def declaration (f : Family) : Json :=
   Json.mkObj [("rule", toJson f.rule.name), ("classifier", toJson f.chooser),
     ("block", toJson f.block),
-    ("choices", toJson (f.rule.choices.map Subtype.val))]
+    ("choices", toJson (f.rule.choices.map Subtype.val)), ("separate", toJson f.separate)]
 
 def main : IO Unit := do
   let positions := checkAlternatives.map fun (rule, label) => (rule.name, label)

@@ -8,7 +8,7 @@ def Node.mappedPropertyName (name : Node) : Bool :=
   name.kind == .computedPropertyName && (name.atRole "expression").any fun expr =>
     (expr.atRole "operatorToken").any (·.kind == .inKeyword)
 
-private def fieldProblem (env : CheckEnv) (v : Visit) :
+def fieldProblem (env : CheckEnv) (v : Visit) :
     Option (Alternative .field_check × Span) := do
   let n := v.node
   guard (n.kind == .propertyDeclaration || n.kind == .propertySignature)
@@ -34,7 +34,7 @@ private def fieldProblem (env : CheckEnv) (v : Visit) :
     n.hasModifier .abstractKeyword)
   return (⟨"definite_context", by decide⟩, bang.span)
 
-private def abstractInitializer (_ : CheckEnv) (v : Visit) : Option Span := do
+def abstractInitializer (_ : CheckEnv) (v : Visit) : Option Span := do
   let n := v.node
   guard (n.kind == .propertyDeclaration && n.hasModifier .abstractKeyword && n.hasRole "initializer")
   return (← n.atRole "name").span

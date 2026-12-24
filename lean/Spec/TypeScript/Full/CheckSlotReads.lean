@@ -48,6 +48,25 @@ theorem type_module_eq (n : Node) (on : n.kind = .exportDeclaration) :
   cases fs with
   | optionalMany _ rest => cases rest; rfl
 
+theorem type_import_eq (n : Node) (on : n.kind = .importDeclaration) :
+    n.typeOnlyModule = (n.atRole "importClause").any
+      (fun c => c.kind == .importClause && c.slotFlag 0) := by
+  obtain ⟨s, k, fs, flags⟩ := n
+  cases on
+  cases fs with
+  | optionalMany v rest => cases rest with
+    | optional clause rest =>
+      have got : (Node.mk s .importDeclaration (.optionalMany v (.optional clause rest))
+          flags).atRole "importClause" = clause := by
+        rw [CheckView.atRole_eq, (CheckView.lookup (k := 1) (cell := ⟨"importClause", _⟩) rfl).1]
+        cases clause <;> rfl
+      rw [got]
+      cases clause with
+      | none => rfl
+      | some c =>
+        obtain ⟨s, k, fs, flags⟩ := c
+        cases k <;> first | rfl | (cases fs; rfl)
+
 theorem import_target_eq (src : Source) (n : Node) :
     importTarget src n = (n.kind == .importKeyword || (n.kind == .metaProperty &&
       (n.slotToken 0 == some .kwImport && (n.atRole "name").any (·.identifierIs src "defer")))) := by

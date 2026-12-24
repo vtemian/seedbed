@@ -212,6 +212,43 @@ theorem check.pattern.check_spread_pattern_spec (src : Slice U8) {x : source_fil
   check.pattern.check_spread_pattern_using src (check_view.complete_file valid) incoming
     path f.env rfl (congrArg file.FileKind.spec valid.fileKind)
 
+theorem check.directives.check_directives_spec {src : Slice U8} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.directives.check_directives src x h s ⦃ r =>
+      r.view = Full.DirectiveCheck.result f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.directives.check_directives_using (check_view.complete_file valid) incoming
+    path f.env rfl
+
+theorem check.strict_names.check_strict_names_spec {src : Slice U8} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.strict_names.check_strict_names src x h s ⦃ r =>
+      r.view = Full.StrictCheck.result f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ :=
+  check.strict_names.check_strict_names_using (check_view.complete_file valid)
+    incoming path f.env rfl (congrArg file.FileKind.spec valid.fileKind) valid.external_eq
+
+theorem check.field_check.check_fields_spec {src : Slice U8} {x : source_file.SourceFile}
+    {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
+    (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}
+    (incoming : check_view.At (specSource src) x h n) {s : check_stack.Stack}
+    {fs : List Full.CheckCursor.Frame}
+    (path : (check_view.projection (specSource src) x).Path s fs) :
+    check.field_check.check_fields src x h s ⦃ r =>
+      check_stack.AllHits r.problem (Full.ChoiceFieldCheck.group.entries.filterMap
+        (Full.SyntaxCheck.issue f.env ⟨n, Full.CheckCursor.path fs⟩)) ∧
+      r.initializer.map specSpan =
+        Full.Fields.unassigned.run f.env ⟨n, Full.CheckCursor.path fs⟩ ⦄ := by
+  apply WP.spec_mono (check.field_check.check_fields_ready (check_view.complete_file valid) incoming
+    path f.env rfl (congrArg file.FileKind.spec valid.fileKind))
+  exact fun _ hits => ⟨check_stack.Reports.exact_hits Full.ChoiceFieldCheck.registered hits.1, hits.2⟩
+
 theorem check.variable_context.check_variable_context_spec (src : Slice U8) {x : source_file.SourceFile}
     {kind : file.FileKind} {f : Full.SourceFile (specSource src) kind.spec}
     (valid : x.Valid (specSource src) kind f) {h : check_stack.Handle} {n : Full.Node}

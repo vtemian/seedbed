@@ -4,9 +4,9 @@ import Spec.TypeScript.Full.CheckObject
 
 namespace Spec.TypeScript.Full
 
-private abbrev AttributeIssue := Alternative .attribute_check × Span
+abbrev AttributeIssue := Alternative .attribute_check × Span
 
-private def resolutionOverride (src : Source) (attrs : Node) : Except AttributeIssue Bool := do
+def resolutionOverride (src : Source) (attrs : Node) : Except AttributeIssue Bool := do
   let [entry] := attrs.childrenAt "elements"
     | throw (⟨"count", by decide⟩, attrs.span)
   let some key := entry.atRole "name" | return false
@@ -21,7 +21,7 @@ private def resolutionOverride (src : Source) (attrs : Node) : Except AttributeI
     throw (⟨"mode", by decide⟩, value.span)
   return true
 
-private def assertionOption (env : CheckEnv) (call : Node) : Option Span := do
+def assertionOption (env : CheckEnv) (call : Node) : Option Span := do
   guard ((call.atRole "expression").any (importTarget env.src))
   let _ :: options :: _ := call.childrenAt "arguments" | none
   guard (options.kind == .objectLiteralExpression)
@@ -29,7 +29,7 @@ private def assertionOption (env : CheckEnv) (call : Node) : Option Span := do
     p.kind == .propertyAssignment && (p.atRole "name").any (·.identifierIs env.src "assert")
   return (← prop.atRole "name").span
 
-private def attributeIssue (env : CheckEnv) (v : Visit) : Option AttributeIssue := do
+def attributeIssue (env : CheckEnv) (v : Visit) : Option AttributeIssue := do
   let n := v.node
   if n.kind == .callExpression then return (⟨"obsolete", by decide⟩, ← assertionOption env n)
   if n.kind == .importAttribute then

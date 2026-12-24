@@ -46,7 +46,7 @@ private theorem importing_eq (k : Option token.TokenKind) :
 variable {src : Slice U8} {x : SourceFile} {h : Handle} {n : Full.Node}
   {s : Stack} {fs : List Full.CheckCursor.Frame}
 
-private theorem target_spec (all : Complete (specSource src) x)
+theorem target_spec (all : Complete (specSource src) x)
     (node : At (specSource src) x h n) :
     target src x h ⦃ r => r =
       (n.atRole "expression").any (Full.importTarget (specSource src)) ⦄ := by

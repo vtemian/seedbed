@@ -58,7 +58,9 @@ def load(data):
         require(rule not in groups, f"Duplicate family {rule}")
         matches = [(name(key), p) for p, (r, key) in enumerate(entries) if r == rule]
         require(sorted(k for k, _ in matches) == sorted(item["choices"]), rule)
-        rows = tuple(matches)
+        separate = item["separate"]
+        require(set(separate) < {k for k, _ in matches}, f"Unknown separate alternative in {rule}")
+        rows = tuple((k, p) for k, p in matches if k not in separate)
         require(item["block"] in suffixes, f"Unknown registry block for {rule}")
         start, size, suffix = suffixes[item["block"]]
         require(rows and all(start <= p < start + size for _, p in rows), rule)

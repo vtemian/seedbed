@@ -57,6 +57,10 @@ fn symbol(file: &SourceFile, node: Handle, test: Test) -> bool {
     false
 }
 
+pub(super) fn assigns(file: &SourceFile, node: Handle, tag: Tag) -> bool {
+    binary(tag) && symbol(file, node, Test::Any)
+}
+
 pub(super) fn simple(file: &SourceFile, node: Handle, tag: Tag) -> bool {
     binary(tag) && symbol(file, node, Test::Equal)
 }
@@ -73,7 +77,7 @@ fn change(kind: Option<TokenKind>) -> bool {
     matches!(kind, Some(TokenKind::Increment | TokenKind::Decrement))
 }
 
-fn writes(file: &SourceFile, node: Handle, tag: Tag) -> bool {
+pub(super) fn writes(file: &SourceFile, node: Handle, tag: Tag) -> bool {
     if unary(tag) {
         return change(site::token(file, node));
     }

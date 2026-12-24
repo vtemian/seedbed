@@ -11,7 +11,7 @@ from tools.typescript.check_choices import choices, generate
 class CatalogueTests(unittest.TestCase):
     def setUp(self):
         self.family = {"rule": "example_check", "classifier": "exampleIssue",
-                       "block": "examples", "choices": ["second", "first"]}
+                       "block": "examples", "choices": ["second", "first"], "separate": []}
         self.fields = [
             {"label": "second", "role": "elements", "selector": "inner_range", "slot": 3, "many": True},
             {"label": "first", "role": "key", "selector": "child_span", "slot": 0, "many": False},
@@ -48,6 +48,16 @@ class CatalogueTests(unittest.TestCase):
         self.assertNotIn(generate.PROOF / "FullChoiceExampleCheckBody.lean", files)
         self.assertIn("emit_first", files[generate.RUST / "example_check/marks.rs"])
         self.assertIn("check_example_check_using valid", files[generate.PROOF / "FullChoiceExampleCheck.lean"])
+
+    def test_separate_alternatives_leave_the_group(self):
+        self.model["plans"] = []
+        self.family["separate"] = ["second"]
+        groups, _ = choices.load(self.model)
+        self.assertEqual(groups["example_check"].rows, (("first", 1),))
+        for separate in [["missing"], ["first", "second"]]:
+            self.family["separate"] = separate
+            with self.subTest(separate=separate), self.assertRaisesRegex(ValueError, "Unknown separate"):
+                choices.load(self.model)
 
     def test_missing_unordered_or_repeated_alternatives(self):
         self.fields.pop()

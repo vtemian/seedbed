@@ -50,6 +50,17 @@ class ImplementationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unregistered Rust function"):
             implemented(registry, {PRIMARY, "seedbed_typescript.parser.types.parse_type"}, rules)
 
+    def test_a_combined_check_covers_its_group(self) -> None:
+        inner = "seedbed_typescript.check.labels.check_label_check"
+        outer = "seedbed_typescript.check.labels.check_labels"
+        registry = self.header + f"label_check.name\t{outer}\n"
+        self.assertEqual(implemented(registry, {inner, outer}, {"label_check"}), {"label_check.name"})
+        stray = inner.replace(".labels.", ".other.")
+        with self.assertRaisesRegex(ValueError, "Unregistered Rust function"):
+            implemented(registry, {inner, outer, stray}, {"label_check"})
+        with self.assertRaisesRegex(ValueError, "Mismatched function"):
+            implemented(registry.replace("check_labels", "check_other"), {outer})
+
     def test_invalid_registry_data(self) -> None:
         wrong_name = PRIMARY.replace("parse_primary_expression", "parse_expression")
         wrong_module = PRIMARY.replace(".parser.", ".scanner.")

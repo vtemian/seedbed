@@ -2,11 +2,18 @@ use super::check_stack::{Cursor, Edge, Handle, Issue, Limit, Stack, View, earlie
 use super::{FileError, FileKind, SourceFile, check_view, parse_source_file};
 use crate::check::accessor_check::check_accessor_check;
 use crate::check::ambient_check::check_ambient_check;
+use crate::check::ambient_module_check::check_ambient_module_check;
 use crate::check::angle_list::check_angle_list;
+use crate::check::attribute_check::check_attribute_check;
 use crate::check::check_enum_member_check;
+use crate::check::class_private::check_class_private;
 use crate::check::constructor_check::plan::check_constructor_check;
 use crate::check::decorator_check::check_decorator_check;
 use crate::check::dialect::{Angle, check_angle_check, check_jsx_check};
+pub use crate::check::directives::Hits as DirectiveHits;
+use crate::check::directives::check_directives;
+pub use crate::check::field_check::Hits as FieldHits;
+use crate::check::field_check::check_fields;
 pub use crate::check::flow::{Control, Labels, Returns};
 use crate::check::flow::{check_control_flow, check_labels, check_switch, check_throw};
 use crate::check::generator_check::check_generator_check;
@@ -39,6 +46,8 @@ use crate::check::receiver_check::check_receiver_check;
 pub use crate::check::reference::Slots as LoopTarget;
 use crate::check::reference::check_loop_target;
 use crate::check::reserved_type_name::check_reserved_type_name;
+pub use crate::check::strict_names::Hits as StrictHits;
+use crate::check::strict_names::check_strict_names;
 pub use crate::check::super_check::Hits as SuperHits;
 use crate::check::super_check::check_super_check;
 pub use crate::check::suspension::{AwaitHits, DefaultHits};
@@ -55,6 +64,14 @@ pub use crate::check::variable_list::Hits as ListHits;
 use crate::check::variable_list::check_variable_list;
 use crate::text::Span;
 
+pub const DIRECTIVE_PARAMETER: usize = 0;
+pub const DIRECTIVE_STATEMENT: usize = 1;
+pub const STRICT_RESERVED: usize = 2;
+pub const STRICT_CONTEXTUAL: usize = 3;
+pub const STRICT_RESTRICTED: usize = 4;
+pub const STRICT_WITH: usize = 5;
+pub const STRICT_DELETE: usize = 6;
+pub const STRICT_LABEL: usize = 7;
 pub const UNBOUND_BREAK: usize = 8;
 pub const UNBOUND_CONTINUE: usize = 9;
 pub const CROSS_FUNCTION: usize = 10;
@@ -114,6 +131,7 @@ pub const AWAIT_SCRIPT: usize = 88;
 pub const YIELD_CONTEXT: usize = 89;
 pub const DEFAULT_AWAIT: usize = 90;
 pub const DEFAULT_YIELD: usize = 91;
+pub const FIELD_ABSTRACT: usize = 131;
 pub const TUPLE_REQUIRED: usize = 187;
 pub const TUPLE_REPEATED_REST: usize = 188;
 pub const TUPLE_OPTIONAL_AFTER_REST: usize = 189;
@@ -152,6 +170,8 @@ pub struct Abrupt {
 }
 
 pub struct Candidates {
+    pub directives: DirectiveHits,
+    pub names: StrictHits,
     pub abrupt: Abrupt,
     pub loop_head: LoopHead,
     pub assignment_target: LoopTarget,
@@ -175,6 +195,8 @@ pub struct Candidates {
     pub method: Option<Issue>,
     pub generator: Option<Issue>,
     pub heritage: Option<Issue>,
+    pub class_private: Option<Issue>,
+    pub fields: FieldHits,
     pub decorator: Option<Issue>,
     pub modifiers: Option<Issue>,
     pub member_modifier: Option<Issue>,
@@ -188,9 +210,11 @@ pub struct Candidates {
     pub type_operator: Option<Issue>,
     pub placement: Option<Issue>,
     pub ambient: Option<Issue>,
+    pub ambient_module: Option<Issue>,
     pub namespaces: Option<Issue>,
     pub import_clause: Option<Issue>,
     pub import_argument: Option<Issue>,
+    pub attributes: Option<Issue>,
     pub variables: ListHits,
     pub binding: BindingHits,
     pub jsdoc: Option<Issue>,
@@ -210,6 +234,8 @@ impl<'a> Suite<'a> {
 
     #[must_use]
     pub fn candidates(&self, node: Handle, path: &Stack) -> Candidates {
+        let directives = check_directives(self.src, self.file, node, path);
+        let names = check_strict_names(self.src, self.file, node, path);
         let abrupt = abrupt_candidates(self.src, self.file, node, path);
         let loop_head = check_loop_head(self.src, self.file, node, path);
         let assignment_target = check_assignment_target(self.src, self.file, node, path);
@@ -233,6 +259,8 @@ impl<'a> Suite<'a> {
         let method = check_method_check(self.src, self.file, node, path);
         let generator = check_generator_check(self.file, node, path, method);
         let heritage = check_heritage_check(self.src, self.file, node, path);
+        let class_private = check_class_private(self.src, self.file, node, path);
+        let fields = check_fields(self.src, self.file, node, path);
         let decorator = check_decorator_check(self.src, self.file, node, path);
         let modifiers = check_modifier_check(self.src, self.file, node, path);
         let member_modifier = check_member_modifier(self.src, self.file, node, path);
@@ -246,14 +274,18 @@ impl<'a> Suite<'a> {
         let type_operator = check_type_operator_check(self.src, self.file, node, path);
         let placement = check_module_placement(self.src, self.file, node, path);
         let ambient = check_ambient_check(self.src, self.file, node, path);
+        let ambient_module = check_ambient_module_check(self.src, self.file, node, path);
         let namespaces = check_namespace_check(self.src, self.file, node, path);
         let import_clause = check_import_clause_check(self.src, self.file, node, path);
         let import_argument = check_import_argument(self.src, self.file, node, path);
+        let attributes = check_attribute_check(self.src, self.file, node, path);
         let variables = check_variable_list(self.file, node, path);
         let binding = check_variable_binding(self.src, self.file, node, path);
         let jsdoc = check_jsdoc_type_check(self.src, self.file, node);
         let dialect = evaluate(self.src, self.file, node, None);
         Candidates {
+            directives,
+            names,
             abrupt,
             loop_head,
             assignment_target,
@@ -277,6 +309,8 @@ impl<'a> Suite<'a> {
             method,
             generator,
             heritage,
+            class_private,
+            fields,
             decorator,
             modifiers,
             member_modifier,
@@ -290,9 +324,11 @@ impl<'a> Suite<'a> {
             type_operator,
             placement,
             ambient,
+            ambient_module,
             namespaces,
             import_clause,
             import_argument,
+            attributes,
             variables,
             binding,
             jsdoc,
@@ -361,6 +397,17 @@ fn abrupt_candidates(src: &[u8], file: &SourceFile, node: Handle, path: &Stack) 
     }
 }
 
+fn openings(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = record(best, DIRECTIVE_PARAMETER, hits.directives.parameter);
+    let best = record(best, DIRECTIVE_STATEMENT, hits.directives.statement);
+    let best = record(best, STRICT_RESERVED, hits.names.reserved);
+    let best = record(best, STRICT_CONTEXTUAL, hits.names.contextual);
+    let best = record(best, STRICT_RESTRICTED, hits.names.restricted);
+    let best = record(best, STRICT_WITH, hits.names.with_statement);
+    let best = record(best, STRICT_DELETE, hits.names.delete_identifier);
+    record(best, STRICT_LABEL, hits.names.labelled_declaration)
+}
+
 fn jumps(hits: &Abrupt, best: Option<Issue>) -> Option<Issue> {
     let best = record(best, UNBOUND_BREAK, hits.control.jumps.unbound_break);
     let best = record(best, UNBOUND_CONTINUE, hits.control.jumps.unbound_continue);
@@ -410,6 +457,9 @@ fn operators(slots: &OperatorSlots, best: Option<Issue>) -> Option<Issue> {
 
 fn classes(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = earlier(best, hits.heritage);
+    let best = earlier(best, hits.class_private);
+    let best = earlier(best, hits.fields.problem);
+    let best = record(best, FIELD_ABSTRACT, hits.fields.initializer);
     earlier(best, hits.decorator)
 }
 
@@ -421,9 +471,11 @@ fn members(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
 fn modules(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = earlier(best, hits.placement);
     let best = earlier(best, hits.ambient);
+    let best = earlier(best, hits.ambient_module);
     let best = earlier(best, hits.namespaces);
     let best = earlier(best, hits.import_clause);
-    earlier(best, hits.import_argument)
+    let best = earlier(best, hits.import_argument);
+    earlier(best, hits.attributes)
 }
 
 fn generics(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
@@ -528,6 +580,7 @@ fn methods(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
 
 #[must_use]
 pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = openings(hits, best);
     let best = jumps(&hits.abrupt, best);
     let best = abrupt(&hits.abrupt, best);
     let best = loop_heads(&hits.loop_head, best);
