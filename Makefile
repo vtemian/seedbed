@@ -7,6 +7,7 @@ PYTHON := $(firstword $(LOCAL_PYTHON) python3.14)
 PINNED := $(shell sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 AENEAS_TAG := nightly-2026.12.11-0a8562f
 AENEAS := .tools/aeneas
+TS_LAYOUTS := $(PYTHON) -B tools/typescript/check_layouts/generate.py
 TS_GRAMMAR := $(addprefix crates/seedbed_typescript/grammar/,manifest.tsv results.tsv sources.tsv implementations.tsv theorems.txt pending_spec.txt pending_functions.txt pending_proofs.txt)
 TS_GENERATED := $(TS_GRAMMAR) crates/seedbed_typescript/src/scanner/unicode.rs \
                 crates/seedbed_typescript/src/parser/rule.rs \
@@ -56,6 +57,7 @@ generate: ts-generate
 	$(PYTHON) tools/gen_lean_grammar.py
 
 generated: generate
+	$(TS_LAYOUTS) --index
 	git diff --exit-code -- $(TS_GENERATED)
 	git ls-files --error-unmatch -- $(TS_GENERATED)
 	git diff --exit-code -- crates/seedbed_python/src/lexer/xid.rs crates/seedbed_python/src/tree.rs crates/seedbed_python/src/parser/dispatch.rs crates/seedbed_python/examples/tree/fields.rs lean/Spec/Grammar.lean
@@ -110,9 +112,11 @@ ts-oracle:
 
 ts-inventory: tools
 	$(PYTHON) tools/typescript/check_imports.py
-	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Proofs.TypeScript.RecursiveObligations Spec.TypeScript.Grammar Spec.TypeScript.Full.Grammar Spec.TypeScript.Full.FileBodies Spec.TypeScript.Lexical.Bodies Spec.TypeScript.Lexical.Projection Spec.TypeScript.Checks Spec.TypeScript.Full.CheckRegistry Spec.TypeScript.Full.CheckStack
+	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Proofs.TypeScript.RecursiveObligations Spec.TypeScript.Grammar Spec.TypeScript.Full.Grammar Spec.TypeScript.Full.FileBodies Spec.TypeScript.Lexical.Bodies Spec.TypeScript.Lexical.Projection Spec.TypeScript.Checks Spec.TypeScript.Full.CheckRegistry Spec.TypeScript.Full.CheckIndexed \
+		Spec.TypeScript.Full.ModifierEval Spec.TypeScript.Full.TypeKeywordEval Spec.TypeScript.Full.Operator
 
 ts-generate: ts-inventory ts-lexical
+	$(TS_LAYOUTS) --write
 	node tools/typescript/audit.mjs --write
 	node tools/typescript/gen_tokens.mjs
 	node tools/typescript/gen_punctuation.mjs
@@ -120,6 +124,7 @@ ts-generate: ts-inventory ts-lexical
 	node tools/typescript/gen_words.mjs
 
 ts-grammar: ts-inventory
+	$(TS_LAYOUTS) --check
 	node tools/typescript/audit.mjs
 	$(PYTHON) tools/typescript/coverage.py
 	test -s lean/Proofs/TypeScript/Coverage.lean
