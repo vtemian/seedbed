@@ -69,7 +69,6 @@ theorem classifier (env : CheckEnv) (v : Visit) :
         (v.node.itemsAt "typeArguments").bind (diagnose env false)
       else none := by
   rw [angleIssue]
-  dsimp only
   split
   · cases v.node.itemsAt "typeParameters" <;> rfl
   · cases checksArguments env.src v.node with
@@ -78,7 +77,8 @@ theorem classifier (env : CheckEnv) (v : Visit) :
       cases v.node.itemsAt "typeArguments" with
       | none => rfl
       | some xs =>
-        simp only [diagnose, Option.bind_some, Bool.not_false, Bool.true_and]
+        simp only [diagnose, Option.bind_eq_bind, Option.bind_some, Bool.not_false, Bool.true_and,
+          show guard True = some () from rfl]
         cases xs.trailingComma <;> rfl
 
 end Spec.TypeScript.Full.Angles

@@ -63,7 +63,7 @@ theorem before_next (src : Source) (key : Option (List Nat)) (p : Nat) (st : Tot
     (n : Node) (xs : List Node) :
     before src key p st (n :: xs) =
       if n.span.start < p then before src key p (add src key st n) xs else st := by
-  by_cases lt : n.span.start < p <;> simp [before, List.takeWhile_cons, lt, add, Bool.or_assoc]
+  by_cases lt : n.span.start < p <;> simp [before, lt, add, Bool.or_assoc]
 
 def finish (n key : Node) (st : Totals) : Answer := do
   if !(n.hasRole "default") && st.defaulted then return (⟨"required", by decide⟩, n.span)
@@ -97,7 +97,8 @@ theorem classifier (env : CheckEnv) (v : Visit) :
   | nil => by_cases hp : p.kind = .typeParameter <;> simp [genericIssue, hp]
   | cons a rest =>
     by_cases hp : p.kind = .typeParameter
-    · simp only [genericIssue, hp, beq_self_eq_true, List.head?_cons, Option.bind_some,
+    · simp only [genericIssue, hp, beq_self_eq_true, List.head?_cons,
+        show guard True = some () from rfl, Option.bind_eq_bind, Option.bind_some,
         ↓reduceIte, inspect]
       cases genericModifiers a.parent.kind [] (p.childrenAt "modifiers") with
       | some => rfl
@@ -115,13 +116,14 @@ theorem classifier (env : CheckEnv) (v : Visit) :
               cases Initial.scan env.src expr.span.start .normal env.kind.mode <;> rfl
             | none =>
               by_cases hr : a.role = "typeParameters"
-              · simp only [hr, beq_self_eq_true, finish, before, empty, Bool.false_or]
+              · simp only [hr, beq_self_eq_true, finish, before, empty, Bool.false_or,
+                  show guard True = some () from rfl, Option.bind_some]
                 split
                 · rfl
                 · cases key.decodedName env.src with
                   | some => rfl
                   | none => rw [absent_key]; rfl
-              · simp [hr]
-    · simp [genericIssue, hp]
+              · simp only [beq_eq_false_iff_ne.mpr hr]; rfl
+    · simp [genericIssue, hp, guard]
 
 end Spec.TypeScript.Full.Generics
