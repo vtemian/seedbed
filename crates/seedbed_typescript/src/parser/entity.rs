@@ -1,8 +1,8 @@
 use crate::error::ParseError;
 use crate::parser::full::{Context, Kind, Node, Parsed, Parser, Request};
-use crate::parser::keyword_head::parse_identifier_or_keyword;
-use crate::parser::qualified::parse_qualified_name;
-use crate::scanner::scan;
+use crate::parser::keyword_head::read_identifier_or_keyword;
+use crate::parser::qualified::read_qualified_name;
+use crate::parser::reader::{Input, scan};
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -30,6 +30,14 @@ pub(super) fn finish_entity(
     state: &mut Parser,
     head: Parsed,
 ) -> Result<(Parsed, usize), ParseError> {
+    read_finish_entity(Input { src, entry: None }, state, head)
+}
+
+pub(super) fn read_finish_entity(
+    src: Input<'_>,
+    state: &mut Parser,
+    head: Parsed,
+) -> Result<(Parsed, usize), ParseError> {
     let item = match scan(src, head.span.stop, Goal::Normal, state.mode) {
         Ok(item) => item,
         Err(e) => return Err(ParseError::Lexical(e)),
@@ -44,7 +52,7 @@ pub(super) fn finish_entity(
 }
 
 fn entity_rest(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     mut head: Parsed,
@@ -54,9 +62,9 @@ fn entity_rest(
             pos: head.span.stop,
             ..request
         };
-        let right = match parse_qualified_name(src, state, inner) {
+        let right = match read_qualified_name(src, state, inner) {
             Ok(name) => name,
-            Err(ParseError::Miss) => return finish_entity(src, state, head),
+            Err(ParseError::Miss) => return read_finish_entity(src, state, head),
             Err(e) => return Err(e),
         };
         head = qualify(state, request.context, head, right)?;
@@ -68,6 +76,14 @@ pub fn parse_entity_name(
     state: &mut Parser,
     request: Request,
 ) -> Result<(Parsed, usize), ParseError> {
+    read_entity_name(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_entity_name(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<(Parsed, usize), ParseError> {
     if request.depth == 0 {
         return Err(ParseError::Exhausted);
     }
@@ -75,7 +91,7 @@ pub fn parse_entity_name(
         depth: request.depth - 1,
         ..request
     };
-    let head = parse_identifier_or_keyword(src, state, inner)?;
+    let head = read_identifier_or_keyword(src, state, inner)?;
     entity_rest(src, state, inner, head)
 }
 
@@ -213,5 +229,30 @@ mod tests {
         assert!(matches!(missing.kind, Kind::Identifier));
         assert_eq!((missing.span.start, missing.span.stop), (2, 2));
         assert_eq!(state.log.checkpoint(), 4);
+    }
+
+    #[test]
+    fn logical_qualification_keeps_type_argument_cursor_separate() {
+        let src = b"A\n* .B\n* .\n* <T>";
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let input = super::Input {
+                src,
+                entry: Some(0),
+            };
+            let Ok((name, stop)) = super::read_entity_name(input, &mut state, request(4)) else {
+                panic!("expected a qualified name")
+            };
+            assert_eq!((name.span.start, name.span.stop, stop), (0, 6, 10));
+            assert_eq!(state.log.checkpoint(), 4);
+            let dot = state.log.token(3).unwrap();
+            assert!(dot.kind == TokenKind::Dot);
+            assert!(dot.preceding_line_break());
+            let Ok((bare, stop)) = parse_entity_name(src, &mut state, request(4)) else {
+                panic!("expected a bare name")
+            };
+            assert_eq!((bare.span.stop, stop), (1, 1));
+            assert_eq!(state.log.checkpoint(), 5);
+        }
     }
 }

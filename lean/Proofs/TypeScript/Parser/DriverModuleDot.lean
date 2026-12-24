@@ -60,8 +60,8 @@ theorem finish_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)
     (h : s.log.Valid) (rel : full.NodeRel (specSource src) s head node head.span.stop.val) :
     entity.finish_entity src s head ⦃ r out => full.AtPost (specSource src) s r out
       (Full.modulePathEnd (specSource src) ctx head.span.stop.val node) ⦄ := by
-  unfold entity.finish_entity Full.modulePathEnd
-  step as ⟨item, hi⟩
+  unfold entity.finish_entity entity.read_finish_entity Full.modulePathEnd
+  step with reader.scan_plain_spec src head.span.stop .Normal s.mode as ⟨item, hi⟩
   simp only [specGoal] at hi
   rw [hm, ← hi]
   cases item with
