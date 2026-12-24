@@ -18,7 +18,7 @@ theorem call_right (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (opRel : full.NodeRel src.spec t operator
       (Full.BinaryOp.node ctx .power (specSpan x.span)) x.span.stop.val)
     (advance : left.span.stop.val < x.span.stop.val ∧ x.span.stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens ++ [specToken x]) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed ++ Full.HintReport.bare [specToken x]) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (Initial.prependReply first (Full.powerRight ctx a left.span.stop.val (specToken x)
         (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
@@ -78,6 +78,6 @@ theorem call_right (src : reader.Input) (s t : full.Parser) (q : full.Request)
     simp only [cursor.done, ite_eq_left sameStop, Std.bind_ok, WP.spec_ok]
     apply Delivers.done
     refine ⟨grow.trans bigger, _, _, _, rfl, ⟨node, rfl, valid⟩, ?_⟩
-    simp [same, tokens, ht, Initial.Derivation.append]
+    simp [same, tokens, ht]
 
 end seedbed_typescript.parser.driver.power

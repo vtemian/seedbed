@@ -17,7 +17,7 @@ theorem Ready.bracket_spec (h : p.Ready t) (recur : p.Recur) (x : token.Token)
     (tr : Initial.Derivation) (grow : full.Extends t u)
     (progress : p.cursor < pos.val ∧ pos.val ≤ p.source.length)
     (rel : p.IndexRel u item node)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ specToken x :: tr.tokens) :
+    (tokens : seedbed_typescript.trace.view u.log.entries = seedbed_typescript.trace.view t.log.entries ++ Full.HintReport.atom (specToken x) ++ tr.observed) :
     p.advance (bracket p.src u p.input pos item) ⦃ next out =>
       p.sends (Full.postfixClose p.cursor (specToken x) node tr
         (Full.typeCloseReply p.source p.ctx pos.val .rightBracket)) next out ⦄ := by
@@ -59,7 +59,7 @@ theorem Ready.bracket_spec (h : p.Ready t) (recur : p.Recur) (x : token.Token)
     let marks : List Initial.Mark := ⟨.postfix_type, label, p.cursor, stop.val⟩ ::
       (tr.marks ++ last.marks)
     let trace : Initial.Derivation := ⟨specToken x :: (tr.tokens ++ last.tokens), marks⟩
-    have log : v.log.tokens.map specToken = t.log.tokens.map specToken ++ trace.tokens := by
+    have log : seedbed_typescript.trace.view v.log.entries = seedbed_typescript.trace.view t.log.entries ++ trace.observed := by
       simp [seen, tokens, trace]
     rw [hit, Full.postfixClose, ending]
     cases item with
@@ -81,7 +81,7 @@ theorem Ready.bracket_spec (h : p.Ready t) (recur : p.Recur) (x : token.Token)
 theorem Ready.index_spec (h : p.Ready t) (recur : p.Recur) (x : token.Token)
     (grow : full.Extends t u)
     (progress : p.cursor < x.span.stop.val ∧ x.span.stop.val ≤ p.source.length)
-    (tokens : u.log.tokens = t.log.tokens ++ [x]) :
+    (tokens : u.log.entries = t.log.entries ++ [trace.blank x]) :
     p.sends (Full.postfixApply p.source p.ctx p.cursor p.read (specToken x) .index)
       (.Call (.Node .«Type») { p.head.inner with pos := x.span.stop }
         (.Types (.Index p.input x.span.stop))) u := by

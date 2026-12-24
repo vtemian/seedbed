@@ -20,7 +20,7 @@ theorem Ready.append_spec (h : p.Ready t) (recur : p.Recur) (stop : Usize)
     (action : Full.TypeSuffix) (kind : full.Kind) (tr : Initial.Derivation)
     (grow : full.Extends t u) (progress : p.cursor < stop.val ∧ stop.val ≤ p.source.length)
     (ending : action.stop = stop.val)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens)
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ tr.observed)
     (decode : p.Projects u stop action kind) :
     p.advance (append u p.input stop kind) ⦃ next out =>
       p.sends (.hit action stop.val tr) next out ⦄ := by
@@ -35,9 +35,9 @@ theorem Ready.append_spec (h : p.Ready t) (recur : p.Recur) (stop : Usize)
     erw [WP.spec_ok]
     apply Delivers.done
     exact ⟨(h.ext.trans grow).trans more, Or.inl size⟩
-  have log : out.log.tokens.map specToken =
-      p.s.log.tokens.map specToken ++ (p.first.append tr).tokens := by
-    simp [same, tokens, h.tokens, Initial.Derivation.append]
+  have log : trace.view out.log.entries =
+      trace.view p.s.log.entries ++ (p.first.append tr).observed := by
+    simp [same, tokens, h.tokens]
   have atStop : stop.val = item.span.stop.val := rel.1
   have next := recur out item _ (p.first.append tr) ((h.ext.trans grow).trans more)
     (driver.cursor.Read.Valid.node ⟨rfl, rel.2⟩

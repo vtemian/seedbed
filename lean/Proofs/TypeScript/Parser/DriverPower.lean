@@ -18,7 +18,7 @@ private theorem after_base_spec (src : reader.Input) (s t : full.Parser) (q : fu
     (tr : Initial.Derivation) (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (rel : full.NodeRel src.spec t left a left.span.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ tr.observed) :
     after_base src t ⟨s.log.live, q, first.span.start, first.kind⟩ (.Ok (.Node left)) ⦃ next u =>
       Delivers src (q.depth.val + 1) (nodePost src s
         (Initial.prependReply tr (Full.powerRest src.spec ctx (specToken first) a
@@ -45,7 +45,7 @@ private theorem after_base_spec (src : reader.Input) (s t : full.Parser) (q : fu
       simp only [ite_eq_right op, ↓reduceIte, WP.spec_ok]
       apply Delivers.done
       refine ⟨ext, a, left.span.stop.val, tr.append {}, rfl, ⟨left, rfl, rel⟩, ?_⟩
-      simp [Initial.Derivation.append, ht]
+      simp [ht]
     have advance := reader.scan_progress scan (by rw [op]; decide)
     simp only [ite_eq_left op, Bool.false_eq_true, ↓reduceIte, allows_eq, ← hm, Std.bind_ok,
       show (specToken first).kind = specTokenKind first.kind by rfl]

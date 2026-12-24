@@ -39,7 +39,7 @@ abbrev read (p : Path) := Full.Read.run (Full.incremental Full.driverRules) p.so
 structure Ready (p : Path) (t : full.Parser) : Prop where
   ext : full.Extends p.s t
   parsed : p.item.Valid p.source p.head.inner.pos.val t p.value p.cursor
-  tokens : t.log.tokens.map specToken = p.s.log.tokens.map specToken ++ p.first.tokens
+  tokens : trace.view t.log.entries = trace.view p.s.log.entries ++ p.first.observed
 
 variable {p : Path} {t u : full.Parser}
 
@@ -77,13 +77,13 @@ theorem Ready.close (h : p.Ready t) :
   rw [WP.spec_ok]
   apply Delivers.done
   refine ⟨h.ext, p.value, p.cursor, p.first.append {}, rfl, rel, ?_⟩
-  simp [Initial.Derivation.append, h.tokens]
+  simp [h.tokens]
 
 def Recur (p : Path) : Prop :=
   ∀ (u : full.Parser) (item : full.Parsed) (node : Full.Node) (tr : Initial.Derivation),
     full.Extends p.s u →
     driver.cursor.Read.Valid p.source p.head.inner.pos.val u ⟨item, item.span.stop⟩ node item.span.stop.val →
-    u.log.tokens.map specToken = p.s.log.tokens.map specToken ++ tr.tokens →
+    trace.view u.log.entries = trace.view p.s.log.entries ++ tr.observed →
     p.source.length - item.span.stop.val < p.fuel →
     tail p.src u p.head ⟨item, item.span.stop⟩ ⦃ next out => Delivers p.src (p.depth + 1) (cursorPost p.src p.head.inner.pos.val p.s
       (Initial.prependReply tr (Full.postfixRest p.source p.ctx p.read node

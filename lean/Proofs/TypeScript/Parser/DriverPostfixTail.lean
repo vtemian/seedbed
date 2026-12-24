@@ -37,7 +37,7 @@ theorem Ready.tail_step (h : p.Ready t) (recur : p.Recur) :
       | some form =>
         have progress : p.cursor < x.span.stop.val ∧ x.span.stop.val ≤ p.source.length :=
           ⟨route_progress (form := form.decode) scan hr.symm, hi⟩
-        step with trace.Trace.trace_push_spec t.log x h.ext.2.1 as ⟨r, log, hp⟩
+        step with trace.Trace.push_entries t.log x h.ext.2.1 as ⟨r, log, hp⟩
         rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
         · simp only [failed, Std.bind_ok, WP.spec_ok]
           apply Delivers.done
@@ -77,7 +77,7 @@ theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (hm : ctx.mode = specMode s.mode) (hc : head.inner.context = full.project ctx)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
     (rel : left.Valid src.spec head.inner.pos.val t a left.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (fuel : Nat) (enough : src.spec.bytes.length - left.stop.val < fuel) :
     tail src t head left ⦃ next u => Delivers src (head.inner.depth.val + 1) (cursorPost src head.inner.pos.val s
       (Initial.prependReply first (Full.postfixRest src.spec ctx

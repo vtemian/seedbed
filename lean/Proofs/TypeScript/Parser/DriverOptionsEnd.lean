@@ -13,7 +13,7 @@ private theorem close_spec (src : reader.Input) (s t : full.Parser) (ctx : Initi
     {depth : Nat} (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (rel : full.NodeRel src.spec t value v value.span.stop.val)
     (hi : pos.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     close src t ctx.flags.typeProbe value pos ⦃ next u => Delivers src depth (optionsPost src s
       (Initial.prependReply first (Initial.bindReply
         (Full.typeCloseReply src.spec ctx pos.val .rightBrace)
@@ -39,13 +39,13 @@ private theorem close_spec (src : reader.Input) (s t : full.Parser) (ctx : Initi
     erw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow, _, _, _, rfl, ⟨value, stop, rfl, rfl, rel.grow more⟩, ?_⟩
-    simp [seen, ht, Initial.Derivation.append]
+    simp [seen, ht]
 
 private theorem trailing_spec (src : reader.Input) (s t : full.Parser) (ctx : Initial.Context)
     (value : full.Parsed) (v : Full.Node) (first : Initial.Derivation)
     {depth : Nat} (hm : ctx.mode = specMode t.mode) (ext : full.Extends s t)
     (rel : full.NodeRel src.spec t value v value.span.stop.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     trailing src t ctx.flags.typeProbe value ⦃ next u => Delivers src depth (optionsPost src s
       (Initial.prependReply first (Full.importOptionsEnd src.spec ctx v
         value.span.stop.val))) next u ⦄ := by
@@ -76,12 +76,12 @@ private theorem trailing_spec (src : reader.Input) (s t : full.Parser) (ctx : In
     obtain ⟨_, _, tr, hit, ⟨_, rfl, _, _, hi⟩, seen⟩ := post
     rw [hit, Initial.optReply, Full.import_bind_hit, Full.prependReply_append]
     exact close_spec src s u ctx value v span.stop (first.append tr) mode grow
-      (rel.grow more) hi (by simp [seen, ht, Initial.Derivation.append])
+      (rel.grow more) hi (by simp [seen, ht])
 
 theorem finish_spec (src : reader.Input) (s t u : full.Parser) (ctx : Initial.Context)
     (pos : Usize) (first : Initial.Derivation) (a : Initial.Reply Full.Node) (r : Reply)
     {depth : Nat} (hm : ctx.mode = specMode t.mode) (h : s.log.Valid) (ext : full.Extends s t)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (hp : dispatch.StagePost (NodeValue src.spec) t r u a) :
     finish src u s.log.live (pos, ctx.flags.typeProbe) r ⦃ next out => Delivers src depth
       (optionsPost src s (Initial.prependReply first
@@ -93,7 +93,7 @@ theorem finish_spec (src : reader.Input) (s t u : full.Parser) (ctx : Initial.Co
     cases err with
     | Pending target =>
       simp only [finish, pending]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
@@ -112,6 +112,6 @@ theorem finish_spec (src : reader.Input) (s t u : full.Parser) (ctx : Initial.Co
       Full.prependReply_append]
     exact trailing_spec src s u ctx value v (first.append tr)
       (hm.trans (congrArg specMode more.1.symm)) grow ⟨rfl, span, means⟩
-      (by simp [seen, ht, Initial.Derivation.append])
+      (by simp [seen, ht])
 
 end seedbed_typescript.parser.driver.import_options
