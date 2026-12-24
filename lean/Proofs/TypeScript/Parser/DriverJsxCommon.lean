@@ -18,7 +18,7 @@ abbrev Goal (src : reader.Input) (s : full.Parser) (depth : Nat) (a : Initial.Re
   Delivers src (depth + 1) (nodePost src s a)
 
 abbrev Trace (s t : full.Parser) (first : Initial.Derivation) :=
-  t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t u : full.Parser} {d : Nat} {n : full.Node} {v : Full.Node}
   {a : Initial.Reply Full.Node} {first last : Initial.Derivation}
@@ -48,7 +48,7 @@ theorem reject (h : s.log.Valid) (ext : full.Extends s t) (eq : a = .fail .miss)
     (do let log ← trace.Trace.rewind t.log s.log.live
         let k ← failed .Miss
         ok (k, { t with log })) ⦃ next out => Goal src s d a next out ⦄ := by
-  apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+  apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
   rintro log ⟨valid, _, tokens⟩
   simp only [failed, Std.bind_ok, WP.spec_ok]
   exact Delivers.done ⟨⟨ext.1, valid, ext.2.2.1, by simp [tokens]⟩, tokens, eq⟩
