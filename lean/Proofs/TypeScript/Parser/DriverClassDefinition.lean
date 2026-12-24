@@ -44,8 +44,7 @@ private theorem grouped (src : Slice U8) (s : full.Parser) (q : full.Request)
   apply groups.begin_spec (q := q) (ctx := ctx)
   refine ⟨hm, ?_, h, h32, ih, rfl, ?_, ?_, ?_, ?_⟩
   · intro p
-    simp only [groups.Head.at, hc, groups.child, Std.bind_ok]
-    rfl
+    simp [groups.Head.at, hc, groups.child]
   · intro t ext ht miss
     rw [miss, Initial.optReply, groups.complete]
     exact empty_spec src s t q ctx hm hc h h32 ih ext ht
@@ -80,7 +79,7 @@ theorem declaration_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     (by simp [groups.recorded]) trivial (by intro; rfl)
   rw [empty_prepend] at start
   simp only [declaration, trace.Trace.checkpoint, Std.bind_ok,
-    Full.run_incremental_class_declaration _ rfl, Full.classDeclarationReply]
+    Full.run_incremental_class_declaration (extra := Full.driverRules) _ rfl, Full.classDeclarationReply]
   apply WP.spec_mono start
   rintro ⟨next, t⟩ result
   exact Delivers.tagged _ _ _ result
@@ -92,24 +91,24 @@ theorem expression_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       (Initial.run (Full.incremental Full.driverRules) (specSource src)
         (q.depth.val + 1) .class_expression ctx q.pos.val)) next t ⦄ := by
   simp only [expression, trace.Trace.checkpoint, Std.bind_ok,
-    Full.run_incremental_class_expression _ rfl, Full.classExpressionReply, Full.classDecorators]
+    Full.run_incremental_class_expression (extra := Full.driverRules) _ rfl, Full.classExpressionReply, Full.classDecorators]
   apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
   cases item with
   | Err =>
-    erw [WP.spec_ok]
+    simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok x =>
-    simp only [specScan, kind_eq, Std.bind_ok, show (specToken x).kind = specTokenKind x.kind by rfl,
+    simp only [specScan, kind_eq, Std.bind_ok, decide_eq_true_eq, show (specToken x).kind = specTokenKind x.kind by rfl,
       show specTokenKind .At = .at by rfl]
     by_cases atSign : specTokenKind x.kind = .at
-    · simp only [ite_eq_left atSign, ↓reduceIte]
+    · simp only [ite_eq_left atSign]
       apply WP.spec_mono (grouped src s q ctx hm hc h h32 ih)
       rintro ⟨next, t⟩ result
       exact Delivers.tagged _ _ _ result
-    simp only [ite_eq_right atSign, ↓reduceIte]
+    simp only [ite_eq_right atSign]
     apply WP.spec_mono (empty_spec src s s q ctx hm hc h h32 ih (.refl h) rfl)
     rintro ⟨next, t⟩ result
     exact Delivers.tagged _ _ _ result

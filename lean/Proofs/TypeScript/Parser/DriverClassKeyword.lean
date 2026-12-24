@@ -20,7 +20,7 @@ theorem keyword_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (ht : groups.recorded s t first)
-    (prefix : Prefix (specSource src) t q.pos.val ids mods)
+    (front : Prefix (specSource src) t q.pos.val ids mods)
     (declared : expression = false → mods = none) :
     keyword src t q s.log.live (expression, ids) ⦃ next u => Delivers src (q.depth.val + 1)
       (nodePost src s (Initial.prependReply first (Full.classCoreReply (specSource src) ctx
@@ -60,7 +60,7 @@ theorem keyword_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
       have ready : Started src s out lead ctx none kw span.stop.val (first.append tr) :=
         ⟨mode, hc, h, h32, ih, rfl, grow, congrArg Span.start value, rfl,
           declared, lo, hi, trace⟩
-      simp only [Std.bind_ok]
+      simp
       apply WP.spec_bind (name_spec ready)
       intro k result
       rw [WP.spec_ok]
@@ -69,11 +69,11 @@ theorem keyword_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
       cases mods with
       | none => contradiction
       | some v =>
-        obtain ⟨rel, pos, head, bound⟩ := prefix
+        obtain ⟨rel, pos, head, bound⟩ := front
         have current := rel.grow more.2.2.1
-        apply WP.spec_bind (parameter.start_byte_spec current head)
-        intro start eq
+        obtain ⟨start, read, eq⟩ := file.result_of_spec (parameter.start_byte_spec current head)
         let lead : Lead := ⟨s.log.live, {q with pos := span.stop}, expression, some a, start⟩
+        simp [read]
         have ready : Started src s out lead ctx (some v) kw span.stop.val (first.append tr) := by
           refine ⟨mode, hc, h, h32, ih, rfl, grow, ?_, ?_, declared, ?_, hi, trace⟩
           · simp [initial, head, lead, eq]
