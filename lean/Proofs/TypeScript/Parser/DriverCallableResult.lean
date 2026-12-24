@@ -19,14 +19,14 @@ private theorem prepend {start : Nat} (marker : Initial.Derivation) (a : Initial
 
 private theorem Returning.push (h : Returning src s t tail ctx origin types ps cursor first pos)
     (x : token.Token) {log : trace.Trace} (hv : log.Valid)
-    (ht : log.tokens = t.log.tokens ++ [x])
+    (ht : log.entries = t.log.entries ++ [trace.blank x])
     (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes pos.val .normal = .ok (specToken x)) :
     Returning src s {t with log} tail ctx origin types ps cursor
       (first.append {tokens := [specToken x]}) x.span.stop := by
   have bounds := (reader.scan_valid (t := specToken x) hs).1.1.bounds
   exact ⟨h.mode, h.log, h.width, h.children, h.saved, h.ext.trans (full.Extends.append_log hv ht),
     h.valid.grow (List.prefix_refl _), h.anchor, h.lo.trans bounds.1, bounds.2, h.lower.trans bounds.1,
-    by simp [ht, h.tokens, Initial.Derivation.append]⟩
+    by simp [ht, h.tokens]⟩
 
 theorem result_spec (h : Returning src s t tail ctx origin types ps cursor first pos) :
     result src t tail pos ⦃ next u => Delivers src (tail.head.lead.q.depth.val + 1)
@@ -66,7 +66,7 @@ theorem result_spec (h : Returning src s t tail ctx origin types ps cursor first
           show (specToken x).kind = specTokenKind x.kind by rfl]
         exact h.probe_operand_spec pos hp
       rw [ite_eq_left arrow, Full.callableProbeTarget_arrow (t := specToken x) arrow, prepend]
-      step with trace.Trace.trace_push_spec t.log x h.ext.2.1 as ⟨r, log, pushed⟩
+      step with trace.Trace.push_entries t.log x h.ext.2.1 as ⟨r, log, pushed⟩
       rcases pushed with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done

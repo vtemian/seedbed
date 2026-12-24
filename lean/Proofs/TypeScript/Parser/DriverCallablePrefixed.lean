@@ -12,7 +12,7 @@ private theorem missing_parameters (src : reader.Input) (s t : full.Parser) (hea
     (saved : head.lead.saved = s.log.live) (ext : full.Extends s t)
     (valid : head.Valid src.spec t ctx origin types pos.val)
     (pref : origin.afterPrefix types = true) (hi : pos.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     let items : full.Items := ⟨⟨pos, pos⟩, alloc.vec.Vec.new full.NodeId, false⟩
     let ps : Full.Delimited := ⟨⟨pos.val, pos.val⟩, ⟨⟨pos.val, pos.val⟩, [], false⟩⟩
     result src t ⟨head, items⟩ pos ⦃ next u => Delivers src (head.lead.q.depth.val + 1)
@@ -26,7 +26,7 @@ private theorem missing_parameters (src : reader.Input) (s t : full.Parser) (hea
       ids.toItems (items := items) (Nat.le_refl _) hi⟩
   have ready : Returning src s t ⟨head, items⟩ ctx origin types ps pos.val (first.append {}) pos :=
     ⟨hm, h, h32, ih, saved, ext, fields, valid.anchor, valid.lo pref, hi, valid.lower,
-      by simp [Initial.Derivation.append, ht]⟩
+      by simp [ht]⟩
   exact result_spec ready
 
 theorem prefixed_spec (src : reader.Input) (s t : full.Parser) (head : Head)
@@ -36,7 +36,7 @@ theorem prefixed_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (saved : head.lead.saved = s.log.live) (ext : full.Extends s t)
     (valid : head.Valid src.spec t ctx origin types pos.val)
     (pref : origin.afterPrefix types = true)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     prefixed src t head pos ⦃ next u => Delivers src (head.lead.q.depth.val + 1)
       (cursorPost src head.lead.q.pos.val s (Full.callableRun src.spec ctx head.lead.q.pos.val pos.val
         (Full.Read.run (Full.incremental Full.driverRules) src.spec head.lead.q.depth.val)

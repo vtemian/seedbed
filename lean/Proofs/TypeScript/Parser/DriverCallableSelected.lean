@@ -32,13 +32,13 @@ theorem Looking.grow (h : Looking src s t lead ctx) (more : full.Extends t u) :
 
 private theorem Looking.rewind (h : Looking src s t lead ctx) :
     trace.Trace.rewind t.log lead.saved ⦃ log =>
-      full.Extends s {t with log} ∧ log.tokens = s.log.tokens ∧ log.slots = t.log.slots ⦄ := by
+      full.Extends s {t with log} ∧ log.entries = s.log.entries ∧ log.slots = t.log.slots ⦄ := by
   rw [h.saved]
-  apply WP.spec_mono (trace.Trace.trace_rewind_spec t.log s.log.live h.ext.2.1)
+  apply WP.spec_mono (trace.Trace.rewind_entries t.log s.log.live h.ext.2.1)
   rintro log ⟨valid, slots, _, tokens⟩
-  have same : log.tokens = s.log.tokens := by
+  have same : log.entries = s.log.entries := by
     obtain ⟨suffix, eq⟩ := h.ext.2.2.2
-    rw [tokens, ← eq, ← trace.Trace.tokens_length h.log, List.take_left]
+    rw [tokens, ← eq, ← trace.Trace.entries_length h.log, List.take_left]
   exact ⟨⟨h.ext.1, valid, h.ext.2.2.1, by simp [same]⟩, same, slots⟩
 
 theorem Looking.selected_spec (h : Looking src s t lead ctx) (accept : Bool) :

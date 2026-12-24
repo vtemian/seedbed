@@ -66,7 +66,7 @@ theorem replay (h : Front src s t lead ctx mods first pos) (same : lead.before =
     named u lead ⦃ next out => Data src s lead.q pos
       (namedReply src ctx pos lead mods first) next out ⦄ := by
   rw [named, same]
-  apply WP.spec_bind (trace.Trace.rollback h.ext.2.1 more.2.1 more.2.2.2)
+  apply WP.spec_bind (trace.Trace.rollback_entries h.ext.2.1 more.2.1 more.2.2.2)
   rintro log ⟨valid, _, tokens⟩
   have grow : full.Extends t {u with log} := ⟨more.1, valid, more.2.2.1, by simp [tokens]⟩
   rw [WP.spec_ok]

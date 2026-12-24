@@ -21,7 +21,7 @@ structure Returning (src : reader.Input) (s t : full.Parser) (tail : Tail) (ctx 
   lo : tail.head.start.val ≤ pos.val
   hi : pos.val ≤ src.spec.bytes.length
   lower : tail.head.lead.q.pos.val ≤ pos.val
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t u : full.Parser} {tail : Tail} {ctx : Initial.Context}
   {origin : Full.CallableOrigin} {types : Option Full.Delimited} {ps : Full.Delimited}
@@ -31,7 +31,7 @@ theorem Returning.publish (h : Returning src s t tail ctx origin types ps cursor
     (anchor : Usize) (p : full.Parsed) (v : Full.Node) (last : Initial.Derivation)
     (more : full.Extends t u) (rel : full.NodeRel src.spec u p v p.span.stop.val)
     (le : pos.val ≤ p.span.stop.val)
-    (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
+    (tokens : trace.view u.log.entries = trace.view t.log.entries ++ last.observed) :
     publish_result u tail p ⦃ next out => Delivers src (tail.head.lead.q.depth.val + 1)
       (cursorPost src tail.head.lead.q.pos.val s (Full.callableFinish ctx tail.head.lead.q.pos.val cursor origin types
         first ps (Initial.cutReply anchor.val (.hit v p.span.stop.val last)))) next out ⦄ := by
@@ -42,8 +42,8 @@ theorem Returning.publish (h : Returning src s t tail ctx origin types ps cursor
   · exact Delivers.done ⟨ext.trans grow, Or.inl size⟩
   apply Delivers.done
   refine ⟨ext.trans grow, _, _, _, rfl, Or.inl ⟨item, rfl, built⟩, ?_⟩
-  change out.log.tokens.map specToken =
-    s.log.tokens.map specToken ++ (first.tokens ++ last.tokens)
+  change trace.view out.log.entries =
+    trace.view s.log.entries ++ (first.observed ++ last.observed)
   simp [same, tokens, h.tokens]
 
 theorem Returning.resume_spec (h : Returning src s t tail ctx origin types ps cursor first pos)
@@ -85,8 +85,8 @@ theorem Returning.resume_spec (h : Returning src s t tail ctx origin types ps cu
     rw [WP.spec_ok]
     apply Delivers.done
     refine ⟨grow.trans bigger, _, _, _, rfl, built, ?_⟩
-    change out.log.tokens.map specToken =
-      s.log.tokens.map specToken ++ (first.tokens ++ last.tokens)
+    change trace.view out.log.entries =
+      trace.view s.log.entries ++ (first.observed ++ last.observed)
     simp [same, tokens, h.tokens]
 
 theorem Returning.strict (h : Returning src s t tail ctx origin types ps cursor first pos)

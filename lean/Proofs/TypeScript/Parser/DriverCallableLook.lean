@@ -8,7 +8,7 @@ open Spec.TypeScript
 theorem look_spec (src : reader.Input) (s t : full.Parser) (lead : Lead) (ctx : Initial.Context)
     (hm : ctx.mode = specMode t.mode) (hc : lead.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src lead.q.depth.val)
-    (saved : lead.saved = s.log.live) (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens) :
+    (saved : lead.saved = s.log.live) (ext : full.Extends s t) (ht : t.log.entries = s.log.entries) :
     let call := Full.Read.run (Full.incremental Full.driverRules) src.spec lead.q.depth.val
     look src t lead ⦃ next u => Delivers src (lead.q.depth.val + 1) (cursorPost src lead.q.pos.val s
       (Full.functionAfterLook src.spec ctx lead.q.pos.val call

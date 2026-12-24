@@ -20,7 +20,7 @@ theorem after_parameters_spec (src : reader.Input) (s t u : full.Parser) (head :
     (ih : Children src head.lead.q.depth.val) (saved : head.lead.saved = s.log.live)
     (ext : full.Extends s t) (valid : head.Valid src.spec t ctx origin types pos.val)
     (hi : pos.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens)
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed)
     (post : dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
       (Full.Read.run (Full.incremental Full.driverRules) src.spec head.lead.q.depth.val
         .parameter_list (ctx.enter (.parameters .ordinary)) pos.val)) :
@@ -59,7 +59,7 @@ theorem after_parameters_spec (src : reader.Input) (s t u : full.Parser) (head :
         (first.append last) span.stop :=
       ⟨hm.trans (congrArg specMode more.1.symm), h, h32, ih, saved, grow, fields, valid.anchor,
         lo, rel.bound, valid.lower.trans (progress.1.le.trans rel.cursor.le),
-        by simp [tokens, ht, Initial.Derivation.append]⟩
+        by simp [tokens, ht]⟩
     rw [hit, rel.cursor, after_parameters_ok]
     exact result_spec ready
 
@@ -70,7 +70,7 @@ theorem parameters_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (saved : head.lead.saved = s.log.live) (ext : full.Extends s t)
     (valid : head.Valid src.spec t ctx origin types pos.val)
     (hi : pos.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     let call := Full.Read.run (Full.incremental Full.driverRules) src.spec head.lead.q.depth.val
     parameters head pos ⦃ next => Delivers src (head.lead.q.depth.val + 1)
       (cursorPost src head.lead.q.pos.val s (Full.callableAfterParameters src.spec ctx head.lead.q.pos.val pos.val
@@ -94,7 +94,7 @@ theorem parenthesized_spec (src : reader.Input) (s t : full.Parser) (lead : Lead
     (ctx : Initial.Context) (hm : ctx.mode = specMode t.mode) (hc : lead.q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src lead.q.depth.val)
     (saved : lead.saved = s.log.live) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens)
+    (ht : t.log.entries = s.log.entries)
     (seen : ∃ left, Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes lead.q.pos.val .normal = .ok left ∧
       left.kind = .leftParen) :
     parameters ⟨lead, .Function, lead.q.pos, lead.q.pos, none⟩ lead.q.pos ⦃ next =>
