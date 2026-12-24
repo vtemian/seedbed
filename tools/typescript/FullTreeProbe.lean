@@ -4346,6 +4346,92 @@ private def driverBlockCases : IO (Array Json) := do
           ("shallow", ← read (incremental driverRules) 1)])
   return cases
 
+private def driverModuleCases : IO (Array Json) := do
+  let accepted := fun (xs : List String) => xs.map (fun x => (x, "tree", false, 0))
+  let groups : List (Rule × String × List (String × String × Bool × Nat)) :=
+    [(.assert_clause, "import 'm'", accepted ["assert {};", "assert {type:'json',};"] ++
+       [("with {};", "miss", true, 0), ("assert {k 1};", "error", false, 1005)]),
+     (.module_attributes, "import 'm'", accepted ["with {};", "assert {type:'json'};",
+        "\nwith {\n'x':1, x:f(y), #k:'a',};"] ++
+       [(";", "miss", false, 0), ("with {x:};", "error", false, 1109),
+        ("w\\u0069th {};", "error", true, 1260)]),
+     (.module_specifier, "import X from", [("'🍐';", "tree", true, 0),
+       ("source();", "tree", false, 0), (";", "miss", false, 0)]),
+     (.external_module_reference, "import M =", accepted ["require('m');", "require(x, y);"] ++
+       [("require.X;", "miss", true, 0), ("require '", "miss", true, 0),
+        ("requ\\u0069re('m');", "error", true, 1260), ("require();", "error", false, 1109),
+        ("require('m', x);", "error", false, 1005)]),
+     (.module_reference, "import M =", accepted ["A;", "A. /*🍐*/ B.C;", "require.X;",
+        "require('m');", "require(x,y);"] ++ [("A.<T>x;", "dot", false, 1005),
+        ("A.class;", "error", false, 1359), ("A.#x;", "error", false, 1003),
+        ("A.;", "error", false, 1003)]),
+     (.import_equals_declaration, "", accepted ["import A = B;", "import A = B. /*🍐*/ C.D;",
+        "import X = require.X;", "import M = require(x, y);", "import type from = require('m');",
+        "import type = A;", "import defer = A.B;", "import type T = M.\\u0054;"] ++
+       [("import('m');", "miss", true, 0), ("import.meta;", "miss", true, 0),
+        ("import defer * as M from 'm';", "miss", true, 0), ("import T from 'm';", "miss", false, 0),
+        ("import A, {X} from 'm';", "miss", false, 0), ("import X = A.<T>x;", "error", false, 1005),
+        ("import X = require();", "error", false, 1109)]),
+     (.import_declaration, "", accepted ["import 'm'", "import 'm'\nwith {type:'json'};",
+        "import 'm' assert {}", "import X from source()", "import type from 'm';",
+        "import type from from 'm';", "import t\\u0079pe /*🍐*/ T from 'm';",
+        "import defer 'm';", "import defer from 'm';", "import defer * as ns from 'm';",
+        "import type {X, type Y} from 'm';", "import {} from 'm';",
+        "import X, {Y, Z as W,} from 'm' assert {type:'json'};"] ++
+       [("import('m');", "miss", true, 0), ("import.meta;", "miss", true, 0),
+        ("import X fr\\u006fm 'm';", "error", false, 1260),
+        ("import * from 'm';", "error", false, 1005),
+        ("import 'm' with {k:1;}", "error", false, 1005)]),
+     (.export_declaration, "", accepted ["export {};", "export type {T};", "export {await};",
+        "export {x, x as default, type T, type X as Y,};",
+        "export {X} from 'm' with {type:'json', 'k':f(x)};", "export type {Y} from 'm' assert {k:'v'};",
+        "export * from 'm';", "export type * from 'm';", "export * as ns from 'm';",
+        "export type * as '🍐' from 'm';", "export * as #x from 'm' with {};"] ++
+       [("export default x;", "miss", true, 0), ("export type Name = string;", "miss", true, 0),
+        ("export t\\u0079pe {T};", "error", true, 1260), ("export *;", "error", false, 1005),
+        ("export * as N;", "error", false, 1005), ("export {x as };", "error", false, 1003),
+        ("export * from 'm' w\\u0069th {};", "error", false, 1260)]),
+     (.export_default, "", accepted ["export default x;", "export default await load('m')",
+        "export default x < y;"] ++ [("export = x;", "miss", true, 0),
+        ("export default function f(){}", "miss", true, 0),
+        ("export default async function f(){}", "miss", true, 0),
+        ("export default abstract class C{}", "miss", true, 0),
+        ("export default ;", "error", false, 1109)]),
+     (.export_assignment, "", accepted ["export = x;", "export = f(x);", "export = x > y;",
+        "export = x => {class C{}};"] ++
+       [("export default x;", "miss", true, 0), ("export = ;", "error", false, 1109)])]
+  let mut cases := #[]
+  for ext in ["ts", "tsx", "d.ts"] do
+    let some kind := FileKind.ofName ("driver." ++ ext) | throw (IO.userError ext)
+    let ctx := Initial.Context.forFile kind false
+    for (rule, pre, samples) in groups do
+      let pos := pre.toUTF8.size
+      for (input, outcome, early, code) in samples do
+        let text := pre ++ " /*🍐*/ " ++ input
+        let src := Spec.Lexical.utf8_text text
+        let read := fun (g : Initial.Grammar Value) (d : Nat) =>
+          match rule with
+          | .assert_clause => driverNodeReply src (Initial.run g src d .assert_clause ctx pos)
+          | .module_attributes => driverNodeReply src (Initial.run g src d .module_attributes ctx pos)
+          | .module_specifier => driverNodeReply src (Initial.run g src d .module_specifier ctx pos)
+          | .external_module_reference =>
+            driverNodeReply src (Initial.run g src d .external_module_reference ctx pos)
+          | .module_reference =>
+            let answer := Initial.run g src d .module_reference ctx pos
+            if outcome == "dot" then driverCursorNode src answer else driverNodeReply src answer
+          | .import_equals_declaration =>
+            driverNodeReply src (Initial.run g src d .import_equals_declaration ctx pos)
+          | .import_declaration => driverNodeReply src (Initial.run g src d .import_declaration ctx pos)
+          | .export_declaration => driverNodeReply src (Initial.run g src d .export_declaration ctx pos)
+          | .export_default => driverNodeReply src (Initial.run g src d .export_default ctx pos)
+          | _ => driverNodeReply src (Initial.run g src d .export_assignment ctx pos)
+        cases := cases.push (Json.mkObj [("name", .str s!"driverModule{cases.size}.{ext}"),
+          ("text", .str text), ("pos", toJson pos), ("rule", .str rule.name),
+          ("outcome", .str outcome), ("early", toJson early), ("code", toJson code),
+          ("full", ← read grammar (ranks.fuel src)), ("driver", ← read (incremental driverRules) 64),
+          ("shallow", ← read (incremental driverRules) 1)])
+  return cases
+
 private def driverTypeQueryCases : IO (Array Json) := do
   let ordinary := ["typeof f", "typeof f<>", "typeof A.B<string,>", "typeof A\n.<number>",
       "typeof this", "typeof if", "typeof #lead.class", "typeof t\\u0068is.\\u0069f",
@@ -5266,6 +5352,7 @@ private def probeGroups : List ProbeGroup := [
   [("driverLoops", driverLoopCases)],
   [("driverControls", driverControlCases)],
   [("driverBlocks", driverBlockCases)],
+  [("driverModules", driverModuleCases)],
   [("driverTypeQueries", driverTypeQueryCases)],
   [("driverTupleElements", driverTupleElementCases)],
   [("driverMappedParts", driverMappedPartCases)],

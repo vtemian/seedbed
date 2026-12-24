@@ -69,6 +69,7 @@ const {
   driverLoops,
   driverControls,
   driverBlocks,
+  driverModules,
   driverTypeQueries,
   driverTupleElements,
   driverMappedParts,
@@ -6935,6 +6936,79 @@ for (const row of driverBlocks) {
 for (const id of ['block.braces', 'statement_list.items', 'statement_list_item.statement',
   'statement.block', 'statement.expression', 'statement.variable', 'statement.declaration',
   'declaration.statement']) assert.ok(blockCoverage.has(id), 'Missing block case ' + id)
+
+const directModuleCoverage = new Map()
+const shallowModule = { tree: { error: 'exhausted' }, trace: [], marks: [] }
+for (const row of driverModules) {
+  const { name, text, rule, pos, outcome, early, code, shallow, full } = row
+  const file = parse(name, text)
+  const view = sourceView(file)
+  const ext = name.slice(name.indexOf('.') + 1)
+  if (!directModuleCoverage.has(ext)) directModuleCoverage.set(ext, new Set())
+  const seen = directModuleCoverage.get(ext)
+  compareDriverResult(file, row, rule)
+  assert.deepEqual(shallow, early ? full : shallowModule, text)
+  rustRule(file, rule + '_shallow', pos, shallow.tree, shallow.trace)
+  if (outcome === 'miss') {
+    assert.deepEqual(full, { tree: null, trace: [], marks: [] }, text)
+    seen.add(rule + '.miss')
+    continue
+  }
+  if (outcome === 'error') {
+    checkFirstError(file, code, full.tree.offset, full.tree.error)
+    assert.deepEqual([full.trace, full.marks], [[], []], text)
+    seen.add(code)
+    continue
+  }
+  const [stmt] = file.statements
+  if (outcome === 'dot') {
+    const node = stmt.moduleReference
+    const end = view.offset(node.end)
+    const stop = end + 1
+    assert.equal(text[view.utf16(end)], '.', text)
+    checkFirstError(file, code, stop, 'syntaxError')
+    const fixed = parse(name, text.slice(0, node.end) + ';')
+    const expected = projectFull(fixed, layouts, fixed.statements[0].moduleReference)
+    assert.deepEqual(full.tree, [expected, stop], text)
+    const read = scannerOracle(file, view)
+    assert.deepEqual(full.trace, [pos, end].map(p => ['normal', read(p, 'normal')]), text)
+    assert.deepEqual(full.marks, [
+      ['module_reference.name', pos, end], ['identifier_reference.name', pos, end],
+      ['module_reference.type_dot', end, stop],
+    ], text)
+    seen.add('module_reference.type_dot')
+    continue
+  }
+  assert.deepEqual(file.parseDiagnostics, [], text)
+  let node = stmt
+  if (rule === 'assert_clause' || rule === 'module_attributes') node = stmt.attributes
+  if (rule === 'module_specifier') node = stmt.moduleSpecifier
+  if (rule === 'external_module_reference' || rule === 'module_reference') node = stmt.moduleReference
+  assert.ok(node, text)
+  const marks = typeMarks(file, view, stmt, undefined, 'statement')
+  const start = marks.findIndex(([id, p]) => id.startsWith(rule + '.') && p === pos)
+  assert.ok(start >= 0, rule + ' ' + text)
+  const boundary = node === stmt ? -1
+    : marks.findIndex(([, p], i) => i > start && p >= view.offset(node.end))
+  const expected = marks.slice(start, boundary < 0 ? undefined : boundary)
+  templateValue(file, row, node, expected, typeGoals(file, node))
+  for (const [id] of expected) seen.add(id)
+}
+for (const ext of ['ts', 'tsx', 'd.ts']) {
+  const seen = directModuleCoverage.get(ext)
+  for (const id of [
+    'assert_clause.assert', 'module_attributes.with', 'module_attributes.assert',
+    'module_specifier.string', 'module_specifier.expression', 'external_module_reference.require',
+    'module_reference.name', 'module_reference.dot', 'module_reference.type_dot', 'module_reference.external',
+    'import_equals_declaration.type', 'import_equals_declaration.ordinary',
+    'import_declaration.clause', 'import_declaration.side_effect', 'import_declaration.deferred_side_effect',
+    'export_default.expression', 'export_assignment.equals', 'export_declaration.named',
+    'export_declaration.namespace', 'export_declaration.star', 'import_clause.defer',
+    'import_clause.ordinary', 'import_clause.type', 'import_equals_declaration.miss',
+    'export_default.miss', 'module_attributes.miss', 'class_declaration.class',
+    1003, 1005, 1109, 1260, 1359,
+  ]) assert.ok(seen.has(id), ext + ' ' + id)
+}
 
 for (const row of driverTypeQueries) {
   const { name, text, context, code, pos, target, shallow, full } = row
