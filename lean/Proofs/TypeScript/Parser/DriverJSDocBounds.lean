@@ -19,7 +19,7 @@ structure Closing (src : Source) (s : full.Parser) (head : list.Head)
 
 variable {src : Full.Read.Input} {s t u w : full.Parser} {head next : list.Head}
     {xs ys : Initial.Items Full.Node} {stop right : Usize} {item : cursor.Read}
-    {v : Full.Node} {ctx : Initial.Context} {p q last : Nat} {tr : Initial.Derivation}
+    {v : Full.Node} {ctx : Initial.Context} {p q lastPos : Nat} {tr : Initial.Derivation}
 
 theorem Closing.miss (valid : head.Valid src.bytes s xs)
     (ready : xs.values = [] ∨ xs.trailingComma = true) :
@@ -31,8 +31,8 @@ theorem Closing.miss (valid : head.Valid src.bytes s xs)
 theorem Closing.last (valid : head.Valid src.bytes s xs)
     (child : item.Valid src.bytes head.items.span.stop.val t v p)
     (after : item.stop.val ≤ q) (hi : q ≤ src.bytes.length)
-    (hit : Full.commaAfterReply src ctx xs v q = .hit ys last tr)
-    (comma : list.CommaRel src.bytes head u next ys last)
+    (hit : Full.commaAfterReply src ctx xs v q = .hit ys lastPos tr)
+    (comma : list.CommaRel src.bytes head u next ys lastPos)
     (done : ys.trailingComma = false) :
     Closing src.bytes u next ys item.node.span.stop := by
   obtain ⟨_, _, _, _, flag, cursor, ok⟩ := comma
