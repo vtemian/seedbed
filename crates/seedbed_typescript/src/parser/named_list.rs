@@ -36,10 +36,6 @@ fn named_entry(
     }
 }
 
-pub(super) fn named_comma(src: &[u8], state: &mut Parser, pos: usize) -> Result<usize, ParseError> {
-    read_named_comma(Input { src, entry: None }, state, pos)
-}
-
 pub(super) fn read_named_comma(
     src: Input<'_>,
     state: &mut Parser,

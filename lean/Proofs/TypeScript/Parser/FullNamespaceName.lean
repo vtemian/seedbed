@@ -85,17 +85,4 @@ theorem read_namespace_name_spec (src : reader.Input) (s : full.Parser) (q : ful
     · simp only [ite_eq_right hp, WP.spec_ok]
       exact ⟨.refl h, rfl⟩
 
-theorem namespace_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (exporting : Bool)
-    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
-    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    namespace_name src s q exporting ⦃ r out => full.NodePost (specSource src) s r out
-      (Full.namespaceNameReply (specSource src) ctx q.pos.val exporting
-        (if exporting then Initial.run Full.grammar (specSource src) q.depth.val .module_export_name ctx q.pos.val
-         else Initial.run Full.grammar (specSource src) q.depth.val .identifier_reference ctx q.pos.val)) ⦄ := by
-  rw [namespace_name]
-  have active := read_namespace_name_spec ⟨src, none⟩ s q exporting ctx hm hc h h32
-  rw [reader.Input.run_plain] at active
-  simpa only [Full.Read.namespaceNameReply, reader.Input.spec, Option.map_none,
-    Initial.Doc.scan_plain, Full.namespaceNameReply] using! active
-
 end seedbed_typescript.parser.namespace_word

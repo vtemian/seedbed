@@ -25,14 +25,6 @@ pub(super) fn qualify(
     })
 }
 
-pub(super) fn finish_entity(
-    src: &[u8],
-    state: &mut Parser,
-    head: Parsed,
-) -> Result<(Parsed, usize), ParseError> {
-    read_finish_entity(Input { src, entry: None }, state, head)
-}
-
 pub(super) fn read_finish_entity(
     src: Input<'_>,
     state: &mut Parser,

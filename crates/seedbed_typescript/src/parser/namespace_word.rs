@@ -17,15 +17,6 @@ pub(super) fn allowed_name(ctx: Context, kind: TokenKind, exporting: bool) -> bo
     allowed || kind == TokenKind::Eof
 }
 
-pub(super) fn namespace_name(
-    src: &[u8],
-    state: &mut Parser,
-    request: Request,
-    exporting: bool,
-) -> Result<Parsed, ParseError> {
-    read_namespace_name(Input { src, entry: None }, state, request, exporting)
-}
-
 pub(super) fn read_namespace_name(
     src: Input<'_>,
     state: &mut Parser,

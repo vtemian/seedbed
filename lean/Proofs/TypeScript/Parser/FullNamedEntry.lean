@@ -78,12 +78,4 @@ theorem read_named_comma_spec (src : reader.Input) (s : full.Parser) (pos : Usiz
     · simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, WP.spec_ok]
       exact ⟨full.Extends.append_log (s := s) hv ht, _, _, _, rfl, ⟨rfl, rfl⟩, by simp [ht]⟩
 
-theorem named_comma_spec (src : Slice U8) (s : full.Parser) (pos : Usize)
-    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) :
-    named_comma src s pos ⦃ r out => full.Post CommaRel s r out
-      (Full.namedCommaReply (specSource src) ctx pos.val) ⦄ := by
-  rw [named_comma]
-  simpa only [reader.Input.spec, Option.map_none, Full.Read.namedCommaReply_none] using
-    read_named_comma_spec ⟨src, none⟩ s pos ctx hm h
-
 end seedbed_typescript.parser.named_list

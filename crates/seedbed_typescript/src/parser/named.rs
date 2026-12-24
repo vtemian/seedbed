@@ -6,14 +6,6 @@ use crate::parser::primary::{read_identifier_reference, record};
 use crate::parser::reader::{Input, scan};
 use crate::token::{Goal, Token, TokenKind};
 
-pub(super) fn export_string(
-    src: &[u8],
-    state: &mut Parser,
-    request: Request,
-) -> Result<Parsed, ParseError> {
-    read_export_string(Input { src, entry: None }, state, request)
-}
-
 pub(super) fn read_export_string(
     src: Input<'_>,
     state: &mut Parser,
