@@ -69,6 +69,18 @@ private theorem start_ge {n pos : Nat} {t : Token} (hv : t.ValidAt n pos) : pos 
   | nil => exact Nat.le_of_eq cov.1.symm
   | cons _ _ ih => exact Nat.le_trans cov.2.1 (ih cov.2.2)
 
+theorem expand_empty {src : Source} {mode : Mode} {t : Token}
+    (h : t.leading = []) : expandToken src mode t = [t] := by
+  have ho : origin t = t.span.start := by simp [origin, h]
+  rw [expandToken, ho]
+  split
+  · rfl
+  cases he : Initial.scan src t.span.start .normal mode with
+  | error => rfl
+  | ok first =>
+    have ge := start_ge (scan_valid he).1
+    rw [ite_eq_right (Nat.not_lt.mpr ge)]
+
 private theorem origin_star {src : Source} {pos : Nat} {star t : Token}
     (hv : star.ValidAt src.length pos) (br : star.precedingLineBreak = true) :
     origin (withAsterisk (some star, t)) = pos := by
