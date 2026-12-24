@@ -48,21 +48,21 @@ theorem unsigned_literal_spec {src : Source} {s : full.Parser} {ctx : Initial.Co
     rw [hs] at publish
     exact publish
 
-theorem parse_literal_type_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem read_literal_type_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_literal_type src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .literal_type ctx q.pos.val) ⦄ := by
-  unfold parse_literal_type
+    read_literal_type src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .literal_type ctx q.pos.val) ⦄ := by
+  unfold read_literal_type
   split
   next =>
     rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac]
     exact ⟨.refl h, rfl⟩
   next =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show q.depth.val ≠ 0 by scalar_tac)
-    rw [hd, Full.run_literal_type, Full.literalTypeReply, hm, hc]
+    rw [hd, Full.Read.run_literal_type, Full.Read.literalTypeReply, hm, hc]
     step as ⟨item, hi⟩
-    simp only [specGoal] at hi
+    simp only [specGoal, Full.Read.scan] at hi
     rw [← hi]
     cases item with
     | Err e =>
@@ -77,13 +77,13 @@ theorem parse_literal_type_spec (src : Slice U8) (s : full.Parser) (q : full.Req
       · simp only [ite_eq_left hn]
         exact negative_literal_spec src s ctx q.pos.val x hm h h32 hi.symm
       simp only [ite_eq_right hn, Full.unsignedLiteralReply]
-      have hb := primary.scanned_bounds (x := x) hi.symm
+      have hb := reader.scanned_bounds (x := x) hi.symm
       by_cases ht : (specToken x).kind = .noSubstitutionTemplateLiteral
       · simp only [ite_eq_left ht]
         refine unsigned_literal_spec (x := x) h h32 ?_ rfl
         rw [full.decodeNode, ite_eq_left hb]; rfl
       simp only [ite_eq_right ht]
-      have lookup := primary.ordinary_literal_spec x ctx _ (full.decode (specSource src) s.nodes.val) hb
+      have lookup := primary.ordinary_literal_spec x ctx _ (full.decode (specSource src.src) s.nodes.val) hb
       cases hl : Full.ordinaryLiterals.find? (fun leaf => (specToken x).kind == leaf.token) with
       | none =>
         rw [hl] at lookup
@@ -99,5 +99,14 @@ theorem parse_literal_type_spec (src : Slice U8) (s : full.Parser) (q : full.Req
           exact ⟨.refl h, rfl⟩
         · simp only [ite_eq_right he]
           exact unsigned_literal_spec (x := x) h h32 hd rfl
+
+theorem parse_literal_type_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    parse_literal_type src s q ⦃ r out => full.NodePost (specSource src) s r out
+      (Initial.run Full.grammar (specSource src) q.depth.val .literal_type ctx q.pos.val) ⦄ := by
+  rw [parse_literal_type]
+  simpa only [reader.Input.run_plain] using
+    read_literal_type_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.literal_type
