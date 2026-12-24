@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.JsxOpeningRun
 import Spec.TypeScript.Full.JsxListRun
 
@@ -40,72 +43,72 @@ def jsxFragmentAfter (ctx : Context) (call : Call Value) (pos : Nat) (head : Nod
   bindReply (call .jsx_children (ctx.enter (.jsx (.child []))) p)
     (jsxFragmentFinish ctx call pos head)
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos : Nat} {extra : Rule → Bool}
   {α β : Type} {r : Rule}
 
 theorem jsxValidate (f : Context → α → Option Nat) (a : Body r α) (next : α → Nat → Reply β) :
-    bindReply (eval src call ctx pos (.validate f a)) next =
-      bindReply (eval src call ctx pos a) fun x q =>
+    bindReply (Doc.eval src.entry src.bytes call ctx pos (.validate f a)) next =
+      bindReply (Doc.eval src.entry src.bytes call ctx pos a) fun x q =>
         match f ctx x with
         | none => next x q
         | some p => .fail (.syntaxError p) := by
-  rw [eval]
-  cases eval src call ctx pos a with
+  rw [Doc.eval]
+  cases Doc.eval src.entry src.bytes call ctx pos a with
   | fail => rfl
   | hit v q tr => cases h : f ctx v <;> simp [h, bindReply]
 
 private theorem jsxScoped {scope : α → Scope} {a : Body r α} {b : Body r β} :
-    eval src call ctx pos (.scopedSeq scope a b) =
-      bindReply (eval src call ctx pos a) fun x q =>
-        bindReply (eval src call (ctx.enter (scope x)) q b) fun y stop => .hit (x, y) stop {} := by
-  rw [eval]
-  cases eval src call ctx pos a with
+    Doc.eval src.entry src.bytes call ctx pos (.scopedSeq scope a b) =
+      bindReply (Doc.eval src.entry src.bytes call ctx pos a) fun x q =>
+        bindReply (Doc.eval src.entry src.bytes call (ctx.enter (scope x)) q b) fun y stop => .hit (x, y) stop {} := by
+  rw [Doc.eval]
+  cases Doc.eval src.entry src.bytes call ctx pos a with
   | fail => rfl
   | hit x q tr =>
-    cases h : eval src call (ctx.enter (scope x)) q b <;> simp [h, bindReply, Derivation.append]
+    cases h : Doc.eval src.entry src.bytes call (ctx.enter (scope x)) q b <;> simp [h, bindReply, Derivation.append]
 
 private theorem jsxPairTail (head : Node) :
-    bindReply (eval src call (ctx.enter (jsxChildScope (src, head))) pos jsxElementTail)
+    bindReply (Doc.eval src.entry src.bytes call (ctx.enter (jsxChildScope (src, head))) pos jsxElementTail)
       (jsxJoined src ctx head) = jsxAfterOpen src ctx call head pos := by
   rw [jsxElementTail_result, jsxAfterOpen]
   split
   · rw [bindReply_pure]; rfl
-  simp only [eval_map, eval_seq, eval_ref, eval_opt, bindReply_assoc, bindReply_pure]
+  simp only [Doc.eval_map, Doc.eval_seq, Doc.eval_ref, Doc.eval_opt, bindReply_assoc, bindReply_pure]
   rfl
 
 theorem run_incremental_jsx_element (d : Nat) (on : extra .jsx_element = true) :
-    run (incremental extra) src (d + 1) .jsx_element ctx pos =
+    Read.run (incremental extra) src (d + 1) .jsx_element ctx pos =
       if ctx.mode = .tsx then
-        let read := run (incremental extra) src d
+        let read := Read.run (incremental extra) src d
         markReply .jsx_element "tag" pos
           (bindReply (read .jsx_opening_element ctx pos) (jsxAfterOpen src ctx read))
       else .fail .miss := by
-  rw [run, incremental_step (body := jsxElement) on rfl]
-  change eval src (run (incremental extra) src d) ctx pos jsxElement = _
-  rw [jsxElement, eval_tag]
+  rw [Read.incremental_step (body := jsxElement) on rfl (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos jsxElement = _
+  rw [jsxElement, Doc.eval_tag]
   by_cases hm : ctx.mode = .tsx
   case neg => simp [enabled, Rule.alts, group, hm]
   rw [ite_eq_left (by simp [enabled, Rule.alts, group, hm]), ite_eq_left hm]
-  simp only [eval_importMap, jsxValidate, jsxScoped, eval_seq, eval_source, eval_ref,
+  simp only [Doc.eval_importMap, jsxValidate, jsxScoped, Doc.eval_seq, Doc.eval_source, Doc.eval_ref,
     bindReply_assoc, bindReply_pure]
   congr 2
   funext head q
   exact jsxPairTail head
 
 theorem run_incremental_jsx_fragment (d : Nat) (on : extra .jsx_fragment = true) :
-    run (incremental extra) src (d + 1) .jsx_fragment ctx pos =
+    Read.run (incremental extra) src (d + 1) .jsx_fragment ctx pos =
       if ctx.mode = .tsx then
-        let read := run (incremental extra) src d
+        let read := Read.run (incremental extra) src d
         markReply .jsx_fragment "fragment" pos
           (bindReply (read .jsx_opening_fragment ctx pos) (jsxFragmentAfter ctx read pos))
       else .fail .miss := by
-  rw [run, incremental_step (body := jsxFragment) on rfl]
-  change eval src (run (incremental extra) src d) ctx pos jsxFragment = _
-  rw [jsxFragment, eval_tag]
+  rw [Read.incremental_step (body := jsxFragment) on rfl (by decide), Read.eval]
+  change Doc.eval src.entry src.bytes (Read.run (incremental extra) src d) ctx pos jsxFragment = _
+  rw [jsxFragment, Doc.eval_tag]
   by_cases hm : ctx.mode = .tsx
   case neg => simp [enabled, Rule.alts, group, hm]
   rw [ite_eq_left (by simp [enabled, Rule.alts, group, hm]), ite_eq_left hm]
-  simp only [eval_importMap, jsxValidate, eval_seq, eval_here, eval_ref, eval_opt, eval_within,
+  simp only [Doc.eval_importMap, jsxValidate, Doc.eval_seq, Doc.eval_here, Doc.eval_ref, Doc.eval_opt, Doc.eval_within,
     bindReply_assoc, bindReply_pure]
   congr 2
   funext head p
