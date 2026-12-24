@@ -16,7 +16,10 @@ theorem space_spec (c : Glyph) :
   have white : ws = whiteSpaceCodes.contains c.code.val :=
     Bool.eq_iff_iff.mpr (by simpa using hw)
   rw [white]
-  split_ifs <;> simp_all [lineTerminatorCodes, scanner.space.u32_eq_iff] <;> scalar_tac
+  split_ifs <;> try split
+  all_goals simp_all [lineTerminatorCodes, scanner.space.u32_eq_iff]
+  all_goals repeat' apply And.intro
+  all_goals first | assumption | decide +kernel
 
 private def p (spaces : Bool) (x : PragmaChar) : Bool := pragmaSpace x == spaces
 
@@ -31,13 +34,13 @@ theorem skip_spec (xs : Slice Glyph) (spaces : Bool) :
     step with space_spec x as ⟨b, hb⟩
     rw [hb]
     split
-    · have ne : ¬ p spaces x.view := by simp [p]; assumption
+    · have ne : ¬ p spaces x.view := by simpa [p] using ‹(pragmaSpace x.view != spaces) = true›
       simp [letters, he, ne]
-    · have yes : p spaces x.view := by simp [p]; exact Classical.byContradiction ‹_›
+    · have yes : p spaces x.view := by simpa [p] using ‹¬ (pragmaSpace x.view != spaces) = true›
       apply WP.spec_mono (skip_spec rest spaces)
       rintro ys ⟨suf, drop⟩
       rw [he]
-      exact ⟨suf.trans (List.suffix_cons _ _), by simpa [letters, yes] using drop⟩
+      exact ⟨suf.trans (List.suffix_cons _ _), by simpa [letters, he, yes] using drop⟩
 termination_by xs.val.length
 decreasing_by simp [he]
 

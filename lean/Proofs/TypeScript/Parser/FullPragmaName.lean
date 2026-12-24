@@ -23,7 +23,7 @@ theorem word_eq {key : Slice U8} {s : String} (xs : Slice Glyph) (h : Key key s)
 theorem part_eq {key : Slice U8} {s : String} (xs : Slice Glyph) (h : Key key s) :
     file_text.«prefix» xs key true = ok (Full.pragmaWord ((letters xs).take s.length) s) := by
   obtain ⟨_, eq, rfl⟩ := parser.file.result_of_spec (prefix_spec xs key true)
-  have he : key.val.length = s.length := by simpa [specSource] using congrArg List.length h
+  have he : key.val.length = s.length := by simpa [specSource, String.length_toList] using congrArg List.length h
   rw [eq, h, he]
   simp [codes, Full.pragmaWord, adjusted, ← List.map_take, Function.comp_def]
 
@@ -51,9 +51,14 @@ private theorem from_label (src : Source) (item : Trivia)
         | [] => none
         | left :: body => if left.code == 60 then readLabel body else none
       else none := by
-  simp only [Full.pragmaName, line, beq_self_eq_true, guard, ↓reduceIte, Option.pure_def, Option.bind_some]
-  split <;> simp [select, readLabel, guard]
-  all_goals split_ifs <;> simp_all [select]
+  simp only [Full.pragmaName, line, beq_self_eq_true, guard, ↓reduceIte, Option.pure_def]
+  split
+  · cases ((Full.pragmaText src item).drop 3).dropWhile Full.pragmaSpace with
+    | nil => rfl
+    | cons left body =>
+      simp only [readLabel]
+      split_ifs <;> rfl
+  · rfl
 
 theorem directive_spec (src : Source) (item : Trivia) (xs : Slice Glyph)
     (line : item.kind = .lineComment) (same : letters xs = Full.pragmaText src item) :
@@ -63,11 +68,12 @@ theorem directive_spec (src : Source) (item : Trivia) (xs : Slice Glyph)
   step as ⟨triple, check⟩
   rw [adjusted_false, adjusted_false] at check
   change triple = ((codes xs).take 3 == [47, 47, 47]) at check
-  simp only [codes, ← List.map_take] at check
+  rw [codes, ← List.map_take] at check
+  rw [← check]
   cases triple with
-  | false => simp [← check]
+  | false => simp
   | true =>
-    simp only [← check, ↓reduceIte]
+    simp only [↓reduceIte]
     step as ⟨ys, trim⟩
     step as ⟨zs, _, skipEq⟩
     rw [← bytes_drop trim, ← skipEq]
@@ -77,11 +83,9 @@ theorem directive_spec (src : Source) (item : Trivia) (xs : Slice Glyph)
     | some pair =>
       obtain ⟨left, body⟩ := pair
       rw [cons he]
-      by_cases accept : left.code = 60#u32
-      case neg =>
-        have ne : left.view.code ≠ 60 := fun h => accept (UScalar.eq_of_val_eq h)
-        simp [accept, ne]
-      simp only [accept, ne_eq, not_true_eq_false, Glyph.view, ↓reduceIte, readLabel]
+      by_cases accept : left.code.val = 60
+      case neg => simp [Glyph.view, accept]
+      simp [Glyph.view, accept, readLabel]
       step as ⟨key, le, eq⟩
       have len : (letters key).length = key.val.length := by simp [letters]
       rw [← eq, len]
@@ -92,6 +96,7 @@ theorem directive_spec (src : Source) (item : Trivia) (xs : Slice Glyph)
       step as ⟨rest, hr⟩
       step with closed_spec rest as ⟨ends, hend⟩
       rw [bytes_drop hr, hs] at hend
+      change ends = Full.pragmaEnd ((letters body).drop (key.val.length + 1)) at hend
       cases ends <;> simp [← hend]
       rw [word_eq (key := (Array.to_slice (Array.make 9#usize [114#u8, 101#u8, 102#u8, 101#u8, 114#u8, 101#u8, 110#u8, 99#u8, 101#u8]))) key (s := "reference") rfl, Std.bind_ok]
       split
