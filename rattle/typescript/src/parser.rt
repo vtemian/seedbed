@@ -38,6 +38,7 @@ ghost { use Rattle.seedbed_typescript.specs.File as program };
 ghost { use Rattle.seedbed_typescript.specs.DeclarationFile as ambient };
 ghost { use Rattle.seedbed_typescript.specs.FileChoice as selection };
 ghost { use Rattle.seedbed_typescript.specs.FileProof as agreement };
+ghost { use Rattle.seedbed_typescript.specs.PassProduction as complete_pass };
 ghost { use Rattle.seedbed_typescript.specs.FileBudget as limits };
 ghost { use Rattle.seedbed_typescript.specs.FileResult as computed };
 ghost { use Rattle.seedbed_typescript.specs.Language as language };
@@ -637,6 +638,7 @@ fn file(p: &mut Parser) -> Step
     ensures frame { program.FileFrame p.old p.new }
     ensures run { program.File p.old p.new result }
     ensures pass { agreement.Pass p.old p.new result }
+    ensures choice { complete_pass.Result 256 p.old p.new result }
     ensures roots { result ≡ Ok tt → program.Roots p.new.nodes (length p.old.nodes) }
     ensures depth { result ≡ Ok tt → p.new.depth ≡ p.old.depth }
     ensures {

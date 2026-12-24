@@ -44,7 +44,7 @@ prefix {a = a} evaluate start (snoc {a = b} {b = p} pre item _) =
     let done = ordinary {p = activate b} evaluate (grind only (((advances pre).1 start.0.0).3)) cur item.0 item.1 in
     later b p cur (run item.1).1 (restored item.1) done.0 (grind)
 
-finish : {cap : ℕ} {a b : Parser} {r : Step} →
+pub finish : {cap : ℕ} {a b : Parser} {r : Step} →
     Statements cap a.source.now → Ready cap 7 a → File cap a b r → Pending b.error × Clear r
 finish {b = b} {r = Ok _} evaluate start (p, pre, end) =
     let cur = prefix evaluate start pre in
@@ -67,7 +67,7 @@ Stable cap s tsx out =
     Clear out × Exact (Finite Parse) s tsx out ×
         ((hi : ℕ) → cap ≤ hi → Exact (Parse hi) s tsx out)
 
-evaluate-file : {cap : ℕ} {a : Parser} → Statements cap a.source.now → Ready cap 7 a → driver.Statements cap a
+pub evaluate-file : {cap : ℕ} {a : Parser} → Statements cap a.source.now → Ready cap 7 a → driver.Statements cap a
 evaluate-file evaluate ready p pre _ _ more =
     let ans = evaluate (activate p) (grind only (((advances pre).1 ready.0.0).3))
         (prefix evaluate ready pre) more in (ans.0, ans.1, ans.2)

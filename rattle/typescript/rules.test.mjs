@@ -141,6 +141,7 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',choice=TypeProduction.Verified', '')), /Unlisted grammar clause parse_type choice/)
   assert.throws(() => inventory(table.replace(',choice=SeriesAgreement.Union', '')), /Unlisted grammar clause parse_union choice/)
   assert.throws(() => inventory(table.replace(',choice=SeriesAgreement.Intersection', '')), /Unlisted grammar clause parse_intersection choice/)
+  assert.throws(() => inventory(table.replace(',choice=PassProduction.Result', '')), /Unlisted grammar clause file choice/)
   assert.throws(() => inventory(table.replace(',compiler=UnaryAgreement.Meaning', '')), /Unlisted grammar clause parse_unary compiler/)
   assert.throws(() => inventory(table.replace(',compiler=BinaryAgreement.Meaning', '')), /Unlisted grammar clause parse_binary compiler/)
   assert.throws(() => inventory(table.replace(',jumps=Statements.Jumps', '')), /Unlisted grammar clause/)
@@ -149,7 +150,7 @@ test('covered rules identify actual contracts', () => {
   assert.throws(() => inventory(table.replace(',compiler=KindAgreement.NonArrayDispatch', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace(',origin=DeclarationKinds.CheckedOrigin', '')), /Unlisted grammar clause/)
   assert.throws(() => inventory(table.replace(',pass=FileProof.Pass', '')), /Unlisted grammar clause/)
-  assert.throws(() => inventory(table.replace('run=File.File,pass=FileProof.Pass', '-')), /Bad scope/)
+  assert.throws(() => inventory(table.replace('run=File.File,pass=FileProof.Pass,choice=PassProduction.Result', '-')), /Bad scope/)
 })
 
 test('a budgeted rule requires a public specialization and a declaration', () => {
