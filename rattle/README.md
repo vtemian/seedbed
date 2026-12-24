@@ -2974,6 +2974,11 @@ string piece. A brace after a backslash stays available to the pair scanner. A n
 A closing brace ends a named escape before the ordinary brace test runs. A brace
 otherwise consumes up to two bytes. Only those two cases update the last boundary.
 
+`linked/StringTrim.antt` follows the pair scan through the last boundary. The parser
+shortens a range only if the boundary lies strictly inside it and the suffix is empty
+under the enclosing raw mode. An unchanged end produces no replacement literal.
+A replacement keeps the original literal kind.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

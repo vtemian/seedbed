@@ -5679,6 +5679,56 @@ def pair_step(target):
           witnesses=("requires", "element-source.value", "element-source.is"), evidence=cases)
 
 
+def string_trim(target):
+    module = "Rattle.seedbed_python.specs.StringTrim"
+    file = target / "proofs/Invariants.antt"
+    old = """parser-string-last_pair_end = record {
+  loop-scan = λ _. Unit {0};"""
+    new = """parser-string-last_pair_end = record {
+  loop-scan = λ now. LastTrack now.args.source.now now.args.range now.args.raw now.scan;"""
+    file.write_text(f"from {module} use Track as LastTrack\n" + link.replace_once(file.read_text(), old, new))
+    args = ("source.now", "range", "raw")
+    header = "fn last_pair_end(source: &[u8], range: TextRange, raw: bool) -> usize"
+    paths(target, "parser/string", "last_pair_end", header, "StringTrim", "Last", "last_pair_model", (), args,
+          witnesses=("loop-scan.scan", "loop-scan.invariant"), evidence="(grind default_tactic) refl")
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"from {module} use begin_last, keep_last\n{needs}")
+    inputs = " ".join(f"known.args.{arg}" for arg in args)
+    for ending, proof in (
+        ("init", f"begin_last {inputs}"),
+        ("preserved", f"""keep_last {inputs} known.loop-scan.scan known.pair_step-scan.result
+    known.loop-scan.invariant (grind default_tactic) known.pair_step-scan.ensures.model"""),
+    ):
+        goal = f"parser-string-last_pair_end-loop-scan-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+    header = "fn trimmed_range(source: &[u8], range: TextRange, raw: bool) -> TextRange"
+    middle = """inr (grind default_tactic, inr (grind default_tactic, mid.text_is_empty.result,
+        mid.text_is_empty.ensures.model, (grind default_tactic, grind default_tactic)))"""
+    trim = f"""(elim known.after-if-last-start.branch [
+      | inl mid ↦ {middle}
+      | inr rest ↦ elim rest.not-then-last-start.branch [
+          | inl early ↦ inl (grind default_tactic)
+          | inr later ↦ elim later [
+              | inl late ↦ inr (grind default_tactic, inl (grind default_tactic))
+              | inr mid ↦ {middle}
+            ]
+        ]
+    ])"""
+    paths(target, "parser/string", "trimmed_range", header, "StringTrim", "Trim", "trim_model", (), args,
+          witnesses=("last_pair_end-last.result", "last_pair_end-last.ensures.model"), evidence=trim)
+    header = "fn trimmed_literal(source: &[u8], literal: Literal, raw: bool) -> Option<Literal>"
+    paths(target, "parser/string", "trimmed_literal", header, "StringTrim", "Changed", "changed_model",
+          (), ("source.now", "literal", "raw"),
+          witnesses=("trimmed_range-range.result", "trimmed_range-range.ensures.model"),
+          evidence="(grind default_tactic) (grind default_tactic)")
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8179,7 +8229,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
-               "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan",
+               "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan", "StringTrim",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8383,6 +8433,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     enclosing_raw(target)
     escape_end(target)
     pair_step(target)
+    string_trim(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

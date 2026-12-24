@@ -4033,6 +4033,20 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.escape_end-next.ensures.model"), 1)
         self.assertIn("known.if-sub-ge2.branch", proof)
 
+    def test_string_trimming_uses_the_last_scanned_boundary_and_tests_the_suffix(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.string_trim(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("LastTrack now.args.source.now now.args.range now.args.raw now.scan", inv.read_text())
+        proof = self.lib.read_text()
+        for call in ("pair_step-scan", "last_pair_end-last", "text_is_empty", "trimmed_range-range"):
+            self.assertIn(f".{call}.ensures.model", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
