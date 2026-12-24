@@ -3146,6 +3146,18 @@ At `d76267a98` all 52 raw scans in the three additional recovery groups
 below matched. The remaining 17 differences were 15 first diagnostics
 and two accepted trees.
 
+Run `node oracle.mjs tree angle-recovery ../bazel-bin/typescript/tree`
+and `node oracle.mjs tokens angle-recovery ../bazel-bin/typescript/tokens`
+for 37 sources in both TS and TSX. With the optimized binaries from
+`d76267a98`, all 74 raw token streams, 20 accepted trees and 30 of 54
+first diagnostics matched. All 24 differences concern missing arguments
+during expression speculation. For `f<,>();` TypeScript keeps 1110 at
+byte 2. This parser rolls back the list and reports 1109 there.
+For `f?.<,>();` it reports 1003 at byte 3 instead of 1110 at byte 4.
+For `f<,>.x;` TypeScript reports 1477 at byte 1 and this parser reports
+1109 at byte 2. Both report 1109 on `f<,> + x` and `f<,>>()`.
+The group is separate from the main corpus and fixtures.
+
 Run `node oracle.mjs tree contexts ../bazel-bin/typescript/tree`
 to compare six additional cases. At `d76267a98` all six raw scans and
 all six trees or first diagnostics matched. This includes the await
@@ -3449,6 +3461,36 @@ returns of `parse_type_parameters` carry the list result, including
 the successful field layout under the cursor premise. The proof uses
 the existing modifier, unary expression and scanner relations. The
 compiler inventory tracks the open dependencies separately.
+
+[ArgumentDecision](specs/ArgumentDecision.antt) connects `split_less`
+to the compiler's scanner rescan. On a valid cursor, a shift opens an
+angle at its first byte. [ArgumentProduction](specs/ArgumentProduction.antt)
+relates the list run in both directions to an opening angle, a sequence
+of types separated by commas and a closing angle. Each type is checked
+in conditional mode. The grammar includes the empty list, a trailing
+comma, missing delimiters, type errors and the progress check.
+[ArgumentResult](specs/ArgumentResult.antt) covers all four exits of
+`parse_type_arguments`.
+
+[ReferenceOrigin](specs/ReferenceOrigin.antt) checks the optional keywords,
+import source, attributes and qualification. [ReferenceProduction](specs/ReferenceProduction.antt)
+composes them with the type argument list and final tree action.
+[ReferenceBranch](specs/ReferenceBranch.antt) identifies the selected
+production even for early errors. On success it proves the exact root
+kind. [ReferenceResult](specs/ReferenceResult.antt) attaches the grammar,
+uniqueness and depth guarantees to all seven exits of `parse_reference`.
+Both parsers have an ordinary answer at `RuleBudget.bound` from a valid
+state and preserve ordinary answers at greater limits.
+
+[ReferenceSite](specs/ReferenceSite.antt) proves the optional argument
+operation at each reference or import site reached. Absence preserves
+the whole parser. A line break prevents the operation. On the same
+line `C<<A>() => A>` and `typeof import("m").C<<A>() => A>` can split
+the shift. Plain `typeof C` only tries a literal `<`. These proofs use
+the existing entity and attribute grammars and stop at the first error.
+The expression and JSX callers have separate rules. Replacing the shift
+token, dropping the line guard, disabling conditional types in the list
+or returning a reference node for an import each broke a proof.
 
 For non-array types, `parseNonArrayType` has 33 explicit token labels.
 [The compiler table](specs/CompilerKinds.antt) describes 50 successful
