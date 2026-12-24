@@ -33,7 +33,7 @@ private theorem reported_object_spec {bytes : Source} (all : Complete bytes x)
     | some present =>
       apply WP.spec_bind (all.header present)
       rintro _ ⟨info, rfl, hdr⟩
-      rw [method_check.object_tag_eq, hdr.tag]
+      simp only [method_check.object_tag_eq, hdr.tag]
       exact (WP.spec_ok _).mpr rfl
 
 private theorem star_issue_spec {bytes : Source} (all : Complete bytes x)
@@ -42,13 +42,13 @@ private theorem star_issue_spec {bytes : Source} (all : Complete bytes x)
       (Full.Methods.starIssue n (specSpan star)) ⦄ := by
   rw [star_issue, Full.Methods.starIssue]
   cases n.flags.ambient with
-  | true => exact (WP.spec_ok _).mpr (.hit (by decide) rfl)
+  | true => exact method_check.report_spec (marks.emit_ambient_spec star _ rfl)
   | false =>
     apply WP.spec_bind (has_spec (key := 21#usize) (role := "body") all incoming rfl)
     rintro _ rfl
     cases n.hasRole "body" with
     | true => exact (WP.spec_ok _).mpr .none
-    | false => exact (WP.spec_ok _).mpr (.hit (by decide) rfl)
+    | false => exact method_check.report_spec (marks.emit_missing_body_spec star _ rfl)
 
 private theorem method_present {method : Option Issue} {issue : Full.Methods.Method}
     (result : method_check.Found method issue) : method.isSome = issue.isSome := by

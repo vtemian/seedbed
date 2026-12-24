@@ -53,9 +53,9 @@ private theorem class_member_spec (all : Complete (specSource src) x)
         rintro _ rfl
         cases n.hasRole "body" with
         | false => exact (WP.spec_ok _).mpr .none
-        | true => exact (WP.spec_ok _).mpr (.hit (by decide) hdr.span)
+        | true => exact report_spec (marks.emit_abstract_body_spec info.span _ hdr.span)
     cases n.hasRole "asteriskToken" <;> cases key.identifierIs (specSource src) "constructor" <;>
-      first | exact endCheck | exact (WP.spec_ok _).mpr (.hit (by decide) hdr.span)
+      first | exact endCheck | exact report_spec (marks.emit_generator_name_spec info.span _ hdr.span)
 
 theorem check_method_check_ready (all : Complete (specSource src) x)
     (incoming : At (specSource src) x h n)
@@ -69,7 +69,7 @@ theorem check_method_check_ready (all : Complete (specSource src) x)
   rintro _ ⟨info, rfl, hdr⟩
   simp only [method_tag_eq, hdr.tag, Std.bind_ok, beq_iff_eq, Full.Methods.owner]
   by_cases on : n.kind = .methodDeclaration
-  · rw [ite_eq_left on]
+  · simp only [ite_eq_left on]
     apply WP.spec_bind (owner_spec path)
     intro p rel
     generalize (Full.CheckCursor.path fs).head?.map Full.Ancestor.parent = owner at rel ⊢
@@ -86,7 +86,7 @@ theorem check_method_check_ready (all : Complete (specSource src) x)
         cases v.kind.classLike with
         | true => exact class_member_spec all incoming on
         | false => exact (WP.spec_ok _).mpr .none
-  · rw [ite_eq_right on]
+  · simp only [ite_eq_right on]
     exact (WP.spec_ok _).mpr .none
 
 theorem check_method_check_using {kind : parser.full.file.FileKind}

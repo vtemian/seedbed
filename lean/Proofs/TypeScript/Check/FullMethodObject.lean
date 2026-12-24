@@ -13,6 +13,13 @@ abbrev Found := Reports Full.ChoiceMethodCheck.group
 
 variable {src : Slice U8} {x : SourceFile} {h : Handle} {n : Full.Node}
 
+theorem report_spec {r : Rule} {g : Full.ChoiceGroup r} {emit : Result Issue}
+    {answer : Full.ChoiceAnswer r} (seen : emit ⦃ i => Reports g (some i) answer ⦄) :
+    (do let i ← emit; ok (some i)) ⦃ out => Reports g out answer ⦄ := by
+  apply WP.spec_bind seen
+  intro i hit
+  exact (WP.spec_ok _).mpr hit
+
 theorem modifiers_position (on : n.kind = .methodDeclaration) :
     (n.kind.layout.map Full.Slot.name)[(0#usize).val]? = some "modifiers" := by
   rw [on]
@@ -43,9 +50,8 @@ private theorem bad_modifiers_spec {bytes : Source} (all : Complete bytes x)
       apply WP.spec_bind (all.header present)
       rintro _ ⟨info, rfl, hdr⟩
       simp only [async_tag_eq, hdr.tag, Std.bind_ok, Full.Methods.badModifiers, bne]
-      cases a.kind == .asyncKeyword with
-      | false => exact (WP.spec_ok _).mpr (congrArg some hdr.span)
-      | true =>
+      rcases Bool.eq_false_or_eq_true (a.kind == Full.Kind.asyncKeyword) with async | async
+      · simp only [async, Bool.not_true, Bool.false_or, ↓reduceIte]
         apply WP.spec_bind second
         intro got2 rel2
         cases rest with
@@ -55,7 +61,9 @@ private theorem bad_modifiers_spec {bytes : Source} (all : Complete bytes x)
         | cons b tail =>
           change ChildView bytes x got2 (some b) at rel2
           cases rel2
-          exact (WP.spec_ok _).mpr (congrArg some hdr.span)
+          exact (WP.spec_ok (some info.span)).mpr (congrArg some hdr.span)
+      · simp only [async, Bool.not_false, Bool.true_or, Bool.false_eq_true, ↓reduceIte]
+        exact (WP.spec_ok (some info.span)).mpr (congrArg some hdr.span)
 
 private theorem object_tail_spec (all : Complete (specSource src) x)
     (incoming : At (specSource src) x h n) (stop : Usize) (endAt : stop.val = n.span.stop) :
@@ -65,14 +73,14 @@ private theorem object_tail_spec (all : Complete (specSource src) x)
   intro opt rel
   generalize n.atRole "questionToken" = question at rel ⊢
   cases rel with
-  | some yes => exact (WP.spec_ok _).mpr (.hit (by decide) yes.span)
+  | some yes => exact report_spec (marks.emit_optional_spec _ _ yes.span)
   | none =>
     apply WP.spec_bind (roles.read_spec (key := 24#usize) (role := "exclamationToken")
       all incoming rfl)
     intro bang cell
     generalize n.atRole "exclamationToken" = punctuation at cell ⊢
     cases cell with
-    | some yes => exact (WP.spec_ok _).mpr (.hit (by decide) yes.span)
+    | some yes => exact report_spec (marks.emit_definite_spec _ _ yes.span)
     | none =>
       apply WP.spec_bind (has_spec (key := 21#usize) (role := "body") all incoming rfl)
       rintro _ rfl
@@ -85,7 +93,7 @@ private theorem object_tail_spec (all : Complete (specSource src) x)
         rw [Full.Signatures.final_eq, ← eq]
         cases last with
         | none => exact (WP.spec_ok _).mpr .none
-        | some => exact (WP.spec_ok _).mpr (.hit (by decide) rfl)
+        | some k => exact report_spec (marks.emit_missing_body_spec k _ rfl)
 
 theorem object_member_spec (all : Complete (specSource src) x)
     (incoming : At (specSource src) x h n) (on : n.kind = .methodDeclaration)
@@ -96,7 +104,7 @@ theorem object_member_spec (all : Complete (specSource src) x)
   intro bad eq
   rw [← eq]
   cases bad with
-  | some => exact (WP.spec_ok _).mpr (.hit (by decide) rfl)
+  | some k => exact report_spec (marks.emit_object_modifiers_spec k _ rfl)
   | none => exact object_tail_spec all incoming stop endAt
 
 end seedbed_typescript.check.method_check
