@@ -62,6 +62,11 @@ mod file_text;
 mod file_trace;
 pub(super) mod names;
 pub mod pragma;
+pub mod source_file;
+
+pub use file::FileKind;
+pub use file_operation::Failure as FileError;
+pub use source_file::{SourceFile, parse_source_file};
 
 #[derive(Clone, Copy)]
 pub struct ClassMemberFlags {
