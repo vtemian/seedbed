@@ -2970,6 +2970,10 @@ tokens or starting past the end returns false.
 string piece. A brace after a backslash stays available to the pair scanner. A non-raw
 `\N{` starts a named escape only when the opening brace lies inside the supplied range.
 
+`linked/PairScan.antt` compares all three fields of the state after one `pair_step`.
+A closing brace ends a named escape before the ordinary brace test runs. A brace
+otherwise consumes up to two bytes. Only those two cases update the last boundary.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

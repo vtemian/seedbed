@@ -4020,6 +4020,19 @@ class ImplementationLinks(unittest.TestCase):
         self.assertEqual(proof.count("known.element-source.value"), 3)
         self.assertIn("escape_end-returns-then-source-eq123-clause-model", proof)
 
+    def test_pair_step_distinguishes_named_closing_braces_and_escaped_bytes(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.pair_step(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.requires known.element-source.value known.element-source.is"), 4)
+        self.assertEqual(proof.count("known.is_brace.ensures.model"), 3)
+        self.assertEqual(proof.count("known.escape_end-next.ensures.model"), 1)
+        self.assertIn("known.if-sub-ge2.branch", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()

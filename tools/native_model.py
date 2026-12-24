@@ -5660,6 +5660,25 @@ def escape_end(target):
           witnesses=("requires",), evidence=cases)
 
 
+def pair_step(target):
+    header = "fn pair_step(source: &[u8], end: usize, raw: bool, scan: PairScan) -> PairScan"
+    brace = "grind only (known.is_brace.ensures.model, known.if-is_brace.is)"
+    other = f"(inr (grind default_tactic, inr ({brace}, "
+    cases = {
+        "-then-closes_name": "(inl (grind default_tactic))",
+        "-then-is_brace": f"""(inr (grind default_tactic, inl ({brace}, elim known.if-sub-ge2.branch [
+          | inl full ↦ inl (grind default_tactic)
+          | inr short ↦ inr (grind default_tactic)
+        ])))""",
+        "-then-byte-eq92": other + """inl (grind default_tactic, known.escape_end-next.result,
+        known.escape_end-next.ensures.model, grind default_tactic))))""",
+        "": other + "inr (grind default_tactic))))",
+    }
+    paths(target, "parser/string", "pair_step", header, "PairScan", "Step", "pair_step_model",
+          tuple(branch for branch in cases if branch), ("source.now", "end", "raw", "scan"),
+          witnesses=("requires", "element-source.value", "element-source.is"), evidence=cases)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -8160,7 +8179,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
                "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists", "RoomFor",
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
-               "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd",
+               "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8363,6 +8382,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     string_edges(target)
     enclosing_raw(target)
     escape_end(target)
+    pair_step(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)
