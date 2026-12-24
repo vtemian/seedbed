@@ -14,7 +14,7 @@ private theorem call_body (src : reader.Input) (s t : full.Parser) (q : full.Req
     (a : Full.ArrowHead) (stop : Nat) (first : Initial.Derivation)
     (hm : ctx.mode = specMode t.mode) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
-    (rel : HeadRel src.spec s t ctx head a stop first.tokens)
+    (rel : HeadRel src.spec s t ctx head a stop first.observed)
     (lower : q.pos.val ≤ stop) :
     let inner := ctx.enter (.conciseArrow isAsync)
     Delivers src (q.depth.val + 1) (cursorPost src q.pos.val s
