@@ -10,6 +10,13 @@ REPEATED = {
 }
 
 
+def python_modules(lean, prefix):
+    for path in sorted((lean / prefix).rglob("*.lean")):
+        parts = path.relative_to(lean).with_suffix("").parts
+        if parts[1:2] != ("TypeScript",):
+            yield ".".join(parts), path
+
+
 def pairs():
     for module, (namespace, local) in REPEATED.items():
         name = f"{namespace}.{local}"
@@ -53,8 +60,7 @@ def named(module, text):
 def inventory(lean: Path):
     result = {}
     seen = set()
-    for path in sorted((lean / "Spec").rglob("*.lean")):
-        module = ".".join(path.relative_to(lean).with_suffix("").parts)
+    for module, path in python_modules(lean, "Spec"):
         _, names = named(module, path.read_text())
         if names:
             if seen.intersection(names):
