@@ -57,6 +57,8 @@ theorem Ready.tail_spec (h : Ready src s t head ctx lead names first)
       step with alloc.vec.Vec.push_spec head.names p (by scalar_tac) as ⟨xs, eq⟩
       have ready := h.add more (v := v) (item := p) ⟨rfl, sp, means⟩ lt hi
         (tr := tr) seen (xs := xs) eq
+      change p.span.stop.val ≤ src.spec.bytes.length at hi
+      change head.pos.val < p.span.stop.val at lt
       have smaller : src.spec.bytes.length - p.span.stop.val < fuel := by scalar_tac
       apply WP.spec_bind (ih ready smaller)
       intro k answer

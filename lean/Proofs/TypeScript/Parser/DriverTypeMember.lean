@@ -61,7 +61,7 @@ private theorem modifiers_spec (src : reader.Input) (s t : full.Parser) (q : ful
     have ready : p.Ready u := by
       refine ⟨grow, ⟨saved, ?_, ?_⟩, ?_⟩
       · change full.resolveOptionalItems _ _ (some items) = some (some ms)
-        rw [full.resolveOptionalItems, decode]
+        erw [full.resolveOptionalItems, decode]
         rfl
       · intro v eq
         have eq' : ms = v := Option.some.inj eq
