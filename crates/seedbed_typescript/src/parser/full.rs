@@ -243,6 +243,9 @@ pub enum Kind {
     MissingTypeReference,
     JsDocFunctionReference,
     JsDocFunctionType(Items, Option<NodeId>),
+    JsDocParameter(Option<NodeId>, NodeId),
+    JsDocVariadicType(NodeId),
+    JsDocOptionalType(NodeId),
     ModuleDeclaration {
         name: NodeId,
         body: Option<NodeId>,

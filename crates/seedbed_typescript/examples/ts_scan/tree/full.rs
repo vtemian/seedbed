@@ -437,6 +437,10 @@ fn tuple_type_fields(
         ("OptionalType", id)
     } else if let full::Kind::RestType(id) = *kind {
         ("RestType", id)
+    } else if let full::Kind::JsDocVariadicType(id) = *kind {
+        ("JSDocVariadicType", id)
+    } else if let full::Kind::JsDocOptionalType(id) = *kind {
+        ("JSDocOptionalType", id)
     } else if let full::Kind::ParenthesizedType(id) = *kind {
         ("ParenthesizedType", id)
     } else {
@@ -771,6 +775,15 @@ fn parameter_fields(
     } else if let full::Kind::SingleParameter(id) = node.kind {
         let name = identifier_json(src, state, id)?;
         (None, None, name, None, None, None)
+    } else if let full::Kind::JsDocParameter(name, ty) = node.kind {
+        (
+            None,
+            None,
+            optional_node(src, state, name)?,
+            None,
+            Some(ty),
+            None,
+        )
     } else if let full::Kind::ThisParameter { name_stop, ty } = node.kind {
         let name = this_name(src, state, node, name_stop, ty)?;
         (None, None, name, None, ty, None)
@@ -2441,6 +2454,7 @@ fn node_fields(
         FunctionType { .. } | ConstructorType { .. } => callable_fields(src, state, &node.kind),
         SimpleArrow { .. } | ParenArrow { .. } => arrow_fields(src, state, &node.kind),
         full::Kind::ParenthesizedType(_) | full::Kind::OptionalType(_)
+        | full::Kind::JsDocVariadicType(_) | full::Kind::JsDocOptionalType(_)
         | full::Kind::RestType(_) | full::Kind::NamedTupleMember { .. } => tuple_type_fields(src, state, &node.kind),
         full::Kind::PrefixUnaryExpression { .. } | full::Kind::PostfixUnaryExpression { .. } => unary_fields(src, state, node),
         full::Kind::AsExpression(..)
@@ -2485,6 +2499,7 @@ fn node_fields(
         full::Kind::JsxClosingElement(id) => Ok(("JsxClosingElement", closing_fields(src, state, id)?)),
         full::Kind::TypeParameter { .. } | full::Kind::InferType(_) => type_parameter_fields(src, state, node),
         full::Kind::SingleParameter(_)
+        | full::Kind::JsDocParameter(..)
         | full::Kind::ThisParameter { .. } | full::Kind::Parameter { .. }
         | full::Kind::ModifiedParameter { .. } => parameter_fields(src, state, node, None),
         MetaProperty { keyword, name } => meta_fields(src, state, keyword, name),
@@ -2609,6 +2624,7 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "tuple_type" => NodeRule::TupleType,
         "jsdoc_function_type" => NodeRule::JsdocFunctionType,
         "jsdoc_parameter" => NodeRule::JsdocParameter,
+        "jsdoc_parameter_type" => NodeRule::JsdocParameterType,
         "tuple_element" => NodeRule::TupleElement,
         "tuple_element_type" => NodeRule::TupleElementType,
         "named_tuple_member" => NodeRule::NamedTupleMember,
@@ -3038,6 +3054,7 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::RestType
                 | NodeRule::JsdocFunctionType
                 | NodeRule::JsdocParameter
+                | NodeRule::JsdocParameterType
                 | NodeRule::TypeMember
                 | NodeRule::NamedSignature
                 | NodeRule::TypeLiteral

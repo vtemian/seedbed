@@ -540,6 +540,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
             name(n.span.start, n.span.stop)
         }
         K::JsDocFunctionType(xs, result) => join(t.items(xs), t.optional(*result)),
+        K::JsDocParameter(name, ty) => join(t.optional(*name), t.child(*ty)),
         #[rustfmt::skip]
         K::PrivateIdentifier | K::ThisKeyword | K::ThisType | K::AsyncKeyword
         | K::IntrinsicKeyword | K::KeywordType(_) | K::Modifier(_) | K::SuperKeyword | K::NullKeyword
@@ -561,6 +562,8 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::ClassStaticBlockDeclaration(i) | K::ComputedPropertyName(i) | K::ParenthesizedExpression(i)
         | K::ParenthesizedType(i) | K::NonNullExpression(i) | K::ArrayType(i)
         | K::JsDocNullableType(i, _) | K::OptionalType(i) | K::RestType(i)
+        | K::JsDocVariadicType(i)
+        | K::JsDocOptionalType(i)
         | K::JsDocNonNullableType(i, _) | K::JsxClosingElement(i) | K::JsxSpreadAttribute(i)
         | K::NamespaceImport(i) | K::NamespaceExport(i) | K::HeritageBase(i)
         | K::VariableStatement(i) | K::ExportAssignment(_, i) | K::ExternalModuleReference(i)
