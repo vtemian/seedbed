@@ -16,7 +16,9 @@ pub(crate) mod parameter_check;
 pub(crate) mod receiver_check;
 pub(crate) mod reference;
 pub(crate) mod signatures;
+pub(crate) mod site;
 pub(crate) mod tuple;
+pub(crate) mod write;
 
 #[cfg(test)]
 #[path = "../tests/unit/check/choice_tests.rs"]

@@ -33,6 +33,7 @@ pub const THROW_LINE_BREAK: usize = 15;
 pub const RETURN_OUTSIDE: usize = 16;
 pub const STATIC_RETURN: usize = 17;
 pub const SETTER_VALUE: usize = 18;
+use crate::check::write::{check_assignment_target, check_update_target};
 pub const LOOP_MULTIPLE: usize = 19;
 pub const LOOP_INITIALIZER: usize = 20;
 pub const LOOP_ANNOTATION: usize = 21;
@@ -40,6 +41,10 @@ pub const LOOP_ASYNC: usize = 22;
 pub const LOOP_AWAIT: usize = 23;
 pub const LOOP_STATIC: usize = 24;
 pub const LOOP_DESTRUCTURED: usize = 25;
+pub const ASSIGNMENT_INVALID: usize = 26;
+pub const ASSIGNMENT_OPTIONAL: usize = 27;
+pub const UPDATE_INVALID: usize = 28;
+pub const UPDATE_OPTIONAL: usize = 29;
 pub const LOOP_INVALID: usize = 30;
 pub const LOOP_OPTIONAL: usize = 31;
 pub const OPERATOR_COALESCING: usize = 32;
@@ -74,6 +79,8 @@ pub struct Abrupt {
 pub struct Candidates {
     pub abrupt: Abrupt,
     pub loop_head: LoopHead,
+    pub assignment_target: LoopTarget,
+    pub update_target: LoopTarget,
     pub loop_target: LoopTarget,
     pub operators: OperatorSlots,
     pub parameters: Option<Issue>,
@@ -102,6 +109,8 @@ impl<'a> Suite<'a> {
     pub fn candidates(&self, node: Handle, path: &Stack) -> Candidates {
         let abrupt = abrupt_candidates(self.src, self.file, node, path);
         let loop_head = check_loop_head(self.src, self.file, node, path);
+        let assignment_target = check_assignment_target(self.src, self.file, node, path);
+        let update_target = check_update_target(self.src, self.file, node);
         let loop_target = check_loop_target(self.src, self.file, node);
         let operators = check_operator_check(self.src, self.file, node, path);
         let parameters = check_parameter_check(self.src, self.file, node, path);
@@ -116,6 +125,8 @@ impl<'a> Suite<'a> {
         Candidates {
             abrupt,
             loop_head,
+            assignment_target,
+            update_target,
             loop_target,
             operators,
             parameters,
@@ -219,6 +230,13 @@ fn loop_heads(hits: &LoopHead, best: Option<Issue>) -> Option<Issue> {
     record(best, LOOP_DESTRUCTURED, hits.destructured)
 }
 
+fn writes(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = record(best, ASSIGNMENT_INVALID, hits.assignment_target.invalid);
+    let best = record(best, ASSIGNMENT_OPTIONAL, hits.assignment_target.optional);
+    let best = record(best, UPDATE_INVALID, hits.update_target.invalid);
+    record(best, UPDATE_OPTIONAL, hits.update_target.optional)
+}
+
 fn loop_targets(hits: &LoopTarget, best: Option<Issue>) -> Option<Issue> {
     let best = record(best, LOOP_INVALID, hits.invalid);
     record(best, LOOP_OPTIONAL, hits.optional)
@@ -262,6 +280,7 @@ pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = jumps(&hits.abrupt, best);
     let best = abrupt(&hits.abrupt, best);
     let best = loop_heads(&hits.loop_head, best);
+    let best = writes(hits, best);
     let best = loop_targets(&hits.loop_target, best);
     let best = operators(&hits.operators, best);
     let best = signatures(hits, best);

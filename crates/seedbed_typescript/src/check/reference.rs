@@ -58,7 +58,7 @@ pub struct Slots {
     pub optional: Option<Span>,
 }
 
-fn empty() -> Slots {
+pub(super) fn empty() -> Slots {
     Slots {
         invalid: None,
         optional: None,
