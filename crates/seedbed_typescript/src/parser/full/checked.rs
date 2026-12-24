@@ -7,6 +7,9 @@ pub use crate::check::tuple::Hits as TupleHits;
 use crate::check::tuple::check_tuple_check;
 use crate::text::Span;
 
+pub const TUPLE_REQUIRED: usize = 187;
+pub const TUPLE_REPEATED_REST: usize = 188;
+pub const TUPLE_OPTIONAL_AFTER_REST: usize = 189;
 pub const TUPLE_OPTIONAL_REST: usize = 190;
 pub const TUPLE_TRAILING_OPTIONAL: usize = 191;
 pub const TUPLE_MISPLACED_REST: usize = 192;
@@ -100,6 +103,9 @@ fn index_candidates(file: &SourceFile, node: Handle, path: &Stack) -> Pair {
 }
 
 fn tuples(hits: &TupleHits, best: Option<Issue>) -> Option<Issue> {
+    let best = record(best, TUPLE_REQUIRED, hits.required);
+    let best = record(best, TUPLE_REPEATED_REST, hits.repeated);
+    let best = record(best, TUPLE_OPTIONAL_AFTER_REST, hits.after_rest);
     let best = record(best, TUPLE_OPTIONAL_REST, hits.optional_rest);
     let best = record(best, TUPLE_TRAILING_OPTIONAL, hits.trailing);
     record(best, TUPLE_MISPLACED_REST, hits.misplaced)
