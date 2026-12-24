@@ -95,6 +95,15 @@ answer (constituent outer inner) mode a cap cur =
 abbrev pub Result : Layer → ℕ → Bool → Parser → Parser → Step → Type 0
 Result layer cap mode a b r = Verified (Spec layer mode a) cap b r (Ready cap 2 a)
 
+abbrev pub Union : ℕ → Bool → Parser → Parser → Step → Type 0
+Union cap mode = Result union cap mode
+
+abbrev pub Intersection : ℕ → Bool → Bool → Parser → Parser → Step → Type 0
+Intersection cap mode outer = Result (intersection outer) cap mode
+
+abbrev pub Constituent : ℕ → Bool → Bool → Bool → Parser → Parser → Step → Type 0
+Constituent cap mode outer inner = Result (constituent outer inner) cap mode
+
 pub result : (layer : Layer) {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
     Execution layer mode cap a b r → Result layer cap mode a b r
 result layer {cap} {mode} {a} d =

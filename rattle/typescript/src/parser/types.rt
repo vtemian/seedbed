@@ -1,5 +1,6 @@
 use super::*;
 
+ghost { use Rattle.seedbed_typescript.specs.SeriesResult as series_result };
 ghost { use Rattle.seedbed_typescript.specs.ReferenceResult as reference_result };
 ghost { use Rattle.seedbed_typescript.specs.ArgumentResult as argument_result };
 ghost { use Rattle.seedbed_typescript.specs.GenericResult as generic_result };
@@ -505,6 +506,7 @@ fn type_expression(p: &mut Parser, conditional: bool) -> Step
 #[total]
 fn parse_union(p: &mut Parser, conditional: bool) -> Step
     ensures derivation { joins.Union links.BaseType conditional p.old p.new result }
+    ensures grammar { series_result.Union 256 conditional p.old p.new result }
     ensures choice { series_test.Union 256 conditional p.old p.new result }
     ensures compiler { result ≡ Ok tt → union_fields.Disjunction 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds joins.UnionType p.old p.new }
@@ -531,6 +533,7 @@ fn parse_union(p: &mut Parser, conditional: bool) -> Step
 #[total]
 fn parse_intersection(p: &mut Parser, conditional: bool, union: bool) -> Step
     ensures derivation { joins.Intersection links.BaseType conditional union p.old p.new result }
+    ensures grammar { series_result.Intersection 256 conditional union p.old p.new result }
     ensures choice { series_test.Intersection 256 conditional union p.old p.new result }
     ensures compiler { result ≡ Ok tt → union_fields.Conjunction 256 p.old p.new }
     ensures form { result ≡ Ok tt → expr.Builds joins.IntersectionType p.old p.new }
@@ -557,6 +560,7 @@ fn parse_intersection(p: &mut Parser, conditional: bool, union: bool) -> Step
 #[total]
 fn parse_constituent(p: &mut Parser, conditional: bool, union: bool, intersection: bool) -> Step
     ensures derivation { joins.Constituent links.BaseType conditional union intersection p.old p.new result }
+    ensures grammar { series_result.Constituent 256 conditional union intersection p.old p.new result }
     ensures choice { constituent_test.Meaning 256 conditional union intersection p.old p.new result }
     ensures form { result ≡ Ok tt → expr.Builds ty.Operand p.old p.new }
     ensures frame { grammar.Frame p.old p.new }

@@ -1,6 +1,7 @@
 from RattleGenerated.Prelude use ThisTarget, inl, inr
 mod Modules {𝓁} ⦃this_target : ThisTarget⦄ where
 use Rattle.seedbed_typescript.crate.needs {𝓁} as needs
+use Rattle.seedbed_typescript.specs.SeriesResult as series-result
 use Rattle.seedbed_typescript.specs.ReferenceResult as reference-result
 use Rattle.seedbed_typescript.specs.ConstituentAgreement 256 as constituent-test
 use Rattle.seedbed_typescript.specs.SeriesAgreement 256 as series-test
@@ -932,3 +933,53 @@ pub parser-types-parse_reference-returns-clause-choice :
     needs.parser-types-parse_reference-returns-clause-choice-goal
 parser-types-parse_reference-returns-clause-choice known =
     reference-result.result (links.reference-run (parser-types-parse_reference-returns-clause-derivation known))
+
+pub parser-types-parse_union-returns-in_err-parse_intersection-clause-grammar :
+    needs.parser-types-parse_union-returns-in_err-parse_intersection-clause-grammar-goal
+parser-types-parse_union-returns-in_err-parse_intersection-clause-grammar known =
+    series-result.result series-result.union (links.union-run (parser-types-parse_union-returns-in_err-parse_intersection-clause-derivation known))
+
+pub parser-types-parse_union-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_union-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_union-returns-in_err-progress-clause-grammar known =
+    series-result.result series-result.union (links.union-run (parser-types-parse_union-returns-in_err-progress-clause-derivation known))
+
+pub parser-types-parse_union-returns-clause-grammar :
+    needs.parser-types-parse_union-returns-clause-grammar-goal
+parser-types-parse_union-returns-clause-grammar known =
+    series-result.result series-result.union (links.union-run (parser-types-parse_union-returns-clause-derivation known))
+
+pub parser-types-parse_intersection-returns-in_err-parse_constituent-clause-grammar :
+    needs.parser-types-parse_intersection-returns-in_err-parse_constituent-clause-grammar-goal
+parser-types-parse_intersection-returns-in_err-parse_constituent-clause-grammar known =
+    series-result.result (series-result.intersection _) (links.intersection-run (parser-types-parse_intersection-returns-in_err-parse_constituent-clause-derivation known))
+
+pub parser-types-parse_intersection-returns-in_err-progress-clause-grammar :
+    needs.parser-types-parse_intersection-returns-in_err-progress-clause-grammar-goal
+parser-types-parse_intersection-returns-in_err-progress-clause-grammar known =
+    series-result.result (series-result.intersection _) (links.intersection-run (parser-types-parse_intersection-returns-in_err-progress-clause-derivation known))
+
+pub parser-types-parse_intersection-returns-clause-grammar :
+    needs.parser-types-parse_intersection-returns-clause-grammar-goal
+parser-types-parse_intersection-returns-clause-grammar known =
+    series-result.result (series-result.intersection _) (links.intersection-run (parser-types-parse_intersection-returns-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-then-function_type-clause-grammar :
+    needs.parser-types-parse_constituent-returns-then-function_type-clause-grammar-goal
+parser-types-parse_constituent-returns-then-function_type-clause-grammar known =
+    series-result.result (series-result.constituent _ _) (links.constituent-run (parser-types-parse_constituent-returns-then-function_type-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-then-nth-eq105-clause-grammar :
+    needs.parser-types-parse_constituent-returns-then-nth-eq105-clause-grammar-goal
+parser-types-parse_constituent-returns-then-nth-eq105-clause-grammar known =
+    series-result.result (series-result.constituent _ _) (links.constituent-run (parser-types-parse_constituent-returns-then-nth-eq105-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-clause-grammar :
+    needs.parser-types-parse_constituent-returns-clause-grammar-goal
+parser-types-parse_constituent-returns-clause-grammar known =
+    series-result.result (series-result.constituent _ _) (links.constituent-run (parser-types-parse_constituent-returns-clause-derivation known))
+
+pub parser-types-parse_constituent-returns-in_err-function_type-clause-grammar :
+    needs.parser-types-parse_constituent-returns-in_err-function_type-clause-grammar-goal
+parser-types-parse_constituent-returns-in_err-function_type-clause-grammar known =
+    series-result.result (series-result.constituent _ _) (links.constituent-run (parser-types-parse_constituent-returns-in_err-function_type-clause-derivation known))
