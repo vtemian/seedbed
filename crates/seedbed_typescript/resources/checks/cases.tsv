@@ -99,6 +99,10 @@ heritage/heritage_check__37.ts	ts	class_declaration.class	heritage_check.invalid
 heritage/heritage_check__38.ts	ts	class_declaration.class	heritage_check.invalid_import	pass
 heritage/heritage_check__39.tsx	tsx	class_declaration.class	heritage_check.invalid_import	16:25
 heritage/heritage_check__40.tsx	tsx	class_declaration.class	heritage_check.invalid_import	pass
+decorator/decorator_check__1.ts	ts	decorator.at	decorator_check.placement	12:13
+decorator/decorator_check__2.ts	ts	decorator.at	decorator_check.placement	pass
+decorator/decorator_check__3.tsx	tsx	decorator.at	decorator_check.placement	12:13
+decorator/decorator_check__4.tsx	tsx	decorator.at	decorator_check.placement	pass
 parameter/parameter_check__1.ts	ts	function_declaration.ordinary	parameter_check.rest_last	11:14
 parameter/parameter_check__2.ts	ts	function_declaration.ordinary	parameter_check.rest_last	pass
 parameter/parameter_check__3.tsx	tsx	function_declaration.ordinary	parameter_check.rest_last	11:14
