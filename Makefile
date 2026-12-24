@@ -171,7 +171,7 @@ ts-scan-probes: ts-lexical ts-scan-driver
 ts-scan: ts-lexical ts-scan-driver
 	node tools/typescript/compare_scan.mjs --fixtures
 
-ts-file-kinds: tools
+ts-file-kinds: tools ts-scan-driver
 	cd lean && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE lake build --wfail Spec.TypeScript.Await
 	node tools/typescript/compare_file_kinds.mjs
 	node tools/typescript/compare_await.mjs

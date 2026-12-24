@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { rustFileInfo } from './file_info.mjs'
 import { parse, ts } from './oracle.mjs'
 import { sourceView } from './source.mjs'
 
@@ -10,8 +11,10 @@ export function comparePragmas(cases) {
   const codes = [1084, 1453, 2458]
   const missing = new Set(codes)
   let mixed = false
-  for (const expected of cases) {
+  const rust = rustFileInfo('issues', cases.map(c => c.text))
+  for (const [i, expected] of cases.entries()) {
     const { name, text } = expected
+    assert.deepEqual(JSON.parse(rust[i]), expected.diagnostics, name)
     const file = parse(name, text)
     const view = sourceView(file)
     const span = ({ pos, end }) => [view.offset(pos), view.offset(end)]

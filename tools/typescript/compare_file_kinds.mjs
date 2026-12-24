@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { rustFileInfo } from './file_info.mjs'
 import { diagnostics, parse, ts } from './oracle.mjs'
 
 const profiles = {
@@ -122,5 +123,9 @@ const output = execFileSync('env', [
 const lines = output.split(/\r?\n/)
 assert.equal(lines.pop(), '', 'Missing final newline')
 assert.equal(lines.length, names.length, 'File kind result count')
-for (const [i, name] of names.entries()) assert.equal(lines[i], expected[i], name)
-console.log('Lean and the TypeScript adapter agree on ' + names.length + ' filename cases across seven file kinds')
+const rust = rustFileInfo('kind', names)
+for (const [i, name] of names.entries()) {
+  assert.equal(lines[i], expected[i], name)
+  assert.equal(rust[i], lines[i].split('\t')[0], name)
+}
+console.log('Rust, Lean and the TypeScript adapter agree on ' + names.length + ' filename cases across seven file kinds')
