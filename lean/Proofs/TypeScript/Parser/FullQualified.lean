@@ -6,21 +6,21 @@ namespace seedbed_typescript.parser.qualified
 
 open Spec.TypeScript
 
-theorem parse_qualified_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem read_qualified_name_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_qualified_name src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .qualified_name ctx q.pos.val) ⦄ := by
-  unfold parse_qualified_name
+    read_qualified_name src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .qualified_name ctx q.pos.val) ⦄ := by
+  unfold read_qualified_name
   split
   next =>
     rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac]
     exact ⟨.refl h, rfl⟩
   next =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show q.depth.val ≠ 0 by scalar_tac)
-    rw [hd, Full.run_qualified_name, Full.qualifiedNameReply, hm]
+    rw [hd, Full.Read.run_qualified_name, Full.Read.qualifiedNameReply, hm]
     step as ⟨item, hi⟩
-    simp only [specGoal] at hi
+    simp only [specGoal, Full.Read.scan] at hi
     rw [← hi]
     cases item with
     | Err e =>
@@ -36,7 +36,7 @@ theorem parse_qualified_name_spec (src : Slice U8) (s : full.Parser) (q : full.R
         exact ⟨.refl h, rfl, rfl⟩
       simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
       step as ⟨peek, hn⟩
-      simp only [specGoal] at hn
+      simp only [specGoal, Full.Read.scan] at hn
       rw [show (specToken dot).span.stop = dot.span.stop.val by rfl, ← hn]
       cases peek with
       | Err e =>
@@ -64,5 +64,14 @@ theorem parse_qualified_name_spec (src : Slice U8) (s : full.Parser) (q : full.R
         rintro ⟨_, _⟩ post
         exact named.segment_post .qualified_name q.pos.val hv tokens
           (Full.qualifiedProperty_committed _ _) post
+
+theorem parse_qualified_name_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    parse_qualified_name src s q ⦃ r out => full.NodePost (specSource src) s r out
+      (Initial.run Full.grammar (specSource src) q.depth.val .qualified_name ctx q.pos.val) ⦄ := by
+  rw [parse_qualified_name]
+  simpa only [reader.Input.run_plain] using
+    read_qualified_name_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.qualified

@@ -1,19 +1,19 @@
 import Proofs.TypeScript.Parser.FullAccessName
-import Spec.TypeScript.Full.QualifiedRun
+import Spec.TypeScript.Full.ReadQualifiedRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.qualified
 
 open Spec.TypeScript
 
-theorem checked_property_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem checked_property_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (k : token.TokenKind) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    checked_property src s q k ⦃ r out => full.NodePost (specSource src) s r out
+    checked_property src s q k ⦃ r out => full.NodePost (specSource src.src) s r out
       (Full.checkedPropertyReply ctx q.pos.val (specTokenKind k)
-        (Initial.run Full.grammar (specSource src) q.depth.val .property_access ctx q.pos.val)) ⦄ := by
+        (Full.Read.run Full.grammar src.spec q.depth.val .property_access ctx q.pos.val)) ⦄ := by
   unfold checked_property
-  apply WP.spec_bind (named.parse_property_access_spec src s q ctx hm hc h h32)
+  apply WP.spec_bind (named.read_property_access_spec src s q ctx hm hc h h32)
   rintro ⟨r, out⟩ ⟨ext, post⟩
   cases r with
   | Err e =>
@@ -50,13 +50,13 @@ private theorem missing_property (src : Source) (s : full.Parser) (ctx : Initial
     rfl
   · simp
 
-theorem qualified_property_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem qualified_property_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (next : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (hi : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken next)) :
-    qualified_property src s q next ⦃ r out => full.NodePost (specSource src) s r out
+    (hi : Full.Read.scan src.spec q.pos.val .normal ctx.mode = .ok (specToken next)) :
+    qualified_property src s q next ⦃ r out => full.NodePost (specSource src.src) s r out
       (Full.qualifiedPropertyReply ctx q.pos.val (specToken next)
-        (Initial.run Full.grammar (specSource src) q.depth.val .property_access ctx q.pos.val)) ⦄ := by
+        (Full.Read.run Full.grammar src.spec q.depth.val .property_access ctx q.pos.val)) ⦄ := by
   have checked := checked_property_spec src s q ctx next.kind hm hc h h32
   simp only [qualified_property, named.property_word_eq, Std.bind_ok, kind_ne,
     Full.qualifiedPropertyReply, hc, show (full.project ctx).type_probe = ctx.flags.typeProbe by rfl,
@@ -69,8 +69,8 @@ theorem qualified_property_spec (src : Slice U8) (s : full.Parser) (q : full.Req
         exact checked
       · simp only [ite_eq_right he, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
         exact ⟨.refl h, rfl⟩
-    · have bounds := (Initial.scan_valid hi).1.1.bounds
-      exact missing_property (specSource src) s ctx q.pos h h32 (Nat.le_trans bounds.1 bounds.2)
+    · have bounds := (Full.Read.scan_valid hi).1.1.bounds
+      exact missing_property (specSource src.src) s ctx q.pos h h32 (Nat.le_trans bounds.1 bounds.2)
   · exact checked
 
 end seedbed_typescript.parser.qualified
