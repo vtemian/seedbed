@@ -249,6 +249,78 @@ export const checks = new Map([
   ['duplicateJsxAttribute', {
     id: 'duplicate_jsx_attribute.repeated_name', mark: 'jsx_attribute.expression', initial: true,
   }],
+  ['control_flow.unbound_break', {
+    id: 'control_flow.unbound_break', mark: 'break_statement.jump', code: 1105,
+  }],
+  ['control_flow.unbound_continue', {
+    id: 'control_flow.unbound_continue', mark: 'continue_statement.jump', code: 1104,
+  }],
+  ['control_flow.cross_function', {
+    id: 'control_flow.cross_function', mark: 'break_statement.jump', code: 1107,
+  }],
+  ['labels.duplicate', {
+    id: 'labels.duplicate', mark: 'labelled_statement.label', code: 1114,
+  }],
+  ['labels.break_target', {
+    id: 'labels.break_target', mark: 'break_statement.jump', code: 1116,
+  }],
+  ['labels.continue_target', {
+    id: 'labels.continue_target', mark: 'continue_statement.jump', code: 1115,
+  }],
+  ['switch.duplicate_default', {
+    id: 'switch.duplicate_default', mark: 'switch_statement.switch', code: 1113,
+  }],
+  ['throw.line_break', {
+    id: 'throw.line_break', mark: 'statement.throw', code: 1142, zeroWidth: true,
+  }],
+  ['control_flow.return_outside', {
+    id: 'control_flow.return_outside', mark: 'return_statement.return', code: 1108,
+  }],
+  ['control_flow.static_return', {
+    id: 'control_flow.static_return', mark: 'return_statement.return', code: 18041,
+  }],
+  ['control_flow.setter_value', {
+    id: 'control_flow.setter_value', mark: 'return_statement.return', code: 2408,
+  }],
+  ['loop_head.multiple_declarations', {
+    id: 'loop_head.multiple_declarations', mark: 'for_statement.head', code: 1091,
+  }],
+  ['loop_head.initializer', {
+    id: 'loop_head.initializer', mark: 'for_statement.head', code: 1189,
+  }],
+  ['loop_head.annotation', {
+    id: 'loop_head.annotation', mark: 'for_statement.head', code: 2483,
+  }],
+  ['loop_head.async_name', {
+    id: 'loop_head.async_name', mark: 'for_statement.head', code: 1106,
+  }],
+  ['loop_head.await_context', {
+    id: 'loop_head.await_context', mark: 'for_statement.head', code: 1431,
+  }],
+  ['loop_head.static_await', {
+    id: 'loop_head.static_await', mark: 'for_statement.head', code: 18038,
+  }],
+  ['loop_head.destructured_in', {
+    id: 'loop_head.destructured_in', mark: 'for_statement.head', code: 2491,
+  }],
+  ['assignment_target.invalid', {
+    id: 'assignment_target.invalid', mark: 'expression_statement.value', code: 2364,
+  }],
+  ['assignment_target.optional', {
+    id: 'assignment_target.optional', mark: 'expression_statement.value', code: 2779,
+  }],
+  ['update_target.invalid', {
+    id: 'update_target.invalid', mark: 'expression_statement.value', code: 2357,
+  }],
+  ['update_target.optional', {
+    id: 'update_target.optional', mark: 'expression_statement.value', code: 2777,
+  }],
+  ['loop_target.invalid', {
+    id: 'loop_target.invalid', mark: 'for_statement.head', code: 2487,
+  }],
+  ['loop_target.optional', {
+    id: 'loop_target.optional', mark: 'for_statement.head', code: 2780,
+  }],
   ['operator_check.coalescing', {
     id: 'operator_check.coalescing', mark: 'expression_statement.value', code: 5076,
   }],
@@ -260,6 +332,27 @@ export const checks = new Map([
   }],
   ['operator_check.delete_private', {
     id: 'operator_check.delete_private', mark: 'unary_expression.delete', code: 18011,
+  }],
+  ['meta_check.wrong_name', {
+    id: 'meta_check.wrong_name', mark: 'meta_property.new', code: 17012,
+  }],
+  ['meta_check.defer_call', {
+    id: 'meta_check.defer_call', mark: 'meta_property.import', code: 1005, zeroWidth: true,
+  }],
+  ['meta_check.new_target', {
+    id: 'meta_check.new_target', mark: 'meta_property.new', code: 17013,
+  }],
+  ['super_check.computed', {
+    id: 'super_check.computed', mark: 'class_declaration.class', code: 2466,
+  }],
+  ['super_check.call', {
+    id: 'super_check.call', mark: 'super_keyword.token', code: 2337,
+  }],
+  ['super_check.member', {
+    id: 'super_check.member', mark: 'super_keyword.token', code: 2660,
+  }],
+  ['super_check.base', {
+    id: 'super_check.base', mark: 'super_keyword.token', code: 2335,
   }],
   ['tuple_check.required', {
     id: 'tuple_check.required', mark: 'tuple_type.brackets', code: 1257,

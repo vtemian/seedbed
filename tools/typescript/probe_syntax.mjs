@@ -62,7 +62,11 @@ const sharedReceiver = 'class C{get x(this:C){return 0}}'
 const suppressedGenerator = '({*f();})'
 const joined = tupleOverlap + ' type Y={[k,]:T}; ' + sharedStart + ' enum E { #x }'
 
+const flowOrder = 'switch (x) { default: throw\nx; default: return; }'
+const loopOverlap = 'for await (obj?.key of xs) {}'
 const pairs = [
+  ['loop_head.await_context', 1431, loopOverlap, 'await', 'for await (obj.key of xs) {} export {};'],
+  ['throw.line_break', 1142, flowOrder, [27, 27], 'switch (x) { default: throw x; }'],
   ...orderCases,
   ['method_check.missing_body', 1005, suppressedGenerator, ';', '({*f(){}})'],
   ['accessor_check.setter_rest', 1053, sharedSignature, '...', 'class C{set x(v:T[]) {}}'],
@@ -151,7 +155,7 @@ for (const [id, code, bad, selected, good, suffixes = ['ts', 'tsx']] of pairs) {
 assert.deepEqual([...missing], [], 'Missing checks or dialects')
 const size = cases.length
 for (const sample of cases.slice(0, size)) {
-  if (![1019, 1022, 1155, 1257, 1358, 2703, 5076, 17000, 17001, 18011, 18024]
+  if (![1019, 1022, 1108, 1113, 1142, 1155, 1257, 1358, 2408, 2703, 5076, 17000, 17001, 18011, 18024, 18041]
     .includes(sample.code) || !sample.range) continue
   for (const directive of ['ignore', 'expect-error', 'nocheck']) {
     const prefix = '// @ts-' + directive + '\n'
@@ -235,6 +239,30 @@ function compareSample(sample, file, result, reversed, enabled) {
     return
   }
   assert.deepEqual(spans, range && !suppressed ? expected : [])
+  if (enabled.includes(id) && /^(?:(?:meta|super)_check|(?:assignment|update)_target)\./.test(id)) {
+    assert.deepEqual(issueSpans(active.all, id), expected ?? [])
+    assert.deepEqual(active.first?.slice(0, 2) ?? null, range && [id, range])
+  }
+  if (text === loopOverlap && enabled.includes('loop_target.optional')) {
+    assert.deepEqual(result.groups.map(([, , hits]) => hits), [[
+      ['loop_head.await_context', [4, 9], 23],
+      ['loop_target.optional', [11, 19], 31],
+    ]])
+    assert.deepEqual(active.first, active.all[0])
+  }
+  if (text === 'switch (x) { default: continue; default: break; }' &&
+      enabled.includes('control_flow.unbound_continue')) {
+    assert.deepEqual(active.all.map(hit => hit[0]), [
+      'switch.duplicate_default', 'control_flow.unbound_continue',
+    ])
+    assert.deepEqual(active.first, active.all[1])
+  }
+  if (text === flowOrder && enabled.includes('throw.line_break')) {
+    assert.deepEqual(active.all.map(hit => hit[0]), [
+      'switch.duplicate_default', 'throw.line_break', 'control_flow.return_outside',
+    ])
+    assert.deepEqual(active.first, active.all[1])
+  }
   if (enabled.includes(id) &&
       /^(operator|tuple|index|parameter|receiver|accessor|constructor|method|generator)_check\./.test(id)) {
     compareGroups(sample, result)

@@ -5,19 +5,55 @@ use std::sync::{Mutex, PoisonError};
 use seedbed_typescript::full;
 use seedbed_typescript::full::check_stack::{Cursor, Edge, Handle, Issue, Stack, View, walk};
 use seedbed_typescript::full::checked::{
-    ANGLE_ARROW, ANGLE_ASSERTION, Candidates, ENUM_MEMBER_PRIVATE_NAME, JSX_COMMA_EXPRESSION,
-    JSX_EMPTY_ATTRIBUTE, JSX_REPEATED_NAME, OPERATOR_COALESCING, OPERATOR_DELETE_OPERAND,
-    OPERATOR_DELETE_PRIVATE, OPERATOR_OPTIONAL_TAG, Suite, TUPLE_MISPLACED_REST,
-    TUPLE_OPTIONAL_AFTER_REST, TUPLE_OPTIONAL_REST, TUPLE_REPEATED_REST, TUPLE_REQUIRED,
-    TUPLE_TRAILING_OPTIONAL, merge_local,
+    ANGLE_ARROW, ANGLE_ASSERTION, ASSIGNMENT_INVALID, ASSIGNMENT_OPTIONAL, BREAK_TARGET,
+    CONTINUE_TARGET, CROSS_FUNCTION, Candidates, DUPLICATE_DEFAULT, DUPLICATE_LABEL,
+    ENUM_MEMBER_PRIVATE_NAME, JSX_COMMA_EXPRESSION, JSX_EMPTY_ATTRIBUTE, JSX_REPEATED_NAME,
+    LOOP_ANNOTATION, LOOP_ASYNC, LOOP_AWAIT, LOOP_DESTRUCTURED, LOOP_INITIALIZER, LOOP_INVALID,
+    LOOP_MULTIPLE, LOOP_OPTIONAL, LOOP_STATIC, META_DEFER, META_NEW_TARGET, META_WRONG,
+    OPERATOR_COALESCING, OPERATOR_DELETE_OPERAND, OPERATOR_DELETE_PRIVATE, OPERATOR_OPTIONAL_TAG,
+    RETURN_OUTSIDE, SETTER_VALUE, STATIC_RETURN, SUPER_BASE, SUPER_CALL, SUPER_COMPUTED,
+    SUPER_MEMBER, Suite, THROW_LINE_BREAK, TUPLE_MISPLACED_REST, TUPLE_OPTIONAL_AFTER_REST,
+    TUPLE_OPTIONAL_REST, TUPLE_REPEATED_REST, TUPLE_REQUIRED, TUPLE_TRAILING_OPTIONAL,
+    UNBOUND_BREAK, UNBOUND_CONTINUE, UPDATE_INVALID, UPDATE_OPTIONAL, merge_local,
 };
 use seedbed_typescript::{Mode, Span};
 
-const CHECKS: [(&str, usize); 57] = [
+const CHECKS: [(&str, usize); 88] = [
+    ("control_flow.unbound_break", UNBOUND_BREAK),
+    ("control_flow.unbound_continue", UNBOUND_CONTINUE),
+    ("control_flow.cross_function", CROSS_FUNCTION),
+    ("labels.duplicate", DUPLICATE_LABEL),
+    ("labels.break_target", BREAK_TARGET),
+    ("labels.continue_target", CONTINUE_TARGET),
+    ("switch.duplicate_default", DUPLICATE_DEFAULT),
+    ("throw.line_break", THROW_LINE_BREAK),
+    ("control_flow.return_outside", RETURN_OUTSIDE),
+    ("control_flow.static_return", STATIC_RETURN),
+    ("control_flow.setter_value", SETTER_VALUE),
+    ("loop_head.multiple_declarations", LOOP_MULTIPLE),
+    ("loop_head.initializer", LOOP_INITIALIZER),
+    ("loop_head.annotation", LOOP_ANNOTATION),
+    ("loop_head.async_name", LOOP_ASYNC),
+    ("loop_head.await_context", LOOP_AWAIT),
+    ("loop_head.static_await", LOOP_STATIC),
+    ("loop_head.destructured_in", LOOP_DESTRUCTURED),
+    ("assignment_target.invalid", ASSIGNMENT_INVALID),
+    ("assignment_target.optional", ASSIGNMENT_OPTIONAL),
+    ("update_target.invalid", UPDATE_INVALID),
+    ("update_target.optional", UPDATE_OPTIONAL),
+    ("loop_target.invalid", LOOP_INVALID),
+    ("loop_target.optional", LOOP_OPTIONAL),
     ("operator_check.coalescing", OPERATOR_COALESCING),
     ("operator_check.optional_tag", OPERATOR_OPTIONAL_TAG),
     ("operator_check.delete_operand", OPERATOR_DELETE_OPERAND),
     ("operator_check.delete_private", OPERATOR_DELETE_PRIVATE),
+    ("meta_check.wrong_name", META_WRONG),
+    ("meta_check.defer_call", META_DEFER),
+    ("meta_check.new_target", META_NEW_TARGET),
+    ("super_check.computed", SUPER_COMPUTED),
+    ("super_check.call", SUPER_CALL),
+    ("super_check.member", SUPER_MEMBER),
+    ("super_check.base", SUPER_BASE),
     ("parameter_check.rest_last", 70),
     ("parameter_check.rest_comma", 71),
     ("parameter_check.rest_optional", 72),
@@ -123,13 +159,49 @@ struct Log {
 impl Log {
     fn record(&mut self, values: &Candidates) {
         let before = self.hits.len();
+        let flow = &values.abrupt;
+        let jumps = &flow.control.jumps;
+        let returns = &flow.control.returns;
+        let head = &values.loop_head;
+        let target = &values.loop_target;
         let op = &values.operators;
         let tuple = &values.tuples;
         for (priority, span) in [
+            (UNBOUND_BREAK, jumps.unbound_break),
+            (UNBOUND_CONTINUE, jumps.unbound_continue),
+            (CROSS_FUNCTION, jumps.crossing),
+            (DUPLICATE_LABEL, flow.labels.duplicate),
+            (BREAK_TARGET, flow.labels.break_target),
+            (CONTINUE_TARGET, flow.labels.continue_target),
+            (DUPLICATE_DEFAULT, flow.duplicate),
+            (THROW_LINE_BREAK, flow.line),
+            (RETURN_OUTSIDE, returns.outside),
+            (STATIC_RETURN, returns.in_static),
+            (SETTER_VALUE, returns.setter),
+            (LOOP_MULTIPLE, head.declarations.multiple),
+            (LOOP_INITIALIZER, head.declarations.initialized),
+            (LOOP_ANNOTATION, head.declarations.annotated),
+            (LOOP_ASYNC, head.async_name),
+            (LOOP_AWAIT, head.waiting.context),
+            (LOOP_STATIC, head.waiting.in_static),
+            (LOOP_DESTRUCTURED, head.destructured),
+            (ASSIGNMENT_INVALID, values.assignment_target.invalid),
+            (ASSIGNMENT_OPTIONAL, values.assignment_target.optional),
+            (UPDATE_INVALID, values.update_target.invalid),
+            (UPDATE_OPTIONAL, values.update_target.optional),
+            (LOOP_INVALID, target.invalid),
+            (LOOP_OPTIONAL, target.optional),
             (OPERATOR_COALESCING, op.coalescing),
             (OPERATOR_OPTIONAL_TAG, op.optional_tag),
             (OPERATOR_DELETE_OPERAND, op.delete_operand),
             (OPERATOR_DELETE_PRIVATE, op.delete_private),
+            (META_WRONG, values.meta.wrong),
+            (META_DEFER, values.meta.missing_call),
+            (META_NEW_TARGET, values.meta.new_target),
+            (SUPER_COMPUTED, values.super_use.computed),
+            (SUPER_CALL, values.super_use.call),
+            (SUPER_MEMBER, values.super_use.member),
+            (SUPER_BASE, values.super_use.base),
         ] {
             if let Some(span) = span {
                 self.hits.push(Issue { priority, span });
