@@ -52,7 +52,7 @@ theorem marker_spec (src : reader.Input) (s : full.Parser) (pos : Usize) (k : to
       cases enabled <;> by_cases eq : specTokenKind x.kind = specTokenKind k <;>
         simp [eq] at accept ⊢
       all_goals
-        refine ⟨.refl h, ?_, bound⟩
+        refine ⟨.refl h, ?_, bound, by simp [groups.recorded]⟩
         unfold symbol
         split <;> rfl
     obtain ⟨he, eq⟩ := Bool.and_eq_true_iff.mp accept
