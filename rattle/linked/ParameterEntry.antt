@@ -117,7 +117,7 @@ fast p b =
     plain word_code node (λ _ x. slash full (defaults word_code node (λ _ y.
         stalled full (slash full (restore p b (leaf word_code node (resume x y) (Later y)))) p)))
 
-abbrev Input : Domain
+abbrev pub Input : Domain
 Input xs old i d = (d ≤ 64 → Complete xs old i d) ×
     (64 < d → (p b : Count) → i ≡ count p → d ≡ count b → (fast p b).1 xs old i (d - 1))
 

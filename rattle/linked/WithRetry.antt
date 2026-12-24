@@ -29,7 +29,7 @@ from RattleGenerated.Prelude use List, Option, Some, None, Result, Ok, ◌⊎◌
 from std.Logic use ◌↔◌
 from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
 
-abbrev Saved : Type 0
+abbrev pub Saved : Type 0
 Saved = Maybe Count
 
 abbrev prior : Saved → Option ℕ

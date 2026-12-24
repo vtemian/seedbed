@@ -1,0 +1,32 @@
+from Prim.Native.Nat use ℕ
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned
+from ml.SeedbedPython.FunsPart024 use parse
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+from Rattle.seedbed_python.specs.BatchChecked use Agrees, CheckedStream
+from Rattle.seedbed_python.specs.BatchParse use Exact
+from Rattle.seedbed_python.specs.ByteTests use source as raw
+from Rattle.seedbed_python.specs.CompoundReady use total_input
+from Rattle.seedbed_python.specs.Early use Tokens, Tree, Native, code, tree
+from Rattle.seedbed_python.specs.Inputs use view, source
+from Rattle.seedbed_python.specs.Stopped use Bytes
+use Rattle.seedbed_python.specs.StreamFile as stream
+from RattleGenerated.Prelude use List
+from std.Path use ◌≡◌
+
+abbrev Stream : Type 0
+Stream = List rt.token-Token
+
+abbrev pub Parse : List ℕ → Stream → Native → Type 0
+Parse xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) → Exact src input out
+
+pub parse_whole : (xs : List ℕ) (ts : Stream) (out : Native) → stream.Parse xs ts out → Parse xs ts out
+parse_whole xs ts out h = h (total_input xs ts)
+
+abbrev pub Checked : List ℕ → Stream → Native → Type 0
+Checked xs ts out = (src : Bytes) (input : Tokens) → xs ≡ raw src → ts ≡ view (source input) →
+    (v : Returned Tree model.ParseError) × (parse src input ≡ returned ⦃cα = code tree⦄ v) × Agrees ts out src input v
+
+pub checked_whole : (xs : List ℕ) (ts : Stream) (out : Native) → CheckedStream xs ts out → Checked xs ts out
+checked_whole xs ts out h = h (total_input xs ts)

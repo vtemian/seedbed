@@ -1,0 +1,137 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
+from ml.SeedbedPython.Types use Separated-vbar_closed_pattern-con as bar, PairItem, PairItem-key_value-con as mapping,
+    PairItem-Keyword-con as keyword
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.ClassPatterns as classes
+use Rattle.seedbed_python.specs.CommaLists as lists
+use Rattle.seedbed_python.specs.CommaLoop as commas
+use Rattle.seedbed_python.specs.DisplayChoice as display
+use Rattle.seedbed_python.specs.EdgeRules as edge
+use Rattle.seedbed_python.specs.LiteralChoice as literal
+use Rattle.seedbed_python.specs.MappingChoice as dictionary
+use Rattle.seedbed_python.specs.OperandCursor as cursor
+use Rattle.seedbed_python.specs.PatternAs as single
+use Rattle.seedbed_python.specs.PatternEnd as only
+use Rattle.seedbed_python.specs.PatternEntry as closed
+use Rattle.seedbed_python.specs.PatternGather as gather
+use Rattle.seedbed_python.specs.PatternLoop as loop
+use Rattle.seedbed_python.specs.PatternOr as either
+use Rattle.seedbed_python.specs.PatternPair as pairs
+use Rattle.seedbed_python.specs.PatternRest as mixed
+use Rattle.seedbed_python.specs.PatternSequence as sequence
+use Rattle.seedbed_python.specs.SequenceFront as front
+use Rattle.seedbed_python.specs.StringEntry as strings
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.ExpressionReady use rest, comma_rest
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.LambdaExpr use Everywhere
+from Rattle.seedbed_python.specs.SimpleReady use Always, annotated_ready
+from Rattle.seedbed_python.specs.StringDepth use cover
+from RattleGenerated.Prelude use List, true, false, inr
+
+mod _ (xs : List ℕ) where
+  pub strings_ready : Always strings.Enabled xs
+  strings_ready s i d = cover xs d (λ t j b less. (suc b, annotated_ready xs (suc b) t j b (grind only))) s i
+
+  literal_ready : Always literal.PatternInput xs
+  literal_ready s i d m eq =
+      (tt, λ _ _. (tt, λ s2 _. (strings_ready s2 i m, λ _ _. (tt, λ _ _. (tt, λ _ _. tt)))))
+
+  constant_ready : Always literal.ExprInput xs
+  constant_ready s i d m eq =
+      (tt, λ _ _. (tt, λ s2 _. (inr (λ _. strings_ready s2 i m), λ _ _. (tt, λ _ _. (tt, λ _ _. tt)))))
+
+  mod _ (n : ℕ) (C : Domain) (c : Everywhere C xs n) where
+    abbrev Good : Domain → Type 0
+    Good P = Everywhere P xs n
+
+    any_ready : Good (either.Enabled C)
+    any_ready s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (c s i m small, λ mid h _. rest xs n bar C c mid h.end m small)
+
+    as_ready : Good (single.AsInput C)
+    as_ready s i b less m eq p _ = (any_ready s i m (grind only (eq, less)), λ _ _ _ _ _ _. tt)
+
+    one : Good (single.Input C)
+    one s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (as_ready s i m small, λ mid _. any_ready mid i m small)
+
+    maybe : Good (single.Maybe (single.Input C))
+    maybe s i b less m eq = (tt, λ mid _. one mid i m (grind only (eq, less)))
+
+    items : Good (lists.plan (commas.maybe_at C) true).1
+    items s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (maybe s i m small, λ mid h _. comma_rest xs n (commas.maybe_at C) maybe mid h.end m small)
+
+    opened : Good (front.pattern_at C).1
+    opened s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (maybe s i m small, λ mid h _ _. items mid (h.end + 1) m small)
+
+    pub sequence_ready : Good (sequence.Input C)
+    sequence_ready s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        ((λ _ _. (opened s i m small, λ _ _ _ _ _. tt)), λ mid _. one mid i m small)
+
+    enclosed : Good (display.sequence C).1
+    enclosed s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        ((λ _. items s (i + 1) m small), λ mid _ _. opened mid (i + 1) m small)
+
+    grouped : Good (edge.parse_group_pattern-plan C).1
+    grouped s i b less m eq _ = one s (i + 1) m (grind only (eq, less))
+
+    pair : (k : PairItem) → Good (pairs.Input (single.Input C) k)
+    pair mapping = λ s i b less m eq.
+        let small : m < n = grind only (eq, less) in
+        ((constant_ready s i m, λ _ _. tt), λ mid h _ _ _ _. (one mid (h.end + 1) m small, λ _ _ _ _ _. tt))
+    pair keyword = λ s i b less m eq p _ _. (one s (i + 2) m (grind only (eq, less)), λ _ _ _ _ _. tt)
+
+    more : (k : PairItem) (b : ℕ) → b < n → (s : Parser) (i : ℕ) → loop.Remaining k (single.Input C) xs s i b
+    more k b less s i zero = tt
+    more k b less s i (suc e) = ((λ _. pair k s (i + 1) b less), λ mid h _ _. more k b less mid h.end e)
+
+    pairs_ready : (k : PairItem) → Good (gather.Input C k)
+    pairs_ready k s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (pair k s i m small, λ mid h _ _ _. more k m small mid h.end)
+
+    mixed_ready : Good (mixed.Input C)
+    mixed_ready s i b less p _ =
+        (pairs_ready mapping s (i + 1) b less, λ _ _ _ _ _ _. (tt, λ _ _ _ _ _ _ _ _ _. tt))
+
+    only_ready : Good (only.Input C)
+    only_ready s i b less p _ = (pairs_ready mapping s (i + 1) b less, λ _ _ _ _ _ _ _ _. tt)
+
+    mapped : Good (dictionary.Input C)
+    mapped s i b less m eq _ _ =
+        let small : m < n = grind only (eq, less) in
+        ((λ _ _. (tt, λ _ _ _ _ _ _ _ _ _. tt)), λ s1 _. (mixed_ready s1 i m small, λ s2 _. only_ready s2 i m small))
+
+    positional : Good (lists.plan (commas.positional_at C) false).1
+    positional s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        (one s i m small, λ mid h _. comma_rest xs n (commas.positional_at C) one mid h.end m small)
+
+    class_ready : Good (classes.Input C)
+    class_ready s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        ((λ _ _. (tt, λ _ _ _ _ _ _. tt)),
+         λ s1 _. ((λ _ _. (tt, λ mid h _ _ _. (positional mid h.end m small, λ _ _ _ _ _ _ _. tt))),
+         λ s2 _. ((λ _ _. (tt, λ mid h _ _ _. (pairs_ready keyword mid h.end m small, λ _ _ _ _ _ _ _ _. tt))),
+         λ s3 _ _ _. (tt, λ mid h _ _ _. (positional mid h.end m small, λ last z _ _ _ _.
+           (pairs_ready keyword last (z.end + 1) m small, λ _ _ _ _ _ _ _ _. tt))))))
+
+    raise : Everywhere (closed.Enabled C) xs (suc n)
+    raise s i b less m eq _ =
+        let small : m < n = grind only (eq, less) in
+        (literal_ready s i m, λ _ _. (tt, λ _ _. (tt, λ _ _. (tt, λ s4 _.
+          (grouped s4 i m small, λ s5 _. (enclosed s5 i m small, λ s6 _.
+            (mapped s6 i m small, λ s7 _. class_ready s7 i m small)))))))
+
+  pub layer_ready : (n : ℕ) → Everywhere (closed.layer n) xs n
+  layer_ready zero = λ s i b less. grind only less
+  layer_ready (suc n) = raise n (closed.layer n) (layer_ready n)

@@ -1,0 +1,265 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌
+from ml.Init.Prelude use Option-none-con as none, Option-some-con as some
+from ml.SeedbedPython.Types use TokenKind, TokenKind-kw_if-con as iffy, TokenKind-kw_elif-con as elif_key, TokenKind-kw_while-con as looping,
+    Separated-comma_with_item-con as context_item, Separated-comma_expression-con as list_item
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.BatchEntry as batch
+use Rattle.seedbed_python.specs.BatchStream as stream
+use Rattle.seedbed_python.specs.Blocks as blocks
+use Rattle.seedbed_python.specs.Branch as branch
+use Rattle.seedbed_python.specs.CallInput as call
+use Rattle.seedbed_python.specs.CaseBlock as cases
+use Rattle.seedbed_python.specs.ClassArguments as bases
+use Rattle.seedbed_python.specs.ClassHeader as classes
+use Rattle.seedbed_python.specs.CommaLists as lists
+use Rattle.seedbed_python.specs.CompoundEntry as entry
+use Rattle.seedbed_python.specs.Decorators as decor
+use Rattle.seedbed_python.specs.Definitions as definitions
+use Rattle.seedbed_python.specs.EdgeRules as edge
+use Rattle.seedbed_python.specs.ElseBlock as other
+use Rattle.seedbed_python.specs.ExpressionEntry as expr
+use Rattle.seedbed_python.specs.ExpressionList as several
+use Rattle.seedbed_python.specs.ForHeader as header
+use Rattle.seedbed_python.specs.ForLoop as loops
+use Rattle.seedbed_python.specs.FunctionHeader as functions
+use Rattle.seedbed_python.specs.FunctionParameters as params
+use Rattle.seedbed_python.specs.FunctionTail as body
+use Rattle.seedbed_python.specs.GatherLoop as gather
+use Rattle.seedbed_python.specs.HandlerChoice as handlers
+use Rattle.seedbed_python.specs.IfChain as ifs
+use Rattle.seedbed_python.specs.MatchStatement as matching
+use Rattle.seedbed_python.specs.MatchSubject as subject
+use Rattle.seedbed_python.specs.NamedExpr as named
+use Rattle.seedbed_python.specs.Nesting as nesting
+use Rattle.seedbed_python.specs.StreamFile as file
+use Rattle.seedbed_python.specs.TryStatement as attempts
+use Rattle.seedbed_python.specs.TryTail as tail
+use Rattle.seedbed_python.specs.WhileLoop as whiles
+use Rattle.seedbed_python.specs.WithChoice as contexts
+use Rattle.seedbed_python.specs.WithItem as item
+use Rattle.seedbed_python.specs.WithItems as items
+use Rattle.seedbed_python.specs.WithParen as paren
+use Rattle.seedbed_python.specs.WithRetry as again
+use Rattle.seedbed_python.specs.WithStatement as withs
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.ExpressionReady use comma_rest, rest, call_ready, expression_ready, targets_ready, starred_ready
+from Rattle.seedbed_python.specs.Guarded use Domain
+from Rattle.seedbed_python.specs.LambdaExpr use Everywhere
+from Rattle.seedbed_python.specs.ParameterReady use parameters_ready as arguments_ready
+from Rattle.seedbed_python.specs.PatternEntry use layer
+from Rattle.seedbed_python.specs.PatternReady use layer_ready, sequence_ready
+from Rattle.seedbed_python.specs.SimpleReady use Always, expr_ready, rest_ready, stars_ready, parameters_ready, simple_ready
+from RattleGenerated.Prelude use List, true, false
+
+mod _ (xs : List ℕ) where
+  expr_at : Always named.Expr xs
+  expr_at = expr_ready xs
+
+  named_ready : Always named.Enabled xs
+  named_ready s i d m eq = ((λ c down _. expr_at s (i + 2) c), λ mid _. expr_at mid i m)
+
+  star_ready : Always named.star.1 xs
+  star_ready s i d m eq = ((λ _. tt), λ mid _. named_ready mid i m)
+
+  stars : Always (lists.plan lists.named true).1 xs
+  stars s i d m eq = (star_ready s i m, λ mid h _.
+      comma_rest xs (suc m) lists.named (λ t j b _. star_ready t j b) mid h.end m (grind only))
+
+  subject_ready : Always subject.Input xs
+  subject_ready s i d m eq =
+      ((λ _ _. ((star_ready s i m, λ mid h _ _. stars mid (h.end + 1) m), λ _ _ _ _ _. tt)),
+       λ mid _. named_ready mid i m)
+
+  guard_ready : Always edge.parse_guard-plan.1 xs
+  guard_ready s i d m eq _ = named_ready s (i + 1) m
+
+  target_ready : Always item.Targets xs
+  target_ready s i d = (suc d, starred_ready xs (suc d) s i d (grind only))
+
+  item_ready : Always item.Input xs
+  item_ready s i d m eq _ _ = (expr_at s i m, λ mid h _ _ _ _. target_ready mid (h.end + 1) m)
+
+  items_ready : Always items.Input xs
+  items_ready s i d = (item_ready s i d, λ mid h _. rest_ready xs context_item item.Input item_ready mid h.end d)
+
+  plain_ready : Always items.PlainInput xs
+  plain_ready s i d = (items_ready s i d, λ _ _ _ _ _ _. tt)
+
+  paren_ready : Always paren.Input xs
+  paren_ready s i d _ = (items_ready s (i + 1) d, λ _ _ _ _ _. tt)
+
+  header_ready : Always header.Input xs
+  header_ready s i d =
+      ((suc d, targets_ready xs (suc d) s i d (grind only)), λ mid h _ _ _ _.
+        ((suc d, stars_ready xs (suc d) mid (h.end + 1) d (grind only)), λ _ _ _ _ _ _. tt))
+
+  gathered : (k : gather.Program) (P : Domain) (b : ℕ) → ((s : Parser) (i : ℕ) → P xs s i b) →
+      (s : Parser) (i : ℕ) → gather.Remaining k P xs s i b
+  gathered k P b h s i zero = tt
+  gathered k P b h s i (suc e) = (h s i, λ mid z _ _. gathered k P b h mid z.end e)
+
+  one_ready : Always decor.One xs
+  one_ready s i d _ = (named_ready s (i + 1) d, λ _ _ _ _ _ _. tt)
+
+  decor_ready : Always decor.Input xs
+  decor_ready s i d m eq = gathered decor.program decor.One m (λ t j. one_ready t j m) s i
+
+  bases_ready : (n : ℕ) → Everywhere (bases.Input n) xs n
+  bases_ready n s i b less _ =
+      (call_ready xs n (expr.roll n) (expression_ready xs n) s (i + 1) b less, λ _ _ _ _ _. tt)
+
+  several_ready : Always (header.some_level several.Enabled) xs
+  several_ready s i d = (suc d, λ m eq.
+      let small : m < suc d = grind only eq in
+      let f = expression_ready xs (suc d) in
+      ((f s i m small, λ mid h _. rest xs (suc d) list_item (expr.roll (suc d)) f mid h.end m small),
+       λ mid _. (f mid i m small, λ last _. f last i m small)))
+
+  mod _ (n : ℕ) (L : Domain) (l : Everywhere L xs n) where
+    abbrev Good : Domain → Type 0
+    Good P = Everywhere P xs n
+
+    block : Good (blocks.Input L)
+    block s i b less m eq = ((λ _. l s (i + 2) m (grind only (eq, less))), λ mid _. simple_ready xs mid i m)
+
+    head : (k : TokenKind) → Good (branch.plan L k).1
+    head k s i b less _ = (named_ready s (i + 1) b, λ mid h _ _ _ _. (block mid (h.end + 1) b less, λ _ _ _ _ _. tt))
+
+    else_ready : Good (other.Input L)
+    else_ready s i b less m eq _ _ = block s _ m (grind only (eq, less))
+
+    final_ready : Good (other.FinalInput L)
+    final_ready s i b less m eq _ _ = block s _ m (grind only (eq, less))
+
+    tail_ready : Good (tail.Input L)
+    tail_ready s i b less = (else_ready s i b less, λ mid x _. final_ready mid _ b less)
+
+    chain : (f : ℕ) (s : Parser) (i b : ℕ) → b < f → b < n → ifs.rest L f xs s i b
+    chain zero s i b low less = grind only low
+    chain (suc f) s i b low less = λ m eq _ _.
+        let small : m < n = grind only (eq, less) in
+        (head elif_key s i m small, λ mid h _ _ _. (chain f mid h.end m (grind only (low, eq)) small, λ last _. else_ready last h.end m small))
+
+    if_ready : Good (ifs.Input L)
+    if_ready s i b less = (b, λ m eq _ _.
+        let small : m < n = grind only (eq, less) in
+        (head iffy s i m small, λ mid h _ _ _. (chain b mid h.end m (grind only eq) small, λ last _. else_ready last h.end m small)))
+
+    while_ready : Good (whiles.Input L)
+    while_ready s i b less m eq _ _ =
+        let small : m < n = grind only (eq, less) in
+        (head looping s i m small, λ mid h _ _ _. else_ready mid h.end m small)
+
+    for_ready : Good (loops.Input L)
+    for_ready s i b less m eq _ _ _ _ =
+        let small : m < n = grind only (eq, less) in
+        (header_ready s _ m, λ mid h _ _ _. (block mid h.end m small, λ last y _ _ _. else_ready last y.end m small))
+
+    retry : (v : again.Saved) → Good (again.retry L v).1
+    retry v s i b less = (plain_ready s i b, λ mid h _ _ _ _. (block mid h.end b less, λ _ _ _ _ _. tt))
+
+    clauses : Good (contexts.Input L)
+    clauses s i b less _ _ =
+        (paren_ready s i b, (λ mid _. retry none mid _ b less), λ mid h _ _ _ q _.
+          (block mid h.end b less, (λ last _. retry (some q) last _ b less), λ _ _ _ _ _. tt))
+
+    with_ready : Good (withs.Input L)
+    with_ready s i b less m eq _ _ _ _ = (clauses s _ m (grind only (eq, less)), λ _ _ _ _ _. tt)
+
+    class_ready : Good (classes.Input L)
+    class_ready s i b less =
+        (suc b, λ _ _ _ _ _. (parameters_ready xs s (i + 2) b, λ mid _ _ _ _.
+          (bases_ready (suc b) mid _ b (grind only), λ last _ _ _ _ _. (block last _ b less, λ _ _ _ _ _. tt))))
+
+    tail_body : Good (body.Input L)
+    tail_body s i b less _ _ =
+        ((λ _. expr_at s (i + 1) b), λ mid _ _ _ _ _ last _ _. (block last _ b less, λ _ _ _ _ _. tt))
+
+    params_ready : Good (params.Input L)
+    params_ready s i b less _ _ _ _ _ = (arguments_ready xs s (i + 1) b, λ mid _ _ _ _ _. tail_body mid _ b less)
+
+    function_header : Good (functions.Input L)
+    function_header s i b less _ j _ _ _ _ _ _ _ _ =
+        (parameters_ready xs s (j + 2) b, λ mid _ _ _ _. params_ready mid _ b less)
+
+    class_input : Good (definitions.ClassInput L)
+    class_input s i b less m eq =
+        (decor_ready s i m, (λ mid _ c down. class_ready mid i c (grind only (eq, less, down))),
+          λ mid h _ c down. class_ready mid h.end c (grind only (eq, less, down)))
+
+    function_input : Good (definitions.FunctionInput L)
+    function_input s i b less m eq =
+        (decor_ready s i m, (λ mid _ c down. function_header mid i c (grind only (eq, less, down))),
+          λ mid h _ c down. function_header mid h.end c (grind only (eq, less, down)))
+
+    handler : Good (handlers.Input L)
+    handler s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        ((λ _ _ _. (expr_at s (i + 1) m, λ mid h _ _ _ _. block mid (h.end + 1) m small)),
+         λ s1 _. ((λ _ _ _. (expr_at s1 (i + 1) m, λ mid h _ _ _ _. block mid (h.end + 3) m small)),
+         λ s2 _. ((λ _ _ _ _ _. (several_ready s2 (i + 1) m, λ mid h _ _ _ _ _ _ _. block mid (h.end + 1) m small)),
+         λ s3 _ _ _ _. block s3 (i + 2) m small)))
+
+    star_handler : Good (handlers.StarInput L)
+    star_handler s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        ((λ _ _ _. (expr_at s (i + 2) m, λ mid h _ _ _ _. block mid (h.end + 1) m small)),
+         λ s1 _. ((λ _ _ _. (expr_at s1 (i + 2) m, λ mid h _ _ _ _. block mid (h.end + 3) m small)),
+         λ s2 _ _ _ _ _ _. (several_ready s2 (i + 2) m, λ mid h _ _ _ _ _ _ _. block mid (h.end + 1) m small)))
+
+    try_ready : Good (attempts.Input L)
+    try_ready s i b less m eq _ _ _ _ =
+        let small : m < n = grind only (eq, less) in
+        (block s _ m small, λ mid h _ _ _. (final_ready mid h.end m small, λ last _.
+          (gathered gather.plain (handlers.Input L) m (λ t j. handler t j m small) last h.end, λ u z _.
+            ((λ _. tail_ready u z.end m small), λ _.
+              (gathered gather.star (handlers.StarInput L) m (λ t j. star_handler t j m small) u h.end, λ v y _.
+                ((λ _. tail_ready v y.end m small), λ _. tt))))))
+
+    case_ready : Good (cases.Input L)
+    case_ready s i b less m eq _ _ _ =
+        let small : m < n = grind only (eq, less) in
+        ((suc m, sequence_ready xs (suc m) (layer (suc m)) (layer_ready xs (suc m)) s _ m (grind only)), λ mid h _ _ _.
+          (guard_ready mid h.end m, λ last _ _ _ _ _. (block last _ m small, λ _ _ _ _ _. tt)))
+
+    match_ready : Good (matching.Input L)
+    match_ready s i b less m eq _ _ _ =
+        let small : m < n = grind only (eq, less) in
+        (subject_ready s _ m, λ mid h _ _ _ _.
+          gathered cases.program (cases.Input L) m (λ t j. case_ready t j m small) mid (h.end + 3))
+
+    enter : Everywhere (entry.Input L) xs (suc n)
+    enter s i b less m eq =
+        let small : m < n = grind only (eq, less) in
+        ((λ _. function_input s i m small),
+         λ s1 _. ((λ _. if_ready s1 i m small),
+         λ s2 _. ((λ _. class_input s2 i m small),
+         λ s3 _. ((λ _. with_ready s3 i m small),
+         λ s4 _. ((λ _. for_ready s4 i m small),
+         λ s5 _. ((λ _. try_ready s5 i m small),
+         λ s6 _. ((λ _. while_ready s6 i m small),
+         λ s7 _. match_ready s7 i m small)))))))
+
+  mod _ (n : ℕ) (P : Domain) (p : Everywhere P xs n) where
+    remaining : (b : ℕ) → b < suc n → (s : Parser) (i : ℕ) → stream.Remaining P xs s i b
+    remaining b less s i zero = tt
+    remaining b less s i (suc e) = λ _.
+        ((λ m eq. (p s i m (grind only (eq, less)), λ mid _. simple_ready xs mid i m)),
+          λ mid h _ _. remaining b less mid h.end e)
+
+    enabled : Everywhere (stream.Enabled P) xs n
+    enabled s i b less m eq = remaining m (grind only (eq, less)) s i
+
+  compound_ready : (n : ℕ) → Everywhere (nesting.compound n) xs n
+  compound_ready zero = λ s i b less. grind only less
+  compound_ready (suc n) =
+      let p = compound_ready n in enter n (nesting.lines n) (enabled n (nesting.compound n) p)
+
+  pub remaining_ready : (d : ℕ) (s : Parser) (i : ℕ) → stream.Remaining (nesting.compound d) xs s i d
+  remaining_ready d s i = remaining d (nesting.compound d) (compound_ready d) d (grind only) s i
+
+  pub lines_ready : (d : ℕ) (s : Parser) (i : ℕ) → nesting.lines (suc d) xs s i d
+  lines_ready d s i = enabled (suc d) (nesting.compound (suc d)) (compound_ready (suc d)) s i d (grind only)
+
+  pub total_input : (ts : List rt.token-Token) → file.Input xs ts
+  total_input ts old _ = ((798, remaining_ready 798 old 0), λ mid _ _. (799, remaining_ready 799 mid 0))

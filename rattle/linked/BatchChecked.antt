@@ -59,7 +59,7 @@ After xs out r =
     ((e : rt.error-ParseError) → r ≡ Err e → out ≡ Err e) ×
     ((a : rt.tree-Tree) → r ≡ Ok a → (v : Verdict) × Check xs a v × (v ≡ Ok tt → out ≡ Ok a))
 
-abbrev Agrees : Stream → Native → Bytes → Tokens → Returned Tree model.ParseError → Type 0
+abbrev pub Agrees : Stream → Native → Bytes → Tokens → Returned Tree model.ParseError → Type 0
 Agrees xs out src ts v =
     let r = result project.tree-Tree project.error-ParseError v in
     Allowed xs r → (out ≡ r) × (parse_checked src ts ≡ returned ⦃cα = code tree⦄ v)

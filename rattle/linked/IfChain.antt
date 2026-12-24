@@ -99,7 +99,7 @@ descend L F k = depth word_code project.tree-NodeId
       λ xs old new i d r a. a k refl)
 
 mod _ (L : Domain) where
-  abbrev rest : ℕ → Domain
+  abbrev pub rest : ℕ → Domain
   rest zero = λ _ _ _ _. ⊥
   rest (suc n) = (descend L (rest n) elif_key).1
 
