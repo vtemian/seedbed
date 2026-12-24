@@ -7,14 +7,14 @@ namespace seedbed_typescript.parser.driver
 
 open Spec.TypeScript
 
-private theorem resume_initializer {src : Slice U8} {s t u : full.Parser} {depth pos : Nat}
+private theorem resume_initializer {src : reader.Input} {s t u : full.Parser} {depth pos : Nat}
     {ctx : Initial.Context} {equal : token.Token} {a : Initial.Reply Full.Node} {r : Reply}
     (h : s.log.Valid) (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens ++ [equal])
     (hm : ctx.mode = specMode t.mode)
-    (hp : dispatch.StagePost (dispatch.CursorValue (specSource src) pos) t r u a) :
+    (hp : dispatch.StagePost (dispatch.CursorValue src.spec pos) t r u a) :
     resume src u (.InitializerValue s.log.live equal.span.stop) r ⦃ next v =>
       Delivers src depth (cursorPost src pos s (Full.initializerFinish pos (specToken equal)
-        (Full.recoverExpression (specSource src) ctx equal.span.stop.val a))) next v ⦄ := by
+        (Full.recoverExpression src.spec ctx equal.span.stop.val a))) next v ⦄ := by
   obtain ⟨more, post⟩ := hp
   have grow := ext.trans more
   cases r with
@@ -44,16 +44,16 @@ private theorem resume_initializer {src : Slice U8} {s t u : full.Parser} {depth
     exact ⟨grow, v, stop, ⟨specToken equal :: tr.tokens,
       ⟨.initializer, "equal", pos, stop⟩ :: tr.marks⟩, rfl, rel, by simp [tokens, ht]⟩
 
-theorem initializer_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem initializer_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     initializer src s q ⦃ next t => Delivers src (q.depth.val + 1) (fun r out =>
-      dispatch.StagePost (dispatch.CursorValue (specSource src) q.pos.val) s r out
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      dispatch.StagePost (dispatch.CursorValue src.spec q.pos.val) s r out
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           (q.depth.val + 1) .initializer ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_initializer_recover _ rfl, Full.initializerReply]
   unfold initializer
-  step as ⟨item, hi⟩
+  step with reader.scan_doc_spec src q.pos .Normal s.mode as ⟨item, hi⟩
   simp only [specGoal, ← hm] at hi
   rw [← hi]
   cases item with
@@ -62,7 +62,7 @@ theorem initializer_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     apply Delivers.done
     exact ⟨.refl h, rfl⟩
   | Ok equal =>
-    have bounds := primary.scanned_bounds (x := equal) hi.symm
+    have bounds := reader.scanned_bounds (x := equal) hi.symm
     simp only [specScan, kind_ne, Std.bind_ok,
       show (specToken equal).kind = specTokenKind equal.kind by rfl,
       show specTokenKind .Equal = .equal by rfl,
@@ -89,14 +89,14 @@ theorem initializer_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     have context : child.context = full.project (ctx.enter .freshAssignment) :=
       q.freshAt_project equal.span.stop hc
     refine initializer_target_spec src s t child (ctx.enter .freshAssignment) q.pos.val equal
-      (Full.recoverExpression (specSource src) (ctx.enter .freshAssignment) equal.span.stop.val
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+      (Full.recoverExpression src.spec (ctx.enter .freshAssignment) equal.span.stop.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .assignment_expression (ctx.enter .freshAssignment) equal.span.stop.val))
       mode context h32 ext ht bounds.2 ?_
     apply Delivers.call (Nat.lt_succ_self _)
       (ih.cursorNode (q := child) .AssignmentExpression rfl mode context hv)
     intro v u post
     exact resume_initializer h ext ht mode (dispatch.StagePost.weaken_cursor
-      (Initial.scan_valid (t := specToken equal) hi.symm).1.1.bounds.1 post)
+      (reader.scan_valid (t := specToken equal) hi.symm).1.1.bounds.1 post)
 
 end seedbed_typescript.parser.driver
