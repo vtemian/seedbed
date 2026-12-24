@@ -29,20 +29,20 @@ private theorem begin_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     rcases first with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
-    have prefix : full.Extends s {s with log := one} := full.Extends.append_log hv ht
+    have firstExt : full.Extends s {s with log := one} := full.Extends.append_log hv ht
     step with trace.Trace.trace_push_spec one left hv as ⟨b, two, last⟩
     rcases last with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hw, _, hu⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
-      exact Delivers.done ⟨prefix, Or.inr (hmax ▸ (show one.live.val ≤ one.slots.val.length from hv))⟩
+      exact Delivers.done ⟨firstExt, Or.inr (hmax ▸ (show two.live.val ≤ two.slots.val.length from hv))⟩
     let t := {s with log := two}
     let lead : Lead := ⟨q, s.log.live, keyword.span.start⟩
     let tr : Initial.Derivation := {tokens := [specToken keyword, specToken left]}
     have ready : Ready src s t lead ctx left.span.stop tr :=
-      ⟨hm, hc, h, h32, ih, rfl, prefix.trans (full.Extends.append_log hw hu), lo, hi,
+      ⟨hm, hc, h, h32, ih, rfl, firstExt.trans (full.Extends.append_log hw hu), lo, hi,
         by simp [t, tr, hu, ht]⟩
-    rw [WP.spec_ok]
-    apply Delivers.call (Nat.lt_succ_self _)
-      (ih.cursorNode (q := {q with pos := left.span.stop}) (s := t) .ModuleSpecifier rfl hm hc hw)
+    rw [WP.spec_ok, ← hc]
+    refine Delivers.call (Nat.lt_succ_self _)
+      (ih.cursorNode (q := {q with pos := left.span.stop}) (s := t) .ModuleSpecifier rfl hm hc hw) ?_
     intro r out result
     rw [driver.resume, resume_module]
     exact resume_spec ready r result
@@ -79,7 +79,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       simp only [failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     | Ok left =>
-      simp only [kind_ne, Std.bind_ok, specScan, show specTokenKind .LeftParen = .leftParen by rfl,
+      simp only [specScan, show specTokenKind .LeftParen = .leftParen by rfl,
         show specTokenKind left.kind = (specToken left).kind by rfl]
       by_cases good : (specToken left).kind = .leftParen
       case neg =>

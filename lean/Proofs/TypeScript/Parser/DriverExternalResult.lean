@@ -63,7 +63,8 @@ theorem resume_spec (h : Ready src s t lead ctx pos first) (r : Reply)
     simp only [import_token.Mode.read, show specTokenKind .RightParen = .rightParen by rfl] at result
     cases answer with
     | Err e =>
-      simp only [failed, Std.bind_ok, WP.spec_ok]
+      simp only [failed, Std.bind_ok]
+      erw [WP.spec_ok]
       apply Delivers.done
       refine ⟨allExt, ?_⟩
       cases e
@@ -71,7 +72,7 @@ theorem resume_spec (h : Ready src s t lead ctx pos first) (r : Reply)
       case TooLarge => exact result
       all_goals rw [result]; rfl
     | Ok span =>
-      obtain ⟨_, _, last, okClose, ⟨_, rfl, _, lo, hi⟩, seen⟩ := result
+      obtain ⟨_, _, last, okClose, ⟨eq, rfl, _, lo, hi⟩, seen⟩ := result
       let n : full.Node := ⟨⟨lead.start, span.stop⟩, lead.q.context,
         .ExternalModuleReference item.node.id⟩
       let value := Full.Node.inContext ctx (specSpan n.span) .externalModuleReference (.child v .nil)
@@ -82,7 +83,7 @@ theorem resume_spec (h : Ready src s t lead ctx pos first) (r : Reply)
         rw [full.decodeNode, ite_eq_left ⟨ready.lo.trans lo, hi⟩]
         simp only [n, h.context, means]
         rfl
-      rw [okClose]
+      rw [okClose, Full.import_bind_hit, eq]
       apply WP.spec_mono (publish_spec ext.2.1 h.width hd rfl)
       rintro ⟨next, out⟩ ⟨bigger, log, (⟨rfl, size⟩ | ⟨p, rfl, hv⟩)⟩
       · exact Delivers.done ⟨allExt.trans bigger, Or.inl size⟩
