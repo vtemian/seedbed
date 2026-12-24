@@ -427,7 +427,7 @@ private theorem inspect_other {src : Source} {t : Table} {table : full.Table} {n
   split at hd
   next =>
     cases kind <;> try contradiction
-    all_goals simp only [inspect, compound, named, name_eq, action_eq, optional_eq, items_eq,
+    all_goals simp only [inspect, module_status, compound, named, name_eq, action_eq, optional_eq, items_eq,
       optional_items_eq, child_eq, join_eq, plain_eq, Std.bind_ok, WP.spec_ok]
     case Optional =>
       obtain ⟨_, hl, rest⟩ := Option.bind_eq_some_iff.mp hd

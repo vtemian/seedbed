@@ -497,6 +497,22 @@ fn object_member(t: &Table, kind: &K) -> Status {
     Status::Missing
 }
 
+fn module_status(t: &Table, kind: &K) -> Status {
+    if let K::ImportDeclaration(clause, src, attrs) = kind {
+        return join(t.optional(*clause), join(t.child(*src), t.optional(*attrs)));
+    }
+    if let K::ExportDeclaration(_, clause, src, attrs) = kind {
+        return join(
+            t.optional(*clause),
+            join(t.optional(*src), t.optional(*attrs)),
+        );
+    }
+    if let K::ModuleDeclaration { name, body, .. } = kind {
+        return join(t.child(*name), t.optional(*body));
+    }
+    Status::Missing
+}
+
 fn inspect(t: &Table, n: &Node) -> Summary {
     let all = match &n.kind {
         K::Identifier | K::MissingTypeReference | K::JsDocFunctionReference => {
@@ -505,8 +521,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         K::JsDocFunctionType(xs, result) => join(t.items(xs), t.optional(*result)),
         #[rustfmt::skip]
         K::PrivateIdentifier | K::ThisKeyword | K::ThisType | K::AsyncKeyword
-        | K::IntrinsicKeyword
-        | K::KeywordType(_) | K::Modifier(_) | K::SuperKeyword | K::NullKeyword
+        | K::IntrinsicKeyword | K::KeywordType(_) | K::Modifier(_) | K::SuperKeyword | K::NullKeyword
         | K::TrueKeyword | K::FalseKeyword | K::NoSubstitutionTemplateLiteral
         | K::TemplateHead | K::TemplateMiddle | K::TemplateTail | K::NumericLiteral
         | K::BigIntLiteral | K::StringLiteral { .. } | K::RegularExpressionLiteral
@@ -522,15 +537,12 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::DeleteExpression(i) | K::TypeOfExpression(i) | K::TypeOfImport(i)
         | K::ThrowStatement(i) | K::ExpressionStatement(i) | K::LoopDeclarations(i)
         | K::VoidExpression(i) | K::SpreadElement(i) | K::SpreadAssignment(i)
-        | K::ClassStaticBlockDeclaration(i)
-        | K::ComputedPropertyName(i) | K::ParenthesizedExpression(i)
+        | K::ClassStaticBlockDeclaration(i) | K::ComputedPropertyName(i) | K::ParenthesizedExpression(i)
         | K::ParenthesizedType(i) | K::NonNullExpression(i) | K::ArrayType(i)
         | K::JsDocNullableType(i, _) | K::OptionalType(i) | K::RestType(i)
         | K::JsDocNonNullableType(i, _) | K::JsxClosingElement(i)
         | K::NamespaceImport(i) | K::NamespaceExport(i) | K::HeritageBase(i)
-        | K::VariableStatement(i)
-        | K::ExportAssignment(_, i)
-        | K::ExternalModuleReference(i)
+        | K::VariableStatement(i) | K::ExportAssignment(_, i) | K::ExternalModuleReference(i)
         | K::NamespaceExportDeclaration(i) | K::SingleParameter(i) | K::Decorator(i)
         | K::TypeOperator(_, i) | K::PrefixUnaryExpression { operand: i, .. }
         | K::PostfixUnaryExpression { operand: i, .. } | K::MetaProperty { name: i, .. } => t.child(*i),
@@ -541,8 +553,7 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::SwitchStatement(a, b) | K::SatisfiesExpression(a, b) | K::ElementAccessExpression(a, b)
         | K::WithStatement(a, b) | K::LabeledStatement(a, b)
         | K::IndexedAccessType(a, b) | K::ImportAttribute(a, b)
-        | K::TaggedTemplateExpression(a, b)
-        | K::ImportEqualsDeclaration(a, _, b)
+        | K::TaggedTemplateExpression(a, b) | K::ImportEqualsDeclaration(a, _, b)
         | K::QualifiedName { left: a, right: b } => join(t.child(*a), t.child(*b)),
         #[rustfmt::skip]
         K::ArrayBindingPattern(xs) | K::ObjectBindingPattern(xs)
@@ -550,20 +561,17 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::HeritageClause(_, xs) | K::ImportAttributes(_, xs, _)
         | K::CaseBlock(xs) | K::DefaultClause(xs) | K::NamedImports(xs) | K::NamedExports(xs) | K::TypeLiteral(xs)
         | K::TupleType(xs) | K::IntersectionType(xs) | K::UnionType(xs)
-        | K::ModuleBlock(xs)
-        | K::Block(xs, _)
+        | K::ModuleBlock(xs) | K::Block(xs, _)
         | K::ArrayLiteralExpression(xs, _) | K::ObjectLiteralExpression(xs, _) => t.items(xs),
         K::BreakStatement(i) | K::ContinueStatement(i) | K::ReturnStatement(i) => t.optional(*i),
-        K::ImportDeclaration(c, v, a) => join(t.optional(*c), join(t.child(*v), t.optional(*a))),
-        K::ExportDeclaration(_, c, v, a) => {
-            join(t.optional(*c), join(t.optional(*v), t.optional(*a)))
+        K::ImportDeclaration(..) | K::ExportDeclaration(..) | K::ModuleDeclaration { .. } => {
+            module_status(t, &n.kind)
         }
         K::YieldExpression(a, b) => join(t.optional(*a), t.optional(*b)),
         #[rustfmt::skip]
         K::TemplateExpression(i, xs) | K::CaseClause(i, xs) | K::TemplateLiteralType(i, xs)
         | K::ExpressionWithTypeArguments(i, xs) | K::EnumDeclaration(i, xs)
         | K::CallExpression(i, xs) => join(t.child(*i), t.items(xs)),
-        K::ModuleDeclaration { name, body, .. } => join(t.child(*name), t.optional(*body)),
         K::EnumMember(id, value) => join(t.child(*id), t.optional(*value)),
         K::NewExpression(i, xs) | K::TypeReference(i, xs) | K::TypeQuery(i, xs) => {
             join(t.child(*i), t.optional_items(xs))
@@ -584,13 +592,10 @@ fn inspect(t: &Table, n: &Node) -> Summary {
         | K::TypePredicate { .. } | K::BindingElement { .. } | K::ConditionalExpression(..)
         | K::ConditionalType(..) => compound(t, &n.kind),
         K::SimpleArrow { .. } | K::ParenArrow { .. } => arrow(t, &n.kind),
-        K::MethodSignature(..)
-        | K::PropertySignature(..)
-        | K::IndexSignature(..)
-        | K::CallSignature(..)
-        | K::ConstructSignature(..)
-        | K::GetAccessor(..)
-        | K::SetAccessor(..) => signature(t, &n.kind),
+        #[rustfmt::skip]
+        K::MethodSignature(..) | K::PropertySignature(..) | K::IndexSignature(..)
+        | K::CallSignature(..) | K::ConstructSignature(..)
+        | K::GetAccessor(..) | K::SetAccessor(..) => signature(t, &n.kind),
         #[rustfmt::skip]
         K::PropertyAssignment(..) | K::ShorthandPropertyAssignment(..) | K::ValueGetter(..)
         | K::ValueSetter(..) | K::MethodDeclaration(..) => object_member(t, &n.kind),
