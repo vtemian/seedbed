@@ -88,7 +88,7 @@ private theorem list_spec (h : Ready src s t lead ctx first) (x : Opt src t id t
     obtain ⟨rfl, resolved⟩ := rel
     have ready : Ready src s u lead ctx (first.append tr) :=
       ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.log, h.width, h.children,
-        h.saved, h.ext.trans more, by simp [seen, h.tokens, Initial.Derivation.append], h.lo, h.hi⟩
+        h.saved, h.ext.trans more, by simp [seen, h.tokens], h.lo, h.hi⟩
     rw [hit, Full.import_bind_hit, Full.prependReply_append]
     exact finish_spec ready (arrow.optional_grow x more.2.2.1) ids items ⟨rfl, resolved⟩
       (Full.Read.run_hit_le hit)

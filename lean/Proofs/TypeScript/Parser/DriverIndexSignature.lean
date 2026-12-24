@@ -17,7 +17,7 @@ structure Returning (src : reader.Input) (s t : full.Parser) (tail : Tail) (ctx 
   saved : tail.lead.saved = s.log.live
   ext : full.Extends s t
   valid : tail.Valid src.spec t ctx ps
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t : full.Parser} {tail : Tail} {ctx : Initial.Context}
     {ps : Full.Delimited} {first : Initial.Derivation}
@@ -65,7 +65,7 @@ theorem after_annotation_spec (h : Returning src s t tail ctx ps first)
     simp only [after_annotation, unpacked, Std.bind_ok]
     exact finish_spec src s u tail ctx ps (first.append tr) (some item.node.id)
       (some v) item.stop mode h.width grow valid resolved (read.lo.trans read.gap)
-      (by simp [tokens, h.tokens, Initial.Derivation.append])
+      (by simp [tokens, h.tokens])
 
 theorem annotation_spec (h : Returning src s t tail ctx ps first) :
     Delivers src (tail.lead.q.depth.val + 1)

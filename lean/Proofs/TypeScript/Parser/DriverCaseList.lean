@@ -43,7 +43,7 @@ private theorem State.close_spec (h : State src s t head ctx d start inside pos 
     rintro ⟨k, out⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨item, rfl, rel⟩)⟩
     · exact Delivers.done ⟨(h.ext.trans ext).trans more, Or.inl size⟩
     exact Delivers.done ⟨(h.ext.trans ext).trans more, _, _, first.append (tr.append {}), rfl,
-      ⟨item, rfl, rel⟩, by simp [same, seen, h.seen, Initial.Derivation.append]⟩
+      ⟨item, rfl, rel⟩, by simp [same, seen, h.seen]⟩
 
 private theorem rest_spec (fuel : Nat)
     (h : State src s t head ctx d start inside pos values first)

@@ -28,7 +28,7 @@ theorem finish_spec (src : reader.Input) (s t : full.Parser) (tail : Tail) (ctx 
     (valid : tail.Valid src.spec t ctx build types ps)
     (value : full.resolveOptional (full.decode src.spec t.nodes.val) ty = some v)
     (lo : tail.pos.val ≤ pos.val)
-    (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
+    (ht : trace.view t.log.entries = trace.view s.log.entries ++ first.observed) :
     finish src t tail ty pos ⦃ next u => Delivers src (tail.head.lead.q.depth.val + 1)
       (nodePost src s (Initial.prependReply first
         (Full.signatureFinish src.spec ctx pos.val (calls src tail.head.lead.q.depth)
@@ -61,6 +61,6 @@ theorem finish_spec (src : reader.Input) (s t : full.Parser) (tail : Tail) (ctx 
     rw [hit]
     apply Delivers.done
     exact ⟨grow.trans bigger, _, _, _, rfl, ⟨item, rfl, rel⟩,
-      by simp [log, seen, ht, Initial.Derivation.append]⟩
+      by simp [log, seen, ht]⟩
 
 end seedbed_typescript.parser.driver.signature

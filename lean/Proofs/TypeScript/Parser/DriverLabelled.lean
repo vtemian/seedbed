@@ -54,7 +54,7 @@ theorem label_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       case Miss =>
         rw [readColon.2]
         unfold paren_arrow.rollback
-        apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+        apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
         rintro log ⟨validLog, _, tokens⟩
         simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done
@@ -71,7 +71,7 @@ theorem label_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
       let lead : Lead := ⟨{q with pos := colon.stop}, item.span.start, s.log.live⟩
       have ready : Ready src s u lead ctx (first.append word) :=
         ⟨mode.trans (congrArg specMode more.1.symm), hc, h, h32, ih, rfl, grow,
-          by simp [tokens, seen, Initial.Derivation.append], limits.1.trans low, high⟩
+          by simp [tokens, seen], limits.1.trans low, high⟩
       rw [result, Full.import_bind_hit, Full.prependReply_append, span]
       apply WP.spec_bind (body_spec ready false (valid.grow more.2.2.1))
       intro next delivered

@@ -16,7 +16,7 @@ structure State (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : In
   start_eq : head.start.val = start
   ext : full.Extends s t
   valid : head.Valid src.spec t ⟨⟨inside, pos⟩, values, false⟩
-  seen : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  seen : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 abbrev Goal (src : reader.Input) (s : full.Parser) (d : Nat) (first : Initial.Derivation)
     (a : Initial.Reply Full.Node) :=
@@ -93,6 +93,6 @@ theorem State.step (h : State src s t head ctx d start inside pos values first)
     exact more u after v _ tr progress.1
       ⟨context.trans h.context, (congrArg UScalar.val dep).trans h.depth,
         saved.trans h.saved, (congrArg UScalar.val beginAt).trans h.start_eq, grow, ok,
-        by simp [tokens, h.seen, Initial.Derivation.append]⟩
+        by simp [tokens, h.seen]⟩
 
 end seedbed_typescript.parser.driver.case_list
