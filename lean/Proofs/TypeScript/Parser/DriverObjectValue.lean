@@ -125,7 +125,7 @@ theorem operand_spec {lead : Lead} {f : full.ObjectField} {marker : token.Token}
           (field ctx lead.start mods key f) (full.objectEqual (full.project ctx) equal))) next u ⦄ := by
   have bounds := (reader.scan_valid hs).1.1.bounds
   unfold operand
-  step with trace.Trace.trace_push_spec t.log marker h.ext.2.1 as ⟨r, log, push⟩
+  step with trace.Trace.push_entries t.log marker h.ext.2.1 as ⟨r, log, push⟩
   rcases push with ⟨rfl, rfl, top⟩ | ⟨rfl, valid, _, tokens⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨h.ext, Or.inr (top ▸ (show t.log.live.val ≤ t.log.slots.val.length

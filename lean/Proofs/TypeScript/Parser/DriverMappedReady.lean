@@ -31,7 +31,7 @@ structure Ready (src : reader.Input) (s t : full.Parser) (lead : mapped.Opening)
   modifier : Slot src t lead.readonly ro
   lo : lead.left.start.val ≤ pos.val
   hi : pos.val ≤ src.spec.bytes.length
-  tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens
+  tokens : trace.view t.log.entries = trace.view s.log.entries ++ first.observed
 
 variable {src : reader.Input} {s t u : full.Parser} {lead : mapped.Opening} {ctx : Initial.Context}
   {pos : Usize} {first : Initial.Derivation} {ro : Option Full.Node}
@@ -41,14 +41,14 @@ variable {src : reader.Input} {s t u : full.Parser} {lead : mapped.Opening} {ctx
 theorem Ready.advance (a : Ready src s t lead ctx pos first ro) (more : full.Extends t u)
     {stop : Usize} {last : Initial.Derivation} (le : pos.val ≤ stop.val)
     (hi : stop.val ≤ src.spec.bytes.length)
-    (ht : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
+    (ht : trace.view u.log.entries = trace.view t.log.entries ++ last.observed) :
     Ready src s u lead ctx stop (first.append last) ro :=
   ⟨a.mode.trans (congrArg specMode more.1.symm), a.context, a.valid, a.wide, a.children,
     a.saved, a.ext.trans more, arrow.optional_grow a.modifier more.2.2.1, a.lo.trans le, hi,
-    by simp [ht, a.tokens, Initial.Derivation.append]⟩
+    by simp [ht, a.tokens]⟩
 
 theorem Ready.missed (a : Ready src s t lead ctx pos first ro) (more : full.Extends t u)
-    (same : u.log.tokens = t.log.tokens) : Ready src s u lead ctx pos first ro :=
+    (same : u.log.entries = t.log.entries) : Ready src s u lead ctx pos first ro :=
   ⟨a.mode.trans (congrArg specMode more.1.symm), a.context, a.valid, a.wide, a.children,
     a.saved, a.ext.trans more, arrow.optional_grow a.modifier more.2.2.1, a.lo, a.hi,
     by rw [same, a.tokens]⟩

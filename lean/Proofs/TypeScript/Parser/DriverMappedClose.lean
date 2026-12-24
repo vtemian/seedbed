@@ -82,6 +82,6 @@ theorem close_spec {items : full.Items} {ms : Initial.Items Full.Node}
     · exact Delivers.done ⟨grow.trans bigger, Or.inl size⟩
     apply Delivers.done
     refine ⟨grow.trans bigger, _, _, _, rfl, ⟨p, rfl, built⟩, ?_⟩
-    simp [same, seen, a.tokens, Initial.Derivation.append]
+    simp [same, seen, a.tokens]
 
 end seedbed_typescript.parser.driver.mapped_body

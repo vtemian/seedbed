@@ -47,7 +47,7 @@ theorem Ready.grow (h : Ready src s t q ctx first) (more : full.Extends t u)
     h.children, h.ext.trans more, groups.recorded_append h.tokens ht⟩
 
 theorem Ready.same (h : Ready src s t q ctx first) (more : full.Extends t u)
-    (ht : u.log.tokens = t.log.tokens) : Ready src s u q ctx first :=
+    (ht : u.log.entries = t.log.entries) : Ready src s u q ctx first :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.wide,
     h.children, h.ext.trans more, by unfold groups.recorded; rw [ht]; exact h.tokens⟩
 
@@ -77,7 +77,7 @@ theorem rollback_node (h : s.log.Valid) (ext : full.Extends s t) {depth : Nat} :
     paren_arrow.rollback t s.log.live ⦃ next u =>
       Delivers src depth (nodePost src s (.fail .miss)) next u ⦄ := by
   unfold paren_arrow.rollback
-  apply WP.spec_bind (trace.Trace.rollback h ext.2.1 ext.2.2.2)
+  apply WP.spec_bind (trace.Trace.rollback_entries h ext.2.1 ext.2.2.2)
   rintro log ⟨valid, _, tokens⟩
   simp only [failed, Std.bind_ok, WP.spec_ok]
   apply Delivers.done

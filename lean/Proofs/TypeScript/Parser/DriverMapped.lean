@@ -30,7 +30,7 @@ private theorem binder_spec {src : reader.Input} {s t : full.Parser} {lead : Ope
       simp only [ite_eq_right hk, ↓reduceIte, failed, Std.bind_ok, WP.spec_ok]
       exact Delivers.done ⟨a.ext, rfl⟩
     simp only [ite_eq_left hk, Bool.false_eq_true, ↓reduceIte]
-    step with trace.Trace.trace_push_spec t.log x a.ext.2.1 as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries t.log x a.ext.2.1 as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, seen⟩
     · simp only [failed, Std.bind_ok, WP.spec_ok]
       apply Delivers.done
@@ -45,7 +45,7 @@ private theorem front_spec (src : reader.Input) (s t : full.Parser) (q : full.Re
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
     (bounds : left.span.start.val ≤ left.span.stop.val ∧ left.span.stop.val ≤ src.spec.bytes.length)
-    (ht : t.log.tokens = s.log.tokens ++ [left]) :
+    (ht : t.log.entries = s.log.entries ++ [trace.blank left]) :
     let lead : Opening := ⟨q, left.span, s.log.live, none⟩
     front src t lead ⦃ next u => mapped_body.Goal src s lead {tokens := [specToken left]}
       ((input src lead ctx).front (specToken left)) next u ⦄ := by
@@ -94,7 +94,7 @@ private theorem start_body_spec (src : reader.Input) (s : full.Parser) (q : full
       ((input src lead ctx).front (specToken left)) next t ⦄ := by
   intro lead
   simp only [start_body, trace.Trace.checkpoint, Std.bind_ok]
-  step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩
+  step with trace.Trace.push_entries s.log left h as ⟨r, log, hp⟩
   rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, seen⟩
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩

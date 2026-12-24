@@ -58,7 +58,7 @@ theorem marker_spec (src : reader.Input) (s : full.Parser) (pos : Usize) (k : to
     obtain ⟨he, eq⟩ := Bool.and_eq_true_iff.mp accept
     have same := beq_iff_eq.mp eq
     simp only [he, same, Bool.true_and, beq_self_eq_true, decide_true, ↓reduceIte]
-    step with trace.Trace.trace_push_spec s.log x h as ⟨r, log, push⟩
+    step with trace.Trace.push_entries s.log x h as ⟨r, log, push⟩
     rcases push with ⟨rfl, rfl, top⟩ | ⟨rfl, valid, _, tokens⟩
     · simp [core.result.Result.Insts.CoreOpsTry.branch,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]

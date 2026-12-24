@@ -119,7 +119,7 @@ theorem left_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (for
       simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, WP.spec_ok]
       exact ⟨.refl h, rfl, rfl⟩
     simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte]
-    step with trace.Trace.trace_push_spec s.log x h as ⟨r, log, hp⟩
+    step with trace.Trace.push_entries s.log x h as ⟨r, log, hp⟩
     rcases hp with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
     · simp [core.result.Result.Insts.CoreOpsTry.branch,
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
