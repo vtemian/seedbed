@@ -644,6 +644,7 @@ pub mod DocParameterAgreement
 pub mod DocFunctionAgreement
 pub mod UnionAgreement
 pub mod TypeResult
+pub mod TypeProduction
 pub mod TemplateTypeAgreement
 pub mod LiteralAgreement
 pub mod MappedAgreement

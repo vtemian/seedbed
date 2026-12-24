@@ -16,7 +16,7 @@ use Rattle.seedbed_typescript.specs.ParameterGuard 256 as guard
 use Rattle.seedbed_typescript.specs.Signatures as rule
 use Rattle.seedbed_typescript.specs.SignatureAgreement 256 as schema
 use Rattle.seedbed_typescript.specs.TypeResult 256 as type-result
-use Rattle.seedbed_typescript.specs.ConditionalAgreement 256 as conditional-test
+use Rattle.seedbed_typescript.specs.TypeProduction as type-production
 use Rattle.seedbed_typescript.specs.MappedAgreement 256 as mapped
 from Rattle.seedbed_typescript.specs.ModifierRules 256 use parameter-resume
 use Rattle.seedbed_typescript.specs.CopyProof as copies
@@ -1003,7 +1003,7 @@ parser-types-parse_type-returns-clause-run known =
 pub parser-types-parse_type-returns-clause-choice :
     needs.parser-types-parse_type-returns-clause-choice-goal
 parser-types-parse_type-returns-clause-choice known =
-    conditional-test.result (parser-types-parse_type-returns-clause-run known)
+    type-production.actual (parser-types-parse_type-returns-clause-run known)
 
 pub parser-types-type_expression-returns-in_err-enter-clause-derivation :
     needs.parser-types-type_expression-returns-in_err-enter-clause-derivation-goal
