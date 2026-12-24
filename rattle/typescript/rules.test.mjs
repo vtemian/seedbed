@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, checkLayouts, compilerRules, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, checkLayouts, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -510,6 +510,31 @@ test('invalid declaration names use the compiler diagnostic and blank-token tabl
   assert.throws(() => change(caller, 'case "module":', ''), /Incomplete invalid name switch/)
   assert.throws(() => change(caller, 'case "type":', 'case "interface":'), /Invalid declaration label/)
   assert.throws(() => change(caller, 'Interface_name_cannot_be_0', 'UnknownDiagnostic'), /Unknown name diagnostic/)
+})
+
+test('conditional types follow a same-line union and scope their three operands independently', () => {
+  const parser = parserFunctions()
+  const expected = { keyword: 96, question: 58, colon: 59, modes: [false, true, true] }
+  assert.deepEqual(conditionalProduction(parser), expected)
+  function change(from, to, name = 'parseType') {
+    const source = parser.get(name).getText().replace(from, to)
+    const file = ts.createSourceFile('change.js', source, ts.ScriptTarget.Latest, true)
+    assert.equal(file.parseDiagnostics.length, 0)
+    return conditionalProduction(new Map(parser).set(name, file.statements[0]))
+  }
+  assert.throws(() => change('!scanner2', 'scanner2'), /conditional type production/)
+  assert.throws(() => change('!inDisallow', 'inDisallow'), /conditional type production/)
+  assert.throws(() => change('parseOptional(', 'parseExpected('), /conditional type production/)
+  assert.throws(() => change('trueType, falseType', 'falseType, trueType'), /conditional type production/)
+  assert.throws(() => change('doOutside', 'doInside', 'allowConditionalTypesAnd'), /allowConditionalTypesAnd/)
+  assert.throws(() => change('~contextFlags', 'contextFlags', 'doInsideOfContext'), /doInsideOfContext/)
+  assert.throws(() => change('|=', '&=', 'setContextFlag'), /flag update/)
+  assert.deepEqual(change('96', '95'), { ...expected, keyword: 95 })
+  assert.deepEqual(change('58', '59'), { ...expected, question: 59 })
+  assert.deepEqual(change('59', '58'), { ...expected, colon: 58 })
+  assert.deepEqual(change('disallowConditional', 'allowConditional').modes, [true, true, true])
+  assert.deepEqual(change('= allowConditional', '= disallowConditional').modes, [false, false, true])
+  assert.deepEqual(change('falseType = allow', 'falseType = disallow').modes, [false, true, false])
 })
 
 test('infer constraint lookahead preserves its enclosing conditional mode and rolls back on no result', () => {

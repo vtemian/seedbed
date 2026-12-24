@@ -590,6 +590,70 @@ export function invalidNames(parser) {
   return rows
 }
 
+export function conditionalProduction(parser) {
+  const body = name => parser.get(name).body.statements
+  const type = body('parseType')
+  const branch = type[4]
+  const steps = branch?.thenStatement?.statements
+  const number = node => {
+    const arg = node?.arguments?.[0]
+    if (!arg || !ts.isNumericLiteral(arg)) throw Error('Expected conditional type token')
+    return Number(arg.text)
+  }
+  const keyword = number(branch?.expression?.right)
+  const question = number(steps?.[1]?.expression)
+  const colon = number(steps?.[3]?.expression)
+  const mode = i => {
+    const name = steps[i].declarationList.declarations[0].initializer.expression.getText()
+    if (!['disallowConditionalTypesAnd', 'allowConditionalTypesAnd'].includes(name)) {
+      throw Error('Expected conditional type mode')
+    }
+    return name
+  }
+  const [bound, yes, no] = [0, 2, 4].map(mode)
+  const flag = ts.NodeFlags.DisallowConditionalTypesContext
+  const exclude = ts.NodeFlags.TypeExcludesFlags
+  if (exclude & flag) throw Error('Conditional type context lost at entry')
+  checkCompilerCode('conditional type production', type, `
+    if (contextFlags & ${exclude}) {
+      return doOutsideOfContext(${exclude}, parseType);
+    }
+    if (isStartOfFunctionTypeOrConstructorType()) {
+      return parseFunctionOrConstructorType();
+    }
+    const pos = getNodePos();
+    const type = parseUnionTypeOrHigher();
+    if (!inDisallowConditionalTypesContext() && !scanner2.hasPrecedingLineBreak() && parseOptional(${keyword})) {
+      const extendsType = ${bound}(parseType);
+      parseExpected(${question});
+      const trueType = ${yes}(parseType);
+      parseExpected(${colon});
+      const falseType = ${no}(parseType);
+      return finishNode(factory2.createConditionalTypeNode(type, extendsType, trueType, falseType), pos);
+    }
+    return type;`)
+  checkCompilerCode('conditional type guard', body('inDisallowConditionalTypesContext'), `return inContext(${flag});`)
+  checkCompilerCode('flag test', body('inContext'), 'return (contextFlags & flags) !== 0;')
+  checkCompilerCode('flag update', body('setContextFlag'), 'if (val) { contextFlags |= flag; } else { contextFlags &= ~flag; }')
+  for (const inside of [true, false]) {
+    const wrapper = inside ? 'disallowConditionalTypesAnd' : 'allowConditionalTypesAnd'
+    const enter = inside ? 'doInsideOfContext' : 'doOutsideOfContext'
+    const mask = inside ? 'contextFlagsToSet' : 'contextFlagsToClear'
+    checkCompilerCode(wrapper, body(wrapper), `return ${enter}(${flag}, func);`)
+    checkCompilerCode(enter, body(enter), `
+      const ${mask} = context & ${inside ? '~' : ''}contextFlags;
+      if (${mask}) {
+        setContextFlag(${inside}, ${mask});
+        const result = func();
+        setContextFlag(${!inside}, ${mask});
+        return result;
+      }
+      return func();`)
+  }
+  const modes = [bound, yes, no].map(name => name === 'allowConditionalTypesAnd')
+  return { keyword, question, colon, modes }
+}
+
 export function inferGuard(parser) {
   const body = name => parser.get(name).body.statements
   const trial = body('tryParseConstraintOfInferType')
