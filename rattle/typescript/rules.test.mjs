@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { reference } from './oracle.mjs'
-import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
+import { awaitBarrier, bindingFields, callableGuard, checkLayouts, compilerRules, conditionalProduction, containerFields, declarationCases, declarationChildren, declarationLookahead, docFields, docScan, expressionFields, inferGuard, invalidNames, jsxFields, listCases, listSites, memberFields, nonArrayCases, parameterGuard, parserFunctions, primaryCases, statementActions, statementCases, statementFields, typeFields, typeSeries, updateCases, yieldCases } from './compiler.mjs'
 import { agreement, budgets, compilerInventory, entryPoints, growth, declared, inventory, listInventory, replay } from './rules.mjs'
 
 const table = readFileSync('rules.tsv', 'utf8')
@@ -517,6 +517,37 @@ test('invalid declaration names use the compiler diagnostic and blank-token tabl
   assert.throws(() => change(caller, 'case "module":', ''), /Incomplete invalid name switch/)
   assert.throws(() => change(caller, 'case "type":', 'case "interface":'), /Invalid declaration label/)
   assert.throws(() => change(caller, 'Interface_name_cannot_be_0', 'UnknownDiagnostic'), /Unknown name diagnostic/)
+})
+
+test('JSDoc scans skip at most one standalone leading star at any positive depth', () => {
+  const parser = parserFunctions()
+  const { token, line, skipped } = docScan(parser)
+  assert.deepEqual([token, line, skipped], [42, 1, 32768])
+  function scan(text, levels) {
+    const s = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, text)
+    for (const enter of levels) s.setSkipJsDocLeadingAsterisks(enter)
+    const result = s.scan()
+    return [result, s.getTokenFullStart(), s.getTokenStart(), s.getTokenEnd(), s.getTokenFlags() & (line | skipped)]
+  }
+  for (const levels of [[true], [true, true], [true, true, false]]) {
+    assert.deepEqual(scan(' * T', levels), [42, 0, 1, 2, 0])
+    assert.deepEqual(scan('\n * T', levels), [80, 0, 4, 5, line | skipped])
+    assert.deepEqual(scan('/*\n*/ * T', levels), [80, 0, 8, 9, line | skipped])
+    assert.deepEqual(scan('\n*\n* T', levels), [42, 0, 3, 4, line | skipped])
+    assert.deepEqual(scan('\n*', levels), [1, 0, 2, 2, line | skipped])
+    for (const [op, k] of [['*=', 67], ['**', 43], ['**=', 68]]) {
+      assert.deepEqual(scan('\n' + op, levels), [k, 0, 1, 1 + op.length, line])
+    }
+  }
+  assert.deepEqual(scan('\n* T', [true, false]), [42, 0, 1, 2, line])
+  const change = (a, b) => () => docScan(parser, ts.createScanner.toString().replace(a, b))
+  assert.throws(change('skip ? 1 : -1', 'skip ? 1 : 0'), /JSDoc scan depth/)
+  assert.throws(change('skipJsDocLeadingAsterisks &&', 'skipJsDocLeadingAsterisks ||'), /JSDoc leading star/)
+  assert.throws(change('tokenFlags |= 32768', 'tokenFlags |= 1'), /JSDoc leading star/)
+  const name = 'parseJSDocType'
+  const source = parser.get(name).getText().replace('setSkipJsDocLeadingAsterisks(true)', 'nextToken()')
+  const file = ts.createSourceFile('case.js', source, ts.ScriptTarget.Latest, true)
+  assert.throws(() => docScan(new Map(parser).set(name, file.statements[0])), /JSDoc type scan scope/)
 })
 
 test('callable constituents use the innermost active separator and the full signature start', () => {

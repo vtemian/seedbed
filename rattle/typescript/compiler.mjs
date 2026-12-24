@@ -590,6 +590,66 @@ export function invalidNames(parser) {
   return rows
 }
 
+export function docScan(parser, source = ts.createScanner.toString()) {
+  const file = ts.createSourceFile('scanner.js', source, ts.ScriptTarget.Latest, true)
+  if (file.parseDiagnostics.length || file.statements.length !== 1 ||
+      !ts.isFunctionDeclaration(file.statements[0])) throw Error('Expected the TypeScript scanner')
+  const factory = file.statements[0].body.statements
+  const body = name => factory.find(s => ts.isFunctionDeclaration(s) && s.name.text === name).body.statements
+  const counter = factory.filter(ts.isVariableStatement).flatMap(s => [...s.declarationList.declarations])
+    .filter(d => d.name.getText() === 'skipJsDocLeadingAsterisks')
+  checkCompilerCode('initial JSDoc scan depth', counter, 'skipJsDocLeadingAsterisks = 0')
+  checkCompilerCode('JSDoc scan depth', body('setSkipJsDocLeadingAsterisks'),
+    'skipJsDocLeadingAsterisks += skip ? 1 : -1;')
+  const scan = body('scan')
+  checkCompilerCode('scanner full start and flag reset', scan.slice(0, 2), 'fullStartPos = pos; tokenFlags = 0;')
+  const loop = scan[2]
+  if (!ts.isWhileStatement(loop) || loop.expression.kind !== ts.SyntaxKind.TrueKeyword) {
+    throw Error('Expected repeated trivia scanning')
+  }
+  const steps = loop.statement.statements
+  checkCompilerCode('scanner physical start', steps.slice(0, 1), 'tokenStart = pos;')
+  const dispatch = steps.find(ts.isSwitchStatement)
+  const star = dispatch.caseBlock.clauses.find(c => ts.isCaseClause(c) && c.expression.text === '42')
+  const line = ts.TokenFlags.PrecedingLineBreak
+  const skipped = ts.TokenFlags.PrecedingJSDocLeadingAsterisks
+  const token = ts.SyntaxKind.AsteriskToken
+  checkCompilerCode('JSDoc leading star', star.statements, `
+    if (charCodeUnchecked(pos + 1) === 61) {
+      return pos += 2, token = ${ts.SyntaxKind.AsteriskEqualsToken};
+    }
+    if (charCodeUnchecked(pos + 1) === 42) {
+      if (charCodeUnchecked(pos + 2) === 61) {
+        return pos += 3, token = ${ts.SyntaxKind.AsteriskAsteriskEqualsToken};
+      }
+      return pos += 2, token = ${ts.SyntaxKind.AsteriskAsteriskToken};
+    }
+    pos++;
+    if (skipJsDocLeadingAsterisks && (tokenFlags & ${skipped}) === 0 && tokenFlags & ${line}) {
+      tokenFlags |= ${skipped};
+      continue;
+    }
+    return token = ${token};`)
+  const type = parser.get('parseJSDocType').body.statements
+  checkCompilerCode('JSDoc type scan scope', type.slice(0, 2), `
+    scanner2.setSkipJsDocLeadingAsterisks(true);
+    const pos = getNodePos();`)
+  checkCompilerCode('JSDoc path scan scope', type[2].thenStatement.statements.slice(-2), `
+    scanner2.setSkipJsDocLeadingAsterisks(false);
+    return finishNode(moduleTag, pos);`)
+  checkCompilerCode('JSDoc parameter scan scope', type.slice(3), `
+    const hasDotDotDot = parseOptional(26);
+    let type = parseTypeOrTypePredicate();
+    scanner2.setSkipJsDocLeadingAsterisks(false);
+    if (hasDotDotDot) { type = finishNode(factory2.createJSDocVariadicType(type), pos); }
+    if (token() === 64) {
+      nextToken();
+      return finishNode(factory2.createJSDocOptionalType(type), pos);
+    }
+    return type;`)
+  return { token, line, skipped }
+}
+
 export function callableGuard(parser) {
   const body = name => parser.get(name).body.statements
   const k = ts.SyntaxKind
