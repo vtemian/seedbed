@@ -3,8 +3,8 @@ use super::{BindingFrame, Frame, Reply, Step, failed};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Parsed, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::token::{Goal, TokenKind};
 
 pub(super) struct Head {
@@ -70,7 +70,7 @@ fn init(head: &Head, property: Option<Parsed>, name: Parsed) -> Step {
 }
 
 pub(super) fn shorthand(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     head: Head,
     after_dots: usize,
@@ -95,7 +95,7 @@ pub(super) fn shorthand(
     }
 }
 
-pub(super) fn key(src: &[u8], state: &mut Parser, head: Head, reply: Reply) -> Step {
+pub(super) fn key(src: Input<'_>, state: &mut Parser, head: Head, reply: Reply) -> Step {
     let property = match reply {
         Ok(Value::Node(property)) => property,
         Err(StageError::Parse(ParseError::Miss)) => {

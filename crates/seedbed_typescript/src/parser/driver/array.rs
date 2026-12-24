@@ -3,8 +3,8 @@ use super::{Frame, Reply, Step, cursor, elision, failed, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{ItemsRule, NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -36,7 +36,7 @@ pub(super) struct Spread {
     context: Context,
 }
 
-pub(super) fn spread(src: &[u8], state: &mut Parser, inner: Request, form: SpreadForm) -> Step {
+pub(super) fn spread(src: Input<'_>, state: &mut Parser, inner: Request, form: SpreadForm) -> Step {
     let token = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -110,7 +110,7 @@ pub(super) fn argument(inner: Request) -> Step {
     })
 }
 
-pub(super) fn element(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+pub(super) fn element(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
     let item = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -185,7 +185,7 @@ pub(super) struct Literal {
     multi_line: bool,
 }
 
-pub(super) fn literal(src: &[u8], state: &mut Parser, inner: Request, form: Form) -> Step {
+pub(super) fn literal(src: Input<'_>, state: &mut Parser, inner: Request, form: Form) -> Step {
     let left = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -217,7 +217,7 @@ pub(super) fn literal(src: &[u8], state: &mut Parser, inner: Request, form: Form
     )
 }
 
-fn close(src: &[u8], state: &mut Parser, head: Literal, items: Items) -> Step {
+fn close(src: Input<'_>, state: &mut Parser, head: Literal, items: Items) -> Step {
     let offset = items.span.stop;
     let right = match scan(src, offset, Goal::Normal, state.mode) {
         Ok(t) => t,
@@ -243,7 +243,12 @@ fn close(src: &[u8], state: &mut Parser, head: Literal, items: Items) -> Step {
     )
 }
 
-pub(super) fn after_elements(src: &[u8], state: &mut Parser, head: Literal, reply: Reply) -> Step {
+pub(super) fn after_elements(
+    src: Input<'_>,
+    state: &mut Parser,
+    head: Literal,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::Items(items)) => close(src, state, head, items),
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {
@@ -261,7 +266,9 @@ pub(super) fn after_elements(src: &[u8], state: &mut Parser, head: Literal, repl
 mod tests {
     use alloc::vec::Vec;
 
-    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
+    use super::super::{
+        Step, enter_plain as enter, probe_incremental, resume_plain as resume, suspend_declaration,
+    };
     use crate::full::{Context, Items, Kind, Parser, Request, StageError, Value};
     use crate::{ItemsRule, LexError, Mode, NodeRule, ParseError, Rule, Span, TokenKind};
 
