@@ -12,14 +12,14 @@ variable {src : Source} {call : Call Value} {ctx : Context} {pos stop : Nat}
 
 theorem jsxPairIssue_valid (valid : jsxPairIssue src ctx head ending = none) :
     ending = none ∨ ∃ children closing, ending = some (children, some closing) ∧
-      jsxNamesMatch src.bytes head.jsxName closing.jsxName = true := by
+      jsxNamesMatch src head.jsxName closing.jsxName = true := by
   cases ending with
   | none => exact .inl rfl
   | some pair =>
     obtain ⟨children, _ | closing⟩ := pair
     · simp [jsxPairIssue] at valid
     refine .inr ⟨children, closing, rfl, ?_⟩
-    by_cases h : jsxNamesMatch src.bytes head.jsxName closing.jsxName = true
+    by_cases h : jsxNamesMatch src head.jsxName closing.jsxName = true
     · exact h
     · cases e : ctx.flags.jsxEntry <;> simp [jsxPairIssue, h, e] at valid
       split at valid <;> contradiction

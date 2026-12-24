@@ -39,7 +39,8 @@ theorem run_doc_step {body : Grammar.body Out .jsdoc_parameter_type}
   apply congrArg (src.leave ctx.mode)
   obtain ⟨p, hp⟩ : ∃ start, jsdocEntry src.entry .jsdoc_parameter_type pos = some start := by
     cases src.entry <;> exact ⟨_, rfl⟩
-  simp only [Input.entered, hp, run_some, Doc.run, hb, jsdocEntry]
+  simp only [Input.entered, hp, run_some]
+  simp only [Doc.run, hb, jsdocEntry]
 
 theorem run_step {body : Grammar.body Out r}
     (hb : g r = some body) (ordinary : r ≠ .jsdoc_parameter_type) :
