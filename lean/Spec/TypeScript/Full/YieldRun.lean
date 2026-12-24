@@ -1,3 +1,6 @@
+import Spec.TypeScript.Full.ReadEntry
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.Incremental
 import Spec.TypeScript.Full.TypeFollowEval
 import Spec.TypeScript.Full.YieldEval
@@ -25,13 +28,13 @@ def yieldFinish (ctx : Context) (pos : Nat) (keyword : Token) (star : Option Tok
     (prependReply { tokens := keyword :: star.toList }
       (yieldOperandReply ctx keyword.span.start (star.map Token.span) (star.getD keyword).span.stop child))
 
-def yieldReply (src : Source) (ctx : Context) (pos : Nat)
+def yieldReply (src : Read.Input) (ctx : Context) (pos : Nat)
     (assignment : Nat → Reply Node) : Reply Node :=
-  match scan src pos .normal ctx.mode with
+  match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | .error e => .fail (.lexical e)
   | .ok keyword =>
     if keyword.kind = .kwYield then
-      match scan src keyword.span.stop .normal ctx.mode with
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes keyword.span.stop .normal with
       | .error e => .fail (.lexical e)
       | .ok next =>
         if ctx.flags.yieldContext || sameLineOperand next then
@@ -43,17 +46,17 @@ def yieldReply (src : Source) (ctx : Context) (pos : Nat)
         else .fail .miss
     else .fail .miss
 
-variable {extra : Rule → Bool} {src : Source} {call : Call Value} {ctx : Context}
+variable {extra : Rule → Bool} {src : Read.Input} {call : Call Value} {ctx : Context}
   {pos : Nat} {t next : Token}
 
 theorem startsExpressionAt_import (hk : t.kind = .kwImport) :
     startsExpressionAt src ctx t =
-      match scan src t.span.stop .normal ctx.mode with
+      match Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop .normal with
       | .error _ => false
       | .ok after => after.kind == .leftParen || after.kind == .less || after.kind == .dot := by
   rw [startsExpressionAt, hk, show expressionLead ctx .kwImport = false by
     rw [expressionLead, binaryLead] <;> decide +kernel]
-  cases scan src t.span.stop .normal ctx.mode <;> rfl
+  cases Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop .normal <;> rfl
 
 theorem startsExpressionAt_other (hk : t.kind ≠ .kwImport) :
     startsExpressionAt src ctx t = expressionLead ctx t.kind := by
@@ -75,71 +78,71 @@ private theorem yieldFinish_choice (star : Option Token) (child fallback : Reply
   | fail why => cases why <;> rfl
 
 private theorem yieldHead_failure {why : Failure}
-    (hh : eval src call ctx pos yieldHead = .fail why) :
-    eval src call ctx pos yieldExpression = .fail why := by
-  have hi : eval src call ctx pos yieldInline = .fail why := by rw [yieldInline, eval, hh]
-  simp only [yieldExpression, eval_choice, yieldDelegate, yieldValue, yieldBare, eval_tag,
-    eval_mapWithContext, eval_seq, hi, hh]
+    (hh : Doc.eval src.entry src.bytes call ctx pos yieldHead = .fail why) :
+    Doc.eval src.entry src.bytes call ctx pos yieldExpression = .fail why := by
+  have hi : Doc.eval src.entry src.bytes call ctx pos yieldInline = .fail why := by rw [yieldInline, Doc.eval, hh]
+  simp only [yieldExpression, Doc.eval_choice, yieldDelegate, yieldValue, yieldBare, Doc.eval_tag,
+    Doc.eval_mapWithContext, Doc.eval_seq, hi, hh]
   cases why <;> rfl
 
 private theorem yieldDelegate_result
-    (hi : eval src call ctx pos yieldInline = .hit (t, next) t.span.stop { tokens := [t] })
-    (hn : scan src t.span.stop .normal ctx.mode = .ok next) :
-    eval src call ctx pos yieldDelegate =
+    (hi : Doc.eval src.entry src.bytes call ctx pos yieldInline = .hit (t, next) t.span.stop { tokens := [t] })
+    (hn : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop .normal = .ok next) :
+    Doc.eval src.entry src.bytes call ctx pos yieldDelegate =
       if next.kind = .star then yieldFinish ctx pos t (some next)
         (call .assignment_expression (ctx.enter .freshAssignment) next.span.stop)
       else .fail .miss := by
-  rw [yieldDelegate, eval_tag, ite_eq_left (by rfl), eval_mapWithContext, eval, hi]
+  rw [yieldDelegate, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_mapWithContext, Doc.eval, hi]
   dsimp only
-  rw [eval, tok, eval, hn]
+  rw [Doc.eval, tok, Doc.eval, hn]
   by_cases hk : next.kind = .star
   · have hs : next.kind = .star ∧ next.kind ≠ .eof := ⟨hk, by rw [hk]; decide⟩
-    simp only [ite_eq_left hs, ite_eq_left hk, eval_cut, eval_within, eval_ref]
+    simp only [ite_eq_left hs, ite_eq_left hk, Doc.eval_cut, Doc.eval_within, Doc.eval_ref]
     cases call .assignment_expression (ctx.enter .freshAssignment) next.span.stop with
     | hit => rfl
     | fail why => cases why <;> rfl
   · simp [hk, markReply]
 
 private theorem yieldValue_result
-    (hi : eval src call ctx pos yieldInline = .hit (t, next) t.span.stop { tokens := [t] })
-    (hn : scan src t.span.stop .normal ctx.mode = .ok next) :
-    eval src call ctx pos yieldValue =
+    (hi : Doc.eval src.entry src.bytes call ctx pos yieldInline = .hit (t, next) t.span.stop { tokens := [t] })
+    (hn : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop .normal = .ok next) :
+    Doc.eval src.entry src.bytes call ctx pos yieldValue =
       if startsExpressionAt src ctx next then yieldFinish ctx pos t none
         (call .assignment_expression (ctx.enter .freshAssignment) t.span.stop)
       else .fail .miss := by
-  rw [yieldValue, eval_tag, ite_eq_left (by rfl), eval_mapWithContext, eval, hi]
+  rw [yieldValue, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_mapWithContext, Doc.eval, hi]
   dsimp only
-  rw [eval, expressionStart_result hn]
+  rw [Doc.eval, expressionStart_result hn]
   cases startsExpressionAt src ctx next with
   | false => rfl
   | true =>
-    simp only [↓reduceIte, eval_cut, eval_within, eval_ref]
+    simp only [↓reduceIte, Doc.eval_cut, Doc.eval_within, Doc.eval_ref]
     cases call .assignment_expression (ctx.enter .freshAssignment) t.span.stop with
     | hit => rfl
     | fail why => cases why <;> rfl
 
 theorem eval_yieldExpression :
-    eval src call ctx pos yieldExpression =
+    Doc.eval src.entry src.bytes call ctx pos yieldExpression =
       yieldReply src ctx pos (call .assignment_expression (ctx.enter .freshAssignment)) := by
   rw [yieldReply]
-  cases hs : scan src pos .normal ctx.mode with
+  cases hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal with
   | error =>
     apply yieldHead_failure
-    simp [yieldHead, tok, eval, hs]
+    simp [yieldHead, tok, Doc.eval, hs]
   | ok t =>
     by_cases hk : t.kind = .kwYield
     · simp only [ite_eq_left hk]
-      cases hn : scan src t.span.stop .normal ctx.mode with
+      cases hn : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes t.span.stop .normal with
       | error =>
         apply yieldHead_failure
-        simp [yieldHead, tok, eval, hs, hk, hn]
+        simp [yieldHead, tok, Doc.eval, hs, hk, hn]
       | ok next =>
         dsimp only
-        have hh : eval src call ctx pos yieldHead =
+        have hh : Doc.eval src.entry src.bytes call ctx pos yieldHead =
             if ctx.flags.yieldContext || sameLineOperand next then
               .hit (t, next) t.span.stop { tokens := [t] }
             else .fail .miss := by
-          simp [yieldHead, tok, eval, hs, hk, hn, Derivation.append]
+          simp [yieldHead, tok, Doc.eval, hs, hk, hn, Derivation.append]
         cases hg : ctx.flags.yieldContext || sameLineOperand next with
         | false =>
           simp only [hg, Bool.false_eq_true, ↓reduceIte] at hh
@@ -151,14 +154,14 @@ theorem eval_yieldExpression :
             have hy : ctx.flags.yieldContext = true := by simpa [sameLineOperand, hb] using hg
             exact yieldExpression_lineBreak hs hk hn hy hb
           | false =>
-            have hi : eval src call ctx pos yieldInline =
+            have hi : Doc.eval src.entry src.bytes call ctx pos yieldInline =
                 .hit (t, next) t.span.stop { tokens := [t] } := by
-              rw [yieldInline, eval, hh]
+              rw [yieldInline, Doc.eval, hh]
               simp [hb]
-            have bare : eval src call ctx pos yieldBare = yieldBareReply ctx pos t := by
-              rw [yieldBare, eval_tag, ite_eq_left (by rfl), eval_mapWithContext, hh]
+            have bare : Doc.eval src.entry src.bytes call ctx pos yieldBare = yieldBareReply ctx pos t := by
+              rw [yieldBare, Doc.eval_tag, ite_eq_left (by rfl), Doc.eval_mapWithContext, hh]
               rfl
-            rw [yieldExpression, eval_choice, eval_choice, yieldDelegate_result hi hn,
+            rw [yieldExpression, Doc.eval_choice, Doc.eval_choice, yieldDelegate_result hi hn,
               yieldValue_result hi hn, bare]
             by_cases star : next.kind = .star
             · have start : startsExpressionAt src ctx next = true := by
@@ -175,13 +178,13 @@ theorem eval_yieldExpression :
                   (yieldBareReply ctx pos t)
     · simp only [ite_eq_right hk]
       apply yieldHead_failure
-      simp [yieldHead, tok, eval, hs, hk]
+      simp [yieldHead, tok, Doc.eval, hs, hk]
 
 theorem run_incremental_yield (d : Nat) (hy : extra .yield_expression = true) :
-    run (incremental extra) src (d + 1) .yield_expression ctx pos =
+    Read.run (incremental extra) src (d + 1) .yield_expression ctx pos =
       yieldReply src ctx pos
-        (run (incremental extra) src d .assignment_expression (ctx.enter .freshAssignment)) := by
-  rw [run, incremental_step (body := yieldExpression) hy rfl]
-  exact eval_yieldExpression (call := run (incremental extra) src d)
+        (Read.run (incremental extra) src d .assignment_expression (ctx.enter .freshAssignment)) := by
+  rw [Read.incremental_step (body := yieldExpression) hy rfl (by decide), Read.eval]
+  exact eval_yieldExpression (src := src) (call := Read.run (incremental extra) src d)
 
 end Spec.TypeScript.Full
