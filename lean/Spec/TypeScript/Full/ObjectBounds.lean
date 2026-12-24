@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadDepth
 import Spec.TypeScript.Full.ReadGrowth
 import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Full.ReadPrimaries
@@ -150,7 +151,7 @@ theorem objectName_bound (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.byt
     t.span.stop ≤ stop := by
   have full := incremental_hit_full hit
   have ready : Read.run grammar src d .property_name ctx pos ≠ .fail .exhausted := by simp [full]
-  have deep := (run_mono (Nat.le_add_right d 2) ready).trans full
+  have deep := (Read.run_mono (Nat.le_add_right d 2) ready).trans full
   change Doc.eval src.entry src.bytes (Read.run grammar src (d + 1)) ctx pos propertyName = _ at deep
   rw [eval_propertyName (src := src), propertyNameReply] at deep
   simp only [hs] at deep

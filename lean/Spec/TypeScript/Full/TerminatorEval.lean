@@ -1,4 +1,5 @@
 import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadDepth
 import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.AutomaticEval
 
@@ -86,7 +87,7 @@ theorem type_member_terminator_exact {src : Read.Input} {depth : Nat}
       | .error e => .fail (.lexical e)
       | .ok next => typeMemberReply pos next := by
   rw [← run_type_member_terminator depth]
-  exact (run_mono (Nat.le_add_right _ 3) h).symm
+  exact (Read.run_mono (Nat.le_add_right _ 3) h).symm
 
 theorem run_for_separator (d : Nat) (hs : scan src pos .normal ctx.mode = .ok t) :
     run grammar src (d + 1) .for_separator ctx pos = terminationReply .forHeader pos t := by
@@ -212,7 +213,7 @@ theorem Read.termination_exact {src : Read.Input} {depth : Nat} {site : Semicolo
       | .error e => .fail (.lexical e)
       | .ok token => terminationReply site pos token := by
   rw [← Read.run_termination site depth]
-  cases site <;> exact (run_mono (Nat.le_add_right _ 3) h).symm
+  cases site <;> exact (Read.run_mono (Nat.le_add_right _ 3) h).symm
 
 variable {depth stop : Nat} {site : SemicolonSite} {trace : Derivation}
 

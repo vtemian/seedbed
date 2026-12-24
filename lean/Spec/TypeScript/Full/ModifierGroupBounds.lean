@@ -1,3 +1,4 @@
+import Spec.TypeScript.Full.ReadDepth
 import Spec.TypeScript.Full.ReadGrowth
 import Spec.TypeScript.Full.ReadInput
 import Spec.TypeScript.Full.ReadModifierList
@@ -46,7 +47,7 @@ private theorem deep_hit {src : Read.Input} {r : Rule} {v : Value r} (n : Nat)
     cases eq
   rw [Read.incremental_full done] at hit
   have ready : Read.run grammar src d r ctx pos ≠ .fail .exhausted := by simp [hit]
-  exact (run_mono (Nat.le_add_right d n) ready).trans hit
+  exact (Read.run_mono (Nat.le_add_right d n) ready).trans hit
 
 private theorem keyword_start {src : Read.Input}
     (hit : Read.run grammar src (d + 2) .modifier_list ctx pos = .hit items stop tr) :
