@@ -2,34 +2,34 @@ use super::{Frame, Reply, Step, TypeFrame, arrow_probe, failed, mapped_body};
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, NodeId, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::parser::signed::parse_readonly_modifier;
-use crate::scanner::scan;
+use crate::parser::signed::read_readonly_modifier;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
-fn check(src: &[u8], mode: Mode, pos: usize, kind: TokenKind) -> bool {
+fn check(src: Input<'_>, mode: Mode, pos: usize, kind: TokenKind) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t.kind == kind,
         Err(_) => false,
     }
 }
 
-fn name_in(src: &[u8], mode: Mode, ctx: Context, pos: usize) -> bool {
+fn name_in(src: Input<'_>, mode: Mode, ctx: Context, pos: usize) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => arrow_probe::name(ctx, t.kind) && check(src, mode, t.span.stop, TokenKind::KwIn),
         Err(_) => false,
     }
 }
 
-fn bracket_ahead(src: &[u8], mode: Mode, ctx: Context, pos: usize) -> bool {
+fn bracket_ahead(src: Input<'_>, mode: Mode, ctx: Context, pos: usize) -> bool {
     match scan(src, pos, Goal::Normal, mode) {
         Ok(t) => t.kind == TokenKind::LeftBracket && name_in(src, mode, ctx, t.span.stop),
         Err(_) => false,
     }
 }
 
-fn lead(src: &[u8], mode: Mode, ctx: Context, pos: usize) -> bool {
+fn lead(src: Input<'_>, mode: Mode, ctx: Context, pos: usize) -> bool {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -42,7 +42,7 @@ fn lead(src: &[u8], mode: Mode, ctx: Context, pos: usize) -> bool {
     }
 }
 
-fn opening(src: &[u8], mode: Mode, q: Request) -> Option<Token> {
+fn opening(src: Input<'_>, mode: Mode, q: Request) -> Option<Token> {
     let Ok(left) = scan(src, q.pos, Goal::Normal, mode) else {
         return None;
     };
@@ -61,7 +61,7 @@ pub(super) struct Opening {
     pub(super) readonly: Option<NodeId>,
 }
 
-fn binder(src: &[u8], state: &mut Parser, lead: Opening, pos: usize) -> Step {
+fn binder(src: Input<'_>, state: &mut Parser, lead: Opening, pos: usize) -> Step {
     let bracket = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -82,12 +82,12 @@ fn binder(src: &[u8], state: &mut Parser, lead: Opening, pos: usize) -> Step {
     )
 }
 
-fn front(src: &[u8], state: &mut Parser, lead: Opening) -> Step {
+fn front(src: Input<'_>, state: &mut Parser, lead: Opening) -> Step {
     let q = Request {
         pos: lead.left.stop,
         ..lead.q
     };
-    match parse_readonly_modifier(src, state, q) {
+    match read_readonly_modifier(src, state, q) {
         Ok((n, pos)) => binder(
             src,
             state,
@@ -102,7 +102,7 @@ fn front(src: &[u8], state: &mut Parser, lead: Opening) -> Step {
     }
 }
 
-fn start_body(src: &[u8], state: &mut Parser, q: Request, left: Token) -> Step {
+fn start_body(src: Input<'_>, state: &mut Parser, q: Request, left: Token) -> Step {
     let lead = Opening {
         q,
         left: left.span,
@@ -115,7 +115,7 @@ fn start_body(src: &[u8], state: &mut Parser, q: Request, left: Token) -> Step {
     front(src, state, lead)
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     match opening(src, state.mode, q) {
         Some(left) => start_body(src, state, q, left),
         None => failed(ParseError::Miss),
@@ -133,7 +133,7 @@ pub(super) fn after_parameter(state: &mut Parser, lead: Opening, pos: usize, rep
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume};
+    use super::super::{Step, enter_plain as enter, probe_incremental, resume_plain as resume};
     use crate::full::{Context, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule};
 

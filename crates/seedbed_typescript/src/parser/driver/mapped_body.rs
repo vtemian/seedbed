@@ -3,9 +3,10 @@ use super::{Frame, Reply, Step, TypeFrame, cursor, failed, pending, publish, typ
 use crate::error::ParseError;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Items, Kind, Node, NodeId, Parsed, Parser, Request};
-use crate::parser::jump::checked_stop;
+use crate::parser::jump::read_checked_stop;
+use crate::parser::reader::Input;
 use crate::parser::rule::{ItemsRule, NodeRule, Rule};
-use crate::parser::signed::parse_optional_modifier;
+use crate::parser::signed::read_optional_modifier;
 use crate::text::Span;
 use crate::token::TokenKind;
 
@@ -50,12 +51,12 @@ fn annotation(body: Body, pos: usize) -> Step {
     )
 }
 
-fn marker(src: &[u8], state: &mut Parser, body: Body, pos: usize) -> Step {
+fn marker(src: Input<'_>, state: &mut Parser, body: Body, pos: usize) -> Step {
     let request = Request {
         pos,
         ..body.key.lead.q
     };
-    match parse_optional_modifier(src, state, request) {
+    match read_optional_modifier(src, state, request) {
         Ok((n, stop)) => annotation(
             Body {
                 question: Some(n.id),
@@ -68,7 +69,7 @@ fn marker(src: &[u8], state: &mut Parser, body: Body, pos: usize) -> Step {
     }
 }
 
-fn bracket(src: &[u8], state: &mut Parser, key: Key, name: Option<NodeId>, pos: usize) -> Step {
+fn bracket(src: Input<'_>, state: &mut Parser, key: Key, name: Option<NodeId>, pos: usize) -> Step {
     let probe = key.lead.q.context.type_probe;
     let stop = match type_close::read(src, state, pos, TokenKind::RightBracket, probe) {
         Ok(stop) => stop,
@@ -83,7 +84,7 @@ fn bracket(src: &[u8], state: &mut Parser, key: Key, name: Option<NodeId>, pos: 
 }
 
 pub(super) fn after_name(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     key: Key,
     pos: usize,
@@ -100,9 +101,9 @@ pub(super) fn after_name(
     }
 }
 
-fn ending(src: &[u8], state: &mut Parser, tail: Tail, pos: usize) -> Step {
+fn ending(src: Input<'_>, state: &mut Parser, tail: Tail, pos: usize) -> Step {
     let q = tail.body.key.lead.q;
-    let stop = match checked_stop(src, state, Request { pos, ..q }) {
+    let stop = match read_checked_stop(src, state, Request { pos, ..q }) {
         Ok(stop) => stop,
         Err(e) => return failed(e),
     };
@@ -114,7 +115,7 @@ fn ending(src: &[u8], state: &mut Parser, tail: Tail, pos: usize) -> Step {
 }
 
 pub(super) fn after_annotation(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     body: Body,
     pos: usize,
@@ -141,7 +142,7 @@ pub(super) fn after_annotation(
     }
 }
 
-fn close(src: &[u8], state: &mut Parser, tail: &Tail, members: Items) -> Step {
+fn close(src: Input<'_>, state: &mut Parser, tail: &Tail, members: Items) -> Step {
     let body = &tail.body;
     let lead = body.key.lead;
     let context = lead.q.context;
@@ -175,7 +176,7 @@ fn close(src: &[u8], state: &mut Parser, tail: &Tail, members: Items) -> Step {
     )
 }
 
-pub(super) fn after_members(src: &[u8], state: &mut Parser, tail: &Tail, reply: Reply) -> Step {
+pub(super) fn after_members(src: Input<'_>, state: &mut Parser, tail: &Tail, reply: Reply) -> Step {
     match reply {
         Ok(Value::Items(items)) => close(src, state, tail, items),
         Err(StageError::Parse(ParseError::Miss)) => failed(ParseError::SyntaxError {

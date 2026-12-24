@@ -2,10 +2,10 @@ use super::{Frame, Reply, Step, TypeFrame, cursor, failed, pending, publish};
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Kind, Node, Parsed, Parser, Request};
-use crate::parser::primary::parse_property_identifier;
+use crate::parser::primary::read_property_identifier;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -48,7 +48,7 @@ pub(super) fn finish(state: &mut Parser, head: &Head, reply: Reply) -> Step {
     )
 }
 
-fn keyword(src: &[u8], state: &mut Parser, q: Request, saved: usize, name: Parsed) -> Step {
+fn keyword(src: Input<'_>, state: &mut Parser, q: Request, saved: usize, name: Parsed) -> Step {
     let kw = match scan(src, name.span.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -72,15 +72,15 @@ fn keyword(src: &[u8], state: &mut Parser, q: Request, saved: usize, name: Parse
     )
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let saved = state.log.checkpoint();
-    match parse_property_identifier(src, state, q) {
+    match read_property_identifier(src, state, q) {
         Ok(name) => keyword(src, state, q, saved, name),
         Err(e) => failed(e),
     }
 }
 
-pub(super) fn remap(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn remap(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let kw = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -107,7 +107,9 @@ pub(super) fn remap(src: &[u8], state: &mut Parser, q: Request) -> Step {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
+    use super::super::{
+        Step, enter_plain as enter, probe_incremental, resume_plain as resume, suspend_declaration,
+    };
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{Mode, NodeRule, ParseError, Rule};
 
