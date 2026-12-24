@@ -1,3 +1,5 @@
+import Spec.TypeScript.Full.ReadInput
+import Spec.TypeScript.Full.ReadStructural
 import Spec.TypeScript.Full.VariableAhead
 import Spec.TypeScript.Full.DeclarationEval
 
@@ -8,7 +10,7 @@ open Initial
 def declarationCheck (start : Nat) (test : Bool) : Reply Unit :=
   if test then .hit () start {} else .fail .miss
 
-variable {src : Source} {call : Call Value} {ctx : Context} {pos start : Nat}
+variable {src : Read.Input} {call : Call Value} {ctx : Context} {pos start : Nat}
   {r : Rule} {word : Token}
 
 private theorem keepLast (x : Reply Token) : choiceReply x (.fail .miss) = x := by
@@ -18,18 +20,18 @@ private theorem keepLast (x : Reply Token) : choiceReply x (.fail .miss) = x := 
 
 private theorem nextChoice (x : Reply Token) : choiceReply (.fail .miss) x = x := rfl
 
-private theorem variableStartPart (hs : scan src pos .normal ctx.mode = .ok word)
+private theorem variableStartPart (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok word)
     (kind : DeclarationKind) (h : word.kind = kind.keyword) :
-    eval (owner := r) src call ctx pos variableLead = eval (owner := r) src call ctx pos kind.lead := by
+    Doc.eval (owner := r) src.entry src.bytes call ctx pos variableLead = Doc.eval (owner := r) src.entry src.bytes call ctx pos kind.lead := by
   rw [variableLead]
-  simp only [eval_choice]
+  simp only [Doc.eval_choice]
   cases kind <;> simp only [DeclarationKind.keyword] at h <;>
     simp [DeclarationKind.lead, letLead, constLead, resourceLead, awaitUsingLead,
-      eval, tok, hs, h, keepLast, nextChoice]
+      Doc.eval, tok, hs, h, keepLast, nextChoice]
 
-theorem variableLeadMiss (hs : scan src pos .normal ctx.mode = .ok word)
+theorem variableLeadMiss (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok word)
     (hv : variableKeyword word.kind = none) :
-    eval (owner := r) src call ctx pos variableLead = .fail .miss := by
+    Doc.eval (owner := r) src.entry src.bytes call ctx pos variableLead = .fail .miss := by
   have ne : ∀ kind : DeclarationKind, word.kind ≠ kind.keyword := by
     rintro kind eq
     rw [eq] at hv
@@ -39,11 +41,11 @@ theorem variableLeadMiss (hs : scan src pos .normal ctx.mode = .ok word)
   have n2 : word.kind ≠ .kwConst := ne .const
   have n3 : word.kind ≠ .kwUsing := ne .usingResource
   have n4 : word.kind ≠ .kwAwait := ne .awaitUsing
-  simp [variableLead, letLead, constLead, awaitUsingLead, resourceLead, eval, tok, hs,
+  simp [variableLead, letLead, constLead, awaitUsingLead, resourceLead, Doc.eval, tok, hs,
     n0, n1, n2, n3, n4]
 
-theorem variableLeadLook (hs : scan src pos .normal ctx.mode = .ok word) :
-    lookReply start (eval (owner := r) src call ctx pos variableLead) =
+theorem variableLeadLook (hs : Doc.Reader.scan ⟨ctx.mode, src.entry⟩ src.bytes pos .normal = .ok word) :
+    lookReply start (Doc.eval (owner := r) src.entry src.bytes call ctx pos variableLead) =
       declarationCheck start (variableAhead src ctx pos).isSome := by
   cases hv : variableKeyword word.kind with
   | none => rw [variableLeadMiss hs hv, variableAhead, hs]; simp [hv, declarationCheck, lookReply, Failure.speculate]
@@ -64,7 +66,7 @@ theorem variableLeadLook (hs : scan src pos .normal ctx.mode = .ok word) :
     rw [variableStartPart hs kind h]
     have look := eval_variableLook (src := src) (call := call) (ctx := ctx)
       (pos := pos) (r := r) kind
-    rw [eval_look] at look
+    rw [Doc.eval_look] at look
     have changeStart (a : Reply Token) (b : Bool)
         (eq : lookReply pos a = declarationCheck pos b) :
         lookReply start a = declarationCheck start b := by
