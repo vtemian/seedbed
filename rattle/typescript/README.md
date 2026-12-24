@@ -1375,7 +1375,7 @@ the tree or first diagnostic on 37,669. TypeScript rejected 9 of them. The
 other file is an MPEG transport stream named `test.ts`. These files are not
 part of the repository, so the comparison cannot be repeated from it.
 Another 49,325 distinct files under `node_modules` all matched. One of them
-failed to run while the disk was full and matched when run again.
+first ended with no output or exit status and matched when run again.
 
 ## Proof scope
 
