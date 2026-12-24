@@ -21,7 +21,7 @@ theorem module_alias (t : Table) (i j : NodeId) (a typed : Bool) :
       ok (importAlias a (lookup t i).useChild (lookup t j)) := by
   simp only [module_row, get_eq, at_child, child_eq, join_eq, declaration_eq, Std.bind_ok]
   generalize lookup t j = r
-  cases r with | mk _ _ label _ _ _ _ => cases label <;> rfl
+  cases r with | mk _ _ label _ _ _ _ => cases label <;> simp only [Std.bind_ok] <;> rfl
 
 def readAccess (t : Table) (q : Option NodeId) : Access → Flow
   | .Call types args => (maybe t Row.useChild q).combine
@@ -43,7 +43,7 @@ theorem binding_single (t : Table) (src : Slice U8) (span : text.Span) (ctx : Co
         (!decide ((lookup t i).tag.view = .thisName))) := by
   simp only [binding, get_eq, masked_eq, empty_eq, Std.bind_ok, parameter_eq]
   generalize lookup t i = r
-  cases r with | mk _ _ label _ _ _ _ => cases label <;> rfl
+  cases r with | mk _ _ label _ _ _ _ => cases label <;> simp only [Std.bind_ok] <;> rfl
 
 theorem binding_param (t : Table) (src : Slice U8) (span : text.Span) (ctx : Context)
     (mods : Option Items) (d : Option NodeId) (i : NodeId) (q ty init : Option NodeId) :
@@ -56,7 +56,7 @@ theorem binding_param (t : Table) (src : Slice U8) (span : text.Span) (ctx : Con
   simp only [binding, get_eq, masked_eq, at_optional, at_optional_items, join_eq,
     Std.bind_ok, parameter_eq]
   generalize lookup t i = r
-  cases r with | mk _ _ label _ _ _ _ => cases label <;> rfl
+  cases r with | mk _ _ label _ _ _ _ => cases label <;> simp only [Std.bind_ok] <;> rfl
 
 theorem binding_this (t : Table) (src : Slice U8) (span : text.Span) (ctx : Context)
     (stop : Usize) (ty : Option NodeId) :
@@ -76,12 +76,13 @@ theorem binding_doc (t : Table) (src : Slice U8) (span : text.Span) (ctx : Conte
         ((maybe t Row.useName key).combine (lookup t ty).useChild) (docAccepts t key)) := by
   cases key with
   | none =>
-    simp only [binding, at_optional_name, at_child, empty_eq, join_eq, Std.bind_ok, parameter_eq] <;> rfl
+    simp only [binding, at_optional_name, at_child, empty_eq, join_eq, Std.bind_ok, parameter_eq]; rfl
   | some i =>
     simp only [binding, get_eq, at_optional_name, at_child, empty_eq, join_eq,
       Std.bind_ok, parameter_eq, docAccepts]
+    simp only [Option.any_some]
     generalize lookup t i = r
-    cases r with | mk _ _ label _ _ _ _ => cases label <;> rfl
+    cases r with | mk _ _ label _ _ _ _ => cases label <;> simp only [Std.bind_ok] <;> rfl
 
 theorem binding_modified (t : Table) (src : Slice U8) (span : text.Span) (ctx : Context)
     (mods : Items) (i : NodeId) :

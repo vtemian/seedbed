@@ -28,9 +28,16 @@ theorem optional_many (src : Source) (k : Full.Kind) (key : String)
 theorem neutral_named (src : Source) (k : Full.Kind) (key : String) (s : Span) (flags : Full.Flags)
     (h : usage k key = .masked) : Full.FileSignal.select (usage k key)
       (Full.FileSignal.inspect src (.mk s .identifier (.derived .nil) flags)) = .empty := by
-  rw [h, inspect_mk]
-  simp only [Full.FileSignal.select, Full.FileSignal.Row.masked, assemble, tag]
-  repeat' first | rfl | split
+  erw [h, inspect_mk]
+  have named : ∀ (n : Full.Node), n.kind = .identifier → (tag src n).isName = true := by
+    intro n key
+    unfold tag
+    rw [key]
+    simp only []
+    split <;> first | rfl | (split <;> rfl)
+  simp only [Full.FileSignal.select, Full.FileSignal.Row.masked, assemble, named (.mk s .identifier (.derived .nil) flags) rfl,
+    Full.Node.isImportMeta, Full.Fields.childRoles, fields_nil]
+  rfl
 
 theorem valid_optional {i : Option NodeId} {v : Option Full.Node}
     (hi : resolveOptional out i = some v) : i.isSome = v.isSome :=
@@ -60,15 +67,19 @@ theorem as_external (n : Full.Node) :
   change decide (tag src n = .external) = _
   unfold tag
   cases n.kind <;> try rfl
-  repeat' first | rfl | split
+  simp only []
+  split <;> first | rfl | (split <;> rfl)
 
 theorem as_this (n : Full.Node) :
     decide ((Full.FileSignal.inspect src n).tag = .thisName) = n.identifierIs src "this" := by
   change decide (tag src n = .thisName) = _
   unfold tag Full.Node.identifierIs
   cases n.kind <;> try rfl
-  cases replayName src n.span.start n.span.stop == some (Initial.ascii "this") <;>
-    cases replayName src n.span.start n.span.stop == some (Initial.ascii "meta") <;> rfl
+  simp only []
+  by_cases h : replayName src n.span.start n.span.stop = some (Initial.ascii "this")
+  · rw [h]; rfl
+  · simp only [beq_eq_false_iff_ne.mpr h, Bool.false_eq_true, ↓reduceIte]
+    split <;> rfl
 
 theorem as_meta (n : Full.Node) :
     decide ((Full.FileSignal.inspect src n).tag = .metaName) = n.identifierIs src "meta" := by
@@ -78,7 +89,7 @@ theorem as_meta (n : Full.Node) :
   generalize replayName src n.span.start n.span.stop = word
   by_cases h : word = some (Initial.ascii "this")
   · rw [h]; rfl
-  · by_cases eq : word = some (Initial.ascii "meta") <;> simp [h, eq]
+  · by_cases eq : word = some (Initial.ascii "meta") <;> simp [h, eq] ; decide
 
 theorem single_modifier (src : Source) (pos : Nat) (x : Option Full.Node) :
     optMany src (x.map (Full.arrowSingleton pos)) =

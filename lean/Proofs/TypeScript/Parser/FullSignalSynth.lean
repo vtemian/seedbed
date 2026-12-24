@@ -62,7 +62,7 @@ theorem neutral_functionModifiers (src : Source) (ctx : Context) (p : Usize)
   | none => rfl
   | some s =>
     change many src [_] = .empty
-    rw [many_cons, inspect_mk]
+    erw [many_cons, inspect_mk]
     rfl
 
 theorem neutral_star_modifier (src : Source) (v : Option Full.Node) (pos : Nat) :

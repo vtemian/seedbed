@@ -15,7 +15,7 @@ def tokenTag (k : token.TokenKind) : Tag :=
 
 theorem token_eq (a : Bool) (k : token.TokenKind) :
     token a k = ok (pureRow .zero a (tokenTag k)) := by
-  cases k <;> rfl
+  cases k <;> simp only [token, empty_eq, ordinary_eq, Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;> rfl
 
 def identityRow (src : Source) (span : Span) (a : Bool) : Row :=
   let word := replayName src span.start span.stop
@@ -26,7 +26,9 @@ def identityRow (src : Source) (span : Span) (a : Bool) : Row :=
 theorem identifier_eq (src : Slice U8) (span : text.Span) (a : Bool) :
     identifier src span a = ok (identityRow (specSource src) (specSpan span) a) := by
   simp only [identifier, identityRow, specSpan, spells_eq, Word.text, Std.bind_ok, ordinary_eq]
-  repeat' first | rfl | split
+  by_cases h : replayName (specSource src) span.start.val span.stop.val = some (Initial.ascii "this") <;>
+    by_cases g : replayName (specSource src) span.start.val span.stop.val = some (Initial.ascii "meta") <;>
+    simp [h, g, pureRow, show Initial.ascii "meta" ≠ Initial.ascii "this" by decide]
 
 def metaRow (a : Bool) (id : NodeId) (k : token.TokenKind) (r : Row) : Row :=
   let flow := if specTokenKind k = .kwImport ∧ r.tag.view = .metaName
@@ -38,8 +40,9 @@ theorem meta_property_eq (a : Bool) (id : NodeId) (k : token.TokenKind) (r : Row
   simp only [meta_property, metaRow, child_eq, kind_eq, Std.bind_ok, ordinary_eq,
     show specTokenKind .KwImport = .kwImport by rfl]
   by_cases kw : specTokenKind k = .kwImport
-  · rw [decide_eq_true kw, and_iff_right kw]
-    cases r with | mk _ _ label _ _ _ _ => cases label <;> rfl
+  · simp only [kw, decide_true, true_and, ↓reduceIte]
+    cases r with | mk _ _ label _ _ _ _ =>
+      cases label <;> simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte] <;> rfl
   · simp [kw]
 
 def paramRow (a : Bool) (m tail : Flow) (yes : Bool) : Row :=
@@ -48,7 +51,7 @@ def paramRow (a : Bool) (m tail : Flow) (yes : Bool) : Row :=
 theorem parameter_eq (a : Bool) (m tail : Flow) (yes : Bool) :
     parameter a m tail yes = ok (paramRow a m tail yes) := by
   rw [parameter, join_eq, Std.bind_ok]
-  cases yes <;> rfl
+  cases yes <;> simp only [Std.bind_ok, Bool.false_eq_true, ↓reduceIte, ordinary_eq] <;> rfl
 
 def addMember (mods : Flow) (r : Row) : Row :=
   { r with tree := ⟨mods.meta <|> r.tree.meta, (r.accepts && mods.possible) || r.tree.possible⟩ }
@@ -73,7 +76,11 @@ theorem modified_eq (t : Table) (ms : Items) (r : Row) :
   simp only [modified, at_items, member_eq, at_has, Std.bind_ok]
   cases r with
   | mk tree tail tag a p c e =>
-    cases tag <;> cases e <;> simp only [addDecl, addMember, Tag.view, freeze] <;>
-      repeat' first | rfl | split
+    generalize ms.values.val.any (fun i => finds true (lookup t i).tag.view) = decl
+    generalize ms.values.val.any (fun i => finds false (lookup t i).tag.view) = exported
+    cases tag <;> simp only [Std.bind_ok, addMember]
+    all_goals
+      cases e <;> cases decl <;>
+        simp [Std.bind_ok, addDecl, Tag.view, freeze]
 
 end seedbed_typescript.parser.full.file_module
