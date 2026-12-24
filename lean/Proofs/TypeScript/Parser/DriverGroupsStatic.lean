@@ -9,15 +9,44 @@ open Spec.TypeScript
 
 variable {src : Source} {s : full.Parser}
 
-def findKind (a : Bool) (k : Full.Kind) : Bool :=
-  (k == .asyncKeyword && a) || (k == .staticKeyword && !a)
+def Query.kind : Query → Full.Kind
+  | .Async => .asyncKeyword
+  | .Static => .staticKeyword
+  | .Declare => .declareKeyword
+  | .Export => .exportKeyword
+  | .Default => .defaultKeyword
+  | .Accessor => .accessorKeyword
+  | .Identifier => .identifier
 
-def findKeyword (a : Bool) (v : Full.Node) : Bool := findKind a v.kind
+def findKind (a : Query) : Full.Kind → Bool
+  | .asyncKeyword => match a with | .Async => true | _ => false
+  | .staticKeyword => match a with | .Static => true | _ => false
+  | .declareKeyword => match a with | .Declare => true | _ => false
+  | .exportKeyword => match a with | .Export => true | _ => false
+  | .defaultKeyword => match a with | .Default => true | _ => false
+  | .accessorKeyword => match a with | .Accessor => true | _ => false
+  | .identifier => match a with | .Identifier => true | _ => false
+  | _ => false
 
-def findToken (a : Bool) (k : TokenKind) : Bool :=
-  if a then k == .kwAsync else k == .kwStatic
+def findKeyword (a : Query) (v : Full.Node) : Bool := findKind a v.kind
 
-private theorem primitive_leaf (a : Bool) {k : TokenKind} {span : Span} {flags : Full.Flags}
+theorem findKeyword_eq (a : Query) :
+    findKeyword a = fun v => v.kind == a.kind := by
+  funext v
+  unfold findKeyword
+  cases v.kind <;> cases a <;> rfl
+
+def findToken (a : Query) (k : TokenKind) : Bool :=
+  match a with
+  | .Async => k == .kwAsync
+  | .Static => k == .kwStatic
+  | .Declare => k == .kwDeclare
+  | .Export => k == .kwExport
+  | .Default => k == .kwDefault
+  | .Accessor => k == .kwAccessor
+  | .Identifier => false
+
+private theorem primitive_leaf (a : Query) {k : TokenKind} {span : Span} {flags : Full.Flags}
     {v : Full.Node} (h : Full.keywordNode (Full.primitiveSelect k) span flags = some v) :
     findKeyword a v = false := by
   have leaves : ∀ x ∈ Full.primitiveKeywords, findKind a x.kind = false := by
@@ -27,7 +56,7 @@ private theorem primitive_leaf (a : Bool) {k : TokenKind} {span : Span} {flags :
   obtain ⟨_, _, rfl⟩ := Option.map_eq_some_iff.mp hm
   exact leaves entry (Full.primitiveSelect_some.mp hs).1
 
-private theorem modifier_leaf (a : Bool) {k : TokenKind} {span : Span} {flags : Full.Flags}
+private theorem modifier_leaf (a : Query) {k : TokenKind} {span : Span} {flags : Full.Flags}
     {v : Full.Node} (h : Full.keywordNode (Full.modifierSelect k) span flags = some v) :
     findKeyword a v = findToken a k := by
   have leaves : ∀ x ∈ Full.modifierKeywords ++ [Full.staticModifier],
@@ -39,34 +68,25 @@ private theorem modifier_leaf (a : Bool) {k : TokenKind} {span : Span} {flags : 
   rw [key]
   exact leaves entry mem
 
-private def wanted (a : Bool) : full.Kind → Bool
-  | .AsyncKeyword => a
+private def wanted (a : Query) : full.Kind → Bool
+  | .AsyncKeyword => findKind a .asyncKeyword
+  | .Identifier => findKind a .identifier
   | .Modifier k => findToken a (specTokenKind k)
   | _ => false
 
-private def isAsync : full.Kind → Bool
-  | .AsyncKeyword => true
-  | _ => false
-
-private theorem after_async {a : Bool} {k : full.Kind} {m : Result (full.Kind × Bool)}
-    {f : full.Kind × Bool → Result Bool}
-    (seen : m = ok (k, isAsync k)) (result : f (k, isAsync k) = ok (wanted a k)) :
-    Std.bind m f = ok (wanted a k) := by
-  rw [seen, Std.bind_ok, result]
-
-private theorem selected_eq (a : Bool) {id : full.NodeId} {span : text.Span} {context : full.Context}
+private theorem selected_eq (a : Query) {id : full.NodeId} {span : text.Span} {context : full.Context}
     {k : full.Kind}
     (h : full.Parser.node s id = ok (some ⟨span, context, k⟩)) :
     selected s id a = ok (wanted a k) := by
   rw [selected, h, Std.bind_ok]
-  dsimp only
-  apply after_async
-  · cases k <;> rfl
   cases k <;> try rfl
+  case Identifier => cases a <;> rfl
+  case AsyncKeyword => cases a <;> rfl
   case Modifier key =>
-    cases a <;> simp only [kind_eq] <;> cases key <;> rfl
+    cases a <;> simp only [async_keyword, identifier, kind_eq, Bool.false_eq_true,
+      ↓reduceIte, Std.bind_ok] <;> cases key <;> rfl
 
-private theorem selected_spec (a : Bool) {id : full.NodeId} {v : Full.Node} (h : full.Means src s id v) :
+theorem selected_spec (a : Query) {id : full.NodeId} {v : Full.Node} (h : full.Means src s id v) :
     selected s id a ⦃ r => r = findKeyword a v ⦄ := by
   obtain ⟨⟨span, context, kind⟩, found, hd⟩ := h.lookup
   obtain ⟨_, hx, rfl⟩ := file.result_of_spec (full.Parser.node_spec s id)
@@ -77,7 +97,7 @@ private theorem selected_spec (a : Bool) {id : full.NodeId} {v : Full.Node} (h :
   next =>
     cases kind
     case Modifier => exact (modifier_leaf a hd).symm
-    case AsyncKeyword => cases hd; cases a <;> rfl
+    case Identifier | AsyncKeyword => cases hd; rfl
     case KeywordType => exact (primitive_leaf a hd).symm
     case Operator =>
       obtain ⟨op, _, rfl⟩ := Option.map_eq_some_iff.mp hd
@@ -96,9 +116,13 @@ private theorem selected_spec (a : Bool) {id : full.NodeId} {v : Full.Node} (h :
       obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
       split at hc
       · obtain ⟨_, _, ha⟩ := Option.bind_eq_some_iff.mp hc
-        obtain ⟨a, _, rfl⟩ := Option.map_eq_some_iff.mp ha
-        cases a <;> rfl
+        obtain ⟨action, _, rfl⟩ := Option.map_eq_some_iff.mp ha
+        cases action <;> rfl
       · cases hc
+    case ModifiedClassMember =>
+      obtain ⟨_, ⟨_, kind, fields, _⟩, _, _, bare, _, rfl⟩ := full.resolveModifiedClass_some hd
+      cases kind <;> try contradiction
+      all_goals cases fields; rfl
     case ModifiedTypeMember =>
       obtain ⟨_, ⟨_, kind, fields, _⟩, _, _, bare, _, rfl⟩ := full.resolveModifiedMember_some hd
       cases kind <;> try contradiction
@@ -142,10 +166,10 @@ private theorem resolved_cons {id : full.NodeId} {ids : List full.NodeId} {vs : 
       subst vs
       exact ⟨v, rest, rfl, head, tail⟩
 
-private theorem loop_spec (a : Bool) (items : full.Items) (i : Usize) (vs : List Full.Node)
+private theorem loop_spec (a : Query) (items : full.Items) (i : Usize) (vs : List Full.Node)
     (h : full.Resolved src s (items.values.val.drop i.val) vs) :
-    search_loop s items a i ⦃ r => r = vs.any (findKeyword a) ⦄ := by
-  unfold search_loop
+    any_loop s items a i ⦃ r => r = vs.any (findKeyword a) ⦄ := by
+  unfold any_loop
   dsimp only
   split
   · have hi : i.val < items.values.val.length := by scalar_tac
@@ -167,9 +191,9 @@ private theorem loop_spec (a : Bool) (items : full.Items) (i : Usize) (vs : List
 termination_by items.values.val.length - i.val
 decreasing_by scalar_decr_tac
 
-theorem search_spec (a : Bool) {items : full.Items} {v : Initial.Items Full.Node} {stop : Nat}
+theorem any_spec (a : Query) {items : full.Items} {v : Initial.Items Full.Node} {stop : Nat}
     (h : full.ItemsRel src s items v stop) :
-    search s items a = ok (v.values.any (findKeyword a)) := by
+    any s items a = ok (v.values.any (findKeyword a)) := by
   have resolved := h.2
   rw [full.resolveItems, ite_eq_left h.bounds] at resolved
   obtain ⟨vs, values, rfl⟩ := Option.map_eq_some_iff.mp resolved
@@ -180,17 +204,15 @@ theorem search_spec (a : Bool) {items : full.Items} {v : Initial.Items Full.Node
 theorem contains_spec {items : full.Items} {v : Initial.Items Full.Node} {stop : Nat}
     (h : full.ItemsRel src s items v stop) :
     contains s items = ok (v.values.any Full.isStaticModifier) := by
-  have eq : findKeyword false = Full.isStaticModifier := by
-    funext x
-    simp [findKeyword, findKind, Full.isStaticModifier]
-  rw [contains, search_spec false h, eq]
+  rw [contains, search]
+  rw [any_spec .Static h, findKeyword_eq]
+  rfl
 
 theorem async_spec {items : full.Items} {v : Initial.Items Full.Node} {stop : Nat}
     (h : full.ItemsRel src s items v stop) :
     search s items true = ok (v.values.any fun n => n.kind == .asyncKeyword) := by
-  have eq : findKeyword true = fun n => n.kind == .asyncKeyword := by
-    funext x
-    simp [findKeyword, findKind]
-  rw [search_spec true h, eq]
+  rw [search]
+  rw [any_spec .Async h, findKeyword_eq]
+  rfl
 
 end seedbed_typescript.parser.driver.groups_static
