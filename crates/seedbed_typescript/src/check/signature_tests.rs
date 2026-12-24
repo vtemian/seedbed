@@ -1,3 +1,4 @@
+use crate::check::accessor_check::marks as accessor;
 use crate::check::parameter_check::marks as param;
 use crate::check::receiver_check::marks as receiver;
 use crate::full::FileKind;
@@ -106,4 +107,35 @@ fn receiver_placement_precedes_restricted_owner() {
     );
     accept("function f(this:T,y){}");
     accept("type F=(this:T)=>T");
+}
+
+#[test]
+fn accessors_have_local_priority_and_precise_anchors() {
+    rejection("class C{get x<T>(){}}", "x", accessor::emit_type_parameters);
+    rejection("class C{get x(v){}}", "x", accessor::emit_getter_arity);
+    rejection("class C{set x(){}}", "x", accessor::emit_setter_arity);
+    rejection("class C{set x(v):T{}}", "x", accessor::emit_setter_return);
+    rejection("class C{set x(...v){}}", "...", accessor::emit_setter_rest);
+    rejection("class C{set x(v?){}}", "?", accessor::emit_setter_optional);
+    rejection("class C{set x(v=1){}}", "x", accessor::emit_setter_default);
+    rejection("class C{get x():T;}", ";", accessor::emit_missing_body);
+    rejection("class C{get x():𝒙}", "𝒙", accessor::emit_missing_body);
+    rejection(
+        "abstract class C{abstract get x(){}}",
+        "x",
+        accessor::emit_abstract_body,
+    );
+    rejection(
+        "class C{get constructor(){}}",
+        "constructor",
+        accessor::emit_constructor_name,
+    );
+    rejection(
+        r"class C{get con\u0073tructor(){}}",
+        r"con\u0073tructor",
+        accessor::emit_constructor_name,
+    );
+    accept("({get constructor(){return 1}})");
+    accept("interface I{get x():T;set x(v:T);}");
+    accept("abstract class C{abstract get x():T;}");
 }

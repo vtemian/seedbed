@@ -2,7 +2,7 @@ use crate::parser::full::SourceFile;
 use crate::parser::full::check_stack::{Handle, Stack};
 use crate::parser::full::check_view::{Header, Tag};
 use crate::parser::full::file_module::{Word, spells};
-use crate::parser::full::roles::first;
+use crate::parser::full::roles::{first, read};
 
 pub(super) fn parameters(tag: Tag) -> Option<usize> {
     if matches!(
@@ -50,6 +50,13 @@ fn identifier_tag(tag: Tag) -> bool {
 
 pub(super) fn identifier(src: &[u8], info: &Header, word: Word) -> bool {
     identifier_tag(info.tag) && spells(src, info.span, word)
+}
+
+pub(super) fn starts_receiver(src: &[u8], file: &SourceFile, node: Handle) -> bool {
+    if let Some(key) = read(file, node, 4) {
+        return identifier(src, &key, Word::This);
+    }
+    false
 }
 
 #[cfg(test)]

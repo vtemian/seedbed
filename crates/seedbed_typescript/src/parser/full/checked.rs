@@ -1,5 +1,6 @@
 use super::check_stack::{Cursor, Edge, Handle, Issue, Limit, Stack, View, earlier, walk};
 use super::{FileError, FileKind, SourceFile, check_view, parse_source_file};
+use crate::check::accessor_check::check_accessor_check;
 use crate::check::check_enum_member_check;
 use crate::check::dialect::{Angle, check_angle_check, check_jsx_check};
 use crate::check::index::check_index_check;
@@ -37,6 +38,7 @@ pub struct Candidates {
     pub operators: OperatorSlots,
     pub parameters: Option<Issue>,
     pub receiver: Option<Issue>,
+    pub accessor: Option<Issue>,
     pub tuples: TupleHits,
     pub indices: Pair,
     pub dialect: Option<Issue>,
@@ -58,6 +60,7 @@ impl<'a> Suite<'a> {
         let operators = check_operator_check(self.src, self.file, node, path);
         let parameters = check_parameter_check(self.src, self.file, node, path);
         let receiver = check_receiver_check(self.src, self.file, node, path);
+        let accessor = check_accessor_check(self.src, self.file, node, path);
         let tuples = check_tuple_check(self.file, node);
         let indices = index_candidates(self.file, node, path);
         let dialect = evaluate(self.src, self.file, node, None);
@@ -65,6 +68,7 @@ impl<'a> Suite<'a> {
             operators,
             parameters,
             receiver,
+            accessor,
             tuples,
             indices,
             dialect,
@@ -140,11 +144,16 @@ fn indices(hits: &Pair, best: Option<Issue>) -> Option<Issue> {
     earlier(best, hits.second)
 }
 
+fn signatures(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
+    let best = earlier(best, hits.parameters);
+    let best = earlier(best, hits.receiver);
+    earlier(best, hits.accessor)
+}
+
 #[must_use]
 pub fn merge_local(hits: &Candidates, best: Option<Issue>) -> Option<Issue> {
     let best = operators(&hits.operators, best);
-    let best = earlier(best, hits.parameters);
-    let best = earlier(best, hits.receiver);
+    let best = signatures(hits, best);
     let best = tuples(&hits.tuples, best);
     let best = indices(&hits.indices, best);
     earlier(best, hits.dialect)

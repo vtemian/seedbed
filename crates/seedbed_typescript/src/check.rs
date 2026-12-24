@@ -1,3 +1,4 @@
+pub(crate) mod accessor_check;
 pub(crate) mod attribute;
 pub(crate) mod dialect;
 pub(crate) mod index;
