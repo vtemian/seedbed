@@ -15,7 +15,8 @@ private theorem choose (owner : Rule) (label : String)
     (start : enter src s { q with context := full.project ctx } (.Node k) ⦃ next t =>
       Delivers src q.depth.val (nodePost src s a) next t ⦄)
     (rest : ∀ t, full.Extends s t → after q alt (.Err (.Parse .Miss)) ⦃ next =>
-      jsx.Goal src t q.depth.val b next t ⦄) :
+      jsx.Goal src t q.depth.val b next t ⦄)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     request q k alt ⦃ next => jsx.Goal src s q.depth.val
       (Initial.choiceReply (Initial.markReply owner label q.pos.val a) b) next s ⦄ := by
   simp only [request, link.strip_eq, Std.bind_ok, WP.spec_ok]
@@ -39,25 +40,27 @@ private theorem choose (owner : Rule) (label : String)
         | Pending => simp [after]
         | Parse p => cases p <;> first | contradiction | simp [after]
     rw [same, Std.bind_ok, WP.spec_ok]
-    exact Delivers.done ((dispatch.StagePost.tagged answer owner label _).keep miss b)
+    exact Delivers.done ((dispatch.StagePost.tagged answer owner label _ quiet).keep miss b)
 
 theorem continue_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (owner : Rule) (hm : ctx.mode = specMode s.mode)
-    (link : Linked src.spec s q.context ctx) (h : s.log.Valid) (ih : Children src q.depth.val) :
+    (link : Linked src.spec s q.context ctx) (h : s.log.Valid) (ih : Children src q.depth.val)
+    (quiet : owner ≠ .left_hand_side ∧ owner ≠ .import_type := by decide) :
     request q .JsxExpression .Fragment ⦃ next => jsx.Goal src s q.depth.val
       (Full.jsxContinue ctx (Run src q.depth.val) owner q.pos.val) next s ⦄ := by
   rw [Full.jsxContinue]
   let child := { q with context := full.project ctx }
-  apply choose owner "expression" (alt := .Fragment) link (ih s child (.Node .JsxExpression) ctx rfl hm rfl h)
+  apply choose owner "expression" (alt := .Fragment) (quiet := quiet) link
+    (ih s child (.Node .JsxExpression) ctx rfl hm rfl h)
   intro t ext
   have mode := hm.trans (congrArg specMode ext.1.symm)
   simp [after]
-  apply choose owner "fragment" (alt := .Element) (link.grow ext)
+  apply choose owner "fragment" (alt := .Element) (quiet := quiet) (link.grow ext)
     (ih t child (.Node .JsxFragment) ctx rfl mode rfl ext.2.1)
   intro u more
   simp [after]
   exact Delivers.forward (ih u q (.Node .JsxElement) ctx rfl
-    (mode.trans (congrArg specMode more.1.symm)) ((link.grow ext).grow more) more.2.1)
+    (mode.trans (congrArg specMode more.1.symm)) ((link.grow ext).grow more) more.2.1) quiet
 
 private theorem child_tail (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode)
@@ -81,12 +84,14 @@ private theorem leaf_spec (link : Linked src.spec s q.context ctx) (x : token.To
     (kind : full.Kind) (v : Full.Node) (marks : List Initial.Mark) (h : s.log.Valid)
     (h32 : U32.max < Usize.max)
     (decoded : full.decodeNode src.spec (full.decode src.spec s.nodes.val)
-      ⟨x.span, full.project ctx, kind⟩ = some v) :
+      ⟨x.span, full.project ctx, kind⟩ = some v)
+    (quiet : Initial.Derivation.observed ⟨[specToken x], marks⟩ =
+      Full.HintReport.atom (specToken x) := by rfl) :
     leaf s q x kind ⦃ next t => jsx.Goal src s q.depth.val
       (.hit v x.span.stop.val ⟨[specToken x], marks⟩) next t ⦄ := by
   simp only [leaf, link.strip_eq, Std.bind_ok]
   apply WP.spec_bind (primary.record_spec (x := x) (marks := marks) h h32 decoded
-    (full.decodeNode_span decoded))
+    (full.decodeNode_span decoded) quiet)
   rintro ⟨r, t⟩ ⟨ext, result⟩
   cases r with
   | Err err =>
