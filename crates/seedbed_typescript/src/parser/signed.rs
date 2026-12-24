@@ -1,12 +1,12 @@
 use crate::error::ParseError;
 use crate::parser::full::{Context, Kind, Parsed, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::token::{Goal, Token, TokenKind};
 
 fn signed_tail(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     context: Context,
     sign: Token,
@@ -29,7 +29,7 @@ fn signed_tail(
 }
 
 fn modifier(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
     readonly: bool,
@@ -75,11 +75,27 @@ pub fn parse_optional_modifier(
     state: &mut Parser,
     request: Request,
 ) -> Result<(Parsed, usize), ParseError> {
+    read_optional_modifier(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_optional_modifier(
+    src: Input<'_>,
+    state: &mut Parser,
+    request: Request,
+) -> Result<(Parsed, usize), ParseError> {
     modifier(src, state, request, false)
 }
 
 pub fn parse_readonly_modifier(
     src: &[u8],
+    state: &mut Parser,
+    request: Request,
+) -> Result<(Parsed, usize), ParseError> {
+    read_readonly_modifier(Input { src, entry: None }, state, request)
+}
+
+pub(super) fn read_readonly_modifier(
+    src: Input<'_>,
     state: &mut Parser,
     request: Request,
 ) -> Result<(Parsed, usize), ParseError> {
@@ -200,6 +216,40 @@ mod tests {
             };
             assert!(state.node(node.id).unwrap().context.type_probe);
             assert_eq!(stop, src.len());
+        }
+    }
+
+    fn active(src: &[u8]) -> super::Input<'_> {
+        super::Input {
+            src,
+            entry: Some(0),
+        }
+    }
+
+    #[test]
+    fn active_signed_modifiers_preserve_both_cursor_and_sign_end() {
+        for mode in [Mode::Ts, Mode::Tsx] {
+            let mut state = Parser::empty(mode);
+            let mut q = request();
+            q.pos = 1;
+            assert!(matches!(
+                super::read_optional_modifier(active(b"X\n* +\n* !"), &mut state, q),
+                Err(ParseError::SyntaxError { offset: 8 })
+            ));
+            assert_eq!(state.log.checkpoint(), 0);
+            let src = b"X\n* +\n* readonly";
+            let Ok((sign, stop)) = super::read_readonly_modifier(active(src), &mut state, q) else {
+                panic!("expected active signed")
+            };
+            assert_eq!((sign.span.start, sign.span.stop, stop), (4, 5, src.len()));
+            let Ok((sign, stop)) =
+                super::read_optional_modifier(active(b"X\n* -\n* ?"), &mut state, q)
+            else {
+                panic!("expected active signed")
+            };
+            assert_eq!((sign.span.start, sign.span.stop, stop), (4, 5, 9));
+            assert_eq!(state.log.checkpoint(), 4);
+            assert!(state.log.token(3).unwrap().preceding_line_break());
         }
     }
 }
