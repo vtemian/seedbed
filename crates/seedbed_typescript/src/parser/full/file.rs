@@ -82,8 +82,8 @@ pub(super) fn element(src: &[u8], state: &mut Parser, q: Request) -> Result<Pars
     }
 }
 
-fn retryable(error: ParseError) -> bool {
-    match error {
+fn retryable(reason: ParseError) -> bool {
+    match reason {
         ParseError::Miss | ParseError::SyntaxError { .. } | ParseError::Lexical(_) => true,
         ParseError::Exhausted | ParseError::TooLarge => false,
     }
