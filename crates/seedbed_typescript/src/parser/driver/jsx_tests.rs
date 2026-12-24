@@ -45,7 +45,7 @@ fn same_closer_blames_different_tags_under_different_parents() {
 
 #[test]
 fn opener_keeps_type_arguments_and_attribute_goals() {
-    let src = br#"<ns:A<number> enabled ns:x='v' p={x} {...props}/>"#;
+    let src = b"<ns:A<number> enabled ns:x='v' p={x} {...props}/>";
     let mut s = Parser::empty(Mode::Tsx);
     let n = node(src, &mut s, NodeRule::JsxSelfClosingElement);
     assert_eq!(n.span.stop, src.len());

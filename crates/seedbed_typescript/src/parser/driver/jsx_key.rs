@@ -53,15 +53,19 @@ pub(super) fn equal(src: &[u8], s: &Parser, mut a: NodeId, mut b: NodeId) -> boo
             return false;
         };
         match (left, right) {
-            (Part::Base(x, i), Part::Base(y, j)) => {
-                return x == y && spelling(src, i, j);
+            (Part::Base(a_this, a_span), Part::Base(b_this, b_span)) => {
+                return a_this == b_this && spelling(src, a_span, b_span);
             }
-            (Part::Step(x, l, i), Part::Step(y, r, j)) => {
-                if x != y || !spelling(src, i, j) || !l.before(a) || !r.before(b) {
+            (Part::Step(a_ns, left_id, a_span), Part::Step(b_ns, right_id, b_span)) => {
+                if a_ns != b_ns
+                    || !spelling(src, a_span, b_span)
+                    || !left_id.before(a)
+                    || !right_id.before(b)
+                {
                     return false;
                 }
-                a = l;
-                b = r;
+                a = left_id;
+                b = right_id;
             }
             (Part::Base(..), Part::Step(..)) | (Part::Step(..), Part::Base(..)) => return false,
         }

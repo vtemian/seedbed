@@ -137,7 +137,7 @@ mod tests {
                 }
                 JsxEntry::Attribute => assert!(matches!(left.goal, Goal::JsxAttribute)),
                 JsxEntry::Child | JsxEntry::Parent(_) => {
-                    assert!(matches!(left.goal, Goal::JsxChild))
+                    assert!(matches!(left.goal, Goal::JsxChild));
                 }
             }
             let right = state.log.token(1).unwrap();

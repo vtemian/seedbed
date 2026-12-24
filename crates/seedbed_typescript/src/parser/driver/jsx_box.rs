@@ -24,6 +24,7 @@ pub(super) enum Tag {
     Child(NodeId),
 }
 
+#[derive(Clone, Copy)]
 pub(super) struct Head {
     saved: usize,
     start: usize,

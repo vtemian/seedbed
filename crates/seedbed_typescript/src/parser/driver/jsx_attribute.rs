@@ -8,6 +8,7 @@ use crate::text::Span;
 
 use crate::token::TokenKind;
 
+#[derive(Clone, Copy)]
 pub(super) struct Head {
     saved: usize,
     name: Parsed,
