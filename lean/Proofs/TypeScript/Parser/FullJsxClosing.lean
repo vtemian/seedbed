@@ -5,21 +5,21 @@ namespace seedbed_typescript.parser.jsx_member
 
 open Spec.TypeScript
 
-theorem finish_closing_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem finish_closing_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (p : full.Parsed)
     {tagNode : Full.Node} {stop : Nat} {inner : Initial.Derivation}
     (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (ext : full.Extends s t) (h32 : U32.max < Usize.max)
-    (rel : full.NodeRel (specSource src) t p tagNode stop) (lo : left.span.start.val ≤ stop)
+    (rel : full.NodeRel (specSource src.src) t p tagNode stop) (lo : left.span.start.val ≤ stop)
     (tokens : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ specToken left :: inner.tokens) :
-    finish_closing src t q left.span.start p ⦃ r out => full.NodePost (specSource src) s r out
-      (Full.jsxClosingFinish (specSource src) ctx q.pos.val (specToken left) (.hit tagNode stop inner)) ⦄ := by
+    finish_closing src t q left.span.start p ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.jsxClosingFinish src.spec ctx q.pos.val (specToken left) (.hit tagNode stop inner)) ⦄ := by
   obtain ⟨rfl, _, child⟩ := rel
   unfold finish_closing
-  rw [Full.jsxClosingFinish, hm]
+  rw [Full.Read.jsxClosingFinish, hm]
   step as ⟨item, hi⟩
-  simp only [specGoal] at hi
+  simp only [specGoal, Full.Read.scan] at hi
   rw [← hi]
   cases item with
   | Err e =>
@@ -40,46 +40,46 @@ theorem finish_closing_spec (src : Slice U8) (s t : full.Parser) (q : full.Reque
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
       exact ⟨ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from ext.2.1))⟩
     have grow := ext.trans (full.Extends.append_log (s := t) hv ht)
-    have bounds := (Initial.scan_valid (t := specToken right) hi.symm).1.1.bounds
+    have bounds := (Full.Read.scan_valid (src := src.spec) (t := specToken right) hi.symm).1.1.bounds
     have span : left.span.start.val ≤ right.span.stop.val ∧
-        right.span.stop.val ≤ (specSource src).length := ⟨Nat.le_trans lo bounds.1, bounds.2⟩
+        right.span.stop.val ≤ (specSource src.src).length := ⟨Nat.le_trans lo bounds.1, bounds.2⟩
     simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok, Full.jsxClosingHit, hc]
     refine full.push_node_spec grow h32 ?_ rfl ?_
     · unfold full.Means at child
-      rw [full.decodeNode, ite_eq_left span]
+      erw [full.decodeNode, ite_eq_left span]
       simp only [child]
       rfl
     · simp [ht, tokens]
 
-theorem parse_jsx_closing_element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem read_jsx_closing_element_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) :
-    parse_jsx_closing_element src s q ⦃ r out => full.NodePost (specSource src) s r out
-      (Initial.run Full.grammar (specSource src) q.depth.val .jsx_closing_element ctx q.pos.val) ⦄ := by
-  unfold parse_jsx_closing_element
+    read_jsx_closing_element src s q ⦃ r out => full.NodePost (specSource src.src) s r out
+      (Full.Read.run Full.grammar src.spec q.depth.val .jsx_closing_element ctx q.pos.val) ⦄ := by
+  unfold read_jsx_closing_element
   split
   next =>
     rw [WP.spec_ok, show q.depth.val = 0 by scalar_tac]
     exact ⟨.refl h, rfl⟩
   next =>
     obtain ⟨d, hd⟩ := Nat.exists_eq_succ_of_ne_zero (show q.depth.val ≠ 0 by scalar_tac)
-    rw [hd, Full.run_jsx_closing_element, Full.jsxClosingElementReply, hm]
+    rw [hd, Full.Read.run_jsx_closing_element, Full.Read.jsxClosingElementReply, hm]
     obtain ⟨mode, log, nodes⟩ := s
     cases mode
     · simp [specMode]
       exact ⟨.refl h, rfl, rfl⟩
     let s : full.Parser := ⟨.Tsx, log, nodes⟩
-    simp [specMode]
+    simp [specMode, -Initial.Doc.scan_child]
     step as ⟨item, hi⟩
-    simp only [specGoal, specMode] at hi
+    simp only [specGoal, specMode, Full.Read.scan] at hi
     rw [← hi]
     cases item with
     | Err e =>
       rw [WP.spec_ok]
       exact ⟨.refl h, rfl⟩
     | Ok left =>
-      have lo := (primary.scanned_bounds (x := left) hi.symm).1
-      have bound := (Initial.scan_valid (t := specToken left) hi.symm).1.1.bounds.2
+      have lo := (reader.scanned_bounds (src := specSource src.src) (x := left) hi.symm).1
+      have bound := (Full.Read.scan_valid (src := src.spec) (t := specToken left) hi.symm).1.1.bounds.2
       simp only [specScan, kind_ne, Std.bind_ok,
         show (specToken left).kind = specTokenKind left.kind by rfl,
         show specTokenKind .LessSlash = .lessSlash by rfl]
@@ -98,7 +98,7 @@ theorem parse_jsx_closing_element_spec (src : Slice U8) (s : full.Parser) (q : f
           core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
         exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
       simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
-      step with parse_jsx_tag_name_spec src { s with log := l }
+      step with read_jsx_tag_name_spec src { s with log := l }
         { q with pos := left.span.stop, depth := i } ctx hm hc hv h32 as ⟨r, t, hp⟩
       obtain ⟨he, post⟩ := hp
       have ext := (full.Extends.append_log (s := s) hv first).trans he
@@ -111,14 +111,23 @@ theorem parse_jsx_closing_element_spec (src : Slice U8) (s : full.Parser) (q : f
         all_goals rw [post]; rfl
       | Ok p =>
         obtain ⟨tagNode, stop, inner, hit, rel, tokens⟩ := post
-        change Initial.run Full.grammar (specSource src) i.val .jsx_tag_name ctx left.span.stop.val =
+        change Full.Read.run Full.grammar src.spec i.val .jsx_tag_name ctx left.span.stop.val =
           .hit tagNode stop inner at hit
-        have progress := Initial.Ranks.run_progress Full.grammar_checked
+        have progress := Full.Read.run_progress Full.grammar_checked
           (r := .jsx_tag_name) (by rfl) bound hit
         have modeEq : ctx.mode = specMode t.mode := hm.trans (congrArg specMode ext.1.symm)
         simp [error.cut, hit, Initial.cutReply]
         refine finish_closing_spec src s t q ctx left p modeEq hc ext h32 rel
           (Nat.le_trans lo progress.1.le) ?_
         simpa [first] using tokens
+
+theorem parse_jsx_closing_element_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+    (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
+    (h : s.log.Valid) (h32 : U32.max < Usize.max) :
+    parse_jsx_closing_element src s q ⦃ r out => full.NodePost (specSource src) s r out
+      (Initial.run Full.grammar (specSource src) q.depth.val .jsx_closing_element ctx q.pos.val) ⦄ := by
+  rw [parse_jsx_closing_element]
+  simpa only [reader.Input.run_plain] using
+    read_jsx_closing_element_spec ⟨src, none⟩ s q ctx hm hc h h32
 
 end seedbed_typescript.parser.jsx_member
