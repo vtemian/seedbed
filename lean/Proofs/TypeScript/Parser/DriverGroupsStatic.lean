@@ -1,3 +1,4 @@
+import Proofs.TypeScript.Parser.FullMemberShape
 import Proofs.TypeScript.Parser.FullItems
 import Proofs.TypeScript.Parser.Parse
 import Proofs.TypeScript.Parser.TokenEq
@@ -78,13 +79,12 @@ private theorem selected_eq (a : Query) {id : full.NodeId} {span : text.Span} {c
     {k : full.Kind}
     (h : full.Parser.node s id = ok (some ⟨span, context, k⟩)) :
     selected s id a = ok (wanted a k) := by
-  rw [selected, h, Std.bind_ok]
-  cases k <;> try rfl
+  simp only [selected.eq_def, h, Std.bind_ok]
+  cases k <;> simp only [async_keyword, identifier, Bool.false_eq_true, ↓reduceIte, Std.bind_ok] <;> try rfl
   case Identifier => cases a <;> rfl
   case AsyncKeyword => cases a <;> rfl
   case Modifier key =>
-    cases a <;> simp only [async_keyword, identifier, kind_eq, Bool.false_eq_true,
-      ↓reduceIte, Std.bind_ok] <;> cases key <;> rfl
+    cases a <;> simp only [kind_eq] <;> cases key <;> rfl
 
 theorem selected_spec (a : Query) {id : full.NodeId} {v : Full.Node} (h : full.Means src s id v) :
     selected s id a ⦃ r => r = findKeyword a v ⦄ := by
@@ -120,13 +120,9 @@ theorem selected_spec (a : Query) {id : full.NodeId} {v : Full.Node} (h : full.M
         cases action <;> rfl
       · cases hc
     case ModifiedClassMember =>
-      obtain ⟨_, ⟨_, kind, fields, _⟩, _, _, bare, _, rfl⟩ := full.resolveModifiedClass_some hd
-      cases kind <;> try contradiction
-      all_goals cases fields; rfl
+      cases full.resolveModifiedClass_shape hd <;> rfl
     case ModifiedTypeMember =>
-      obtain ⟨_, ⟨_, kind, fields, _⟩, _, _, bare, _, rfl⟩ := full.resolveModifiedMember_some hd
-      cases kind <;> try contradiction
-      all_goals cases fields; rfl
+      cases full.resolveModifiedMember_shape hd <;> rfl
     case MetaProperty =>
       obtain ⟨_, _, hc⟩ := Option.bind_eq_some_iff.mp hd
       unfold full.decodeMeta at hc
