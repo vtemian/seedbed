@@ -41,7 +41,7 @@ private theorem Ready.after_dot (h : p.Ready t) (recur : p.Recur)
       (p.read .property_access p.ctx dot.span.stop.val) at post
     obtain ⟨more, reply⟩ := post
     have grow := ext.trans more
-    rw [resume]
+    rw [resume, resume_member]
     cases r with
     | Err err =>
       cases err with
