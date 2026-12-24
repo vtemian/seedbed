@@ -65,7 +65,7 @@ theorem symbol_spec (all : Complete src x) (incoming : At src x h n)
   | some present =>
     apply WP.spec_bind (all.header present)
     rintro _ ⟨info, rfl, good⟩
-    rw [accepts_eq, good.tag]
+    simp only [accepts_eq, good.tag]
     cases t <;> exact (WP.spec_ok _).mpr rfl
 
 end seedbed_typescript.check.operator.nullish
