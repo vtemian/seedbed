@@ -25132,7 +25132,7 @@ def parser.driver.callable.speculative
     parser.driver.pending state lead.saved target
 
 /-- [seedbed_typescript::parser::full::names::checkpoint]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 628:0-630:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 633:0-635:1 -/
 def parser.full.names.checkpoint
   (state : parser.full.Parser) : Result Std.Usize := do
   ok (alloc.vec.Vec.len state.nodes)
@@ -25480,6 +25480,303 @@ def parser.full.names.Table.child
   let s ← parser.full.names.Table.get self id
   ok s.all
 
+/-- [seedbed_typescript::parser::full::names::{seedbed_typescript::parser::full::names::Table}::optional]:
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 66:4-71:5 -/
+def parser.full.names.Table.optional
+  (self : parser.full.names.Table) (id : Option parser.full.NodeId) :
+  Result parser.full.names.Status
+  := do
+  match id with
+  | none => ok parser.full.names.Status.Present
+  | some i => parser.full.names.Table.child self i
+
+/-- [seedbed_typescript::parser::full::names::join]:
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 22:0-28:1 -/
+def parser.full.names.join
+  (a : parser.full.names.Status) (b : parser.full.names.Status) :
+  Result parser.full.names.Status
+  := do
+  match a with
+  | parser.full.names.Status.Present => ok b
+  | parser.full.names.Status.Missing => ok parser.full.names.Status.Missing
+  | parser.full.names.Status.Earlier => ok parser.full.names.Status.Earlier
+
+/-- [seedbed_typescript::parser::full::names::module_status]:
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 500:0-514:1 -/
+def parser.full.names.module_status
+  (t : parser.full.names.Table) (kind : parser.full.Kind) :
+  Result parser.full.names.Status
+  := do
+  match kind with
+  | parser.full.Kind.Identifier => ok parser.full.names.Status.Missing
+  | parser.full.Kind.PrivateIdentifier => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ThisKeyword => ok parser.full.names.Status.Missing
+  | parser.full.Kind.IntrinsicKeyword => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ThisType => ok parser.full.names.Status.Missing
+  | parser.full.Kind.AssertsKeyword => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ImportAttribute _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ImportAttributes _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ImportType _ _ _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TypeOfImport _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.MappedType _ _ _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.TypePredicate _ _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.MissingTypeReference =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.JsDocFunctionReference =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.JsDocFunctionType _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ModuleDeclaration «name» body _ _ _ =>
+    let s ← parser.full.names.Table.child t «name»
+    let s1 ← parser.full.names.Table.optional t body
+    parser.full.names.join s s1
+  | parser.full.Kind.ModuleBlock _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.EnumDeclaration _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.EnumMember _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TypeReference _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TypeQuery _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.AsyncKeyword => ok parser.full.names.Status.Missing
+  | parser.full.Kind.KeywordType _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TypeOperator _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.Modifier _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.SuperKeyword => ok parser.full.names.Status.Missing
+  | parser.full.Kind.NullKeyword => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TrueKeyword => ok parser.full.names.Status.Missing
+  | parser.full.Kind.FalseKeyword => ok parser.full.names.Status.Missing
+  | parser.full.Kind.NoSubstitutionTemplateLiteral =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.TemplateHead => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TemplateMiddle => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TemplateTail => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TemplateExpression _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.TemplateSpan _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TemplateLiteralType _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.TemplateLiteralTypeSpan _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.LiteralType _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ArrayType _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.IndexedAccessType _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.JsDocNullableType _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.OptionalType _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.RestType _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.NamedTupleMember _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.JsDocNonNullableType _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.InferType _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TypeAssertionExpression _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.PrefixUnaryExpression _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.PostfixUnaryExpression _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.AwaitExpression _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.DeleteExpression _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TypeOfExpression _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.VoidExpression _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.NumericLiteral => ok parser.full.names.Status.Missing
+  | parser.full.Kind.BigIntLiteral => ok parser.full.names.Status.Missing
+  | parser.full.Kind.StringLiteral _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.RegularExpressionLiteral =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.EmptyStatement => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ReturnStatement _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ThrowStatement _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ExpressionStatement _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.IfStatement _ _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.WithStatement _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.LabeledStatement _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.WhileStatement _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.DoStatement _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ForStatement _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ForInStatement _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ForOfStatement _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.SwitchStatement _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.CaseBlock _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.CaseClause _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.DefaultClause _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TryStatement _ _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.CatchClause _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.BreakStatement _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ContinueStatement _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.DebuggerStatement => ok parser.full.names.Status.Missing
+  | parser.full.Kind.YieldExpression _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.BinaryExpression _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.AsExpression _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.SatisfiesExpression _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ConditionalExpression _ _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ConditionalType _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.SimpleArrow _ _ _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ParenArrow _ _ _ _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.EqualsGreaterThanToken =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.IndexSignature _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.CallSignature _ _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ConstructSignature _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.GetAccessor _ _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.SetAccessor _ _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.TypeAliasDeclaration _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.FunctionDeclaration _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.FunctionExpression _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.FunctionType _ _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ConstructorType _ _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.SemicolonClassElement =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.OmittedExpression => ok parser.full.names.Status.Missing
+  | parser.full.Kind.SpreadElement _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.SpreadAssignment _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.PropertyAssignment _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ShorthandPropertyAssignment _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ValueGetter _ _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ValueSetter _ _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.MethodDeclaration _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.Block _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ArrayLiteralExpression _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ObjectLiteralExpression _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.TupleType _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.IntersectionType _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.UnionType _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TypeLiteral _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.MethodSignature _ _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.PropertySignature _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ArrayBindingPattern _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ObjectBindingPattern _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ComputedPropertyName _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ParenthesizedExpression _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ParenthesizedType _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.VariableStatement _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.LoopDeclarations _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.VariableDeclarationList _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.VariableDeclaration _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.BindingElement _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.DotDotDotToken => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ExclamationToken => ok parser.full.names.Status.Missing
+  | parser.full.Kind.QuestionToken => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ColonToken => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ReadonlyKeyword => ok parser.full.names.Status.Missing
+  | parser.full.Kind.PlusToken => ok parser.full.names.Status.Missing
+  | parser.full.Kind.MinusToken => ok parser.full.names.Status.Missing
+  | parser.full.Kind.JsDocAllType => ok parser.full.names.Status.Missing
+  | parser.full.Kind.JsDocUnknownType => ok parser.full.names.Status.Missing
+  | parser.full.Kind.JsDocNamepathType => ok parser.full.names.Status.Missing
+  | parser.full.Kind.Operator _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ImportKeyword => ok parser.full.names.Status.Missing
+  | parser.full.Kind.MetaProperty _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.QualifiedName _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.JsxOpeningFragment => ok parser.full.names.Status.Missing
+  | parser.full.Kind.JsxClosingFragment => ok parser.full.names.Status.Missing
+  | parser.full.Kind.JsxNamespacedName _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.PropertyAccessExpression _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ElementAccessExpression _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.QuestionDotToken => ok parser.full.names.Status.Missing
+  | parser.full.Kind.Optional _ _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.NonNullExpression _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ClassDeclaration _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ClassExpression _ _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.InterfaceDeclaration _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.HeritageClause _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.HeritageBase _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ExpressionWithTypeArguments _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.CallExpression _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.TaggedTemplateExpression _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.NewExpression _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.JsxClosingElement _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ImportSpecifier _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ExportSpecifier _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.NamedImports _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.NamedExports _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ImportClause _ _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.NamespaceImport _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.NamespaceExport _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ExportAssignment _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ExternalModuleReference _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ImportEqualsDeclaration _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ImportDeclaration clause src attrs =>
+    let s ← parser.full.names.Table.optional t clause
+    let s1 ← parser.full.names.Table.child t src
+    let s2 ← parser.full.names.Table.optional t attrs
+    let s3 ← parser.full.names.join s1 s2
+    parser.full.names.join s s3
+  | parser.full.Kind.ExportDeclaration _ clause src attrs =>
+    let s ← parser.full.names.Table.optional t clause
+    let s1 ← parser.full.names.Table.optional t src
+    let s2 ← parser.full.names.Table.optional t attrs
+    let s3 ← parser.full.names.join s1 s2
+    parser.full.names.join s s3
+  | parser.full.Kind.NamespaceExportDeclaration _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.SingleParameter _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.Decorator _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.ThisParameter _ _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.Parameter _ _ _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ModifiedClassMember _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ClassStaticBlockDeclaration _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.Constructor _ => ok parser.full.names.Status.Missing
+  | parser.full.Kind.PropertyDeclaration _ _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ModifiedDeclaration _ _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ModifiedTypeMember _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.ModifiedParameter _ _ =>
+    ok parser.full.names.Status.Missing
+  | parser.full.Kind.TypeParameter _ _ _ _ _ =>
+    ok parser.full.names.Status.Missing
+
 /-- [seedbed_typescript::parser::full::names::{seedbed_typescript::parser::full::names::Table}::items]: loop 0:
     Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 75:8-83:5 -/
 @[rust_loop]
@@ -25524,27 +25821,6 @@ def parser.full.names.Table.optional_items
   match xs with
   | none => ok parser.full.names.Status.Present
   | some items => parser.full.names.Table.items self items
-
-/-- [seedbed_typescript::parser::full::names::{seedbed_typescript::parser::full::names::Table}::optional]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 66:4-71:5 -/
-def parser.full.names.Table.optional
-  (self : parser.full.names.Table) (id : Option parser.full.NodeId) :
-  Result parser.full.names.Status
-  := do
-  match id with
-  | none => ok parser.full.names.Status.Present
-  | some i => parser.full.names.Table.child self i
-
-/-- [seedbed_typescript::parser::full::names::join]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 22:0-28:1 -/
-def parser.full.names.join
-  (a : parser.full.names.Status) (b : parser.full.names.Status) :
-  Result parser.full.names.Status
-  := do
-  match a with
-  | parser.full.names.Status.Present => ok b
-  | parser.full.names.Status.Missing => ok parser.full.names.Status.Missing
-  | parser.full.names.Status.Earlier => ok parser.full.names.Status.Earlier
 
 /-- [seedbed_typescript::parser::full::names::object_status]:
     Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 462:0-470:1 -/
@@ -28368,7 +28644,7 @@ def parser.full.names.action
   | parser.full.Access.NonNull => ok parser.full.names.Status.Present
 
 /-- [seedbed_typescript::parser::full::names::inspect]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 500:0-609:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 516:0-614:1 -/
 def parser.full.names.inspect
   (t : parser.full.names.Table) (n : parser.full.Node) :
   Result parser.full.names.Summary
@@ -28418,10 +28694,8 @@ def parser.full.names.inspect
     let s1 ← parser.full.names.Table.optional t result
     let all ← parser.full.names.join s s1
     parser.full.names.plain all
-  | parser.full.Kind.ModuleDeclaration «name» body _ _ _ =>
-    let s ← parser.full.names.Table.child t «name»
-    let s1 ← parser.full.names.Table.optional t body
-    let all ← parser.full.names.join s s1
+  | parser.full.Kind.ModuleDeclaration _ _ _ _ _ =>
+    let all ← parser.full.names.module_status t n.kind
     parser.full.names.plain all
   | parser.full.Kind.ModuleBlock xs =>
     let all ← parser.full.names.Table.items t xs
@@ -28901,19 +29175,11 @@ def parser.full.names.inspect
     let s1 ← parser.full.names.Table.child t b
     let all ← parser.full.names.join s s1
     parser.full.names.plain all
-  | parser.full.Kind.ImportDeclaration c v a =>
-    let s ← parser.full.names.Table.optional t c
-    let s1 ← parser.full.names.Table.child t v
-    let s2 ← parser.full.names.Table.optional t a
-    let s3 ← parser.full.names.join s1 s2
-    let all ← parser.full.names.join s s3
+  | parser.full.Kind.ImportDeclaration _ _ _ =>
+    let all ← parser.full.names.module_status t n.kind
     parser.full.names.plain all
-  | parser.full.Kind.ExportDeclaration _ c v a =>
-    let s ← parser.full.names.Table.optional t c
-    let s1 ← parser.full.names.Table.optional t v
-    let s2 ← parser.full.names.Table.optional t a
-    let s3 ← parser.full.names.join s1 s2
-    let all ← parser.full.names.join s s3
+  | parser.full.Kind.ExportDeclaration _ _ _ _ =>
+    let all ← parser.full.names.module_status t n.kind
     parser.full.names.plain all
   | parser.full.Kind.NamespaceExportDeclaration i =>
     let all ← parser.full.names.Table.child t i
@@ -28955,7 +29221,7 @@ def parser.full.names.inspect
     parser.full.names.parameters t n
 
 /-- [seedbed_typescript::parser::full::names::scan]: loop 0:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 617:4-621:5 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 622:4-626:5 -/
 @[rust_loop]
 def parser.full.names.scan_loop
   (state : parser.full.Parser) (root : parser.full.NodeId) (base : Std.Usize)
@@ -28980,7 +29246,7 @@ def parser.full.names.scan_loop
 partial_fixpoint
 
 /-- [seedbed_typescript::parser::full::names::scan]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 611:0-626:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 616:0-631:1 -/
 def parser.full.names.scan
   (state : parser.full.Parser) (base : Std.Usize) (root : parser.full.NodeId) :
   Result parser.full.names.Status
@@ -28996,7 +29262,7 @@ def parser.full.names.scan
     ok s.all
 
 /-- [seedbed_typescript::parser::full::names::complete]:
-    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 632:0-638:1 -/
+    Source: 'crates/seedbed_typescript/src/parser/full/names.rs', lines 637:0-643:1 -/
 def parser.full.names.complete
   (state : parser.full.Parser) (base : Std.Usize) (root : parser.full.NodeId) :
   Result Bool
