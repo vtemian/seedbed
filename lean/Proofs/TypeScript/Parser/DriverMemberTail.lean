@@ -13,7 +13,7 @@ theorem Ready.call_spec (h : p.Ready t) (recur : p.Recur) :
         (p.read .arguments p.ctx p.cursor))
       (Full.accessMember p.source p.ctx p.site p.read p.cursor))
       (.Call (.Delimited .Arguments) p.child (.Members (.Call p.input))) t := by
-  apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Delimited .Arguments))
+  apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Delimited .Arguments) p.context)
   intro r u post
   change dispatch.StagePost (dispatch.DelimitedValue p.source) t r u
     (p.read .arguments p.ctx p.cursor) at post

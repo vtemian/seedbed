@@ -22,7 +22,7 @@ private theorem Ready.angles_spec (h : p.Ready t) (recur : p.Recur) :
     p.sends (Full.accessAngles p.source p.ctx p.site p.read p.cursor)
       (.Call (.Delimited .TypeArgumentsInExpression) p.child (.Members (.Angle p.input))) t := by
   rw [Full.accessAngles]
-  apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Delimited .TypeArgumentsInExpression))
+  apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Delimited .TypeArgumentsInExpression) p.context)
   intro r out post
   change dispatch.StagePost (dispatch.DelimitedValue p.source) t r out
     (p.read .type_arguments_in_expression p.ctx p.cursor) at post

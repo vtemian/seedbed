@@ -12,7 +12,7 @@ private theorem Ready.chain_spec (h : p.Ready t) (recur : p.Recur) :
     p.sends (Full.accessOptional p.ctx .left p.read p.cursor)
       (.Call (.Chain .OptionalChain) p.child (.Members (.Chain p.input))) t := by
   rw [Full.accessOptional]
-  apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Chain .OptionalChain))
+  apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Chain .OptionalChain) p.context)
   intro r u post
   change dispatch.StagePost (dispatch.ChainValue p.source) t r u
     (p.read .optional_chain p.ctx p.cursor) at post
@@ -62,7 +62,7 @@ theorem Ready.strict_spec (h : p.Ready t) (recur : p.Recur) (saved : Usize) (eq 
     p.sends (Full.accessStrict p.ctx p.site p.read p.cursor)
       (.Call (.Delimited .TypeArguments) p.child (.Types (.MemberStrict p.input saved))) t := by
   rw [Full.accessStrict, eq]
-  apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Delimited .TypeArguments))
+  apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Delimited .TypeArguments) p.context)
   intro r u post
   change dispatch.StagePost (dispatch.DelimitedValue p.source) t r u
     (p.read .type_arguments p.ctx p.cursor) at post

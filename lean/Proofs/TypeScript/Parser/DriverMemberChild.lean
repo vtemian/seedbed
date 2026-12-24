@@ -10,7 +10,7 @@ variable {p : Path} {t : full.Parser}
 theorem Ready.tag_spec (h : p.Ready t) (recur : p.Recur) :
     p.sends (Full.accessTagged p.source p.ctx p.site p.read p.cursor) (.Call (.Node .TaggedTemplate) p.child (.Members (.Tag p.input))) t := by
   rw [Full.accessTagged]
-  apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Node .TaggedTemplate))
+  apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Node .TaggedTemplate) p.context)
   intro r u post
   change dispatch.StagePost (dispatch.NodeValue p.source) t r u
     (p.read .tagged_template p.ctx p.cursor) at post
@@ -51,7 +51,7 @@ theorem Ready.element_spec (h : p.Ready t) (recur : p.Recur) :
       (Full.accessChild p.site "element" p.cursor .element (p.read .element_access p.ctx p.cursor))
       (Full.accessTagged p.source p.ctx p.site p.read p.cursor))
       (.Call (.Node .ElementAccess) p.child (.Members (.Element p.input))) t := by
-  apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Node .ElementAccess))
+  apply Delivers.call (Nat.lt_succ_self _) (h.runChild (.Node .ElementAccess) p.context)
   intro r u post
   change dispatch.StagePost (dispatch.AtValue p.source) t r u
     (p.read .element_access p.ctx p.cursor) at post
