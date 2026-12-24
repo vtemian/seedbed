@@ -1,25 +1,25 @@
 import Proofs.TypeScript.Parser.FullItems
 import Proofs.TypeScript.Parser.FullNamedEntry
-import Spec.TypeScript.Full.NamedListRun
+import Spec.TypeScript.Full.ReadNamedListRun
 open Aeneas Aeneas.Std Result
 
 namespace seedbed_typescript.parser.named_list
 
 open Spec.TypeScript
 
-theorem finish_list_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.Context)
+theorem finish_list_spec (src : reader.Input) (s : full.Parser) (ctx : Initial.Context)
     (importing : Bool) (start : Usize) (items : full.Items) {v : Initial.Items Full.Node}
     (hm : ctx.mode = specMode s.mode) (h : s.log.Valid) (h32 : U32.max < Usize.max)
-    (rel : full.ItemsRel (specSource src) s items v items.span.stop.val)
+    (rel : full.ItemsRel (specSource src.src) s items v items.span.stop.val)
     (lo : start.val ≤ items.span.stop.val) :
     finish_list src s (full.project ctx) importing (start, items) ⦃ r out =>
-      full.NodePost (specSource src) s r out
-        (Full.namedFinish (specSource src) ctx importing start.val v) ⦄ := by
+      full.NodePost (specSource src.src) s r out
+        (Full.Read.namedFinish src.spec ctx importing start.val v) ⦄ := by
   have stop : v.span.stop = items.span.stop.val := congrArg Span.stop rel.span
-  unfold finish_list Full.namedFinish
-  apply WP.spec_bind (scanner.scan_correct src items.span.stop .Normal s.mode)
+  unfold finish_list Full.Read.namedFinish
+  apply WP.spec_bind (reader.scan_spec src items.span.stop .Normal s.mode)
   intro item hi
-  simp only [specGoal] at hi
+  simp only [specGoal, Full.Read.scan] at hi
   rw [hm, stop, ← hi]
   cases item with
   | Err e =>
@@ -40,8 +40,9 @@ theorem finish_list_spec (src : Slice U8) (s : full.Parser) (ctx : Initial.Conte
         core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
       exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
     have grow := full.Extends.append_log (s := s) hv ht
-    have bounds := (Initial.scan_valid (t := specToken right) hi.symm).1.1.bounds
-    have span : start.val ≤ right.span.stop.val ∧ right.span.stop.val ≤ (specSource src).length :=
+    have bounds := (Full.Read.scan_valid (src := src.spec) (mode := specMode s.mode)
+      (goal := .normal) (pos := items.span.stop.val) (t := specToken right) hi.symm).1.1.bounds
+    have span : start.val ≤ right.span.stop.val ∧ right.span.stop.val ≤ (specSource src.src).length :=
       ⟨Nat.le_trans lo bounds.1, bounds.2⟩
     cases importing <;> simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok,
       Bool.false_eq_true, ↓reduceIte]
