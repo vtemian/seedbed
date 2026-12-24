@@ -63,11 +63,16 @@ private theorem reference_results (env : CheckEnv) (s : Span) (head : Node)
       (dottedTypeArguments env.src env.kind.mode n).map dotIssue := rfl
   change results env v = _
   simp only [results, entries, List.filterMap_cons, List.filterMap_nil, hd, hp, hq, hr]
-  unfold n
-  rw [dottedTypeArguments, scanDot]
+  have read : dottedTypeArguments env.src env.kind.mode n =
+      match Initial.scan env.src head.span.stop .normal env.kind.mode with
+      | .ok t => if t.kind == .dot then some t.span else none
+      | .error _ => none := rfl
+  rw [read, scanDot]
   cases Initial.scan env.src head.span.stop .normal env.kind.mode with
   | error => rfl
-  | ok t => cases t.kind == .dot <;> rfl
+  | ok t =>
+    dsimp only
+    cases t.kind == .dot <;> rfl
 
 theorem reference (env : CheckEnv) (v : Visit) (on : route v.node.kind = .dotted) :
     ∃ head, v.node.kind = .typeReference ∧ v.node.atRole "typeName" = some head ∧

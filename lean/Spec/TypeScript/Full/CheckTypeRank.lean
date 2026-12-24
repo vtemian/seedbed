@@ -35,7 +35,9 @@ private theorem ordered : rankedChecks active = all.entries :=
 theorem tail_entries : tail.entries =
     context.entries ++ (IndexCheck.ranks ++
       (ChoiceTypeOperatorCheck.group.entries ++
-        (JSDocCheck.entries ++ rankedChecks DialectCheck.active))) := rfl
+        (JSDocCheck.entries ++ rankedChecks DialectCheck.active))) := by
+  simp only [tail, CheckSegment.append, SignatureCheck.part, CheckSegment.ofGroup,
+    JSDocCheck.segment, CheckSegment.ofMask]
 
 theorem ranked : rankedChecks active =
     OperatorCheck.entries ++ (SignatureCheck.signatures.entries ++
