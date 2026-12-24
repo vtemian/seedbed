@@ -8,27 +8,27 @@ namespace seedbed_typescript.parser.driver.mapped_parameter
 
 open Spec.TypeScript
 
-theorem constraint_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem constraint_spec (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (p : full.Parsed) («name» : Full.Node) (kw : token.Token)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
-    (rel : full.NodeRel (specSource src) t p «name» p.span.stop.val)
-    (scan : Initial.scan (specSource src) p.span.stop.val .normal ctx.mode = .ok (specToken kw))
+    (rel : full.NodeRel src.spec t p «name» p.span.stop.val)
+    (scan : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes p.span.stop.val .normal = .ok (specToken kw))
     (ht : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ first.tokens ++ [specToken kw]) :
     let child := {q with pos := kw.span.stop}
     Delivers src (q.depth.val + 1) (nodePost src s
       (Full.mappedParameterFinish ctx q.pos.val «name» p.span.stop.val first (specToken kw)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .type ctx kw.span.stop.val)))
       (.Call (.Node .«Type») child (.Types (.MappedConstraint ⟨s.log.live, child, p⟩))) t := by
   intro child
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t child (.Node .«Type») ctx rfl hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) kw.span.stop.val) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (dispatch.CursorValue src.spec kw.span.stop.val) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .type ctx kw.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -49,13 +49,13 @@ theorem constraint_spec (src : Slice U8) (s t : full.Parser) (q : full.Request)
       all_goals rw [reply]; rfl
   | Ok value =>
     obtain ⟨v, _, tr, hit, relation, tokens⟩ := reply
-    have bounds := (Initial.scan_valid scan).1.1.bounds
-    have progress := Full.incremental_progress (r := .type) rfl bounds.2 hit
+    have bounds := (reader.scan_valid scan).1.1.bounds
+    have progress := Full.Read.incremental_progress (r := .type) rfl bounds.2 hit
     obtain ⟨ty, unpack, valid⟩ := cursor.unpack_spec relation progress.1.le
     have left := rel.2.2.bounds
     rw [rel.2.1] at left
     have lo := left.1.trans (bounds.1.trans (valid.lo.trans valid.gap))
-    have constraint : full.resolveOptional (full.decode (specSource src) u.nodes.val)
+    have constraint : full.resolveOptional (full.decode src.spec u.nodes.val)
         (some ty.node.id) = some (some v) :=
       Option.map_eq_some_iff.mpr ⟨v, valid.node_rel.2.2, rfl⟩
     rw [hit, valid.end_eq]
