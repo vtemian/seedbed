@@ -4881,7 +4881,7 @@ def pattern_entry(target):
             evidence += " level"
         return choice_evidence(name, fallback, evidence)
 
-    cases = native_choices.ordered(children, alternative, "known.parse_class_pattern.ensures.model")
+    cases = native_choices.ordered(children, alternative, "known.parse_class_pattern.ensures.model level")
     name = "closed_pattern_raw"
     paths(target, "parser/pattern", name, pattern_signature(name), "PatternEntry", "Raw", "closed_raw_model",
           tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases, domain=domain)
@@ -4928,7 +4928,8 @@ def class_patterns(target):
             "class_without_arguments", "class_positional_keywords") else native_atoms.signature(name)
         paths(target, "parser/pattern", name, signature, "ClassPatterns", result, name + "_model",
               tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True,
-              evidence={k: f"(λ p pos. {v})" for k, v in cases.items()})
+              evidence={k: f"(λ p pos. {v})" for k, v in cases.items()},
+              domain=None if name == rules[0] else native_edges.PATTERN_LEVEL)
 
     rules = ("class_without_arguments", "class_positional", "class_keywords", "class_positional_keywords")
     head(rules[0], "Without", {
@@ -4938,19 +4939,26 @@ def class_patterns(target):
     })
     plain = close("v pats", """(known.empty_pairs.result, known.empty_pairs.ensures.model,
             grind only (pos, cls, pats, known.class_node.ensures.model))""")
-    head(rules[1], "Plain", child("parse_positional_patterns", "gather 0", 2, plain))
+    head(rules[1], "Plain", child("parse_positional_patterns", "gather level", 2, plain))
     named = close("w keys", """grind only (pos, cls, keys, known.new.ensures.value, no_class_patterns,
             known.class_node.ensures.model)""")
-    head(rules[2], "Keywords", child("parse_keyword_patterns", "model 0", 2, named))
+    head(rules[2], "Keywords", child("parse_keyword_patterns", "model level", 2, named))
     last = close("w keys", "grind only (pos, cls, pats, keys, known.class_node.ensures.model)", "-2")
     mixed = {k: f"(λ v pats. inl (grind default_tactic, {v}))"
-             for k, v in child("parse_keyword_patterns", "model 0", 3, last).items()}
+             for k, v in child("parse_keyword_patterns", "model level", 3, last).items()}
     mixed["-then-not-at"] = "(λ v pats. inr (grind default_tactic))"
-    head(rules[3], "Mixed", child("parse_positional_patterns", "gather 0", 2, mixed))
+    head(rules[3], "Mixed", child("parse_positional_patterns", "gather level", 2, mixed))
+
+    def attempt(child, fallback):
+        call = f"known.{child}-found.ensures.model"
+        return choice_evidence(child, fallback, call if child == rules[0] else call + " level")
+
     name = "parse_class_pattern"
-    cases = native_choices.evidence(rules, choice_evidence)
+    last = "known.class_positional_keywords.ensures.model level"
+    cases = native_choices.descending(native_choices.ordered(rules, attempt, last))
     paths(target, "parser/pattern", name, pattern_signature(name), "ClassPatterns", "Choice", "class_choice_model",
-          tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases)
+          tuple(k for k in cases if k), MEMO_ARGS[:-1], recursive=True, evidence=cases,
+          domain=native_edges.PATTERN_LEVEL)
     lib = target / "proofs/Lib.antt"
     lib.write_text("from Rattle.seedbed_python.specs.FileTail use empty_eq as no_class_patterns\n" + lib.read_text())
 

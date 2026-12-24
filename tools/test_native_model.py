@@ -3751,6 +3751,7 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("way.closed_pattern_raw.ensures.model level", proof)
         self.assertIn("known.parse_group_pattern-found.ensures.edge level", proof)
         self.assertIn("known.parse_mapping_pattern-found.ensures.model level", proof)
+        self.assertIn("known.parse_class_pattern.ensures.model level", proof)
         self.assertEqual(proof.count("memo_dispatch-found.ensures.patterns"), 2)
         self.assertIn("known.memoized.ensures.patterns level refl", proof)
         names = ("literal", "capture", "wildcard", "value", "group", "sequence", "mapping", "class")
@@ -3783,12 +3784,13 @@ class ImplementationLinks(unittest.TestCase):
             self.assertIn("known.class_head-found.ensures.edge", term)
             self.assertIn("known.class_node.ensures.model", term)
             self.assertEqual("known.optional-end.ensures.model" in term, index != 0)
-            self.assertEqual("known.parse_positional_patterns-found.ensures.gather" in term, index in (1, 3))
-            self.assertEqual("known.parse_keyword_patterns-found.ensures.model" in term, index >= 2)
+            self.assertEqual("known.parse_positional_patterns-found.ensures.gather level" in term, index in (1, 3))
+            self.assertEqual("known.parse_keyword_patterns-found.ensures.model level" in term, index >= 2)
         self.assertNotIn("parse_keyword_patterns", clause(rules[-1], "-then-not-at"))
         self.assertIn("parse_keyword_patterns", clause(rules[-1], "-then-not-at-2"))
         self.assertNotIn("known.class_node", clause(rules[-1], "-in_err-found-3"))
         final = clause("parse_class_pattern")
+        self.assertEqual(final.count(".ensures.model level"), 3)
         order = [final.index(f"known.{rule}") for rule in rules]
         self.assertEqual(order, sorted(order))
 

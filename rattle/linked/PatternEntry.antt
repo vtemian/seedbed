@@ -44,7 +44,7 @@ alternatives group seq mapping cls =
 
 mod _ (C : Domain) where
   abbrev plan : Node
-  plan = alternatives (parse_group_pattern-plan C).1 sequence.1 (Mapping C) Class
+  plan = alternatives (parse_group_pattern-plan C).1 sequence.1 (Mapping C) (Class C)
 
   abbrev pub Raw : Evidence
   Raw = Claim word_code project.tree-NodeId closed_pattern-raw plan.1

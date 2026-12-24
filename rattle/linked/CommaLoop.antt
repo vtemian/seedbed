@@ -168,8 +168,5 @@ positional_at C = (early.parse-pattern, Single C, later.repeat_positional_patter
 abbrev pub maybe : Spec
 maybe = maybe_at Closed
 
-abbrev pub positional : Spec
-positional = positional_at Closed
-
 abbrev pub PatternRepeat : (Domain → Spec) → Domain → List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
 PatternRepeat g C = Repeat (g C)
