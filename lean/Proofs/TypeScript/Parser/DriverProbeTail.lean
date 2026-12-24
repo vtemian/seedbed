@@ -7,24 +7,24 @@ namespace seedbed_typescript.parser.driver.parameter_probe
 open Spec.TypeScript
 open list (Head)
 
-private theorem tail_fuel (src : Slice U8) (s t : full.Parser) (head : Head)
+private theorem tail_fuel (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (fuel : Nat) (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.depth.val)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (saved : head.saved = s.log.live) (ext : full.Extends s t)
-    (valid : head.Valid (specSource src) t items) (ht : groups.recorded s t first)
-    (bound : (specSource src).length - items.span.stop < fuel) :
+    (valid : head.Valid src.spec t items) (ht : groups.recorded s t first)
+    (bound : src.spec.bytes.length - items.span.stop < fuel) :
     (do let k ← next head; ok (k, t)) ⦃ k u => Goal src head
-      (relatedPost (dispatch.DelimitedValue (specSource src)) s (Initial.prependReply first
-        (Full.probeParameterTail (specSource src) head.depth.val Full.driverRules ctx
+      (relatedPost (dispatch.DelimitedValue src.spec) s (Initial.prependReply first
+        (Full.probeParameterTail src.spec head.depth.val Full.driverRules ctx
           head.start.val items fuel))) k u ⦄ := by
   induction fuel generalizing t head items first with
   | zero => exact False.elim (Nat.not_lt_zero _ bound)
   | succ fuel recur =>
     have mode := hm.trans (congrArg specMode ext.1.symm)
     have cursor : items.span.stop = head.items.span.stop.val := congrArg Span.stop valid.rel.span
-    have hi : items.span.stop ≤ (specSource src).length := by rw [cursor]; exact valid.rel.bounds.2
-    have readEq : Full.probeParameterRead (specSource src) head.depth.val Full.driverRules
+    have hi : items.span.stop ≤ src.spec.bytes.length := by rw [cursor]; exact valid.rel.bounds.2
+    have readEq : Full.probeParameterRead src.spec head.depth.val Full.driverRules
         ctx items.span.stop = read src head ctx := by unfold read; rw [cursor]
     rw [Full.probeParameterTail_succ hi fuel, readEq]
     apply Loop.next_spec (ctx := ctx) (items := items)
@@ -66,17 +66,17 @@ private theorem tail_fuel (src : Slice U8) (s t : full.Parser) (head : Head)
       rw [depth', start'] at go
       exact go
 
-theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
+theorem tail_spec (src : reader.Input) (s t : full.Parser) (head : Head)
     (ctx : Initial.Context) (items : Initial.Items Full.Node) (first : Initial.Derivation)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src head.depth.val)
     (hm : ctx.mode = specMode s.mode) (hc : head.context = full.project ctx)
     (_probe : ctx.flags.typeProbe = true) (saved : head.saved = s.log.live)
-    (ext : full.Extends s t) (valid : head.Valid (specSource src) t items)
+    (ext : full.Extends s t) (valid : head.Valid src.spec t items)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     (do let k ← next head; ok (k, t)) ⦃ k u => Delivers src (head.depth.val + 1)
-      (relatedPost (dispatch.DelimitedValue (specSource src)) s (Initial.prependReply first
-        (Full.probeParameterTail (specSource src) head.depth.val Full.driverRules ctx
-          head.start.val items ((specSource src).length - items.span.stop + 1)))) k u ⦄ :=
+      (relatedPost (dispatch.DelimitedValue src.spec) s (Initial.prependReply first
+        (Full.probeParameterTail src.spec head.depth.val Full.driverRules ctx
+          head.start.val items (src.spec.bytes.length - items.span.stop + 1)))) k u ⦄ :=
   tail_fuel src s t head ctx items first _ h h32 ih hm hc saved ext valid ht (Nat.lt_succ_self _)
 
 end seedbed_typescript.parser.driver.parameter_probe

@@ -8,12 +8,12 @@ namespace seedbed_typescript.parser.driver.parameter_probe
 open Spec.TypeScript
 open list (Head)
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ k t => Delivers src (q.depth.val + 1)
-      (relatedPost (dispatch.DelimitedValue (specSource src)) s
-        (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (relatedPost (dispatch.DelimitedValue src.spec) s
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec
           (q.depth.val + 1) .parameter_list ctx q.pos.val)) k t ⦄ := by
   have flag : q.context.type_probe = ctx.flags.typeProbe := by rw [hc]; rfl
   rw [start, flag]
@@ -24,7 +24,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
   simp only [↓reduceIte]
   rw [Full.run_incremental_parameter_list_probe
     (extra := Full.driverRules) q.depth.val rfl probe, Full.probeParameterListReply]
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -34,7 +34,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     apply Delivers.done
     exact ⟨.refl h, rfl⟩
   | Ok left =>
-    have bounds := primary.scanned_bounds (x := left) hs.symm
+    have bounds := reader.scanned_bounds (x := left) hs.symm
     simp only [specScan, kind_ne, Std.bind_ok,
       show (specToken left).kind = specTokenKind left.kind by rfl,
       show specTokenKind .LeftParen = .leftParen by rfl]
@@ -53,7 +53,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     let t := { s with log }
     let head : Head := ⟨s.log.live, left.span.start, q.depth, q.context,
       ⟨⟨left.span.stop, left.span.stop⟩, alloc.vec.Vec.new full.NodeId, false⟩⟩
-    have valid := Head.Valid.initial (specSource src) t s.log.live left.span.start q.depth
+    have valid := Head.Valid.initial src.spec t s.log.live left.span.start q.depth
       q.context left.span.stop bounds.1 bounds.2
     have tail := tail_spec src s t head ctx (Full.emptyArrayItems left.span.stop.val)
       {tokens := [specToken left]} h h32 ih hm hc probe rfl ext valid (by simp [t, ht])
