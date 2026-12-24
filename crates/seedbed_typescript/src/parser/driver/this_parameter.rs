@@ -2,8 +2,8 @@ use super::{Frame, ParameterFrame, Reply, Step, cursor, failed, pending, publish
 use crate::error::ParseError;
 use crate::parser::dispatch::StageError;
 use crate::parser::full::{Context, Kind, Node, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -13,7 +13,7 @@ pub(super) struct Head {
     name: Span,
 }
 
-pub(super) fn start(src: &[u8], state: &mut Parser, inner: Request) -> Step {
+pub(super) fn start(src: Input<'_>, state: &mut Parser, inner: Request) -> Step {
     let kw = match scan(src, inner.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),

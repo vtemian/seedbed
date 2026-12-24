@@ -5,8 +5,8 @@ use crate::name_role::NameRole;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Kind, Node, NodeId, Parsed, Parser, Request};
 use crate::parser::primary::record;
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -50,7 +50,7 @@ fn binding_name(head: Prefix) -> Step {
 }
 
 pub(super) fn after_rest(
-    src: &[u8],
+    src: Input<'_>,
     state: &mut Parser,
     q: Request,
     front: Front,
@@ -85,7 +85,7 @@ pub(super) fn after_rest(
     })
 }
 
-pub(super) fn after_name(src: &[u8], state: &mut Parser, head: Prefix, reply: Reply) -> Step {
+pub(super) fn after_name(src: Input<'_>, state: &mut Parser, head: Prefix, reply: Reply) -> Step {
     if !head.q.context.type_probe {
         return after_private(src, state, head, reply);
     }
@@ -107,7 +107,7 @@ fn annotation(head: Head) -> Step {
     )
 }
 
-fn question(src: &[u8], state: &mut Parser, base: Prefix, name: Parsed) -> Step {
+fn question(src: Input<'_>, state: &mut Parser, base: Prefix, name: Parsed) -> Step {
     let item = match scan(src, name.span.stop, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -134,7 +134,7 @@ fn question(src: &[u8], state: &mut Parser, base: Prefix, name: Parsed) -> Step 
     annotation(head)
 }
 
-fn missing(src: &[u8], state: &mut Parser, head: Prefix) -> Step {
+fn missing(src: Input<'_>, state: &mut Parser, head: Prefix) -> Step {
     if head.dots.is_none() {
         state.log.rewind(head.front.saved);
         return failed(ParseError::Miss);
@@ -157,7 +157,12 @@ fn missing(src: &[u8], state: &mut Parser, head: Prefix) -> Step {
     }
 }
 
-pub(super) fn after_private(src: &[u8], state: &mut Parser, head: Prefix, reply: Reply) -> Step {
+pub(super) fn after_private(
+    src: Input<'_>,
+    state: &mut Parser,
+    head: Prefix,
+    reply: Reply,
+) -> Step {
     match reply {
         Ok(Value::Node(name)) => question(src, state, head, name),
         Err(StageError::Parse(ParseError::Miss)) => missing(src, state, head),

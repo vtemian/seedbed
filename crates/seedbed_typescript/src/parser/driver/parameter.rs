@@ -4,8 +4,8 @@ use crate::error::ParseError;
 use crate::name_role::NameRole;
 use crate::parser::dispatch::{StageError, Value};
 use crate::parser::full::{Context, Items, Kind, Node, Parser, Request};
+use crate::parser::reader::{Input, scan};
 use crate::parser::rule::{NodeRule, Rule};
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, TokenKind};
 
@@ -39,7 +39,12 @@ fn request(q: Request, front: Front) -> Step {
     )
 }
 
-pub(super) fn after_groups(src: &[u8], state: &Parser, head: &Head, mods: Option<Items>) -> Step {
+pub(super) fn after_groups(
+    src: Input<'_>,
+    state: &Parser,
+    head: &Head,
+    mods: Option<Items>,
+) -> Step {
     let saved = head.saved;
     let q = head.inner;
     let Some(items) = mods else {

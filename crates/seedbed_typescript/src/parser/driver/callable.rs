@@ -1,3 +1,4 @@
+use crate::parser::reader::{Input, scan};
 use alloc::vec::Vec;
 
 use super::{Frame, Reply, Step, annotation, cursor, failed, pending, publish};
@@ -8,7 +9,6 @@ use crate::parser::full::{Context, Items, Kind, Node, NodeId, Parsed, Parser, Re
 use crate::parser::primary::record;
 use crate::parser::rule::{DelimitedRule, ItemsRule, NodeRule, Rule};
 use crate::parser::type_word::invalid_escape;
-use crate::scanner::scan;
 use crate::text::Span;
 use crate::token::{Goal, Mode, Token, TokenKind};
 
@@ -74,7 +74,13 @@ fn publish_result(state: &mut Parser, tail: Tail, result: Parsed) -> Step {
     )
 }
 
-fn probe_operand(src: &[u8], state: &mut Parser, tail: Tail, pos: usize, anchor: usize) -> Step {
+fn probe_operand(
+    src: Input<'_>,
+    state: &mut Parser,
+    tail: Tail,
+    pos: usize,
+    anchor: usize,
+) -> Step {
     let q = tail.head.lead.q;
     let child = Request {
         pos,
@@ -101,7 +107,7 @@ fn probe_operand(src: &[u8], state: &mut Parser, tail: Tail, pos: usize, anchor:
     )
 }
 
-fn result(src: &[u8], state: &mut Parser, tail: Tail, pos: usize) -> Step {
+fn result(src: Input<'_>, state: &mut Parser, tail: Tail, pos: usize) -> Step {
     let t = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -148,7 +154,7 @@ fn parameters(head: Head, pos: usize) -> Step {
     )
 }
 
-fn prefixed(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
+fn prefixed(src: Input<'_>, state: &mut Parser, head: Head, pos: usize) -> Step {
     let t = match scan(src, pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -172,7 +178,7 @@ fn prefixed(src: &[u8], state: &mut Parser, head: Head, pos: usize) -> Step {
     result(src, state, Tail { head, parameters }, pos)
 }
 
-fn suffix(src: &[u8], mode: Mode, pos: usize) -> bool {
+fn suffix(src: Input<'_>, mode: Mode, pos: usize) -> bool {
     let Ok(t) = scan(src, pos, Goal::Normal, mode) else {
         return false;
     };
@@ -224,7 +230,7 @@ fn speculative(state: &mut Parser, lead: Lead, err: &StageError) -> Step {
     }
 }
 
-fn name(src: &[u8], state: &mut Parser, lead: Lead, pos: usize) -> Step {
+fn name(src: Input<'_>, state: &mut Parser, lead: Lead, pos: usize) -> Step {
     let Ok(t) = scan(src, pos, Goal::Normal, state.mode) else {
         return selected(state, lead, false);
     };
@@ -240,7 +246,7 @@ fn name(src: &[u8], state: &mut Parser, lead: Lead, pos: usize) -> Step {
     )
 }
 
-fn look(src: &[u8], state: &mut Parser, lead: Lead) -> Step {
+fn look(src: Input<'_>, state: &mut Parser, lead: Lead) -> Step {
     let Ok(left) = scan(src, lead.q.pos, Goal::Normal, state.mode) else {
         return failed(ParseError::Miss);
     };
@@ -315,7 +321,7 @@ fn constructor_keyword(
     })
 }
 
-pub(super) fn construct(src: &[u8], state: &mut Parser, q: Request) -> Step {
+pub(super) fn construct(src: Input<'_>, state: &mut Parser, q: Request) -> Step {
     let first = match scan(src, q.pos, Goal::Normal, state.mode) {
         Ok(t) => t,
         Err(e) => return failed(ParseError::Lexical(e)),
@@ -347,7 +353,7 @@ pub(super) fn construct(src: &[u8], state: &mut Parser, q: Request) -> Step {
     }
 }
 
-fn after_types(src: &[u8], state: &mut Parser, mut head: Head, reply: Reply) -> Step {
+fn after_types(src: Input<'_>, state: &mut Parser, mut head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(span, ts)) => {
             if matches!(head.origin, Origin::Function) {
@@ -369,7 +375,7 @@ fn after_types(src: &[u8], state: &mut Parser, mut head: Head, reply: Reply) -> 
     }
 }
 
-fn after_parameters(src: &[u8], state: &mut Parser, mut head: Head, reply: Reply) -> Step {
+fn after_parameters(src: Input<'_>, state: &mut Parser, mut head: Head, reply: Reply) -> Step {
     match reply {
         Ok(Value::Delimited(span, ps)) => {
             if matches!(head.origin, Origin::Function) && head.types.is_none() {
@@ -389,7 +395,7 @@ fn after_parameters(src: &[u8], state: &mut Parser, mut head: Head, reply: Reply
     }
 }
 
-pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply) -> Step {
+pub(super) fn resume(src: Input<'_>, state: &mut Parser, phase: Phase, reply: Reply) -> Step {
     match phase {
         Phase::Types(head) => after_types(src, state, head, reply),
         Phase::Modifiers(lead, pos) => match reply {
@@ -424,7 +430,9 @@ pub(super) fn resume(src: &[u8], state: &mut Parser, phase: Phase, reply: Reply)
 
 #[cfg(test)]
 mod tests {
-    use super::super::{Step, enter, probe_incremental, resume, suspend_declaration};
+    use super::super::{
+        Step, enter_plain as enter, probe_incremental, resume_plain as resume, suspend_declaration,
+    };
     use crate::full::{Context, Kind, Parser, Request, StageError, Value};
     use crate::{DelimitedRule, Goal, LexError, Mode, NodeRule, ParseError, Rule, TokenKind};
 
