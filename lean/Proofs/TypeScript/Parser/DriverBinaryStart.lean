@@ -29,7 +29,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (l : Le
     (fun _ _ result => (post_level l).mpr result)
   rw [run_level l q.depth.val on, Full.operatorReply]
   apply Delivers.call (Nat.lt_succ_self _)
-    (ih s child (.Node l.operand) (l.scope ctx) rfl mode rfl h)
+    (ih s child (.Node l.operand) (l.scope ctx) rfl mode (by cases l <;> rfl) h)
   intro r t answer
   have post := (post_operand (src := specSource src) (d := q.depth.val) (pos := q.pos.val)
     (ctx := l.scope ctx) l) answer

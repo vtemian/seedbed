@@ -33,7 +33,7 @@ theorem rest_spec (src : Slice U8) (s t : full.Parser) (f : Flavor) (head : full
     rw [Full.templateRest_succ progress le fuel]
     let q : full.Request := ⟨spans.items.span.stop, spans.depth, spans.context⟩
     apply Delivers.call (Nat.lt_succ_of_le hd.le)
-      (ih t q (.Node f.spanRule) ctx hd mode hc ext.2.1)
+      (ih t q (.Node f.spanRule) ctx hd mode (by cases f <;> exact hc) ext.2.1)
     intro r u stage
     have post := (post_span (src := specSource src) (d := spans.depth.val)
       (pos := spans.items.span.stop.val) (ctx := ctx) f).mp stage

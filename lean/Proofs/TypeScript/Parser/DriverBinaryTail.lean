@@ -75,7 +75,7 @@ theorem tail_spec (src : Slice U8) (s t : full.Parser) (head : Head)
           have mode' := mode.trans (congrArg specMode more.1.symm)
           simp only [operand_eq, Std.bind_ok, WP.spec_ok]
           apply Delivers.call (Nat.lt_succ_of_le hd.le)
-            (ih u q (.Node head.level.operand) ctx hd mode' rfl more.2.1)
+            (ih u q (.Node head.level.operand) ctx hd mode' (by cases head.level <;> rfl) more.2.1)
           intro result out stage
           have child := (post_operand (src := specSource src) (ctx := ctx)
             (d := head.depth.val) (pos := operator.span.stop.val) head.level) stage

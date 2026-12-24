@@ -67,7 +67,7 @@ theorem after_type_spec (src : Slice U8) (s t : full.Parser) (head : Head)
           have mode' := mode.trans (congrArg specMode more.1.symm)
           rw [WP.spec_ok]
           apply Delivers.call (Nat.lt_succ_of_le hd.le)
-            (ih u q (.Node (afterRule level)) ctx hd mode' rfl more.2.1)
+            (ih u q (.Node (afterRule level)) ctx hd mode' (by cases level <;> rfl) more.2.1)
           intro result out stage
           have child := (post_after level (src := specSource src) (ctx := ctx)
             (d := head.depth.val) (pos := operator.span.stop.val)) stage

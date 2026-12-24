@@ -162,7 +162,7 @@ theorem literal_spec (src : Slice U8) (s : full.Parser) (q : full.Request) (f : 
       let child := { q with pos := left.span.stop }
       simp only [items_rule_eq, Std.bind_ok, WP.spec_ok]
       apply Delivers.call (Nat.lt_succ_self _)
-        (ih t child (.Items (itemsRule f)) ctx rfl hm hc hv)
+        (ih t child (.Items (itemsRule f)) ctx rfl hm (by cases f <;> exact hc) hv)
       intro reply u post
       rw [resume]
       exact after_elements_spec src s t u q f ctx left (specToken first).precedingLineBreak

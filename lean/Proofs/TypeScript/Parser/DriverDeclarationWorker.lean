@@ -34,7 +34,7 @@ private theorem attempt_spec (hm : ctx.mode = specMode s.mode)
     have mode : childCtx.mode = specMode s.mode := by cases p <;> exact hm
     simp only [attempt, target_eq, hc, scope_eq, Std.bind_ok, WP.spec_ok]
     apply Delivers.call (Nat.lt_succ_self _)
-      (ih s q (.Node p.rule) childCtx rfl mode rfl h)
+      (ih s q (.Node p.rule) childCtx rfl mode (by cases p <;> rfl) h)
     intro r t answer
     have result := (post_node p.rule (by cases p <;> rfl)).mp answer
     rw [child_eq] at result
