@@ -147,12 +147,20 @@ separate. As Rust checks land, register each implementation and add matching
 fixtures to `checks/cases.tsv`. The unfiltered Rust comparison requires a pair
 per registered alternative and mode.
 
-Use `make ts-checks ONLY=enum` for the full parser's private enum member check.
+The full Rust parser runs 25 checks in `Full.JoinedCheck.active`. Use
+`make ts-checks ONLY=enum`, `ONLY=operator`, `ONLY=tuple`, `ONLY=index`,
+`ONLY=angle` or `ONLY=jsx` to select fixtures. The initial and full parsers
+each need a separate pair for duplicate JSX attributes. The full parser also
+checks empty initializers, comma expressions and the two module angle restrictions.
+
 With no filter, compare every full file against both Lean's complete list of
 checks and the subset enabled in Rust. Keep the original priorities when
-filtering. For example, `enum_member_check.private_name` has priority 328
-even when it is the only enabled check. The initial JSX fixtures use the
-initial parser and its separate check.
+filtering. For example, `enum_member_check.private_name` has priority 328.
+Compare all candidates at each visit before choosing a winner. For
+`type X={[k,]:T}` the trailing comma has the lower priority number, but the
+untyped parameter wins because it starts earlier. These 25 checks are
+independent of the current regex diagnostic. The probe repeats their results
+for each regex context when comparing with the complete Lean traversal.
 
 `make ts-limits ONLY=jsx` tests both sides of the JSX nesting limit. Each row of
 `limits/cases.tsv` names a pair of valid programs with N and N + 1 nested occurrences of
@@ -458,6 +466,15 @@ The extra `limit` bounds the number of enclosing nodes on the traversal stack.
 An exhausted stack returns `Error::Capacity`. A violation carries the priority
 and UTF-8 byte range. Success returns the same source file.
 `full_check_read_spec` uses `Full.parseCheckedActive` with the enabled checks.
+
+Use the original source bytes with `full::checked::run` and `Suite::new`.
+The file stores spans into that input. The `read` entry keeps them together.
+`Suite::candidates` collects operator, tuple and index signature issues plus
+at most one enum, JSX or angle issue at each node. `merge_local` compares
+them with the current minimum in registry order. The stack limit applies
+only to the traversal path. Looking for duplicate names in a long JSX
+attribute list or examining rest elements in nested tuples can take
+quadratic time.
 
 The field order comes from Lean. Run `make ts-generate` after changing the
 layout or the correspondence in `tools/typescript/check_layouts/variants.map`.
