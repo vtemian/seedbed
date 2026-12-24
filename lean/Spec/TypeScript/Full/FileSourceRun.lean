@@ -36,6 +36,10 @@ theorem sourceBody_selection (ok : parseFile src kind = .ok f) :
     (sourceBody.run kind src = some ⟨"reparsed", by decide⟩ ↔ needsReparse f.first = true) ∧
     (sourceBody.run kind src = some ⟨"single", by decide⟩ ↔ needsReparse f.first = false) := by
   rw [sourceBody_run ok]
-  cases needsReparse f.first <;> decide
+  cases needsReparse f.first <;> simp [sourceChoice]
+  · exact ⟨fun h => (by decide : "single" ≠ "reparsed")
+      (congrArg Subtype.val (Option.some.inj h)), rfl⟩
+  · exact ⟨rfl, fun h => (by decide : "reparsed" ≠ "single")
+      (congrArg Subtype.val (Option.some.inj h))⟩
 
 end Spec.TypeScript.Full
