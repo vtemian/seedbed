@@ -14,6 +14,7 @@ pub mod InferAgreement
 pub mod InferBoundResult
 pub mod InferProduction
 pub mod InferResult
+pub mod InferSite
 pub mod PostfixProduction
 pub mod OperandProduction
 pub mod OperandResult

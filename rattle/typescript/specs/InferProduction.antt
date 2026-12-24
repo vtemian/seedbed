@@ -17,7 +17,7 @@ Execution mode a b r = (d : Infer mode a b r) × Children (InferCalls d)
 abbrev pub Name : Parser → Parser → Step → Type 0
 Name p q r = EntityHead true 1003 p q r × ((r ≡ Ok tt) ↔ ts.Name p.generator p.in_async p.token.kind)
 
-identify : {a p q : Parser} {r : Step} → Skip a p → EntityHead true 1003 p q r → Name p q r
+pub identify : {a p q : Parser} {r : Step} → Skip a p → EntityHead true 1003 p q r → Name p q r
 identify {a} {p} {r = Ok _} s d =
     let k : ¬ (p.token.kind ≡ 1) = grind only (d.0) in
     (d, grind only (k, after {a = a} s, (d.1 k refl).0))

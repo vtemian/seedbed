@@ -1,0 +1,103 @@
+from RattleGenerated.Prelude use ℕ, Bool, true, Ok, Err, refl, ◌↔◌, ◌≡◌
+from Rattle.seedbed_typescript.types use parser-Parser as Parser, parser-Diagnostic as Diagnostic
+from Rattle.seedbed_typescript.specs.Grammar use Step, Skip, mark, close
+from Rattle.seedbed_typescript.specs.ModuleBindings use EntityHead
+from Rattle.seedbed_typescript.specs.TerminalDecision use Expected, expect
+from Rattle.seedbed_typescript.specs.TerminalProof use entity-head
+from Rattle.seedbed_typescript.specs.DepthRoom use Ready
+from Rattle.seedbed_typescript.specs.FrameDriver use after
+from Rattle.seedbed_typescript.specs.TerminalDriver use bind
+from Rattle.seedbed_typescript.specs.EntityDriver use head
+from Rattle.seedbed_typescript.specs.ProductionLaw use Rule, Determined, Replay, Verified, Answer, actual
+from Rattle.seedbed_typescript.specs.InferProduction use Parameter, missing, rejected, named, identify
+use Rattle.seedbed_typescript.specs.InferAgreement as constraint
+use Rattle.seedbed_typescript.specs.InferBoundResult as bound
+use Rattle.seedbed_typescript.specs.InferResult as caller
+use Rattle.seedbed_typescript.specs.CompilerLookahead as ts
+
+pub data Execution (cap : ℕ) (mode : Bool) (p : Parser) : Parser → Step → Type 0 where
+    bad-name : {b : Parser} {e : Diagnostic} → EntityHead true 1003 p b (Err e) → Execution cap mode p b (Err e)
+    bad-bound : {q b : Parser} {e : Diagnostic} → EntityHead true 1003 p q (Ok tt) →
+        constraint.Bound cap mode q b (Err e) → Execution cap mode p b (Err e)
+    built : {q x y : Parser} → EntityHead true 1003 p q (Ok tt) → constraint.Bound cap mode q x (Ok tt) →
+        y ≡ close (mark p) 169 x → Execution cap mode p y (Ok tt)
+
+pub forward : {cap : ℕ} {mode : Bool} {a p b : Parser} {r : Step} →
+    Skip a p → Execution cap mode p b r → Parameter cap mode p b r
+forward {cap} {a = a} s (bad-name d) = missing (identify cap {a = a} s d)
+forward {cap} {a = a} s (bad-bound d u) = rejected (identify cap {a = a} s d) (bound.result u)
+forward {cap} {a = a} s (built d u eq) = named (identify cap {a = a} s d) (bound.result u) eq
+
+pub reverse : {cap : ℕ} {mode : Bool} {p b : Parser} {r : Step} →
+    Parameter cap mode p b r → Execution cap mode p b r
+reverse (missing d) = bad-name d.0
+reverse {cap} (rejected d u) = bad-bound d.0 ((constraint.agreement cap).1 u.0.0)
+reverse {cap} (named d u eq) = built d.0 ((constraint.agreement cap).1 u.0.0) eq
+
+pub agreement : {cap : ℕ} {mode : Bool} {a p b : Parser} {r : Step} → Skip a p →
+    (Execution cap mode p b r ↔ Parameter cap mode p b r)
+agreement {a = a} s = (forward {a = a} s, reverse)
+
+abbrev pub Spec : Bool → Parser → Rule
+Spec mode p cap = Parameter cap mode p
+
+unique : (mode : Bool) (p : Parser) → Determined (Spec mode p)
+unique _ p _ b _ (missing n) c _ (missing m) = entity-head true 1003 p b c _ _ n.0 m.0
+unique _ p _ b _ (missing n) _ _ (rejected {q} m _) =
+    absurd (grind only ((entity-head true 1003 p b q _ _ n.0 m.0).1))
+unique _ p _ b _ (missing n) _ _ (named {q} m _ _) =
+    absurd (grind only ((entity-head true 1003 p b q _ _ n.0 m.0).1))
+unique _ p _ _ _ (rejected {q} n _) c _ (missing m) =
+    absurd (grind only ((entity-head true 1003 p q c _ _ n.0 m.0).1))
+unique _ p _ _ _ (named {q} n _ _) c _ (missing m) =
+    absurd (grind only ((entity-head true 1003 p q c _ _ n.0 m.0).1))
+unique _ p _ _ _ (rejected {q} n d) c s (rejected {q = x} m u) =
+    d.0.1 c s (rw (entity-head true 1003 p q x _ _ n.0 m.0).0 u.0.0)
+unique _ p _ _ _ (rejected {q} n d) _ _ (named {q = x} {x = y} m u _) =
+    absurd (grind only ((d.0.1 y (Ok tt) (rw (entity-head true 1003 p q x _ _ n.0 m.0).0 u.0.0)).1))
+unique _ p _ _ _ (named {q} n d _) c s (rejected {q = x} m u) =
+    absurd (grind only ((d.0.1 c s (rw (entity-head true 1003 p q x _ _ n.0 m.0).0 u.0.0)).1))
+unique _ p _ _ _ (named {q} n d eq) _ _ (named {q = x} {x = y} m u end) =
+    let same = (d.0.1 y (Ok tt) (rw (entity-head true 1003 p q x _ _ n.0 m.0).0 u.0.0)).0 in
+    (grind only (same, eq, end), refl)
+
+move : (mode : Bool) (p : Parser) → Replay (Spec mode p)
+move _ _ _ _ _ _ (missing n) _ _ = missing n
+move _ _ _ hi _ _ (rejected n d) clear le =
+    rejected n (bound.result ((constraint.agreement hi).1 ((d.1 clear).0 hi le).0))
+move _ _ _ hi _ _ (named n d eq) clear le =
+    named n (bound.result ((constraint.agreement hi).1 ((d.1 clear).0 hi le).0)) eq
+
+following : {cap : ℕ} {mode : Bool} {a p q : Parser} → Skip a p → EntityHead true 1003 p q (Ok tt) →
+    Answer (bound.Spec mode q) cap → Answer (Spec mode p) cap
+following {cap} {a = a} s n (b, Err e, d, clear) =
+    (b, Err e, rejected (identify cap {a = a} s n) (bound.result ((constraint.agreement cap).1 d)), clear)
+following {cap} {a = a} {p} s n (x, Ok _, d, _) =
+    (close (mark p) ts.type_inferParam x, Ok tt,
+        named (identify cap {a = a} s n) (bound.result ((constraint.agreement cap).1 d)) refl, tt)
+
+pub answer : (mode : Bool) (a p : Parser) (cap : ℕ) → Skip a p → Ready cap 0 p → Answer (Spec mode p) cap
+answer mode a p cap s cur =
+    bind p (EntityHead true 1003) (head cap true 1003 p (grind) cur.0)
+        (λ b e n done. (b, Err e, missing (identify cap {a = a} s n), done.2))
+        (λ q n done. following {a = a} s n (bound.answer mode q cap (after p q cur done (grind))))
+
+abbrev pub Result : ℕ → Bool → Parser → Parser → Step → Type 0
+Result cap mode p y r = Verified (Spec mode p) cap y r (Ready cap 0 p)
+
+pub result : {cap : ℕ} {mode : Bool} {a p y : Parser} {r : Step} →
+    Skip a p → Parameter cap mode p y r → Result cap mode p y r
+result {cap} {mode} {a} {p} s d =
+    actual (Spec mode p) (unique mode p) (move mode p) d (answer mode a p cap s)
+
+abbrev pub Observed : ℕ → Bool → Parser → Parser → Step → Type 0
+Observed cap mode a b r =
+    (p y : Parser) × Expected ts.type_infer a p (Ok tt) × Result cap mode p y r ×
+        b ≡ elim r [ | Ok _ ↦ close (mark a) ts.type_inferNode y | Err _ ↦ y ]
+
+pub observe : {cap : ℕ} {mode : Bool} {a b : Parser} {r : Step} →
+    caller.Result cap mode a b r → Observed cap mode a b r
+observe {a = a} d =
+    let v = d.0.0.0 in
+    let s = ((expect {k = 140} {a = a} {b = v.0} {r = Ok tt}).1 v.2).1 in
+    (v.0, v.1, v.2, result {a = a} s v.3, v.4)
