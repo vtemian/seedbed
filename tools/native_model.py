@@ -8883,7 +8883,8 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "Guarded", "Edges", "Opening", "NamedExpr", "ArgumentInput", "ArgumentItem", "BuildNode", "UnaryPlans", "Unary", "Power", "Augassign",
                "SimpleKeyword", "PassNode", "SingleLine", "StatementEntry", "StatementItems", "Gathered", "OneBatch", "BatchChoice",
                "StatementList", "SimpleReady", "ParameterReady", "PatternReady", "CompoundReady", "WholeStatements", "BatchEntry", "BatchStream", "StreamFile", "WholeFile", "PrefixFlags", "MixedStep", "CheckTests", "ConversionName", "ConversionStep", "CheckLoop", "MixedLoop", "ConversionLoop", "DigitScan", "DigitStep", "DigitLoop", "RangeTest", "HexLoop", "CloseLoop", "EscapeStep", "EscapeScan", "StringEscapes", "NestSteps", "EscapeLoop", "StreamLoop", "CheckChain", "FutureLetters", "FutureWords", "TreeViews",
-        "TreeReads", "AliasLoop", "FutureScan", "Blocks", "Series", "Branch",
+        "TreeReads", "IdLoop", "AliasLoop", "FutureScan", "ComplexValue", "MarkOps", "MarkCount",
+    "VisitOps", "MarkScan", "ComplexParts", "Blocks", "Series", "Branch",
                "ElseBlock", "TryTail", "HandlerBody", "HandlerStart", "HandlerTypes", "HandlerName",
                "HandlerChoice", "GatherLoop", "TryStatement", "Decorators",
                "KeywordArgument", "KeywordLoop", "KeywordGather", "KeywordTail", "KeywordChoice",
@@ -9251,6 +9252,10 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     native_check.alias_checks(target, paths)
     native_check.future_step(target, paths)
     native_check.future_scan(target, paths)
+    native_check.complex_values(target, paths)
+    native_check.mark_steps(target, paths)
+    native_check.visit_steps(target, paths)
+    native_check.mark_loops(target, paths)
     native_file.pass_tree(target, paths, pattern_signature("parse_file"), MEMO_ARGS[:-1])
     native_file.pass_parse(target, paths)
     native_file.batch_parse(target, paths)

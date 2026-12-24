@@ -1,0 +1,463 @@
+from Prim.Native.Nat use ℕ, ◌+◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result as Returned, Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Base.Data use Bool-coded, Prod-coded
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some, PUnit,
+    Nat-Ltᵖ, Nat-dec_lt, Unit-unit
+from ml.Aeneas.Std.Alloc.Vec.Root use Vec-len
+from ml.SeedbedPython.FunsPart001 use closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart023 use check-complex-keys, check-complex-keys-loop, check-complex-value, kind_at_index,
+    mark-list, mark-module, mark-optional, mark-statement, mark_branches, mark_case, mark_handler, seedbed_python-check-mark as mark,
+    visit_kind, visit_marked, visit_pattern
+from ml.SeedbedPython.FunsPart024 use check-complex-keys-loop-eq_def
+from ml.SeedbedPython.Types use seedbed_python-tree-Node as Node, seedbed_python-tree-Node-coded as node_code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.IdLoop as loops
+from Rattle.seedbed_python.specs.Arena use vector_size
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.CheckLoop use Verdict, unit, verdict
+from Rattle.seedbed_python.specs.ComplexValue use ComplexAt
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use Tree, code
+from Rattle.seedbed_python.specs.Items use vector_item
+from Rattle.seedbed_python.specs.MarkOps use Marks, Marked, Listed, Op, Optional, bools, give, marks_code
+from Rattle.seedbed_python.specs.Results use Returns
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count
+from Rattle.seedbed_python.specs.Trace use Run
+from RattleOwnership.References use RefValue
+from RattleGenerated.Prelude use List, [], ◌∷◌, Bool, Option, Some, None, Ok, ◌⊎◌, inl, inr
+from native.Decide use dec_lt
+from native.List use get_elem?, get_elem?-eq-none
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Shown : Type 0
+Shown = rt.tree-Tree
+
+abbrev shown : Tree → Shown
+shown = project.tree-Tree
+
+abbrev Lists : Type 0
+Lists = List rt.tree-NodeList
+
+abbrev pub Sequence : Shown → Lists → List Bool → List Bool → Type 0
+Sequence arena [] old new = new ≡ old
+Sequence arena (x ∷ []) old new = Listed arena x old new
+Sequence arena (x ∷ (y ∷ ys)) old new = (mid : List Bool) × Listed arena x old mid × Sequence arena (y ∷ ys) mid new
+
+abbrev follow : Op → (Marks → Op) → Op
+follow = bind ⦃cα = marks_code⦄ ⦃cβ = marks_code⦄
+
+abbrev run : Tree → List model.NodeList → Marks → Op
+run t [] m = give m
+run t (x ∷ []) m = mark-list t m x
+run t (x ∷ (y ∷ ys)) m = follow (mark-list t m x) (run t (y ∷ ys))
+
+abbrev lists : List model.NodeList → Lists
+lists [] = []
+lists (x ∷ xs) = project.tree-NodeList x ∷ lists xs
+
+sequence : (t : Tree) (xs : List model.NodeList) (old new : List Bool) (m : Marks) →
+    Sequence (shown t) (lists xs) old new → old ≡ bools m → Returns marks_code bools (run t xs m) new
+sequence t [] old new m h same = (m, refl, h ∙ same)
+sequence t (x ∷ []) old new m h same = h t m x refl same refl
+sequence t (x ∷ (y ∷ ys)) old new m h same =
+    let a = h.1 t m x refl same refl in
+    let b = sequence t (y ∷ ys) h.0 new a.0 h.2 a.2 in
+    (b.0, advance marks_code marks_code _ a.0 (run t (y ∷ ys)) a.1 ∙ b.1, b.2)
+
+abbrev pub stmt_lists : rt.tree-Stmt → Lists
+stmt_lists (rt.tree-Stmt.FunctionDef _ _ x0 _ _ _ _) = x0 ∷ []
+stmt_lists (rt.tree-Stmt.AsyncFunctionDef _ _ x0 _ _ _ _) = x0 ∷ []
+stmt_lists (rt.tree-Stmt.ClassDef _ _ _ x0 _ _) = x0 ∷ []
+stmt_lists (rt.tree-Stmt.For _ _ x0 x1 _) = x0 ∷ x1 ∷ []
+stmt_lists (rt.tree-Stmt.AsyncFor _ _ x0 x1 _) = x0 ∷ x1 ∷ []
+stmt_lists (rt.tree-Stmt.While _ x0 x1) = x0 ∷ x1 ∷ []
+stmt_lists (rt.tree-Stmt.If _ x0 x1) = x0 ∷ x1 ∷ []
+stmt_lists (rt.tree-Stmt.With _ x0 _) = x0 ∷ []
+stmt_lists (rt.tree-Stmt.AsyncWith _ x0 _) = x0 ∷ []
+stmt_lists (rt.tree-Stmt.Match _ x0) = x0 ∷ []
+stmt_lists (rt.tree-Stmt.Try x0 x1 x2 x3) = x0 ∷ x1 ∷ x2 ∷ x3 ∷ []
+stmt_lists (rt.tree-Stmt.TryStar x0 x1 x2 x3) = x0 ∷ x1 ∷ x2 ∷ x3 ∷ []
+stmt_lists _ = []
+
+abbrev stmt_work : model.seedbed_python-tree-Stmt → List model.NodeList
+stmt_work (model.Stmt-function_def-con _ _ x0 _ _ _ _) = x0 ∷ []
+stmt_work (model.Stmt-async_function_def-con _ _ x0 _ _ _ _) = x0 ∷ []
+stmt_work (model.Stmt-class_def-con _ _ _ x0 _ _) = x0 ∷ []
+stmt_work (model.Stmt-for-con _ _ x0 x1 _) = x0 ∷ x1 ∷ []
+stmt_work (model.Stmt-async_for-con _ _ x0 x1 _) = x0 ∷ x1 ∷ []
+stmt_work (model.Stmt-while-con _ x0 x1) = x0 ∷ x1 ∷ []
+stmt_work (model.Stmt-if-con _ x0 x1) = x0 ∷ x1 ∷ []
+stmt_work (model.Stmt-with-con _ x0 _) = x0 ∷ []
+stmt_work (model.Stmt-async_with-con _ x0 _) = x0 ∷ []
+stmt_work (model.Stmt-match-con _ x0) = x0 ∷ []
+stmt_work (model.Stmt-try-con x0 x1 x2 x3) = x0 ∷ x1 ∷ x2 ∷ x3 ∷ []
+stmt_work (model.Stmt-try_star-con x0 x1 x2 x3) = x0 ∷ x1 ∷ x2 ∷ x3 ∷ []
+stmt_work _ = []
+
+stmt_same : (s : model.seedbed_python-tree-Stmt) → stmt_lists (project.tree-Stmt s) ≡ lists (stmt_work s)
+stmt_same (model.Stmt-function_def-con _ _ _ _ _ _ _) = refl
+stmt_same (model.Stmt-async_function_def-con _ _ _ _ _ _ _) = refl
+stmt_same (model.Stmt-class_def-con _ _ _ _ _ _) = refl
+stmt_same (model.Stmt-for-con _ _ _ _ _) = refl
+stmt_same (model.Stmt-async_for-con _ _ _ _ _) = refl
+stmt_same (model.Stmt-while-con _ _ _) = refl
+stmt_same (model.Stmt-if-con _ _ _) = refl
+stmt_same (model.Stmt-with-con _ _ _) = refl
+stmt_same (model.Stmt-async_with-con _ _ _) = refl
+stmt_same (model.Stmt-match-con _ _) = refl
+stmt_same (model.Stmt-try-con _ _ _ _) = refl
+stmt_same (model.Stmt-try_star-con _ _ _ _) = refl
+stmt_same _ = refl
+
+stmt_run : (t : Tree) (m : Marks) (s : model.seedbed_python-tree-Stmt) → mark-statement t m s ≡ run t (stmt_work s) m
+stmt_run t m (model.Stmt-function_def-con _ _ _ _ _ _ _) = refl
+stmt_run t m (model.Stmt-async_function_def-con _ _ _ _ _ _ _) = refl
+stmt_run t m (model.Stmt-class_def-con _ _ _ _ _ _) = refl
+stmt_run t m (model.Stmt-for-con _ _ _ _ _) = refl
+stmt_run t m (model.Stmt-async_for-con _ _ _ _ _) = refl
+stmt_run t m (model.Stmt-while-con _ _ _) = refl
+stmt_run t m (model.Stmt-if-con _ _ _) = refl
+stmt_run t m (model.Stmt-with-con _ _ _) = refl
+stmt_run t m (model.Stmt-async_with-con _ _ _) = refl
+stmt_run t m (model.Stmt-match-con _ _) = refl
+stmt_run t m (model.Stmt-try-con _ _ _ _) = refl
+stmt_run t m (model.Stmt-try_star-con _ _ _ _) = refl
+stmt_run t m _ = refl
+
+abbrev pub Statement : Shown → rt.tree-Stmt → List Bool → List Bool → Type 0
+Statement arena stmt old new = (t : Tree) (m : Marks) (s : model.seedbed_python-tree-Stmt) → arena ≡ shown t →
+    old ≡ bools m → stmt ≡ project.tree-Stmt s → Returns marks_code bools (mark-statement t m s) new
+
+pub visit_statement_model : (arena : Shown) (stmt : rt.tree-Stmt) (old new : List Bool) →
+    (form : rt.tree-Stmt) × (stmt ≡ form) × Sequence arena (stmt_lists form) old new → Statement arena stmt old new
+visit_statement_model arena stmt old new h t m s same text at =
+    let xs = ap stmt_lists (sym h.1 ∙ at) ∙ stmt_same s in
+    let r = sequence t (stmt_work s) old new m (subst (λ P. P) (λ i. Sequence (same i) (xs i) old new) h.2) text in
+    (r.0, stmt_run t m s ∙ r.1, r.2)
+
+abbrev pub mod_lists : rt.tree-Mod → Lists
+mod_lists (rt.tree-Mod.Module body _) = body ∷ []
+mod_lists (rt.tree-Mod.Interactive body) = body ∷ []
+mod_lists _ = []
+
+abbrev mod_work : model.seedbed_python-tree-Mod → List model.NodeList
+mod_work (model.Mod-module-con body _) = body ∷ []
+mod_work (model.Mod-interactive-con body) = body ∷ []
+mod_work _ = []
+
+mod_same : (s : model.seedbed_python-tree-Mod) → mod_lists (project.tree-Mod s) ≡ lists (mod_work s)
+mod_same (model.Mod-module-con _ _) = refl
+mod_same (model.Mod-interactive-con _) = refl
+mod_same _ = refl
+
+mod_run : (t : Tree) (m : Marks) (s : model.seedbed_python-tree-Mod) → mark-module t m s ≡ run t (mod_work s) m
+mod_run t m (model.Mod-module-con _ _) = refl
+mod_run t m (model.Mod-interactive-con _) = refl
+mod_run t m _ = refl
+
+abbrev pub Module : Shown → rt.tree-Mod → List Bool → List Bool → Type 0
+Module arena mod' old new = (t : Tree) (m : Marks) (s : model.seedbed_python-tree-Mod) → arena ≡ shown t →
+    old ≡ bools m → mod' ≡ project.tree-Mod s → Returns marks_code bools (mark-module t m s) new
+
+pub visit_module_model : (arena : Shown) (mod' : rt.tree-Mod) (old new : List Bool) →
+    (form : rt.tree-Mod) × (mod' ≡ form) × Sequence arena (mod_lists form) old new → Module arena mod' old new
+visit_module_model arena mod' old new h t m s same text at =
+    let xs = ap mod_lists (sym h.1 ∙ at) ∙ mod_same s in
+    let r = sequence t (mod_work s) old new m (subst (λ P. P) (λ i. Sequence (same i) (xs i) old new) h.2) text in
+    (r.0, mod_run t m s ∙ r.1, r.2)
+
+abbrev pub Branches : Shown → rt.tree-NodeList → rt.tree-NodeList → List Bool → List Bool → Type 0
+Branches arena body orelse old new = ((t : Tree) (m : Marks) (b o : model.NodeList) → arena ≡ shown t →
+    old ≡ bools m → body ≡ project.tree-NodeList b → orelse ≡ project.tree-NodeList o →
+    Returns marks_code bools (mark_branches t m b o) new) × Sequence arena (body ∷ (orelse ∷ [])) old new
+
+pub visit_branches_model : (arena : Shown) (body orelse : rt.tree-NodeList) (old new : List Bool) →
+    Sequence arena (body ∷ (orelse ∷ [])) old new → Branches arena body orelse old new
+visit_branches_model arena body orelse old new h = ((λ t m b o same text one two.
+    sequence t (b ∷ (o ∷ [])) old new m
+        (subst (λ P. P) (λ i. Sequence (same i) (one i ∷ (two i ∷ [])) old new) h) text), h)
+
+abbrev pub Case : Shown → rt.tree-MatchCase → List Bool → List Bool → Type 0
+Case arena case' old new = (t : Tree) (m : Marks) (s : model.MatchCase) → arena ≡ shown t → old ≡ bools m →
+    case' ≡ project.tree-MatchCase s → Returns marks_code bools (mark_case t m s) new
+
+pub visit_case_model : (arena : Shown) (case' : rt.tree-MatchCase) (old new : List Bool) → (mid : List Bool) ×
+    Marked old case'.«pattern» mid × Listed arena case'.body mid new → Case arena case' old new
+visit_case_model arena case' old new h t m s same text at =
+    let a = h.1 m s.pattern' text (λ i. (at i).«pattern») in
+    let b = h.2 t a.0 s.body same a.2 (λ i. (at i).body) in
+    (b.0, advance marks_code marks_code _ a.0 (λ n. mark-list t n s.body) a.1 ∙ b.1, b.2)
+
+abbrev handler_body : rt.tree-ExceptHandler → rt.tree-NodeList
+handler_body (rt.tree-ExceptHandler.ExceptHandler _ _ body) = body
+
+abbrev pub Handler : Shown → rt.tree-ExceptHandler → List Bool → List Bool → Type 0
+Handler arena handler old new = (t : Tree) (m : Marks) (s : model.ExceptHandler) → arena ≡ shown t → old ≡ bools m →
+    handler ≡ project.tree-ExceptHandler s → Returns marks_code bools (mark_handler t m s) new
+
+pub visit_handler_model : (arena : Shown) (handler : rt.tree-ExceptHandler) (old new : List Bool) →
+    (a : Option rt.tree-NodeId) × (b : Option rt.text-TextRange) × (body : rt.tree-NodeList) ×
+    (handler ≡ rt.tree-ExceptHandler.ExceptHandler a b body) × Listed arena body old new → Handler arena handler old new
+visit_handler_model arena handler old new h t m s same text at =
+    h.4 t m s.a'' same text (ap handler_body (sym h.3 ∙ at))
+
+abbrev pub WalkKeys : List ℕ → Shown → rt.tree-NodeList → ℕ → Type 0
+WalkKeys = loops.Walk check-complex-value check-complex-keys-loop
+
+abbrev pub Keys : List ℕ → Shown → rt.tree-NodeList → Verdict → Type 0
+Keys = loops.Finished check-complex-value check-complex-keys-loop
+
+pub begin_keys : (xs : List ℕ) (arena : Shown) (list : rt.tree-NodeList) → WalkKeys xs arena list 0
+begin_keys = loops.begin check-complex-value check-complex-keys-loop
+
+pub more_keys : (xs : List ℕ) (arena : Shown) (list : rt.tree-NodeList) (k m : ℕ) (v : Option rt.tree-NodeId) →
+    WalkKeys xs arena list k → loops.Current check-complex-value check-complex-keys-loop xs arena list k v (Ok tt) →
+    m ≡ k + 1 → WalkKeys xs arena list m
+more_keys = loops.more check-complex-value check-complex-keys-loop check-complex-keys-loop-eq_def
+
+pub end_keys : (xs : List ℕ) (arena : Shown) (list : rt.tree-NodeList) (out : Verdict) (k : ℕ) →
+    WalkKeys xs arena list k → loops.Ending check-complex-value check-complex-keys-loop xs arena list k out →
+    Keys xs arena list out
+end_keys = loops.finish check-complex-value check-complex-keys-loop check-complex-keys-loop-eq_def
+
+abbrev Pair : Type 0
+Pair = Returned (PUnit {0}) model.ParseError × Marks
+
+abbrev pub pair : Coded Pair
+pair = Prod-coded (Returned (PUnit {0}) model.ParseError) ⦃cα = code unit⦄ Marks ⦃cβ = marks_code⦄
+
+abbrev pub both_shown : Pair → Verdict × List Bool
+both_shown p = (verdict p.0, bools p.1)
+
+abbrev pub Both : Type 0
+Both = Run pair
+
+abbrev pub deliver : Pair → Both
+deliver = returned ⦃cα = pair⦄
+
+abbrev Step : Both → Verdict → List Bool → Type 0
+Step op out new = Returns pair both_shown op (out, new)
+
+abbrev after : Op → Both
+after op = bind ⦃cα = marks_code⦄ ⦃cβ = pair⦄ op (λ n. deliver (success Unit-unit, n))
+
+quiet_after : (op : Op) (out : Verdict) (new : List Bool) → Returns marks_code bools op new → out ≡ Ok tt →
+    Step (after op) out new
+quiet_after op out new r fine = ((success Unit-unit, r.0),
+    advance marks_code pair _ r.0 (λ n. deliver (success Unit-unit, n)) r.1, λ i. (fine i, r.2 i))
+
+abbrev pub PatternWork : List ℕ → Shown → rt.tree-Pattern → List Bool → List Bool → Verdict → Type 0
+PatternWork xs arena (rt.tree-Pattern.MatchValue v) old new out = ComplexAt xs arena v out × (new ≡ old)
+PatternWork xs arena (rt.tree-Pattern.MatchMapping keys values _) old new out =
+    Listed arena values old new × Keys xs arena keys out
+PatternWork xs arena (rt.tree-Pattern.MatchClass _ values _ named) old new out =
+    (mid : List Bool) × Listed arena values old mid × Listed arena named mid new × (out ≡ Ok tt)
+PatternWork xs arena (rt.tree-Pattern.MatchSequence values) old new out = Listed arena values old new × (out ≡ Ok tt)
+PatternWork xs arena (rt.tree-Pattern.MatchOr values) old new out = Listed arena values old new × (out ≡ Ok tt)
+PatternWork xs arena (rt.tree-Pattern.MatchAs inner _) old new out = Optional old inner new × (out ≡ Ok tt)
+PatternWork xs arena _ old new out = (new ≡ old) × (out ≡ Ok tt)
+
+pattern_step : (src : Bytes) (t : Tree) (m : Marks) (p : model.Pattern) (xs : List ℕ) (arena : Shown)
+    (old new : List Bool) (out : Verdict) → xs ≡ source src → arena ≡ shown t → old ≡ bools m →
+    PatternWork xs arena (project.tree-Pattern p) old new out → Step (visit_pattern src t m p) out new
+pattern_step src t m (model.Pattern-match_value-con v) xs arena old new out text same now h =
+    let r = h.0 src t v text same refl in
+    ((r.0, m), advance (code unit) pair _ r.0 (λ r. deliver (r, m)) r.1, λ i. (r.2 i, (h.1 ∙ now) i))
+pattern_step src t m (model.Pattern-match_mapping-con keys values _) xs arena old new out text same now h =
+    let a = h.0 t m values same now refl in
+    let r = h.1 src t keys text same refl in
+    ((r.0, a.0), advance marks_code pair _ a.0
+        (λ n. bind ⦃cα = code unit⦄ ⦃cβ = pair⦄ (check-complex-keys src t keys) (λ r. deliver (r, n))) a.1 ∙
+        advance (code unit) pair _ r.0 (λ r. deliver (r, a.0)) r.1, λ i. (r.2 i, a.2 i))
+pattern_step src t m (model.Pattern-match_class-con _ values _ named) xs arena old new out text same now h =
+    let a = h.1 t m values same now refl in
+    let r = quiet_after (mark-list t a.0 named) out new (h.2 t a.0 named same a.2 refl) h.3 in
+    (r.0, advance marks_code pair _ a.0 (λ n. after (mark-list t n named)) a.1 ∙ r.1, r.2)
+pattern_step src t m (model.Pattern-match_sequence-con values) xs arena old new out text same now h =
+    quiet_after (mark-list t m values) out new (h.0 t m values same now refl) h.1
+pattern_step src t m (model.Pattern-match_or-con values) xs arena old new out text same now h =
+    quiet_after (mark-list t m values) out new (h.0 t m values same now refl) h.1
+pattern_step src t m (model.Pattern-match_as-con inner _) xs arena old new out text same now h =
+    quiet_after (mark-optional m inner) out new (h.0 m inner now refl) h.1
+pattern_step src t m (model.Pattern-match_singleton-con _) xs arena old new out text same now h =
+    ((success Unit-unit, m), refl, λ i. (h.1 i, (h.0 ∙ now) i))
+pattern_step src t m (model.Pattern-match_star-con _) xs arena old new out text same now h =
+    ((success Unit-unit, m), refl, λ i. (h.1 i, (h.0 ∙ now) i))
+
+abbrev pub PatternAt : List ℕ → Shown → rt.tree-Pattern → List Bool → List Bool → Verdict → Type 0
+PatternAt xs arena p old new out = (src : Bytes) (t : Tree) (m : Marks) (q : model.Pattern) → xs ≡ source src →
+    arena ≡ shown t → old ≡ bools m → p ≡ project.tree-Pattern q → Returns pair both_shown (visit_pattern src t m q) (out, new)
+
+pub visit_pattern_model : (xs : List ℕ) (arena : Shown) (p : rt.tree-Pattern) (old new : List Bool) (out : Verdict) →
+    (form : rt.tree-Pattern) × (p ≡ form) × PatternWork xs arena form old new out → PatternAt xs arena p old new out
+visit_pattern_model xs arena p old new out h src t m q text same now at = pattern_step src t m q xs arena old new out text same now
+    (subst (λ f. PatternWork xs arena f old new out) (sym h.1 ∙ at) h.2)
+
+abbrev pub KindWork : List ℕ → Shown → rt.tree-NodeKind → List Bool → List Bool → Verdict → Type 0
+KindWork xs arena (rt.tree-NodeKind.Mod x) old new out = Module arena x old new × (out ≡ Ok tt)
+KindWork xs arena (rt.tree-NodeKind.Stmt x) old new out = Statement arena x old new × (out ≡ Ok tt)
+KindWork xs arena (rt.tree-NodeKind.MatchCase x) old new out = Case arena x old new × (out ≡ Ok tt)
+KindWork xs arena (rt.tree-NodeKind.ExceptHandler x) old new out = Handler arena x old new × (out ≡ Ok tt)
+KindWork xs arena (rt.tree-NodeKind.Pattern x) old new out = PatternAt xs arena x old new out
+KindWork xs arena _ old new out = (new ≡ old) × (out ≡ Ok tt)
+
+still : (m : Marks) (old new : List Bool) (out : Verdict) → old ≡ bools m → (new ≡ old) × (out ≡ Ok tt) →
+    Step (deliver (success Unit-unit, m)) out new
+still m old new out now h = ((success Unit-unit, m), refl, λ i. (h.1 i, (h.0 ∙ now) i))
+
+kind_step : (src : Bytes) (t : Tree) (m : Marks) (k : model.NodeKind) (xs : List ℕ) (arena : Shown)
+    (old new : List Bool) (out : Verdict) → xs ≡ source src → arena ≡ shown t → old ≡ bools m →
+    KindWork xs arena (project.tree-NodeKind k) old new out → Step (visit_kind src t m k) out new
+kind_step src t m (model.NodeKind-Mod-con x) xs arena old new out text same now h =
+    quiet_after (mark-module t m x) out new (h.0 t m x same now refl) h.1
+kind_step src t m (model.NodeKind-Stmt-con x) xs arena old new out text same now h =
+    quiet_after (mark-statement t m x) out new (h.0 t m x same now refl) h.1
+kind_step src t m (model.NodeKind-MatchCase-con x) xs arena old new out text same now h =
+    quiet_after (mark_case t m x) out new (h.0 t m x same now refl) h.1
+kind_step src t m (model.NodeKind-ExceptHandler-con x) xs arena old new out text same now h =
+    quiet_after (mark_handler t m x) out new (h.0 t m x same now refl) h.1
+kind_step src t m (model.NodeKind-Pattern-con x) xs arena old new out text same now h = h src t m x text same now refl
+kind_step src t m _ xs arena old new out text same now h = still m old new out now h
+
+abbrev pub KindAt : List ℕ → Shown → rt.tree-NodeKind → List Bool → List Bool → Verdict → Type 0
+KindAt xs arena k old new out = (src : Bytes) (t : Tree) (m : Marks) (q : model.NodeKind) → xs ≡ source src →
+    arena ≡ shown t → old ≡ bools m → k ≡ project.tree-NodeKind q → Returns pair both_shown (visit_kind src t m q) (out, new)
+
+pub visit_kind_model : (xs : List ℕ) (arena : Shown) (k : rt.tree-NodeKind) (old new : List Bool) (out : Verdict) →
+    (form : rt.tree-NodeKind) × (k ≡ form) × KindWork xs arena form old new out → KindAt xs arena k old new out
+visit_kind_model xs arena k old new out h src t m q text same now at = kind_step src t m q xs arena old new out text same now
+    (subst (λ f. KindWork xs arena f old new out) (sym h.1 ∙ at) h.2)
+
+abbrev kinds : Coded (Maybe model.NodeKind)
+kinds = Option-coded ⦃cα = model.NodeKind-coded⦄
+
+abbrev kind_of : Maybe Node → Maybe model.NodeKind
+kind_of (some n) = some n.kind
+kind_of none = none
+
+pub kind_read : (t : Tree) (i : Count) → (v : Maybe Node) × (kind_at_index t i ≡ returned ⦃cα = kinds⦄ (kind_of v)) ×
+    (get_elem? (shown t).nodes (count i) ≡ project.optional project.tree-Node v)
+kind_read t i =
+    let j = count i in
+    let k = count (Vec-len ⦃cα = node_code⦄ t.nodes) in
+    let size = vector_size node_code project.tree-Node t.nodes in
+    let codes = Aeneas-Std-Result-coded ⦃cα = kinds⦄ in
+    elim (dec_lt j k) [
+      | yes inside ↦
+          let x = vector_item node_code project.tree-Node t.nodes i (grind only (size, inside)) in
+          (some x.0, ite-eq_left (Nat-Ltᵖ j k) (Nat-dec_lt j k) (to_lt j k inside) (Run kinds) codes _ _ ∙
+              advance node_code kinds _ x.0 _ x.1, x.2)
+      | no past ↦
+          (none, ite-eq_right (Nat-Ltᵖ j k) (Nat-dec_lt j k) (λ v. past (from_lt j k v)) (Run kinds) codes _ _,
+              get_elem?-eq-none (shown t).nodes {n = j} (grind only (size, past)))
+    ]
+
+abbrev pub VisitAt : List ℕ → Shown → List Bool → ℕ → List Bool → Verdict → Type 0
+VisitAt xs arena old index new out = (src : Bytes) (t : Tree) (m : Marks) (i : Count) → xs ≡ source src →
+    arena ≡ shown t → old ≡ bools m → index ≡ count i → Returns pair both_shown (visit_marked src t m i) (out, new)
+
+abbrev pub Seen : List ℕ → Shown → List Bool → ℕ → List Bool → Verdict → Type 0
+Seen xs arena old index new out = ((get_elem? arena.nodes index ≡ None) × (new ≡ old) × (out ≡ Ok tt)) ⊎
+    ((n : rt.tree-Node) × (get_elem? arena.nodes index ≡ Some n) × KindAt xs arena n.kind old new out)
+
+node_of : (v : Maybe Node) (n : rt.tree-Node) → Some n ≡ project.optional project.tree-Node v →
+    (w : Node) × (v ≡ some w) × (n ≡ project.tree-Node w)
+node_of none n bad = absurd (grind only bad)
+node_of (some w) n eq = (w, refl, grind only eq)
+
+nodeless : (v : Maybe Node) → None ≡ project.optional project.tree-Node v → v ≡ none
+nodeless none eq = refl
+nodeless (some w) bad = absurd (grind only bad)
+
+mod _ (src : Bytes) (t : Tree) (m : Marks) where
+  abbrev look : Maybe model.NodeKind → Both
+  look o = elim o [
+    | none ↦ deliver (success Unit-unit, m)
+    | some k ↦ visit_kind src t m k
+  ]
+
+pub visit_model : (xs : List ℕ) (arena : Shown) (old : List Bool) (index : ℕ) (new : List Bool) (out : Verdict) →
+    Seen xs arena old index new out → VisitAt xs arena old index new out
+visit_model xs arena old index new out h src t m i text same now at =
+    let r = kind_read t i in
+    let into = advance kinds pair _ (kind_of r.0) (look src t m) r.1 in
+    let place : get_elem? arena.nodes index ≡ project.optional project.tree-Node r.0 =
+        (λ k. get_elem? (same k).nodes (at k)) ∙ r.2 in
+    elim h [
+      | inl a ↦
+          let z = still m old new out now (a.1, a.2) in
+          (z.0, into ∙ ap (λ v. look src t m (kind_of v)) (nodeless r.0 (sym a.0 ∙ place)) ∙ z.1, z.2)
+      | inr a ↦
+          let n = node_of r.0 a.0 (sym a.1 ∙ place) in
+          let z = a.2 src t m n.0.kind text same now (λ k. (n.2 k).kind) in
+          (z.0, into ∙ ap (λ v. look src t m (kind_of v)) n.1 ∙ z.1, z.2)
+    ]
+
+pub listed_to : (arena : Shown) (a b : rt.tree-NodeList) (old mid now new : List Bool) → a ≡ b → new ≡ now →
+    now ≡ mid → Listed arena a old mid → Listed arena b old new
+listed_to arena a b old mid now new same last there h = subst (λ P. P)
+    (λ i. Listed arena (same i) old (sym (last ∙ there) i)) h
+
+pub sequence_to : (arena : Shown) (xs ys : Lists) (old mid now new : List Bool) → xs ≡ ys → new ≡ now →
+    now ≡ mid → Sequence arena xs old mid → Sequence arena ys old new
+sequence_to arena xs ys old mid now new same last there h = subst (λ P. P)
+    (λ i. Sequence arena (same i) old (sym (last ∙ there) i)) h
+
+pub work_to : (xs : List ℕ) (arena : Shown) (form : rt.tree-Pattern) (old mid now new : List Bool) (made out : Verdict)
+    (whole : rt.tree-Pattern) → whole ≡ form → new ≡ now → now ≡ mid → out ≡ made →
+    PatternWork xs arena form old mid made →
+    (shape : rt.tree-Pattern) × (whole ≡ shape) × PatternWork xs arena shape old new out
+work_to xs arena form old mid now new made out whole is last there same h = (form, is, subst (λ P. P)
+    (λ i. PatternWork xs arena form old (sym (last ∙ there) i) (sym same i)) h)
+
+pub kind_to : (xs : List ℕ) (arena : Shown) (form : rt.tree-NodeKind) (old mid now new : List Bool)
+    (whole : rt.tree-NodeKind) → whole ≡ form → new ≡ now → now ≡ mid → KindWork xs arena form old mid (Ok tt) →
+    (shape : rt.tree-NodeKind) × (whole ≡ shape) × KindWork xs arena shape old new (Ok tt)
+kind_to xs arena form old mid now new whole is last there h = (form, is, subst (λ P. P)
+    (λ i. KindWork xs arena form old (sym (last ∙ there) i) (Ok tt)) h)
+
+abbrev Seat : Type 0
+Seat = Option (RefValue rt.tree-NodeKind)
+
+abbrev pub Shows : Option rt.tree-Node → Seat → Type 0
+Shows v o = elim v [
+  | Some node ↦ o ≡ Some (record { now = node.kind })
+  | None ↦ o ≡ None
+]
+
+pub shown_some : (v : Option rt.tree-Node) (o : Seat) (k : RefValue rt.tree-NodeKind) → Shows v o → o ≡ Some k →
+    (n : rt.tree-Node) × (v ≡ Some n) × (n.kind ≡ k.now)
+shown_some (Some n) o k h is = (n, refl, grind only (h, is))
+shown_some None o k h is = absurd (grind only (h, is))
+
+pub shown_none : (v : Option rt.tree-Node) (o : Seat) → Shows v o → o ≡ None → v ≡ None
+shown_none None o h is = refl
+shown_none (Some n) o h is = absurd (grind only (h, is))
+
+pub seen_kind : (xs : List ℕ) (arena : Shown) (old : List Bool) (index : ℕ) (mid now new : List Bool)
+    (made out : Verdict) (o : Seat) (k : RefValue rt.tree-NodeKind) → Shows (get_elem? arena.nodes index) o →
+    o ≡ Some k → new ≡ now → now ≡ mid → out ≡ made → KindAt xs arena k.now old mid made →
+    Seen xs arena old index new out
+seen_kind xs arena old index mid now new made out o k h is last there same visit =
+    let n = shown_some (get_elem? arena.nodes index) o k h is in
+    inr (n.0, n.1, subst (λ P. P)
+        (λ i. KindAt xs arena (sym n.2 i) old (sym (last ∙ there) i) (sym same i)) visit)
+
+pub joined : {A : Type 0} {a b c : A} → a ≡ b → b ≡ c → a ≡ c
+joined p q = p ∙ q
+
+abbrev pub just_one : rt.tree-NodeList → Lists
+just_one a = a ∷ []
+
+abbrev pub both_lists : rt.tree-NodeList → rt.tree-NodeList → Lists
+both_lists a b = a ∷ (b ∷ [])
+
+abbrev pub four_lists : rt.tree-NodeList → rt.tree-NodeList → rt.tree-NodeList → rt.tree-NodeList → Lists
+four_lists a b c d = a ∷ (b ∷ (c ∷ (d ∷ [])))

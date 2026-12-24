@@ -60,6 +60,10 @@ abbrev pub expr_seen : Option rt.tree-Node → rt.check-ExprView
 expr_seen (Some n) = kind_expr n.kind n.range.start
 expr_seen None = rt.check-ExprView.Other
 
+abbrev pub range_seen : Option rt.tree-Node → rt.text-TextRange
+range_seen (Some n) = n.range
+range_seen None = record { start = 0; end = 0 }
+
 abbrev pub literal_text : rt.check-ExprView → Bool
 literal_text (rt.check-ExprView.Constant literal) = textual literal.kind
 literal_text _ = false

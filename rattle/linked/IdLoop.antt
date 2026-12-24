@@ -1,0 +1,161 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some,
+    ite, Nat-Ltᵖ, Nat-dec_lt, Unit-unit
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first, widen as widen_word
+from ml.SeedbedPython.FunsPart023 use list_item
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.Arena use word_code, max32, max64
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.CheckChain use Gives, chain, chain_on, chain_bad
+from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use Tree, code
+from Rattle.seedbed_python.specs.QuietFuture use bound
+from Rattle.seedbed_python.specs.Results use Word, word, widen
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stack use increment
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.TreeReads use item, single
+from Rattle.seedbed_python.specs.TreeViews use Item
+from RattleGenerated.Prelude use List, Option, Some, None, Ok, Err, ◌⊎◌, inl, inr
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Id : Type 0
+Id = rt.tree-NodeId
+
+pub id_from : (m : Maybe Word) (id : Id) → Some id ≡ project.optional project.tree-NodeId m →
+    (w : Word) × (m ≡ some w) × (id ≡ project.tree-NodeId w)
+id_from none id bad = absurd (grind only bad)
+id_from (some w) id eq = (w, refl, grind only eq)
+
+pub idless : (m : Maybe Word) → None ≡ project.optional project.tree-NodeId m → m ≡ none
+idless none eq = refl
+idless (some w) bad = absurd (grind only bad)
+
+abbrev Names : Type 0
+Names = rt.tree-NodeList
+
+abbrev Shown : Type 0
+Shown = rt.tree-Tree
+
+abbrev shown : Tree → Shown
+shown = project.tree-Tree
+
+abbrev pass : Check
+pass = returned ⦃cα = code unit⦄ (success Unit-unit)
+
+mod _ (step : Bytes → Tree → Word → Check) (loop : Bytes → Tree → model.NodeList → Count → Check) where
+  mod _ (src : Bytes) (t : Tree) (ns : model.NodeList) where
+    abbrev next : Count → Check
+    next j = bind ⦃cα = index_code⦄ ⦃cβ = code unit⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one) (loop src t ns)
+
+    abbrev visit : Count → Maybe Word → Check
+    visit j o = elim o [
+      | none ↦ next j
+      | some id ↦ chain (step src t id) (next j)
+    ]
+
+    abbrev read : Count → Check
+    read j = bind ⦃cα = Option-coded ⦃cα = word_code⦄⦄ ⦃cβ = code unit⦄ (list_item t ns j) (visit j)
+
+    abbrev test : Count → Count → Check
+    test j n = ite (Nat-Ltᵖ (count j) (count n)) ⦃h = Nat-dec_lt (count j) (count n)⦄ (read j) pass
+
+    abbrev whole : Count → Check
+    whole j = bind ⦃cα = index_code⦄ ⦃cβ = code unit⦄ (widen_word ns.len) (test j)
+
+  abbrev pub Unrolled : Type 0
+  Unrolled = (src : Bytes) (t : Tree) (ns : model.NodeList) (j : Count) → loop src t ns j ≡ whole src t ns j
+
+  abbrev pub Law : List ℕ → Shown → Id → Verdict → Type 0
+  Law xs arena id out = (src : Bytes) (t : Tree) (i : Word) → xs ≡ source src → arena ≡ shown t →
+      id ≡ project.tree-NodeId i → Gives (step src t i) out
+
+  mod _ (unroll : Unrolled) (src : Bytes) (t : Tree) (ns : model.NodeList) where
+    enter : (j : Count) → (n : Count) × (loop src t ns j ≡ test src t ns j n) × (word ns.len ≡ count n)
+    enter j =
+        let n = widen (word ns.len) _ refl ns.len refl in
+        (n.0, unroll src t ns j ∙ advance index_code (code unit) _ n.0 (test src t ns j) n.1, n.2)
+
+    inside : (j : Count) (v : Option Id) → count j < word ns.len →
+        Item (shown t) (project.tree-NodeList ns) (count j) v →
+        (o : Maybe Word) × (loop src t ns j ≡ visit src t ns j o) × (v ≡ project.optional project.tree-NodeId o)
+    inside j v lt here =
+        let n = enter j in
+        let o = item t ns j in
+        (o.0, n.1 ∙ ite-eq_left (Nat-Ltᵖ (count j) (count n.0)) (Nat-dec_lt (count j) (count n.0))
+            (to_lt (count j) (count n.0) (grind only (lt, n.2))) Check
+            (Aeneas-Std-Result-coded ⦃cα = code unit⦄) (read src t ns j) pass ∙
+            advance (Option-coded ⦃cα = word_code⦄) (code unit) _ o.0 (visit src t ns j) o.1,
+            single (shown t) (project.tree-NodeList ns) (count j) v _ here o.3)
+
+    onward : (j : Count) → count j < word ns.len → (k : Count) × (next src t ns j ≡ loop src t ns k) × (count j + 1 ≡ count k)
+    onward j lt =
+        let k = increment j (grind only (lt, bound ns.len, max32, max64)) in
+        (k.0, advance index_code (code unit) _ k.0 (loop src t ns) k.1, k.2)
+
+  abbrev pub Walk : List ℕ → Shown → Names → ℕ → Type 0
+  Walk xs arena list k = (src : Bytes) (t : Tree) (ns : model.NodeList) → xs ≡ source src → arena ≡ shown t →
+      list ≡ project.tree-NodeList ns → (j : Count) × (k ≡ count j) ×
+          (loop src t ns first ≡ loop src t ns j)
+
+  abbrev pub Finished : List ℕ → Shown → Names → Verdict → Type 0
+  Finished xs arena list out = (src : Bytes) (t : Tree) (ns : model.NodeList) → xs ≡ source src → arena ≡ shown t →
+      list ≡ project.tree-NodeList ns → Gives (loop src t ns first) out
+
+  abbrev pub Current : List ℕ → Shown → Names → ℕ → Option Id → Verdict → Type 0
+  Current xs arena list k v out = (k < list.len) × Item arena list k v × (((v ≡ None) × (out ≡ Ok tt)) ⊎
+      ((id : Id) × (v ≡ Some id) × Law xs arena id out))
+
+  abbrev pub Ending : List ℕ → Shown → Names → ℕ → Verdict → Type 0
+  Ending xs arena list k out = ((¬ k < list.len) × (out ≡ Ok tt)) ⊎ ((k < list.len) × (id : Id) ×
+      Item arena list k (Some id) × (e : rt.error-ParseError) × Law xs arena id (Err e) × (out ≡ Err e))
+
+  pub begin : (xs : List ℕ) (arena : Shown) (list : Names) → Walk xs arena list 0
+  begin xs arena list src t ns text same at = (first, refl, refl)
+
+  mod _ (unroll : Unrolled) where
+    pub more : (xs : List ℕ) (arena : Shown) (list : Names) (k m : ℕ) (v : Option Id) → Walk xs arena list k →
+        Current xs arena list k v (Ok tt) → m ≡ k + 1 → Walk xs arena list m
+    more xs arena list k m v h now eq src t ns text same at =
+        let w = h src t ns text same at in
+        let lt : count w.0 < word ns.len = subst (λ P. P) (λ i. w.1 i < (at i).len) now.0 in
+        let here : Item (shown t) (project.tree-NodeList ns) (count w.0) v =
+            subst (λ P. P) (λ i. Item (same i) (at i) (w.1 i) v) now.1 in
+        let e = inside unroll src t ns w.0 v lt here in
+        let n = onward unroll src t ns w.0 lt in
+        let place = eq ∙ ap (λ a. a + 1) w.1 ∙ n.2 in
+        elim now.2 [
+          | inl a ↦ (n.0, place, w.2 ∙ e.1 ∙ ap (visit src t ns w.0) (idless e.0 (sym a.0 ∙ e.2)) ∙ n.1)
+          | inr a ↦
+              let i = id_from e.0 a.0 (sym a.1 ∙ e.2) in
+              (n.0, place, w.2 ∙ e.1 ∙ ap (visit src t ns w.0) i.1 ∙
+                  chain_on (step src t i.0) (next src t ns w.0) (a.2 src t i.0 text same i.2) ∙ n.1)
+        ]
+
+    pub finish : (xs : List ℕ) (arena : Shown) (list : Names) (out : Verdict) (k : ℕ) → Walk xs arena list k →
+        Ending xs arena list k out → Finished xs arena list out
+    finish xs arena list out k h (inl a) src t ns text same at =
+        let w = h src t ns text same at in
+        let n = enter unroll src t ns w.0 in
+        (success Unit-unit, w.2 ∙ n.1 ∙ ite-eq_right (Nat-Ltᵖ (count w.0) (count n.0)) (Nat-dec_lt (count w.0) (count n.0))
+            (λ p. a.0 (subst (λ P. P) (λ i. sym w.1 i < (sym at i).len)
+                (grind only (from_lt (count w.0) (count n.0) p, n.2)))) Check
+            (Aeneas-Std-Result-coded ⦃cα = code unit⦄) (read src t ns w.0) pass, a.1)
+    finish xs arena list out k h (inr a) src t ns text same at =
+        let w = h src t ns text same at in
+        let lt : count w.0 < word ns.len = subst (λ P. P) (λ i. w.1 i < (at i).len) a.0 in
+        let here : Item (shown t) (project.tree-NodeList ns) (count w.0) (Some a.1) =
+            subst (λ P. P) (λ i. Item (same i) (at i) (w.1 i) (Some a.1)) a.2 in
+        let e = inside unroll src t ns w.0 (Some a.1) lt here in
+        let i = id_from e.0 a.1 e.2 in
+        let r = chain_bad (step src t i.0) (next src t ns w.0) a.3 (a.4 src t i.0 text same i.2) in
+        (r.0, w.2 ∙ e.1 ∙ ap (visit src t ns w.0) i.1 ∙ r.1, a.5 ∙ r.2)

@@ -1,0 +1,299 @@
+from Prim.Native.Nat use ℕ, zero, suc, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-deref_mut, Vec-len, Vec-new, Vec-push, Vec-val,
+    Vec-property
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind,
+    Aeneas-Std-lift
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con, Usize-max
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Base.Data use Bool-coded, Prod-coded
+from ml.Base.Explicit use Π_coded'
+from ml.Base.Iter use Coded
+from ml.Base.NatLaws use le_of_ble
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some, List-length,
+    ite, Nat-Ltᵖ, Nat-dec_lt, Nat-Leᵖ, Nat-dec_le, Nat-ble-eq_true_of_le, Unit-unit
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first, shape_of-match_1,
+    widen as widen_word
+from ml.SeedbedPython.FunsPart023 use check-complex_parts, fresh_marks, fresh_marks_loop, grow_marks, has_pattern,
+    has_pattern-loop, kind_at_index
+from ml.SeedbedPython.FunsPart024 use fresh_marks_loop-eq_def, has_pattern-loop-eq_def
+from ml.SeedbedPython.Types use seedbed_python-tree-Node as Node, seedbed_python-tree-Node-coded as node_code
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+use Rattle.seedbed_python.specs.Stack as stack
+from Rattle.seedbed_python.specs.Arena use append_room, max64, size, vector, vector_size
+from Rattle.seedbed_python.specs.ByteTests use source
+from Rattle.seedbed_python.specs.CheckChain use Gives
+from Rattle.seedbed_python.specs.CheckLoop use Check, Verdict, unit
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.ConversionName use at_most
+from Rattle.seedbed_python.specs.Early use Tree, code
+from Rattle.seedbed_python.specs.Lookahead use Run as Probe, done
+from Rattle.seedbed_python.specs.MarkOps use Marks, marks_code
+from Rattle.seedbed_python.specs.MarkScan use GrowAt
+from Rattle.seedbed_python.specs.PrefixFlags use flag, when
+from Rattle.seedbed_python.specs.Results use Returns, word, widen
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stack use increment
+from Rattle.seedbed_python.specs.Stopped use Bytes
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.VisitOps use Shows, kind_read, pair, shown_none, shown_some
+from RattleOwnership.References use RefValue
+from RattleGenerated.Prelude use List, [], ◌∷◌, ◌++◌, Bool, true, false, cond, Option, Some, None, Ok, length, ◌⊎◌, inl, inr
+from native.List use get_elem?, set
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev Shown : Type 0
+Shown = rt.tree-Tree
+
+abbrev shown : Tree → Shown
+shown = project.tree-Tree
+
+abbrev pub is_pattern : rt.tree-NodeKind → Bool
+is_pattern (rt.tree-NodeKind.Pattern _) = true
+is_pattern _ = false
+
+abbrev pub patterned : Option rt.tree-Node → Bool
+patterned (Some n) = is_pattern n.kind
+patterned None = false
+
+abbrev inspect : model.NodeKind → Probe → Probe
+inspect k next = shape_of-match_1 (λ _. Probe) k
+    (λ _. next) (λ _. next) (λ _. next) (λ _. next) (λ _. next) (λ _. next) (λ _. next)
+    (λ _. next) (λ _. next) (λ _. next) (λ _. next) (λ _. done true) (λ _. next) (λ _. next)
+
+abbrev kind_of : Maybe Node → Maybe model.NodeKind
+kind_of (some n) = some n.kind
+kind_of none = none
+
+abbrev react : Probe → Maybe model.NodeKind → Probe
+react next o = elim o [
+  | none ↦ next
+  | some k ↦ inspect k next
+]
+
+reacts : (next : Probe) (v : Maybe Node) →
+    react next (kind_of v) ≡ cond (patterned (project.optional project.tree-Node v)) (done true) next
+reacts next none = refl
+reacts next (some record { kind = model.NodeKind-Pattern-con _; range = _ }) = refl
+reacts next (some record { kind = _; range = _ }) = refl
+
+abbrev kinds : Coded (Maybe model.NodeKind)
+kinds = Option-coded ⦃cα = model.NodeKind-coded⦄
+
+mod _ (t : Tree) where
+  abbrev next : Count → Probe
+  next j = bind ⦃cα = index_code⦄ ⦃cβ = Bool-coded⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one) (has_pattern-loop t)
+
+  abbrev total : Count
+  total = Vec-len ⦃cα = node_code⦄ t.nodes
+
+  full : length (shown t).nodes ≡ count total
+  full = vector_size node_code project.tree-Node t.nodes
+
+  room : length (shown t).nodes ≤ Usize-max
+  room =
+      let xs = Vec-val ⦃cα = node_code⦄ t.nodes in
+      let fits = le_of_ble (List-length xs) Usize-max (Nat-ble-eq_true_of_le (List-length xs) Usize-max
+          (Vec-property Node node_code t.nodes)) in
+      grind only (fits, size project.tree-Node xs)
+
+  looked : (j : Count) (b : Bool) → count j < length (shown t).nodes →
+      b ≡ patterned (get_elem? (shown t).nodes (count j)) → has_pattern-loop t j ≡ cond b (done true) (next j)
+  looked j b below same =
+      let r = kind_read t j in
+      has_pattern-loop-eq_def t j ∙ ite-eq_left (Nat-Ltᵖ (count j) (count total)) (Nat-dec_lt (count j) (count total))
+          (to_lt (count j) (count total) (grind only (below, full))) Probe (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) _
+          (done false) ∙ advance kinds Bool-coded _ (kind_of r.0) (react (next j)) r.1 ∙ reacts (next j) r.0 ∙
+          ap (λ b. cond b (done true) (next j)) (sym (same ∙ ap patterned r.2))
+
+abbrev pub WalkPatterns : Shown → ℕ → Type 0
+WalkPatterns arena k = (t : Tree) → arena ≡ shown t → (j : Count) × (k ≡ count j) ×
+    (has_pattern t ≡ has_pattern-loop t j)
+
+abbrev pub Patterned : Shown → Bool → Type 0
+Patterned arena out = (t : Tree) → arena ≡ shown t → has_pattern t ≡ flag out
+
+pub begin_patterns : (arena : Shown) → WalkPatterns arena 0
+begin_patterns arena t same = (first, refl, refl)
+
+pub more_patterns : (arena : Shown) (k n : ℕ) → WalkPatterns arena k → k < length arena.nodes →
+    false ≡ patterned (get_elem? arena.nodes k) → n ≡ k + 1 → WalkPatterns arena n
+more_patterns arena k n h below miss eq t same =
+    let w = h t same in
+    let lt : count w.0 < length (shown t).nodes = subst (λ P. P) (λ i. w.1 i < length (same i).nodes) below in
+    let j = increment w.0 (grind only (lt, room t)) in
+    (j.0, eq ∙ ap (λ a. a + 1) w.1 ∙ j.2, w.2 ∙
+        looked t w.0 false lt (miss ∙ (λ i. patterned (get_elem? (same i).nodes (w.1 i)))) ∙
+        advance index_code Bool-coded _ j.0 (has_pattern-loop t) j.1)
+
+pub end_patterns : (arena : Shown) (out : Bool) (k : ℕ) → WalkPatterns arena k →
+    (((¬ k < length arena.nodes) × (out ≡ false)) ⊎ ((k < length arena.nodes) ×
+        (true ≡ patterned (get_elem? arena.nodes k)) × (out ≡ true))) → Patterned arena out
+end_patterns arena out k h (inl a) t same =
+    let w = h t same in
+    let j = count w.0 in
+    let n = count (total t) in
+    w.2 ∙ has_pattern-loop-eq_def t w.0 ∙ ite-eq_right (Nat-Ltᵖ j n) (Nat-dec_lt j n)
+        (λ p. a.0 (subst (λ P. P) (λ i. sym w.1 i < length (sym same i).nodes) (grind only (from_lt j n p, full t))))
+        Probe (Aeneas-Std-Result-coded ⦃cα = Bool-coded⦄) _ (done false) ∙ ap flag (sym a.1)
+end_patterns arena out k h (inr a) t same =
+    let w = h t same in
+    w.2 ∙ looked t w.0 true (subst (λ P. P) (λ i. w.1 i < length (same i).nodes) a.0)
+        (a.1 ∙ (λ i. patterned (get_elem? (same i).nodes (w.1 i)))) ∙ ap flag (sym a.2)
+
+abbrev Flags : Type 0
+Flags = Vec Bool
+
+abbrev flags : Coded Flags
+flags = stack.vec Bool-coded
+
+abbrev held : Flags → List Bool
+held = vector Bool-coded (λ b. b)
+
+abbrev pub WalkFresh : ℕ → ℕ → List Bool → Type 0
+WalkFresh n k now = (c : Count) → n ≡ count c → (v : Flags) × (j : Count) × (k ≡ count j) × (now ≡ held v) ×
+    (fresh_marks c ≡ fresh_marks_loop c v j)
+
+abbrev pub Fresh : ℕ → List Bool → Type 0
+Fresh n out = (c : Count) → n ≡ count c → Returns flags held (fresh_marks c) out
+
+pub begin_fresh : (n : ℕ) (now : List Bool) → now ≡ [] → WalkFresh n 0 now
+begin_fresh n now empty c same = (Vec-new Bool ⦃cα = Bool-coded⦄, first, refl, empty, refl)
+
+mod _ (c : Count) where
+  abbrev Making : Type 0
+  Making = Run flags
+
+  abbrev step : Count → Flags → Making
+  step j v = bind ⦃cα = index_code⦄ ⦃cβ = flags⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one) (fresh_marks_loop c v)
+
+  abbrev push : Flags → Count → Making
+  push v j = bind ⦃cα = flags⦄ ⦃cβ = flags⦄ (Vec-push ⦃cα = Bool-coded⦄ v false) (step j)
+
+pub more_fresh : (n k m : ℕ) (now new : List Bool) → WalkFresh n k now → k < n → n < 18446744073709551616 →
+    length now ≡ k → new ≡ now ++ [ false ] → m ≡ k + 1 → WalkFresh n m new
+more_fresh n k m now new h below small len grown eq c same =
+    let w = h c same in
+    let j = count w.1 in
+    let lt : j < count c = subst (λ P. P) (λ i. w.2 i < same i) below in
+    let fits = vector_size Bool-coded (λ (b : Bool). b) w.0 in
+    let v = append_room Bool-coded (λ (b : Bool). b) w.0 false (grind only (fits, len, w.3, below, small, max64)) in
+    let i = increment w.1 (grind only (w.2, below, small, max64)) in
+    (v.0, i.0, eq ∙ ap (λ a. a + 1) w.2 ∙ i.2, grown ∙ ap (λ ys. ys ++ [ false ]) w.3 ∙ v.2, w.4 ∙
+        fresh_marks_loop-eq_def c w.0 w.1 ∙ ite-eq_left (Nat-Ltᵖ j (count c)) (Nat-dec_lt j (count c))
+        (to_lt j (count c) lt) (Run flags) (Aeneas-Std-Result-coded ⦃cα = flags⦄) (push c w.0 w.1)
+        (returned ⦃cα = flags⦄ w.0) ∙
+        advance flags flags _ v.0 (step c w.1) v.1 ∙ advance index_code flags _ i.0 (fresh_marks_loop c v.0) i.1)
+
+pub end_fresh : (n : ℕ) (out : List Bool) (k : ℕ) → WalkFresh n k out → ¬ k < n → Fresh n out
+end_fresh n out k h over c same =
+    let w = h c same in
+    let j = count w.1 in
+    (w.0, w.4 ∙ fresh_marks_loop-eq_def c w.0 w.1 ∙ ite-eq_right (Nat-Ltᵖ j (count c)) (Nat-dec_lt j (count c))
+        (λ p. over (subst (λ P. P) (λ i. sym w.2 i < sym same i) (from_lt j (count c) p))) (Run flags)
+        (Aeneas-Std-Result-coded ⦃cα = flags⦄) (push c w.0 w.1) (returned ⦃cα = flags⦄ w.0), w.3)
+
+abbrev pub Rooted : List ℕ → Shown → List Bool → Verdict → Type 0
+Rooted xs arena marks out = ((length marks ≤ arena.root.field-0) × (out ≡ Ok tt)) ⊎
+    ((arena.root.field-0 < length marks) × (new : List Bool) ×
+        GrowAt xs arena (set marks arena.root.field-0 true) new out)
+
+abbrev pub Parts : List ℕ → Shown → Verdict → Type 0
+Parts xs arena out = (p : Bool) × Patterned arena p × (((p ≡ false) × (out ≡ Ok tt)) ⊎
+    ((p ≡ true) × (marks : List Bool) × Fresh (length arena.nodes) marks × Rooted xs arena marks out))
+
+abbrev pub Complex : List ℕ → Shown → Verdict → Type 0
+Complex xs arena out = (src : Bytes) (t : Tree) → xs ≡ source src → arena ≡ shown t → Gives (check-complex_parts src t) out
+
+abbrev fine : Check
+fine = returned ⦃cα = code unit⦄ (success Unit-unit)
+
+abbrev View : Type 0
+View = Marks × (Marks → Flags)
+
+abbrev view_code : Coded View
+view_code = Prod-coded Marks ⦃cα = marks_code⦄ (Marks → Flags) ⦃cβ = Π_coded' Marks (λ _. Flags) marks_code (λ _. flags)⦄
+
+mod _ (src : Bytes) (t : Tree) where
+  abbrev grow : View → Check
+  grow s = bind ⦃cα = pair⦄ ⦃cβ = code unit⦄ (grow_marks src t s.0) (λ p. returned ⦃cα = code unit⦄ p.0)
+
+  abbrev write : Bool × (Bool → Flags) → Check
+  write p = bind ⦃cα = view_code⦄ ⦃cβ = code unit⦄ (Aeneas-Std-lift ⦃cα = view_code⦄ (Vec-deref_mut (p.1 true))) grow
+
+  abbrev plant : Flags → Count → Check
+  plant v r = bind ⦃cα = stack.pair Bool-coded⦄ ⦃cβ = code unit⦄ (stack.borrow Bool-coded v r) write
+
+  abbrev root_at : Flags → Count → Check
+  root_at v r =
+      let n = count (Vec-len ⦃cα = Bool-coded⦄ v) in
+      ite (Nat-Leᵖ n (count r)) ⦃h = Nat-dec_le n (count r)⦄ fine (plant v r)
+
+  abbrev start : Flags → Check
+  start v = bind ⦃cα = index_code⦄ ⦃cβ = code unit⦄ (widen_word t.root) (root_at v)
+
+  abbrev begin : Bool → Check
+  begin b = when (code unit) b (bind ⦃cα = flags⦄ ⦃cβ = code unit⦄ (fresh_marks (total t)) start) fine
+
+pub complex_parts_model : (xs : List ℕ) (arena : Shown) (out : Verdict) → Parts xs arena out → Complex xs arena out
+complex_parts_model xs arena out h src t text same =
+    let into = advance Bool-coded (code unit) _ h.0 (begin src t) (h.1 t same) in
+    elim h.2 [
+      | inl a ↦ (success Unit-unit, into ∙ ap (begin src t) a.0, a.1)
+      | inr a ↦
+          let v = a.2 (total t) (ap (λ (x : Shown). length x.nodes) same ∙ full t) in
+          let r = widen (word t.root) _ refl t.root refl in
+          let n = count (Vec-len ⦃cα = Bool-coded⦄ v.0) in
+          let j = count r.0 in
+          let place : arena.root.field-0 ≡ j = (λ i. (same i).root.field-0) ∙ r.2 in
+          let len : length a.1 ≡ n = ap length v.2 ∙ vector_size Bool-coded (λ (b : Bool). b) v.0 in
+          let codes = Aeneas-Std-Result-coded ⦃cα = code unit⦄ in
+          let there = into ∙ ap (begin src t) a.0 ∙ advance flags (code unit) _ v.0 (start src t) v.1 ∙
+              advance index_code (code unit) _ r.0 (root_at src t v.0) r.1 in
+          elim a.3 [
+            | inl c ↦ (success Unit-unit, there ∙ ite-eq_left (Nat-Leᵖ n j) (Nat-dec_le n j)
+                ((at_most n j).1 (grind only (c.0, place, len))) Check codes fine (plant src t v.0 r.0), c.1)
+            | inr c ↦
+                let below : j < length (held v.0) = grind only (c.0, place, v.2) in
+                let b = stack.borrowed Bool-coded (λ (b : Bool). b) v.0 r.0 below in
+                let g = c.2 src t (b.0.1 true).slice text same
+                    ((λ i. set (v.2 i) (place i) true) ∙ b.3 true) in
+                (g.0.0, there ∙ ite-eq_right (Nat-Leᵖ n j) (Nat-dec_le n j)
+                    (λ p. absurd (grind only ((at_most n j).0 p, c.0, place, len))) Check codes fine (plant src t v.0 r.0) ∙
+                    advance (stack.pair Bool-coded) (code unit) _ b.0 (write src t) b.1 ∙
+                    advance view_code (code unit) _ (Vec-deref_mut (b.0.1 true)) (grow src t) refl ∙
+                    advance pair (code unit) _ g.0 (λ p. returned ⦃cα = code unit⦄ p.0) g.1, λ i. (g.2 i).0)
+          ]
+    ]
+
+pub pattern_here : (v : Option rt.tree-Node) (o : Option (RefValue rt.tree-NodeKind)) (k : RefValue rt.tree-NodeKind)
+    (p : rt.tree-Pattern) → Shows v o → o ≡ Some k → k.now ≡ rt.tree-NodeKind.Pattern p → true ≡ patterned v
+pattern_here v o k p h is hit =
+    let n = shown_some v o k h is in
+    sym (ap patterned n.1 ∙ ap is_pattern (n.2 ∙ hit))
+
+pub pattern_absent : (v : Option rt.tree-Node) (o : Option (RefValue rt.tree-NodeKind)) (k : RefValue rt.tree-NodeKind)
+    (q : rt.tree-NodeKind) → Shows v o → o ≡ Some k → k.now ≡ q → false ≡ is_pattern q → false ≡ patterned v
+pattern_absent v o k q h is hit miss =
+    let n = shown_some v o k h is in
+    miss ∙ sym (ap patterned n.1 ∙ ap is_pattern (n.2 ∙ hit))
+
+pub pattern_none : (v : Option rt.tree-Node) (o : Option (RefValue rt.tree-NodeKind)) → Shows v o → o ≡ None →
+    false ≡ patterned v
+pattern_none v o h is = sym (ap patterned (shown_none v o h is))
+
+abbrev Blank : List Bool → Type 0
+Blank xs = (i : ℕ) → i < length xs → get_elem? xs i ≡ Some false
+
+grown_blank : (xs : List Bool) → Blank xs → Blank (xs ++ [ false ])
+grown_blank [] h zero inside = refl
+grown_blank [] h (suc i) inside = absurd (grind only inside)
+grown_blank (x ∷ xs) h zero inside = h 0 (grind)
+grown_blank (x ∷ xs) h (suc i) inside = grown_blank xs (λ j below. h (suc j) (grind only below)) i (grind only inside)
+
+pub blank_push : (xs ys : List Bool) → Blank xs → ys ≡ xs ++ [ false ] → Blank ys
+blank_push xs ys h grown = subst Blank (sym grown) (grown_blank xs h)

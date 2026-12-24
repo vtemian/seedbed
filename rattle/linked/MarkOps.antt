@@ -1,0 +1,183 @@
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from ml.Aeneas.Std.Primitives use Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded, Aeneas-Std-bind as bind
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Aeneas.Std.Slice use Slice-index_usize_spec-proof_2, Slice-len, Slice-set, Slice-set_val_eq, Slice-update,
+    Slice-update_spec
+from ml.Aeneas.Std.SliceDef use Slice, Slice-coded, Slice-val
+from ml.Base.Data use Bool-coded
+from ml.Base.Explicit use Eqᵖ, ≡ᵖ_elim
+from ml.Base.Iter use Coded
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Option as Maybe, Option-coded, Option-none-con as none, Option-some-con as some, ite,
+    List-length, Nat-Ltᵖ, Nat-dec_lt
+from ml.SeedbedPython.FunsPart001 use closed-07836c1086ad as one, closed-4008483fc0ee as first
+from ml.SeedbedPython.FunsPart023 use list_item, mark-list, mark-list-loop, mark-list-loop-eq_def, mark-optional,
+    seedbed_python-check-mark as mark
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.IdLoop use id_from, idless
+from Rattle.seedbed_python.specs.Arena use size, word_code, max32, max64
+from Rattle.seedbed_python.specs.Computation use advance, complete
+from Rattle.seedbed_python.specs.Early use Tree
+from Rattle.seedbed_python.specs.Items use slice, slice_size
+from Rattle.seedbed_python.specs.QuietFuture use bound
+from Rattle.seedbed_python.specs.Results use Returns, Word, word, widen
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stack use increment, set_path
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from Rattle.seedbed_python.specs.Trace use Run
+from Rattle.seedbed_python.specs.TreeReads use item, single
+from Rattle.seedbed_python.specs.TreeViews use Item
+from RattleGenerated.Prelude use List, Bool, true, Option, Some, None, length, ◌⊎◌, inl, inr
+from native.Decide use dec_lt
+from native.List use set
+from std.Path use ap, refl, sym, subst, ◌∙◌, ◌≡◌
+
+abbrev pub Marks : Type 0
+Marks = Slice Bool
+
+abbrev pub marks_code : Coded Marks
+marks_code = Slice-coded ⦃cα = Bool-coded⦄
+
+abbrev pub bools : Marks → List Bool
+bools = slice Bool-coded (λ b. b)
+
+abbrev pub Op : Type 0
+Op = Run marks_code
+
+abbrev pub give : Marks → Op
+give = returned ⦃cα = marks_code⦄
+
+abbrev Shown : Type 0
+Shown = rt.tree-Tree
+
+abbrev shown : Tree → Shown
+shown = project.tree-Tree
+
+pub bools_size : (m : Marks) → length (bools m) ≡ count (Slice-len ⦃cα = Bool-coded⦄ m)
+bools_size m = slice_size Bool-coded (λ b. b) m
+
+updated : (m : Marks) (i : Count) → count i < length (bools m) →
+    Returns marks_code bools (Slice-update ⦃cα = Bool-coded⦄ m i true) (set (bools m) (count i) true)
+updated m i below =
+    let xs = Slice-val ⦃cα = Bool-coded⦄ m in
+    let h = to_lt (count i) (List-length xs) (subst (λ n. count i < n) (size (λ b. b) xs) below) in
+    let r = complete marks_code (Slice-update ⦃cα = Bool-coded⦄ m i true)
+        (λ v. Eqᵖ Marks v (Slice-set ⦃cα = Bool-coded⦄ m i true))
+        (Slice-update_spec Bool Bool-coded m i true (record { out = h })) in
+    let eq = ≡ᵖ_elim Marks marks_code r.0 (Slice-set ⦃cα = Bool-coded⦄ m i true) r.2 in
+    (r.0, r.1, set_path Bool-coded (λ b. b) xs (count i) true ∙
+        sym (ap (project.many (λ b. b)) (Slice-set_val_eq Bool Bool-coded m i true)) ∙ sym (ap bools eq))
+
+abbrev pub Marked : List Bool → rt.tree-NodeId → List Bool → Type 0
+Marked old id new = (m : Marks) (i : Word) → old ≡ bools m → id ≡ project.tree-NodeId i →
+    Returns marks_code bools (mark m i) new
+
+pub marked_model : (old : List Bool) (id : rt.tree-NodeId) (new : List Bool) →
+    ((id.field-0 < length old → new ≡ set old id.field-0 true) × (length old ≤ id.field-0 → new ≡ old)) → Marked old id new
+marked_model old id new h m i same at =
+    let n = widen (word i) _ refl i refl in
+    let j = count n.0 in
+    let k = count (Slice-len ⦃cα = Bool-coded⦄ m) in
+    let place : id.field-0 ≡ j = (λ e. (at e).field-0) ∙ n.2 in
+    let len : length old ≡ k = ap length same ∙ bools_size m in
+    let codes = Aeneas-Std-Result-coded ⦃cα = marks_code⦄ in
+    let into = advance index_code marks_code _ n.0 (λ c. ite (Nat-Ltᵖ (count c) k) ⦃h = Nat-dec_lt (count c) k⦄
+        (Slice-update ⦃cα = Bool-coded⦄ m c true) (give m)) n.1 in
+    elim (dec_lt j k) [
+      | yes inside ↦
+          let r = updated m n.0 (grind only (inside, bools_size m)) in
+          (r.0, into ∙ ite-eq_left (Nat-Ltᵖ j k) (Nat-dec_lt j k) (to_lt j k inside) Op codes _ (give m) ∙ r.1,
+              h.0 (grind only (inside, place, len)) ∙ (λ e. set (same e) (place e) true) ∙ r.2)
+      | no past ↦ (m, into ∙ ite-eq_right (Nat-Ltᵖ j k) (Nat-dec_lt j k) (λ v. past (from_lt j k v)) Op codes _ (give m),
+          h.1 (grind only (past, place, len)) ∙ same)
+    ]
+
+abbrev Ids : Type 0
+Ids = Option rt.tree-NodeId
+
+abbrev ids : Maybe Word → Ids
+ids = project.optional project.tree-NodeId
+
+abbrev pub Choice : List Bool → Ids → List Bool → Type 0
+Choice old id new = ((id ≡ None) × (new ≡ old)) ⊎ ((x : rt.tree-NodeId) × (id ≡ Some x) × Marked old x new)
+
+abbrev pub Optional : List Bool → Ids → List Bool → Type 0
+Optional old id new = (m : Marks) (i : Maybe Word) → old ≡ bools m → id ≡ ids i →
+    Returns marks_code bools (mark-optional m i) new
+
+pub mark_optional_model : (old : List Bool) (id : Ids) (new : List Bool) → Choice old id new → Optional old id new
+mark_optional_model old id new (inl h) m i same at =
+    (m, ap (mark-optional m) (idless i (sym h.0 ∙ at)), h.1 ∙ same)
+mark_optional_model old id new (inr h) m i same at =
+    let w = id_from i h.0 (sym h.1 ∙ at) in
+    let r = h.2 m w.0 same w.2 in
+    (r.0, ap (mark-optional m) w.1 ∙ r.1, r.2)
+
+mod _ (t : Tree) (ns : model.NodeList) where
+  abbrev loop : Marks → Count → Op
+  loop m j = mark-list-loop t m ns j
+
+  abbrev next : Count → Marks → Op
+  next j m = bind ⦃cα = index_code⦄ ⦃cβ = marks_code⦄ (UScalar-add {ty = UScalarTy-Usize-con} j one) (loop m)
+
+  abbrev act : Marks → Count → Maybe Word → Op
+  act m j o = bind ⦃cα = marks_code⦄ ⦃cβ = marks_code⦄ (mark-optional m o) (next j)
+
+  abbrev read : Marks → Count → Op
+  read m j = bind ⦃cα = Option-coded ⦃cα = word_code⦄⦄ ⦃cβ = marks_code⦄ (list_item t ns j) (act m j)
+
+  abbrev test : Marks → Count → Count → Op
+  test m j n = ite (Nat-Ltᵖ (count j) (count n)) ⦃h = Nat-dec_lt (count j) (count n)⦄ (read m j) (give m)
+
+  enter : (m : Marks) (j : Count) → (n : Count) × (loop m j ≡ test m j n) × (word ns.len ≡ count n)
+  enter m j =
+      let n = widen (word ns.len) _ refl ns.len refl in
+      (n.0, mark-list-loop-eq_def t m ns j ∙ advance index_code marks_code _ n.0 (test m j) n.1, n.2)
+
+  inside : (m : Marks) (j : Count) (v : Ids) → count j < word ns.len →
+      Item (shown t) (project.tree-NodeList ns) (count j) v → (o : Maybe Word) × (loop m j ≡ act m j o) × (v ≡ ids o)
+  inside m j v lt here =
+      let n = enter m j in
+      let o = item t ns j in
+      (o.0, n.1 ∙ ite-eq_left (Nat-Ltᵖ (count j) (count n.0)) (Nat-dec_lt (count j) (count n.0))
+          (to_lt (count j) (count n.0) (grind only (lt, n.2))) Op
+          (Aeneas-Std-Result-coded ⦃cα = marks_code⦄) (read m j) (give m) ∙
+          advance (Option-coded ⦃cα = word_code⦄) marks_code _ o.0 (act m j) o.1,
+          single (shown t) (project.tree-NodeList ns) (count j) v _ here o.3)
+
+abbrev pub WalkMarks : Shown → rt.tree-NodeList → List Bool → ℕ → List Bool → Type 0
+WalkMarks arena list old k now = (t : Tree) (m : Marks) (ns : model.NodeList) → arena ≡ shown t → old ≡ bools m →
+    list ≡ project.tree-NodeList ns → (n : Marks) × (j : Count) × (k ≡ count j) × (now ≡ bools n) ×
+        (mark-list t m ns ≡ mark-list-loop t n ns j)
+
+abbrev pub Listed : Shown → rt.tree-NodeList → List Bool → List Bool → Type 0
+Listed arena list old new = (t : Tree) (m : Marks) (ns : model.NodeList) → arena ≡ shown t → old ≡ bools m →
+    list ≡ project.tree-NodeList ns → Returns marks_code bools (mark-list t m ns) new
+
+pub begin_marks : (arena : Shown) (list : rt.tree-NodeList) (old : List Bool) → WalkMarks arena list old 0 old
+begin_marks arena list old t m ns same now at = (m, first, refl, now, refl)
+
+pub more_marks : (arena : Shown) (list : rt.tree-NodeList) (old : List Bool) (k n : ℕ) (now new : List Bool) (v : Ids) →
+    WalkMarks arena list old k now → k < list.len → Item arena list k v → Choice now v new → n ≡ k + 1 →
+    WalkMarks arena list old n new
+more_marks arena list old k n now new v h below here act_ eq t m ns same text at =
+    let w = h t m ns same text at in
+    let lt : count w.1 < word ns.len = subst (λ P. P) (λ i. w.2 i < (at i).len) below in
+    let e = inside t ns w.0 w.1 v lt (subst (λ P. P) (λ i. Item (same i) (at i) (w.2 i) v) here) in
+    let r = mark_optional_model now v new act_ w.0 e.0 w.3 e.2 in
+    let j = increment w.1 (grind only (lt, bound ns.len, max32, max64)) in
+    (r.0, j.0, eq ∙ ap (λ a. a + 1) w.2 ∙ j.2, r.2, w.4 ∙ e.1 ∙
+        advance marks_code marks_code _ r.0 (next t ns w.1) r.1 ∙ advance index_code marks_code _ j.0 (loop t ns r.0) j.1)
+
+pub end_marks : (arena : Shown) (list : rt.tree-NodeList) (old new : List Bool) (k : ℕ) (now : List Bool) →
+    WalkMarks arena list old k now → ¬ k < list.len → new ≡ now → Listed arena list old new
+end_marks arena list old new k now h over kept t m ns same text at =
+    let w = h t m ns same text at in
+    let n = enter t ns w.0 w.1 in
+    (w.0, w.4 ∙ n.1 ∙ ite-eq_right (Nat-Ltᵖ (count w.1) (count n.0)) (Nat-dec_lt (count w.1) (count n.0))
+        (λ p. over (subst (λ P. P) (λ i. sym w.2 i < (sym at i).len)
+            (grind only (from_lt (count w.1) (count n.0) p, n.2)))) Op
+        (Aeneas-Std-Result-coded ⦃cα = marks_code⦄) (read t ns w.0 w.1) (give w.0), kept ∙ w.3)
