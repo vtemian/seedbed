@@ -21,6 +21,26 @@ fn flags(
     optional: bool,
     declaration: Option<(full::DeclarationKind, bool)>,
 ) -> String {
+    flags_for(ctx, optional, declaration, None)
+}
+
+fn flags_for(
+    ctx: full::Context,
+    optional: bool,
+    declaration: Option<(full::DeclarationKind, bool)>,
+    kind: Option<&full::Kind>,
+) -> String {
+    let (ns, nested, global) = if let Some(full::Kind::ModuleDeclaration {
+        namespace_keyword,
+        nested_namespace,
+        global_augmentation,
+        ..
+    }) = kind
+    {
+        (*namespace_keyword, *nested_namespace, *global_augmentation)
+    } else {
+        (false, false, false)
+    };
     let (form, missing) = match declaration {
         None => ("null", false),
         Some((kind, absent)) => {
@@ -39,7 +59,7 @@ fn flags(
          \"yieldContext\":{},\"decorator\":{},\"awaitContext\":{},\
          \"disallowConditionalTypes\":{},\"inWithStatement\":{},\
          \"possiblyContainsDynamicImport\":false,\"possiblyContainsImportMeta\":false,\
-         \"namespaceKeyword\":false,\"nestedNamespace\":false,\"globalAugmentation\":false,\
+         \"namespaceKeyword\":{ns},\"nestedNamespace\":{nested},\"globalAugmentation\":{global},\
          \"declarationKind\":{form},\"missingDeclarations\":{missing}}}",
         ctx.ambient,
         !ctx.allow_in,
@@ -1043,11 +1063,16 @@ fn node_with_flags(
     if start > stop || stop > src.len() {
         return Err(io::Error::other("invalid full node span"));
     }
+    let mut context = node.context;
     let node_kind = if let full::Kind::LoopDeclarations(id) = node.kind {
         let child = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
         if !matches!(child.kind, full::Kind::VariableDeclarationList(..)) {
             return Err(io::ErrorKind::InvalidData.into());
         }
+        &child.kind
+    } else if let full::Kind::ModifiedDeclaration(_, id, _) = node.kind {
+        let child = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+        context = child.context;
         &child.kind
     } else {
         &node.kind
@@ -1057,12 +1082,12 @@ fn node_with_flags(
     } else {
         None
     };
-    let mut context = node.context;
     context.ambient |= ambient;
-    let flags = flags(
+    let flags = flags_for(
         context,
         matches!(node.kind, full::Kind::Optional(..)),
         declaration,
+        Some(node_kind),
     );
     let (kind, fields) = node_fields(src, state, node)?;
     Ok(format!(
@@ -1140,6 +1165,61 @@ fn bigint_fields(src: &[u8], span: Span) -> io::Result<String> {
     }
     let raw = spelling(src, span)?;
     Ok(format!(r#"["text",{raw}]"#))
+}
+
+fn static_module_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    if let full::Kind::ExportAssignment(equals, id) = node.kind {
+        let expr = node_by_id(src, state, id)?;
+        let marker = if equals { "true" } else { "null" };
+        return Ok((
+            "ExportAssignment",
+            format!(r#"["modifiers",null],["isExportEquals",{marker}],["expression",{expr}]"#),
+        ));
+    }
+    if let full::Kind::ExternalModuleReference(id) = node.kind {
+        let expr = node_by_id(src, state, id)?;
+        return Ok((
+            "ExternalModuleReference",
+            format!(r#"["expression",{expr}]"#),
+        ));
+    }
+    if let full::Kind::ImportEqualsDeclaration(id, typed, value) = node.kind {
+        let name = node_by_id(src, state, id)?;
+        let target = node_by_id(src, state, value)?;
+        return Ok((
+            "ImportEqualsDeclaration",
+            format!(
+                r#"["modifiers",null],["name",{name}],["isTypeOnly",{typed}],["moduleReference",{target}]"#
+            ),
+        ));
+    }
+    if let full::Kind::ImportDeclaration(c, value, a) = node.kind {
+        let clause = optional_node(src, state, c)?;
+        let source = node_by_id(src, state, value)?;
+        let attrs = optional_node(src, state, a)?;
+        return Ok((
+            "ImportDeclaration",
+            format!(
+                r#"["modifiers",null],["importClause",{clause}],["moduleSpecifier",{source}],["assertClause","attributes"],["attributes",{attrs}]"#
+            ),
+        ));
+    }
+    if let full::Kind::ExportDeclaration(typed, c, value, a) = node.kind {
+        let clause = optional_node(src, state, c)?;
+        let source = optional_node(src, state, value)?;
+        let attrs = optional_node(src, state, a)?;
+        return Ok((
+            "ExportDeclaration",
+            format!(
+                r#"["modifiers",null],["isTypeOnly",{typed}],["exportClause",{clause}],["moduleSpecifier",{source}],["assertClause","attributes"],["attributes",{attrs}]"#
+            ),
+        ));
+    }
+    Err(io::Error::other("expected a static module declaration"))
 }
 
 fn namespace_declaration(
@@ -1947,6 +2027,20 @@ macro_rules! project_node {
     };
 }
 
+fn module_fields(
+    src: &[u8],
+    state: &full::Parser,
+    node: &full::Node,
+) -> io::Result<(&'static str, String)> {
+    let full::Kind::ModuleDeclaration { name, body, .. } = node.kind else {
+        return Err(io::Error::other("expected module declaration"));
+    };
+    let id = node_by_id(src, state, name)?;
+    let block = optional_node(src, state, body)?;
+    let fields = format!(r#"["modifiers",null],["name",{id}],["body",{block}]"#);
+    Ok(("ModuleDeclaration", fields))
+}
+
 fn enum_fields(
     src: &[u8],
     state: &full::Parser,
@@ -2151,12 +2245,33 @@ fn statement_fields(
     control_fields(src, state, node)
 }
 
+fn modified_declaration(
+    src: &[u8],
+    state: &full::Parser,
+    mods: &full::Items,
+    id: full::NodeId,
+    ambient: bool,
+) -> io::Result<(&'static str, String)> {
+    let child = state.node(id).ok_or(io::ErrorKind::InvalidData)?;
+    let modifiers = items_with_flags(src, state, mods, ambient)?;
+    let (kind, fields) = node_fields(src, state, child)?;
+    let tail = fields
+        .strip_prefix(r#"["modifiers",null],"#)
+        .ok_or(io::ErrorKind::InvalidData)?;
+    Ok((kind, format!(r#"["modifiers",{modifiers}],{tail}"#)))
+}
+
 fn node_fields(
     src: &[u8],
     state: &full::Parser,
     node: &full::Node,
 ) -> io::Result<(&'static str, String)> {
     project_node!(src, state, node,
+        full::Kind::ModuleDeclaration { .. } => module_fields(src, state, node),
+        full::Kind::ModuleBlock(ref items) => {
+            let statements = items_json(src, state, items)?;
+            Ok(("ModuleBlock", format!(r#"["statements",{statements}]"#)))
+        }
         full::Kind::Identifier => Ok(("Identifier", escaped_text(src, node.span)?)),
         full::Kind::PrivateIdentifier => Ok(("PrivateIdentifier", escaped_text(src, node.span)?)),
         full::Kind::MissingTypeReference => Ok(("TypeReference", missing_type(node)?)),
@@ -2181,6 +2296,8 @@ fn node_fields(
         full::Kind::YieldExpression(star, child) => yield_fields(src, state, star, child),
         BinaryExpression(left, op, right) => binary_fields(src, state, left, op, right),
         full::Kind::ConditionalExpression(..) | full::Kind::ConditionalType(..) => conditional_fields(src, state, &node.kind),
+        full::Kind::ModifiedDeclaration(ref mods, id, ambient) =>
+            modified_declaration(src, state, mods, id, ambient),
         full::Kind::ModifiedTypeMember(..) | full::Kind::IndexSignature(..)
         | full::Kind::MethodSignature(..) | full::Kind::PropertySignature(..)
         | full::Kind::GetAccessor(..) | full::Kind::SetAccessor(..) => member_fields(src, state, &node.kind),
@@ -2233,6 +2350,9 @@ fn node_fields(
         | full::Kind::TemplateSpan(..) | full::Kind::TemplateLiteralType(..)
         | full::Kind::TemplateLiteralTypeSpan(..) | full::Kind::LiteralType(_)
         | full::Kind::RegularExpressionLiteral => literal_fields(src, state, node),
+        full::Kind::ExportAssignment(..) | full::Kind::ExternalModuleReference(..)
+        | full::Kind::ImportEqualsDeclaration(..) | full::Kind::ImportDeclaration(..)
+        | full::Kind::ExportDeclaration(..) => static_module_fields(src, state, node),
         full::Kind::NamespaceExportDeclaration(id) => namespace_declaration(src, state, id),
         full::Kind::ImportSpecifier { .. } | full::Kind::ExportSpecifier { .. } => specifier_fields(src, state, &node.kind),
         full::Kind::TypeLiteral(_)
@@ -2309,6 +2429,7 @@ fn statement_rule(name: &str) -> io::Result<NodeRule> {
         "finally_clause" => NodeRule::FinallyClause,
         "try_statement" => NodeRule::TryStatement,
         "statement_deep" => NodeRule::Statement,
+        "exported_declaration" => NodeRule::ExportedDeclaration,
         "declaration" => NodeRule::Declaration,
         "block" => NodeRule::Block,
         "statement_list_item" => NodeRule::StatementListItem,
@@ -2347,6 +2468,16 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "return_annotation" => NodeRule::ReturnAnnotation,
         "signature_return" => NodeRule::SignatureReturn,
         "type_or_predicate" => NodeRule::TypeOrPredicate,
+        "assert_clause" => NodeRule::AssertClause,
+        "module_attributes" => NodeRule::ModuleAttributes,
+        "module_specifier" => NodeRule::ModuleSpecifier,
+        "export_assignment" => NodeRule::ExportAssignment,
+        "export_default" => NodeRule::ExportDefault,
+        "external_module_reference" => NodeRule::ExternalModuleReference,
+        "module_reference" => NodeRule::ModuleReference,
+        "import_equals_declaration" => NodeRule::ImportEqualsDeclaration,
+        "import_declaration" => NodeRule::ImportDeclaration,
+        "export_declaration" => NodeRule::ExportDeclaration,
         "attribute_entry" => NodeRule::AttributeEntry,
         "import_attributes" => NodeRule::ImportAttributes,
         "import_type_attributes" => NodeRule::ImportTypeAttributes,
@@ -2383,6 +2514,11 @@ fn depth_rule(name: &str) -> io::Result<(NodeRule, usize)> {
         "class_declaration" => NodeRule::ClassDeclaration,
         "class_expression" => NodeRule::ClassExpression,
         "interface_declaration" => NodeRule::InterfaceDeclaration,
+        "module_declaration" => NodeRule::ModuleDeclaration,
+        "namespace_body" => NodeRule::NamespaceBody,
+        "ambient_module" => NodeRule::AmbientModule,
+        "global_augmentation" => NodeRule::GlobalAugmentation,
+        "module_block" => NodeRule::ModuleBlock,
         "enum_declaration" => NodeRule::EnumDeclaration,
         "enum_member" => NodeRule::EnumMember,
         "infer_type" => NodeRule::InferType,
@@ -2723,6 +2859,7 @@ fn incremental_statement(rule: Rule) -> bool {
                 | NodeRule::FinallyClause
                 | NodeRule::TryStatement
                 | NodeRule::Block
+                | NodeRule::ExportedDeclaration
                 | NodeRule::Declaration
                 | NodeRule::StatementListItem
         )
@@ -2760,6 +2897,16 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::ReturnAnnotation
                 | NodeRule::SignatureReturn
                 | NodeRule::TypeOrPredicate
+                | NodeRule::AssertClause
+                | NodeRule::ModuleAttributes
+                | NodeRule::ModuleSpecifier
+                | NodeRule::ExportAssignment
+                | NodeRule::ExportDefault
+                | NodeRule::ExternalModuleReference
+                | NodeRule::ModuleReference
+                | NodeRule::ImportEqualsDeclaration
+                | NodeRule::ImportDeclaration
+                | NodeRule::ExportDeclaration
                 | NodeRule::AttributeEntry
                 | NodeRule::ImportAttributes
                 | NodeRule::ImportTypeAttributes
@@ -2793,6 +2940,11 @@ fn incremental_type(rule: Rule) -> bool {
                 | NodeRule::ClassDeclaration
                 | NodeRule::ClassExpression
                 | NodeRule::InterfaceDeclaration
+                | NodeRule::ModuleDeclaration
+                | NodeRule::NamespaceBody
+                | NodeRule::AmbientModule
+                | NodeRule::GlobalAugmentation
+                | NodeRule::ModuleBlock
                 | NodeRule::EnumDeclaration
                 | NodeRule::EnumMember
                 | NodeRule::InferType
