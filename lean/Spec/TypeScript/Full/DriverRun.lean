@@ -60,6 +60,7 @@ def driverRules : Rule → Bool
   | .jsdoc_function_type => true
   | .jsdoc_parameters => true
   | .jsdoc_parameter => true
+  | .jsdoc_parameter_type => true
   | .enum_member => true
   | .enum_declaration => true
   | .return_statement | .throw_statement | .expression_statement | .if_statement => true
@@ -70,6 +71,7 @@ def driverRules : Rule → Bool
   | .case_clause | .default_clause | .case_block | .switch_statement => true
   | .catch_clause | .finally_clause | .try_statement => true
   | .exported_declaration => true
+  | .file => true
   | .declaration | .statement_list_item | .statement_list | .block => true
   | .jsx_element | .jsx_fragment | .jsx_opening_element | .jsx_self_closing_element => true
   | .jsx_child | .jsx_children | .jsx_attribute | .jsx_attributes | .jsx_attribute_value => true

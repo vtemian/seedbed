@@ -42,6 +42,14 @@ theorem run_incremental_statement (d : Nat) (on : extra .statement = true) :
   simp only [statement, List.foldr_cons, List.foldr_nil, Doc.eval_choice, Doc.eval_tag, Doc.eval_ref]
   rfl
 
+theorem run_incremental_file (d : Nat) (on : extra .file = true) :
+    Read.run (incremental extra) src (d + 1) .file ctx pos =
+      let call := Read.run (incremental extra) src d
+      markReply .file "elements" pos (call .statement_list ctx pos) := by
+  rw [Read.incremental_step (body := sourceElements) on rfl (by decide), Read.eval]
+  simp only [sourceElements, Doc.eval_tag, Doc.eval_ref]
+  rfl
+
 theorem run_incremental_function_body (d : Nat) (on : extra .function_body = true) :
     Read.run (incremental extra) src (d + 1) .function_body ctx pos =
       let call := Read.run (incremental extra) src d
