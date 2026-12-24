@@ -66,7 +66,7 @@ private theorem after_elements_spec (src : reader.Input) (s t u : full.Parser) (
     (f : Form) (ctx : Initial.Context) (left : token.Token) (multi : Bool) (r : Reply)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (ht : t.log.tokens = s.log.tokens ++ [left]) (lo : left.span.start.val ≤ left.span.stop.val)
+    (ht : t.log.entries = s.log.entries ++ [trace.blank left]) (lo : left.span.start.val ≤ left.span.stop.val)
     (post : dispatch.StagePost (dispatch.ItemsValue src.spec) t r u
       (itemsRun f src.spec q.depth.val ctx left.span.stop.val)) :
     after_elements src u ⟨f, s.log.live, left.span, q.context, multi⟩ r ⦃ next out =>
@@ -83,7 +83,7 @@ private theorem after_elements_spec (src : reader.Input) (s t u : full.Parser) (
     cases err with
     | Pending d =>
       simp only [after_elements]
-      apply WP.spec_bind (trace.Trace.rollback h grow.2.1 grow.2.2.2)
+      apply WP.spec_bind (trace.Trace.rollback_entries h grow.2.1 grow.2.2.2)
       rintro log ⟨valid, _, tokens⟩
       rw [WP.spec_ok]
       apply Delivers.done
@@ -113,7 +113,7 @@ private theorem after_elements_spec (src : reader.Input) (s t u : full.Parser) (
     apply dispatch.StagePost.tagged
     refine dispatch.StagePost.prepend grow ?_ Full.collectionClose_committed
       Full.collectionClose_settled closed
-    simp [tokens, ht, Initial.Derivation.append]
+    simp [tokens, ht]
 
 theorem literal_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (f : Form)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
@@ -153,7 +153,7 @@ theorem literal_spec (src : reader.Input) (s : full.Parser) (q : full.Request) (
       exact ⟨.refl h, rfl⟩
     | Ok first =>
       simp only [specScan, trace.Trace.checkpoint, yield_expression.preceding_line_break_eq, Std.bind_ok]
-      step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, pushed⟩
+      step with trace.Trace.push_entries s.log left h as ⟨r, log, pushed⟩
       rcases pushed with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, ht⟩
       · simp only [failed, Std.bind_ok, WP.spec_ok]
         apply Delivers.done
