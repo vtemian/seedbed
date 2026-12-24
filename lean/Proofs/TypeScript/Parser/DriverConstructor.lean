@@ -21,15 +21,15 @@ theorem lead_eq (ctx : Initial.Context) (k : token.TokenKind) :
   cases k <;>
     simp only [lead, ordinary_eq, primary.permits_reference_eq, Std.bind_ok, and_result] <;> rfl
 
-theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem start_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val) :
     start src s q ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Initial.run (Full.incremental Full.driverRules) (specSource src)
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec
         (q.depth.val + 1) .new_expression ctx q.pos.val)) next t ⦄ := by
   rw [Full.run_incremental_new_expression _ rfl, Full.newReply, Full.constructorReply]
   unfold start
-  apply WP.spec_bind (scanner.scan_correct src q.pos .Normal s.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src q.pos .Normal s.mode)
   intro item hs
   simp only [specGoal, ← hm] at hs
   rw [← hs]
@@ -38,7 +38,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
     simp only [failed, Std.bind_ok, WP.spec_ok]
     exact Delivers.done ⟨.refl h, rfl⟩
   | Ok kw =>
-    have bounds := primary.scanned_bounds (x := kw) hs.symm
+    have bounds := reader.scanned_bounds (x := kw) hs.symm
     simp only [specScan, kind_ne, Std.bind_ok,
       show (specToken kw).kind = specTokenKind kw.kind by rfl,
       show specTokenKind .KwNew = .kwNew by rfl,
@@ -49,7 +49,7 @@ theorem start_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
       exact Delivers.done ⟨.refl h, rfl, rfl⟩
     simp only [ite_eq_left start, Bool.false_eq_true, ↓reduceIte]
     simp only [Full.constructorPeek, show (specToken kw).span.stop = kw.span.stop.val by rfl]
-    apply WP.spec_bind (scanner.scan_correct src kw.span.stop .Normal s.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src kw.span.stop .Normal s.mode)
     intro peek hp
     simp only [specGoal, ← hm] at hp
     rw [← hp]

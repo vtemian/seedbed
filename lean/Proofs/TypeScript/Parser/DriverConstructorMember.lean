@@ -7,14 +7,14 @@ namespace seedbed_typescript.parser.driver.constructor
 
 open Spec.TypeScript
 
-theorem after_member_spec (src : Slice U8) (s t u : full.Parser) (q : full.Request)
+theorem after_member_spec (src : reader.Input) (s t u : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kw : token.Token) (r : Reply)
     (hm : ctx.mode = specMode s.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t) (ht : t.log.tokens = s.log.tokens ++ [kw])
-    (bounds : kw.span.start.val ≤ kw.span.stop.val ∧ kw.span.stop.val ≤ (specSource src).length)
-    (post : dispatch.StagePost (NodeValue (specSource src)) t r u
-      (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+    (bounds : kw.span.start.val ≤ kw.span.stop.val ∧ kw.span.stop.val ≤ src.spec.bytes.length)
+    (post : dispatch.StagePost (NodeValue src.spec) t r u
+      (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
         .member_expression ctx kw.span.stop.val)) :
     after_member src u ⟨s.log.live, q, kw.span⟩ r ⦃ next out =>
       Delivers src (q.depth.val + 1) (nodePost src s
@@ -23,11 +23,11 @@ theorem after_member_spec (src : Slice U8) (s t u : full.Parser) (q : full.Reque
             (Initial.prependReply {tokens := [specToken kw]}
               (Initial.bindReply
                 (Initial.cutReply kw.span.stop.val
-                  (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+                  (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
                     .member_expression ctx kw.span.stop.val))
-                (Full.constructorFinish (specSource src) ctx (specToken kw)))))
-          (Full.constructReply ctx (Initial.run (Full.incremental Full.driverRules)
-            (specSource src) q.depth.val .arguments ctx)))) next out ⦄ := by
+                (Full.constructorFinish src.spec ctx (specToken kw)))))
+          (Full.constructReply ctx (Full.Read.run (Full.incremental Full.driverRules)
+            src.spec q.depth.val .arguments ctx)))) next out ⦄ := by
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
   cases r with
@@ -46,13 +46,13 @@ theorem after_member_spec (src : Slice U8) (s t u : full.Parser) (q : full.Reque
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨v, stop, tr, hit, ⟨ctor, rfl, rel⟩, tokens⟩ := reply
-    have step := Full.incremental_progress (r := .member_expression) rfl bounds.2 hit
+    have step := Full.Read.incremental_progress (r := .member_expression) rfl bounds.2 hit
     have span := And.intro (bounds.1.trans step.1.le) step.2
     rw [rel.1] at span
     have mode := hm.trans (congrArg specMode grow.1.symm)
     rw [hit, rel.1]
     simp only [after_member, Initial.cutReply, Initial.bindReply, Full.constructorFinish]
-    apply WP.spec_bind (scanner.scan_correct src ctor.span.stop .Normal u.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src ctor.span.stop .Normal u.mode)
     intro item hi
     simp only [specGoal, ← mode] at hi
     rw [← hi]

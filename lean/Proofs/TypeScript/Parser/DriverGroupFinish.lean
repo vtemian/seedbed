@@ -6,16 +6,16 @@ namespace seedbed_typescript.parser.driver.atom
 
 open Spec.TypeScript
 
-private theorem call_expression (src : Slice U8) (s t : full.Parser) (q : full.Request)
+private theorem call_expression (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val) (ext : full.Extends s t)
     (ht : t.log.tokens = s.log.tokens ++ [left])
-    (hl : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken left)) :
+    (hl : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken left)) :
     let child : full.Request := ⟨left.span.stop, q.depth, { q.context with allow_in := true }⟩
     Delivers src (q.depth.val + 1) (nodePost src s
-      (Full.groupFinish (specSource src) ctx q.pos.val (specToken left)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+      (Full.groupFinish src.spec ctx q.pos.val (specToken left)
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .expression (ctx.enter .allowIn) left.span.stop.val)))
       (.Call (.Node .Expression) child (.Group ⟨s.log.live, q.context, left.span⟩)) t := by
   intro child
@@ -27,8 +27,8 @@ private theorem call_expression (src : Slice U8) (s t : full.Parser) (q : full.R
   apply Delivers.call (Nat.lt_succ_self _)
     (ih.cursorNode (q := child) (ctx := ctx.enter .allowIn) .Expression rfl mode allowed ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) left.span.stop.val) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (dispatch.CursorValue src.spec left.span.stop.val) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .expression (ctx.enter .allowIn) left.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -50,8 +50,8 @@ private theorem call_expression (src : Slice U8) (s t : full.Parser) (q : full.R
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨v, stop, tr, hit, rel, tokens⟩ := reply
-    have bounds := primary.scanned_bounds (x := left) hl
-    have step := Full.incremental_progress (r := .expression) rfl bounds.2 hit
+    have bounds := reader.scanned_bounds (x := left) hl
+    have step := Full.Read.incremental_progress (r := .expression) rfl bounds.2 hit
     obtain ⟨p, unpacked, valid⟩ := cursor.unpack_spec rel step.1.le
     have lo := bounds.1.trans (valid.lo.trans valid.gap)
     rw [hit, valid.end_eq, hc]
@@ -60,14 +60,14 @@ private theorem call_expression (src : Slice U8) (s t : full.Parser) (q : full.R
       (hm.trans (congrArg specMode grow.1.symm)) h32 grow lo valid.node_rel.2.2
       (by simp [tokens, ht])
 
-theorem group_spec (src : Slice U8) (s : full.Parser) (q : full.Request)
+theorem group_spec (src : reader.Input) (s : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (left : token.Token) (hm : ctx.mode = specMode s.mode)
     (hc : q.context = full.project ctx) (h : s.log.Valid) (h32 : U32.max < Usize.max)
     (ih : Children src q.depth.val)
-    (hl : Initial.scan (specSource src) q.pos.val .normal ctx.mode = .ok (specToken left)) :
+    (hl : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes q.pos.val .normal = .ok (specToken left)) :
     group s q left ⦃ next t => Delivers src (q.depth.val + 1) (nodePost src s
-      (Full.groupFinish (specSource src) ctx q.pos.val (specToken left)
-        (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+      (Full.groupFinish src.spec ctx q.pos.val (specToken left)
+        (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
           .expression (ctx.enter .allowIn) left.span.stop.val))) next t ⦄ := by
   simp only [group, trace.Trace.checkpoint, Std.bind_ok]
   step with trace.Trace.trace_push_spec s.log left h as ⟨r, log, hp⟩

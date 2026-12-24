@@ -16,20 +16,20 @@ def Form.rel : Form → Source → full.Parser → dispatch.Value → Full.Node 
   | .Computed => dispatch.NodeValue
   | .Element => dispatch.AtValue
 
-theorem close_spec (src : Slice U8) (s t : full.Parser) (form : Form) (ctx : Initial.Context)
+theorem close_spec (src : reader.Input) (s t : full.Parser) (form : Form) (ctx : Initial.Context)
     (pos depth : Nat) (left : token.Token) (p : cursor.Read) (v : Full.Node)
     (tr : Initial.Derivation) (hm : ctx.mode = specMode t.mode) (h32 : U32.max < Usize.max)
     (ext : full.Extends s t) (lo : left.span.start.val ≤ p.stop.val)
-    (rel : full.NodeRel (specSource src) t p.node v p.node.span.stop.val)
+    (rel : full.NodeRel src.spec t p.node v p.node.span.stop.val)
     (tokens : t.log.tokens.map specToken =
       s.log.tokens.map specToken ++ (specToken left :: tr.tokens)) :
     close src t ⟨s.log.live, full.project ctx, left.span, form⟩ p ⦃ next out =>
-      Delivers src depth (relatedPost (form.rel (specSource src)) s
-        (Full.bracketFinish form.target (specSource src) ctx pos
+      Delivers src depth (relatedPost (form.rel src.spec) s
+        (Full.bracketFinish form.target src.spec ctx pos
           (specToken left) (.hit v p.stop.val tr))) next out ⦄ := by
   unfold close Full.bracketFinish
   simp only [Initial.cutReply]
-  apply WP.spec_bind (scanner.scan_correct src p.stop .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src p.stop .Normal t.mode)
   intro item hi
   simp only [specGoal, ← hm] at hi
   rw [← hi]
@@ -63,15 +63,15 @@ theorem close_spec (src : Slice U8) (s t : full.Parser) (form : Form) (ctx : Ini
       refine ⟨grow, _, _, _, rfl, ⟨p.node, right.span.stop, rfl, rfl, rel.grow appended⟩, ?_⟩
       simp [ht, tokens]
     | Computed =>
-      have bounds := (Initial.scan_valid (t := specToken right) hi.symm).1.1.bounds
+      have bounds := (reader.scan_valid (t := specToken right) hi.symm).1.1.bounds
       let u := { t with log }
       let node : full.Node :=
         ⟨⟨left.span.start, right.span.stop⟩, full.project ctx, .ComputedPropertyName p.node.id⟩
       let value := Full.Node.inContext ctx (specSpan node.span) .computedPropertyName (.child v .nil)
-      have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val)
+      have hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val)
           node = some value := by
         have span : node.span.start.val ≤ node.span.stop.val ∧
-            node.span.stop.val ≤ (specSource src).length := ⟨lo.trans bounds.1, bounds.2⟩
+            node.span.stop.val ≤ src.spec.bytes.length := ⟨lo.trans bounds.1, bounds.2⟩
         have means := rel.2.2
         unfold full.Means at means
         rw [full.decodeNode, ite_eq_left span]

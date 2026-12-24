@@ -7,20 +7,20 @@ namespace seedbed_typescript.parser.driver.constructor
 
 open Spec.TypeScript
 
-private theorem publish_new (src : Slice U8) (s t : full.Parser) (ctx : Initial.Context)
+private theorem publish_new (src : reader.Input) (s t : full.Parser) (ctx : Initial.Context)
     (kw : token.Token) (ctor : full.Parsed) (v : Full.Node) (stop : Usize)
     (args : Option full.Items) (xs : Option Full.Delimited) (depth : Nat) (tr : Initial.Derivation)
     (h32 : U32.max < Usize.max) (ext : full.Extends s t)
-    (bounds : kw.span.start.val ≤ stop.val ∧ stop.val ≤ (specSource src).length)
-    (means : full.Means (specSource src) t ctor.id v)
-    (resolved : full.resolveOptionalItems (specSource src) (full.decode (specSource src) t.nodes.val)
+    (bounds : kw.span.start.val ≤ stop.val ∧ stop.val ≤ src.spec.bytes.length)
+    (means : full.Means src.spec t ctor.id v)
+    (resolved : full.resolveOptionalItems src.spec (full.decode src.spec t.nodes.val)
       args = some (xs.map Full.Delimited.items))
     (tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ tr.tokens) :
     publish t ⟨⟨kw.span.start, stop⟩, full.project ctx, .NewExpression ctor.id args⟩ ⦃ next out =>
       Delivers src depth (nodePost src s
         (.hit (Full.Node.construct ctx (specToken kw) v xs stop.val) stop.val tr)) next out ⦄ := by
   let node : full.Node := ⟨⟨kw.span.start, stop⟩, full.project ctx, .NewExpression ctor.id args⟩
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) t.nodes.val) node =
+  have hd : full.decodeNode src.spec (full.decode src.spec t.nodes.val) node =
       some (Full.Node.construct ctx (specToken kw) v xs stop.val) := by
     unfold full.Means at means
     rw [full.decodeNode, ite_eq_left bounds]
@@ -35,26 +35,26 @@ private theorem publish_new (src : Slice U8) (s t : full.Parser) (ctx : Initial.
     rw [same]
     exact tokens
 
-theorem call_arguments (src : Slice U8) (s t : full.Parser) (q : full.Request)
+theorem call_arguments (src : reader.Input) (s t : full.Parser) (q : full.Request)
     (ctx : Initial.Context) (kw : token.Token) (ctor : full.Parsed) (v : Full.Node)
     (first : Initial.Derivation) (hm : ctx.mode = specMode t.mode) (hc : q.context = full.project ctx)
     (h : s.log.Valid) (h32 : U32.max < Usize.max) (ih : Children src q.depth.val)
     (ext : full.Extends s t)
-    (bounds : kw.span.start.val ≤ ctor.span.stop.val ∧ ctor.span.stop.val ≤ (specSource src).length)
-    (means : full.Means (specSource src) t ctor.id v)
+    (bounds : kw.span.start.val ≤ ctor.span.stop.val ∧ ctor.span.stop.val ≤ src.spec.bytes.length)
+    (means : full.Means src.spec t ctor.id v)
     (ht : t.log.tokens.map specToken = s.log.tokens.map specToken ++ first.tokens) :
     Delivers src (q.depth.val + 1) (nodePost src s
       (Initial.bindReply (.hit (specToken kw, v) ctor.span.stop.val first)
-        (Full.constructReply ctx (Initial.run (Full.incremental Full.driverRules)
-          (specSource src) q.depth.val .arguments ctx))))
+        (Full.constructReply ctx (Full.Read.run (Full.incremental Full.driverRules)
+          src.spec q.depth.val .arguments ctx))))
       (.Call (.Delimited .Arguments) { q with pos := ctor.span.stop }
         (.ConstructorArguments ⟨s.log.live, q, kw.span⟩ ctor)) t := by
   let child := { q with pos := ctor.span.stop }
   apply Delivers.call (Nat.lt_succ_self _)
     (ih t child (.Delimited .Arguments) ctx rfl hm hc ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.DelimitedValue (specSource src)) t r u
-    (Initial.run (Full.incremental Full.driverRules) (specSource src) q.depth.val
+  change dispatch.StagePost (dispatch.DelimitedValue src.spec) t r u
+    (Full.Read.run (Full.incremental Full.driverRules) src.spec q.depth.val
       .arguments ctx ctor.span.stop.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := ext.trans more
@@ -84,7 +84,7 @@ theorem call_arguments (src : Slice U8) (s t : full.Parser) (q : full.Request)
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨value, stop, tr, hit, ⟨span, items, rfl, rel⟩, tokens⟩ := reply
-    have step := Full.incremental_progress (r := .arguments) rfl bounds.2 hit
+    have step := Full.Read.incremental_progress (r := .arguments) rfl bounds.2 hit
     have lo := bounds.1.trans step.1.le
     rw [rel.cursor] at lo
     rw [hit, rel.cursor]
