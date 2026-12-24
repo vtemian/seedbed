@@ -7,16 +7,16 @@ namespace seedbed_typescript.parser.driver.infer
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {keyword : Token} {ident : Full.Node} {first : Initial.Derivation}
 
 private theorem Ready.target_call (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token) (more : full.Extends t u)
     (ht : u.log.tokens = t.log.tokens ++ [kw])
     (lo : head.ident.span.stop.val ≤ kw.span.stop.val)
-    (hi : kw.span.stop.val ≤ (specSource src).length) :
+    (hi : kw.span.stop.val ≤ src.spec.bytes.length) :
     Delivers src (head.q.depth.val + 1) (nodePost src s (answer head ctx keyword ident first
-      (Full.inferBoundFinish (specSource src) ctx head.ident.span.stop.val (specToken kw)
+      (Full.inferBoundFinish src.spec ctx head.ident.span.stop.val (specToken kw)
         (calls src head .type (ctx.enter .conditionalBound) kw.span.stop.val))))
       (.Call (.Node .«Type»)
         ⟨kw.span.stop, head.q.depth, full.project (ctx.enter .conditionalBound)⟩
@@ -28,7 +28,7 @@ private theorem Ready.target_call (h : Ready src s t head ctx keyword ident firs
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children.cursorNode (q := child) (ctx := ctx.enter .conditionalBound) .«Type» rfl mode rfl more.2.1)
   intro r v post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) kw.span.stop.val) u r v
+  change dispatch.StagePost (dispatch.CursorValue src.spec kw.span.stop.val) u r v
     (calls src head .type (ctx.enter .conditionalBound) kw.span.stop.val) at post
   obtain ⟨ext, reply⟩ := post
   have grow := more.trans ext
@@ -48,7 +48,7 @@ private theorem Ready.target_call (h : Ready src s t head ctx keyword ident firs
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨value, _, tr, hit, hv, tokens⟩ := reply
-    have progress := Full.incremental_progress (r := .type) rfl hi hit
+    have progress := Full.Read.incremental_progress (r := .type) rfl hi hit
     obtain ⟨p, read, rel⟩ := cursor.unpack_spec hv progress.1.le
     rw [rel.end_eq] at hit progress
     rw [hit]
@@ -60,11 +60,11 @@ private theorem Ready.target_spec (h : Ready src s t head ctx keyword ident firs
     (kw : token.Token) (more : full.Extends t u)
     (ht : u.log.tokens = t.log.tokens ++ [kw])
     (lo : head.ident.span.stop.val ≤ kw.span.stop.val)
-    (hi : kw.span.stop.val ≤ (specSource src).length) :
+    (hi : kw.span.stop.val ≤ src.spec.bytes.length) :
     target src u head kw.span.stop ⦃ next out => Delivers src (head.q.depth.val + 1)
       (nodePost src s (answer head ctx keyword ident first
-        (Full.inferBoundFinish (specSource src) ctx head.ident.span.stop.val (specToken kw)
-          (Full.inferOperand (specSource src) ctx kw.span.stop.val (calls src head)))))
+        (Full.inferBoundFinish src.spec ctx head.ident.span.stop.val (specToken kw)
+          (Full.inferOperand src.spec ctx kw.span.stop.val (calls src head)))))
       next out ⦄ := by
   let q := {head.q with pos := kw.span.stop}
   have ask := h.target_call kw more ht lo hi
@@ -78,7 +78,7 @@ private theorem Ready.target_spec (h : Ready src s t head ctx keyword ident firs
     exact ask
   | true =>
     simp only [↓reduceIte]
-    apply WP.spec_bind (scanner.scan_correct src kw.span.stop .TypeDelimiter u.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src kw.span.stop .TypeDelimiter u.mode)
     intro item hs
     simp only [specGoal, more.1, ← h.mode] at hs
     rw [← hs]
@@ -95,7 +95,7 @@ private theorem Ready.target_spec (h : Ready src s t head ctx keyword ident firs
         exact ask
       | true =>
         simp only [↓reduceIte]
-        apply WP.spec_bind (annotation.missing_spec (specSource src) u q ctx project more.2.1
+        apply WP.spec_bind (annotation.missing_spec src.spec u q ctx project more.2.1
           h.width hi)
         rintro ⟨next, v⟩ ⟨grow, same, (⟨rfl, size⟩ | ⟨p, rfl, built⟩)⟩
         · erw [WP.spec_ok]
@@ -110,11 +110,11 @@ private theorem Ready.target_spec (h : Ready src s t head ctx keyword ident firs
 
 theorem Ready.bound_spec (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token)
-    (hs : Initial.scan (specSource src) head.ident.span.stop.val .normal ctx.mode =
+    (hs : Initial.Doc.Reader.scan ⟨ctx.mode, src.spec.entry⟩ src.spec.bytes head.ident.span.stop.val .normal =
       .ok (specToken kw)) :
     bound src t head kw ⦃ next out => Delivers src (head.q.depth.val + 1)
       (nodePost src s (answer head ctx keyword ident first
-        (Full.inferBound (specSource src) ctx head.ident.span.stop.val (specToken kw)
+        (Full.inferBound src.spec ctx head.ident.span.stop.val (specToken kw)
           (calls src head)))) next out ⦄ := by
   simp only [bound, Full.inferBound, h.context, type_word.invalid_escape_eq, Std.bind_ok]
   by_cases escaped : (!ctx.flags.typeProbe &&
@@ -127,7 +127,7 @@ theorem Ready.bound_spec (h : Ready src s t head ctx keyword ident first)
   · simp only [failed, Std.bind_ok, WP.spec_ok]
     apply Delivers.done
     exact ⟨h.ext, Or.inr (hmax ▸ (show t.log.live.val ≤ t.log.slots.val.length from h.ext.2.1))⟩
-  have bounds := (Initial.scan_valid hs).1.1.bounds
+  have bounds := (reader.scan_valid hs).1.1.bounds
   exact h.target_spec kw (u := {t with log}) (full.Extends.append_log hv ht) ht bounds.1 bounds.2
 
 end seedbed_typescript.parser.driver.infer

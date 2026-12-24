@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.conditional_type
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {check : Full.Node} {first tail : Initial.Derivation} {pos : Usize}
 
 def Phase.kind : Phase → TokenKind
@@ -27,11 +27,11 @@ theorem Ready.arm_spec (h : Ready src s t head ctx check first tail pos)
     (after : NextProof src s t head ctx check first phase k) :
     accept src head phase (arm src t head phase pos) ⦃ next u =>
       goal src s head first tail
-        (Initial.bindReply (Full.conditionalSeparatorReply (specSource src) ctx pos.val phase.kind)
-          fun _ p => Initial.bindReply (Full.conditionalChild (specSource src) ctx
+        (Initial.bindReply (Full.conditionalSeparatorReply src.spec ctx pos.val phase.kind)
+          fun _ p => Initial.bindReply (Full.conditionalChild src.spec ctx
             (calls src head) (scope phase) p) k) next u ⦄ := by
   simp only [accept, arm, Std.bind_assoc, Full.conditionalSeparatorReply]
-  apply WP.spec_bind (scanner.scan_correct src pos .Normal t.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src pos .Normal t.mode)
   intro item hs
   simp only [specGoal, ← h.mode] at hs
   rw [← hs]
@@ -41,7 +41,7 @@ theorem Ready.arm_spec (h : Ready src s t head ctx check first tail pos)
     erw [WP.spec_ok]
     exact Delivers.done ⟨h.ext, rfl⟩
   | Ok x =>
-    have bounds := (Initial.scan_valid (t := specToken x) hs.symm).1.1.bounds
+    have bounds := (reader.scan_valid (t := specToken x) hs.symm).1.1.bounds
     simp only [specScan, separator_eq, kind_ne, separator_kind, Std.bind_ok,
       show (specToken x).kind = specTokenKind x.kind by rfl]
     by_cases hk : specTokenKind x.kind = phase.kind

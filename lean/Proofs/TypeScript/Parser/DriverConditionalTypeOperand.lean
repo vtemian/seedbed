@@ -5,7 +5,7 @@ namespace seedbed_typescript.parser.driver.conditional_type
 
 open Spec.TypeScript
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {check : Full.Node} {first tail : Initial.Derivation} {pos : Usize}
 
 private theorem Ready.call_operand (h : Ready src s t head ctx check first tail pos)
@@ -20,7 +20,7 @@ private theorem Ready.call_operand (h : Ready src s t head ctx check first tail 
   apply Delivers.call (Nat.lt_succ_self _)
     (h.children t request (.Node .«Type») c rfl hm rfl h.ext.2.1)
   intro r u post
-  change dispatch.StagePost (dispatch.CursorValue (specSource src) pos.val) t r u
+  change dispatch.StagePost (dispatch.CursorValue src.spec pos.val) t r u
     (calls src head .type c pos.val) at post
   obtain ⟨more, reply⟩ := post
   have grow := h.ext.trans more
@@ -40,7 +40,7 @@ private theorem Ready.call_operand (h : Ready src s t head ctx check first tail 
       all_goals rw [reply]; rfl
   | Ok x =>
     obtain ⟨v, _, tr, hit, ok, ht⟩ := reply
-    have progress := Full.incremental_progress (r := .type) rfl h.hi hit
+    have progress := Full.Read.incremental_progress (r := .type) rfl h.hi hit
     obtain ⟨p, unpacked, valid⟩ := cursor.unpack_spec ok progress.1.le
     rw [valid.end_eq] at progress
     rw [hit, valid.end_eq, wrap_hit]
@@ -55,7 +55,7 @@ private theorem Ready.hole_spec (h : Ready src s t head ctx check first tail pos
       goal src s head first tail (Initial.bindReply
         (.hit (Full.Node.missingType ctx pos.val) pos.val {}) k) next u ⦄ := by
   unfold accept
-  apply WP.spec_bind (annotation.missing_spec (specSource src) t {head.q with pos} ctx
+  apply WP.spec_bind (annotation.missing_spec src.spec t {head.q with pos} ctx
     h.context h.ext.2.1 h.width h.hi)
   rintro ⟨next, u⟩ ⟨more, same, (⟨rfl, size⟩ | ⟨p, rfl, rel⟩)⟩
   · erw [WP.spec_ok]
@@ -73,7 +73,7 @@ theorem Ready.operand_spec (h : Ready src s t head ctx check first tail pos)
     (after : NextProof src s t head ctx check first phase k) :
     accept src head phase (operand src t head phase pos) ⦃ next u =>
       goal src s head first tail (Initial.bindReply
-        (Full.conditionalChild (specSource src) ctx (calls src head) (scope phase) pos.val) k)
+        (Full.conditionalChild src.spec ctx (calls src head) (scope phase) pos.val) k)
         next u ⦄ := by
   have probe : head.q.context.type_probe = ctx.flags.typeProbe := by rw [h.context]; rfl
   simp only [accept, operand, Full.conditionalChild, Full.typeOperandReply,
@@ -85,7 +85,7 @@ theorem Ready.operand_spec (h : Ready src s t head ctx check first tail pos)
     exact h.call_operand phase k after
   | true =>
     simp only [↓reduceIte, Std.bind_assoc]
-    apply WP.spec_bind (scanner.scan_correct src pos .TypeDelimiter t.mode)
+    apply WP.spec_bind (reader.scan_doc_spec src pos .TypeDelimiter t.mode)
     intro item hs
     simp only [specGoal, ← h.mode] at hs
     rw [← hs]

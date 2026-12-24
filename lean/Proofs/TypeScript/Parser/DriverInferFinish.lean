@@ -25,22 +25,22 @@ theorem operand_eq (q : full.Request) (ctx : Initial.Context)
   simp only [operand, hc]
   rfl
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {keyword : Token} {ident : Full.Node} {first : Initial.Derivation}
 
 theorem Ready.finish_spec (h : Ready src s t head ctx keyword ident first)
     (kw : token.Token) (p : cursor.Read) (v : Full.Node) (tr : Initial.Derivation)
-    (more : full.Extends t u) (means : full.Means (specSource src) u p.node.id v)
+    (more : full.Extends t u) (means : full.Means src.spec u p.node.id v)
     (lo : head.ident.span.stop.val ≤ p.stop.val)
-    (hi : p.stop.val ≤ (specSource src).length)
+    (hi : p.stop.val ≤ src.spec.bytes.length)
     (tokens : u.log.tokens.map specToken =
       t.log.tokens.map specToken ++ (specToken kw :: tr.tokens)) :
     finish src u head p ⦃ next out => Delivers src (head.q.depth.val + 1) (nodePost src s
       (answer head ctx keyword ident first
-        (Full.inferBoundFinish (specSource src) ctx head.ident.span.stop.val (specToken kw)
+        (Full.inferBoundFinish src.spec ctx head.ident.span.stop.val (specToken kw)
           (.hit v p.stop.val tr)))) next out ⦄ := by
   simp only [finish, Full.inferBoundFinish, Initial.cutReply]
-  apply WP.spec_bind (scanner.scan_correct src p.stop .Normal u.mode)
+  apply WP.spec_bind (reader.scan_doc_spec src p.stop .Normal u.mode)
   intro item hs
   simp only [specGoal, more.1, ← h.mode] at hs
   rw [← hs]

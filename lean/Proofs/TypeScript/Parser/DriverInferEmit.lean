@@ -8,7 +8,7 @@ namespace seedbed_typescript.parser.driver.infer
 
 open Spec.TypeScript
 
-structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (keyword : Token) (ident : Full.Node) (first : Initial.Derivation) : Prop where
   mode : ctx.mode = specMode t.mode
   context : head.q.context = full.project ctx
@@ -18,19 +18,19 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initia
   saved : head.saved = s.log.live
   ext : full.Extends s t
   start : head.start.val = keyword.span.start
-  rel : full.NodeRel (specSource src) t head.ident ident head.ident.span.stop.val
+  rel : full.NodeRel src.spec t head.ident ident head.ident.span.stop.val
   lo : head.start.val ≤ head.ident.span.stop.val
   mark : head.mark = t.log.live
   tokens : t.log.tokens.map specToken = s.log.tokens.map specToken ++ (keyword :: first.tokens)
 
-abbrev calls (src : Slice U8) (head : Head) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val
+abbrev calls (src : reader.Input) (head : Head) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val
 
 abbrev answer (head : Head) (ctx : Initial.Context) (keyword : Token) (ident : Full.Node)
     (first : Initial.Derivation) :=
   Full.inferFinish ctx head.q.pos.val keyword ident head.ident.span.stop.val first
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {keyword : Token} {ident : Full.Node} {first : Initial.Derivation}
 
 theorem Ready.rewind (h : Ready src s t head ctx keyword ident first) (more : full.Extends t u) :
@@ -46,11 +46,11 @@ theorem Ready.rewind (h : Ready src s t head ctx keyword ident first) (more : fu
 
 private theorem published_parameter {id : Option full.NodeId} {bound : Option Full.Node}
     {stop : Usize} (h : Ready src s t head ctx keyword ident first) (more : full.Extends t u)
-    (resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val) id = some bound)
-    (lo : head.ident.span.stop.val ≤ stop.val) (hi : stop.val ≤ (specSource src).length) :
+    (resolved : full.resolveOptional (full.decode src.spec u.nodes.val) id = some bound)
+    (lo : head.ident.span.stop.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length) :
     publish u ⟨⟨head.ident.span.start, stop⟩, head.q.context,
       .TypeParameter none head.ident.id id none none⟩ ⦃ k out =>
-      Published (specSource src) u (Full.Node.typeParam ctx none ident
+      Published src.spec u (Full.Node.typeParam ctx none ident
         (bound.map Sum.inl) none stop.val) stop.val k out ⦄ := by
   have start := h.rel.2.2.bounds.1
   rw [h.rel.2.1] at start
@@ -63,8 +63,8 @@ private theorem published_parameter {id : Option full.NodeId} {bound : Option Fu
 theorem Ready.emit_spec (h : Ready src s t head ctx keyword ident first)
     (id : Option full.NodeId) (bound : Option Full.Node) (stop : Usize) (last : Initial.Derivation)
     (more : full.Extends t u)
-    (resolved : full.resolveOptional (full.decode (specSource src) u.nodes.val) id = some bound)
-    (lo : head.ident.span.stop.val ≤ stop.val) (hi : stop.val ≤ (specSource src).length)
+    (resolved : full.resolveOptional (full.decode src.spec u.nodes.val) id = some bound)
+    (lo : head.ident.span.stop.val ≤ stop.val) (hi : stop.val ≤ src.spec.bytes.length)
     (tokens : u.log.tokens.map specToken = t.log.tokens.map specToken ++ last.tokens) :
     emit u head id stop ⦃ k out => Delivers src (head.q.depth.val + 1)
       (nodePost src s (answer head ctx keyword ident first (.hit bound stop.val last))) k out ⦄ := by
@@ -74,10 +74,10 @@ theorem Ready.emit_spec (h : Ready src s t head ctx keyword ident first)
   · erw [WP.spec_ok]
     exact Delivers.done ⟨(h.ext.trans more).trans grow, Or.inl size⟩
   let node : full.Node := ⟨⟨head.start, stop⟩, head.q.context, .InferType param.id⟩
-  have hd : full.decodeNode (specSource src) (full.decode (specSource src) v.nodes.val) node =
+  have hd : full.decodeNode src.spec (full.decode src.spec v.nodes.val) node =
       some (Full.Node.infer ctx keyword.span.start ident bound stop.val) := by
     have bounds : node.span.start.val ≤ node.span.stop.val ∧
-        node.span.stop.val ≤ (specSource src).length := ⟨h.lo.trans lo, hi⟩
+        node.span.stop.val ≤ src.spec.bytes.length := ⟨h.lo.trans lo, hi⟩
     unfold full.Means at built
     rw [full.decodeNode, ite_eq_left bounds]
     simp only [node, h.context, built, Full.Node.infer, specSpan, h.start]

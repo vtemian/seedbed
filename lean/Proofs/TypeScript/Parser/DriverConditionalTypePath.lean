@@ -12,10 +12,10 @@ def wrap (head : Head) (first tail : Initial.Derivation) (a : Initial.Reply Full
   Initial.prependReply first (Initial.markReply .conditional_type "extends"
     head.check.stop.val (Initial.prependReply tail (Initial.cutReply head.q.pos.val a)))
 
-abbrev calls (src : Slice U8) (head : Head) :=
-  Initial.run (Full.incremental Full.driverRules) (specSource src) head.q.depth.val
+abbrev calls (src : reader.Input) (head : Head) :=
+  Full.Read.run (Full.incremental Full.driverRules) src.spec head.q.depth.val
 
-abbrev goal (src : Slice U8) (s : full.Parser) (head : Head) (first tail : Initial.Derivation)
+abbrev goal (src : reader.Input) (s : full.Parser) (head : Head) (first tail : Initial.Derivation)
     (a : Initial.Reply Full.Node) :=
   Delivers src (head.q.depth.val + 1) (cursorPost src head.q.pos.val s (wrap head first tail a))
 
@@ -28,7 +28,7 @@ theorem wrap_hit {α : Type} (head : Head) (first tail : Initial.Derivation) (x 
   | fail why => cases why <;> rfl
   | hit => simp [Initial.cutReply, Initial.prependReply, Initial.markReply, Initial.Derivation.append]
 
-structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+structure Ready (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (check : Full.Node) (first tail : Initial.Derivation) (pos : Usize) : Prop where
   mode : ctx.mode = specMode t.mode
   context : head.q.context = full.project ctx
@@ -37,19 +37,19 @@ structure Ready (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initia
   children : Children src head.q.depth.val
   saved : head.saved = s.log.live
   ext : full.Extends s t
-  rel : full.NodeRel (specSource src) t head.check.node check head.check.node.span.stop.val
+  rel : full.NodeRel src.spec t head.check.node check head.check.node.span.stop.val
   lo : head.check.node.span.start.val ≤ head.q.pos.val
   base : head.q.pos.val ≤ pos.val
-  hi : pos.val ≤ (specSource src).length
+  hi : pos.val ≤ src.spec.bytes.length
   tokens : t.log.tokens.map specToken =
     s.log.tokens.map specToken ++ first.tokens ++ tail.tokens
 
-variable {src : Slice U8} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
+variable {src : reader.Input} {s t u : full.Parser} {head : Head} {ctx : Initial.Context}
   {check : Full.Node} {first tail : Initial.Derivation} {pos : Usize}
 
 theorem Ready.move (h : Ready src s t head ctx check first tail pos)
     (p : Usize) (tr : Initial.Derivation) (more : full.Extends t u)
-    (lo : pos.val ≤ p.val) (hi : p.val ≤ (specSource src).length)
+    (lo : pos.val ≤ p.val) (hi : p.val ≤ src.spec.bytes.length)
     (ht : u.log.tokens.map specToken = t.log.tokens.map specToken ++ tr.tokens) :
     Ready src s u head ctx check first (tail.append tr) p :=
   ⟨h.mode.trans (congrArg specMode more.1.symm), h.context, h.valid, h.width,
@@ -65,7 +65,7 @@ theorem child_eq (head : Head) (phase : Phase) (pos : Usize) (ctx : Initial.Cont
     child head phase pos = ok ⟨pos, head.q.depth, full.project (ctx.enter (scope phase))⟩ := by
   cases phase <;> simp only [child, hc, Std.bind_ok] <;> rfl
 
-def accept (src : Slice U8) (head : Head) (phase : Phase)
+def accept (src : reader.Input) (head : Head) (phase : Phase)
     (read : Result (Step × full.Parser)) : Result (Step × full.Parser) := do
   let (k, u) ← read
   match k with
@@ -83,12 +83,12 @@ def accept (src : Slice U8) (head : Head) (phase : Phase)
       | .Terminator _ => ok (k, u)
     | .Err _ => ok (k, u)
 
-def NextProof (src : Slice U8) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
+def NextProof (src : reader.Input) (s t : full.Parser) (head : Head) (ctx : Initial.Context)
     (check : Full.Node) (first : Initial.Derivation) (phase : Phase)
     (k : Full.Node → Nat → Initial.Reply Full.Node) : Prop :=
   ∀ (u : full.Parser) (p : cursor.Read) (v : Full.Node) (last : Initial.Derivation),
     full.Extends t u → Ready src s u head ctx check first last p.stop →
-    p.Valid (specSource src) head.q.pos.val u v p.stop.val →
+    p.Valid src.spec head.q.pos.val u v p.stop.val →
     advance src u head phase p ⦃ next out =>
       goal src s head first last (k v p.stop.val) next out ⦄
 
