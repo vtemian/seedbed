@@ -37,6 +37,12 @@ theorem Valid.classConstructor (h : Valid t table) {body : ObjectBody}
   simpa [Full.Fields.children] using! (h.optionalItems ht).combine
     ((h.items hp).combine ((h.optional hr).combine (h.optional hv)))
 
+private theorem field_question (ctx : Context) (span : Option text.Span) :
+    (objectQuestion ctx span).toList.all Full.Node.completeNames = true := by
+  cases span <;> simp [objectQuestion]
+  erw [Full.Node.completeNames_mk]
+  rfl
+
 theorem Valid.classField (h : Valid t table) {ctx : Context} {key : NodeId}
     {question : Option text.Span} {bang ty init : Option NodeId}
     {fs : Full.Fields Full.Node Full.Kind.propertyDeclaration.layout}
@@ -51,8 +57,7 @@ theorem Valid.classField (h : Valid t table) {ctx : Context} {key : NodeId}
   cases last
   apply matches_plain rfl
   erw [Full.Node.completeNames_mk]
-  cases question <;>
-    simpa [Full.Fields.children, objectQuestion, Full.Node.completeNames_mk] using!
-      (h.child hk).combine ((h.optional hb).combine ((h.optional ht).combine (h.optional hi)))
+  simpa [Full.Fields.children, field_question] using!
+    (h.child hk).combine ((h.optional hb).combine ((h.optional ht).combine (h.optional hi)))
 
 end seedbed_typescript.parser.full.names

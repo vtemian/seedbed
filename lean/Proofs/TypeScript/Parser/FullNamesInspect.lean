@@ -114,10 +114,7 @@ private theorem inspect_classes {src : Source} {t : Table} {table : full.Table} 
       exact h.classField hf
     case ClassDeclaration =>
       obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
-      obtain ⟨_, hm, rest⟩ := Option.bind_eq_some_iff.mp hf
-      rw [resolveOptionalItems] at hm
-      cases hm
-      obtain ⟨_, hi, rest⟩ := Option.bind_eq_some_iff.mp rest
+      obtain ⟨_, hi, rest⟩ := Option.bind_eq_some_iff.mp hf
       obtain ⟨_, hp, rest⟩ := Option.bind_eq_some_iff.mp rest
       obtain ⟨_, hc, rest⟩ := Option.bind_eq_some_iff.mp rest
       obtain ⟨_, hm, last⟩ := Option.bind_eq_some_iff.mp rest
@@ -128,7 +125,7 @@ private theorem inspect_classes {src : Source} {t : Table} {table : full.Table} 
         ((h.optionalItems hp).combine ((h.optionalItems hc).combine (h.items hm)))
     case ClassExpression =>
       obtain ⟨_, hf, rfl⟩ := Option.map_eq_some_iff.mp hd
-      obtain ⟨_, hd, rest⟩ := Option.bind_eq_some_iff.mp hf
+      obtain ⟨_, front, rest⟩ := Option.bind_eq_some_iff.mp hf
       obtain ⟨_, hi, rest⟩ := Option.bind_eq_some_iff.mp rest
       obtain ⟨_, hp, rest⟩ := Option.bind_eq_some_iff.mp rest
       obtain ⟨_, hc, rest⟩ := Option.bind_eq_some_iff.mp rest
@@ -136,7 +133,7 @@ private theorem inspect_classes {src : Source} {t : Table} {table : full.Table} 
       cases last
       apply matches_plain rfl
       erw [Full.Node.completeNames_mk]
-      simpa [Full.Fields.children] using! (h.optionalItems hd).combine
+      simpa [Full.Fields.children] using! (h.optionalItems front).combine
         ((h.optional hi).combine
         ((h.optionalItems hp).combine ((h.optionalItems hc).combine (h.items hm))))
   next => contradiction
