@@ -3639,6 +3639,12 @@ class ImplementationLinks(unittest.TestCase):
             name = "parser-string-repeat_" + rule
             loop = invariant.read_text().split(f"{name} = record {{", 1)[1].split("\n}", 1)[0]
             self.assertIn(f"TrackStringRuns{variant} now.args.source.now", loop)
+            self.assertIn(f"TrackStringChoice{variant} now.args.source.now", loop)
+            for label in ("loop-found-preserved", "returns-in_err-found-clause-emission", "returns-clause-emission"):
+                body = proof.split(f"{name}-{label} known =", 1)[1].split("\n\n", 1)[0]
+                self.assertIn(f"known.{child}-found.ensures.model", body)
+                self.assertEqual("ready.0 ready.1" in body, variant == "Templates")
+                self.assertIn(f"_nested_{variant.lower()} ", body)
             self.assertIn("18446744073709551616 - now.sequence.end", loop)
             for label in ("loop-found-preserved", "returns-in_err-found-clause-model", "returns-clause-model"):
                 body = proof.split(f"{name}-{label} known =", 1)[1].split("\n\n", 1)[0]
@@ -3650,6 +3656,19 @@ class ImplementationLinks(unittest.TestCase):
         linked = (self.root / path).read_text()
         self.assertEqual(port_runtime.erase("parser/string", original).split(),
                          port_runtime.erase("parser/string", linked).split())
+
+    def test_string_choice_selects_the_local_field_depth_before_trying_a_plain_string(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        native_model.string_choice(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        proof = self.lib.read_text()
+        for suffix in ("-in_err-found", "-in-Some", ""):
+            body = proof.split(f"string_part-returns{suffix}-clause-model known =", 1)[1].split("\n\n", 1)[0]
+            self.assertIn("known.parse_fstring-found.ensures.model ready.0 ready.1", body)
+            self.assertEqual("known.parse_string.ensures.model" in body, not suffix)
 
     def test_string_start_passes_a_miss_to_the_plain_string_rule(self):
         path = "src/parser/string.rt"

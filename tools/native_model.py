@@ -2255,7 +2255,7 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
 
 
 def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=False, variant="",
-                 sequence="Sequence", child_label=None, explicit_frame=False):
+                 sequence="Sequence", explicit_frame=False):
     prefix = f"{file_name.replace('/', '-')}-{name}"
     args = ("source.now", "state.old", "budget", *(("which",) if separated else ()), "sequence")
     initial = " ".join(f"now.args.{arg}" for arg in args)
@@ -2266,6 +2266,8 @@ def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=Fal
     if separated:
         tracks.append(("IndexedItems", "items", "items", ".2"))
         tracks.append(("StatementItems", "lines", "lines", ".3"))
+    if specs == "StringRuns":
+        tracks.append(("StringChoice", "nested_" + suffix, "emission", ".2"))
     imports = ""
     new = old[:-1]
     for module, _, _, _ in tracks:
@@ -2285,10 +2287,14 @@ def repeat_nodes(target, file_name, name, child, specs, suffix, *, separated=Fal
     imports = ""
     init, keep = [], []
     for module, rule, label, slot in tracks:
+        child_label = "opening" if module == "StringRuns" else "model" if module == "StringChoice" else label
+        comparison = f"known.{child}-found.ensures.{child_label}"
+        if module == "StringChoice" and variant == "Templates":
+            comparison = f"(λ ready. {comparison} ready.0 ready.1)"
         call = f"""known.loop-found.state
     (record {{ items = known.loop-found.sequence-items; end = known.loop-found.sequence-end }})
     known.borrow-{child}.new known.{child}-found.result
-    known.loop-found.invariant{slot} known.{child}-found.ensures.{child_label or label}"""
+    known.loop-found.invariant{slot} {comparison}"""
         if separated and label == "model":
             call += " known.loop-found.invariant.0.0"
         if variant == "Parts" and module == "StringRuns":
@@ -4905,8 +4911,15 @@ def string_runs(target):
         ("repeat_string_part", "string_part", "Parts"),
         ("repeat_tstring", "parse_tstring", "Templates"),
     ):
-        repeat_nodes(target, "parser/string", name, child, "StringRuns", variant.lower(),
-                     variant=variant, child_label="opening")
+        repeat_nodes(target, "parser/string", name, child, "StringRuns", variant.lower(), variant=variant)
+
+
+def string_choice(target):
+    evidence = choice_evidence("parse_fstring", "known.parse_string.ensures.model",
+                               "known.parse_fstring-found.ensures.model ready.0 ready.1")
+    paths(target, "parser/string", "string_part", native_atoms.signature("string_part"),
+          "StringChoice", "Part", "part_choice", ("-in_err-found", "-in-Some"), MEMO_ARGS[:-1],
+          recursive=True, evidence={key: f"(λ ready. {term})" for key, term in evidence.items()})
 
 
 def string_start(target):
@@ -8661,7 +8674,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "TemplatePart", "CollectParts", "ItemJoin", "ContinuationWidth", "EmptyText", "ContentRange",
                "PartItems", "StringEdges", "EnclosingRaw", "EscapeEnd", "PairScan", "StringTrim",
                "PieceCount", "TextPieces", "NodeValues", "StringDisplay", "FullFormat", "FieldInfo", "DebugPair",
-               "BuildField", "Replacement",
+               "BuildField", "Replacement", "StringChoice",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -8876,6 +8889,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     build_fields(target)
     replacement_fields(target)
     string_start(target)
+    string_choice(target)
     string_runs(target)
     string_fallback(target)
     string_entry(target)

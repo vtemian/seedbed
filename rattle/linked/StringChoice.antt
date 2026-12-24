@@ -1,0 +1,86 @@
+from Prim.Native.Nat use ℕ, ◌<◌
+from ml.Proofs.Parser.StringsLoop use string-part-eq
+from ml.SeedbedPython.FunsPart001 use parse-string
+from ml.SeedbedPython.FunsPart023 use string-part
+from ml.SeedbedPython.FunsPart024 use parse-fstring
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Nodes, Parser
+from Rattle.seedbed_python.specs.Actions use NativeStep
+from Rattle.seedbed_python.specs.Arena use word_code
+from Rattle.seedbed_python.specs.BatchStep use Seq, Answer
+from Rattle.seedbed_python.specs.ChildNode use Exact, Hit
+from Rattle.seedbed_python.specs.Choices use Choice, choose
+from Rattle.seedbed_python.specs.Guarded use Domain, Claim
+use Rattle.seedbed_python.specs.NodeRun as run
+from Rattle.seedbed_python.specs.Ordered use Evidence
+from Rattle.seedbed_python.specs.Repeat use Exit
+from Rattle.seedbed_python.specs.RepeatStep use Program
+from Rattle.seedbed_python.specs.Replacement use formatted, middle_t
+use Rattle.seedbed_python.specs.StringDisplay as display
+from Rattle.seedbed_python.specs.StringRuns use parts, templates
+from RattleGenerated.Prelude use Ok, Some, List, length, ◌++◌, ◌∷◌, []
+from std.Path use subst, sym, ◌≡◌
+
+abbrev pub Formatted : Domain
+Formatted xs old i d = (n : ℕ) × (display.f (formatted n)).1 xs old i d
+
+abbrev pub Template : Domain
+Template xs old i d = (n : ℕ) × (display.parsed (middle_t n)).1 xs old i d
+
+abbrev pub Part : Evidence
+Part = Claim word_code project.tree-NodeId string-part Formatted
+
+pub part_choice : (xs : List ℕ) (old new : Parser) (i d : ℕ) (r : NativeStep) →
+    (Formatted xs old i d → Choice word_code project.tree-NodeId parse-fstring xs old new i d r
+        (λ mid. Exact parse-string xs mid new i d r)) → Part xs old new i d r
+part_choice xs old new i d r h ready =
+    let P = λ (mid : Parser). Exact parse-string xs mid new i d r in
+    let a = choose word_code project.tree-NodeId parse-fstring parse-string xs old new i d r P (h ready) (λ mid k. k) in
+    subst (λ f. Exact f xs old new i d r) (sym string-part-eq) a
+
+mod _ (k : Program) (P : Domain) where
+  abbrev Begin : Type 0
+  Begin = (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) → run.Track k P xs old d seed old seed
+
+  abbrev Keep : Type 0
+  Keep = (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq) (mid : Parser) (q : Seq) (new : Parser) (found : NativeStep) →
+      run.Track k P xs old d seed mid q → Claim word_code project.tree-NodeId k.0 P xs mid new q.end d found →
+      (h : Hit) (items : Nodes) → found ≡ Ok (Some h) →
+      q.end < h.end → items ≡ q.items ++ [ h.value ] → length q.items < 18446744073709551615 →
+      run.Track k P xs old d seed new (record { items = items; end = h.end })
+
+  abbrev End : Type 0
+  End = (xs : List ℕ) (old : Parser) (d : ℕ) (seed : Seq)
+      (new : Parser) (out : Answer) (mid : Parser) (q : Seq) (after : Parser) (found : NativeStep) →
+      run.Track k P xs old d seed mid q → Claim word_code project.tree-NodeId k.0 P xs mid after q.end d found →
+      new ≡ after → ((v : NativeStep) × (found ≡ v) × Exit q v out) → run.Repeat k P xs old d seed new out
+
+abbrev pub TrackParts : List ℕ → Parser → ℕ → Seq → Parser → Seq → Type 0
+TrackParts = run.Track parts Formatted
+
+abbrev pub RepeatParts : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+RepeatParts = run.Repeat parts Formatted
+
+pub begin_nested_parts : Begin parts Formatted
+begin_nested_parts = run.begin_run parts Formatted
+
+pub keep_nested_parts : Keep parts Formatted
+keep_nested_parts = run.keep_run parts Formatted
+
+pub end_nested_parts : End parts Formatted
+end_nested_parts = run.end_run parts Formatted
+
+abbrev pub TrackTemplates : List ℕ → Parser → ℕ → Seq → Parser → Seq → Type 0
+TrackTemplates = run.Track templates Template
+
+abbrev pub RepeatTemplates : List ℕ → Parser → ℕ → Seq → Parser → Answer → Type 0
+RepeatTemplates = run.Repeat templates Template
+
+pub begin_nested_templates : Begin templates Template
+begin_nested_templates = run.begin_run templates Template
+
+pub keep_nested_templates : Keep templates Template
+keep_nested_templates = run.keep_run templates Template
+
+pub end_nested_templates : End templates Template
+end_nested_templates = run.end_run templates Template

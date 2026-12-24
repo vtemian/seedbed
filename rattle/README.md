@@ -3062,6 +3062,14 @@ shape lookup at each of these IDs rules out a joined string.
 When no first part is possible, either loop must return the original
 sequence on success. A child error preserves the state at failure.
 
+`linked/StringChoice.antt` adds a second proof for each loop.
+The input gives a nesting index at each cursor reached after a
+successful advance. Adjacent strings can use different indices.
+`string_part` tries an f-string first, then a plain literal in the
+state returned on a miss. The template loop uses the t-string
+proof directly. Both keep the child comparison on errors and on
+the final read that does not advance.
+
 `linked/StringFallback.antt` follows `strings_full` through the end
 of an ordinary string run. An advancing run passes the collected IDs
 and both token positions to `concatenate_strings`. Otherwise the
