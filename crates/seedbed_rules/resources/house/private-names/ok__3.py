@@ -10,6 +10,3 @@ other._value = 1
 self.items._value = 2
 print(_missing, self._lid)
 del _gone
-match value:
-    case {**_rest}:
-        pass

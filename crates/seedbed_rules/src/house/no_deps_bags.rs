@@ -5,9 +5,8 @@ use seedbed_python::{NodeId, NodeKind, Stmt};
 use seedbed_python_ast::{Ast, Field};
 
 use crate::diagnostic::Diagnostics;
-use crate::house::annotation::{
-    child_in, last_name, parameters, text_holds, type_positions, walk_quoted,
-};
+use crate::house::annotation::{Model, Typing, child_in, last_name, parameters, text_holds};
+use crate::house::written::written;
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -25,9 +24,12 @@ pub(crate) const NO_DEPS_BAGS: Rule = Rule {
 
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     let ast = file.ast;
-    let types = type_positions(ast, |node| is_parameter_annotation(ast, node));
+    let typing = Typing::new(file);
+    let types = typing.type_positions(ast, Model::Known(None), |node| {
+        is_parameter_annotation(ast, node)
+    });
     for function in ast.functions() {
-        check_parameters(file, &types, function, found);
+        check_parameters(file, &typing, &types, function, found);
     }
     for node in ast.nodes() {
         check_class(file, node, found);
@@ -43,6 +45,7 @@ fn is_parameter_annotation(ast: &Ast, node: NodeId) -> bool {
 
 fn check_parameters(
     file: &FileContext<'_>,
+    typing: &Typing<'_>,
     types: &HashSet<u32>,
     function: NodeId,
     found: &mut Diagnostics,
@@ -51,24 +54,24 @@ fn check_parameters(
     let subject = ast.dotted_name(function).unwrap_or_default();
     for parameter in parameters(ast, function) {
         let annotation = child_in(ast, parameter, Field::Annotation);
-        let Some(annotation) = annotation.filter(|node| mentions_bag(ast, types, *node)) else {
+        let Some(annotation) = annotation.filter(|node| mentions_bag(ast, typing, types, *node))
+        else {
             continue;
         };
         let NodeKind::Arg(arg) = ast.kind(parameter) else {
             continue;
         };
         let name = ast.identifier(arg.arg);
-        let lines = ast.text(ast.range(annotation)).lines();
-        let written = lines.map(str::trim).collect::<Vec<_>>().join(" ");
-        let message = format!("parameter {name}: {written} is a deps bag");
+        let shown = written(ast, annotation);
+        let message = format!("parameter {name}: {shown} is a deps bag");
         found.push_named(file, parameter, &subject, message);
     }
 }
 
-fn mentions_bag(ast: &Ast, types: &HashSet<u32>, annotation: NodeId) -> bool {
+fn mentions_bag(ast: &Ast, typing: &Typing<'_>, types: &HashSet<u32>, annotation: NodeId) -> bool {
     let mut waiting = vec![annotation];
     while let Some(node) = waiting.pop() {
-        if is_bag(ast, node) || types.contains(&node.0) && quotes_bag(ast, node) {
+        if is_bag(ast, node) || types.contains(&node.0) && quotes_bag(ast, typing, node) {
             return true;
         }
         waiting.extend(ast.children(node));
@@ -84,15 +87,12 @@ fn ends_in(name: &str, suffixes: &[&str]) -> bool {
     suffixes.iter().any(|suffix| name.ends_with(suffix))
 }
 
-fn quotes_bag(ast: &Ast, node: NodeId) -> bool {
+fn quotes_bag(ast: &Ast, typing: &Typing<'_>, node: NodeId) -> bool {
     if !text_holds(ast, node, &PARAMETER_SUFFIXES) {
         return false;
     }
-    let Some(annotation) = ast.quoted_annotation(node) else {
-        return false;
-    };
     let mut quotes = false;
-    walk_quoted(annotation, &PARAMETER_SUFFIXES, |inner, node| {
+    typing.walk_quoted(node, &PARAMETER_SUFFIXES, |inner, node| {
         quotes |= is_bag(inner, node);
     });
     quotes

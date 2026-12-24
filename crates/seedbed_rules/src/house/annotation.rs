@@ -1,8 +1,43 @@
 use std::borrow::Cow;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use seedbed_python::{Expr, NodeId, NodeKind};
 use seedbed_python_ast::{Annotation, Ast, Constant, Field};
+use seedbed_python_semantic::{Place, Quoted, QuotedId, Semantic};
+
+use crate::run::FileContext;
+
+const TYPING_MODULES: [&str; 2] = ["typing", "typing_extensions"];
+const UNTYPED_FORMS: [&str; 2] = ["Literal", "Annotated"];
+
+pub(crate) type Quotes<'run> = HashMap<(Option<QuotedId>, u32), (QuotedId, &'run Quoted)>;
+
+pub(crate) fn quotes(semantic: &Semantic) -> Quotes<'_> {
+    semantic
+        .quoted()
+        .map(|(id, quoted)| ((quoted.place.quoted, quoted.place.node.0), (id, quoted)))
+        .collect()
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum Model {
+    Known(Option<QuotedId>),
+    Unknown,
+}
+
+enum Quote<'run> {
+    Modelled(QuotedId, &'run Annotation),
+    Read(Box<Annotation>),
+}
+
+impl Quote<'_> {
+    fn parts(&self) -> (&Ast, Model) {
+        match self {
+            Self::Modelled(id, annotation) => (annotation.ast(), Model::Known(Some(*id))),
+            Self::Read(annotation) => (annotation.ast(), Model::Unknown),
+        }
+    }
+}
 
 pub(crate) fn last_name(ast: &Ast, node: NodeId) -> Option<Cow<'_, str>> {
     let kind = ast.kind(node);
@@ -31,58 +66,132 @@ pub(crate) fn text_holds(ast: &Ast, node: NodeId, parts: &[&str]) -> bool {
     )
 }
 
-pub(crate) fn type_positions<F: Fn(NodeId) -> bool>(ast: &Ast, opens: F) -> HashSet<u32> {
-    let mut found = HashSet::new();
-    for node in ast.nodes() {
-        if is_value(ast, node) {
-            continue;
-        }
-        let inherited = ast
-            .parent(node)
-            .is_some_and(|parent| found.contains(&parent.0));
-        if inherited || opens(node) {
-            found.insert(node.0);
-        }
-    }
-    found
+pub(crate) struct Typing<'run> {
+    ast: &'run Ast,
+    semantic: &'run Semantic,
+    quotes: Quotes<'run>,
+    renamed: HashMap<String, String>,
 }
 
-pub(crate) fn walk_quoted<F: FnMut(&Ast, NodeId)>(first: Annotation, parts: &[&str], mut visit: F) {
-    let mut waiting = vec![first];
-    while let Some(annotation) = waiting.pop() {
-        let ast = annotation.ast();
-        let root = ast.root();
-        let types = type_positions(ast, |node| node.0 == root.0);
+impl<'run> Typing<'run> {
+    pub(crate) fn new(file: &FileContext<'run>) -> Self {
+        Self {
+            ast: file.ast,
+            semantic: file.semantic,
+            quotes: quotes(file.semantic),
+            renamed: renamed_forms(file.ast),
+        }
+    }
+
+    pub(crate) fn type_positions<F: Fn(NodeId) -> bool>(
+        &self,
+        ast: &Ast,
+        model: Model,
+        opens: F,
+    ) -> HashSet<u32> {
+        let mut found = HashSet::new();
         for node in ast.nodes() {
-            visit(ast, node);
-            if types.contains(&node.0) && text_holds(ast, node, parts) {
-                waiting.extend(ast.quoted_annotation(node));
+            if self.is_value(ast, model, node) {
+                continue;
+            }
+            let inherited = ast
+                .parent(node)
+                .is_some_and(|parent| found.contains(&parent.0));
+            if inherited || opens(node) {
+                found.insert(node.0);
             }
         }
+        found
+    }
+
+    pub(crate) fn walk_quoted<F: FnMut(&Ast, NodeId)>(
+        &self,
+        node: NodeId,
+        parts: &[&str],
+        mut visit: F,
+    ) {
+        let first = self.open(self.ast, Model::Known(None), node);
+        let mut waiting: Vec<Quote<'_>> = first.into_iter().collect();
+        while let Some(quote) = waiting.pop() {
+            let (ast, model) = quote.parts();
+            let root = ast.root();
+            let types = self.type_positions(ast, model, |node| node.0 == root.0);
+            ast.nodes().for_each(|node| visit(ast, node));
+            let held = ast
+                .nodes()
+                .filter(|node| types.contains(&node.0) && text_holds(ast, *node, parts));
+            waiting.extend(held.filter_map(|node| self.open(ast, model, node)));
+        }
+    }
+
+    fn open(&self, ast: &Ast, model: Model, node: NodeId) -> Option<Quote<'run>> {
+        if let Model::Known(within) = model
+            && let Some((id, quoted)) = self.quotes.get(&(within, node.0))
+        {
+            return Some(Quote::Modelled(*id, &quoted.annotation));
+        }
+        ast.quoted_annotation(node).map(Box::new).map(Quote::Read)
+    }
+
+    fn is_value(&self, ast: &Ast, model: Model, node: NodeId) -> bool {
+        let Some(parent) = ast.parent(node) else {
+            return false;
+        };
+        if ast.field(node) == Some(Field::Slice) {
+            return self.is_subscript_of(ast, model, parent, "Literal");
+        }
+        let is_slice_tuple = ast.field(parent) == Some(Field::Slice)
+            && ast
+                .parent(parent)
+                .is_some_and(|outer| self.is_subscript_of(ast, model, outer, "Annotated"));
+        is_slice_tuple
+            && ast
+                .children(parent)
+                .next()
+                .is_some_and(|first| first.0 != node.0)
+    }
+
+    fn is_subscript_of(&self, ast: &Ast, model: Model, node: NodeId, form: &str) -> bool {
+        let NodeKind::Expr(Expr::Subscript { value, .. }) = ast.kind(node) else {
+            return false;
+        };
+        let Some(written) = last_name(ast, *value) else {
+            return false;
+        };
+        let renamed = self.renamed.get(&*written).is_some_and(|name| name == form);
+        if written != form && !renamed {
+            return false;
+        }
+        let Model::Known(quoted) = model else {
+            return true;
+        };
+        let place = Place {
+            quoted,
+            node: *value,
+        };
+        let names = self.semantic.qualified_names(self.ast, place);
+        if names.is_empty() {
+            return written == form;
+        }
+        names.iter().any(|name| {
+            TYPING_MODULES
+                .iter()
+                .any(|module| name.is(&format!("{module}.{form}")))
+        })
     }
 }
 
-fn is_value(ast: &Ast, node: NodeId) -> bool {
-    let Some(parent) = ast.parent(node) else {
-        return false;
-    };
-    if ast.field(node) == Some(Field::Slice) {
-        return is_subscript_of(ast, parent, "Literal");
+fn renamed_forms(ast: &Ast) -> HashMap<String, String> {
+    let mut found = HashMap::new();
+    for node in ast.nodes() {
+        let NodeKind::Alias(alias) = ast.kind(node) else {
+            continue;
+        };
+        let name = ast.identifier(alias.name);
+        let Some(asname) = alias.asname.filter(|_| UNTYPED_FORMS.contains(&&*name)) else {
+            continue;
+        };
+        found.insert(ast.identifier(asname).into_owned(), name.into_owned());
     }
-    let is_slice_tuple = ast.field(parent) == Some(Field::Slice)
-        && ast
-            .parent(parent)
-            .is_some_and(|outer| is_subscript_of(ast, outer, "Annotated"));
-    is_slice_tuple
-        && ast
-            .children(parent)
-            .next()
-            .is_some_and(|first| first.0 != node.0)
-}
-
-fn is_subscript_of(ast: &Ast, node: NodeId, name: &str) -> bool {
-    let NodeKind::Expr(Expr::Subscript { value, .. }) = ast.kind(node) else {
-        return false;
-    };
-    last_name(ast, *value).is_some_and(|found| found == name)
+    found
 }

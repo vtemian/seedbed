@@ -6,7 +6,7 @@ use seedbed_python_ast::{Ast, Field};
 use seedbed_python_semantic::Place;
 
 use crate::diagnostic::Diagnostics;
-use crate::house::annotation::{child_in, last_name, text_holds, type_positions, walk_quoted};
+use crate::house::annotation::{Model, Typing, child_in, last_name, text_holds};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -26,12 +26,13 @@ pub(crate) const NO_ANY: Rule = Rule {
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
     let ast = file.ast;
     let arguments = type_arguments(file);
-    let types = type_positions(ast, |node| {
+    let typing = Typing::new(file);
+    let types = typing.type_positions(ast, Model::Known(None), |node| {
         arguments.contains(&node.0) || opens_type(file, node)
     });
     let mut lines = BTreeMap::new();
     for node in ast.nodes() {
-        let quoted = types.contains(&node.0) && quotes_any(ast, node);
+        let quoted = types.contains(&node.0) && quotes_any(&typing, ast, node);
         if quoted || is_any(ast, node) {
             let line = file.place.lines.position(ast.range(node).start).line;
             lines.entry(line).or_insert(node);
@@ -58,15 +59,12 @@ fn is_any(ast: &Ast, node: NodeId) -> bool {
     last_name(ast, node).is_some_and(|name| name == ANY)
 }
 
-fn quotes_any(ast: &Ast, node: NodeId) -> bool {
+fn quotes_any(typing: &Typing<'_>, ast: &Ast, node: NodeId) -> bool {
     if !text_holds(ast, node, &[ANY]) {
         return false;
     }
-    let Some(annotation) = ast.quoted_annotation(node) else {
-        return false;
-    };
     let mut quotes = false;
-    walk_quoted(annotation, &[ANY], |inner, node| {
+    typing.walk_quoted(node, &[ANY], |inner, node| {
         quotes |= is_any(inner, node);
     });
     quotes

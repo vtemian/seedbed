@@ -3,7 +3,7 @@ use seedbed_python::{Expr, LiteralKind, NodeId, NodeKind, Operator, Stmt, TextRa
 use seedbed_python_ast::Ast;
 
 use crate::diagnostic::Diagnostics;
-use crate::house::bound_names::{first_bindings, is_dunder, report};
+use crate::house::bound_names::{Form, first_bindings, is_dunder, report};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -53,7 +53,7 @@ fn check_module(file: &FileContext<'_>, found: &mut Diagnostics) {
 }
 
 fn check_shapes(file: &FileContext<'_>, found: &mut Diagnostics) {
-    for bound in first_bindings(file.ast, |_| true) {
+    for bound in first_bindings(file.ast, |form| form != Form::Rest) {
         if let Some(message) = shape_fault(bound.name) {
             report(file, bound.node, message, found);
         }

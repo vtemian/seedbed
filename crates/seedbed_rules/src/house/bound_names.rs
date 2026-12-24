@@ -12,6 +12,7 @@ use crate::run::FileContext;
 pub(super) enum Form {
     Function,
     Parameter,
+    Rest,
     Other,
 }
 
@@ -73,6 +74,9 @@ fn bound_range(ast: &Ast, kind: &NodeKind) -> Option<(TextRange, Form)> {
     }
     if let NodeKind::Arg(arg) = kind {
         return Some((arg.arg, Form::Parameter));
+    }
+    if let NodeKind::Pattern(Pattern::MatchMapping { rest, .. }) = kind {
+        return rest.map(|range| (range, Form::Rest));
     }
     stored(ast, kind).map(|range| (range, Form::Other))
 }

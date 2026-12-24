@@ -19,3 +19,4 @@ pub(crate) mod private_names;
 mod spacing;
 pub(crate) mod syntax_error;
 pub(crate) mod untyped_collections;
+mod written;

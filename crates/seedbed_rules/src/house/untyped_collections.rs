@@ -1,12 +1,10 @@
-use std::collections::HashMap;
-
 use seedbed_project::Role;
 use seedbed_python::{NodeId, NodeKind};
 use seedbed_python_ast::{Ast, Constant, Field};
-use seedbed_python_semantic::{Place, Quoted, QuotedId, Resolution};
+use seedbed_python_semantic::{Place, Resolution};
 
 use crate::diagnostic::Diagnostics;
-use crate::house::annotation::{child_in, last_name, parameters};
+use crate::house::annotation::{Quotes, child_in, last_name, parameters, quotes};
 use crate::rule::{Check, Origin, Rule};
 use crate::run::FileContext;
 
@@ -27,14 +25,8 @@ pub(crate) const UNTYPED_COLLECTIONS: Rule = Rule {
     check: Check::File(check),
 };
 
-type Quotes<'run> = HashMap<(Option<QuotedId>, u32), (QuotedId, &'run Quoted)>;
-
 fn check(file: &FileContext<'_>, found: &mut Diagnostics) {
-    let quotes: Quotes<'_> = file
-        .semantic
-        .quoted()
-        .map(|(id, quoted)| ((quoted.place.quoted, quoted.place.node.0), (id, quoted)))
-        .collect();
+    let quotes = quotes(file.semantic);
     for function in file.ast.functions() {
         check_function(file, &quotes, function, found);
     }

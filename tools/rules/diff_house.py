@@ -188,6 +188,10 @@ def explanation(rule: str, difference: Difference) -> str | None:
     return next((name for name, holds in EXPECTED.get(rule, {}).items() if holds(difference)), None)
 
 
+def at(rows: Counter[Row], path: str) -> frozenset[tuple[int, str]]:
+    return frozenset((line, message) for found, line, message in rows if found == path)
+
+
 def compare(rule: str, reference: Reference, tree: Tree) -> Result:
     refused = {path for path, _, _ in tree.refused}
     files = [path for path in tree.roles if path not in refused]
@@ -202,7 +206,8 @@ def compare(rule: str, reference: Reference, tree: Tree) -> Result:
     unexplained = 0
     for side, rows in sides.items():
         for path, line, message in sorted(rows.elements()):
-            name = explanation(rule, Difference(side, tree.root / path, path, line, message))
+            unmatched = [at(sides[other], path) for other in ("seedbed", "reference")]
+            name = explanation(rule, Difference(side, tree.root / path, path, line, message, *unmatched))
             if name is not None:
                 explained[name] += 1
                 continue
