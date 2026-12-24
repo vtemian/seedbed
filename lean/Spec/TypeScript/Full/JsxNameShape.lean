@@ -39,11 +39,23 @@ private theorem name_inj (xs : List Kind) (distinct : (xs.map Kind.name).Nodup)
   | nil => contradiction
   | cons x xs ih =>
     obtain ⟨avoid, tail⟩ := List.nodup_cons.mp distinct
-    rcases List.mem_cons.mp hk with rfl | hk <;> rcases List.mem_cons.mp hl with rfl | hl
+    rcases List.mem_cons.mp hk with rfl | hk' <;> rcases List.mem_cons.mp hl with rfl | hl'
     · rfl
-    · exact False.elim (avoid (List.mem_map.mpr ⟨_, hl, same.symm⟩))
-    · exact False.elim (avoid (List.mem_map.mpr ⟨_, hk, same⟩))
-    · exact ih tail hk hl
+    · exact False.elim (avoid (List.mem_map.mpr ⟨_, hl', same.symm⟩))
+    · exact False.elim (avoid (List.mem_map.mpr ⟨_, hk', same⟩))
+    · exact ih tail hk' hl'
+
+private theorem segments_inj {α β} {f : α → β} (inj : Function.Injective f) :
+    Function.Injective (List.map f) := by
+  intro xs ys eq
+  induction xs generalizing ys with
+  | nil => cases ys <;> first | rfl | contradiction
+  | cons x xs ih =>
+    cases ys with
+    | nil => contradiction
+    | cons y ys =>
+      obtain ⟨head, tail⟩ := List.cons.inj eq
+      rw [inj head, ih tail]
 
 theorem jsxKey_iff {a b : Node} :
     a.jsxKey src = b.jsxKey src ↔ a.jsxSegments src = b.jsxSegments src := by
@@ -51,7 +63,7 @@ theorem jsxKey_iff {a b : Node} :
     rintro ⟨k, x⟩ ⟨l, y⟩ h
     obtain ⟨names, bytes⟩ := Prod.mk.inj h
     exact Prod.ext (name_inj kinds kinds_distinct (kinds_complete k) (kinds_complete l) names) bytes
-  exact (List.map_injective_iff.mpr inj).eq_iff
+  exact (segments_inj inj).eq_iff
 
 private theorem jsxBase_shape (ctx : Context) (t : Token) : JsxName (.jsxBase ctx t) := by
   unfold Node.jsxBase
@@ -73,9 +85,9 @@ private theorem jsxSuffix_shape (hit : eval src (run grammar src d) ctx pos jsxM
     split at prop
     next =>
       unfold propertyLook propertyHit at prop
-      try split at prop
+      split at prop
       all_goals repeat first | split at prop | contradiction
-      all_goals cases prop <;> first | exact False.elim (publicName rfl) | exact ⟨_, rfl⟩
+      all_goals cases prop; first | exact False.elim (publicName rfl) | exact ⟨_, rfl⟩
     · contradiction
 
 private theorem jsxMember_shape (hit : run grammar src d .jsx_member_name ctx pos =
@@ -99,7 +111,9 @@ private theorem jsxMember_shape (hit : run grammar src d .jsx_member_name ctx po
         intro h
         obtain ⟨span, rfl⟩ := jsxSuffix_shape step
         exact ih (.dot ctx _ span h)
-    exact chain (eval_many_hit.mp repeated).2 (.dot ctx _ s (jsxBase_shape ctx base))
+    exact chain (xs := rest) (v := Node.jsxMember ctx (Node.jsxBase ctx base)
+      (Node.inContext ctx s .identifier (.derived .nil))) (eval_many_hit.mp repeated).2
+      (.dot ctx _ s (jsxBase_shape ctx base))
 
 theorem jsxTag_shape (hit : run grammar src d .jsx_tag_name ctx pos = .hit v stop tr) : JsxName v := by
   cases d with
@@ -109,24 +123,24 @@ theorem jsxTag_shape (hit : run grammar src d .jsx_tag_name ctx pos = .hit v sto
     split at hit
     next =>
       cases ns : run grammar src d .jsx_namespaced_name ctx pos with
-      | hit name last first =>
+      | hit «name» last first =>
         simp only [ns, markReply, choiceReply] at hit
         cases hit
         cases d with
         | zero => cases ns
         | succ d =>
-          change eval src (run grammar src d) ctx pos jsxNamespacedName = .hit name last first at ns
+          change eval src (run grammar src d) ctx pos jsxNamespacedName = .hit v stop first at ns
           obtain ⟨_, _, _, _, _, _, _, _, rfl, _⟩ := jsxNamespacedName_hit ns
           exact .qualified _ _ _ _
       | fail reason =>
         cases reason <;> simp only [ns, markReply, choiceReply] at hit <;> try contradiction
         cases member : run grammar src d .jsx_member_name ctx pos with
         | hit =>
-          simp only [member, markReply, choiceReply] at hit
+          simp only [member] at hit
           cases hit
           exact jsxMember_shape member
         | fail why =>
-          cases why <;> simp only [member, markReply, choiceReply, jsxTagBaseReply] at hit <;>
+          cases why <;> simp only [member, jsxTagBaseReply] at hit <;>
             try contradiction
           split at hit
           · contradiction
@@ -137,12 +151,12 @@ theorem jsxOpen_shape (hit : run (incremental extra) src d .jsx_opening_element 
     .hit v stop tr) :
     (v.kind = .jsxOpeningElement ∨ v.kind = .jsxSelfClosingElement) ∧ JsxName v.jsxName ∧
       v.span.start < v.span.stop := by
-  rw [incremental_full (fun _ => by rw [hit]; contradiction)] at hit
+  rw [incremental_full (fun _ => by rw [hit]; intro bad; cases bad)] at hit
   cases d with
   | zero => cases hit
   | succ d =>
     change eval src (run grammar src d) ctx pos jsxOpeningElement = .hit v stop tr at hit
-    obtain ⟨⟨⟨l, name, types, attrs⟩, sc, right⟩, p, rfl⟩ := eval_mapWithContext_hit.mp hit
+    obtain ⟨⟨⟨l, «name», types, attrs⟩, sc, right⟩, p, rfl⟩ := eval_mapWithContext_hit.mp hit
     obtain ⟨q, _, _, hh, he, _⟩ := eval_seq_hit.mp p
     obtain ⟨hs, hk, a, b, _, _, _, tag, args, props, _⟩ := jsxOpeningHead_hit hh
     have grow : l.span.start < l.span.stop := by
@@ -169,12 +183,12 @@ theorem jsxOpen_shape (hit : run (incremental extra) src d .jsx_opening_element 
 theorem jsxClose_shape (hit : run (incremental extra) src d .jsx_closing_element ctx pos =
     .hit v stop tr) :
     v.kind = .jsxClosingElement ∧ JsxName v.jsxName ∧ v.span.start + 2 ≤ v.span.stop := by
-  rw [incremental_full (fun _ => by rw [hit]; contradiction)] at hit
+  rw [incremental_full (fun _ => by rw [hit]; intro bad; cases bad)] at hit
   cases d with
   | zero => cases hit
   | succ d =>
     change eval src (run grammar src d) ctx pos jsxClosingElement = .hit v stop tr at hit
-    obtain ⟨l, name, r, q, inner, hs, hk, tag, close, gt, rfl, rfl⟩ := jsxClosingElement_hit hit
+    obtain ⟨l, «name», r, q, inner, hs, hk, tag, close, gt, rfl, rfl⟩ := jsxClosingElement_hit hit
     have left := (scan_progress hs (by rw [hk]; decide)).1
     have right := (scan_progress close (by rw [gt]; decide)).1
     exact ⟨rfl, jsxTag_shape tag, Nat.lt_of_le_of_lt (Nat.le_trans left (run_hit_le tag)) right⟩
