@@ -304,5 +304,9 @@ flow/loop_target__3.tsx	tsx	for_statement.head	loop_target.optional	4:12
 flow/loop_target__4.tsx	tsx	for_statement.head	loop_target.optional	pass
 flow/assignment_target__1.ts	ts	expression_statement.value	assignment_target.invalid	0:15
 flow/assignment_target__2.ts	ts	expression_statement.value	assignment_target.invalid	pass
+flow/assignment_target__3.ts	ts	expression_statement.value	assignment_target.optional	0:8
+flow/assignment_target__4.ts	ts	expression_statement.value	assignment_target.optional	pass
 flow/assignment_target__1.tsx	tsx	expression_statement.value	assignment_target.invalid	0:15
 flow/assignment_target__2.tsx	tsx	expression_statement.value	assignment_target.invalid	pass
+flow/assignment_target__3.tsx	tsx	expression_statement.value	assignment_target.optional	0:8
+flow/assignment_target__4.tsx	tsx	expression_statement.value	assignment_target.optional	pass
