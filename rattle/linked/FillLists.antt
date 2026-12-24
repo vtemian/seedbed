@@ -1,0 +1,127 @@
+from Prim.Native.Nat use ℕ, ◌<◌, ◌≤◌, ◌+◌
+from ml.Aeneas.Std.Alloc.Vec.Root use Aeneas-Std-alloc-vec-Vec as Vec, Vec-push, Vec-len
+from ml.Aeneas.Std.Core.Result use Aeneas-Std-core-result-Result-ok-con as success, Result-err-con as failure
+from ml.Aeneas.Std.Primitives use Aeneas-Std-bind as bind, Aeneas-Std-Result-ok as returned, Aeneas-Std-Result-coded
+from ml.Aeneas.Std.Scalar.Core use UScalarTy-Usize-con
+from ml.Aeneas.Std.Scalar.CoreConvertNum use try_from
+from ml.Aeneas.Std.Scalar.Ops.Add use UScalar-add
+from ml.Init.Core use ite-eq_left, ite-eq_right
+from ml.Init.Prelude use Nat-Ltᵖ, Nat-dec_lt, Unit-unit, PUnit, PUnit-coded
+from ml.SeedbedPython.FunsPart001 use fill_lists, fill_lists-loop, closed-4008483fc0ee as first, closed-07836c1086ad as one
+from ml.SeedbedPython.FunsPart024 use fill_lists-loop-eq_def
+use ml.SeedbedPython.Types as model
+use Rattle.seedbed_python.types as rt
+use Rattle.seedbed_python.specs.Projection as project
+from Rattle.seedbed_python.specs.ActionPlan use Parser
+from Rattle.seedbed_python.specs.Actions use state_code
+from Rattle.seedbed_python.specs.Arena use word_code, conversion, Conversion, fits, cast, over, vector_size,
+    append_eq, limit, max32, max64
+from Rattle.seedbed_python.specs.Computation use advance
+from Rattle.seedbed_python.specs.Early use code
+from Rattle.seedbed_python.specs.Extend use code as ids
+from Rattle.seedbed_python.specs.Results use Word
+from Rattle.seedbed_python.specs.Setup use to_lt, from_lt
+from Rattle.seedbed_python.specs.Stack use increment
+from Rattle.seedbed_python.specs.Steps use Run, Agrees
+from Rattle.seedbed_python.specs.Storage use Count, count, index_code
+from RattleGenerated.Prelude use Result, Ok, Err, length, [], ◌∷◌, ◌++◌, ◌⊎◌, inl, inr
+from std.Path use ap, refl, ◌∙◌, ◌≡◌
+
+abbrev pub Out : Type 0
+Out = Result (Unit {0}) rt.error-ParseError
+
+abbrev pub view : PUnit {0} → Unit {0}
+view _ = tt
+
+abbrev pub Op : Type 0
+Op = Run (PUnit-coded {0})
+
+abbrev pub ok : model.Parser → Op
+ok s = returned ⦃cα = state_code (code (PUnit-coded {0}))⦄ (success Unit-unit, s)
+
+abbrev pub fail : model.Parser → Op
+fail s = returned ⦃cα = state_code (code (PUnit-coded {0}))⦄ (failure model.ParseError-too_large-con, s)
+
+abbrev added : model.Parser → Vec Word → model.Parser
+added s w = record s { arena = record s.arena { lists = w } }
+
+abbrev size : model.Parser → Count
+size s = Vec-len ⦃cα = word_code⦄ s.arena.lists
+
+abbrev store : Parser → rt.tree-NodeId → Parser
+store s id = record s { arena = record s.arena { lists = s.arena.lists ++ [ id ] } }
+
+mod _ (s : model.Parser) (x : Word) (t p : Count) where
+  abbrev bump : Vec Word → Op
+  bump w = bind ⦃cα = index_code⦄ ⦃cβ = state_code (code (PUnit-coded {0}))⦄
+      (UScalar-add {ty = UScalarTy-Usize-con} p one) (fill_lists-loop (added s w) x t)
+
+  abbrev put : Conversion → Op
+  put (success _) = bind ⦃cα = ids⦄ ⦃cβ = state_code (code (PUnit-coded {0}))⦄
+      (Vec-push ⦃cα = word_code⦄ s.arena.lists x) bump
+  put (failure _) = fail s
+
+  abbrev more : Op
+  more = bind ⦃cα = conversion⦄ ⦃cβ = state_code (code (PUnit-coded {0}))⦄ (try_from (size s)) put
+
+  step : count p < count t → fill_lists-loop s x t p ≡ more
+  step inside = fill_lists-loop-eq_def s x t p ∙
+      ite-eq_left (Nat-Ltᵖ (count p) (count t)) (Nat-dec_lt (count p) (count t))
+          (to_lt (count p) (count t) inside) Op (Aeneas-Std-Result-coded ⦃cα = state_code (code (PUnit-coded {0}))⦄)
+          more (ok s)
+
+mod _ (old : Parser) (id : rt.tree-NodeId) (n : ℕ) where
+  abbrev pub Track : Parser → ℕ → Type 0
+  Track mid i = (s : model.Parser) (x : Word) (t : Count) → old ≡ project.parser-Parser s →
+      id ≡ project.tree-NodeId x → n ≡ count t →
+      (a : model.Parser) × (p : Count) × (mid ≡ project.parser-Parser a) × (i ≡ count p) ×
+          (fill_lists s x t ≡ fill_lists-loop a x t p)
+
+  pub begin_fill : Track old 0
+  begin_fill s x t same key bound = (s, first, same, refl, refl)
+
+  pub keep_fill : (mid : Parser) (i : ℕ) → Track mid i → (next : Parser) (j : ℕ) →
+      i < n → n < 18446744073709551616 → length mid.arena.lists < 4294967296 →
+      next ≡ store mid id → j ≡ i + 1 → Track next j
+  keep_fill mid i h next j inside bound small change move s x t same key end =
+      let q = h s x t same key end in
+      let a = q.0 in
+      let p = q.1 in
+      let eq = (λ u. length (q.2 u).arena.lists) ∙ vector_size word_code project.tree-NodeId a.arena.lists in
+      let room : count (size a) ≤ limit = grind only (small, eq, max32) in
+      let v = append_eq word_code project.tree-NodeId a.arena.lists x room in
+      let b = increment p (grind only (inside, bound, q.3, max64)) in
+      let c = state_code (code (PUnit-coded {0})) in
+      let after : next ≡ project.parser-Parser (added a v.0) =
+          change ∙ (λ u. store (q.2 u) (key u)) ∙
+              (λ u. record (project.parser-Parser a) { arena = record (project.parser-Parser a).arena { lists = v.2 u } }) in
+      (added a v.0, b.0, after, move ∙ (λ u. q.3 u + 1) ∙ b.2,
+          q.4 ∙ step a x t p (grind only (inside, end, q.3)) ∙
+          advance conversion c _ (success (cast (size a))) (put a x t p) (fits (size a) room).0 ∙
+          advance ids c _ v.0 (bump a x t p) v.1 ∙ advance index_code c _ b.0 (fill_lists-loop (added a v.0) x t) b.1)
+
+  abbrev pub Fill : Parser → Out → Type 0
+  Fill new r = (s : model.Parser) (x : Word) (t : Count) → old ≡ project.parser-Parser s →
+      id ≡ project.tree-NodeId x → n ≡ count t → Agrees (PUnit-coded {0}) view (fill_lists s x t) r new
+
+  pub fill_lists_model : (new : Parser) (r : Out) (mid : Parser) (i : ℕ) → Track mid i → new ≡ mid →
+      ((n ≤ i) × (r ≡ Ok tt)) ⊎ ((i < n) × (4294967296 ≤ length mid.arena.lists) × (r ≡ Err rt.error-ParseError.TooLarge)) →
+      Fill new r
+  fill_lists_model new r mid i h state out s x t same key end =
+      let q = h s x t same key end in
+      let a = q.0 in
+      let p = q.1 in
+      let c = state_code (code (PUnit-coded {0})) in
+      elim out [
+        | inl stop ↦
+            ((success Unit-unit, a), q.4 ∙ fill_lists-loop-eq_def a x t p ∙
+              ite-eq_right (Nat-Ltᵖ (count p) (count t)) (Nat-dec_lt (count p) (count t))
+                  (λ lt. absurd (grind only (end, q.3, stop.0, from_lt (count p) (count t) lt)))
+                  Op (Aeneas-Std-Result-coded ⦃cα = c⦄) (more a x t p) (ok a), λ u. (stop.1 u, (state ∙ q.2) u))
+        | inr full ↦
+            let eq = (λ u. length (q.2 u).arena.lists) ∙ vector_size word_code project.tree-NodeId a.arena.lists in
+            let big : limit < count (size a) = grind only (full.1, eq, max32) in
+            ((failure model.ParseError-too_large-con, a), q.4 ∙ step a x t p (grind only (full.0, q.3, end)) ∙
+              advance conversion c _ (failure Unit-unit) (put a x t p) (over (size a) big),
+              λ u. (full.2 u, (state ∙ q.2) u))
+      ]

@@ -2912,6 +2912,11 @@ index to the call with an empty vector. Each step uses the returned
 run boundary, stops immediately on error and otherwise continues
 with the actual parser and vector returned by `fold_run`.
 
+`linked/FillLists.antt` follows each filler write into the parser
+arena, including the write at index `u32::MAX`. It compares the
+entire updated parser when the requested count is reached or the
+next index fails conversion to a 32-bit word.
+
 `linked/FirstConstant.antt` compares the literal kind and Unicode
 marker selected for concatenation. An empty slice, a joined string
 or an unrelated first node gives the string kind without a marker.

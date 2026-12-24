@@ -5261,6 +5261,43 @@ pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
     lib.write_text(text)
 
 
+def fill_lists(target):
+    module = "Rattle.seedbed_python.specs.FillLists"
+    inv = target / "proofs/Invariants.antt"
+    old = """parser-string-fill_lists = record {
+  loop-index = λ now. Preserves now.args.state.old now.state.old;"""
+    new = old[:-1] + """ ×
+      TrackFill now.args.state.old now.args.filler now.args.count now.state.old now.index;"""
+    inv.write_text(f"from {module} use Track as TrackFill\n" + link.replace_once(inv.read_text(), old, new))
+    header = "fn fill_lists(state: &mut Parser, filler: NodeId, count: usize) -> Result<(), ParseError>"
+    args = ("state.old", "filler", "count", "state.new")
+    current = """(record known.args.state.old { arena = record known.args.state.old.arena {
+        lists = known.loop-index.state-arena-lists } }) known.loop-index.index known.loop-index.invariant.1"""
+    paths(target, "parser/string", "fill_lists", header, "FillLists", "Fill", "fill_lists_model",
+          ("-in-Err",), args, evidence={
+              "-in-Err": f"{current} known.end-state (inr (grind default_tactic))",
+              "": f"{current} known.end-state (inl (grind default_tactic))",
+          })
+    lib = target / "proofs/Lib.antt"
+    needs = "from Rattle.seedbed_python.crate.needs use\n"
+    text = link.replace_once(lib.read_text(), needs, f"use {module} as filllists\n{needs}")
+    start = "known.args.state.old known.args.filler known.args.count"
+    for ending, proof in (
+        ("init", f"(grind default_tactic, filllists.begin_fill {start})"),
+        ("preserved", f"""(grind default_tactic, filllists.keep_fill {start}
+    {current} _ known.index.result
+    (grind default_tactic) (grind only (known.ranges.count, known.wide_words.address_space))
+    (grind default_tactic) (grind default_tactic) (grind default_tactic))"""),
+    ):
+        goal = f"parser-string-fill_lists-loop-index-{ending}"
+        text = link.replace_once(text, needs, f"{needs}    {goal}-goal,\n")
+        text += f"""
+pub {goal} {{𝓁}} : {goal}-goal {{𝓁}}
+{goal} known = {proof}
+"""
+    lib.write_text(text)
+
+
 def string_node(target):
     build = """(grind default_tactic, λ _. inl (grind default_tactic, (known.element-value.value,
         grind only (known.element-value.is, known.deref.ensures.value),
@@ -7759,7 +7796,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
                "LexText",
                "PrefixEnd", "PrefixHas", "UnicodeMarker", "StringNode", "FirstConstant", "JoinConstants",
                "JoinedParts", "StringStart", "StringRuns", "StringFallback", "StringEntry", "StringPieces", "PieceRuns", "StringItems",
-               "LiteralRun", "EmptyItems", "FoldRun", "FoldItems",
+               "LiteralRun", "EmptyItems", "FoldRun", "FoldItems", "FillLists",
                "NumericKind", "NumberNodes", "SignedNumbers", "ComplexNumbers", "LiteralChoice",
                "PatternOr", "PatternAs", "PatternSequence", "PatternPair", "PatternLoop", "PatternGather",
                "PatternMapping", "PatternEnd", "PatternRest", "MappingChoice", "KeywordRanges", "PatternClass",
@@ -7950,6 +7987,7 @@ def prepare(folder, result, target, *, keyword_table=False, select_sign=False):
     empty_items(target)
     fold_run(target)
     fold_items(target)
+    fill_lists(target)
     string_start(target)
     string_runs(target)
     string_fallback(target)

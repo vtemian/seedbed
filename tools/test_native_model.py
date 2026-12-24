@@ -3844,6 +3844,22 @@ class ImplementationLinks(unittest.TestCase):
         self.assertIn("folditems.fail_fold", proof)
         self.assertIn("folditems.finish_fold", proof)
 
+    def test_fill_lists_keeps_the_partial_arena_on_overflow(self):
+        path = "src/parser/string.rt"
+        original = (native_model.link.RATTLE / path).read_text()
+        (self.root / path).write_text(original)
+        inv = self.root / "proofs/Invariants.antt"
+        inv.write_text((native_model.link.RATTLE / "proofs/Invariants.antt").read_text())
+        native_model.fill_lists(self.root)
+        linked = (self.root / path).read_text()
+        self.assertEqual(port_runtime.erase(path, original).split(), port_runtime.erase(path, linked).split())
+        self.assertIn("TrackFill now.args.state.old now.args.filler now.args.count now.state.old now.index", inv.read_text())
+        proof = self.lib.read_text()
+        self.assertEqual(proof.count("known.loop-index.invariant.1"), 3)
+        self.assertEqual(proof.count("known.end-state"), 2)
+        self.assertIn("filllists.keep_fill", proof)
+        self.assertIn("known.wide_words.address_space", proof)
+
     def test_string_node_composes_both_token_reads_with_the_actual_allocation_result(self):
         source = self.root / "src/parser/string.rt"
         original = (native_model.link.RATTLE / "src/parser/string.rt").read_text()
