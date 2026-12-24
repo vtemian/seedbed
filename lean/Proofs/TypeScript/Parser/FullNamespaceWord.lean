@@ -94,14 +94,14 @@ theorem namespace_word_spec (src : reader.Input) (s : full.Parser) (q : full.Req
         step as ⟨i, hi⟩
         have eq : d = i.val := by scalar_tac
         rw [eq]
-        step with trace.Trace.trace_push_spec s.log star h as ⟨r, l, hl⟩
+        step with trace.Trace.push_entries s.log star h as ⟨r, l, hl⟩
         rcases hl with ⟨rfl, rfl, hmax⟩ | ⟨rfl, hv, _, firstLog⟩
         · simp [core.result.Result.Insts.CoreOpsTry.branch,
             core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
           exact ⟨.refl h, Or.inr (hmax ▸ (show s.log.live.val ≤ s.log.slots.val.length from h))⟩
         simp only [core.result.Result.Insts.CoreOpsTry.branch, Std.bind_ok]
         have ext := full.Extends.append_log (s := s) hv firstLog
-        step with trace.Trace.trace_push_spec l kw hv as ⟨r, l', hl'⟩
+        step with trace.Trace.push_entries l kw hv as ⟨r, l', hl'⟩
         rcases hl' with ⟨rfl, heq, hmax⟩ | ⟨rfl, hv', _, secondLog⟩
         · subst l'
           simp [core.result.Result.Insts.CoreOpsTry_traitFromResidualResult.from_residual]
@@ -124,8 +124,8 @@ theorem namespace_word_spec (src : reader.Input) (s : full.Parser) (q : full.Req
                 .identifier_reference ctx kw.span.stop.val) = .hit v stop tr at hit
           have progress := namespace_progress (src := src.spec) bounds.2 hit
           have span := Nat.le_trans lo (Nat.le_trans bounds.1 progress.1.le)
-          have traceEq : t.log.tokens.map specToken = s.log.tokens.map specToken ++
-              specToken star :: specToken kw :: tr.tokens := by
+          have traceEq : trace.view t.log.entries = trace.view s.log.entries ++
+              Full.HintReport.atom (specToken star) ++ Full.HintReport.atom (specToken kw) ++ tr.observed := by
             simpa [secondLog, firstLog] using tokens
           have publish := namespace_publish (ctx := ctx) (tr := tr) (star := star) (kw := kw)
             rel ⟨span, progress.2⟩ grow h32 q.pos.val exporting traceEq

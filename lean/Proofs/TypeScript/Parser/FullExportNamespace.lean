@@ -65,7 +65,7 @@ theorem read_namespace_export_declaration_spec (src : reader.Input) (s : full.Pa
           simp only [Std.bind_ok, hc]
           refine export_namespace_tail_spec src s { s with log := l } i ctx q.pos.val kw marker ns
             hm ⟨rfl, hv, by simp, ?_⟩ h32 ⟨hlo.trans (mid.1.trans last.1), last.2⟩ ?_
-          · change s.log.tokens <+: l.tokens
+          · change s.log.entries <+: l.entries
             rw [ht]
             exact List.prefix_append ..
           · simp [ht]
